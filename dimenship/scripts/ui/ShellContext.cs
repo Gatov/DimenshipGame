@@ -87,6 +87,13 @@ public sealed class ShellContext
     public MissionMonitorModel? MissionMonitor { get; set; }
 
     /// <summary>
+    /// What each kind of facility was last asked to make, and the two seconds of QUEUING after a press
+    /// (<see cref="MakeHereModel"/>). Here because the inspector is freed when the side panel changes, never saved,
+    /// and dropped by a demo jump, whose world has other orders. Null until the inspector has been opened.
+    /// </summary>
+    public MakeHereModel? MakeHere { get; set; }
+
+    /// <summary>
     /// Set by <see cref="ShellRoot"/> when the inspector's construction button fires
     /// <see cref="ShellActions.OperationsRequested"/>, and consumed — read once, then cleared — by
     /// <see cref="OperationsFocus.OnMount"/>. The same reason <see cref="CurrentSelection"/> is parked

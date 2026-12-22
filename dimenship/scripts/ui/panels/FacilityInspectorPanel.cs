@@ -94,6 +94,10 @@ public sealed partial class FacilityInspectorPanel : PanelBase
     /// </summary>
     private RoomControls? _roomControls;
 
+    /// <summary>MAKE HERE and the queue of a facility that makes to order, above its program; persistent as <see cref="_roomControls"/> is.</summary>
+    private MakeControls? _makeControls;
+    private bool _showMake;
+
     private EjectControls? _ejectControls;
     private bool _showRoom;
     private bool _showEject;
@@ -144,6 +148,10 @@ public sealed partial class FacilityInspectorPanel : PanelBase
             _roomControls = new RoomControls(context) { Visible = false };
             _column.AddChild(_roomControls);
             _column.MoveChild(_roomControls, _padControls.GetIndex() + 1);
+
+            _makeControls = new MakeControls(context) { Visible = false };
+            _column.AddChild(_makeControls);
+            _column.MoveChild(_makeControls, _roomControls.GetIndex());
 
             _ejectControls = new EjectControls(context) { Visible = false };
             _column.AddChild(_ejectControls);
@@ -249,6 +257,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         _pendingActionCommand = null;
         _showPad = false;
         _showRoom = false;
+        _showMake = false;
         _showEject = false;
         _showOrders = false;
         _showSlotOrder = false;
@@ -264,6 +273,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
             _ejectControls?.Disarm();
             _orders?.Reset();
             _slotOrder?.Reset();
+            _makeControls?.Reset();
             _refusal = null;
         }
 
@@ -319,6 +329,11 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         if (_roomControls is not null && _roomControls.Visible != _showRoom)
         {
             _roomControls.Visible = _showRoom;
+        }
+
+        if (_makeControls is not null && _makeControls.Visible != _showMake)
+        {
+            _makeControls.Visible = _showMake;
         }
 
         if (_orders is not null && _orders.Visible != _showOrders)
@@ -547,6 +562,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
             && RoomReport.For(snapshot, ShellContent.Catalog, executor.Id) is { } report)
         {
             _showRoom = true;
+            _showMake = _makeControls?.Refresh(snapshot, executor) ?? false;
             _roomControls.Refresh(snapshot, executor.Id, report);
             Split();
             Heading("LOCAL STORAGE", new IconRef("facility", "storage"));

@@ -9,10 +9,11 @@ using Godot;
 namespace Dimenship.Ui;
 
 /// <summary>
-/// A room's program, job, wait, time and ordered work in the inspector (room programs spec, "What the player
+/// A room's program, job, wait, time and needs in the inspector (room programs spec, "What the player
 /// sees"; facility programs spec, Decisions 2, 9 and 10): a button naming its program, which opens it in Programs, and
 /// the text it runs with the line that set the job marked, the job it is on whoever it is for, the wait in words, the
-/// time shares, what is needed that its kind makes, and the work orders have for it. A program is chosen and changed on
+/// time shares, and what is needed that its kind makes. The work orders have for it is the queue above these
+/// (<see cref="MakeControls"/>). A program is chosen and changed on
 /// the Programs screen and nowhere else: a second list of programs here was a second place to look for the same thing.
 /// <para>
 /// Every reading is <see cref="RoomReport"/>'s. Built once, when the inspector mounts, and refreshed per snapshot, as
@@ -29,8 +30,6 @@ public sealed partial class RoomControls : VBoxContainer
     private readonly VBoxContainer _time;
     private readonly Label _needsHead;
     private readonly VBoxContainer _needs;
-    private readonly Label _jobsHead;
-    private readonly VBoxContainer _jobs;
 
     private ExecutorId _room;
 
@@ -63,11 +62,6 @@ public sealed partial class RoomControls : VBoxContainer
         AddChild(_needsHead);
         _needs = Listing();
         AddChild(_needs);
-
-        _jobsHead = ShellTheme.Text("ORDERED WORK", ShellTheme.Caption);
-        AddChild(_jobsHead);
-        _jobs = Listing();
-        AddChild(_jobs);
     }
 
     /// <summary>Brings every reading in line with <paramref name="report"/> for <paramref name="room"/>; no node is freed unless a list changed length.</summary>
@@ -96,16 +90,6 @@ public sealed partial class RoomControls : VBoxContainer
         _needsHead.Visible = _needs.Visible = reactor || report.Needs.Count > 0;
         Lines(_needs, report.Needs.Count == 0 ? new[] { ((StageIcon?)null, "NOTHING", string.Empty, false) }
             : report.Needs.SelectMany(Need).ToArray());
-
-        // An empty list beside a facility at work on a job of its own would read as a fault; the JOB row says what
-        // it is on. A reactor's is named by its whole recipe, since its source is the player's choice and the
-        // order's name only repeats the metal.
-        _jobsHead.Visible = _jobs.Visible = report.Ordered.Count > 0;
-        Lines(_jobs, report.Ordered.Select(j => (
-                Output(j.Schematic),
-                $"{j.Place + 1}  {(reactor ? Labels.Recipe(j.Schematic) : $"{Labels.Makes(j.Schematic)} · {OrderList.NameOf(snapshot, ShellContent.Catalog, j.Order)}")}{(j.Held ? " · HELD" : string.Empty)}",
-                $"{j.Made}/{j.Runs}{(j.Now ? "  ← NOW" : string.Empty)}",
-                j.Now)).ToArray());
     }
 
     /// <summary>A job as its row reads it: <c>COMPONENTS 2 / 5</c>, or the product alone while its source is not chosen.</summary>
@@ -201,12 +185,6 @@ public sealed partial class RoomControls : VBoxContainer
             label.AddThemeColorOverride("font_color", colour);
         }
     }
-
-    /// <summary>A job's output as its item icon, which the card's recipe row ends on.</summary>
-    private static StageIcon? Output(SchematicId schematic) =>
-        ShellContent.Catalog.Schematics.TryGet(schematic, out var made)
-            ? new StageIcon("item", made.Output.Item.Value)
-            : null;
 
     /// <summary>
     /// Sets a list of icon, name and reading lines, reusing the nodes while the count holds. The icon's

@@ -323,6 +323,7 @@ public sealed partial class ShellRoot : Control
         _context.PendingProgramTarget = null;
         _context.ProgramScreen = null;
         _context.MissionMonitor = null;
+        _context.MakeHere = null;
         if (_console.CurrentId is { } console)
         {
             _console.Show(console);
