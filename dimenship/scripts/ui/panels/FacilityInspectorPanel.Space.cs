@@ -54,7 +54,7 @@ public sealed partial class FacilityInspectorPanel
         }
         else
         {
-            Preparing(executor, archetype, space);
+            Preparing(snapshot, executor, archetype, space);
         }
 
         return true;
@@ -86,11 +86,11 @@ public sealed partial class FacilityInspectorPanel
 
     /// <summary>
     /// A space being prepared: how much is fitted, then the order bringing the rest, or an order for
-    /// everything the space still owes, when none is under way (spec Decision 3). Neither takes a second press: VIEW
-    /// ORDER changes nothing, and ORDER commits no more than the space still owes, which the kernel
+    /// everything the space still owes, when none is under way (spec Decision 3). The order
+    /// takes one press: it commits no more than the space still owes, which the kernel
     /// would refuse past anyway.
     /// </summary>
-    private void Preparing(ExecutorState executor, FacilityArchetype? archetype, SpacePreparation space)
+    private void Preparing(WorldSnapshot snapshot, ExecutorState executor, FacilityArchetype? archetype, SpacePreparation space)
     {
         Row("STATUS", "PREPARING", ShellPalette.StateWarn, null, new IconRef("status", "time"));
         if (archetype is not null)
@@ -109,9 +109,7 @@ public sealed partial class FacilityInspectorPanel
 
         if (space.Order is { } order)
         {
-            _action.RefreshPlain("VIEW ORDER", CommandLook.Secondary);
-            _pendingActionCommand = () =>
-                _context?.Actions.OperationsRequested.Invoke(new PendingOperationsTarget(Order: order));
+            SlotOrder(snapshot, order);
             return;
         }
 

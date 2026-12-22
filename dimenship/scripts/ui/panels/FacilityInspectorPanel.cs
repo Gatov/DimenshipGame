@@ -30,7 +30,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
     /// <summary>
     /// The construction action, outside the recycled <see cref="DetailRow"/>s: nothing in that
     /// index-reconciled mechanism can be clicked, so the one row that needs to be is a real
-    /// persistent child instead. BUILD and VIEW ORDER on an unbuilt slot, and PREPARE SPACE and ORDER
+    /// persistent child instead. BUILD on an unbuilt slot, and PREPARE SPACE and ORDER
     /// on an unprepared one (the <c>FacilityInspectorPanel.Space.cs</c> part) — see <see cref="OnSnapshot"/> and
     /// <see cref="Executor"/> — and hidden by default so every other selection leaves it alone.
     /// </summary>
@@ -99,6 +99,20 @@ public sealed partial class FacilityInspectorPanel : PanelBase
     private bool _showEject;
 
     /// <summary>
+    /// Orders as cards (facility queues spec, Decisions 4 and 5): every unfinished one with nothing selected,
+    /// and an unbuilt slot's own in place of its command, since a slot with an order has nothing to press but
+    /// the order's own controls. Persistent and shown once per delivery, as <see cref="_padControls"/> is.
+    /// </summary>
+    private OrderCards? _orders;
+
+    private OrderCards? _slotOrder;
+    private bool _showOrders;
+    private bool _showSlotOrder;
+
+    /// <summary>What ORDERS says with none to list, which is a new player's first sight of the panel.</summary>
+    private Label _noOrders = null!;
+
+    /// <summary>
     /// The rows after the persistent controls: a room's LOCAL STORAGE under its jobs, and a storage's
     /// ELSEWHERE ABOARD under its EJECT. <see cref="Split"/> marks where the rows above end.
     /// </summary>
@@ -134,6 +148,11 @@ public sealed partial class FacilityInspectorPanel : PanelBase
             _ejectControls = new EjectControls(context) { Visible = false };
             _column.AddChild(_ejectControls);
             _column.MoveChild(_ejectControls, _roomControls.GetIndex() + 1);
+
+            _orders = new OrderCards(context, OrderCardRest.Status) { Visible = false };
+            _column.AddChild(_orders);
+            _slotOrder = new OrderCards(context, OrderCardRest.AlwaysOpen) { Visible = false };
+            _column.AddChild(_slotOrder);
         }
     }
 
@@ -204,6 +223,11 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         };
         column.AddChild(_action);
 
+        _noOrders = ShellTheme.Text("NO ORDERS YET. SELECT A FACTORY OR A REACTOR TO MAKE SOMETHING.", ShellTheme.Note);
+        _noOrders.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _noOrders.Visible = false;
+        column.AddChild(_noOrders);
+
         _actionFeedback = new Label
         {
             Visible = false,
@@ -226,6 +250,9 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         _showPad = false;
         _showRoom = false;
         _showEject = false;
+        _showOrders = false;
+        _showSlotOrder = false;
+        _noOrders.Visible = false;
         _splitAt = null;
 
         var selectedId = _context?.CurrentSelection?.Id;
@@ -235,6 +262,8 @@ public sealed partial class FacilityInspectorPanel : PanelBase
             _buildGate.Disarm();
             _prepareGate.Disarm();
             _ejectControls?.Disarm();
+            _orders?.Reset();
+            _slotOrder?.Reset();
             _refusal = null;
         }
 
@@ -244,7 +273,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         var selection = _context?.CurrentSelection;
         if (selection is not { } selected)
         {
-            Head("NO SELECTION", string.Empty, null);
+            Orders(snapshot);
             Sync();
             ApplyVisibility();
             return;
@@ -292,6 +321,17 @@ public sealed partial class FacilityInspectorPanel : PanelBase
             _roomControls.Visible = _showRoom;
         }
 
+        if (_orders is not null && _orders.Visible != _showOrders)
+        {
+            _orders.Visible = _showOrders;
+        }
+
+        if (_slotOrder is not null && _slotOrder.Visible != _showSlotOrder)
+        {
+            _slotOrder.Visible = _showSlotOrder;
+            _slotOrder.Reset();
+        }
+
         if (_ejectControls is not null && _ejectControls.Visible != _showEject)
         {
             _ejectControls.Visible = _showEject;
@@ -302,6 +342,31 @@ public sealed partial class FacilityInspectorPanel : PanelBase
                 _ejectControls.Disarm();
             }
         }
+    }
+
+    /// <summary>
+    /// The panel with nothing selected: every unfinished order in the vessel's one ranking, which decides who
+    /// gets scarce material first (facility queues spec, Decision 4). It said NO SELECTION, and the ranking stood
+    /// on a tab of its own.
+    /// </summary>
+    private void Orders(WorldSnapshot snapshot)
+    {
+        Head("ORDERS", "TOP GETS MATERIAL FIRST", null);
+        var rows = OrderList.For(snapshot, ShellContent.Catalog);
+        _noOrders.Visible = rows.Count == 0;
+        _showOrders = rows.Count > 0;
+        _orders?.Refresh(snapshot, rows, rows);
+    }
+
+    /// <summary>
+    /// A slot's own order, open, where its command stood. UP and DOWN move it in the vessel's whole ranking,
+    /// because a slot's list is one card long.
+    /// </summary>
+    private void SlotOrder(WorldSnapshot snapshot, OrderId order)
+    {
+        var all = OrderList.For(snapshot, ShellContent.Catalog);
+        _slotOrder?.Refresh(snapshot, all.Where(r => r.Id == order).ToList(), all);
+        _showSlotOrder = true;
     }
 
     private void Executor(WorldSnapshot snapshot, string id)
@@ -382,9 +447,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
                 _buildGate.Disarm();
                 _refusal = null;
                 _actionFeedback.Visible = false;
-                _action.RefreshPlain("VIEW ORDER", CommandLook.Secondary);
-                _pendingActionCommand = () =>
-                    _context?.Actions.OperationsRequested.Invoke(new PendingOperationsTarget(Order: orderId));
+                SlotOrder(snapshot, orderId);
                 return;
             }
 
@@ -874,7 +937,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
     /// The first press arms; the second plans the order afresh and places it, so anything ordered
     /// or built since the quote is accounted for. A refusal is shown in the kernel's words and
     /// disarms. Acceptance needs no words: the engine rebuilt its snapshot inside the command, so the
-    /// next frame shows the slot QUEUED and the button VIEW ORDER, paused or not.
+    /// next frame shows the slot QUEUED and its order's card in the button's place, paused or not.
     /// </summary>
     private void OnBuildPressed(ConstructionOrder order)
     {

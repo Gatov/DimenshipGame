@@ -40,7 +40,8 @@ public sealed partial class ShellRoot : Control
 
     /// <summary>
     /// The layout a player without a saved one opens on, and the one the demo and a rehearsal always
-    /// use. The console opens on the Missions panel, about 250 pixels tall at 1536x864 (an offset of
+    /// use. The side panel opens on the inspector, whose ORDERS tell a new player where to make something
+    /// (facility queues spec, Decision 4); it opened on Energy Budget. The console opens on the Missions panel, about 250 pixels tall at 1536x864 (an offset of
     /// 320 gave about 125): a wide scene's slice any thinner is too thin to read (mission monitor
     /// spec, Decision 3).
     /// The offset is the split container's own measure (from the middle, both zones expanding), so it
@@ -48,7 +49,7 @@ public sealed partial class ShellRoot : Control
     /// own height and panel.
     /// </summary>
     private static readonly LayoutState Defaults =
-        new(OverviewId, EnergyBudgetId, MissionMonitorId, 900, 196, false, false);
+        new(OverviewId, FacilityInspectorId, MissionMonitorId, 900, 196, false, false);
 
     /// <summary>
     /// How much of the window's height the console stands at while the demo shows a trip, in
