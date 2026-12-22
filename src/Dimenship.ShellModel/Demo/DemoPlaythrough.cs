@@ -156,7 +156,7 @@ public static class DemoPlaythrough
             Settle();
         }
 
-        // ASSEMBLE, BUILD and the composer's APPROVE, as the room programs place them (Task 10): the
+        // ASSEMBLE, BUILD and MAKE HERE, as the room programs place them (Task 10): the
         // request planned against storage as it stands, and the plan placed as a new order. A plan the
         // planner refused is placed anyway, so the kernel's refusal names the beat and the tick.
         void Order(OrderRequest request) => Press(new PlaceOrder(engine.PlanOrder(request)));

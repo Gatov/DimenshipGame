@@ -151,7 +151,7 @@ new piece of data into the right tier is the first question to ask on any kernel
    disjoint rather than disjoint by convention.
 
 An **order plan** is none of the four: `SimulationEngine.PlanOrder` turns the player's `OrderRequest`
-into an `OrderPlan` (one job per factory recipe, each with its room, and the raw materials they take) that the composer shows and throws away on
+into an `OrderPlan` (one job per factory recipe, each with its room, and the raw materials they take) that MAKE HERE and BUILD show and throw away on
 every refresh. It is never saved and never on the snapshot; only `PlaceOrder` turns an approved plan
 into an order, which is state. See `docs/superpowers/specs/2026-12-16-room-programs-design.md`. An
 order is the only way to make work: nothing in play queues a task by hand.

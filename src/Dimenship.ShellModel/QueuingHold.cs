@@ -18,10 +18,10 @@ public sealed class QueuingHold
 
     private long _leftMs;
 
-    /// <summary>The order placed, while the hold lasts: the view outlines its card, so the player sees where the work went.</summary>
+    /// <summary>The order placed, and null once the hold is over: the view outlines its card, so the player sees where the work went.</summary>
     public OrderId? Order { get; private set; }
 
-    public bool Active => _leftMs > 0;
+    public bool Active => Order is not null;
 
     public void Start(OrderId order)
     {
@@ -38,21 +38,15 @@ public sealed class QueuingHold
         }
 
         _leftMs -= ms;
-        if (Active)
+        if (_leftMs > 0)
         {
             return false;
         }
 
-        Order = null;
+        End();
         return true;
     }
 
-    /// <summary>Ends it now, because the button is for something else. True when it was active.</summary>
-    public bool End()
-    {
-        var was = Active;
-        _leftMs = 0;
-        Order = null;
-        return was;
-    }
+    /// <summary>Ends it now, because the button is for something else.</summary>
+    public void End() => Order = null;
 }

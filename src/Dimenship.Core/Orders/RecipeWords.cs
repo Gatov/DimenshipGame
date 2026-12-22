@@ -9,7 +9,7 @@ namespace Dimenship.Core.Orders;
 /// recipes is meant. A recipe with no inputs is its output alone.
 /// <para>
 /// One rule for the planner's refusals and the engine's placing refusals (ruling R26), which the
-/// composer shows as the kernel words them: two copies would word one recipe two ways, and a refusal
+/// shell shows as the kernel words them: two copies would word one recipe two ways, and a refusal
 /// naming <c>press_components</c> is an id the player never sees anywhere else.
 /// </para>
 /// </summary>

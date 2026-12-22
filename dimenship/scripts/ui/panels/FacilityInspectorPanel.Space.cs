@@ -31,18 +31,12 @@ public sealed partial class FacilityInspectorPanel
     private readonly ConfirmGate _prepareGate = new();
 
     /// <summary>
-    /// The scenario being played: the shell scene run on its own from the editor has no start
-    /// screen, and plays the default vessel.
-    /// </summary>
-    private static Scenario Playing => ShellLaunch.Scenario ?? ShellContent.DefaultVessel;
-
-    /// <summary>
     /// A bare or preparing slot's rows and action, and true when it drew them; false for a vessel
     /// with no preparation and for a ready slot, which the caller draws as today's unbuilt slot.
     /// </summary>
     private bool Space(WorldSnapshot snapshot, ExecutorState executor, FacilityArchetype? archetype)
     {
-        if (SpacePreparation.For(snapshot, executor.Id, Playing.Hold) is not { } space
+        if (SpacePreparation.For(snapshot, executor.Id, ShellLaunch.Playing.Hold) is not { } space
             || space.State == SpaceState.Ready)
         {
             return false;
@@ -69,7 +63,7 @@ public sealed partial class FacilityInspectorPanel
         }
 
         // The one line of what happened to it, which the scenario authors and the kernel never reads.
-        if (Playing.Unfinished?.Slots.FirstOrDefault(s => s.Facility == executor.Id) is { } slot)
+        if (ShellLaunch.Playing.Unfinished?.Slots.FirstOrDefault(s => s.Facility == executor.Id) is { } slot)
         {
             Row("HISTORY", slot.History, prose: true);
         }
@@ -152,5 +146,5 @@ public sealed partial class FacilityInspectorPanel
     /// ordinary order for the material (spec Decision 3) and never reads as the slot's construction. A
     /// refusal leaves the space preparing and ORDER offered again.
     /// </summary>
-    private void OrderRemainder(OrderRequest remainder) => ShowRefusal(PlaceOrder(remainder));
+    private void OrderRemainder(OrderRequest remainder) => ShowRefusal(_context?.Place(remainder).Refusal);
 }

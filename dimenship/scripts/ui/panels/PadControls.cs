@@ -110,14 +110,7 @@ public sealed partial class PadControls : VBoxContainer
             }
         };
 
-        _feedback = new Label
-        {
-            Visible = false,
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            ThemeTypeVariation = ShellTheme.Prose,
-        };
-        _feedback.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
-        _feedback.AddThemeColorOverride("font_color", ShellPalette.StateFault);
+        _feedback = ShellTheme.RefusalLine();
         AddChild(_feedback);
     }
 

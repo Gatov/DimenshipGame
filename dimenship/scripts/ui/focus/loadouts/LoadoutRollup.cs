@@ -99,7 +99,7 @@ public static class LoadoutRollup
     /// ASSEMBLE with it.
     /// </summary>
     private static IEnumerable<ItemCost> RecipeCost(LoadoutDraft draft) =>
-        RecipeOrder.For(ShellContent.Catalog, ShellLaunch.Scenario ?? ShellContent.DefaultVessel, new ItemId(draft.Recipe!)) is { } order
+        RecipeOrder.For(ShellContent.Catalog, ShellLaunch.Playing, new ItemId(draft.Recipe!)) is { } order
             ? order.Recipe.Inputs.Select(input => new ItemCost(input.Item.Value, input.Quantity))
             : Enumerable.Empty<ItemCost>();
 

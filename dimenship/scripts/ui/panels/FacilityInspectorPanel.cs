@@ -40,7 +40,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
     /// What pressing <see cref="_action"/> does right now — set fresh on every snapshot alongside the
     /// button's text, never left over from a previous selection. Null is no command, and hides the row,
     /// so a button on screen always does something. The row is hidden and shown once, at the end of a
-    /// delivery, as <see cref="_showPad"/> is and for its reason: BUILD was hidden and shown again on every
+    /// delivery, as the <see cref="_persistent"/> controls are and for their reason: BUILD was hidden and shown again on every
     /// snapshot, so a click held across one was lost.
     /// </summary>
     private System.Action? _pendingActionCommand;
@@ -76,48 +76,45 @@ public sealed partial class FacilityInspectorPanel : PanelBase
     private PadControls? _padControls;
 
     /// <summary>
-    /// Whether this delivery shows <see cref="_padControls"/>: cleared at the top of
-    /// <see cref="OnSnapshot"/>, set by <see cref="Executor"/> for a built dock, and applied once
+    /// Every control built once in <see cref="OnMount"/> and hidden by default, with what puts it back to rest: an
+    /// open card or an armed second press must not be waiting when the selection comes back to it, so each is reset
+    /// when it is hidden and when the selection changes.
+    /// </summary>
+    private readonly List<(Control Control, System.Action? Reset)> _persistent = new();
+
+    /// <summary>
+    /// The <see cref="_persistent"/> controls this delivery shows: emptied at the top of
+    /// <see cref="OnSnapshot"/>, filled by the branch for what is selected, and applied once
     /// at the end. Not reset through <c>Visible</c>: every
     /// change of <c>Visible</c> notifies the children, and an <see cref="OptionButton"/> closes
     /// its popup and a <see cref="BaseButton"/> drops a press in progress when hidden, so a pad
     /// hidden and re-shown on every snapshot closed its site list every tick and lost a click
     /// whose release fell on the next one.
     /// </summary>
-    private bool _showPad;
+    private readonly HashSet<Control> _shown = new();
 
     /// <summary>
-    /// A room's program, batch, wait, time and jobs (<see cref="RoomControls"/>), and the main hold's EJECT
-    /// (<see cref="EjectControls"/>): persistent controls like <see cref="_padControls"/>, built in
-    /// <see cref="OnMount"/>, refreshed per snapshot and shown only when their visibility changes, for the
-    /// same reason.
+    /// A room's program, batch, wait and time (<see cref="RoomControls"/>), and the main hold's EJECT
+    /// (<see cref="EjectControls"/>).
     /// </summary>
     private RoomControls? _roomControls;
 
     /// <summary>MAKE HERE and the queue of a facility that makes to order, above its program; persistent as <see cref="_roomControls"/> is.</summary>
     private MakeControls? _makeControls;
-    private bool _showMake;
 
     private EjectControls? _ejectControls;
-    private bool _showRoom;
-    private bool _showEject;
 
     /// <summary>
     /// Orders as cards (facility queues spec, Decisions 4 and 5): every unfinished one with nothing selected,
     /// and an unbuilt slot's own in place of its command, since a slot with an order has nothing to press but
-    /// the order's own controls. Persistent and shown once per delivery, as <see cref="_padControls"/> is.
+    /// the order's own controls.
     /// </summary>
     private OrderCards? _orders;
 
     private OrderCards? _slotOrder;
-    private bool _showOrders;
-    private bool _showSlotOrder;
-
-    /// <summary>What ORDERS says with none to list, which is a new player's first sight of the panel.</summary>
-    private Label _noOrders = null!;
 
     /// <summary>
-    /// The rows after the persistent controls: a room's LOCAL STORAGE under its jobs, and a storage's
+    /// The rows after the persistent controls: a room's LOCAL STORAGE under its time, and a storage's
     /// ELSEWHERE ABOARD under its EJECT. <see cref="Split"/> marks where the rows above end.
     /// </summary>
     private VBoxContainer _tail = null!;
@@ -157,16 +154,23 @@ public sealed partial class FacilityInspectorPanel : PanelBase
             _column.AddChild(_ejectControls);
             _column.MoveChild(_ejectControls, _roomControls.GetIndex() + 1);
 
-            _orders = new OrderCards(context, OrderCardRest.Status) { Visible = false };
+            _orders = new OrderCards(context, OrderCardRest.Status, "NO ORDERS YET. SELECT A FACTORY OR A REACTOR TO MAKE SOMETHING.") { Visible = false };
             _column.AddChild(_orders);
             _slotOrder = new OrderCards(context, OrderCardRest.AlwaysOpen) { Visible = false };
             _column.AddChild(_slotOrder);
+
+            _persistent.Add((_padControls, null));
+            _persistent.Add((_roomControls, null));
+            _persistent.Add((_makeControls, _makeControls.Reset));
+            _persistent.Add((_ejectControls, _ejectControls.Disarm));
+            _persistent.Add((_orders, _orders.Reset));
+            _persistent.Add((_slotOrder, _slotOrder.Reset));
         }
     }
 
     public override void _Ready()
     {
-        // A room's program, time and jobs above its storage stand taller than a 1080-line screen, and
+        // A room's queue, program and time above its storage stand taller than a 1080-line screen, and
         // a panel as tall as its content pushed the console under it off the window. The column
         // scrolls instead, vertically only, so nothing here may still ask for width.
         var scroll = new ScrollContainer
@@ -231,19 +235,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         };
         column.AddChild(_action);
 
-        _noOrders = ShellTheme.Text("NO ORDERS YET. SELECT A FACTORY OR A REACTOR TO MAKE SOMETHING.", ShellTheme.Note);
-        _noOrders.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _noOrders.Visible = false;
-        column.AddChild(_noOrders);
-
-        _actionFeedback = new Label
-        {
-            Visible = false,
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            ThemeTypeVariation = ShellTheme.Prose,
-        };
-        _actionFeedback.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
-        _actionFeedback.AddThemeColorOverride("font_color", ShellPalette.StateFault);
+        _actionFeedback = ShellTheme.RefusalLine();
         column.AddChild(_actionFeedback);
     }
 
@@ -255,13 +247,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         // otherwise" true for every selection kind that isn't an unbuilt executor with a
         // construction unit, without repeating the reset at each of those other call sites.
         _pendingActionCommand = null;
-        _showPad = false;
-        _showRoom = false;
-        _showMake = false;
-        _showEject = false;
-        _showOrders = false;
-        _showSlotOrder = false;
-        _noOrders.Visible = false;
+        _shown.Clear();
         _splitAt = null;
 
         var selectedId = _context?.CurrentSelection?.Id;
@@ -270,10 +256,11 @@ public sealed partial class FacilityInspectorPanel : PanelBase
             _actionFor = selectedId;
             _buildGate.Disarm();
             _prepareGate.Disarm();
-            _ejectControls?.Disarm();
-            _orders?.Reset();
-            _slotOrder?.Reset();
-            _makeControls?.Reset();
+            foreach (var (_, reset) in _persistent)
+            {
+                reset?.Invoke();
+            }
+
             _refusal = null;
         }
 
@@ -311,7 +298,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
 
     /// <summary>
     /// Sets each persistent control's visibility once per delivery, and only when it changes, so a pad that
-    /// stays selected never toggles (see <see cref="_showPad"/>).
+    /// stays selected never toggles (see <see cref="_shown"/>).
     /// </summary>
     private void ApplyVisibility()
     {
@@ -321,40 +308,18 @@ public sealed partial class FacilityInspectorPanel : PanelBase
             _action.Visible = showAction;
         }
 
-        if (_padControls is not null && _padControls.Visible != _showPad)
+        foreach (var (control, reset) in _persistent)
         {
-            _padControls.Visible = _showPad;
-        }
-
-        if (_roomControls is not null && _roomControls.Visible != _showRoom)
-        {
-            _roomControls.Visible = _showRoom;
-        }
-
-        if (_makeControls is not null && _makeControls.Visible != _showMake)
-        {
-            _makeControls.Visible = _showMake;
-        }
-
-        if (_orders is not null && _orders.Visible != _showOrders)
-        {
-            _orders.Visible = _showOrders;
-        }
-
-        if (_slotOrder is not null && _slotOrder.Visible != _showSlotOrder)
-        {
-            _slotOrder.Visible = _showSlotOrder;
-            _slotOrder.Reset();
-        }
-
-        if (_ejectControls is not null && _ejectControls.Visible != _showEject)
-        {
-            _ejectControls.Visible = _showEject;
-            if (!_showEject)
+            var show = _shown.Contains(control);
+            if (control.Visible == show)
             {
-                // Hidden is disarmed: an EJECT armed on the hold must not be waiting, armed, when the hold is
-                // selected again (task 11 fix round 1, item 3).
-                _ejectControls.Disarm();
+                continue;
+            }
+
+            control.Visible = show;
+            if (!show)
+            {
+                reset?.Invoke();
             }
         }
     }
@@ -368,9 +333,8 @@ public sealed partial class FacilityInspectorPanel : PanelBase
     {
         Head("ORDERS", "TOP GETS MATERIAL FIRST", null);
         var rows = OrderList.For(snapshot, ShellContent.Catalog);
-        _noOrders.Visible = rows.Count == 0;
-        _showOrders = rows.Count > 0;
-        _orders?.Refresh(snapshot, rows, rows);
+        _shown.Add(_orders!);
+        _orders!.Refresh(snapshot, rows);
     }
 
     /// <summary>
@@ -380,8 +344,8 @@ public sealed partial class FacilityInspectorPanel : PanelBase
     private void SlotOrder(WorldSnapshot snapshot, OrderId order)
     {
         var all = OrderList.For(snapshot, ShellContent.Catalog);
-        _slotOrder?.Refresh(snapshot, all.Where(r => r.Id == order).ToList(), all);
-        _showSlotOrder = true;
+        _shown.Add(_slotOrder!);
+        _slotOrder!.Refresh(snapshot, all.Where(r => r.Id == order).ToList(), among: all);
     }
 
     private void Executor(WorldSnapshot snapshot, string id)
@@ -448,7 +412,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
             Row(
                 "REQUIRES",
                 schematic is not null
-                    ? $"{Labels.Quantity(unit, order.Goal.Quantity)} {Labels.Item(unit)}{SchematicNote(schematic.Id)}"
+                    ? $"{Labels.Amount(unit, order.Goal.Quantity)}{SchematicNote(schematic.Id)}"
                     : $"{Labels.Item(unit)} · NO SCHEMATIC PRODUCES THIS",
                 ShellPalette.TextPrimary,
                 null,
@@ -465,7 +429,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
                 return;
             }
 
-            // Planned through the composer's own door, so the quote is of the order BUILD would place
+            // Planned as BUILD plans it, so the quote is of the order BUILD would place
             // (U4), and planned again per snapshot while the slot is selected and unordered.
             if (_context is null)
             {
@@ -508,7 +472,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
 
             if (_padControls is not null)
             {
-                _showPad = true;
+                _shown.Add(_padControls);
                 _padControls.Refresh(snapshot, executor.Id);
             }
 
@@ -555,13 +519,17 @@ public sealed partial class FacilityInspectorPanel : PanelBase
                 new IconRef("item", output.Item.Value));
         }
 
-        // A room's work is its program and its jobs, which are in no queue (room programs spec, Decision
-        // 2): the room's controls show them, and its storage follows under them.
+        // What it is asked to make and the orders with work in it, then the program that takes them, and its
+        // storage under both.
         if (executor.Room is not null && _roomControls is not null
             && RoomReport.For(snapshot, ShellContent.Catalog, executor.Id) is { } report)
         {
-            _showRoom = true;
-            _showMake = _makeControls?.Refresh(snapshot, executor) ?? false;
+            _shown.Add(_roomControls);
+            if (_makeControls!.Refresh(snapshot, executor))
+            {
+                _shown.Add(_makeControls);
+            }
+
             _roomControls.Refresh(snapshot, executor.Id, report);
             Split();
             Heading("LOCAL STORAGE", new IconRef("facility", "storage"));
@@ -711,7 +679,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         // Only the main hold ejects (EjectStock withdraws from it alone), any item it has.
         if (storage.Id == snapshot.Hold && _ejectControls is not null)
         {
-            _showEject = true;
+            _shown.Add(_ejectControls);
             _ejectControls.Refresh(storage);
             Split();
         }
@@ -907,29 +875,28 @@ public sealed partial class FacilityInspectorPanel : PanelBase
     {
         if (quote.MadeAt is { } at)
         {
-            var label = snapshot.Executors.FirstOrDefault(e => e.Id == at)?.Label ?? at.Value;
-            Row("MADE AT", label.ToUpperInvariant(), ShellPalette.TextPrimary, null, new IconRef("status", "active"));
+            Row("MADE AT", snapshot.LabelOf(at).ToUpperInvariant(), ShellPalette.TextPrimary, null, new IconRef("status", "active"));
         }
 
         var held = quote.FromHold.Where(c => quote.Raws.All(r => r.Item != c.Item)).ToList();
         for (var i = 0; i < held.Count; i++)
         {
             var cost = held[i];
-            Row(i == 0 ? "COST" : string.Empty, $"{Labels.Quantity(cost.Item, cost.Quantity)} {Labels.Item(cost.Item)}",
+            Row(i == 0 ? "COST" : string.Empty, Labels.Amount(cost.Item, cost.Quantity),
                 ShellPalette.TextPrimary, null, new IconRef("item", cost.Item.Value));
         }
 
         foreach (var ((raw, words), i) in quote.Raws.Zip(quote.RawWords).Select((r, i) => (r, i)))
         {
             Row(i == 0 && held.Count == 0 ? "COST" : string.Empty,
-                $"{Labels.Quantity(raw.Item, raw.Needed)} {Labels.Item(raw.Item)} · {words}",
-                raw.Source is RawSource.MineOrWait or RawSource.MineOnly ? ShellPalette.StateWarn : ShellPalette.TextPrimary,
+                $"{Labels.Amount(raw.Item, raw.Needed)} · {words}",
+                raw.NeedsMining ? ShellPalette.StateWarn : ShellPalette.TextPrimary,
                 null, new IconRef("item", raw.Item.Value));
         }
 
         foreach (var shortage in quote.Short)
         {
-            Row("SHORT", $"WILL WAIT FOR {Labels.Quantity(shortage.Item, shortage.Quantity)} {Labels.Item(shortage.Item)}",
+            Row("SHORT", Labels.WaitsFor(shortage.Item, shortage.Quantity),
                 ShellPalette.StateWarn, null, new IconRef("item", shortage.Item.Value));
         }
 
@@ -958,7 +925,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
     {
         if (Confirms(_buildGate))
         {
-            ShowRefusal(PlaceOrder(order.Request));
+            ShowRefusal(_context?.Place(order.Request).Refusal);
         }
     }
 
@@ -969,29 +936,6 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         var confirmed = gate.Press();
         _action.SetArmed(!confirmed);
         return confirmed;
-    }
-
-    /// <summary>
-    /// Plans <paramref name="request"/> against the world now and places it: BUILD's second press and a
-    /// preparing space's ORDER. Answers the refusal in the kernel's words, the planner's or the one placing
-    /// met, or null once placed.
-    /// </summary>
-    private string? PlaceOrder(OrderRequest request)
-    {
-        if (_context is null)
-        {
-            return null;
-        }
-
-        var plan = _context.PlanOrder(request);
-        if (plan.Refusal is { } refused)
-        {
-            return $"REFUSED: {refused}";
-        }
-
-        return _context.Actions.Execute(new Core.Simulation.PlaceOrder(plan)) is CommandRefused placing
-            ? Labels.Refusal(placing)
-            : null;
     }
 
     /// <summary>

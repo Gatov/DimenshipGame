@@ -199,7 +199,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `PresenterKit` reads and checks both files before anything moves and hands the whole checked pair
   to `ShellRoot`'s restart; a refusal is a logged error and changes nothing. A jump **rebuilds the
   driver's engine, the director and the overlay**, never edits them, and **lands paused on the base
-  graph**.
+  graph**, with the console's and the side panel mounted afresh, so no panel needs a rule for a jump.
   Fast-forward runs the wait to its end and no further: it stops when a craft under way is
   Delivered or Cancelled, when an order under way (active, not held) stops being under way while no craft
   is away, when work with an end that no order owns finishes (the same rule, behind the same "no craft

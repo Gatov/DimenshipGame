@@ -31,12 +31,24 @@ public class RoomReportTests
         Assert.That(report.ProgramLines.Select(l => l.Text), Is.EqualTo(Lines(OrderEngine.Basic)));
         Assert.That(report.ProgramLines[report.CurrentLine!.Value].Text.Trim(), Is.EqualTo("job = next ordered work, 1"));
         Assert.That(report.Wait, Is.EqualTo("WAITING FOR DELIVERY"));
-        Assert.That(report.Ordered.Select(j => (j.Order, j.Place, j.Schematic, j.Made, j.Runs, j.Now, j.Held)), Is.EqualTo(new[]
-        {
-            (first.Id, 0, DefaultVessel.PressComponents, 0, 2, true, false),
-            (second.Id, 1, DefaultVessel.PressComponents, 0, 1, false, false),
-        }));
+        Assert.That(
+            Queue(engine).Select(o => (o.Id, o.Place, Job: o.Jobs.Single(), o.Held))
+                .Select(o => (o.Id, o.Place, o.Job.Schematic, o.Job.Made, o.Job.Runs, o.Job.Now, o.Held)),
+            Is.EqualTo(new[]
+            {
+                (first.Id, 0, DefaultVessel.PressComponents, 0, 2, true, false),
+                (second.Id, 1, DefaultVessel.PressComponents, 0, 1, false, false),
+            }));
+        Assert.That(Ordered(engine, DefaultVessel.FactoryA), Is.EqualTo(2));
     }
+
+    /// <summary>Factory Alpha's queue, as its inspector lists it under MAKE HERE.</summary>
+    private static IReadOnlyList<OrderRow> Queue(SimulationEngine engine) =>
+        OrderList.At(OrderList.For(engine.Snapshot, Shipped.Catalog), DefaultVessel.FactoryA);
+
+    /// <summary>The count on a facility's card.</summary>
+    private static int Ordered(SimulationEngine engine, ExecutorId facility) =>
+        RoomReport.OrderedFor(engine.Snapshot, engine.Snapshot.Executors.Single(e => e.Id == facility));
 
     private static IReadOnlyList<string> Lines(ProgramId program) =>
         RuleText.Lines(Shipped.Catalog.Program(program)!, Shipped.Catalog).Select(l => l.Text).ToList();
@@ -52,7 +64,8 @@ public class RoomReportTests
         var report = RoomReport.For(engine.Snapshot, Shipped.Catalog, DefaultVessel.FactoryA)!;
 
         Assert.That(report.Wait, Is.EqualTo("ORDERS HELD"));
-        Assert.That(report.Ordered.Single().Held, Is.True);
+        Assert.That(Queue(engine).Single().Held, Is.True);
+        Assert.That(Ordered(engine, DefaultVessel.FactoryA), Is.EqualTo(1), "it keeps its place");
     }
 
     [Test]
@@ -177,7 +190,7 @@ public class RoomReportTests
         }));
         Assert.That(report.CurrentLine, Is.EqualTo(3));
         Assert.That(report.ProgramLines[3].Text.Trim(), Is.EqualTo("job = Basic Metals, min(need, 10)"));
-        Assert.That(report.Ordered, Is.Empty, "no order's job is the reactor's");
+        Assert.That(Ordered(engine, DefaultVessel.ReactorA), Is.Zero, "no order's job is the reactor's");
     }
 
     [Test]
@@ -191,7 +204,7 @@ public class RoomReportTests
 
         Assert.That(report.CurrentLine, Is.Not.Null);
         Assert.That(report.ProgramLines[report.CurrentLine!.Value].Text.Trim(), Is.EqualTo("job = next ordered work, 10"));
-        Assert.That(report.Ordered, Has.Count.EqualTo(1));
+        Assert.That(Ordered(engine, DefaultVessel.ReactorA), Is.EqualTo(1));
     }
 
     /// <summary>A factory is shown what factories make and some facility waits for, and none of the reactors' needs.</summary>
@@ -224,7 +237,7 @@ public class RoomReportTests
 
         Assert.That(Report().Job, Is.EqualTo(new RoomJobNow(DefaultVessel.Component, 2, 5, null, Waiting: false)));
         Assert.That(Report().ProgramLines[Report().CurrentLine!.Value].Text.Trim(), Is.EqualTo("job = Components, 5"));
-        Assert.That(Report().Ordered, Is.Empty);
+        Assert.That(Ordered(engine, DefaultVessel.FactoryA), Is.Zero);
     }
 
     [Test]
@@ -289,11 +302,13 @@ public class RoomReportTests
 
         var list = OrderList.For(engine.Snapshot, Shipped.Catalog);
 
-        Assert.That(list.Select(o => (o.Id, o.Name, o.Status)), Is.EqualTo(new[]
-        {
-            (second.Id, "COMPONENTS #1", "WAITING"),
-            (first.Id, "COMPONENTS #2", "HELD"),
-        }));
+        Assert.That(
+            list.Select(o => (o.Id, OrderList.NameOf(engine.Snapshot, Shipped.Catalog, o.Id), o.Status, o.Waiting)),
+            Is.EqualTo(new[]
+            {
+                (second.Id, "COMPONENTS #1", "WAITING", true),
+                (first.Id, "COMPONENTS #2", "HELD", false),
+            }));
         Assert.That(list[0].Jobs.Single().RoomLabel, Is.EqualTo("Factory Alpha"));
     }
 

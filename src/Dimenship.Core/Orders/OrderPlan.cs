@@ -88,7 +88,11 @@ public enum RawSource
 /// <paramref name="InStorage"/> is how much of <paramref name="Needed"/> storage has free, never more than
 /// it. Other orders' needs are not counted, because the reactors count every order together and make more.
 /// </summary>
-public sealed record RawNeed(ItemId Item, long Needed, long InStorage, RawSource Source);
+public sealed record RawNeed(ItemId Item, long Needed, long InStorage, RawSource Source)
+{
+    /// <summary>Whether the player has to act or wait on it: storage lacks some, and the reactors alone do not simply make it.</summary>
+    public bool NeedsMining => Source is RawSource.MineOrWait or RawSource.MineOnly;
+}
 
 /// <summary>
 /// A request planned against storage as it stands: the jobs that make it, makers first, what only

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Godot;
 
@@ -122,6 +123,47 @@ public static class ShellTheme
         {
             parent.RemoveChild(child);
             child.QueueFree();
+        }
+    }
+
+    /// <summary>
+    /// Gives a list <paramref name="count"/> rows made by <paramref name="make"/>, and leaves them alone while it has that
+    /// many: a list refreshed on every snapshot is filled in place, so nothing under the pointer is replaced each tick.
+    /// </summary>
+    public static void Rows(Node list, int count, Func<Control> make)
+    {
+        if (list.GetChildCount() == count)
+        {
+            return;
+        }
+
+        Clear(list);
+        for (var i = 0; i < count; i++)
+        {
+            list.AddChild(make());
+        }
+    }
+
+    /// <summary>The line a control shows the kernel's refusal on, hidden until there is one.</summary>
+    public static Label RefusalLine()
+    {
+        var line = Text(string.Empty, Prose);
+        line.Visible = false;
+        line.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        line.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
+        line.AddThemeColorOverride("font_color", ShellPalette.StateFault);
+        return line;
+    }
+
+    /// <summary>
+    /// Colours a label, and only when it is another colour: an override is set again however little it changes, and
+    /// most lines are refreshed on every snapshot. Read off the label, so there is no second copy to go stale.
+    /// </summary>
+    public static void Tint(Label label, Color colour)
+    {
+        if (!label.HasThemeColorOverride("font_color") || label.GetThemeColor("font_color") != colour)
+        {
+            label.AddThemeColorOverride("font_color", colour);
         }
     }
 

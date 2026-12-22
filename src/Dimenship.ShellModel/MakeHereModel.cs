@@ -1,6 +1,4 @@
-using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
-using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 
@@ -21,28 +19,34 @@ namespace Dimenship.ShellModel;
 /// shell keeps the model and drops it with the world it speaks of.
 /// </para>
 /// <para>
-/// The kernel is reached through two delegates the view binds: <see cref="Planner"/> (the engine's
-/// <c>PlanOrder</c>, which is pure) and <see cref="Placer"/> (<c>PlaceOrder</c> through the shell's command path).
-/// Unbound, the model plans nothing and places nothing.
+/// The kernel is reached through two delegates: the engine's <c>PlanOrder</c>, which is pure, and <c>PlaceOrder</c>
+/// through the shell's command path. Both are asked for at once, so there is no form that shows a plan and cannot
+/// place it.
 /// </para>
 /// </summary>
 public sealed class MakeHereModel
 {
     private readonly Func<FacilityType, IReadOnlyList<MakeTarget>> _targets;
+    private readonly Func<OrderRequest, OrderPlan> _planner;
+    private readonly Func<OrderPlan, CommandResult> _placer;
     private readonly Dictionary<FacilityType, (int Index, long Runs)> _asked = new();
     private FacilityType _kind;
 
-    public MakeHereModel(Func<FacilityType, IReadOnlyList<MakeTarget>> targets)
+    /// <param name="targets">What a kind of facility can be asked for.</param>
+    /// <param name="planner">Plans a request against the world as it stands.</param>
+    /// <param name="placer">Places a plan as a new order.</param>
+    public MakeHereModel(
+        Func<FacilityType, IReadOnlyList<MakeTarget>> targets,
+        Func<OrderRequest, OrderPlan> planner,
+        Func<OrderPlan, CommandResult> placer)
     {
         ArgumentNullException.ThrowIfNull(targets);
+        ArgumentNullException.ThrowIfNull(planner);
+        ArgumentNullException.ThrowIfNull(placer);
         _targets = targets;
+        _planner = planner;
+        _placer = placer;
     }
-
-    /// <summary>Plans a request against the world as it stands; bound to the engine's <c>PlanOrder</c>.</summary>
-    public Func<OrderRequest, OrderPlan>? Planner { get; set; }
-
-    /// <summary>Places a plan as a new order; bound to <c>PlaceOrder</c> through the shell's command path.</summary>
-    public Func<OrderPlan, CommandResult>? Placer { get; set; }
 
     /// <summary>The facility the form is for, or null before one was shown.</summary>
     public ExecutorId? Facility { get; private set; }
@@ -60,7 +64,7 @@ public sealed class MakeHereModel
     /// </summary>
     public long Quantity => Target is { } target ? Asked.Runs * target.PerRun : 0;
 
-    /// <summary>The plan for what is asked now, made again on every refresh; null before one or unbound.</summary>
+    /// <summary>The plan for what is asked now, made again on every refresh; null before one.</summary>
     public OrderPlan? Plan { get; private set; }
 
     /// <summary>
@@ -128,7 +132,7 @@ public sealed class MakeHereModel
             return;
         }
 
-        Asked = (Index, Math.Max(1, (Math.Max(0, milliUnits) + target.PerRun - 1) / target.PerRun));
+        Asked = (Index, Math.Max(1, IntMath.CeilDiv(Math.Max(0, milliUnits), target.PerRun)));
         Changed();
     }
 
@@ -139,24 +143,23 @@ public sealed class MakeHereModel
     }
 
     /// <summary>Makes the plan again against the world as it stands.</summary>
-    public void Refresh() => Plan = Planner is { } plan && Request is { } request ? plan(request) : null;
+    public void Refresh() => Plan = Request is { } request ? _planner(request) : null;
 
     /// <summary>
-    /// Places the order, once a press. While <see cref="Queuing"/>, with no plan, with a refused one, or
-    /// unbound, nothing is sent and the answer is null. The request is planned again first: the plan shown is
+    /// Places the order, once a press. While <see cref="Queuing"/>, with no plan or with a refused one,
+    /// nothing is sent and the answer is null. The request is planned again first: the plan shown is
     /// up to a snapshot old, and one that now differs in anything the player reads is shown instead
     /// (<see cref="Replanned"/>), so the player only ever places what they have seen.
     /// </summary>
     public CommandResult? Place()
     {
         Replanned = false;
-        if (Queuing.Active || Plan is not { Refusal: null } shown || Placer is not { } place
-            || Planner is not { } planner || Request is not { } request)
+        if (Queuing.Active || Plan is not { Refusal: null } shown || Request is not { } request)
         {
             return null;
         }
 
-        var plan = planner(request);
+        var plan = _planner(request);
         if (!ReadsTheSame(shown, plan))
         {
             Plan = plan;
@@ -164,7 +167,7 @@ public sealed class MakeHereModel
             return null;
         }
 
-        var result = place(plan);
+        var result = _placer(plan);
         Refused = (result as CommandRefused)?.Reason;
         if (result is CommandAccepted { Order: { } order })
         {

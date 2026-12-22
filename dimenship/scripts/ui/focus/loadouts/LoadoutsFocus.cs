@@ -217,12 +217,6 @@ public sealed partial class LoadoutsFocus : PanelBase
     {
         _snapshot = snapshot;
 
-        // A jump lands in a world that never had the order.
-        if (_queuing.Order is { } placed && snapshot.Orders.All(o => o.Id != placed))
-        {
-            _queuing.End();
-        }
-
         // Both, never short-circuited: the stock has to take this snapshot either way.
         var stockMoved = _stock.Update(snapshot);
         var supplyMoved = !SameSupply(Supply(), _supply);
@@ -621,7 +615,7 @@ public sealed partial class LoadoutsFocus : PanelBase
         AssemblyProgress? progress = null;
 
         if (Current is { Recipe: { } recipe }
-            && RecipeOrder.For(ShellContent.Catalog, ShellLaunch.Scenario ?? ShellContent.DefaultVessel, new ItemId(recipe)) is { } order)
+            && RecipeOrder.For(ShellContent.Catalog, ShellLaunch.Playing, new ItemId(recipe)) is { } order)
         {
             progress = _snapshot is { } snapshot ? RecipeOrder.Progress(snapshot, new ItemId(recipe)) : null;
             if (_queuing.Active)
@@ -682,7 +676,7 @@ public sealed partial class LoadoutsFocus : PanelBase
     /// </summary>
     private IReadOnlyList<InputSupply>? Supply() =>
         Current is { Recipe: { } recipe }
-        && RecipeOrder.For(ShellContent.Catalog, ShellLaunch.Scenario ?? ShellContent.DefaultVessel, new ItemId(recipe)) is { } order
+        && RecipeOrder.For(ShellContent.Catalog, ShellLaunch.Playing, new ItemId(recipe)) is { } order
         && OrderPlanOf(order) is { } plan
             ? RecipeSupply.Of(plan, order.Recipe, ShellContent.Catalog.Schematics)
             : null;
@@ -714,16 +708,12 @@ public sealed partial class LoadoutsFocus : PanelBase
         }
 
         if (_context is not null
-            && RecipeOrder.For(ShellContent.Catalog, ShellLaunch.Scenario ?? ShellContent.DefaultVessel, new ItemId(recipe)) is { } order)
+            && RecipeOrder.For(ShellContent.Catalog, ShellLaunch.Playing, new ItemId(recipe)) is { } order)
         {
-            var plan = _context.PlanOrder(order.Request);
-            var result = plan.Refusal is null ? _context.Actions.Execute.Invoke(new PlaceOrder(plan)) : null;
-            _assembleRefusal = plan.Refusal is { } planned ? $"REFUSED: {planned}"
-                : result is CommandRefused refused ? Labels.Refusal(refused)
-                : null;
-            if (result is CommandAccepted { Order: { } placed })
+            (var placed, _assembleRefusal) = _context.Place(order.Request);
+            if (placed is { } bot)
             {
-                _queuing.Start(placed);
+                _queuing.Start(bot);
             }
         }
 

@@ -524,6 +524,9 @@ public sealed record WorldSnapshot(
     /// <summary>The order a job belongs to, or null for a job a facility's own program chose, which is in no order.</summary>
     public OrderReading? Owning(TaskId job) => Orders.FirstOrDefault(o => o.Jobs.Any(j => j.Id == job));
 
+    /// <summary>A facility's label, or its id for one the snapshot does not carry, which only a hand-built one lacks.</summary>
+    public string LabelOf(ExecutorId facility) => Executors.FirstOrDefault(e => e.Id == facility)?.Label ?? facility.Value;
+
     /// <summary>The program with this id, or null.</summary>
     public FacilityProgram? Program(ProgramId id) => Programs.FirstOrDefault(p => p.Id == id);
 

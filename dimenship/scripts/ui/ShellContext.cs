@@ -38,6 +38,27 @@ public sealed class ShellContext
     public required Func<OrderRequest, OrderPlan> PlanOrder { get; init; }
 
     /// <summary>
+    /// Plans a request against the world now and places it: BUILD's and ASSEMBLE's second press and a preparing
+    /// space's ORDER. The order placed, or why not in the kernel's words, the planner's or the one placing met. MAKE
+    /// HERE does not come this way: it places only the plan it showed (<see cref="MakeHereModel.Place"/>).
+    /// </summary>
+    public (OrderId? Order, string? Refusal) Place(OrderRequest request)
+    {
+        var plan = PlanOrder(request);
+        if (plan.Refusal is { } planned)
+        {
+            return (null, Labels.Refusal(planned));
+        }
+
+        return Actions.Execute(new PlaceOrder(plan)) switch
+        {
+            CommandRefused refused => (null, Labels.Refusal(refused)),
+            CommandAccepted accepted => (accepted.Order, null),
+            _ => (null, null),
+        };
+    }
+
+    /// <summary>
     /// The fraction of a tick the wall clock has run since the last one, bound to
     /// <see cref="SimulationDriver.TickPhase"/>. Read every frame by the base graph so cargo glides
     /// between belt slots instead of jumping a slot a second. It is not world state and no snapshot

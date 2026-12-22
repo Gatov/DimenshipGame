@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using System.Linq;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
-using Dimenship.Core.State;
 using Dimenship.Shell;
 using Dimenship.ShellModel.Missions;
 using Godot;
@@ -873,7 +872,7 @@ public sealed partial class BaseGraphFocus : PanelBase
             return;
         }
 
-        var pads = MissionMonitorModel.PadsOf(ShellContent.Catalog, ShellLaunch.Scenario ?? ShellContent.DefaultVessel);
+        var pads = MissionMonitorModel.PadsOf(ShellContent.Catalog, ShellLaunch.Playing);
         if (executor.Built && pads.Contains(id) && PadMissions.For(snapshot, id).UnderWay is null)
         {
             _context?.Actions.LaunchRequested.Invoke(id);

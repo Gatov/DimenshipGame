@@ -174,7 +174,7 @@ public sealed partial class SimulationEngine
             throw new ArgumentException($"There is no recipe {job.Schematic}.");
         }
 
-        // The composer shows these as they are worded (ruling R26), so rooms and recipes go by their labels.
+        // The shell shows these as they are worded (ruling R26), so rooms and recipes go by their labels.
         var recipe = RecipeWords.Of(schematic, item => Catalog.Item(item)?.Label ?? item.Value);
         if (!IsUnlocked(job.Schematic))
         {

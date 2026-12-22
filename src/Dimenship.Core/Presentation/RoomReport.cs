@@ -15,12 +15,6 @@ namespace Dimenship.Core.Presentation;
 public sealed record RoomJobNow(ItemId Product, int Made, int Batches, OrderId? Order, bool Waiting);
 
 /// <summary>
-/// One job on a room's list: the order it is for and that order's place in the rank (0 the top), its
-/// recipe, the runs made of its runs, whether the room is on it now, and whether its order is held.
-/// </summary>
-public sealed record RoomJobRow(OrderId Order, int Place, SchematicId Schematic, int Made, int Runs, bool Now, bool Held);
-
-/// <summary>
 /// One thing still needed that this kind of facility makes, as its inspector lists it (reactor program spec,
 /// Decisions 2 and 6; facility programs spec, Decision 5): how much storage lacks, how much of that is being made
 /// or on its way, and how many orders and how many facilities wait for it.
@@ -35,14 +29,13 @@ public sealed record RoomNeedRow(ItemId Item, long Needed, long Coming, int Orde
 /// <summary>
 /// A room as its inspector shows it (room programs spec, "What the player sees" and Decisions 2, 10
 /// and 11): the program's name and the text it runs, printed from the program's own tree;
-/// the job it is on; why it waits, in words; how its recent time went; and the work orders have for it, in
-/// the order it would take it, the current one marked.
+/// the job it is on; why it waits, in words; and how its recent time went. The orders with work in it are its
+/// queue, which is <see cref="OrderList.At"/>'s: listed here too, one queue would have two readings.
 /// <para>
 /// Projected from the snapshot and thrown away, as every inspector reading is, so the inspector and
 /// any other screen cannot read one room two ways. Every part of it is the kernel's own answer worded:
-/// the program text is <see cref="RuleText.Lines"/>, the wait is <see cref="WaitText"/>, the time is
-/// the room's utilization window, and the job list is the rank the room reads (Decision 2). A view that
-/// worked out which job comes next for itself would one day show a room on a job it is not on.
+/// the program text is <see cref="RuleText.Lines"/>, the wait is <see cref="WaitText"/>, and the time is
+/// the room's utilization window.
 /// </para>
 /// <para>
 /// <see cref="Time"/> is whole percents of the ticks measured, by category, the categories with no ticks
@@ -55,8 +48,7 @@ public sealed record RoomReport(
     string Program,
     IReadOnlyList<ProgramLine> ProgramLines,
     string Wait,
-    IReadOnlyList<(UtilizationCategory Category, int Percent)> Time,
-    IReadOnlyList<RoomJobRow> Ordered)
+    IReadOnlyList<(UtilizationCategory Category, int Percent)> Time)
 {
     /// <summary>The job it is on or waits to load for, or null when its program has come to none.</summary>
     public RoomJobNow? Job { get; init; }
@@ -80,15 +72,13 @@ public sealed record RoomReport(
         }
 
         var program = snapshot.Program(state.Program);
-        var ordered = OrderedFor(snapshot, executor);
         var lines = program is null ? Array.Empty<ProgramLine>() : RuleText.Lines(program, catalog);
-        var job = JobNow(snapshot, program, state, ordered);
+        var job = JobNow(snapshot, program, state);
         return new RoomReport(
             program?.Label ?? state.Program.Value,
             lines,
             WaitText.For(snapshot, catalog, room),
-            Shares(executor.Utilization),
-            ordered)
+            Shares(executor.Utilization))
         {
             Needs = NeedsOf(snapshot, catalog, executor.Type),
             Job = job,
@@ -101,27 +91,27 @@ public sealed record RoomReport(
     /// The job of the facility's batch; with none, the one it could not load for, which for ordered work is as many
     /// batches as its program's line would take of the runs left.
     /// </summary>
-    private static RoomJobNow? JobNow(WorldSnapshot snapshot, FacilityProgram? program, RoomState state, IReadOnlyList<RoomJobRow> ordered)
+    private static RoomJobNow? JobNow(WorldSnapshot snapshot, FacilityProgram? program, RoomState state)
     {
         if (state.Product is not { } product)
         {
             return null;
         }
 
-        var order = state.Job is { } id ? snapshot.Owning(id)?.Id : null;
+        var order = state.Job is { } id ? snapshot.Owning(id) : null;
         if (state.Kits > 0)
         {
-            return new RoomJobNow(product, state.Made, state.Kits, order, Waiting: false);
+            return new RoomJobNow(product, state.Made, state.Kits, order?.Id, Waiting: false);
         }
 
         var batches = state.Waiting?.Batches ?? 0;
-        if (order is not null && ordered.FirstOrDefault(j => j.Now) is { } row && program is not null
+        if (order?.Jobs.First(j => j.Id == state.Job) is { } job && job.Made < job.Runs && program is not null
             && ProgramPath.All(program.Rules).Select(s => s.Step).OfType<TakeOrderedWork>().FirstOrDefault() is { } take)
         {
-            batches = take.Size.OfOrdered(row.Runs - row.Made);
+            batches = take.Size.OfOrdered(job.Runs - job.Made);
         }
 
-        return new RoomJobNow(product, 0, batches, order, Waiting: true);
+        return new RoomJobNow(product, 0, batches, order?.Id, Waiting: true);
     }
 
     /// <summary>
@@ -141,33 +131,19 @@ public sealed record RoomReport(
     }
 
     /// <summary>
-    /// The room's unfinished jobs of unfinished orders, by their order's rank, then their place in the
-    /// order: the list the room works down (Decision 2). Held orders' jobs are listed and marked, since
-    /// they keep their rank and the room comes back to them on release. Asked alone by the facility's card, which
-    /// shows how many there are and nothing else of the report. Empty for a facility that is no room.
+    /// How many unfinished jobs unfinished orders have in a facility, a held order's too, since it keeps its rank and
+    /// the room comes back to it on release. The facility's card shows it, and what they are is its queue
+    /// (<see cref="OrderList.At"/>). None for a facility that is no room.
     /// </summary>
-    public static IReadOnlyList<RoomJobRow> OrderedFor(WorldSnapshot snapshot, ExecutorState executor)
+    public static int OrderedFor(WorldSnapshot snapshot, ExecutorState executor)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(executor);
-        if (executor.Room is not { } state)
-        {
-            return Array.Empty<RoomJobRow>();
-        }
-
-        var rows = new List<RoomJobRow>();
-        foreach (var order in snapshot.Orders.Where(o => o.State == OrderState.Active && o.Place >= 0).OrderBy(o => o.Place))
-        {
-            foreach (var job in order.Jobs)
-            {
-                if (job.Room == executor.Id && job.Made < job.Runs)
-                {
-                    rows.Add(new RoomJobRow(order.Id, order.Place, job.Schematic, job.Made, job.Runs, state.Job == job.Id, order.Held));
-                }
-            }
-        }
-
-        return rows;
+        return executor.Room is null
+            ? 0
+            : snapshot.Orders
+                .Where(o => o.State == OrderState.Active && o.Place >= 0)
+                .Sum(o => o.Jobs.Count(j => j.Room == executor.Id && j.Made < j.Runs));
     }
 
     private static IReadOnlyList<(UtilizationCategory Category, int Percent)> Shares(UtilizationReading reading)

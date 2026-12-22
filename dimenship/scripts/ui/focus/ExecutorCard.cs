@@ -185,7 +185,7 @@ public sealed partial class ExecutorCard : NodeCard
         // room working through four orders. None is no reading: 0 ORDERED over a reactor making what four
         // orders need, or a factory on a job its own program chose, would say the opposite of what it does.
         var tasks = executor.Room is null ? Standing(executor)
-            : RoomReport.OrderedFor(snapshot, executor).Count is > 0 and var ordered ? $"{ordered} ORDERED"
+            : RoomReport.OrderedFor(snapshot, executor) is > 0 and var ordered ? $"{ordered} ORDERED"
             : string.Empty;
         var lead = tasks.Length > 0 ? $"{tasks} · " : string.Empty;
 

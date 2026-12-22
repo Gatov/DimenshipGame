@@ -308,11 +308,12 @@ public sealed partial class ShellRoot : Control
     /// the selection (and the inspector that showed it), the targets a view was about to consume and
     /// the Mission Monitor's model.
     /// <para>
-    /// The console's panel is then mounted afresh, which frees the one showing and builds it again
+    /// The console's and the side panel are then mounted afresh, which frees the one showing and builds it again
     /// over the zone's last snapshot, the new world's. The Missions panel drew the old world's trips,
     /// and mission ids come from the saved ledger, so a relaunch after a jump back re-mints an id
     /// the old world had: a panel kept across the jump would read it as the trip already bound and go
-    /// on drawing the old walk. Remounting is the one way back to nothing drawn, for any panel.
+    /// on drawing the old walk, and the inspector's order cards are kept by order id, which the restored world counts
+    /// from its own. Remounting is the one way back to nothing drawn, for any panel.
     /// </para>
     /// </summary>
     private void ClearParkedSession()
@@ -321,12 +322,14 @@ public sealed partial class ShellRoot : Control
         _context.ProgramScreen = null;
         _context.MissionMonitor = null;
         _context.MakeHere = null;
-        if (_console.CurrentId is { } console)
-        {
-            _console.Show(console);
-        }
-
         _actions.SelectionChanged(null);
+        foreach (var zone in new[] { _console, _inspector })
+        {
+            if (zone.CurrentId is { } showing)
+            {
+                zone.Show(showing);
+            }
+        }
     }
 
     /// <summary>
@@ -658,7 +661,7 @@ public sealed partial class ShellRoot : Control
         // first, because a card pulses only on a change and the player was just pointed here.
         GoToLaunchPadRequested = () =>
         {
-            var pads = MissionMonitorModel.PadsOf(ShellContent.Catalog, ShellLaunch.Scenario ?? ShellContent.DefaultVessel);
+            var pads = MissionMonitorModel.PadsOf(ShellContent.Catalog, ShellLaunch.Playing);
             if (_lastSnapshot is null || LaunchPadChoice.For(_lastSnapshot, pads) is not { } pad)
             {
                 return;
@@ -896,7 +899,7 @@ public sealed partial class ShellRoot : Control
     /// scenario the start screen launched, since the shell has no load of a save yet; once it has,
     /// this must read the world's scenario id, or a loaded Introduction would lose its menu entry.
     /// </summary>
-    private static ScenarioIntro? RunningIntro => (ShellLaunch.Scenario ?? ShellContent.DefaultVessel).Intro;
+    private static ScenarioIntro? RunningIntro => ShellLaunch.Playing.Intro;
 
     /// <summary>
     /// Opens the running scenario's intro over the base graph
@@ -1001,7 +1004,7 @@ public sealed partial class ShellRoot : Control
 
         // A pad, first: the composer is built over a Launch Pad, and handed any other executor it
         // would plan a launch from a factory.
-        var pads = MissionMonitorModel.PadsOf(ShellContent.Catalog, ShellLaunch.Scenario ?? ShellContent.DefaultVessel);
+        var pads = MissionMonitorModel.PadsOf(ShellContent.Catalog, ShellLaunch.Playing);
         if (!pads.Contains(pad)
             || snapshot.Executors.FirstOrDefault(e => e.Id == pad) is not { Built: true }
             || PadMissions.For(snapshot, pad).UnderWay is not null)

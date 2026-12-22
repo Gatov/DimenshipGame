@@ -74,14 +74,7 @@ public sealed partial class EjectControls : VBoxContainer
         _eject.BackPressed += Disarm;
         AddChild(_eject);
 
-        _feedback = new Label
-        {
-            Visible = false,
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            ThemeTypeVariation = ShellTheme.Prose,
-        };
-        _feedback.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
-        _feedback.AddThemeColorOverride("font_color", ShellPalette.StateFault);
+        _feedback = ShellTheme.RefusalLine();
         AddChild(_feedback);
     }
 
@@ -189,7 +182,7 @@ public sealed partial class EjectControls : VBoxContainer
             return;
         }
 
-        var what = $"{Labels.Quantity(item, Quantity)} {Labels.Item(item)}";
+        var what = Labels.Amount(item, Quantity);
         var armed = _gate.IsArmedFor((item, Quantity));
         _eject.Refresh(
             $"EJECT {what}",

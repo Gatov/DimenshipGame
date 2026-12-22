@@ -43,6 +43,7 @@ public sealed partial class OrderCards : VBoxContainer
     private readonly ShellContext _context;
     private readonly OrderCardRest _rest;
     private readonly Label _refusal;
+    private readonly Label? _none;
     private readonly VBoxContainer _list;
     private readonly Dictionary<OrderId, Card> _cards = new();
 
@@ -61,18 +62,22 @@ public sealed partial class OrderCards : VBoxContainer
     private ExecutorId? _facility;
     private OrderId? _outlined;
 
-    public OrderCards(ShellContext context, OrderCardRest rest)
+    /// <param name="none">What the list says with no order in it, or null for one that is hidden then.</param>
+    public OrderCards(ShellContext context, OrderCardRest rest, string? none = null)
     {
         _context = context;
         _rest = rest;
         AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
 
-        _refusal = ShellTheme.Text(string.Empty, ShellTheme.Prose);
-        _refusal.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _refusal.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
-        _refusal.AddThemeColorOverride("font_color", ShellPalette.StateFault);
-        _refusal.Visible = false;
+        _refusal = ShellTheme.RefusalLine();
         AddChild(_refusal);
+
+        if (none is not null)
+        {
+            _none = ShellTheme.Text(none, ShellTheme.Note);
+            _none.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            AddChild(_none);
+        }
 
         _list = new VBoxContainer();
         _list.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
@@ -80,22 +85,22 @@ public sealed partial class OrderCards : VBoxContainer
     }
 
     /// <summary>Brings the cards in line with <paramref name="rows"/>, in their order.</summary>
-    /// <param name="among">
-    /// The list UP and DOWN trade places in: <paramref name="rows"/> itself, or the vessel's whole ranking for a
-    /// slot, whose one card has no neighbour to pass.
-    /// </param>
     /// <param name="facility">Whose jobs a closed card lists, with <see cref="OrderCardRest.Jobs"/>.</param>
     /// <param name="outlined">The order just placed, so the player sees where the press went.</param>
+    /// <param name="among">
+    /// The list UP and DOWN trade places in, when it is not <paramref name="rows"/>: the vessel's whole ranking for a
+    /// slot, whose one card has no neighbour to pass.
+    /// </param>
     public void Refresh(
         WorldSnapshot snapshot,
         IReadOnlyList<OrderRow> rows,
-        IReadOnlyList<OrderRow> among,
         ExecutorId? facility = null,
-        OrderId? outlined = null)
+        OrderId? outlined = null,
+        IReadOnlyList<OrderRow>? among = null)
     {
         _snapshot = snapshot;
         _rows = rows;
-        _among = among;
+        _among = among ?? rows;
         _facility = facility;
         _outlined = outlined;
         Redraw();
@@ -117,6 +122,14 @@ public sealed partial class OrderCards : VBoxContainer
         if (_snapshot is not { } snapshot)
         {
             return;
+        }
+
+        // With no order left, the last refusal is about none of them, and the empty list's sentence stands alone.
+        _list.Visible = _rows.Count > 0;
+        _refusal.Visible &= _rows.Count > 0;
+        if (_none is not null)
+        {
+            _none.Visible = _rows.Count == 0;
         }
 
         var live = _rows.Select(r => r.Id).ToHashSet();
@@ -206,8 +219,7 @@ public sealed partial class OrderCards : VBoxContainer
         about.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         body.AddChild(about);
 
-        var jobs = new VBoxContainer();
-        jobs.AddThemeConstantOverride("separation", 0);
+        var jobs = RoomControls.Listing();
         body.AddChild(jobs);
 
         // The cancel under the three and not beside them: four in one row ask for more than the panel's width.
@@ -215,7 +227,7 @@ public sealed partial class OrderCards : VBoxContainer
         moves.AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
         body.AddChild(moves);
 
-        var card = new Card(id, root, place, name, progress, held, chevron, about, jobs, moves,
+        var card = new Card(root, place, name, progress, held, chevron, about, jobs, moves,
             Small("UP"), Small("DOWN"), Small("HOLD"), new ConfirmRow());
         moves.AddChild(card.Up);
         moves.AddChild(card.Down);
@@ -237,7 +249,7 @@ public sealed partial class OrderCards : VBoxContainer
 
         card.Up.Pressed += () => Rank(id, -1);
         card.Down.Pressed += () => Rank(id, +1);
-        card.Hold.Pressed += () => Issue(card.IsHeld ? new ReleaseOrder(id) : new HoldOrder(id));
+        card.Hold.Pressed += () => Issue(_rows.Any(r => r.Id == id && r.Held) ? new ReleaseOrder(id) : new HoldOrder(id));
         card.Cancel.Pressed += () => PressCancel(id);
         card.Cancel.BackPressed += () =>
         {
@@ -266,14 +278,20 @@ public sealed partial class OrderCards : VBoxContainer
         var open = _rest == OrderCardRest.AlwaysOpen || _open == row.Id;
         var status = open || _rest == OrderCardRest.Status;
 
-        card.IsHeld = row.Held;
         card.Place.Text = $"#{row.Place + 1}";
-        card.Name.Text = Labels.Plural(row.Goal.Item).ToUpperInvariant();
+        card.Name.Text = Labels.Goods(row.Goal.Item);
         card.Name.TooltipText = card.Name.Text;
         card.Progress.Text = $"{Labels.ShortQuantity(row.Goal.Item, row.Done)} / {Labels.ShortQuantity(row.Goal.Item, row.Goal.Quantity)}";
         card.Held.Visible = row.Held && !status;
         card.Chevron.SetIcon("control", open ? "chevron_up" : "chevron_down");
-        card.Root.AddThemeStyleboxOverride("panel", ShellTheme.Block(ShellPalette.BgGlass, highlighted: row.Id == _outlined));
+        var outlined = row.Id == _outlined;
+        if (card.Outlined != outlined)
+        {
+            // Only when it changes: an override is set again however little it changes, and this runs for every card
+            // on every snapshot.
+            card.Outlined = outlined;
+            card.Root.AddThemeStyleboxOverride("panel", ShellTheme.Block(ShellPalette.BgGlass, outlined));
+        }
 
         card.About.Text = string.Join(" · ", new[]
         {
@@ -281,20 +299,25 @@ public sealed partial class OrderCards : VBoxContainer
             status ? row.Status : null,
         }.OfType<string>());
         card.About.Visible = card.About.Text.Length > 0;
-        card.About.AddThemeColorOverride("font_color", status ? StatusColour(row) : ShellPalette.TextDim);
+        ShellTheme.Tint(card.About, status ? StatusColour(row) : ShellPalette.TextDim);
 
         FillJobs(card.Jobs, open
             ? row.Jobs.Select(j => (j, (string?)j.RoomLabel)).ToList()
             : _rest == OrderCardRest.Jobs
-                ? row.Jobs.Where(j => j.Room == _facility && j.Made < j.Runs).Select(j => (j, (string?)null)).ToList()
+                ? row.Jobs.Where(j => j.Room == _facility && j.Unfinished).Select(j => (j, (string?)null)).ToList()
                 : Array.Empty<(OrderJobRow, string?)>());
 
         var armed = _cancelGate.ArmedFor(out var subject) && subject.Order == row.Id;
         card.Moves.Visible = open && !armed;
+        card.Cancel.Visible = open;
+        if (!open)
+        {
+            return;
+        }
+
         card.Up.Disabled = OrderMoves.Past(_among, row.Id, -1) is null;
         card.Down.Disabled = OrderMoves.Past(_among, row.Id, +1) is null;
         card.Hold.Text = row.Held ? "RELEASE" : "HOLD";
-        card.Cancel.Visible = open;
         card.Cancel.Refresh(
             "CANCEL ORDER",
             "CONFIRM CANCEL",
@@ -312,30 +335,26 @@ public sealed partial class OrderCards : VBoxContainer
     private static void FillJobs(VBoxContainer body, IReadOnlyList<(OrderJobRow Job, string? Room)> jobs)
     {
         body.Visible = jobs.Count > 0;
-        if (body.GetChildCount() != jobs.Count)
+        ShellTheme.Rows(body, jobs.Count, static () =>
         {
-            ShellTheme.Clear(body);
-            foreach (var _ in jobs)
+            var line = new HBoxContainer();
+            line.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
+            line.AddChild(new Label
             {
-                var line = new HBoxContainer();
-                line.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
-                line.AddChild(new Label
-                {
-                    SizeFlagsHorizontal = SizeFlags.ExpandFill,
-                    AutowrapMode = TextServer.AutowrapMode.WordSmart,
-                    ThemeTypeVariation = ShellTheme.Caption,
-                    MouseFilter = MouseFilterEnum.Pass,
-                });
-                var runs = new Label { ThemeTypeVariation = ShellTheme.Value, SizeFlagsVertical = SizeFlags.ShrinkBegin };
-                runs.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
-                line.AddChild(runs);
-                var now = ShellTheme.Text("← NOW", ShellTheme.Caption);
-                now.SizeFlagsVertical = SizeFlags.ShrinkBegin;
-                now.AddThemeColorOverride("font_color", ShellPalette.StateOk);
-                line.AddChild(now);
-                body.AddChild(line);
-            }
-        }
+                SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                AutowrapMode = TextServer.AutowrapMode.WordSmart,
+                ThemeTypeVariation = ShellTheme.Caption,
+                MouseFilter = MouseFilterEnum.Pass,
+            });
+            var runs = new Label { ThemeTypeVariation = ShellTheme.Value, SizeFlagsVertical = SizeFlags.ShrinkBegin };
+            runs.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
+            line.AddChild(runs);
+            var now = ShellTheme.Text("← NOW", ShellTheme.Caption);
+            now.SizeFlagsVertical = SizeFlags.ShrinkBegin;
+            now.AddThemeColorOverride("font_color", ShellPalette.StateOk);
+            line.AddChild(now);
+            return line;
+        });
 
         for (var i = 0; i < jobs.Count; i++)
         {
@@ -352,7 +371,7 @@ public sealed partial class OrderCards : VBoxContainer
     /// <summary>Held reads as routine and waiting as a warning (UX-04's colour vocabulary); making and delivering are working.</summary>
     private static Color StatusColour(OrderRow row) =>
         row.Held ? ShellPalette.TextPrimary
-        : row.Status.StartsWith("WAITING", StringComparison.Ordinal) ? ShellPalette.StateWarn
+        : row.Waiting ? ShellPalette.StateWarn
         : ShellPalette.StateOk;
 
     private void Rank(OrderId id, int by)
@@ -394,24 +413,11 @@ public sealed partial class OrderCards : VBoxContainer
     }
 
     /// <summary>One order's card: its controls, kept while the order is listed.</summary>
-    private sealed class Card(
-        OrderId id, PanelContainer root, Label place, Label name, Label progress, Label held, IconSlot chevron,
-        Label about, VBoxContainer jobs, Control moves, Button up, Button down, Button hold, ConfirmRow cancel)
+    private sealed record Card(
+        PanelContainer Root, Label Place, Label Name, Label Progress, Label Held, IconSlot Chevron,
+        Label About, VBoxContainer Jobs, Control Moves, Button Up, Button Down, Button Hold, ConfirmRow Cancel)
     {
-        public OrderId Id { get; } = id;
-        public PanelContainer Root { get; } = root;
-        public Label Place { get; } = place;
-        public Label Name { get; } = name;
-        public Label Progress { get; } = progress;
-        public Label Held { get; } = held;
-        public IconSlot Chevron { get; } = chevron;
-        public Label About { get; } = about;
-        public VBoxContainer Jobs { get; } = jobs;
-        public Control Moves { get; } = moves;
-        public Button Up { get; } = up;
-        public Button Down { get; } = down;
-        public Button Hold { get; } = hold;
-        public ConfirmRow Cancel { get; } = cancel;
-        public bool IsHeld { get; set; }
+        /// <summary>The outline drawn, or null before the first.</summary>
+        public bool? Outlined { get; set; }
     }
 }

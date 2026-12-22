@@ -9,12 +9,15 @@ namespace Dimenship.Core.Presentation;
 /// One job of an order as the order list shows it: its recipe, its room by label, the runs made of
 /// its runs, and whether its room is working on it now.
 /// </summary>
-public sealed record OrderJobRow(TaskId Job, SchematicId Schematic, ExecutorId Room, string RoomLabel, int Made, int Runs, bool Now);
+public sealed record OrderJobRow(SchematicId Schematic, ExecutorId Room, string RoomLabel, int Made, int Runs, bool Now)
+{
+    /// <summary>Whether its room still has runs of it to make: a job made has left that room's queue.</summary>
+    public bool Unfinished => Made < Runs;
+}
 
 /// <summary>
 /// One unfinished order as the order list shows it (room programs spec, "What the player sees"): its
-/// place in the rank (0 the top), its name (<c>BULKHEADS #1</c>), the goal, how much of it is done,
-/// what it is doing in words, whether it is held, and its jobs makers first.
+/// place in the rank (0 the top), the goal, how much of it is done, what it is doing in words, whether it is held, and its jobs makers first.
 /// <para>
 /// <paramref name="Done"/> is what has arrived where the order sends it, for an order whose goods leave
 /// storage (a slot, or a bot's hangar), and otherwise what its last job has made, never more than the
@@ -25,7 +28,6 @@ public sealed record OrderJobRow(TaskId Job, SchematicId Schematic, ExecutorId R
 public sealed record OrderRow(
     OrderId Id,
     int Place,
-    string Name,
     ItemAmount Goal,
     long Done,
     string Status,
@@ -38,14 +40,20 @@ public sealed record OrderRow(
     /// for stock, so without it a list of them cannot say which is which.
     /// </summary>
     public string? Slot { get; init; }
+
+    /// <summary>
+    /// Whether <see cref="Status"/> is one of the waits, for a view that colours it. A view that looked for the word
+    /// in the sentence would turn a waiting order green the day the sentence is reworded.
+    /// </summary>
+    public bool Waiting { get; init; }
 }
 
 /// <summary>
 /// The unfinished orders in rank order, each with its jobs and what it is doing, projected from the
 /// snapshot and thrown away (room programs spec, Decisions 1, 2 and 7). The inspector shows it, whole
 /// with nothing selected and a facility's part of it (<see cref="At"/>) as its queue, and
-/// <see cref="WaitText.Warnings"/> names orders by it, so a warning's <c>BULKHEADS #1</c> is the
-/// first line of the list the player is looking at.
+/// <see cref="WaitText.Warnings"/> names orders by it (<see cref="NameOf"/>), so a warning's <c>BULKHEADS #1</c> is
+/// the card the list shows as <c>#1 BULKHEADS</c>.
 /// <para>
 /// An order is named by its item and its place in the rank, not its id: the id is the kernel's and
 /// grows with every order ever placed, while the place is the number on the list beside it. The cost
@@ -54,6 +62,9 @@ public sealed record OrderRow(
 /// </summary>
 public static class OrderList
 {
+    /// <summary>What every wait's status starts with, whichever sentence follows.</summary>
+    private const string Waits = "WAITING";
+
     /// <summary>Every unfinished order, top first.</summary>
     public static IReadOnlyList<OrderRow> For(WorldSnapshot snapshot, ContentCatalog catalog)
     {
@@ -75,7 +86,7 @@ public static class OrderList
     public static IReadOnlyList<OrderRow> At(IReadOnlyList<OrderRow> rows, ExecutorId room)
     {
         ArgumentNullException.ThrowIfNull(rows);
-        return rows.Where(row => row.Jobs.Any(job => job.Room == room && job.Made < job.Runs)).ToList();
+        return rows.Where(row => row.Jobs.Any(job => job.Room == room && job.Unfinished)).ToList();
     }
 
     /// <summary>
@@ -117,8 +128,8 @@ public static class OrderList
         CancelScrapsARun(snapshot, catalog, order) ? "THE RUN BEING MADE BECOMES SCRAP" : null;
 
     /// <summary>
-    /// An order's name as the list shows it: <c>BULKHEADS #1</c>, its item's label for more than one and
-    /// its place counted from 1. A finished order, which has no place, reads <c>ORDER 12</c> by its id.
+    /// An order's name in a sentence: <c>BULKHEADS #1</c>, its item's label for more than one and its place
+    /// counted from 1, which are the two things its card leads with. A finished order, which has no place, reads <c>ORDER 12</c> by its id.
     /// </summary>
     public static string NameOf(WorldSnapshot snapshot, ContentCatalog catalog, OrderId id)
     {
@@ -136,26 +147,26 @@ public static class OrderList
     {
         var jobs = order.Jobs
             .Select(job => new OrderJobRow(
-                job.Id,
                 job.Schematic,
                 job.Room,
-                snapshot.Executors.FirstOrDefault(e => e.Id == job.Room)?.Label ?? job.Room.Value,
+                snapshot.LabelOf(job.Room),
                 job.Made,
                 job.Runs,
                 IsNow(snapshot, job)))
             .ToList();
+        var status = Status(snapshot, catalog, order, jobs);
 
         return new OrderRow(
             order.Id,
             order.Place,
-            NameOf(snapshot, catalog, order.Id),
             order.Goal,
             Done(snapshot, catalog, order),
-            Status(snapshot, catalog, order, jobs),
+            status,
             order.Held,
             jobs)
         {
             Slot = SlotOf(snapshot, order)?.Label,
+            Waiting = status.StartsWith(Waits, StringComparison.Ordinal),
         };
     }
 
@@ -222,7 +233,7 @@ public static class OrderList
             return "MAKING";
         }
 
-        if (jobs.All(j => j.Made >= j.Runs) && order.Delivered < order.Goal.Quantity
+        if (jobs.All(j => !j.Unfinished) && order.Delivered < order.Goal.Quantity
             && (order.AssemblyTarget is not null || (order.Destination is { } to && to != snapshot.Hold)))
         {
             return order.Delivering || catalog.Item(order.Goal.Item) is { Bot: true }
@@ -231,12 +242,12 @@ public static class OrderList
         }
 
         // Before the reactor's, because this one never ends by itself. A job already under way is finished, line or not.
-        if (jobs.Where(j => j.Made < j.Runs && !j.Now).Select(j => WaitText.TakesNoOrderedWork(snapshot, j.Room)).FirstOrDefault(why => why is not null) is { } never)
+        if (jobs.Where(j => j.Unfinished && !j.Now).Select(j => WaitText.TakesNoOrderedWork(snapshot, j.Room)).FirstOrDefault(why => why is not null) is { } never)
         {
             return $"WAITING: {never}";
         }
 
-        return jobs.Any(j => j.Made < j.Runs && NeedsComeFirst(snapshot, j)) ? "WAITING: ORDERS NEED THE REACTOR FIRST" : "WAITING";
+        return jobs.Any(j => j.Unfinished && NeedsComeFirst(snapshot, j)) ? "WAITING: ORDERS NEED THE REACTOR FIRST" : "WAITING";
     }
 
     /// <summary>

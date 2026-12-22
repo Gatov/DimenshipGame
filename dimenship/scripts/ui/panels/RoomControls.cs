@@ -76,7 +76,7 @@ public sealed partial class RoomControls : VBoxContainer
 
         var waitColor = report.Wait == "WORKING" ? ShellPalette.StateOk : ShellPalette.StateWarn;
         _wait.Text = report.Wait;
-        Tint(_wait, waitColor);
+        ShellTheme.Tint(_wait, waitColor);
         var wait = StageIcons.For(executor.Room!.Wait);
         _waitIcon.SetIcon(wait.Domain, wait.Name);
         _waitIcon.SetTint(waitColor);
@@ -94,7 +94,7 @@ public sealed partial class RoomControls : VBoxContainer
 
     /// <summary>A job as its row reads it: <c>COMPONENTS 2 / 5</c>, or the product alone while its source is not chosen.</summary>
     private static string JobText(RoomJobNow job) =>
-        $"{Labels.Plural(job.Product).ToUpperInvariant()}{(job.Batches > 0 ? $" {job.Made} / {job.Batches}" : string.Empty)}";
+        $"{Labels.Goods(job.Product)}{(job.Batches > 0 ? $" {job.Made} / {job.Batches}" : string.Empty)}";
 
     /// <summary>
     /// One need as two lines: how much for how many orders and facilities, then what of it is coming or what is made first.
@@ -170,19 +170,7 @@ public sealed partial class RoomControls : VBoxContainer
 
             var label = margin.GetChild<Label>(0);
             label.Text = i == current ? $"{text}  ← LAST CHOICE" : text;
-            Tint(label, i == current ? ShellPalette.TextPrimary : ShellPalette.TextDim);
-        }
-    }
-
-    /// <summary>
-    /// Colours a label, and only when it is another colour: an override is set again however little it changes, and a
-    /// room's every line is refreshed on every snapshot. Read off the label, so there is no second copy to go stale.
-    /// </summary>
-    private static void Tint(Label label, Color colour)
-    {
-        if (!label.HasThemeColorOverride("font_color") || label.GetThemeColor("font_color") != colour)
-        {
-            label.AddThemeColorOverride("font_color", colour);
+            ShellTheme.Tint(label, i == current ? ShellPalette.TextPrimary : ShellPalette.TextDim);
         }
     }
 
@@ -192,29 +180,24 @@ public sealed partial class RoomControls : VBoxContainer
     /// </summary>
     private static void Lines(VBoxContainer body, IReadOnlyList<(StageIcon? Icon, string Name, string Value, bool Now)> lines)
     {
-        if (body.GetChildCount() != lines.Count)
+        ShellTheme.Rows(body, lines.Count, static () =>
         {
-            ShellTheme.Clear(body);
-
-            foreach (var _ in lines)
+            var row = new HBoxContainer();
+            row.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
+            row.AddChild(new IconSlot(IconSlot.RowSize, ShellPalette.TextDim));
+            var name = new Label
             {
-                var row = new HBoxContainer();
-                row.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
-                row.AddChild(new IconSlot(IconSlot.RowSize, ShellPalette.TextDim));
-                var name = new Label
-                {
-                    SizeFlagsHorizontal = SizeFlags.ExpandFill,
-                    TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
-                    ClipText = true,
-                };
-                name.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
-                row.AddChild(name);
-                var value = new Label { ThemeTypeVariation = ShellTheme.Value };
-                value.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
-                row.AddChild(value);
-                body.AddChild(row);
-            }
-        }
+                SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+                ClipText = true,
+            };
+            name.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
+            row.AddChild(name);
+            var value = new Label { ThemeTypeVariation = ShellTheme.Value };
+            value.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
+            row.AddChild(value);
+            return row;
+        });
 
         for (var i = 0; i < lines.Count; i++)
         {
@@ -232,10 +215,10 @@ public sealed partial class RoomControls : VBoxContainer
             var name = row.GetChild<Label>(1);
             name.Text = lines[i].Name;
             name.TooltipText = lines[i].Name;
-            Tint(name, lines[i].Now ? ShellPalette.TextPrimary : ShellPalette.TextDim);
+            ShellTheme.Tint(name, lines[i].Now ? ShellPalette.TextPrimary : ShellPalette.TextDim);
             var value = row.GetChild<Label>(2);
             value.Text = lines[i].Value;
-            Tint(value, lines[i].Now ? ShellPalette.StateOk : ShellPalette.TextPrimary);
+            ShellTheme.Tint(value, lines[i].Now ? ShellPalette.StateOk : ShellPalette.TextPrimary);
         }
     }
 

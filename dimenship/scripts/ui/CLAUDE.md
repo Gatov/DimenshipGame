@@ -204,8 +204,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   run becomes Scrap), never red, and keeps its second press even when free, because the next card slides up under the pointer; it
   disarms on BACK, on closing the card, on UP, DOWN or HOLD, on a change of selection and when its answer changes. There is no
   priority, amend, move or reassign control: the player cancels and orders again.
-- **The base graph's
-  camera moved to `ShellContext.GraphZoom` / `GraphPan` for the round trip that button starts, since
+- **The base graph's camera**
+  is kept on `ShellContext.GraphZoom` / `GraphPan` for a trip to another view and back, since
   `Zone.Show` frees the panel on every view change — and `BaseGraphFocus.OnMount` restores the pair
   **and then calls `ApplyTransform()` again**, which is easy to leave out and is the only thing that
   writes the canvas's `Position` and `Scale`; `_Ready` has already run by then, with the resting

@@ -90,6 +90,15 @@ public static class Labels
     public static string Pieces(long milliUnits, ItemId id) =>
         $"{Quantity(id, milliUnits)} {(milliUnits == Units.MilliPerUnit ? Item(id) : Plural(id).ToUpperInvariant())}";
 
+    /// <summary>An amount and its item, upper-cased, the item singular whatever the amount: <c>80 kg BASIC METALS</c>.</summary>
+    public static string Amount(ItemId id, long milliUnits) => $"{Quantity(id, milliUnits)} {Item(id)}";
+
+    /// <summary>
+    /// What an order would wait for, on MAKE's lines and on BUILD's: a wait and not a lack, because it never blocks
+    /// placing.
+    /// </summary>
+    public static string WaitsFor(ItemId id, long milliUnits) => $"WILL WAIT FOR {Amount(id, milliUnits)}";
+
     /// <summary>
     /// Where an input the hold lacks will come from, named by the inputs of the schematic the
     /// order's draft chose to make it with (<see cref="RecipeSupply"/>): <c>FROM MATTER MIX</c>,
@@ -121,7 +130,10 @@ public static class Labels
     /// wrote their own, and they disagreed. It named the old planner's issues beside the sentence too,
     /// until the plans and their drafts went (room programs plan, Task 12).
     /// </summary>
-    public static string Refusal(CommandRefused refused) => $"REFUSED: {refused.Reason}";
+    public static string Refusal(CommandRefused refused) => Refusal(refused.Reason);
+
+    /// <summary>The same for a plan the planner refused, which no command was sent for.</summary>
+    public static string Refusal(string reason) => $"REFUSED: {reason}";
 
     /// <summary>
     /// A mission's phase in one word. One copy, shared by the pad's card and the pad's controls,
@@ -172,7 +184,7 @@ public static class Labels
 
     /// <summary>
     /// A recipe in the player's words, upper-cased: <c>BASIC METALS FROM MATTER MIX</c>. The kernel's own
-    /// rule (<see cref="RecipeWords"/>), which its refusals use too, so the composer's job rows and a
+    /// rule (<see cref="RecipeWords"/>), which its refusals use too, so an order's job lines and a
     /// refusal naming the same recipe read alike. An id the catalog lacks falls back to the id.
     /// </summary>
     public static string Recipe(SchematicId id) =>
@@ -181,20 +193,20 @@ public static class Labels
             : id.Value.ToUpperInvariant();
 
     /// <summary>
-    /// What a recipe makes, upper-cased and plural for a counted item (<c>COMPONENTS</c>) and the bare
-    /// label for a weighed one (<c>BASIC METALS</c>): the short name of a job in a list, as the spec's
-    /// order list and room inspector name a job by what it makes.
+    /// What an order or a job is of, upper-cased and plural for a counted item (<c>COMPONENTS</c>) and the bare
+    /// label for a weighed one (<c>BASIC METALS</c>).
     /// </summary>
-    public static string Makes(SchematicId id)
-    {
-        if (!ShellContent.Catalog.Schematics.TryGet(id, out var schematic))
-        {
-            return id.Value.ToUpperInvariant();
-        }
+    public static string Goods(ItemId id) =>
+        ShellContent.Catalog.Item(id) is { Unit: ItemUnit.Kilogram } ? Item(id) : Plural(id).ToUpperInvariant();
 
-        var output = schematic.Output.Item;
-        return ShellContent.Catalog.Item(output) is { Unit: ItemUnit.Kilogram } ? Item(output) : Plural(output).ToUpperInvariant();
-    }
+    /// <summary>
+    /// The <see cref="Goods"/> a recipe makes: the short name of a job in a list, as the spec's order list and
+    /// room inspector name a job by what it makes.
+    /// </summary>
+    public static string Makes(SchematicId id) =>
+        ShellContent.Catalog.Schematics.TryGet(id, out var schematic)
+            ? Goods(schematic.Output.Item)
+            : id.Value.ToUpperInvariant();
 
     /// <summary>
     /// What an order's job is called on the order's own card: <see cref="Makes"/> for a factory's, and the

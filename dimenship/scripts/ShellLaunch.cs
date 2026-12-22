@@ -25,6 +25,12 @@ public static class ShellLaunch
     /// </summary>
     public static Scenario? Scenario { get; private set; }
 
+    /// <summary>
+    /// The scenario being played: <see cref="Scenario"/>, or the default vessel without one. Whatever asks what this
+    /// campaign has reads it here; MAKE once read the default vessel's and offered recipes a Campaign has not unlocked.
+    /// </summary>
+    public static Scenario Playing => Scenario ?? ShellContent.DefaultVessel;
+
     /// <summary>The start screen's press: a new game of <paramref name="scenario"/>.</summary>
     public static void NewGame(Scenario scenario)
     {

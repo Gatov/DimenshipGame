@@ -113,7 +113,7 @@ public interface IOrderWorld
     long StorageVolumeAfter(IReadOnlyList<ItemAmount> takenOut, IReadOnlyList<ItemAmount> putIn);
 
     /// <summary>
-    /// An item's label, for a refusal the composer shows as it is: a player reads Basic Metals, not
+    /// An item's label, for a refusal the shell shows as it is: a player reads Basic Metals, not
     /// <c>basic_metals</c>. The id when the catalog has no such item.
     /// </summary>
     string LabelOf(ItemId item);

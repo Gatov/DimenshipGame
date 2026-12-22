@@ -23,7 +23,7 @@ namespace Dimenship.Core.Presentation;
 /// is the lie Decision 6 exists to prevent.
 /// </para>
 /// <para>
-/// One place for every sentence, because the room inspector, the order composer and the replay all
+/// One place for every sentence, because the room inspector, the forms that plan an order and the replay all
 /// show them, and a second copy of a sentence in a view is a sentence that drifts.
 /// </para>
 /// </summary>
@@ -135,7 +135,7 @@ public static class WaitText
 
     /// <summary>
     /// <c>FACTORY BETA'S PROGRAM TAKES NO ORDERED WORK</c>, or null when it takes some: the order list's reason for an
-    /// order waiting on it, and the composer's warning before one is placed there.
+    /// order waiting on it, and the plan's warning before one is placed there.
     /// </summary>
     public static string? TakesNoOrderedWork(WorldSnapshot snapshot, ExecutorId room)
     {
@@ -316,7 +316,7 @@ public static class WaitText
         var needs = $"NEEDS {Amount(item, missing.Quantity)}";
         if (!room.SomebodyIsMakingIt)
         {
-            // A mined material reads as the composer's warning does (Warnings, below), so the room and
+            // A mined material reads as an order plan's warning does (Warnings, below), so the room and
             // the plan never word one shortage two ways (fix round 1, item 5). Help coming (ON THE WAY,
             // a loop) is read first, in the branch below, because the kernel says some is.
             return Mined(catalog, missing.Item) ? $"{needs}: MINING ONLY"

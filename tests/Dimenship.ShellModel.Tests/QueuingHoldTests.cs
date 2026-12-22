@@ -27,7 +27,8 @@ public class QueuingHoldTests
         var hold = new QueuingHold();
         hold.Start(new OrderId(1));
         hold.Advance(1_500);
-        Assert.That((hold.End(), hold.End()), Is.EqualTo((true, false)));
+        hold.End();
+        Assert.That((hold.Active, hold.Order), Is.EqualTo((false, (OrderId?)null)));
 
         hold.Start(new OrderId(2));
         Assert.That(hold.Advance(1_500), Is.False);

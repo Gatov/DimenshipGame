@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Orders;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using NUnit.Framework;
@@ -74,14 +75,17 @@ internal sealed class Vessel
     /// needs. The hangar is where a launch takes its bot from (launch holoscreen spec Decision 7):
     /// a bot seeded anywhere else is one no pad can send, and a pad's hold refuses it.
     /// </summary>
-    public void PutInHangar(ItemId bot)
+    public void PutInHangar(ItemId bot) => Put(Hangar, bot, 1_000);
+
+    /// <summary>Adds goods to a storage, written into state.</summary>
+    public void Put(StorageId storage, ItemId item, long amount)
     {
-        var hangar = Engine.State.Vessel.Storages.Single(s => s.Id == Hangar);
-        var at = hangar.Stock.FindIndex(i => i.Item == bot);
+        var stock = Engine.State.Vessel.Storages.Single(s => s.Id == storage).Stock;
+        var at = stock.FindIndex(i => i.Item == item);
         if (at < 0)
-            hangar.Stock.Add(new StoredItem(bot, 1_000));
+            stock.Add(new StoredItem(item, amount));
         else
-            hangar.Stock[at] = hangar.Stock[at] with { Amount = hangar.Stock[at].Amount + 1_000 };
+            stock[at] = stock[at] with { Amount = stock[at].Amount + amount };
     }
 
     /// <summary>
@@ -105,12 +109,10 @@ internal sealed class Vessel
 
     /// <summary>
     /// The inspector's MAKE form over the same engine, bound as the shell binds it: plan with the engine's
-    /// <c>PlanOrder</c>, place with <c>PlaceOrder</c>.
+    /// <c>PlanOrder</c>, place with <c>PlaceOrder</c>, unless a test answers for either.
     /// </summary>
-    public MakeHereModel MakeHere() =>
-        new(kind => MakeTargets.For(Catalog, Scenario, kind, item => item.Value))
-        {
-            Planner = Engine.PlanOrder,
-            Placer = plan => Engine.Execute(new PlaceOrder(plan)),
-        };
+    public MakeHereModel MakeHere(Func<OrderRequest, OrderPlan>? planner = null, Func<OrderPlan, CommandResult>? placer = null) =>
+        new(kind => MakeTargets.For(Catalog, Scenario, kind, item => item.Value),
+            planner ?? Engine.PlanOrder,
+            placer ?? (plan => Engine.Execute(new PlaceOrder(plan))));
 }

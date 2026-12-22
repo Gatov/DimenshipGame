@@ -41,16 +41,6 @@ public class MakeHereModelTests
     private static long Stored(Vessel vessel, ItemId item) =>
         vessel.Engine.Available(vessel.Engine.Snapshot.Hold!.Value, item);
 
-    private static void PutInStorage(Vessel vessel, ItemId item, long amount)
-    {
-        var hold = vessel.Engine.State.Vessel.Storages.Single(s => s.Id == vessel.Engine.Snapshot.Hold!.Value);
-        var at = hold.Stock.FindIndex(i => i.Item == item);
-        if (at < 0)
-            hold.Stock.Add(new StoredItem(item, amount));
-        else
-            hold.Stock[at] = hold.Stock[at] with { Amount = hold.Stock[at].Amount + amount };
-    }
-
     /// <summary>ASSEMBLE is the one way to a bot and BUILD to a construction unit, so neither is offered here.</summary>
     [Test]
     public void AFactory_OffersItsRecipes_WithoutBotsOrConstructionUnits()
@@ -92,7 +82,7 @@ public class MakeHereModelTests
     public void AnOrder_NamesThisFacilityAndRecipe_AndMakesTheWholeAmount_WhateverStorageHolds()
     {
         var vessel = new Vessel();
-        PutInStorage(vessel, Component, 20_000);
+        vessel.Put(vessel.Engine.Snapshot.Hold!.Value, Component, 20_000);
         var model = vessel.MakeHere();
         Ask(model, FactoryA, FacilityType.Factory, Component, 16_000);
 
@@ -205,8 +195,7 @@ public class MakeHereModelTests
     public void ARefusedPlan_IsNotSent_AndDoesNotQueue()
     {
         var vessel = new Vessel();
-        var model = vessel.MakeHere();
-        model.Planner = request => vessel.Engine.PlanOrder(request) with { Refusal = "No." };
+        var model = vessel.MakeHere(planner: request => vessel.Engine.PlanOrder(request) with { Refusal = "No." });
         Ask(model, FactoryA, FacilityType.Factory, Component, 16_000);
 
         Assert.That(model.Place(), Is.Null);
@@ -218,8 +207,7 @@ public class MakeHereModelTests
     public void APlacingTheKernelRefuses_KeepsItsWords_UntilTheAskChanges()
     {
         var vessel = new Vessel();
-        var model = vessel.MakeHere();
-        model.Placer = plan => new CommandRefused(new PlaceOrder(plan), "Not now.");
+        var model = vessel.MakeHere(placer: plan => new CommandRefused(new PlaceOrder(plan), "Not now."));
         Ask(model, FactoryA, FacilityType.Factory, Component, 16_000);
 
         Assert.That(model.Place(), Is.InstanceOf<CommandRefused>());

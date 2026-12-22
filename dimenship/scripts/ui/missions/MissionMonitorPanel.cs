@@ -101,7 +101,7 @@ public sealed partial class MissionMonitorPanel : PanelBase
     public override void OnMount(ShellContext context)
     {
         _context = context;
-        _pads = MissionMonitorModel.PadsOf(ShellContent.Catalog, ShellLaunch.Scenario ?? ShellContent.DefaultVessel);
+        _pads = MissionMonitorModel.PadsOf(ShellContent.Catalog, ShellLaunch.Playing);
 
         _feed = new MissionFeedView() { Visible = false };
         _main.AddChild(_feed);

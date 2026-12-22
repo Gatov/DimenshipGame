@@ -63,7 +63,7 @@ public sealed record RecipeOrder(SchematicDefinition Recipe, OrderRequest Reques
     /// anything else. A bot ordered to the hold is refused by it (Ruling
     /// F-2).
     /// </summary>
-    public static StorageId? Destination(ContentCatalog catalog, Scenario scenario, ItemId item) =>
+    private static StorageId? Destination(ContentCatalog catalog, Scenario scenario, ItemId item) =>
         catalog.Item(item) is { Bot: true }
             ? scenario.Facilities
                 .FirstOrDefault(f => catalog.Facility(f.Archetype)?.Type == FacilityType.MissionDock)?.Hangar
@@ -82,7 +82,7 @@ public sealed record RecipeOrder(SchematicDefinition Recipe, OrderRequest Reques
     /// carries the item somewhere else, and counting it would read as a second bot being assembled.
     /// </para>
     /// </summary>
-    public static bool UnderWay(WorldSnapshot snapshot, ItemId item) => ActiveOrder(snapshot, item) is not null;
+    public static bool UnderWay(WorldSnapshot snapshot, ItemId item) => ActiveOrders(snapshot, item).Any();
 
     /// <summary>
     /// How many orders for <paramref name="item"/> are under way, and how far the one made first has got, in
@@ -96,13 +96,13 @@ public sealed record RecipeOrder(SchematicDefinition Recipe, OrderRequest Reques
     /// once its metal is refined.
     /// </para>
     /// </summary>
-    public static AssemblyProgress? Progress(WorldSnapshot snapshot, ItemId item) =>
-        ActiveOrder(snapshot, item) is { } order
-            ? new AssemblyProgress(order.Jobs.Count(j => j.Made >= j.Runs), order.Jobs.Count, ActiveOrders(snapshot, item).Count())
+    public static AssemblyProgress? Progress(WorldSnapshot snapshot, ItemId item)
+    {
+        var orders = ActiveOrders(snapshot, item).ToList();
+        return orders.MinBy(order => order.Place) is { } first
+            ? new AssemblyProgress(first.Jobs.Count(j => j.Made >= j.Runs), first.Jobs.Count, orders.Count)
             : null;
-
-    private static OrderReading? ActiveOrder(WorldSnapshot snapshot, ItemId item) =>
-        ActiveOrders(snapshot, item).MinBy(order => order.Place);
+    }
 
     private static IEnumerable<OrderReading> ActiveOrders(WorldSnapshot snapshot, ItemId item) =>
         snapshot.Orders.Where(order => order.State == OrderState.Active && order.Goal.Item == item

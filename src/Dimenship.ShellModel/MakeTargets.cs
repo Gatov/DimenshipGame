@@ -1,5 +1,6 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
+using Dimenship.Core.Presentation;
 using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 
@@ -44,12 +45,11 @@ public static class MakeTargets
             .Select(id => catalog.Schematics.TryGet(id, out var schematic) ? schematic : null)
             .OfType<SchematicDefinition>()
             .ToList();
-        var units = catalog.Facilities.Select(f => f.ConstructionUnit).OfType<ItemId>().ToHashSet();
 
         return unlocked
             .Where(r => r.RequiredFacilityType == kind
                 && catalog.Item(r.Output.Item) is not { Bot: true }
-                && !units.Contains(r.Output.Item))
+                && ItemTiers.Commissions(catalog, r.Output.Item) is null)
             .Select(r => new MakeTarget(r.Id, r.Output.Item, NamesItsSource(r, unlocked) ? RecipeWords.Of(r, label) : label(r.Output.Item), r.Output.Quantity))
             .ToList();
     }
