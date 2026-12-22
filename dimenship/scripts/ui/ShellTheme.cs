@@ -248,16 +248,18 @@ public static class ShellTheme
     /// colour, and a playtester and the owner both hunted for them.
     /// </summary>
     public static void ApplyPrimary(Button button) =>
-        ApplySolid(button, ShellPalette.Accent);
+        ApplySolid(button, ShellPalette.Accent, ShellPalette.TextTitle, ShellPalette.Projection);
 
     /// <summary>
     /// The confirming press of something that cannot be got back (CONFIRM EJECT, CONFIRM DELETE), and
     /// nothing else: <see cref="ApplyPrimary"/>'s shape in the fault colour. Never a button at rest,
     /// and never a cancel, which drops work and loses none of it for good: red on every cancel is red
-    /// the player learns to read past.
+    /// the player learns to read past. It stays red hovered and pressed, because the pointer is on it from
+    /// the arming press on: with the main command's pale hover, CONFIRM DELETE looked like CONFIRM BUILD
+    /// at the one moment the colour was for.
     /// </summary>
     public static void ApplyDestructive(Button button) =>
-        ApplySolid(button, ShellPalette.StateFault);
+        ApplySolid(button, ShellPalette.StateFault, ShellPalette.StateFaultLit, ShellPalette.StateFault);
 
     /// <summary>
     /// What stands beside a main command: navigation, leaving, cancelling. No fill, and an outline that can
@@ -282,13 +284,13 @@ public static class ShellTheme
     /// accent every other control is focused with would vanish on an accent fill, and a disabled one gives
     /// up its fill, or a BUILD the kernel refuses would look like one waiting to be pressed.
     /// </summary>
-    private static void ApplySolid(Button button, Color fill)
+    private static void ApplySolid(Button button, Color fill, Color hover, Color pressed)
     {
         button.CustomMinimumSize = new Vector2(ShellPalette.ActionButtonWidth, ShellPalette.ActionButtonHeight);
         button.AddThemeFontSizeOverride("font_size", ShellPalette.FontHeading);
         button.AddThemeStyleboxOverride("normal", Command(fill, fill));
-        button.AddThemeStyleboxOverride("hover", Command(ShellPalette.TextTitle, ShellPalette.TextTitle));
-        button.AddThemeStyleboxOverride("pressed", Command(ShellPalette.Projection, ShellPalette.Projection));
+        button.AddThemeStyleboxOverride("hover", Command(hover, hover));
+        button.AddThemeStyleboxOverride("pressed", Command(pressed, pressed));
         button.AddThemeStyleboxOverride("disabled", Command(Colors.Transparent, ShellPalette.Border));
         button.AddThemeStyleboxOverride("focus", Command(Colors.Transparent, ShellPalette.TextTitle));
         CommandText(button, ShellPalette.BgBase, ShellPalette.BgBase);

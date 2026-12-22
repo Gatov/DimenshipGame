@@ -10,7 +10,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   and per job its recipe's output, room, made of runs and `← NOW`), each with UP, DOWN, HOLD or RELEASE and
   CANCEL ORDER, all through `ShellActions.Execute` (`RankOrder`, `HoldOrder`, `ReleaseOrder`, `CancelOrder`). CANCEL ORDER
   is two presses (`SubjectGate` over the order and `OrderList.CancelScrapsARun`), and the arming press replaces
-  the order's buttons with BACK and CONFIRM CANCEL (`ConfirmRow`), under `OrderList.CancelCost`: `THE RUN BEING MADE
+  the order's buttons with BACK and CONFIRM CANCEL (`ConfirmRow`), over `OrderList.CancelCost`: `THE RUN BEING MADE
   BECOMES SCRAP` only when the kernel's cancel would scrap a factory run of the order's, else no line. It is never red, and
   keeps its second press even when free, because the next card slides up under the pointer. It disarms on BACK, when the order
   goes, when that answer changes, on UP, DOWN or HOLD, and on any touch of the composer. Cards are recycled by order id. A refusal is worded by

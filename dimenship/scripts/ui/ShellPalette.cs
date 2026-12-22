@@ -106,6 +106,10 @@ public static class ShellPalette
     public static readonly Color StateWarn = Color.FromHtml("FFB000");
     public static readonly Color StateFault = Color.FromHtml("FF4D4D");
 
+    /// <summary><see cref="StateFault"/> under the pointer (<see cref="ShellTheme.ApplyDestructive"/>): lighter, as a
+    /// hovered button is, and still red.</summary>
+    public static readonly Color StateFaultLit = Color.FromHtml("FF8080");
+
     /// <summary>
     /// The active tab, the focused control, the informational status dot and a normally-loaded
     /// edge: "this is the thing that is working, and nothing is wrong with it".

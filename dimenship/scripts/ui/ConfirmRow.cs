@@ -15,7 +15,7 @@ public enum CommandLook
 /// <summary>
 /// A command that takes two presses (BUILD, PREPARE SPACE, EJECT, ASSEMBLE, DELETE, CANCEL ORDER), drawn one way
 /// everywhere (<c>docs/superpowers/specs/2026-12-22-command-buttons-design.md</c>, rule 4): the command, which its
-/// first press turns into <c>BACK</c> and <c>CONFIRM …</c>, under a line saying what the second press costs
+/// first press turns into <c>BACK</c> and <c>CONFIRM …</c>, over a line saying what the second press costs
 /// when it costs something. Each of the six once armed in its own way, and none could be backed out of
 /// except by selecting something else, which the player had to guess.
 /// <para>
@@ -57,7 +57,6 @@ public sealed partial class ConfirmRow : VBoxContainer
         _cost.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _cost.AddThemeColorOverride("font_color", ShellPalette.TextTitle);
         _cost.Visible = false;
-        AddChild(_cost);
 
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
@@ -79,6 +78,10 @@ public sealed partial class ConfirmRow : VBoxContainer
         };
         _command.Pressed += () => Pressed?.Invoke();
         row.AddChild(_command);
+
+        // Under the row and not above it: a line that appears above the command pushes it down as it arms,
+        // and the second press, in the same place, landed on the line.
+        AddChild(_cost);
     }
 
     /// <summary>The command was pressed, at rest or armed. The owner's gate says which it counts as.</summary>

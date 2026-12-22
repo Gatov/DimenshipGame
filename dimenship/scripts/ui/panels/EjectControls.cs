@@ -12,7 +12,7 @@ namespace Dimenship.Ui;
 /// <summary>
 /// EJECT in the main hold's inspector (room programs spec, Decision 5; the owner, 2026-12-17): any item
 /// in storage, Scrap included, an amount in whole units, and a two-press EJECT whose first press says
-/// what the second costs (<c>500 kg MATTER MIX: GONE FOR GOOD</c>, over a red CONFIRM EJECT). One item picker over every item
+/// what the second costs (<c>500 kg MATTER MIX: GONE FOR GOOD</c>, under a red CONFIRM EJECT). One item picker over every item
 /// the hold holds rather than a stepper per row, because the inspector is a fixed width and fourteen
 /// steppers beside fourteen readings would not fit it.
 /// <para>
@@ -178,7 +178,7 @@ public sealed partial class EjectControls : VBoxContainer
     }
 
     /// <summary>
-    /// <c>EJECT 500 kg MATTER MIX</c>, and once armed what goes and that it does not come back, above the confirming
+    /// <c>EJECT 500 kg MATTER MIX</c>, and once armed what goes and that it does not come back, under the confirming
     /// press. One of the two presses in the game that end in red (<see cref="ShellTheme.ApplyDestructive"/>).
     /// </summary>
     private void Relabel()

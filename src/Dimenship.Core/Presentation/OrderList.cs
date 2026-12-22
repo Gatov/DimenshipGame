@@ -91,7 +91,7 @@ public static class OrderList
     /// <summary>
     /// What cancelling <paramref name="order"/> now would cost, in words, or null when it costs nothing, which is
     /// most of the time: work not started is dropped and every material goes home. Null rather than a
-    /// reassuring sentence, so a line above CONFIRM CANCEL always means something is lost.
+    /// reassuring sentence, so a line under CONFIRM CANCEL always means something is lost.
     /// </summary>
     public static string? CancelCost(WorldSnapshot snapshot, ContentCatalog catalog, OrderId order) =>
         CancelScrapsARun(snapshot, catalog, order) ? "THE RUN BEING MADE BECOMES SCRAP" : null;

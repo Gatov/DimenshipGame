@@ -71,7 +71,8 @@ ASSEMBLE and FIT never show together: ASSEMBLE is offered only for the recipe-bo
 ### 4. Two-press commands share one control
 
 BUILD, PREPARE SPACE, ASSEMBLE, EJECT, DELETE and CANCEL ORDER use one `ConfirmRow`: the resting button, which on its
-first press becomes `BACK` and `CONFIRM …`, with a line above for what it costs when it costs something. BACK disarms.
+first press becomes `BACK` and `CONFIRM …`, with a line under them for what it costs when it costs something
+(the first draft put it above, where it pushed the confirming press from under the pointer). BACK disarms.
 The existing `ConfirmGate` and `SubjectGate` keep every rule they have about what else disarms. BACK is narrow and on
 the left, so a second press in the middle of the button still confirms, as it does now.
 

@@ -75,7 +75,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   CANCEL ORDER); `ApplyDestructive`, red, for the confirming press of what is gone for good, which is CONFIRM EJECT
   and CONFIRM DELETE and nothing else: cancelling is not red. `ApplyGlass` is for small controls (tabs, filters,
   toggles, HOLD), never for a command. The way out stands left of the main command. **A two-press command is a
-  `ConfirmRow`**: BACK and CONFIRM under the cost, when there is one. It holds no gate, so its owner keeps the
+  `ConfirmRow`**: BACK and CONFIRM, and the cost under them when there is one (above, it pushed CONFIRM from under the pointer). It holds no gate, so its owner keeps the
   `ConfirmGate` or `SubjectGate`, disarms it on `BackPressed` and calls `SetArmed` at once, because a paused game
   delivers no snapshot. The rehearsal finds buttons by their first words (`PresenterHands.Button`), so a command
   keeps them: BUILD, CONFIRM BUILD, ASSEMBLE, CONFIRM ASSEMBLE, LAUNCH, CONFIRM LAUNCH, UNLOAD TO HOLD.
@@ -157,7 +157,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   LOCAL STORAGE, and nothing else. **A storage** lists
   HELD from `Presentation/HeldStock` (who holds it: a room's call, a delivery to a slot), which per item sums to the HELD figure beside
   the amount, and **the main hold has EJECT** (`EjectControls`): an item picker over everything it holds,
-  Scrap included, an amount, and two presses, the first showing `500 kg MATTER MIX: GONE FOR GOOD` over CONFIRM EJECT, armed for that item and
+  Scrap included, an amount, and two presses, the first showing `500 kg MATTER MIX: GONE FOR GOOD` under CONFIRM EJECT, armed for that item and
   amount (`SubjectGate`): a change of either, by the player or by a refresh clamping the amount to what is left,
   disarms, and so does any change of selection or the EJECT being hidden; the stepper's top and unit are set again
   on a change of item from the last hold delivered, since a paused game delivers no snapshot;
