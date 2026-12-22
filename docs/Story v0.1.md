@@ -278,6 +278,12 @@ broke its handle doing it. The same is true of every earlier forgery: somebody
 was on the loading dock the night the safety log says it failed, and somebody signed for the
 patents the day the forged transfer says they changed hands.
 
+**Where Varn was at 02:14** (the owner, 2026-12-22). Alive, at work in his lab, when Ruta finished there and left. He was
+killed after she had gone, so she is the last to have seen him alive, and the forged clip has Ilan in the corridor at
+02:14 on his way in. The building's other cameras have her elsewhere through the time of death, which is her alibi: she
+is never a suspect, and nobody had a reason to forge those records. The story goes no further into the killing than
+that unless it comes to matter.
+
 ### 3.4 The campaign, in four acts
 
 1. **Refuge.** Ilan survives in the refuge stratum and builds the Dimenship up from an emergency
@@ -386,10 +392,9 @@ these are the ones that would change the most if the owner answers differently:
 9. **Whether the craft's return is Ilan's lead in the race** (2026-12-15). The charter goes to the
    first vessel that shifts and *returns reliably* (§3.1), and his craft do. Claude's proposal:
    that is his invention, proved for machines before it is proved for people.
-10. **Where Varn was at 02:14** (2026-12-22). The corridor's scene has Ruta come out of Varn's lab at 02:14 on the murder
-   night, so the first thing Mara would ask her is whether he was there. Three answers: he was alive and working, so the
-   murder comes later and Ruta is also the last to see him alive (the strongest, but it moves the time of death after
-   02:14, which the forged door log must agree with); he was not in the lab yet; or she cleaned only its outer room.
+10. **Where Varn was at 02:14**: answered by the owner, 2026-12-22 (§3.3). He was alive and working when Ruta left his
+   lab, and was killed after; other cameras give her an alibi. The two answers set aside: he was not in the lab yet,
+   or he was already dead in an inner room she did not clean.
 
 ## 5. Revision notes
 
@@ -448,3 +453,5 @@ these are the ones that would change the most if the owner answers differently:
   in truth wedged with her mop. Mara then asks how she got her cart through, a question that does not give the answer
   away. `corridor.svg` draws the door ajar with the mop in it; the mission animation does not change. Section 3.1 says
   how a lagging stratum's clock differs from the refuge's, and section 4 gains where Varn was at 02:14.
+- 2026-12-22, later: the owner answers it. Varn was alive in his lab when Ruta left at 02:14 and was killed after, and the
+  building's other cameras give her an alibi. Section 3.3 says so in one paragraph and no more, and question 10 is closed.
