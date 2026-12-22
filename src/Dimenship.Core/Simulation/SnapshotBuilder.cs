@@ -279,7 +279,7 @@ internal sealed class SnapshotBuilder
     /// Null for anything that is not a room.
     /// <para>
     /// A reactor is the one exception to "as the tick left them". Reactors are asked at the head of the tick,
-    /// and hydrogen the extractor lands later in it ends the wait they were given. The sources it named are
+    /// and void dust the extractor lands later in it ends the wait they were given. The sources it named are
     /// read from storage as it stands now, so the two together said <c>NEEDS 250 kg MATTER MIX · BEING
     /// MADE</c>, of rock nothing aboard makes, for as long as a game paused there. It reads what its call will
     /// leave it instead, as a room does after a command (<see cref="RoomReading.OnceCalled"/>).

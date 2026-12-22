@@ -26,7 +26,7 @@ namespace Dimenship.Replay;
 /// <item>Pad 1 unbuilt with no order for its unit under way: order it built.</item>
 /// <item>Fewer miners than wanted, none being made: order one. One is wanted until the hold has
 /// <see cref="SecondMinerAt"/> of the mined material free, and two from then on. With no miner, no
-/// mined material and no metals, a reactor makes the metal from hydrogen by itself
+/// mined material and no metals, a reactor makes the metal from void dust by itself
 /// (<c>2026-12-18-reactor-program-design.md</c>, Decision 2).</item>
 /// <item>A delivered trip's cargo in the pad's hold: UNLOAD it (Decision 7, the player's press).</item>
 /// <item>The pad idle, and its hold empty for <paramref name="restTicks"/> since it emptied: launch

@@ -36,7 +36,7 @@ public static class ProgramTargets
 
     /// <summary>
     /// Everything with a program, by type and in the vessel's own order. A facility no program may touch, the
-    /// Hydrogen Extractor, carries none and so is not here. The bots are every type some program is for, in the
+    /// Dust Collector, carries none and so is not here. The bots are every type some program is for, in the
     /// catalog's order, and then the Evidence Bot.
     /// </summary>
     public static IReadOnlyList<TargetGroup> Of(WorldSnapshot snapshot, ContentCatalog catalog)

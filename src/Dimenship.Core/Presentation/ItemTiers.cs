@@ -50,7 +50,7 @@ public static class ItemTiers
         }
 
         // An extraction schematic has no inputs and makes its output from nothing aboard, so
-        // Hydrogen is as raw as Matter Mix even though a schematic names it.
+        // Void dust is as raw as Matter Mix even though a schematic names it.
         foreach (var schematic in catalog.Schematics.ForOutput(item.Id))
         {
             if (schematic.Inputs.Count > 0)
@@ -85,7 +85,7 @@ public static class ItemTiers
     /// <summary>
     /// Whether an item is one of the materials the vessel plans with: a raw material, or a
     /// processed one that every schematic making it makes from raw materials alone. On the shipped
-    /// vessel that is Matter Mix, Hydrogen and the reactors' two outputs.
+    /// vessel that is Matter Mix, Void Dust and the reactors' two outputs.
     /// <para>
     /// These are the stocks a decision is made about: what to recover, what to refine it into,
     /// and whether an order can be afforded. Everything further down the chain is the consequence

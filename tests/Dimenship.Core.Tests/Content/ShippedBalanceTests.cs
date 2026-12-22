@@ -94,7 +94,7 @@ public class ShippedBalanceTests
 
         Order(engine, DefaultVessel.ExtractionBot);
         Assert.That(Finishes(engine, DefaultVessel.ExtractionBot, 1_000, 2 * Units.TicksPerHour), Is.True,
-            "a vessel with no metal, no rock and no miner still gets one, from hydrogen");
+            "a vessel with no metal, no rock and no miner still gets one, from void dust");
         var took = engine.State.Clock.Tick - ordered;
 
         TestContext.Out.WriteLine($"the miner was in the hangar {took} ticks after the order");

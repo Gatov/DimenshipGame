@@ -36,7 +36,7 @@ public sealed record InputSupply(ItemAmount Input, InputSource Source, IReadOnly
 /// <para>
 /// The alternative it replaced compared each input with the raw hold. Since planning chooses a
 /// recipe by what can pay for it, an input storage lacks is often made, from rock or from the
-/// extractor's hydrogen, and the order finishes: the raw comparison read SHORT in warning colours
+/// extractor's void dust, and the order finishes: the raw comparison read SHORT in warning colours
 /// on three demo screens whose ASSEMBLE then worked. A second copy of the recipe choice in the view
 /// would be one more place for the two to disagree, so this reads the plan and decides nothing.
 /// </para>

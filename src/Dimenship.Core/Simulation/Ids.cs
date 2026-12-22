@@ -50,7 +50,7 @@ public readonly record struct TaskId(long Value)
 public enum FacilityType
 {
     /// <summary>
-    /// The Emergency Hydrogen Extractor. One passive orbital collector, gathering hydrogen at a
+    /// The Emergency Dust Collector. One passive orbital collector, gathering void dust at a
     /// deliberately very low rate, so that the vessel always has a path back from a state where
     /// missions have stopped. The GDD keeps it out of the automation graph: no program may
     /// disable it, and nothing here reconfigures it.

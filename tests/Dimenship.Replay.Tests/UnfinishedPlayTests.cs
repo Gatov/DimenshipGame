@@ -230,7 +230,7 @@ public class UnfinishedPlayTests
     public void AVesselThatMisspentItsMetals_StillGetsAMiner()
     {
         // docs/superpowers/specs/2026-12-18-reactor-program-design.md, Decisions 2 and 3: with no metal and
-        // no Matter Mix, the reactor makes what Pad 1 and the miner need from hydrogen by itself. Nobody
+        // no Matter Mix, the reactor makes what Pad 1 and the miner need from void dust by itself. Nobody
         // orders metal, and nobody cancels an order that waits for it.
         var script = Unfinished("first-reactor_b.json") with { EndTick = 27 * Units.TicksPerHour };
         var watch = new Watch(new Misspend(Policies.Create("attentive")!));
@@ -247,7 +247,7 @@ public class UnfinishedPlayTests
         Assert.That(
             result.ControllerCommands.Where(c => c.Kind == "CancelOrder"), Is.Empty,
             "a wait for metal the reactor will get to is not a reason to cancel");
-        Assert.That(watch.PadBuiltAt, Is.Not.Null, "Pad 1 is built from hydrogen too");
+        Assert.That(watch.PadBuiltAt, Is.Not.Null, "Pad 1 is built from void dust too");
         Assert.That(watch.Trips, Is.Not.Empty, "and the miner flies");
         TestContext.Out.WriteLine($"miner ready at {miner!.ReadyAtTick}, Pad 1 built at {watch.PadBuiltAt}, first trip {watch.Trips[0].Departed}");
     }

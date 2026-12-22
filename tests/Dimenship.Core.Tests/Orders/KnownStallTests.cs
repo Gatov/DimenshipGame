@@ -336,7 +336,7 @@ public class KnownStallTests
     // ------------------------------------------------------------------------------------------------
 
     // Finding 3 (Unfinished seed 1: an order too large for the hold's Matter Mix was planned whole on
-    // hydrogen and would have taken 630,000 ticks) is resolved: a reactor chooses its source at each batch,
+    // void dust and would have taken 630,000 ticks) is resolved: a reactor chooses its source at each batch,
     // by what storage holds then, so mining helps an order already placed (reactor program spec).
 
     // Finding 4 (Unfinished seeds 4, 35, 45 and 52: three units filled a preparing slot's buffer, so no
@@ -507,7 +507,7 @@ public class KnownStallTests
     }
 
     /// <summary>
-    /// Stocked seed 605 (Task 12, B): the same room, but the player ejects a little hydrogen before every
+    /// Stocked seed 605 (Task 12, B): the same room, but the player ejects a little void dust before every
     /// tick, as random play's remedy did. Each eject opens room in storage before the call phase, so the
     /// room read its goods as able to go home and said <c>NoOrders</c>; the extractor's line, declared
     /// before the room's way home, then filled that room the same tick, and the goods never left. The
@@ -547,7 +547,7 @@ public class KnownStallTests
             ledger.Rebase();
             ledger.Advance(1);
 
-            Assert.That(engine.Room(ResourceStorage, Module), Is.Zero, "fixture: the extractor's hydrogen took that room");
+            Assert.That(engine.Room(ResourceStorage, Module), Is.Zero, "fixture: the extractor's void dust took that room");
             Assert.That(engine.Available(FactoryABuffer, Module), Is.GreaterThan(0), "fixture: the module is still in the room");
             Assert.That(factory.Wait, Is.EqualTo(RoomWait.StorageFull), $"tick {tick}");
         }

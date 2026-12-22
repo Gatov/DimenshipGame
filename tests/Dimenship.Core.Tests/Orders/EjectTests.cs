@@ -60,7 +60,7 @@ public class EjectTests
 
     /// <summary>
     /// Random play's finding 7, by hand: a storage full of construction units, with no raw material left to
-    /// throw out, stops the extractor (its line home waits for room), so an order for hydrogen never
+    /// throw out, stops the extractor (its line home waits for room), so an order for void dust never
     /// completes. Ejecting a few of the units gets it moving again.
     /// </summary>
     [Test]
@@ -79,7 +79,7 @@ public class EjectTests
         Assert.That(result, Is.TypeOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
         ledger.Rebase();
 
-        ledger.AdvanceUntil(() => order.IsFinished, 1_000, "the hydrogen order completes");
+        ledger.AdvanceUntil(() => order.IsFinished, 1_000, "the void dust order completes");
         Assert.That(order.State, Is.EqualTo(OrderState.Complete));
     }
 

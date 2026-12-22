@@ -413,7 +413,7 @@ public class WaitTextTests
     }
 
     /// <summary>
-    /// The extractor's hydrogen lands after the reactors were asked, so for one tick the wait is older than the
+    /// The extractor's void dust lands after the reactors were asked, so for one tick the wait is older than the
     /// storage it speaks of. It read <c>NEEDS 250 kg MATTER MIX · BEING MADE</c>, which nothing aboard does, once
     /// in every gathering, and for as long as a game paused there stayed paused.
     /// </summary>
@@ -622,7 +622,7 @@ public class WaitTextTests
     [Test]
     public void APlanOnMoreHydrogenThanIsFree_SaysHowLongTheExtractorTakesToGatherIt()
     {
-        // Random play's finding 3: planning leaves hydrogen to the extractor, neither job nor shortage,
+        // Random play's finding 3: planning leaves void dust to the extractor, neither job nor shortage,
         // so a huge order read as covered. The extractor makes 20 kg a minute: 210,000 kg is 175 hours.
         var engine = Shipped.Engine();
         engine.Advance(1);

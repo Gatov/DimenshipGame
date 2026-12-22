@@ -52,7 +52,7 @@ public static class FastForward
     /// presenter then watched a pad's Matter Mix crawl down its line for half a minute.
     /// <para>
     /// Open-ended work is left out on purpose. The shipped vessel opens with standing orders that
-    /// never finish (the Hydrogen extractor's run and the line out of its buffer), and counting them
+    /// never finish (the dust collector's run and the line out of its buffer), and counting them
     /// would make every press between beats run the full hour of <see cref="Cap"/>. Work queued by hand
     /// and the old plans' tasks were counted here too until both went (room programs plan, Task 12), and
     /// so was a production of a stated number of runs until a facility that is not a room could hold

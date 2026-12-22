@@ -142,7 +142,7 @@ public sealed partial class StorageCard : NodeCard
         // Items come in world item order and that order is stable, so row i is always the same
         // item and a row never changes what it is describing between snapshots. A hangar lists
         // its bots alone: the snapshot lists every item in every storage, and a hangar's first
-        // three rows were matter mix, hydrogen and basic metals at nothing, which it can never hold.
+        // three rows were matter mix, void dust and basic metals at nothing, which it can never hold.
         var items = hangar ? storage.Items.Where(item => IsBot(item.Id)).ToList() : storage.Items;
 
         // The names leave the card for its tooltip, in the order the cells show them and without an

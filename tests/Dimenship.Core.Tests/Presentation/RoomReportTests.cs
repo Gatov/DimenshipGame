@@ -256,7 +256,7 @@ public class RoomReportTests
         Assert.That(alpha.Job, Is.EqualTo(new RoomJobNow(DefaultVessel.Component, 0, 2, order.Id, Waiting: true)), "two of the order's three runs, as its line says");
     }
 
-    /// <summary>With neither Matter Mix nor hydrogen a reactor's job has no recipe yet, so how many batches it is cannot be said.</summary>
+    /// <summary>With neither Matter Mix nor void dust a reactor's job has no recipe yet, so how many batches it is cannot be said.</summary>
     [Test]
     public void AJobWhoseSourceIsNotFound_SaysNoNumberOfBatches()
     {

@@ -672,7 +672,7 @@ public sealed partial class LoadoutsFocus : PanelBase
     /// Where each input of the selected bot's order comes from, read off its draft
     /// (<see cref="RecipeSupply"/>), or null for a template only composed, whose cost compares with
     /// the raw hold as it always has. The cost readouts once compared a bot's recipe with the raw hold
-    /// too, and read SHORT over orders the planner then made from rock or hydrogen.
+    /// too, and read SHORT over orders the planner then made from rock or void dust.
     /// </summary>
     private IReadOnlyList<InputSupply>? Supply() =>
         Current is { Recipe: { } recipe }

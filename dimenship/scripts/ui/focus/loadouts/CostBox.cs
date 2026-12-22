@@ -18,7 +18,7 @@ namespace Dimenship.Ui;
 /// <para>
 /// A recipe-bound bot is the exception to that comparison: its shortage is the order's, read off the
 /// draft ASSEMBLE would commit (<see cref="RecipeSupply"/>), because the planner makes an input the
-/// hold lacks from rock or from the extractor's hydrogen and the order finishes. Compared with the raw
+/// hold lacks from rock or from the extractor's void dust and the order finishes. Compared with the raw
 /// hold, three demo screens read SHORT in warning colours over an ASSEMBLE that then worked. Such an
 /// input reads where it comes from instead (<see cref="Labels.MadeFrom"/>), in the caption's colour,
 /// and only an input the draft itself is short of reads SHORT. The held column stays the raw hold.

@@ -80,7 +80,7 @@ public class SetupIdentityTests
     [Test]
     public void TwoRecipes_WithTheSameOutput_CostAFullChangeover()
     {
-        // The shipped reactor makes basic metals from matter mix or from hydrogen, at a fourfold
+        // The shipped reactor makes basic metals from matter mix or from void dust, at a fourfold
         // difference in energy. Those are two processes; letting the shared output id make the move
         // free would erase the choice the two recipes exist to offer.
         var engine = Room(new ItemAmount(Ore, 1_000), new ItemAmount(Chip, 1_000));

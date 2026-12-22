@@ -12,7 +12,7 @@ namespace Dimenship.Core.Tests.Presentation;
 /// Where each input of an ASSEMBLE order comes from, read off the plan the order would place
 /// (<see cref="RecipeSupply"/>). The Loadouts cost box once compared the recipe's inputs with the
 /// raw hold and read SHORT on three demo screens whose order then succeeded, because the missing metal
-/// was made from rock or hydrogen.
+/// was made from rock or void dust.
 /// <para>
 /// The vessel makes a probe from 100 metal and 10 wire. Metal is made two ways, as the shipped Basic
 /// Metals are: <c>separate</c>, declared first, takes 250 rock for 50, and <c>synthesize</c> takes

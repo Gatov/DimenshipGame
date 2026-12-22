@@ -246,12 +246,12 @@ public class OrderCommandTests
     [Test]
     public void AnOrderStorageDoesNotCover_StaysActive_EvenWithNoJob()
     {
-        // No recipe makes Matter Mix and the extractor makes hydrogen by itself, so neither order has
-        // a job. The hold has 1,500 kg of Matter Mix and less hydrogen than asked: both are waiting on
+        // No recipe makes Matter Mix and the extractor makes void dust by itself, so neither order has
+        // a job. The hold has 1,500 kg of Matter Mix and less void dust than asked: both are waiting on
         // storage, not finished, and stay in the rank until it covers them.
         var engine = Shipped.Engine();
         var held = engine.State.Vessel.Storages.Single(s => s.Id == ResourceStorage).Stock;
-        Assert.That(held.Where(s => s.Item == Hydrogen).Sum(s => s.Amount), Is.LessThan(1_000_000), "fixture: the hold has 1,000 kg of hydrogen");
+        Assert.That(held.Where(s => s.Item == Hydrogen).Sum(s => s.Amount), Is.LessThan(1_000_000), "fixture: the hold has 1,000 kg of void dust");
 
         var mix = Place(engine, new OrderRequest(new ItemAmount(MatterMix, 5_000_000)));
         var hydrogen = Place(engine, new OrderRequest(new ItemAmount(Hydrogen, 1_000_000)));

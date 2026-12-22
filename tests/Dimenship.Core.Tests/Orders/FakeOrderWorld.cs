@@ -11,7 +11,7 @@ namespace Dimenship.Core.Tests.Orders;
 /// move a number under a test. The engine's own answer comes in Task 4 and is tested there.
 /// <para>
 /// Its recipes are the shipped ones unless a test hands it others. <see cref="Free"/> is the stock
-/// the test put in, since nothing here sets stock aside; hydrogen is the one item made passively, as
+/// the test put in, since nothing here sets stock aside; void dust is the one item made passively, as
 /// on the shipped vessel; a bot's hangar is <see cref="Hangar"/>. The volume of storage is the shipped
 /// items' hold capacities over the stock the test put in, which is what the shipped hold measures.
 /// </para>

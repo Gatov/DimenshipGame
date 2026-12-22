@@ -70,7 +70,7 @@ public class ShippedScenarioTests
         // docs/superpowers/specs/2026-12-16-kilogram-economy-design.md, Decision 5, which replaced
         // the reactor's EMERGENCY SYNTHESIS: a player who spent the opening metals on something else
         // presses ASSEMBLE on a miner once, and it finishes by itself. The order names no source since the
-        // reactor program: its plan says to mine or wait, and the reactor turns to hydrogen.
+        // reactor program: its plan says to mine or wait, and the reactor turns to void dust.
         var catalog = Shipped.Catalog;
         var engine = SimulationEngine.NewGame(catalog, Shipped.DefaultVessel.WithHoldStock(
             new[] { new ItemAmount(DefaultVessel.Hydrogen, 1_500_000) }));

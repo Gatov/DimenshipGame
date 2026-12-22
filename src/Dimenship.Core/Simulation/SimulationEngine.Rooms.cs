@@ -578,7 +578,7 @@ public sealed partial class SimulationEngine
     /// <summary>
     /// Whether help is coming for an item a room lacks (Decision 6: the room "says whether help is
     /// coming"), which is whether some of it will reach storage without the player: a built passive
-    /// source set up for it (the extractor's hydrogen); an unfinished order not held with a job left that
+    /// source set up for it (the extractor's void dust); an unfinished order not held with a job left that
     /// makes it; a room's batch of it that is no order's; a room whose program has a line for it and that is not
     /// itself stuck (<see cref="WouldMake"/>), which comes to it once what its program puts first is made; or some of it already made and on its way to
     /// storage (<see cref="OnItsWayToStorage"/>).
@@ -781,7 +781,7 @@ public sealed partial class SimulationEngine
         {
             // The call phase read this room before any line loaded. Room in storage it saw for goods
             // going home can be taken by a line declared before theirs the same tick (the extractor's
-            // hydrogen, into room an eject opened), and the goods then do not leave. What the player
+            // void dust, into room an eject opened), and the goods then do not leave. What the player
             // reads is what the tick left, so a room that said it had no job, only held ones, or goods
             // leaving says storage is full when, after transport, they cannot go home (Stocked seed 605).
             // A StorageFull the call read stays so for the tick, even if transport has since made room.

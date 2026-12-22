@@ -245,7 +245,7 @@ public class RandomPlayChecksTests
     {
         var engine = OrderEngine.WithHold();
         OrderEngine.Order(engine, DefaultVessel.Component, 16_000, DefaultVessel.PressComponents, DefaultVessel.FactoryA);
-        Assert.That(RandomPlayer.CheckRooms(engine), Is.Null, "fixture: neither Matter Mix nor hydrogen, and it says so");
+        Assert.That(RandomPlayer.CheckRooms(engine), Is.Null, "fixture: neither Matter Mix nor void dust, and it says so");
 
         engine.State.Vessel.Storages.Single(s => s.Id == DefaultVessel.ResourceStorage).Stock.Add(new StoredItem(DefaultVessel.Hydrogen, 100_000));
 

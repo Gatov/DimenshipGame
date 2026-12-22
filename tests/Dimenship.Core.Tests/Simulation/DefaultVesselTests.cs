@@ -46,7 +46,7 @@ public class DefaultVesselTests
     [Test]
     public void TheOpeningStock_OutlastsAnOperationalHour()
     {
-        // Nothing aboard makes Matter Mix: the extractor gathers hydrogen, and only a mining trip brings rock.
+        // Nothing aboard makes Matter Mix: the extractor gathers void dust, and only a mining trip brings rock.
         // With the chain quiet the stock is not being spent, and that is the point of a quiet open.
         var engine = Shipped.Engine();
 

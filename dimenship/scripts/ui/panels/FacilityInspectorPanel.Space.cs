@@ -16,7 +16,7 @@ namespace Dimenship.Ui;
 /// preparing slot still owes. Every reading comes from a kernel projection
 /// (<see cref="SpacePreparation"/>) and every word naming the material from the catalog, so this
 /// file decides only what to show and which command a press sends. A reactor once had EMERGENCY
-/// SYNTHESIS here too; a reactor now turns to hydrogen by itself when storage has no Matter Mix
+/// SYNTHESIS here too; a reactor now turns to void dust by itself when storage has no Matter Mix
 /// (<c>2026-12-18-reactor-program-design.md</c>, Decision 3), so the button went. A part of the
 /// panel and not a panel of its own, because it shares the one action button, the feedback line and
 /// the rows, and a second panel would have a second selection to disagree with.

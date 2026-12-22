@@ -62,7 +62,7 @@ public sealed partial class SimulationEngine
 
     /// <summary>
     /// One tick of a facility that is not a room: a passive source working its standing order (the
-    /// extractor and its hydrogen), or anything else with nothing to do. A room never comes here; it
+    /// extractor and its void dust), or anything else with nothing to do. A room never comes here; it
     /// runs its program (<see cref="StepRoom"/>).
     /// <para>
     /// A facility that is not a room holds at most its one standing order (ruling R31, Task 12 fix

@@ -80,7 +80,7 @@ public class OrderPlannerTests
     public void AVesselThatCannotMine_StocksMetalFromHydrogen()
     {
         // No miner aboard and nothing in storage: 300 kg of metal is 15 synthesis runs of 20 kg, on
-        // 1,500 kg of hydrogen the extractor gathers by itself, so nothing is short.
+        // 1,500 kg of void dust the extractor gathers by itself, so nothing is short.
         var plan = OrderPlanner.Plan(World().CannotMine(), new(new(BasicMetals, 300_000)));
 
         Assert.That(JobsOf(plan), Is.EqualTo(new[] { ("synthesize_basic", 15) }));
@@ -91,7 +91,7 @@ public class OrderPlannerTests
     [Test]
     public void TheFirstRecipeStorageCanPayFor_IsChosen()
     {
-        // 40 kg of metal: one separation on 250 kg of Matter Mix, or two syntheses on 200 kg of hydrogen.
+        // 40 kg of metal: one separation on 250 kg of Matter Mix, or two syntheses on 200 kg of void dust.
         var onHydrogen = OrderPlanner.Plan(World().With(Hydrogen, 200_000), new(new(BasicMetals, 40_000)));
         var onEither = OrderPlanner.Plan(
             World().With(Hydrogen, 200_000).With(MatterMix, 250_000), new(new(BasicMetals, 40_000)));

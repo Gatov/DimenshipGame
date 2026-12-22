@@ -475,7 +475,7 @@ public class ReplayTests
     [Test]
     public void AScriptsStock_ReplacesTheHoldsOpeningStock()
     {
-        // The shipped hold opens with matter mix. A script that lists only hydrogen
+        // The shipped hold opens with matter mix. A script that lists only void dust
         // starts with it at nothing, not at the vessel's amounts: the list replaces, it does
         // not add to what was there.
         var script = Script("""

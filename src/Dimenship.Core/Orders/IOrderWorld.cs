@@ -62,7 +62,7 @@ public interface IOrderWorld
 
     /// <summary>
     /// Whether a mining trip could bring more: a bot some site with a yield requires is aboard, away,
-    /// or being made. A stock order for metal on a vessel that cannot mine plans on hydrogen (kilogram economy,
+    /// or being made. A stock order for metal on a vessel that cannot mine plans on void dust (kilogram economy,
     /// Decision 5); metal an order needs is no plan's to choose a source for (reactor program spec, Decision 1).
     /// </summary>
     bool CanMine { get; }
@@ -106,7 +106,7 @@ public interface IOrderWorld
     /// <paramref name="putIn"/> added. Above 1,000 is <c>WILL OVERFILL STORAGE</c> (Decision 5).
     /// <para>
     /// <paramref name="takenOut"/> may be more than storage holds: an order planned on a shortage, or
-    /// on hydrogen the extractor has still to make, takes out what is not there yet. An item never goes
+    /// on void dust the extractor has still to make, takes out what is not there yet. An item never goes
     /// below nothing, so a shortage of one item never makes room for another.
     /// </para>
     /// </summary>

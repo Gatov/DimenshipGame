@@ -107,7 +107,7 @@ public class ReactorTests
         Deposit(engine, MatterMix, 10_000 * Kg);
         var called = Called(engine, () => order.State == OrderState.Complete, 2_000, "the order completes");
 
-        Assert.That(called, Is.EqualTo(new[] { ("synthesize_basic", 10), ("separate_basic", 10), ("separate_basic", 2) }), "200 kg of 800 came from hydrogen");
+        Assert.That(called, Is.EqualTo(new[] { ("synthesize_basic", 10), ("separate_basic", 10), ("separate_basic", 2) }), "200 kg of 800 came from void dust");
     }
 
     [TestCase(250_000, "separate_basic", 1)]
@@ -241,7 +241,7 @@ public class ReactorTests
         engine.Advance(1);
 
         var alpha = engine.Snapshot.Executors.Single(e => e.Id == ReactorA).Room!;
-        Assert.That(Says(engine, ReactorA), Is.EqualTo((RoomWait.MissingMaterial, (ItemAmount?)new ItemAmount(MatterMix, 250 * Kg), true)), "the extractor brings hydrogen");
+        Assert.That(Says(engine, ReactorA), Is.EqualTo((RoomWait.MissingMaterial, (ItemAmount?)new ItemAmount(MatterMix, 250 * Kg), true)), "the extractor brings void dust");
         Assert.That(alpha.AnyOf, Is.EqualTo(new[] { MatterMix, Hydrogen }));
         Assert.That(Says(engine, FactoryA), Is.EqualTo((RoomWait.MissingMaterial, (ItemAmount?)new ItemAmount(BasicMetals, 800 * Kg), true)));
     }

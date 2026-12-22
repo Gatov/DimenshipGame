@@ -10,7 +10,7 @@ namespace Dimenship.Core.Tests.Orders;
 /// <summary>
 /// <see cref="EngineOrderWorld"/>'s answers that the planner's tests reach only through a fake
 /// (<see cref="FakeOrderWorld"/>), read over a real state. <see cref="EngineOrderWorld.CanMine"/>
-/// decides whether Basic Metals are planned from Matter Mix or from hydrogen (kilogram economy spec,
+/// decides whether Basic Metals are planned from Matter Mix or from void dust (kilogram economy spec,
 /// Decision 5), so a miner it could not see would send an order the long way round, and one it saw
 /// where there is none would plan on Matter Mix no trip will bring. These moved here from the old
 /// planner's world view when it was deleted (room programs plan, Task 12).

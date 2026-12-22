@@ -107,7 +107,7 @@ internal static class DefaultVessel
     public static readonly SchematicId ExtractHydrogen = new("extract_hydrogen");
 
     // A reactor's processing modes: the same Matter Mix separated to favour one output or another,
-    // plus the emergency synthesis that runs off hydrogen when there is no Matter Mix left.
+    // plus the emergency synthesis that runs off void dust when there is no Matter Mix left.
     public static readonly SchematicId SeparateBasic = new("separate_basic");
     public static readonly SchematicId SeparateTechnical = new("separate_technical");
     public static readonly SchematicId SynthesizeBasic = new("synthesize_basic");

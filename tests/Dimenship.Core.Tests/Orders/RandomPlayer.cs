@@ -20,7 +20,7 @@ public enum PlayedVessel
 
     /// <summary>
     /// The default vessel, four slots bare, on a thin hold: 6,300 kg of Basic Metals and 1,500 kg of
-    /// Hydrogen, and no Matter Mix. Not the shipped opening, but the one every recorded seed was played
+    /// Void Dust, and no Matter Mix. Not the shipped opening, but the one every recorded seed was played
     /// on, and a seed is the same session only on the same stock.
     /// </summary>
     Unfinished,
@@ -92,7 +92,7 @@ internal sealed class RandomPlayer
     private static readonly ItemId[] RawMaterials = { new("matter_mix"), new("hydrogen"), new("basic_metals") };
     private const int MostReorders = 500;
 
-    /// <summary>More of what reactors make than they make from the extractor's hydrogen in about fifteen thousand ticks.</summary>
+    /// <summary>More of what reactors make than they make from the extractor's void dust in about fifteen thousand ticks.</summary>
     private const long PassiveBacklogLimit = 1_000_000;
 
     /// <summary>How long rooms wait on each other before the player breaks the wait: ten game minutes.</summary>
@@ -1854,9 +1854,9 @@ internal sealed class RandomPlayer
 
     /// <summary>
     /// Ejects a portion of something in storage, chosen as a person would: the raw materials first (Matter
-    /// Mix, then hydrogen, then metal), which a trip or the extractor brings back; then Scrap; then a good no
+    /// Mix, then void dust, then metal), which a trip or the extractor brings back; then Scrap; then a good no
     /// unfinished order counts on (its goal, or an input of a job it still has to run); then any good.
-    /// Never what a waiting room is missing: ejecting the hydrogen a reactor waits on, as the extractor
+    /// Never what a waiting room is missing: ejecting the void dust a reactor waits on, as the extractor
     /// brings it, went round for ever (Unfinished seed 10). A counted good goes five pieces at a time.
     /// </summary>
     private bool Eject(out string? fault, ItemId? except = null)

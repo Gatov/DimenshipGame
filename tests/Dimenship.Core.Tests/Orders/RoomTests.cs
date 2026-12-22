@@ -196,7 +196,7 @@ public class RoomTests
     public void ARoomWithNothingToCall_WaitsOnItsFirstJob_AndDoesNotSkip()
     {
         // The first order needs Matter Mix, of which there is none; the second could run on the
-        // hydrogen storage holds, and is not started.
+        // void dust storage holds, and is not started.
         var engine = WithHold(new ItemAmount(Hydrogen, 1_000_000));
         Refine(engine, 1);
         var second = Order(engine, BasicMetals, 20_000, SynthesizeBasic, ReactorA);
@@ -215,7 +215,7 @@ public class RoomTests
     [Test]
     public void ARoomWaitingOnHydrogen_SaysTheExtractorIsMakingIt()
     {
-        // Ruling R9: hydrogen is neither a job nor a shortage, and the room says help is coming.
+        // Ruling R9: void dust is neither a job nor a shortage, and the room says help is coming.
         var engine = WithHold(new ItemAmount(Hydrogen, 50_000));
         Order(engine, BasicMetals, 20_000, SynthesizeBasic, ReactorA);
 
@@ -1084,7 +1084,7 @@ public class RoomTests
     [Test]
     public void AStorageOrderWithNoJob_CompletesOnceStorageCoversIt()
     {
-        // Hydrogen: no job, and the extractor makes it by itself.
+        // Void dust: no job, and the extractor makes it by itself.
         var engine = Shipped.StockedEngine();
         var hydrogen = InHold(engine, Hydrogen);
         var order = Order(engine, Hydrogen, hydrogen + 20_000);

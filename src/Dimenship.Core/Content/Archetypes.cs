@@ -86,7 +86,7 @@ public sealed record PowerSinkDefinition(PowerSinkId Id, string Label, long Powe
 /// What a class of production facility is, before one is built and named.
 /// <para>
 /// <see cref="Commandable"/> is false for a passive source. The GDD says three times that the
-/// Emergency Hydrogen Extractor is not an automation node and cannot be disabled by player
+/// Emergency Dust Collector is not an automation node and cannot be disabled by player
 /// programs, and without a flag it becomes commandable by construction the moment programs are
 /// installable — not because anyone decided it should be, but because it is a facility in a list
 /// of facilities. That failure is one extra row in a target picker, which is the kind that gets

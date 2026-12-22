@@ -148,7 +148,7 @@ public static class WaitText
 
     /// <summary>
     /// What a plan warns of before approval, in this order: material only mining brings, or nothing
-    /// aboard makes (Decision 1); a room whose program would never begin its job; stock other unfinished orders also count on (Decision 6); hydrogen the
+    /// aboard makes (Decision 1); a room whose program would never begin its job; stock other unfinished orders also count on (Decision 6); void dust the
     /// passive source has still to gather; and storage it would overfill (Decision 5). Warnings never
     /// stop approval: the plan's <see cref="OrderPlan.Refusal"/> does, and is shown in its own words.
     /// Its raw materials are no part of this: each has a line of its own (<see cref="Raw"/>).
@@ -524,7 +524,7 @@ public static class WaitText
 
     /// <summary>
     /// Built facilities that run no program and are set up for a recipe making the item, in declaration
-    /// order: the hydrogen extractor, which gathers by itself (the kernel's <c>IsMadePassively</c>).
+    /// order: the dust collector, which gathers by itself (the kernel's <c>IsMadePassively</c>).
     /// </summary>
     private static IReadOnlyList<ExecutorState> PassiveMakers(WorldSnapshot snapshot, ContentCatalog catalog, ItemId item) =>
         snapshot.Executors.Where(e => e is { Built: true, Room: null, Configured: { } configured }
@@ -662,7 +662,7 @@ public static class WaitText
     /// <summary>
     /// Each passively made item the plan needs beyond what storage has free, in the order the plan
     /// first uses it. Planning leaves such an item neither a job nor a shortage, since it comes by
-    /// itself, so a plan on hydrogen the extractor has yet to gather read as covered.
+    /// itself, so a plan on void dust the extractor has yet to gather read as covered.
     /// </summary>
     private static IEnumerable<(ItemDefinition Item, long Shortfall)> PassiveShortfalls(
         OrderPlan plan, WorldSnapshot snapshot, ContentCatalog catalog)

@@ -137,7 +137,7 @@ internal sealed class EngineOrderWorld(
     }
 
     /// <inheritdoc />
-    /// <remarks>A built facility that takes no command, configured for a recipe that makes the item: the extractor and its hydrogen.</remarks>
+    /// <remarks>A built facility that takes no command, configured for a recipe that makes the item: the extractor and its void dust.</remarks>
     public bool IsMadePassively(ItemId item)
     {
         foreach (var facility in state.Vessel.Facilities)
@@ -348,7 +348,7 @@ internal sealed class EngineOrderWorld(
     /// <inheritdoc />
     /// <remarks>
     /// Storage's stock with <paramref name="takenOut"/> gone, never below nothing (an order may take
-    /// out stock storage does not hold yet: a shortage, or hydrogen the extractor has still to make),
+    /// out stock storage does not hold yet: a shortage, or void dust the extractor has still to make),
     /// and <paramref name="putIn"/> added, each item's volume floored as a holding's is. Summed in a
     /// 128-bit integer, because an amount times the full volume overflows a long past nine million
     /// units, and an order that large is exactly the one this must call over full.

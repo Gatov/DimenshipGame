@@ -19,7 +19,7 @@ public sealed partial class SimulationEngine
     /// is now, then makes its jobs, in the rooms it names, and ranks the order last. A storage order
     /// with no jobs is complete at once only when storage's free stock covers the whole goal as it is
     /// at placing. Having no job is not being covered: the planner makes none for an item no recipe
-    /// makes (a shortage, such as Matter Mix beyond stock) or one a passive source makes (hydrogen), and
+    /// makes (a shortage, such as Matter Mix beyond stock) or one a passive source makes (void dust), and
     /// such an order is approvable, so it stays active and ranked until storage covers it. An order
     /// that sends its goods on to a slot is checked for being deliverable there (<see cref="RequireDeliverable"/>):
     /// a line that reaches it, and no more of the preparation material than the slot is still owed.

@@ -105,7 +105,7 @@ public static class Labels
     /// <c>FROM VOID DUST</c>, two or more joined with <c>+</c>. Read off the draft and never written
     /// from item ids here, so a recipe added to content names itself. One wording for the Loadouts
     /// cost box and its strip, which once read SHORT in warning colours over orders the planner then
-    /// made from rock or hydrogen; an empty list (a schematic with no inputs) reads <c>MADE</c>.
+    /// made from rock or void dust; an empty list (a schematic with no inputs) reads <c>MADE</c>.
     /// </summary>
     public static string MadeFrom(IReadOnlyList<ItemId> inputs) =>
         inputs.Count == 0 ? "MADE" : $"FROM {string.Join(" + ", inputs.Select(Item))}";

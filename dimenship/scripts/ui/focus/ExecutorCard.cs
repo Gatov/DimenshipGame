@@ -228,7 +228,7 @@ public sealed partial class ExecutorCard : NodeCard
     /// reading: what is missing as its item's icon and amount, Scrap a cancel left the same way, and a
     /// short word where the wait has no amount. A reactor that several sources would serve has none
     /// either: the first one's icon and amount alone sent the player to mine while the extractor was already
-    /// bringing hydrogen. The whole sentence stays in the tooltip
+    /// bringing void dust. The whole sentence stays in the tooltip
     /// (<see cref="Conditions.Explain(ExecutorCondition)"/>) and in the inspector.
     /// <para>
     /// Whether anyone is making what is missing is not shown here: that reading is private to
