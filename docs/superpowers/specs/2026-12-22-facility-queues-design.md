@@ -1,0 +1,239 @@
+# Production Is Queued at the Facility: Design
+
+Date: 2026-12-22
+Status: Draft, waiting for the owner's approval. Nothing is built.
+Replaces the Operations view of `2026-12-16-room-programs-design.md` ("What the player sees"). Follows the button rules
+of `2026-12-22-command-buttons-design.md`.
+
+## Goal
+
+The player queues production where it happens: select a factory or a reactor, say what to make and how much, and see
+its queue. There is one way to build a facility, the inspector's BUILD. The Operations tab goes.
+
+## Source material
+
+The owner, 2026-12-22, in conversation:
+
+- "do we need the operations page ? We have two ways of building facilities, click - build on side panel and
+  double-click to use operation to 'approve' / 'discard'. Maybe we need to redesign that page for non-facilities"
+- "i see operations as a way to queue up production. But maybe there is a better way to do it than a separate top tab
+  page."
+- "Maybe it would be better to allow queueing up the job straight from facility?"
+- Chose "List all orders" for the side panel with nothing selected.
+
+Everything below that is not in these quotes is the designer's call, and the last section lists the calls worth checking.
+
+## What is there today
+
+- **Operations** is a top tab: ORDERS on the left, NEW ORDER on the right, with MODE BUILD or PRODUCE.
+- **BUILD mode places the same order as the inspector's BUILD.** Only a double-click on an unbuilt slot opens it there.
+- **The inspector already lists a facility's ORDERED WORK**, by rank, read-only (`RoomReport.Ordered`).
+- **The inspector says only `NO SELECTION`** when nothing is selected.
+- **PRODUCE also offers bots and construction units.** Robotics' ASSEMBLE orders a bot too, but one at a time: it waits
+  until that bot is done. BUILD orders a unit for its own slot.
+- **The demo and the rehearsal never open Operations** and never double-click a slot. Beat 1 uses the inspector's BUILD
+  and CONFIRM BUILD (`Autopilot.MovesFor`).
+
+## Approaches
+
+| Approach | For | Against |
+| :--- | :--- | :--- |
+| **Queue at the facility (chosen, the owner's idea)** | The room is chosen by clicking it. The vessel stays in view. The list is already there | The player can no longer pick the rooms of an order's earlier jobs |
+| All production in the empty side panel | One place for everything | Hidden whenever anything is selected, and the room is a picker again |
+| An Orders panel in the bottom console | Wide, and stays visible beside a selection | The console shows one panel at a time, so it hides the missions |
+| Keep the tab, redesigned | Most room, least work, keeps every picker | The player still leaves the vessel to queue anything |
+
+## Decisions
+
+### 1. A facility makes what it is told to, from its own panel
+
+A built factory or reactor shows this, under STATUS and SETUP and above the program:
+
+```
+MAKE   [ Component            v ]
+QTY    [ 16 ]
+       80 kg Basic Metals · IN STORAGE
+[            MAKE HERE             ]
+```
+
+- **The picker** offers what this kind of facility makes from unlocked recipes. A reactor names the source, as today:
+  `Basic Metals from Matter Mix`, `from Hydrogen`, `from Scrap`.
+- **Construction units are not offered**, so BUILD is the one way to a facility. The rule is read from content (some
+  archetype's construction unit), not from a list of ids.
+- **Bots are offered**, delivered to the hangar as PRODUCE delivers them today. ASSEMBLE stays in Robotics for one bot
+  at a time. Without this, no screen could queue the two bots a crew needs.
+- **On the shipped vessel** a factory therefore offers Component, Robot Module, Robot Frame, Bulkhead, Extraction Bot
+  and Evidence Bot.
+- **QTY moves in whole runs**: 16, 32, 48 for components, 1, 2, 3 for bulkheads. A typed amount is rounded up to a run.
+  Today 5 components are ordered and 16 are made, and nothing says so.
+- **The order names this facility and this recipe** (`OrderRequest.Rooms` and `OrderRequest.Recipe`). So it makes the
+  whole amount whatever storage holds. Today PRODUCE names no recipe for a factory good, and an order for 16 with 20 in
+  storage makes nothing, which would read as a dead button under the words MAKE HERE.
+- **Parts the order needs first** are planned as today: the kernel takes them from storage or picks their rooms.
+- The extractor and a Launch Pad show no MAKE: the extractor takes no orders, and a pad makes nothing.
+
+### 2. The form says what the order takes
+
+Between the quantity and the button, from the same plan the button places, and planned again on each snapshot:
+
+- one line per material: the plan's `Raws` in `WaitText.Raw`'s words, then its `Uses` that no raw line covers, then its
+  `Shortages`, as the inspector's BUILD quote lists them. A reactor's order has no `Raws`, so its rock or hydrogen is
+  one of the other two;
+- one line per job another facility gets, `ALSO MAKES 16 COMPONENTS · FACTORY BETA`, since the player no longer picks it;
+- the warnings (`WaitText.Warnings`), in the warning colour, a program that takes no ordered work among them;
+- the refusal, in the fault colour and the kernel's words, with MAKE HERE disabled.
+
+MAKE HERE is the panel's main command and takes one press, as APPROVE does. It plans again first. If the new plan reads
+differently from the one shown, it shows the new one and places nothing, as APPROVE does (`Replanned`).
+
+**After an order is placed the button reads `MAKE ANOTHER`**, drawn as a secondary command. Pressing it, or changing the
+item or quantity, brings MAKE HERE back. So a double-click places one order, and queueing the same thing twice takes no
+detour through the quantity box.
+
+The item and quantity are remembered per kind of facility for the session, so stepping from one factory to the next
+keeps them. A demo jump clears them, as it clears the parked composer today.
+
+### 3. The facility's queue is live
+
+ORDERED WORK becomes QUEUE, directly under MAKE HERE. It holds one card per order that still has work here, in rank
+order. `QUEUE` stays with `EMPTY` under it when there is none, because the form fills it.
+
+```
+QUEUE
+#1  BULKHEADS                 0 / 6
+    FOR REACTOR BETA
+    Component          1/2 RUNS  ← NOW
+    Bulkhead           0/6 RUNS
+#3  ROBOT MODULES       0 / 8  HELD
+    Robot Module       0/2 RUNS
+```
+
+- **At rest** a card shows the order's place, name and progress, the slot it is for, and its unfinished jobs here.
+- **The place comes first**, in a label of its own, because a long name is cut at its end and the place is what an UP
+  changes. Everywhere else an order is still named as `OrderList.NameOf` words it.
+- **`FOR REACTOR BETA`** stands on every order for a slot, a build's or a preparation's bulkheads. Without it two Launch
+  Pads' orders are both `MISSION DOCK CONSTRUCTION UNIT`. `OrderRow` gains the slot's label, null for any other order.
+- **A job counts runs, and says so.** Its order's progress beside it counts goods, and sixteen components are one run.
+- **Pressed**, it opens: the order's status, all its jobs with their facilities, then UP, DOWN, HOLD or RELEASE, and
+  CANCEL ORDER. One card is open at a time. Pressing its head closes it.
+- **UP and DOWN move the order past its neighbour in this list**, by giving it that neighbour's rank. There is one
+  ranking for the vessel (`OrderBook.Ranked`), so this can pass orders of other facilities too. The `#` in every name
+  is that ranking's place, so the player sees it change.
+- **HOLD and CANCEL ORDER act on the whole order**, including its jobs elsewhere. The open card lists those jobs.
+- CANCEL ORDER keeps every rule it has: two presses, BACK beside CONFIRM CANCEL, the Scrap line only when a run is lost,
+  never red, and the same things disarm it. Closing the card or changing the selection disarms it too.
+
+### 4. Nothing selected shows every order
+
+The inspector's empty state becomes ORDERS: every unfinished order in rank order, on the same card.
+
+```
+ORDERS                    TOP GETS MATERIAL FIRST
+#1  MISSION DOCK CONSTR...    0 / 1
+    FOR LAUNCH PAD 1 · MAKING
+#2  BULKHEADS                 2 / 6
+    FOR REACTOR BETA · WAITING
+```
+
+- At rest a card shows the place, name, progress, slot and status. Pressed, it opens as in Decision 3.
+- UP and DOWN move an order one place in the whole ranking.
+- With no orders it says `NO ORDERS YET. SELECT A FACTORY OR A REACTOR TO MAKE SOMETHING.`
+- **The way there** is a press on the graph's empty space, as deselecting is today, or a small `ALL ORDERS` button on
+  the QUEUE heading, which clears the selection and opens the inspector if it is not showing. Without the button
+  nothing on screen would say the list exists.
+- **A new layout's side panel is the Facility Inspector**, not Energy Budget, so a new player sees ORDERS and its hint
+  first. The demo and the rehearsal start from the same defaults, so they open on it too. A saved layout keeps the
+  panel its player chose, and pressing empty space never changes it. Energy Budget stays in the side panel's picker.
+
+This list is why the ranking stays visible: it decides who gets scarce material first, across facilities.
+
+### 5. An unbuilt slot shows its own order
+
+- Before an order, nothing changes: BUILD, then CONFIRM BUILD, or PREPARE SPACE and ORDER BULKHEADS.
+- **While an order is under way, VIEW ORDER goes, and the slot shows that order's card**, always open, with UP, DOWN,
+  HOLD and CANCEL ORDER. UP and DOWN here move it one place in the whole ranking.
+- An order whose goods are made and on their way has no work left in any facility. The slot's card and ORDERS are where
+  it is seen.
+
+### 6. A double-click on a slot only selects it
+
+- Selecting a slot already opens the inspector on BUILD, so a second gesture that opens the same thing has nothing to
+  add. It must not place the order itself: the player would not have seen the cost.
+- The card's `DOUBLE-CLICK TO BUILD` becomes `SELECT TO BUILD`.
+- The event log's first hint becomes "On the base graph, click a dashed slot to build it".
+- The slot's tooltip (`Conditions.Explain`) drops its "Double-click, or".
+- A double-click on a Launch Pad still opens the launch holoscreen.
+
+### 7. The Operations tab goes
+
+- `OperationsFocus`, its panel id `processes`, `ShellActions.OperationsRequested` and `PendingOperationsTarget` are
+  removed.
+- **Programs moves to `Ctrl+2` and Robotics to `Ctrl+3`**, because the numbers follow the tabs' titles.
+- A saved layout that was last on Operations opens on the Base Graph, which `LayoutSerializer.Resolve` already does with
+  a warning. No layout file is rewritten or quarantined.
+- The tooltip of a slot whose unit was taken or ejected says "Cancel the order and press BUILD again", where it says the
+  order waits until the player orders a unit, which nothing offers any more.
+- "Release the order in Operations" in two tooltips becomes "Release the order in its queue" for a facility and
+  "Release the order here" for a slot.
+
+## Where the code goes
+
+- `OrderComposerModel` loses BUILD mode, the slot list and the room picker, and gains the facility it is for. Its rules
+  about planning, placing once and `Replanned` stay. `ComposerTargets.Build` and `BuildTarget` go.
+  `ComposerTargets.Produce` takes a facility type and leaves out construction units.
+- The order card becomes a control of its own in `scripts/ui/panels/`, used in three places: a facility's queue, a
+  slot and ORDERS. The rule for which order an UP or DOWN trades places with is engine-free and tested, not in the view.
+- Reading which orders have work at a facility comes from `OrderList` and `RoomReport.OrderedFor`. No new state.
+- **The kernel's rules, the save format and content do not change**; only the `OrderRow` reading gains a field.
+  `PlanOrder`, `PlaceOrder`, `RankOrder`, `HoldOrder`, `ReleaseOrder` and `CancelOrder` are used as they are.
+- Names of classes and files, and how the work is split, are the builder's.
+
+## Constraints
+
+- Nothing in the inspector may ask for more than its 320 px: names are cut with a tooltip, sentences wrap.
+- Cards and pickers are kept across snapshots, by order id. A snapshot never rebuilds a control under the pointer, and
+  never touches a picker while its list is open.
+- One main command at rest per panel: MAKE HERE, or BUILD. Everything on an order card is small or secondary, except
+  CONFIRM CANCEL.
+- **`PresenterHands.Button` finds a button by how its text starts**, so a card's head must not be a `Button` with text:
+  an order's name would one day answer for a command that starts with the same word. BUILD and
+  CONFIRM BUILD keep their words.
+- Colours from `ShellPalette`, looks from `ShellTheme`, refusals from `Labels.Refusal`. A paused game delivers no
+  snapshot, so every press redraws at once.
+
+## Documents to change with it
+
+- **GDD v0.9**: §5.4 "Place, rank or hold orders directly on graph" (still no: on the inspector beside it), the example
+  alert's suggested page, §7.1, the navigation and screen tables, the two "suggested pages" rows and the closing rule all
+  name an Operations page. Each names the facility's queue or the ORDERS list instead.
+- The nested notes: `focus/operations/CLAUDE.md` goes with its folder; `scripts/ui`, `scripts/ui/focus` and
+  `Dimenship.ShellModel` are brought up to date, and the root file's table.
+- `2026-12-16-room-programs-design.md` gets a dated line saying this replaces its Operations view.
+
+## Not in this change
+
+- What the vessel or the kernel does: planning, ranking, programs, needs.
+- Robotics: ASSEMBLE stays as it is. Its order appears in its factory's queue and in ORDERS like any other.
+- Counting a job in goods rather than runs.
+- Picking the rooms of an order's earlier jobs. If it is missed, the `ALSO MAKES` line is where a picker would go.
+- Finished orders, repeating orders, and dragging cards to reorder.
+- Jumping from an order to the facility working on it.
+
+## Done when
+
+- A player can make components at a chosen factory, reorder and hold them, and cancel them, without leaving the graph.
+- Every unfinished order can be held, moved and cancelled from ORDERS, and from the facility or slot it concerns.
+- MAKE HERE makes the full amount with stock already in storage, and one double-click places one order.
+- No text in the game mentions Operations or double-clicking a slot.
+- The non-slow tests pass. The rehearsal of the exported build waits for the owner's yes.
+- The owner has seen a factory with several orders, a reactor, a slot being built and ORDERS, at 1920x1080 and 1280x720.
+
+## Calls to check
+
+1. A factory's MAKE offers bots, beside ASSEMBLE in Robotics, and leaves out construction units.
+2. MAKE HERE always makes the whole amount, even when storage has some.
+3. After placing, the button reads MAKE ANOTHER.
+4. A double-click on a slot does nothing more than a click.
+5. `ALL ORDERS` on a facility's queue is the visible way to the whole list.
+6. A new layout opens the side panel on the inspector, where it opened on Energy Budget.
+7. QTY moves in whole runs.
