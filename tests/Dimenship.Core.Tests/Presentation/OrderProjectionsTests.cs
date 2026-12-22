@@ -336,7 +336,7 @@ public class OrderProjectionsTests
         var order = OrderEngine.Order(engine, DefaultVessel.Component, 32_000);
         AdvanceUntil(engine, s => s.Executors.Single(e => e.Id == DefaultVessel.FactoryA) is { Room.Wait: RoomWait.None, RunTicksRemaining: > 0 });
 
-        Assert.That(OrderList.ArmedCancel(engine.Snapshot, Shipped.Catalog, order.Id), Is.EqualTo("CANCEL: THE RUN BEING MADE BECOMES SCRAP"));
+        Assert.That(OrderList.CancelCost(engine.Snapshot, Shipped.Catalog, order.Id), Is.EqualTo("THE RUN BEING MADE BECOMES SCRAP"));
         Assert.That(CancelAndCompare(engine, order.Id), Is.EqualTo((true, true)));
     }
 
@@ -346,7 +346,7 @@ public class OrderProjectionsTests
         var engine = Shipped.Engine();
         var order = OrderEngine.Order(engine, DefaultVessel.Component, 32_000);
 
-        Assert.That(OrderList.ArmedCancel(engine.Snapshot, Shipped.Catalog, order.Id), Is.EqualTo("CANCEL THIS ORDER"));
+        Assert.That(OrderList.CancelCost(engine.Snapshot, Shipped.Catalog, order.Id), Is.Null);
         Assert.That(CancelAndCompare(engine, order.Id), Is.EqualTo((false, false)));
     }
 
@@ -357,7 +357,7 @@ public class OrderProjectionsTests
         var order = OrderEngine.Order(engine, DefaultVessel.BasicMetals, 400_000, DefaultVessel.SeparateBasic, DefaultVessel.ReactorA);
         AdvanceUntil(engine, s => s.Executors.Single(e => e.Id == DefaultVessel.ReactorA) is { Room.Wait: RoomWait.None, RunTicksRemaining: > 0 });
 
-        Assert.That(OrderList.ArmedCancel(engine.Snapshot, Shipped.Catalog, order.Id), Is.EqualTo("CANCEL THIS ORDER"));
+        Assert.That(OrderList.CancelCost(engine.Snapshot, Shipped.Catalog, order.Id), Is.Null);
         Assert.That(CancelAndCompare(engine, order.Id), Is.EqualTo((false, false)));
     }
 
@@ -407,7 +407,7 @@ public class OrderProjectionsTests
         }
 
         Assume.That(job.RunAwaitingDeposit, Is.True, "fixture: the component is made and waits to be put down");
-        Assert.That(OrderList.ArmedCancel(engine.Snapshot, Shipped.Catalog, order.Id), Is.EqualTo("CANCEL THIS ORDER"));
+        Assert.That(OrderList.CancelCost(engine.Snapshot, Shipped.Catalog, order.Id), Is.Null);
         Assert.That(CancelAndCompare(engine, order.Id), Is.EqualTo((false, false)));
         Assert.That(job.RunAwaitingDeposit, Is.True, "the made run stays, to be put down");
     }
@@ -423,7 +423,7 @@ public class OrderProjectionsTests
         Assume.That(engine.Snapshot.Executors.Single(e => e.Id == DefaultVessel.FactoryA).RunTicksRemaining, Is.GreaterThan(0),
             "fixture: a hold lets the run in hand go on");
 
-        Assert.That(OrderList.ArmedCancel(engine.Snapshot, Shipped.Catalog, order.Id), Is.EqualTo("CANCEL: THE RUN BEING MADE BECOMES SCRAP"));
+        Assert.That(OrderList.CancelCost(engine.Snapshot, Shipped.Catalog, order.Id), Is.EqualTo("THE RUN BEING MADE BECOMES SCRAP"));
         Assert.That(CancelAndCompare(engine, order.Id), Is.EqualTo((true, true)));
     }
 
@@ -436,7 +436,7 @@ public class OrderProjectionsTests
         Assume.That(engine.Snapshot.Executors.Single(e => e.Id == DefaultVessel.FactoryA).RunTicksRemaining, Is.Zero,
             "fixture: no run has started");
 
-        Assert.That(OrderList.ArmedCancel(engine.Snapshot, Shipped.Catalog, order.Id), Is.EqualTo("CANCEL THIS ORDER"));
+        Assert.That(OrderList.CancelCost(engine.Snapshot, Shipped.Catalog, order.Id), Is.Null);
         Assert.That(CancelAndCompare(engine, order.Id), Is.EqualTo((false, false)));
     }
 

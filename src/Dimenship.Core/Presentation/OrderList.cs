@@ -64,7 +64,7 @@ public static class OrderList
     /// in a room on its batch, on content that names a Scrap item. A reactor's run finishes, and so does a
     /// run already made and waiting to be put down, which the snapshot shows as a run with no work left.
     /// <para>
-    /// The armed CANCEL once warned of Scrap for every order, including one no room had started, which
+    /// The armed cancel once warned of Scrap for every order, including one no room had started, which
     /// taught the player to read past the one warning that matters (fix round 1, item 6). Each case is
     /// tested by cancelling through the kernel and comparing, so this cannot drift from the rule it reads.
     /// </para>
@@ -89,11 +89,12 @@ public static class OrderList
     }
 
     /// <summary>
-    /// The armed CANCEL's words: the Scrap warning when <see cref="CancelScrapsARun"/> says a run would
-    /// become Scrap, and a plain confirmation otherwise.
+    /// What cancelling <paramref name="order"/> now would cost, in words, or null when it costs nothing, which is
+    /// most of the time: work not started is dropped and every material goes home. Null rather than a
+    /// reassuring sentence, so a line above CONFIRM CANCEL always means something is lost.
     /// </summary>
-    public static string ArmedCancel(WorldSnapshot snapshot, ContentCatalog catalog, OrderId order) =>
-        CancelScrapsARun(snapshot, catalog, order) ? "CANCEL: THE RUN BEING MADE BECOMES SCRAP" : "CANCEL THIS ORDER";
+    public static string? CancelCost(WorldSnapshot snapshot, ContentCatalog catalog, OrderId order) =>
+        CancelScrapsARun(snapshot, catalog, order) ? "THE RUN BEING MADE BECOMES SCRAP" : null;
 
     /// <summary>
     /// An order's name as the list shows it: <c>BULKHEADS #1</c>, its item's label for more than one and

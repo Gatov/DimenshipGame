@@ -312,7 +312,8 @@ public sealed partial class OperationsFocus : PanelBase
         body.AddChild(buttons);
 
         var card = new OrderCard(id, root, name, progress, status, jobs,
-            CardButton("UP"), CardButton("DOWN"), CardButton("HOLD"), CardButton("CANCEL"));
+            CardButton("UP"), CardButton("DOWN"), CardButton("HOLD"),
+            new ConfirmRow { SizeFlagsHorizontal = SizeFlags.ExpandFill });
         buttons.AddChild(card.Up);
         buttons.AddChild(card.Down);
         buttons.AddChild(card.Hold);
@@ -327,6 +328,14 @@ public sealed partial class OperationsFocus : PanelBase
             Issue(card.Held ? new ReleaseOrder(card.Id) : new HoldOrder(card.Id));
         };
         card.Cancel.Pressed += () => PressCancel(card);
+        card.Cancel.BackPressed += () =>
+        {
+            _cancelGate.Disarm();
+            if (_lastSnapshot is { } snapshot)
+            {
+                RefreshOrderList(snapshot);
+            }
+        };
         return card;
     }
 
@@ -357,9 +366,12 @@ public sealed partial class OperationsFocus : PanelBase
         card.Up.Disabled = row.Place == 0;
         card.Down.Disabled = last;
         card.Hold.Text = row.Held ? "RELEASE" : "HOLD";
-        card.Cancel.Text = armed ? OrderList.ArmedCancel(snapshot, ShellContent.Catalog, row.Id) : "CANCEL";
-        card.Cancel.SizeFlagsHorizontal = armed ? SizeFlags.ExpandFill : SizeFlags.ShrinkBegin;
-        card.Cancel.AddThemeColorOverride("font_color", armed ? ShellPalette.StateFault : ShellPalette.TextPrimary);
+        card.Cancel.Refresh(
+            "CANCEL ORDER",
+            "CONFIRM CANCEL",
+            armed,
+            cost: armed ? OrderList.CancelCost(snapshot, ShellContent.Catalog, row.Id) : null,
+            resting: CommandLook.Secondary);
     }
 
     /// <summary>
@@ -416,9 +428,11 @@ public sealed partial class OperationsFocus : PanelBase
     }
 
     /// <summary>
-    /// CANCEL arms on its first press, saying what the second will cost (<see cref="OrderList.ArmedCancel"/>),
+    /// CANCEL ORDER arms on its first press, saying what the second will cost (<see cref="OrderList.CancelCost"/>),
     /// and cancels on the second, only if that cost is still what it said. A press on another order's
-    /// CANCEL moves the arming there rather than cancelling either.
+    /// CANCEL ORDER moves the arming there rather than cancelling either. It takes two presses even when it
+    /// costs nothing: the card goes and the next one slides up under the pointer, so with one press a
+    /// double-click would cancel two orders.
     /// </summary>
     private void PressCancel(OrderCard card)
     {
@@ -926,7 +940,7 @@ public sealed partial class OperationsFocus : PanelBase
     /// <summary>One order's card in the list, kept across snapshots by its order's id.</summary>
     private sealed class OrderCard(
         OrderId id, PanelContainer root, Label name, Label progress, Label status, VBoxContainer jobs,
-        Button up, Button down, Button hold, Button cancel)
+        Button up, Button down, Button hold, ConfirmRow cancel)
     {
         public OrderId Id { get; } = id;
         public PanelContainer Root { get; } = root;
@@ -937,7 +951,7 @@ public sealed partial class OperationsFocus : PanelBase
         public Button Up { get; } = up;
         public Button Down { get; } = down;
         public Button Hold { get; } = hold;
-        public Button Cancel { get; } = cancel;
+        public ConfirmRow Cancel { get; } = cancel;
         public int Place { get; set; }
         public bool Held { get; set; }
     }
