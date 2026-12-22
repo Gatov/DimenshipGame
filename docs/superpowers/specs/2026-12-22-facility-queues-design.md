@@ -64,7 +64,7 @@ QTY    [ 16 ]
 ```
 
 - **The picker** offers what this kind of facility makes from unlocked recipes. A reactor names the source, as today:
-  `Basic Metals from Matter Mix`, `from Hydrogen`, `from Scrap`.
+  `Basic Metals from Matter Mix`, `from Void Dust`, `from Scrap`.
 - **Bots and construction units are not offered**: ASSEMBLE is the one way to a bot (Decision 8), and BUILD to a
   facility. The rule is read from content (an item that is a bot, or some archetype's construction unit), not from a
   list of ids.
@@ -82,7 +82,7 @@ QTY    [ 16 ]
 Between the quantity and the button, from the same plan the button places, and planned again on each snapshot:
 
 - one line per material: the plan's `Raws` in `WaitText.Raw`'s words, then its `Uses` that no raw line covers, then its
-  `Shortages`, as the inspector's BUILD quote lists them. A reactor's order has no `Raws`, so its rock or hydrogen is
+  `Shortages`, as the inspector's BUILD quote lists them. A reactor's order has no `Raws`, so its rock or void dust is
   one of the other two;
 - one line per job another facility gets, `ALSO MAKES 16 COMPONENTS · FACTORY BETA`, since the player no longer picks it;
 - the warnings (`WaitText.Warnings`), in the warning colour, a program that takes no ordered work among them;
