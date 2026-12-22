@@ -15,7 +15,9 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   process deltas and never a wall clock, so a `--fixed-fps` or `--write-movie` run reports what a live
   one does. It judges the run against D1 through `RehearsalReport` and writes `report.md` into
   `--rehearse-out`; **its exit codes are 0 clean, 1 findings, 2 incomplete**, with a 120 s wait timeout
-  and a 20-minute cap. **A step it cannot take stops the run and names itself** (`could not press
+  and a 20-minute cap. **It reads at `PresenterPace.Calm`** unless `--rehearse-pace video` asks for `PresenterPace.Video` (14 s a
+  briefing, 10 s a plate, 2 s a step), the pace for a recording watched with no presenter beside it; a run at that pace
+  reports the beats over their targets, which are a presenter's, so it is never a rehearsal's verdict. **A step it cannot take stops the run and names itself** (`could not press
   CONFIRM BUILD`), through `RehearsalLog.Stop`, so a beat added without a rehearsal for it is a report
   and never a silent wait. `PresenterHands` finds controls by their text and presses them with pushed
   motion, press and release, or with keys, so a button a card covers is not reached past the cover.

@@ -388,4 +388,16 @@ public class RehearsalTests
         Assert.That(RehearsalArguments.Parse(new[] { "--rehearse", "--rehearse-out", "--x" })!.OutDir, Is.EqualTo(RehearsalArguments.DefaultOut));
         Assert.That(RehearsalArguments.Parse(new[] { "--rehearse", "--rehearse-out" })!.OutDir, Is.EqualTo(RehearsalArguments.DefaultOut));
     }
+
+    [Test]
+    public void Parse_ReadsAtTheCalmPace_UnlessAskedForTheVideoOne()
+    {
+        Assert.That(RehearsalArguments.Parse(new[] { "--rehearse" })!.Pace, Is.EqualTo(PresenterPace.Calm));
+        Assert.That(RehearsalArguments.Parse(new[] { "--rehearse", "--rehearse-pace", "fast" })!.Pace, Is.EqualTo(PresenterPace.Calm));
+        Assert.That(RehearsalArguments.Parse(new[] { "--rehearse", "--rehearse-pace" })!.Pace, Is.EqualTo(PresenterPace.Calm));
+
+        var video = RehearsalArguments.Parse(new[] { "--rehearse", "--rehearse-out", "C:/r", "--rehearse-pace", "video" })!;
+        Assert.That(video.Pace, Is.EqualTo(PresenterPace.Video));
+        Assert.That(video.OutDir, Is.EqualTo("C:/r"));
+    }
 }

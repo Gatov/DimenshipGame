@@ -56,7 +56,7 @@ public partial class Autopilot : Node
 
     private readonly RehearsalArguments _arguments;
     private readonly RehearsalLog _log = new();
-    private readonly PresenterPace _pace = PresenterPace.Calm;
+    private readonly PresenterPace _pace;
 
     private DemoOverlay? _overlay;
 
@@ -81,6 +81,7 @@ public partial class Autopilot : Node
     public Autopilot(RehearsalArguments arguments)
     {
         _arguments = arguments;
+        _pace = arguments.Pace;
         Hands = new PresenterHands(this);
         Name = "Autopilot";
     }
@@ -197,7 +198,7 @@ public partial class Autopilot : Node
                 [
                     .. SelectPad(),
                     Press("press PROGRAM: EMPTY", "PROGRAM: EMPTY"),
-                    Press("press + ADD UNLOAD RULE", "+ ADD UNLOAD RULE"),
+                    Press("press + ADD RULE", "+ ADD RULE"),
                     new("drag UNLOAD this into the rule", DragUnloadIntoTheRule),
                     Press("press APPLY", "APPLY"),
                 ];

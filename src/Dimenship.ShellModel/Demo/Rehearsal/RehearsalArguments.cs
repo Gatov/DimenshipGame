@@ -8,6 +8,19 @@ namespace Dimenship.ShellModel.Demo;
 /// </summary>
 public sealed record RehearsalArguments(string OutDir)
 {
+    /// <summary>
+    /// The pace the autopilot reads and acts at: <see cref="PresenterPace.Calm"/> unless <see cref="PaceSwitch"/> asks
+    /// for <see cref="VideoPace"/>. Calm is the default because it is the pace the beats' targets were set for, and a
+    /// rehearsal that read slower would report findings the presenter never meets.
+    /// </summary>
+    public PresenterPace Pace { get; init; } = PresenterPace.Calm;
+
+    /// <summary>The switch that names the pace; its one value is <see cref="VideoPace"/>, and anything else keeps Calm.</summary>
+    public const string PaceSwitch = "--rehearse-pace";
+
+    /// <summary>The pace for a recording watched with no presenter beside it, <see cref="PresenterPace.Video"/>.</summary>
+    public const string VideoPace = "video";
+
     /// <summary>The switch that turns the rehearsal on.</summary>
     public const string Switch = "--rehearse";
 
@@ -42,11 +55,21 @@ public sealed record RehearsalArguments(string OutDir)
             }
         }
 
-        if (at >= 0 && at + 1 < userArgs.Count && !userArgs[at + 1].StartsWith("--", StringComparison.Ordinal))
+        var outDir = at >= 0 && at + 1 < userArgs.Count && !userArgs[at + 1].StartsWith("--", StringComparison.Ordinal)
+            ? userArgs[at + 1]
+            : DefaultOut;
+
+        var paceAt = -1;
+        for (var i = 0; i < userArgs.Count; i++)
         {
-            return new RehearsalArguments(userArgs[at + 1]);
+            if (userArgs[i] == PaceSwitch)
+            {
+                paceAt = i;
+                break;
+            }
         }
 
-        return new RehearsalArguments(DefaultOut);
+        var video = paceAt >= 0 && paceAt + 1 < userArgs.Count && userArgs[paceAt + 1] == VideoPace;
+        return new RehearsalArguments(outDir) { Pace = video ? PresenterPace.Video : PresenterPace.Calm };
     }
 }

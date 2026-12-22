@@ -26,4 +26,12 @@ public sealed record PresenterPace(int ReadBriefingMs, int ReadPlateMs, int Acti
 {
     /// <summary>A presenter who knows the demo and reads each panel once, without hurrying.</summary>
     public static readonly PresenterPace Calm = new(6_000, 5_000, 800);
+
+    /// <summary>
+    /// A recording for someone who has never seen the demo and has no presenter beside the video: every briefing
+    /// stands long enough to read twice, and every step of a lesson long enough to read the checklist's hint before
+    /// the hands take it. Chosen by <see cref="RehearsalArguments.PaceSwitch"/>, never by default, because the beats'
+    /// targets are a presenter's and a run at this pace reports them over, which a rehearsal must not be made to.
+    /// </summary>
+    public static readonly PresenterPace Video = new(14_000, 10_000, 2_000);
 }

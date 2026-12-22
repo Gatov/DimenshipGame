@@ -96,7 +96,7 @@ read and never acted on), `RehearsalLog` (fed one glance per frame of frame time
 presenter is waiting on the game), `RehearsalReport` (the log judged against `RehearsalTargets.D1`, the
 specs' ten beat-time rows summing to 9:15, estimates until a rehearsal, under `RehearsalLimits.Spec`: under ten minutes, no still
 screen over 3 s, and a briefing from its third appearance revealed in `GlassMotion.Total(GlassPace.Later,
-hasArt: true)` plus 200 ms), `PresenterPace.Calm` (the autopilot's pauses) and `RehearsalArguments` (the
+hasArt: true)` plus 200 ms), `PresenterPace.Calm` (the autopilot's pauses; `Video`, slower, for a recording, by `--rehearse-pace video`) and `RehearsalArguments` (the
 switch's parse). A report is Markdown in the invariant culture, and carries the exit code.
 Plan 5's mission animation rules live here as well, in `Missions/` and `Demo/`. `TripClock.Of` turns
 a mission, its site and a tick (plus the driver's sub-tick share, in permille) into a `TripMoment`:
