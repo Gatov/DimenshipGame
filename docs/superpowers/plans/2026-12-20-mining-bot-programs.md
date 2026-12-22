@@ -238,7 +238,7 @@ Status: Built
 ### Task 8: The demo flies the default, and the campaign teaches Spread Out
 
 **Files:**
-- Modify: `docs/Story v0.1.md` (the lesson's words, §3.6 item 1, first), `src/Dimenship.ShellModel/Demo/PublisherDemo.cs`, `DemoPlaythrough.cs`, `src/Dimenship.ShellModel/Demo/Rehearsal/` and `dimenship/scripts/rehearsal/` (the autopilot stops at `reply`), `dimenship/demo/checkpoints/` (re-recorded), `docs/publisher-demo-rehearsal-sheet.md`
+- Modify: `docs/Story.md` (the lesson's words, §3.6 item 1, first), `src/Dimenship.ShellModel/Demo/PublisherDemo.cs`, `DemoPlaythrough.cs`, `src/Dimenship.ShellModel/Demo/Rehearsal/` and `dimenship/scripts/rehearsal/` (the autopilot stops at `reply`), `dimenship/demo/checkpoints/` (re-recorded), `docs/publisher-demo-rehearsal-sheet.md`
 - Test: `tests/Dimenship.ShellModel.Tests/PublisherDemoTests.cs`
 
 **Interfaces:**
@@ -248,7 +248,7 @@ Status: Built
   - The publisher's demo still ends at `reply`: the autopilot and the rehearsal report end there and never play `share_field`; the rehearsal sheet adds one line after beat 9, "Campaign continues with DIRECTIVE 8; the demo does not".
   - `DemoPlaythrough` plays `share_field` through `ProgramScreen` (edit the target block, APPLY) and the launch screen, after `reply`, when asked to play the campaign to its end.
 
-- [ ] **Step 1: Write the words** into `docs/Story v0.1.md` §3.6 item 1 as the spec gives them, and copy them from there into the directive.
+- [ ] **Step 1: Write the words** into `docs/Story.md` §3.6 item 1 as the spec gives them, and copy them from there into the directive.
 - [ ] **Step 2: Write the failing tests:** `TheCampaign_TeachesSpreadOut_AfterMarasReply` (playthrough to the end: the three objectives tick in order, and the second trip's run has no `Waited` note), `TheRehearsal_EndsAtTheReply`, `TheTwoBotTrip_StillLandsBeforeMarasReply`.
 - [ ] **Step 3: Run** `dotnet test tests/Dimenship.ShellModel.Tests --filter "FullyQualifiedName~PublisherDemo"`. Expected: fail.
 - [ ] **Step 4: Implement.** If `TheTwoBotTrip_StillLandsBeforeMarasReply` fails because the trip is 23 ticks longer, raise Mara's reply delay by the smallest amount that passes and record the old and new values in the commit body for the owner (spec: timings are reported, not tuned silently).
@@ -258,7 +258,7 @@ Status: Built
 ### Task 9: The documents follow the code
 
 **Files:**
-- Modify: `docs/Game Design v0.9.md` (§5.8 and §5.12, the glossary's Target and Locks, a v0.9.4 change line), `docs/superpowers/specs/2026-12-18-facility-programs-design.md` (a note at Stages and Non-goals: stage 2 is built), `docs/superpowers/specs/2026-12-12-space-mining-bot-design.md` (a note at Decision 1/2: sorties replaced by the rock field), `dimenship/content/CLAUDE.md`, `src/Dimenship.Core/CLAUDE.md`, `src/Dimenship.ShellModel/CLAUDE.md`, `dimenship/scripts/ui/{launch,missions}/CLAUDE.md`, `dimenship/scripts/ui/focus/programs/CLAUDE.md`, this plan's `Status:` line, the spec's `Status:` line
+- Modify: `docs/Game Design.md` (§5.8 and §5.12, the glossary's Target and Locks, a v0.9.4 change line), `docs/superpowers/specs/2026-12-18-facility-programs-design.md` (a note at Stages and Non-goals: stage 2 is built), `docs/superpowers/specs/2026-12-12-space-mining-bot-design.md` (a note at Decision 1/2: sorties replaced by the rock field), `dimenship/content/CLAUDE.md`, `src/Dimenship.Core/CLAUDE.md`, `src/Dimenship.ShellModel/CLAUDE.md`, `dimenship/scripts/ui/{launch,missions}/CLAUDE.md`, `dimenship/scripts/ui/focus/programs/CLAUDE.md`, this plan's `Status:` line, the spec's `Status:` line
 
 - [ ] **Step 1: Update** each note where it describes sorties, rounds, `SiteWork`'s removed members, bots without programs, or save version 9.
 - [ ] **Step 2: Check** `grep -rn "Sortie\|RoundAt\|SortiesIn\|save version 9\|CurrentVersion = 9" src tools dimenship/scripts --include=*.cs --include=*.md` returns only deliberate historical mentions.

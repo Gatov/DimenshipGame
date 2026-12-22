@@ -161,14 +161,14 @@ About 90 drawings ship in the build, all under `dimenship/assets/` in the reposi
 | `loadouts/frames/` | `surveyor_frame`, `hauler_frame` (+ JSON) | The two robot chassis, with their ports. |
 | `loadouts/fittings/` | 17, from `mining_laser_mk1` to `forensic_sampler` | Equipment that fits a robot's sockets. |
 | `icons/facility/` | 6 | Factory, extractor, matter reactor, mission dock, power, storage. |
-| `icons/item/` | 12 | Materials and products: metals, hydrogen, matter mix, bot types and others. |
+| `icons/item/` | 12 | Materials and products: metals, void dust, matter mix, bot types and others. |
 | `icons/status/` | 16 | Energy, alert, blocked, idle, queue, temperature and other states. |
 | `icons/control/` | 17 | Play, pause, chevrons, lock, search and other buttons. |
 | root | `shell_background.jpg` | The nebula behind the console and the start screen. The only raster image. |
 
 **References in `docs/`.** The owner's sketches (`sketch_concept.jpg`, `Dimenship Projection Panel Sketch.jpg`, `Dimenship Base Overview.png`), the launch screen mockups (`docs/mockups/launch-holoscreen/`), and the miner silhouette study (`docs/superpowers/specs/2026-12-14-rift-miner-silhouettes.png`). The owner's reference for the vessel itself, `WIP_Icon_full.png` (half blueprint, half hull), is kept outside the repository; ask for it.
 
-**The story and its drawings** are written down in `docs/Story v0.1.md`, which gives each plate's sentence beside the drawing it needs.
+**The story and its drawings** are written down in `docs/Story.md`, which gives each plate's sentence beside the drawing it needs.
 
 ## Where we want your help
 
@@ -201,4 +201,4 @@ The briefs below are a starting order for discussion with the project owner, mos
 | Check the result at 1280x720 and at the smallest size it is drawn. | Judge a drawing only at full size in a vector editor. |
 | Leave all words to the game. | Put labels or sentences inside a drawing. A figure that is part of the scene, like the intro's countdown, is drawn as strokes, never as a text element. |
 
-**Sources:** `docs/Game Design v0.9.md` (§1, §5.7), `docs/Story v0.1.md`, and the design specs under `docs/superpowers/specs/`: visual style system (2026-08-02), glass console loadout editor (2026-09-14), projection panel and campaign intro (2026-12-12), launch holoscreen (2026-12-13), Rift mining animation (2026-12-14) and start screen (2026-12-14).
+**Sources:** `docs/Game Design.md` (§1, §5.7), `docs/Story.md`, and the design specs under `docs/superpowers/specs/`: visual style system (2026-08-02), glass console loadout editor (2026-09-14), projection panel and campaign intro (2026-12-12), launch holoscreen (2026-12-13), Rift mining animation (2026-12-14) and start screen (2026-12-14).

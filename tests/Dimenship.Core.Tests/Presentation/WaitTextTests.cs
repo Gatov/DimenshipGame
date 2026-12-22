@@ -160,10 +160,10 @@ public class WaitTextTests
         var snapshot = WithRooms(engine.Snapshot,
             (DefaultVessel.ReactorA, Room(RoomWait.MissingMaterial, new ItemAmount(DefaultVessel.Hydrogen, 100_000), somebody: true)));
 
-        Assert.That(WaitText.For(snapshot, Shipped.Catalog, DefaultVessel.ReactorA), Is.EqualTo("NEEDS 100 kg HYDROGEN · BEING MADE"),
+        Assert.That(WaitText.For(snapshot, Shipped.Catalog, DefaultVessel.ReactorA), Is.EqualTo("NEEDS 100 kg VOID DUST · BEING MADE"),
             "fixture: with room in storage the extractor is making it");
         Assert.That(WaitText.For(WithFullHold(snapshot), Shipped.Catalog, DefaultVessel.ReactorA),
-            Is.EqualTo("NEEDS 100 kg HYDROGEN · STORAGE IS FULL"));
+            Is.EqualTo("NEEDS 100 kg VOID DUST · STORAGE IS FULL"));
     }
 
     [Test]
@@ -357,7 +357,7 @@ public class WaitTextTests
         var plan = Plan(new ItemAmount(DefaultVessel.Hydrogen, 210_000_000));
 
         Assert.That(WaitText.Warnings(plan, two, Shipped.Catalog),
-            Is.EqualTo(new[] { "NEEDS 210,000 kg HYDROGEN · ABOUT 88 HOURS TO GATHER" }), "87.5 hours, rounded");
+            Is.EqualTo(new[] { "NEEDS 210,000 kg VOID DUST · ABOUT 88 HOURS TO GATHER" }), "87.5 hours, rounded");
     }
 
     // ---- A reactor, and the factories waiting for it (reactor program spec, Decision 6) ----------
@@ -433,7 +433,7 @@ public class WaitTextTests
             }
         }
 
-        Assert.That(said, Has.Some.EqualTo("NEEDS MATTER MIX OR HYDROGEN"));
+        Assert.That(said, Has.Some.EqualTo("NEEDS MATTER MIX OR VOID DUST"));
         Assert.That(said, Has.None.Contains("250 kg MATTER MIX"), string.Join("\n", said));
         TestContext.Out.WriteLine(string.Join("\n", said));
     }
@@ -444,11 +444,11 @@ public class WaitTextTests
         var engine = OrderEngine.WithHold(new ItemAmount(DefaultVessel.Component, 4_000));
         OrderEngine.Order(engine, Bulkhead, 1_000);
 
-        Assert.That(After1(engine, DefaultVessel.ReactorA), Is.EqualTo("NEEDS MATTER MIX OR HYDROGEN"));
+        Assert.That(After1(engine, DefaultVessel.ReactorA), Is.EqualTo("NEEDS MATTER MIX OR VOID DUST"));
         Assert.That(Text(engine.Snapshot, DefaultVessel.FactoryA),
-            Is.EqualTo("NEEDS 800 kg BASIC METALS · REACTORS NEED MATTER MIX OR HYDROGEN"));
+            Is.EqualTo("NEEDS 800 kg BASIC METALS · REACTORS NEED MATTER MIX OR VOID DUST"));
         Assert.That(Text(WithFullHold(engine.Snapshot), DefaultVessel.ReactorA),
-            Is.EqualTo("NEEDS MATTER MIX OR HYDROGEN · STORAGE IS FULL"), "the extractor has nowhere to put any (finding 2)");
+            Is.EqualTo("NEEDS MATTER MIX OR VOID DUST · STORAGE IS FULL"), "the extractor has nowhere to put any (finding 2)");
     }
 
     [Test]
@@ -544,7 +544,7 @@ public class WaitTextTests
         var metal = new RawNeed(DefaultVessel.BasicMetals, 8_240 * Kg, 2_000 * Kg, RawSource.Reactors);
         Assert.That(Raw(metal), Is.EqualTo("IN STORAGE 2,000 kg · REACTORS MUST MAKE 6,240 kg"));
         Assert.That(Raw(new RawNeed(DefaultVessel.MatterMix, 31_250 * Kg, 12_000 * Kg, RawSource.MineOrWait), metal),
-            Is.EqualTo("IN STORAGE 12,000 kg · MINE MORE, OR WAIT ON HYDROGEN"));
+            Is.EqualTo("IN STORAGE 12,000 kg · MINE MORE, OR WAIT ON VOID DUST"));
         Assert.That(Raw(new RawNeed(DefaultVessel.MatterMix, 7_000 * Kg, 500 * Kg, RawSource.MineOnly)),
             Is.EqualTo("IN STORAGE 500 kg · MINING ONLY"));
         Assert.That(Raw(metal with { InStorage = 0 }), Is.EqualTo("NONE IN STORAGE · REACTORS MUST MAKE 8,240 kg"));
@@ -629,11 +629,11 @@ public class WaitTextTests
         var plan = Plan(new ItemAmount(DefaultVessel.Hydrogen, 210_000_000));
 
         Assert.That(WaitText.Warnings(plan, engine.Snapshot, Shipped.Catalog),
-            Is.EqualTo(new[] { "NEEDS 210,000 kg HYDROGEN · ABOUT 175 HOURS TO GATHER" }));
+            Is.EqualTo(new[] { "NEEDS 210,000 kg VOID DUST · ABOUT 175 HOURS TO GATHER" }));
 
         var small = Plan(new ItemAmount(DefaultVessel.Hydrogen, 100_000));
         Assert.That(WaitText.Warnings(small, engine.Snapshot, Shipped.Catalog),
-            Is.EqualTo(new[] { "NEEDS 100 kg HYDROGEN · ABOUT 5 MINUTES TO GATHER" }), "minutes below two hours");
+            Is.EqualTo(new[] { "NEEDS 100 kg VOID DUST · ABOUT 5 MINUTES TO GATHER" }), "minutes below two hours");
     }
 
     [Test]
@@ -646,7 +646,7 @@ public class WaitTextTests
         var plan = engine.PlanOrder(new OrderRequest(new ItemAmount(DefaultVessel.Hydrogen, free + 1_200_000)));
 
         Assert.That(WaitText.Warnings(plan, engine.Snapshot, Shipped.Catalog),
-            Is.EqualTo(new[] { "NEEDS 1,200 kg HYDROGEN · ABOUT 60 MINUTES TO GATHER" }));
+            Is.EqualTo(new[] { "NEEDS 1,200 kg VOID DUST · ABOUT 60 MINUTES TO GATHER" }));
     }
 
     // ---- Support --------------------------------------------------------------------------------

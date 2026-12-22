@@ -28,7 +28,7 @@ A draft is still a proposal. Runtime tasks are created only on approval.
   projection.
 - **`docs/superpowers/specs/2026-08-20-recycling-refit-and-construction-design.md`** — no refit state
   machine; every intermediate state is "a part is in a storage".
-- **`docs/Game Design v0.9.md`** — passive sources (`commandable: false`) are unschedulable; stated
+- **`docs/Game Design.md`** — passive sources (`commandable: false`) are unschedulable; stated
   three times.
 
 ## Vocabulary

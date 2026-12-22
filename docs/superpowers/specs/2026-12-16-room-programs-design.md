@@ -54,8 +54,8 @@ can read. The starting program is simple and visibly wasteful. Improving on it i
   - The player improves by programming, or by finding better ready-made programs. A found program may
     unlock a word usable in other programs. Using either is optional, which allows gradual learning.
   - Resolving double-booked resources is part of planning, optimization and programming.
-- `docs/Dimenship Programming v0.1.md`: presets, readable rules, found programs, reports.
-- `docs/Game Design v0.9.md` §5.8, which this design asks to amend (see "Documents this changes").
+- `docs/Dimenship Programming.md`: presets, readable rules, found programs, reports.
+- `docs/Game Design.md` §5.8, which this design asks to amend (see "Documents this changes").
 
 ## The three projects
 

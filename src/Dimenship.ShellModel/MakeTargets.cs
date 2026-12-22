@@ -30,7 +30,7 @@ public static class MakeTargets
     /// </para>
     /// <para>
     /// <b>A good a reactor can make from more than one thing names its source</b>: <c>Basic Metals from Matter
-    /// Mix</c>, <c>from Hydrogen</c>, <c>from Scrap</c>, worded by <see cref="RecipeWords"/>. An order for stock
+    /// Mix</c>, <c>from Void Dust</c>, <c>from Scrap</c>, worded by <see cref="RecipeWords"/>. An order for stock
     /// is a manual instruction that keeps its recipe to the end (reactor program spec, Decision 5), so the
     /// player has to see which one they are choosing.
     /// </para>

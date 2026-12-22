@@ -362,7 +362,7 @@ Expected: the playthrough finishes near tick 1,898. If a suggestion in the last 
 ### Task 8: Documents, and the game itself
 
 **Files:**
-- Modify: `docs/Game Design v0.9.md` §5.9, §5.11 and its revision list, `docs/publisher-demo-rehearsal-sheet.md`, the design spec and this plan (Status `Built`)
+- Modify: `docs/Game Design.md` §5.9, §5.11 and its revision list, `docs/publisher-demo-rehearsal-sheet.md`, the design spec and this plan (Status `Built`)
 
 - [ ] **Step 1: GDD §5.9 and §5.11.** After the recovery invariant, add: emergency synthesis leads back to one miner in about 75 to 90 game minutes; it does not lead back to a Launch Pad in any reasonable time; a player who spends the opening before the first pad restarts. In §5.11, put the slot table in kilograms (6 bulkheads of about 820 kg, about 3 trips of 8,000 kg Matter Mix, and so on), the opening hold and unit costs in kilograms, and replace the sentence on emergency synthesis's quarter of the hydrogen with the planner choosing it. Its "Proposed, not decided" note stays. Add a revision line.
 

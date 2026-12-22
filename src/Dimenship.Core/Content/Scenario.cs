@@ -131,7 +131,7 @@ public sealed record BareSlot(ExecutorId Facility, ExecutorId SupplyLine, string
 /// <summary>
 /// A scenario's opening text: a kicker line, a title and one to four paragraphs, each with an
 /// optional picture. Four because the story's own intro is four sentences, each under its drawing
-/// (<c>docs/Story v0.1.md</c>, section 2).
+/// (<c>docs/Story.md</c>, section 2).
 /// <para>
 /// Lengths are content rules, checked by the loader with the field named
 /// (<see cref="MaxKickerLength"/> and the rest). The panel that shows it is a fixed size, and copy

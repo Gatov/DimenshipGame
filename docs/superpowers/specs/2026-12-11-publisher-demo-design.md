@@ -22,7 +22,7 @@ publisher sees working on the vessel really works.
 - `docs/reviews/2026-11-09-game-design-review.md`, especially issues 1, 2, 4 and 10 and proposals
   P1, P2 and P6. The demo takes P2 (a thin expedition as the economy's first source and sink) and
   P6 (a mission is a pure function of site, loadout and program) and puts them on screen.
-- `docs/Game Design v0.9.md` §1 (the premise).
+- `docs/Game Design.md` §1 (the premise).
 - The mockup `.superpowers/brainstorm/demo-briefing-look-v2.html` (look A, perspective rise),
   which the owner chose. It is a reference for feel, not a spec for pixels.
 
@@ -50,7 +50,7 @@ the "tune a plan" beat was cut to make room.
 | | | | **≈ 9:45** |
 
 The intro, the lawyer's words and the fragment's sentence are the owner's to write. The builder
-used placeholders; since 2026-12-12 the sentences are the story's, from `docs/Story v0.1.md`.
+used placeholders; since 2026-12-12 the sentences are the story's, from `docs/Story.md`.
 
 ### 2. The second run is the same world
 
@@ -303,7 +303,7 @@ shows the hint at once. Beat 7 is never cut: it is the demo.
   two bot frames if the hauler and surveyor frames do not suit. Art is therefore work in the plan,
   not a parallel input: each drawing lands in the workstream that uses it, placeholder first, final
   before the polish phase. The owner reviews the drawings and may redraw any of them.
-  **Drawn in Plans 3, 5 and 6.** The two frames were not needed (the existing Hauler and Surveyor frames fit), the two mission scenes and their craft, bot and patrol glyphs came with Plan 5, and Plan 6 drew the rest under `dimenship/assets/demo/`: four intro panels, redrawn on 2026-12-12 to the owner's opening in `docs/Story v0.1.md` (the control room as the AI breaks in; drones closing on the lab with the countdown; the Dimenship, a ring vessel, shifting off its cradle; the ring in the void of a distant stratum, its craft leaving for the strata), the lawyer, the evidence, the launch pad and the program card. The lawyer is a figure and not a likeness, because the face is the owner's to decide. The owner may still redraw any of them: a redrawn file only has to stay inside the traceable subset, which a test enforces.
+  **Drawn in Plans 3, 5 and 6.** The two frames were not needed (the existing Hauler and Surveyor frames fit), the two mission scenes and their craft, bot and patrol glyphs came with Plan 5, and Plan 6 drew the rest under `dimenship/assets/demo/`: four intro panels, redrawn on 2026-12-12 to the owner's opening in `docs/Story.md` (the control room as the AI breaks in; drones closing on the lab with the countdown; the Dimenship, a ring vessel, shifting off its cradle; the ring in the void of a distant stratum, its craft leaving for the strata), the lawyer, the evidence, the launch pad and the program card. The lawyer is a figure and not a likeness, because the face is the owner's to decide. The owner may still redraw any of them: a redrawn file only has to stay inside the traceable subset, which a test enforces.
 - **The meeting runs an exported Windows build on the owner's laptop.** Consequences:
   - Checkpoints ship inside the export as read-only files and are loaded through a load path the
     shell does not have yet (it is part of the presenter-kit workstream). Nothing in the demo

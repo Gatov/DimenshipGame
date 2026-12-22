@@ -1,0 +1,379 @@
+# Dimenship — World Rules
+
+How the strata work: the shift, time, the craft's pull, what can cross between worlds, what matter is out there, and
+what a machine's sighting in another world is worth. The story and the game both stand on these rules, and this is the
+one place they are written down.
+
+**Version:** 0.1. The file name carries no version; section 11 records each change.
+
+**Status:** started 2026-12-22, from what the owner settled in `docs/Story.md` and `docs/Game Design.md`, the
+evidence design (`docs/superpowers/specs/2026-12-14-evidence-witnesses-and-hearings-design.md`) and the physics and
+story review of 2026-12-21. The story document and the GDD now point here instead of restating these rules.
+
+**Which document wins.** On how the world works, this one. On vocabulary, the GDD (`docs/Game Design.md`). On who
+the people are and what they say, the story (`docs/Story.md`). If two of them disagree, the disagreement is a bug
+in one of them: fix it, or add it to the open questions (section 9).
+
+---
+
+## How to use this document
+
+It is written first for whoever writes the story, and second for the team building the game.
+
+- **Every rule is one bold sentence**, and that sentence is the rule. What follows it explains it, gives an example, or
+  says what it lets a scene do.
+- **Every rule carries a status**:
+  - **Settled** — the owner decided it, on the date given. Write to it.
+  - **Draft** — written by Claude, often already in the demo's words or the game. Write to it, and the owner can still
+    change it. If a scene needs it changed, say so.
+  - **Open** — nobody has decided. Section 9 lists the choices. Don't settle one inside a scene without raising it.
+- **Nothing in sections 1 to 8 needs the code.** Where the game itself enforces a rule, section 10 says where, for the
+  team. A writer can stop before it.
+- **The quick reference (section 1) and the clock table (section 3.2)** are meant to sit open beside a scene.
+- **Section 7 is the list of things that never happen.** Check a scene against it.
+
+---
+
+## 1. Quick reference
+
+| | |
+|---|---|
+| **Home** | The Native Strata: one world, normal gravity, the courts and the Arbiter. Ilan cannot go back until the end. |
+| **The strata** | Other layers of reality. Most are void with fragments of matter in it. Reached only by shifting. |
+| **The refuge** | Where the Dimenship hides. Its clock runs 30 times faster than home's: **a home day is a ship month.** |
+| **Lagging strata** | Near-copies of home, a day, a week, a month behind. Home's past is still to come there, and a machine can watch it. |
+| **What a sighting is** | A lead, never evidence. It tells Mara whom to ask. Only what a person at home remembers wins in court. |
+| **The vessel** | Never flies, never lands. It shifts, and stays in the void. |
+| **The craft** | The part of a Launch Pad that shifts out to a site. Always pulled back to its own pad. Never lost. |
+| **What can be lost** | The machines a craft carried, and the cargo already aboard. Not the craft. |
+| **Gravity** | Heavy at home, none in the void. Building is easy out here, which is why the ship is finished here. |
+| **Matter** | Rocks of Matter Mix at mining sites; a fine void dust everywhere, gathered slowly. |
+| **Energy** | Holding anything near home costs the most. Close strata are reliable and expensive. |
+| **No dice** | The same mission to the same place ends the same way. A world's version of a night never changes. |
+
+---
+
+## 2. The places
+
+### 2.1 Home: the Native Strata
+
+**Home is one world with normal, heavy gravity, governed by the Concordance, where the courts are an administrative AI,
+the Arbiter.** *Settled (the premise, GDD §1); the Arbiter and the Concordance are Draft (Story §3.1).*
+
+The politics, the race and the Arbiter belong to the story (Story §3.1). The physical rule here is only that home is
+where the case is decided and where the people who saw things live.
+
+### 2.2 The strata, in general
+
+**The strata are other layers of reality, reached only by shifting, and most of them are void with fragments of matter
+hanging in it.** *Draft (the story's draft, 2026-12-12).*
+
+**Time runs at different rates in different strata.** *Settled (the owner, 2026-12-12, the opening).*
+
+There is no flying between strata, and no road. A place in another stratum is reached by shifting into it, and left by
+shifting out (section 4).
+
+### 2.3 The refuge stratum
+
+**The Dimenship hides in the void of a distant stratum whose clock runs fast against home's: a day at home is a month
+aboard.** *Settled (the owner, 2026-12-19: the rate is 1:30).*
+
+- **It is not a copy of home and is not displaced in time.** It has a pace of its own. That is why Ilan can live there,
+  and why he cannot watch home's past from it. *Draft (2026-12-22).*
+- **The vessel stays in the void.** Nothing there to land on, and it never lands anyway. *Settled (the owner,
+  2026-12-12).*
+- **The void there is still.** No weather, no tide; the backdrop the game draws is quiet on purpose. *Draft.*
+- **A difficulty may change the rate later** (1:60 easier, 1:15 harder). The story is written at 1:30. *Settled that
+  1:30 is the normal rate; Open whether a difficulty changes it.*
+
+How it reads from inside: Ilan has time to think, plan and build. Seen from home, he vanished one night and his messages
+come back faster than anyone could have written them.
+
+### 2.4 Lagging strata
+
+**Near home lie strata that are almost copies of it, displaced in time: one runs a day behind, another a week, another a
+month.** *Settled as the owner's direction (2026-12-14, the evidence design, Decision 2).*
+
+- **A lagging stratum keeps home's own pace and is only displaced.** An hour there is an hour at home. So a stratum a day
+  behind shows each moment of home exactly one day later, and then it is gone from that stratum for good: the next
+  chance to see it is the stratum a week behind. *Draft (2026-12-22).*
+- **Lags come in steps, not in every amount.** The story names a day, a week and a month. Whether there are strata at
+  any lag in between (an hour, two days) is Open (section 9).
+- **A lagging stratum has drifted.** It is not home. Its people are almost the same, and its events almost the same,
+  and the further it lags, the more of its facts have drifted. *Settled direction (2026-12-14).*
+- **A stratum that disagrees with home is not only noise.** Sometimes history went differently there, and that can be a
+  lead of its own. *Draft (2026-12-14).*
+
+For a scene: the murder night is still to come in the stratum a day behind, until a day has passed at home. Then it has
+happened there too, and the next place it is still to come is a week behind. This is why Mara says *the longer you wait,
+the further behind that night falls*.
+
+### 2.5 Strata ahead of home
+
+**There are also faster strata, where more time has passed than at home, with news and an internet of their own.**
+*Settled (the owner, 2026-12-19, Story §3.6; not to be built yet).*
+
+Recon will search them for ships that were lost. How they relate to home (ahead by a fixed amount, or running faster) is
+Open.
+
+### 2.6 Mining sites
+
+**A mining site is a field of rocks hanging in the void of some stratum, worked by bots the craft brings.** *Settled for
+the Shallow Rift (the game's first site).*
+
+- **The Shallow Rift is eight small asteroids of Matter Mix, 60 to 300 metres from where the craft holds station.** The
+  bots fly between them, cut a rock whole and bring it back. There is no ground and no gravity. *Settled (shipped in the
+  game, 2026-12-20).*
+- **A field holds more than one trip can carry.** A trip ends when the craft's hold is full, never because the rocks ran
+  out. *Settled.*
+- **The Shallow Rift is safe.** It never costs a bot, so it is where a player learns and recovers. *Draft (GDD §5.12).*
+- **Each site's Matter Mix has its own make-up**, decided by the site. *Settled (GDD glossary).*
+
+---
+
+## 3. Time
+
+### 3.1 Rate and lag are two different things
+
+**A stratum's rate is how fast its clock runs against home's; its lag is how far behind home it is.** *Draft
+(2026-12-22).*
+
+| | Rate | Lag | What it is good for |
+|---|---|---|---|
+| The refuge | 30 times home's | none: not a copy of home | Time to think and build |
+| A lagging stratum | home's own | a day, a week, a month | Watching home's past |
+| A faster stratum | Open | ahead of home | Reading what home does not know yet |
+
+Mixing the two up is the easiest mistake to make. The refuge is not "behind" home and cannot show home's past. A lagging
+stratum is not "slow"; it is late.
+
+### 3.2 The clock table, at 1:30
+
+| At home | Aboard the Dimenship |
+|---|---|
+| 2 seconds | 1 minute |
+| 2 minutes | 1 hour |
+| 48 minutes | 1 day |
+| 1 hour | 30 hours (a day and a quarter) |
+| 5 hours | about 6 days |
+| 1 day | 30 days (a month) |
+| 1 week | about 7 months |
+| 1 month | about 2½ years |
+
+In a lagging stratum, time runs as it does at home, so the left-hand column is its clock too.
+
+### 3.3 Whose clock a trip runs on
+
+**A craft's trip is counted on the ship's clock**: the game times preparation, the flight out, the work and the flight
+home in ship seconds. *Settled as the game is built.*
+
+What a craft's crew sees while at a site, on the site's own clock, is **Open**. In a lagging stratum (home's pace) a bot
+that works there for a ship hour sees two minutes go by. A writer who needs a bot to watch a longer scene, ten minutes in
+a corridor, should know it costs the ship five hours of waiting, and section 9 asks whether that is so.
+
+### 3.4 The murder night, on every clock
+
+The demo's times, from the story (Story §2). Home times are when each scene is meant to happen; the game never shows
+them.
+
+| Home time | What happens | In the stratum a day behind | Aboard |
+|---|---|---|---|
+| Night 0, 02:14 | Ruta walks the corridor alone and wedges the stairwell door with her mop. Varn is alive in his lab. | — | — |
+| Night 0, later | Varn is killed. The case is filed, complete, before his body is found. Ilan's AI warns him, and he shifts. | — | Day 0 |
+| Night 1, about 01:15 | Mara's first message: the clip, and *Why should I trust you?* | Night 0, 01:15: an hour before Ruta walks | Nearly a month after the shift (see section 9, question 3) |
+| Night 1, 02:14 | The bot must be in that corridor now | Night 0, 02:14: Ruta walks it | 29½ hours after Mara's message |
+| Night 1, about 02:30 | His answer: *She's alone in it* | — | — |
+| Night 1, about 04:00 | Mara's reply: Ruta will testify; the first hearing is in one day | — | About 3½ days after her first message |
+| Night 1, dawn (about 06:15) | When the case would have closed | — | — |
+| A day after her reply | The first hearing | — | A month after Mara's reply |
+
+Two things follow for any scene in this stretch:
+
+- **Once Mara writes, Ilan has about 29 ship hours to get a bot into that corridor**, and after 02:14 home time the
+  stratum a day behind has passed the moment for good.
+- **Every exchange with home costs the ship days.** The ninety home minutes between his answer and her reply are nearly
+  two days aboard. The demo plays them in minutes and shows no times for that reason (Story §2).
+
+---
+
+## 4. Moving between strata
+
+### 4.1 The shift
+
+**The Dimenship does not fly and does not land: it shifts. The world folds round it, and it is in the void of another
+stratum.** *Settled (the owner, 2026-12-12).*
+
+- **It stays in the void.** Whatever reaches a stratum's surface, or its rocks, is a machine it sends. *Settled.*
+- **A shift takes no travel time** that the story needs to count. *Draft.*
+- **Shifting and coming back reliably is the hard part**, and the Concordance's charter goes to the first company that
+  does it (Story §3.1). *Draft.*
+
+### 4.2 The craft and its pull
+
+**A craft is the part of a Launch Pad that is shifted out to a site, and it keeps a pull back to its pad that returns it
+to the pad itself, wherever the vessel has moved since.** *Settled (the owner, 2026-12-15); "wherever the vessel has
+moved" Draft (2026-12-22, from the review: the pull is anchored to the pad, so a vessel that drifts is never missed).*
+
+- **The craft always comes back.** A trip can fail; the craft and its pad are never lost. *Settled (2026-12-15).*
+- **Its crew can be lost, and with them the cargo already aboard.** A failed trip can cost every machine it carried,
+  and the craft comes back empty. *Settled (2026-12-15).*
+- **A pad's craft is upgraded with its pad.** How much it carries and how many bots are the pad's. *Settled.*
+- **The craft does not fly to the site.** It is shifted there and holds station; at a field, the bots fly from it to
+  the rocks. *Settled.*
+- **The pull is a tether that draws energy while the craft is away**, more for strata near home. *Draft (GDD §5.12,
+  2026-12-15, proposed).*
+- **Two returns.** An ordinary return secures the crew and cargo and brings them home. In an emergency the pull holds
+  only the craft, because only the craft is part of the pad, and whatever was aboard is left behind. *Draft (2026-12-15,
+  proposed).* The vessel should keep enough energy in reserve for that empty return if its power fails (the review,
+  2026-12-21). *Draft.*
+
+### 4.3 What can cross
+
+**Machines cross on a craft, the whole Dimenship crosses by shifting, and nothing else is known to.**
+
+- **Ilan crossed once, aboard the Dimenship, and will cross home once, at the end** (Story §3.4, act 4). *Draft.*
+- **Ilan does not ride a craft.** "I can't go back — but my machines can" needs a reason. The draft reason is the
+  emergency return: if anything goes wrong, the pull keeps only the craft and leaves its riders behind, and he cannot
+  risk that for himself. *Open (section 9, question 1; raised 2026-12-15).*
+- **Why he does not simply shift home earlier** is not physics: he would be arrested, and nothing he has would be heard.
+  *Draft.*
+- **Messages cross.** He writes to Mara at home and she answers. *Settled (the demo's chats).* How they cross, and
+  whether that costs anything, is Open. Story §3.2 says her messages reach him *stretched thin across the strata*.
+- **Other people's crews and wrecks** are out in the strata (Story §3.4, act 2): a crew that shifted out and never came
+  back, a beacon still repeating a distress call in a stratum where only minutes have passed. *Draft.* A rescued crew
+  would have to ride a craft, which question 8 bears on.
+
+---
+
+## 5. Matter and gravity
+
+**Home's gravity is heavy, and the void has none.** *Settled (the owner, 2026-12-19).*
+
+- **That is why the Dimenship left unfinished.** At home every hull section was a crane job and took weeks. In the void
+  the parts weigh nothing, and the machinery already aboard can finish the work; Ilan does not build it by hand.
+  *Settled (2026-12-19).*
+- **The mining sites are weightless too.** The Shallow Rift's bots fly between asteroids. *Settled as shipped.* A later
+  site with a surface and gravity is not ruled out (the review proposed one); none is designed.
+
+**Out there, matter comes as rocks and as dust.**
+
+- **Rocks of Matter Mix**, at mining sites, are what bots bring back. Each site's mix has its own make-up. *Settled.*
+- **Void dust** is fine matter spread thin through the void. The vessel's Emergency Dust Collector sweeps it up at a low,
+  steady rate, which is enough to rebuild one miner from nothing, slowly, and not enough to live on. *Settled
+  (the owner, 2026-12-22: the dust replaced hydrogen, which a reactor could not have turned into metal).*
+- **A reactor separates what matter holds; it makes no element.** Metal comes out of Matter Mix or void dust because it
+  was in them. *Draft (2026-12-22).*
+- **Rare and phase materials come only from expeditions.** *Settled (GDD §5.9).*
+
+---
+
+## 6. Energy and stabilisation
+
+**Holding anything steady near home takes the most energy: the nearer a stratum is to home, the harder its matter is
+pulled back toward it, and the more stabilisation costs.** *Settled as the owner's direction (the vision 0.3, cited by the
+evidence design, Decision 5); the numbers are Open.*
+
+- **So the reliable strata cost the most.** A short lag is trustworthy and expensive; a long lag is cheap and blurred.
+  *Draft.*
+- **A tether to a stratum near home costs more** than one to a far stratum. *Draft.*
+- **Energy is the vessel's global limit** (GDD §7.3). Operations near home show as stress on the power and stabilisation
+  systems. *Settled.*
+
+---
+
+## 7. What another world can tell you
+
+**What a machine sees in another stratum is a lead, never evidence: it says who was where, and Mara then asks the person
+at home.** *Settled (the owner, 2026-12-14).*
+
+- **Every record at home can be forged**: video, logs, access records, registry entries. **What a person saw cannot be
+  rewritten.** So the case is broken by people, not by a better record. *Settled (2026-12-14).*
+- **The Arbiter will not admit anything from another stratum**, because it is not home and has drifted. *Settled.*
+- **The shorter the lag, the more a sighting can be trusted.** A day behind is nearly always right; a month behind often
+  is not. *Settled direction (2026-12-14).*
+- **A world's version of a night is fixed.** Whether a fact in a given stratum agrees with home is decided once, when
+  that stratum first matters, and never changes. *Settled direction (2026-12-14).*
+- **So going back to the same stratum adds nothing.** A second visit sees the same thing. Trust comes from other strata
+  that agree, not from repeats. *Settled direction (2026-12-14).*
+- **Neighbours may share a divergence.** Two strata that agree may have drifted the same way, so agreement is counted
+  by distinct histories and shown in bands (rumour, lead, corroborated), not as one number. *Draft (the review,
+  2026-12-21); the arithmetic is Open.*
+- **At the start, one sighting is enough**: the crime is fresh and the nearest strata are close. Sampling several strata
+  comes much later. *Settled (2026-12-14).*
+
+For a scene: a sighting gives Mara an open question to ask, one that does not give the answer away (how did Ruta get her
+cart through that door?), and the witness's own answer is what counts.
+
+---
+
+## 8. Things that never happen
+
+Check a scene against this list. Each line is a rule above, said as a prohibition.
+
+1. The Dimenship never flies, lands, or touches a surface. (4.1)
+2. Ilan never rides a craft. (4.3, until question 8 is settled otherwise)
+3. A craft is never lost. Its crew and cargo can be. (4.2)
+4. Nothing a machine records in another stratum is ever evidence in court. (7)
+5. Nobody wins by finding a truer record. Records can all be forged; only people's memories win. (7)
+6. The refuge never shows home's past. Only a lagging stratum does. (3.1)
+7. A moment of home is never seen twice in the same lagging stratum. (2.4)
+8. A second visit to the same stratum never tells you anything new. (7)
+9. Nothing about a mission is luck. The same mission ends the same way. (7, and GDD §3)
+10. A reactor never makes an element. It separates what is already there. (5)
+11. Time aboard is never slower than at home. The ship's clock is the fast one. (2.3)
+
+---
+
+## 9. Open questions
+
+Each is a choice the owner makes. A writer who needs one answered for a scene should raise it rather than settle it in
+the scene.
+
+1. **Why Ilan cannot ride a craft home** (raised 2026-12-15, moved here from the story's open questions). The draft: the emergency return keeps only the craft. It
+   also decides whether a stranded crew can be rescued (act 2).
+2. **Lags in between.** Are there strata at any lag (an hour, two days), or only a few (a day, a week, a month)? With any
+   lag, the nearest useful stratum is always just behind the event; with a few, there are windows that close.
+3. **The gap at the start.** At 1:30 the day between the murder and Mara's first message is nearly a month aboard, yet the
+   demo reaches her within its first hour of play. Choices: the demo is a cut and the month is skipped; Ilan reaches Mara
+   much sooner and uses a stratum less than a day behind (which question 2 must allow); or the scene times change.
+   Measured on the recorded demo, with the ways it could go, in `docs/Story.md` §4, question 11, which the story's
+   writer answers.
+4. **The site's clock.** While a crew works in a lagging stratum, does the ship wait the stratum's time (a ten-minute
+   scene costs five ship hours), or is the trip's length its own and the scene simply caught? (Section 3.3.)
+5. **How messages cross**, and whether a message costs energy or time beyond the clocks.
+6. **Faster strata.** Ahead of home by a fixed amount, or running faster than home? (Section 2.5.)
+7. **The tether's energy and the two returns** (GDD §14): what holding a craft away costs, and what ends a trip in a loss.
+8. **How trust adds up** across strata, with shared divergence (section 7; the evidence design, Decision 4).
+9. **The time rate under a difficulty setting** (1:60, 1:15).
+
+---
+
+## 10. Where the game holds these rules
+
+For the team. A writer can skip this section.
+
+| Rule | Held by | Or |
+|---|---|---|
+| A craft always returns; crew and cargo can be lost | GDD §5.12 | Bots cannot be lost in the game yet |
+| A trip is counted in ship seconds (one tick is one ship second) | `TripClock.TripLength`; `strata.json` `transitTicks`, `workTicks` | |
+| The Shallow Rift is eight rocks 60 to 300 m out, and holds more than one hold | `strata.json`, `shallow_rift` | |
+| How many bots a trip carries | `facilities.json` `craftBays`, `strata.json` `botLimit` | |
+| The time rate (1:30) | — | Words only: no code reads it |
+| A lag's trust, sampling, agreement | — | Not built (evidence design, Decision 4) |
+| Energy near home; the tether's draw | — | `strata.json` `energyCost` is authored and unread |
+| No dice | GDD §3; the kernel's determinism contract | `hazardPermille` is authored and unread, since a roll would break it |
+| Void dust gathered slowly | `extract_hydrogen` (20 kg a minute), the Emergency Dust Collector | The ids still say hydrogen |
+| The day-behind stratum opens with Mara's request | `strata.json` `native_day_behind`, `unlock: lawyer_request` | |
+| The refuge's void is still | `BackdropMotion` (the start screen's sky) | |
+
+---
+
+## 11. Revision notes
+
+- v0.1 (2026-12-22): started at the owner's request, to gather the rules the story and the game share. Moved here from
+  `Story.md` §1 (the shift, the craft, gravity, the time rate), §3.1 (the strata and lagging strata) and §4
+  (question 8); from GDD §5.12 (the pull, and the proposed tether and two returns); and from the evidence design,
+  Decisions 2, 4 and 5, which stay as they are as a dated spec. New here: rate and lag told apart, the clock table, the
+  murder night on every clock, the list of things that never happen, and four new open questions (2 to 5) that the
+  timeline exposed. Written for the story's writer first: one bold sentence per rule, a status on each, and the game's
+  details kept to section 10.

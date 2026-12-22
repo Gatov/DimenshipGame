@@ -364,7 +364,7 @@ public static string WaitText.Raw(RawNeed raw, OrderPlan plan, ContentCatalog ca
 **Files:**
 - Modify: `tools/Dimenship.Replay/UnfinishedPlay.cs`, `ReplayReport.cs`; `tests/Dimenship.Replay.Tests/*`
 - Regenerate: `dimenship/demo/checkpoints/*`
-- Modify: `docs/Game Design v0.9.md` (§5.8 and the change log), `docs/superpowers/specs/2026-12-16-room-programs-design.md`, `docs/reviews/2026-12-16-known-issues.md`, `docs/Dimenship Balance.md`, the root `CLAUDE.md` (save version, Kernel essentials) and the `CLAUDE.md` files of Core, content, ShellModel, Replay, `scripts/ui` and Operations
+- Modify: `docs/Game Design.md` (§5.8 and the change log), `docs/superpowers/specs/2026-12-16-room-programs-design.md`, `docs/reviews/2026-12-16-known-issues.md`, `docs/Dimenship Balance.md`, the root `CLAUDE.md` (save version, Kernel essentials) and the `CLAUDE.md` files of Core, content, ShellModel, Replay, `scripts/ui` and Operations
 
 - [ ] **Step 1: Simplify the replay player.** `OrderUnlessItWaitsForNothing` goes; `Build` and `MakeMiners` call `context.Order` directly, since a reactor falls back to hydrogen by itself. `Unblock` passes over reactor goods.
 - [ ] **Step 2: Run** `dotnet test tests/Dimenship.Replay.Tests --filter "TestCategory!=Slow"`. Update expectations that named reactor jobs. `Pad1IsBuilt_AndTheFirstMinerFlies_WithinThe600Ticks` must pass unchanged; if it cannot, stop and tell the owner.

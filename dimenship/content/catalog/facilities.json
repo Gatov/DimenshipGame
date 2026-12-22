@@ -3,7 +3,7 @@
   "facilities": [
     {
       "id": "hydrogen_extractor",
-      "label": "Emergency Hydrogen Extractor",
+      "label": "Emergency Dust Collector",
       "type": "extractor",
       "workRatePerTick": 100,
       "standingPowerDraw": 150,
@@ -11,7 +11,7 @@
       "bufferPermille": 50,
       "commandable": false,
       "constructionUnit": null,
-      "purpose": "Gathers hydrogen from open space at a low, steady rate - the vessel's fallback when nothing else is running.",
+      "purpose": "Sweeps fine dust from the void round the vessel at a low, steady rate - the vessel's fallback when nothing else is running.",
       "notes": "Passive by the GDD's rule, stated three times and once as a design rule: it is not an automation node and cannot be disabled by player programs, and it appears as a read-only source. It runs what it is configured with and is scheduled by nobody, so no scenario may queue a task on it. Without this flag it would become commandable by construction the moment programs are installable - not because anyone decided it should be, but because it is a facility in a list of facilities."
     },
     {

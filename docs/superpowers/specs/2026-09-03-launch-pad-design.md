@@ -27,7 +27,7 @@ Today the vessel runs itself and the player watches. Nothing in `dimenship/` eve
 - **`docs/superpowers/specs/2026-07-30-production-planning-design.md`** — the executor / storage /
   task model plans are composed from. Shortages as a planner output are retired here; see
   Decision 6.
-- **`docs/Game Design v0.9.md` §5.8 / §5.9** — facility types and the material chain. Vocabulary
+- **`docs/Game Design.md` §5.8 / §5.9** — facility types and the material chain. Vocabulary
   tiebreaker when documents disagree.
 
 ## Vocabulary

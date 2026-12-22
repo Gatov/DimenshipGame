@@ -38,7 +38,7 @@ at forty per cent alpha. This step makes each of those real.
   vocabulary (**socket**, never *slot*, for the equipment holder) and on the rule that construction
   fills an authored slot and never creates geometry. Its *What is explicitly not being added* list
   holds here too: no `ConstructionTask` type, no new `TaskState` or `PostponeReason`.
-- **`docs/Game Design v0.9.md` §5.5, §5.6, §5.10** — the diagnostic-quality rule (every serious
+- **`docs/Game Design.md` §5.5, §5.6, §5.10** — the diagnostic-quality rule (every serious
   warning answers what is wrong, why, and where to fix it), the node inspector's shape, and the
   ruling that progression is expressed through upgrades and construction using the production layer
   already described, never a parallel system.

@@ -8,7 +8,7 @@
       "effortPerRun": 6000,
       "energyPerRun": 3650,
       "requiredFacilityType": "extractor",
-      "notes": "Sixty ticks a run - 20 kg of hydrogen a minute, always on. The GDD calls the rate very low on purpose: this is the recovery floor, not a supply line, and a vessel that could live off it would have no reason to run missions."
+      "notes": "Sixty ticks a run - 20 kg of void dust a minute, always on (the id keeps the word hydrogen, which the dust was called until 2026-12-22). The GDD calls the rate very low on purpose: this is the recovery floor, not a supply line, and a vessel that could live off it would have no reason to run missions."
     },
     {
       "id": "separate_basic",
@@ -34,7 +34,7 @@
       "effortPerRun": 1600,
       "energyPerRun": 9600,
       "requiredFacilityType": "matter_reactor",
-      "notes": "Synthesis, the way back: 100 kg of Hydrogen a run for 20 kg of Basic Metals, at four times the energy and twice the time of a separation. A miner's 300 kg of metal is 1,500 kg of Hydrogen, which the extractor gathers in 75 game minutes, so a vessel that spent its metal gets a miner back, and is still far behind one mining trip, which brings the same metal with 1,300 kg to spare. No button presses it. A reactor's program chooses it (docs/superpowers/specs/2026-12-18-reactor-program-design.md, Decision 3) whenever metal is needed and the hold has no Matter Mix for a run of separate_basic, declared above. So a miner ordered at once is made from the extractor's hydrogen and finishes by itself. Shared by every scenario. It makes no Technical Materials, so an evidence bot always needs a trip. It sits in the catalog as the path back the GDD's recovery invariant requires."
+      "notes": "Emergency separation, the way back: 100 kg of Void Dust a run for 20 kg of Basic Metals, at four times the energy and twice the time of separating Matter Mix, because the dust is fine and poor. The id says synthesize, from when the input was Hydrogen (until 2026-12-22); a reactor separates what the dust holds and makes no element. A miner's 300 kg of metal is 1,500 kg of Void Dust, which the collector gathers in 75 game minutes, so a vessel that spent its metal gets a miner back, and is still far behind one mining trip, which brings the same metal with 1,300 kg to spare. No button presses it. A reactor's program chooses it (docs/superpowers/specs/2026-12-18-reactor-program-design.md, Decision 3) whenever metal is needed and the hold has no Matter Mix for a run of separate_basic, declared above. So a miner ordered at once is made from the collector's void dust and finishes by itself. Shared by every scenario. It makes no Technical Materials, so an evidence bot always needs a trip. It sits in the catalog as the path back the GDD's recovery invariant requires."
     },
     {
       "id": "press_components",

@@ -21,7 +21,7 @@ namespace Dimenship.ShellModel.Demo;
 /// </para>
 /// <para>
 /// The intro, the lawyer's words, the lead and Mara's reply are the story's, and
-/// <c>docs/Story v0.1.md</c> is where they are written and changed first: a sentence here is a copy
+/// <c>docs/Story.md</c> is where they are written and changed first: a sentence here is a copy
 /// of one there, so the story cannot drift into code that nobody reads as a story. Mara is met in three
 /// chats, which are not copied here either: the beats read <see cref="StoryChats"/>, whose first one a
 /// campaign with story locks shows too.
@@ -48,7 +48,7 @@ namespace Dimenship.ShellModel.Demo;
 /// </para>
 /// <para>
 /// The campaign goes on past it. <c>share_field</c>, DIRECTIVE 8, is the first step of the month before the first hearing
-/// (<c>docs/Story v0.1.md</c> section 3.6, item 1; mining bot programs spec, Decision 10): the player has just watched bay 2
+/// (<c>docs/Story.md</c> section 3.6, item 1; mining bot programs spec, Decision 10): the player has just watched bay 2
 /// wait at the first rock, and writes the Extraction Bot a program that prefers a rock nobody has taken. The publisher's
 /// demo does not reach it: <see cref="DemoEnds"/> is the reply, and the checkpoints, the playthrough's demo run and the
 /// rehearsal's autopilot all stop there (<see cref="DemoIsOver"/>). It follows the reply straight away, as every beat
@@ -106,7 +106,7 @@ public static class PublisherDemo
         {
             "I was still building the Dimenship when my AI cut in: Elias Varn was dead \u2014 a rival's engineer, once a friend \u2014 and every record said I killed him.",
             "Enforcement was already on its way. It gave me four minutes.",
-            "I had one way out. I shifted \u2014 out of the world, into the void of a distant stratum where time runs slow, and every day at home lasts a month.",
+            "I had one way out. I shifted \u2014 out of the world, into the void of a distant stratum, where I get a month for every day at home.",
             "Here I can think. I can plan. I can't go back \u2014 but my machines can.",
         }, "demo/intro_1.svg", "demo/intro_2.svg", "demo/intro_3.svg", "demo/intro_4.svg"),
 
@@ -173,7 +173,7 @@ public static class PublisherDemo
 
         Plate("lead", new[]
         {
-            "In a stratum a day behind home, my bot watched that night again: the cleaner in the clip walked the corridor at 02:14, alone. Mara can ask her what she saw.",
+            "In a stratum a day behind home, my bot watched that night again: Ruta Lind walked the corridor at 02:14, alone, and wedged the stairwell door open with her mop. Mara can ask her how she got through.",
         }, "demo/corridor.svg") with { CloseText = "SUBMIT TO MARA", SubmitsLead = true },
 
         Chat("answer", StoryChats.Answer),

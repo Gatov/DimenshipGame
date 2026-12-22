@@ -85,5 +85,5 @@ scheduling ticket reports against. It references `Dimenship.Core` only.
   `docs/reviews/2026-12-16-room-programs-first-measurements.md`. `Pad1IsBuilt_AndTheFirstMinerFlies_WithinThe600Ticks`
   is quick. `AVesselThatMisspentItsMetals_StillGetsAMiner` is
   quick too (26 operational hours): nobody orders metal, because the reactor makes what Pad 1 and the miner need
-  from hydrogen by itself (reactor program spec, Decision 3). `--ignore-hash` drops the
+  from void dust by itself (reactor program spec, Decision 3). `--ignore-hash` drops the
   final-state hash line for a commit that moves the save version.

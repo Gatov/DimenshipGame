@@ -2,7 +2,7 @@
 
 ## Game Design Document Foundation
 
-**v0.9 - PC / Steam - Operational Time + SCADA Vessel Schematic + Production Layer**
+**Version 0.9.4 - PC / Steam - Operational Time + SCADA Vessel Schematic + Production Layer**
 
 | | |
 |---|---|
@@ -12,7 +12,8 @@
 | **Core Mode** | Single-player deterministic strategy with autonomous missions, operational-time simulation, storyline-driven progression, and SCADA-style vessel supervision. |
 | **Campaign Frame** | Fugitive investigation: reconstruct a fabricated murder case through autonomous strata operations, witness discovery, contradiction analysis, and final return to Native Strata. |
 | **Technical Direction** | C# .NET 10 simulation core. UI/engine layer remains replaceable. Deterministic, serializable, testable simulation state. |
-| **Last Updated** | 2026-12-18 |
+| **Version** | 0.9.4. The file name carries no version; §15 records each one, and a change that moves it updates this row. |
+| **Last Updated** | 2026-12-22 |
 
 > **Design shift in v0.9**  
 > The production layer is named. The schematic shows only the facilities a player can meaningfully schedule, prioritize, automate, or optimize — Mission Docks, Resource Storage, Matter Reactors, Factories. Everything else the vessel runs, including the Power Core and the Stabilization Array, is a state card rather than a node. Missions recover Matter Mix rather than a dozen separate ores, and reactors separate it under selectable processing modes. See §5.8 and §5.9.
@@ -41,7 +42,7 @@
 
 ## 1. High Concept
 
-Dimenship is a PC-first deterministic systems strategy game in which the player operates a dimensional vessel from a remote refuge stratum and dispatches autonomous robot teams into parallel dimensional strata. The player is a fugitive researcher framed for murder by fabricated physical evidence, manipulated records, and AI-processed administrative judgement. Direct action is impossible. Survival and vindication depend on planning, infrastructure, robot doctrines, resource logistics, equipment readiness, and analytical reconstruction.
+Dimenship is a PC-first deterministic systems strategy game in which the player operates a dimensional vessel from a remote refuge stratum and dispatches autonomous robot teams into parallel dimensional strata. The player is a fugitive researcher framed for murder by fabricated physical evidence, manipulated records, and AI-processed administrative judgement. Direct action is impossible. Survival and vindication depend on planning, infrastructure, robot doctrines, resource logistics, equipment readiness, and analytical reconstruction. How the strata, their clocks and the craft's pull work is written in `docs/Dimenship World Rules.md`, which wins on how the world works as this document wins on vocabulary.
 
 The PC version uses operational time. Missions, production, refits, research, analysis, verification, and vessel processes advance while the simulation is running. The player can pause at 0x to analyze and configure, then run the vessel at 1x, 2x, or 4x to observe system behavior. The player still does not directly control robots in the field; the player designs systems that operate independently and return with logs, evidence, resources, and failure data.
 
@@ -178,7 +179,7 @@ The schematic must show cause, not only state. A weak version says “Factory 70
 | Resource Storage | Single shared buffer for raw, refined and manufactured resources. Every input a room uses comes from it, and every output goes back to it, except bots, which go to the hangar. | Capacity; what to eject when it fills; which orders count on the same stock. | 1 global |
 | Matter Reactor | Separates/converts recovered Matter Mix into standardized resources, and recycles Scrap when asked. Distinct from the Power Core. | The program: what comes first, and from which source; stock the player orders in it; yield vs effort. | 1-3 |
 | Factory | Builds components, robot frames/modules, bulkheads, construction units, equipment and facility upgrades. | The program: what it makes, how much at a time and what it loads; which factory ordered work goes to; order rank. | 1-4 |
-| Emergency Hydrogen Extractor | Passive orbital collection of hydrogen. See §5.9. | None. It is not an automation node and cannot be disabled by player programs. | 1, passive |
+| Emergency Dust Collector | Passive collection of void dust round the vessel. See §5.9. | None. It is not an automation node and cannot be disabled by player programs. | 1, passive |
 
 The extractor is listed here so the vessel's material sources are readable in one place, and it is the one entry in this table that the player does not schedule. It appears on the schematic as a read-only source; every other passive system stays a state card.
 
@@ -202,8 +203,8 @@ One shared Resource Storage sits between every stage. A room never draws from an
 - **A facility has one job at a time, and it starts with its load.** A job that cannot load is only waiting: it is chosen again all the time, and what it lacks is a **need**. Another facility whose program answers that need makes it, though neither program knows of the other. Once loaded, a job is finished.
 - **The player writes programs.** A shipped program is read but not changed. The player clones it, renames the clone, edits it and sets it on any facility of its kind; a change reaches every facility running it. A program with no rules does nothing, which is what a Launch Pad starts with: the player presses UNLOAD until they give it a rule that does.
 - **Bots run programs too** (`docs/superpowers/specs/2026-12-20-mining-bot-programs-design.md`). A bot's program is for one type of bot and runs the same way: `if this carries cargo` / `return to craft` / `exit`, then `if this has no target` / `target = rock`, `sort by distance low first`. `return to craft` drops the target, a target line below picks again, and a pick that finds nothing leaves the bot where the lines above left it, so a rule below can send it home; **a held target holds** until its rock is mined or a return drops it. **A target is a kind and the stages that pick one** (`docs/superpowers/specs/2026-12-21-target-picker-design.md`): `target = rock` names the kind (rock today; enemy, friend, gas and salvage when the sites that have them come), then **where** stages filter (`where load > 1,000 kg`, `where locks < 1`) and **sort by** stages order (`sort by locks low first`), read top to bottom, each sort breaking only the ties of those above; the first thing left is the target, the lower number when keys are equal, and none when nothing is left. Every kind has **distance** from the bot and **locks**, the other bots that target the thing; a kind adds its own properties, numbers or tags. `sort by locks low first` above `sort by distance low first` sends a second bot to a free rock. Each bay of the craft flies the program the player picks on the launch screen, and the Programs screen sets which one a bot launches with. **Nearest Rock** ships. The program that spreads the crew out is not shipped: the campaign has the player write it. A trip flies the programs it launched with, even if the player edits them while it is away.
-- **An order is a list of jobs.** The player asks for an item and a quantity. Planning reads storage as it stands now: what storage has is not made again, and what it lacks becomes one **job** per recipe, each a number of runs in one factory, listed so that whatever a job needs is made by a job above it. Planning stops at what a reactor makes. Those goods and mined ones are the order's **raw materials**: the plan says how much the jobs take, how much storage has, how much the reactors must make, and whether that needs more mining (`REACTORS MUST MAKE 6,240 kg`, `MINE MORE, OR WAIT ON HYDROGEN`). The order can always be approved. Each job goes to the factory expected to finish it soonest; before approval the player may move a job to another built factory.
-- **A reactor runs on need.** What is needed is what unfinished orders' factory jobs still take and what facilities wait for, less what storage has free, less what is being made or on its way to storage. It is worked out each time a facility is empty and counts every order not held, whatever its rank, so two orders counting on the same metal simply need more of it. An order's factory parts are no need, because the order makes them itself. **Basic Reactor**, the starting program, makes Basic Metals first and then Technical Materials, at most ten batches at a time and never more than is needed, from Matter Mix while storage has a run of it and metals from Hydrogen otherwise. The order of its lines is its priority. A batch once called is finished, and what it makes belongs to nobody.
+- **An order is a list of jobs.** The player asks for an item and a quantity. Planning reads storage as it stands now: what storage has is not made again, and what it lacks becomes one **job** per recipe, each a number of runs in one factory, listed so that whatever a job needs is made by a job above it. Planning stops at what a reactor makes. Those goods and mined ones are the order's **raw materials**: the plan says how much the jobs take, how much storage has, how much the reactors must make, and whether that needs more mining (`REACTORS MUST MAKE 6,240 kg`, `MINE MORE, OR WAIT ON VOID DUST`). The order can always be approved. Each job goes to the factory expected to finish it soonest; before approval the player may move a job to another built factory.
+- **A reactor runs on need.** What is needed is what unfinished orders' factory jobs still take and what facilities wait for, less what storage has free, less what is being made or on its way to storage. It is worked out each time a facility is empty and counts every order not held, whatever its rank, so two orders counting on the same metal simply need more of it. An order's factory parts are no need, because the order makes them itself. **Basic Reactor**, the starting program, makes Basic Metals first and then Technical Materials, at most ten batches at a time and never more than is needed, from Matter Mix while storage has a run of it and metals from Void Dust otherwise. The order of its lines is its priority. A batch once called is finished, and what it makes belongs to nobody.
 - **The player can order a stock.** An order for something a reactor makes means *make that much more*, from the source and in the reactor the player picks. It is a manual instruction: the order keeps its source and waits for it, where a program chooses for itself. Basic Reactor works on it only when nothing is needed.
 - **Orders have a rank.** Orders form one list; a new one joins at the bottom and the player moves them up and down. A facility's next ordered work is the first unfinished job of an order that is not held, by rank and then by the job's place in its order. It never skips that job: a room whose first job lacks material **waits and says why**. The batch in hand always finishes first, and changing recipe costs a 60-tick changeover.
 - **A room calls its materials from storage, a batch at a time.** A *kit* is one run's inputs and a *batch* is a number of kits. **Basic**, every factory's starting program, takes ordered work one batch at a time, and with none makes Components some facility needs; **Full Load** takes all of the ordered work that fits. Kits travel one after another on the fastest built line, so the first run starts when the first kit is in. What a room calls is **set aside** for it at once: the first room to call gets it, and a batch is never half another room's.
@@ -221,12 +222,12 @@ Programs for bots in this language, words found on missions and rules that load 
 
 **State-card systems.** Power Core, Stabilization Array, drives, research systems and similar passive/support systems are not shown as optimization nodes. Their current state, capacity and warnings are exposed through bars/text and relevant dedicated screens.
 
-**Emergency Hydrogen Extractor.** One passive orbital extractor continuously gathers hydrogen at a very low rate. Hydrogen can be consumed by a Matter Reactor in an intentionally inefficient emergency-synthesis process to recreate enough low-tier material for a minimal expedition-capable robot. Rare and Phase resources remain expedition-dependent. The extractor is not part of the automation graph and cannot be disabled by player programs.
+**Emergency Dust Collector.** One passive collector continuously sweeps **void dust**, the fine matter that drifts between a stratum's fragments, at a very low rate. A Matter Reactor can separate Basic Metals out of it in an intentionally inefficient **emergency separation** to recreate enough low-tier material for a minimal expedition-capable robot. It separates what the dust holds and makes no element: until 2026-12-22 the source was hydrogen and the process synthesis, which a reactor could not do without nuclear fusion, so the words changed and the rule and its numbers did not (the content ids still say `hydrogen`, `hydrogen_extractor` and `synthesize_basic`, because saves name them). Rare and Phase resources remain expedition-dependent. The collector is not part of the automation graph and cannot be disabled by player programs.
 
 > **Recovery invariant**  
-> From any recoverable game state, operational time + energy + the hydrogen source must provide a path back to basic expedition capability.
+> From any recoverable game state, operational time + energy + the void dust source must provide a path back to basic expedition capability.
 
-How far that path reaches is a limit of the design, not an accident. Emergency synthesis leads back to one miner in about 75 to 90 game minutes: the extractor gathers the hydrogen, which is most of that time, and the reactor and the factory then make the metal and the bot. It does not lead back to a Launch Pad in any reasonable time, because a pad's metal would take about 25 game hours. A player who spends the opening metal before the first pad restarts. So early in the game a restart costs only the opening minutes. A reactor turns to synthesis by itself whenever metal is needed and storage has no Matter Mix for a run, a miner away included, so there is no emergency button to press; the player orders the miner and the order finishes on its own.
+How far that path reaches is a limit of the design, not an accident. Emergency separation leads back to one miner in about 75 to 90 game minutes: the collector gathers the dust, which is most of that time, and the reactor and the factory then make the metal and the bot. It does not lead back to a Launch Pad in any reasonable time, because a pad's metal would take about 25 game hours. A player who spends the opening metal before the first pad restarts. So early in the game a restart costs only the opening minutes. A reactor turns to the dust by itself whenever metal is needed and storage has no Matter Mix for a run, a miner away included, so there is no emergency button to press; the player orders the miner and the order finishes on its own.
 
 ### 5.10 Equipment, Salvage and Facility Upgrades
 
@@ -302,18 +303,18 @@ A faster facility needs faster lines, because its lines are sized to its present
 
 | Item | Cost |
 |---|---|
-| Opening hold | 6,300 kg Basic Metals, 1,500 kg Hydrogen, no Matter Mix |
+| Opening hold | 6,200 kg Basic Metals, 1,500 kg Matter Mix, no Void Dust |
 | Mission Dock unit | 6,000 kg Basic Metals |
 | Extraction bot | 300 kg Basic Metals |
 | Evidence bot | 65 kg Basic Metals and 35 kg Technical Materials |
 | Factory unit | 10,000 kg Basic Metals |
 | Matter Reactor unit | 8,000 kg Basic Metals |
 
-The metals cover the first pad and the first extraction bot exactly. The hydrogen is one miner's metal by synthesis, if the player misspends them: a reactor turns to synthesis by itself when metal is needed and storage has no Matter Mix for a run (§5.9). The evidence bot needs Technical Materials, which only mining makes, so it always needs a trip. Completing and upgrading the vessel on these numbers takes about 44 expeditions and 11 hours of operational Factory time (first-pass figures, not re-measured since the kilogram economy).
+The pad takes 6,000 kg of the metal. The first extraction bot takes the last 200 kg and 100 kg the reactor separates from 500 kg of the Matter Mix, so the first bot also shows the player the reactor working. The 1,000 kg of Matter Mix left over pays, with what the first trip brings, for a second miner (`docs/Dimenship Balance.md`, The opening). A player who misspends all of it is not stranded: the Emergency Dust Collector gathers void dust by itself, and a reactor turns to it by itself when metal is needed and storage has no Matter Mix for a run (§5.9). The evidence bot needs Technical Materials, which only mining makes, so it always needs a trip. Completing and upgrading the vessel on these numbers takes about 44 expeditions and 11 hours of operational Factory time (first-pass figures, not re-measured since the kilogram economy).
 
 ### 5.12 The Craft and Its Pad
 
-A Mission Dock and its craft are one facility. The craft is the part of the pad that is shifted into another stratum, and it keeps a pull back to the pad that returns it to the exact stratum and coordinates it left. It does not fly there or back.
+A Mission Dock and its craft are one facility. The craft is the part of the pad that is shifted into another stratum, and a pull back to the pad returns it to the pad itself, wherever the vessel has moved since. It does not fly there or back. The physics of the pull, and what it can and cannot bring back, are in `docs/Dimenship World Rules.md`, §4.2; this section holds what the game does with them.
 
 - **A pad upgrade is a craft upgrade.** What the craft can carry, and how many robots, are properties of its pad.
 - **The craft always returns.** An expedition can fail, but the player never loses the craft or the pad.
@@ -325,14 +326,13 @@ A Mission Dock and its craft are one facility. The craft is the part of the pad 
 > **Proposed, not decided (2026-12-15)**  
 > The rest of §5.12 is a proposal that gives these rules a mechanism.
 
-- **Two returns.** In an ordinary return the craft secures its robots and cargo and brings them home. In an emergency the pull back holds only the craft, because only the craft is part of the pad, and whatever was aboard is left behind.
-- **Tether.** The pull back is a *tether* that draws energy while the craft is away, more for strata close to home, where stabilization costs most (§7.3).
+- **Two returns, and the tether.** The pull's two returns (an ordinary one that brings the crew and cargo home, an emergency one that holds only the craft) and its energy draw, more for strata near home, are proposed in `docs/Dimenship World Rules.md`, §4.2 and §6.
 - **Pad upgrades.** *Tether*, which reaches harder strata, has its own socket. *Hold* (100 to 160 units) and *Bays* (two robots to three) compete for a second. Prices as for a facility, and all of them installed only while the craft is home.
 - **No dice.** A loss follows from the site and what was sent, including the robot's program, and the report says why. Identical expeditions end identically (§3).
 - **The Shallow Rift is safe.** The first mining site never costs a robot, so it is where a player learns and recovers.
 
 > **Recovery after a loss**  
-> Losing the last extraction bot must not break the recovery invariant of §5.9. Proposed: synthesizing a replacement from hydrogen alone should take about one operational hour. With the shipped synthesis recipe and its kilogram prices it takes 75 to 90 game minutes, measured from a pad and an empty hold (`ShippedBalanceTests.WithAPadAndNothingElse_OneOrder_MakesAMiner_In75To90GameMinutes`, which holds that range; `docs/Dimenship Balance.md`, Hydrogen, the way back).
+> Losing the last extraction bot must not break the recovery invariant of §5.9. Proposed: separating a replacement's metal from void dust alone should take about one operational hour. With the shipped emergency separation recipe and its kilogram prices it takes 75 to 90 game minutes, measured from a pad and an empty hold (`ShippedBalanceTests.WithAPadAndNothingElse_OneOrder_MakesAMiner_In75To90GameMinutes`, which holds that range; `docs/Dimenship Balance.md`, Void dust, the way back).
 
 ## 6. Base Layer Without Base-Building
 
@@ -359,7 +359,7 @@ Resource movement should be legible through the schematic. The player should see
 
 ### 7.3 Energy and Phase Stability
 
-Energy is the global constraint. The schematic should make energy attribution readable: reactor load, subsystem draw, emergency spikes, starved systems, and stabilization risk. Near-native operations can create temporary high-energy windows that appear as visible stress on the power and stabilization layers.
+Energy is the global constraint. The schematic should make energy attribution readable: reactor load, subsystem draw, emergency spikes, starved systems, and stabilization risk. Near-native operations can create temporary high-energy windows that appear as visible stress on the power and stabilization layers. Why nearness to home costs energy is in `docs/Dimenship World Rules.md`, §6.
 
 ### 7.4 Robots, Groups, and Loadouts
 
@@ -426,7 +426,7 @@ The MVP should validate that operational time, autonomous missions, process sche
 |---|---|
 | Operational Time v1 | 0x pause, 1x run, 2x fast run, auto-pause for critical alerts. 4x can be deferred if needed. |
 | SCADA Vessel Schematic v1 | Fixed blueprint layout. 7-9 nodes. Energy/material/data overlays. Animated line load. Node utilization. Click-to-inspect. Click-through to detailed pages. Quest dependency highlight. |
-| Facility nodes v1 | Resource Storage, Matter Reactors, Factories, Mission Docks, and the Emergency Hydrogen Extractor as a read-only source. Power Core, Stabilization Array, Robotics Bay, Research / Analysis Lab, Forensic Analyzer and Case Graph AI are state cards, not nodes (§5.8). |
+| Facility nodes v1 | Resource Storage, Matter Reactors, Factories, Mission Docks, and the Emergency Dust Collector as a read-only source. Power Core, Stabilization Array, Robotics Bay, Research / Analysis Lab, Forensic Analyzer and Case Graph AI are state cards, not nodes (§5.8). |
 | Line types v1 | Energy, materials, data/evidence. Drone deployment and stabilization links can be visualized but simplified. |
 | Mission types | Mining, Scavenging, Investigation. |
 | Quest operations | One operation requiring a specific investigation module and producing the first contradiction lead. One capability-gated story operation requiring improved sensors, stabilization, or basic drone defense. |
@@ -520,11 +520,13 @@ The simulation core should remain a pure C# .NET 10 library independent from the
 - Is one Factory always the best first slot to prepare, and if so, what makes the others worth choosing?
 - Are a facility's upgrades alternatives that share one socket (§5.11), or can a facility hold all of them in time?
 - How long is the campaign, measured in expeditions? §5.11's first-pass numbers give about 44.
-- What ends an expedition in a loss, and what does holding a craft in another stratum cost in energy? §5.12 proposes a tether and no chance rolls.
+- What ends an expedition in a loss, and what does holding a craft in another stratum cost in energy? §5.12 proposes a tether and no chance rolls (World Rules §9, question 7).
 - How quickly must the vessel recover when its last extraction bot is lost?
 
 ## 15. Revision Notes
 
+- v0.9.4: §1, §5.12, §7.3, §14 and the glossary: **how the world works moved to `docs/Dimenship World Rules.md`** (2026-12-22). §5.12 keeps what the game does with the craft; the pull's physics, its two returns and the tether's energy are there, with why nearness to home costs energy. The glossary's Craft is pulled back to its own pad, no longer to the place it left.
+- v0.9.4: §5.8, §5.9, §5.11 and the glossary: **hydrogen is void dust**. The Emergency Hydrogen Extractor is the Emergency Dust Collector, and emergency synthesis is emergency separation: a reactor cannot make metal of hydrogen without fusion, and it can separate it out of dust. Words only; every rule, rate and recipe stays, and so do the content ids.
 - v0.9.4: §5.8: **a program is named rules run in order** (`docs/superpowers/specs/2026-12-21-named-rules-design.md`). Rules have names and no kind; every rule runs top to bottom once a cycle, a later line overwrites an earlier one, and `exit` ends the run. Bots and facilities share the model. Glossary: Program, Rule.
 
 - v0.9.4: §5.8 and §5.12: **bots fly programs** (`docs/superpowers/specs/2026-12-20-mining-bot-programs-design.md`). A mining bot's program has RETURN and TARGET rules over a fixed field of rocks; each bay flies the program the player picks, a trip ends when the craft's hold is full, and its report says why it took as long as it did. Sorties and rounds are gone. Glossary: added Target and Locks.
@@ -582,11 +584,12 @@ The simulation core should remain a pure C# .NET 10 library independent from the
 | Matter Reactor | Facility that separates Matter Mix into standardized resources under a selectable processing mode. Not the Power Core. | Production node and optimization decision. |
 | Processing Mode | The selected conversion a Matter Reactor runs, trading processing time, energy and yield against which output is favored. | Reactor optimization. |
 | Mission Dock | Facility that receives expedition cargo and stages outbound missions. Connected to Resource Storage only. Shown to the player as a Launch Pad. | Production node; mission staging. |
-| Craft | The part of a Mission Dock that is shifted into another stratum and pulled back to the exact place it left. Upgraded with its dock, and never lost. | Expeditions. |
+| Craft | The part of a Mission Dock that is shifted into another stratum and pulled back to its own pad, wherever the vessel has moved (World Rules §4.2). Upgraded with its dock, and never lost. | Expeditions. |
+| Stratum, Refuge, Lagging Stratum, Shift | The worlds beyond home, the clocks they keep, and how the vessel reaches them. Defined in `docs/Dimenship World Rules.md`, §2 to §4. | The setting of every mission. |
 | Space Preparation | The expensive work that makes a never-started slot ready for a facility to be built in it. | Completing the vessel. |
 | State-Card System | A passive or support system shown as a compact status card rather than a schematic node: Power Core, Stabilization Array, drives, research systems. | Keeps the schematic to what can be optimized. |
-| Emergency Hydrogen Extractor | Passive orbital collector gathering hydrogen at a very low rate, outside the automation graph. | The recovery floor. |
-| Emergency Synthesis | Intentionally inefficient reactor process converting hydrogen into low-tier material. | Path back to expedition capability. |
+| Emergency Dust Collector | Passive collector sweeping void dust at a very low rate, outside the automation graph. | The recovery floor. |
+| Emergency Separation | Intentionally inefficient reactor process separating low-tier material out of void dust. | Path back to expedition capability. |
 | Socket | A storage location belonging to a robot or facility whose contents determine that machine's effective rates and capabilities. Not to be confused with a facility *slot*, which is an authored position on the schematic awaiting construction. | Equipment, refit and upgrade. |
 | Fitted Module | An item that grants its rates or capabilities to a machine while it occupies one of that machine's sockets. Never held in Resource Storage: it is in a socket, in a buffer, or in transit. **Distinct from the bulk Robot Module commodity of the factory chain**, which is stored normally; the two need separating names before implementation. | Robot loadouts; facility upgrades. |
 | Refit | Recall, removal, recycling, construction and installation, performed as ordinary production and transport. Not a distinct mechanic. | Robot progression. |

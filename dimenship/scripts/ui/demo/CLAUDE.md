@@ -28,7 +28,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `DemoPorts.MakeWay`, which the shell binds to an open launch holoscreen's own `Close()` (Ruling
   F-3), so a beat completing under the screen raises its briefing in sight and the keys pass on as
   every close passes them. The plates' sentences (intro,
-  lead) and the three chats with Mara are the story's, from `docs/Story v0.1.md`; the
+  lead) and the three chats with Mara are the story's, from `docs/Story.md`; the
   directives and hints are authored copy. **The demo ends by waiting on
   Mara** (`docs/superpowers/specs/2026-12-14-demo-watches-the-night-again-design.md`): the lead plate's
   button is `Beat.CloseText` (SUBMIT TO MARA, which `StoryPlate` shows in place of CONTINUE; a lead is
@@ -130,7 +130,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   presenter kit untouched. A plate draws each path in `Beat.Art` as a `LaserArt` stacked in one
   720x405 frame, so the intro's four drawings, each in its own quarter of the canvas, build up into
   one strip. **A chat is drawn on the same plate** (`View.Plate`, `StoryPlate`'s second `PlateFrame`, `beside`): the title, the
-  drawing on the left, and on the right each message as its speaker's name, `HOME 22:10` and the words, `ME` in `Accent` and
+  drawing on the left, and on the right each message as its speaker's name and the words (no home time since 2026-12-22), `ME` in `Accent` and
   `MARA` in `Projection`. It is watched: messages arrive one at a time and stay, a press shows it whole and is spent there, and
   CONTINUE comes after the last. `FitChat` trades the drawing's width for the messages' until title, messages and CONTINUE
   stand on the screen. **The demo's opaque plate scales with the window** (`StoryPlate.Fit`): frame, column and
@@ -211,7 +211,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   quantity or production of a stated number of runs; a room's own calls, returns and deliveries never
   count. Without that F8 after UNLOAD saw nothing to wait for and advanced nothing,
   and the Matter Mix then went down the line at the clock's speed. Open-ended standing orders (the
-  Hydrogen extractor's run and the line out of its buffer) are never a wait, or every press between
+  dust collector's run and the line out of its buffer) are never a wait, or every press between
   beats would run the full hour of `FastForward.Cap`. The checkpoints are **recorded by playing the
   demo through** (`tools/Dimenship.DemoCheckpoints`), never hand-edited, and
   `TheShippedCheckpoints_AreWhatRecordingGivesToday` fails the build when they go stale. After a

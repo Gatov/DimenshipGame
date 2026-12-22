@@ -34,7 +34,7 @@ for the bots that come later, built from the same drag-and-drop pieces on the Pr
   - "Target could be enemy / friend / rock / gas and many more, for example for scavenging missions."
   - "If we could somehow iterate through targets, linq-like … `targets.OfType<rock>.SortBy(distance).SortBy(locks)`."
   - Chose approach A below.
-- `docs/Dimenship Programming v0.1.md` §4: individual bot and robot group programming, combat as a hazard response,
+- `docs/Dimenship Programming.md` §4: individual bot and robot group programming, combat as a hazard response,
   "resource selection" and "scan priority" as bot program targets.
 - #97: the field becomes a seeded 2D map with rocks of random size and partial loads. This design must not depend on
   the field being 1D.
@@ -156,7 +156,7 @@ The first catalog declares one kind:
   |---|---|---|
   | It prefers a rock nobody has taken | that program's picker's first sort is `locks` low first, or it has a `where locks` true only at 0 | Drag SORT BY into the target above distance, set it to locks, low first, then press APPLY. |
 
-  *(Claude's wording; to go into `docs/Story v0.1.md` first.)* Its payoff is unchanged: the next trip has no wait.
+  *(Claude's wording; to go into `docs/Story.md` first.)* Its payoff is unchanged: the next trip has no wait.
   With the sort, a third bot (or a full field) still finds a rock rather than idling, which the filter could not do.
 - **`farthest`, `RockSelector` and `LocksFilter` are removed.** Nothing shipped uses `farthest`.
 
@@ -218,7 +218,7 @@ Not built first: the broadcast, `broadcast =`, fittings gating properties, any k
 
 - GDD §5.8's glossary: Target gains *kind*, *where* and *sort by*; Locks stays.
 - The mining bot programs spec gets a note at Decision 2 that this replaces its TARGET action.
-- `docs/Story v0.1.md`: the lesson's step.
+- `docs/Story.md`: the lesson's step.
 - `dimenship/content/CLAUDE.md` (target kinds, the bot's kinds), `src/Dimenship.Core/CLAUDE.md` (the picker,
   save version 11), `src/Dimenship.ShellModel/CLAUDE.md` and the programs notes follow the code. The root `CLAUDE.md`
   says saves are version 9; it is corrected to the new version.

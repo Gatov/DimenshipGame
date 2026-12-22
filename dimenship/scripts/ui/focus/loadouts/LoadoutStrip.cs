@@ -49,7 +49,7 @@ public enum AssembleState
 /// <c>OVER BUDGET BY 120</c>, a template with no core reads <c>NO POWER SOURCE</c>, and a cost
 /// the vessel cannot cover reads <c>SHORT</c>. For a recipe-bound bot that means what the order's
 /// draft is short of (<see cref="RecipeSupply"/>), and an input the draft makes instead reads where it
-/// comes from (<c>FROM HYDROGEN</c>) in the caption's colour, as the cost box does.
+/// comes from (<c>FROM VOID DUST</c>) in the caption's colour, as the cost box does.
 /// </para>
 /// <para>
 /// For a recipe-bound template it also carries ASSEMBLE, which is built once and only shown or

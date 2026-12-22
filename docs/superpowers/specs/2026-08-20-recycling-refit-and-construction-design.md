@@ -29,11 +29,11 @@ model already got right.
 - **`docs/superpowers/specs/2026-07-30-production-planning-design.md`** — the executor/storage/task
   model everything below is composed from. Its open item *"Facility upgrades — the shape allows it,
   nothing implements it"* is the gap this document closes.
-- **`docs/Game Design v0.9.md` §5.8** — the Factory "builds components, robot frames/modules,
+- **`docs/Game Design.md` §5.8** — the Factory "builds components, robot frames/modules,
   equipment and facility upgrades", and the material chain
   `MISSIONS -> DOCKS -> STORAGE -> MATTER REACTORS -> STORAGE -> FACTORIES`. v0.9 has no Robotics
   Bay node, so a robot is refitted **at a Factory**.
-- **`docs/Game Design v0.9.md` §5.10** — added in v0.9.1 alongside this document, and **authoritative
+- **`docs/Game Design.md` §5.10** — added in v0.9.1 alongside this document, and **authoritative
   over it**. The GDD states the material model and the vocabulary: a fitted module is an item in a socket,
   salvage returns a part's own build materials reduced by a recovery fraction, and a facility is
   upgraded in place by a Factory-built construction unit. This document states the mechanism only —

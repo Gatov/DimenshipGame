@@ -326,7 +326,7 @@ await press("MAKE HERE"); check("a second order", head("#2") != null)
 await click(card("REACTOR ALPHA")); check("another facility is not queuing", button("MAKE HERE") != null)
 await click(card("FACTORY ALPHA")); check("the quantity is remembered", qty().value == 32)
 await press("ALL ORDERS"); check("all orders", visible_labels("TOP GETS MATERIAL FIRST").size() == 1)
-await click(card("HYDROGEN EXTRACTOR")); check("the extractor makes nothing to order", button("MAKE HERE") == null)
+await click(card("DUST COLLECTOR")); check("the collector makes nothing to order", button("MAKE HERE") == null)
 # Running: focus the line edit, set its text to "48", let 3 ticks pass: the text is still "48".
 # Open the picker's popup, let 3 ticks pass: it is still visible.
 ```
@@ -411,7 +411,7 @@ check("the slot says select", visible_labels("SELECT TO BUILD").size() > 0 and v
 - [ ] **Step 5: Bring the words up to date.**
   - `grep -rnE "Operations|VIEW ORDER|DOUBLE-CLICK|OrderComposer|ORDERED WORK" src dimenship tests tools CLAUDE.md` finds the comments and notes. Each is reworded or removed. What may remain is history that says it is history.
   - Nested notes: `scripts/ui/CLAUDE.md` (panel ids, quantity boxes, the inspector, `OperationsRequested`), `scripts/ui/focus/CLAUDE.md` (double-click, slot text), `Dimenship.ShellModel/CLAUDE.md`, `Dimenship.Core/CLAUDE.md`, and the root file's layout line and table. The notes about order cards move from the deleted file to `scripts/ui/CLAUDE.md`.
-  - `docs/Game Design v0.9.md`: the lines the spec lists under "Documents to change with it".
+  - `docs/Game Design.md`: the lines the spec lists under "Documents to change with it".
   - `docs/superpowers/specs/2026-12-16-room-programs-design.md`: a dated line saying `2026-12-22-facility-queues-design.md` replaces its Operations view.
 - [ ] **Step 6: Verify.** The smokes of Tasks 3 to 6 pass, `dotnet build DimenshipGame.sln` has no new warning, and `dotnet test DimenshipGame.sln --filter "TestCategory!=Slow"` passes.
 - [ ] **Step 7: Commit** `feat: the operations tab goes, and a slot is built from the inspector alone`.

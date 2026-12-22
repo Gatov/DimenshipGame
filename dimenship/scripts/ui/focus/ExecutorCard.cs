@@ -14,7 +14,7 @@ public sealed partial class ExecutorCard : NodeCard
 {
     /// <summary>
     /// What a facility that is not a room has to say on its queue line: what it makes, for one set up
-    /// for a recipe (the extractor's standing order, <c>MAKES HYDROGEN</c>), and nothing for one that is
+    /// for a recipe (the extractor's standing order, <c>MAKES VOID DUST</c>), and nothing for one that is
     /// not (a Launch Pad). It once counted TASKS QUEUED, which on the extractor was its one standing
     /// order for ever and on a pad was 0 for ever, since nothing in play queues work any more (ruling R31,
     /// Task 12 fix round 1).

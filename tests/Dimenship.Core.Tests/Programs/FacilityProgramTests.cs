@@ -161,8 +161,8 @@ public class FacilityProgramTests
             "    load what job needs",
             "  else if storage has Matter Mix for 1 batch",
             "    load Matter Mix for job",
-            "  else if storage has Hydrogen for 1 batch",
-            "    load Hydrogen for job",
+            "  else if storage has Void Dust for 1 batch",
+            "    load Void Dust for job",
         }));
 
     [Test]

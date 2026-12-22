@@ -1,7 +1,14 @@
-# Dimenship — Story v0.1
+# Dimenship — Story
 
 The one place the story is written down. It records what the owner has settled, holds the words
 the demo shows, and carries a full draft of the story for the owner to change.
+
+**How the world works** (the strata, their clocks, the shift, the craft's pull, gravity and matter, and what a sighting
+in another world is worth) is in `docs/Dimenship World Rules.md`, which wins on those rules. Read it beside this document; its
+quick reference and clock table are meant to sit open beside a scene. Moved there on 2026-12-22, and each place below
+that used to say it now points there.
+
+**Version:** 0.1. The file name carries no version; section 5 records each change.
 
 **Status:** started 2026-12-12. Settled by the owner: the premise, the opening, the Dimenship, its craft and
 the shift; and since 2026-12-19 why the ship is unfinished, how fast time runs, and how Mara is won over.
@@ -10,7 +17,7 @@ Drafted by Claude for the owner to change: the demo's words (section 2) and the 
 **Where the story was before this document** (each one still says what it says; this document
 does not replace them):
 
-- `docs/Game Design v0.9.md`, §1 High Concept and the *Campaign Frame* row: the premise.
+- `docs/Game Design.md`, §1 High Concept and the *Campaign Frame* row: the premise.
 - `docs/superpowers/specs/2026-12-11-publisher-demo-design.md`, Decision 1 *The arc*: the demo's
   story beats.
 - `src/Dimenship.ShellModel/Demo/PublisherDemo.cs`: the sentences the demo shows, which were
@@ -39,8 +46,9 @@ does not replace them):
 - **The killing.** An acquaintance of his, who works for a competitor, is killed.
 - **How he learns of it.** His **local AI** tells him that he is being framed for the killing.
 - **The clock.** The AI tells him urgently that he has **a few minutes** before he is captured.
-- **The decision.** It is instant: he flees in the Dimenship to a **slower-time stratum**,
-  where he has time to think, assess and plan.
+- **The decision.** It is instant: he flees in the Dimenship to a **stratum where time stretches**,
+  where he has time to think, assess and plan. (Until 2026-12-22 this read *slower-time stratum*. Seen from home it
+  is the refuge's clock that runs fast, a month to a day, so the words were turned round and the meaning kept.)
 
 ### The Dimenship, and the shift (the owner, 2026-12-12)
 
@@ -48,29 +56,23 @@ does not replace them):
   band, spokes to a hub, a core unit to one side and a prow to the other, and the core burning
   at its centre. The owner's reference is `WIP_Icon_full.png` (half blueprint, half hull), kept
   outside the repository.
-- **How it travels.** It does not fly and it does not land. It **shifts**: the world folds round
-  it and it is in the void of a distant stratum. It stays in that void. Whatever reaches a
-  stratum's surface is a machine it sends.
+- **How it travels.** It shifts, never flies or lands, and stays in the void; whatever reaches a stratum's surface is a
+  machine it sends (World Rules §4.1).
 
 ### The unfinished vessel, and the craft (the owner, 2026-12-15)
 
 - **It left unfinished.** The departure was an emergency, and the Dimenship was not yet fully
   built. One launch pad was nearly done, with its materials aboard. Nothing else had been started,
   and even the space for it has to be prepared. Completing the vessel takes most of the campaign.
-- **The craft belongs to its pad.** A craft is the part of a launch pad that is shifted into
-  another stratum. It keeps a pull back to the pad, which returns it to the exact stratum and
-  coordinates it left.
-- **What can be lost.** The craft always comes back. The machines it carried may not, and when a
-  trip fails the cargo already aboard is lost with them.
+- **The craft belongs to its pad**, is always pulled back to it, and is never lost; the machines it carried and the cargo
+  already aboard can be (World Rules §4.2).
 
 ### Why it is unfinished, and how fast time runs (the owner, 2026-12-19)
 
-- **Gravity.** The vessel was not finished at home because building it there was very complex work under high gravity.
-  Each part of the hull took **weeks** (not years). In the void the parts weigh nothing, and the **machinery already
-  aboard** can finish the work; he does not build it by hand.
+- **Gravity.** The vessel was not finished at home, where every hull section was a crane job of weeks; in the void the
+  parts weigh nothing and the machinery aboard finishes the work (World Rules §5).
 - **What comes first** is the very essential functionality of the base.
-- **The time rate is 1:30.** A day at home is a month in the refuge stratum. That is the normal rate, and a difficulty may
-  change it later (1:60 is easier, 1:15 harder). No code reads it: it lives in the words only.
+- **The time rate is 1:30.** A day at home is a month in the refuge stratum (World Rules §2.3, and its clock table, §3.2).
 
 ### How Mara is won over (the owner, 2026-12-19)
 
@@ -97,8 +99,13 @@ fails the build if a placeholder comes back. The checkpoints do not hold the tex
 
 The words are Claude's, written at the owner's request from section 1; "Why should I trust you?" is the owner's. The owner
 may rewrite any of them. **Claude's inventions** in them, each the owner's to change: the victim's name (Elias Varn) and that
-he was once a friend; the lawyer's name (Mara Quell); the cleaner's name (Ruta Lind); the four minutes; the case closing at
-dawn; and the home times on the messages.
+he was once a friend; the lawyer's name (Mara Quell); the cleaner's name (Ruta Lind), and the stairwell door she wedged with
+her mop; the four minutes; the case closing at dawn; and the home times the scenes are meant at.
+
+**The messages carry no times** (2026-12-22). They showed home stamps until then, and at 1:30 those could not agree with the
+ship: the seventy home minutes between her answer and her reply are a day and a half aboard, which the demo plays in eight
+ship minutes. The words carry the clock instead. The times below are when each scene is meant to happen, for the writer,
+and are not shown.
 
 ### Beat 0 — the intro (four sentences, four drawings, about 0:45)
 
@@ -106,7 +113,7 @@ dawn; and the home times on the messages.
 |---|---|---|
 | 1 | `intro_1.svg`: the researcher at the console in the Dimenship's control room, leaning to the keys under the alarm lamp, the AI's countdown 3:59 hanging over the screen where its warning shows | *I was still building the Dimenship when my AI cut in: Elias Varn was dead — a rival's engineer, once a friend — and every record said I killed him.* |
 | 2 | `intro_2.svg`: the sensor array and the enforcement threat: the hangar dome and the dish sweeping the sky, fighters and pods coming in on dashed tracks, a reticle on the last | *Enforcement was already on its way. It gave me four minutes.* |
-| 3 | `intro_3.svg`: the Dimenship as a blueprint, face-on on its centre lines, its blades, prow and core unit, with construction circles and callouts; once the sentence is read, the vessel folds edge-on and fades under a contracting ripple, and the blueprint stays round the place it stood | *I had one way out. I shifted — out of the world, into the void of a distant stratum where time runs slow, and every day at home lasts a month.* |
+| 3 | `intro_3.svg`: the Dimenship as a blueprint, face-on on its centre lines, its blades, prow and core unit, with construction circles and callouts; once the sentence is read, the vessel folds edge-on and fades under a contracting ripple, and the blueprint stays round the place it stood | *I had one way out. I shifted — out of the world, into the void of a distant stratum, where I get a month for every day at home.* |
 | 4 | `intro_4.svg`: the shift into the void: the ring riding a plane of the world as a sheet of it folds away below, and a craft dropping in a cone of light onto a rock of the stratum | *Here I can think. I can plan. I can't go back — but my machines can.* |
 
 ### Beat 1 — Build the first Launch Pad (the briefing)
@@ -128,18 +135,25 @@ Drawing: `lawyer.svg`, Mara standing full length in a high-collared long coat, b
 bun, reading the message on a tablet in her hand. Traced from the owner's reference, and still a figure and not a likeness:
 the reference leaves the face blank. It stands beside all three chats.
 
-| Who | Home time | Words |
-|---|---|---|
-| ME | 22:10 | *I didn't kill Varn.* |
-| MARA | 22:11 | *Everyone says that. The records say you did, and they close the case at dawn.* |
-| ME | 22:12 | *The records are forged.* |
-| MARA | 22:13 | *There's a clip: you and a cleaner, in the corridor outside his lab, 02:14.* |
-| ME | 22:14 | *I was never in that corridor.* |
-| MARA | 22:15 | *Why should I trust you?* |
+| Who | Words |
+|---|---|
+| ME | *I didn't kill Varn.* |
+| MARA | *Everyone says that. The records say you did, and they close the case at dawn.* |
+| ME | *The records are forged.* |
+| MARA | *There's a clip: you holding the stairwell door for a cleaner, Ruta Lind, in the corridor outside his lab, 02:14. Nobody even took her statement.* |
+| ME | *I was never in that corridor.* |
+| MARA | *Why should I trust you?* |
 
 She does not believe him yet, and the last line is the owner's. The clip she names is where to look: the evidence mission is
-the answer he thinks of. The times are home time, on the evening after the murder, so that 02:14 of the night before is still
-to come in a stratum a day behind. At 1:30, a dawn eight hours off at home is ten days in the refuge stratum.
+the answer he thinks of. The prosecution knows who Ruta is, since she is in the clip, but the Arbiter reads records, so nobody
+asked her anything. The scene is meant at about 01:15 the next night, home time, so a stratum exactly a day behind is an hour
+from 02:14 of the murder night. At 1:30, the dawn about five hours off at home is about six days in the refuge stratum.
+
+**The forged clip's tell.** In the clip Ilan holds the stairwell door while Ruta pushes her cart through. In truth nobody was
+there, and she wedged the door open with her mop. The bot's recording shows that, and so Mara can ask an open question, how
+Ruta got her cart through, that does not give the answer away; Ruta's answer then matches the recording without having been
+led to it. "Alone" stays the headline everywhere, and the door is how she proves it, so a player who misses the mop in the
+drawing still follows the story. The mission animation does not show the door: the lead's still drawing does.
 
 ### Beat 6 — Assemble the evidence bot (the briefing: his idea)
 
@@ -150,10 +164,11 @@ could be in that corridor at 02:14 and film who really walks it.*
 
 ### Beat 7 — the lead (one sentence; the button reads SUBMIT TO MARA)
 
-*In a stratum a day behind home, my bot watched that night again: the cleaner in the clip walked
-the corridor at 02:14, alone. Mara can ask her what she saw.* Drawing: `corridor.svg`, the
-recording itself: the corridor outside Varn's lab in perspective, as the bot saw it from the
-pillar's shadow, with the cleaner walking it alone, framed by the viewfinder's brackets.
+*In a stratum a day behind home, my bot watched that night again: Ruta Lind walked the corridor
+at 02:14, alone, and wedged the stairwell door open with her mop. Mara can ask her how she got through.* Drawing:
+`corridor.svg`, the recording itself: the corridor outside Varn's lab in perspective, as the bot saw it from the
+pillar's shadow, with the cleaner walking it alone toward the stairwell door, which stands ajar with her mop wedged in
+it, framed by the viewfinder's brackets.
 
 The plate's button reads *SUBMIT TO MARA* rather than CONTINUE. There is no choice to make: the
 player never sends a guess, and the press confirms what the mission made certain (the owner,
@@ -161,21 +176,26 @@ player never sends a guess, and the press confirms what the mission made certain
 
 ### Beat 7 — Mara's first answer (a chat, straight after SUBMIT TO MARA)
 
-| Who | Home time | Words |
-|---|---|---|
-| ME | 22:40 | *That corridor, that night. She's alone in it.* |
-| MARA | 22:41 | *That's no evidence. But I can ask her.* |
+| Who | Words |
+|---|---|
+| ME | *That corridor, that night. She's alone in it, and she props the door open herself.* |
+| MARA | *That's no evidence. A door can open differently in another world. But I can ask her how she got her cart through.* |
+
+Meant at about 02:30, home time, once the craft is home.
 
 A directive then asks the player to build up while she checks (more bots, a crew at the Rift), and ends *The pad unloads itself now.* Her reply comes on her own
 clock, whatever the player has done.
 
 ### Beat 9 — Mara's reply (a chat; the demo ends on it)
 
-| Who | Home time | Words |
-|---|---|---|
-| MARA | 23:50 | *Her name is Ruta Lind. She remembers that corridor, and she was alone in it. She'll be a witness for the defense.* |
-| MARA | 23:51 | *I'm taking your case. The first hearing is in one day.* |
-| MARA | 23:52 | *Use that day well. The longer you wait, the further behind that night falls, and strata that far back are harder to reach.* |
+| Who | Words |
+|---|---|
+| MARA | *I asked Ruta how she got her cart through that door. She jammed it with her mop, because nobody was there to hold it. She broke the handle doing it.* |
+| MARA | *She'll be a witness for the defense. I'm taking your case. The first hearing is in one day.* |
+| MARA | *Use that day well. The longer you wait, the further behind that night falls, and strata that far back are harder to reach.* |
+
+Meant at about 04:00, home time, before the dawn the case would have closed at. The broken handle is why she remembers, and
+it is a thing at home and not a record, which nobody can rewrite.
 
 ---
 
@@ -196,19 +216,12 @@ placeholders in spirit even where they read as final.
   the access, so a better record never wins the case. **What a person saw cannot be rewritten**,
   and that is how the player wins: by finding the people who were there, and asking them the
   right question.
-- **The strata** are other layers of reality, reached only by shifting. Most are void, with
-  fragments of matter hanging in it, and time runs at different rates in different strata. The
-  **refuge stratum** runs a month to each day at home.
+- **The strata**, the **refuge stratum** and the **lagging strata** are world rules (World Rules §2, §3 and §7): the
+  refuge runs a month to each day at home, and near home lie strata a day, a week, a month behind it, where the night of
+  the murder can still be watched. What a machine sees there is a **lead**, never evidence: who was really where.
 - **The race.** The Concordance has promised a charter, sole rights to the strata, to the first
   company whose vessel shifts and returns reliably. Dozens are trying. Contract disputes in the
   race are settled by the Arbiter, like everything else.
-- **Lagging strata.** Near home lie strata that are almost copies of it, displaced in time: one
-  runs a day behind, another a week, another a month. In them the night of the murder is still
-  happening, or has only just happened, and a machine can watch it. What it sees is not evidence,
-  because it is not home and has drifted from it, but it is a **lead**: who was really where. The
-  shorter the lag, the more it can be trusted, and agreement between several strata is what turns a
-  sighting into a lead Mara can act on. Short lags pull hardest on the Dimenship's stabilisation,
-  so the reliable ones cost the most energy.
 
 ### 3.2 The cast
 
@@ -227,7 +240,8 @@ placeholders in spirit even where they read as final.
 - **Mara Quell**, the lawyer Ilan turns to. She does not believe him at first: the records say he did it, and everyone says
   he did not. The cleaner's own memory of that corridor wins her over, and she takes the case. Her messages reach him
   stretched thin across the strata. She can file anything with the Arbiter; she cannot make it look.
-- **Ruta Lind**, the night cleaner in the CCTV clip, and the first witness for the defense.
+- **Ruta Lind**, the night cleaner in the CCTV clip, and the first witness for the defense. The prosecution has her
+  name from the clip and never asked her a thing.
 - **Oren Hask**, Halcyon Shift's director. He wants the charter.
 - **Ines Marlow**, a records custodian at the Concordance's registry, with write access to the
   working records the Arbiter reads. She is Hask's instrument, and later his liability.
@@ -248,13 +262,21 @@ supplier. One killing silenced the witness and removed the last competitor.
 
 What Marlow could not reach were the people. The CCTV clip is real footage with Ilan edited in,
 so everyone else in it was really there: a night cleaner, a courier, a guard on his rounds. Each of
-them remembers a corridor without Ilan in it. The same is true of every earlier forgery: somebody
+them remembers a corridor without Ilan in it. The forger gave the clip one touch too many: Ilan
+holds the stairwell door for the cleaner's cart, where in truth she jammed it open with her mop and
+broke its handle doing it. The same is true of every earlier forgery: somebody
 was on the loading dock the night the safety log says it failed, and somebody signed for the
 patents the day the forged transfer says they changed hands.
 
+**Where Varn was at 02:14** (the owner, 2026-12-22). Alive, at work in his lab, when Ruta finished there and left. He was
+killed after she had gone, so she is the last to have seen him alive, and the forged clip has Ilan in the corridor at
+02:14 on his way in. The building's other cameras have her elsewhere through the time of death, which is her alibi: she
+is never a suspect, and nobody had a reason to forge those records. The story goes no further into the killing than
+that unless it comes to matter.
+
 ### 3.4 The campaign, in four acts
 
-1. **Refuge.** Ilan survives in the slow stratum and builds the Dimenship up from an emergency
+1. **Refuge.** Ilan survives in the refuge stratum and builds the Dimenship up from an emergency
    footing into a working vessel. The first evidence runs watch the murder night in strata a day
    or two behind home, and find the cleaner in the CCTV clip walking the corridor alone. Mara asks
    her, and she will say so in court. Mara takes the case, and it does not close at dawn: it goes to a first
@@ -339,8 +361,7 @@ these are the ones that would change the most if the owner answers differently:
 3. **The villains**: whether Hask and Marlow, a rival director and an insider, are the frame, or
    whether the Arbiter itself, or Ilan's own company, should be.
 4. **The Arbiter's place**: an honest machine fed false records (this draft), or something worse.
-5. **The time rate**: settled 2026-12-19 at 1:30, a day at home to a month in the refuge stratum (section 1). Open: whether
-   a difficulty setting changes it.
+5. **The time rate**: settled 2026-12-19 at 1:30. Whether a difficulty setting changes it is World Rules §9, question 9.
 6. **The ending's last choice.**
 7. **The evidence model** (2026-12-14): lagging strata, and leads the lawyer verifies with
    witnesses at home, are the owner's direction, written up in
@@ -351,15 +372,38 @@ these are the ones that would change the most if the owner answers differently:
    has it). Acts 1 and 2 below still speak of sampling and of hearings as the clock, and follow the
    spec when it is settled.
 
-8. **Why Ilan cannot ride a craft home** (2026-12-15). A craft is always pulled back to its pad, so
-   "I can't go back — but my machines can" needs a reason he cannot go for an hour. Claude's
-   proposal: in an emergency the pull holds only the craft, because only the craft is part of the
-   pad, and whatever is aboard is left in the strata. He can risk a machine that way and not
-   himself. The answer also bears on Act 2, where the stranded crews would have to ride a craft
-   to be rescued.
+8. **Why Ilan cannot ride a craft home** (2026-12-15): moved to World Rules §9, question 1, with Claude's proposal.
 9. **Whether the craft's return is Ilan's lead in the race** (2026-12-15). The charter goes to the
    first vessel that shifts and *returns reliably* (§3.1), and his craft do. Claude's proposal:
    that is his invention, proved for machines before it is proved for people.
+10. **Where Varn was at 02:14**: answered by the owner, 2026-12-22 (§3.3). He was alive and working when Ruta left his
+   lab, and was killed after; other cameras give her an alibi. The two answers set aside: he was not in the lab yet,
+   or he was already dead in an inner room she did not clean.
+11. **How the demo's minutes stand for home's hours** (2026-12-22; for the story's writer). At 1:30 (World Rules §3.2) the
+   demo cannot play its story literally. In the recorded demo, Mara's first message comes 8 ship minutes after the shift,
+   which is 16 seconds at home, where section 2 means it about 22 hours later (01:15 the next night, so that a stratum a
+   day behind is an hour short of 02:14). Her reply comes 27 ship minutes after the shift, 55 seconds at home, where she
+   is meant to have reached Ruta and heard her out by 04:00. So there are two gaps:
+
+   - **The start.** Nearly a month aboard should pass between the shift and Mara's first message, and the demo plays 8
+     minutes. It also leaves the story to say why Ilan writes to her only then.
+   - **Every exchange with home.** Any back-and-forth with home costs the ship days, and the demo plays each in minutes.
+     No choice of stratum mends this one.
+
+   The ways seen so far, none chosen:
+
+   - **A. The demo is a montage, with visible cuts**: a line before the lawyer's chat (*twenty-seven days aboard; at
+     home, the next night*) and one before her reply. Words only, and it shows the 1:30 premise off; the month is what he
+     spent building. The status bar's clock would read 8 minutes at a cut that says 27 days, so the demo would hide it or
+     set it forward.
+   - **B. Real skips**: at each cut the game runs the vessel forward through the days, so the clock tells the truth. It
+     suits the campaign, where waiting on home is play, but a month aboard moves the economy (the dust collector alone
+     gathers tonnes), and the checkpoints and beats would be redone.
+   - **C. The story fits the clock**: Ilan reaches Mara minutes after he flees, still on the murder night, and the bot
+     watches from a stratum about an hour behind, not a day. It mends the start only, needs strata at lags of hours
+     (World Rules §9, question 2), and gives up the day-week-month ladder an audience grasps at once.
+
+   Claude's lean, for the writer to overrule: A for the demo, B as the campaign's way of waiting on home.
 
 ## 5. Revision notes
 
@@ -409,3 +453,19 @@ these are the ones that would change the most if the owner answers differently:
   unloads itself. The beats of section 2 after it are numbered one higher, and older entries here keep the numbers of their day.
 - 2026-12-21: section 3.6's first step is written and built: DIRECTIVE 8, *Teach the miners to share the field*, after
   Mara's reply. The publisher's demo still ends on the reply; the campaign goes on to it.
+- 2026-12-22: fixes from the physics and story review, to the owner's choices. The refuge's clock is said the right way round
+  (his time runs fast against home's, so intro sentence 3 is "where I get a month for every day at home", and section 1's
+  *slower-time stratum* is a *stratum where time stretches*). The craft's pull returns it to its pad and not to old
+  coordinates. The messages lose their home stamps, which could not agree with the ship at 1:30 and put 02:14 in a
+  stratum a day behind after the dawn deadline; section 2 keeps the times the scenes are meant at, now the night after the
+  murder. Ruta is named in the lawyer's chat, and the forged clip gains a tell: Ilan holding the stairwell door, which she
+  in truth wedged with her mop. Mara then asks how she got her cart through, a question that does not give the answer
+  away. `corridor.svg` draws the door ajar with the mop in it; the mission animation does not change. Section 3.1 says
+  how a lagging stratum's clock differs from the refuge's, and section 4 gains where Varn was at 02:14.
+- 2026-12-22, later: the owner answers it. Varn was alive in his lab when Ruta left at 02:14 and was killed after, and the
+  building's other cameras give her an alibi. Section 3.3 says so in one paragraph and no more, and question 10 is closed.
+- 2026-12-22, later: how the world works moves to `docs/Dimenship World Rules.md`. Section 1's shift, craft, gravity and time
+  rate, section 3.1's strata and lagging strata, and question 8 of section 4 become one-line pointers there. No sentence
+  the demo shows changes.
+- 2026-12-22, later still: section 4 gains question 11, how the demo's minutes stand for home's hours, measured on the
+  recorded checkpoints, with three ways and none chosen, left to the story's writer.

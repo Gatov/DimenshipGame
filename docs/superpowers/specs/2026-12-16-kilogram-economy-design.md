@@ -17,7 +17,7 @@ progression."
 ## Source material
 
 - `docs/Dimenship Balance.md`: every price, yield and rate, and the measured timings.
-- `docs/Game Design v0.9.md` §5.8 to §5.10: the resource model, and the recovery invariant, which
+- `docs/Game Design.md` §5.8 to §5.10: the resource model, and the recovery invariant, which
   promises a path back to "a minimal expedition-capable robot".
 - `docs/superpowers/specs/2026-12-13-launch-holoscreen-design.md`: "Scarcity is content, not this
   design", which left this pass to be done.

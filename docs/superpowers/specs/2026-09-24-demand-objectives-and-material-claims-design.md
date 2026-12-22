@@ -53,7 +53,7 @@ reserve* and *Hold or release work*, and §6 situation B, where "an improved con
 the missing treatment, assigns material to the expedition, holds unnecessary component work, and
 accepts a reactor changeover".
 
-`docs/Dimenship Programming v0.1.md` §2 (a program's priority is "numeric or tiered") and its
+`docs/Dimenship Programming.md` §2 (a program's priority is "numeric or tiered") and its
 conflict report ("Reactor reserve rule won due to Critical priority … Quest item delayed by
 00:18:40"): a conflict is resolved by a stated rule and then reported, not hidden.
 

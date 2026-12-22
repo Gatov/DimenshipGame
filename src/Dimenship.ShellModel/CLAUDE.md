@@ -16,7 +16,7 @@ the fresh plan, sets `Replanned` and places nothing; a kernel refusal is kept in
 order placed starts `Queuing` (`QueuingHold`, two real seconds, summed from frames), in which nothing is placed whatever
 is asked; another facility ends it. ASSEMBLE holds a `QueuingHold` of its own. `MakeTargets.For` offers a kind's unlocked
 recipes **without bots and construction units**, by what content says they are, and names the source of a good a reactor
-can make from more than one thing (`Basic Metals from Matter Mix`, `from Hydrogen`, `from Scrap`), because a stock order
+can make from more than one thing (`Basic Metals from Matter Mix`, `from Void Dust`, `from Scrap`), because a stock order
 keeps its source to the end and is the player's to choose. `OrderMoves.Past` is where UP and DOWN go: the neighbour's place
 in the list shown, which may skip orders of other facilities. The demo's playthrough places orders (`PlaceOrder` of
 `PlanOrder`, and `UnloadPad`), `FastForward` waits out an active, unheld order and leaves a room's own hauls
@@ -75,7 +75,7 @@ through nothing but `Execute`. `Beat.Art` is the list of line-art paths a beat s
 `i`, so the intro's four sentences have four drawings, and `Directive` and `Plate` take it as a
 parameter so a beat cannot be added without deciding what it shows. The director never reads a
 path. The intro and lead plates carry the story's sentences, copied from
-`docs/Story v0.1.md`, which is where a change to them starts. **Mara is met in three `BeatKind.Chat` beats**
+`docs/Story.md`, which is where a change to them starts. **Mara is met in three `BeatKind.Chat` beats**
 (`lawyer`, `answer` after the lead, `reply`), each a `StoryChat` from `StoryChats` (below) with an empty `Body`; the
 director treats one as it does a plate. No placeholder ships, and
 `EveryStoryPlate_SaysSomething_AndNoPlaceholderShips` holds that. The directive bodies and hints are authored copy. A read projection thrown away after use still belongs in `Core/Presentation`;
@@ -219,7 +219,7 @@ space is ready (`MissionMonitorModel.ReadyPads`, which the Missions feeds read t
 never chosen and the command answers nothing only when no ready pad exists (a button that did nothing on a new campaign would read as broken),
 in the pads' declaration order, which the Missions feeds keep too.
 `Story/` holds the chats with Mara and the rule for when hers is due. **`StoryChats`** has the three, `Lawyer`, `Answer`
-and `Reply` (demo wins Mara over spec, Decisions 2 and 4): lines of who, words and home time, copied from the story document
+and `Reply` (demo wins Mara over spec, Decisions 2 and 4): lines of who and words (no time: a home stamp could not agree with the ship at 1:30), copied from the story document
 and held to it word for word by `StoryChatsTests`. `StoryChat.HoldsMs` is how long each stays (`ChatPace`, 45 ms a character
 and at least 1.2 s). `Lawyer` is one copy for two places, the demo's beat and the glass a campaign with story locks opens, so
 they cannot show two lawyers. `LawyerRequest` is the shell's side of a split the

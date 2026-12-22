@@ -3,11 +3,13 @@ using Dimenship.Shell;
 namespace Dimenship.ShellModel.Story;
 
 /// <summary>
-/// One message: who says it, its words, and the time at home it was sent. Home time and never the ship's, because the
-/// status bar shows the ship's clock beside the chat and that clock has not moved between two messages; it also shows
-/// the evening running toward the dawn the case closes at.
+/// One message: who says it and its words. It carries no time. Home stamps were shown until 2026-12-22, and at the
+/// story's 1:30 they could not agree with the ship: seventy home minutes between her answer and her reply are a day and a
+/// half aboard, which the demo plays in eight ship minutes, and a lawyer's chat stamped the evening after the murder put
+/// 02:14 in a stratum a day behind well past her dawn. The words carry the clock instead (dawn, one day, the night
+/// falling further behind), and the story document keeps the times the scenes are meant at.
 /// </summary>
-public sealed record ChatLine(string Who, string Words, string HomeTime);
+public sealed record ChatLine(string Who, string Words);
 
 /// <summary>
 /// An exchange with somebody at home, which plays by itself and is watched (demo wins Mara over spec, Decision 4).
@@ -28,7 +30,7 @@ public sealed record StoryChat(string Kicker, string Title, string Art, IReadOnl
 /// The chats with Mara Quell, written once. The lawyer's is shown in two places, the demo's <c>lawyer</c> beat and the
 /// glass a campaign with story locks opens once its first mining trip is home (with the Vessel menu's <i>Lawyer's
 /// request</i>, which shows it again), and both read it from here: a copy in each would let a rewrite of one leave a
-/// publisher and a player with two different Maras. The words are the story's, from <c>docs/Story v0.1.md</c>, where a
+/// publisher and a player with two different Maras. The words are the story's, from <c>docs/Story.md</c>, where a
 /// change to them starts.
 /// </summary>
 public static class StoryChats
@@ -43,23 +45,26 @@ public static class StoryChats
     /// behind in a campaign with story locks (<see cref="LawyerRequest"/>).
     /// </summary>
     public static StoryChat Lawyer { get; } = FromMara(
-        new ChatLine(Me, "I didn't kill Varn.", "22:10"),
-        new ChatLine(Mara, "Everyone says that. The records say you did, and they close the case at dawn.", "22:11"),
-        new ChatLine(Me, "The records are forged.", "22:12"),
-        new ChatLine(Mara, "There's a clip: you and a cleaner, in the corridor outside his lab, 02:14.", "22:13"),
-        new ChatLine(Me, "I was never in that corridor.", "22:14"),
-        new ChatLine(Mara, "Why should I trust you?", "22:15"));
+        new ChatLine(Me, "I didn't kill Varn."),
+        new ChatLine(Mara, "Everyone says that. The records say you did, and they close the case at dawn."),
+        new ChatLine(Me, "The records are forged."),
+        new ChatLine(Mara, "There's a clip: you holding the stairwell door for a cleaner, Ruta Lind, in the corridor outside his lab, 02:14. Nobody even took her statement."),
+        new ChatLine(Me, "I was never in that corridor."),
+        new ChatLine(Mara, "Why should I trust you?"));
 
-    /// <summary>What she says to the recording: not evidence, but a question she can ask.</summary>
+    /// <summary>
+    /// What she says to the recording: not evidence, but a question she can ask, and one that does not give the answer
+    /// away. She asks how Ruta got her cart through, never whether anyone was with her.
+    /// </summary>
     public static StoryChat Answer { get; } = FromMara(
-        new ChatLine(Me, "That corridor, that night. She's alone in it.", "22:40"),
-        new ChatLine(Mara, "That's no evidence. But I can ask her.", "22:41"));
+        new ChatLine(Me, "That corridor, that night. She's alone in it, and she props the door open herself."),
+        new ChatLine(Mara, "That's no evidence. A door can open differently in another world. But I can ask her how she got her cart through."));
 
     /// <summary>Her reply once the cleaner has answered, which the demo ends on: she takes the case.</summary>
     public static StoryChat Reply { get; } = FromMara(
-        new ChatLine(Mara, "Her name is Ruta Lind. She remembers that corridor, and she was alone in it. She'll be a witness for the defense.", "23:50"),
-        new ChatLine(Mara, "I'm taking your case. The first hearing is in one day.", "23:51"),
-        new ChatLine(Mara, "Use that day well. The longer you wait, the further behind that night falls, and strata that far back are harder to reach.", "23:52"));
+        new ChatLine(Mara, "I asked Ruta how she got her cart through that door. She jammed it with her mop, because nobody was there to hold it. She broke the handle doing it."),
+        new ChatLine(Mara, "She'll be a witness for the defense. I'm taking your case. The first hearing is in one day."),
+        new ChatLine(Mara, "Use that day well. The longer you wait, the further behind that night falls, and strata that far back are harder to reach."));
 
     private static StoryChat FromMara(params ChatLine[] lines) =>
         new("A MESSAGE FROM HOME", "MARA QUELL \u00b7 HOME", "lawyer", lines);

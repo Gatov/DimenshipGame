@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
   <!-- The recording: the corridor outside Varn's lab at night, seen as the bot saw it from the
        pillar's shadow, down the corridor toward the lab. The cleaner walks it alone, pushing her
-       cart, under the night lights. The viewfinder's brackets, its recording lamp and its time bar
+       cart toward the stairwell door she has wedged open with her mop, under the night lights. The viewfinder's brackets, its recording lamp and its time bar
        frame it. Line art only: colour and glow are the shader's. No text: the time and what she
        saw are the owner's sentence beside it. -->
   <!-- The viewfinder: corner brackets, the recording lamp and the time bar, its digits dashes. -->
@@ -24,8 +24,15 @@
   <path d="M900 222 L900 500 L1010 566 L1010 180 Z M955 201 L955 533" stroke-width="2"/>
   <path d="M912 246 L944 234 L944 280 L912 290 Z M966 226 L998 214 L998 262 L966 272 Z" stroke-width="2"/>
   <path d="M906 214 L1004 174" stroke-width="2"/>
-  <!-- The stairwell door on the left wall, far down, shut. -->
+  <!-- The stairwell door on the left wall, far down: its doorway, and the leaf swung out into the
+       corridor on its far hinge, standing ajar. -->
   <path d="M470 262 L470 420 L520 400 L520 282 Z" stroke-width="2"/>
+  <path d="M520 282 L552 258 L552 440 L520 400" stroke-width="2"/>
+  <!-- Her mop, wedged from the floor against the leaf's edge so the door cannot swing shut: the
+       handle, then the head's strands splayed on the floor. In the forged clip a man holds this
+       door; here nobody does. -->
+  <path d="M504 444 L550 340" stroke-width="3"/>
+  <path d="M490 444 H518 M492 444 L488 470 M498 444 L496 472 M504 444 L504 472 M510 444 L512 472 M516 444 L520 470" stroke-width="2"/>
   <!-- The cleaner, mid-corridor, walking toward the stairwell with her cart before her. -->
   <circle cx="676" cy="356" r="16"/>
   <path d="M676 372 L672 450"/>

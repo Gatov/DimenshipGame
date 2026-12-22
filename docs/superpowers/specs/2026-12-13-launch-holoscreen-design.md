@@ -70,7 +70,7 @@ They are committed in `docs/mockups/launch-holoscreen/`.
   bot rule copies.
 - `2026-08-20-recycling-refit-and-construction-design.md`: refit, not built, which a factory's
   claim on bots leaves room for.
-- `docs/Story v0.1.md`: the lawyer plate's sentences.
+- `docs/Story.md`: the lawyer plate's sentences.
 
 ## Non-goals and anti-goals
 
@@ -315,7 +315,7 @@ saving it with the game; deriving it does both with no new state.)*
 yield, the lawyer's story plate plays on the rising glass, as the campaign intro does.
 
 **One copy of the text.** Its text and art move out of `PublisherDemo` into one shared source,
-`StoryPlates.Lawyer` in ShellModel, copied from `docs/Story v0.1.md`. The demo's lawyer beat
+`StoryPlates.Lawyer` in ShellModel, copied from `docs/Story.md`. The demo's lawyer beat
 reads it too. A test holds the plate to the Story document's sentences, as
 `IntroductionStoryTests` holds the intro.
 

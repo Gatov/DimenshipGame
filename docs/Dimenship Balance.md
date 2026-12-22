@@ -17,14 +17,14 @@ document holds the reasons. A retune edits both in one commit.
 2. **The second bot, the evidence bot, needs a mining trip.** One trip brings a little more than it
    costs.
 3. **After that, bots are cheap and facilities are the goals.** A facility costs several trips.
-4. **Running out of metal is a setback, not a defeat.** Hydrogen pays for one miner in about 75 game
+4. **Running out of metal is a setback, not a defeat.** Void dust pays for one miner in about 75 game
    minutes, which is 2.5 real minutes at ×30. Making the metal and the bot takes a few minutes more.
 5. **Masses are believable.** A pad and its craft weigh tonnes, a bot weighs hundreds of kilograms at
    most, and a thing made of parts never costs less than the parts in it.
 
 ## Units
 
-- **Bulk goods are in kilograms:** Matter Mix, Hydrogen, Basic Metals, Technical Materials and
+- **Bulk goods are in kilograms:** Matter Mix, Void Dust, Basic Metals, Technical Materials and
   Scrap.
 - **Built things are counted:** components, modules, frames, bulkheads, construction units and bots.
 - In content, 1 kg or 1 piece is 1,000 milli-units. One tick is one game second.
@@ -137,27 +137,30 @@ about a quarter of its facility in metal, plus Technical Materials, so it is wor
 | Factory, first upgrade | 2,500 kg | 20 kg | 16,500 kg |
 | Craft, two more bays | 1,500 kg | 10 kg | 9,500 kg |
 
-## Hydrogen, the way back
+## Void dust, the way back
+
+Until 2026-12-22 this was hydrogen and synthesis. The words changed and nothing else: the content ids still say
+`hydrogen` and `synthesize_basic`, and every number below stands.
 
 | | Value |
 |---|---|
-| Extractor | 20 kg a minute, always on |
-| Synthesis | 5 kg of hydrogen makes 1 kg of metal |
-| One miner, from nothing | 1,500 kg of hydrogen: 75 game minutes to gather, a few more to make the metal and the bot. With a pad and nothing else in the hold or the extractor's buffer, one order for the miner finishes in 75 to 90 game minutes (`ShippedBalanceTests.WithAPadAndNothingElse_OneOrder_MakesAMiner_In75To90GameMinutes`) |
+| Collector | 20 kg a minute, always on |
+| Emergency separation | 5 kg of void dust makes 1 kg of metal |
+| One miner, from nothing | 1,500 kg of void dust: 75 game minutes to gather, a few more to make the metal and the bot. With a pad and nothing else in the hold or the collector's buffer, one order for the miner finishes in 75 to 90 game minutes (`ShippedBalanceTests.WithAPadAndNothingElse_OneOrder_MakesAMiner_In75To90GameMinutes`) |
 | The same metal by mining | one trip, 3.5 game minutes, with 1,300 kg of metal to spare |
 
 - **It is a way back to a bot, not to a pad.** A pad's metal would take about 25 game hours. With
   the whole opening hold pressed into components first, the reactor makes Pad 1's
-  metal from hydrogen by itself, and the pad is built at 91,124
+  metal from void dust by itself, and the pad is built at 91,124
   (`UnfinishedPlayTests.AVesselThatMisspentItsMetals_StillGetsAMiner`). A player who spends the opening
   metal before the first pad restarts: nothing but the opening minutes is lost. Cancelling an order
   before its metal is spent gives the unused material back, so a mistake caught early costs less.
-- **It is not only for a miner.** A reactor uses hydrogen whenever metal is needed and storage has no
+- **It is not only for a miner.** A reactor uses void dust whenever metal is needed and storage has no
   Matter Mix for a run, whoever needs it and even while a miner is away
   (`docs/superpowers/specs/2026-12-18-reactor-program-design.md`, Decision 3). It goes ten runs at a time
   and then looks again, so it returns to Matter Mix soon after a trip lands. The metal goes to storage, and the
   first factory to call gets it, higher rank first: on a vessel that cannot mine, rank the miner above a large order.
-- **It does not compete with mining.** An hour of hydrogen is 240 kg of metal. An hour of trips is
+- **It does not compete with mining.** An hour of void dust is 240 kg of metal. An hour of trips is
   more than 20 tonnes.
 - **It makes no Technical Materials,** so an evidence bot always needs a trip.
 
@@ -198,5 +201,5 @@ Numbers are preliminary, and tuning comes later.
 
 **Not measured:** upgrades, which do not exist; parts outside the bulkhead chain; and the October
 scheduling experiment at changeover 60 against 120 (above). The second pad was timed with 500 kg less
-opening rock, which does not change the refining time. The hydrogen path is held by a test (above), and
+opening rock, which does not change the refining time. The void dust path is held by a test (above), and
 the slots' finishing ticks are in the room programs' first measurements (above).

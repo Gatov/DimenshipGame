@@ -36,7 +36,7 @@ public static class Labels
     /// An item's catalog label made plural, in the catalog's own case (<c>Bulkheads</c>), for a
     /// sentence. An <c>S</c> is added as the status bar's counts add one (<c>2 PLANS WAITING</c>),
     /// unless the label already ends in one (<c>Basic Metals</c>). Only for a countable item, such as
-    /// the bulkheads a space is fitted with: a mass noun reads as the bare label (<c>15 HYDROGEN</c>)
+    /// the bulkheads a space is fitted with: a mass noun reads as the bare label (<c>15 VOID DUST</c>)
     /// and never comes here. One rule, so the card's tooltip and the inspector's PRICE and button
     /// never name the material two ways, and a scenario whose material is not a bulkhead needs no
     /// change in either.
@@ -102,7 +102,7 @@ public static class Labels
     /// <summary>
     /// Where an input the hold lacks will come from, named by the inputs of the schematic the
     /// order's draft chose to make it with (<see cref="RecipeSupply"/>): <c>FROM MATTER MIX</c>,
-    /// <c>FROM HYDROGEN</c>, two or more joined with <c>+</c>. Read off the draft and never written
+    /// <c>FROM VOID DUST</c>, two or more joined with <c>+</c>. Read off the draft and never written
     /// from item ids here, so a recipe added to content names itself. One wording for the Loadouts
     /// cost box and its strip, which once read SHORT in warning colours over orders the planner then
     /// made from rock or hydrogen; an empty list (a schematic with no inputs) reads <c>MADE</c>.
@@ -210,7 +210,7 @@ public static class Labels
 
     /// <summary>
     /// What an order's job is called on the order's own card: <see cref="Makes"/> for a factory's, and the
-    /// source alone for a reactor's, <c>FROM HYDROGEN</c>. That job is a stock order, so the card's title names
+    /// source alone for a reactor's, <c>FROM VOID DUST</c>. That job is a stock order, so the card's title names
     /// what it makes and the source is what the player chose. The whole recipe beside a room's name was too long
     /// for the card and cut the room to <c>MATTER REACTO…</c>, which hid whether it was Alpha or Beta.
     /// </summary>

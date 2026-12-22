@@ -11,11 +11,11 @@
     },
     {
       "id": "hydrogen",
-      "label": "Hydrogen",
+      "label": "Void Dust",
       "holdCapacity": 200000000,
       "bot": false,
       "unit": "kg",
-      "notes": "What the emergency extractor gathers, and the only material the vessel can make without a mission. Its hold capacity is far denser than real hydrogen would be: at a true density the extractor would fill the shared hold within hours and shut out cargo."
+      "notes": "What the emergency collector sweeps from the void round the vessel: the fine matter that drifts between a stratum's fragments (Story 3.1), and the only material the vessel can gather without a mission. A reactor separates a little Basic Metals out of it, as it does out of Matter Mix, and never turns it into anything it does not already hold. It was Hydrogen until 2026-12-22, which a reactor could not have made metal of without nuclear fusion; the id stays hydrogen, because every save names it, and only the words changed."
     },
     {
       "id": "basic_metals",

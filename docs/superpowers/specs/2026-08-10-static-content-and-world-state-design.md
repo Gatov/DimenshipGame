@@ -31,10 +31,10 @@ This spec establishes:
 
 ## Source material
 
-- `docs/Game Design v0.9.md` — the foundation GDD. Operational time, the SCADA schematic, energy and
+- `docs/Game Design.md` — the foundation GDD. Operational time, the SCADA schematic, energy and
   compute, quests and readiness, missions, robots, and an explicit list of what a save must preserve.
   **The most authoritative document here**, and the one that decides vocabulary where others differ.
-- `docs/Dimenship Programming v0.1.md` — programs as first-class objects: presets, rule cards, found and
+- `docs/Dimenship Programming.md` — programs as first-class objects: presets, rule cards, found and
   player-authored programs, installation slots, conflicts, and program telemetry.
 - `docs/specs/dimenship-schematics.md` — schematics, unlocks, facility upgrades, recursive expansion.
 - `docs/specs/dimenship-planning-and-task-execution.md` — plans versus tasks, task and executor states,
@@ -47,7 +47,7 @@ the `docs/specs/` copies are the ones cited here.
 Three notes on the source material itself, none of which change the design but all of which affect
 reading it:
 
-- **`docs/Dimenship Programming v0.1.md` had a duplicated block, now removed.** Sections 2.2 through 4.2
+- **`docs/Dimenship Programming.md` had a duplicated block, now removed.** Sections 2.2 through 4.2
   appeared twice — 122 byte-identical lines, joined mid-line at *"> Greedy exploration versus safe
   extraction.## 2.2 Recommended internal representation"*, which is the signature of a bad paste rather
   than deliberate repetition. One copy was deleted and the joined line repaired. **Its section 4.2 still
@@ -203,7 +203,7 @@ three fields below that were not are the reason this section exists.
 
 ### The fourth tier: authored content
 
-`docs/Dimenship Programming v0.1.md` breaks the model above, and it is worth being precise about how,
+`docs/Dimenship Programming.md` breaks the model above, and it is worth being precise about how,
 because the break is real and the temptation is to paper over it.
 
 A player-authored program is **a definition that did not ship with the game**. It has the shape of
