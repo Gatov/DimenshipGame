@@ -213,11 +213,7 @@ public sealed partial class FacilityEditor : HSplitContainer
                 _deleteRow.SetArmed(true);
             }
         };
-        _deleteRow.BackPressed += () =>
-        {
-            _delete.Disarm();
-            _deleteRow.SetArmed(false);
-        };
+        _deleteRow.BackPressed += () => _delete.Disarm();
         row.AddChild(_deleteRow);
         return row;
     }
@@ -249,11 +245,9 @@ public sealed partial class FacilityEditor : HSplitContainer
             ThemeTypeVariation = ShellTheme.Micro,
         };
         row.AddChild(_reason);
-        _revert = Command("REVERT", () => Press(() => _screen.Edit(e => e.Revert())));
-        ShellTheme.ApplySecondary(_revert);
+        _revert = Command("REVERT", () => Press(() => _screen.Edit(e => e.Revert())), ShellTheme.ApplySecondary);
         row.AddChild(_revert);
-        _apply = Command("APPLY", () => Press(() => _screen.Apply()));
-        ShellTheme.ApplyPrimary(_apply);
+        _apply = Command("APPLY", () => Press(() => _screen.Apply()), ShellTheme.ApplyPrimary);
         row.AddChild(_apply);
         return row;
     }
@@ -284,11 +278,12 @@ public sealed partial class FacilityEditor : HSplitContainer
         return row;
     }
 
-    private static Button Command(string text, Action pressed)
+    /// <param name="look">The look of a command; null for the small controls, which wear the glass.</param>
+    private static Button Command(string text, Action pressed, Action<Button>? look = null)
     {
         var button = new Button { Text = text };
-        ShellTheme.ApplyGlass(button);
         button.AddThemeColorOverride("font_disabled_color", ShellPalette.TextFaint);
+        (look ?? ShellTheme.ApplyGlass)(button);
         Ladder.OnPress(button, pressed);
         return button;
     }

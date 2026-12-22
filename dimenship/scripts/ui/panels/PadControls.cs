@@ -89,7 +89,7 @@ public sealed partial class PadControls : VBoxContainer
         buttons.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         AddChild(buttons);
 
-        _launch = ControlButton(buttons, "LAUNCH", main: true);
+        _launch = ControlButton(buttons, "LAUNCH", CommandLook.Primary);
         _launch.Pressed += () => _context.Actions.LaunchRequested.Invoke(_dock);
 
         _cancel = ControlButton(buttons, "CANCEL MISSION");
@@ -237,18 +237,10 @@ public sealed partial class PadControls : VBoxContainer
     /// One of the pad's commands, as wide as the panel. LAUNCH is the filled one even while cargo waits to
     /// be unloaded: a main command that moved between two buttons would have to be found again each trip.
     /// </summary>
-    private static Button ControlButton(Control parent, string text, bool main = false)
+    private static Button ControlButton(Control parent, string text, CommandLook look = CommandLook.Secondary)
     {
         var button = new Button { Text = text, FocusMode = FocusModeEnum.None, Visible = false };
-        if (main)
-        {
-            ShellTheme.ApplyPrimary(button);
-        }
-        else
-        {
-            ShellTheme.ApplySecondary(button);
-        }
-
+        ShellTheme.ApplyCommand(button, look);
         parent.AddChild(button);
         return button;
     }

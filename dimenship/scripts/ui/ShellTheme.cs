@@ -3,6 +3,15 @@ using Godot;
 
 namespace Dimenship.Ui;
 
+/// <summary>The three looks a command wears on the console: see <see cref="ShellTheme.ApplyPrimary"/>,
+/// <see cref="ShellTheme.ApplySecondary"/> and <see cref="ShellTheme.ApplyDestructive"/>.</summary>
+public enum CommandLook
+{
+    Primary,
+    Secondary,
+    Destructive,
+}
+
 /// <summary>
 /// Builds the shell's Godot theme from <see cref="ShellPalette"/>, and supplies the box vocabulary
 /// everything in the console is made of: pane, box, card, chip, meter and divider. Each recipe is
@@ -229,26 +238,21 @@ public static class ShellTheme
     }
 
     /// <summary>
-    /// Sizes a command on the projector glass (<see cref="ApplyProjected"/>): at least <see cref="ShellPalette.ActionButtonWidth"/> by
-    /// <see cref="ShellPalette.ActionButtonHeight"/>, at heading size. A minimum size is a
-    /// <see cref="Control"/> property and not a theme item, so it is set here, once, rather than at
-    /// each command's call site.
-    /// </summary>
-    public static void ApplyCommand(Button button)
-    {
-        button.CustomMinimumSize = new Vector2(ShellPalette.ActionButtonWidth, ShellPalette.ActionButtonHeight);
-        button.AddThemeFontSizeOverride("font_size", ShellPalette.FontHeading);
-    }
-
-    /// <summary>
     /// A panel's main command (BUILD, LAUNCH, ASSEMBLE, APPROVE, FIT): a solid accent fill with dark text, at
     /// a command's size. A panel shows at most one at rest, because two main commands are none
     /// (<c>docs/superpowers/specs/2026-12-22-command-buttons-design.md</c>). Solid because BUILD and
     /// LAUNCH once wore <see cref="ApplyGlass"/>, which left a hairline at 1.2:1 around the panel's own
     /// colour, and a playtester and the owner both hunted for them.
     /// </summary>
-    public static void ApplyPrimary(Button button) =>
-        ApplySolid(button, ShellPalette.Accent, ShellPalette.TextTitle, ShellPalette.Projection);
+    public static void ApplyPrimary(Button button) => ApplyLook(
+        button,
+        ShellPalette.ActionButtonWidth,
+        normal: Filled(ShellPalette.Accent),
+        hover: Filled(ShellPalette.TextTitle),
+        pressed: Filled(ShellPalette.Projection),
+        focus: ShellPalette.TextTitle,
+        text: ShellPalette.BgBase,
+        lit: ShellPalette.BgBase);
 
     /// <summary>
     /// The confirming press of something that cannot be got back (CONFIRM EJECT, CONFIRM DELETE), and
@@ -258,43 +262,86 @@ public static class ShellTheme
     /// the arming press on: with the main command's pale hover, CONFIRM DELETE looked like CONFIRM BUILD
     /// at the one moment the colour was for.
     /// </summary>
-    public static void ApplyDestructive(Button button) =>
-        ApplySolid(button, ShellPalette.StateFault, ShellPalette.StateFaultLit, ShellPalette.StateFault);
+    public static void ApplyDestructive(Button button) => ApplyLook(
+        button,
+        ShellPalette.ActionButtonWidth,
+        normal: Filled(ShellPalette.StateFault),
+        hover: Filled(ShellPalette.StateFaultLit),
+        pressed: Filled(ShellPalette.StateFault),
+        focus: ShellPalette.TextTitle,
+        text: ShellPalette.BgBase,
+        lit: ShellPalette.BgBase);
 
     /// <summary>
     /// What stands beside a main command: navigation, leaving, cancelling. No fill, and an outline that can
-    /// be seen, which the <see cref="ShellPalette.Border"/> hairline cannot. Every item
-    /// <see cref="ApplyPrimary"/> sets is set here too, because one live button changes from one look to
-    /// the other, and an override left behind would mix them.
+    /// be seen, which the <see cref="ShellPalette.Border"/> hairline cannot. It asks for no width, so BACK
+    /// and DISCARD stay narrower than the command they stand beside.
     /// </summary>
-    public static void ApplySecondary(Button button)
+    public static void ApplySecondary(Button button) => ApplyLook(
+        button,
+        minimumWidth: 0,
+        normal: Command(Colors.Transparent, ShellPalette.TextFaint),
+        hover: Command(ShellPalette.BgGlassHover, ShellPalette.TextDim),
+        pressed: Command(ShellPalette.BgGlassPressed, ShellPalette.TextDim),
+        focus: ShellPalette.Accent,
+        text: ShellPalette.TextPrimary,
+        lit: ShellPalette.TextTitle);
+
+    /// <summary>One of the three looks by name, for a button that is told which it wears.</summary>
+    public static void ApplyCommand(Button button, CommandLook look)
     {
-        button.CustomMinimumSize = new Vector2(0, ShellPalette.ActionButtonHeight);
-        button.AddThemeFontSizeOverride("font_size", ShellPalette.FontHeading);
-        button.AddThemeStyleboxOverride("normal", Command(Colors.Transparent, ShellPalette.TextFaint));
-        button.AddThemeStyleboxOverride("hover", Command(ShellPalette.BgGlassHover, ShellPalette.TextDim));
-        button.AddThemeStyleboxOverride("pressed", Command(ShellPalette.BgGlassPressed, ShellPalette.TextDim));
-        button.AddThemeStyleboxOverride("disabled", Command(Colors.Transparent, ShellPalette.Border));
-        button.AddThemeStyleboxOverride("focus", Command(Colors.Transparent, ShellPalette.Accent));
-        CommandText(button, ShellPalette.TextPrimary, ShellPalette.TextTitle);
+        switch (look)
+        {
+            case CommandLook.Primary:
+                ApplyPrimary(button);
+                break;
+            case CommandLook.Destructive:
+                ApplyDestructive(button);
+                break;
+            default:
+                ApplySecondary(button);
+                break;
+        }
     }
 
     /// <summary>
-    /// The two filled commands' one recipe. The focus border is <see cref="ShellPalette.TextTitle"/>, since the
-    /// accent every other control is focused with would vanish on an accent fill, and a disabled one gives
-    /// up its fill, or a BUILD the kernel refuses would look like one waiting to be pressed.
+    /// The three looks' one recipe. Every item is set here for all of them, because one live button changes from one
+    /// look to another (<see cref="ConfirmRow"/>), and an override one look left behind would mix them. A filled
+    /// look's focus border is <see cref="ShellPalette.TextTitle"/>, since the accent every other control is
+    /// focused with would vanish on an accent fill. A disabled command has no fill in any look, or a BUILD the
+    /// kernel refuses would look like one waiting to be pressed.
     /// </summary>
-    private static void ApplySolid(Button button, Color fill, Color hover, Color pressed)
+    private static void ApplyLook(
+        Button button,
+        int minimumWidth,
+        StyleBoxFlat normal,
+        StyleBoxFlat hover,
+        StyleBoxFlat pressed,
+        Color focus,
+        Color text,
+        Color lit)
     {
-        button.CustomMinimumSize = new Vector2(ShellPalette.ActionButtonWidth, ShellPalette.ActionButtonHeight);
-        button.AddThemeFontSizeOverride("font_size", ShellPalette.FontHeading);
-        button.AddThemeStyleboxOverride("normal", Command(fill, fill));
-        button.AddThemeStyleboxOverride("hover", Command(hover, hover));
-        button.AddThemeStyleboxOverride("pressed", Command(pressed, pressed));
+        CommandSize(button, minimumWidth);
+        button.AddThemeStyleboxOverride("normal", normal);
+        button.AddThemeStyleboxOverride("hover", hover);
+        button.AddThemeStyleboxOverride("pressed", pressed);
         button.AddThemeStyleboxOverride("disabled", Command(Colors.Transparent, ShellPalette.Border));
-        button.AddThemeStyleboxOverride("focus", Command(Colors.Transparent, ShellPalette.TextTitle));
-        CommandText(button, ShellPalette.BgBase, ShellPalette.BgBase);
+        button.AddThemeStyleboxOverride("focus", Command(Colors.Transparent, focus));
+        CommandText(button, text, lit);
     }
+
+    /// <summary>
+    /// A command's size, on the console and on the projector glass: at least <paramref name="minimumWidth"/> by
+    /// <see cref="ShellPalette.ActionButtonHeight"/>, at heading size. A minimum size is a <see cref="Control"/>
+    /// property and not a theme item, so it is set here, once, rather than at each command's call site.
+    /// </summary>
+    private static void CommandSize(Button button, int minimumWidth)
+    {
+        button.CustomMinimumSize = new Vector2(minimumWidth, ShellPalette.ActionButtonHeight);
+        button.AddThemeFontSizeOverride("font_size", ShellPalette.FontHeading);
+    }
+
+    private static StyleBoxFlat Filled(Color fill) => Command(fill, fill);
 
     private static StyleBoxFlat Command(Color fill, Color border)
     {
@@ -712,7 +759,7 @@ public static class ShellTheme
     /// </summary>
     public static void ApplyProjected(Button button)
     {
-        ApplyCommand(button);
+        CommandSize(button, ShellPalette.ActionButtonWidth);
         var normal = Projected(ShellPalette.GlassCommand, ShellPalette.Projection);
         var lit = Projected(ShellPalette.GlassCommandHover, ShellPalette.GlassRim);
         button.AddThemeStyleboxOverride("normal", normal);
@@ -825,22 +872,12 @@ public static class ShellTheme
         return box;
     }
 
-    private static StyleBoxFlat Button(Color fill)
-    {
-        var box = Surface(fill, ShellPalette.RadiusMd);
-        box.SetContentMarginAll(ShellPalette.SpaceSm);
-        return box;
-    }
+    private static StyleBoxFlat Button(Color fill) => Command(fill, ShellPalette.Border);
 
     /// <summary>
     /// Focus replaces the resting border rather than adding a ring around it: a ring grows the
     /// control's drawn bounds inside a container that has already laid it out, and the neighbours
     /// shift as the player tabs through them.
     /// </summary>
-    private static StyleBoxFlat Focus(Color fill)
-    {
-        var box = Surface(fill, ShellPalette.RadiusMd, ShellPalette.Accent);
-        box.SetContentMarginAll(ShellPalette.SpaceSm);
-        return box;
-    }
+    private static StyleBoxFlat Focus(Color fill) => Command(fill, ShellPalette.Accent);
 }

@@ -81,7 +81,6 @@ public sealed partial class FacilityInspectorPanel
             space.InHold > 0 ? ShellPalette.TextPrimary : ShellPalette.TextFaint, null, material);
 
         _action.Refresh($"PREPARE SPACE · {price}", "CONFIRM PREPARE", _prepareGate.Armed);
-        _showAction = true;
         _pendingActionCommand = () => OnPreparePressed(executor.Id);
     }
 
@@ -111,7 +110,6 @@ public sealed partial class FacilityInspectorPanel
         if (space.Order is { } order)
         {
             _action.RefreshPlain("VIEW ORDER", CommandLook.Secondary);
-            _showAction = true;
             _pendingActionCommand = () =>
                 _context?.Actions.OperationsRequested.Invoke(new PendingOperationsTarget(Order: order));
             return;
@@ -124,7 +122,6 @@ public sealed partial class FacilityInspectorPanel
         }
 
         _action.RefreshPlain($"ORDER {Labels.Plural(space.Material).ToUpperInvariant()}", CommandLook.Primary);
-        _showAction = true;
         _pendingActionCommand = () => OrderRemainder(remainder);
     }
 
@@ -138,14 +135,7 @@ public sealed partial class FacilityInspectorPanel
     /// </summary>
     private void OnPreparePressed(ExecutorId slot)
     {
-        if (!_prepareGate.Press())
-        {
-            _action.SetArmed(true);
-            return;
-        }
-
-        _action.SetArmed(false);
-        if (_context is null)
+        if (!Confirms(_prepareGate) || _context is null)
         {
             return;
         }

@@ -3,15 +3,6 @@ using Godot;
 
 namespace Dimenship.Ui;
 
-/// <summary>The three looks a command wears on the console: see <see cref="ShellTheme.ApplyPrimary"/>,
-/// <see cref="ShellTheme.ApplySecondary"/> and <see cref="ShellTheme.ApplyDestructive"/>.</summary>
-public enum CommandLook
-{
-    Primary,
-    Secondary,
-    Destructive,
-}
-
 /// <summary>
 /// A command that takes two presses (BUILD, PREPARE SPACE, EJECT, ASSEMBLE, DELETE, CANCEL ORDER), drawn one way
 /// everywhere (<c>docs/superpowers/specs/2026-12-22-command-buttons-design.md</c>, rule 4): the command, which its
@@ -39,6 +30,7 @@ public sealed partial class ConfirmRow : VBoxContainer
 
     private string _text = string.Empty;
     private string _confirm = string.Empty;
+    private string? _tooltip;
     private CommandLook _resting;
     private CommandLook _confirming;
     private CommandLook? _drawn;
@@ -66,7 +58,11 @@ public sealed partial class ConfirmRow : VBoxContainer
         // pause as its second press.
         _back = new Button { Text = BackText, FocusMode = FocusModeEnum.None, Visible = false };
         ShellTheme.ApplySecondary(_back);
-        _back.Pressed += () => BackPressed?.Invoke();
+        _back.Pressed += () =>
+        {
+            SetArmed(false);
+            BackPressed?.Invoke();
+        };
         row.AddChild(_back);
 
         _command = new Button
@@ -87,10 +83,11 @@ public sealed partial class ConfirmRow : VBoxContainer
     /// <summary>The command was pressed, at rest or armed. The owner's gate says which it counts as.</summary>
     public event Action? Pressed;
 
-    /// <summary>BACK was pressed: the owner disarms its gate and calls <see cref="SetArmed"/>.</summary>
+    /// <summary>BACK was pressed, and the row is already drawn at rest: the owner disarms its gate.</summary>
     public event Action? BackPressed;
 
     /// <summary>Draws a two-press command. <paramref name="cost"/> is shown only while armed.</summary>
+    /// <param name="cost">What the confirming press loses, or null. A caller that words it afresh each snapshot passes it only while armed.</param>
     /// <param name="tooltip">Said on hover instead of the command's own text, such as why it is disabled.</param>
     public void Refresh(
         string text,
@@ -106,29 +103,27 @@ public sealed partial class ConfirmRow : VBoxContainer
         _confirm = confirm;
         _resting = resting;
         _confirming = confirming;
+        _tooltip = tooltip;
         _command.Disabled = disabled;
-        SetArmed(armed, cost);
-        if (tooltip is not null)
-        {
-            _command.TooltipText = tooltip;
-        }
+        _cost.Text = cost ?? string.Empty;
+        SetArmed(armed);
     }
 
     /// <summary>Draws a command that takes one press in the same place (VIEW ORDER, ORDER BULKHEADS).</summary>
-    public void RefreshPlain(string text, CommandLook look, bool disabled = false) =>
-        Refresh(text, text, armed: false, disabled: disabled, resting: look, confirming: look);
+    public void RefreshPlain(string text, CommandLook look) =>
+        Refresh(text, text, armed: false, resting: look, confirming: look);
 
     /// <summary>
     /// Draws the row armed or at rest now, from the last <see cref="Refresh"/>. The owner calls it on the press
     /// itself: a paused game delivers no snapshot, and a row that waited for one stayed as it was.
     /// </summary>
-    public void SetArmed(bool armed, string? cost = null)
+    public void SetArmed(bool armed)
     {
-        _command.Text = armed ? _confirm : _text;
-        _command.TooltipText = _command.Text;
+        var text = armed ? _confirm : _text;
+        _command.Text = text;
+        _command.TooltipText = _tooltip ?? text;
         _back.Visible = armed;
-        _cost.Text = cost ?? string.Empty;
-        _cost.Visible = armed && cost is not null;
+        _cost.Visible = armed && _cost.Text.Length > 0;
 
         var look = armed ? _confirming : _resting;
         if (look == _drawn)
@@ -137,17 +132,6 @@ public sealed partial class ConfirmRow : VBoxContainer
         }
 
         _drawn = look;
-        switch (look)
-        {
-            case CommandLook.Primary:
-                ShellTheme.ApplyPrimary(_command);
-                break;
-            case CommandLook.Destructive:
-                ShellTheme.ApplyDestructive(_command);
-                break;
-            default:
-                ShellTheme.ApplySecondary(_command);
-                break;
-        }
+        ShellTheme.ApplyCommand(_command, look);
     }
 }

@@ -190,11 +190,12 @@ public sealed partial class EjectControls : VBoxContainer
         }
 
         var what = $"{Labels.Quantity(item, Quantity)} {Labels.Item(item)}";
+        var armed = _gate.IsArmedFor((item, Quantity));
         _eject.Refresh(
             $"EJECT {what}",
             "CONFIRM EJECT",
-            _gate.IsArmedFor((item, Quantity)),
-            cost: $"{what}: GONE FOR GOOD",
+            armed,
+            cost: armed ? $"{what}: GONE FOR GOOD" : null,
             resting: CommandLook.Secondary,
             confirming: CommandLook.Destructive);
     }

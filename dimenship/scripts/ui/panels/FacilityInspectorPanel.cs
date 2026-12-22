@@ -37,15 +37,12 @@ public sealed partial class FacilityInspectorPanel : PanelBase
     private ConfirmRow _action = null!;
 
     /// <summary>
-    /// Whether this delivery shows <see cref="_action"/>: cleared at the top of <see cref="OnSnapshot"/> and
-    /// applied once at the end, as <see cref="_showPad"/> is and for its reason. BUILD was hidden and shown
-    /// again on every snapshot, so a click held across one was lost.
+    /// What pressing <see cref="_action"/> does right now — set fresh on every snapshot alongside the
+    /// button's text, never left over from a previous selection. Null is no command, and hides the row,
+    /// so a button on screen always does something. The row is hidden and shown once, at the end of a
+    /// delivery, as <see cref="_showPad"/> is and for its reason: BUILD was hidden and shown again on every
+    /// snapshot, so a click held across one was lost.
     /// </summary>
-    private bool _showAction;
-
-    /// <summary>What pressing <see cref="_action"/> does right now — set fresh on every
-    /// snapshot alongside the button's text and visibility, never left over from a previous
-    /// selection.</summary>
     private System.Action? _pendingActionCommand;
 
     /// <summary>
@@ -204,7 +201,6 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         {
             _buildGate.Disarm();
             _prepareGate.Disarm();
-            _action.SetArmed(false);
         };
         column.AddChild(_action);
 
@@ -226,7 +222,6 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         // Reset here, once, rather than in every branch below: this is what makes "hidden
         // otherwise" true for every selection kind that isn't an unbuilt executor with a
         // construction unit, without repeating the reset at each of those other call sites.
-        _showAction = false;
         _pendingActionCommand = null;
         _showPad = false;
         _showRoom = false;
@@ -251,7 +246,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         {
             Head("NO SELECTION", string.Empty, null);
             Sync();
-            ApplyPadVisibility();
+            ApplyVisibility();
             return;
         }
 
@@ -272,18 +267,19 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         }
 
         Sync();
-        ApplyPadVisibility();
+        ApplyVisibility();
     }
 
     /// <summary>
-    /// Sets the pad controls' visibility once per delivery, and only when it changes, so a pad that
+    /// Sets each persistent control's visibility once per delivery, and only when it changes, so a pad that
     /// stays selected never toggles (see <see cref="_showPad"/>).
     /// </summary>
-    private void ApplyPadVisibility()
+    private void ApplyVisibility()
     {
-        if (_action.Visible != _showAction)
+        var showAction = _pendingActionCommand is not null;
+        if (_action.Visible != showAction)
         {
-            _action.Visible = _showAction;
+            _action.Visible = showAction;
         }
 
         if (_padControls is not null && _padControls.Visible != _showPad)
@@ -296,16 +292,15 @@ public sealed partial class FacilityInspectorPanel : PanelBase
             _roomControls.Visible = _showRoom;
         }
 
-        if (_ejectControls is not null && !_showEject)
-        {
-            // Hidden is disarmed: an EJECT armed on the hold must not be waiting, armed, when the hold is
-            // selected again (task 11 fix round 1, item 3).
-            _ejectControls.Disarm();
-        }
-
         if (_ejectControls is not null && _ejectControls.Visible != _showEject)
         {
             _ejectControls.Visible = _showEject;
+            if (!_showEject)
+            {
+                // Hidden is disarmed: an EJECT armed on the hold must not be waiting, armed, when the hold is
+                // selected again (task 11 fix round 1, item 3).
+                _ejectControls.Disarm();
+            }
         }
     }
 
@@ -388,7 +383,6 @@ public sealed partial class FacilityInspectorPanel : PanelBase
                 _refusal = null;
                 _actionFeedback.Visible = false;
                 _action.RefreshPlain("VIEW ORDER", CommandLook.Secondary);
-                _showAction = true;
                 _pendingActionCommand = () =>
                     _context?.Actions.OperationsRequested.Invoke(new PendingOperationsTarget(Order: orderId));
                 return;
@@ -410,7 +404,6 @@ public sealed partial class FacilityInspectorPanel : PanelBase
             }
 
             _action.Refresh("BUILD", "CONFIRM BUILD", _buildGate.Armed, disabled: !quote.Committable);
-            _showAction = true;
             _pendingActionCommand = () => OnBuildPressed(order);
             return;
         }
@@ -885,14 +878,19 @@ public sealed partial class FacilityInspectorPanel : PanelBase
     /// </summary>
     private void OnBuildPressed(ConstructionOrder order)
     {
-        if (!_buildGate.Press())
+        if (Confirms(_buildGate))
         {
-            _action.SetArmed(true);
-            return;
+            ShowRefusal(PlaceOrder(order.Request));
         }
+    }
 
-        _action.SetArmed(false);
-        ShowRefusal(PlaceOrder(order.Request));
+    /// <summary>Whether this press of the action is its second, drawing the row for either answer at once,
+    /// because a paused game delivers no snapshot to draw it from.</summary>
+    private bool Confirms(ConfirmGate gate)
+    {
+        var confirmed = gate.Press();
+        _action.SetArmed(!confirmed);
+        return confirmed;
     }
 
     /// <summary>

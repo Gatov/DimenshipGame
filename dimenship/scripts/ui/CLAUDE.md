@@ -76,8 +76,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   and CONFIRM DELETE and nothing else: cancelling is not red. `ApplyGlass` is for small controls (tabs, filters,
   toggles, HOLD), never for a command. The way out stands left of the main command. **A two-press command is a
   `ConfirmRow`**: BACK and CONFIRM, and the cost under them when there is one (above, it pushed CONFIRM from under the pointer). It holds no gate, so its owner keeps the
-  `ConfirmGate` or `SubjectGate`, disarms it on `BackPressed` and calls `SetArmed` at once, because a paused game
-  delivers no snapshot. The rehearsal finds buttons by their first words (`PresenterHands.Button`), so a command
+  `ConfirmGate` or `SubjectGate`, and disarms it on `BackPressed`; the row draws BACK itself, and the owner
+  draws the arming press at once (`SetArmed` or `Refresh`), because a paused game delivers no snapshot. The rehearsal finds buttons by their first words (`PresenterHands.Button`), so a command
   keeps them: BUILD, CONFIRM BUILD, ASSEMBLE, CONFIRM ASSEMBLE, LAUNCH, CONFIRM LAUNCH, UNLOAD TO HOLD.
 - **An item's quantity goes through `Labels.Quantity` (every digit) or `Labels.ShortQuantity` (the fraction dropped
   once there is a whole unit, for a card or a feed), never `Units.Format`.** They read the item's unit off the catalog
