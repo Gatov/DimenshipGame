@@ -14,7 +14,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   and cost; the collector draws 120 for its field), at +170 and COMPLETE. In both, `LoadoutDraft.Recipe` names the schematic that makes the bot, they
   are locked against every edit, and their cost is the recipe's inputs rather than a roll-up of
   frame and fittings, so the cost shown is what the factory consumes. **ASSEMBLE is the mock's one
-  command**: two presses through `ConfirmGate` (ASSEMBLE, then CONFIRM ASSEMBLE) plan the
+  command**: two presses through `ConfirmGate` (ASSEMBLE, then CONFIRM ASSEMBLE beside BACK, a `ConfirmRow`) plan the
   recipe's `RecipeOrder.Request` through `ShellContext.PlanOrder` and place it through
   `ShellActions.Execute(new PlaceOrder(plan))`, an order and never a task queued by hand, and the bot is an item of the bot tier, delivered to the hangar, with no
   robot created. While the order's plan is refused with `OrderPlanner.NoHangarPlace` the button reads
@@ -59,7 +59,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   leaves the panel. The statistics are one box: picture and name (`EmptyHead`, a cross and EMPTY
   SOCKET, for CLEAR SOCKET, so every head in a list is one height), then a fixed-height
   action slot holding the take button (`FIT …`, `CLEAR SOCKET`, `USE THIS FRAME`;
-  `ShellTheme.ApplyTake`, tooltip for a cut name) or, for what the template has, the words saying so
+  `ShellTheme.ApplyPrimary`, tooltip for a cut name) or, for what the template has, the words saying so
   and no button; the box title names only the kind, so the state is said once. A take from the
   keyboard refocuses the newly marked row (`TakeKeepingFocus`). Then ON THIS BOT, the bot's power
   budget, verdict and totals now → with the choice, rolled up from a copy (left out for the current

@@ -1,6 +1,6 @@
 # Command Buttons Look Like Commands: Implementation Plan
 
-Status: Draft
+Status: Built, 2026-12-22; the rehearsal of the exported build (Task 5 Step 4) waits for the owner's yes
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 

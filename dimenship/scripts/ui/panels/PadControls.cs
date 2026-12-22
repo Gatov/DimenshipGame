@@ -18,7 +18,7 @@ namespace Dimenship.Ui;
 /// mission type, the site and the bot. The SITE picker that stood here is gone, and so is LOAD: a
 /// launch crews the craft from the hangar, so there is nothing to carry onto the pad first, and a
 /// site picked here would be a second copy of the screen's choice that the screen could not see.
-/// CANCEL is offered while the craft is <see cref="MissionPhase.Preparing"/>, the one phase in which
+/// CANCEL MISSION is offered while the craft is <see cref="MissionPhase.Preparing"/>, the one phase in which
 /// nothing has left the pad, and UNLOAD TO HOLD sends what a trip brought home to the main hold.
 /// </para>
 /// <para>
@@ -29,7 +29,7 @@ namespace Dimenship.Ui;
 /// Which orders show is read from the pad's missions (<see cref="PadMissions"/>) and its cargo
 /// (<see cref="PadCargo"/>), the projections the demo's playthrough reads too, so the inspector
 /// never offers what the demo would not press. Whether an order is allowed is not decided here:
-/// CANCEL and UNLOAD go through <see cref="ShellActions.Execute"/>, and a refusal is shown as the
+/// CANCEL MISSION and UNLOAD go through <see cref="ShellActions.Execute"/>, and a refusal is shown as the
 /// kernel worded it (<see cref="Labels.Refusal(CommandRefused)"/>); a launch is refused on the
 /// screen, by the same door. LAUNCH is offered whenever the pad has no mission under way, with or
 /// without a bot free in the hangar, because the screen shows the empty bay and says why, rather

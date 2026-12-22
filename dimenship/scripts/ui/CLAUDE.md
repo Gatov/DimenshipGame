@@ -69,6 +69,16 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   loads them. A face that fails to load is a warning and Godot's own font, never fatal. The fonts
   ship unmodified with `assets/fonts/OFL.txt`, and their `.import` sidecars come from the editor,
   never by hand.
+- **Commands wear one of three looks**, all in `ShellTheme` (`2026-12-22-command-buttons-design.md`): `ApplyPrimary`,
+  filled with the accent, for the one thing a panel is for (BUILD, LAUNCH, APPROVE, APPLY, ASSEMBLE, FIT), at most one
+  at rest per panel; `ApplySecondary`, a visible outline, for what leaves, undoes or drops (BACK, DISCARD, REVERT,
+  CANCEL ORDER); `ApplyDestructive`, red, for the confirming press of what is gone for good, which is CONFIRM EJECT
+  and CONFIRM DELETE and nothing else: cancelling is not red. `ApplyGlass` is for small controls (tabs, filters,
+  toggles, HOLD), never for a command. The way out stands left of the main command. **A two-press command is a
+  `ConfirmRow`**: BACK and CONFIRM under the cost, when there is one. It holds no gate, so its owner keeps the
+  `ConfirmGate` or `SubjectGate`, disarms it on `BackPressed` and calls `SetArmed` at once, because a paused game
+  delivers no snapshot. The rehearsal finds buttons by their first words (`PresenterHands.Button`), so a command
+  keeps them: BUILD, CONFIRM BUILD, ASSEMBLE, CONFIRM ASSEMBLE, LAUNCH, CONFIRM LAUNCH, UNLOAD TO HOLD.
 - **An item's quantity goes through `Labels.Quantity` (every digit) or `Labels.ShortQuantity` (the fraction dropped
   once there is a whole unit, for a card or a feed), never `Units.Format`.** They read the item's unit off the catalog
   through `ItemQuantity`: `8,000 kg` for a weighed material, `×2` for a counted one, so a bot and a tonne of ore are
@@ -147,7 +157,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   LOCAL STORAGE, and nothing else. **A storage** lists
   HELD from `Presentation/HeldStock` (who holds it: a room's call, a delivery to a slot), which per item sums to the HELD figure beside
   the amount, and **the main hold has EJECT** (`EjectControls`): an item picker over everything it holds,
-  Scrap included, an amount, and two presses, the first reading `EJECT 500 kg MATTER MIX: GONE FOR GOOD`, armed for that item and
+  Scrap included, an amount, and two presses, the first showing `500 kg MATTER MIX: GONE FOR GOOD` over CONFIRM EJECT, armed for that item and
   amount (`SubjectGate`): a change of either, by the player or by a refresh clamping the amount to what is left,
   disarms, and so does any change of selection or the EJECT being hidden; the stepper's top and unit are set again
   on a change of item from the last hold delivered, since a paused game delivers no snapshot;

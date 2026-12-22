@@ -1,7 +1,7 @@
 # Command Buttons Look Like Commands: Design
 
 Date: 2026-12-22
-Status: Approved by the owner, 2026-12-22. Not built yet; the plan is
+Status: Built, 2026-12-22. Approved by the owner the same day; the plan is
 `docs/superpowers/plans/2026-12-22-command-buttons.md`.
 Replaces the Primary button of `2026-08-02-visual-style-system-design.md` (accent at 20%), which was never built.
 
@@ -65,7 +65,8 @@ ASSEMBLE and FIT never show together: ASSEMBLE is offered only for the recipe-bo
 
 - In a row, the main button is last, on the right. What leaves or undoes sits to its left.
 - In the 320 px side zone a button on its own takes the full width.
-- So Programs' footer becomes REVERT, APPLY, and Robotics' row becomes DETAILS, ASSEMBLE.
+- So Programs' footer becomes REVERT, APPLY, and in Robotics ASSEMBLE stands under DETAILS at the panel's full width
+  (the first draft put them in one row, which BACK, CONFIRM ASSEMBLE and DETAILS do not fit).
 
 ### 4. Two-press commands share one control
 
