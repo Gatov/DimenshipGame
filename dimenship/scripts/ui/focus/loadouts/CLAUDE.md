@@ -19,7 +19,10 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `ShellActions.Execute(new PlaceOrder(plan))`, an order and never a task queued by hand, and the bot is an item of the bot tier, delivered to the hangar, with no
   robot created. While the order's plan is refused with `OrderPlanner.NoHangarPlace` the button reads
   HANGAR FULL and is disabled rather than arming, read off the plan (`ShellContext.PlanOrder`)
-  and never re-derived in the view. QUEUE BUILD is hidden for them because ASSEMBLE is the control
+  and never re-derived in the view. **Orders under way stop nothing** (`2026-12-22-facility-queues-design.md`,
+  Decision 8): their progress is a line above the button (`AssemblyProgress.Words`: `ASSEMBLING · STEP 1 OF 2`,
+  `2 ORDERED · STEP 1 OF 2`), and an order placed turns the button to QUEUING for two real seconds (`QueuingHold`),
+  ended by choosing another template and by a snapshot without that order. QUEUE BUILD is hidden for them because ASSEMBLE is the control
   that orders. Every other template is still
   only composed. Its live reading is the build cost, which compares against
   `WorldSnapshot.Resources` through one shared `VesselStock` rather than inventing stock. For the two

@@ -93,6 +93,12 @@ public sealed partial class LoadoutsFocus : PanelBase
     /// </summary>
     private readonly ConfirmGate _assembleGate = new();
 
+    /// <summary>
+    /// The two seconds after an order in which ASSEMBLE reads QUEUING, as MAKE HERE does: the press is seen to have
+    /// done something, and a double-click on CONFIRM ASSEMBLE cannot arm the next bot.
+    /// </summary>
+    private readonly QueuingHold _queuing = new();
+
     /// <summary>The planner's refusal of the last confirmed ASSEMBLE, shown until the selection changes.</summary>
     private string? _assembleRefusal;
 
@@ -211,6 +217,12 @@ public sealed partial class LoadoutsFocus : PanelBase
     {
         _snapshot = snapshot;
 
+        // A jump lands in a world that never had the order.
+        if (_queuing.Order is { } placed && snapshot.Orders.All(o => o.Id != placed))
+        {
+            _queuing.End();
+        }
+
         // Both, never short-circuited: the stock has to take this snapshot either way.
         var stockMoved = _stock.Update(snapshot);
         var supplyMoved = !SameSupply(Supply(), _supply);
@@ -222,6 +234,15 @@ public sealed partial class LoadoutsFocus : PanelBase
         else
         {
             // Stock unchanged, but an order's plan can start or finish without moving a resource.
+            RefreshAssemble();
+        }
+    }
+
+    /// <summary>Real time, so QUEUING ends in a paused game too.</summary>
+    public override void _Process(double delta)
+    {
+        if (_queuing.Advance(FrameClock.StepMs(delta)))
+        {
             RefreshAssemble();
         }
     }
@@ -397,6 +418,7 @@ public sealed partial class LoadoutsFocus : PanelBase
     private void Select(int index)
     {
         _assembleGate.Disarm();
+        _queuing.End();
         _assembleRefusal = null;
         _selected = index;
         _socket = NoSocket;
@@ -582,10 +604,11 @@ public sealed partial class LoadoutsFocus : PanelBase
 
     /// <summary>
     /// ASSEMBLE for the selected template: hidden unless it is recipe-bound and its recipe
-    /// resolves, a reading while an order for the item is under way, HANGAR FULL while the order's
-    /// draft says the hangar has no room left for the bot, otherwise the two-press button. An
-    /// order under way or a full hangar also disarms the gate, so a press armed before cannot
-    /// confirm into an order the kernel would refuse or a second one.
+    /// resolves, QUEUING just after an order, HANGAR FULL while the order's draft says the hangar has no
+    /// room left for the bot, otherwise the two-press button. A full hangar also disarms the gate, so a
+    /// press armed before cannot confirm into an order the kernel would refuse. Orders under way for the
+    /// item are a line above it and stop nothing: a crew needs two bots, and the reading that stood in the
+    /// button's place until the first was done left no way to queue the second.
     /// </summary>
     private void RefreshAssemble()
     {
@@ -600,11 +623,10 @@ public sealed partial class LoadoutsFocus : PanelBase
         if (Current is { Recipe: { } recipe }
             && RecipeOrder.For(ShellContent.Catalog, ShellLaunch.Scenario ?? ShellContent.DefaultVessel, new ItemId(recipe)) is { } order)
         {
-            if (_snapshot is { } snapshot && RecipeOrder.Progress(snapshot, new ItemId(recipe)) is { } under)
+            progress = _snapshot is { } snapshot ? RecipeOrder.Progress(snapshot, new ItemId(recipe)) : null;
+            if (_queuing.Active)
             {
-                progress = under;
-                _assembleGate.Disarm();
-                state = AssembleState.Assembling;
+                state = AssembleState.Queuing;
             }
             else if (HangarFull(order))
             {
@@ -676,8 +698,7 @@ public sealed partial class LoadoutsFocus : PanelBase
     /// <summary>
     /// ASSEMBLE, then CONFIRM ASSEMBLE. The confirming press plans the recipe's order afresh and
     /// places it through <see cref="ShellActions.Execute"/>, and shows a refusal in the kernel's words;
-    /// an accepted order needs no words, because the next snapshot shows the order under way and
-    /// the button gives way to ASSEMBLING.
+    /// an accepted one turns the button to QUEUING, and the next snapshot counts it in the line above.
     /// </summary>
     private void OnAssemblePressed()
     {
@@ -696,9 +717,14 @@ public sealed partial class LoadoutsFocus : PanelBase
             && RecipeOrder.For(ShellContent.Catalog, ShellLaunch.Scenario ?? ShellContent.DefaultVessel, new ItemId(recipe)) is { } order)
         {
             var plan = _context.PlanOrder(order.Request);
+            var result = plan.Refusal is null ? _context.Actions.Execute.Invoke(new PlaceOrder(plan)) : null;
             _assembleRefusal = plan.Refusal is { } planned ? $"REFUSED: {planned}"
-                : _context.Actions.Execute.Invoke(new PlaceOrder(plan)) is CommandRefused refused ? Labels.Refusal(refused)
+                : result is CommandRefused refused ? Labels.Refusal(refused)
                 : null;
+            if (result is CommandAccepted { Order: { } placed })
+            {
+                _queuing.Start(placed);
+            }
         }
 
         RefreshAssemble();

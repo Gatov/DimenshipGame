@@ -95,7 +95,7 @@ public sealed partial class MakeControls : VBoxContainer
 
     /// <summary>Read off the context each time and never kept: a demo jump drops it with the world it speaks of.</summary>
     private MakeHereModel Model => _context.MakeHere ??= new MakeHereModel(
-        kind => MakeTargets.For(ShellContent.Catalog, ShellContent.DefaultVessel, kind, Labels.Item))
+        kind => MakeTargets.For(ShellContent.Catalog, ShellLaunch.Scenario ?? ShellContent.DefaultVessel, kind, Labels.Item))
     {
         Planner = _context.PlanOrder,
         Placer = plan => _context.Actions.Execute(new PlaceOrder(plan)),

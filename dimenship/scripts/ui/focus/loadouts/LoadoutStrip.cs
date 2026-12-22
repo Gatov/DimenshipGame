@@ -16,8 +16,8 @@ public enum AssembleState
     /// <summary>The first press has been made: the button reads CONFIRM ASSEMBLE.</summary>
     Armed,
 
-    /// <summary>An order for the item is under way: a reading, not a button.</summary>
-    Assembling,
+    /// <summary>An order was placed within the last two seconds: the button reads QUEUING and takes no press.</summary>
+    Queuing,
 
     /// <summary>
     /// The planner would refuse the order because the hangar has no room left for the bot (Ruling
@@ -141,11 +141,6 @@ public sealed partial class LoadoutStrip : PanelContainer
         _assemble.AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
         column.AddChild(_assemble);
 
-        _assembleRow = new ConfirmRow();
-        _assembleRow.Pressed += () => AssemblePressed?.Invoke();
-        _assembleRow.BackPressed += () => AssembleBackPressed?.Invoke();
-        _assemble.AddChild(_assembleRow);
-
         // A reading, in the fixed-width face, with its size and colour as overrides: a label
         // carries one variation, and the palette names the colour.
         _assembling = ShellTheme.Text("ASSEMBLING", ShellTheme.Value);
@@ -154,6 +149,11 @@ public sealed partial class LoadoutStrip : PanelContainer
         _assembling.Visible = false;
         _assemble.AddChild(_assembling);
 
+        _assembleRow = new ConfirmRow();
+        _assembleRow.Pressed += () => AssemblePressed?.Invoke();
+        _assembleRow.BackPressed += () => AssembleBackPressed?.Invoke();
+        _assemble.AddChild(_assembleRow);
+
         _assembleRefusal = Trimmed(ShellPalette.FontMicro);
         _assembleRefusal.AddThemeColorOverride("font_color", ShellPalette.StateFault);
         _assembleRefusal.Visible = false;
@@ -161,12 +161,13 @@ public sealed partial class LoadoutStrip : PanelContainer
     }
 
     /// <summary>
-    /// Shows ASSEMBLE in one of its states, with the planner's refusal beneath it when there is
-    /// one. Visibility and text are assigned only when they change, because this runs on every
+    /// Shows ASSEMBLE in one of its states, with the progress of the orders under way above it and the
+    /// planner's refusal beneath it when there is one. Visibility and text are assigned only when they change, because this runs on every
     /// snapshot and a control rewritten per tick is one a press can land on mid-rewrite.
     /// </summary>
-    /// <param name="progress">The order's steps while <see cref="AssembleState.Assembling"/>, read
-    /// as ASSEMBLING · STEP 3 OF 5, so the reading moves while the factory works.</param>
+    /// <param name="progress">The orders for the item under way, or null: ASSEMBLING · STEP 3 OF 5, or
+    /// 2 ORDERED · STEP 3 OF 5. A reading of its own and not the button's words, so a second bot can be
+    /// ordered while the first is made (facility queues spec, Decision 8).</param>
     public void SetAssemble(AssembleState state, string? refusal, AssemblyProgress? progress = null)
     {
         if (!IsNodeReady())
@@ -178,18 +179,22 @@ public sealed partial class LoadoutStrip : PanelContainer
         {
             _assembleState = state;
             _assemble.Visible = state != AssembleState.Hidden;
-            _assembleRow.Visible = state is AssembleState.Ready or AssembleState.Armed or AssembleState.HangarFull;
-            _assembling.Visible = state == AssembleState.Assembling;
             _assembleRow.Refresh(
-                state == AssembleState.HangarFull ? "HANGAR FULL" : "ASSEMBLE",
+                state switch
+                {
+                    AssembleState.HangarFull => "HANGAR FULL",
+                    AssembleState.Queuing => "QUEUING",
+                    _ => "ASSEMBLE",
+                },
                 "CONFIRM ASSEMBLE",
                 state == AssembleState.Armed,
-                disabled: state == AssembleState.HangarFull);
+                disabled: state is AssembleState.HangarFull or AssembleState.Queuing);
         }
 
-        if (state == AssembleState.Assembling && progress != _assemblingProgress)
+        if (progress != _assemblingProgress)
         {
             _assemblingProgress = progress;
+            _assembling.Visible = progress is not null;
             _assembling.Text = progress?.Words ?? string.Empty;
         }
 
