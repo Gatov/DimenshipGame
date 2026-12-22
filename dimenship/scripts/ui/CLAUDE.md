@@ -148,7 +148,9 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   facility's card too; it parks the facility on `ShellContext.PendingProgramTarget` through
   `ShellActions.ProgramRequested` and opens Programs on it, the one place a program is chosen), the program's text with
   the line that set the job marked `← LAST CHOICE`, JOB (`COMPONENTS 2 / 5`,
-  whoever it is for; the product alone while a reactor has found no source), WAIT, TIME shares (named by
+  whoever it is for; the product alone while a reactor has found no source), under it what each run of the room's
+  `Recipe` loses (`RecipeLoss.EachRun`: `EACH RUN 250 kg MATTER MIX → 50 kg · 200 kg LOST`, issue #98; hidden with no
+  recipe, and for every factory recipe, which turns kilograms into pieces), WAIT, TIME shares (named by
   `WaitText.Time`, so the share the wait line calls NO POWER is NO POWER too), NEEDED from `RoomReport.Needs` (always
   for a reactor, for a factory only when something is needed of it), and
   LOCAL STORAGE under them. A program's text is one wrapping label per line, indented by a margin, because one label
@@ -190,7 +192,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   view switch.
 - **Production is ordered and orders are managed in the inspector** (`2026-12-22-facility-queues-design.md`); there is no
   Operations view. **MAKE** (`MakeControls`, over `MakeHereModel` on `ShellContext.MakeHere`, which a demo jump drops):
-  a factory or reactor shows a picker, QTY in whole runs, what the plan takes (`WaitText.Raw`, uses, shortages, `ALSO MAKES …
+  a factory or reactor shows a picker, QTY in whole runs, what the plan takes (`WaitText.Raw`, uses, shortages, what its runs lose (`RecipeLoss.Total`, `1,000 kg LOST`), `ALSO MAKES …
   · FACTORY BETA` for a job in another room, warnings, refusal), MAKE HERE, and under it **QUEUE**, the orders with work left
   there. It stands above `RoomControls`. An order placed turns the button to QUEUING, disabled, for two real seconds
   (`_Process` runs only then) and outlines the new card. The amount box is not written while the player types in it, and a press

@@ -11,7 +11,8 @@ namespace Dimenship.Ui;
 /// <summary>
 /// A room's program, job, wait, time and needs in the inspector (room programs spec, "What the player
 /// sees"; facility programs spec, Decisions 2, 9 and 10): a button naming its program, which opens it in Programs, and
-/// the text it runs with the line that set the job marked, the job it is on whoever it is for, the wait in words, the
+/// the text it runs with the line that set the job marked, the job it is on whoever it is for and, under it, what each
+/// of its runs loses (<see cref="RecipeLoss"/>, issue #98), the wait in words, the
 /// time shares, and what is needed that its kind makes. The work orders have for it is the queue above these
 /// (<see cref="MakeControls"/>). A program is chosen and changed on
 /// the Programs screen and nowhere else: a second list of programs here was a second place to look for the same thing.
@@ -25,6 +26,8 @@ public sealed partial class RoomControls : VBoxContainer
     private readonly ProgramButton _program;
     private readonly VBoxContainer _programText;
     private readonly Label _job;
+    private readonly HBoxContainer _lossRow;
+    private readonly Label _loss;
     private readonly Label _wait;
     private readonly IconSlot _waitIcon;
     private readonly VBoxContainer _time;
@@ -45,6 +48,12 @@ public sealed partial class RoomControls : VBoxContainer
         AddChild(_programText);
 
         _job = Reading(Row(this, "JOB"));
+
+        // What each run loses, under the job and with no name of its own: it is the job's line, continued. Hidden with
+        // no recipe in hand or chosen, and for any recipe that loses nothing it can say (every factory's).
+        _lossRow = Row(this, string.Empty);
+        _loss = Reading(_lossRow);
+        ShellTheme.Tint(_loss, ShellPalette.TextDim);
 
         // The wait's icon before its name, as the inspector's STATUS row carries its icon: the card
         // shows this icon alone, and this row is where its words stand beside it.
@@ -73,6 +82,12 @@ public sealed partial class RoomControls : VBoxContainer
         Fill(_programText, report.ProgramLines.Select(line => line.Text).ToList(), report.CurrentLine);
 
         _job.Text = report.Job is { } job ? JobText(job) : "NONE";
+
+        var loss = executor.Room!.Recipe is { } recipe && ShellContent.Catalog.Schematics.TryGet(recipe, out var schematic)
+            ? RecipeLoss.EachRun(schematic, ShellContent.Catalog)
+            : null;
+        _lossRow.Visible = loss is not null;
+        _loss.Text = loss ?? string.Empty;
 
         var waitColor = report.Wait == "WORKING" ? ShellPalette.StateOk : ShellPalette.StateWarn;
         _wait.Text = report.Wait;

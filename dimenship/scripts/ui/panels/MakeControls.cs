@@ -279,6 +279,12 @@ public sealed partial class MakeControls : VBoxContainer
                 yield return (shortage.Item, Labels.WaitsFor(shortage.Item, shortage.Quantity), ShellPalette.StateWarn);
             }
 
+            // What the order's runs lose, summed (issue #98): only a reactor's job loses anything it can say.
+            if (RecipeLoss.Total(plan.Jobs, ShellContent.Catalog) is { } lost)
+            {
+                yield return (null, lost, ShellPalette.TextDim);
+            }
+
             foreach (var job in plan.Jobs.Where(j => j.Room != facility))
             {
                 var output = ShellContent.Catalog.Schematics.Get(job.Schematic).Output;

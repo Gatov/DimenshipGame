@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-Status: Draft
+Status: Built, 2026-12-22 (not yet seen in the running game)
 
 **Goal:** A reactor's inspector names what each run loses, and the MAKE form names what an order will lose, both from
 one calculation over the catalog.
