@@ -27,7 +27,7 @@ public sealed partial class MakeControls : VBoxContainer
 
     private readonly MakeHereModel _model;
     private readonly OptionButton _item;
-    private readonly SpinBox _quantity;
+    private readonly AmountBox _quantity;
     private readonly VBoxContainer _takes;
     private readonly Button _make;
     private readonly OrderCards _queue;
@@ -51,26 +51,13 @@ public sealed partial class MakeControls : VBoxContainer
         item.AddChild(_item);
 
         var quantity = RoomControls.Row(this, "QTY");
-        _quantity = new SpinBox
+        _quantity = new AmountBox
         {
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
             MaxValue = MostUnits,
             Alignment = HorizontalAlignment.Right,
-            UpdateOnTextChanged = false,
         };
         _quantity.ValueChanged += value => Ask(() => _model.SetQuantity((long)Math.Round(value * Units.MilliPerUnit)));
-
-        // Enter keeps the focus in the box, and Space, the pause key, would then go on typing into it.
-        _quantity.GetLineEdit().TextSubmitted += _ => _quantity.GetLineEdit().ReleaseFocus();
-
-        // The arrows are the box's own and give its text the focus; a click in the text never comes here.
-        _quantity.GuiInput += @event =>
-        {
-            if (@event is InputEventMouseButton { Pressed: false, ButtonIndex: MouseButton.Left })
-            {
-                _quantity.GetLineEdit().ReleaseFocus();
-            }
-        };
         quantity.AddChild(_quantity);
 
         _takes = RoomControls.Listing();
@@ -118,7 +105,7 @@ public sealed partial class MakeControls : VBoxContainer
             // box being typed in is not written: it showed the last facility's 48 beside a reactor. What was typed
             // there was for the other facility, so leaving the box here asks nothing of this one.
             _syncing = true;
-            _quantity.GetLineEdit().ReleaseFocus();
+            _quantity.Release();
             _syncing = false;
         }
 
@@ -161,13 +148,11 @@ public sealed partial class MakeControls : VBoxContainer
 
     /// <summary>
     /// An amount typed and not submitted is taken first: the button leaves the box its focus, so without this
-    /// 48 typed over 16 would order 16. The box then gives the focus up, as it does on Enter, or the next Space would
-    /// be typed into it and not pause.
+    /// 48 typed over 16 would order 16.
     /// </summary>
     private void OnMakePressed()
     {
-        _quantity.Apply();
-        _quantity.GetLineEdit().ReleaseFocus();
+        _quantity.Commit();
         _model.Place();
         SetProcess(_model.Queuing.Active);
         Render();
@@ -215,7 +200,7 @@ public sealed partial class MakeControls : VBoxContainer
         }
 
         _item.TooltipText = _model.Target?.Label ?? string.Empty;
-        var editing = !typed && _quantity.GetLineEdit().HasFocus();
+        var editing = !typed && _quantity.Typing;
         if (_model.Target is { } asked && !editing)
         {
             if (_stepped != asked)

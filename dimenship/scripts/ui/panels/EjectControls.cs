@@ -29,7 +29,7 @@ public sealed partial class EjectControls : VBoxContainer
 {
     private readonly ShellContext _context;
     private readonly OptionButton _item;
-    private readonly SpinBox _amount;
+    private readonly AmountBox _amount;
     private readonly ConfirmRow _eject;
     private readonly Label _feedback;
     private readonly SubjectGate<(ItemId, long)> _gate = new();
@@ -52,14 +52,16 @@ public sealed partial class EjectControls : VBoxContainer
         _item = new OptionButton { SizeFlagsHorizontal = SizeFlags.ExpandFill, ClipText = true, FocusMode = FocusModeEnum.None };
         _item.ItemSelected += _ =>
         {
+            // Released first: an amount being typed was for the last item, and left in the box it would be taken for this.
             _syncing = true;
-            _amount!.Value = 1;
+            _amount!.Release();
+            _amount.Value = 1;
             _syncing = false;
             ApplyStock();
         };
         row.AddChild(_item);
 
-        _amount = new SpinBox { MinValue = 1, Step = 1, CustomMinimumSize = new Vector2(110, 0), UpdateOnTextChanged = false };
+        _amount = new AmountBox { MinValue = 1, Step = 1, CustomMinimumSize = new Vector2(110, 0) };
         _amount.ValueChanged += _ =>
         {
             if (!_syncing)
@@ -129,8 +131,13 @@ public sealed partial class EjectControls : VBoxContainer
 
     private long Quantity => (long)_amount.Value * Units.MilliPerUnit;
 
+    /// <summary>
+    /// An amount typed and not submitted is taken first, so EJECT arms for what the box shows; typed over an armed one,
+    /// it disarms, and the press arms again and ejects nothing.
+    /// </summary>
     private void OnEjectPressed()
     {
+        _amount.Commit();
         if (Chosen is not { } item)
         {
             return;

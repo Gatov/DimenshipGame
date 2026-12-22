@@ -86,7 +86,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   (`Labels.Pieces`). `Units.Format` stays for readings that are not an item's quantity: power (`MW`) and the event
   log's raw `key=value` view. A transport line can carry two items, so its IN FLIGHT / LOADED / DELIVERED rows use an
   item's unit only with exactly one item aboard and otherwise read a percentage and bare numbers. The quantity
-  boxes of MAKE and EJECT (`SpinBox`) wear `Labels.UnitSuffix` (`kg`, or nothing for a count), set again whenever the item
+  boxes of MAKE and EJECT (`AmountBox`, which gives the keyboard back on Enter, an arrow and the command's press, and whose `Commit` takes an amount typed without Enter) wear `Labels.UnitSuffix` (`kg`, or nothing for a count), set again whenever the item
   they are for changes.
 - Icons go through `IconSlot`, which reserves its space whether or not a file is present and tints
   every glyph from the palette — an icon with a colour of its own would be a literal outside the
