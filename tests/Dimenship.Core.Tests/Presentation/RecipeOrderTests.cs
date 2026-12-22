@@ -184,4 +184,38 @@ public class RecipeOrderTests
             engine.Snapshot.Transports.Single(t => t.Id == DefaultVessel.FactoryAHangar).Status,
             Is.Not.EqualTo(ExecutorStatus.AllQueuedTasksBlocked));
     }
+
+    /// <summary>
+    /// A second bot can be ordered while the first is being made, so the reading says how many are ordered,
+    /// and its step is that of the order made first, which is the one ranked highest and not the oldest.
+    /// </summary>
+    [Test]
+    public void Progress_WithTwoOnOrder_CountsBoth_AndReadsTheOneRankedFirst()
+    {
+        var engine = Shipped.Engine();
+        var frame = DefaultVessel.RobotFrame;
+        OrderId Order() => ((CommandAccepted)engine.Execute(new PlaceOrder(
+            engine.PlanOrder(RecipeOrder.For(Shipped.Catalog, Shipped.DefaultVessel, frame)!.Request)))).Order!.Value;
+        var first = Order();
+        for (var i = 0; i < 3_000 && RecipeOrder.Progress(engine.Snapshot, frame)!.Value.Done == 0; i++)
+        {
+            engine.Advance(1);
+        }
+
+        var second = Order();
+        Assert.That(RecipeOrder.Progress(engine.Snapshot, frame), Is.EqualTo(new AssemblyProgress(1, 3, 2)), "fixture: the first is a step in");
+
+        Assert.That(engine.Execute(new RankOrder(second, 0)), Is.InstanceOf<CommandAccepted>());
+
+        var progress = RecipeOrder.Progress(engine.Snapshot, frame)!.Value;
+        Assert.That((progress.Done, progress.Orders), Is.EqualTo((0, 2)), "the order now ranked first has made nothing");
+        Assert.That(engine.Snapshot.Orders.Single(o => o.Id == first).Place, Is.EqualTo(1));
+    }
+
+    [TestCase(0, 2, 1, "ASSEMBLING · STEP 1 OF 2")]
+    [TestCase(2, 2, 1, "ASSEMBLING · STEP 2 OF 2")]
+    [TestCase(0, 2, 2, "2 ORDERED · STEP 1 OF 2")]
+    [TestCase(0, 0, 1, "ASSEMBLING")]
+    public void AssemblyProgress_SaysTheStep_AndHowManyAreOrdered(int done, int total, int orders, string words) =>
+        Assert.That(new AssemblyProgress(done, total, orders).Words, Is.EqualTo(words));
 }

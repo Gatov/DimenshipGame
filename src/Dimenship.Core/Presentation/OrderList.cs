@@ -30,7 +30,15 @@ public sealed record OrderRow(
     long Done,
     string Status,
     bool Held,
-    IReadOnlyList<OrderJobRow> Jobs);
+    IReadOnlyList<OrderJobRow> Jobs)
+{
+    /// <summary>
+    /// The label of the unbuilt slot the goods go to, whether they build it or prepare its space, or null for
+    /// any other order. Two Launch Pads' orders carry one name, and bulkheads for a space read as bulkheads
+    /// for stock, so without it a list of them cannot say which is which.
+    /// </summary>
+    public string? Slot { get; init; }
+}
 
 /// <summary>
 /// The unfinished orders in rank order, each with its jobs and what it is doing, projected from the
@@ -56,6 +64,17 @@ public static class OrderList
             .OrderBy(o => o.Place)
             .Select(o => Row(snapshot, catalog, o))
             .ToList();
+    }
+
+    /// <summary>
+    /// The orders of <paramref name="rows"/> with a job still to finish in <paramref name="room"/>, in the
+    /// order given: a facility's queue. An order whose work there is made has left it, though the order itself
+    /// may go on elsewhere or still be on its way.
+    /// </summary>
+    public static IReadOnlyList<OrderRow> At(IReadOnlyList<OrderRow> rows, ExecutorId room)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        return rows.Where(row => row.Jobs.Any(job => job.Room == room && job.Made < job.Runs)).ToList();
     }
 
     /// <summary>
@@ -133,7 +152,10 @@ public static class OrderList
             Done(snapshot, catalog, order),
             Status(snapshot, catalog, order, jobs),
             order.Held,
-            jobs);
+            jobs)
+        {
+            Slot = SlotOf(snapshot, order)?.Label,
+        };
     }
 
     /// <summary>Whether the job's room is on it: its batch is for it, or it is its first job.</summary>

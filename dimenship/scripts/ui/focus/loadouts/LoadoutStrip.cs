@@ -190,9 +190,7 @@ public sealed partial class LoadoutStrip : PanelContainer
         if (state == AssembleState.Assembling && progress != _assemblingProgress)
         {
             _assemblingProgress = progress;
-            _assembling.Text = progress is { Total: > 0 } p
-                ? $"ASSEMBLING · STEP {Math.Min(p.Done + 1, p.Total)} OF {p.Total}"
-                : "ASSEMBLING";
+            _assembling.Text = progress?.Words ?? string.Empty;
         }
 
         var shown = state is AssembleState.Ready or AssembleState.Armed ? refusal : null;

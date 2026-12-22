@@ -72,9 +72,9 @@ public sealed record RecipeOrder(SchematicDefinition Recipe, OrderRequest Reques
 
     /// <summary>
     /// True while an order for <paramref name="item"/> is still active, from the snapshot an accepted
-    /// order returns until it completes or is cancelled. It is what disables ASSEMBLE after a press, so
-    /// a second press cannot order a second bot by accident, and what keeps the replay harness from
-    /// ordering a second miner every tick the first is being made.
+    /// order returns until it completes or is cancelled. It is what keeps the replay harness and the demo's
+    /// playthrough from ordering a second miner every tick the first is being made. ASSEMBLE asked it too, and
+    /// stood aside until the bot was done, until the player had to be able to order two.
     /// <para>
     /// Only an order delivering where <see cref="For"/> orders counts: to the main hold, or to a
     /// storage some executor names as its hangar. A hangar counts only because bots are the only
@@ -86,8 +86,10 @@ public sealed record RecipeOrder(SchematicDefinition Recipe, OrderRequest Reques
     public static bool UnderWay(WorldSnapshot snapshot, ItemId item) => ActiveOrder(snapshot, item) is not null;
 
     /// <summary>
-    /// How far the order under way for <paramref name="item"/> has got, in its jobs, or null when none
-    /// is under way. It is what ASSEMBLING reads, which once said only that: a playtester could not tell
+    /// How many orders for <paramref name="item"/> are under way, and how far the one made first has got, in
+    /// its jobs; null when none is. The one made first is the one ranked highest, not the oldest, because a
+    /// player who re-ranks them changes which is worked on.
+    /// It is what ASSEMBLING reads, which once said only that: a playtester could not tell
     /// whether anything was happening and went to the base graph to look. Steps and not a time,
     /// because a changeover or a shortage ahead of the run would make any estimate wrong.
     /// <para>
@@ -97,15 +99,36 @@ public sealed record RecipeOrder(SchematicDefinition Recipe, OrderRequest Reques
     /// </summary>
     public static AssemblyProgress? Progress(WorldSnapshot snapshot, ItemId item) =>
         ActiveOrder(snapshot, item) is { } order
-            ? new AssemblyProgress(order.Jobs.Count(j => j.Made >= j.Runs), order.Jobs.Count)
+            ? new AssemblyProgress(order.Jobs.Count(j => j.Made >= j.Runs), order.Jobs.Count, ActiveOrders(snapshot, item).Count())
             : null;
 
     private static OrderReading? ActiveOrder(WorldSnapshot snapshot, ItemId item) =>
-        snapshot.Orders.FirstOrDefault(order => order.State == OrderState.Active && order.Goal.Item == item
+        ActiveOrders(snapshot, item).MinBy(order => order.Place);
+
+    private static IEnumerable<OrderReading> ActiveOrders(WorldSnapshot snapshot, ItemId item) =>
+        snapshot.Orders.Where(order => order.State == OrderState.Active && order.Goal.Item == item
             && order.AssemblyTarget is null
             && (order.Destination is null || order.Destination == snapshot.Hold
                 || snapshot.Executors.Any(e => e.Hangar == order.Destination)));
 }
 
-/// <summary>An order's finished jobs out of its whole, for <see cref="RecipeOrder.Progress"/>.</summary>
-public readonly record struct AssemblyProgress(int Done, int Total);
+/// <summary>
+/// An order's finished jobs out of its whole, and how many orders for the item are under way, for
+/// <see cref="RecipeOrder.Progress"/>.
+/// </summary>
+public readonly record struct AssemblyProgress(int Done, int Total, int Orders)
+{
+    /// <summary>
+    /// The reading over ASSEMBLE: <c>ASSEMBLING · STEP 1 OF 2</c> for one order, <c>2 ORDERED · STEP 1 OF 2</c>
+    /// for more. The step is the one being worked on, so it counts from one and stays at the last while the
+    /// bot is on its way to the hangar.
+    /// </summary>
+    public string Words
+    {
+        get
+        {
+            var what = Orders > 1 ? $"{Orders} ORDERED" : "ASSEMBLING";
+            return Total > 0 ? $"{what} · STEP {Math.Min(Done + 1, Total)} OF {Total}" : what;
+        }
+    }
+}

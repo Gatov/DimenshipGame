@@ -311,4 +311,20 @@ public class RoomReportTests
 
         Assert.That(OrderList.For(engine.Snapshot, Shipped.Catalog).Single().Status, Is.EqualTo("WAITING: PREPARE THIS SPACE FIRST"));
     }
+
+    [Test]
+    public void OrdersAtARoom_AreThoseWithUnfinishedWorkThere_InRankOrder()
+    {
+        var engine = Shipped.Engine();
+        var first = OrderEngine.Order(engine, DefaultVessel.Component, 16_000, DefaultVessel.PressComponents, DefaultVessel.FactoryA);
+        OrderEngine.Order(engine, DefaultVessel.BasicMetals, 20_000, DefaultVessel.SynthesizeBasic, DefaultVessel.ReactorA);
+        var third = OrderEngine.Order(engine, DefaultVessel.Component, 160_000, DefaultVessel.PressComponents, DefaultVessel.FactoryA);
+        OrderId[] At() => OrderList.At(OrderList.For(engine.Snapshot, Shipped.Catalog), DefaultVessel.FactoryA).Select(r => r.Id).ToArray();
+
+        Assert.That(At(), Is.EqualTo(new[] { first.Id, third.Id }), "the reactor's order has nothing here");
+
+        AdvanceUntil(engine, s => s.Orders.Single(o => o.Id == first.Id).Jobs.All(j => j.Made >= j.Runs));
+
+        Assert.That(At(), Is.EqualTo(new[] { third.Id }), "an order whose work here is made has left the queue");
+    }
 }

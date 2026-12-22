@@ -461,4 +461,22 @@ public class OrderProjectionsTests
         Assert.That(done(engine.Snapshot), "fixture: the condition never held");
         return engine.Snapshot;
     }
+
+    /// <summary>
+    /// Two Launch Pads' build orders have one name, and so do bulkheads for a space and bulkheads for stock,
+    /// so a list of them says which slot each is for.
+    /// </summary>
+    [Test]
+    public void AnOrderForASlot_NamesTheSlot_WhetherItBuildsItOrPreparesIt()
+    {
+        var engine = Shipped.Engine();
+        Place(engine, PlanToBuild(engine, DefaultVessel.DockA));
+        Assert.That(engine.Execute(new PrepareSpace(DefaultVessel.ReactorB)), Is.InstanceOf<CommandAccepted>());
+        var space = SpacePreparation.For(engine.Snapshot, DefaultVessel.ReactorB, engine.State.Vessel.Hold)!;
+        Place(engine, engine.PlanOrder(space.Remainder!));
+        OrderEngine.Order(engine, DefaultVessel.Component, 160_000);
+
+        Assert.That(OrderList.For(engine.Snapshot, Shipped.Catalog).Select(r => r.Slot),
+            Is.EqualTo(new[] { "Launch Pad 1", "Matter Reactor Beta", null }));
+    }
 }
