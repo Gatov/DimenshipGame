@@ -25,10 +25,11 @@ public sealed partial class SimulationDriver : Node
     private double _accumulator;
 
     /// <summary>
-    /// A new campaign opens paused (UX-03): the first thing a player does on a vessel is look at
+    /// A new Sandbox opens paused (UX-03): the first thing a player does on a vessel is look at
     /// it, and a simulation that started without them has spent their first minute before they
-    /// found the controls. <see cref="_resumeIndex"/> is ×1, so the first
-    /// PLAY runs at normal speed.
+    /// found the controls. <see cref="_resumeIndex"/> is ×1, so the first PLAY runs at normal speed.
+    /// A Campaign sets ×1 on opening instead (<c>ShellRoot</c>), so a presenter never starts the clock
+    /// in front of an audience.
     /// </summary>
     private int _speedIndex;
 
@@ -38,20 +39,9 @@ public sealed partial class SimulationDriver : Node
     /// How many events the last completion scan has already accounted for.
     /// <see cref="WorldSnapshot.RecentEvents"/> is a bounded window, not a log, so a scan has to
     /// know how much of it is new since the last look rather than re-reading the whole window
-    /// every time and re-pausing on an event that already fired.
+    /// every time and resetting the speed again for an event already handled.
     /// </summary>
     private long _lastCheckedEventTotal;
-
-    /// <summary>
-    /// Set for a presenter's or player's Campaign: the game itself never stops the clock. A finished
-    /// order drops the speed to ×1 instead of pausing, because a presenter who has to press Space
-    /// after every completion is switching the clock back on in front of an audience, and the
-    /// audience watches the switching. The player's own PAUSE, a fault, a jump (which lands paused)
-    /// and the campaign intro's pause are not the game's doing and are unchanged. Off in Sandbox,
-    /// where a completion is the player's next turn and pausing on it is the rule
-    /// (<see cref="CheckOrderCompleted"/>).
-    /// </summary>
-    public bool KeepsRunning { get; set; }
 
     public WorldSnapshot Snapshot => _engine.Snapshot;
 
@@ -98,12 +88,21 @@ public sealed partial class SimulationDriver : Node
     }
 
     /// <summary>
-    /// Pauses, and stays paused if already. Asks for paused specifically rather than toggling, for
-    /// the reason <see cref="PauseForCompletion"/> gives. The campaign intro calls it on opening and
-    /// nothing resumes on closing: a story worth stopping the screen for is worth stopping time for,
-    /// and resuming on close would start the clock the moment the player stopped reading.
+    /// Pauses, and stays paused if already. Sets the speed index directly rather than through
+    /// <see cref="TogglePause"/>, which would resume the sim instead if it happened to already be
+    /// paused: the caller is not asking for whichever state is not current, it is asking for paused.
+    /// The campaign intro calls it on opening and nothing resumes on closing: a story worth stopping
+    /// the screen for is worth stopping time for, and resuming on close would start the clock the
+    /// moment the player stopped reading.
     /// </summary>
-    public void Pause() => PauseForCompletion();
+    public void Pause()
+    {
+        if (!IsPaused)
+        {
+            SetIndex(0);
+            _accumulator = 0;
+        }
+    }
 
     public void TogglePause()
     {
@@ -146,7 +145,7 @@ public sealed partial class SimulationDriver : Node
     /// <see cref="_resumeIndex"/> as it was so PLAY still returns to the speed the player chose.
     /// The fault, the accumulated fraction of a tick and the event count the plan-completion scan
     /// has seen are all reset: the count is set from the new snapshot, so the events the loaded
-    /// world already holds cannot be read as new and pause a run that has not started.
+    /// world already holds cannot be read as new and reset the speed of a run that has not started.
     /// </summary>
     public void Load(WorldState state)
     {
@@ -267,11 +266,14 @@ public sealed partial class SimulationDriver : Node
 
     /// <summary>
     /// Watches <see cref="WorldSnapshot.RecentEvents"/> for an <see cref="EventCode.OrderCompleted"/>
-    /// the player has not seen yet, and pauses on the first one found: the order's completion is the
-    /// player's next turn, not something to keep running past. Only the events emitted since the
-    /// last look are scanned — <see cref="WorldSnapshot.TotalEventsEmitted"/> against the window's
-    /// own length says how many of the trailing entries are new — so a completion already reacted
-    /// to is never paused on twice, and a big multi-tick <see cref="Advance"/> that emitted more
+    /// the player has not seen yet, and on the first one found resets the speed to ×1, in every mode:
+    /// the completion is the player's next turn, and a clock left at ×30 runs past it before they have
+    /// looked. It resets rather than pauses, because a game that stops its own clock leaves the player
+    /// (or a presenter, in front of an audience) pressing Space after every completion; a per-mode
+    /// rule (Sandbox pausing, Campaign resetting) was dropped for one event meaning two things.
+    /// Only the events emitted since the last look are scanned —
+    /// <see cref="WorldSnapshot.TotalEventsEmitted"/> against the window's own length says how many of
+    /// the trailing entries are new — so a completion already reacted to is never reacted to twice, and a big multi-tick <see cref="Advance"/> that emitted more
     /// events than the window holds still catches the completion as long as it is still in the
     /// window when this runs.
     /// </summary>
@@ -293,33 +295,27 @@ public sealed partial class SimulationDriver : Node
         {
             if (events[i].Code == EventCode.OrderCompleted)
             {
-                if (KeepsRunning)
-                {
-                    // Reset, not pause: ×1 whether it was ×5, ×30 or already ×1. The fraction of a
-                    // tick is kept, because nothing stopped.
-                    SetIndex(1);
-                }
-                else
-                {
-                    PauseForCompletion();
-                }
-
+                ResetToNormalSpeed();
                 return;
             }
         }
     }
 
     /// <summary>
-    /// Sets the speed index directly rather than through <see cref="TogglePause"/>, which would
-    /// resume the sim instead if it happened to already be paused — the driver is not asking
-    /// whichever state is not current, it is asking for paused specifically.
+    /// ×1 whether it was ×5, ×30 or already ×1. While paused, only the speed PLAY returns to: the
+    /// player's PAUSE, a jump and the campaign intro are not a completion's to undo, and an order a
+    /// command finishes from free stock must not start a stopped clock. The fraction of a tick is
+    /// kept, because nothing stopped.
     /// </summary>
-    private void PauseForCompletion()
+    private void ResetToNormalSpeed()
     {
-        if (!IsPaused)
+        if (IsPaused)
         {
-            SetIndex(0);
-            _accumulator = 0;
+            _resumeIndex = 1;
+        }
+        else
+        {
+            SetIndex(1);
         }
     }
 }

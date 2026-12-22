@@ -36,7 +36,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   timeout for a craft that never left. The site `OptionButton`'s `PickSite`, LOAD and the retry of LAUNCH
   after F8 are gone, because nothing waits now. A move answers its own reason when it fails, never a
   caller's guess. One workaround remains, and it prints a `rehearsal:` line when it acts, so a regression
-  shows on the console and is not absorbed: it presses Space when the clock reads PAUSED (since a Campaign's clock no longer pauses on an order's completion, `SimulationDriver.KeepsRunning`, that now happens only after a jump or the presenter's own pause). It reads a demo overlay that has freed itself as the demo finishing
+  shows on the console and is not absorbed: it presses Space when the clock reads PAUSED (an order's completion resets the speed to ×1 and never pauses, `SimulationDriver.CheckOrderCompleted`, so that happens only after a jump or the presenter's own pause). It reads a demo overlay that has freed itself as the demo finishing
   only when the last beat was on screen, and one gone earlier stops the run (`the demo overlay closed
   in rift`), and it honours the engine's `--resolution WxH` itself, from `System.Environment.GetCommandLineArgs()`,
   because the settings applier overwrites the window size at startup. `tools/rehearse.sh OUT_DIR
@@ -44,5 +44,6 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   the fallback video from the release template (MJPEG works there: 4:31 is 943 MiB at 1080p). The
   record is `docs/reviews/2026-12-12-publisher-demo-rehearsal.md`: at its HEAD the demo, then with its program and fix beats, rehearsed
   clean in 5:22 at 1920x1080 through Mara's reply (before the wait was added it was 4:30 at 1920x1080 and at 1280x720), and it lists what was open for the owner, among it that an order finishing during a demo
-  trip still pauses the driver under the animation (the campaign's rule, kept). The presenter's own
+  trip paused the driver under the animation (settled since: a completion resets the speed to ×1 in every mode and
+  never pauses). The presenter's own
   page is `docs/publisher-demo-rehearsal-sheet.md`.

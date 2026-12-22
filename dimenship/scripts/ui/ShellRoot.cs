@@ -208,10 +208,9 @@ public sealed partial class ShellRoot : Control
 
         if (demo)
         {
-            // A Campaign opens running at ×1 and never stops itself (SimulationDriver.KeepsRunning):
-            // a clock the presenter must start, and restart after every finished order, is a key
-            // pressed in front of the audience each time.
-            _driver.KeepsRunning = true;
+            // A Campaign opens running at ×1, where Sandbox opens paused: a clock the presenter must
+            // start is a key pressed in front of the audience. A finished order resets the speed to ×1
+            // in both, and stops neither (SimulationDriver.CheckOrderCompleted).
             _driver.SetSpeed(1);
 
             var ports = BuildDemoPorts();

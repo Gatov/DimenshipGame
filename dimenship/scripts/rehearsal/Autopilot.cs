@@ -312,9 +312,9 @@ public partial class Autopilot : Node
 
     /// <summary>
     /// Presses Space if the status bar reads PAUSED, as a presenter would on seeing the game stop
-    /// under them. The driver pauses on an order's completion by design (it is the player's next turn),
-    /// and an order finishing while a craft is away stops the trip's clock; an autopilot that only
-    /// watched would wait out its whole timeout on a game that was waiting on it. Looked up at most
+    /// under them. An order's completion resets the speed to ×1 and never pauses, so this answers
+    /// a jump, which lands paused, or a pause the presenter left; an autopilot that only watched would
+    /// wait out its whole timeout on a game that was waiting on it. Looked up at most
     /// once a second of frame time, because it walks the whole tree.
     /// </summary>
     private async Task ResumeIfPaused()
@@ -560,7 +560,7 @@ public partial class Autopilot : Node
 
     /// <summary>
     /// At a pace that watches its waits, presses ×5 whenever the autopilot is waiting on the game and the clock runs
-    /// at anything else. The campaign's driver drops to ×1 when an order finishes (<c>SimulationDriver.KeepsRunning</c>),
+    /// at anything else. The driver drops to ×1 when an order finishes (<c>SimulationDriver.CheckOrderCompleted</c>),
     /// and the Evidence Bot's wait is several orders long, so one press at its start would leave most of it at ×1.
     /// Never while the autopilot reads or acts, which a presenter does at whatever speed the clock has.
     /// </summary>
