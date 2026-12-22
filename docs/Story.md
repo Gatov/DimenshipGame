@@ -379,6 +379,31 @@ these are the ones that would change the most if the owner answers differently:
 10. **Where Varn was at 02:14**: answered by the owner, 2026-12-22 (§3.3). He was alive and working when Ruta left his
    lab, and was killed after; other cameras give her an alibi. The two answers set aside: he was not in the lab yet,
    or he was already dead in an inner room she did not clean.
+11. **How the demo's minutes stand for home's hours** (2026-12-22; for the story's writer). At 1:30 (World Rules §3.2) the
+   demo cannot play its story literally. In the recorded demo, Mara's first message comes 8 ship minutes after the shift,
+   which is 16 seconds at home, where section 2 means it about 22 hours later (01:15 the next night, so that a stratum a
+   day behind is an hour short of 02:14). Her reply comes 27 ship minutes after the shift, 55 seconds at home, where she
+   is meant to have reached Ruta and heard her out by 04:00. So there are two gaps:
+
+   - **The start.** Nearly a month aboard should pass between the shift and Mara's first message, and the demo plays 8
+     minutes. It also leaves the story to say why Ilan writes to her only then.
+   - **Every exchange with home.** Any back-and-forth with home costs the ship days, and the demo plays each in minutes.
+     No choice of stratum mends this one.
+
+   The ways seen so far, none chosen:
+
+   - **A. The demo is a montage, with visible cuts**: a line before the lawyer's chat (*twenty-seven days aboard; at
+     home, the next night*) and one before her reply. Words only, and it shows the 1:30 premise off; the month is what he
+     spent building. The status bar's clock would read 8 minutes at a cut that says 27 days, so the demo would hide it or
+     set it forward.
+   - **B. Real skips**: at each cut the game runs the vessel forward through the days, so the clock tells the truth. It
+     suits the campaign, where waiting on home is play, but a month aboard moves the economy (the dust collector alone
+     gathers tonnes), and the checkpoints and beats would be redone.
+   - **C. The story fits the clock**: Ilan reaches Mara minutes after he flees, still on the murder night, and the bot
+     watches from a stratum about an hour behind, not a day. It mends the start only, needs strata at lags of hours
+     (World Rules §9, question 2), and gives up the day-week-month ladder an audience grasps at once.
+
+   Claude's lean, for the writer to overrule: A for the demo, B as the campaign's way of waiting on home.
 
 ## 5. Revision notes
 
@@ -442,3 +467,5 @@ these are the ones that would change the most if the owner answers differently:
 - 2026-12-22, later: how the world works moves to `docs/Dimenship World Rules.md`. Section 1's shift, craft, gravity and time
   rate, section 3.1's strata and lagging strata, and question 8 of section 4 become one-line pointers there. No sentence
   the demo shows changes.
+- 2026-12-22, later still: section 4 gains question 11, how the demo's minutes stand for home's hours, measured on the
+  recorded checkpoints, with three ways and none chosen, left to the story's writer.

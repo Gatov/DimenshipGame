@@ -336,6 +336,8 @@ the scene.
 3. **The gap at the start.** At 1:30 the day between the murder and Mara's first message is nearly a month aboard, yet the
    demo reaches her within its first hour of play. Choices: the demo is a cut and the month is skipped; Ilan reaches Mara
    much sooner and uses a stratum less than a day behind (which question 2 must allow); or the scene times change.
+   Measured on the recorded demo, with the ways it could go, in `docs/Story.md` §4, question 11, which the story's
+   writer answers.
 4. **The site's clock.** While a crew works in a lagging stratum, does the ship wait the stratum's time (a ten-minute
    scene costs five ship hours), or is the trip's length its own and the scene simply caught? (Section 3.3.)
 5. **How messages cross**, and whether a message costs energy or time beyond the clocks.
