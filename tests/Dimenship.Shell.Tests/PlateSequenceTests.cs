@@ -4,7 +4,8 @@ namespace Dimenship.Shell.Tests;
 
 public class PlateSequenceTests
 {
-    private static readonly PlatePace Pace = PlatePace.Default;
+    // A fixed pace, the shipped one before its trace was halved, so tuning the default moves no number in these rules.
+    private static readonly PlatePace Pace = new(700, 150, 1800);
 
     [Test]
     public void TheIntro_TracesArtOne_ThenItsSentence_ThenHolds_ThenArtTwo()

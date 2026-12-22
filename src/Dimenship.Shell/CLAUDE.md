@@ -39,7 +39,8 @@ under the DEMO bullet below). `StrokeTrace.At` answers how much of a drawing is 
 of its total length, and where the laser's head is: one constant speed through the strokes in
 document order, so a long outline takes longer than a short one, never equal time per stroke, which
 wipes a drawing on rather than tracing it. `GlassMotion` answers, for a pace (`GlassPace.First`,
-`GlassPace.Later`) and elapsed time, which stage a briefing is in (rise, trace,
+`GlassPace.Later`; their traces, and `PlatePace.Default`'s, were halved on 2026-12-22 at the owner's word, and the
+rules' tests work against fixed paces of their own so a tuning moves none of them) and elapsed time, which stage a briefing is in (rise, trace,
 flicker) and how far through it in permille, plus `Slab`'s four corners for the tilted pane and
 `FlickerOn` per row. `PlateSequence` does the same for a story plate's steps, `max(arts, lines)` of
 them, each tracing a drawing and flickering its sentence. `GlassPlateMotion` composes the two for

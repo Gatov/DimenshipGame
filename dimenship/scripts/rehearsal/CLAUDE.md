@@ -17,7 +17,10 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `--rehearse-out`; **its exit codes are 0 clean, 1 findings, 2 incomplete**, with a 120 s wait timeout
   and a 20-minute cap. **It reads at `PresenterPace.Calm`** unless `--rehearse-pace video` asks for `PresenterPace.Video` (14 s a
   briefing, 10 s a plate, 2 s a step), the pace for a recording watched with no presenter beside it; a run at that pace
-  reports the beats over their targets, which are a presenter's, so it is never a rehearsal's verdict. **A step it cannot take stops the run and names itself** (`could not press
+  reports the beats over their targets, which are a presenter's, so it is never a rehearsal's verdict. That pace also
+  **watches its waits** (`PresenterPace.WatchesWaits`): where a presenter presses F8 it presses the status bar's ×5 and
+  sees the wait through, presses ×5 again whenever it is waiting on the game and the clock runs at anything else (an
+  order finishing drops a Campaign to ×1), and gives a wait 360 s rather than 120 s, since the Evidence Bot's is about 142 s. **A step it cannot take stops the run and names itself** (`could not press
   CONFIRM BUILD`), through `RehearsalLog.Stop`, so a beat added without a rehearsal for it is a report
   and never a silent wait. `PresenterHands` finds controls by their text and presses them with pushed
   motion, press and release, or with keys, so a button a card covers is not reached past the cover.

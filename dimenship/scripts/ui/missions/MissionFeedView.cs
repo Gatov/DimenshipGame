@@ -119,7 +119,7 @@ public sealed partial class MissionFeedView : Control
     private TripMoment? _shown;
 
     /// <summary>The drawn moment, wear and shift last handed to the scene.</summary>
-    private (TripMoment Moment, RockWear Wear, CraftShift Craft)? _shownScene;
+    private (TripMoment Moment, RockWear Wear, CraftShift Craft, int Sub)? _shownScene;
 
     /// <summary>What the header and the bar last showed; null after a bind or an ending, so the next reading writes them.</summary>
     private Shown? _readings;
@@ -273,12 +273,13 @@ public sealed partial class MissionFeedView : Control
             var milliTicks = TripClock.PhaseMilliTicks(_mission, _site, tick, subTickPermille);
             // A field's trip is drawn on the kernel's clock, as the run flies it (mining bot programs spec, Decision 9).
             (TripMoment Moment, RockWear Wear) paced = (moment, _timeline is null ? RockWear.Untouched : RockWear.At(moment, _mission.Run));
-            var drawn = (paced.Moment, paced.Wear, Craft: CraftShift.At(moment, _site.TransitTicks, milliTicks, msPerTick));
+            var drawn = (paced.Moment, paced.Wear, Craft: CraftShift.At(moment, _site.TransitTicks, milliTicks, msPerTick),
+                Sub: TripClock.PhaseSubPermille(_mission, _site, tick, subTickPermille));
 
             if (_hasScene && drawn != _shownScene)
             {
                 _shownScene = drawn;
-                _scene.Present(drawn.Moment, drawn.Wear, drawn.Craft);
+                _scene.Present(drawn.Moment, drawn.Wear, drawn.Craft, drawn.Sub);
             }
 
             // The readings follow the kernel's moment and not the drawn one: the rocks cut are the same

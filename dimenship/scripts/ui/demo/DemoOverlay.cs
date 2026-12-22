@@ -151,7 +151,24 @@ public sealed partial class DemoOverlay : Control
         _view == View.Briefing,
         _view == View.Plate,
         _revealing,
-        _ports.TripFeatured());
+        _ports.TripFeatured(),
+        TickedMask());
+
+    /// <summary>The director's ticks as bits, for <see cref="DemoGlance.TickedMask"/>.</summary>
+    private int TickedMask()
+    {
+        var mask = 0;
+        var ticks = _director.Ticks;
+        for (var i = 0; i < ticks.Count && i < 31; i++)
+        {
+            if (ticks[i])
+            {
+                mask |= 1 << i;
+            }
+        }
+
+        return mask;
+    }
 
     private enum View
     {

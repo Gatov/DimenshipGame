@@ -7,6 +7,7 @@ using System.Text;
 using System.Threading.Tasks;
 using Dimenship.Ui;
 using Dimenship.ShellModel.Demo;
+using Dimenship.ShellModel.Missions;
 using Godot;
 
 namespace Dimenship.Rehearsal;
@@ -42,8 +43,12 @@ public sealed record PresenterMove(string Step, Func<Task<string?>> Act);
 /// </summary>
 public partial class Autopilot : Node
 {
-    /// <summary>A wait for the game to answer a move gives up after this much frame time.</summary>
-    private const long WaitTimeoutMs = 120_000;
+    /// <summary>
+    /// A wait for the game to answer a move gives up after this much frame time: longer when the pace watches its
+    /// waits at ×5 (<see cref="PresenterPace.WatchesWaits"/>), since the Evidence Bot's, which F8 skips, is about
+    /// 142 s at that speed.
+    /// </summary>
+    private long WaitTimeoutMs => _pace.WatchesWaits ? 360_000 : 120_000;
 
     /// <summary>The whole run is capped here, so a demo that never ends reports and quits.</summary>
     private const long RunCapMs = 20 * 60 * 1000;
@@ -52,7 +57,7 @@ public partial class Autopilot : Node
     private const string NotOnScreen = "not on screen";
 
     /// <summary>How a wait that timed out says so, from the timeout itself so the two cannot disagree.</summary>
-    private static readonly string NothingFor = $"{WaitTimeoutMs / 1000} s";
+    private string NothingFor => $"{WaitTimeoutMs / 1000} s";
 
     private readonly RehearsalArguments _arguments;
     private readonly RehearsalLog _log = new();
@@ -212,6 +217,7 @@ public partial class Autopilot : Node
                 return
                 [
                     .. Assemble("Extraction Bot"),
+                    new("wait for the second bot to be whole", () => WaitForObjective("prepare", "A second extraction bot")),
                     .. Launch("MINING", "SHALLOW RIFT",
                         ClickLabel("click bay 2's ADD A BOT", "ADD A BOT"),
                         new("pick Extraction Bot for bay 2", () => PickInBayPicker("Extraction Bot"))),
@@ -283,6 +289,12 @@ public partial class Autopilot : Node
     /// </summary>
     private async Task<string?> FastForwardOutOf()
     {
+        // A pace that watches its waits sees Mara's reply come on her own clock, at ×5, like every other wait.
+        if (_pace.WatchesWaits)
+        {
+            return await RunAtDemoSpeed();
+        }
+
         var beat = FindOverlay()?.Glance?.BeatId;
         for (var press = 0; press < MaxFastForwardPresses; press++)
         {
@@ -313,6 +325,7 @@ public partial class Autopilot : Node
         }
 
         _lastPauseCheckMs = _clockMs;
+        await HoldDemoSpeed();
         if (Hands.Label("PAUSED") is not null)
         {
             // Said on the console, never absorbed: a clock that stopped under the presenter is a
@@ -332,6 +345,10 @@ public partial class Autopilot : Node
         ClickLabel("click the Launch Pad 1 card", "Launch Pad 1"),
     ];
 
+    /// <summary>
+    /// ASSEMBLE as a presenter presses it, then the wait: F8, or at a pace that watches its waits, ×5 with the Base Graph
+    /// open, because Robotics stands still while the bot is made and the graph shows the reactor and the factory at work.
+    /// </summary>
     private List<PresenterMove> Assemble(string bot) =>
     [
         Press("open Robotics", "Robotics"),
@@ -339,7 +356,43 @@ public partial class Autopilot : Node
         Press("press ASSEMBLE", "ASSEMBLE"),
         Press("press CONFIRM ASSEMBLE", "CONFIRM ASSEMBLE"),
         FastForward(),
+        .. (_pace.WatchesWaits ? new[] { Press("open the Base Graph to watch the wait", "Base Graph") } : []),
     ];
+
+    /// <summary>
+    /// Waits on the game until the objective of <paramref name="beatId"/> whose words start with
+    /// <paramref name="startsWith"/> has ticked, read off the glance's checklist. A wait the hands cannot see on screen,
+    /// and the only one the autopilot reads off the checklist, because a suggestion's work and the next suggestion's
+    /// press share one beat.
+    /// </summary>
+    private Task<string?> WaitForObjective(string beatId, string startsWith) => OnTheGame<string?>(async () =>
+    {
+        var index = PublisherDemo.Beats.First(b => b.Id == beatId).Objectives.ToList()
+            .FindIndex(o => o.Text.StartsWith(startsWith, StringComparison.Ordinal));
+        if (index < 0)
+        {
+            return $"no objective \"{startsWith}\" in {beatId}";
+        }
+
+        var startMs = _clockMs;
+        while (FindOverlay()?.Glance is not { } glance || glance.BeatId != beatId || !glance.Ticked(index))
+        {
+            if (FindOverlay()?.Glance is { } moved && moved.BeatId != beatId)
+            {
+                return null;
+            }
+
+            if (_clockMs - startMs > WaitTimeoutMs)
+            {
+                return $"\"{startsWith}\" did not tick in {NothingFor}";
+            }
+
+            await ResumeIfPaused();
+            await Hands.NextFrame();
+        }
+
+        return null;
+    });
 
     /// <summary>
     /// A launch the way a presenter makes one: the pad's LAUNCH in the inspector opens the launch
@@ -485,7 +538,42 @@ public partial class Autopilot : Node
     });
 
     /// <summary>F8, the presenter's fast-forward, which runs a wait to its end and stops where the director ticks an objective.</summary>
-    private PresenterMove FastForward() => PressKey("fast-forward (F8)", Key.F8);
+    /// <summary>
+    /// F8, or at a pace that watches its waits, ×5 on the status bar: the wait is then seen through by the beat's
+    /// wait for the game, and <see cref="HoldDemoSpeed"/> keeps the clock at ×5 while it runs.
+    /// </summary>
+    private PresenterMove FastForward() =>
+        _pace.WatchesWaits ? new("run the wait at ×5", RunAtDemoSpeed) : PressKey("fast-forward (F8)", Key.F8);
+
+    /// <summary>Presses ×5 on the status bar unless it is already the speed, which disables its button.</summary>
+    private async Task<string?> RunAtDemoSpeed()
+    {
+        if (Hands.Button(DemoSpeedButton) is { } button)
+        {
+            await ClickAndPause(button);
+        }
+
+        return null;
+    }
+
+    private static readonly string DemoSpeedButton = $"×{MissionPace.DemoSpeed}";
+
+    /// <summary>
+    /// At a pace that watches its waits, presses ×5 whenever the autopilot is waiting on the game and the clock runs
+    /// at anything else. The campaign's driver drops to ×1 when an order finishes (<c>SimulationDriver.KeepsRunning</c>),
+    /// and the Evidence Bot's wait is several orders long, so one press at its start would leave most of it at ×1.
+    /// Never while the autopilot reads or acts, which a presenter does at whatever speed the clock has.
+    /// </summary>
+    private async Task HoldDemoSpeed()
+    {
+        if (!_pace.WatchesWaits || !_presenterWaiting || Hands.Button(DemoSpeedButton) is not { } button)
+        {
+            return;
+        }
+
+        GD.Print($"rehearsal: ran the wait in {_lastGlance?.BeatId ?? _actedBeat} at {DemoSpeedButton}");
+        await Hands.Click(button);
+    }
 
     private async Task Run()
     {

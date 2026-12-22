@@ -8,7 +8,7 @@ namespace Dimenship.Shell;
 /// </summary>
 public sealed record PlatePace(int TraceMs, int FlickerMs, int HoldMs)
 {
-    public static PlatePace Default { get; } = new(700, 150, 1800);
+    public static PlatePace Default { get; } = new(350, 150, 1800);
 }
 
 /// <summary>

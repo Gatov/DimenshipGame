@@ -4,8 +4,9 @@ namespace Dimenship.Shell.Tests;
 
 public class GlassPlateMotionTests
 {
-    private static readonly GlassPace Glass = GlassPace.First;
-    private static readonly PlatePace Plate = PlatePace.Default;
+    // Fixed paces, the shipped ones before their traces were halved, so tuning a pace moves no number in these rules.
+    private static readonly GlassPace Glass = new(1000, 600, 200);
+    private static readonly PlatePace Plate = new(700, 150, 1800);
 
     private static long Settles => GlassMotion.Total(Glass, hasArt: false);
 

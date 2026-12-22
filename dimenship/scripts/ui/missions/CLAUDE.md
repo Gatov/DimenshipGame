@@ -72,7 +72,11 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   words only. The cards sit in a plain `Control` that the panel lays out, never a box, because a box
   would feed their size back as the row's minimum and the console could not be dragged shorter. The
   featured trip is presented every frame with `TripClock.Of` over the delivered tick and
-  `ShellContext.TickPhasePermille`, the one place the driver's float becomes the trip clock's integer.
+  `ShellContext.TickPhasePermille`, the one place the driver's float becomes the trip clock's integer. **The feed is drawn between permilles**: it hands
+  `TripClock.PhaseSubPermille` to `MissionScene.Present` and so to `StagePose.At`, which reads the way through an event to a
+  thousandth of a phase permille (a permille of the Rift's work is 32 ms at ×5, and a flight stood still a frame in every
+  few), and `MissionScene` stands actors and their marks on `AtExact`, the leg's point unrounded, where the whole scene
+  units of `At` hopped two or three pixels at a time; the camera, a card and a rock's cut face keep whole units.
   **A field trip is drawn on the kernel's clock, as its run flies it** (mining bot programs spec, Decision 9):
   `DemoTimelines.Rift(run)` lays one lane per bot from the run's legs and `RockWear.At(moment, run)` wears the rocks,
   so every miner is where the kernel has it, a bot that waits at a taken rock is seen hovering there facing it, and a

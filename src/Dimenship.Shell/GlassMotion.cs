@@ -22,9 +22,9 @@ public enum GlassStage
 /// </summary>
 public sealed record GlassPace(int RiseMs, int TraceMs, int FlickerMs)
 {
-    public static GlassPace First { get; } = new(1000, 600, 200);
+    public static GlassPace First { get; } = new(1000, 300, 200);
 
-    public static GlassPace Later { get; } = new(500, 300, 120);
+    public static GlassPace Later { get; } = new(500, 150, 120);
 }
 
 /// <summary>

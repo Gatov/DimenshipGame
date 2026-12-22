@@ -73,6 +73,21 @@ public static class TripClock
             : null;
 
     /// <summary>
+    /// How far the moment of <see cref="Of"/> is between its <see cref="TripMoment.PhasePermille"/> and the next, in
+    /// thousandths of a permille: 0 outside the four timed phases and at a phase's end. Kept off the moment for the
+    /// reason <see cref="PhaseMilliTicks"/> is; the featured feed hands it to <see cref="StagePose.At(TripMoment, MissionTimeline, CraftShift, int)"/>
+    /// so a drone between two permilles is drawn between them, and not standing on the first until the second comes.
+    /// </summary>
+    public static int PhaseSubPermille(MissionState mission, StratumDefinition site, long tick, int subTickPermille)
+    {
+        if (mission.Phase is not (MissionPhase.Preparing or MissionPhase.Outbound or MissionPhase.Working or MissionPhase.Inbound))
+            return 0;
+
+        var length = LengthOf(mission.Phase, site, mission.Work);
+        return (int)(Elapsed(mission, tick, subTickPermille, length) * 1000 / length % 1000);
+    }
+
+    /// <summary>
     /// Ticks from the launch to the landing: preparation, out, work and home. The work is the
     /// kernel's (<see cref="SiteWork"/>, as the snapshot carries it on the mission), never the
     /// site's authored ticks, which a rock field does not have.

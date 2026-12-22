@@ -133,7 +133,7 @@ public sealed partial class MissionScene : Control
     /// How long the scene takes to trace on, in frame milliseconds (<see cref="FrameClock"/>): quick
     /// enough that the trip does not wait on its own opening, slow enough to be seen drawn.
     /// </summary>
-    public const int SceneTraceMs = 600;
+    public const int SceneTraceMs = 300;
 
     /// <summary>Missing places already warned about, by site and place, so each is warned once per process.</summary>
     private static readonly HashSet<(StratumId Site, string Place)> WarnedPlaces = new();
@@ -723,16 +723,18 @@ public sealed partial class MissionScene : Control
     /// <paramref name="craft"/>: the feed's, whose shift is read from real time and not from the moment it draws
     /// (<see cref="CraftShift.At"/>), which is what lets a shift last 1.2 real seconds whatever the transit's length.
     /// </summary>
-    public void Present(TripMoment moment, RockWear wear, CraftShift craft)
+    public void Present(TripMoment moment, RockWear wear, CraftShift craft, int phaseSubPermille = 0)
     {
-        if (_timeline is null || (moment == _presented && wear == _wear && _pose?.Craft == craft))
+        if (_timeline is null
+            || (moment == _presented && phaseSubPermille == _presentedSub && wear == _wear && _pose?.Craft == craft))
         {
             return;
         }
 
         _presented = moment;
+        _presentedSub = phaseSubPermille;
         _wear = wear;
-        _pose = StagePose.At(moment, _timeline, craft);
+        _pose = StagePose.At(moment, _timeline, craft, phaseSubPermille);
         Place();
     }
 
@@ -741,6 +743,9 @@ public sealed partial class MissionScene : Control
     /// pose it is drawing and not from a second walk of the timeline.
     /// </summary>
     public StagePose? Pose => _pose;
+
+    /// <summary>The sub-permille last presented beside <see cref="_presented"/>, so a frame between two permilles redraws.</summary>
+    private int _presentedSub;
 
     /// <summary>
     /// Falls back if the scene's art cannot be drawn: a file that is not there, or one that would
@@ -1209,7 +1214,8 @@ public sealed partial class MissionScene : Control
         }
 
         var scale = _fit.ScalePermille / 1000f;
-        var (x, y) = StageGeometry.ToStage(_fit, At(pose.Patrol!));
+        var patrol = Stage(AtExact(pose.Patrol!));
+        var (x, y) = (patrol.X, patrol.Y);
         var reach = _art!.PatrolSight!.Value * scale;
         var top = y - (SightAbove * scale);
         var floor = y + (SightFloor * scale);
@@ -1265,6 +1271,19 @@ public sealed partial class MissionScene : Control
         ScenePoint.Lerp(_art!.Places[leg.From], _art.Places[leg.To], leg.Permille);
 
     /// <summary>
+    /// <see cref="At"/> unrounded, in scene units: what an actor and its marks stand on. The rounded point stepped a
+    /// whole scene unit at a time, two or three pixels on the featured feed, and a drone gliding across the Rift
+    /// was drawn hopping; the camera and a card's crop keep <see cref="At"/>, since they only frame.
+    /// </summary>
+    private Vector2 AtExact(Leg leg)
+    {
+        var (fromX, fromY) = _art!.Places[leg.From];
+        var (toX, toY) = _art.Places[leg.To];
+        var t = Math.Clamp(leg.Permille, 0, 1000) / 1000f;
+        return new Vector2(fromX + ((toX - fromX) * t), fromY + ((toY - fromY) * t));
+    }
+
+    /// <summary>
     /// Stands <paramref name="actor"/> on <paramref name="leg"/>, centred on its point, or hides
     /// it: an actor with no leg is not on the ground (a bot aboard, a site with no patrol), and one
     /// with no texture has no glyph to draw.
@@ -1279,8 +1298,7 @@ public sealed partial class MissionScene : Control
         }
 
         // Bind has checked that the sidecar places every place the timeline names.
-        var (x, y) = StageGeometry.ToStage(_fit, At(leg));
-        actor.Rect.Position = new Vector2(x, y) - (actor.Rect.Size / 2);
+        actor.Rect.Position = Stage(AtExact(leg)) - (actor.Rect.Size / 2);
     }
 
     /// <summary>
@@ -1335,7 +1353,11 @@ public sealed partial class MissionScene : Control
         }
 
         var heading = facingAngle!.Value;
-        var at = At(leg);
+        var exact = AtExact(leg);
+        var at = (X: exact.X, Y: exact.Y);
+        // The rock's cut face and its spall are the rock's and not the drone's, so they are read from the scene's own
+        // whole units, as they always were; only what the drone carries with it moves with the drone's exact point.
+        var atUnits = ((int)MathF.Round(exact.X), (int)MathF.Round(exact.Y));
         var scale = _fit.ScalePermille / 1000f;
         var direction = new Vector2(Mathf.Cos((float)heading), Mathf.Sin((float)heading));
         var centre = Stage(at.X, at.Y);
@@ -1364,7 +1386,7 @@ public sealed partial class MissionScene : Control
             // A rock in pieces is cut at the piece nearest the miner, a whole one at its outline.
             var (x, y) = pieces is not null && RockPieces.Nearest(pieces, mouth) is { } piece
                 ? RockPieces.Face(piece, mouth)
-                : CutFace(at, _art.Places[facing.Toward], facing.Toward);
+                : CutFace(atUnits, _art.Places[facing.Toward], facing.Toward);
             marks.Beam = (nose, Stage(x, y));
         }
         else if (doing == TimelineEventKind.Collect && !gone)
@@ -1373,7 +1395,7 @@ public sealed partial class MissionScene : Control
             // that has broken up (rift mining animation spec, Decision 5).
             var sources = pieces is not null
                 ? pieces.Select(p => RockPieces.Face(p, mouth)).ToList()
-                : StageMarks.SpallSources(_art.Places[facing.Toward], at, RadiusOf(facing.Toward));
+                : StageMarks.SpallSources(_art.Places[facing.Toward], atUnits, RadiusOf(facing.Toward));
 
             for (var i = 0; i < SpallDots && sources.Count > 0; i++)
             {
@@ -1428,6 +1450,9 @@ public sealed partial class MissionScene : Control
 
         return 0;
     }
+
+    /// <summary>A point in scene units, in control pixels: the fit's scale and offset, unrounded.</summary>
+    private Vector2 Stage(Vector2 point) => Stage(point.X, point.Y);
 
     /// <summary>A point in scene units, in control pixels: the fit's scale and offset, unrounded.</summary>
     private Vector2 Stage(float x, float y) =>

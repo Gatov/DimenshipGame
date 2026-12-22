@@ -4,6 +4,12 @@ namespace Dimenship.Shell.Tests;
 
 public class GlassMotionTests
 {
+    /// <summary>
+    /// The pace these rules are worked against: the first pace as it was tuned before its trace was halved, fixed here so
+    /// a tuning of <see cref="GlassPace.First"/> moves no number in a test about the stages' order and shares.
+    /// </summary>
+    private static readonly GlassPace Pace = new(1000, 600, 200);
+
     private static readonly (float X, float Y, float W, float H) Target = (100f, 200f, 400f, 300f);
 
     private static (float X, float Y)[] TargetCorners =>
@@ -12,7 +18,7 @@ public class GlassMotionTests
     [Test]
     public void TheStages_RunRiseThenTraceThenFlicker_AtTheFirstPace()
     {
-        var pace = GlassPace.First;
+        var pace = Pace;
 
         var start = GlassMotion.At(pace, true, 0);
         var traceStart = GlassMotion.At(pace, true, 1000);
@@ -28,7 +34,7 @@ public class GlassMotionTests
     [Test]
     public void TheStages_ReadTheirShareOfTheirOwnTime_WhileTheyRun()
     {
-        var pace = GlassPace.First;
+        var pace = Pace;
 
         Assert.That(GlassMotion.At(pace, true, 500).RisePermille, Is.EqualTo(500));
         Assert.That(GlassMotion.At(pace, true, 1300).TracePermille, Is.EqualTo(500));
@@ -38,10 +44,10 @@ public class GlassMotionTests
     [Test]
     public void WithNoArt_TheTraceTakesNoTime()
     {
-        Assert.That(GlassMotion.Total(GlassPace.First, false), Is.EqualTo(1200));
-        Assert.That(GlassMotion.Total(GlassPace.First, true), Is.EqualTo(1800));
+        Assert.That(GlassMotion.Total(Pace, false), Is.EqualTo(1200));
+        Assert.That(GlassMotion.Total(Pace, true), Is.EqualTo(1800));
 
-        var moment = GlassMotion.At(GlassPace.First, false, 1000);
+        var moment = GlassMotion.At(Pace, false, 1000);
 
         Assert.That(moment.Stage, Is.EqualTo(GlassStage.Flickering));
         Assert.That(moment.TracePermille, Is.EqualTo(1000));
@@ -71,16 +77,16 @@ public class GlassMotionTests
     {
         var settled = new GlassMoment(GlassStage.Settled, 1000, 1000, 1000);
 
-        Assert.That(GlassMotion.At(GlassPace.First, true, 1801), Is.EqualTo(settled));
-        Assert.That(GlassMotion.At(GlassPace.First, true, 1_000_000), Is.EqualTo(settled));
+        Assert.That(GlassMotion.At(Pace, true, 1801), Is.EqualTo(settled));
+        Assert.That(GlassMotion.At(Pace, true, 1_000_000), Is.EqualTo(settled));
     }
 
     [Test]
     public void ANegativeElapsed_ReadsAsTheStart()
     {
         Assert.That(
-            GlassMotion.At(GlassPace.First, true, -500),
-            Is.EqualTo(GlassMotion.At(GlassPace.First, true, 0)));
+            GlassMotion.At(Pace, true, -500),
+            Is.EqualTo(GlassMotion.At(Pace, true, 0)));
     }
 
     [Test]

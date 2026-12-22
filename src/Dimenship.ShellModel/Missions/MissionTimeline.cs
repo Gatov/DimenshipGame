@@ -164,10 +164,10 @@ public sealed record MissionTimeline(
     /// it docked, as one that the full hold sent home early is. Standing such a bot at its dock instead would draw a
     /// miner idling outside the craft for work it never did.
     /// </remarks>
-    public (Leg Where, TimelineEventKind Doing, Facing? Facing)? LaneAt(int lane, int permille)
+    public (Leg Where, TimelineEventKind Doing, Facing? Facing)? LaneAt(int lane, int permille, int subPermille = 0)
     {
         if (lane == 0)
-            return BotWithFacing(permille);
+            return BotWithFacing(permille, subPermille);
 
         if (FurtherLanes is null || lane < 0 || lane > FurtherLanes.Count)
             throw new ArgumentOutOfRangeException(nameof(lane), lane, $"The timeline has {Lanes.Count} lane(s).");
@@ -176,7 +176,7 @@ public sealed record MissionTimeline(
         if (events.Count == 0 || permille < events[0].Start || (permille >= events[^1].End && events[^1].End < WorkEnd))
             return null;
 
-        return WithFacing(events, permille);
+        return WithFacing(events, permille, subPermille);
     }
 
     /// <summary>Where the bot is at <paramref name="permille"/> of the Working phase, and what it is doing.</summary>
@@ -189,19 +189,22 @@ public sealed record MissionTimeline(
     /// <summary>
     /// <see cref="BotAt"/>, and which way the bot faces: non-null only while it flies, cuts,
     /// collects or unloads, which are the events that name a <see cref="TimelineEvent.Face"/>.
+    /// <paramref name="subPermille"/> is how far the moment is between <paramref name="permille"/> and the next
+    /// (<see cref="TripClock.PhaseSubPermille"/>), 0 for the permille itself; see <see cref="Resolve"/>.
     /// </summary>
-    public (Leg Where, TimelineEventKind Doing, Facing? Facing) BotWithFacing(int permille)
+    public (Leg Where, TimelineEventKind Doing, Facing? Facing) BotWithFacing(int permille, int subPermille = 0)
     {
         if (Bot.Count == 0)
             return (new Leg(Landing, Landing, 0), TimelineEventKind.Hold, null);
 
-        return WithFacing(Bot, permille);
+        return WithFacing(Bot, permille, subPermille);
     }
 
     /// <summary>Where a lane with events stands at <paramref name="permille"/>, doing what, facing which way.</summary>
-    private static (Leg Where, TimelineEventKind Doing, Facing? Facing) WithFacing(IReadOnlyList<TimelineEvent> events, int permille)
+    private static (Leg Where, TimelineEventKind Doing, Facing? Facing) WithFacing(
+        IReadOnlyList<TimelineEvent> events, int permille, int subPermille)
     {
-        var (where, doing, inside, progress, before) = Resolve(events, permille);
+        var (where, doing, inside, progress, before) = Resolve(events, permille, subPermille);
         return (where, doing, inside is null ? null : FacingIn(inside, progress, before));
     }
 
@@ -227,7 +230,7 @@ public sealed record MissionTimeline(
         inside.From, inside.To, inside.Kind == TimelineEventKind.Fly ? FlightProfile.Distance(progress) : progress);
 
     /// <summary>Where the patrol is at <paramref name="permille"/>, or null for a site with none.</summary>
-    public Leg? PatrolAt(int permille) => Patrol.Count == 0 ? null : Resolve(Patrol, permille).Where;
+    public Leg? PatrolAt(int permille, int subPermille = 0) => Patrol.Count == 0 ? null : Resolve(Patrol, permille, subPermille).Where;
 
     /// <summary>
     /// Where the cleaner is at <paramref name="permille"/>, and null outside her walk or on a timeline
@@ -235,9 +238,9 @@ public sealed record MissionTimeline(
     /// corridor, walks it once and leaves it, and a witness drawn standing at the door before she came
     /// would be someone the recording never saw.
     /// </summary>
-    public Leg? CleanerAt(int permille) =>
+    public Leg? CleanerAt(int permille, int subPermille = 0) =>
         Cleaner?.FirstOrDefault(e => e.Start <= permille && permille < e.End) is { } walk
-            ? LegIn(walk, ShellMath.Permille(permille - walk.Start, walk.End - walk.Start))
+            ? LegIn(walk, ProgressIn(walk, permille, subPermille))
             : null;
 
     /// <summary>
@@ -248,9 +251,15 @@ public sealed record MissionTimeline(
     /// <see cref="FlightProfile.Distance"/>, so the bot speeds up and slows down rather than
     /// gliding; every other kind moves at one speed. The event it is inside, and how far through
     /// it in permille, come back with it, for the facing.
+    /// <para>
+    /// <paramref name="subPermille"/> places the moment between <paramref name="permille"/> and the next, and only the
+    /// way through an event reads it: an event starts and ends on a whole permille, so which event the moment is in is
+    /// the permille's alone. Without it the way through a short event moved in steps: the Rift's work is 160 ticks, so
+    /// a permille is 32 ms at the demo's ×5, and a flight over forty of them stood still for a frame in every few.
+    /// </para>
     /// </summary>
     private static (Leg Where, TimelineEventKind Doing, TimelineEvent? Inside, int Progress, TimelineEvent? Before) Resolve(
-        IReadOnlyList<TimelineEvent> events, int permille)
+        IReadOnlyList<TimelineEvent> events, int permille, int subPermille = 0)
     {
         TimelineEvent? previous = null;
         foreach (var e in events)
@@ -259,7 +268,7 @@ public sealed record MissionTimeline(
                 break;
             if (permille < e.End)
             {
-                var progress = ShellMath.Permille(permille - e.Start, e.End - e.Start);
+                var progress = ProgressIn(e, permille, subPermille);
                 return (LegIn(e, progress), e.Kind, e, progress, previous);
             }
 
@@ -269,6 +278,10 @@ public sealed record MissionTimeline(
         var place = previous?.To ?? events[0].From;
         return (new Leg(place, place, 0), TimelineEventKind.Hold, null, 0, previous);
     }
+
+    /// <summary>How far through <paramref name="e"/> the moment is, in permille, read to a thousandth of a phase permille.</summary>
+    private static int ProgressIn(TimelineEvent e, int permille, int subPermille) =>
+        Math.Min(1000, ShellMath.Permille(((long)(permille - e.Start) * 1000) + Math.Clamp(subPermille, 0, 999), (long)(e.End - e.Start) * 1000));
 }
 
 /// <summary>
@@ -365,7 +378,7 @@ public sealed record StagePose(CraftShift Craft, Leg? Bot, TimelineEventKind? Do
     public override int GetHashCode() => HashCode.Combine(Craft, Bot, Doing, Patrol, BotFacing, FurtherCrew?.Count, Cleaner);
 
     /// <summary>The further lanes' poses at <paramref name="permille"/>, or every one aboard when null; null with no further lane.</summary>
-    private static IReadOnlyList<CrewPose?>? Further(MissionTimeline timeline, int? permille)
+    private static IReadOnlyList<CrewPose?>? Further(MissionTimeline timeline, int? permille, int subPermille = 0)
     {
         if (timeline.FurtherLanes is not { } lanes)
             return null;
@@ -374,7 +387,7 @@ public sealed record StagePose(CraftShift Craft, Leg? Bot, TimelineEventKind? Do
         if (permille is { } p)
         {
             for (var b = 0; b < lanes.Count; b++)
-                poses[b] = timeline.LaneAt(b + 1, p) is { } l ? new CrewPose(l.Where, l.Doing, l.Facing) : null;
+                poses[b] = timeline.LaneAt(b + 1, p, subPermille) is { } l ? new CrewPose(l.Where, l.Doing, l.Facing) : null;
         }
 
         return poses;
@@ -392,7 +405,12 @@ public sealed record StagePose(CraftShift Craft, Leg? Bot, TimelineEventKind? Do
     /// no moment (see <see cref="TripClock"/>), so asking for one is a bug in the caller, not a pose
     /// to invent.
     /// </summary>
-    public static StagePose At(TripMoment moment, MissionTimeline timeline, CraftShift craft)
+    /// <para>
+    /// <paramref name="phaseSubPermille"/> is how far the moment is between its phase permille and the next
+    /// (<see cref="TripClock.PhaseSubPermille"/>): the featured feed's, which is drawn every frame. A card is a still
+    /// and the demo tick-locked, so they leave it 0 and their poses are the moment's alone.
+    /// </para>
+    public static StagePose At(TripMoment moment, MissionTimeline timeline, CraftShift craft, int phaseSubPermille = 0)
     {
         switch (moment.Phase)
         {
@@ -400,9 +418,10 @@ public sealed record StagePose(CraftShift Craft, Leg? Bot, TimelineEventKind? Do
             case MissionPhase.Outbound:
                 return new StagePose(craft, null, null, timeline.PatrolAt(0), FurtherCrew: Further(timeline, null));
             case MissionPhase.Working:
-                var (where, doing, facing) = timeline.BotWithFacing(moment.PhasePermille);
-                return new StagePose(craft, where, doing, timeline.PatrolAt(moment.PhasePermille), facing,
-                    Further(timeline, moment.PhasePermille), timeline.CleanerAt(moment.PhasePermille));
+                var sub = moment.PhasePermille >= 1000 ? 0 : phaseSubPermille;
+                var (where, doing, facing) = timeline.BotWithFacing(moment.PhasePermille, sub);
+                return new StagePose(craft, where, doing, timeline.PatrolAt(moment.PhasePermille, sub), facing,
+                    Further(timeline, moment.PhasePermille, sub), timeline.CleanerAt(moment.PhasePermille, sub));
             case MissionPhase.Inbound:
             case MissionPhase.Unloading:
             case MissionPhase.Delivered:
