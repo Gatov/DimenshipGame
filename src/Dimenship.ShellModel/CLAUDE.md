@@ -158,7 +158,10 @@ Only two docks are placed, which the shipped limits need; a crew of three would 
 `EveryPlaceATimelineNames_IsPlacedInItsScene` until the scene places `dock_3`. A `Fly` is a flip and
 burn (`FlightProfile`): turn from what the last event faced over the first 60 permille, burn
 toward the target, flip between 470 and 530, burn to stop, and turn to face what it came for from
-940, eased by `Distance` and never a straight lerp. Each place is looked at from the place
+940, eased by `Distance` and never a straight lerp. **A turn takes its own time** (`FlightProfile.Windows`): with the work's length on the
+timeline (`MissionTimeline.WorkTicks`, which `DemoTimelines.Rift` sets) each turn is `TurnMilliTicks` (two ticks, 0.4 s at ×5)
+of its flight, never under the old 60-permille share and never over `MostTurnPermille` (250), the flip centred on the
+midpoint; a timeline without it keeps the shares. As shares, a hop between rocks turned in 70 ms at ×5, two frames. Each place is looked at from the place
 `Leg.Viewpoint` names (a leg's end from its other end), never from the bot's rounded position,
 which made the flip swing both ways by turns; `MinerFacingTests` samples every permille of the
 shipped trip for a jump. `MissionTimeline.Places` includes the places the bot only faces.

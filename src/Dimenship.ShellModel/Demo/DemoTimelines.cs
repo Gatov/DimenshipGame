@@ -134,7 +134,8 @@ public static class DemoTimelines
         }
 
         var further = lanes.Length > 1 ? lanes.Skip(1).ToArray() : null;
-        return new MissionTimeline(lanes[0], Array.Empty<TimelineEvent>(), BotGlyph: "miner", FurtherLanes: further);
+        // The work's length rides along so a flight knows its own in milli-ticks and turns in its own time (FlightProfile.Windows).
+        return new MissionTimeline(lanes[0], Array.Empty<TimelineEvent>(), BotGlyph: "miner", FurtherLanes: further, WorkTicks: run.WorkTicks);
     }
 
     /// <summary>Appends one bot's <paramref name="legs"/> to <paramref name="lane"/>, flown from <paramref name="dock"/>.</summary>

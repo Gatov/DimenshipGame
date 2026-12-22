@@ -87,7 +87,8 @@ public sealed record MissionTimeline(
     string BotGlyph = "bot",
     IReadOnlyList<IReadOnlyList<TimelineEvent>>? FurtherLanes = null,
     IReadOnlyList<TimelineEvent>? Cleaner = null,
-    IReadOnlyCollection<string>? Cover = null)
+    IReadOnlyCollection<string>? Cover = null,
+    long WorkTicks = 0)
 {
     /// <summary>
     /// How much of a hold at cover the bot takes to blend in at its start and to come out of hiding at
@@ -176,7 +177,7 @@ public sealed record MissionTimeline(
         if (events.Count == 0 || permille < events[0].Start || (permille >= events[^1].End && events[^1].End < WorkEnd))
             return null;
 
-        return WithFacing(events, permille, subPermille);
+        return WithFacing(events, permille, subPermille, WorkTicks);
     }
 
     /// <summary>Where the bot is at <paramref name="permille"/> of the Working phase, and what it is doing.</summary>
@@ -197,15 +198,15 @@ public sealed record MissionTimeline(
         if (Bot.Count == 0)
             return (new Leg(Landing, Landing, 0), TimelineEventKind.Hold, null);
 
-        return WithFacing(Bot, permille, subPermille);
+        return WithFacing(Bot, permille, subPermille, WorkTicks);
     }
 
     /// <summary>Where a lane with events stands at <paramref name="permille"/>, doing what, facing which way.</summary>
     private static (Leg Where, TimelineEventKind Doing, Facing? Facing) WithFacing(
-        IReadOnlyList<TimelineEvent> events, int permille, int subPermille)
+        IReadOnlyList<TimelineEvent> events, int permille, int subPermille, long workTicks)
     {
         var (where, doing, inside, progress, before) = Resolve(events, permille, subPermille);
-        return (where, doing, inside is null ? null : FacingIn(inside, progress, before));
+        return (where, doing, inside is null ? null : FacingIn(inside, progress, before, workTicks));
     }
 
     /// <summary>
@@ -213,9 +214,14 @@ public sealed record MissionTimeline(
     /// the event after <paramref name="before"/> (null for the first): a flight starts by turning
     /// from whatever the last event faced, so the drone never snaps from the rock to the dock.
     /// </summary>
-    public static Facing? FacingIn(TimelineEvent inside, int progress, TimelineEvent? before) => inside.Kind switch
+    /// <remarks>
+    /// <paramref name="workTicks"/> is the Working phase's length (<see cref="MissionTimeline.WorkTicks"/>), which gives
+    /// a flight its length in milli-ticks, so its turns take their own time (<see cref="FlightProfile.Windows"/>); 0, a
+    /// timeline that does not say, keeps the share-of-a-flight turns.
+    /// </remarks>
+    public static Facing? FacingIn(TimelineEvent inside, int progress, TimelineEvent? before, long workTicks = 0) => inside.Kind switch
     {
-        TimelineEventKind.Fly => FlightProfile.FacingAt(inside, progress, before?.Faces),
+        TimelineEventKind.Fly => FlightProfile.FacingAt(inside, progress, before?.Faces, (long)(inside.End - inside.Start) * workTicks),
         TimelineEventKind.Cut or TimelineEventKind.Collect or TimelineEventKind.Unload =>
             new Facing(inside.Faces, null, 0, Burning: false),
 
