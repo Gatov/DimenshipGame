@@ -1,7 +1,8 @@
 # Production Is Queued at the Facility: Design
 
 Date: 2026-12-22
-Status: Approved by the owner, 2026-12-22. Not built yet.
+Status: Approved by the owner, 2026-12-22, and revised the same day at the owner's word: a placed order turns its button
+to QUEUING for two seconds, in place of MAKE ANOTHER. Not built yet.
 Replaces the Operations view of `2026-12-16-room-programs-design.md` ("What the player sees"). Follows the button rules
 of `2026-12-22-command-buttons-design.md`.
 
@@ -23,6 +24,9 @@ The owner, 2026-12-22, in conversation:
 - Chose "List all orders" for the side panel with nothing selected.
 - "why can't i click assemble twice ?", and then "Yes, change the spec" to letting ASSEMBLE be pressed again and keeping
   bots in Robotics only.
+- After approving: "we also should show on the page that there is a task queued, the button should become 'Queuing' and
+  unclickable for 2 seconds or so, and then becomes available again. This will clearly indicate action and also prevent
+  occasional double-clicking"
 
 Everything below that is not in these quotes is the designer's call, and the last section lists the calls worth checking.
 
@@ -87,9 +91,14 @@ Between the quantity and the button, from the same plan the button places, and p
 MAKE HERE is the panel's main command and takes one press, as APPROVE does. It plans again first. If the new plan reads
 differently from the one shown, it shows the new one and places nothing, as APPROVE does (`Replanned`).
 
-**After an order is placed the button reads `MAKE ANOTHER`**, drawn as a secondary command. Pressing it, or changing the
-item or quantity, brings MAKE HERE back. So a double-click places one order, and queueing the same thing twice takes no
-detour through the quantity box.
+**A placed order turns the button to `QUEUING`, disabled, for two seconds**, and then it is MAKE HERE again. The order
+itself is placed at once, and its card appears in QUEUE below at once, outlined for the same two seconds. So the player
+sees that the press did something and where the work went, a double-click places one order, and the same thing can be
+queued again without touching the form.
+
+- The two seconds are real time, so they pass while the game is paused.
+- A press that places nothing (a refusal, or a plan that changed) shows no QUEUING.
+- Selecting another facility ends it, because the button is then for another room.
 
 The item and quantity are remembered per kind of facility for the session, so stepping from one factory to the next
 keeps them. A demo jump clears them, as it clears the parked composer today.
@@ -188,7 +197,8 @@ With Operations gone the guard would leave no way to queue the two bots a crew n
   `2 ORDERED · STEP 1 OF 2` for more, the step being that of the order highest in the ranking.
 - **HANGAR FULL replaces the button** when the planner refuses for want of a hangar place, as today. That rule already
   counts bots away and bots on order. The progress line stays above it.
-- **An order placed disarms the button**, so each bot takes its own ASSEMBLE and CONFIRM ASSEMBLE.
+- **An order placed turns the button to `QUEUING` for two seconds**, as MAKE HERE's does (Decision 2), and then it rests
+  as ASSEMBLE, so each bot takes its own two presses. Choosing another bot ends it.
 - **The demo's checks do not change.** A bot beat still ends when a bot is aboard and none is on order, so a presenter
   who orders a second bot waits for it too. `DemoPlaythrough` asks for itself whether an order is under way before it
   places one, and the rehearsal presses ASSEMBLE once per beat.
@@ -243,6 +253,7 @@ With Operations gone the guard would leave no way to queue the two bots a crew n
 - Every unfinished order can be held, moved and cancelled from ORDERS, and from the facility or slot it concerns.
 - Two bots can be ordered one after the other from Robotics while the first is still being made.
 - MAKE HERE makes the full amount with stock already in storage, and one double-click places one order.
+- A placed order shows at once, paused or not: QUEUING on the button, and its card in the queue.
 - No text in the game mentions Operations or double-clicking a slot.
 - The non-slow tests pass. The rehearsal of the exported build waits for the owner's yes.
 - The owner has seen a factory with several orders, a reactor, a slot being built and ORDERS, at 1920x1080 and 1280x720.
@@ -251,7 +262,8 @@ With Operations gone the guard would leave no way to queue the two bots a crew n
 
 1. A factory's MAKE leaves out construction units, so none can be made for stock.
 2. MAKE HERE always makes the whole amount, even when storage has some.
-3. After placing, the button reads MAKE ANOTHER.
+3. The new order's card is outlined while the button reads QUEUING, and ASSEMBLE does the same as MAKE HERE. BUILD does not:
+   the slot's order card takes its place.
 4. A double-click on a slot does nothing more than a click.
 5. `ALL ORDERS` on a facility's queue is the visible way to the whole list.
 6. A new layout opens the side panel on the inspector, where it opened on Energy Budget.
