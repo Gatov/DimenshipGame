@@ -3,6 +3,11 @@
 The one place the story is written down. It records what the owner has settled, holds the words
 the demo shows, and carries a full draft of the story for the owner to change.
 
+**How the world works** (the strata, their clocks, the shift, the craft's pull, gravity and matter, and what a sighting
+in another world is worth) is in `docs/Dimenship World Rules.md`, which wins on those rules. Read it beside this document; its
+quick reference and clock table are meant to sit open beside a scene. Moved there on 2026-12-22, and each place below
+that used to say it now points there.
+
 **Version:** 0.1. The file name carries no version; section 5 records each change.
 
 **Status:** started 2026-12-12. Settled by the owner: the premise, the opening, the Dimenship, its craft and
@@ -51,30 +56,23 @@ does not replace them):
   band, spokes to a hub, a core unit to one side and a prow to the other, and the core burning
   at its centre. The owner's reference is `WIP_Icon_full.png` (half blueprint, half hull), kept
   outside the repository.
-- **How it travels.** It does not fly and it does not land. It **shifts**: the world folds round
-  it and it is in the void of a distant stratum. It stays in that void. Whatever reaches a
-  stratum's surface is a machine it sends.
+- **How it travels.** It shifts, never flies or lands, and stays in the void; whatever reaches a stratum's surface is a
+  machine it sends (World Rules §4.1).
 
 ### The unfinished vessel, and the craft (the owner, 2026-12-15)
 
 - **It left unfinished.** The departure was an emergency, and the Dimenship was not yet fully
   built. One launch pad was nearly done, with its materials aboard. Nothing else had been started,
   and even the space for it has to be prepared. Completing the vessel takes most of the campaign.
-- **The craft belongs to its pad.** A craft is the part of a launch pad that is shifted into
-  another stratum. It keeps a pull back to the pad, which returns it to the pad itself, wherever the
-  vessel has moved since it left. (Until 2026-12-22 this read "to the exact stratum and coordinates it left", which
-  would miss a vessel that drifts.)
-- **What can be lost.** The craft always comes back. The machines it carried may not, and when a
-  trip fails the cargo already aboard is lost with them.
+- **The craft belongs to its pad**, is always pulled back to it, and is never lost; the machines it carried and the cargo
+  already aboard can be (World Rules §4.2).
 
 ### Why it is unfinished, and how fast time runs (the owner, 2026-12-19)
 
-- **Gravity.** The vessel was not finished at home because building it there was very complex work under high gravity.
-  Each part of the hull took **weeks** (not years). In the void the parts weigh nothing, and the **machinery already
-  aboard** can finish the work; he does not build it by hand.
+- **Gravity.** The vessel was not finished at home, where every hull section was a crane job of weeks; in the void the
+  parts weigh nothing and the machinery aboard finishes the work (World Rules §5).
 - **What comes first** is the very essential functionality of the base.
-- **The time rate is 1:30.** A day at home is a month in the refuge stratum. That is the normal rate, and a difficulty may
-  change it later (1:60 is easier, 1:15 harder). No code reads it: it lives in the words only.
+- **The time rate is 1:30.** A day at home is a month in the refuge stratum (World Rules §2.3, and its clock table, §3.2).
 
 ### How Mara is won over (the owner, 2026-12-19)
 
@@ -218,22 +216,12 @@ placeholders in spirit even where they read as final.
   the access, so a better record never wins the case. **What a person saw cannot be rewritten**,
   and that is how the player wins: by finding the people who were there, and asking them the
   right question.
-- **The strata** are other layers of reality, reached only by shifting. Most are void, with
-  fragments of matter hanging in it, and time runs at different rates in different strata. The
-  **refuge stratum** runs a month to each day at home.
+- **The strata**, the **refuge stratum** and the **lagging strata** are world rules (World Rules §2, §3 and §7): the
+  refuge runs a month to each day at home, and near home lie strata a day, a week, a month behind it, where the night of
+  the murder can still be watched. What a machine sees there is a **lead**, never evidence: who was really where.
 - **The race.** The Concordance has promised a charter, sole rights to the strata, to the first
   company whose vessel shifts and returns reliably. Dozens are trying. Contract disputes in the
   race are settled by the Arbiter, like everything else.
-- **Lagging strata.** Near home lie strata that are almost copies of it, displaced in time: one
-  runs a day behind, another a week, another a month. In them the night of the murder is still
-  happening, or has only just happened, and a machine can watch it. What it sees is not evidence,
-  because it is not home and has drifted from it, but it is a **lead**: who was really where. The
-  shorter the lag, the more it can be trusted, and agreement between several strata is what turns a
-  sighting into a lead Mara can act on. Short lags pull hardest on the Dimenship's stabilisation,
-  so the reliable ones cost the most energy. A lagging stratum keeps home's own pace and is only
-  displaced, so its night comes once: a day after it happened at home, it happens a day behind, and
-  then the next chance is the stratum a week back. The refuge stratum is the other way round, at a
-  pace of its own (1:30) and not displaced, which is why he can live there and not watch home's past.
 
 ### 3.2 The cast
 
@@ -373,8 +361,7 @@ these are the ones that would change the most if the owner answers differently:
 3. **The villains**: whether Hask and Marlow, a rival director and an insider, are the frame, or
    whether the Arbiter itself, or Ilan's own company, should be.
 4. **The Arbiter's place**: an honest machine fed false records (this draft), or something worse.
-5. **The time rate**: settled 2026-12-19 at 1:30, a day at home to a month in the refuge stratum (section 1). Open: whether
-   a difficulty setting changes it.
+5. **The time rate**: settled 2026-12-19 at 1:30. Whether a difficulty setting changes it is World Rules §9, question 9.
 6. **The ending's last choice.**
 7. **The evidence model** (2026-12-14): lagging strata, and leads the lawyer verifies with
    witnesses at home, are the owner's direction, written up in
@@ -385,12 +372,7 @@ these are the ones that would change the most if the owner answers differently:
    has it). Acts 1 and 2 below still speak of sampling and of hearings as the clock, and follow the
    spec when it is settled.
 
-8. **Why Ilan cannot ride a craft home** (2026-12-15). A craft is always pulled back to its pad, so
-   "I can't go back — but my machines can" needs a reason he cannot go for an hour. Claude's
-   proposal: in an emergency the pull holds only the craft, because only the craft is part of the
-   pad, and whatever is aboard is left in the strata. He can risk a machine that way and not
-   himself. The answer also bears on Act 2, where the stranded crews would have to ride a craft
-   to be rescued.
+8. **Why Ilan cannot ride a craft home** (2026-12-15): moved to World Rules §9, question 1, with Claude's proposal.
 9. **Whether the craft's return is Ilan's lead in the race** (2026-12-15). The charter goes to the
    first vessel that shifts and *returns reliably* (§3.1), and his craft do. Claude's proposal:
    that is his invention, proved for machines before it is proved for people.
@@ -457,3 +439,6 @@ these are the ones that would change the most if the owner answers differently:
   how a lagging stratum's clock differs from the refuge's, and section 4 gains where Varn was at 02:14.
 - 2026-12-22, later: the owner answers it. Varn was alive in his lab when Ruta left at 02:14 and was killed after, and the
   building's other cameras give her an alibi. Section 3.3 says so in one paragraph and no more, and question 10 is closed.
+- 2026-12-22, later: how the world works moves to `docs/Dimenship World Rules.md`. Section 1's shift, craft, gravity and time
+  rate, section 3.1's strata and lagging strata, and question 8 of section 4 become one-line pointers there. No sentence
+  the demo shows changes.

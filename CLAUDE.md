@@ -301,6 +301,10 @@ change. Dated specs, plans and reviews are named by date instead, and prose in t
 Design work lands in `docs/` before the code does:
 
 - `docs/Game Design.md` — the foundation GDD, and the tiebreaker on vocabulary.
+- `docs/Dimenship World Rules.md` — how the world works: the strata and their clocks, the shift, the craft's pull,
+  gravity and matter, and what a sighting in another stratum is worth. It wins on those rules; the GDD and
+  `docs/Story.md` point to it rather than restating them. Written for the story's writer first, with the game's
+  side kept to its last sections.
 - `docs/specs/` — transcriptions of the project owner's handwritten pages (schematics, planning and
   task execution). These are the cited copies; duplicates at the `docs/` root are superseded.
 - `docs/Dimenship Programming.md` — programs as first-class objects.

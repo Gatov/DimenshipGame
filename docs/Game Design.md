@@ -42,7 +42,7 @@
 
 ## 1. High Concept
 
-Dimenship is a PC-first deterministic systems strategy game in which the player operates a dimensional vessel from a remote refuge stratum and dispatches autonomous robot teams into parallel dimensional strata. The player is a fugitive researcher framed for murder by fabricated physical evidence, manipulated records, and AI-processed administrative judgement. Direct action is impossible. Survival and vindication depend on planning, infrastructure, robot doctrines, resource logistics, equipment readiness, and analytical reconstruction.
+Dimenship is a PC-first deterministic systems strategy game in which the player operates a dimensional vessel from a remote refuge stratum and dispatches autonomous robot teams into parallel dimensional strata. The player is a fugitive researcher framed for murder by fabricated physical evidence, manipulated records, and AI-processed administrative judgement. Direct action is impossible. Survival and vindication depend on planning, infrastructure, robot doctrines, resource logistics, equipment readiness, and analytical reconstruction. How the strata, their clocks and the craft's pull work is written in `docs/Dimenship World Rules.md`, which wins on how the world works as this document wins on vocabulary.
 
 The PC version uses operational time. Missions, production, refits, research, analysis, verification, and vessel processes advance while the simulation is running. The player can pause at 0x to analyze and configure, then run the vessel at 1x, 2x, or 4x to observe system behavior. The player still does not directly control robots in the field; the player designs systems that operate independently and return with logs, evidence, resources, and failure data.
 
@@ -314,7 +314,7 @@ The metals cover the first pad and the first extraction bot exactly. The hydroge
 
 ### 5.12 The Craft and Its Pad
 
-A Mission Dock and its craft are one facility. The craft is the part of the pad that is shifted into another stratum, and it keeps a pull back to the pad that returns it to the pad itself, wherever the vessel has moved since it left: the tether is anchored to the pad and matches its motion, so a vessel that drifts is never missed. It does not fly there or back.
+A Mission Dock and its craft are one facility. The craft is the part of the pad that is shifted into another stratum, and a pull back to the pad returns it to the pad itself, wherever the vessel has moved since. It does not fly there or back. The physics of the pull, and what it can and cannot bring back, are in `docs/Dimenship World Rules.md`, §4.2; this section holds what the game does with them.
 
 - **A pad upgrade is a craft upgrade.** What the craft can carry, and how many robots, are properties of its pad.
 - **The craft always returns.** An expedition can fail, but the player never loses the craft or the pad.
@@ -326,8 +326,7 @@ A Mission Dock and its craft are one facility. The craft is the part of the pad 
 > **Proposed, not decided (2026-12-15)**  
 > The rest of §5.12 is a proposal that gives these rules a mechanism.
 
-- **Two returns.** In an ordinary return the craft secures its robots and cargo and brings them home. In an emergency the pull back holds only the craft, because only the craft is part of the pad, and whatever was aboard is left behind.
-- **Tether.** The pull back is a *tether* that draws energy while the craft is away, more for strata close to home, where stabilization costs most (§7.3).
+- **Two returns, and the tether.** The pull's two returns (an ordinary one that brings the crew and cargo home, an emergency one that holds only the craft) and its energy draw, more for strata near home, are proposed in `docs/Dimenship World Rules.md`, §4.2 and §6.
 - **Pad upgrades.** *Tether*, which reaches harder strata, has its own socket. *Hold* (100 to 160 units) and *Bays* (two robots to three) compete for a second. Prices as for a facility, and all of them installed only while the craft is home.
 - **No dice.** A loss follows from the site and what was sent, including the robot's program, and the report says why. Identical expeditions end identically (§3).
 - **The Shallow Rift is safe.** The first mining site never costs a robot, so it is where a player learns and recovers.
@@ -360,7 +359,7 @@ Resource movement should be legible through the schematic. The player should see
 
 ### 7.3 Energy and Phase Stability
 
-Energy is the global constraint. The schematic should make energy attribution readable: reactor load, subsystem draw, emergency spikes, starved systems, and stabilization risk. Near-native operations can create temporary high-energy windows that appear as visible stress on the power and stabilization layers.
+Energy is the global constraint. The schematic should make energy attribution readable: reactor load, subsystem draw, emergency spikes, starved systems, and stabilization risk. Near-native operations can create temporary high-energy windows that appear as visible stress on the power and stabilization layers. Why nearness to home costs energy is in `docs/Dimenship World Rules.md`, §6.
 
 ### 7.4 Robots, Groups, and Loadouts
 
@@ -522,11 +521,12 @@ The simulation core should remain a pure C# .NET 10 library independent from the
 - Is one Factory always the best first slot to prepare, and if so, what makes the others worth choosing?
 - Are a facility's upgrades alternatives that share one socket (§5.11), or can a facility hold all of them in time?
 - How long is the campaign, measured in expeditions? §5.11's first-pass numbers give about 44.
-- What ends an expedition in a loss, and what does holding a craft in another stratum cost in energy? §5.12 proposes a tether and no chance rolls.
+- What ends an expedition in a loss, and what does holding a craft in another stratum cost in energy? §5.12 proposes a tether and no chance rolls (World Rules §9, question 7).
 - How quickly must the vessel recover when its last extraction bot is lost?
 
 ## 15. Revision Notes
 
+- v0.9.4: §1, §5.12, §7.3, §14 and the glossary: **how the world works moved to `docs/Dimenship World Rules.md`** (2026-12-22). §5.12 keeps what the game does with the craft; the pull's physics, its two returns and the tether's energy are there, with why nearness to home costs energy. The glossary's Craft is pulled back to its own pad, no longer to the place it left.
 - v0.9.4: §5.8: **a program is named rules run in order** (`docs/superpowers/specs/2026-12-21-named-rules-design.md`). Rules have names and no kind; every rule runs top to bottom once a cycle, a later line overwrites an earlier one, and `exit` ends the run. Bots and facilities share the model. Glossary: Program, Rule.
 
 - v0.9.4: §5.8 and §5.12: **bots fly programs** (`docs/superpowers/specs/2026-12-20-mining-bot-programs-design.md`). A mining bot's program has RETURN and TARGET rules over a fixed field of rocks; each bay flies the program the player picks, a trip ends when the craft's hold is full, and its report says why it took as long as it did. Sorties and rounds are gone. Glossary: added Target and Locks.
@@ -584,7 +584,8 @@ The simulation core should remain a pure C# .NET 10 library independent from the
 | Matter Reactor | Facility that separates Matter Mix into standardized resources under a selectable processing mode. Not the Power Core. | Production node and optimization decision. |
 | Processing Mode | The selected conversion a Matter Reactor runs, trading processing time, energy and yield against which output is favored. | Reactor optimization. |
 | Mission Dock | Facility that receives expedition cargo and stages outbound missions. Connected to Resource Storage only. Shown to the player as a Launch Pad. | Production node; mission staging. |
-| Craft | The part of a Mission Dock that is shifted into another stratum and pulled back to the exact place it left. Upgraded with its dock, and never lost. | Expeditions. |
+| Craft | The part of a Mission Dock that is shifted into another stratum and pulled back to its own pad, wherever the vessel has moved (World Rules §4.2). Upgraded with its dock, and never lost. | Expeditions. |
+| Stratum, Refuge, Lagging Stratum, Shift | The worlds beyond home, the clocks they keep, and how the vessel reaches them. Defined in `docs/Dimenship World Rules.md`, §2 to §4. | The setting of every mission. |
 | Space Preparation | The expensive work that makes a never-started slot ready for a facility to be built in it. | Completing the vessel. |
 | State-Card System | A passive or support system shown as a compact status card rather than a schematic node: Power Core, Stabilization Array, drives, research systems. | Keeps the schematic to what can be optimized. |
 | Emergency Hydrogen Extractor | Passive orbital collector gathering hydrogen at a very low rate, outside the automation graph. | The recovery floor. |
