@@ -62,6 +62,15 @@ public sealed partial class MakeControls : VBoxContainer
 
         // Enter keeps the focus in the box, and Space, the pause key, would then go on typing into it.
         _quantity.GetLineEdit().TextSubmitted += _ => _quantity.GetLineEdit().ReleaseFocus();
+
+        // The arrows are the box's own and give its text the focus; a click in the text never comes here.
+        _quantity.GuiInput += @event =>
+        {
+            if (@event is InputEventMouseButton { Pressed: false, ButtonIndex: MouseButton.Left })
+            {
+                _quantity.GetLineEdit().ReleaseFocus();
+            }
+        };
         quantity.AddChild(_quantity);
 
         _takes = RoomControls.Listing();
@@ -108,7 +117,16 @@ public sealed partial class MakeControls : VBoxContainer
     public bool Refresh(WorldSnapshot snapshot, ExecutorState executor)
     {
         _snapshot = snapshot;
-        Model.Show(executor.Id, executor.Type);
+        if (Model.Show(executor.Id, executor.Type))
+        {
+            // A selection made without the pointer on the graph (the status bar's) leaves the box its focus, and a
+            // box being typed in is not written: it showed the last facility's 48 beside a reactor. What was typed
+            // there was for the other facility, so leaving the box here asks nothing of this one.
+            _syncing = true;
+            _quantity.GetLineEdit().ReleaseFocus();
+            _syncing = false;
+        }
+
         if (Model.Targets.Count == 0)
         {
             return false;
@@ -148,11 +166,13 @@ public sealed partial class MakeControls : VBoxContainer
 
     /// <summary>
     /// An amount typed and not submitted is taken first: the button leaves the box its focus, so without this
-    /// 48 typed over 16 would order 16.
+    /// 48 typed over 16 would order 16. The box then gives the focus up, as it does on Enter, or the next Space would
+    /// be typed into it and not pause.
     /// </summary>
     private void OnMakePressed()
     {
         _quantity.Apply();
+        _quantity.GetLineEdit().ReleaseFocus();
         Model.Place();
         SetProcess(Model.Queuing.Active);
         Render();

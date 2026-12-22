@@ -1,6 +1,6 @@
 # Production Is Queued at the Facility: Implementation Plan
 
-Status: Draft, 2026-12-22
+Status: Built, 2026-12-22 (not yet: the export and the rehearsal, which wait for the owner)
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 

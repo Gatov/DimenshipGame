@@ -1,8 +1,9 @@
 # Production Is Queued at the Facility: Design
 
 Date: 2026-12-22
-Status: Approved by the owner, 2026-12-22, and revised the same day at the owner's word: a placed order turns its button
-to QUEUING for two seconds, in place of MAKE ANOTHER. Not built yet.
+Status: Built, 2026-12-22 (`docs/superpowers/plans/2026-12-22-facility-queues.md`). Approved by the owner the same day and
+revised at the owner's word: a placed order turns its button to QUEUING for two seconds, in place of MAKE ANOTHER. What came
+out differently is listed at the end.
 Replaces the Operations view of `2026-12-16-room-programs-design.md` ("What the player sees"). Follows the button rules
 of `2026-12-22-command-buttons-design.md`.
 
@@ -268,3 +269,11 @@ With Operations gone the guard would leave no way to queue the two bots a crew n
 5. `ALL ORDERS` on a facility's queue is the visible way to the whole list.
 6. A new layout opens the side panel on the inspector, where it opened on Energy Budget.
 7. QTY moves in whole runs.
+
+## What came out differently
+
+- **An amount typed and not submitted is ordered by the press.** 48 typed over 16 and then MAKE HERE orders 48 at once. The
+  alternative, showing the new plan first and placing nothing, would make a typed amount take two presses.
+- **The amount box gives up the keyboard** on Enter, an arrow, MAKE HERE and a change of facility, because Space is pause.
+- **MAKE offers what the running scenario has unlocked**, as ASSEMBLE does, not what the Sandbox vessel has.
+- The slots read their full names, so a card says `FOR MATTER REACTOR BETA`.

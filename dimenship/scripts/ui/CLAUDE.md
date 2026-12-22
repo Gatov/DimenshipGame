@@ -194,7 +194,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   · FACTORY BETA` for a job in another room, warnings, refusal), MAKE HERE, and under it **QUEUE**, the orders with work left
   there. It stands above `RoomControls`. An order placed turns the button to QUEUING, disabled, for two real seconds
   (`_Process` runs only then) and outlines the new card. The amount box is not written while the player types in it, and a press
-  takes an amount typed and not submitted. **ORDERS** is the inspector with nothing selected: every unfinished order in the vessel's one
+  takes an amount typed and not submitted. The box gives up the focus on Enter, an arrow, MAKE HERE and a change of facility, or Space would not pause. **ORDERS** is the inspector with nothing selected: every unfinished order in the vessel's one
   ranking; `ALL ORDERS` on the QUEUE heading clears the selection to reach it, and a new layout opens on it.
   **One card draws an order everywhere**, `OrderCards` (`OrderCardRest`: a facility's jobs, the status, or a slot's always
   open): place, name, progress, the slot it is for (`OrderRow.Slot`), and once pressed every job with its facility, UP, DOWN, HOLD or
