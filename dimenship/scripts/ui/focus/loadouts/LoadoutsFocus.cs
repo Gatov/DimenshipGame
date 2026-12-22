@@ -323,6 +323,11 @@ public sealed partial class LoadoutsFocus : PanelBase
         _strip = new LoadoutStrip(_stock)
         {
             AssemblePressed = OnAssemblePressed,
+            AssembleBackPressed = () =>
+            {
+                _assembleGate.Disarm();
+                RefreshAssemble();
+            },
             DetailsToggled = open =>
             {
                 _detailsOpen = open;

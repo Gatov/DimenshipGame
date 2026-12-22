@@ -43,7 +43,13 @@ public sealed partial class ConfirmRow : VBoxContainer
     private CommandLook _confirming;
     private CommandLook? _drawn;
 
-    public ConfirmRow()
+    /// <param name="wide">
+    /// True where the row is given its width (the inspector, an order's card): the command takes all of it and a
+    /// long text is cut, whole in the tooltip, because nothing in the inspector may ask for width. False where
+    /// it stands among others at its own size (DELETE), where a text that may be cut asks for none and
+    /// the button would have no width at all.
+    /// </param>
+    public ConfirmRow(bool wide = true)
     {
         AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
 
@@ -68,8 +74,8 @@ public sealed partial class ConfirmRow : VBoxContainer
         {
             FocusMode = FocusModeEnum.None,
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
-            ClipText = true,
+            TextOverrunBehavior = wide ? TextServer.OverrunBehavior.TrimEllipsis : TextServer.OverrunBehavior.NoTrimming,
+            ClipText = wide,
         };
         _command.Pressed += () => Pressed?.Invoke();
         row.AddChild(_command);

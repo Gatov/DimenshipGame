@@ -23,7 +23,7 @@ public sealed partial class FacilityEditor : HSplitContainer
     private PanelContainer _builtIn = null!;
     private Button _renameButton = null!;
     private Button _cloneButton = null!;
-    private Button _deleteButton = null!;
+    private ConfirmRow _deleteRow = null!;
     private Label _runBy = null!;
     private Button _run = null!;
     private Label _note = null!;
@@ -101,11 +101,16 @@ public sealed partial class FacilityEditor : HSplitContainer
         _runBy.Text = _screen.Shown is null ? "NOBODY, NOT APPLIED YET" : runBy.Count == 0 ? "NOBODY" : string.Join(", ", runBy).ToUpperInvariant();
         // A bay under way flies its own copy, so only a facility or the launch default holds a program here.
         var held = runBy.Count(by => !by.StartsWith("PAD ", StringComparison.Ordinal)) > 0;
-        _deleteButton.Visible = !_screen.BuiltIn;
-        _deleteButton.Disabled = held;
-        _deleteButton.TooltipText = held ? "A program somebody runs cannot be deleted." : string.Empty;
+        _deleteRow.Visible = !_screen.BuiltIn;
         _delete.See(Subject);
-        _deleteButton.Text = _delete.Armed ? "CONFIRM DELETE" : "DELETE";
+        _deleteRow.Refresh(
+            "DELETE",
+            "CONFIRM DELETE",
+            _delete.Armed,
+            disabled: held,
+            resting: CommandLook.Secondary,
+            confirming: CommandLook.Destructive,
+            tooltip: held ? "A program somebody runs cannot be deleted." : string.Empty);
 
         _run.Visible = program is not null && !_screen.TargetRunsShown && (_screen.Target is not null || _screen.Bot is not null);
         _run.Text = _screen.Bot is not null
@@ -193,18 +198,27 @@ public sealed partial class FacilityEditor : HSplitContainer
         row.AddChild(_renameButton);
         _cloneButton = Command("CLONE", () => Press(() => _screen.Clone()));
         row.AddChild(_cloneButton);
-        _deleteButton = Command("DELETE", () =>
+        _deleteRow = new ConfirmRow(wide: false);
+        _deleteRow.Pressed += () =>
         {
+            // The row takes no focus, so it is let go here: a name being typed ends, as it does on any other
+            // button of this screen, instead of staying open over the program shown next.
+            GetViewport().GuiReleaseFocus();
             if (_delete.Press(Subject))
             {
                 Press(() => _screen.Delete());
             }
             else
             {
-                _deleteButton.Text = "CONFIRM DELETE";
+                _deleteRow.SetArmed(true);
             }
-        });
-        row.AddChild(_deleteButton);
+        };
+        _deleteRow.BackPressed += () =>
+        {
+            _delete.Disarm();
+            _deleteRow.SetArmed(false);
+        };
+        row.AddChild(_deleteRow);
         return row;
     }
 

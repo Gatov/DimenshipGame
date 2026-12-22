@@ -70,7 +70,7 @@ public sealed partial class LoadoutStrip : PanelContainer
     private Button _details = null!;
     private bool _detailsOpen;
     private VBoxContainer _assemble = null!;
-    private Button _assembleButton = null!;
+    private ConfirmRow _assembleRow = null!;
     private Label _assembling = null!;
     private Label _assembleRefusal = null!;
     private AssembleState _assembleState = AssembleState.Hidden;
@@ -86,6 +86,9 @@ public sealed partial class LoadoutStrip : PanelContainer
 
     /// <summary>Raised on each press of ASSEMBLE; the view's gate decides which press confirms.</summary>
     public Action? AssemblePressed { get; set; }
+
+    /// <summary>Raised by BACK on an armed ASSEMBLE; the view disarms its gate.</summary>
+    public Action? AssembleBackPressed { get; set; }
 
     public override void _Ready()
     {
@@ -120,18 +123,28 @@ public sealed partial class LoadoutStrip : PanelContainer
         _cost = new CostBox(_stock);
         column.AddChild(_cost);
 
-        var actions = new HBoxContainer();
-        actions.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
-        column.AddChild(actions);
+        _details = new Button
+        {
+            Text = "DETAILS",
+            ToggleMode = true,
+            FocusMode = FocusModeEnum.None,
+            SizeFlagsHorizontal = SizeFlags.ShrinkEnd,
+        };
+        ShellTheme.ApplyGlass(_details);
+        _details.SetPressedNoSignal(_detailsOpen);
+        _details.Toggled += open => DetailsToggled?.Invoke(open);
+        column.AddChild(_details);
 
-        _assemble = new VBoxContainer { Visible = false, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        // Under DETAILS and not beside it: the panel is a fixed width, and BACK, CONFIRM ASSEMBLE and DETAILS
+        // in one row asked for more of it.
+        _assemble = new VBoxContainer { Visible = false };
         _assemble.AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
-        actions.AddChild(_assemble);
+        column.AddChild(_assemble);
 
-        _assembleButton = new Button { Text = "ASSEMBLE", FocusMode = FocusModeEnum.None };
-        ShellTheme.ApplyGlass(_assembleButton);
-        _assembleButton.Pressed += () => AssemblePressed?.Invoke();
-        _assemble.AddChild(_assembleButton);
+        _assembleRow = new ConfirmRow();
+        _assembleRow.Pressed += () => AssemblePressed?.Invoke();
+        _assembleRow.BackPressed += () => AssembleBackPressed?.Invoke();
+        _assemble.AddChild(_assembleRow);
 
         // A reading, in the fixed-width face, with its size and colour as overrides: a label
         // carries one variation, and the palette names the colour.
@@ -145,15 +158,6 @@ public sealed partial class LoadoutStrip : PanelContainer
         _assembleRefusal.AddThemeColorOverride("font_color", ShellPalette.StateFault);
         _assembleRefusal.Visible = false;
         _assemble.AddChild(_assembleRefusal);
-
-        // Right-aligned whether or not ASSEMBLE is shown beside it.
-        actions.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
-
-        _details = new Button { Text = "DETAILS", ToggleMode = true, FocusMode = FocusModeEnum.None };
-        ShellTheme.ApplyGlass(_details);
-        _details.SetPressedNoSignal(_detailsOpen);
-        _details.Toggled += open => DetailsToggled?.Invoke(open);
-        actions.AddChild(_details);
     }
 
     /// <summary>
@@ -174,15 +178,13 @@ public sealed partial class LoadoutStrip : PanelContainer
         {
             _assembleState = state;
             _assemble.Visible = state != AssembleState.Hidden;
-            _assembleButton.Visible = state is AssembleState.Ready or AssembleState.Armed or AssembleState.HangarFull;
-            _assembleButton.Disabled = state == AssembleState.HangarFull;
+            _assembleRow.Visible = state is AssembleState.Ready or AssembleState.Armed or AssembleState.HangarFull;
             _assembling.Visible = state == AssembleState.Assembling;
-            _assembleButton.Text = state switch
-            {
-                AssembleState.Armed => "CONFIRM ASSEMBLE",
-                AssembleState.HangarFull => "HANGAR FULL",
-                _ => "ASSEMBLE",
-            };
+            _assembleRow.Refresh(
+                state == AssembleState.HangarFull ? "HANGAR FULL" : "ASSEMBLE",
+                "CONFIRM ASSEMBLE",
+                state == AssembleState.Armed,
+                disabled: state == AssembleState.HangarFull);
         }
 
         if (state == AssembleState.Assembling && progress != _assemblingProgress)
