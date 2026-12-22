@@ -161,7 +161,7 @@ About 90 drawings ship in the build, all under `dimenship/assets/` in the reposi
 | `loadouts/frames/` | `surveyor_frame`, `hauler_frame` (+ JSON) | The two robot chassis, with their ports. |
 | `loadouts/fittings/` | 17, from `mining_laser_mk1` to `forensic_sampler` | Equipment that fits a robot's sockets. |
 | `icons/facility/` | 6 | Factory, extractor, matter reactor, mission dock, power, storage. |
-| `icons/item/` | 12 | Materials and products: metals, hydrogen, matter mix, bot types and others. |
+| `icons/item/` | 12 | Materials and products: metals, void dust, matter mix, bot types and others. |
 | `icons/status/` | 16 | Energy, alert, blocked, idle, queue, temperature and other states. |
 | `icons/control/` | 17 | Play, pause, chevrons, lock, search and other buttons. |
 | root | `shell_background.jpg` | The nebula behind the console and the start screen. The only raster image. |

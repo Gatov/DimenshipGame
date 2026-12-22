@@ -25,7 +25,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `WorldSnapshot.Resources` through one shared `VesselStock` rather than inventing stock. For the two
   bots, SHORT is the order's: the cost box and the strip read `Presentation/RecipeSupply` off the same
   plan HANGAR FULL reads (planned once per snapshot and recipe), so an input the planner makes from
-  rock or hydrogen reads `FROM MATTER MIX` / `FROM HYDROGEN` (`Labels.MadeFrom`) in the caption colour,
+  rock or void dust reads `FROM MATTER MIX` / `FROM VOID DUST` (`Labels.MadeFrom`) in the caption colour,
   and only an input the order plan is short of reads SHORT. The raw comparison read SHORT over three demo orders that then worked. Its vocabulary is fixed and deliberate — **loadout
   template**, **socket**, **fitting** — and *fitting* is not *module*, because `module` is the
   shipped bulk commodity; *fitting* is the word `2026-08-21-bot-composition-design.md` settled, and

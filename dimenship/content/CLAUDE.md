@@ -49,7 +49,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   and the material sent that way would pass round the kernel's surplus refusal). **`default_vessel` names
   the four bare slots and their prices for both scenarios**, because that is how the game opens. Opening
   stock is a storage's own `initial`, and a based scenario takes its base's. A question that needs a second factory at tick 0 asks for
-  `Scenario.WithReadyHull()` (a replay script's `readyHull`, the tests' `Shipped.ReadyHull`). `synthesize_basic` (100 kg of Hydrogen for 20 kg of Basic Metals) is
+  `Scenario.WithReadyHull()` (a replay script's `readyHull`, the tests' `Shipped.ReadyHull`). `synthesize_basic` (100 kg of Void Dust, the item `hydrogen`, for 20 kg of Basic Metals) is
   shared by every scenario and is the second source in `basic_reactor`, used whenever metal is needed and
   the hold has no Matter Mix for a run (`2026-12-18-reactor-program-design.md`, Decision 3).
 - The loader runs in two phases: **parse** (malformed JSON, unknown field, fractional number,
@@ -91,7 +91,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   mission dock's scenario facility names it with `hangar`, and the loader requires one on every dock.
   `items.json` requires `bot` on every item, and a bot is none of the other tiers. Every other item a recipe uses
   is stored in the hold; there is no `workpiece` field, and the loader refuses one as an unknown field.
-  **`items.json` likewise requires `unit` on every item**, exactly `"kg"` (a weighed material: matter mix, hydrogen,
+  **`items.json` likewise requires `unit` on every item**, exactly `"kg"` (a weighed material: matter mix, void dust,
   basic metals, technical materials and scrap) or `"count"` (everything else, the bots and construction units
   included), read into `ItemUnit` and never defaulted, so a new item is never written in a unit nobody chose. It is display
   only, applied in one place (`ItemQuantity.Format` / `Short`), and changes no quantity: every amount is still milli-units.

@@ -19,7 +19,7 @@ the quantity, the room picks and the approve lock across a view change (UX-01), 
 snapshot)` is what a job's room picker offers: the built rooms of the recipe's kind. Only an order for stock
 has a reactor's job to pick a room for, because no other plan holds one (reactor program spec, Decisions 1 and 5).
 `ComposerTargets.Produce` offers a good a reactor can make from more than one thing **once per source and never without
-one** (`Basic Metals from Matter Mix`, `from Hydrogen`, `from Scrap`), each with its `ProduceTarget.Recipe`, because a
+one** (`Basic Metals from Matter Mix`, `from Void Dust`, `from Scrap`), each with its `ProduceTarget.Recipe`, because a
 stock order keeps its source to the end and is the player's to choose; a good with one source is its plain name. The demo's playthrough places orders (`PlaceOrder` of
 `PlanOrder`, and `UnloadPad`), `FastForward` waits out an active, unheld order and leaves a room's own hauls
 (`HaulPurpose` Call, Return, Delivery) out of the standing work it ignores (an order is the only way to

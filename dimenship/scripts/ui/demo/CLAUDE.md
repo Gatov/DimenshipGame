@@ -211,7 +211,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   quantity or production of a stated number of runs; a room's own calls, returns and deliveries never
   count. Without that F8 after UNLOAD saw nothing to wait for and advanced nothing,
   and the Matter Mix then went down the line at the clock's speed. Open-ended standing orders (the
-  Hydrogen extractor's run and the line out of its buffer) are never a wait, or every press between
+  dust collector's run and the line out of its buffer) are never a wait, or every press between
   beats would run the full hour of `FastForward.Cap`. The checkpoints are **recorded by playing the
   demo through** (`tools/Dimenship.DemoCheckpoints`), never hand-edited, and
   `TheShippedCheckpoints_AreWhatRecordingGivesToday` fails the build when they go stale. After a

@@ -118,7 +118,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   halo.** `StorageCard` says HANGAR rather than HOLD for exactly the storage some executor names as its
   hangar (read off the snapshot, so a renamed archetype changes nothing) and lists bots alone, counted
   (its icon and `×2`), because the snapshot lists every item in every storage and a hangar's first
-  rows were matter mix, hydrogen and basic metals at nothing, which it can never hold. A pad is joined
+  rows were matter mix, void dust and basic metals at nothing, which it can never hold. A pad is joined
   to its hangar by a **docking clamp**: no transport line and no belt, one structural edge per facility
   that names a hangar (`BaseGraphFocus.Clamps`; its id carries a colon, which no catalog id can),
   routed with the belts by `GraphRouting`, drawn in `ShellPalette.ClampLine` at `ClampWidth` (twice a

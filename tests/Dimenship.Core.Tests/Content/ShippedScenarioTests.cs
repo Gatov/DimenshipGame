@@ -92,7 +92,7 @@ public class ShippedScenarioTests
         }
 
         Assert.That(MinerInTheHangar(engine), Is.True, $"no miner reached the hangar within {bound} ticks");
-        Assert.That(made, Is.EqualTo(new[] { DefaultVessel.SynthesizeBasic }), "no Matter Mix and no miner: the metal is synthesized from hydrogen");
+        Assert.That(made, Is.EqualTo(new[] { DefaultVessel.SynthesizeBasic }), "no Matter Mix and no miner: the metal is separated from void dust");
     }
 
     private static bool MinerInTheHangar(SimulationEngine engine) =>

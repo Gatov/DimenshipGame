@@ -213,7 +213,7 @@ public static class WaitText
     /// <summary>
     /// Where one raw material of a plan comes from, beside its amount (reactor program spec, Decision 1):
     /// <c>IN STORAGE</c> when storage covers it, or what storage has and then what brings the rest,
-    /// <c>REACTORS MUST MAKE 6,240 kg</c>, <c>MINE MORE, OR WAIT ON HYDROGEN</c> or <c>MINING ONLY</c>.
+    /// <c>REACTORS MUST MAKE 6,240 kg</c>, <c>MINE MORE, OR WAIT ON VOID DUST</c> or <c>MINING ONLY</c>.
     /// It tells the player before approval whether to mine, and none of it stops the approval.
     /// </summary>
     public static string Raw(RawNeed raw, OrderPlan plan, ContentCatalog catalog)
@@ -238,7 +238,7 @@ public static class WaitText
         };
     }
 
-    /// <summary>What the reactors can make the plan's raw materials from with nothing mined: <c>HYDROGEN</c>.</summary>
+    /// <summary>What the reactors can make the plan's raw materials from with nothing mined: <c>VOID DUST</c>.</summary>
     private static string Gathered(OrderPlan plan, ContentCatalog catalog) =>
         Join(plan.Raws.Where(r => r.Source == RawSource.Reactors)
             .SelectMany(r => RecipeSupply.GatheredInputs(r.Item, catalog.Schematics))
@@ -338,7 +338,7 @@ public static class WaitText
 
     /// <summary>
     /// A reactor whose program looked for more than one source and found none: any would do, so it names
-    /// them all and gives no amount, <c>NEEDS MATTER MIX OR HYDROGEN</c>. Naming the first alone sent the
+    /// them all and gives no amount, <c>NEEDS MATTER MIX OR VOID DUST</c>. Naming the first alone sent the
     /// player to mine while the extractor was already bringing the second.
     /// </summary>
     private static string AnyOf(RoomState room, ContentCatalog catalog, HelpKind? help)

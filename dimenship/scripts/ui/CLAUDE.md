@@ -172,7 +172,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   Pad 1 leaves the opening Basic Metals free (`PreparingFirstTests`; the owner's choice in
   `docs/reviews/2026-12-16-unfinished-vessel-first-choices.md`). A reactor has no EMERGENCY SYNTHESIS button
   (`2026-12-18-reactor-program-design.md`, Decision 3): a player with no metal and no miner presses
-  ASSEMBLE on a miner, and the reactor makes its metal from hydrogen by itself. **The side zone is a fixed width**
+  ASSEMBLE on a miner, and the reactor makes its metal from void dust by itself. **The side zone is a fixed width**
   (`ShellRoot.InspectorWidth`, 320, as its minimum; it is a column, `_side`, of the inspector zone over the demo tracker's slot, which has no height outside a demo), because it is as wide as its content's minimum
   and the inspector once set it: a pad with a craft away stood wider than a factory, so each
   selection moved the graph's edge. So nothing in the inspector may ask for width: a row's value

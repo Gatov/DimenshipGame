@@ -74,7 +74,7 @@ public static class ComposerTargets
     /// here lands in the hangar ASSEMBLE would have put it in.
     /// <para>
     /// <b>A good a reactor can make from more than one thing is offered once per source, and never without
-    /// one</b>: <c>Basic Metals from Matter Mix</c>, <c>from Hydrogen</c>, <c>from Scrap</c>, side by side and
+    /// one</b>: <c>Basic Metals from Matter Mix</c>, <c>from Void Dust</c>, <c>from Scrap</c>, side by side and
     /// worded by <see cref="RecipeWords"/>, as the composer's job rows are. An order for stock is a manual
     /// instruction that keeps its recipe to the end (reactor program spec, Decision 5). A plain <c>Basic
     /// Metals</c> beside them left the source to planning, which chose by what storage held at that moment, so
