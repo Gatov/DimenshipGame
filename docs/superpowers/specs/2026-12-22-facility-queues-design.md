@@ -8,7 +8,8 @@ of `2026-12-22-command-buttons-design.md`.
 ## Goal
 
 The player queues production where it happens: select a factory or a reactor, say what to make and how much, and see
-its queue. There is one way to build a facility, the inspector's BUILD. The Operations tab goes.
+its queue. There is one way to build a facility, the inspector's BUILD, and one way to order a bot, Robotics' ASSEMBLE.
+The Operations tab goes.
 
 ## Source material
 
@@ -20,6 +21,8 @@ The owner, 2026-12-22, in conversation:
   page."
 - "Maybe it would be better to allow queueing up the job straight from facility?"
 - Chose "List all orders" for the side panel with nothing selected.
+- "why can't i click assemble twice ?", and then "Yes, change the spec" to letting ASSEMBLE be pressed again and keeping
+  bots in Robotics only.
 
 Everything below that is not in these quotes is the designer's call, and the last section lists the calls worth checking.
 
@@ -58,12 +61,10 @@ QTY    [ 16 ]
 
 - **The picker** offers what this kind of facility makes from unlocked recipes. A reactor names the source, as today:
   `Basic Metals from Matter Mix`, `from Hydrogen`, `from Scrap`.
-- **Construction units are not offered**, so BUILD is the one way to a facility. The rule is read from content (some
-  archetype's construction unit), not from a list of ids.
-- **Bots are offered**, delivered to the hangar as PRODUCE delivers them today. ASSEMBLE stays in Robotics for one bot
-  at a time. Without this, no screen could queue the two bots a crew needs.
-- **On the shipped vessel** a factory therefore offers Component, Robot Module, Robot Frame, Bulkhead, Extraction Bot
-  and Evidence Bot.
+- **Bots and construction units are not offered**: ASSEMBLE is the one way to a bot (Decision 8), and BUILD to a
+  facility. The rule is read from content (an item that is a bot, or some archetype's construction unit), not from a
+  list of ids.
+- **On the shipped vessel** a factory therefore offers Component, Robot Module, Robot Frame and Bulkhead.
 - **QTY moves in whole runs**: 16, 32, 48 for components, 1, 2, 3 for bulkheads. A typed amount is rounded up to a run.
   Today 5 components are ordered and 16 are made, and nothing says so.
 - **The order names this facility and this recipe** (`OrderRequest.Rooms` and `OrderRequest.Recipe`). So it makes the
@@ -176,15 +177,32 @@ This list is why the ranking stays visible: it decides who gets scarce material 
 - "Release the order in Operations" in two tooltips becomes "Release the order in its queue" for a facility and
   "Release the order here" for a slot.
 
+### 8. ASSEMBLE can be pressed again
+
+Today Robotics replaces ASSEMBLE with `ASSEMBLING · STEP 1 OF 2` until the bot is done. That is the screen's own guard
+against ordering a second bot by accident, which CONFIRM ASSEMBLE prevents too. The kernel takes a second order.
+With Operations gone the guard would leave no way to queue the two bots a crew needs.
+
+- **ASSEMBLE stays while orders for the bot are under way**, with its two presses, and places one bot's order each time.
+- **The progress stands on a line of its own above it**: `ASSEMBLING · STEP 1 OF 2` for one order, and
+  `2 ORDERED · STEP 1 OF 2` for more, the step being that of the order highest in the ranking.
+- **HANGAR FULL replaces the button** when the planner refuses for want of a hangar place, as today. That rule already
+  counts bots away and bots on order. The progress line stays above it.
+- **An order placed disarms the button**, so each bot takes its own ASSEMBLE and CONFIRM ASSEMBLE.
+- **The demo's checks do not change.** A bot beat still ends when a bot is aboard and none is on order, so a presenter
+  who orders a second bot waits for it too. `DemoPlaythrough` asks for itself whether an order is under way before it
+  places one, and the rehearsal presses ASSEMBLE once per beat.
+
 ## Where the code goes
 
 - `OrderComposerModel` loses BUILD mode, the slot list and the room picker, and gains the facility it is for. Its rules
   about planning, placing once and `Replanned` stay. `ComposerTargets.Build` and `BuildTarget` go.
-  `ComposerTargets.Produce` takes a facility type and leaves out construction units.
+  `ComposerTargets.Produce` takes a facility type and leaves out bots and construction units.
 - The order card becomes a control of its own in `scripts/ui/panels/`, used in three places: a facility's queue, a
   slot and ORDERS. The rule for which order an UP or DOWN trades places with is engine-free and tested, not in the view.
 - Reading which orders have work at a facility comes from `OrderList` and `RoomReport.OrderedFor`. No new state.
-- **The kernel's rules, the save format and content do not change**; only the `OrderRow` reading gains a field.
+- **The kernel's rules, the save format and content do not change**; only two readings change: `OrderRow`
+  gains the slot's label, and `RecipeOrder.Progress` says how many orders are under way.
   `PlanOrder`, `PlaceOrder`, `RankOrder`, `HoldOrder`, `ReleaseOrder` and `CancelOrder` are used as they are.
 - Names of classes and files, and how the work is split, are the builder's.
 
@@ -213,7 +231,7 @@ This list is why the ranking stays visible: it decides who gets scarce material 
 ## Not in this change
 
 - What the vessel or the kernel does: planning, ranking, programs, needs.
-- Robotics: ASSEMBLE stays as it is. Its order appears in its factory's queue and in ORDERS like any other.
+- A quantity for ASSEMBLE. A bot's order appears in its factory's queue and in ORDERS like any other.
 - Counting a job in goods rather than runs.
 - Picking the rooms of an order's earlier jobs. If it is missed, the `ALSO MAKES` line is where a picker would go.
 - Finished orders, repeating orders, and dragging cards to reorder.
@@ -223,6 +241,7 @@ This list is why the ranking stays visible: it decides who gets scarce material 
 
 - A player can make components at a chosen factory, reorder and hold them, and cancel them, without leaving the graph.
 - Every unfinished order can be held, moved and cancelled from ORDERS, and from the facility or slot it concerns.
+- Two bots can be ordered one after the other from Robotics while the first is still being made.
 - MAKE HERE makes the full amount with stock already in storage, and one double-click places one order.
 - No text in the game mentions Operations or double-clicking a slot.
 - The non-slow tests pass. The rehearsal of the exported build waits for the owner's yes.
@@ -230,7 +249,7 @@ This list is why the ranking stays visible: it decides who gets scarce material 
 
 ## Calls to check
 
-1. A factory's MAKE offers bots, beside ASSEMBLE in Robotics, and leaves out construction units.
+1. A factory's MAKE leaves out construction units, so none can be made for stock.
 2. MAKE HERE always makes the whole amount, even when storage has some.
 3. After placing, the button reads MAKE ANOTHER.
 4. A double-click on a slot does nothing more than a click.
