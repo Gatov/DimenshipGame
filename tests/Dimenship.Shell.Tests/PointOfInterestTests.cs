@@ -33,6 +33,16 @@ public class PointOfInterestTests
         Assert.That(PointOfInterest.Follow((1600, 400), Window, (1590, 390), 250), Is.EqualTo((1200, 200, 400, 200)));
     [Test] public void Follow_AWindowAsWideAsTheCanvas_StaysAtItsEdge() =>
         Assert.That(PointOfInterest.Follow((1600, 400), (0, 100, 1600, 200), (10, 200), 250), Is.EqualTo((0, 100, 1600, 200)));
+    [Test] public void Hold_ASpanInTheWindow_LeavesItWhereItIs_EvenWithTheFocusInTheMargin() =>
+        Assert.That(PointOfInterest.Hold((1600, 400), Window, (640, 200), (610, 990), 250), Is.EqualTo(Window));
+    [Test] public void Hold_ASpanPastAnEdge_MovesTheWindowJustEnough() => Assert.Multiple(() =>
+    {
+        Assert.That(PointOfInterest.Hold((1600, 400), Window, (700, 200), (680, 1050), 250), Is.EqualTo((650, 100, 400, 200)));
+        Assert.That(PointOfInterest.Hold((1600, 400), Window, (700, 200), (520, 720), 250), Is.EqualTo((520, 100, 400, 200)));
+    });
+    [Test] public void Hold_ASpanTooWideForTheWindow_FollowsTheFocus() =>
+        Assert.That(PointOfInterest.Hold((1600, 400), Window, (950, 200), (650, 1300), 250),
+            Is.EqualTo(PointOfInterest.Follow((1600, 400), Window, (950, 200), 250)));
     [Test] public void AViewHeight_FramesAShorterWindow_CentredOnTheFocus() =>
         Assert.That(PointOfInterest.Frame((1600, 300), (500, 150), (1100, 210), viewHeight: 200), Is.EqualTo((0, 50, 1047, 200)));
     [Test] public void AViewHeight_FramesACardsSquare_AsTallAsIt() =>

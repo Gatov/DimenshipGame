@@ -134,6 +134,10 @@ A light-sized bot is small, so the feed frames the scene closer: `viewHeight` **
 (y 78) and floor (y 240) must both clear the feed's strips. The window is centred on the bot, which sits at the very top, so
 the sidecar gains an optional `focusY` (160 here) that fixes the window's height on the wall and lets it follow along x only.
 
+**While the bot records, the camera holds both the bot and what it films** (the owner, 2026-12-23): it pans east to the lab's
+door over the first three seconds, stands there as Ruta comes out, and goes west with her. The demo's own feed is too narrow to
+show the door otherwise, and she walked in from the edge of it. Where both do not fit, it keeps to the bot.
+
 ### 7. The craft that is almost there
 
 At this site the craft stays in the stratum next door. It is drawn behind the corridor's lines as two faint copies that

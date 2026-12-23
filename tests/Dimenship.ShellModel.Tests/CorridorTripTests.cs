@@ -178,6 +178,39 @@ public class CorridorTripTests
         }
     }
 
+    /// <summary>
+    /// In the demo's own layout, whose feed is 848 units wide: the lab's door is on screen before she opens it and while she
+    /// comes out, she is on screen for the whole of her walk, and the bot never leaves it. A camera that followed the bot
+    /// alone left the door outside, and she walked in from the edge. It pans and never jumps.
+    /// </summary>
+    [Test]
+    public void InTheDemosFeed_TheLabsDoorIsInView_AsSheComesOut()
+    {
+        var window = (X: 64, Y: 40, Width: 848, Height: 240);
+        for (var p = 185d; p < 1000; p += 0.5)
+        {
+            var now = At(p);
+            var was = window.X;
+            var focus = ((int)now.Bot.X, Scene.FocusY!.Value);
+            window = CovertActors.InView(Flight, Walk, Covert.Recording.Start, p) is { } span
+                ? PointOfInterest.Hold(Scene.Canvas, window, focus, span, 250)
+                : PointOfInterest.Follow(Scene.Canvas, window, focus, 250);
+            var (left, right) = (window.X, window.X + window.Width);
+
+            Assert.That(Math.Abs(window.X - was), Is.LessThan(10), $"the pan at {p}");
+            Assert.That(now.Bot.X, Is.InRange(left + 24, right - 24), $"the bot at {p}");
+            if (p >= Her.Enters - 10 && p < Her.Enters + 60)
+            {
+                Assert.That((left < 1230, right > 1350), Is.EqualTo((true, true)), $"the lab's door at {p}: {left} to {right}");
+            }
+
+            if (now.Cleaner is { } her)
+            {
+                Assert.That((left <= her.X - 72, right >= her.X + 15), Is.EqualTo((true, true)), $"her and her cart at {p}");
+            }
+        }
+    }
+
     [Test]
     public void TheLights_AreWhereTheDrawingDrawsThem()
     {

@@ -418,6 +418,9 @@ public sealed partial class MissionScene : Control
     /// <remarks>A scene that gives a <see cref="SceneArt.FocusY"/> is framed at that height whatever the bot does, and follows along x alone.</remarks>
     public (int X, int Y)? Focus => Action is { } at ? (at.X, _art?.FocusY ?? at.Y) : null;
 
+    /// <summary>The stretch a viewer should hold in view along x, wider than <see cref="Focus"/>, or null when the focus is all there is to follow.</summary>
+    public (int From, int To)? InView => _covert.Visible ? _covert.InView : null;
+
     private (int X, int Y)? Action
     {
         get

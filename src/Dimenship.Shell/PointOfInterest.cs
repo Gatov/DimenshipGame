@@ -81,6 +81,29 @@ public static class PointOfInterest
             window.Height);
     }
 
+    /// <summary>
+    /// As <see cref="Follow"/>, but along x the window goes just far enough to hold the whole of <paramref name="span"/>:
+    /// a bot and what it films are two things a viewer has to see at once, and a camera that knew only the bot left the
+    /// other off screen. A span wider than the window cannot be held, and then the focus alone is followed, so what is lost
+    /// is never the bot.
+    /// </summary>
+    public static (int X, int Y, int Width, int Height) Hold(
+        (int Width, int Height) canvas,
+        (int X, int Y, int Width, int Height) window,
+        (int X, int Y) focus,
+        (int From, int To) span,
+        int marginPermille)
+    {
+        var followed = Follow(canvas, window, focus, marginPermille);
+        if (span.To - span.From > window.Width)
+        {
+            return followed;
+        }
+
+        var x = Math.Clamp(window.X, span.To - window.Width, span.From);
+        return (Math.Clamp(x, 0, Math.Max(0, canvas.Width - window.Width)), followed.Y, window.Width, window.Height);
+    }
+
     /// <summary>One axis of <see cref="Follow"/>: the window's start, moved only to keep the focus a margin inside.</summary>
     private static int Along(int start, int length, int focus, int margin)
     {

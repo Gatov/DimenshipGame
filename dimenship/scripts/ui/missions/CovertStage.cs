@@ -26,11 +26,12 @@ public sealed partial class CovertStage : Control
     /// <summary>The ripple's half width and half height in scene units, wide enough for the bot and its antenna, and how long it takes to open, in permille of the work.</summary>
     private const double RippleWidth = 11, RippleHeight = 40, RippleOpens = 12;
 
-    /// <summary>How long the cleaner takes to come into sight in a doorway, and the viewfinder to swing between subjects, in permille of the work.</summary>
-    private const double DoorwayFade = 8, FrameSwing = 22;
+    /// <summary>How long the cleaner takes to come into sight in a doorway, in permille of the work.</summary>
+    private const double DoorwayFade = 8;
 
     /// <summary>The viewfinder's frames in scene units from a subject's place on the floor: the lab's door, and her with her cart ahead of her.</summary>
-    private static readonly Rect2 DoorFrame = new(-70, -138, 140, 130), HerFrame = new(-100, -98, 126, 110);
+    private static readonly Rect2 DoorFrame = new(-CovertActors.DoorReach, -138, 2 * CovertActors.DoorReach, 130),
+        HerFrame = new(-CovertActors.AheadOfHer, -98, CovertActors.AheadOfHer + CovertActors.BehindHer, 110);
 
     /// <summary>How far the antenna stands over the bot's back, in scene units.</summary>
     private const double AntennaHeight = 12;
@@ -94,6 +95,10 @@ public sealed partial class CovertStage : Control
 
     /// <summary>Where the bot is in scene units, or null while it is aboard.</summary>
     public (double X, double Y)? Bot { get; private set; }
+
+    /// <summary>The bot and what it films, along x, for a viewer to hold in view (<see cref="CovertActors.InView"/>); null when the bot alone is followed.</summary>
+    public (int From, int To)? InView =>
+        _trip is null || _pose?.Covert is null ? null : CovertActors.InView(_flight, _walk, _trip.Recording.Start, _permille);
 
     /// <summary>Whether the bot is drawn: false where it is too small to read and the scene's locator stands in for it.</summary>
     public bool BotShown
@@ -257,7 +262,7 @@ public sealed partial class CovertStage : Control
         var (enters, leaves) = (_walk[0].Start, _walk[^1].End);
         var door = At(DoorFrame, _walk[0].From.X, _walk[0].From.Y);
         var her = CleanerGait.At(_walk, Math.Clamp(_permille, enters, leaves - 0.001))!.Value;
-        var on = Smooth((_permille - enters) / FrameSwing) - Smooth((_permille - leaves) / FrameSwing);
+        var on = Smooth((_permille - enters) / CovertActors.FrameSwing) - Smooth((_permille - leaves) / CovertActors.FrameSwing);
         var held = At(HerFrame, her.X, her.Y);
         var from = door.Position.Lerp(held.Position, on);
         _mark.Position = Stage(from.X, from.Y);

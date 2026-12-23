@@ -481,7 +481,9 @@ public sealed partial class MissionFeedView : Control
             // focus is far enough from every edge: the target centred on the focus is only a snap's.
             var focus = _scene.Focus ?? (canvas.Width / 2, canvas.Height / 2);
             var current = ((int)Math.Round(at.X), (int)Math.Round(at.Y), target.Width, target.Height);
-            target = PointOfInterest.Follow(canvas, current, focus, FollowMarginPermille);
+            target = _scene.InView is { } span
+                ? PointOfInterest.Hold(canvas, current, focus, span, FollowMarginPermille)
+                : PointOfInterest.Follow(canvas, current, focus, FollowMarginPermille);
 
             var share = 1d - Math.Pow(0.5d, stepMs / (double)EaseHalfLifeMs);
             x = at.X + ((target.X - at.X) * share);

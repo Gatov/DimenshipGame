@@ -111,7 +111,10 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   not start outside the view: one that did drew nothing on a card. `RigView` is one view per colour, because the projection
   shader discards what a part was drawn with. `RecordMark`, the viewfinder, stands on the lab's door until the cleaner comes
   out, on her while she walks, and on the door again. `GhostCraft` is drawn before the scene, so the wall is over it. The
-  sidecar's `focusY` fixes the window's height on the wall and the camera follows along x only.
+  sidecar's `focusY` fixes the window's height on the wall and the camera follows along x only. **While the bot records, the
+  camera holds the bot and what it films together** (`CovertActors.InView`, `PointOfInterest.Hold`), so it pans to the lab's
+  door before the cleaner opens it and goes back west with her; a feed too narrow for both keeps to the bot, and a card is centred
+  on it as ever.
 - **To see the trip without playing to it**: `godot --path dimenship -- --trip-stills DIR [EVERY [FROM TO [HEIGHT]]]` (a window is
   needed; `TripStills`) saves the feed over a card, in permille of the work, at a height in pixels if one is given.
 - **Any trip that is home can be played again** (`docs/superpowers/specs/2026-12-23-mission-replay-design.md`). A trip's
