@@ -21,6 +21,8 @@ public class CorridorTripTests
     private static readonly IReadOnlyList<HoverLeg> Flight = CovertTrip.FlightOf(Trip.Bot, Scene.Places);
     private static readonly IReadOnlyList<WalkLeg> Walk = Covert.WalkOn(Scene.Places);
 
+    private static readonly DoorErrand Errand = Covert.Errand;
+
     private static CovertReading At(double permille) => CovertActors.At(Flight, Walk, Covert.Gazes, permille);
 
     private static StagePose Pose(MissionPhase phase, int permille) => StagePose.At(new TripMoment(phase, permille, 0), Trip);
@@ -62,6 +64,14 @@ public class CorridorTripTests
             {
                 Assert.That(Math.Abs(after.X - before.X), Is.LessThan(1.5), $"her at {p}");
             }
+
+            // Her cart, her mop and the door, which she leaves and takes up again.
+            var (then, here) = (CleanerErrand.At(Walk, Errand, p - 0.25), CleanerErrand.At(Walk, Errand, p));
+            Assert.That(Math.Abs(here.Cart.X - then.Cart.X), Is.LessThan(1.5), $"the cart at {p}");
+            Assert.That(Math.Abs(here.Mop.X - then.Mop.X) + Math.Abs(here.Mop.Y - then.Mop.Y), Is.LessThan(2.5), $"the mop at {p}");
+            Assert.That(double.RadiansToDegrees(Math.Abs(here.Mop.Turn - then.Mop.Turn)), Is.LessThan(4), $"the mop's turn at {p}");
+            Assert.That(double.RadiansToDegrees(Math.Abs(here.Arm - then.Arm)), Is.LessThan(6), $"her arm at {p}");
+            Assert.That(Math.Abs(here.Heading - then.Heading), Is.LessThan(0.2), $"her turn at {p}");
 
             was = now;
         }
@@ -118,10 +128,57 @@ public class CorridorTripTests
     }
 
     [Test]
-    public void SheStopsJustBeneathIt()
+    public void SheWalksBeneathIt_AndStopsAtNoDoorButTheOneSheOpens()
     {
-        Assert.That(At(575).Cleaner!.Value.X, Is.EqualTo(At(575).Bot.X).Within(1));
-        Assert.That((Covert.Walk[1].End - Covert.Walk[1].Start) * HoverFlight.NominalWorkMs / 1000, Is.EqualTo(2000).Within(200), "about two seconds");
+        Assert.That(Walk[0].From.X > At(500).Bot.X && Walk[0].To.X < At(500).Bot.X, Is.True, "one stretch, past the bot and the office door");
+        foreach (var stop in Walk.Where(l => l.From == l.To))
+        {
+            Assert.That(stop.From.X, Is.InRange(Errand.Hinge, Errand.Hinge + 140), "a stop beside another door reads as trying it");
+        }
+    }
+
+    /// <summary>
+    /// The lead's words, done on screen: nobody holds the stairwell door, she opens it herself, wedges it with her mop and
+    /// goes through it, and it stands so when she has gone.
+    /// </summary>
+    [Test]
+    public void SheOpensTheStairwellDoor_WedgesItWithHerMop_AndGoesThrough()
+    {
+        ErrandPose Now(double p) => CleanerErrand.At(Walk, Errand, p);
+        Assert.That(Now(Errand.Opens).Open, Is.Zero);
+        Assert.That(Now(Errand.Opened).Open, Is.EqualTo(1));
+        Assert.That(Now(1000).Open, Is.EqualTo(1), "and nothing shuts it");
+
+        var handle = DoorLeaf.At(Errand.Hinge, 1, 0, DoorLeaf.Toward, DoorLeaf.HandleAcross, DoorLeaf.HandleUp);
+        var hand = CleanerErrand.Hand(At(Errand.Opens).Cleaner!.Value, Now(Errand.Opens));
+        Assert.That(Apart(hand, handle), Is.LessThan(3), "her hand is on the handle as it opens");
+
+        var edge = DoorLeaf.At(Errand.Hinge, 1, 1, DoorLeaf.Toward, DoorLeaf.Width, 0);
+        var mop = Now(Errand.Planted).Mop;
+        Assert.That(mop.X, Is.EqualTo(edge.X).Within(0.1), "its handle is against the leaf's edge");
+        Assert.That(CleanerErrand.Along(mop, 1.2).Y, Is.InRange(236, 250), "and its head on the floor");
+        Assert.That(Now(1000).Mop, Is.EqualTo(mop), "where it stays");
+
+        for (var p = (double)Errand.Fetches; p <= Errand.Planted; p += 0.5)
+        {
+            var held = CleanerErrand.Hand(At(p).Cleaner!.Value, Now(p));
+            var near = Enumerable.Range(0, 21).Min(i => Apart(held, CleanerErrand.Along(Now(p).Mop, i / 20d)));
+            Assert.That(near, Is.LessThan(7), $"the mop is in her hand at {p}");
+        }
+
+        var last = At(Her.Leaves - 0.01).Cleaner!.Value;
+        Assert.That(last.X + 16, Is.LessThan(Errand.Hinge), "she is wholly past the jamb that hides her");
+        Assert.That(Now(Her.Leaves).Cart.X, Is.EqualTo(last.X).Within(0.1), "and so is her cart");
+
+        static double Apart((double X, double Y) a, (double X, double Y) b) => Math.Sqrt(Math.Pow(a.X - b.X, 2) + Math.Pow(a.Y - b.Y, 2));
+    }
+
+    [Test]
+    public void TheLabsDoor_IsOpenAsSheComesOut_AndShutBehindHer()
+    {
+        Assert.That(Covert.LabOpens.End, Is.LessThanOrEqualTo(Her.Enters));
+        Assert.That(At(Covert.LabShuts.Start).Cleaner!.Value.X + 15, Is.LessThan(1230));
+        Assert.That(Covert.LabOpens.Start, Is.GreaterThan(Covert.Recording.Start));
     }
 
     /// <summary>Unhurried is a pace: 84 units of her are about 1.65 m, so an ordinary walk is 50 to 80 units a second.</summary>
@@ -192,7 +249,7 @@ public class CorridorTripTests
             var now = At(p);
             var was = window.X;
             var focus = ((int)now.Bot.X, Scene.FocusY!.Value);
-            window = CovertActors.InView(Flight, Walk, Covert.Recording.Start, p) is { } span
+            window = CovertActors.InView(Flight, Walk, Errand, Covert.Recording.Start, p) is { } span
                 ? PointOfInterest.Hold(Scene.Canvas, window, focus, span, 250)
                 : PointOfInterest.Follow(Scene.Canvas, window, focus, 250);
             var (left, right) = (window.X, window.X + window.Width);
@@ -206,7 +263,13 @@ public class CorridorTripTests
 
             if (now.Cleaner is { } her)
             {
-                Assert.That((left <= her.X - 72, right >= her.X + 15), Is.EqualTo((true, true)), $"her and her cart at {p}");
+                var cart = CleanerErrand.At(Walk, Errand, p).Cart.X;
+                Assert.That((left <= Math.Min(her.X - 15, cart - 66), right >= Math.Max(her.X, cart) + 15), Is.EqualTo((true, true)), $"her and her cart at {p}");
+            }
+
+            if (p >= Errand.Opens && p < Covert.Recording.End)
+            {
+                Assert.That(left, Is.LessThan(Errand.Hinge - 10), $"the stairwell door at {p}");
             }
         }
     }
@@ -250,7 +313,7 @@ public class CorridorTripTests
     [Test]
     public void SheComesAndGoes_ByADoorsMiddle()
     {
-        Assert.That((Scene.Places["cleaner_in"].X, Scene.Places["cleaner_out"].X), Is.EqualTo((1290, 472)));
+        Assert.That((Scene.Places["cleaner_in"].X, Scene.Places["stairwell"].X, Errand.Hinge + 30), Is.EqualTo((1290, 472, 472)));
     }
 
     /// <summary>The ceiling and the floor both clear the feed's header and its bar, about 24 units of a 240 window.</summary>
@@ -259,7 +322,7 @@ public class CorridorTripTests
     {
         var top = Scene.FocusY!.Value - (Scene.ViewHeight!.Value / 2);
         Assert.That(Scene.Lights!.Y - top, Is.GreaterThan(24));
-        Assert.That(top + Scene.ViewHeight.Value - Scene.Places["cleaner_stop"].Y, Is.GreaterThan(24));
+        Assert.That(top + Scene.ViewHeight.Value - Scene.Places["cleaner_cart"].Y, Is.GreaterThan(24));
     }
 
     [Test]

@@ -7,10 +7,10 @@ public sealed record WalkLeg((int X, int Y) From, (int X, int Y) To, int Start, 
 public readonly record struct LimbPose(double Upper, double Lower);
 
 /// <summary>
-/// The cleaner at one moment: the point on the floor under her hips, her two legs, her arm and how far the cart's wheels
-/// have turned, in radians.
+/// The cleaner at one moment: the point on the floor under her hips, her two legs and how far wheels rolled
+/// beside her have turned, in radians. Her arm and her cart are <see cref="CleanerErrand"/>'s, which knows when she lets go.
 /// </summary>
-public readonly record struct WalkPose(double X, double Y, LimbPose Near, LimbPose Far, double Arm, double Wheel);
+public readonly record struct WalkPose(double X, double Y, LimbPose Near, LimbPose Far, double Wheel);
 
 /// <summary>
 /// How the cleaner walks: on two jointed legs whose standing foot stays where it was put. She was one fixed picture that
@@ -51,17 +51,15 @@ public static class CleanerGait
             var u = (permille - leg.Start) / (leg.End - leg.Start);
             if (distance == 0)
             {
-                // One look at the cart's handle and back, over the middle of the stop.
-                var reach = Math.Clamp((u - 0.2) / 0.6, 0, 1);
-                return Pose(leg.From.X, leg.From.Y, 0, Stride, 0, Math.Sin(Math.PI * reach) * 0.35, before / WheelRadius);
+                return Pose(leg.From.X, leg.From.Y, 0, Stride, 0, before / WheelRadius);
             }
 
             var (share, pace) = Along(u);
             var gone = distance * share;
             var stride = 2 * distance / Math.Max(1, Math.Round(2 * distance / Stride));
             return Pose(
-                leg.From.X + (Math.Sign(span) * gone), leg.From.Y,
-                gone, stride, Math.Min(1, 4 * pace), 0, (before + gone) / WheelRadius);
+                leg.From.X + (Math.Sign(span) * gone), leg.From.Y + ((leg.To.Y - leg.From.Y) * share),
+                gone, stride, Math.Min(1, 4 * pace), (before + gone) / WheelRadius);
         }
 
         return null;
@@ -75,8 +73,8 @@ public static class CleanerGait
         pose.X + (direction * ((UpperLeg * Math.Sin(leg.Upper)) + (LowerLeg * Math.Sin(leg.Lower)))),
         pose.Y - HipHeight + (UpperLeg * Math.Cos(leg.Upper)) + (LowerLeg * Math.Cos(leg.Lower)));
 
-    private static WalkPose Pose(double x, double y, double gone, double stride, double lift, double arm, double wheel) => new(
-        x, y, Leg(gone, stride, 0, lift), Leg(gone, stride, 0.5, lift), arm, wheel);
+    private static WalkPose Pose(double x, double y, double gone, double stride, double lift, double wheel) => new(
+        x, y, Leg(gone, stride, 0, lift), Leg(gone, stride, 0.5, lift), wheel);
 
     /// <summary>
     /// The share of a stretch covered at <paramref name="u"/> of its time and the pace there, against her cruising pace: a

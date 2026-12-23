@@ -139,7 +139,7 @@ Every asset is a hand-authored SVG. The game tests every shipped file, and a fil
 | Fitting | 96 x 96 | 2 outline, 1 detail | 18 |
 | Mission scene | 1600 x 300, a wide thin strip | 2 | 2 |
 | Craft glyph | 128 x 128 | as drawn | 2 (hull, drive) |
-| Evidence bot and cleaner, in jointed pieces | per piece, in scene units | as drawn | 12 |
+| Evidence bot and cleaner, in jointed pieces | per piece, in scene units | as drawn | 13 |
 | Miner glyph (silhouette) | 24 x 24 | 1.5 | 1 |
 | Rock (pebble) | 32 x 32 | 2.5 | 5 |
 | Console icon | 40 x 40 | filled | 51 |

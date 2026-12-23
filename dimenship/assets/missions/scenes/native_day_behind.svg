@@ -5,7 +5,9 @@
        (landing) and is seen only through the ripple. The evidence bot clamps to the ceiling at x 700
        (perch), so NOTHING may hang or be drawn on the ceiling between x 600 and 800: it must read as
        plain, or the bot has something to stand beside. The cleaner comes out of the lab door
-       (cleaner_in), walks the floor line at y 240 and leaves by the stairwell door (cleaner_out).
+       (cleaner_in), walks the floor line at y 240 and leaves by the stairwell door (stairwell). Both are
+       drawn shut here, and the stage draws them open over this (DoorLeaf), so their leaf is not to be
+       changed alone.
        The top and bottom 40 units hold nothing that matters: the feed's strips sit over them. The
        lights and places must match native_day_behind.json. -->
   <!-- The wall's foot, the floor she walks on, and the floor's near edge. -->
@@ -29,7 +31,7 @@
   <path d="M0 150 L442 150 M502 150 L620 150 M680 150 L880 150 M910 150 L1230 150 M1350 150 L1470 150 M1530 150 L1600 150" stroke-width="1"/>
   <!-- The doors are all made of one leaf, 60 by 104, with a pane and a handle, moved along x and
        nothing else. The lab alone has two, the second mirrored so their handles meet. -->
-  <!-- The stairwell door (cleaner_out), with the exit lamp over it. -->
+  <!-- The stairwell door (stairwell), with the exit lamp over it. -->
   <path d="M442 224 L442 120 L502 120 L502 224"/>
   <rect x="454" y="134" width="36" height="28" rx="1" stroke-width="1"/>
   <circle cx="494" cy="176" r="2" stroke-width="1"/>

@@ -98,8 +98,8 @@ point to tune by eye; their order and overlaps are the design.
 | 145 to 185 | Rises, clamps on, thrusters go dark | | |
 | 185 to 220 | Becomes a light | | |
 | 220 to 300 | Films an empty corridor | | 01:59 to 02:14, fast |
-| 300 to 700 | Films her | 305 to 695: out of the lab, west beneath the bot, a stop of about two seconds there, on, and out by the stairwell | 02:14, at real speed |
-| 700 to 790 | Films an empty corridor | gone | 02:14 to 02:29, fast |
+| 300 to 744 | Films her | 305 to 740: out of the lab, west beneath the bot without a pause, and at the stairwell door what Decision 5 says | 02:14, at real speed |
+| 744 to 790 | Films an empty corridor | gone | 02:14 to 02:29, fast |
 | 790 to 825 | Stops being a light | | |
 | 825 to 850 | Lets go, drops a little, catches itself | | |
 | 850 to 1000 | Flies back in one go, into the ripple | | |
@@ -109,13 +109,19 @@ the empty corridor, about four minutes to the second, drops to real speed as she
 corridor's lights and the bot's glow do not speed up with it; only the numerals do. "Real speed" is real at ×5, the speed
 this trip is timed for; at other speeds everything plays in step.
 
-**She walks 818 units in about 14 seconds**, an ordinary walking pace, so neither door moves.
+**She walks the 718 units to her stop in about 10 seconds**, an ordinary walking pace, so neither door's place moves.
 
 ### 5. The cleaner
 
 She has her **cart and her mop**, as the story says. She is drawn in pieces and walks on jointed legs whose standing foot
-does not slide, because a fixed picture that slides would be the worst thing left on screen. She does not look up. The
-animation still does not show the wedged door; the lead's plate does.
+does not slide, because a fixed picture that slides would be the worst thing left on screen. She does not look up.
+
+**The trip shows what the lead says** (the owner, 2026-12-23). It first had her pause for two seconds beneath the bot, beside the
+office door, and then fade at a shut stairwell door, so she seemed to try one door and walk past another. Now the lab's two
+leaves open for her and shut behind her, and she passes the office door without a pause. She leaves her cart short of the
+stairwell door, opens it, takes the mop out of the cart and wedges the leaf with it, goes back for the cart and pushes it
+through. The door stands wedged until the trip ends, and the viewfinder stays on it. The stop beneath the bot is gone: there
+was no time for both, and beside a door it said the wrong thing.
 
 ### 6. The corridor
 

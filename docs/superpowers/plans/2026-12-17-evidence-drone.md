@@ -168,7 +168,7 @@ public sealed record TimecodeKey(int Permille, int Seconds);
 - Bot: Hover `behind`→`hover` 0–65, Look 65–80, Hover →`under` 80–145, Rise →`perch` 145–170, Grip 170–185, Cling 185–825,
   Drop →`under` 825–850, Hover →`behind` 850–1000.
 - Disguise on 185–220, off 790–825. Recording 220–790. Ripples 0–50 and 920–1000 (950 in the draft, by which time the bot has reached the line).
-- Cleaner: `cleaner_in`→`cleaner_stop` 305–550, stop 550–600, →`cleaner_out` 600–695.
+- Cleaner: `cleaner_in`→`cleaner_stop` 305–550, stop 550–600, →`cleaner_out` 600–695. (Task 7b replaces this walk and its places.)
 - Timecode: 220 = 01:59:00, 300 = 02:14:00, 700 = 02:14:16, 790 = 02:29:00, linear between.
 
 **The places:** ceiling y 78, floor y 240. `landing` (165, 150), `ripple` (262, 130), `behind` (200, 130), `hover` (450, 130),
@@ -265,7 +265,16 @@ a push bar, the offices 60 × 96 with one pane, the lab 80 × 114, double, with 
   twice, centred at 1260 and 1320, the second mirrored; its keypad moves to (1357, 164), the rail and skirting break at 1230 and
   1350, and the viewfinder's `DoorFrame` widens from 100 to 140. The test is now `EveryDoor_IsMadeOfTheSameLeaf`.
 
-### Task 8: The demo's path
+### Task 7b: She goes through the door
+
+The owner, 2026-12-23, on seeing the demo played: the text has her open the door and go through it, and the picture had her try
+it and walk past. Spec Decision 5 says what she does now.
+
+- [x] `CleanerErrand` and `DoorLeaf` (`Dimenship.Shell`), `CovertTrip.Errand` and the lab door's two spans, the mop a piece of its own.
+- [x] `CovertStage` draws both doors open over the artwork's shut ones, hides her past the jamb, and leaves the mop in place.
+- [x] Tests: her hand is on the handle as it opens, the mop is in her hand until it is planted, and the door is open at the end.
+
+## Task 8: The demo's path
 
 **Files:** modify `PublisherDemo`, `DemoPlaythrough`, `DemoDirector`, `Beat`, `DemoPorts`, `DemoOverlay`, `PresenterKit`,
 `RehearsalReport`, `Autopilot`; redraw `demo/corridor.svg`; re-record `demo/checkpoints/*`.

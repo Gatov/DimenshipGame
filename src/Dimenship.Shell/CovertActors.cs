@@ -27,13 +27,14 @@ public static class CovertActors
     /// <summary>
     /// The stretch of the scene a viewer has to see at <paramref name="permille"/>, along x: the bot, and from the start of
     /// the recording until she has gone, what it films. Null outside that, when the bot alone is followed. It is not held
-    /// after she has gone, though the viewfinder goes back to the door, because the bot is about to fly the other way.
+    /// after she has gone: the door she wedged is in view already, and the bot is about to fly past it.
     /// <para>
     /// A function of the moment like everything here, so the view widens at one pace whatever the frame rate, and a jump
     /// into the middle of the trip finds it wide.
     /// </para>
     /// </summary>
-    public static (int From, int To)? InView(IReadOnlyList<HoverLeg> flight, IReadOnlyList<WalkLeg> walk, double recordingStarts, double permille)
+    public static (int From, int To)? InView(
+        IReadOnlyList<HoverLeg> flight, IReadOnlyList<WalkLeg> walk, DoorErrand errand, double recordingStarts, double permille)
     {
         ArgumentNullException.ThrowIfNull(walk);
         if (walk.Count == 0 || permille < recordingStarts || permille >= walk[^1].End)
@@ -42,7 +43,7 @@ public static class CovertActors
         }
 
         var bot = HoverFlight.At(flight, permille).X;
-        var her = CleanerGait.At(walk, Math.Max(permille, walk[0].Start))?.X ?? walk[0].From.X;
+        var her = CleanerErrand.Middle(walk, errand, permille);
         var on = Smooth((permille - walk[0].Start) / FrameSwing);
         var from = double.Lerp(walk[0].From.X - DoorReach, her - AheadOfHer, on);
         var to = double.Lerp(walk[0].From.X + DoorReach, her + BehindHer, on);

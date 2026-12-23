@@ -73,7 +73,7 @@ public class RigSerializerTests
     public void AFoldedPart_GoesToItsFoldedJoint() => Assert.That(Far(0, 1, fold: 1).X, Is.EqualTo(100).Within(0.001));
 
     [TestCase("evidence_bot", "dome", "cone", "thruster_fore", "thruster_aft", "fin", "antenna", "clamp_fore", "clamp_aft")]
-    [TestCase("cleaner", "body", "arm", "near_upper", "near_lower", "far_upper", "far_lower", "cart", "wheel_fore", "wheel_aft")]
+    [TestCase("cleaner", "body", "arm", "near_upper", "near_lower", "far_upper", "far_lower", "cart", "mop", "wheel_fore", "wheel_aft")]
     public void EveryShippedRig_NamesThePartsTheStagePoses_AndItsArtIsThere(string rig, params string[] parts)
     {
         var art = Shipped(rig);
@@ -130,6 +130,8 @@ public class RigSerializerTests
 
         var cart = art.Parts.Single(p => p.Id == "cart");
         var wheel = art.Parts.Single(p => p.Id == "wheel_fore");
+        var mop = RigPose.Place(art, (0, 0), 0, 1).Single(p => p.Part.Id == "mop");
+        Assert.That((mop.X, mop.Y), Is.EqualTo((CleanerErrand.MopX, CleanerErrand.MopY)), "the mop leaves the cart from where it stands in it");
         var axle = (cart.At.Y - art.PieceOf(art.Root).Pivot.Y + wheel.At.Y - art.PieceOf(cart).Pivot.Y) * art.ScalePermille / 1000d;
         Assert.That(axle + CleanerGait.WheelRadius, Is.EqualTo(CleanerGait.HipHeight).Within(0.6), "the cart stands on her floor");
     }

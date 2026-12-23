@@ -33,7 +33,10 @@ public sealed record CovertPose(bool Recording, int DisguisePermille, int Timeco
 /// The clock's keys, in order, linear between. Half an hour of night is filmed in half a minute, so the numerals run fast
 /// over the empty corridor and at one second a second while someone is in it; nothing else on the scene changes speed.
 /// </param>
-/// <param name="Walk">The witness's walk: moves, and a hold where she stops.</param>
+/// <param name="Walk">The witness's walk: moves, and holds where she stops.</param>
+/// <param name="LabOpens">When the door she comes out of swings open.</param>
+/// <param name="LabShuts">When it swings shut behind her.</param>
+/// <param name="Errand">What she does at the door she leaves by, which stands wedged open from then on.</param>
 public sealed record CovertTrip(
     Span DisguiseOn,
     Span DisguiseOff,
@@ -41,7 +44,10 @@ public sealed record CovertTrip(
     IReadOnlyList<Span> Ripples,
     IReadOnlyList<TimecodeKey> Timecode,
     IReadOnlyList<Gaze> Gazes,
-    IReadOnlyList<TimelineEvent> Walk)
+    IReadOnlyList<TimelineEvent> Walk,
+    Span LabOpens,
+    Span LabShuts,
+    DoorErrand Errand)
 {
     /// <summary>The place the ripple stands on, which every covert trip's scene must place.</summary>
     public const string Ripple = "ripple";

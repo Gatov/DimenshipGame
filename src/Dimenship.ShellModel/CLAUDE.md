@@ -92,7 +92,7 @@ open, where the eye looks and who walks through. `CovertTrip.At` answers the mom
 which joins the hand-written equality; its timecode is a whole second, so a pose changes when the numerals do and the feed's
 header (`RECORDING · DISGUISED · 02:14:07`) follows. The project holds no float, so `CovertTrip.FlightOf` and `WalkOn` only
 stand the events on the scene's places and `Dimenship.Shell`'s `CovertActors` works out the rest. **The spot on the ceiling is
-the sidecar's**: move `perch`, `under` and `cleaner_stop` to one x and nothing else changes; `CorridorTripTests` holds the
+the sidecar's**: move `perch` and `under` to one x and nothing else changes; `CorridorTripTests` holds the
 trip's promises (a light's size and height, clear of every light, disguised before she appears and until she has gone, one
 second a second while she is there, never through a shut ripple) against the shipped sidecar.
 The Rift's trip is the kernel's run (`MissionState.Run`, a `SiteRun`) and nothing authored per trip:

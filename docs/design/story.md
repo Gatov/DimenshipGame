@@ -475,5 +475,6 @@ these are the ones that would change the most if the owner answers differently:
   sentence the demo shows changed with it: the two briefings' new words are in
   `docs/superpowers/specs/2026-12-17-evidence-drone-design.md`, Decision 9, and arrive with the demo's change.
 - 2026-12-23, later: they have arrived. Beat 6 asks for the camera, and the watch's briefing ends *The bot will hang there as
-  one more ceiling light from 01:59 to 02:29.* Beat 7's drawing looks west from the bot's place, so Varn's lab is behind it and
+  one more ceiling light from 01:59 to 02:29.* The mission animation now shows beat 7's door: she opens it, wedges it with her mop
+  and pushes her cart through. Beat 7's drawing looks west from the bot's place, so Varn's lab is behind it and
   not in the picture.

@@ -29,7 +29,10 @@ public sealed partial class CovertStage : Control
     /// <summary>How long the cleaner takes to come into sight in a doorway, in permille of the work.</summary>
     private const double DoorwayFade = 8;
 
-    /// <summary>The viewfinder's frames in scene units from a subject's place on the floor: the lab's door, and her with her cart ahead of her.</summary>
+    /// <summary>The door she leaves by, which every covert trip's scene must place.</summary>
+    private const string Stairwell = "stairwell";
+
+    /// <summary>The viewfinder's frames in scene units from a subject's place on the floor: a door, and her with her cart ahead of her.</summary>
     private static readonly Rect2 DoorFrame = new(-CovertActors.DoorReach, -138, 2 * CovertActors.DoorReach, 130),
         HerFrame = new(-CovertActors.AheadOfHer, -98, CovertActors.AheadOfHer + CovertActors.BehindHer, 110);
 
@@ -45,11 +48,17 @@ public sealed partial class CovertStage : Control
     /// <summary>What is past the ripple's line: its left edge is the line, so the clip is what makes the bot come out of nothing.</summary>
     private readonly Control _past = new() { MouseFilter = MouseFilterEnum.Ignore, ClipContents = true };
 
+    private readonly Doorways _doorways = new() { MouseFilter = MouseFilterEnum.Ignore };
+    private readonly OpenLeaf _leaf = new() { MouseFilter = MouseFilterEnum.Ignore };
+
+    /// <summary>What is east of the stairwell door's west jamb: she goes on past it into the stairwell, and the wall hides her.</summary>
+    private readonly Control _corridor = new() { MouseFilter = MouseFilterEnum.Ignore, ClipContents = true };
+
     private readonly Under _under = new() { MouseFilter = MouseFilterEnum.Ignore };
     private readonly Lens _lens = new() { MouseFilter = MouseFilterEnum.Ignore };
 
     private readonly RigArt? _botArt = MissionArtLibrary.Rig("evidence_bot"), _herArt = MissionArtLibrary.Rig("cleaner");
-    private readonly RigView? _kit, _dome, _cone, _her;
+    private readonly RigView? _kit, _dome, _cone, _her, _cart, _mop;
 
     private SceneArt? _art;
     private CovertTrip? _trip;
@@ -64,6 +73,25 @@ public sealed partial class CovertStage : Control
     public CovertStage()
     {
         AddChild(_lamps);
+        AddChild(_doorways);
+        AddChild(_corridor);
+        if (_herArt is not null)
+        {
+            // Apart, because she lets go of the cart and turns round without it, and the mop outlives them both.
+            _cart = new RigView(_herArt, "cart", "wheel_fore", "wheel_aft");
+            _her = new RigView(_herArt, "far_upper", "far_lower", "near_upper", "near_lower", "body", "arm");
+            _mop = new RigView(_herArt, "mop");
+            _corridor.AddChild(_cart);
+            _corridor.AddChild(_her);
+        }
+
+        // The open leaf stands out into the corridor, so it is in front of her as she goes by it, and the mop before it.
+        AddChild(_leaf);
+        if (_mop is not null)
+        {
+            AddChild(_mop);
+        }
+
         AddChild(_past);
         if (_botArt is not null)
         {
@@ -84,12 +112,6 @@ public sealed partial class CovertStage : Control
 
         _past.AddChild(_lens);
         AddChild(_ripple);
-        if (_herArt is not null)
-        {
-            _her = new RigView(_herArt);
-            AddChild(_her);
-        }
-
         AddChild(_mark);
     }
 
@@ -98,7 +120,7 @@ public sealed partial class CovertStage : Control
 
     /// <summary>The bot and what it films, along x, for a viewer to hold in view (<see cref="CovertActors.InView"/>); null when the bot alone is followed.</summary>
     public (int From, int To)? InView =>
-        _trip is null || _pose?.Covert is null ? null : CovertActors.InView(_flight, _walk, _trip.Recording.Start, _permille);
+        _trip is null || _pose?.Covert is null ? null : CovertActors.InView(_flight, _walk, _trip.Errand, _trip.Recording.Start, _permille);
 
     /// <summary>Whether the bot is drawn: false where it is too small to read and the scene's locator stands in for it.</summary>
     public bool BotShown
@@ -152,9 +174,12 @@ public sealed partial class CovertStage : Control
             _past.Visible = false;
             _ripple.Visible = false;
             _mark.Visible = false;
-            if (_her is not null)
+            _corridor.Visible = false;
+            _doorways.Visible = false;
+            _leaf.Visible = false;
+            if (_mop is not null)
             {
-                _her.Visible = false;
+                _mop.Visible = false;
             }
 
             return;
@@ -163,7 +188,9 @@ public sealed partial class CovertStage : Control
         var reading = CovertActors.At(_flight, _walk, _trip.Gazes, _permille);
         DrawRipple();
         DrawBot(reading, lit);
-        DrawCleaner(reading.Cleaner);
+        var errand = CleanerErrand.At(_walk, _trip.Errand, _permille);
+        DrawDoors(errand.Open);
+        DrawCleaner(reading.Cleaner, errand);
         DrawMark(covert);
     }
 
@@ -222,35 +249,55 @@ public sealed partial class CovertStage : Control
         _lens.Show(StageIn(inside, x + (eyeX * tiltCos) - (eyeY * tiltSin), y + (eyeX * tiltSin) + (eyeY * tiltCos)), Scaled);
     }
 
-    private void DrawCleaner(WalkPose? walk)
+    private void DrawDoors(double stairwell)
     {
-        if (_her is null || _herArt is null)
-        {
-            return;
-        }
+        var lab = Through(_trip!.LabOpens) - Through(_trip.LabShuts);
+        _doorways.Show(_walk[0].From.X, lab, _trip.Errand.Hinge, stairwell, _fit);
+        _leaf.Show(_trip.Errand.Hinge, stairwell, _fit);
 
-        if (walk is not { } at)
-        {
-            _her.Visible = false;
-            return;
-        }
-
-        // She is drawn walking west, the only way she goes, so an angle toward where she walks turns clockwise.
-        var angles = new Dictionary<string, double>
-        {
-            ["near_upper"] = at.Near.Upper,
-            ["near_lower"] = at.Near.Lower - at.Near.Upper,
-            ["far_upper"] = at.Far.Upper,
-            ["far_lower"] = at.Far.Lower - at.Far.Upper,
-            ["arm"] = at.Arm,
-            ["wheel_fore"] = -at.Wheel,
-            ["wheel_aft"] = -at.Wheel,
-        };
-        var seen = Math.Clamp(Math.Min(_permille - _walk[0].Start, _walk[^1].End - _permille) / DoorwayFade, 0, 1);
-        _her.Show(RigPose.Place(_herArt, (at.X, at.Y - CleanerGait.HipHeight), 0, 1, angles), _fit, new Color(ShellPalette.Projection, (float)seen));
+        double Through(Span span) => HoverFlight.Eased((_permille - span.Start) / (span.End - span.Start));
     }
 
-    /// <summary>The viewfinder: on the lab's door until she comes out of it, on her while she walks, and back on the door once she has gone.</summary>
+    private void DrawCleaner(WalkPose? walk, ErrandPose errand)
+    {
+        if (_her is null || _cart is null || _mop is null || _herArt is null)
+        {
+            return;
+        }
+
+        // Drawn at every moment since it is left behind her, and faded in with her at the lab's door.
+        var seen = Math.Clamp((_permille - _walk[0].Start) / DoorwayFade, 0, 1);
+        var ink = new Color(ShellPalette.Projection, (float)seen);
+        var carted = RigPose.Place(_herArt, (errand.Cart.X, errand.Cart.Y - CleanerGait.HipHeight), 0, 1,
+            new Dictionary<string, double> { ["wheel_fore"] = -errand.Wheel, ["wheel_aft"] = -errand.Wheel });
+        _mop.Show(carted.Select(p => p.Part.Id == "mop" ? p with { X = errand.Mop.X, Y = errand.Mop.Y, Angle = errand.Mop.Turn } : p).ToArray(), _fit, ink);
+
+        _corridor.Visible = walk is not null;
+        if (walk is not { } at)
+        {
+            return;
+        }
+
+        _corridor.Position = new Vector2(Math.Clamp(Stage(_trip!.Errand.Hinge, 0).X, 0, Size.X), 0);
+        _corridor.Size = new Vector2(Math.Max(0, Size.X - _corridor.Position.X), Size.Y);
+        var inside = _fit with { OffsetX = _fit.OffsetX - (int)Math.Round(_corridor.Position.X) };
+
+        // She is drawn walking west, so an angle toward where she walks turns clockwise, and the other way once she has
+        // turned round. Her legs stay under her when she bends, though they hang from what bends.
+        var way = errand.Heading < 0 ? -1 : 1;
+        var angles = new Dictionary<string, double>
+        {
+            ["near_upper"] = (way * at.Near.Upper) - errand.Lean,
+            ["near_lower"] = way * (at.Near.Lower - at.Near.Upper),
+            ["far_upper"] = (way * at.Far.Upper) - errand.Lean,
+            ["far_lower"] = way * (at.Far.Lower - at.Far.Upper),
+            ["arm"] = errand.Arm - errand.Lean,
+        };
+        _cart.Show(carted, inside, ink);
+        _her.Show(RigPose.Place(_herArt, (at.X, at.Y - CleanerGait.HipHeight), errand.Lean, errand.Heading, angles), inside, ink);
+    }
+
+    /// <summary>The viewfinder: on the lab's door until she comes out of it, on her and her cart while she is there, and on the door she wedged once she has gone.</summary>
     private void DrawMark(CovertPose covert)
     {
         _mark.Visible = covert.Recording && _walk.Count > 0;
@@ -261,17 +308,17 @@ public sealed partial class CovertStage : Control
 
         var (enters, leaves) = (_walk[0].Start, _walk[^1].End);
         var door = At(DoorFrame, _walk[0].From.X, _walk[0].From.Y);
-        var her = CleanerGait.At(_walk, Math.Clamp(_permille, enters, leaves - 0.001))!.Value;
-        var on = Smooth((_permille - enters) / CovertActors.FrameSwing) - Smooth((_permille - leaves) / CovertActors.FrameSwing);
-        var held = At(HerFrame, her.X, her.Y);
-        var from = door.Position.Lerp(held.Position, on);
-        _mark.Position = Stage(from.X, from.Y);
-        _mark.Size = door.Size.Lerp(held.Size, on) * Scaled;
+        var held = At(HerFrame, CleanerErrand.Middle(_walk, _trip!.Errand, _permille), _walk[0].From.Y);
+        var wedged = At(DoorFrame, _art!.Places[Stairwell].X, _art.Places[Stairwell].Y);
+        var framed = Between(Between(door, held, Smooth((_permille - enters) / CovertActors.FrameSwing)), wedged, Smooth((_permille - leaves) / CovertActors.FrameSwing));
+        _mark.Position = Stage(framed.Position.X, framed.Position.Y);
+        _mark.Size = framed.Size * Scaled;
         _mark.LampPermille = (int)(650 + (350 * Math.Cos(Math.Tau * _permille / 30)));
         _mark.Worded = _mark.Size.X >= RecordMark.WordedSidePx;
         _mark.QueueRedraw();
 
         static Rect2 At(Rect2 frame, double x, double y) => new(frame.Position + new Vector2((float)x, (float)y), frame.Size);
+        static Rect2 Between(Rect2 a, Rect2 b, float share) => new(a.Position.Lerp(b.Position, share), a.Size.Lerp(b.Size, share));
         static float Smooth(double u) => (float)Math.Clamp(u, 0, 1) is var t ? t * t * (3f - (2f * t)) : 0f;
     }
 
@@ -305,6 +352,94 @@ public sealed partial class CovertStage : Control
         on.DrawPolygon(
             new[] { new Vector2(back.X - (17f * scale), top), new Vector2(back.X + (17f * scale), top), new Vector2(back.X + (44f * scale), foot), new Vector2(back.X - (44f * scale), foot) },
             new[] { bright, bright, dark, dark });
+    }
+
+    /// <summary>A line as the scene's artwork has it, halo and all, for what a door shows only once it is open.</summary>
+    private static void Line(CanvasItem on, StageFit fit, float width, float strength, params (double X, double Y)[] points)
+    {
+        var line = points.Select(p => StageIn(fit, p.X, p.Y)).ToArray();
+        var scaled = Mathf.Max(1f, width * fit.ScalePermille / 1000f);
+        on.DrawPolyline(line, new Color(ShellPalette.ProjectionHalo, ShellPalette.ProjectionHalo.A * 0.6f * strength), scaled + 4f, antialiased: true);
+        on.DrawPolyline(line, new Color(ShellPalette.Projection, strength), scaled, antialiased: true);
+    }
+
+    /// <summary>One leaf standing open: ground first, so what is behind it is hidden, then its outline, pane and handle.</summary>
+    private static void Leaf(CanvasItem on, StageFit fit, double hinge, int side, double open, double depth)
+    {
+        (double X, double Y) P(double across, double up) => DoorLeaf.At(hinge, side, open, depth, across, up);
+        (double X, double Y)[] Box(double from, double to, double foot, double head) =>
+            new[] { P(from, foot), P(to, foot), P(to, head), P(from, head), P(from, foot) };
+
+        var outline = Box(0, DoorLeaf.Width, 0, DoorLeaf.Height);
+        on.DrawColoredPolygon(outline.Take(4).Select(p => StageIn(fit, p.X, p.Y)).ToArray(), ShellPalette.BgPanel);
+        Line(on, fit, 2f, 1f, outline);
+        Line(on, fit, 1f, 1f, Box(DoorLeaf.PaneFrom, DoorLeaf.PaneTo, DoorLeaf.PaneFoot, DoorLeaf.PaneHead));
+        var handle = P(DoorLeaf.HandleAcross, DoorLeaf.HandleUp);
+        on.DrawArc(StageIn(fit, handle.X, handle.Y), 2f * fit.ScalePermille / 1000f, 0, Mathf.Tau, 12, ShellPalette.Projection, 1f, antialiased: true);
+    }
+
+    /// <summary>
+    /// What an open door shows: the dark past it, over the shut leaf the artwork draws there. The lab's two leaves swing into
+    /// the lab and so belong here, behind her; the stairwell's swings out and is <see cref="OpenLeaf"/>.
+    /// </summary>
+    private sealed partial class Doorways : Control
+    {
+        private (double X, double Open) _lab, _stairs;
+        private StageFit _fit;
+
+        public void Show(double labMiddle, double lab, double stairsHinge, double stairs, StageFit fit)
+        {
+            Visible = lab > 0 || stairs > 0;
+            if (((labMiddle, lab), (stairsHinge, stairs), fit) != (_lab, _stairs, _fit))
+            {
+                (_lab, _stairs, _fit) = ((labMiddle, lab), (stairsHinge, stairs), fit);
+                QueueRedraw();
+            }
+        }
+
+        public override void _Draw()
+        {
+            if (_lab.Open > 0)
+            {
+                Dark(_lab.X - DoorLeaf.Width, _lab.X + DoorLeaf.Width);
+                Leaf(this, _fit, _lab.X - DoorLeaf.Width, 1, _lab.Open, DoorLeaf.Away);
+                Leaf(this, _fit, _lab.X + DoorLeaf.Width, -1, _lab.Open, DoorLeaf.Away);
+            }
+
+            if (_stairs.Open > 0)
+            {
+                Dark(_stairs.X, _stairs.X + DoorLeaf.Width);
+
+                // The flight going up to the west, which is the way she goes: what says the door is the stairwell's.
+                var stairs = Enumerable.Range(0, 13).Select(i => (_stairs.X + DoorLeaf.Width - 2 - (4.5 * ((i + 1) / 2)), 200d - (6 * (i / 2)))).ToArray();
+                Line(this, _fit, 1f, 0.45f, stairs);
+            }
+        }
+
+        private void Dark(double from, double to)
+        {
+            var (a, b) = (StageIn(_fit, from + 1.5, 121), StageIn(_fit, to - 1.5, 224));
+            DrawRect(new Rect2(a, b - a), ShellPalette.BgPanel);
+        }
+    }
+
+    /// <summary>The stairwell door's leaf, out in the corridor.</summary>
+    private sealed partial class OpenLeaf : Control
+    {
+        private double _hinge, _open;
+        private StageFit _fit;
+
+        public void Show(double hinge, double open, StageFit fit)
+        {
+            Visible = open > 0;
+            if ((hinge, open, fit) != (_hinge, _open, _fit))
+            {
+                (_hinge, _open, _fit) = (hinge, open, fit);
+                QueueRedraw();
+            }
+        }
+
+        public override void _Draw() => Leaf(this, _fit, _hinge, 1, _open, DoorLeaf.Toward);
     }
 
     /// <summary>The scene's own lights, lit.</summary>

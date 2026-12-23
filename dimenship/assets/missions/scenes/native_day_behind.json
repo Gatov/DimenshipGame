@@ -1,5 +1,5 @@
 {
-  "notes": "Placement for the corridor outside Varn's lab at night, a day behind home (native_day_behind.svg), seen side-on in a wide, thin strip. Coordinates are SVG user units in the artwork's own 1600x300 viewBox, and each must match the drawing. craft is ghost: the craft stays in the stratum next door, centred on landing, and is seen through the wall and never stands in the corridor. ripple is where the way in opens, at the height the bot flies; behind is the bot's start and end, wholly west of the ripple's line, so it is never seen there. The bot's places are the middle of its body: hover where it stops to look about, under beneath its spot, perch clamped to the ceiling, whose y is the lights' line and half a light's depth. To move the bot's spot, move perch, under and cleaner_stop to one x that overlaps no light; nothing else knows it. The cleaner's places are her feet on the near floor line, y 240: cleaner_in the middle of the lab's double door, cleaner_stop beneath the bot, cleaner_out the middle of the stairwell door; every door is made of the same leaf. lights are the drawing's own domes, which the stage lights and the disguised bot copies. focusY centres every window on the wall, because the bot works at the very top and a window centred on it would lose the floor. Placement only: which places a trip visits, and when, is the timeline's (DemoTimelines). Every scene must place landing.",
+  "notes": "Placement for the corridor outside Varn's lab at night, a day behind home (native_day_behind.svg), seen side-on in a wide, thin strip. Coordinates are SVG user units in the artwork's own 1600x300 viewBox, and each must match the drawing. craft is ghost: the craft stays in the stratum next door, centred on landing, and is seen through the wall and never stands in the corridor. ripple is where the way in opens, at the height the bot flies; behind is the bot's start and end, wholly west of the ripple's line, so it is never seen there. The bot's places are the middle of its body: hover where it stops to look about, under beneath its spot, perch clamped to the ceiling, whose y is the lights' line and half a light's depth. To move the bot's spot, move perch and under to one x that overlaps no light; nothing else knows it. The cleaner's places are her feet on the near floor line, y 240: cleaner_in the middle of the lab's double door, cleaner_cart where she leaves her cart, clear of the stairwell door's swing, cleaner_handle within reach of its handle, cleaner_wedge where she plants the mop, cleaner_out through the door and wholly past its west jamb, which hides her, and stairwell the middle of that door, where the viewfinder stays; every door is made of the same leaf. lights are the drawing's own domes, which the stage lights and the disguised bot copies. focusY centres every window on the wall, because the bot works at the very top and a window centred on it would lose the floor. Placement only: which places a trip visits, and when, is the timeline's (DemoTimelines). Every scene must place landing.",
   "scene": "native_day_behind",
   "artwork": "native_day_behind.svg",
   "canvas": { "width": 1600, "height": 300 },
@@ -15,7 +15,10 @@
     "under": { "x": 700, "y": 130 },
     "perch": { "x": 700, "y": 85 },
     "cleaner_in": { "x": 1290, "y": 240 },
-    "cleaner_stop": { "x": 700, "y": 240 },
-    "cleaner_out": { "x": 472, "y": 240 }
+    "cleaner_cart": { "x": 572, "y": 240 },
+    "cleaner_handle": { "x": 517, "y": 240 },
+    "cleaner_wedge": { "x": 482, "y": 240 },
+    "cleaner_out": { "x": 424, "y": 228 },
+    "stairwell": { "x": 472, "y": 240 }
   }
 }

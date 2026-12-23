@@ -93,6 +93,9 @@ public static class HoverFlight
         1.2 * airborne * Math.Sin(Math.Tau * idleMs / 3100d));
 
     /// <summary>0 to 1 with no jump in speed or in acceleration at either end, which is what keeps the lean smooth.</summary>
+    /// <summary><see cref="Ease"/> for the stage, which draws a door that swings as everything else here moves.</summary>
+    public static double Eased(double u) => Ease(u);
+
     internal static double Ease(double u)
     {
         u = Math.Clamp(u, 0, 1);

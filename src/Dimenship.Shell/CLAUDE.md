@@ -74,3 +74,7 @@ contract, and `RigPose.Place` stands its parts: they are listed in **drawing** o
 with a `folded` joint is put away there. `DomeShape` is a ceiling light's outline and so the bot's, written once, because the
 disguise is one shape or nothing; a test holds the bot's drawing to it. The cleaner's thigh and shin in the drawing are the
 lengths `CleanerGait` walks on, which a test holds too: a redrawn leg of another length would slide.
+**What she does at the stairwell door is `CleanerErrand`'s**, timed by the trip's `DoorErrand`: the cart left and taken up, the
+door opened, the mop out of the cart and under the leaf, her arm and her turns. It is posed so a test can measure her hand on
+the handle and on the mop, because the lead's words are that she wedged the door and a trip that did not show it said she had
+not. `DoorLeaf` is the corridor's one door leaf swung on its hinge, and matches the drawing's shut one.
