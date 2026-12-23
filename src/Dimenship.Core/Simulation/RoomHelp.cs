@@ -6,7 +6,9 @@ namespace Dimenship.Core.Simulation;
 
 /// <summary>
 /// Whether anything will bring what a room or an order waits for, and who. A reading only: no room calls, waits or
-/// hauls by it. Built over the catalog and the state and never handed the engine, as its other collaborators are.
+/// hauls by it. <see cref="SomebodyMakes"/> is the yes or no a room is told as it is asked; <see cref="OfRooms"/> and
+/// <see cref="OfOrder"/> say, for the snapshot, what the help is. Built over the catalog and the state and never handed
+/// the engine, as its other collaborators are.
 /// <para>
 /// It reads what the other rooms last said (<see cref="FacilityInstance.Wait"/>), because a stuck room is no help, so
 /// when it is asked matters: as each room's call is made, and never while the calls are decided, or a factory would
@@ -52,6 +54,221 @@ internal sealed class RoomHelp(
             return true;
         }
 
+        return state.Vessel.Facilities.Any(f => f != waiting && HasOrderedWorkFor(f, item))
+            || IsBeingMadeForANeed(item)
+            || (waiting is not null && state.Vessel.Facilities.Any(f => WouldMake(f, waiting, item)))
+            || OnItsWayToStorage(item);
+    }
+
+    /// <summary>
+    /// What help each room that lacks material can expect, for the snapshot. <paramref name="readings"/> is what the
+    /// next call comes to, for two things the state does not hold: a reactor whose source has landed since it was asked
+    /// lacks nothing any more, and a room that looked for several sources says which.
+    /// </summary>
+    public IReadOnlyDictionary<ExecutorId, HelpReading> OfRooms(IReadOnlyDictionary<ExecutorId, RoomReading> readings)
+    {
+        var help = new Dictionary<ExecutorId, HelpReading>();
+        var waitsOn = new Lazy<IReadOnlyDictionary<ExecutorId, IReadOnlyList<ExecutorId>>>(() => WaitsOn(readings));
+        foreach (var room in state.Vessel.Facilities)
+        {
+            if (Lacks(room, readings) is { } item)
+            {
+                help[room.Id] = Of(room, item, readings, waitsOn);
+            }
+        }
+
+        return help;
+    }
+
+    /// <summary>
+    /// What help an order can expect whose goods for a slot are made and not in storage. It never says more than whether
+    /// they are being made or going home: an order waits on no program and is in no loop, and the reactors' reasons are
+    /// told by the rooms.
+    /// </summary>
+    public HelpReading OfOrder(ItemId item) => new(
+        !SomebodyMakes(null, item) ? HelpKind.Nobody
+        : Makers(null, item).Count == 0 && !orders.IsMadePassively(item) && IsGoingHome(item) ? HelpKind.OnTheWay
+        : HelpKind.BeingMade);
+
+    /// <summary>
+    /// One room's help. The order of the questions is the rule: each is asked only when the ones above it do not answer.
+    /// A full storage is named before goods on their way, which cannot land; the loop before a full storage, because a
+    /// loop lasts though storage is emptied; and what the reactors make first only when nothing else is at work.
+    /// </summary>
+    private HelpReading Of(
+        FacilityInstance room, ItemId item, IReadOnlyDictionary<ExecutorId, RoomReading> readings,
+        Lazy<IReadOnlyDictionary<ExecutorId, IReadOnlyList<ExecutorId>>> waitsOn)
+    {
+        // Any of several sources would do, so none of the questions about one item below fits.
+        var lookedFor = LookedFor(room, item, readings);
+        if (lookedFor.Count > 1)
+        {
+            return new(!room.SomebodyIsMakingIt ? HelpKind.Nobody
+                : HoldIsFull ? HelpKind.StorageFull
+                : lookedFor.Any(IsGoingHome) ? HelpKind.OnTheWay
+                : HelpKind.BeingMade);
+        }
+
+        if (WhoWillMakeIt(room) is { } busy)
+        {
+            return new(HelpKind.Behind, busy);
+        }
+
+        if (!room.SomebodyIsMakingIt)
+        {
+            return WhyNoReactorDoes(item, readings);
+        }
+
+        var makers = Makers(room, item);
+        var passive = orders.PassiveSources(item).ToList();
+        var goingHome = IsGoingHome(item);
+        if (makers.Count == 0 && passive.Count == 0)
+        {
+            return goingHome
+                ? new(HoldIsFull ? HelpKind.StorageFull : HelpKind.OnTheWay)
+                : WhatReactorsDoFirst(item, readings) ?? new(HelpKind.BeingMade);
+        }
+
+        if (WaitingLoop.Of(room.Id, waitsOn.Value) is { Count: > 0 } loop)
+        {
+            return new(HelpKind.Loop, loop, Array.Empty<ItemId>());
+        }
+
+        if ((!goingHome || HoldIsFull)
+            && makers.All(m => WaitOf(m, readings) == RoomWait.StorageFull)
+            && passive.All(p => HoldIsFull || p.BlockReason == PostponeReason.DestinationFull))
+        {
+            return new(HelpKind.StorageFull);
+        }
+
+        // A stock order waiting its turn in a reactor is a maker, and the turn comes after the needs.
+        return (passive.Count == 0 && !goingHome ? WhatReactorsDoFirst(item, readings) : null) ?? new(HelpKind.BeingMade);
+    }
+
+    private bool HoldIsFull => storages.FillPermille(state.Vessel.Hold) >= StorageArchetype.FullHold;
+
+    /// <summary>A room's wait as the snapshot shows it.</summary>
+    private static RoomWait WaitOf(FacilityInstance room, IReadOnlyDictionary<ExecutorId, RoomReading> readings) =>
+        readings.GetValueOrDefault(room.Id)?.OnceCalled ?? room.Wait;
+
+    /// <summary>The item a room is told it lacks, or null for one that lacks none.</summary>
+    private static ItemId? Lacks(FacilityInstance room, IReadOnlyDictionary<ExecutorId, RoomReading> readings) =>
+        WaitOf(room, readings) == RoomWait.MissingMaterial ? room.Missing?.Item : null;
+
+    /// <summary>The sources a room looked for and did not find, in the order it looked, or the one item it lacks.</summary>
+    private static IReadOnlyList<ItemId> LookedFor(
+        FacilityInstance room, ItemId lacks, IReadOnlyDictionary<ExecutorId, RoomReading> readings) =>
+        readings.GetValueOrDefault(room.Id)?.Decision.Unmet is { Count: > 0 } unmet
+            ? unmet.Select(u => u.Item).ToList()
+            : new[] { lacks };
+
+    /// <summary>
+    /// The rooms with an item in work, in declaration order: one with an order's job of it left that it will take up
+    /// (<see cref="HasOrderedWorkFor"/>), or a batch of it no order owns, or a reactor's batch of it whoever it is for.
+    /// A job in <paramref name="waiting"/> itself is passed over, behind the job that waits.
+    /// </summary>
+    private IReadOnlyList<FacilityInstance> Makers(FacilityInstance? waiting, ItemId item) =>
+        state.Vessel.Facilities.Where(f => f != waiting
+                && (HasOrderedWorkFor(f, item)
+                    || (Making(f) == item && (resolve.IsReactor(f) || state.Orders.Owning(f.Batch!.Job) is null))))
+            .ToList();
+
+    /// <summary>What a room's batch makes, its kits still travelling or not, or null for a room with none.</summary>
+    private ItemId? Making(FacilityInstance room) =>
+        room.Batch is { } batch && state.Tasks.Task(batch.Job) is { } job
+            ? catalog.Schematics.Get(job.Produce.Schematic).Output.Item
+            : null;
+
+    /// <summary>
+    /// Each room that waits only on other rooms, and those rooms: it lacks an item help is said to be coming for, which
+    /// nothing gathers by itself and none of which is made or in hand.
+    /// </summary>
+    private IReadOnlyDictionary<ExecutorId, IReadOnlyList<ExecutorId>> WaitsOn(IReadOnlyDictionary<ExecutorId, RoomReading> readings)
+    {
+        var makers = new Dictionary<ExecutorId, IReadOnlyList<ExecutorId>>();
+        foreach (var room in state.Vessel.Facilities)
+        {
+            if (Lacks(room, readings) is { } item && room.SomebodyIsMakingIt
+                && !orders.IsMadePassively(item) && !OnItsWayToStorage(item))
+            {
+                makers[room.Id] = Makers(room, item).Select(m => m.Id).ToList();
+            }
+        }
+
+        return makers;
+    }
+
+    /// <summary>
+    /// The built reactors whose program has a line making the item, in declaration order. A line for a recipe not
+    /// unlocked counts here: whether help is coming is settled, and this is only whose state explains it.
+    /// </summary>
+    private IReadOnlyList<FacilityInstance> ReactorsFor(ItemId item) =>
+        state.Vessel.Facilities.Where(f => f.Built && resolve.IsReactor(f) && calls.HasJobLineFor(f, item)).ToList();
+
+    /// <summary>
+    /// Why no reactor will make an item (reactor program spec, Decision 6): what those that would lack, or that a locked
+    /// recipe stops them; otherwise nobody makes it.
+    /// </summary>
+    private HelpReading WhyNoReactorDoes(ItemId item, IReadOnlyDictionary<ExecutorId, RoomReading> readings)
+    {
+        var reactors = ReactorsFor(item);
+        return WhatReactorsLack(reactors, readings)
+            ?? (reactors.FirstOrDefault(r => WaitOf(r, readings) == RoomWait.RecipeLocked) is { } locked
+                ? new(HelpKind.Locked, locked.Id)
+                : new(HelpKind.Nobody));
+    }
+
+    /// <summary>
+    /// What explains the wait for an item reactors make when none is making it: storage full, what they are making first,
+    /// or what they lack. Null when one is making it, or when none of these is so.
+    /// </summary>
+    private HelpReading? WhatReactorsDoFirst(ItemId item, IReadOnlyDictionary<ExecutorId, RoomReading> readings)
+    {
+        var reactors = ReactorsFor(item);
+        if (reactors.Count == 0 || reactors.Any(r => Making(r) == item))
+        {
+            return null;
+        }
+
+        if (reactors.All(r => WaitOf(r, readings) == RoomWait.StorageFull))
+        {
+            return new(HelpKind.StorageFull);
+        }
+
+        return reactors.FirstOrDefault(r => Making(r) is not null) is { } busy
+            ? new(HelpKind.Behind, busy.Id, reactors.Select(Making).OfType<ItemId>().Distinct().ToList())
+            : WhatReactorsLack(reactors, readings);
+    }
+
+    /// <summary>
+    /// The first of the reactors short of material, and every source any of them looked for, once each; null when none is
+    /// short.
+    /// </summary>
+    private static HelpReading? WhatReactorsLack(
+        IReadOnlyList<FacilityInstance> reactors, IReadOnlyDictionary<ExecutorId, RoomReading> readings)
+    {
+        var lacking = reactors.Where(r => Lacks(r, readings) is not null).ToList();
+        return lacking.Count == 0
+            ? null
+            : new(HelpKind.Lacking, lacking[0].Id,
+                lacking.SelectMany(r => LookedFor(r, r.Missing!.Value.Item, readings)).Distinct().ToList());
+    }
+
+    /// <summary>Whether a room's program has a line for the work orders list for it. A batch already called for one needs no line.</summary>
+    public bool TakesOrderedWork(FacilityInstance room) =>
+        state.ProgramOf(catalog, room) is { TakesOrderedWork: true };
+
+    /// <summary>
+    /// Whether an order not held has a job of the item left in a room, and the room's program will take it up. A program
+    /// that takes no ordered work would never begin it.
+    /// </summary>
+    private bool HasOrderedWorkFor(FacilityInstance room, ItemId item)
+    {
+        if (!TakesOrderedWork(room))
+        {
+            return false;
+        }
+
         foreach (var order in state.Orders.Ranked)
         {
             if (order.Held)
@@ -62,8 +279,7 @@ internal sealed class RoomHelp(
             foreach (var id in order.Jobs)
             {
                 if (state.Tasks.Task(id) is { IsFinished: false } job
-                    && job.ExecutorId != waiting?.Id
-                    && state.Vessel.Facilities.FirstOrDefault(f => f.Id == job.ExecutorId) is { } maker && TakesOrderedWork(maker)
+                    && job.ExecutorId == room.Id
                     && RoomList.RunsLeft(job) > 0
                     && catalog.Schematics.Get(job.Produce.Schematic).Output.Item == item)
                 {
@@ -72,19 +288,12 @@ internal sealed class RoomHelp(
             }
         }
 
-        return IsBeingMadeForANeed(item)
-            || (waiting is not null && state.Vessel.Facilities.Any(f => WouldMake(f, waiting, item)))
-            || OnItsWayToStorage(item);
+        return false;
     }
-
-    /// <summary>Whether a room's program has a line for the work orders list for it. A batch already called for one needs no line.</summary>
-    public bool TakesOrderedWork(FacilityInstance room) =>
-        state.ProgramOf(catalog, room) is { TakesOrderedWork: true };
 
     /// <summary>Whether a room has a batch of the item that no order owns, its kits still travelling or not.</summary>
     private bool IsBeingMadeForANeed(ItemId item) => state.Vessel.Facilities.Any(f =>
-        f.Batch is { } batch && state.Orders.Owning(batch.Job) is null
-        && state.Tasks.Task(batch.Job) is { } job && catalog.Schematics.Get(job.Produce.Schematic).Output.Item == item);
+        Making(f) == item && state.Orders.Owning(f.Batch!.Job) is null);
 
     /// <summary>
     /// Whether another room's program will come to an item <paramref name="waiting"/> lacks: it has a line for it
@@ -107,17 +316,21 @@ internal sealed class RoomHelp(
         || (room.Wait == RoomWait.MissingMaterial && !room.SomebodyIsMakingIt);
 
     /// <summary>
-    /// Whether some of an item is already made and will reach the main storage by itself: Scrap a cancel
-    /// left waiting in a room; a return or an unloading to storage not yet fully landed, which counts
-    /// goods in a room that are leaving and cargo aboard alike; a room's run in hand or waiting to be put
-    /// down, an order's whatever its state (a cancelled order's last run is finished, and its goods go
-    /// home) or a reactor's for a need; or cargo aboard a call that its room will send home as it lands, more than its
-    /// batch still needs (<see cref="StorageMath.CallGoingHome"/>), as after a hold or cancel cut the
-    /// call short; or goods in a room that it will send home at the end of this tick
-    /// (<see cref="StorageMath.SendingHome"/>), which no return carries yet. Each is something the
-    /// player need not do anything for.
+    /// Whether some of an item is already made or in hand and will reach the main storage by itself: something the player
+    /// need not do anything for, so a room waiting for it is not stuck.
     /// </summary>
-    private bool OnItsWayToStorage(ItemId item)
+    private bool OnItsWayToStorage(ItemId item) => IsGoingHome(item) || HasRunInHand(item);
+
+    /// <summary>
+    /// Whether some of an item is made and going home to the main storage: Scrap a cancel left waiting in a room; a
+    /// return or an unloading to storage not yet fully landed, which counts goods in a room that are leaving and cargo
+    /// aboard alike; cargo aboard a call that its room will send home as it lands, more than its batch still needs
+    /// (<see cref="StorageMath.CallGoingHome"/>), as after a hold or cancel cut the call short; or goods in a room that it
+    /// will send home at the end of this tick (<see cref="StorageMath.SendingHome(FacilityInstance, ItemId)"/>), which no
+    /// return carries yet. A standing transfer the scenario seeded is not counted: nothing says its goods were made for
+    /// anyone.
+    /// </summary>
+    private bool IsGoingHome(ItemId item)
     {
         if (item == catalog.Scrap && state.Vessel.Facilities.Any(f => f.PendingScrap > 0))
         {
@@ -147,13 +360,6 @@ internal sealed class RoomHelp(
                 return true;
             }
 
-            if (task.IsProduce && (task.RunActive || task.RunAwaitingDeposit)
-                && task.Produce.Runs is not null
-                && catalog.Schematics.Get(task.Produce.Schematic).Output.Item == item)
-            {
-                return true;
-            }
-
             if (task.IsTransfer && task.Transfer.Item == item && storages.CallGoingHome(task))
             {
                 return true;
@@ -164,12 +370,21 @@ internal sealed class RoomHelp(
     }
 
     /// <summary>
+    /// Whether a room has a run of an item in hand or waiting to be put down: an order's whatever its state (a cancelled
+    /// order's last run is finished, and its goods go home), or one its own program chose.
+    /// </summary>
+    private bool HasRunInHand(ItemId item) => state.Tasks.All.Any(task =>
+        !task.IsFinished && task.IsProduce && (task.RunActive || task.RunAwaitingDeposit)
+        && task.Produce.Runs is not null
+        && catalog.Schematics.Get(task.Produce.Schematic).Output.Item == item);
+
+    /// <summary>
     /// The factory that will make what a room waits for and has not begun: the first other built one whose
     /// program has a line for it, while it is on something else. Null when some of it is already being made or on
     /// its way, when that factory is free and so takes it up at the next call, and for ordered work, whose parts
     /// are no need and which no line answers (Decision 5).
     /// </summary>
-    public ExecutorId? WhoWillMakeIt(FacilityInstance room)
+    private ExecutorId? WhoWillMakeIt(FacilityInstance room)
     {
         if (room is not { Wait: RoomWait.MissingMaterial, SomebodyIsMakingIt: true, Waiting: not null, Missing: { } missing }
             || IsBeingMadeForANeed(missing.Item) || OnItsWayToStorage(missing.Item))

@@ -329,15 +329,23 @@ A room's kind is the first line that fits. This is `WaitText`'s order today:
 
 The reactors with a line for the item say nothing if one is making it. Otherwise it is `StorageFull` if all of them read so, else `Behind` with the first busy one and what they are making, else `Lacking` with the first short one and what they looked for, else nothing.
 
-- [ ] **Step 1: Write the failing tests** in `RoomHelpTests`, over a world built with `Collaborators`, one per row and per arm of the reactors' answer. The loop cases come from the hand-built tests of `WaitTextTests` (Task 6 has the list).
-- [ ] **Step 2: Split `OnItsWayToStorage`** into `IsGoingHome` (Scrap waiting, returns, unloadings, cargo and goods going home) and the runs in hand. Rows 5, 8 and 9 read the first, row 7 both.
-- [ ] **Step 3: Write `OfRooms`.** It runs once a snapshot, after `RoomReadings`, and takes those readings for two things: a reactor with an `OnceCalled` is read as that wait, and what a reactor looked for is its `Decision.Unmet`. Work out who makes what for the loop once for all rooms, and only when a room reaches row 7. `RoomReading.AnsweredBy` goes.
-- [ ] **Step 4: Write `OfOrder`,** which answers `Nobody`, `OnTheWay` or `BeingMade` and nothing else.
-- [ ] **Step 5: Word it beside the old words.** An internal `WaitText.FromHelp` words `RoomState.Help` and `OrderReading.Help`, with the sentences and subjects of today. Nothing on screen reads it yet. `Behind` with a facility and no items is `FACTORY ALPHA WILL MAKE THEM`, and with items it is `REACTORS ARE MAKING X FIRST`. A loop's subject is its first room that is not the waiting one. `MINING ONLY` and `NOTHING ABOARD MAKES IT` stay a question to the catalog under `Nobody`.
+- [x] **Step 1: Write the failing tests** in `RoomHelpTests`, over a world built with `Collaborators`, one per row and per arm of the reactors' answer. The loop cases come from the hand-built tests of `WaitTextTests` (Task 6 has the list).
+- [x] **Step 2: Split `OnItsWayToStorage`** into `IsGoingHome` (Scrap waiting, returns, unloadings, cargo and goods going home) and the runs in hand. Rows 5, 8 and 9 read the first, row 7 both.
+- [x] **Step 3: Write `OfRooms`.** It runs once a snapshot, after `RoomReadings`, and takes those readings for two things: a reactor with an `OnceCalled` is read as that wait, and what a reactor looked for is its `Decision.Unmet`. Work out who makes what for the loop once for all rooms, and only when a room reaches row 7. `RoomReading.AnsweredBy` goes.
+- [x] **Step 4: Write `OfOrder`,** which answers `Nobody`, `OnTheWay` or `BeingMade` and nothing else.
+- [x] **Step 5: Word it beside the old words.** An internal `WaitText.FromHelp` words `RoomState.Help` and `OrderReading.Help`, with the sentences and subjects of today. Nothing on screen reads it yet. `Behind` with a facility and no items is `FACTORY ALPHA WILL MAKE THEM`, and with items it is `REACTORS ARE MAKING X FIRST`. A loop's subject is its first room that is not the waiting one. `MINING ONLY` and `NOTHING ABOARD MAKES IT` stay a question to the catalog under `Nobody`.
 - [ ] **Step 6: Compare the two.** `RandomPlayer` compares the sentence and its subject for every room, and the words of every undelivered order, after every tick and every accepted command. It counts each pair that differs instead of failing, and keeps the seed and tick of the first ten. Run it over the Medium seeds first, then the 500-seed set.
 - [ ] **Step 7: Account for every difference.** Two are expected (spec, Decision 6), and only the second should change a sentence: a batch called and not yet running, and a room whose program takes no ordered work. For each kind of difference the commit gives a seed and tick, both sentences and which is right. **A difference that is neither is a fault in this task until shown otherwise.** If the old words turn out right, ask the owner before keeping the new ones.
-- [ ] **Step 8: Check.** Quick suites, `replay-diff`, Medium suite. Time the Medium suite with the comparison switched off.
-- [ ] **Step 9: Commit** `refactor: the kernel says what help a waiting room can expect`.
+- [x] **Step 8: Check.** Quick suites, `replay-diff`, Medium suite. Time the Medium suite with the comparison switched off.
+- [x] **Step 9: Commit** `refactor: the kernel says what help a waiting room can expect`.
+
+**Built otherwise than written:**
+- The loop's search is a class of its own, `WaitingLoop`, over a graph of who waits on whom. `HelpReading` has a file of its own.
+- Row 7 asks only for the loop. That no passive source makes the item and none is in hand is already what puts a room in the graph.
+- `RoomReading.OnceCalled` is now set only for a reactor that lacked material when asked, so the snapshot and the help read one rule and neither repeats it.
+- `RoomState.AnsweredBy` and `OrderReading.HelpComing` stay for the old words, filled from the new reading, until Task 6.
+- The comparison is a test class, `WordsComparison`, off unless `DIMENSHIP_COMPARE_WORDS` is set. It counts by kind of difference, and also counts a room that lacks material and has no help read.
+- Medium seeds, both vessels: 747,772 waits read both ways, none differ. With the comparison off the Medium suite takes 1 m 41 s.
 
 ### Task 6: The words only word it
 
@@ -374,7 +382,7 @@ dotnet test tests/Dimenship.Core.Tests -c Release --filter "FullyQualifiedName~R
 
 Run it once each for Tasks 3 and 4 and once for Task 5 with the comparison on. The Medium suite comes first each time, because most faults show there in two minutes.
 
-**It does not pass on the code this plan started from.** Nine Stocked seeds never finish their orders: 72, 78, 112, 123, 138, 215, 366, 386 and 487. They were met in Task 3's run and fail on c9b3fca, before Task 3, too; the five whose reports are printed in full match line by line. One Unfinished seed never finishes either: 8, which `docs/known-issues.md` expects, with the same report on c9b3fca. The set is held to that: these ten, and no other.
+**It does not pass on the code this plan started from.** Nine Stocked seeds never finish their orders: 72, 78, 112, 123, 138, 215, 366, 386 and 487. They were met in Task 3's run and fail on c9b3fca, before Task 3, too; the five whose reports are printed in full match line by line. One Unfinished seed never finishes either: 8, which `docs/known-issues.md` expects, with the same report on c9b3fca. The set is held to that: these ten, and no other. #116 is the ticket for the nine.
 
 Run on Task 4's code (8f23384), it fails on exactly those ten. On Stocked its finishing ticks and its counts of every remedy are those of Task 3's run. The Unfinished half of Task 3's run was stopped before it finished, as this one covers its code.
 

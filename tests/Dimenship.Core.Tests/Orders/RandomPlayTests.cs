@@ -79,10 +79,16 @@ public class RandomPlayTests
         var remedies = new ConcurrentDictionary<string, int>();
         var remedyOrders = new ConcurrentDictionary<string, int>();
         var seedsUsing = new ConcurrentDictionary<string, ConcurrentBag<int>>();
+        var words = new ConcurrentBag<WordsComparison>();
         Parallel.ForEach(all, new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount }, seed =>
         {
             var saveAt = seed % saveEvery == 0 ? new Random(~seed).Next(1, (int)RandomPlayer.PlayTicks) : (long?)null;
             var result = RandomPlayer.Play(vessel, seed, saveAt: saveAt);
+            if (result.Words is { } compared)
+            {
+                words.Add(compared);
+            }
+
             if (result.Fault is not null)
             {
                 failures.Add((seed, result.Fault));
@@ -123,6 +129,11 @@ public class RandomPlayTests
         foreach (var (remedy, used) in seedsUsing.OrderBy(r => r.Key))
         {
             TestContext.Out.WriteLine($"  {remedy}: {used.Count} sessions, first seeds {string.Join(", ", used.OrderBy(s => s).Take(12))}");
+        }
+
+        if (!words.IsEmpty)
+        {
+            TestContext.Out.WriteLine(WordsComparison.Report(words));
         }
 
         Assert.That(failures, Is.Empty,

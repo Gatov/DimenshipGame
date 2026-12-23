@@ -122,8 +122,8 @@ public sealed partial class SimulationEngine
 
     /// <summary>
     /// What each empty room would call as the world stands, for the snapshot: what its program came
-    /// to, what it looked for and did not find, and what it will read once it has called. Beside it, for any room
-    /// short of something, the factory that will get to it (<see cref="RoomHelp.WhoWillMakeIt"/>).
+    /// to, what it looked for and did not find, and, for a reactor whose source has landed since it was asked, what it
+    /// will read once it has called (<see cref="RoomReading"/>).
     /// </summary>
     private IReadOnlyDictionary<ExecutorId, RoomReading> RoomReadings()
     {
@@ -132,8 +132,9 @@ public sealed partial class SimulationEngine
             RoomList.Of(State),
             (room, decision) => readings[room.Id] = new RoomReading(
                 decision,
-                decision.Refusal == CallRefusal.None ? _waits.OnceCalled(room, decision.Recipe!) : null,
-                _help.WhoWillMakeIt(room)),
+                decision.Refusal == CallRefusal.None && room.Wait == RoomWait.MissingMaterial && _resolve.IsReactor(room)
+                    ? _waits.OnceCalled(room, decision.Recipe!)
+                    : null),
             delivery: null);
         return readings;
     }

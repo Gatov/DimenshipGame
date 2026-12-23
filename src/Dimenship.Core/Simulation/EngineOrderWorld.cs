@@ -136,7 +136,10 @@ internal sealed class EngineOrderWorld(
 
     /// <inheritdoc />
     /// <remarks>A built facility that takes no command, configured for a recipe that makes the item: the extractor and its void dust.</remarks>
-    public bool IsMadePassively(ItemId item)
+    public bool IsMadePassively(ItemId item) => PassiveSources(item).Any();
+
+    /// <summary>The facilities <see cref="IsMadePassively"/> speaks of, in declaration order.</summary>
+    public IEnumerable<FacilityInstance> PassiveSources(ItemId item)
     {
         foreach (var facility in state.Vessel.Facilities)
         {
@@ -146,11 +149,9 @@ internal sealed class EngineOrderWorld(
                 && catalog.Schematics.TryGet(configured, out var schematic)
                 && schematic.Output.Item == item)
             {
-                return true;
+                yield return facility;
             }
         }
-
-        return false;
     }
 
     /// <inheritdoc />

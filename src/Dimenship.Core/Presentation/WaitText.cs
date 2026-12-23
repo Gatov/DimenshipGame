@@ -291,6 +291,63 @@ public static class WaitText
         return onTheWay ? $"{none} · ON THE WAY" : $"{none} · BEING MADE";
     }
 
+    // ---- The kernel's own reading of help ---------------------------------------------------------
+    // Beside the old words until random play has shown the two agree; no screen reads these yet.
+
+    /// <summary>A room's wait as <see cref="Reading"/> words it, taking what help is coming from <see cref="RoomState.Help"/>.</summary>
+    internal static WaitReading FromHelp(WorldSnapshot snapshot, ContentCatalog catalog, ExecutorId room)
+    {
+        if (snapshot.Executor(room)?.Room is not { Wait: RoomWait.MissingMaterial, Missing: { } missing, Help: { } help } state
+            || catalog.Item(missing.Item) is not { } item)
+        {
+            return Reading(snapshot, catalog, room);
+        }
+
+        // Any of several sources would do, so it names them all and gives no amount: naming the first alone sent the
+        // player to mine while the extractor was already bringing the second.
+        var several = state.AnyOf.Count > 1;
+        var needs = several
+            ? $"NEEDS {Join(Names(catalog, state.AnyOf), "OR")}"
+            : $"NEEDS {Amount(item, missing.Quantity)}";
+        var it = Pronoun(item, missing.Quantity);
+        var about = help.Kind == Simulation.HelpKind.Loop ? help.Facilities.Where(f => f != room) : help.Facilities;
+        var facility = about.Select(WaitSubject.OfFacility).FirstOrDefault();
+        return help.Kind switch
+        {
+            Simulation.HelpKind.Nobody or Simulation.HelpKind.BeingMade when several => new(needs, null),
+            Simulation.HelpKind.Nobody when Mined(catalog, item.Id) => new($"{needs}: MINING ONLY", WaitSubject.LaunchPad),
+            Simulation.HelpKind.Nobody when NothingMakes(catalog, item.Id) => new($"{needs} · NOTHING ABOARD MAKES {it}", null),
+            Simulation.HelpKind.Nobody => new($"{needs} · NOBODY IS MAKING {it}", null),
+            Simulation.HelpKind.BeingMade => new($"{needs} · BEING MADE", null),
+            Simulation.HelpKind.OnTheWay => new($"{needs} · ON THE WAY", null),
+            Simulation.HelpKind.StorageFull =>
+                new($"{needs} · STORAGE IS FULL", snapshot.Hold is { } hold ? WaitSubject.OfStorage(hold) : null),
+            Simulation.HelpKind.Loop => new($"{needs} · {Join(Labels(snapshot, help.Facilities))} ARE WAITING ON EACH OTHER", facility),
+            Simulation.HelpKind.Behind when help.Items.Count == 0 =>
+                new($"{needs} · {Labels(snapshot, help.Facilities)[0]} WILL MAKE {it}", facility),
+            Simulation.HelpKind.Behind => new($"{needs} · REACTORS ARE MAKING {Join(Names(catalog, help.Items))} FIRST", facility),
+            Simulation.HelpKind.Lacking => new($"{needs} · REACTORS NEED {Join(Names(catalog, help.Items), "OR")}", facility),
+            Simulation.HelpKind.Locked => new($"{needs} · REACTORS ARE STOPPED BY A LOCKED RECIPE", facility),
+            _ => throw new ArgumentOutOfRangeException(nameof(room), help.Kind, "A kind of help with no words."),
+        };
+    }
+
+    /// <summary>An undelivered order's wait as <see cref="Undelivered"/> words it, taking what help is coming from <see cref="OrderReading.Help"/>.</summary>
+    internal static string FromHelp(OrderReading order, ContentCatalog catalog) => "WAITING: NONE IN STORAGE · " + order.Help?.Kind switch
+    {
+        Simulation.HelpKind.OnTheWay => "ON THE WAY",
+        Simulation.HelpKind.BeingMade => "BEING MADE",
+        Simulation.HelpKind.Nobody =>
+            $"NOBODY IS MAKING {(catalog.Item(order.Goal.Item) is { } item ? Pronoun(item, order.Goal.Quantity - order.Delivered) : "IT")}",
+        var kind => throw new ArgumentOutOfRangeException(nameof(order), kind, "An order's help with no words."),
+    };
+
+    private static IReadOnlyList<string> Names(ContentCatalog catalog, IEnumerable<ItemId> items) =>
+        items.Select(i => Name(catalog, i)).ToList();
+
+    private static IReadOnlyList<string> Labels(WorldSnapshot snapshot, IEnumerable<ExecutorId> facilities) =>
+        facilities.Select(id => snapshot.LabelOf(id).ToUpperInvariant()).ToList();
+
     // ---- The missing-material reading -----------------------------------------------------------
 
     /// <summary>What the snapshot shows of the help a room waiting on an item can expect.</summary>

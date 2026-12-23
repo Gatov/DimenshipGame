@@ -44,11 +44,16 @@ internal sealed record RoomDecision(
     ItemAmount? Missing = null);
 
 /// <summary>
-/// One empty room as the snapshot is told of it: what its program comes to, what it will read once it has called
-/// (<paramref name="OnceCalled"/>, null when it calls nothing), and the factory that will make what it lacks.
+/// One empty room as the snapshot is told of it: what its program comes to in the next call, and, for a reactor that
+/// lacked material when it was asked and will now call, what it will read once it has (<paramref name="OnceCalled"/>).
 /// Worked out by the engine because the snapshot's builder cannot run a call.
+/// <para>
+/// Reactors are asked at the head of the tick, and void dust the extractor lands later in it ends the wait they were
+/// given. The sources it named are read from storage as it stands now, so the two together said
+/// <c>NEEDS 250 kg MATTER MIX · BEING MADE</c>, of rock nothing aboard makes, for as long as a game paused there.
+/// </para>
 /// </summary>
-internal sealed record RoomReading(RoomDecision Decision, RoomWait? OnceCalled, ExecutorId? AnsweredBy);
+internal sealed record RoomReading(RoomDecision Decision, RoomWait? OnceCalled);
 
 /// <summary>
 /// What a call has decided so far, so that each later room and delivery is decided in the world the ones before leave:
@@ -220,10 +225,17 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
     public bool Answers(FacilityInstance room, ItemId item)
     {
         var rules = ProgramOf(room).Rules;
-        return ProgramPath.Any(rules, step => step is SetJob job && job.Product == item)
+        return HasJobLineFor(room, item)
             && RecipesFor(room, item).Any(r => orders.IsUnlocked(r.Id) && ProgramPath.Any(rules, step =>
                 step is LoadJob load && (load.Item is { } source ? InputOf(r, source) is not null : !r.ByRequestOnly)));
     }
+
+    /// <summary>
+    /// Whether the room's program has a line that sets a job making this item, whether or not it could load for one:
+    /// a room stopped by a locked recipe has one, and it is that room the player must be told of.
+    /// </summary>
+    public bool HasJobLineFor(FacilityInstance room, ItemId item) =>
+        ProgramPath.Any(ProgramOf(room).Rules, step => step is SetJob job && job.Product == item);
 
     /// <summary>A job chosen and not loaded for: what, how much, and the recipe when there is no choice of one.</summary>
     private sealed record Chosen(ItemId Product, JobSize Size, TaskInstance? Ordered, SchematicDefinition? Recipe, FacilityInstance Room);

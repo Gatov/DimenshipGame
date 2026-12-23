@@ -185,8 +185,8 @@ public sealed partial class SimulationEngine
     /// <see cref="OrderReading.HelpComing"/>). Delivering is a delivery of it unfinished, or free stock of
     /// its goods standing in the hold for it by the call's own order (<see cref="DecideCall"/>: what is
     /// free once the rooms and deliveries ranked before it have taken theirs), which its next delivery
-    /// sends. Otherwise its goods are not in storage for it, and help coming is the rooms' own predicate
-    /// (<see cref="RoomHelp.SomebodyMakes"/>), with no room passed over.
+    /// sends. Otherwise its goods are not in storage for it, and the help it can expect is read as a room's
+    /// is (<see cref="RoomHelp.OfOrder"/>), with no room passed over.
     /// <para>
     /// The order list read DELIVERING, and the slot IN TRANSIT, for every such order, so two slot orders
     /// planned on one stock, a higher delivery taking it, or the goods ejected left one reading DELIVERING
@@ -197,9 +197,9 @@ public sealed partial class SimulationEngine
     /// the state alone, so it is never saved and reads the same after a tick and after a command.
     /// </para>
     /// </summary>
-    private IReadOnlyDictionary<OrderId, (bool Delivering, bool HelpComing)> DeliveryReadings()
+    private IReadOnlyDictionary<OrderId, (bool Delivering, HelpReading? Help)> DeliveryReadings()
     {
-        var readings = new Dictionary<OrderId, (bool, bool)>();
+        var readings = new Dictionary<OrderId, (bool, HelpReading?)>();
         List<Order>? unsent = null;
         foreach (var order in State.Orders.Ranked)
         {
@@ -210,7 +210,7 @@ public sealed partial class SimulationEngine
 
             if (State.Tasks.All.Any(t => !t.IsFinished && t.Purpose == HaulPurpose.Delivery && t.ForOrder == order.Id))
             {
-                readings[order.Id] = (true, false);
+                readings[order.Id] = (true, null);
                 continue;
             }
 
@@ -228,7 +228,7 @@ public sealed partial class SimulationEngine
         foreach (var order in unsent)
         {
             var inStorage = forIt.GetValueOrDefault(order.Id) > 0;
-            readings[order.Id] = (inStorage, !inStorage && _help.SomebodyMakes(null, order.Goal.Item));
+            readings[order.Id] = (inStorage, inStorage ? null : _help.OfOrder(order.Goal.Item));
         }
 
         return readings;

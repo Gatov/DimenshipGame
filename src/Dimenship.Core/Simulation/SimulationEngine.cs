@@ -303,7 +303,11 @@ public sealed partial class SimulationEngine
     /// <inheritdoc cref="StorageMath.FillPermille"/>
     public long FillPermille(StorageId storage) => _storage.FillPermille(storage);
 
-    private WorldSnapshot BuildSnapshot() => _snapshots.Build(_lastDelta, DeliveryReadings(), RoomReadings());
+    private WorldSnapshot BuildSnapshot()
+    {
+        var rooms = RoomReadings();
+        return _snapshots.Build(_lastDelta, DeliveryReadings(), rooms, _help.OfRooms(rooms));
+    }
 
     /// <summary>
     /// Whether the player may plan with a schematic: the world's unlock set, which changes during play

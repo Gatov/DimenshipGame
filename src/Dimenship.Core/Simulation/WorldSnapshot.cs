@@ -295,6 +295,12 @@ public sealed record RoomState(
     public WaitingJob? Waiting { get; init; }
 
     /// <summary>
+    /// The help it can expect for what it lacks, and null unless <see cref="Wait"/> is
+    /// <see cref="RoomWait.MissingMaterial"/> (<see cref="RoomHelp.OfRooms"/>).
+    /// </summary>
+    public HelpReading? Help { get; init; }
+
+    /// <summary>
     /// The factory whose program will make what this room lacks once it is done with something else, or null:
     /// nobody will, or it is being made already.
     /// </summary>
@@ -340,6 +346,13 @@ public sealed record OrderReading(
     /// work out a second answer. False otherwise.
     /// </summary>
     public bool HelpComing { get; init; }
+
+    /// <summary>
+    /// For the same order when it is not <see cref="Delivering"/>: the help it can expect, only ever
+    /// <see cref="HelpKind.Nobody"/>, <see cref="HelpKind.OnTheWay"/> or <see cref="HelpKind.BeingMade"/>
+    /// (<see cref="RoomHelp.OfOrder"/>). Null for every other order.
+    /// </summary>
+    public HelpReading? Help { get; init; }
 }
 
 /// <summary>
