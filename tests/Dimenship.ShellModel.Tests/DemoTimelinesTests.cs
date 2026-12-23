@@ -530,6 +530,36 @@ public class DemoTimelinesTests
     }
 
     [Test]
+    public void ATimelinesOwnPlaces_AreAmongThoseItNames()
+    {
+        var own = new Dictionary<string, (int X, int Y)> { ["dock"] = (1, 2), ["stand_1"] = (3, 4), ["rock_1"] = (5, 6) };
+        var timeline = new MissionTimeline(
+            new[] { new TimelineEvent(TimelineEventKind.Fly, "dock", "stand_1", 0, 500, "rock_1") },
+            Array.Empty<TimelineEvent>(),
+            Placed: own);
+        var empty = new Dictionary<string, (int X, int Y)>();
+
+        Assert.That(timeline.MissingFrom(empty), Is.Empty);
+        Assert.That((timeline with { Placed = null }).MissingFrom(empty), Is.EquivalentTo(own.Keys),
+            "with no places of its own, the sidecar has to place them all");
+    }
+
+    [Test]
+    public void APlaceInBoth_IsTheTimelinesOwn()
+    {
+        var sidecar = new Dictionary<string, (int X, int Y)> { ["dock"] = (1, 1), ["landing"] = (2, 2) };
+        var timeline = new MissionTimeline(Array.Empty<TimelineEvent>(), Array.Empty<TimelineEvent>(),
+            Placed: new Dictionary<string, (int X, int Y)> { ["dock"] = (9, 9) });
+
+        Assert.That(timeline.PlacesOver(sidecar), Is.EquivalentTo(new Dictionary<string, (int X, int Y)>
+        {
+            ["dock"] = (9, 9),
+            ["landing"] = (2, 2),
+        }));
+        Assert.That((timeline with { Placed = null }).PlacesOver(sidecar), Is.SameAs(sidecar));
+    }
+
+    [Test]
     public void TheDayBehind_HasOneLane()
     {
         var corridor = Of(CorridorWatch.Preset);

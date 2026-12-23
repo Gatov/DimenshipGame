@@ -245,6 +245,13 @@ public sealed partial class MissionScene : Control
     private RockWear _wear = RockWear.Untouched;
     private SceneArt? _art;
 
+    /// <summary>
+    /// The one lookup every place is read through: the bound trip's own places over the scene's
+    /// (<see cref="MissionTimeline.PlacesOver"/>), built at <see cref="Bind"/> with <see cref="_art"/> and read
+    /// only while that is set. Reading the sidecar beside it would stand a trip's rock where the scene's was.
+    /// </summary>
+    private IReadOnlyDictionary<string, (int X, int Y)> _places = new Dictionary<string, (int X, int Y)>();
+
     /// <summary>The scene's artwork as loaded, which is how a missing file is told from one that will not draw.</summary>
     private DemoArtEntry? _sceneEntry;
 
@@ -474,17 +481,17 @@ public sealed partial class MissionScene : Control
                 return At(bot);
             }
 
-            if (_pose?.Craft.Shown == true && _art.Places.TryGetValue(SceneArtSerializer.Landing, out var station))
+            if (_pose?.Craft.Shown == true && _places.TryGetValue(SceneArtSerializer.Landing, out var station))
             {
                 return station;
             }
 
-            if (_art.Places.TryGetValue("dock", out var dock))
+            if (_places.TryGetValue("dock", out var dock))
             {
                 return dock;
             }
 
-            return _art.Places.TryGetValue("landing", out var landing) ? landing : null;
+            return _places.TryGetValue("landing", out var landing) ? landing : null;
         }
     }
 
@@ -555,6 +562,7 @@ public sealed partial class MissionScene : Control
         }
 
         _art = entry.Art;
+        _places = timeline.PlacesOver(entry.Art!.Places);
         _sceneEntry = DemoArtLibrary.Load(MissionArtLibrary.ScenePath(entry.Art!.Artwork));
 
         // Restarted here and not in Present: a trace that restarted per frame would never finish.
@@ -933,7 +941,7 @@ public sealed partial class MissionScene : Control
 
             var worked = _worked.ContainsKey(rock.Place);
             var next = shapes[(shapes.IndexOf(rock.Shape) + 1) % shapes.Count];
-            var actor = new RockField.Rock(i, _art.Places[rock.Place], rock.Size, texture)
+            var actor = new RockField.Rock(i, _places[rock.Place], rock.Size, texture)
             {
                 HalfTexture = worked ? Pebble(next, rock.Size * RockPieces.HalfPermille) : null,
                 ShardTexture = worked ? Pebble(next, rock.Size * RockPieces.ShardPermille) : null,
@@ -975,7 +983,7 @@ public sealed partial class MissionScene : Control
 
         foreach (var (place, (number, stand)) in _worked)
         {
-            if (!_rockOn.TryGetValue(place, out var rock) || !_art.Places.TryGetValue(stand, out var standAt))
+            if (!_rockOn.TryGetValue(place, out var rock) || !_places.TryGetValue(stand, out var standAt))
             {
                 continue;
             }
@@ -1117,13 +1125,13 @@ public sealed partial class MissionScene : Control
         _hullShown = Tint(_hullGlow, _craft.Rect, Math.Clamp((shift - 400) * 1000 / 600, 0, 1000), _hullShown);
         _driveShown = Tint(_driveGlow, _drive.Rect, Math.Clamp(shift * 1000 / 600, 0, 1000), _driveShown);
 
-        _station.Visible = craft.StationAwake && _art!.Places.TryGetValue(SceneArtSerializer.Landing, out _);
+        _station.Visible = craft.StationAwake && _places.TryGetValue(SceneArtSerializer.Landing, out _);
         if (!_station.Visible)
         {
             return;
         }
 
-        var landing = _art!.Places[SceneArtSerializer.Landing];
+        var landing = _places[SceneArtSerializer.Landing];
         var radius = StationRadius * _fit.ScalePermille / 1000f;
         _station.Centre = Stage(landing.X, landing.Y);
         _station.Radius = radius;
@@ -1268,7 +1276,7 @@ public sealed partial class MissionScene : Control
 
     /// <summary>A leg's point in canvas units: the leg's two places blended by how far along it is.</summary>
     private (int X, int Y) At(Leg leg) =>
-        ScenePoint.Lerp(_art!.Places[leg.From], _art.Places[leg.To], leg.Permille);
+        ScenePoint.Lerp(_places[leg.From], _places[leg.To], leg.Permille);
 
     /// <summary>
     /// <see cref="At"/> unrounded, in scene units: what an actor and its marks stand on. The rounded point stepped a
@@ -1277,8 +1285,8 @@ public sealed partial class MissionScene : Control
     /// </summary>
     private Vector2 AtExact(Leg leg)
     {
-        var (fromX, fromY) = _art!.Places[leg.From];
-        var (toX, toY) = _art.Places[leg.To];
+        var (fromX, fromY) = _places[leg.From];
+        var (toX, toY) = _places[leg.To];
         var t = Math.Clamp(leg.Permille, 0, 1000) / 1000f;
         return new Vector2(fromX + ((toX - fromX) * t), fromY + ((toY - fromY) * t));
     }
@@ -1297,7 +1305,7 @@ public sealed partial class MissionScene : Control
             return;
         }
 
-        // Bind has checked that the sidecar places every place the timeline names.
+        // Bind has checked that the trip or the sidecar places every place the timeline names.
         actor.Rect.Position = Stage(AtExact(leg)) - (actor.Rect.Size / 2);
     }
 
@@ -1310,7 +1318,7 @@ public sealed partial class MissionScene : Control
     /// </summary>
     private double? Heading(Leg? where, Facing? facing) =>
         where is { } leg && facing is { } toward && _art is not null
-            ? StageMarks.FacingAngle(_art.Places, leg.Viewpoint, toward.Toward, toward.TurningFrom, toward.TurnPermille)
+            ? StageMarks.FacingAngle(_places, leg.Viewpoint, toward.Toward, toward.TurningFrom, toward.TurnPermille)
             : null;
 
     /// <summary>Draws <paramref name="actor"/> at <paramref name="heading"/> about its centre, or upright with none.</summary>
@@ -1386,7 +1394,7 @@ public sealed partial class MissionScene : Control
             // A rock in pieces is cut at the piece nearest the miner, a whole one at its outline.
             var (x, y) = pieces is not null && RockPieces.Nearest(pieces, mouth) is { } piece
                 ? RockPieces.Face(piece, mouth)
-                : CutFace(atUnits, _art.Places[facing.Toward], facing.Toward);
+                : CutFace(atUnits, _places[facing.Toward], facing.Toward);
             marks.Beam = (nose, Stage(x, y));
         }
         else if (doing == TimelineEventKind.Collect && !gone)
@@ -1395,7 +1403,7 @@ public sealed partial class MissionScene : Control
             // that has broken up (rift mining animation spec, Decision 5).
             var sources = pieces is not null
                 ? pieces.Select(p => RockPieces.Face(p, mouth)).ToList()
-                : StageMarks.SpallSources(_art.Places[facing.Toward], atUnits, RadiusOf(facing.Toward));
+                : StageMarks.SpallSources(_places[facing.Toward], atUnits, RadiusOf(facing.Toward));
 
             for (var i = 0; i < SpallDots && sources.Count > 0; i++)
             {
@@ -1410,7 +1418,7 @@ public sealed partial class MissionScene : Control
             // Home with a load: what was collected rides lit inside the cone.
             marks.Load = true;
         }
-        else if (doing == TimelineEventKind.Unload && _art.Places.TryGetValue(facing.Toward, out var craft))
+        else if (doing == TimelineEventKind.Unload && _places.TryGetValue(facing.Toward, out var craft))
         {
             // The load goes into the craft as one pulse, as the feed's cargo bar steps up.
             var to = Stage(craft.X, craft.Y);
@@ -1460,14 +1468,14 @@ public sealed partial class MissionScene : Control
 
     /// <summary>
     /// The first place <paramref name="timeline"/> sends an actor that <paramref name="art"/> does
-    /// not place, worded as a problem, or null. Checked once here rather than per frame, because a
-    /// lookup that failed mid-trip would throw on every frame from the one where the bot set off
-    /// for it; and refused as a whole scene rather than by skipping the actor, because a bot that
-    /// vanished on its way to the corner would read as the program's doing.
+    /// not place and the trip does not place itself, worded as a problem, or null. Checked once here
+    /// rather than per frame, because a lookup that failed mid-trip would throw on every frame from the
+    /// one where the bot set off for it; and refused as a whole scene rather than by skipping the actor,
+    /// because a bot that vanished on its way to the corner would read as the program's doing.
     /// </summary>
     private static string? MissingPlace(StratumId site, SceneArt art, MissionTimeline timeline)
     {
-        if (timeline.Places.FirstOrDefault(place => !art.Places.ContainsKey(place)) is not { } place)
+        if (timeline.MissingFrom(art.Places).FirstOrDefault() is not { } place)
         {
             return null;
         }

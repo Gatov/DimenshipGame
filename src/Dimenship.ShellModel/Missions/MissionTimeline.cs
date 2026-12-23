@@ -80,6 +80,11 @@ public sealed record Leg(string From, string To, int Permille)
 /// the site's to say, as the resolver that decides spotting reads the same classes, and none for a
 /// site with nowhere to hide.
 /// </para>
+/// <para>
+/// <see cref="Placed"/> is a trip's own named places, in canvas units, for places no sidecar can author because
+/// they differ from trip to trip. They are laid over the scene's (<see cref="PlacesOver"/>) and compare by
+/// reference, as the lists do. Null, not empty, for a trip with none, so such a timeline is the record it was.
+/// </para>
 /// </remarks>
 public sealed record MissionTimeline(
     IReadOnlyList<TimelineEvent> Bot,
@@ -88,7 +93,8 @@ public sealed record MissionTimeline(
     IReadOnlyList<IReadOnlyList<TimelineEvent>>? FurtherLanes = null,
     IReadOnlyList<TimelineEvent>? Cleaner = null,
     IReadOnlyCollection<string>? Cover = null,
-    long WorkTicks = 0)
+    long WorkTicks = 0,
+    IReadOnlyDictionary<string, (int X, int Y)>? Placed = null)
 {
     /// <summary>
     /// How much of a hold at cover the bot takes to blend in at its start and to come out of hiding at
@@ -151,6 +157,32 @@ public sealed record MissionTimeline(
         .Concat(Cleaner ?? Array.Empty<TimelineEvent>())
         .SelectMany(e => new[] { e.From, e.To, e.Face }.OfType<string>())
         .Distinct();
+
+    /// <summary>
+    /// Every place of this trip on a scene whose sidecar places <paramref name="sidecar"/>: the sidecar's, with
+    /// <see cref="Placed"/> over them, so a place in both is the trip's own and a rock the trip put somewhere is
+    /// never drawn where the scene's author had one. The sidecar itself when the trip has none of its own.
+    /// </summary>
+    /// <remarks>Builds a dictionary, so a stage asks once when it binds a trip and never per frame.</remarks>
+    public IReadOnlyDictionary<string, (int X, int Y)> PlacesOver(IReadOnlyDictionary<string, (int X, int Y)> sidecar)
+    {
+        if (Placed is null)
+            return sidecar;
+
+        var places = new Dictionary<string, (int X, int Y)>(sidecar);
+        foreach (var (name, at) in Placed)
+            places[name] = at;
+
+        return places;
+    }
+
+    /// <summary>
+    /// The places of <see cref="Places"/> that neither <see cref="Placed"/> nor <paramref name="sidecar"/>
+    /// places, in the order the trip names them. A check of the sidecar alone would refuse the scene of every
+    /// trip with places of its own.
+    /// </summary>
+    public IEnumerable<string> MissingFrom(IReadOnlyDictionary<string, (int X, int Y)> sidecar) =>
+        Places.Where(place => !sidecar.ContainsKey(place) && Placed?.ContainsKey(place) != true);
 
     /// <summary>
     /// Where lane <paramref name="lane"/>'s bot is at <paramref name="permille"/> of the Working
