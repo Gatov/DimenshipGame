@@ -1,7 +1,7 @@
 # A Rock Field Is Grown From a Seed and Flown With Real Motion: Design
 
 Date: 2026-12-23
-Status: Draft, waiting for the owner's approval.
+Status: Approved by the owner, 2026-12-23. Not built.
 Ticket: #97. It replaces the fixed, one-axis field of `2026-12-20-mining-bot-programs-design.md` ("the bot programs
 spec", its Decisions 1, 3, 4 and part of 6) and the rock drawing of `2026-12-14-rift-mining-animation-design.md`.
 Mockup: `docs/art/rock-field/mockup.html` (open it in a browser; throwaway, approved for its look).
