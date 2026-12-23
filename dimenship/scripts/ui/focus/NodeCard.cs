@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Dimenship.Core.Simulation;
 using Dimenship.Shell;
 using Godot;
@@ -66,6 +67,11 @@ public abstract partial class NodeCard : Control
 
     private PanelContainer _frame = null!;
     private HBoxContainer _body = null!;
+    private VBoxContainer _column = null!;
+    private Control _header = null!;
+
+    /// <summary>The rows of the column that stay at full strength on an unbuilt card, besides the header; see <see cref="KeepLegible"/>.</summary>
+    private readonly HashSet<Control> _legible = new();
     private Control _badgeChip = null!;
     private IconSlot _bareMark = null!;
     private Label _caption = null!;
@@ -134,7 +140,9 @@ public abstract partial class NodeCard : Control
         column.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         _body.AddChild(column);
 
-        column.AddChild(Header());
+        _column = column;
+        _header = Header();
+        column.AddChild(_header);
         BuildBody(column);
 
         // Added after the frame so it draws over the frame's border, and positioned outward by
@@ -198,8 +206,9 @@ public abstract partial class NodeCard : Control
     }
 
     /// <summary>
-    /// Dims the card's contents through <see cref="ShellPalette.UnbuiltModulate"/> rather than a
-    /// second set of text colours: only an executor card ever calls this — a storage or power card
+    /// Dims the card's readings through <see cref="ShellPalette.UnbuiltModulate"/> rather than a
+    /// second set of text colours, all but its name and what <see cref="KeepLegible"/> names (see
+    /// <see cref="ApplyDimming"/>): only an executor card ever calls this — a storage or power card
     /// has nothing that is ever unbuilt. <c>Built</c> only ever moves false to true, on
     /// commissioning, and never back, but the toggle is symmetric anyway rather than a one-shot: a
     /// card is torn down and rebuilt when its snapshot delivery starts, not reused across a whole
@@ -263,15 +272,30 @@ public abstract partial class NodeCard : Control
     }
 
     /// <summary>
-    /// The modulate goes on the body and the badge, never on the card or its frame. Modulating the
+    /// A row of the card's column that stays at full strength while the card is unbuilt, as the header does. The
+    /// unbuilt executor card keeps its phase line this way, because its name and that line are what a player
+    /// choosing the next build reads (issue #80, UX-07). Called from <see cref="BuildBody"/>, before the first dimming.
+    /// </summary>
+    protected void KeepLegible(Control control) => _legible.Add(control);
+
+    /// <summary>
+    /// The modulate goes on the readings and the badge, never on the card or its frame. Modulating the
     /// card dimmed the fill with the text, so an unbuilt slot was a 40% window onto the routes and
     /// nebula behind it and its own dashed outline drew at 40% of a hairline: on the backdrop it
     /// read as a glitch, not as a place to build. The frame stays opaque
     /// (<see cref="ShellPalette.BgSlot"/>) and the outline full strength, and only what is written
     /// inside recedes.
     /// <para>
+    /// And not on all of that either (issue #80, UX-07, the owner's decision of 2026-12-23, reversing the
+    /// construction-interface spec's whole-card fade): the header, with the card's name and its Not built
+    /// headline, and the rows passed to <see cref="KeepLegible"/> stay at full strength, and only the readings an
+    /// unbuilt slot does not have yet (its queue, meters, gauge) and the badge fade. Faded whole, the name was the
+    /// hardest thing on the card to read at the moment the player most needed it. The slot still reads as unbuilt
+    /// by its dashed outline, its faded readings and its phase word.
+    /// </para>
+    /// <para>
     /// Called from <see cref="_Ready"/> as well, because a card can be told it is unbuilt before
-    /// its body exists.
+    /// its body exists. Every row is made in <see cref="BuildBody"/>, so none is added after.
     /// </para>
     /// </summary>
     private void ApplyDimming()
@@ -282,8 +306,22 @@ public abstract partial class NodeCard : Control
         }
 
         var modulate = _built ? Colors.White : ShellPalette.UnbuiltModulate;
-        _body.Modulate = modulate;
         _badgeChip.Modulate = modulate;
+        foreach (var child in _body.GetChildren())
+        {
+            if (child is CanvasItem item && child != _column)
+            {
+                item.Modulate = modulate;
+            }
+        }
+
+        foreach (var child in _column.GetChildren())
+        {
+            if (child is Control row)
+            {
+                row.Modulate = row == _header || _legible.Contains(row) ? Colors.White : modulate;
+            }
+        }
     }
 
     /// <summary>
@@ -740,6 +778,16 @@ public abstract partial class NodeCard : Control
             _icon.Visible = icon is not null;
 
             _text.Text = text;
+        }
+
+        /// <summary>
+        /// Colours both halves, for a line whose colour says something that changes (an unbuilt slot's verdict).
+        /// The colour given at construction is the row's until this is called.
+        /// </summary>
+        public void SetTint(Color color)
+        {
+            _icon.SetTint(color);
+            _text.AddThemeColorOverride("font_color", color);
         }
     }
 

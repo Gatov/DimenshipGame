@@ -303,7 +303,11 @@ public sealed partial class BaseGraphFocus : PanelBase
                 (cell, badge) = Stray(executor.Id.Value, ref strayColumn, strayRow);
             }
 
-            var card = new ExecutorCard(executor.Id, executor.Label, executor.Type, badge, executor.LocalStorage);
+            // The planner is read when a card refreshes, not now: the graph builds its cards from the first snapshot it is
+            // handed, which can be before it is mounted, and a card without one says SELECT TO BUILD until then.
+            var card = new ExecutorCard(
+                executor.Id, executor.Label, executor.Type, badge, executor.LocalStorage,
+                request => _context?.PlanOrder(request));
             card.ProgramPressed += id => _context?.Actions.ProgramRequested.Invoke(id);
             Place(card, cell, used);
         }

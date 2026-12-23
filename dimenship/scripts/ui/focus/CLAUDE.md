@@ -90,9 +90,11 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   its lists afresh; one layout is remembered, since a process shows one vessel, and the first mount of
   a process still pays the full route).
 - An unbuilt facility draws dimmed on the base graph, through `ShellPalette.UnbuiltModulate` — an
-  alpha-only modulate, not a second colour ramp, applied to a card's contents at once
-  (`NodeCard.SetBuilt`, body and badge) or a whole edge (`GraphCanvas.Edge.Built`) rather than to
-  each reading inside it separately. **Never to a card's frame**: the slot's fill is an opaque,
+  alpha-only modulate, not a second colour ramp, applied to a card's readings and badge
+  (`NodeCard.SetBuilt` / `ApplyDimming`) or a whole edge (`GraphCanvas.Edge.Built`). **A card's header (its name and
+  headline) and the rows it passes to `NodeCard.KeepLegible` stay at full strength**: the unbuilt executor card keeps its
+  phase line, because the name and that line are what a player choosing the next build reads (issue #80, UX-07; the
+  owner reversed the construction-interface spec's whole-card fade on 2026-12-23). Only its queue, meters and gauge fade. **Never to a card's frame**: the slot's fill is an opaque,
   recessed `BgSlot` (a built card's is a raised `BgCard`), so dimmed text reads against a flat
   surface and not through to the routes and nebula behind it.
 - **A built facility's card ends on a `ProgramButton`** (`PROGRAM: F.A`), the extractor's excepted since it runs none. It
@@ -138,8 +140,11 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `BLOCKED — {root cause}`, `COMMISSIONING`, `HELD`, and for `Waiting` the order list's own status, `WAITING: NONE IN
   STORAGE · …`), read off `Presentation/ConstructionProgress.For` rather
   than re-derived, so the card and the inspector cannot name one condition
-  two ways. Before any order the card writes `SELECT TO BUILD` there instead of
-  `UNBUILT`, because its headline already reads Not built; every later phase names itself. `ShellTheme.DrawDashedPolyline` — mark and space as the separate `ShellPalette`
+  two ways. Before any order the card says there whether BUILD would be accepted now, quoting its own build as the
+  inspector does (`BuildQuote.For` over `ShellContext.PlanOrder`, then `BuildVerdict.Of`, on every refresh while the
+  slot is unordered on a ready space): `READY TO BUILD` (`StateOk`), `SHORT` or `MINING ONLY` beside the item's icon
+  (`StateWarn`), or `CANNOT BUILD` (`StateFault`, the refusal in the tooltip). `SELECT TO BUILD` is left only for a
+  card refreshed before the graph is mounted, which has no planner yet; every later phase names itself. `ShellTheme.DrawDashedPolyline` — mark and space as the separate `ShellPalette`
   constants `DashLength` and `DashGap` — outlines an unbuilt card (`NodeCard._Draw`, over a frame
   whose stylebox gives its border up) and strokes an unbuilt route (`GraphCanvas`), both, because
   `factory_link_ab` and `factory_link_bc` ship unbuilt and a vocabulary covering cards but not the
@@ -167,6 +172,6 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   sentence stays in the tooltip (`Conditions.Explain`) and the inspector. A facility set up for a recipe draws it as a
   `RecipeRow` (`[inputs] → [output]`, and `» [next recipe]` during a changeover; `»` because the IBM Plex faces
   certainly carry it), rebuilt only when the recipes change; one set up for nothing, a pad at rest included, keeps its
-  words. An unbuilt slot's phase line is the phase icon and its word; `SELECT TO BUILD` stays words. A storage
+  words. An unbuilt slot's phase line is the phase icon and its word; an unordered slot's verdict is words, with the item's icon for SHORT and MINING ONLY. A storage
   card's cells and rows are an icon and a quantity, and its tooltip lists the names, never an amount (a tooltip
   already showing is not redrawn). The mark for material nothing will bring is issue #94, which gives it `status/alert`.
