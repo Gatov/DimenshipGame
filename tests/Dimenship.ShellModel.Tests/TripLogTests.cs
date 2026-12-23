@@ -51,7 +51,7 @@ public class TripLogTests
         Assert.That(row.Sentence, Is.EqualTo("Launch Pad 1 to the Shallow Rift, cancelled"));
         Assert.That(row.Link, Is.EqualTo(TripLink.None));
         Assert.That(TripLog.LinkOf(Latest(vessel.Engine.Snapshot, EventCode.ExpeditionLaunched), vessel.Engine.Snapshot, Vessel.Catalog),
-            Is.Null, "the launch's own line has nothing to open either");
+            Is.EqualTo((id, TripLink.None)), "the launch's own line has nothing to open either");
     }
 
     [Test]

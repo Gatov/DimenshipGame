@@ -34,9 +34,7 @@ public class MissionReplayTests
 
     private static MissionReplay RiftReplay()
     {
-        var vessel = new Vessel();
-        Missions.LaunchFromDockA(vessel);
-        var (home, _) = FlyHome(vessel);
+        var home = Missions.HomeFromTheRift(new Vessel());
         return new MissionReplay(home, SiteOf(home));
     }
 
@@ -81,9 +79,7 @@ public class MissionReplayTests
     [Test]
     public void AReplayedMission_KeepsTheRunAndCrewItFlewWith()
     {
-        var vessel = new Vessel();
-        Missions.LaunchFromDockA(vessel);
-        var (home, _) = FlyHome(vessel);
+        var home = Missions.HomeFromTheRift(new Vessel());
 
         var replay = new MissionReplay(home, SiteOf(home));
 

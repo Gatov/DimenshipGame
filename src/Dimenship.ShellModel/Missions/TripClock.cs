@@ -92,10 +92,29 @@ public static class TripClock
     /// kernel's (<see cref="SiteWork"/>, as the snapshot carries it on the mission), never the
     /// site's authored ticks, which a rock field does not have.
     /// </summary>
-    public static long TripLength(StratumDefinition site, SiteWork work) =>
-        SimulationEngine.LaunchPreparationTicks + 2 * site.TransitTicks + work.WorkTicks;
+    public static long TripLength(StratumDefinition site, SiteWork work)
+    {
+        long length = 0;
+        foreach (var phase in TimedPhases)
+        {
+            length += LengthOf(phase, site, work);
+        }
 
-    private static long LengthOf(MissionPhase phase, StratumDefinition site, SiteWork work) => phase switch
+        return length;
+    }
+
+    /// <summary>
+    /// The phases that end on a tick, in the order a trip flies them. With <see cref="LengthOf"/> it is
+    /// the trip's whole schedule, so <see cref="MissionReplay"/> lays a trip out by the lengths this
+    /// clock reads it back with, and cannot put a phase's end where the clock does not.
+    /// </summary>
+    internal static readonly MissionPhase[] TimedPhases =
+    {
+        MissionPhase.Preparing, MissionPhase.Outbound, MissionPhase.Working, MissionPhase.Inbound,
+    };
+
+    /// <summary>The length of one of the <see cref="TimedPhases"/>, in ticks.</summary>
+    internal static long LengthOf(MissionPhase phase, StratumDefinition site, SiteWork work) => phase switch
     {
         MissionPhase.Preparing => SimulationEngine.LaunchPreparationTicks,
         MissionPhase.Outbound or MissionPhase.Inbound => site.TransitTicks,

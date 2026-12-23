@@ -89,11 +89,25 @@ public static class EventNews
     private static string Site(SimEvent e, WorldSnapshot snapshot, ContentCatalog catalog) =>
         MissionOf(e, snapshot) is { } mission ? SiteOf(mission, catalog) : NoSite;
 
-    /// <summary>The mission an expedition event names, or null for an event that names none.</summary>
-    internal static MissionState? MissionOf(SimEvent e, WorldSnapshot snapshot) =>
-        e.Data.TryGetValue("mission", out var id)
-            ? snapshot.Missions.FirstOrDefault(m => m.Id.Value == id)
-            : null;
+    /// <summary>
+    /// The mission an expedition event names, or null for an event that names none. Looked for from the
+    /// newest: every trip of the campaign is listed, and the recent events name the last few of them.
+    /// </summary>
+    internal static MissionState? MissionOf(SimEvent e, WorldSnapshot snapshot)
+    {
+        if (e.Data.TryGetValue("mission", out var id))
+        {
+            for (var i = snapshot.Missions.Count - 1; i >= 0; i--)
+            {
+                if (snapshot.Missions[i].Id.Value == id)
+                {
+                    return snapshot.Missions[i];
+                }
+            }
+        }
+
+        return null;
+    }
 
     /// <summary>A mission's site with its article, shared with <see cref="TripLog"/> so the log names a site one way.</summary>
     internal static string SiteOf(MissionState mission, ContentCatalog catalog) =>

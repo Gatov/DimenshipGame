@@ -244,6 +244,12 @@ public sealed partial class MissionFeedView : Control
     }
 
     /// <summary>
+    /// Makes the next <see cref="Show"/> bind afresh, even of the mission already bound: a trip played
+    /// again from its launch is a new showing, and one mission id cannot say so.
+    /// </summary>
+    public void Forget() => _mission = null;
+
+    /// <summary>
     /// Draws the trip at <paramref name="tick"/> and <paramref name="subTickPermille"/> of the next
     /// and moves the camera by one frame of <paramref name="delta"/>. Called every frame while the
     /// feed is featured: the scene skips a moment it has drawn, and a camera at rest sets nothing.

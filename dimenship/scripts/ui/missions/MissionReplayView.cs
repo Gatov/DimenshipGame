@@ -43,6 +43,9 @@ public sealed partial class MissionReplayView : VBoxContainer
     /// <summary>The standing the feed last took, which it is handed again only when the phase changes.</summary>
     private MissionState? _shown;
 
+    /// <summary>What the row last showed, so its words are built only when they change and not every frame.</summary>
+    private (bool Playing, int Speed, long Tick)? _row;
+
     /// <summary>
     /// The handle is held: time waits for it. Were the replay left to run, it would pull the handle
     /// out from under a pointer that is standing still on the moment the player is looking for.
@@ -62,11 +65,7 @@ public sealed partial class MissionReplayView : VBoxContainer
         AddChild(row);
 
         _play = new Button { CustomMinimumSize = new Vector2(PlayWidth, 0) };
-        _play.Pressed += () =>
-        {
-            _replay?.TogglePlay();
-            Controls();
-        };
+        _play.Pressed += () => _replay?.TogglePlay();
         row.AddChild(_play);
 
         _speed = new Button
@@ -74,11 +73,7 @@ public sealed partial class MissionReplayView : VBoxContainer
             CustomMinimumSize = new Vector2(SpeedWidth, 0),
             TooltipText = "How fast the replay runs. The vessel keeps its own speed.",
         };
-        _speed.Pressed += () =>
-        {
-            _replay?.NextSpeed();
-            Controls();
-        };
+        _speed.Pressed += () => _replay?.NextSpeed();
         row.AddChild(_speed);
 
         _scrub = new HSlider
@@ -118,8 +113,10 @@ public sealed partial class MissionReplayView : VBoxContainer
         _replay = replay;
         _padWord = padWord;
         _shown = null;
+        _row = null;
         _dragging = false;
-        Present(0);
+        _feed.Forget();
+        Present(replay, 0);
     }
 
     /// <summary>
@@ -128,26 +125,21 @@ public sealed partial class MissionReplayView : VBoxContainer
     /// </summary>
     public override void _Process(double delta)
     {
-        if (_replay is null || !IsVisibleInTree())
+        if (_replay is not { } replay || !IsVisibleInTree())
         {
             return;
         }
 
         if (!_dragging)
         {
-            _replay.Step(FrameClock.StepMs(delta));
+            replay.Step(FrameClock.StepMs(delta));
         }
 
-        Present(delta);
+        Present(replay, delta);
     }
 
-    private void Present(double delta)
+    private void Present(MissionReplay replay, double delta)
     {
-        if (_replay is not { } replay)
-        {
-            return;
-        }
-
         if (!ReferenceEquals(replay.Mission, _shown))
         {
             // No ticker: the pad's latest news is about today and not about the trip on screen.
@@ -156,40 +148,32 @@ public sealed partial class MissionReplayView : VBoxContainer
         }
 
         _feed.Frame(delta, replay.Tick, replay.SubTickPermille, replay.MsPerTick);
-        Controls();
+        Controls(replay);
     }
 
-    /// <summary>The row as the replay stands. Each is set only when it changes, since this runs every frame.</summary>
-    private void Controls()
+    private void Controls(MissionReplay replay)
     {
-        if (_replay is not { } replay)
-        {
-            return;
-        }
-
-        var play = replay.Playing ? "PAUSE" : "PLAY";
-        if (_play.Text != play)
-        {
-            _play.Text = play;
-            _play.Icon = IconSlot.Load("control", replay.Playing ? "pause" : "play");
-        }
-
-        var speed = $"×{replay.Speed}";
-        if (_speed.Text != speed)
-        {
-            _speed.Text = speed;
-        }
-
-        // The campaign's own time at this moment of the trip, as the log's lines give it.
-        var time = Units.FormatSimTime(replay.Tick);
-        if (_time.Text != time)
-        {
-            _time.Text = time;
-        }
-
         if (!_dragging)
         {
             _scrub.SetValueNoSignal(replay.Permille);
         }
+
+        var row = (replay.Playing, replay.Speed, replay.Tick);
+        if (row == _row)
+        {
+            return;
+        }
+
+        if (_row?.Playing != replay.Playing)
+        {
+            _play.Text = replay.Playing ? "PAUSE" : "PLAY";
+            _play.Icon = IconSlot.Load("control", replay.Playing ? "pause" : "play");
+        }
+
+        _row = row;
+        _speed.Text = $"×{replay.Speed}";
+
+        // The campaign's own time at this moment of the trip, as the log's lines give it.
+        _time.Text = Units.FormatSimTime(replay.Tick);
     }
 }

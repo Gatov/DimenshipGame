@@ -78,6 +78,14 @@ internal static class Missions
         Assert.That(launch, Is.Not.InstanceOf<CommandRefused>(), (launch as CommandRefused)?.Reason);
     }
 
+    /// <summary>A trip to the Rift flown and home, as the snapshot then carries it.</summary>
+    public static MissionState HomeFromTheRift(Vessel vessel)
+    {
+        LaunchFromDockA(vessel);
+        AdvanceUntilAllHome(vessel.Engine);
+        return vessel.Engine.Snapshot.Missions.Single();
+    }
+
     /// <summary>Ticks until no mission is under way: every craft home and unloaded.</summary>
     public static void AdvanceUntilAllHome(SimulationEngine engine)
     {

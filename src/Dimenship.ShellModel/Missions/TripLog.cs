@@ -61,22 +61,17 @@ public static class TripLog
     }
 
     /// <summary>
-    /// The trip an event's line opens: a launch's or a landing's, and null for every other event and
-    /// for a trip with nothing to open. A launch's line follows its trip, so it reads WATCH while the
+    /// The trip an event's line opens: a launch's or a landing's, and null for every other event. A launch's line follows its trip, so it reads WATCH while the
     /// craft is away and REPLAY once it is home.
     /// </summary>
     public static (MissionId Id, TripLink Link)? LinkOf(SimEvent e, WorldSnapshot snapshot, ContentCatalog catalog)
     {
         ArgumentNullException.ThrowIfNull(e);
         ArgumentNullException.ThrowIfNull(snapshot);
-        if (e.Code is not (EventCode.ExpeditionLaunched or EventCode.ExpeditionReturned)
-            || EventNews.MissionOf(e, snapshot) is not { } mission)
-        {
-            return null;
-        }
-
-        var link = LinkOf(mission, catalog);
-        return link == TripLink.None ? null : (mission.Id, link);
+        return e.Code is EventCode.ExpeditionLaunched or EventCode.ExpeditionReturned
+            && EventNews.MissionOf(e, snapshot) is { } mission
+            ? (mission.Id, LinkOf(mission, catalog))
+            : null;
     }
 
     private static string Standing(MissionPhase phase) => phase switch

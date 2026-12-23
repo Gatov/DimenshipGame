@@ -689,18 +689,14 @@ public sealed partial class ShellRoot : Control
 
         MissionRequested = mission =>
         {
-            if (_console.CurrentId != MissionMonitorId || _layout.ConsoleCollapsed)
+            if (_console.CurrentId != MissionMonitorId)
             {
-                _layout = _layout with { ConsolePanel = MissionMonitorId, ConsoleCollapsed = false };
-                if (_console.CurrentId != MissionMonitorId)
-                {
-                    _console.Show(MissionMonitorId);
-                }
-
-                ApplyZoneVisibility();
-                Persist();
+                _console.Show(MissionMonitorId);
             }
 
+            _layout = _layout with { ConsolePanel = MissionMonitorId, ConsoleCollapsed = false };
+            ApplyZoneVisibility();
+            Persist();
             (_console.Current as MissionMonitorPanel)?.Open(mission);
         },
 

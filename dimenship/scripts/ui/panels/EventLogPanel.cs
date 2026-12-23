@@ -111,11 +111,10 @@ public sealed partial class EventLogPanel : PanelBase
 
         foreach (var filter in Filters)
         {
-            var captured = filter;
             var button = new Button { Text = filter.Label, Icon = IconSlot.Load(filter.Domain, filter.Icon) };
             button.Pressed += () =>
             {
-                _filter = captured;
+                _filter = filter;
                 UpdateFilterButtons();
 
                 // OnSnapshot only fires on a new snapshot reference, and the driver stops
@@ -270,20 +269,17 @@ public sealed partial class EventLogPanel : PanelBase
             return $"[color=#{ShellPalette.TextDim.ToHtml(false)}]No trips yet. A Launch Pad sends one.[/color]";
         }
 
-        var faint = ShellPalette.TextFaint.ToHtml(false);
-        var words = ShellPalette.TextPrimary.ToHtml(false);
         var text = new System.Text.StringBuilder();
         foreach (var row in rows)
         {
-            text.AppendLine($"[color=#{faint}]{Units.FormatSimTime(row.LaunchedAt)}[/color] " +
-                            $"[color=#{words}]{row.Sentence}[/color]{Link(row.Id, row.Link)}");
+            text.AppendLine(Line(row.LaunchedAt, ShellPalette.TextPrimary, row.Sentence) + Link(row.Id, row.Link));
         }
 
         return text.ToString();
     }
 
     private string LinkOf(SimEvent e, WorldSnapshot snapshot) =>
-        _context is not null && TripLog.LinkOf(e, snapshot, _context.Catalog) is { } trip ? Link(trip.Id, trip.Link) : "";
+        TripLog.LinkOf(e, snapshot, _context!.Catalog) is { } trip ? Link(trip.Id, trip.Link) : "";
 
     /// <summary>
     /// A line's link to its trip, or nothing. The accent colour as well as the underline, because the
@@ -346,10 +342,13 @@ public sealed partial class EventLogPanel : PanelBase
             return Render(e);
         }
 
-        var faint = ShellPalette.TextFaint.ToHtml(false);
-        return $"[color=#{faint}]{Units.FormatSimTime(e.Tick)}[/color] " +
-               $"[color=#{Tag(e).Colour.ToHtml(false)}]{sentence}[/color]";
+        return Line(e.Tick, Tag(e).Colour, sentence);
     }
+
+    /// <summary>A line in words: its time, faint, and its sentence. The news and the trips read alike by sharing it.</summary>
+    private static string Line(long tick, Color colour, string sentence) =>
+        $"[color=#{ShellPalette.TextFaint.ToHtml(false)}]{Units.FormatSimTime(tick)}[/color] " +
+        $"[color=#{colour.ToHtml(false)}]{sentence}[/color]";
 
     /// <summary>
     /// The log's five-character tag for a postponement. Only the tag lives here: which reason an

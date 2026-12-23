@@ -29,7 +29,10 @@ namespace Dimenship.Ui;
 /// demo jump) is met by mounting it afresh (<c>ShellRoot.ClearParkedSession</c>) and not by this
 /// panel telling one world from another.
 /// A trip opened from the log is played again over all of that (<see cref="MissionReplayView"/>), until
-/// it is closed or a feed is featured. It runs in any campaign: a launch shows its trip here whether or not a demo is running (Decision 10).
+/// it is closed or a feed is featured.
+/// </para>
+/// <para>
+/// The panel runs in any campaign: a launch shows its trip here whether or not a demo is running (Decision 10).
 /// </para>
 /// </summary>
 public sealed partial class MissionMonitorPanel : PanelBase
@@ -73,33 +76,19 @@ public sealed partial class MissionMonitorPanel : PanelBase
     public void Feature(ExecutorId pad)
     {
         Model.Select(pad);
-        if (_last is not null)
-        {
-            Refresh(_last);
-        }
+        Redraw();
     }
 
     /// <summary>
-    /// Shows one trip, asked for from the log (<see cref="ShellActions.MissionRequested"/>): the live
-    /// feed of one still away, a replay of one that is home. One with nothing to show is left alone,
-    /// as is one the world no longer has.
+    /// Shows one trip, asked for from the log (<see cref="ShellActions.MissionRequested"/>), live or
+    /// again as <see cref="MissionMonitorModel.Open"/> decides. One the world does not have is left alone.
     /// </summary>
     public void Open(MissionId id)
     {
-        if (_last?.Missions.FirstOrDefault(m => m.Id == id) is not { } mission)
+        if (_last?.Missions.FirstOrDefault(m => m.Id == id) is { } mission)
         {
-            return;
-        }
-
-        switch (TripLog.LinkOf(mission, _context.Catalog))
-        {
-            case TripLink.Watch:
-                Feature(mission.Dock);
-                break;
-            case TripLink.Replay:
-                Model.OpenReplay(new MissionReplay(mission, _context.Catalog.Stratum(mission.Site)!));
-                Refresh(_last);
-                break;
+            Model.Open(mission, _context.Catalog);
+            Redraw();
         }
     }
 
@@ -140,10 +129,7 @@ public sealed partial class MissionMonitorPanel : PanelBase
         _replay.Closed += () =>
         {
             Model.CloseReplay();
-            if (_last is not null)
-            {
-                Refresh(_last);
-            }
+            Redraw();
         };
         _main.AddChild(_replay);
     }
@@ -177,10 +163,7 @@ public sealed partial class MissionMonitorPanel : PanelBase
             && MissionMonitorModel.ReadyPads(_pads, snapshot).Contains(new ExecutorId(picked.Id)))
         {
             Model.Select(new ExecutorId(picked.Id));
-            if (_last is not null)
-            {
-                Refresh(_last);
-            }
+            Redraw();
         }
     }
 
@@ -195,6 +178,15 @@ public sealed partial class MissionMonitorPanel : PanelBase
         if (_last is not null && _feed.IsVisibleInTree())
         {
             _feed.Frame(delta, _last.Tick, _context.TickPhasePermille(), _context.MsPerTick());
+        }
+    }
+
+    /// <summary>Draws the last snapshot again after an input, because a paused vessel sends no new one.</summary>
+    private void Redraw()
+    {
+        if (_last is not null)
+        {
+            Refresh(_last);
         }
     }
 
@@ -341,10 +333,7 @@ public sealed partial class MissionMonitorPanel : PanelBase
             _context.Actions.InspectRequested();
         }
 
-        if (_last is not null)
-        {
-            Refresh(_last);
-        }
+        Redraw();
     }
 
     /// <summary>

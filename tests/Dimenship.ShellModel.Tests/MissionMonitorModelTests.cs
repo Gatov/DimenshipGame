@@ -467,24 +467,46 @@ public class MissionMonitorModelTests
         Assert.That(MissionMonitorModel.ReportOf(RiftTrip(MissionPhase.Delivered, 1) with { Run = null }), Is.Empty);
     }
 
-    /// <summary>A vessel whose first Rift trip is home, a monitor back on its log, and that trip's replay.</summary>
-    private static (Vessel Vessel, MissionMonitorModel Model, MissionReplay Replay) AfterATrip()
+    /// <summary>A vessel whose first Rift trip is home, that trip, and a monitor on its log.</summary>
+    private static (Vessel Vessel, MissionMonitorModel Model, MissionState Home) AfterATrip()
     {
         var vessel = new Vessel(Vessel.ReadyHull);
-        Missions.LaunchFromDockA(vessel);
-        Missions.AdvanceUntilAllHome(vessel.Engine);
+        var home = Missions.HomeFromTheRift(vessel);
         var model = NewModel();
         model.Observe(vessel.Engine.Snapshot);
+        return (vessel, model, home);
+    }
 
-        var home = vessel.Engine.Snapshot.Missions.Single();
-        return (vessel, model, new MissionReplay(home, Vessel.Catalog.Stratum(home.Site)!));
+    private static MissionReplay OpenReplay(MissionMonitorModel model, MissionState home)
+    {
+        model.Open(home, Vessel.Catalog);
+        Assert.That(model.Replay, Is.Not.Null);
+        Assert.That(model.OnScreen, Is.Null, "the featured feed is under it");
+        return model.Replay!;
+    }
+
+    [Test]
+    public void OpeningATripStillAway_FeaturesItsPad_AndOneCalledBack_ChangesNothing()
+    {
+        var (vessel, model, home) = AfterATrip();
+        Missions.LaunchFromDockB(vessel);
+        var away = vessel.Engine.Snapshot.Missions[^1];
+        var replay = OpenReplay(model, home);
+        model.Observe(vessel.Engine.Snapshot);
+
+        model.Open(away with { Phase = MissionPhase.Cancelled }, Vessel.Catalog);
+        Assert.That(model.Replay, Is.SameAs(replay));
+
+        model.Open(away, Vessel.Catalog);
+        Assert.That(model.Replay, Is.Null);
+        Assert.That(model.OnScreen, Is.EqualTo(new FeedKey(DockB)));
     }
 
     [Test]
     public void ALaunchDuringAReplay_WaitsAsACard_AndTakesNothing()
     {
-        var (vessel, model, replay) = AfterATrip();
-        model.OpenReplay(replay);
+        var (vessel, model, home) = AfterATrip();
+        var replay = OpenReplay(model, home);
 
         Missions.LaunchFromDockB(vessel);
         model.Observe(vessel.Engine.Snapshot);
@@ -506,13 +528,13 @@ public class MissionMonitorModelTests
     [Test]
     public void ALandingBehindAReplay_IsNewsUntilTheReplayCloses()
     {
-        var (vessel, model, replay) = AfterATrip();
+        var (vessel, model, home) = AfterATrip();
         Missions.LaunchFromDockB(vessel);
         model.Observe(vessel.Engine.Snapshot);
         Assert.That(model.Featured, Is.EqualTo(new FeedKey(DockB)));
         Assert.That(model.FeaturedUnderWay, Is.True);
 
-        model.OpenReplay(replay);
+        var replay = OpenReplay(model, home);
         Assert.That(model.FeaturedUnderWay, Is.False, "the trip is not on screen");
         AdvanceUntilAllHome(vessel, model);
 
@@ -527,8 +549,8 @@ public class MissionMonitorModelTests
     [Test]
     public void FeaturingAFeed_ClosesTheReplay_AndSelectingAPadWithNone_DoesNot()
     {
-        var (vessel, model, replay) = AfterATrip();
-        model.OpenReplay(replay);
+        var (vessel, model, home) = AfterATrip();
+        var replay = OpenReplay(model, home);
 
         model.Select(DockB);
         Assert.That(model.Replay, Is.SameAs(replay), "a pad with no trip has no feed to put in its place");
@@ -536,7 +558,7 @@ public class MissionMonitorModelTests
         model.Choose(FeedKey.Events);
         Assert.That(model.Replay, Is.Null);
 
-        model.OpenReplay(replay);
+        OpenReplay(model, home);
         Missions.LaunchFromDockB(vessel);
         model.Observe(vessel.Engine.Snapshot);
         model.Select(DockB);
