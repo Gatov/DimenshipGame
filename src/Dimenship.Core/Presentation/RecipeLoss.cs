@@ -8,7 +8,7 @@ namespace Dimenship.Core.Presentation;
 /// <summary>
 /// What a recipe loses: the weight of its inputs less the weight of its output, which a reactor burns in the
 /// separation or leaves as waste nothing aboard can use (issue #98, <c>2026-12-22-reactor-remainder-design.md</c>;
-/// <c>docs/Dimenship World Rules.md</c> §5). Without it 200 of every 250 kg of Matter Mix vanished from the hold
+/// <c>docs/design/world-rules.md</c> §5). Without it 200 of every 250 kg of Matter Mix vanished from the hold
 /// without a word, and a player watching a trip's rock become a fifth of its weight in metal had nothing to say
 /// where the rest went.
 /// <para>

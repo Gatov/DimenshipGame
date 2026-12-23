@@ -154,7 +154,7 @@ at Factory Alpha until about 20,120. Measured again on content 0.3.0 (first choi
 bulkheads arrive at 1,866 (attentive) and 2,736 (relaxed), Reactor Beta is built at 3,251 and 6,639, and the
 attentive player's second miner, ordered at 1,174, is ready at 1,651. Pad 1 is built at 205, the first miner is
 ready and flies at 282, and the second trip leaves at 508 (attentive). This section is kept for the record;
-the pacing is now the balance document's (`docs/Dimenship Balance.md`).
+the pacing is now the balance document's (`docs/design/balance.md`).
 
 **Reproduce.** The replay above; `Controller orders` gives the ready ticks.
 

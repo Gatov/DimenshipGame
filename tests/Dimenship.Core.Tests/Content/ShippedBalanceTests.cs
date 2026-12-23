@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace Dimenship.Core.Tests.Content;
 
 /// <summary>
-/// The economy's aims, held on the shipped content (<c>docs/Dimenship Balance.md</c>, "What the numbers
+/// The economy's aims, held on the shipped content (<c>docs/design/balance.md</c>, "What the numbers
 /// are for"; <c>docs/superpowers/specs/2026-12-16-kilogram-economy-design.md</c>, "Tests that pin the
 /// balance"). Each plays the real opening through <see cref="SimulationEngine.Execute"/> and
 /// <see cref="SimulationEngine.Advance"/>, as the player would, rather than adding prices up, because a

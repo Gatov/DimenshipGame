@@ -20,7 +20,7 @@ the owner's older vision document and the owner's decisions in the conversation 
   can be forged, human memory cannot), §9 (fragment, lead, witness, question, verification) and §10
   (the ship AI as an assistant that costs time).
 - The conversation of 2026-12-14, where the owner:
-  - judged the write-once archives of `Story.md` §3 implausible for our era;
+  - judged the write-once archives of `story.md` §3 implausible for our era;
   - proposed that the real mission explores the time just after the murder, to find who else is on
     the fabricated CCTV and could contradict it, which for the lawyer is proof of foul play;
   - set trust by how far a stratum lags home in time (a day is reliable, a month is not), with
@@ -39,7 +39,7 @@ the owner's older vision document and the owner's decisions in the conversation 
     give pseudo-non-linear branches, and parallel branches come later, neither in the demo;
   - sampling several strata is for much later, because it needs substantial resources: noted, not
     decided; at first one sample is enough, because the crime is fresh.
-- `docs/Story.md`, whose §3 is redrafted to match in the same change.
+- `docs/design/story.md`, whose §3 is redrafted to match in the same change.
 - The review's P6: a mission is a pure function of site, loadout and program. Randomness may decide
   what a site *is*; it never decides how one visit goes.
 
@@ -55,7 +55,7 @@ not a file.
 So the case is broken by **people**, not by finding a better record. The forged evidence is the
 target, and a witness is the tool.
 
-**Rejected: write-once archives** (`Story.md` §3.1 as first drafted). An archive nobody can
+**Rejected: write-once archives** (`story.md` §3.1 as first drafted). An archive nobody can
 edit is a record the antagonist could not forge, which makes the game "find the true file". The
 owner judged it implausible, and it leaves the player nothing to deduce beyond where to look.
 
@@ -89,7 +89,7 @@ requires (Decision 9).
 The first draft had a **question** step between witness and verification, a prompt the player
 prepared pointing one contradiction at one witness. The owner's answers put the work of asking with
 the lawyer, so the player submits the lead and she does the rest. Whether the player ever prepares
-questions (the final hearing of `Story.md` §3.4 act 4 has Ilan ask them himself) is left open.
+questions (the final hearing of `story.md` §3.4 act 4 has Ilan ask them himself) is left open.
 
 **The first case is the CCTV clip.** Whoever forged it edited Ilan into real footage, so the other
 people in it were really there: a night cleaner, a courier, a guard on rounds. The registry cannot
@@ -102,7 +102,7 @@ leading question is weak. So the forged clip carries one interaction the recordi
 stairwell door for the cleaner's cart, where the recording shows her wedging it open with her mop. The lawyer asks how
 she got her cart through, and the witness's own answer matches the recording without being led to it. The prosecution
 already knows her name from the clip; nobody asked her, because the Arbiter reads records. Later cases can still turn on
-finding an unknown witness. The words are in `Story.md` §2, beats 5, 7 and 9.
+finding an unknown witness. The words are in `story.md` §2, beats 5, 7 and 9.
 
 ### 4. Trust comes from sampling neighbouring strata (noted for later, not decided)
 
@@ -154,7 +154,7 @@ lawyer has verified enough of the player's claims with witnesses, and until then
 The first draft made hearings deadlines that each ended an act, the Arbiter's confidence of guilt
 falling with each exhibit verified as forged, and every mission a choice between a *discredit* track
 (win the next adjournment) and a *culprit* track (find who built the frame). The two tracks and the
-Arbiter judging by probability can stay as fiction, and `Story.md` §3.4 still adjourns the case
+Arbiter judging by probability can stay as fiction, and `story.md` §3.4 still adjourns the case
 at dawn. What is gone is the deadline as a way to fail. The pressure comes instead from the lawyer's
 lag (Decision 8) and from a lead's trust slipping while a mission is retried (Decision 9).
 
@@ -203,7 +203,7 @@ demo**, which keeps one mission, one lead and one reply.
 
 ## What this changes elsewhere, and what it does not
 
-- **`Story.md` §3** is redrafted in the same change: lagging strata replace the write-once
+- **`story.md` §3** is redrafted in the same change: lagging strata replace the write-once
   archives, and the acts follow the hearings.
 - **The demo is not changed.** Its site is the Native Strata Archive and its fragment is the archive's
   original door log, which belong to the old draft. §2 of the story proposes a new beat 8 sentence.

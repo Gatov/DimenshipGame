@@ -31,7 +31,7 @@ The owner wants the evidence mission to wait for the story: "The lawyer plate un
   - `RecordStoryFlag` refusals: `No site waits for '{flag}'.` and `'{flag}' is already recorded.`
   - Plate: kicker `A MESSAGE FROM HOME`, title `Mara Quell`, buttons `GO TO LAUNCH PAD` (`Labels.GoToLaunchPad`) and `CONTINUE`.
   - Vessel menu entry: `Lawyer's request`.
-- **The lawyer's sentence is the story's**, from `docs/Story.md`, Beat 4, word for word. Its drawing is `lawyer` (`demo/lawyer.svg`).
+- **The lawyer's sentence is the story's**, from `docs/design/story.md`, Beat 4, word for word. Its drawing is `lawyer` (`demo/lawyer.svg`).
 - **The kernel never decides when a story beat happens** (Decision 10). It only remembers that one did.
 
 ## Review Focus
@@ -150,7 +150,7 @@ Steps:
 Steps:
 - [ ] **Tests**, written first and failing:
   - `TheDemosLawyerPlate_IsTheCampaignsPlate`: the beat's body equals `StoryPlates.Lawyer`'s texts, and its art equals the `StoryArt.PathOf` of each.
-  - `TheLawyersSentence_IsTheStorys`: the exact string from `docs/Story.md`, Beat 4, asserted as a literal in the test with a comment naming the source line, as `IntroductionStoryTests` does.
+  - `TheLawyersSentence_IsTheStorys`: the exact string from `docs/design/story.md`, Beat 4, asserted as a literal in the test with a comment naming the source line, as `IntroductionStoryTests` does.
   - `TheFlagTheShellRecords_IsTheOneTheArchiveWaitsFor`: `LawyerRequest.Flag` equals the shipped archive's `Unlock`.
   - `Due_IsFalse_InFreePlay_EvenAfterAMiningTripLands`.
   - `Due_IsTrue_InTheIntroduction_OnceAMiningTripIsDelivered_AndNotBefore`.
@@ -173,7 +173,7 @@ Steps:
   - **On either close**, first issue `RecordStoryFlag(LawyerRequest.Flag)` through `ShellActions.Execute`, then release the keys through `KeysHeld()`. On `Commanded`, also call `_actions.GoToLaunchPadRequested()` after the close.
   - **Guard against reopening** while the plate is up (`_intro` non-null already blocks it).
   - **The Vessel menu** gains `Lawyer's request` while the latest snapshot holds the flag. Rebuild the popup's items in `AboutToPopup`, so an item that appears mid-campaign shows. It replays the plate at `GlassPace.Later`, records nothing, and keeps `GO TO LAUNCH PAD`.
-- Modify: `dimenship/scripts/ui/launch/LaunchHoloscreen.cs`. A locked kind or site is drawn dashed and disabled, with `LawyerRequest.Awaiting` as its tag and the composer's reason beneath it, as mockup `docs/mockups/launch-holoscreen/C-flight-plan.png` draws Investigation. Pressing it does nothing.
+- Modify: `dimenship/scripts/ui/launch/LaunchHoloscreen.cs`. A locked kind or site is drawn dashed and disabled, with `LawyerRequest.Awaiting` as its tag and the composer's reason beneath it, as mockup `docs/art/launch-holoscreen/C-flight-plan.png` draws Investigation. Pressing it does nothing.
 - Modify: `dimenship/scripts/ui/Labels.cs`, only if a new label belongs there.
 
 **Interfaces:**

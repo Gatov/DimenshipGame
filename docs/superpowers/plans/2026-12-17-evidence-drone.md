@@ -501,7 +501,7 @@ public string? OpenSocket { get; init; }            // the one socket of a recip
 - Modify: `src/Dimenship.ShellModel/Demo/{PublisherDemo,DemoPlaythrough,DemoDirector,Beat,DemoCheckpoints,MissionProgram}.cs`
 - Create: `src/Dimenship.ShellModel/Demo/MissionVocabulary.cs`, `MissionOutcome.cs`; Delete: `CorridorWatch.cs`
 - Modify: `dimenship/scripts/ui/{ShellContext,ShellRoot}.cs`, `dimenship/scripts/ui/demo/{DemoPorts,DemoOverlay,PresenterKit}.cs`, `dimenship/scripts/ui/focus/programs/{ProgramLibrary,ProgramVocabulary,ProgramModel,MissionDraftBridge}.cs`
-- Modify: `docs/Story.md` first, then `dimenship/assets/demo/corridor.svg`; delete `dimenship/assets/demo/program_card.svg` (+ `.import`)
+- Modify: `docs/design/story.md` first, then `dimenship/assets/demo/corridor.svg`; delete `dimenship/assets/demo/program_card.svg` (+ `.import`)
 - Replace: `dimenship/demo/checkpoints/*`
 - Test: delete `CorridorWatchTests`; create `tests/Dimenship.ShellModel.Tests/MadeUpPrograms.cs`; modify every test the old names appear in
 
@@ -534,7 +534,7 @@ Directive(4, "evidence_bot", "Assemble an evidence bot",
 
 **The playthrough** reads the camouflage as fitted from the moment `evidence_bot` is tracked and on every beat after, worked out from the director's place and not from a flag, so a run resumed from a checkpoint agrees.
 
-- [ ] **Step 1: Change the story.** In `docs/Story.md`, beat 8's drawing is the recording as the drone saw it from the ceiling: the corridor outside Varn's lab looking down along it, the cleaner with her cart just beneath, inside the viewfinder's brackets. The sentence does not change. Beat numbers in the headings follow the ten.
+- [ ] **Step 1: Change the story.** In `docs/design/story.md`, beat 8's drawing is the recording as the drone saw it from the ceiling: the corridor outside Varn's lab looking down along it, the cleaner with her cart just beneath, inside the viewfinder's brackets. The sentence does not change. Beat numbers in the headings follow the ten.
 - [ ] **Step 2: Write the failing tests**
   - `TheDemo_HasItsTenBeats_InOrder`: `intro, build_pad, extraction_bot, rift, lawyer, evidence_bot, watch, lead, prepare, reply`, and the directives number 1 to 6.
   - `NoBeatBeforeTheLead_MentionsTheCleaner`: no title, body, objective or hint of beats 0 to 6 contains "cleaner".
@@ -556,7 +556,7 @@ Directive(4, "evidence_bot", "Assemble an evidence bot",
 
 **Files:**
 - Modify: `src/Dimenship.ShellModel/Demo/Rehearsal/RehearsalReport.cs`, `dimenship/scripts/rehearsal/Autopilot.cs`; Test: `tests/Dimenship.ShellModel.Tests/RehearsalTests.cs`
-- Modify: `docs/publisher-demo-rehearsal-sheet.md`, `docs/Dimenship Art Direction Brief.md`, `CLAUDE.md`, and the nested `CLAUDE.md` of `src/Dimenship.Shell`, `src/Dimenship.ShellModel`, `src/Dimenship.Core` and `dimenship/scripts/{rehearsal,ui,ui/demo,ui/missions,ui/focus/programs,ui/focus/loadouts,ui/focus/operations}` wherever each names what changed
+- Modify: `docs/publisher-demo-rehearsal-sheet.md`, `docs/design/art-direction.md`, `CLAUDE.md`, and the nested `CLAUDE.md` of `src/Dimenship.Shell`, `src/Dimenship.ShellModel`, `src/Dimenship.Core` and `dimenship/scripts/{rehearsal,ui,ui/demo,ui/missions,ui/focus/programs,ui/focus/loadouts,ui/focus/operations}` wherever each names what changed
 
 **Interfaces (produces):** `RehearsalTargets.D1` has nine rows, 0 to 8, summing to 480,000 ms (8:00):
 

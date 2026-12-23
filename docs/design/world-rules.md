@@ -6,12 +6,12 @@ one place they are written down.
 
 **Version:** 0.1. The file name carries no version; section 11 records each change.
 
-**Status:** started 2026-12-22, from what the owner settled in `docs/Story.md` and `docs/Game Design.md`, the
+**Status:** started 2026-12-22, from what the owner settled in `docs/design/story.md` and `docs/design/game-design.md`, the
 evidence design (`docs/superpowers/specs/2026-12-14-evidence-witnesses-and-hearings-design.md`) and the physics and
 story review of 2026-12-21. The story document and the GDD now point here instead of restating these rules.
 
-**Which document wins.** On how the world works, this one. On vocabulary, the GDD (`docs/Game Design.md`). On who
-the people are and what they say, the story (`docs/Story.md`). If two of them disagree, the disagreement is a bug
+**Which document wins.** On how the world works, this one. On vocabulary, the GDD (`docs/design/game-design.md`). On who
+the people are and what they say, the story (`docs/design/story.md`). If two of them disagree, the disagreement is a bug
 in one of them: fix it, or add it to the open questions (section 9).
 
 ---
@@ -30,7 +30,7 @@ It is written first for whoever writes the story, and second for the team buildi
 - **Nothing in sections 1 to 8 needs the code.** Where the game itself enforces a rule, section 10 says where, for the
   team. A writer can stop before it.
 - **The quick reference (section 1) and the clock table (section 3.2)** are meant to sit open beside a scene.
-- **Section 7 is the list of things that never happen.** Check a scene against it.
+- **Section 8 is the list of things that never happen.** Check a scene against it.
 
 ---
 
@@ -340,7 +340,7 @@ the scene.
 3. **The gap at the start.** At 1:30 the day between the murder and Mara's first message is nearly a month aboard, yet the
    demo reaches her within its first hour of play. Choices: the demo is a cut and the month is skipped; Ilan reaches Mara
    much sooner and uses a stratum less than a day behind (which question 2 must allow); or the scene times change.
-   Measured on the recorded demo, with the ways it could go, in `docs/Story.md` §4, question 11, which the story's
+   Measured on the recorded demo, with the ways it could go, in `docs/design/story.md` §4, question 11, which the story's
    writer answers.
 4. **The site's clock.** While a crew works in a lagging stratum, does the ship wait the stratum's time (a ten-minute
    scene costs five ship hours), or is the trip's length its own and the scene simply caught? (Section 3.3.)
@@ -378,7 +378,7 @@ For the team. A writer can skip this section.
 ## 11. Revision notes
 
 - v0.1 (2026-12-22): started at the owner's request, to gather the rules the story and the game share. Moved here from
-  `Story.md` §1 (the shift, the craft, gravity, the time rate), §3.1 (the strata and lagging strata) and §4
+  `story.md` §1 (the shift, the craft, gravity, the time rate), §3.1 (the strata and lagging strata) and §4
   (question 8); from GDD §5.12 (the pull, and the proposed tether and two returns); and from the evidence design,
   Decisions 2, 4 and 5, which stay as they are as a dated spec. New here: rate and lag told apart, the clock table, the
   murder night on every clock, the list of things that never happen, and four new open questions (2 to 5) that the

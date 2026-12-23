@@ -1,7 +1,7 @@
 # The Unfinished Vessel: Space Preparation — Design
 
 Date: 2026-12-15
-Status: Built; first-choice measurement not taken (see docs/reviews/2026-12-16-known-issues.md). Approved by the owner, 2026-12-16.
+Status: Built; first-choice measurement not taken (see docs/known-issues.md). Approved by the owner, 2026-12-16.
 
 ## Goal
 
@@ -20,7 +20,7 @@ minutes for 0.4 Basic Metals each.
   finished; the space for anything else has to be made, expensively. This lasts most of the
   campaign, and the player chooses by resources. The opening hold barely finishes Pad 1; everything
   else waits for mining and the reactor.
-- `docs/Game Design.md` §5.11, which holds those rules and is authoritative over this document.
+- `docs/design/game-design.md` §5.11, which holds those rules and is authoritative over this document.
 - `2026-09-13-vessel-construction-interface-design.md` and
   `2026-10-11-playable-inspector-and-move-control-design.md`: unbuilt slots, BUILD and its quote.
 - `2026-12-15-base-graph-bus-layout-design.md`: the two hubs and the fixed places around them.

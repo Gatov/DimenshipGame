@@ -48,7 +48,7 @@ today and stay so; this is how the stage draws them.
 - **`2026-12-13-mission-monitor-dock-design.md`**: the featured feed and its cards, the point of
   interest (`PointOfInterest`), the 1600 by 300 scenes with quiet 40-unit bands top and bottom,
   real-time pacing outside the demo (`PacedSortie`), and calm cards.
-- **`docs/Story.md`** and the craft glyph's own comment: the craft moves by dimensional shift,
+- **`docs/design/story.md`** and the craft glyph's own comment: the craft moves by dimensional shift,
   never by thrust.
 - **`2026-12-14-start-screen-design.md`**, Decision 4: the dimensional-shift ripple, the look the
   craft's arrival borrows.

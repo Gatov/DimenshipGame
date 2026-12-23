@@ -75,7 +75,7 @@ through nothing but `Execute`. `Beat.Art` is the list of line-art paths a beat s
 `i`, so the intro's four sentences have four drawings, and `Directive` and `Plate` take it as a
 parameter so a beat cannot be added without deciding what it shows. The director never reads a
 path. The intro and lead plates carry the story's sentences, copied from
-`docs/Story.md`, which is where a change to them starts. **Mara is met in three `BeatKind.Chat` beats**
+`docs/design/story.md`, which is where a change to them starts. **Mara is met in three `BeatKind.Chat` beats**
 (`lawyer`, `answer` after the lead, `reply`), each a `StoryChat` from `StoryChats` (below) with an empty `Body`; the
 director treats one as it does a plate. No placeholder ships, and
 `EveryStoryPlate_SaysSomething_AndNoPlaceholderShips` holds that. The directive bodies and hints are authored copy. A read projection thrown away after use still belongs in `Core/Presentation`;

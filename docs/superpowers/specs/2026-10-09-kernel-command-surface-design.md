@@ -21,7 +21,7 @@ actions in replay scripts. It gates U1 (Operations controls) and E2 (reference c
 > future controller calls the same thing. Building the Operations controls before this would give
 > the player commands a program can never have, which is the parity the design's §5 forbids.
 
-`docs/production scheduling and automation - gameplay design.md`, §5: *"Both interfaces need the
+`docs/design/production-scheduling.md`, §5: *"Both interfaces need the
 same bounded commands and explanations."* And: *"Manual overrides, competing program commands,
 tie-breaking, and starvation treatment must be deterministic and visible."*
 

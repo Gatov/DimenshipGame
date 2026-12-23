@@ -189,7 +189,7 @@ lens toward the corridor) in place of the sample's take.
 
 ### 10. Words and documents
 
-- `docs/Story.md` §2: beat 8's sentence becomes the lead plate's, and a beat 9 (Mara's reply) is
+- `docs/design/story.md` §2: beat 8's sentence becomes the lead plate's, and a beat 9 (Mara's reply) is
   added; the proposal paragraph goes.
 - The evidence spec records the owner's two rules from this conversation (no lead is a guess; the
   wait is for preparing for an unknown request).

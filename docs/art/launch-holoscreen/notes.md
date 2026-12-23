@@ -1,5 +1,8 @@
 # LAUNCH holoscreen: mockup notes
 
+> The HTML files named below were never committed. The four pictures beside this file are what is kept: direction C,
+> which was built, and its variants. A and B survive only as the descriptions here.
+
 Each HTML file stands alone: the fonts and backdrop are embedded, and the line art is inlined from
 `dimenship/assets`. The stage is laid out in the game's 1920x1080 units and drawn at 0.8, the way
 the 1536x864 window stretches it, so the type sizes are the ShellPalette sizes exactly. Every

@@ -1,5 +1,11 @@
 # Dimenship Planning and Task Execution Specification
 
+> **Archived 2026-12-23. Not how the game works now.** Transcribed from the owner's handwritten pages and kept because
+> the early design specs cite it. Tasks are no longer put into executor queues: an order plans jobs, and each room's
+> program chooses among them (`docs/superpowers/specs/2026-12-16-room-programs-design.md`). The planner counts only the
+> main hold's free stock, not what production is expected to deliver. The current rules are in
+> `src/Dimenship.Core/CLAUDE.md`.
+
 ## 1. Purpose
 
 Production planning converts a player goal, such as **Produce 4 Armor Plates**, into a coordinated set of production, transport, and acquisition requirements.

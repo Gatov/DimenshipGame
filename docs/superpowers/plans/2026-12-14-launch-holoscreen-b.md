@@ -335,7 +335,7 @@ order, up to the **remembered count**, clipped to the free bots and `OpenBays`.
   - the Rift with two filled, with `2:10 −1:20` and the ring in two rounds of two lanes;
   - the Archive with bay 2 `CLOSED · SITE LIMIT 1`.
 
-  Compare against `docs/mockups/launch-holoscreen/` (the 4-bay mockups show the lanes).
+  Compare against `docs/art/launch-holoscreen/` (the 4-bay mockups show the lanes).
 - [ ] **Step 6: Rehearse at 1920x1080.** Run `tools/rehearse.sh`. Expected: exit 0, CLEAN; the demo still
   launches one bot.
 - [ ] **Step 7: Commit** `feat: the holoscreen crews every open bay and shows what a second miner saves`.

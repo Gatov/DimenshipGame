@@ -5,7 +5,7 @@ Status: Built, except Task 4 (deferred to the simpler room rules)
 
 ## Goal
 
-Put the economy of `docs/Dimenship Balance.md` into the game: costs in believable kilograms, an
+Put the economy of `docs/design/balance.md` into the game: costs in believable kilograms, an
 opening stock that one pad and one miner nearly empty, an evidence bot that needs a mining trip, and
 a hydrogen path that rescues a player who ran out of metal.
 
@@ -16,8 +16,8 @@ progression."
 
 ## Source material
 
-- `docs/Dimenship Balance.md`: every price, yield and rate, and the measured timings.
-- `docs/Game Design.md` §5.8 to §5.10: the resource model, and the recovery invariant, which
+- `docs/design/balance.md`: every price, yield and rate, and the measured timings.
+- `docs/design/game-design.md` §5.8 to §5.10: the resource model, and the recovery invariant, which
   promises a path back to "a minimal expedition-capable robot".
 - `docs/superpowers/specs/2026-12-13-launch-holoscreen-design.md`: "Scarcity is content, not this
   design", which left this pass to be done.
@@ -39,7 +39,7 @@ While this design was in review, master gained the unfinished vessel
   vessel spec's Decision 7 on that point. The miner order the replay policy already places then
   plans on hydrogen by itself.
 - **Decision 4 waits for the simpler room rules** the owner asked for after the co-input change
-  (`docs/reviews/2026-12-16-known-issues.md`, issues 3, 4 and the closing note), so that it is
+  (`docs/known-issues.md`, issues 3, 4 and the closing note), so that it is
   written once. Until then a cancel leaves material where it lies, as today, and a player who spends
   the opening before the first pad restarts.
 

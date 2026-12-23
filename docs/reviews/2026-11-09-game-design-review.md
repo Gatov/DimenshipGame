@@ -7,10 +7,10 @@ Perspective: game designer
 
 ## What was reviewed
 
-- **Read in full:** `Game Design.md`, `Dimenship Programming.md`,
-  `Dimenship Mission Visualization Proposal.md`,
-  `production scheduling and automation - gameplay design.md`, both transcribed specs under
-  `docs/specs/`, the three concept images, the bot composition design, the E1, E2 and E3 experiment
+- **Read in full:** `game-design.md`, `programming.md`,
+  `mission-monitor.md`,
+  `production-scheduling.md`, both transcribed specs under
+  `docs/archive/`, the three concept images, the bot composition design, the E1, E2 and E3 experiment
   reviews, and the 2026-10-19 UI/UX review with its adjudication and adoption design.
 - **Read in the parts that carry design decisions** (goal, decisions, *Not built*, open items):
   every other spec under `docs/superpowers/specs/`, the M3, K1, K2 and K4 reviews, and the
@@ -477,11 +477,11 @@ cannot fully automate, that is the missing source of ongoing choices from issue 
 - Fix the speed steps one way or the other (P9).
 - Replace *Fitted Module* with *fitting* throughout, and add *claim* to the glossary.
 - Rewrite §10's MVP table against P13.
-- Mark `Dimenship Programming.md` as predating v0.9 and update its examples: no refineries,
+- Mark `programming.md` as predating v0.9 and update its examples: no refineries,
   no Isogen, the real item names.
 - Remove the superseded duplicates at the `docs/` root
   (`Dimenship_Planning_and_Task_Execution_Spec.md`, `dimenship_schematics_specification.md`),
-  which CLAUDE.md already says are replaced by `docs/specs/`.
+  which CLAUDE.md already says are replaced by `docs/archive/`.
 
 ### P12. Rename the worst collisions before more players see them
 

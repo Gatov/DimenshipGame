@@ -12,7 +12,7 @@ it, where the player reads a reactor.
 ## Source material
 
 - Issue #98 and its two comments of 2026-12-22 (the owner's answers).
-- `docs/Dimenship World Rules.md` §5: part of the input is burnt in the separation and part is left as waste nothing
+- `docs/design/world-rules.md` §5: part of the input is burnt in the separation and part is left as waste nothing
   aboard can use; a better reactor wastes less (the yield upgrade, GDD §5.11). Whether the waste is radioactive, and
   where it goes, is open question 10.
 - The physics and story review of 2026-12-21, "Recovery and waste".

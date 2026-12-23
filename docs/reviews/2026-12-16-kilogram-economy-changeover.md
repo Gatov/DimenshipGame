@@ -1,7 +1,7 @@
 # The Changeover, Measured Again on the New Recipes
 
 Date: 2026-12-16. Task 7 of `docs/superpowers/plans/2026-12-16-kilogram-economy.md`. The Changeover section
-of `docs/Dimenship Balance.md` sets `switchOverTicks` to 60 on every facility, down from 120, and says the
+of `docs/design/balance.md` sets `switchOverTicks` to 60 on every facility, down from 120, and says the
 October scheduling experiment "is measured again at 60 and 120 before 60 is final". This is that measurement.
 No code or content changed; the 120 tree is a scratch copy of the shipped content.
 
@@ -130,7 +130,7 @@ under `improved` to within 2 ticks; it is the same story and its table is not re
 | Changeovers, count / ticks | | 24 / 1,440 | 26 / 3,120 | 10 / 600 | 10 / 1,200 |
 
 The five demands that never finish under the improved controller are `build_factory_b` and `repair_3` to
-`repair_7`, identically at 60 and at 120. That is known issue 10 in `docs/reviews/2026-12-16-known-issues.md`
+`repair_7`, identically at 60 and at 120. That is known issue 10 in `docs/known-issues.md`
 (a held plan's room keeps a large kit out), caused by the room rules and not by the changeover price, and it is
 neither better nor worse at either value. Under QO everything finishes, last at 3,636 against 3,978.
 

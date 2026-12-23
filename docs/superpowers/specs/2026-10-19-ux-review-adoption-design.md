@@ -263,7 +263,7 @@ Depends on B and on Part 1 Decision 1.
   inputs first and dims nothing else. The strip's order otherwise stays catalog order, the
   declaration-order rule.
 - **Duplicate summaries.** The review's evidence here is the concept image
-  `docs/Dimenship Base Overview.png`, not the running shell. Audit the running shell first;
+  `docs/art/base-overview.png`, not the running shell. Audit the running shell first;
   nothing is consolidated until a duplicate is found there.
 - The fixed layout is untouched. Attention changes emphasis, never position.
 

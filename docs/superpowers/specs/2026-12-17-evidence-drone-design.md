@@ -262,7 +262,7 @@ Beats `program`, `debrief` and `fix` go. Ten remain:
 - **`prepare`** becomes DIRECTIVE 6. Its content does not change here; project two will rebuild it.
 - `lead`, `reply` and their sentences do not change. She still walks the corridor alone at 02:14.
 - The lead plate's drawing, `corridor.svg`, is redrawn: it shows what the bot saw, and the bot is now above
-  her. `docs/Story.md` describes that drawing and is changed first, as its rule is.
+  her. `docs/design/story.md` describes that drawing and is changed first, as its rule is.
 - The briefing for `evidence_bot` already draws the Surveyor frame, so it shows the new bot by itself.
 
 With it change the checkpoints (ten, re-recorded), the playthrough, the autopilot (it fits the camouflage;

@@ -361,7 +361,7 @@ The decisions above are what was built, with these additions. They are the build
 - **A reactor's card** on the base graph reads `1 STOCK ORDER`, or nothing, where a factory's reads its jobs.
 - **A policy that never stops ordering starves Technical Materials and stock orders.** Decision 3 chose metal
   first; the replay of `e1-b-urgent.json` under `replenishment` shows how far it goes
-  (`docs/reviews/2026-12-16-known-issues.md`).
+  (`docs/known-issues.md`).
 - **The demo's evidence bot beat is 413 ticks**, from 709. Nothing was tuned.
 - **Three pinned random-play sessions were removed**: seeds 6, 150 and 171 no longer reach the cases they pinned.
 - Not run, and the owner's to ask for: the 2,000-seed random play, the full first-choice set, an export and a

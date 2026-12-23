@@ -13,8 +13,8 @@ The UI Shell slice deliberately shipped "the thinnest viable seed of the simulat
 
 Two documents define the behaviour and are the authority for everything below. Both are now held in the repository:
 
-- **`docs/specs/dimenship-schematics.md`** — the schematic record, its role in planning, and the production task.
-- **`docs/specs/dimenship-planning-and-task-execution.md`** — planning versus tasks, the four task states, executor state, runtime task selection, batch and partial execution, and switch-over.
+- **`docs/archive/dimenship-schematics.md`** — the schematic record, its role in planning, and the production task.
+- **`docs/archive/dimenship-planning-and-task-execution.md`** — planning versus tasks, the four task states, executor state, runtime task selection, batch and partial execution, and switch-over.
 
 Where those specs are silent, this document records a decision and marks it as such. Where they are illustrative rather than exhaustive, this document says so rather than encoding the illustration as a requirement.
 

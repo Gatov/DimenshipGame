@@ -19,7 +19,7 @@ they launched with, and the animation plays what the kernel worked out.
 - **A second bot should be worth programming.** By default each miner goes for the nearest rock, so two miners
   crowd the same rock and one waits. A better program sends the second miner elsewhere, and the trip lands sooner.
   The gain is time; the cargo is the same.
-- **The story's next step is better mining bots** (`docs/Story.md` §3.6, item 1). The owner has asked for this
+- **The story's next step is better mining bots** (`docs/design/story.md` §3.6, item 1). The owner has asked for this
   now, ahead of #95, which that section had put first.
 
 ## Source material
@@ -123,7 +123,7 @@ A sortie site's `sortie` (`load`, `ticks`) is replaced by a **field**: its rocks
 - **A field has more rock than the craft can carry**, as the owner asked: the trip ends when the craft's hold is full,
   not when the last rock is cut (Decision 4). The Rift's eight rocks are 16,000 kg.
 - **The pad's `craftHold` goes from 10,000 kg to 8,000 kg** (Claude's call), so a full hold is the 8,000 kg a Rift trip
-  lands today. 8,000 kg is the economy's measure (`docs/Dimenship Balance.md`): it pays for the evidence bot, and the
+  lands today. 8,000 kg is the economy's measure (`docs/design/balance.md`): it pays for the evidence bot, and the
   demo's refining times are set by it. Keeping the hold at 10,000 kg would land a quarter more on every trip.
 - A field has 1 to 8 rocks (`SiteWork.MaxSorties` stays the cap, as rocks), because the Rift's scene draws eight.
 - The bot's **speed** is its item's: `extraction_bot` gains `"speed": 10000` (millimetres per tick, 10 m/s), required on
@@ -285,8 +285,8 @@ it in the tracker). *(Placement and words are Claude's proposal.)*
 
 - **When.** A directive after `reply`, opening once the two-bot trip from "While Mara checks" has landed, so the player
   has just watched bay 2 wait at the first rock. It is the first step of the month before the first hearing
-  (`docs/Story.md` §3.6, item 1), so the publisher's demo, which ends at Mara's reply, does not reach it.
-- **Words**, to go into `docs/Story.md` first and be copied from there:
+  (`docs/design/story.md` §3.6, item 1), so the publisher's demo, which ends at Mara's reply, does not reach it.
+- **Words**, to go into `docs/design/story.md` first and be copied from there:
 
   **Teach the miners to share the field**
 

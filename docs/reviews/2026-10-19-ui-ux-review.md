@@ -198,7 +198,7 @@ Player perspective: “Which of these numbers matters to what I am doing now?”
 
 Completion check: After a brief look at the overview, a player can identify their current goal and the most important condition affecting it.
 
-Evidence: `docs/Dimenship Base Overview.png`, `dimenship/scripts/ui/ShellRoot.cs`, and `focus/BaseGraphFocus.cs` and `focus/ResourceStrip.cs` under `dimenship/scripts/ui/`.
+Evidence: `docs/art/base-overview.png`, `dimenship/scripts/ui/ShellRoot.cs`, and `focus/BaseGraphFocus.cs` and `focus/ResourceStrip.cs` under `dimenship/scripts/ui/`.
 
 ## UX-11 — Explain the benefit of completed actions
 

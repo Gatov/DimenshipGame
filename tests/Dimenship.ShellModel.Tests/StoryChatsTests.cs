@@ -5,7 +5,7 @@ using NUnit.Framework;
 namespace Dimenship.ShellModel.Tests;
 
 /// <summary>
-/// The three chats with Mara, word for word as <c>docs/Story.md</c> has them, so a change of a word starts there
+/// The three chats with Mara, word for word as <c>docs/design/story.md</c> has them, so a change of a word starts there
 /// and fails here until both are changed.
 /// </summary>
 public class StoryChatsTests

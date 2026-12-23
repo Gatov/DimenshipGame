@@ -28,7 +28,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `DemoPorts.MakeWay`, which the shell binds to an open launch holoscreen's own `Close()` (Ruling
   F-3), so a beat completing under the screen raises its briefing in sight and the keys pass on as
   every close passes them. The plates' sentences (intro,
-  lead) and the three chats with Mara are the story's, from `docs/Story.md`; the
+  lead) and the three chats with Mara are the story's, from `docs/design/story.md`; the
   directives and hints are authored copy. **The demo ends by waiting on
   Mara** (`docs/superpowers/specs/2026-12-14-demo-watches-the-night-again-design.md`): the lead plate's
   button is `Beat.CloseText` (SUBMIT TO MARA, which `StoryPlate` shows in place of CONTINUE; a lead is
@@ -88,7 +88,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   MINING or INVESTIGATION and the site, then CONFIRM LAUNCH.
 - **A briefing is revealed as rising glass, then a trace, then a flicker, and a plate in sequence**
   (publisher demo spec D3 and D12, Plan 6). **The briefing is projector glass, as the owner's sketch
-  draws a mission directive** (`docs/Dimenship Projection Panel Sketch.jpg`): `ProjectorGlass` draws a
+  draws a mission directive** (`docs/art/projection-panel-sketch.jpg`): `ProjectorGlass` draws a
   transparent pane lit from an emitter at its foot (a fill brighter toward the bottom, a cone of light,
   scanlines, a sheen, a glowing edge, a bright top rim) and the emitter housing below the panel's rect,
   never frosted (the projection design's Decision 7: the frost samples the backdrop, and behind this

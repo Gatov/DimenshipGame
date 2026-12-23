@@ -119,7 +119,7 @@ public class KnownStallTests
     }
 
     /// <summary>
-    /// Known issue 4 (<c>docs/reviews/2026-12-16-known-issues.md</c>): five modules ordered, cancelled
+    /// Known issue 4 (<c>docs/known-issues.md</c>): five modules ordered, cancelled
     /// part-way, and a module and a half ordered again; the old rules left the new order waiting for good
     /// beside the stock. Under the old rules the cancel came 1,200 ticks in; rooms make five modules far
     /// sooner, so it comes when the modules' own job has started, with Components and Technical Materials

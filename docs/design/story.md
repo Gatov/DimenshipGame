@@ -4,7 +4,7 @@ The one place the story is written down. It records what the owner has settled, 
 the demo shows, and carries a full draft of the story for the owner to change.
 
 **How the world works** (the strata, their clocks, the shift, the craft's pull, gravity and matter, and what a sighting
-in another world is worth) is in `docs/Dimenship World Rules.md`, which wins on those rules. Read it beside this document; its
+in another world is worth) is in `docs/design/world-rules.md`, which wins on those rules. Read it beside this document; its
 quick reference and clock table are meant to sit open beside a scene. Moved there on 2026-12-22, and each place below
 that used to say it now points there.
 
@@ -17,7 +17,7 @@ Drafted by Claude for the owner to change: the demo's words (section 2) and the 
 **Where the story was before this document** (each one still says what it says; this document
 does not replace them):
 
-- `docs/Game Design.md`, §1 High Concept and the *Campaign Frame* row: the premise.
+- `docs/design/game-design.md`, §1 High Concept and the *Campaign Frame* row: the premise.
 - `docs/superpowers/specs/2026-12-11-publisher-demo-design.md`, Decision 1 *The arc*: the demo's
   story beats.
 - `src/Dimenship.ShellModel/Demo/PublisherDemo.cs`: the sentences the demo shows, which were
@@ -464,7 +464,7 @@ these are the ones that would change the most if the owner answers differently:
   how a lagging stratum's clock differs from the refuge's, and section 4 gains where Varn was at 02:14.
 - 2026-12-22, later: the owner answers it. Varn was alive in his lab when Ruta left at 02:14 and was killed after, and the
   building's other cameras give her an alibi. Section 3.3 says so in one paragraph and no more, and question 10 is closed.
-- 2026-12-22, later: how the world works moves to `docs/Dimenship World Rules.md`. Section 1's shift, craft, gravity and time
+- 2026-12-22, later: how the world works moves to `docs/design/world-rules.md`. Section 1's shift, craft, gravity and time
   rate, section 3.1's strata and lagging strata, and question 8 of section 4 become one-line pointers there. No sentence
   the demo shows changes.
 - 2026-12-22, later still: section 4 gains question 11, how the demo's minutes stand for home's hours, measured on the

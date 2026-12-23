@@ -10,11 +10,11 @@ Status: Built, 2026-12-18. What came out differently is at the end, and in the s
 
 **Tech Stack:** C# on .NET 8, NUnit 4.5.1, Godot 4.7.1 (`dimenship/`), JSON content under `dimenship/content/`.
 
-**Spec:** `docs/superpowers/specs/2026-12-16-room-programs-design.md`. "Decision N" below means that document's. Prices: `docs/Dimenship Balance.md`.
+**Spec:** `docs/superpowers/specs/2026-12-16-room-programs-design.md`. "Decision N" below means that document's. Prices: `docs/design/balance.md`.
 
 ## Why
 
-The current rules stall in known cases (`docs/reviews/2026-12-16-known-issues.md`) and the player cannot see why. The owner chose simple, visibly wasteful rules that the player improves. Nothing in this plan has been tried in code yet: every expected time is worked out on paper, and Tasks 8 and 9 are where they are first measured.
+The current rules stall in known cases (`docs/known-issues.md`) and the player cannot see why. The owner chose simple, visibly wasteful rules that the player improves. Nothing in this plan has been tried in code yet: every expected time is worked out on paper, and Tasks 8 and 9 are where they are first measured.
 
 ## How a room works (the model every kernel task shares)
 
@@ -130,7 +130,7 @@ public void AProgram_CallsWhatItsTextSays(string id, bool empty, int needed, int
 ### Task 2: A bulkhead is made in one step, and half-made work has an item
 
 **Files:**
-- Modify: `dimenship/content/catalog/{items,schematics,facilities,transports}.json`, `dimenship/content/scenarios/{default_vessel,unfinished_vessel}.json`, `src/Dimenship.Core/Content/Archetypes.cs` (`ItemDefinition`), `src/Dimenship.Core/Production/` (`SchematicDefinition`), `JsonContentSource.cs`, `ContentFiles.cs`, `ItemAcceptance.cs`, `docs/Dimenship Balance.md`
+- Modify: `dimenship/content/catalog/{items,schematics,facilities,transports}.json`, `dimenship/content/scenarios/{default_vessel,unfinished_vessel}.json`, `src/Dimenship.Core/Content/Archetypes.cs` (`ItemDefinition`), `src/Dimenship.Core/Production/` (`SchematicDefinition`), `JsonContentSource.cs`, `ContentFiles.cs`, `ItemAcceptance.cs`, `docs/design/balance.md`
 - Delete: `src/Dimenship.Core/Content/WorkpieceAcceptance.cs`, `tests/**/WorkpieceLoaderTests.cs`, `tests/**/WorkpieceTests.cs`, `tools/Dimenship.Replay/scripts/revisit.json`
 - Test: `tests/Dimenship.Core.Tests/Content/ShippedBalanceTests.cs`, `ScrapContentTests.cs` (new)
 
@@ -492,7 +492,7 @@ public void ALargeOrder_Finishes(string item, int pieces)               // Stock
 
 - [ ] **Step 2:** Run `dotnet test tests/Dimenship.Replay.Tests`. Expected: fail.
 - [ ] **Step 3: Implement.** The report's per-facility table uses the new time categories. The unfinished player, when a room or pad reports `StorageFull`, ejects 10,000 kg of Matter Mix, or all of it if less. It asserts no finishing time; a run that has not finished by its script's `endTick` fails only if nothing was built in its last 20,000 ticks, and otherwise `endTick` is raised.
-- [ ] **Step 4:** Run the suite with Slow. Add all 16 runs' finishing times to the measurements review, beside the old table in `2026-12-16-known-issues.md`, and mark that file's closed items. If Pad 1 and the first miner miss 600 ticks, or a slot never finishes, report it to the owner before any tuning.
+- [ ] **Step 4:** Run the suite with Slow. Add all 16 runs' finishing times to the measurements review, beside the old table in `known-issues.md`, and mark that file's closed items. If Pad 1 and the first miner miss 600 ticks, or a slot never finishes, report it to the owner before any tuning.
 - [ ] **Step 5: Commit** `feat: the replay harness plays by orders, and all four slots finish`
 
 ---
@@ -576,7 +576,7 @@ public static class WaitText { public static string For(RoomState room, ContentC
 ### Task 13: Documents, rehearsal and the owner's play
 
 **Files:**
-- Modify: `docs/Game Design.md` (§5.8, §5.10, §5.11's bulkhead text, glossary, changelog entry v0.9.4), `docs/Dimenship Balance.md`, `CLAUDE.md` and the nested ones for Core, content, ShellModel, operations and Replay, `docs/publisher-demo-rehearsal-sheet.md`
+- Modify: `docs/design/game-design.md` (§5.8, §5.10, §5.11's bulkhead text, glossary, changelog entry v0.9.4), `docs/design/balance.md`, `CLAUDE.md` and the nested ones for Core, content, ShellModel, operations and Replay, `docs/publisher-demo-rehearsal-sheet.md`
 - Mark superseded, with a pointer to the room-programs design: the co-input room, editable production plans, demand objectives and material claims, moving committed work, and storage topology (its workpiece part) specs
 
 - [ ] **Step 1:** Edit the documents. GDD §5.8 says rooms call from storage, a bulkhead is one factory recipe, and Scrap recycles at 90%. Set this plan's and the spec's `Status: Built`, with anything that came out differently.

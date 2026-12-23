@@ -26,15 +26,15 @@ containing a word that does nothing.
 
 Three documents and one concept image supplied by the project owner:
 
-- **`docs/Dimenship Programming.md`** — the gameplay design: why programming exists, the
+- **`docs/design/programming.md`** — the gameplay design: why programming exists, the
   interface layers, programs as objects, what they help with, conflict as gameplay, progression,
   debugging, and the open design decisions. Authoritative on intent.
-- **`docs/Game Design.md`** — §5 and §8.2 in particular. The SCADA schematic "does not become
+- **`docs/design/game-design.md`** — §5 and §8.2 in particular. The SCADA schematic "does not become
   a programming surface for automation logic" (§5, *Explicitly out of scope*), and §7.4 puts
   doctrine management in its own screen. This spec builds that screen.
-- **`docs/Dimenship programming.png`** — the operational console showing the programming view: a
+- **`docs/art/programming-view.png`** — the operational console showing the programming view: a
   programs list, a rule canvas, a block palette, and a four-box bottom dock.
-- **`docs/specs/dimenship-planning-and-task-execution.md`** — binding on what an executor will and
+- **`docs/archive/dimenship-planning-and-task-execution.md`** — binding on what an executor will and
   will not accept, and therefore on what an action is allowed to be.
 
 The concept is direction, not a pixel target. Its label text is generated and frequently garbled
@@ -74,7 +74,7 @@ Two open items from prior specs are touched:
 
 One statement in the source material is superseded, and one is at risk:
 
-- **`Dimenship Programming.md` §9, "Technical Notes for C# .NET 10."** The solution targets
+- **`programming.md` §9, "Technical Notes for C# .NET 10."** The solution targets
   `net8.0` across all five projects. Nothing in this spec needs a later runtime.
 - **§10, "Can programs be installed while TimeFlow is running? No for MVP; require pause/0× for
   edits."** Adopted for *activation*, not for editing — see Decisions.

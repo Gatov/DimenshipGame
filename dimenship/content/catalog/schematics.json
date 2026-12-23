@@ -1,5 +1,5 @@
 {
-  "notes": "Every reactor and factory run in the production chain takes 8 ticks at a work rate of 100: short fixed runs, so the amount made between changeovers is how long the player keeps compatible work going rather than a batch size, and a priority waits at most one short run for its boundary. Eight ticks is still long enough for a card's progress bar to read rather than flicker. Synthesis takes 16, being twice as slow by design. The construction units stay at 16 ticks and one run each, because one run is exactly one unit. Halving a run halved every quantity and energy figure with it (scheduling plan K1). Quantities are now kilograms or pieces for one run (docs/superpowers/specs/2026-12-16-kilogram-economy-design.md, Decision 2), set so that a Launch Pad and a miner spend the opening stock and an evidence bot needs a mining trip; effort and energy per run did not move. docs/Dimenship Balance.md holds the reasons for each price.",
+  "notes": "Every reactor and factory run in the production chain takes 8 ticks at a work rate of 100: short fixed runs, so the amount made between changeovers is how long the player keeps compatible work going rather than a batch size, and a priority waits at most one short run for its boundary. Eight ticks is still long enough for a card's progress bar to read rather than flicker. Synthesis takes 16, being twice as slow by design. The construction units stay at 16 ticks and one run each, because one run is exactly one unit. Halving a run halved every quantity and energy figure with it (scheduling plan K1). Quantities are now kilograms or pieces for one run (docs/superpowers/specs/2026-12-16-kilogram-economy-design.md, Decision 2), set so that a Launch Pad and a miner spend the opening stock and an evidence bot needs a mining trip; effort and energy per run did not move. docs/design/balance.md holds the reasons for each price.",
   "schematics": [
     {
       "id": "extract_hydrogen",
@@ -84,7 +84,7 @@
       "effortPerRun": 1600,
       "energyPerRun": 4800,
       "requiredFacilityType": "factory",
-      "notes": "Inputs are only basic_metals so the first Launch Pad plan is one factory run, not a recursive expansion of the whole chain. 6,000 kg: a pad is sold with its craft, about 4 t of craft and 2 t of pad (docs/Dimenship Balance.md). The fresh hold stocks 6,200 kg, so it already pays for the pad and leaves 200 kg toward the first miner."
+      "notes": "Inputs are only basic_metals so the first Launch Pad plan is one factory run, not a recursive expansion of the whole chain. 6,000 kg: a pad is sold with its craft, about 4 t of craft and 2 t of pad (docs/design/balance.md). The fresh hold stocks 6,200 kg, so it already pays for the pad and leaves 200 kg toward the first miner."
     },
     {
       "id": "assemble_reactor_unit",

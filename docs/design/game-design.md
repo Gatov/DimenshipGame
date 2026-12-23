@@ -42,7 +42,7 @@
 
 ## 1. High Concept
 
-Dimenship is a PC-first deterministic systems strategy game in which the player operates a dimensional vessel from a remote refuge stratum and dispatches autonomous robot teams into parallel dimensional strata. The player is a fugitive researcher framed for murder by fabricated physical evidence, manipulated records, and AI-processed administrative judgement. Direct action is impossible. Survival and vindication depend on planning, infrastructure, robot doctrines, resource logistics, equipment readiness, and analytical reconstruction. How the strata, their clocks and the craft's pull work is written in `docs/Dimenship World Rules.md`, which wins on how the world works as this document wins on vocabulary.
+Dimenship is a PC-first deterministic systems strategy game in which the player operates a dimensional vessel from a remote refuge stratum and dispatches autonomous robot teams into parallel dimensional strata. The player is a fugitive researcher framed for murder by fabricated physical evidence, manipulated records, and AI-processed administrative judgement. Direct action is impossible. Survival and vindication depend on planning, infrastructure, robot doctrines, resource logistics, equipment readiness, and analytical reconstruction. How the strata, their clocks and the craft's pull work is written in `docs/design/world-rules.md`, which wins on how the world works as this document wins on vocabulary.
 
 The PC version uses operational time. Missions, production, refits, research, analysis, verification, and vessel processes advance while the simulation is running. The player can pause at 0x to analyze and configure, then run the vessel at 1x, 2x, or 4x to observe system behavior. The player still does not directly control robots in the field; the player designs systems that operate independently and return with logs, evidence, resources, and failure data.
 
@@ -280,7 +280,7 @@ The opening schematic is quieter for it: the player reads the few systems that w
 
 **Price.** Preparing a slot costs **Bulkheads**, which the opening facilities can make and nothing else consumes. The price rises with each slot prepared, whichever one it is, so the cost falls mainly on Factory time.
 
-A bulkhead is a hull section of about 820 kg, made in one Factory run from 800 kg of Basic Metals and four Components. Matter Mix is counted in kilograms, and a Shallow Rift trip brings 8,000 kg of it, which refines to 1,600 kg of Basic Metals. The bulkhead, metal and expedition columns are the prices in `docs/Dimenship Balance.md` (Preparing a slot). The *Factory time, one factory* column is a first-pass figure from before the kilogram economy and has not been re-measured since; the balance document does not carry it.
+A bulkhead is a hull section of about 820 kg, made in one Factory run from 800 kg of Basic Metals and four Components. Matter Mix is counted in kilograms, and a Shallow Rift trip brings 8,000 kg of it, which refines to 1,600 kg of Basic Metals. The bulkhead, metal and expedition columns are the prices in `docs/design/balance.md` (Preparing a slot). The *Factory time, one factory* column is a first-pass figure from before the kilogram economy and has not been re-measured since; the balance document does not carry it.
 
 | Slot prepared | Bulkheads | Metal | Expeditions (8,000 kg Matter Mix each) | Factory time, one factory |
 |---|---|---|---|---|
@@ -310,11 +310,11 @@ A faster facility needs faster lines, because its lines are sized to its present
 | Factory unit | 10,000 kg Basic Metals |
 | Matter Reactor unit | 8,000 kg Basic Metals |
 
-The pad takes 6,000 kg of the metal. The first extraction bot takes the last 200 kg and 100 kg the reactor separates from 500 kg of the Matter Mix, so the first bot also shows the player the reactor working. The 1,000 kg of Matter Mix left over pays, with what the first trip brings, for a second miner (`docs/Dimenship Balance.md`, The opening). A player who misspends all of it is not stranded: the Emergency Dust Collector gathers void dust by itself, and a reactor turns to it by itself when metal is needed and storage has no Matter Mix for a run (§5.9). The evidence bot needs Technical Materials, which only mining makes, so it always needs a trip. Completing and upgrading the vessel on these numbers takes about 44 expeditions and 11 hours of operational Factory time (first-pass figures, not re-measured since the kilogram economy).
+The pad takes 6,000 kg of the metal. The first extraction bot takes the last 200 kg and 100 kg the reactor separates from 500 kg of the Matter Mix, so the first bot also shows the player the reactor working. The 1,000 kg of Matter Mix left over pays, with what the first trip brings, for a second miner (`docs/design/balance.md`, The opening). A player who misspends all of it is not stranded: the Emergency Dust Collector gathers void dust by itself, and a reactor turns to it by itself when metal is needed and storage has no Matter Mix for a run (§5.9). The evidence bot needs Technical Materials, which only mining makes, so it always needs a trip. Completing and upgrading the vessel on these numbers takes about 44 expeditions and 11 hours of operational Factory time (first-pass figures, not re-measured since the kilogram economy).
 
 ### 5.12 The Craft and Its Pad
 
-A Mission Dock and its craft are one facility. The craft is the part of the pad that is shifted into another stratum, and a pull back to the pad returns it to the pad itself, wherever the vessel has moved since. It does not fly there or back. The physics of the pull, and what it can and cannot bring back, are in `docs/Dimenship World Rules.md`, §4.2; this section holds what the game does with them.
+A Mission Dock and its craft are one facility. The craft is the part of the pad that is shifted into another stratum, and a pull back to the pad returns it to the pad itself, wherever the vessel has moved since. It does not fly there or back. The physics of the pull, and what it can and cannot bring back, are in `docs/design/world-rules.md`, §4.2; this section holds what the game does with them.
 
 - **A pad upgrade is a craft upgrade.** What the craft can carry, and how many robots, are properties of its pad.
 - **The craft always returns.** An expedition can fail, but the player never loses the craft or the pad.
@@ -326,13 +326,13 @@ A Mission Dock and its craft are one facility. The craft is the part of the pad 
 > **Proposed, not decided (2026-12-15)**  
 > The rest of §5.12 is a proposal that gives these rules a mechanism.
 
-- **Two returns, and the tether.** The pull's two returns (an ordinary one that brings the crew and cargo home, an emergency one that holds only the craft) and its energy draw, more for strata near home, are proposed in `docs/Dimenship World Rules.md`, §4.2 and §6.
+- **Two returns, and the tether.** The pull's two returns (an ordinary one that brings the crew and cargo home, an emergency one that holds only the craft) and its energy draw, more for strata near home, are proposed in `docs/design/world-rules.md`, §4.2 and §6.
 - **Pad upgrades.** *Tether*, which reaches harder strata, has its own socket. *Hold* (100 to 160 units) and *Bays* (two robots to three) compete for a second. Prices as for a facility, and all of them installed only while the craft is home.
 - **No dice.** A loss follows from the site and what was sent, including the robot's program, and the report says why. Identical expeditions end identically (§3).
 - **The Shallow Rift is safe.** The first mining site never costs a robot, so it is where a player learns and recovers.
 
 > **Recovery after a loss**  
-> Losing the last extraction bot must not break the recovery invariant of §5.9. Proposed: separating a replacement's metal from void dust alone should take about one operational hour. With the shipped emergency separation recipe and its kilogram prices it takes 75 to 90 game minutes, measured from a pad and an empty hold (`ShippedBalanceTests.WithAPadAndNothingElse_OneOrder_MakesAMiner_In75To90GameMinutes`, which holds that range; `docs/Dimenship Balance.md`, Void dust, the way back).
+> Losing the last extraction bot must not break the recovery invariant of §5.9. Proposed: separating a replacement's metal from void dust alone should take about one operational hour. With the shipped emergency separation recipe and its kilogram prices it takes 75 to 90 game minutes, measured from a pad and an empty hold (`ShippedBalanceTests.WithAPadAndNothingElse_OneOrder_MakesAMiner_In75To90GameMinutes`, which holds that range; `docs/design/balance.md`, Void dust, the way back).
 
 ## 6. Base Layer Without Base-Building
 
@@ -359,7 +359,7 @@ Resource movement should be legible through the schematic. The player should see
 
 ### 7.3 Energy and Phase Stability
 
-Energy is the global constraint. The schematic should make energy attribution readable: reactor load, subsystem draw, emergency spikes, starved systems, and stabilization risk. Near-native operations can create temporary high-energy windows that appear as visible stress on the power and stabilization layers. Why nearness to home costs energy is in `docs/Dimenship World Rules.md`, §6.
+Energy is the global constraint. The schematic should make energy attribution readable: reactor load, subsystem draw, emergency spikes, starved systems, and stabilization risk. Near-native operations can create temporary high-energy windows that appear as visible stress on the power and stabilization layers. Why nearness to home costs energy is in `docs/design/world-rules.md`, §6.
 
 ### 7.4 Robots, Groups, and Loadouts
 
@@ -525,7 +525,7 @@ The simulation core should remain a pure C# .NET 10 library independent from the
 
 ## 15. Revision Notes
 
-- v0.9.4: §1, §5.12, §7.3, §14 and the glossary: **how the world works moved to `docs/Dimenship World Rules.md`** (2026-12-22). §5.12 keeps what the game does with the craft; the pull's physics, its two returns and the tether's energy are there, with why nearness to home costs energy. The glossary's Craft is pulled back to its own pad, no longer to the place it left.
+- v0.9.4: §1, §5.12, §7.3, §14 and the glossary: **how the world works moved to `docs/design/world-rules.md`** (2026-12-22). §5.12 keeps what the game does with the craft; the pull's physics, its two returns and the tether's energy are there, with why nearness to home costs energy. The glossary's Craft is pulled back to its own pad, no longer to the place it left.
 - v0.9.4: §5.8, §5.9, §5.11 and the glossary: **hydrogen is void dust**. The Emergency Hydrogen Extractor is the Emergency Dust Collector, and emergency synthesis is emergency separation: a reactor cannot make metal of hydrogen without fusion, and it can separate it out of dust. Words only; every rule, rate and recipe stays, and so do the content ids.
 - v0.9.4: §5.8: **a program is named rules run in order** (`docs/superpowers/specs/2026-12-21-named-rules-design.md`). Rules have names and no kind; every rule runs top to bottom once a cycle, a later line overwrites an earlier one, and `exit` ends the run. Bots and facilities share the model. Glossary: Program, Rule.
 
@@ -536,7 +536,7 @@ The simulation core should remain a pure C# .NET 10 library independent from the
 - v0.9.4: §5.8: the workpiece passage is withdrawn, as its scope note allowed: Plate Blank, Hardened Blank and the treatment lines are gone, and a **bulkhead is one Factory recipe** of 800 kg of Basic Metals and four Components. Every good a recipe uses is stored, bots excepted. §5.10's and §5.11's mentions of workpieces and the glossary's three entries go with it.
 - v0.9.4: §5.8: cancelling turns the factory run being made into **Scrap**, which a reactor recycles into Basic Metals at **90%**, by the player's order only. Anything free in storage can be ejected. An order for construction units a slot does not need is refused when placed.
 - v0.9.4: Glossary: added Room, Order, Job, Rank, Room Program, Kit and Batch, Set Aside, Eject and Scrap.
-- v0.9.4: §5.9 and §5.11 are priced in kilograms (`docs/superpowers/specs/2026-12-16-kilogram-economy-design.md`, numbers in `docs/Dimenship Balance.md`). A bulkhead is about 820 kg, so the slot prices of 6, 10, 16 and 24 bulkheads stay and mean about 3, 5, 8 and 12 trips of 8,000 kg of Matter Mix; the opening hold and every unit cost are in kilograms. Emergency synthesis is the planner's choice and no longer a reactor button, and §5.9 states what it reaches: one miner in about 75 to 90 game minutes, and not a Launch Pad in any reasonable time. A player who spends the opening before the first pad restarts.
+- v0.9.4: §5.9 and §5.11 are priced in kilograms (`docs/superpowers/specs/2026-12-16-kilogram-economy-design.md`, numbers in `docs/design/balance.md`). A bulkhead is about 820 kg, so the slot prices of 6, 10, 16 and 24 bulkheads stay and mean about 3, 5, 8 and 12 trips of 8,000 kg of Matter Mix; the opening hold and every unit cost are in kilograms. Emergency synthesis is the planner's choice and no longer a reactor button, and §5.9 states what it reaches: one miner in about 75 to 90 game minutes, and not a Launch Pad in any reasonable time. A player who spends the opening before the first pad restarts.
 - v0.9.3: Added §5.11, **the unfinished vessel**. The emergency departure left one Launch Pad nearly finished and nothing else started. A slot's space must be prepared, expensively, before a facility is built in it; the player chooses the order; upgrades are considerably cheaper and come first; and the opening hold barely finishes the first pad.
 - v0.9.3: Added §5.12, **the craft and its pad**. The craft is part of its Mission Dock, so a pad upgrade is a craft upgrade. The craft always returns. A failed expedition can lose its robots, and the cargo already loaded with them.
 - v0.9.3: Reworded §3 and §5.10 to match: failure can cost a crew, completing the vessel is progression beside upgrades, an empty slot is prepared before it is built, and "never lost" speaks of transport aboard the vessel and not of expeditions.
@@ -585,7 +585,7 @@ The simulation core should remain a pure C# .NET 10 library independent from the
 | Processing Mode | The selected conversion a Matter Reactor runs, trading processing time, energy and yield against which output is favored. | Reactor optimization. |
 | Mission Dock | Facility that receives expedition cargo and stages outbound missions. Connected to Resource Storage only. Shown to the player as a Launch Pad. | Production node; mission staging. |
 | Craft | The part of a Mission Dock that is shifted into another stratum and pulled back to its own pad, wherever the vessel has moved (World Rules §4.2). Upgraded with its dock, and never lost. | Expeditions. |
-| Stratum, Refuge, Lagging Stratum, Shift | The worlds beyond home, the clocks they keep, and how the vessel reaches them. Defined in `docs/Dimenship World Rules.md`, §2 to §4. | The setting of every mission. |
+| Stratum, Refuge, Lagging Stratum, Shift | The worlds beyond home, the clocks they keep, and how the vessel reaches them. Defined in `docs/design/world-rules.md`, §2 to §4. | The setting of every mission. |
 | Space Preparation | The expensive work that makes a never-started slot ready for a facility to be built in it. | Completing the vessel. |
 | State-Card System | A passive or support system shown as a compact status card rather than a schematic node: Power Core, Stabilization Array, drives, research systems. | Keeps the schematic to what can be optimized. |
 | Emergency Dust Collector | Passive collector sweeping void dust at a very low rate, outside the automation graph. | The recovery floor. |

@@ -372,7 +372,7 @@ public static string ProgramNames.NextClone(string name, IEnumerable<string> tak
 - Modify: `tests/Dimenship.Core.Tests/Orders/RandomPlayer.cs`, `RandomPlayTests.cs`, `KnownStallTests.cs`
 
 - [ ] **Step 1: Move the oracle.** It works out need and what a program answers by its own sums, not by calling `Needs` or `RoomCall`. Player moves gain: set a program, clone, change to one of four fixed programs (stock Bulkheads, Components first, the two reactor lines swapped, pad unload at 80%), delete. New checks: an unordered batch under `min(need, n)` is never more than the need then, rounded up; a waiting job is never beside a batch; every wait names a cause from Decision 10.
-- [ ] **Step 2: Run the quick seeds.** `dotnet test tests/Dimenship.Core.Tests --filter "TestCategory!=Slow"`. Expected: PASS. Fix what it finds in the kernel with a small named test each. A stall that is the rules working as approved goes to `docs/reviews/2026-12-16-known-issues.md` and the final report, not into the oracle.
+- [ ] **Step 2: Run the quick seeds.** `dotnet test tests/Dimenship.Core.Tests --filter "TestCategory!=Slow"`. Expected: PASS. Fix what it finds in the kernel with a small named test each. A stall that is the rules working as approved goes to `docs/known-issues.md` and the final report, not into the oracle.
 - [ ] **Step 3: Commit** `test: random play writes programs and lets facilities serve each other`
 
 ### Task 8: The words on the screens
@@ -401,7 +401,7 @@ public sealed record RoomJobNow(ItemId Product, int Made, int Batches, OrderId? 
 ### Task 9: Replay, checkpoints and the first step's documents
 
 **Files:**
-- Modify: `tools/Dimenship.Replay/Replay.cs:247`, `ReplayScript.cs`, `ReplayReport.cs`; `dimenship/demo/checkpoints/*`; `docs/Game Design.md` §5.8 and glossary; the two earlier specs; the kernel's, content's, shell model's and replay's `CLAUDE.md`
+- Modify: `tools/Dimenship.Replay/Replay.cs:247`, `ReplayScript.cs`, `ReplayReport.cs`; `dimenship/demo/checkpoints/*`; `docs/design/game-design.md` §5.8 and glossary; the two earlier specs; the kernel's, content's, shell model's and replay's `CLAUDE.md`
 - Test: `tests/Dimenship.Replay.Tests/ReplayTests.cs`, `UnfinishedPlayTests.cs`
 
 - [ ] **Step 1: Replay.** A script's `batch` (1 to 99) now means every factory runs a written copy of its program with that number as its ordered size, added before the first tick. A `program` command drops its `batch`. Update the tests to that, and keep the 1 against 5 comparison.
@@ -510,7 +510,7 @@ public static IReadOnlyList<ProgramRow> ProgramTargets.Programs(WorldSnapshot sn
 ### Task 13: The demo, the documents and a last look
 
 **Files:**
-- Modify: `src/Dimenship.ShellModel/Demo/PublisherDemo.cs:105` and `:132` (the hints name the Evidence Bot in the target list), `dimenship/scripts/rehearsal/Autopilot.cs:198` if a step must pick the target, `docs/publisher-demo-rehearsal-sheet.md`, `dimenship/scripts/ui/CLAUDE.md`, `focus/programs/CLAUDE.md`, `focus/CLAUDE.md`, `src/Dimenship.ShellModel/CLAUDE.md`, root `CLAUDE.md`, `docs/Dimenship Programming.md`, the spec's status and *What came out differently*
+- Modify: `src/Dimenship.ShellModel/Demo/PublisherDemo.cs:105` and `:132` (the hints name the Evidence Bot in the target list), `dimenship/scripts/rehearsal/Autopilot.cs:198` if a step must pick the target, `docs/publisher-demo-rehearsal-sheet.md`, `dimenship/scripts/ui/CLAUDE.md`, `focus/programs/CLAUDE.md`, `focus/CLAUDE.md`, `src/Dimenship.ShellModel/CLAUDE.md`, root `CLAUDE.md`, `docs/design/programming.md`, the spec's status and *What came out differently*
 
 - [ ] **Step 1: Play the fix beat by hand** in a Campaign from its checkpoint (the presenter's keys): the briefing opens Corridor Watch, the one-rule fix drops in as before, and the trip succeeds.
 - [ ] **Step 2: Documents.** Root `CLAUDE.md` no longer calls Programs a concept mock, apart from the Evidence Bot's editor. Say in the spec what differs from it.
