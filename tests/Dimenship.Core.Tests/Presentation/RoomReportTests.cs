@@ -119,7 +119,7 @@ public class RoomReportTests
         AdvanceUntil(engine, s => s.Executors.Single(e => e.Id == DefaultVessel.FactoryA).Room!.Wait == RoomWait.None);
 
         var row = OrderList.For(engine.Snapshot, Shipped.Catalog).Single(r => r.Id == order.Id);
-        Assert.That(row.Status, Is.EqualTo("MAKING"));
+        Assert.That((row.Status, row.Tone), Is.EqualTo(("MAKING", Tone.Good)));
         Assert.That(row.Jobs.Single(j => j.Room == DefaultVessel.FactoryA).Now, Is.True);
 
         AdvanceUntil(engine, s => s.Orders.Single(o => o.Id == order.Id).Jobs[^1].Made >= 2);
@@ -303,11 +303,11 @@ public class RoomReportTests
         var list = OrderList.For(engine.Snapshot, Shipped.Catalog);
 
         Assert.That(
-            list.Select(o => (o.Id, OrderList.NameOf(engine.Snapshot, Shipped.Catalog, o.Id), o.Status, o.Waiting)),
+            list.Select(o => (o.Id, OrderList.NameOf(engine.Snapshot, Shipped.Catalog, o.Id), o.Status, o.Tone)),
             Is.EqualTo(new[]
             {
-                (second.Id, "COMPONENTS #1", "WAITING", true),
-                (first.Id, "COMPONENTS #2", "HELD", false),
+                (second.Id, "COMPONENTS #1", "WAITING", Tone.Routine),
+                (first.Id, "COMPONENTS #2", "HELD", Tone.Routine),
             }));
         Assert.That(list[0].Jobs.Single().RoomLabel, Is.EqualTo("Factory Alpha"));
     }
@@ -324,7 +324,77 @@ public class RoomReportTests
             new ItemAmount(DefaultVessel.MissionDockConstructionUnit, 1_000), slot.LocalStorage, slot.Id));
         Assert.That(engine.Execute(new PlaceOrder(plan)), Is.InstanceOf<CommandAccepted>());
 
-        Assert.That(OrderList.For(engine.Snapshot, Shipped.Catalog).Single().Status, Is.EqualTo("WAITING: PREPARE THIS SPACE FIRST"));
+        var row = OrderList.For(engine.Snapshot, Shipped.Catalog).Single();
+        Assert.That((row.Status, row.Tone), Is.EqualTo(("WAITING: PREPARE THIS SPACE FIRST", Tone.Attention)));
+    }
+
+    /// <summary>Two orders for Factory Alpha, the second behind the first, with the factory's wait written in.</summary>
+    private static (Tone First, Tone Second) TonesWhile(RoomWait wait)
+    {
+        var engine = Shipped.Engine();
+        OrderEngine.Order(engine, DefaultVessel.Component, 32_000);
+        OrderEngine.Order(engine, DefaultVessel.Component, 16_000);
+        engine.Advance(1);
+        var snapshot = engine.Snapshot with
+        {
+            Executors = engine.Snapshot.Executors
+                .Select(e => e.Id == DefaultVessel.FactoryA ? e with { Room = e.Room! with { Wait = wait } } : e)
+                .ToList(),
+        };
+        var rows = OrderList.For(snapshot, Shipped.Catalog);
+        Assert.That(rows.Select(r => r.Jobs.Single().Now), Is.EqualTo(new[] { true, false }), "fixture");
+        return (rows[0].Tone, rows[1].Tone);
+    }
+
+    [TestCase(RoomWait.WaitingForDelivery)]
+    [TestCase(RoomWait.GoodsLeaving)]
+    [TestCase(RoomWait.ChangingOver)]
+    public void AnOrderWhoseRoomIsOnAStepThatEndsByItself_IsRoutine_AndSoIsTheOneBehindIt(RoomWait wait)
+    {
+        // The list read amber over a changeover that the facility's own card called routine.
+        Assert.That(TonesWhile(wait), Is.EqualTo((Tone.Routine, Tone.Routine)));
+    }
+
+    [TestCase(RoomWait.MissingMaterial)]
+    [TestCase(RoomWait.StorageFull)]
+    [TestCase(RoomWait.NoPower)]
+    public void AnOrderWhoseRoomIsStopped_AsksForThePlayer_AndSoDoesTheOneBehindIt(RoomWait wait)
+    {
+        Assert.That(TonesWhile(wait), Is.EqualTo((Tone.Attention, Tone.Attention)));
+    }
+
+    [Test]
+    public void AnOrderBehindOneBeingMade_IsRoutine()
+    {
+        Assert.That(TonesWhile(RoomWait.None), Is.EqualTo((Tone.Good, Tone.Routine)));
+    }
+
+    [Test]
+    public void AnOrderStoppedInOneRoom_AsksForThePlayer_ThoughAnotherOfItsRoomsWorksForAnotherOrder()
+    {
+        // Factory Beta presses the bulkheads' Components and is stopped; Factory Alpha, whose turn has not come,
+        // is busy with an order of its own, and nothing it finishes moves this one.
+        var engine = OrderEngine.WithFactoryBeta(new ItemAmount(DefaultVessel.BasicMetals, 20_000_000));
+        OrderEngine.Order(engine, DefaultVessel.Component, 160_000, DefaultVessel.PressComponents, DefaultVessel.FactoryA);
+        var plan = engine.PlanOrder(new OrderRequest(new ItemAmount(OrderEngine.Bulkhead, 4_000),
+            Rooms: new Dictionary<SchematicId, ExecutorId>
+            {
+                [DefaultVessel.PressComponents] = DefaultVessel.FactoryB,
+                [new SchematicId("assemble_bulkheads")] = DefaultVessel.FactoryA,
+            }));
+        var stopped = ((CommandAccepted)engine.Execute(new PlaceOrder(plan))).Order!.Value;
+        engine.Advance(1);
+        var snapshot = engine.Snapshot with
+        {
+            Executors = engine.Snapshot.Executors
+                .Select(e => e.Id == DefaultVessel.FactoryB ? e with { Room = e.Room! with { Wait = RoomWait.MissingMaterial } } : e)
+                .ToList(),
+        };
+
+        var row = OrderList.For(snapshot, Shipped.Catalog).Single(r => r.Id == stopped);
+        Assert.That(row.Jobs.Select(j => (j.Room, j.Now)),
+            Is.EqualTo(new[] { (DefaultVessel.FactoryB, true), (DefaultVessel.FactoryA, false) }), "fixture");
+        Assert.That(row.Tone, Is.EqualTo(Tone.Attention));
     }
 
     [Test]

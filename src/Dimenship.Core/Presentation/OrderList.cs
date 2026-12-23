@@ -42,10 +42,10 @@ public sealed record OrderRow(
     public string? Slot { get; init; }
 
     /// <summary>
-    /// Whether <see cref="Status"/> is one of the waits, for a view that colours it. A view that looked for the word
+    /// What <see cref="Status"/> asks of the player, for a view that colours it. A view that looked for the word
     /// in the sentence would turn a waiting order green the day the sentence is reworded.
     /// </summary>
-    public bool Waiting { get; init; }
+    public Tone Tone { get; init; }
 }
 
 /// <summary>
@@ -62,9 +62,6 @@ public sealed record OrderRow(
 /// </summary>
 public static class OrderList
 {
-    /// <summary>What every wait's status starts with, whichever sentence follows.</summary>
-    private const string Waits = "WAITING";
-
     /// <summary>Every unfinished order, top first.</summary>
     public static IReadOnlyList<OrderRow> For(WorldSnapshot snapshot, ContentCatalog catalog)
     {
@@ -154,7 +151,7 @@ public static class OrderList
                 job.Runs,
                 IsNow(snapshot, job)))
             .ToList();
-        var status = Status(snapshot, catalog, order, jobs);
+        var (status, tone) = Status(snapshot, catalog, order, jobs);
 
         return new OrderRow(
             order.Id,
@@ -166,7 +163,7 @@ public static class OrderList
             jobs)
         {
             Slot = SlotOf(snapshot, order)?.Label,
-            Waiting = status.StartsWith(Waits, StringComparison.Ordinal),
+            Tone = tone,
         };
     }
 
@@ -215,39 +212,59 @@ public static class OrderList
     /// higher delivery taking it, or the goods ejected left an order reading DELIVERING for ever with
     /// nothing moving and nothing coming (final fix wave, item 1).
     /// </para>
+    /// <para>
+    /// The tone is chosen by the branch that chose the words. A wait whose cause a room's own line names has the tone
+    /// that room gives it (<see cref="WaitTone"/>); every other one lasts until the player or another order does something.
+    /// </para>
     /// </summary>
-    private static string Status(WorldSnapshot snapshot, ContentCatalog catalog, OrderReading order, IReadOnlyList<OrderJobRow> jobs)
+    private static (string Words, Tone Tone) Status(WorldSnapshot snapshot, ContentCatalog catalog, OrderReading order, IReadOnlyList<OrderJobRow> jobs)
     {
         if (order.Held)
         {
-            return "HELD";
+            return ("HELD", Tone.Routine);
         }
 
         if (SlotOf(snapshot, order) is { Space.State: SpaceState.Bare })
         {
-            return "WAITING: PREPARE THIS SPACE FIRST";
+            return ("WAITING: PREPARE THIS SPACE FIRST", Tone.Attention);
         }
 
         if (jobs.Any(j => j.Now && snapshot.Executor(j.Room)?.Room?.Wait == RoomWait.None))
         {
-            return "MAKING";
+            return ("MAKING", Tone.Good);
         }
 
         if (jobs.All(j => !j.Unfinished) && order.Delivered < order.Goal.Quantity
             && (order.AssemblyTarget is not null || (order.Destination is { } to && to != snapshot.Hold)))
         {
             return order.Delivering || catalog.Item(order.Goal.Item) is { Bot: true }
-                ? "DELIVERING"
-                : WaitText.Undelivered(order, snapshot, catalog);
+                ? ("DELIVERING", Tone.Good)
+                : (WaitText.Undelivered(order, snapshot, catalog), Tone.Attention);
         }
 
         // Before the reactor's, because this one never ends by itself. A job already under way is finished, line or not.
         if (jobs.Where(j => j.Unfinished && !j.Now).Select(j => WaitText.TakesNoOrderedWork(snapshot, j.Room)).FirstOrDefault(why => why is not null) is { } never)
         {
-            return $"WAITING: {never}";
+            return ($"WAITING: {never}", Tone.Attention);
         }
 
-        return jobs.Any(j => j.Unfinished && NeedsComeFirst(snapshot, j)) ? "WAITING: ORDERS NEED THE REACTOR FIRST" : "WAITING";
+        var words = jobs.Any(j => j.Unfinished && NeedsComeFirst(snapshot, j)) ? "WAITING: ORDERS NEED THE REACTOR FIRST" : "WAITING";
+        return (words, WaitTone(snapshot, jobs));
+    }
+
+    /// <summary>
+    /// The tone of an order waiting on its rooms: routine while one of them is working or on a step that ends by itself,
+    /// since the order then moves on with no one doing anything, whether the room is on this order's job or on the
+    /// one ahead of it. Only the rooms on its jobs now are asked while there are any: a room it has not come to may be busy
+    /// with another order for ever, and that moves nothing here. Never a fault: the storage or room that is full says so itself.
+    /// </summary>
+    private static Tone WaitTone(WorldSnapshot snapshot, IReadOnlyList<OrderJobRow> jobs)
+    {
+        var asked = jobs.Any(j => j.Now) ? jobs.Where(j => j.Now) : jobs.Where(j => j.Unfinished);
+        return asked.Any(j => snapshot.Executor(j.Room) is not null
+                && ExecutorCondition.For(snapshot, j.Room).Tone is Tone.Good or Tone.Routine)
+            ? Tone.Routine
+            : Tone.Attention;
     }
 
     /// <summary>

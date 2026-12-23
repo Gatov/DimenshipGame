@@ -123,7 +123,7 @@ public sealed partial class ExecutorCard : NodeCard
         }
 
         // One reading for the card and the inspector (U3): blocked is output that cannot be put
-        // down, and a facility waiting for input it asked for is amber, not the fault colour.
+        // down, and a facility short of input is amber, not the fault colour.
         // With the catalog, so a room on its program reads its wait in the inspector's own words.
         var condition = ExecutorCondition.For(snapshot, _catalog, _id);
         var mission = executor.Built && executor.Type == FacilityType.MissionDock
@@ -248,7 +248,8 @@ public sealed partial class ExecutorCard : NodeCard
     /// wait sentence (<c>NEEDS 800 kg BASIC METALS · NOBODY IS MAKING IT</c>) was cut to an ellipsis at
     /// body size on every card; the icon now says what kind of wait it is, so the words keep only the
     /// reading: what is missing as its item's icon and amount, Scrap a cancel left the same way, and a
-    /// short word where the wait has no amount. A reactor that several sources would serve has none
+    /// short word where the wait has no amount. A room its program leaves standing says what to do about it,
+    /// FIX PROGRAM, because which line is missing is too long for the card. A reactor that several sources would serve has none
     /// either: the first one's icon and amount alone sent the player to mine while the extractor was already
     /// bringing void dust. The whole sentence stays in the tooltip
     /// (<see cref="Conditions.Explain(ExecutorCondition)"/>) and in the inspector.
@@ -274,6 +275,8 @@ public sealed partial class ExecutorCard : NodeCard
                 (Labels.ShortQuantity(scrapItem, room.PendingScrap), scrapItem),
             { Wait: RoomWait.WaitingForDelivery } => ("DELIVERY", null),
             { Wait: RoomWait.GoodsLeaving } => ("LEAVING", null),
+            { Wait: RoomWait.RecipeLocked } => ("RECIPE LOCKED", null),
+            { Wait: RoomWait.NoLoadRule or RoomWait.SourceNotNamed or RoomWait.NoOrderedWorkRule } => ("FIX PROGRAM", null),
             _ => (standing, null),
         };
     }

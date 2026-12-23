@@ -101,8 +101,13 @@ public sealed partial class RoomControls : VBoxContainer
         AddChild(_needs);
     }
 
-    /// <summary>Brings every reading in line with <paramref name="report"/> for <paramref name="room"/>; no node is freed unless a list changed length.</summary>
-    public void Refresh(WorldSnapshot snapshot, ExecutorId room, RoomReport report)
+    /// <summary>
+    /// Brings every reading in line with <paramref name="report"/> for <paramref name="room"/>; no node is freed unless a
+    /// list changed length. <paramref name="standing"/> is the colour of the inspector's STATUS row, which the WAIT line
+    /// takes: both word one wait. The line once chose its own, amber for everything but WORKING, so an idle room read as
+    /// a warning and a full storage, red in STATUS, as a milder one.
+    /// </summary>
+    public void Refresh(WorldSnapshot snapshot, ExecutorId room, RoomReport report, Color standing)
     {
         _room = room;
         var executor = snapshot.Executor(room)!;
@@ -117,12 +122,11 @@ public sealed partial class RoomControls : VBoxContainer
         _lossRow.Visible = loss is not null;
         _loss.Text = loss ?? string.Empty;
 
-        var waitColor = report.Wait == "WORKING" ? ShellPalette.StateOk : ShellPalette.StateWarn;
         _wait.Text = report.Wait;
-        ShellTheme.Tint(_wait, waitColor);
+        ShellTheme.Tint(_wait, standing);
         var wait = StageIcons.For(executor.Room!.Wait);
         _waitIcon.SetIcon(wait.Domain, wait.Name);
-        _waitIcon.SetTint(waitColor);
+        _waitIcon.SetTint(standing);
 
         _subject = report.WaitSubject;
         _waitSubject.Visible = _subject is not null;

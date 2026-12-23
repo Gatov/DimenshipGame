@@ -319,6 +319,9 @@ Depends on B and on Part 1 Decision 1.
 - **The remaining `StateWarn` uses** are audited against the table. A changeover on a card stays
   amber, because the facility is not producing and the cause resolves itself. A held plan in
   the plan list stays amber, because it is stopped and wants a look.
+  - *Reversed 2026-12-23 for the changeover:* a changeover, a kit on its line and goods leaving
+    now read in ordinary text. A healthy factory is in one of them for a third to a half of its
+    time, so amber was on screen almost always and no longer pointed at anything.
 
 ## Not built, and not planned here
 

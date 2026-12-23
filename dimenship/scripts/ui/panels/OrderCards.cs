@@ -299,7 +299,7 @@ public sealed partial class OrderCards : VBoxContainer
             status ? row.Status : null,
         }.OfType<string>());
         card.About.Visible = card.About.Text.Length > 0;
-        ShellTheme.Tint(card.About, status ? StatusColour(row) : ShellPalette.TextDim);
+        ShellTheme.Tint(card.About, status ? Conditions.Colour(row.Tone) : ShellPalette.TextDim);
 
         FillJobs(card.Jobs, open
             ? row.Jobs.Select(j => (j, (string?)j.RoomLabel)).ToList()
@@ -367,12 +367,6 @@ public sealed partial class OrderCards : VBoxContainer
             line.GetChild<Label>(2).Visible = job.Now;
         }
     }
-
-    /// <summary>Held reads as routine and waiting as a warning (UX-04's colour vocabulary); making and delivering are working.</summary>
-    private static Color StatusColour(OrderRow row) =>
-        row.Held ? ShellPalette.TextPrimary
-        : row.Waiting ? ShellPalette.StateWarn
-        : ShellPalette.StateOk;
 
     private void Rank(OrderId id, int by)
     {
