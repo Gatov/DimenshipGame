@@ -34,7 +34,7 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>
-    /// Copies a program under the next free name and answers the copy's id (<see cref="Simulation.CloneProgram"/>).
+    /// Copies a program under the next free name (<see cref="ProgramNames.ForCopy"/>) and answers the copy's id (<see cref="Simulation.CloneProgram"/>).
     /// A target that ran the source runs the copy, so the player who clones the program of the facility in front
     /// of them goes on to change that facility alone.
     /// </summary>
@@ -47,7 +47,7 @@ public sealed partial class SimulationEngine
             throw new ArgumentException($"No facility '{id}' aboard.");
         }
 
-        var name = ProgramNames.NextClone(program.Label, NamesFor(program.For, except: null));
+        var name = ProgramNames.ForCopy(program, NamesFor(program.For, except: null));
         var clone = program with { Id = State.Programs.MintWritten(), Label = name };
         State.Programs.Write(clone);
         if (facility is not null && facility.Program == source)

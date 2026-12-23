@@ -48,6 +48,7 @@ and tested in `src/Dimenship.ShellModel/Programs/` (`ProgramScreen`, `ProgramEdi
   Any block of the type lands in any rule; the `EXIT` block draws as an action with no controls, and nothing lands
   below it (`CanInsert` / `CanMove`).
 - A filled list's landing strip is drawn only while something is dragged; an empty one always says it is empty.
+- **A list left empty is unfinished, not wrong** (`ProgramFault.IsEmptyList`): its block is outlined in `StateWarn` and the line beside APPLY reads in it, as NOT APPLIED does, while a fault written wrong is `StateFault` and is named first. APPLY waits for both. A rule outlined in red the moment + ADD RULE made it read as a mistake on the presenter's path.
 - **APPLY is enabled while a number is being typed** (`SlotControl`'s `typing`), because the box gives its number when
   it loses the focus, which is the press on APPLY itself: a disabled button would swallow the first press.
 - **A button here is wired through `Ladder.OnPress`**, which lets go of the focus as it is pressed. Space pauses the game

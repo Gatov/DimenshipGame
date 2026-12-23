@@ -417,6 +417,7 @@ public class FacilityProgramTests
 
         Assert.That(faults.Select(f => f.Path), Is.EqualTo(new[] { path }));
         Assert.That(faults[0].Message, Is.Not.Empty);
+        Assert.That(faults[0].IsEmptyList, Is.EqualTo(new[] { ".body", ".then", ".else" }.Any(path.EndsWith)), "only an empty list is unfinished");
     }
 
     [Test]

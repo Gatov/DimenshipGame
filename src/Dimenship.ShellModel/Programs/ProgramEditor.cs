@@ -73,7 +73,7 @@ public sealed class ProgramEditor
                 },
                 _ => Array.Empty<ProgramRule>(),
             };
-        return new ProgramEditor(null, type, ProgramNames.NextFree("Program", taken), rules);
+        return new ProgramEditor(null, type, ProgramNames.NextFree(ProgramNames.NewProgram, taken), rules);
     }
 
     /// <summary>The program this is a draft of, or null for one the vessel has not been given yet.</summary>

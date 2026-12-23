@@ -99,20 +99,25 @@ public sealed partial class FacilityCanvas : ScrollContainer
         Select(_selected is { } kept && _blocks.ContainsKey(kept) ? kept : null);
     }
 
-    /// <summary>Marks what is wrong, and answers the first as a sentence with its line's number; null when nothing is.</summary>
+    /// <summary>
+    /// Marks what is wrong, and answers the first as a sentence with its line's number; null when nothing is. A list
+    /// left empty is marked as unfinished (<see cref="ProgramFault.IsEmptyList"/>), and anything written wrong is
+    /// answered before it, so the sentence beside APPLY is the one that needs fixing and not the rule still being filled.
+    /// </summary>
     public string? ShowFaults(IReadOnlyList<ProgramFault> faults)
     {
-        var at = new Dictionary<string, string>();
-        foreach (var fault in faults)
+        var at = new Dictionary<string, ProgramFault>();
+        foreach (var fault in faults.OrderBy(f => f.IsEmptyList))
         {
             // An empty else is the branch's fault by its path, and the player looks for it at the ELSE.
             var otherwise = ProgramPath.List(fault.Step, ProgramPath.Else);
-            at.TryAdd(fault.Field == ProgramPath.Else && _blocks.ContainsKey(otherwise) ? otherwise : fault.Step, fault.Message);
+            at.TryAdd(fault.Field == ProgramPath.Else && _blocks.ContainsKey(otherwise) ? otherwise : fault.Step, fault);
         }
 
         foreach (var (path, block) in _blocks)
         {
-            block.View.SetFault(at.GetValueOrDefault(path));
+            var fault = at.GetValueOrDefault(path);
+            block.View.SetFault(fault?.Message, fault?.IsEmptyList ?? false);
         }
 
         if (faults.Count == 0)
@@ -120,8 +125,8 @@ public sealed partial class FacilityCanvas : ScrollContainer
             return null;
         }
 
-        var (first, message) = at.First();
-        return _blocks.TryGetValue(first, out var found) ? $"LINE {found.Number}: {message}" : message;
+        var (first, shown) = at.First();
+        return _blocks.TryGetValue(first, out var found) ? $"LINE {found.Number}: {shown.Message}" : shown.Message;
     }
 
     /// <summary>Marks the line the facility's job came from, or none.</summary>

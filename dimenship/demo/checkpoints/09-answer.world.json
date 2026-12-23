@@ -6245,7 +6245,7 @@
     "programs": [
       {
         "id": "user:1",
-        "label": "Empty v2",
+        "label": "Program 1",
         "for": "MissionDock",
         "rules": [
           {

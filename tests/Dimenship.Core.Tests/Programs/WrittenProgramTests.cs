@@ -83,6 +83,23 @@ public class WrittenProgramTests
         Assert.That(Room(engine, FactoryA).Program, Is.EqualTo(Basic));
     }
 
+    /// <summary>
+    /// A copy of a program with no rules is a new program, named as + NEW PROGRAM names one, and the pad that ran the
+    /// original runs it: the pad's Empty copied and given an unload rule once read EMPTY V2 beside that rule.
+    /// </summary>
+    [Test]
+    public void ACopyOfAProgramWithNoRules_IsNamedAsANewProgramIs()
+    {
+        var engine = WithMetal();
+        var empty = new ProgramId("empty");
+
+        var first = Accepted(engine, new CloneProgram(empty, DockA));
+        var second = Accepted(engine, new CloneProgram(empty, null));
+
+        Assert.That((engine.Snapshot.Program(first)!.Label, Running(engine, DockA).Id), Is.EqualTo(("Program 1", first)));
+        Assert.That(engine.Snapshot.Program(second)!.Label, Is.EqualTo("Program 2"));
+    }
+
     /// <summary>The job in hand is finished as it was set; a facility with none reads the new rules at once, paused or not.</summary>
     [Test]
     public void ChangingAProgram_LeavesTheJobInHand_AndIsReadAtOnceByTheRest()
