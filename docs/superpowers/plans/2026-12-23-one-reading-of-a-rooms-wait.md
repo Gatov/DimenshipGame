@@ -279,7 +279,7 @@ foreach (var room in State.Vessel.Facilities)
 }
 ```
 
-- [ ] **Step 6: Check.** (All but the 500-seed set done.) `grep -c "SetWait(" src/Dimenship.Core/Simulation/SimulationEngine.Rooms.cs` answers 2, the definition and `Read`. Quick suites, `replay-diff`, Medium suite and its time, the 500-seed set.
+- [x] **Step 6: Check.** `grep -c "SetWait(" src/Dimenship.Core/Simulation/SimulationEngine.Rooms.cs` answers 2, the definition and `Read`. Quick suites, `replay-diff`, Medium suite and its time, the 500-seed set.
 - [x] **Step 7: Commit** `refactor: a room's wait is read in one place`. The body names the one reading that changes, while paused.
 
 **Built otherwise than written:**
@@ -374,7 +374,9 @@ dotnet test tests/Dimenship.Core.Tests -c Release --filter "FullyQualifiedName~R
 
 Run it once each for Tasks 3 and 4 and once for Task 5 with the comparison on. The Medium suite comes first each time, because most faults show there in two minutes.
 
-**It does not pass on the code this plan started from.** Nine Stocked seeds never finish their orders: 72, 78, 112, 123, 138, 215, 366, 386 and 487. They were met in Task 3's run and fail on c9b3fca, before Task 3, too; the five whose reports are printed in full match line by line. The set is held to that: the same nine, and no other. The Unfinished half of Task 3's run was stopped before it finished, as Task 4's covers its code.
+**It does not pass on the code this plan started from.** Nine Stocked seeds never finish their orders: 72, 78, 112, 123, 138, 215, 366, 386 and 487. They were met in Task 3's run and fail on c9b3fca, before Task 3, too; the five whose reports are printed in full match line by line. One Unfinished seed never finishes either: 8, which `docs/known-issues.md` expects, with the same report on c9b3fca. The set is held to that: these ten, and no other.
+
+Run on Task 4's code (8f23384), it fails on exactly those ten. On Stocked its finishing ticks and its counts of every remedy are those of Task 3's run. The Unfinished half of Task 3's run was stopped before it finished, as this one covers its code.
 
 ## Left out
 
