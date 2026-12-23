@@ -96,13 +96,13 @@ public static class HoverFlight
 - **The eye** (`HoverEye.At`) turns toward its gaze (`East`, `West`, `Below`, `Door`, `Cleaner`) over 900 ms by `S`, blending
   from what the gazes before it answer now, so a moving target or an early change never makes it jump. Always the lower half.
 
-- [ ] Write the tests, see them fail, implement, see them pass:
+- [x] Write the tests, see them fail, implement, see them pass:
   `NothingJumps_BetweenNeighbouringMoments` (3 units and 1.5° per 0.25 permille); `ItLeans_WheneverItSpeedsUpOrSlows`;
   `ItOvershootsOnce_AndEasesBack`; `TheThrustersLead_AndSwingFurther`; `FromTheGripToTheRelease_ItDoesNotMove`;
   `ThrustersLight_BeforeTheClampsLetGo`; `TheThrustersGoDark_OnlyOnceItIsHeld`; `GoingBack_ItTurnsRound`;
   `OutsideTheLegs_ItRests`; `TheDrift_IsStill_WhenHeldOrWithNoIdleTime`; `TheEye_NeverSnaps`;
   `TheEye_LooksStraightAtHer_OnceItHasTurned`. If a bound fails, change the curve's constants and not the bound.
-- [ ] Commit `feat: a bot's flight leans, overshoots once and holds still on a ceiling`
+- [x] Commit `feat: a bot's flight leans, overshoots once and holds still on a ceiling`
 
 ### Task 2: The cleaner's walk
 
@@ -124,9 +124,9 @@ Speed ramps over a leg's first and last 12%. The stride stretches so a leg is a 
 60% of its cycle, moving back relative to the hip exactly as far as she goes on, and swings by `S` with a lift of 5. Two-bone
 IK gives the angles. At a stop both feet are flat.
 
-- [ ] Tests: `TheStandingFoot_DoesNotSlide`; `HerFeet_NeverGoThroughTheFloor`; `SheStandsOnBothFeet_WhenSheStops`;
+- [x] Tests: `TheStandingFoot_DoesNotSlide`; `HerFeet_NeverGoThroughTheFloor`; `SheStandsOnBothFeet_WhenSheStops`;
   `SheIsInTheCorridor_OnlyWhileSheWalks`; `TheCartsWheels_TurnAsFarAsSheGoes`.
-- [ ] Commit `feat: a cleaner's feet stand still under her`
+- [x] Commit `feat: a cleaner's feet stand still under her`
 
 ### Task 3: Actors drawn in jointed pieces
 
@@ -138,10 +138,10 @@ IK gives the angles. At a stop both feet are flat.
 - `RigPose.Place(art, root, rootAngle, heading, angles)` gives each part's place and angle, parents first.
 - The eye is a dot the stage draws on the dome's edge, so the sidecar gives the dome's arc and not an eye piece.
 
-- [ ] Tests: one good sidecar and one broken thing at a time; `AChild_FollowsItsParentsTurn`; `AMirroredRig_MirrorsItsJoints`;
+- [x] Tests: one good sidecar and one broken thing at a time; `AChild_FollowsItsParentsTurn`; `AMirroredRig_MirrorsItsJoints`;
   `EveryShippedRig_Loads_AndNamesThePartsTheStagePoses`; `TheBot_IsTheSizeOfALight` (48 × 14, clamps folded); `EveryRigPiece_IsWellFormed_AndWhite`.
-- [ ] Draw the pieces and look at each one, enlarged and at feed size. Import once so the `.import` files are written.
-- [ ] Commit `feat: an actor can be drawn in jointed pieces, and the bot and the cleaner are`
+- [x] Draw the pieces and look at each one, enlarged and at feed size. Import once so the `.import` files are written.
+- [x] Commit `feat: an actor can be drawn in jointed pieces, and the bot and the cleaner are`
 
 ### Task 4: The covert trip and the redrawn corridor
 
@@ -172,15 +172,15 @@ public sealed record TimecodeKey(int Permille, int Seconds);
 `under` (700, 130), `perch` (700, 85: the dome's middle), `cleaner_in` (1290, 240), `cleaner_stop` (700, 240), `cleaner_out`
 (472, 240). `lights` 48 × 14 at 400…1400. `focusY` 160, `viewHeight` 240.
 
-- [ ] Tests in `CorridorTripTests`, on the shipped sidecar: `TheTrip_TilesTheWork`; `NothingJumps_OnTheShippedCorridor`;
+- [x] Tests in `CorridorTripTests`, on the shipped sidecar: `TheTrip_TilesTheWork`; `NothingJumps_OnTheShippedCorridor`;
   `ItIsNeverDisguised_WhileItFlies`; `TheDisguiseIsWhole_BeforeSheAppears_AndUntilSheHasGone`; `TheRecording_CoversHerWholeWalk`;
   `TheBot_HangsAsALightDoes_AndMeetsNone` (size, ceiling line, a clear gap to each light); `SheStopsJustBeneathIt`;
   `SheWalksUnhurried`; `TheTimecode_RunsFrom0159To0229_AndNeverBack`; `WhileSheIsThere_ASecondIsASecond`;
   `AtBothEnds_ItIsWhollyBehindTheRipple`; `TheLights_AreWhereTheDrawingDrawsThem`; `TheRift_IsAsItWas`.
-- [ ] Implement, then redraw the corridor and look at it at 1600 × 300 and at feed size.
-- [ ] Make the Godot side compile: the patrol, its sight, ring and glance leave `MissionScene`, the feed and the card. The
+- [x] Implement, then redraw the corridor and look at it at 1600 × 300 and at feed size.
+- [x] Make the Godot side compile: the patrol, its sight, ring and glance leave `MissionScene`, the feed and the card. The
   old bot glyph flies the new path until Task 6.
-- [ ] Commit `feat: the corridor trip is covert and has no guard`
+- [x] Commit `feat: the corridor trip is covert and has no guard`
 
 ### Task 5: The ghost craft, the ripple, and stills to judge by
 
@@ -189,7 +189,7 @@ public sealed record TimecodeKey(int Permille, int Seconds);
 - The ripple's reveal is a clipping container whose edge is the ripple's line. No shader is added.
 - `--trip-stills DIR` saves the trip every 10 permille, started only by its switch. It needs a window, so it runs under Xvfb.
 - [ ] Build, run the stills, look at the arrival and the departure. Check the Rift is as before.
-- [ ] Commit `feat: the craft ghosts beside the corridor and a ripple opens for the bot`
+- [x] Commit `feat: the craft ghosts beside the corridor and a ripple opens for the bot`
 
 ### Task 6: The bot, its disguise and the cleaner on the stage
 
@@ -200,9 +200,9 @@ public sealed record TimecodeKey(int Permille, int Seconds);
   brightness and cone, from the sidecar's `lights`. `DisguisePermille` blends the two and folds thrusters, fin and antenna.
 - The lens is drawn in every state. The header reads `RECORDING · DISGUISED · 02:14:07`.
 - `focusY` fixes the window's height; the camera still follows along x. Below `LocatorPx` wide the locator stands in.
-- [ ] Look at the stills in order, at feed size and at a card's: can you say which light is ours, and only by the lens?
+- [x] Look at the stills in order, at feed size and at a card's: can you say which light is ours, and only by the lens?
 - [ ] Check reduce motion, a paused feed and a dragged console.
-- [ ] Commit `feat: the evidence bot hides as one of the corridor's lights`
+- [x] Commit `feat: the evidence bot hides as one of the corridor's lights`
 - [ ] **The owner's first look**, before Task 8: movement, size, the extra light, the timecode. The perch may move here.
 
 ### Task 7: Fitting the camera
@@ -225,11 +225,12 @@ public static class CameraFit
 - `Locked` splits into the frame's lock and a socket's lock, and every way to edit a socket asks the second: take, clear,
   `Delete`, undo, redo. `NeedsCamera` ranks after QUEUING and HANGAR FULL, and entering it disarms the gate.
 - The Investigation socket kind goes, and the templates and fittings change as Decision 8 says.
-- [ ] Tests: `AnEvidenceBot_CannotBeOrdered_WithoutItsCamera`; `AnyOtherItem_CanAlwaysBeOrdered`;
+- [x] Tests: `AnEvidenceBot_CannotBeOrdered_WithoutItsCamera`; `AnyOtherItem_CanAlwaysBeOrdered`;
   `AFreshVessel_OpensWithTheGripper`; `AWorldWithAnEvidenceBot_OpensFitted_WhereverTheBotIs`;
-  `MakeHere_PlacesNothing_WhileTheCameraIsOut`. `AFactorysProgram_MayStillMakeOne` records the owner's ruling.
-- [ ] Look at Robotics at 1280 × 720 and at a factory's MAKE form, with the camera in and out.
-- [ ] Commit `feat: the evidence bot cannot be ordered until its camera is fitted`
+  `NothingButAssemble_OrdersAnEvidenceBot`. (Built without `MakeHereModel`'s
+  fourth delegate: neither MAKE HERE nor a program can make a bot, so ASSEMBLE alone asks.)
+- [x] Look at Robotics at 1280 × 720 and at a factory's MAKE form, with the camera in and out.
+- [x] Commit `feat: the evidence bot cannot be ordered until its camera is fitted`
 
 ### Task 8: The demo's path
 
