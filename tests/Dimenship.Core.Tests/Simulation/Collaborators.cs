@@ -37,4 +37,12 @@ internal sealed record Collaborators(
 
     /// <summary>What planning reads of the world, as the engine builds it for the main storage.</summary>
     public EngineOrderWorld Orders() => new(Catalog, State, Resolve, Storage, Acceptance);
+
+    /// <summary>Why a room is not working, as the engine reads it.</summary>
+    public RoomWaits Waits()
+    {
+        var orders = Orders();
+        var calls = new RoomCall(Catalog, State, Storage, orders, Needs);
+        return new RoomWaits(State, Resolve, Storage, orders, new RoomHelp(Catalog, State, Resolve, Storage, orders, calls));
+    }
 }

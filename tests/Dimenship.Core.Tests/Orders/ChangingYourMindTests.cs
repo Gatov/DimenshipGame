@@ -799,15 +799,13 @@ public class ChangingYourMindTests
     }
 
     /// <summary>
-    /// A reading drifts while the game is paused. Factory Alpha has a job and no rule that loads it, and is still
-    /// changing over for an order the player cancelled. In a tick's call it says it has no load rule, so Factory Beta
-    /// reads that nobody helps; later in the tick the changeover covers that word. A command reads the rooms by another
-    /// route, where Alpha is changing over by the time Beta asks, and a room changing over is help. So ejecting a little
-    /// metal, which touches neither room, changes Beta's line until the next tick changes it back. The middle reading is
-    /// the fault #103 is about, pinned here so that the change that mends it has to say so.
+    /// Factory Alpha has a job and no rule that loads it, and is still changing over for an order the player cancelled.
+    /// Asked for a call it says it has no load rule, so Factory Beta reads that nobody helps, and only after that does the
+    /// changeover cover the word. Read with Alpha changing over before Beta was asked, as a command once read them, Beta said
+    /// its parts were being made until the next tick, for ejecting a little metal that has to do with neither room.
     /// </summary>
     [Test]
-    public void ACommandThatTouchesNeitherRoom_ChangesWhatOneSays_UntilTheNextTick()
+    public void ACommandThatTouchesNeitherRoom_LeavesTheirReadingsAsTheTickDid()
     {
         var engine = FactoriesShortOfComponents();
         var bot = Order(engine, ExtractionBot, 1_000, AssembleExtractionBot, FactoryA);
@@ -829,7 +827,7 @@ public class ChangingYourMindTests
             (ticked, paused, WaitLine(engine, FactoryB)),
             Is.EqualTo((
                 "NEEDS 32 COMPONENTS · NOBODY IS MAKING THEM",
-                "NEEDS 32 COMPONENTS · BEING MADE",
+                "NEEDS 32 COMPONENTS · NOBODY IS MAKING THEM",
                 "NEEDS 32 COMPONENTS · NOBODY IS MAKING THEM")));
     }
 

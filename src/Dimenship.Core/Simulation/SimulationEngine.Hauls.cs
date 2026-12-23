@@ -186,7 +186,7 @@ public sealed partial class SimulationEngine
     /// its goods standing in the hold for it by the call's own order (<see cref="DecideCall"/>: what is
     /// free once the rooms and deliveries ranked before it have taken theirs), which its next delivery
     /// sends. Otherwise its goods are not in storage for it, and help coming is the rooms' own predicate
-    /// (<see cref="SomebodyMakes"/>), with no room passed over.
+    /// (<see cref="RoomHelp.SomebodyMakes"/>), with no room passed over.
     /// <para>
     /// The order list read DELIVERING, and the slot IN TRANSIT, for every such order, so two slot orders
     /// planned on one stock, a higher delivery taking it, or the goods ejected left one reading DELIVERING
@@ -228,7 +228,7 @@ public sealed partial class SimulationEngine
         foreach (var order in unsent)
         {
             var inStorage = forIt.GetValueOrDefault(order.Id) > 0;
-            readings[order.Id] = (inStorage, !inStorage && SomebodyMakes(null, order.Goal.Item));
+            readings[order.Id] = (inStorage, !inStorage && _help.SomebodyMakes(null, order.Goal.Item));
         }
 
         return readings;

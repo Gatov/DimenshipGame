@@ -409,7 +409,7 @@ public sealed class FacilityInstance : IExecutorInstance
     /// false): some of it will reach storage without the player, because a built passive source makes it,
     /// an unfinished order not held has a job left that does, or some is already made and on its way to
     /// storage (Scrap waiting in a room, a return or unloading not yet landed, a run in hand). The one
-    /// definition is the engine's <c>SomebodyMakes</c>; a reading only.
+    /// definition is <see cref="RoomHelp.SomebodyMakes"/>; a reading only.
     /// </summary>
     public bool SomebodyIsMakingIt { get; set; }
 }

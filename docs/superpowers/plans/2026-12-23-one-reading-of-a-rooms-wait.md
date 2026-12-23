@@ -1,6 +1,6 @@
 # A Room's Wait Is Read in One Place: Implementation Plan
 
-Status: Draft (Tasks 1 to 3 built 2026-12-23)
+Status: Draft (Tasks 1 to 4 built 2026-12-23)
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -210,9 +210,9 @@ internal sealed class RoomHelp(ContentCatalog catalog, WorldState state, Storage
 }
 ```
 
-- [ ] **Step 1: Write the failing tests** over `Collaborators` with no engine: one per turn, and one per line of a room that stood (spec, Decision 1). Flip Task 2's second world to `ACommandThatTouchesNeitherRoom_LeavesTheirReadingsAsTheTickDid`.
-- [ ] **Step 2: Move the help predicates to `RoomHelp`,** and `GoodsCannotGoHome` and `CallCannotLoad` to `RoomWaits`.
-- [ ] **Step 3: Write `Of`.** The part that is not a plain mapping:
+- [x] **Step 1: Write the failing tests** over `Collaborators` with no engine: one per turn, and one per line of a room that stood (spec, Decision 1). Flip Task 2's second world to `ACommandThatTouchesNeitherRoom_LeavesTheirReadingsAsTheTickDid`.
+- [x] **Step 2: Move the help predicates to `RoomHelp`,** and `GoodsCannotGoHome` and `CallCannotLoad` to `RoomWaits`.
+- [x] **Step 3: Write `Of`.** The part that is not a plain mapping:
 
 ```csharp
 private RoomSays Stood(FacilityInstance room)
@@ -245,13 +245,13 @@ private RoomSays Stood(FacilityInstance room)
 private static RoomSays Said(FacilityInstance room) => new(room.Wait, room.Missing, room.SomebodyIsMakingIt);
 ```
 
-- [ ] **Step 4: The step says what it did.** `StepRoom`, `StartRun`, `WorkRun` and `PutDownScrap` answer a `RoomDid`, and `PutDown` keeps its bool. The production phase becomes `Read(executor, new RoomTurn.Stepped(StepRoom(executor)))`, before the utilization is recorded. `SetUp` only sets up, and `Call` reads the room before it.
+- [x] **Step 4: The step says what it did.** `StepRoom`, `StartRun`, `WorkRun` and `PutDownScrap` answer a `RoomDid`, and `PutDown` keeps its bool. The production phase becomes `Read(executor, new RoomTurn.Stepped(StepRoom(executor)))`, before the utilization is recorded. `SetUp` only sets up, and `Call` reads the room before it.
 
 ```csharp
 private void Read(FacilityInstance room, RoomTurn turn) => SetWait(room, _waits.Of(room, turn));
 ```
 
-- [ ] **Step 5: `ReadRooms` goes through the same two moments.**
+- [x] **Step 5: `ReadRooms` goes through the same two moments.**
 
 ```csharp
 var firsts = RoomList.Of(State);
@@ -279,8 +279,15 @@ foreach (var room in State.Vessel.Facilities)
 }
 ```
 
-- [ ] **Step 6: Check.** `grep -c "SetWait(" src/Dimenship.Core/Simulation/SimulationEngine.Rooms.cs` answers 2, the definition and `Read`. Quick suites, `replay-diff`, Medium suite and its time, the 500-seed set.
-- [ ] **Step 7: Commit** `refactor: a room's wait is read in one place`. The body names the one reading that changes, while paused.
+- [ ] **Step 6: Check.** (All but the 500-seed set done.) `grep -c "SetWait(" src/Dimenship.Core/Simulation/SimulationEngine.Rooms.cs` answers 2, the definition and `Read`. Quick suites, `replay-diff`, Medium suite and its time, the 500-seed set.
+- [x] **Step 7: Commit** `refactor: a room's wait is read in one place`. The body names the one reading that changes, while paused.
+
+**Built otherwise than written:**
+- `SetWait` is folded into `Read`, its one caller, so the engine has one method that writes a wait and none that is handed one. The grep above answers 0.
+- `RoomHelp` takes the `Resolver` too, and `IsRoom` and `IsReactor` of a facility are asked of it, in place of one copy each in the engine and `EngineOrderWorld`.
+- `RoomWaits.OnceCalled` is public, because the snapshot asks what a room reads once called with no turn to hand over.
+- What is left of the three copies of "storage full if goods cannot go home, else goods leaving" is one method, `Clearing`.
+- Checked beside the plan's list by tracing what every room said after every command and at every change between ticks, over the random part of seeds 1 to 100 on both vessels, before and after: 25,751 commands, no difference. Random play does not meet the one reading that changes, so only its own test shows it.
 
 ### Task 5: The kernel says what the help is, beside the old words
 
@@ -366,6 +373,8 @@ dotnet test tests/Dimenship.Core.Tests -c Release --filter "FullyQualifiedName~R
 ```
 
 Run it once each for Tasks 3 and 4 and once for Task 5 with the comparison on. The Medium suite comes first each time, because most faults show there in two minutes.
+
+**It does not pass on the code this plan started from.** Nine Stocked seeds never finish their orders: 72, 78, 112, 123, 138, 215, 366, 386 and 487. They were met in Task 3's run and fail on c9b3fca, before Task 3, too; the five whose reports are printed in full match line by line. The set is held to that: the same nine, and no other. The Unfinished half of Task 3's run was stopped before it finished, as Task 4's covers its code.
 
 ## Left out
 

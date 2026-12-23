@@ -40,7 +40,7 @@ internal sealed class EngineOrderWorld(
             var rooms = new List<RoomView>();
             foreach (var facility in state.Vessel.Facilities)
             {
-                if (!IsRoom(facility) || !facility.Built)
+                if (!resolve.IsRoom(facility) || !facility.Built)
                 {
                     continue;
                 }
@@ -67,8 +67,6 @@ internal sealed class EngineOrderWorld(
     /// </summary>
     public static bool IsRoom(FacilityArchetype archetype) =>
         archetype.Commandable && archetype.Type is FacilityType.Factory or FacilityType.MatterReactor;
-
-    private bool IsRoom(FacilityInstance facility) => IsRoom(resolve.Archetype(facility));
 
     /// <inheritdoc />
     /// <remarks>Physically present less what a call or a delivery has set aside and not loaded yet (<see cref="StorageMath.Free"/>).</remarks>
@@ -244,7 +242,7 @@ internal sealed class EngineOrderWorld(
 
             foreach (var facility in state.Vessel.Facilities)
             {
-                if (!IsRoom(facility))
+                if (!resolve.IsRoom(facility))
                 {
                     continue;
                 }

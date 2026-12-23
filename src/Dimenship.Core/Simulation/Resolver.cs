@@ -25,6 +25,13 @@ internal sealed class Resolver(ContentCatalog catalog, WorldState state)
 
     private readonly Dictionary<MissionId, SiteRun> _runs = new();
 
+    /// <summary>Whether a facility runs a program over orders and needs (<see cref="EngineOrderWorld.IsRoom"/>), built or not.</summary>
+    public bool IsRoom(FacilityInstance facility) => EngineOrderWorld.IsRoom(Archetype(facility));
+
+    /// <summary>A matter reactor the player commands.</summary>
+    public bool IsReactor(FacilityInstance facility) =>
+        IsRoom(facility) && Archetype(facility).Type == FacilityType.MatterReactor;
+
     /// <summary>
     /// What <paramref name="mission"/> does at its site, from the craft's hold on the pad it
     /// launched from (<see cref="SiteWork"/>). The one place a mission's pad is found for it, so the

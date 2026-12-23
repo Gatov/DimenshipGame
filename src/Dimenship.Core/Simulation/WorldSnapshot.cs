@@ -336,7 +336,7 @@ public sealed record OrderReading(
     /// <summary>
     /// For the same order when it is not <see cref="Delivering"/>: whether some of its goods will reach
     /// storage without the player, by the predicate a room waiting on material is read by
-    /// (<c>SimulationEngine.SomebodyMakes</c>, Decision 6). The kernel answers it so the words never
+    /// (<see cref="RoomHelp.SomebodyMakes"/>, Decision 6). The kernel answers it so the words never
     /// work out a second answer. False otherwise.
     /// </summary>
     public bool HelpComing { get; init; }
