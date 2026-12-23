@@ -33,12 +33,15 @@ internal enum CallRefusal
 /// <paramref name="Product"/> is null when no job was chosen, and <paramref name="Recipe"/> while the source is
 /// not known. <paramref name="Waiting"/> is the job to keep for the others to read (<see cref="WaitingJob"/>).
 /// <paramref name="Unmet"/> is what one load from each source the load lines looked for would take, in the order
-/// they looked, when none was found: any one would do.
+/// they looked, when none was found: any one would do. <paramref name="Missing"/> is the first input storage is
+/// short of, and by how much, for what is asked of the others: one batch of ordered work, or all of a job the
+/// program chose. Null when nothing is short.
 /// </para>
 /// </summary>
 internal sealed record RoomDecision(
     ItemId? Product, SchematicDefinition? Recipe, int Batches, TaskInstance? Ordered,
-    WaitingJob? Waiting, IReadOnlyList<ItemAmount> Unmet, CallRefusal Refusal);
+    WaitingJob? Waiting, IReadOnlyList<ItemAmount> Unmet, CallRefusal Refusal,
+    ItemAmount? Missing = null);
 
 /// <summary>
 /// One empty room as the snapshot is told of it: what its program comes to, what it will read once it has called
@@ -48,12 +51,13 @@ internal sealed record RoomDecision(
 internal sealed record RoomReading(RoomDecision Decision, RoomWait? OnceCalled, ExecutorId? AnsweredBy);
 
 /// <summary>
-/// What the rooms asked so far in a call that is only being forecast would have changed, so that each later one
-/// reads the world the real call would show it: the stock taken, what is being made, the ordered runs no longer
-/// waiting for a kit, and the waiting jobs chosen again.
+/// What the rooms and deliveries decided so far in a call would change once made, so that each later one is decided
+/// in the world they leave: the stock taken and where it is bound, what is being made, the ordered runs no longer
+/// waiting for a kit, the rooms given over to an order, and the waiting jobs chosen again.
 /// <para>
-/// The call itself keeps none of this, because each room before it has its batch and its hauls by then. The two
-/// are held together by <c>ChangingYourMindTests.ACommandWhilePaused_ReadsEveryRoomAsTheNextTickWill_UnlessTheTickMovesItOn</c>.
+/// The call is decided whole against this and then made, and a reading while paused is the same deciding with nothing
+/// made. A call that decided each room in the world the ones before had already changed, beside a forecast that kept a
+/// tally, was one rule written twice.
 /// </para>
 /// </summary>
 internal sealed class CallTally
@@ -67,8 +71,29 @@ internal sealed class CallTally
     /// <summary>What ordered work would stop asking for, its kits being called.</summary>
     public Dictionary<ItemId, long> Answered { get; } = new();
 
+    /// <summary>The rooms that would hold a batch for an order, whose goods an order has spoken for (<see cref="Needs.Coming"/>).</summary>
+    public HashSet<ExecutorId> OnOrders { get; } = new();
+
     /// <summary>The waiting job each room asked before would be left with, null for none.</summary>
     public Dictionary<ExecutorId, WaitingJob?> Waiting { get; } = new();
+
+    private readonly Dictionary<StorageId, List<ItemAmount>> _bound = new();
+
+    /// <summary>
+    /// What the calls and deliveries before would have on their way into a storage, beside the hauls there are
+    /// (<see cref="StorageMath.StillToLoadInto"/>). Null when nothing is.
+    /// </summary>
+    public IReadOnlyList<ItemAmount>? BoundFor(StorageId storage) => _bound.GetValueOrDefault(storage);
+
+    public void Bind(StorageId storage, ItemId item, long quantity)
+    {
+        if (!_bound.TryGetValue(storage, out var bound))
+        {
+            _bound[storage] = bound = new List<ItemAmount>();
+        }
+
+        StorageMath.AddTo(bound, item, quantity);
+    }
 
     public static void Add(Dictionary<ItemId, long> tally, ItemId item, long quantity) =>
         tally[item] = tally.GetValueOrDefault(item) + quantity;
@@ -77,7 +102,7 @@ internal sealed class CallTally
 /// <summary>
 /// Runs an empty room's program (facility programs spec, Decisions 1 to 5) and answers what it would call,
 /// changing nothing. The call makes the batch from the answer, and the reading after a command and the snapshot
-/// ask the same question, so the room a player reads while paused is the one the next tick runs.
+/// take the same answers, so the room a player reads while paused is the one the next tick runs.
 /// <para>
 /// Nothing about priority, amount or source is decided here: each is a line of the program, which is the point
 /// of the design. What is here is the kernel's own two limits, which no line can lift: whole batches storage
@@ -88,10 +113,10 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
 {
     /// <summary>
     /// What <paramref name="room"/> would call now. <paramref name="firstOrdered"/> is the first unfinished job
-    /// orders have for it by rank, or null, and <paramref name="tally"/> what the rooms asked before it would
-    /// change, when the call is only being forecast.
+    /// orders have for it by rank, or null, and <paramref name="tally"/> what the rooms and deliveries decided
+    /// before it would change.
     /// </summary>
-    public RoomDecision Decide(FacilityInstance room, TaskInstance? firstOrdered, CallTally? tally)
+    public RoomDecision Decide(FacilityInstance room, TaskInstance? firstOrdered, CallTally tally)
     {
         var readings = new Readings(this, room, firstOrdered, tally);
         var end = RuleRunner.Run(ProgramOf(room), readings);
@@ -108,7 +133,12 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
                 .Where(u => u.Input is not null)
                 .Select(u => new ItemAmount(u.Input!.Value.Item, u.Batches * u.Input.Value.Quantity))
                 .ToList();
-            return Refuse(sources.Count > 0 ? CallRefusal.CannotCall : CallRefusal.NoLoadRule, sources);
+            return sources.Count == 0
+                ? Refuse(CallRefusal.NoLoadRule)
+                : Refuse(CallRefusal.CannotCall, sources) with
+                {
+                    Missing = sources[0] with { Quantity = sources[0].Quantity - readings.Stock(sources[0].Item) },
+                };
         }
 
         if (loading.Item is { } source)
@@ -136,11 +166,12 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
             batches = Math.Min(batches, Math.Max(0, readings.Stock(input.Item)) / input.Quantity);
         }
 
-        var called = orders.FastestLine(state.Vessel.Hold, room.LocalStorage) is null
-            ? 0
-            : RoomFit.MostThatFit(storages, room, recipe, (int)batches);
+        var reached = orders.FastestLine(state.Vessel.Hold, room.LocalStorage) is not null;
+        var called = reached
+            ? RoomFit.MostThatFit(storages, room, recipe, (int)batches, tally.BoundFor(room.LocalStorage))
+            : 0;
         return called == 0
-            ? Refuse(CallRefusal.CannotCall)
+            ? Refuse(CallRefusal.CannotCall) with { Missing = FirstShort(recipe) }
             : new RoomDecision(job.Product, recipe, called, job.Ordered, null, Array.Empty<ItemAmount>(), CallRefusal.None);
 
         int Wanted(SchematicDefinition made) => job.Size.Kind == SizeKind.UpToNeed
@@ -148,6 +179,21 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
             : job.Ordered is { } ordered
                 ? job.Size.OfOrdered(RoomList.RunsLeft(ordered))
                 : job.Size.Batches;
+
+        // A room no built line reaches, which content gives no planned room, lacks all of its first input: none can arrive.
+        ItemAmount? FirstShort(SchematicDefinition made)
+        {
+            foreach (var input in made.Inputs)
+            {
+                var free = reached ? readings.Stock(input.Item) : 0;
+                if (free < input.Quantity)
+                {
+                    return input with { Quantity = (job.Ordered is null ? Wanted(made) : 1L) * input.Quantity - free };
+                }
+            }
+
+            return null;
+        }
 
         RoomDecision Refuse(CallRefusal why, IReadOnlyList<ItemAmount>? unmet = null) => new(
             job.Product, recipe, 0, job.Ordered,

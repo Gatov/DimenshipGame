@@ -436,9 +436,10 @@ internal sealed class StorageMath
     /// into it counted too, and the room held back for expeditions away taken off. A delivery is
     /// made once a tick and loads over the ticks after, so counting only what is aboard would let a
     /// second delivery be made for room the first has still to load into, and one of them would wait
-    /// at its source for good.
+    /// at its source for good. <paramref name="bound"/> is what the call being decided would send there before it,
+    /// for the same reason (<see cref="CallTally.BoundFor"/>).
     /// </summary>
-    public long RoomToSend(StorageId storage, ItemId item)
+    public long RoomToSend(StorageId storage, ItemId item, IReadOnlyList<ItemAmount>? bound = null)
     {
         if (!_storages.TryGetValue(storage, out var instance) || !_items.ContainsKey(item) || !CanHold(storage, item))
         {
@@ -446,6 +447,11 @@ internal sealed class StorageMath
         }
 
         var coming = StillToLoadInto(storage);
+        foreach (var amount in bound ?? Array.Empty<ItemAmount>())
+        {
+            AddTo(coming, amount.Item, amount.Quantity);
+        }
+
         var change = new List<(ItemId Item, long Delta)>(coming.Count);
         foreach (var amount in coming)
         {
@@ -694,7 +700,7 @@ internal sealed class StorageMath
     /// first names them. Aboard is counted by the belts (<see cref="Aboard"/>), so a fit check adding
     /// this to the cargo aboard counts every unit on its way exactly once.
     /// </summary>
-    public IReadOnlyList<ItemAmount> StillToLoadInto(StorageId storage)
+    public List<ItemAmount> StillToLoadInto(StorageId storage)
     {
         var tally = new List<ItemAmount>();
         foreach (var task in _state.Tasks.All)

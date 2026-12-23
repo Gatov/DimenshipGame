@@ -138,10 +138,11 @@ internal sealed class Needs
     /// stock, sending it home moves it to a return, and landing moves it to storage.
     /// <para>
     /// For a reactor good that is whoever it is for, since orders ask for those here too. For anything else
-    /// what belongs to an order is left out, as the order has spoken for it.
+    /// what belongs to an order is left out, as the order has spoken for it: all a room on an order's batch has,
+    /// and so, while a call is being decided, all a room that would take one has.
     /// </para>
     /// </summary>
-    public long Coming(ItemId item)
+    public long Coming(ItemId item, CallTally? tally = null)
     {
         var whoever = ReactorGoods.Contains(item);
         var coming = 0L;
@@ -152,7 +153,8 @@ internal sealed class Needs
                 continue;
             }
 
-            if (!whoever && room.Batch is { } spokenFor && _state.Orders.Owning(spokenFor.Job) is not null)
+            if (!whoever && (tally?.OnOrders.Contains(room.Id) == true
+                || (room.Batch is { } spokenFor && _state.Orders.Owning(spokenFor.Job) is not null)))
             {
                 continue;
             }
@@ -186,13 +188,13 @@ internal sealed class Needs
     /// <summary>
     /// How much of an item has still to be made: what <paramref name="asking"/>'s program reads as
     /// <c>need</c>, or, with nobody asking, what the vessel needs. <paramref name="tally"/> is what the
-    /// facilities asked before this one would change, when a call is only being forecast; in the call itself
-    /// each has its batch and its hauls already, which the sums below count.
+    /// facilities and deliveries decided before this one would change; with none, the sums below count the
+    /// batches and hauls there are.
     /// </summary>
     public long StillToMake(ItemId item, ExecutorId? asking, CallTally? tally = null)
     {
         var need = TakenByOrders(item, out _) + TakenByFacilities(item, asking, tally, out _)
-            - _storage.Free(_state.Vessel.Hold, item) - Coming(item);
+            - _storage.Free(_state.Vessel.Hold, item) - Coming(item, tally);
         if (tally is not null)
         {
             need += tally.Spoken.GetValueOrDefault(item) - tally.Answered.GetValueOrDefault(item) - tally.Promised.GetValueOrDefault(item);
@@ -202,9 +204,12 @@ internal sealed class Needs
     }
 
     /// <summary>
-    /// Writes into a forecast what calling <paramref name="decision"/> would change for the rooms asked after:
-    /// the stock its kits take, what it makes as <see cref="Coming"/> will count it, the runs an order no longer
-    /// asks material for, and the waiting job the room is left with.
+    /// Writes into the tally what calling <paramref name="decision"/> would change for the rooms asked after:
+    /// the stock its kits take and the room they are bound for, what it makes as <see cref="Coming"/> will count it,
+    /// the runs an order no longer asks material for (a factory's alone, as <see cref="TakenByOrders"/> has it),
+    /// whether an order has spoken for the room, and the waiting job it is left with. The call is decided by this, so
+    /// a sum that differs from what its batches and hauls come to would have a later room call by a world that never is.
+    /// What the room sends home needs no entry: a kit adds as much to what it still needs as to what is on its way in.
     /// </summary>
     public void Forecast(CallTally tally, FacilityInstance room, RoomDecision decision)
     {
@@ -214,10 +219,16 @@ internal sealed class Needs
             return;
         }
 
+        if (decision.Ordered is not null)
+        {
+            tally.OnOrders.Add(room.Id);
+        }
+
         foreach (var input in recipe.Inputs)
         {
             CallTally.Add(tally.Spoken, input.Item, (long)batches * input.Quantity);
-            if (decision.Ordered is not null && ReactorGoods.Contains(input.Item))
+            tally.Bind(room.LocalStorage, input.Item, (long)batches * input.Quantity);
+            if (decision.Ordered is not null && recipe.RequiredFacilityType == FacilityType.Factory && ReactorGoods.Contains(input.Item))
             {
                 CallTally.Add(tally.Answered, input.Item, (long)batches * input.Quantity);
             }

@@ -1,6 +1,6 @@
 # A Room's Wait Is Read in One Place: Implementation Plan
 
-Status: Draft (Tasks 1 and 2 built 2026-12-23)
+Status: Draft (Tasks 1 to 3 built 2026-12-23)
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -147,9 +147,9 @@ private void ForecastCall(firsts, Action<FacilityInstance, RoomDecision, …>? r
     Action<Order, long Free, long Send, StorageId To, TransportInstance? Line>? delivery);
 ```
 
-- [ ] **Step 1: Write the failing test.** `TwoOrdersSentToOnePlace_TogetherSendNoMoreThanItHolds`: a hold of 500,000 Components, and two orders of 1,000 each to `FactoryBBuffer`, which has room for 800. After one tick exactly one delivery exists, of 800,000 milli-units. It passes today, and fails at Step 3 until `Bind` is in. See it fail there.
-- [ ] **Step 2: Move what is missing into `Decide`**, where the free stock is already known. For a refused recipe it is the first input short, for one batch of ordered work or the whole job a program chose. With no line from the hold the free stock counts as nothing, as `Refused` has it. For unmet sources it is the first of them less what is free. `SayWhy` reads `decision.Missing`.
-- [ ] **Step 3: Decide, then make.**
+- [x] **Step 1: Write the failing test.** `TwoOrdersSentToOnePlace_TogetherSendNoMoreThanItHolds`: a hold of 500,000 Components, and two orders of 1,000 each to `FactoryBBuffer`, which has room for 800. After one tick exactly one delivery exists, of 800,000 milli-units. It passes today, and fails at Step 3 until `Bind` is in. See it fail there.
+- [x] **Step 2: Move what is missing into `Decide`**, where the free stock is already known. For a refused recipe it is the first input short, for one batch of ordered work or the whole job a program chose. With no line from the hold the free stock counts as nothing, as `Refused` has it. For unmet sources it is the first of them less what is free. `SayWhy` reads `decision.Missing`.
+- [x] **Step 3: Decide, then make.**
 
 ```csharp
 var made = new List<Action>();
@@ -162,10 +162,17 @@ made.ForEach(make => make());
 
 `Call` and `Deliver` no longer decide. `SayWhy` still runs inside `Call`, so a factory sees what a reactor before it has just called. The pads' unloading stays after the list.
 
-- [ ] **Step 4: `Bind` in both places** that add to `Spoken`: `Needs.Forecast` for a room's inputs, `ForecastCall` for a delivery.
-- [ ] **Step 5: Drop the comments** that name `ACommandWhilePaused_ReadsEveryRoomAsTheNextTickWill_UnlessTheTickMovesItOn` as the guard against the two sums drifting: `RoomCall.cs`, `ReadRooms`, the test itself. The test stays.
-- [ ] **Step 6: Check.** Quick suites, `replay-diff`, Medium suite and its time, and the 500-seed set (below).
-- [ ] **Step 7: Commit** `refactor: the call is decided whole and then made`.
+- [x] **Step 4: `Bind` in both places** that add to `Spoken`: `Needs.Forecast` for a room's inputs, `ForecastCall` for a delivery.
+- [x] **Step 5: Drop the comments** that name `ACommandWhilePaused_ReadsEveryRoomAsTheNextTickWill_UnlessTheTickMovesItOn` as the guard against the two sums drifting: `RoomCall.cs`, `ReadRooms`, the test itself. The test stays.
+- [x] **Step 6: Check.** Quick suites, `replay-diff`, Medium suite and its time, and the 500-seed set (below).
+- [x] **Step 7: Commit** `refactor: the call is decided whole and then made`.
+
+**Built otherwise than written:**
+- `ForecastCall` is `DecideCall`, since the call goes through it too. It hands on no tally, and a delivery is one `Sending` (what is free, how much, where to, by which line).
+- `Refused` is gone: what is short is in the decision, and the rest of it is a case of `SayWhy`.
+- The tally counts two more things, which neither this plan nor the prototype had. A room about to take an order's batch has all it sends home spoken for (`CallTally.OnOrders`), and only a factory's ordered kit answers an order's need. Neither can happen aboard the shipped vessel: the first takes a third factory, the second a reactor recipe fed by a reactor's product.
+- One thing is still not in it: a delivery to a **built** room can change what that room sends home, and so what a later room reads as coming, one tick later than before. No screen can place such an order (`docs/known-issues.md`).
+- Checked by a copy that decided every call and delivery again, just before it was made, from the world as it then stood, and stopped at any difference.
 
 ### Task 4: One reading of the wait
 
@@ -247,12 +254,12 @@ private void Read(FacilityInstance room, RoomTurn turn) => SetWait(room, _waits.
 
 ```csharp
 var firsts = RoomList.Of(State);
-ForecastCall(firsts, (room, decision, _) => room.Waiting = decision.Waiting, delivery: null);
+DecideCall(firsts, (room, decision) => room.Waiting = decision.Waiting, delivery: null);
 
 var served = new HashSet<ExecutorId>();
-ForecastCall(
+DecideCall(
     firsts,
-    (room, decision, _) =>
+    (room, decision) =>
     {
         Read(room, new RoomTurn.Asked(decision, firsts.GetValueOrDefault(room.Id)));
         if (decision.Refusal == CallRefusal.None)

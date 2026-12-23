@@ -141,8 +141,8 @@ public sealed partial class SimulationEngine
 
     /// <summary>
     /// An order's delivery, the last part of its turn in the call phase, after its rooms have called
-    /// (Decision 7): goods for a slot leave storage as they become free and as they fit, in rank order,
-    /// so the higher-ranked order is sent the last bulkhead. At most one haul a tick: what is free in
+    /// (Decision 7), as <see cref="DeliveryToSend"/> decided it: goods for a slot leave storage as they
+    /// become free and as they fit, in rank order, so the higher-ranked order is sent the last bulkhead. At most one haul a tick: what is free in
     /// storage (a call or another delivery has not set it aside), up to what the order has still to
     /// send, and up to what the destination will take beside everything already on its way there
     /// (<see cref="StorageMath.RoomToSend"/>), on the fastest built line. What it carries is set aside
@@ -154,30 +154,33 @@ public sealed partial class SimulationEngine
     /// still call them, because no order owns stock (Decision 6).
     /// </para>
     /// </summary>
-    private void Deliver(Order order)
+    private void Deliver(Order order, Sending sending)
     {
-        if (DeliveryToSend(order, null, out var to, out var line) is > 0 and var send)
+        if (sending.Quantity > 0)
         {
-            Haul(line!, HaulPurpose.Delivery, new ItemAmount(order.Goal.Item, send), State.Vessel.Hold, to, null, order.Id);
+            Haul(sending.Line!, HaulPurpose.Delivery, new ItemAmount(order.Goal.Item, sending.Quantity), State.Vessel.Hold, sending.To, null, order.Id);
         }
     }
 
     /// <summary>
-    /// What <see cref="Deliver"/> would send for an order now, changing nothing: 0 for a held order, a
-    /// bot's, a storage order, or one with no built line; otherwise the least of what it still has to
-    /// send, the free stock (less <paramref name="spoken"/>, what the call's order has already given out
-    /// before it, which <see cref="ReadRooms"/> counts) and the room at its destination.
+    /// One order's delivery in a call: the free stock left for it (<paramref name="Free"/>), what it would send now, and
+    /// where and by which line. <paramref name="Quantity"/> is 0 when nothing can leave, and always while no built line
+    /// (<paramref name="Line"/>) goes there.
     /// </summary>
-    private long DeliveryToSend(Order order, IReadOnlyDictionary<ItemId, long>? spoken, out StorageId to, out TransportInstance? line)
+    private readonly record struct Sending(long Free, long Quantity, StorageId To, TransportInstance? Line);
+
+    /// <summary>
+    /// What <see cref="Deliver"/> sends for an order, changing nothing, or null for one that sends nothing itself: a held
+    /// order, a bot's, a storage order. The quantity is the least of what it still has to send, the free stock and the
+    /// room at its destination, both beside what <paramref name="tally"/> says goes before it.
+    /// </summary>
+    private Sending? DeliveryToSend(Order order, CallTally tally)
     {
-        to = default;
-        line = null;
         if (order.Held || _orders.HangarFor(order.Goal.Item) is not null || DeliversTo(order) is not { } destination)
         {
-            return 0;
+            return null;
         }
 
-        to = destination;
         var item = order.Goal.Item;
         var toSend = order.Goal.Quantity - order.Delivered;
         foreach (var task in State.Tasks.All)
@@ -191,16 +194,17 @@ public sealed partial class SimulationEngine
             }
         }
 
-        line = HaulLine(State.Vessel.Hold, destination);
-        var send = Math.Min(toSend, Math.Min(FreeBeside(item, spoken), _storage.RoomToSend(destination, item)));
-        return line is null ? 0 : Math.Max(0, send);
+        var line = HaulLine(State.Vessel.Hold, destination);
+        var free = _orders.Free(item) - tally.Spoken.GetValueOrDefault(item);
+        var send = Math.Min(toSend, Math.Min(free, _storage.RoomToSend(destination, item, tally.BoundFor(destination))));
+        return new Sending(free, line is null ? 0 : Math.Max(0, send), destination, line);
     }
 
     /// <summary>
     /// What each order sending goods to a slot reads once its jobs are made and its goal has not all
     /// arrived (final fix wave, item 1), keyed by order, for the snapshot (<see cref="OrderReading.Delivering"/>,
     /// <see cref="OrderReading.HelpComing"/>). Delivering is a delivery of it unfinished, or free stock of
-    /// its goods standing in the hold for it by the call's own order (<see cref="ForecastCall"/>: what is
+    /// its goods standing in the hold for it by the call's own order (<see cref="DecideCall"/>: what is
     /// free once the rooms and deliveries ranked before it have taken theirs), which its next delivery
     /// sends. Otherwise its goods are not in storage for it, and help coming is the rooms' own predicate
     /// (<see cref="SomebodyMakes"/>), with no room passed over.
@@ -240,13 +244,7 @@ public sealed partial class SimulationEngine
         }
 
         var forIt = new Dictionary<OrderId, long>();
-        ForecastCall(RoomList.Of(State), room: null, (order, spoken) =>
-        {
-            if (unsent.Contains(order))
-            {
-                forIt[order.Id] = FreeBeside(order.Goal.Item, spoken);
-            }
-        });
+        DecideCall(RoomList.Of(State), room: null, (order, sending) => forIt[order.Id] = sending.Free);
 
         foreach (var order in unsent)
         {

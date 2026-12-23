@@ -368,9 +368,7 @@ public class ChangingYourMindTests
     /// put down; its changeover ended; Scrap waiting in it changed; its own storage's stock changed (a kit
     /// landed, goods left for home); or storage gained some of an input of its job or of what it named
     /// missing (goods came home, the extractor made some). Stock leaving storage is not moving on: that is
-    /// the call loading what the reading already counted on. The loop order and the free-stock tally of
-    /// the reading are the call's (shared code walks both, <c>InCallOrder</c>); this test is what fails if
-    /// the tally drifts from what the call sets aside, as the two-rooms world shows.
+    /// the call loading what the reading already counted on.
     /// </summary>
     [TestCaseSource(nameof(PausedWorlds))]
     public void ACommandWhilePaused_ReadsEveryRoomAsTheNextTickWill_UnlessTheTickMovesItOn(string world)
