@@ -124,7 +124,9 @@ animation still does not show the wedged door; the lead's plate does.
 - **Changed**: the lights, from flat boxes to shallow domes. The pillar becomes a shallow pilaster, so the bot passes before it.
 - **Removed**: the broken west wall, the sunken pad and its brackets, the alcove, the security drone's dock, watch ring and
   sightline. The corridor runs off both ends.
-- **Kept**: both doors where they are, the office door, the noticeboard, the skirting and the rail.
+- **Kept**: the doors' places, the noticeboard, the skirting and the rail.
+- **Made uniform** (the owner, 2026-12-23): every door is one single door, 60 × 104, with one pane and one handle. The lab and
+  the stairwell are told apart by what stands beside them, a sign over each and the lab's keypad, and never by their shape.
 - **Added**: a few ordinary things, such as a fire extinguisher, a vent and a wall clock with no numerals. None on the
   ceiling between x 600 and 800, which must read as plain.
 

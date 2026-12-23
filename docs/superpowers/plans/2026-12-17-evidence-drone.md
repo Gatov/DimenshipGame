@@ -1,6 +1,8 @@
 # The Evidence Bot Passes for a Ceiling Light: Implementation Plan
 
-Status: Approved 2026-12-23, being built. The plan for the
+Status: Approved 2026-12-23, being built: Tasks 1 to 7a are in, but for the checks left open in 5 and 6. Task 7a (the doors)
+was added the same day, after the owner saw the trip in `build/trip-look/`. Left, in order: the open checks, the owner's
+first look, 8, 9. The plan for the
 hovering drone of 2026-12-17 is in this file's git history.
 
 **Goal:** The corridor trip becomes covert: a flattened hemisphere flies out of a ripple, clamps to the ceiling between two
@@ -53,14 +55,14 @@ $D mcr.microsoft.com/dotnet/sdk:8.0 dotnet test tests/Dimenship.Shell.Tests --fi
 $D dimenship-godot:4.7.1 godot --headless --path dimenship --import
 ```
 
-Build once, then run the suites side by side with `--no-build`, one container each. **Still missing**, and Task 0's to add: a
-display for the stills and the rehearsal, and Godot's export templates.
+Build once, then run the suites side by side with `--no-build`, one container each. The display and the export templates are in
+the local image `dimenship-godot-display:4.7.1` (Task 0), which runs all of the above too.
 
 ---
 
 ### Task 0: The containers can draw and export
 
-- [ ] Build a local image on `dimenship-godot:4.7.1` with Xvfb, Mesa's software renderer and the 4.7.1 .NET export
+- [x] Build a local image on `dimenship-godot:4.7.1` with Xvfb, Mesa's software renderer and the 4.7.1 .NET export
   templates. Keep its Dockerfile out of the repository unless the owner wants it.
 - [ ] Prove it: one frame of the start screen saved under Xvfb, and `tools/export-demo.sh` writes the Windows build.
 - [ ] The Windows build cannot run here without Wine. `tools/rehearse.sh` also expects `Dimenship.console.exe` and
@@ -232,6 +234,30 @@ public static class CameraFit
 - [x] Look at Robotics at 1280 × 720 and at a factory's MAKE form, with the camera in and out.
 - [x] Commit `feat: the evidence bot cannot be ordered until its camera is fitted`
 
+### Task 7a: The doors match
+
+The owner, 2026-12-23: the doors should look uniform. Today they are three designs in four places: the stairwell 56 × 100 with
+a push bar, the offices 60 × 96 with one pane, the lab 80 × 114, double, with two.
+
+**Files:** modify `native_day_behind.svg`, the `notes` of `native_day_behind.json`, `CorridorTripTests.cs`, and the spec's Decision 6.
+
+- **One door, drawn four times**, at the centres it has now: 472 (stairwell), 650 (office), 1290 (lab), 1500 (office). For a
+  centre `c`: jambs and head `c−30…c+30`, y 120 to 224; one pane 36 × 28 at (`c−18`, 134); one handle, a circle of 2 at
+  (`c+22`, 176). The lab's second leaf and the stairwell's push bar go.
+- **What a door is for is said beside it, never by its shape.** The lab and the stairwell get the same sign over the head,
+  40 × 8 at (`c−20`, 106); the lab keeps its keypad, 10 × 18 at (1326, 160). The offices have neither.
+- The rail and the skirting break at the new jambs, 442 to 502 and 1260 to 1320, and nowhere else: the keypad hangs below the rail.
+- Each door is written out in full: no `<use>`, no transform, so it stays inside `SvgStrokes`' subset.
+- No centre moves, so the cleaner's places, her pace and the timeline do not change, and the viewfinder's `DoorFrame` still holds
+  the lab's door and its sign.
+- [x] Write `EveryDoor_IsTheSameDoor` (at each centre the drawing holds the same frame, pane and handle, moved along x, and there
+  are four frames) and `SheComesAndGoes_ByADoorsMiddle` (`cleaner_in` 1290, `cleaner_out` 472). See the first fail, redraw,
+  see both pass.
+- [x] Import, run the stills, and look at the feed and the card: do the four read as one door, and can the lab still be told
+  from the offices while the viewfinder waits on it?
+- [x] Say so in the spec's Decision 6, which keeps the doors' places but not their shapes.
+- [x] Commit `feat: every door in the corridor is the same door`
+
 ### Task 8: The demo's path
 
 **Files:** modify `PublisherDemo`, `DemoPlaythrough`, `DemoDirector`, `Beat`, `DemoPorts`, `DemoOverlay`, `PresenterKit`,
@@ -240,16 +266,24 @@ public static class CameraFit
 - `docs/design/story.md` takes Decision 9's words first.
 - `DemoState` gains `CameraFitted`; the presenter's fast-forward passes the same reading, or F8 would run past the first objective.
 - The autopilot opens the Tool socket, takes the camera, then assembles.
+- **The camera's objective comes first, so the bot's moves to index 1.** `DemoPlaythrough` orders the bot on
+  `!director.Ticks[0]`; left alone it would find the camera ticked and never order. It must ask `Ticks[1]`.
+- The beat's hint must name the fit: *Open Robotics, select Evidence Bot, click its Tool socket and take the High-Res Evidence
+  Camera, then press ASSEMBLE.*
+- `corridor.svg`'s doors follow Task 7a: the lab a single door with a pane, a sign and a keypad, the stairwell the same door
+  standing ajar on the mop.
 - `ReplyLagTicks` is measured again by its own rule. Targets: `evidence_bot` 0:45 → 1:00, total 9:30; `watch` keeps 1:45.
 - [ ] Tests: the beat holds until the camera is in; the playthrough flies one corridor trip; targets sum to 9:30. The recorded
-  checkpoints match, which the existing test holds.
+  checkpoints match, which the existing test holds. `PublisherDemoTests` (the beat's body, its single objective, its hint) and
+  `RehearsalTests` (the 9:15 total) pin the old words and numbers, and change with them.
 - [ ] Commit `feat: the demo gives its bot a camera before it sends it`
 
 ### Task 9: The rehearsal and the notes
 
 - [ ] Run every suite's quick and Medium tests, and `Dimenship.Replay.Tests`' and ShellModel's Slow ones, side by side.
 - [ ] Export, verify the checkpoints (twelve `ok` lines), rehearse, and fix what it finds.
-- [ ] Update the presenter's sheet (the trip has no drone), `art-direction.md`, and each `CLAUDE.md` that names what
+- [ ] Update the presenter's sheet (beat 6 gains the camera and 1:00, the total 9:30; the corridor trip's row and its *What to say*
+  still have the drone and the pillar), `art-direction.md` (the glyph lists), and each `CLAUDE.md` that names what
   changed. `grep -rniE "corridorwatch|missionprogram|patrol|pillar's shadow"` then finds only records.
 - [ ] Commit `docs: the notes and the presenter's sheet say what the corridor trip is now`
 - [ ] **The owner's second look**, in the running game. Then the spec's and this plan's Status become Built, and #95 is updated.

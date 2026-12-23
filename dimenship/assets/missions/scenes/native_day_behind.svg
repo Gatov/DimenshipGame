@@ -25,18 +25,21 @@
   <path d="M1376 78 L1424 78 C1424 87 1412.5 92 1400 92 C1387.5 92 1376 87 1376 78 Z"/>
   <path d="M383 94 L356 160 M417 94 L444 160 M583 94 L556 160 M617 94 L644 160 M783 94 L756 160 M817 94 L844 160 M983 94 L956 160 M1017 94 L1044 160 M1183 94 L1156 160 M1217 94 L1244 160 M1383 94 L1356 160 M1417 94 L1444 160" stroke-width="1" stroke-dasharray="4 10"/>
   <!-- The skirting and the rail at hand height, broken by the doors and the pilaster. -->
-  <path d="M0 214 L444 214 M500 214 L620 214 M680 214 L880 214 M910 214 L1250 214 M1330 214 L1470 214 M1530 214 L1600 214" stroke-width="1"/>
-  <path d="M0 150 L444 150 M500 150 L620 150 M680 150 L880 150 M910 150 L1250 150 M1360 150 L1470 150 M1530 150 L1600 150" stroke-width="1"/>
-  <!-- The stairwell door (cleaner_out), with its push bar and the exit lamp over it. -->
-  <path d="M444 224 L444 124 L500 124 L500 224"/>
-  <path d="M452 176 L492 176" stroke-width="1"/>
-  <rect x="460" y="108" width="24" height="10" rx="1" stroke-width="1"/>
+  <path d="M0 214 L442 214 M502 214 L620 214 M680 214 L880 214 M910 214 L1260 214 M1320 214 L1470 214 M1530 214 L1600 214" stroke-width="1"/>
+  <path d="M0 150 L442 150 M502 150 L620 150 M680 150 L880 150 M910 150 L1260 150 M1320 150 L1470 150 M1530 150 L1600 150" stroke-width="1"/>
+  <!-- The doors are one door drawn four times, moved along x and nothing else: a frame, a pane and a
+       handle. What a door is for is said beside it, by a sign or a keypad, and never by its shape. -->
+  <!-- The stairwell door (cleaner_out), with the exit lamp over it. -->
+  <path d="M442 224 L442 120 L502 120 L502 224"/>
+  <rect x="454" y="134" width="36" height="28" rx="1" stroke-width="1"/>
+  <circle cx="494" cy="176" r="2" stroke-width="1"/>
+  <rect x="452" y="106" width="40" height="8" rx="1" stroke-width="1"/>
   <!-- A fire extinguisher on its bracket. -->
   <path d="M546 206 L546 180 C546 174 558 174 558 180 L558 206 Z M552 176 L552 170 L560 170 M549 170 L543 178" stroke-width="1"/>
-  <!-- An office door, shut, its glazing dark. -->
-  <path d="M620 224 L620 128 L680 128 L680 224"/>
-  <rect x="632" y="140" width="36" height="28" rx="1" stroke-width="1"/>
-  <circle cx="672" cy="180" r="2" stroke-width="1"/>
+  <!-- An office door. -->
+  <path d="M620 224 L620 120 L680 120 L680 224"/>
+  <rect x="632" y="134" width="36" height="28" rx="1" stroke-width="1"/>
+  <circle cx="672" cy="176" r="2" stroke-width="1"/>
   <!-- A shallow pilaster, flat to the wall: the bot flies in front of it. -->
   <path d="M880 92 L880 224 M910 92 L910 224" stroke-width="1"/>
   <path d="M876 78 L876 92 L914 92 L914 78" stroke-width="1"/>
@@ -50,16 +53,14 @@
   <!-- A vent, low in the wall. -->
   <rect x="1130" y="168" width="44" height="28" rx="1" stroke-width="1"/>
   <path d="M1136 175 L1168 175 M1136 182 L1168 182 M1136 189 L1168 189" stroke-width="1"/>
-  <!-- Varn's lab (cleaner_in): the double door with its two lights, the keypad beside it and the
-       plate over it. -->
-  <path d="M1250 224 L1250 110 L1330 110 L1330 224 M1290 110 L1290 224"/>
-  <rect x="1260" y="124" width="22" height="30" rx="1" stroke-width="1"/>
-  <rect x="1298" y="124" width="22" height="30" rx="1" stroke-width="1"/>
-  <path d="M1284 180 L1284 192 M1296 180 L1296 192" stroke-width="1"/>
-  <rect x="1340" y="160" width="12" height="18" rx="2" stroke-width="1"/>
-  <rect x="1262" y="98" width="56" height="8" rx="1" stroke-width="1"/>
-  <!-- Another office door, as shut as the first. -->
-  <path d="M1470 224 L1470 128 L1530 128 L1530 224"/>
-  <rect x="1482" y="140" width="36" height="28" rx="1" stroke-width="1"/>
-  <circle cx="1478" cy="180" r="2" stroke-width="1"/>
+  <!-- Varn's lab (cleaner_in), with the plate over it and the keypad beside it. -->
+  <path d="M1260 224 L1260 120 L1320 120 L1320 224"/>
+  <rect x="1272" y="134" width="36" height="28" rx="1" stroke-width="1"/>
+  <circle cx="1312" cy="176" r="2" stroke-width="1"/>
+  <rect x="1270" y="106" width="40" height="8" rx="1" stroke-width="1"/>
+  <rect x="1326" y="160" width="10" height="18" rx="2" stroke-width="1"/>
+  <!-- Another office door. -->
+  <path d="M1470 224 L1470 120 L1530 120 L1530 224"/>
+  <rect x="1482" y="134" width="36" height="28" rx="1" stroke-width="1"/>
+  <circle cx="1522" cy="176" r="2" stroke-width="1"/>
 </svg>
