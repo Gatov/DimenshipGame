@@ -44,7 +44,7 @@ Setup*:
 
 And §5: *"Priority changes must respect active batches and in-flight cargo."*
 
-`docs/specs/Dimenship_Planning_and_Task_Execution_Spec.md` for executor queues, partial execution
+`docs/archive/dimenship-planning-and-task-execution.md` for executor queues, partial execution
 and changeovers; `docs/superpowers/specs/2026-09-04-conveyor-belt-design.md` for cargo in flight;
 `docs/superpowers/specs/2026-08-20-recycling-refit-and-construction-design.md` for the rule that a
 recovery path must never become a material source.

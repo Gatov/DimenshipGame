@@ -34,7 +34,7 @@ Three documents and one concept image supplied by the project owner:
   doctrine management in its own screen. This spec builds that screen.
 - **`docs/Dimenship programming.png`** — the operational console showing the programming view: a
   programs list, a rule canvas, a block palette, and a four-box bottom dock.
-- **`docs/specs/dimenship-planning-and-task-execution.md`** — binding on what an executor will and
+- **`docs/archive/dimenship-planning-and-task-execution.md`** — binding on what an executor will and
   will not accept, and therefore on what an action is allowed to be.
 
 The concept is direction, not a pixel target. Its label text is generated and frequently garbled

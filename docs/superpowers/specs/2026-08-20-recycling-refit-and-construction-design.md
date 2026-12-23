@@ -22,9 +22,9 @@ model already got right.
 
 ## Source material
 
-- **`docs/specs/dimenship-schematics.md` §2** — the `SchematicDefinition` record. This document adds
+- **`docs/archive/dimenship-schematics.md` §2** — the `SchematicDefinition` record. This document adds
   no field to it.
-- **`docs/specs/dimenship-planning-and-task-execution.md`** — planning versus tasks, partial
+- **`docs/archive/dimenship-planning-and-task-execution.md`** — planning versus tasks, partial
   execution, switch-over.
 - **`docs/superpowers/specs/2026-07-30-production-planning-design.md`** — the executor/storage/task
   model everything below is composed from. Its open item *"Facility upgrades — the shape allows it,

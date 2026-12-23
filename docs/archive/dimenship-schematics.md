@@ -1,16 +1,12 @@
 # Dimenship Schematics Specification
 
-## Source Photos
+> Transcribed from handwritten source pages. The source photographs are not held in this
+> repository; this transcription is the authoritative copy.
 
-### Photo 1
-
-![Photo 1](../1000020967.jpg)
-
-### Photo 2
-
-![Photo 2](../1000020966.jpg)
-
-## Transcribed Text
+> **Archived 2026-12-23.** Kept because the early design specs cite it. Section 2's idea of a schematic still stands,
+> but its code and its example are of their day, and section 4's tasks injected into an executor's queue were replaced
+> by orders and room programs (`docs/superpowers/specs/2026-12-16-room-programs-design.md`). The schematics the game
+> runs on are in `dimenship/content/catalog/schematics.json`.
 
 ## 1. Purpose
 

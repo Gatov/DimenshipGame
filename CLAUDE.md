@@ -29,8 +29,8 @@ tests/Dimenship.Replay.Tests/ NUnit tests for the harness.
 tools/Dimenship.DemoCheckpoints/ Plays the demo through and writes its checkpoints into dimenship/demo/checkpoints/.
 tools/export-demo.sh         Exports the Windows build of the demo to build/windows/ (gitignored).
 tools/rehearse.sh            Rehearses the exported build on its own (and, with --movie, records the fallback video).
-docs/                        GDD, transcribed specs, design specs, plans, reviews, and the presenter's
-                             one-page rehearsal sheet (publisher-demo-rehearsal-sheet.md).
+docs/                        GDD, design specs, plans, reviews, and the presenter's one-page rehearsal sheet
+                             (publisher-demo-rehearsal-sheet.md). README.md there is the index.
 .claude/skills/              Repo-local skills: svg-icon-maker, and yolo (the /yolo autonomous driver).
 ```
 
@@ -298,25 +298,27 @@ version never breaks the paths that cite it. Its version is a line in its header
 change. Dated specs, plans and reviews are named by date instead, and prose in them that cites a version
 ("Programming v0.1 §4.1") means the version of its day and is left as written.
 
-Design work lands in `docs/` before the code does:
+`docs/README.md` is the index: every current document, its status, and which one wins when two disagree. A new
+undated document gets a row there. Design work lands in `docs/` before the code does:
 
 - `docs/Game Design.md` — the foundation GDD, and the tiebreaker on vocabulary.
 - `docs/Dimenship World Rules.md` — how the world works: the strata and their clocks, the shift, the craft's pull,
   gravity and matter, and what a sighting in another stratum is worth. It wins on those rules; the GDD and
   `docs/Story.md` point to it rather than restating them. Written for the story's writer first, with the game's
   side kept to its last sections.
-- `docs/specs/` — transcriptions of the project owner's handwritten pages (schematics, planning and
-  task execution). These are the cited copies; duplicates at the `docs/` root are superseded.
 - `docs/Dimenship Programming.md` — programs as first-class objects.
+- `docs/Dimenship Balance.md` — the economy's reasons. The JSON holds the values, and a retune edits both in one commit.
 - `docs/Dimenship Mission Visualization Proposal.md` — the Mission Monitor: a docked, watch-only
   left-to-right rendering of a mission the simulation is already resolving. Its dock is being built
   as the console's Missions panel (`2026-12-13-mission-monitor-dock-design.md`); the wide scenes
   and the real-time motion are not yet.
+- `docs/archive/` — documents the game has moved past, kept because dated specs cite them. Each opens with a note
+  naming what replaced it. Never design from one.
 - `docs/superpowers/specs/` — dated design specs (`YYYY-MM-DD-topic-design.md`), each with a Goal,
   Source material, and the decisions with their reasoning.
 - `docs/superpowers/plans/` — dated implementation plans (`YYYY-MM-DD-topic.md`) with a `Status:`
   line (Draft / Built) and a `## Why`.
-- `docs/reviews/` — reviews of a design, and the adjudication of that review.
+- `docs/reviews/` — dated reviews of a design with their adjudications, and the measurement and build reports of a change.
 
 **Tickets are GitHub issues** on https://github.com/Gatov/DimenshipGame, this repository's own
 remote: "create a ticket" means `gh issue create`, and an existing one is found with

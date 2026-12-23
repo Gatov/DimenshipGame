@@ -30,7 +30,7 @@ It is written first for whoever writes the story, and second for the team buildi
 - **Nothing in sections 1 to 8 needs the code.** Where the game itself enforces a rule, section 10 says where, for the
   team. A writer can stop before it.
 - **The quick reference (section 1) and the clock table (section 3.2)** are meant to sit open beside a scene.
-- **Section 7 is the list of things that never happen.** Check a scene against it.
+- **Section 8 is the list of things that never happen.** Check a scene against it.
 
 ---
 

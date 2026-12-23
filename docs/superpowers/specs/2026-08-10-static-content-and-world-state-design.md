@@ -36,13 +36,13 @@ This spec establishes:
   **The most authoritative document here**, and the one that decides vocabulary where others differ.
 - `docs/Dimenship Programming.md` — programs as first-class objects: presets, rule cards, found and
   player-authored programs, installation slots, conflicts, and program telemetry.
-- `docs/specs/dimenship-schematics.md` — schematics, unlocks, facility upgrades, recursive expansion.
-- `docs/specs/dimenship-planning-and-task-execution.md` — plans versus tasks, task and executor states,
+- `docs/archive/dimenship-schematics.md` — schematics, unlocks, facility upgrades, recursive expansion.
+- `docs/archive/dimenship-planning-and-task-execution.md` — plans versus tasks, task and executor states,
   postponement, switch-over, acquisition as the answer to a raw-resource shortage.
 
 The last two are transcriptions of the project owner's handwritten pages. Duplicate copies sit at
 `docs/Dimenship_Planning_and_Task_Execution_Spec.md` and `docs/dimenship_schematics_specification.md`;
-the `docs/specs/` copies are the ones cited here.
+the `docs/archive/` copies are the ones cited here.
 
 Three notes on the source material itself, none of which change the design but all of which affect
 reading it:

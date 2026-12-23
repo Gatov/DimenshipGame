@@ -212,7 +212,7 @@ The `AllTasksBlocked` event follows the same rule and is emitted only from `Free
 
 ## Where this departs from the transcribed spec
 
-`docs/specs/dimenship-planning-and-task-execution.md` §7 describes partial execution as *"immediately
+`docs/archive/dimenship-planning-and-task-execution.md` §7 describes partial execution as *"immediately
 transfer the 19 units currently available and postpone the remaining 41"*. That still happens; what
 changed is that the 19 are picked up immediately and arrive `LengthTicks` later. The transcription is
 one of the project owner's handwritten pages and is not edited here — it is a source document, and
