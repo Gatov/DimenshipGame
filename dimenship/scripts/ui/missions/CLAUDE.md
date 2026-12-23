@@ -112,8 +112,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   shader discards what a part was drawn with. `RecordMark`, the viewfinder, stands on the lab's door until the cleaner comes
   out, on her while she walks, and on the door again. `GhostCraft` is drawn before the scene, so the wall is over it. The
   sidecar's `focusY` fixes the window's height on the wall and the camera follows along x only.
-- **To see the trip without playing to it**: `godot --path dimenship -- --trip-stills DIR [EVERY [FROM TO]]` (a window is
-  needed; `TripStills`) saves the feed over a card, in permille of the work.
+- **To see the trip without playing to it**: `godot --path dimenship -- --trip-stills DIR [EVERY [FROM TO [HEIGHT]]]` (a window is
+  needed; `TripStills`) saves the feed over a card, in permille of the work, at a height in pixels if one is given.
 - **Any trip that is home can be played again** (`docs/superpowers/specs/2026-12-23-mission-replay-design.md`). A trip's
   line in the log links to it: a launch's and a landing's at either level, and every line of the log's `missions` filter,
   which reads the mission records (`TripLog`) and not the journal, whose 512 events lose a launch in about two hours.

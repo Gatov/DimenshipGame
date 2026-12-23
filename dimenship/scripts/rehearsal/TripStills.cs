@@ -15,7 +15,8 @@ namespace Dimenship.Rehearsal;
 
 /// <summary>
 /// Saves the evidence trip as pictures, the feed over a card, so how it looks can be judged and compared without playing the
-/// demo to it. Started only by <c>-- --trip-stills DIR [EVERY [FROM TO]]</c>, all three in permille of the work.
+/// demo to it. Started only by <c>-- --trip-stills DIR [EVERY [FROM TO [HEIGHT]]]</c>, the first three in
+/// permille of the work and the last the feed's height in pixels, as a dragged console would have it.
 /// <para>
 /// The trip is written here and not played: a mission under way is a record, and the feed draws whatever record it is handed.
 /// It needs a window, because a headless Godot draws nothing.
@@ -25,18 +26,19 @@ public sealed partial class TripStills : Control
 {
     public const string Argument = "--trip-stills";
 
-    private const int FeedHeight = 260, CardSide = 180;
+    private const int DefaultFeedHeight = 260, CardSide = 180;
 
     private static readonly StratumId Site = new("native_day_behind");
 
     private readonly string _folder;
-    private readonly int _every, _from, _to;
+    private readonly int _every, _from, _to, _feedHeight;
 
-    /// <summary>A run from the words after the switch: the folder, then the three numbers, any of which may be left off.</summary>
+    /// <summary>A run from the words after the switch: the folder, then the numbers, any of which may be left off.</summary>
     public TripStills(IReadOnlyList<string> words)
     {
         int Word(int at, int otherwise) => at < words.Count && int.TryParse(words[at], out var value) && value >= 0 ? value : otherwise;
         (_folder, _every, _from, _to) = (words[0], Math.Max(1, Word(1, 10)), Word(2, 0), Math.Min(1000, Word(3, 1000)));
+        _feedHeight = Math.Max(1, Word(4, DefaultFeedHeight));
         SetAnchorsPreset(LayoutPreset.FullRect);
     }
 
@@ -52,8 +54,8 @@ public sealed partial class TripStills : Control
 
         // Sized once it is in the tree and not before: its strips have no height until the theme reaches them.
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        feed.Size = new Vector2(GetViewportRect().Size.X, FeedHeight);
-        var card = new MissionScene { Traced = false, Position = new Vector2(0, FeedHeight + 10), Size = new Vector2(CardSide, CardSide) };
+        feed.Size = new Vector2(GetViewportRect().Size.X, _feedHeight);
+        var card = new MissionScene { Traced = false, Position = new Vector2(0, _feedHeight + 10), Size = new Vector2(CardSide, CardSide) };
         AddChild(card);
         card.Bind(site, DemoTimelines.DayBehind, null);
 
