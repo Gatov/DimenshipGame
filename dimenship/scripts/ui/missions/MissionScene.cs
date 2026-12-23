@@ -131,11 +131,13 @@ public sealed partial class MissionScene : Control
     /// </summary>
     private double _driveAngle;
     /// <summary>
-    /// The viewfinder a recording draws: lit corner brackets on the corridor in front of the
-    /// bot and a lamp that pulses with the step's progress, so the recording is seen being made. A
-    /// moment's reading and no clock of its own, so a card shows it still.
+    /// The covert trip's stage: the ripple, the lights, the evidence bot and the cleaner. A control of its own because none
+    /// of it is a glyph on a leg, which is what everything else here is.
     /// </summary>
-    private readonly RecordMark _record;
+    private readonly CovertStage _covert;
+
+    /// <summary>The craft that stays next door, behind the scene's own lines, at a site whose sidecar says so.</summary>
+    private readonly GhostCraft _ghost;
 
     /// <summary>The bot, renamed on each <see cref="Bind"/> to the glyph its timeline names.</summary>
     private Actor _bot;
@@ -255,6 +257,10 @@ public sealed partial class MissionScene : Control
         // each texture's own pixels, so sharing it costs nothing, and the actors glow as the drawing does.
         var glow = _glow = ProjectionGlow.Create();
 
+        // First, so the wall is drawn over it: it is not in the corridor.
+        _ghost = new GhostCraft { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+        AddChild(_ghost);
+
         // Sized by Layout to exactly the rect the actors' fit is worked out against, so a point of
         // the sidecar is the same point of the drawing.
         _scene = new LaserArt { MouseFilter = MouseFilterEnum.Ignore };
@@ -290,8 +296,8 @@ public sealed partial class MissionScene : Control
         AddChild(_station);
         AddChild(_bot.Rect);
 
-        _record = new RecordMark { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
-        AddChild(_record);
+        _covert = new CovertStage { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+        AddChild(_covert);
 
         _cargo = new Marks { MouseFilter = MouseFilterEnum.Ignore, Visible = false, Cargo = true };
         AddChild(_cargo);
@@ -409,13 +415,21 @@ public sealed partial class MissionScene : Control
     /// scene has none of them (or no scene). A bot aboard the craft has no leg, so the craft is the
     /// focus then, and an empty station frames itself on the dock beside it.
     /// </summary>
-    public (int X, int Y)? Focus
+    /// <remarks>A scene that gives a <see cref="SceneArt.FocusY"/> is framed at that height whatever the bot does, and follows along x alone.</remarks>
+    public (int X, int Y)? Focus => Action is { } at ? (at.X, _art?.FocusY ?? at.Y) : null;
+
+    private (int X, int Y)? Action
     {
         get
         {
             if (_art is null)
             {
                 return null;
+            }
+
+            if (_covert.Visible && _covert.Bot is { } covert)
+            {
+                return ((int)Math.Round(covert.X), (int)Math.Round(covert.Y));
             }
 
             if (_pose?.Bot is { } bot)
@@ -499,6 +513,7 @@ public sealed partial class MissionScene : Control
         // Bound before the layout, because the layout is what gives it a size to find out whether
         // its artwork rasterises at.
         _scene.Bind(_sceneEntry);
+        _covert.Bind(_art!, timeline);
 
         if (Traced)
         {
@@ -723,7 +738,8 @@ public sealed partial class MissionScene : Control
             actor.Rect.Visible = false;
         }
 
-        _record.Visible = false;
+        _covert.Visible = false;
+        _ghost.Visible = false;
         _marks.Visible = false;
         _cargo.Visible = false;
         _locator.Visible = false;
@@ -787,6 +803,10 @@ public sealed partial class MissionScene : Control
         }
         _station.Position = Vector2.Zero;
         _station.Size = Size;
+        _covert.Position = Vector2.Zero;
+        _covert.Size = Size;
+        _ghost.Position = Vector2.Zero;
+        _ghost.Size = Size;
         _rocks.Position = Vector2.Zero;
         _rocks.Size = Size;
         LayOutRocks();
@@ -954,6 +974,12 @@ public sealed partial class MissionScene : Control
         Fade();
         Wear();
 
+        if (_art.Ghost)
+        {
+            PlaceCovert(_pose);
+            return;
+        }
+
         var station = _pose.Craft.Shown ? new Leg(SceneArtSerializer.Landing, SceneArtSerializer.Landing, 0) : null;
         Put(_craft, station);
         Put(_drive, station);
@@ -985,8 +1011,23 @@ public sealed partial class MissionScene : Control
                 Mark(lane.Marks, lane.Cargo, lane.Actor, member?.Where, member?.Doing, member?.Facing, turned);
             }
         }
+    }
 
-        _record.Visible = _pose.Covert is { Recording: true } && _bot.Rect.Visible;
+    /// <summary>
+    /// A site the craft does not enter: its ghost behind the wall, and the covert stage in front of it. The station's ring,
+    /// arc and emitters are never drawn here, because they are lit marks on the ground of a place it is not in.
+    /// </summary>
+    private void PlaceCovert(StagePose pose)
+    {
+        _ghost.Show(pose.Craft, _art!.Places[SceneArtSerializer.Landing], _fit);
+        _covert.Visible = true;
+        _covert.Show(pose, (_presented?.PhasePermille ?? 0) + (_presentedSub / 1000d), _fit);
+        _locator.Visible = _covert.Bot is not null && DomeShape.Width * _fit.ScalePermille / 1000 < LocatorPx;
+        _covert.BotShown = !_locator.Visible;
+        if (_locator.Visible && _covert.Bot is { } at)
+        {
+            _locator.Position = Stage((float)at.X, (float)at.Y) - (_locator.Size / 2);
+        }
     }
 
     /// <summary>
@@ -1057,6 +1098,8 @@ public sealed partial class MissionScene : Control
     /// </summary>
     private void Alive()
     {
+        _ghost.Idle(_spinMs, _driveAngle);
+        _covert.Idle(_spinMs);
         _drive.Rect.PivotOffset = _drive.Rect.Size / 2;
         _drive.Rect.Rotation = (float)_driveAngle;
         if (_station.Visible)
@@ -1692,65 +1735,4 @@ public sealed partial class MissionScene : Control
             }
         }
     }
-
-    /// <summary>
-    /// The Record step's viewfinder: four lit corner brackets around its rect, and over its top left
-    /// corner a lamp at <see cref="LampPermille"/> of full strength beside the word REC. Drawn in the
-    /// projection colour, because it is the bot's own sight and not a fault.
-    /// <para>
-    /// The word and the heavier stroke came from the demo's first review as a publisher would see it:
-    /// two thin brackets beside the bot were the whole of the moment the trip was sent for, and read
-    /// as part of the corridor's drawing. A card's bot is too small for a word
-    /// (<see cref="WordedSidePx"/>), so there it keeps the brackets and the lamp alone.
-    /// </para>
-    /// </summary>
-    private sealed partial class RecordMark : Control
-    {
-        /// <summary>How far past its subject the frame stands on each side, as a share of the subject's size.</summary>
-        public const float SubjectGrow = 0.2f;
-
-        /// <summary>The least a bot may measure on screen, in pixels, for the frame to carry its word.</summary>
-        public const float WordedSidePx = 40f;
-
-        private const float LineWidth = 3f;
-        private const string Word = "REC";
-
-        /// <summary>How bright the lamp is, 0 to 1000, read off the step's progress.</summary>
-        public int LampPermille { get; set; } = 1000;
-
-        /// <summary>Whether the frame says REC beside its lamp: false where the scene is drawn too small to read it.</summary>
-        public bool Worded { get; set; } = true;
-
-        public override void _Draw()
-        {
-            var arm = Mathf.Min(Size.X, Size.Y) / 4f;
-            var w = Size.X;
-            var h = Size.Y;
-            var colour = ShellPalette.Projection;
-
-            DrawPolyline(new[] { new Vector2(0, arm), Vector2.Zero, new Vector2(arm, 0) }, colour, LineWidth, antialiased: true);
-            DrawPolyline(new[] { new Vector2(w - arm, 0), new Vector2(w, 0), new Vector2(w, arm) }, colour, LineWidth, antialiased: true);
-            DrawPolyline(new[] { new Vector2(w, h - arm), new Vector2(w, h), new Vector2(w - arm, h) }, colour, LineWidth, antialiased: true);
-            DrawPolyline(new[] { new Vector2(arm, h), new Vector2(0, h), new Vector2(0, h - arm) }, colour, LineWidth, antialiased: true);
-
-            var lamp = new Color(colour, colour.A * LampPermille / 1000f);
-
-            if (!Worded)
-            {
-                DrawCircle(new Vector2(arm * 0.9f, arm * 0.9f), Mathf.Max(2f, arm / 4f), lamp);
-                return;
-            }
-
-            // The lamp and the word sit on the frame's top edge, outside it, so they never cover
-            // whoever the frame holds.
-            var font = GetThemeDefaultFont();
-            var size = ShellPalette.FontMicro;
-            var radius = size / 3f;
-            var baseline = -ShellPalette.SpaceSm;
-            DrawCircle(new Vector2(radius, baseline - radius), radius, lamp);
-            DrawString(font, new Vector2((radius * 2f) + ShellPalette.SpaceSm, baseline), Word, HorizontalAlignment.Left, -1, size, colour);
-        }
-    }
-
-
 }

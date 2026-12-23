@@ -14,7 +14,7 @@ and named places, with `ScenePoint.Lerp` between two of them, an optional `viewH
 camera frames no taller than, and the `rocks` the stage draws as actors), `StageGeometry`, `BayLayout` and
 `ShellMath` (a meter's share of its track, worked out once). The Rift's animation
 (`docs/superpowers/specs/2026-12-14-rift-mining-animation-design.md`) adds `MissionGlyphs` (each
-glyph's square: craft and its drive 128, the miner 24, a walker 64, and the craft's six emitter
+glyph's square: craft and its drive 128, the miner 24, and the craft's six emitter
 centres), `RockSpin` (a rock's slow turn, 30 to 90 s a lap, a hash of its index over frame time) and
 `RockPieces` (a worked rock's halves parting across the cut and its shards flying into the miner's
 mouth). Pure logic that the Godot

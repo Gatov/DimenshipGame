@@ -100,6 +100,20 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   layout opens the console at about 250 pixels at 1536x864 (`ConsoleSplitOffset` 196, measured on
   screen); a saved layout keeps its own, and the demo raises it to 40% of the window while a trip
   plays.
+- **The evidence trip has a stage of its own** (`CovertStage`, hosted by `MissionScene`, which leaves its craft, station and
+  bot glyphs out at a scene whose sidecar says `craft: "ghost"`). It draws what `CovertActors` reads at the moment and works
+  nothing out; frame time is worth a unit or two of hover drift and the ghost's flicker, and none on a card or under reduce
+  motion. **The disguise is a light and never a fade**: the bot's dome is a light's outline, stroke and halo included
+  (`RigView` sets the halo per piece, since each is rasterised at its own scale), and `CovertStage.Lamp` lights it and every
+  light in the row with one drawing. Its lens is drawn at every moment, the one thing that says which light is ours. In flight
+  the dome is filled with `BgPanel`, so the wall's lines stop at it; only what it carries mirrors as it turns, because a dome
+  mirrored with it shrank to a sliver halfway. **What is past the ripple's line is a clipped container**, whose left edge may
+  not start outside the view: one that did drew nothing on a card. `RigView` is one view per colour, because the projection
+  shader discards what a part was drawn with. `RecordMark`, the viewfinder, stands on the lab's door until the cleaner comes
+  out, on her while she walks, and on the door again. `GhostCraft` is drawn before the scene, so the wall is over it. The
+  sidecar's `focusY` fixes the window's height on the wall and the camera follows along x only.
+- **To see the trip without playing to it**: `godot --path dimenship -- --trip-stills DIR [EVERY [FROM TO]]` (a window is
+  needed; `TripStills`) saves the feed over a card, in permille of the work.
 - **Any trip that is home can be played again** (`docs/superpowers/specs/2026-12-23-mission-replay-design.md`). A trip's
   line in the log links to it: a launch's and a landing's at either level, and every line of the log's `missions` filter,
   which reads the mission records (`TripLog`) and not the journal, whose 512 events lose a launch in about two hours.

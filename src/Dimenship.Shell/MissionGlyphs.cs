@@ -7,21 +7,18 @@ namespace Dimenship.Shell;
 /// stretch a drawing soft or stand it off its place.
 /// <para>
 /// The craft is the largest, because it carries the bots. The Rift's miner is about a fifth of it
-/// (<c>2026-12-14-rift-mining-animation-design.md</c>, Decision 1): drawn at a walker's 64 units
+/// (<c>2026-12-14-rift-mining-animation-design.md</c>, Decision 1): drawn at 64 units
 /// it was half the craft that holds it in a cradle. The craft is two drawings on one
 /// square, its hull (<c>craft</c>) and its drive (<c>craft_drive</c>), so the drive can turn.
 /// </para>
 /// </summary>
 public static class MissionGlyphs
 {
-    /// <summary>The craft's side: twice a walker's, because it carries them.</summary>
+    /// <summary>The craft's side: the largest, because it carries the bots.</summary>
     public const int CraftSide = 128;
 
     /// <summary>The Rift's miner: a silhouette about a fifth of the craft.</summary>
     public const int MinerSide = 24;
-
-    /// <summary>A bot at human scale.</summary>
-    public const int WalkerSide = 64;
 
     /// <summary>
     /// The craft's six shift emitters, the centres of the circles on its corners in <c>craft.svg</c>,
@@ -37,11 +34,11 @@ public static class MissionGlyphs
     /// <summary>The emitters' radius in <c>craft.svg</c>, in its own units.</summary>
     public const float CraftEmitterRadius = 3.15f;
 
-    /// <summary>The side of the glyph called <paramref name="name"/>; any glyph not named here is a walker.</summary>
+    /// <summary>The side of the glyph called <paramref name="name"/>; any other name is a drawing with no size, and a bug.</summary>
     public static int Side(string name) => name switch
     {
         "craft" or "craft_drive" => CraftSide,
         "miner" => MinerSide,
-        _ => WalkerSide,
+        _ => throw new ArgumentOutOfRangeException(nameof(name), name, "No glyph has this name."),
     };
 }

@@ -73,6 +73,13 @@ public partial class StartScreen : Control
             return;
         }
 
+        var arguments = OS.GetCmdlineUserArgs();
+        if (Array.IndexOf(arguments, TripStills.Argument) is var at and >= 0 && at + 1 < arguments.Length)
+        {
+            AddChild(new TripStills(arguments[(at + 1)..]));
+            return;
+        }
+
         // The first scene the process shows, so this is where the engine stops running on the
         // values in project.godot and starts running on the player's.
         Settings.ApplyTo(GetTree());

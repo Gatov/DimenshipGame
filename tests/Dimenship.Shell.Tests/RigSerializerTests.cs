@@ -72,7 +72,7 @@ public class RigSerializerTests
     [Test]
     public void AFoldedPart_GoesToItsFoldedJoint() => Assert.That(Far(0, 1, fold: 1).X, Is.EqualTo(100).Within(0.001));
 
-    [TestCase("evidence_bot", "dome", "thruster_fore", "thruster_aft", "fin", "antenna", "clamp_fore", "clamp_aft")]
+    [TestCase("evidence_bot", "dome", "cone", "thruster_fore", "thruster_aft", "fin", "antenna", "clamp_fore", "clamp_aft")]
     [TestCase("cleaner", "body", "arm", "near_upper", "near_lower", "far_upper", "far_lower", "cart", "wheel_fore", "wheel_aft")]
     public void EveryShippedRig_NamesThePartsTheStagePoses_AndItsArtIsThere(string rig, params string[] parts)
     {
@@ -98,11 +98,11 @@ public class RigSerializerTests
         var art = Shipped("evidence_bot");
         var dome = art.PieceOf(art.Root);
         Assert.That(dome.Artwork, Is.EqualTo("evidence_dome.svg"));
-        Assert.That(File.ReadAllText(Path.Combine(GlyphFolder, dome.Artwork)), Does.Contain("M4 4 L196 4 C196 40 150 60 100 60 C50 60 4 40 4 4 Z"));
+        Assert.That(File.ReadAllText(Path.Combine(GlyphFolder, dome.Artwork)), Does.Contain("M8 8 L200 8 C200 44 154 64 104 64 C54 64 8 44 8 8 Z"));
 
         double Scene(int units) => units * art.ScalePermille / 1000d;
-        Assert.That((Scene(196 - 4), Scene(60 - 4)), Is.EqualTo(((double)DomeShape.Width, (double)DomeShape.Depth)));
-        Assert.That(dome.Pivot, Is.EqualTo((100, 32)), "it turns about its middle");
+        Assert.That((Scene(200 - 8), Scene(64 - 8)), Is.EqualTo(((double)DomeShape.Width, (double)DomeShape.Depth)));
+        Assert.That(dome.Pivot, Is.EqualTo((104, 36)), "it turns about its middle");
         Assert.That(DomeShape.Path(24, 0), Is.EqualTo("M0 0 L48 0 C48 9 36.5 14 24 14 C11.5 14 0 9 0 0 Z"));
 
         var outline = DomeShape.Points();
@@ -116,8 +116,8 @@ public class RigSerializerTests
         foreach (var part in art.Parts.Where(p => p.Folded is not null))
         {
             var (x, y) = part.Folded!.Value;
-            Assert.That(x, Is.InRange(4, 196), part.Id);
-            Assert.That(y, Is.InRange(4, 60), part.Id);
+            Assert.That(x, Is.InRange(8, 200), part.Id);
+            Assert.That(y, Is.InRange(8, 64), part.Id);
         }
     }
 

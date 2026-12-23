@@ -164,7 +164,6 @@ public static class DemoTimelines
             new TimelineEvent(TimelineEventKind.Drop, "perch", "under", 825, 850),
             new TimelineEvent(TimelineEventKind.Hover, "under", "behind", 850, WorkSpan),
         },
-        BotGlyph: "bot",
         Covert: new CovertTrip(
             DisguiseOn: new Span(185, 220),
             DisguiseOff: new Span(790, 825),
@@ -174,7 +173,7 @@ public static class DemoTimelines
             Gazes: new[]
             {
                 new Gaze(GazeAt.East, 0), new Gaze(GazeAt.Below, 65), new Gaze(GazeAt.West, 72), new Gaze(GazeAt.East, 80),
-                new Gaze(GazeAt.Door, 220), new Gaze(GazeAt.Cleaner, 305), new Gaze(GazeAt.Door, 720), new Gaze(GazeAt.West, 790),
+                new Gaze(GazeAt.Door, 220), new Gaze(GazeAt.Cleaner, 305), new Gaze(GazeAt.Door, 700), new Gaze(GazeAt.West, 790),
             },
             Walk: new[]
             {

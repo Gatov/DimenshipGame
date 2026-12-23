@@ -49,6 +49,7 @@ public static class MissionArtLibrary
     private static readonly Dictionary<StratumId, SceneArtEntry> Scenes = new();
     private static readonly Dictionary<string, string?> Glyphs = new();
     private static readonly Dictionary<string, string?> Rocks = new();
+    private static readonly Dictionary<string, RigArt?> Rigs = new();
 
     /// <summary>The scene of <paramref name="site"/>, loaded on first use.</summary>
     public static SceneArtEntry Scene(StratumId site)
@@ -88,6 +89,32 @@ public static class MissionArtLibrary
         Glyphs[name] = svg;
         return svg;
     }
+
+    /// <summary>
+    /// The actor drawn in jointed pieces called <paramref name="name"/> (<c>cleaner</c>), or null when its file is missing or
+    /// wrong, or a piece has no drawing, each warned once. As with a glyph, that costs the actor and not the scene.
+    /// </summary>
+    public static RigArt? Rig(string name)
+    {
+        if (Rigs.TryGetValue(name, out var rig))
+        {
+            return rig;
+        }
+
+        var path = $"{GlyphsRoot}/{name}.json";
+        var result = RigSerializer.Load(FileAccess.FileExists(path) ? FileAccess.GetFileAsString(path) : null);
+        foreach (var warning in result.Warnings)
+        {
+            GD.PushWarning($"Mission art: {name}.json: {warning}");
+        }
+
+        rig = result.Art is { } art && art.Pieces.All(piece => Piece(piece) is not null) ? art : null;
+        Rigs[name] = rig;
+        return rig;
+    }
+
+    /// <summary>The SVG source of a rig's piece.</summary>
+    public static string? Piece(RigPiece piece) => Glyph(piece.Artwork.Replace(".svg", ""));
 
     /// <summary>
     /// The SVG source of the pebble called <paramref name="shape"/> (<c>pebble_1</c>), or null when
