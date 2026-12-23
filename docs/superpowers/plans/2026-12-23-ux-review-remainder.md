@@ -1,6 +1,6 @@
 # UX review remainder: conveyor colour, wait buttons, unbuilt cards — Implementation Plan
 
-Status: Draft
+Status: Built (2026-12-23; the owner's visual check is still to do)
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
