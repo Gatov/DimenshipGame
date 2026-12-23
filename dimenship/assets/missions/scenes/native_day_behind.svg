@@ -46,9 +46,10 @@
   <path d="M880 92 L880 224 M910 92 L910 224" stroke-width="1"/>
   <path d="M876 78 L876 92 L914 92 L914 78" stroke-width="1"/>
   <path d="M880 206 L910 206" stroke-width="1"/>
-  <!-- A wall clock, with no numerals. -->
-  <circle cx="935" cy="118" r="10" stroke-width="1"/>
-  <path d="M935 118 L935 111 M935 118 L940 121" stroke-width="1"/>
+  <!-- A wall clock (clock), its hours marked at the quarters and no numerals. It has no hands here: the stage draws
+       them at the recording's time, so the night is seen to pass on the wall. -->
+  <circle cx="935" cy="118" r="18"/>
+  <path d="M935 103 L935 106 M950 118 L947 118 M935 133 L935 130 M920 118 L923 118" stroke-width="1"/>
   <!-- A noticeboard, its notices unmarked. -->
   <rect x="980" y="108" width="90" height="34" rx="2" stroke-width="1"/>
   <path d="M988 116 L1010 116 L1010 134 L988 134 Z M1018 116 L1040 116 L1040 126 L1018 126 Z M1046 120 L1062 120 L1062 136 L1046 136 Z" stroke-width="1"/>

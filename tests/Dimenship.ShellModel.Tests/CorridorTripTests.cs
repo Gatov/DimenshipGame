@@ -70,8 +70,12 @@ public class CorridorTripTests
             Assert.That(Math.Abs(here.Cart.X - then.Cart.X), Is.LessThan(1.5), $"the cart at {p}");
             Assert.That(Math.Abs(here.Mop.X - then.Mop.X) + Math.Abs(here.Mop.Y - then.Mop.Y), Is.LessThan(2.5), $"the mop at {p}");
             Assert.That(double.RadiansToDegrees(Math.Abs(here.Mop.Turn - then.Mop.Turn)), Is.LessThan(4), $"the mop's turn at {p}");
-            Assert.That(double.RadiansToDegrees(Math.Abs(here.Arm - then.Arm)), Is.LessThan(6), $"her arm at {p}");
-            Assert.That(Math.Abs(here.Heading - then.Heading), Is.LessThan(0.2), $"her turn at {p}");
+            foreach (var (now1, was1) in new[] { (here.Near.Upper, then.Near.Upper), (here.Near.Lower, then.Near.Lower), (here.Far.Upper, then.Far.Upper), (here.Far.Lower, then.Far.Lower) })
+            {
+                Assert.That(double.RadiansToDegrees(Math.Abs(now1 - was1)), Is.LessThan(8), $"her arms at {p}");
+            }
+
+            Assert.That(Math.Max(Math.Abs(here.Widths.Side), here.Widths.Front), Is.GreaterThan(0.7), $"she never narrows away at {p}");
 
             was = now;
         }
@@ -150,25 +154,38 @@ public class CorridorTripTests
         Assert.That(Now(1000).Open, Is.EqualTo(1), "and nothing shuts it");
 
         var handle = DoorLeaf.At(Errand.Hinge, 1, 0, DoorLeaf.Toward, DoorLeaf.HandleAcross, DoorLeaf.HandleUp);
-        var hand = CleanerErrand.Hand(At(Errand.Opens).Cleaner!.Value, Now(Errand.Opens));
-        Assert.That(Apart(hand, handle), Is.LessThan(3), "her hand is on the handle as it opens");
+        var opening = CleanerErrand.Hand(At(Errand.Opens).Cleaner!.Value, Now(Errand.Opens), Now(Errand.Opens).Far);
+        Assert.That(Apart(opening, handle), Is.LessThan(2), "her hand is on the handle as it opens");
 
         var edge = DoorLeaf.At(Errand.Hinge, 1, 1, DoorLeaf.Toward, DoorLeaf.Width, 0);
         var mop = Now(Errand.Planted).Mop;
-        Assert.That(mop.X, Is.EqualTo(edge.X).Within(0.1), "its handle is against the leaf's edge");
-        Assert.That(CleanerErrand.Along(mop, 1.2).Y, Is.InRange(236, 250), "and its head on the floor");
+        Assert.That(CleanerErrand.Along(mop, 1).X, Is.EqualTo(edge.X).Within(0.1), "its handle is against the leaf's edge");
+        Assert.That(mop.Y, Is.InRange(238, 248), "and its head on the floor");
         Assert.That(Now(1000).Mop, Is.EqualTo(mop), "where it stays");
 
-        for (var p = (double)Errand.Fetches; p <= Errand.Planted; p += 0.5)
+        for (var p = (double)Errand.Lifts; p <= Errand.Planted + 10; p += 0.5)
         {
-            var held = CleanerErrand.Hand(At(p).Cleaner!.Value, Now(p));
-            var near = Enumerable.Range(0, 21).Min(i => Apart(held, CleanerErrand.Along(Now(p).Mop, i / 20d)));
-            Assert.That(near, Is.LessThan(7), $"the mop is in her hand at {p}");
+            var (her, now) = (At(p).Cleaner!.Value, Now(p));
+            Assert.That(OffTheMop(her, now, now.Near), Is.LessThan(3), $"the mop is in her hand at {p}");
+            Assert.That(double.RadiansToDegrees(Math.Abs(now.Mop.Turn)), Is.LessThan(25), $"it is never swung about at {p}");
+            if (p > Errand.Plants)
+            {
+                Assert.That(now.Mop.X, Is.LessThan(her.X), $"and she never stands between it and the door at {p}");
+            }
         }
+
+        var bent = Now(Errand.Planted + 5);
+        Assert.That(OffTheMop(At(Errand.Planted + 5).Cleaner!.Value, bent, bent.Far), Is.LessThan(4), "both hands plant it");
 
         var last = At(Her.Leaves - 0.01).Cleaner!.Value;
         Assert.That(last.X + 16, Is.LessThan(Errand.Hinge), "she is wholly past the jamb that hides her");
         Assert.That(Now(Her.Leaves).Cart.X, Is.EqualTo(last.X).Within(0.1), "and so is her cart");
+
+        static double OffTheMop(WalkPose her, ErrandPose now, LimbPose arm)
+        {
+            var hand = CleanerErrand.Hand(her, now, arm);
+            return Enumerable.Range(0, 41).Min(i => Apart(hand, CleanerErrand.Along(now.Mop, i / 40d)));
+        }
 
         static double Apart((double X, double Y) a, (double X, double Y) b) => Math.Sqrt(Math.Pow(a.X - b.X, 2) + Math.Pow(a.Y - b.Y, 2));
     }
@@ -189,6 +206,35 @@ public class CorridorTripTests
         var last = CleanerErrand.Middle(Walk, Errand, Her.Leaves);
         Assert.That(last - CovertActors.AheadOfHer, Is.EqualTo(onTheDoor), "so there is nothing to swing back from");
         Assert.That(last + CovertActors.BehindHer, Is.GreaterThan(Errand.Hinge + DoorLeaf.Width), "and the whole doorway is in it");
+    }
+
+    /// <summary>She turns standing: a turn begun as she walked slid her about on a drawing with its feet together.</summary>
+    [Test]
+    public void SheTurnsRound_StandingStill()
+    {
+        for (var p = (double)Her.Enters; p < Her.Leaves; p += 0.25)
+        {
+            var turned = CleanerErrand.At(Walk, Errand, p).Turned;
+            if (turned is > 0.001 and < Math.PI - 0.001)
+            {
+                Assert.That(Walk.Single(l => l.Start <= p && p < l.End) is var leg && leg.From == leg.To, Is.True, $"at {p}");
+            }
+        }
+    }
+
+    /// <summary>The half hour is a few seconds of an empty corridor, so neither end of it may be long.</summary>
+    [Test]
+    public void TheCorridorIsNeverEmpty_ForLong()
+    {
+        Assert.That((Covert.LabOpens.Start - Covert.Recording.Start) * HoverFlight.NominalWorkMs / 1000, Is.LessThan(2200));
+        Assert.That((Covert.Recording.End - Her.Leaves) * HoverFlight.NominalWorkMs / 1000, Is.LessThan(1700));
+    }
+
+    [Test]
+    public void TheWallsClock_IsPlacedWhereItIsDrawn()
+    {
+        var drawing = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "assets", "missions", "scenes", "native_day_behind.svg"));
+        Assert.That(drawing, Does.Contain($"<circle cx=\"{Scene.Places["clock"].X}\" cy=\"{Scene.Places["clock"].Y}\" r=\"18\"/>"));
     }
 
     [Test]
@@ -215,7 +261,7 @@ public class CorridorTripTests
     {
         Assert.That(Covert.At(Covert.Recording.Start).Timecode, Is.EqualTo("01:59:00"));
         Assert.That(Covert.At(Covert.Recording.End).Timecode, Is.EqualTo("02:29:00"));
-        Assert.That(Covert.At(300).Timecode, Is.EqualTo("02:14:00"));
+        Assert.That(Covert.At(Her.Enters).Timecode, Is.EqualTo("02:14:00"));
 
         var was = 0;
         for (var p = 0; p <= 1000; p++)

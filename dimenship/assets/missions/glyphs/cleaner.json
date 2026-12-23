@@ -1,26 +1,32 @@
 {
-  "notes": "The cleaner, drawn walking west at two artwork units to a scene unit: 84 scene units from sole to cap. Parts are in drawing order, the far leg first and the arm last. Her thigh and shin are 42 artwork units each, which are the 21 scene units CleanerGait walks on, and her hips stand 39 above the floor; the cart hangs from the point her hand holds, and its wheels touch the same floor. The mop stands in the cart until CleanerErrand takes it out, and its joint there is that rule's too. The part ids are what CovertStage poses.",
+  "notes": "The cleaner, drawn walking west at two artwork units to a scene unit: 84 scene units from sole to cap. Parts are in drawing order, the far limbs first and the near arm last. Her arms hang straight down and are 33 and 35 artwork units, CleanerErrand's; front is the whole of her from the front, drawn in place of the rest as she turns round. Her thigh and shin are 42 artwork units each, which are the 21 scene units CleanerGait walks on, and her hips are drawn 39 above the floor and bob as she walks; the cart hangs from the point her hand holds, and its wheels touch the same floor. The mop stands in the cart until CleanerErrand takes it out, and its joint there is that rule's too. The part ids are what CovertStage poses.",
   "rig": "cleaner",
   "scalePermille": 500,
   "pieces": [
     { "id": "body", "artwork": "cleaner_body.svg", "canvas": { "width": 72, "height": 104 }, "pivot": { "x": 38, "y": 96 } },
-    { "id": "arm", "artwork": "cleaner_arm.svg", "canvas": { "width": 60, "height": 48 }, "pivot": { "x": 52, "y": 8 } },
+    { "id": "front", "artwork": "cleaner_front.svg", "canvas": { "width": 72, "height": 190 }, "pivot": { "x": 36, "y": 96 } },
+    { "id": "upper_arm", "artwork": "cleaner_upper_arm.svg", "canvas": { "width": 24, "height": 48 }, "pivot": { "x": 12, "y": 7 } },
+    { "id": "forearm", "artwork": "cleaner_forearm.svg", "canvas": { "width": 24, "height": 52 }, "pivot": { "x": 12, "y": 7 } },
     { "id": "upper", "artwork": "cleaner_upper_leg.svg", "canvas": { "width": 24, "height": 56 }, "pivot": { "x": 12, "y": 7 } },
     { "id": "lower", "artwork": "cleaner_lower_leg.svg", "canvas": { "width": 36, "height": 56 }, "pivot": { "x": 22, "y": 7 } },
     { "id": "cart", "artwork": "cleaner_cart.svg", "canvas": { "width": 128, "height": 140 }, "pivot": { "x": 112, "y": 30 } },
-    { "id": "mop", "artwork": "cleaner_mop.svg", "canvas": { "width": 40, "height": 108 }, "pivot": { "x": 28, "y": 102 } },
+    { "id": "mop", "artwork": "cleaner_mop.svg", "canvas": { "width": 44, "height": 116 }, "pivot": { "x": 22, "y": 110 } },
     { "id": "wheel", "artwork": "cleaner_wheel.svg", "canvas": { "width": 20, "height": 20 }, "pivot": { "x": 10, "y": 10 } }
   ],
   "parts": [
+    { "id": "far_arm", "piece": "upper_arm", "parent": "body", "at": { "x": 44, "y": 44 } },
+    { "id": "far_forearm", "piece": "forearm", "parent": "far_arm", "at": { "x": 12, "y": 40 } },
     { "id": "far_upper", "piece": "upper", "parent": "body", "at": { "x": 38, "y": 96 } },
     { "id": "far_lower", "piece": "lower", "parent": "far_upper", "at": { "x": 12, "y": 49 } },
     { "id": "cart", "piece": "cart", "parent": "body", "at": { "x": 0, "y": 72 } },
-    { "id": "mop", "piece": "mop", "parent": "cart", "at": { "x": 48, "y": 100 } },
+    { "id": "mop", "piece": "mop", "parent": "cart", "at": { "x": 48, "y": 108 } },
     { "id": "wheel_fore", "piece": "wheel", "parent": "cart", "at": { "x": 32, "y": 124 } },
     { "id": "wheel_aft", "piece": "wheel", "parent": "cart", "at": { "x": 88, "y": 124 } },
     { "id": "near_upper", "piece": "upper", "parent": "body", "at": { "x": 38, "y": 96 } },
     { "id": "near_lower", "piece": "lower", "parent": "near_upper", "at": { "x": 12, "y": 49 } },
     { "id": "body", "piece": "body" },
-    { "id": "arm", "piece": "arm", "parent": "body", "at": { "x": 44, "y": 44 } }
+    { "id": "near_arm", "piece": "upper_arm", "parent": "body", "at": { "x": 44, "y": 44 } },
+    { "id": "near_forearm", "piece": "forearm", "parent": "near_arm", "at": { "x": 12, "y": 40 } },
+    { "id": "front", "piece": "front", "parent": "body", "at": { "x": 38, "y": 96 } }
   ]
 }

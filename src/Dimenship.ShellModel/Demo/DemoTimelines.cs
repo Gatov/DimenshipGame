@@ -149,8 +149,8 @@ public static class DemoTimelines
     /// </summary>
     /// <remarks>
     /// Times are permille of the work, tuned for its 40 seconds at the demo's ×5, so a permille is 40 ms. Their order is the
-    /// design and their values are to be tuned by eye: the disguise is whole before she opens the lab door at 305 and until
-    /// after she has left at 740, and the timecode runs at one second a second from 300 to 744, which holds all she does. She
+    /// design and their values are to be tuned by eye: the disguise is whole before she comes out at 290 and until
+    /// after she has left at 750, and the timecode runs at one second a second from 285 to 754, which holds all she does. She
     /// walks past the office door without a pause, because a stop beside it read as trying it.
     /// </remarks>
     public static MissionTimeline DayBehind { get; } = new(
@@ -170,26 +170,27 @@ public static class DemoTimelines
             DisguiseOff: new Span(790, 825),
             Recording: new Span(220, 790),
             Ripples: new[] { new Span(0, 50), new Span(920, WorkSpan) },
-            Timecode: new[] { new TimecodeKey(220, At(1, 59)), new TimecodeKey(300, At(2, 14)), new TimecodeKey(744, At(2, 14) + 18), new TimecodeKey(790, At(2, 29)) },
+            Timecode: new[] { new TimecodeKey(220, At(1, 59)), new TimecodeKey(285, At(2, 14)), new TimecodeKey(754, At(2, 14) + 19), new TimecodeKey(790, At(2, 29)) },
             Gazes: new[]
             {
                 new Gaze(GazeAt.East, 0), new Gaze(GazeAt.Below, 65), new Gaze(GazeAt.West, 72), new Gaze(GazeAt.East, 80),
-                new Gaze(GazeAt.Door, 220), new Gaze(GazeAt.Cleaner, 305), new Gaze(GazeAt.West, 790),
+                new Gaze(GazeAt.Door, 220), new Gaze(GazeAt.Cleaner, 290), new Gaze(GazeAt.West, 790),
             },
             Walk: new[]
             {
-                new TimelineEvent(TimelineEventKind.Move, "cleaner_in", "cleaner_cart", 305, 550),
-                new TimelineEvent(TimelineEventKind.Move, "cleaner_cart", "cleaner_handle", 550, 575),
-                new TimelineEvent(TimelineEventKind.Hold, "cleaner_handle", "cleaner_handle", 575, 612),
-                new TimelineEvent(TimelineEventKind.Move, "cleaner_handle", "cleaner_wedge", 612, 626),
-                new TimelineEvent(TimelineEventKind.Hold, "cleaner_wedge", "cleaner_wedge", 626, 648),
-                new TimelineEvent(TimelineEventKind.Move, "cleaner_wedge", "cleaner_cart", 648, 681),
-                new TimelineEvent(TimelineEventKind.Hold, "cleaner_cart", "cleaner_cart", 681, 688),
-                new TimelineEvent(TimelineEventKind.Move, "cleaner_cart", "cleaner_out", 688, 740),
+                new TimelineEvent(TimelineEventKind.Move, "cleaner_in", "cleaner_cart", 290, 535),
+                new TimelineEvent(TimelineEventKind.Move, "cleaner_cart", "cleaner_handle", 535, 557),
+                new TimelineEvent(TimelineEventKind.Hold, "cleaner_handle", "cleaner_handle", 557, 590),
+                new TimelineEvent(TimelineEventKind.Move, "cleaner_handle", "cleaner_wedge", 590, 600),
+                new TimelineEvent(TimelineEventKind.Hold, "cleaner_wedge", "cleaner_wedge", 600, 654),
+                new TimelineEvent(TimelineEventKind.Move, "cleaner_wedge", "cleaner_cart", 654, 682),
+                new TimelineEvent(TimelineEventKind.Hold, "cleaner_cart", "cleaner_cart", 682, 700),
+                new TimelineEvent(TimelineEventKind.Move, "cleaner_cart", "cleaner_out", 700, 750),
             },
-            LabOpens: new Span(288, 303),
-            LabShuts: new Span(345, 360),
-            Errand: new DoorErrand(Hinge: 442, LetsGo: 550, Opens: 583, Opened: 603, Fetches: 612, Planted: 636, TakesHold: 688)));
+            LabOpens: new Span(273, 288),
+            LabShuts: new Span(330, 345),
+            Errand: new DoorErrand(
+                Hinge: 442, LetsGo: 535, Lifts: 547, Lifted: 559, Opens: 566, Opened: 588, Plants: 598, Planted: 624, TakesHold: 700)));
 
     /// <summary>A time of night in seconds.</summary>
     private static int At(int hour, int minute) => ((hour * 60) + minute) * 60;

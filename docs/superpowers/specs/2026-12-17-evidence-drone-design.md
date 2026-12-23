@@ -97,9 +97,9 @@ point to tune by eye; their order and overlaps are the design.
 | 80 to 145 | Flies on and stops under its spot | | |
 | 145 to 185 | Rises, clamps on, thrusters go dark | | |
 | 185 to 220 | Becomes a light | | |
-| 220 to 300 | Films an empty corridor | | 01:59 to 02:14, fast |
-| 300 to 744 | Films her | 305 to 740: out of the lab, west beneath the bot without a pause, and at the stairwell door what Decision 5 says | 02:14, at real speed |
-| 744 to 790 | Films an empty corridor | gone | 02:14 to 02:29, fast |
+| 220 to 285 | Films an empty corridor | | 01:59 to 02:14, fast |
+| 285 to 754 | Films her | 290 to 750: out of the lab, west beneath the bot without a pause, and at the stairwell door what Decision 5 says | 02:14, at real speed |
+| 754 to 790 | Films an empty corridor | gone | 02:14 to 02:29, fast |
 | 790 to 825 | Stops being a light | | |
 | 825 to 850 | Lets go, drops a little, catches itself | | |
 | 850 to 1000 | Flies back in one go, into the ripple | | |
@@ -119,10 +119,19 @@ does not slide, because a fixed picture that slides would be the worst thing lef
 **The trip shows what the lead says** (the owner, 2026-12-23). It first had her pause for two seconds beneath the bot, beside the
 office door, and then fade at a shut stairwell door, so she seemed to try one door and walk past another. Now the lab's two
 leaves open for her and shut behind her, and she passes the office door without a pause. She leaves her cart short of the
-stairwell door, opens it, takes the mop out of the cart and wedges the leaf with it, goes back for the cart and pushes it
-through. The door stands wedged through the trip home and after it, and the viewfinder stops at it as she goes through and stays on it while the bot
+stairwell door, lifts the mop out of it by its handle as she passes, opens the door with her other hand and plants the mop under
+the leaf with both, then goes back for the cart and pushes it through. The door stands wedged through the trip home and after it, and the viewfinder stops at it as she goes through and stays on it while the bot
 records. The stop beneath the bot is gone: there
 was no time for both, and beside a door it said the wrong thing.
+
+**She has to be easy to read** (the same day's review). She turns through a view of her from the front, because one drawing
+flipped over narrowed to nothing. Her hips rise and fall and her knees straighten, her body rocks a little, and her arms are
+jointed and swing when they hold nothing. The mop stands head down in the bucket, so it is never swung over across her, and she
+plants it in front of the leaf and not behind it.
+
+**The half hour is seen to pass.** The wall clock's hands stand at the recording's time and sweep through the half hour, the time
+is said again beside REC, and the empty corridor lasts about two seconds before the lab's door opens and a second and a half
+after she has gone.
 
 ### 6. The corridor
 

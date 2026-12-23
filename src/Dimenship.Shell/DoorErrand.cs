@@ -34,49 +34,69 @@ public static class DoorLeaf
 }
 
 /// <summary>
-/// When the cleaner does each thing at the stairwell door, in permille of the work: she lets go of her cart, opens the
-/// door, takes the mop out of the cart and plants it under the leaf, and takes hold of the cart again.
+/// When the cleaner does each thing at the stairwell door, in permille of the work: she lets go of her cart, lifts the mop
+/// out of it as she passes, opens the door, plants the mop under the leaf, and takes hold of the cart again.
 /// </summary>
 /// <param name="Hinge">The door's hinge along x. The leaf lies east of it when shut.</param>
-public sealed record DoorErrand(int Hinge, int LetsGo, int Opens, int Opened, int Fetches, int Planted, int TakesHold);
+public sealed record DoorErrand(
+    int Hinge, int LetsGo, int Lifts, int Lifted, int Opens, int Opened, int Plants, int Planted, int TakesHold);
 
-/// <summary>Her mop: the end of its handle in scene units, and how far it is turned from how it stands in the cart, in radians.</summary>
+/// <summary>Her mop: the middle of its head's foot in scene units, and how far its handle leans from upright, in radians, west negative.</summary>
 public readonly record struct MopPose(double X, double Y, double Turn);
 
 /// <summary>What <see cref="CleanerErrand"/> adds to her walk at one moment.</summary>
-/// <param name="Heading">1 facing west, -1 facing east, and between them as she turns.</param>
-/// <param name="Lean">Her body's turn about the hips, in radians, west negative.</param>
-/// <param name="Arm">Her arm's turn from how it is drawn, on the stage and not on her body.</param>
+/// <param name="Turned">How far she has turned round: 0 facing west, half a turn facing east.</param>
+/// <param name="Lean">Her body's turn about the hips, in radians, the way she faces negative.</param>
+/// <param name="Near">Her near arm, its two angles positive toward where she faces, as her legs' are.</param>
 /// <param name="Open">How far the door is open, 0 to 1.</param>
 public readonly record struct ErrandPose(
-    (double X, double Y) Cart, double Wheel, double Heading, double Lean, double Arm, MopPose Mop, double Open);
+    (double X, double Y) Cart, double Wheel, double Turned, double Lean, LimbPose Near, LimbPose Far, MopPose Mop, double Open)
+{
+    /// <summary>
+    /// The share of her drawing's width that shows, side on and from the front. Whichever is wider is drawn, so she is never
+    /// less than seven tenths of herself: one drawing flipped over narrowed to nothing, and she blinked out as she turned.
+    /// </summary>
+    public (double Side, double Front) Widths => (Math.Cos(Turned), Math.Sin(Turned));
+
+    public bool FromTheFront => Widths.Front > Math.Abs(Widths.Side);
+}
 
 /// <summary>
 /// The cleaner at the stairwell door. The lead's words are that she wedged it open with her mop, and that is how Mara
 /// proves she was alone, so the trip has to show it done: a walk that only ended at a shut door said the opposite.
 /// </summary>
+/// <remarks>
+/// It is the story's key action, so it is laid out to be read: the mop stands head down in the cart and is lifted out by
+/// its handle, one hand keeps it while the other opens the door, and both plant it, west of her and in front of the leaf.
+/// A mop carried head up had to be swung over across her body, and nobody could say what she had done.
+/// </remarks>
 public static class CleanerErrand
 {
-    /// <summary>The foot of the mop's handle from her hips while it stands in the cart, and the handle's length, as <c>cleaner.json</c> hangs it.</summary>
-    public const double MopX = -51, MopY = 23, HandleLength = 39.3;
+    /// <summary>The foot of the mop from her hips while it stands in the cart, as <c>cleaner.json</c> hangs it, and its whole length.</summary>
+    public const double MopX = -51, MopY = 27, MopLength = 51;
 
-    /// <summary>Which way the handle runs in the drawing, foot to head.</summary>
-    private static readonly double MopDrawn = Math.Atan2(-78, -10);
+    /// <summary>Her arm's two bones, as the drawing has them.</summary>
+    public const double UpperArm = 16.5, Forearm = 17.5;
 
-    /// <summary>Her shoulder from her hips, and her arm as drawn, shoulder to hand.</summary>
+    /// <summary>Her shoulder from her hips.</summary>
     private const double ShoulderX = 3, ShoulderY = -26;
 
-    public static readonly double ArmLength = Math.Sqrt((22 * 22) + (14 * 14));
+    /// <summary>The cart's handle from the point on the floor under the hips of whoever pushes it.</summary>
+    private const double HandleX = -19, HandleY = -51;
 
-    private static readonly double ArmDrawn = Math.Atan2(14, -22);
+    private static readonly double Bend = double.DegreesToRadians(-30), InCart = double.DegreesToRadians(-5);
 
-    private static readonly double Bend = double.DegreesToRadians(-35);
+    /// <summary>How far ahead of her hips she carries the mop, how high its foot is then, and how high it is raised to clear the cart.</summary>
+    private const double CarriedAhead = 14, CarriedY = 231, Raised = 12;
 
-    /// <summary>Where the planted mop's handle meets the leaf's edge, up from the leaf's foot, and where its head stands on the floor.</summary>
-    private const double MeetsUp = 26, HeadEast = 18, HeadY = 244;
+    /// <summary>Where the planted mop's head stands: east of the leaf's edge, and on the floor.</summary>
+    private const double HeadEast = 18, HeadY = 243;
 
-    /// <summary>How long a turn on her heel takes, in permille of the work.</summary>
-    private const double TurnTakes = 10;
+    /// <summary>How long a turn on her heel takes, in permille of the work. It is done standing, and is over before she walks.</summary>
+    private const double TurnTakes = 12;
+
+    /// <summary>How long a hand takes to go from one thing to the next, in permille of the work.</summary>
+    private const double HandTakes = 10;
 
     public static ErrandPose At(IReadOnlyList<WalkLeg> walk, DoorErrand errand, double permille)
     {
@@ -88,24 +108,24 @@ public static class CleanerErrand
         var wheel = permille < errand.LetsGo ? her.Wheel : parked.Wheel + (Math.Abs(cart.X - parked.X) / CleanerGait.WheelRadius);
 
         var open = Ease(permille, errand.Opens, errand.Opened);
-        var lean = Bend * (Ease(permille, errand.Fetches, errand.Planted - 12) - Ease(permille, errand.Planted, errand.Planted + 8));
-        var mop = InReach(Mop((cart.X, cart.Y), errand, open, permille), her, lean, errand, permille);
-        return new ErrandPose((cart.X, cart.Y), wheel, Heading(walk, permille), lean, Arm(her, lean, mop, errand, open, permille), mop, open);
+        var mop = Mop((cart.X, cart.Y), her, errand, permille);
+        var bend = Ease(permille, errand.Plants + 4, errand.Planted) - Ease(permille, errand.Planted + 10, errand.Planted + 18);
+        var lean = (Bend * bend) + her.Sway;
+        return new ErrandPose(
+            (cart.X, cart.Y), wheel, Turned(walk, permille), lean,
+            Near(her, lean, (cart.X, cart.Y), mop, errand, permille), Far(her, lean, (cart.X, cart.Y), mop, errand, open, permille), mop, open);
     }
 
-    /// <summary>Her hand in scene units, worked out from the pose alone, so a test measures the hand that is drawn.</summary>
-    public static (double X, double Y) Hand(WalkPose her, ErrandPose pose)
+    /// <summary>A hand of hers in scene units as she faces west, worked out from the pose alone, so a test measures the hand that is drawn.</summary>
+    public static (double X, double Y) Hand(WalkPose her, ErrandPose pose, LimbPose arm)
     {
         var (x, y) = Shoulder(her, pose.Lean);
-        return (x + (ArmLength * Math.Cos(ArmDrawn + pose.Arm)), y + (ArmLength * Math.Sin(ArmDrawn + pose.Arm)));
+        return (x - (UpperArm * Math.Sin(arm.Upper)) - (Forearm * Math.Sin(arm.Lower)), y + (UpperArm * Math.Cos(arm.Upper)) + (Forearm * Math.Cos(arm.Lower)));
     }
 
-    /// <summary>A point of the mop, 0 at the end of its handle and 1 where its head begins.</summary>
-    public static (double X, double Y) Along(MopPose mop, double share)
-    {
-        var (sin, cos) = Math.SinCos(MopDrawn + mop.Turn);
-        return (mop.X + (HandleLength * share * cos), mop.Y + (HandleLength * share * sin));
-    }
+    /// <summary>A point of the mop, 0 at its foot and 1 at the end of its handle.</summary>
+    public static (double X, double Y) Along(MopPose mop, double share) =>
+        (mop.X + (MopLength * share * Math.Sin(mop.Turn)), mop.Y - (MopLength * share * Math.Cos(mop.Turn)));
 
     /// <summary>Where along x the viewfinder holds her: between her and her cart, so both are in it while she is away from it.</summary>
     /// <remarks>
@@ -123,73 +143,74 @@ public static class CleanerErrand
     private static (double X, double Y) Shoulder(WalkPose her, double lean)
     {
         var (sin, cos) = Math.SinCos(lean);
-        return (her.X + (ShoulderX * cos) - (ShoulderY * sin), her.Y - CleanerGait.HipHeight + (ShoulderX * sin) + (ShoulderY * cos));
+        return (her.X + (ShoulderX * cos) - (ShoulderY * sin), her.Y - her.Hip + (ShoulderX * sin) + (ShoulderY * cos));
     }
 
-    /// <summary>The mop: in the cart, then over and head down to the floor with its handle under the leaf's edge, where it stays.</summary>
-    private static MopPose Mop((double X, double Y) cart, DoorErrand errand, double open, double permille)
+    /// <summary>The mop: in the cart, then upright in her hand, then its head on the floor and its handle against the leaf's edge, where it stays.</summary>
+    private static MopPose Mop((double X, double Y) cart, WalkPose her, DoorErrand errand, double permille)
     {
-        var moved = Ease(permille, errand.Fetches, errand.Planted);
-        var (fromX, fromY) = (cart.X + MopX, cart.Y - CleanerGait.HipHeight + MopY);
-        if (moved == 0)
-        {
-            return new MopPose(fromX, fromY, 0);
-        }
-
-        var edge = DoorLeaf.At(errand.Hinge, 1, open, DoorLeaf.Toward, DoorLeaf.Width, MeetsUp);
-        var head = Math.Atan2(HeadY - edge.Y, HeadEast);
-
-        // Over toward the door and never back through her: the turn that takes the head west on its way down.
-        return new MopPose(double.Lerp(fromX, edge.X, moved), double.Lerp(fromY, edge.Y, moved), (head - MopDrawn - Math.Tau) * moved);
+        var lifted = Ease(permille, errand.Lifts, errand.Lifted);
+        var planted = Ease(permille, errand.Plants, errand.Planted);
+        var edge = DoorLeaf.At(errand.Hinge, 1, 1, DoorLeaf.Toward, DoorLeaf.Width, 0).X;
+        var x = double.Lerp(double.Lerp(cart.X + MopX, her.X - CarriedAhead, lifted), edge + HeadEast, planted);
+        var y = double.Lerp(double.Lerp(cart.Y - CleanerGait.HipHeight + MopY, CarriedY, lifted), HeadY, planted) - (Raised * Math.Sin(Math.PI * lifted));
+        return new MopPose(x, y, double.Lerp(InCart * (1 - lifted), -Math.Asin(HeadEast / MopLength), planted));
     }
 
-    /// <summary>The mop drawn in to her hand wherever its own way would take it past the end of her arm; not at either end, where it stands on its own.</summary>
-    private static MopPose InReach(MopPose mop, WalkPose her, double lean, DoorErrand errand, double permille)
+    /// <summary>The near hand: on the cart, then on the mop from the cart to the floor, then on the cart again.</summary>
+    private static LimbPose Near(WalkPose her, double lean, (double X, double Y) cart, MopPose mop, DoorErrand errand, double permille)
     {
-        var carried = Math.Min(Ease(permille, errand.Fetches, errand.Fetches + 5), 1 - Ease(permille, errand.Planted - 5, errand.Planted));
-        var held = Along(mop, Grip(errand, permille));
-        var (x, y) = Shoulder(her, lean);
-        var far = Math.Sqrt(Math.Pow(held.X - x, 2) + Math.Pow(held.Y - y, 2));
-        if (carried <= 0 || far <= ArmLength)
-        {
-            return mop;
-        }
-
-        var back = (far - ArmLength) * carried / far;
-        return mop with { X = mop.X - ((held.X - x) * back), Y = mop.Y - ((held.Y - y) * back) };
+        // Straight from the cart's handle to the mop's as she goes by, and not by way of her side: there is no time for both.
+        var taken = Ease(permille, errand.LetsGo - 2, errand.Lifts);
+        var mopped = taken - Ease(permille, errand.Planted + 10, errand.Planted + 10 + HandTakes);
+        var carted = 1 - taken + Ease(permille, errand.TakesHold - 6, errand.TakesHold);
+        var grip = Along(mop, double.Lerp(0.68, 0.86, Ease(permille, errand.Plants, errand.Planted)));
+        return Reach(her, lean, 1, (grip, mopped), (Handle(cart), carted));
     }
 
-    /// <summary>Where on the handle she holds it: down it as she plants it, because its middle is out of her reach by then.</summary>
-    private static double Grip(DoorErrand errand, double permille) => double.Lerp(0.65, 0.3, Ease(permille, errand.Fetches, errand.Planted));
-
-    private static double Arm(WalkPose her, double lean, MopPose mop, DoorErrand errand, double open, double permille)
+    /// <summary>The far hand: on the cart, on the door's handle until it swings out of reach, on the mop beside the other as she plants it, and on the cart again.</summary>
+    private static LimbPose Far(
+        WalkPose her, double lean, (double X, double Y) cart, MopPose mop, DoorErrand errand, double open, double permille)
     {
-        var reaches = Ease(permille, errand.Opens - 8, errand.Opens) - Ease(permille, errand.Planted, errand.Planted + 8);
-        if (reaches <= 0)
-        {
-            return 0;
-        }
-
-        // From the door's handle to the mop's.
+        var opening = Ease(permille, errand.Opens - HandTakes, errand.Opens) - Ease(permille, errand.Opened - 18, errand.Opened);
+        var mopped = Ease(permille, errand.Plants, errand.Plants + HandTakes) - Ease(permille, errand.Planted + 10, errand.Planted + 10 + HandTakes);
         var handle = DoorLeaf.At(errand.Hinge, 1, open, DoorLeaf.Toward, DoorLeaf.HandleAcross, DoorLeaf.HandleUp);
-        var held = Along(mop, Grip(errand, permille));
-        var (x, y) = Shoulder(her, lean);
-        var onHandle = Turned(Math.Atan2(handle.Y - y, handle.X - x) - ArmDrawn);
-        var onMop = Turned(Math.Atan2(held.Y - y, held.X - x) - ArmDrawn);
-        return reaches * double.Lerp(onHandle, onMop, Ease(permille, errand.Opened - 8, errand.Fetches));
+        return Reach(her, lean, -1, (handle, opening), (Along(mop, 0.72), mopped), (Handle(cart), OnCart(errand, permille)));
     }
 
-    private static double Turned(double angle) => Math.IEEERemainder(angle, Math.Tau);
+    private static (double X, double Y) Handle((double X, double Y) cart) => (cart.X + HandleX, cart.Y + HandleY);
 
-    private static double Heading(IReadOnlyList<WalkLeg> walk, double permille)
+    private static double OnCart(DoorErrand errand, double permille) =>
+        1 - Ease(permille, errand.LetsGo - 2, errand.LetsGo + 10) + Ease(permille, errand.TakesHold - 6, errand.TakesHold);
+
+    /// <summary>
+    /// An arm whose hand is on what it holds, and hangs and swings against her legs for as much as it holds nothing.
+    /// The hand's place is blended and not the angles, so it goes straight from one thing to the next.
+    /// </summary>
+    private static LimbPose Reach(WalkPose her, double lean, int side, params ((double X, double Y) At, double Share)[] holds)
+    {
+        var (x, y) = Shoulder(her, lean);
+        var free = Math.Clamp(1 - holds.Sum(h => h.Share), 0, 1);
+        var ahead = (4 + (side * 9 * her.Swing)) * free;
+        var down = 32 * free;
+        foreach (var (at, share) in holds)
+        {
+            ahead += (x - at.X) * share;
+            down += (at.Y - y) * share;
+        }
+
+        return CleanerGait.Bent(ahead, down, UpperArm, Forearm, -1);
+    }
+
+    private static double Turned(IReadOnlyList<WalkLeg> walk, double permille)
     {
         var turned = 0d;
         foreach (var leg in walk.Where(l => l.To.X > l.From.X))
         {
-            turned += Ease(permille, leg.Start - (TurnTakes / 2), leg.Start + (TurnTakes / 2)) - Ease(permille, leg.End, leg.End + TurnTakes);
+            turned += Ease(permille, leg.Start - TurnTakes, leg.Start) - Ease(permille, leg.End, leg.End + TurnTakes);
         }
 
-        return Math.Cos(Math.PI * turned);
+        return Math.PI * turned;
     }
 
     private static double Ease(double permille, double from, double to) => HoverFlight.Ease((permille - from) / (to - from));

@@ -7,10 +7,11 @@ public sealed record WalkLeg((int X, int Y) From, (int X, int Y) To, int Start, 
 public readonly record struct LimbPose(double Upper, double Lower);
 
 /// <summary>
-/// The cleaner at one moment: the point on the floor under her hips, her two legs and how far wheels rolled
-/// beside her have turned, in radians. Her arm and her cart are <see cref="CleanerErrand"/>'s, which knows when she lets go.
+/// The cleaner at one moment: the point on the floor under her hips, her two legs, how far wheels rolled
+/// beside her have turned, how high her hips are, how far her arms swing (-1 to 1) and how her body leans as she walks,
+/// all angles in radians. Her arm and her cart are <see cref="CleanerErrand"/>'s, which knows when she lets go.
 /// </summary>
-public readonly record struct WalkPose(double X, double Y, LimbPose Near, LimbPose Far, double Wheel);
+public readonly record struct WalkPose(double X, double Y, LimbPose Near, LimbPose Far, double Wheel, double Hip, double Swing, double Sway);
 
 /// <summary>
 /// How the cleaner walks: on two jointed legs whose standing foot stays where it was put. She was one fixed picture that
@@ -25,6 +26,16 @@ public readonly record struct WalkPose(double X, double Y, LimbPose Near, LimbPo
 public static class CleanerGait
 {
     public const double Stride = 44, UpperLeg = 21, LowerLeg = 21, HipHeight = 39, WheelRadius = 4;
+
+    /// <summary>
+    /// How high her hips ride and how far they rise and fall. They are highest over a standing leg, which is then nearly
+    /// straight, and lowest with a foot out before and behind. At one height for a whole walk her knees never
+    /// straightened, and only her legs seemed to move. <see cref="HipHeight"/> is the height she is drawn at, which the
+    /// cart hangs from still.
+    /// </summary>
+    private const double Ride = 40.4, Bob = 0.9;
+
+    private static readonly double LeanAhead = double.DegreesToRadians(-3.5), Rock = double.DegreesToRadians(1.6);
 
     private const double StandShare = 0.6, StandMiddle = 0.3, Lift = 5, RampShare = 0.12;
 
@@ -71,10 +82,13 @@ public static class CleanerGait
     /// </summary>
     public static (double X, double Y) Foot(WalkPose pose, LimbPose leg, int direction) => (
         pose.X + (direction * ((UpperLeg * Math.Sin(leg.Upper)) + (LowerLeg * Math.Sin(leg.Lower)))),
-        pose.Y - HipHeight + (UpperLeg * Math.Cos(leg.Upper)) + (LowerLeg * Math.Cos(leg.Lower)));
+        pose.Y - pose.Hip + (UpperLeg * Math.Cos(leg.Upper)) + (LowerLeg * Math.Cos(leg.Lower)));
 
     private static WalkPose Pose(double x, double y, double gone, double stride, double lift, double wheel) => new(
-        x, y, Leg(gone, stride, 0, lift), Leg(gone, stride, 0.5, lift), wheel);
+        x, y, Leg(gone, stride, 0, lift), Leg(gone, stride, 0.5, lift), wheel, HipsAt(gone, stride),
+        lift * Math.Sin(Math.Tau * gone / stride), lift * (LeanAhead + (Rock * Math.Sin(2 * Math.Tau * gone / stride))));
+
+    private static double HipsAt(double gone, double stride) => Ride + (Bob * Math.Cos(2 * Math.Tau * gone / stride));
 
     /// <summary>
     /// The share of a stretch covered at <paramref name="u"/> of its time and the pace there, against her cruising pace: a
@@ -113,18 +127,21 @@ public static class CleanerGait
             up = Lift * lift * Math.Sin(Math.PI * swing);
         }
 
-        return Reach(ahead, HipHeight - up);
+        return Reach(ahead, HipsAt(gone, stride) - up);
     }
 
     /// <summary>The two angles that put a foot <paramref name="ahead"/> of the hip and <paramref name="down"/> below it, the knee forward.</summary>
-    private static LimbPose Reach(double ahead, double down)
+    private static LimbPose Reach(double ahead, double down) => Bent(ahead, down, UpperLeg, LowerLeg, 1);
+
+    /// <summary>A two-boned limb whose end is there, or as near as it reaches; its joint forward for <paramref name="way"/> 1, a knee, and back for -1, an elbow.</summary>
+    internal static LimbPose Bent(double ahead, double down, double first, double second, int way)
     {
-        var length = Math.Min(Math.Sqrt((ahead * ahead) + (down * down)), UpperLeg + LowerLeg - 0.001);
+        var length = Math.Clamp(Math.Sqrt((ahead * ahead) + (down * down)), Math.Abs(first - second) + 0.001, first + second - 0.001);
         var toward = Math.Atan2(ahead, down);
-        var hip = Math.Acos(((UpperLeg * UpperLeg) + (length * length) - (LowerLeg * LowerLeg)) / (2 * UpperLeg * length));
-        var upper = toward + hip;
-        var kneeX = UpperLeg * Math.Sin(upper);
-        var kneeY = UpperLeg * Math.Cos(upper);
+        var hip = Math.Acos(((first * first) + (length * length) - (second * second)) / (2 * first * length));
+        var upper = toward + (way * hip);
+        var kneeX = first * Math.Sin(upper);
+        var kneeY = first * Math.Cos(upper);
         return new LimbPose(upper, Math.Atan2((length * Math.Sin(toward)) - kneeX, (length * Math.Cos(toward)) - kneeY));
     }
 }

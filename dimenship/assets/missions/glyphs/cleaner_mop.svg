@@ -1,5 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="40" height="108" viewBox="0 0 40 108" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-  <!-- Her mop as it stands in the cart's bucket, head up. Turned about the end of its handle, because it leaves the cart to wedge a door. -->
-  <path d="M28 102 L18 24"/>
-  <path d="M8 24 L28 22 M10 24 C4 14 8 8 12 6 M16 23 C12 14 16 8 18 5 M22 23 C22 14 26 10 26 6 M27 22 C30 16 34 14 34 10"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="44" height="116" viewBox="0 0 44 116" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Her mop, head down: the handle, the clamp, and the strands spread on the floor. Turned about the middle of the head's foot, because it leaves the cart to wedge a door. -->
+  <path d="M22 84 L22 8" stroke-width="4"/>
+  <path d="M14 84 L30 84 L30 90 L14 90 Z" fill="#ffffff" fill-opacity="0.22"/>
+  <path d="M15 90 C5 94 2 103 5 108 C8 112 12 108 14 109 C16 114 21 112 22 109 C23 112 28 114 30 109 C32 108 36 112 39 108 C42 103 39 94 29 90 Z" fill="#ffffff" fill-opacity="0.22"/>
+  <path d="M17 91 C11 96 15 100 12 106 M22 91 C19 97 25 100 22 106 M27 91 C33 96 29 100 32 106" stroke-width="2"/>
 </svg>

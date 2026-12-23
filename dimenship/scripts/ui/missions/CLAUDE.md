@@ -110,7 +110,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   mirrored with it shrank to a sliver halfway. **What is past the ripple's line is a clipped container**, whose left edge may
   not start outside the view: one that did drew nothing on a card. `RigView` is one view per colour, because the projection
   shader discards what a part was drawn with. `RecordMark`, the viewfinder, stands on the lab's door until the cleaner comes
-  out, on her and her cart while she is there, and then on the stairwell door she wedged. **The artwork draws every door shut**, so an
+  out, on her and her cart while she is there, and then on the stairwell door she wedged, and says the
+  recording's time. The wall clock's hands (`ClockHands`, at the sidecar's `clock`) stand at the same time; the artwork's clock has none. **The artwork draws every door shut**, so an
   open one is drawn over it (`Doorways`, and `OpenLeaf` in front of her); she goes out of sight by a clip at the door's open leaf, and the viewfinder stops at that door
   and does not follow her behind the wall (`CleanerErrand.Middle`).
   Once the bot is home the corridor stays as the work left it (`StagePose.CovertDone`), or the wedged door would shut by itself. `GhostCraft` is drawn before the scene, so the wall is over it. The

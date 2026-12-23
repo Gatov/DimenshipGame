@@ -274,6 +274,13 @@ it and walk past. Spec Decision 5 says what she does now.
 - [x] `CovertStage` draws both doors open over the artwork's shut ones, hides her past the jamb, and leaves the mop in place.
 - [x] Tests: her hand is on the handle as it opens, the mop is in her hand until it is planted, and the door is open at the end.
 
+## Task 7c: The review of her walk
+
+- [x] She turns through a front view and never narrows away; her walk bobs and rocks; her arms are jointed.
+- [x] The mop is lifted out head down, planted with both hands in front of the leaf, and drawn as a mop.
+- [x] The wall clock runs, the time stands beside REC, and the empty stretches are shorter.
+- [x] The viewfinder stops at the stairwell door, and nothing shows beneath its open leaf.
+
 ## Task 8: The demo's path
 
 **Files:** modify `PublisherDemo`, `DemoPlaythrough`, `DemoDirector`, `Beat`, `DemoPorts`, `DemoOverlay`, `PresenterKit`,

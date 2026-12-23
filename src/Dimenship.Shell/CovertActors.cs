@@ -18,8 +18,8 @@ public static class CovertActors
     /// <summary>How long the viewfinder takes to swing from the door to her, in permille of the work.</summary>
     public const double FrameSwing = 22;
 
-    /// <summary>How long the view takes to widen from the bot to the door, in permille of the work: three seconds, and over before she comes out.</summary>
-    private const double Widens = 75;
+    /// <summary>How long the view takes to widen from the bot to the door, in permille of the work: two and a half seconds, and over before she comes out.</summary>
+    private const double Widens = 60;
 
     /// <summary>The clear wall kept past the bot and past the viewfinder.</summary>
     private const double Clear = 16;

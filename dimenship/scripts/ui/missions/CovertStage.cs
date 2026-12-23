@@ -35,6 +35,9 @@ public sealed partial class CovertStage : Control
     /// <summary>The door she leaves by, which every covert trip's scene must place.</summary>
     private const string Stairwell = "stairwell";
 
+    /// <summary>The wall clock's middle. A scene without one has no hands to draw.</summary>
+    private const string Clock = "clock";
+
     /// <summary>The viewfinder's frames in scene units from a subject's place on the floor: a door, and her with her cart ahead of her.</summary>
     private static readonly Rect2 DoorFrame = new(-CovertActors.DoorReach, -138, 2 * CovertActors.DoorReach, 130),
         HerFrame = new(-CovertActors.AheadOfHer, -98, CovertActors.AheadOfHer + CovertActors.BehindHer, 110);
@@ -51,6 +54,7 @@ public sealed partial class CovertStage : Control
     /// <summary>What is past the ripple's line: its left edge is the line, so the clip is what makes the bot come out of nothing.</summary>
     private readonly Control _past = new() { MouseFilter = MouseFilterEnum.Ignore, ClipContents = true };
 
+    private readonly ClockHands _hands = new() { MouseFilter = MouseFilterEnum.Ignore };
     private readonly Doorways _doorways = new() { MouseFilter = MouseFilterEnum.Ignore };
     private readonly OpenLeaf _leaf = new() { MouseFilter = MouseFilterEnum.Ignore };
 
@@ -61,7 +65,7 @@ public sealed partial class CovertStage : Control
     private readonly Lens _lens = new() { MouseFilter = MouseFilterEnum.Ignore };
 
     private readonly RigArt? _botArt = MissionArtLibrary.Rig("evidence_bot"), _herArt = MissionArtLibrary.Rig("cleaner");
-    private readonly RigView? _kit, _dome, _cone, _her, _cart, _mop;
+    private readonly RigView? _kit, _dome, _cone, _her, _front, _cart, _mop;
 
     private SceneArt? _art;
     private CovertTrip? _trip;
@@ -76,19 +80,22 @@ public sealed partial class CovertStage : Control
     public CovertStage()
     {
         AddChild(_lamps);
+        AddChild(_hands);
         AddChild(_doorways);
         AddChild(_corridor);
         if (_herArt is not null)
         {
             // Apart, because she lets go of the cart and turns round without it, and the mop outlives them both.
             _cart = new RigView(_herArt, "cart", "wheel_fore", "wheel_aft");
-            _her = new RigView(_herArt, "far_upper", "far_lower", "near_upper", "near_lower", "body", "arm");
+            _her = new RigView(_herArt, "far_arm", "far_forearm", "far_upper", "far_lower", "near_upper", "near_lower", "body", "near_arm", "near_forearm");
+            _front = new RigView(_herArt, "front");
             _mop = new RigView(_herArt, "mop");
             _corridor.AddChild(_cart);
             _corridor.AddChild(_her);
+            _corridor.AddChild(_front);
         }
 
-        // The open leaf stands out into the corridor, so it is in front of her as she goes by it, and the mop before it.
+        // The open leaf is in front of her as she goes through, and the mop before it. DrawCleaner puts her first while she plants it.
         AddChild(_leaf);
         if (_mop is not null)
         {
@@ -170,6 +177,7 @@ public sealed partial class CovertStage : Control
         var covert = _trip is null ? null : _pose.Covert;
         var lit = (covert?.DisguisePermille ?? 0) / 1000d;
         _lamps.Show(_art.Lights, _fit);
+        DrawClock();
 
         if (_trip is null || covert is null || _flight.Count == 0)
         {
@@ -208,6 +216,18 @@ public sealed partial class CovertStage : Control
         var errand = CleanerErrand.At(_walk, _trip!.Errand, permille);
         DrawDoors(errand.Open, permille);
         DrawCleaner(cleaner, errand, permille);
+    }
+
+    /// <summary>The wall clock at the recording's time, which stands at its first moment until the bot records and at its last once it has.</summary>
+    private void DrawClock()
+    {
+        _hands.Visible = _trip is not null && _art!.Places.ContainsKey(Clock);
+        if (_hands.Visible)
+        {
+            var permille = _pose!.CovertDone ? WorkEnds : _pose.Covert is null ? 0 : _permille;
+            var at = _art!.Places[Clock];
+            _hands.Show(Stage(at.X, at.Y), _trip!.At((int)permille, (int)(permille % 1 * 1000)).TimecodeSeconds, Scaled);
+        }
     }
 
     private void DrawRipple()
@@ -276,7 +296,7 @@ public sealed partial class CovertStage : Control
 
     private void DrawCleaner(WalkPose? walk, ErrandPose errand, double permille)
     {
-        if (_her is null || _cart is null || _mop is null || _herArt is null)
+        if (_her is null || _front is null || _cart is null || _mop is null || _herArt is null)
         {
             return;
         }
@@ -303,17 +323,32 @@ public sealed partial class CovertStage : Control
 
         // She is drawn walking west, so an angle toward where she walks turns clockwise, and the other way once she has
         // turned round. Her legs stay under her when she bends, though they hang from what bends.
-        var way = errand.Heading < 0 ? -1 : 1;
+        var (side, front) = errand.Widths;
+        var way = side < 0 ? -1 : 1;
+        var lean = way * errand.Lean;
+        var hips = (at.X, at.Y - at.Hip);
+
+        // Before the leaf while she stands at it, or it hid her head as she planted the mop; behind it as she goes through.
+        var above = _leaf.GetIndex() < _corridor.GetIndex();
+        if (above != permille < _trip.Errand.TakesHold)
+        {
+            MoveChild(_corridor, _leaf.GetIndex());
+        }
+
         var angles = new Dictionary<string, double>
         {
-            ["near_upper"] = (way * at.Near.Upper) - errand.Lean,
+            ["near_upper"] = (way * at.Near.Upper) - lean,
             ["near_lower"] = way * (at.Near.Lower - at.Near.Upper),
-            ["far_upper"] = (way * at.Far.Upper) - errand.Lean,
+            ["far_upper"] = (way * at.Far.Upper) - lean,
             ["far_lower"] = way * (at.Far.Lower - at.Far.Upper),
-            ["arm"] = errand.Arm - errand.Lean,
+            ["near_arm"] = (way * errand.Near.Upper) - lean,
+            ["near_forearm"] = way * (errand.Near.Lower - errand.Near.Upper),
+            ["far_arm"] = (way * errand.Far.Upper) - lean,
+            ["far_forearm"] = way * (errand.Far.Lower - errand.Far.Upper),
         };
         _cart.Show(carted, inside, ink);
-        _her.Show(RigPose.Place(_herArt, (at.X, at.Y - CleanerGait.HipHeight), errand.Lean, errand.Heading, angles), inside, ink);
+        _her.Show(RigPose.Place(_herArt, hips, lean, side, angles), inside, errand.FromTheFront ? Colors.Transparent : ink);
+        _front.Show(RigPose.Place(_herArt, hips, 0, front), inside, errand.FromTheFront ? ink : Colors.Transparent);
     }
 
     /// <summary>The viewfinder: on the lab's door until she comes out of it, on her and her cart while she is there, and on the door she wedged once she has gone.</summary>
@@ -333,6 +368,7 @@ public sealed partial class CovertStage : Control
         _mark.Position = Stage(framed.Position.X, framed.Position.Y);
         _mark.Size = framed.Size * Scaled;
         _mark.LampPermille = (int)(650 + (350 * Math.Cos(Math.Tau * _permille / 30)));
+        _mark.Timecode = covert.Timecode;
         _mark.Worded = _mark.Size.X >= RecordMark.WordedSidePx;
         _mark.QueueRedraw();
 
@@ -459,6 +495,35 @@ public sealed partial class CovertStage : Control
         }
 
         public override void _Draw() => Leaf(this, _fit, _hinge, 1, _open, DoorLeaf.Toward);
+    }
+
+    /// <summary>
+    /// The wall clock's hands. Half an hour of night goes by in a few seconds of an empty corridor, and with nothing on the
+    /// wall to show it the feed looked stopped.
+    /// </summary>
+    private sealed partial class ClockHands : Control
+    {
+        private Vector2 _at;
+        private int _seconds;
+        private float _scale;
+
+        public void Show(Vector2 at, int seconds, float scale)
+        {
+            if ((at, seconds, scale) != (_at, _seconds, _scale))
+            {
+                (_at, _seconds, _scale) = (at, seconds, scale);
+                QueueRedraw();
+            }
+        }
+
+        public override void _Draw()
+        {
+            Hand(_seconds / 43200f, 8f, 2.4f);
+            Hand(_seconds / 3600f, 13f, 1.6f);
+        }
+
+        private void Hand(float turns, float length, float width) =>
+            DrawLine(_at, _at + (Vector2.Up.Rotated(Mathf.Tau * turns) * length * _scale), ShellPalette.Projection, Mathf.Max(1f, width * _scale), antialiased: true);
     }
 
     /// <summary>The scene's own lights, lit.</summary>

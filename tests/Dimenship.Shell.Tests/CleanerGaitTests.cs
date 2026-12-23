@@ -58,6 +58,19 @@ public class CleanerGaitTests
         }
     }
 
+    /// <summary>At one height her knees never straightened, and for ten seconds only her legs moved.</summary>
+    [Test]
+    public void HerHipsRiseAndFall_AndTheLegSheStandsOnIsNearlyStraight()
+    {
+        var hips = Moments(340, 520).Select(p => CleanerGait.At(Walk, p)!.Value).ToList();
+        Assert.That(hips.Max(h => h.Hip) - hips.Min(h => h.Hip), Is.InRange(1.5, 2.5));
+        var highest = hips.MaxBy(h => h.Hip);
+        var knees = new[] { highest.Near, highest.Far }.Select(l => double.RadiansToDegrees(Math.Abs(l.Upper - l.Lower)));
+        Assert.That(knees.Min(), Is.LessThan(25));
+        Assert.That(hips.Max(h => h.Sway) - hips.Min(h => h.Sway), Is.GreaterThan(double.DegreesToRadians(2)));
+        Assert.That((hips.Max(h => h.Swing), hips.Min(h => h.Swing)), Is.EqualTo((1d, -1d)).Within(0.02));
+    }
+
     [Test]
     public void SheStandsOnBothFeet_WhenSheStops()
     {

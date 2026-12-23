@@ -4,7 +4,7 @@ namespace Dimenship.Ui;
 
 /// <summary>
 /// The recording's viewfinder: four lit corner brackets around its rect, and over its top left
-/// corner a lamp at <see cref="LampPermille"/> of full strength beside the word REC. Drawn in the
+/// corner a lamp at <see cref="LampPermille"/> of full strength beside the word REC and the recording's time. Drawn in the
 /// projection colour, because it is the bot's own sight and not a fault.
 /// <para>
 /// The word and the heavier stroke came from the demo's first review as a publisher would see it:
@@ -26,6 +26,12 @@ public sealed partial class RecordMark : Control
 
     /// <summary>Whether the frame says REC beside its lamp: false where the scene is drawn too small to read it.</summary>
     public bool Worded { get; set; } = true;
+
+    /// <summary>
+    /// The recording's clock, said after the word. In the header alone the half hour went by unseen: whoever watches the
+    /// frame watches this.
+    /// </summary>
+    public string Timecode { get; set; } = "";
 
     public override void _Draw()
     {
@@ -50,10 +56,10 @@ public sealed partial class RecordMark : Control
         // The lamp and the word sit on the frame's top edge, outside it, so they never cover
         // whoever the frame holds.
         var font = GetThemeDefaultFont();
-        var size = ShellPalette.FontMicro;
+        var size = ShellPalette.FontBody;
         var radius = size / 3f;
         var baseline = -ShellPalette.SpaceSm;
         DrawCircle(new Vector2(radius, baseline - radius), radius, lamp);
-        DrawString(font, new Vector2((radius * 2f) + ShellPalette.SpaceSm, baseline), Word, HorizontalAlignment.Left, -1, size, colour);
+        DrawString(font, new Vector2((radius * 2f) + ShellPalette.SpaceSm, baseline), Timecode.Length == 0 ? Word : $"{Word}  {Timecode}", HorizontalAlignment.Left, -1, size, colour);
     }
 }
