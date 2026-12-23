@@ -35,7 +35,7 @@ public sealed partial class SimulationEngine
     /// a queue is left only to the standing order of a facility that takes no command.
     /// </para>
     /// </summary>
-    public Order PlaceOrder(OrderPlan plan)
+    internal Order PlaceOrder(OrderPlan plan)
     {
         ArgumentNullException.ThrowIfNull(plan);
         if (plan.Refusal is { } refusal)
@@ -210,7 +210,7 @@ public sealed partial class SimulationEngine
     /// other order in its order (<see cref="Simulation.RankOrder"/>). A room answers it at its next
     /// call: the batch in hand finishes first (Decision 2).
     /// </summary>
-    public void RankOrder(OrderId id, int place)
+    internal void RankOrder(OrderId id, int place)
     {
         var order = State.Orders.Find(id)
             ?? throw new ArgumentException($"No order '{id}'.");
@@ -234,7 +234,7 @@ public sealed partial class SimulationEngine
     /// written for its kind and no other (reactor program spec, Decision 8). Built or not, because setting
     /// one up before the room is finished schedules nothing. It reaches a room at its next call (Decision 9).
     /// </summary>
-    public void SetRoomProgram(ExecutorId room, ProgramId program)
+    internal void SetRoomProgram(ExecutorId room, ProgramId program)
     {
         if (!_facilitiesById.TryGetValue(room, out var facility))
         {
@@ -267,7 +267,7 @@ public sealed partial class SimulationEngine
     /// holding is one of the three answers Decision 2 gives a room that waits for material; holding one
     /// already held is refused, because it would change nothing the player asked to change.
     /// </summary>
-    public void HoldOrder(OrderId id)
+    internal void HoldOrder(OrderId id)
     {
         var order = Unfinished(id);
         if (order.Held)
@@ -285,7 +285,7 @@ public sealed partial class SimulationEngine
     /// Releases a held order (<see cref="Simulation.ReleaseOrder"/>): its rooms call for it again at
     /// their next call, by its rank, which a release can put above the job a room is on (Decision 2).
     /// </summary>
-    public void ReleaseOrder(OrderId id)
+    internal void ReleaseOrder(OrderId id)
     {
         var order = Unfinished(id);
         if (!order.Held)
@@ -311,7 +311,7 @@ public sealed partial class SimulationEngine
     /// inputs are not given back, because changing your mind is meant to cost something.
     /// </para>
     /// </summary>
-    public void CancelOrder(OrderId id)
+    internal void CancelOrder(OrderId id)
     {
         var order = Unfinished(id);
         LetGoOfBatches(order, scrapRuns: true);
@@ -338,7 +338,7 @@ public sealed partial class SimulationEngine
     /// work short with nothing on any card to say why. It touches no other storage: a room's own stock goes home by the
     /// room's rules, never out of the vessel.
     /// </summary>
-    public void EjectStock(ItemId item, long quantity)
+    internal void EjectStock(ItemId item, long quantity)
     {
         if (Catalog.Item(item) is not { } definition)
         {

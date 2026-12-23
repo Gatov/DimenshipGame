@@ -25,6 +25,13 @@ public sealed partial class SimulationEngine
     /// once did, which left the task off the snapshot until the next tick. A refusal changed
     /// nothing, so it keeps the snapshot it had, and the shell's reference test reads it as no change.
     /// </para>
+    /// <para>
+    /// The command methods are internal, so outside the kernel this is the only way in (issue #65, item 2).
+    /// Public, they were a second door: a caller that used one directly got an <see cref="ArgumentException"/>
+    /// where it should have had a <see cref="CommandRefused"/>, and skipped the snapshot net above. The shell,
+    /// the replay and the shell models already sent commands, so closing it changed no behaviour. The kernel
+    /// suite still calls them directly (<c>InternalsVisibleTo</c>), to assert the refusal a command would wrap.
+    /// </para>
     /// </summary>
     public CommandResult Execute(Command command)
     {
@@ -142,7 +149,7 @@ public sealed partial class SimulationEngine
     /// answer and not a fault.
     /// </para>
     /// </summary>
-    public void RecordStoryFlag(string flag)
+    internal void RecordStoryFlag(string flag)
     {
         if (flag is null
             || !System.Text.RegularExpressions.Regex.IsMatch(flag, ContentCatalog.IdPattern)

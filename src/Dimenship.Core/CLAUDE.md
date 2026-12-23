@@ -248,7 +248,8 @@ rather than reusing it, and `WorldSave.cs` maps between them.
 - **Anything outside the kernel changes the world through `SimulationEngine.Execute(Command)`**
   (C0; `docs/superpowers/specs/2026-10-09-kernel-command-surface-design.md`). The shell goes
   through `SimulationDriver.Execute` / `ShellActions.Execute`, and the harness and future
-  controllers call it directly. The engine's command methods stay public for the kernel suite.
+  controllers call it directly. The engine's command methods are internal: outside the kernel nothing can call
+  one and get an exception where it should get a refusal (issue #65, item 2). The kernel suite calls them directly.
   - An `ArgumentException` becomes `CommandRefused`; any other exception is a fault. That is honest
     only because **every command validates before it mutates**. `PlaceOrder` checks the whole plan
     before it records anything. A new command must keep that split, or a

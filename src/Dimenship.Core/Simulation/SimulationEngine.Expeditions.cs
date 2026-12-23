@@ -60,7 +60,7 @@ public sealed partial class SimulationEngine
     /// for the return and a cancel all read it, so none keeps a second count.
     /// </para>
     /// </summary>
-    public MissionId Launch(
+    internal MissionId Launch(
         ExecutorId dock, StratumId site, int bots = 1, IReadOnlyList<ProgramId>? programs = null, IReadOnlyList<int>? bays = null)
     {
         var (pad, hangar, stratum, crew) = RequireLaunchable(dock, site, bots);
@@ -292,7 +292,7 @@ public sealed partial class SimulationEngine
     /// nowhere.
     /// </para>
     /// </summary>
-    public void CancelExpedition(MissionId mission)
+    internal void CancelExpedition(MissionId mission)
     {
         var (cancelled, hangar) = RequireCancellable(mission);
 

@@ -29,7 +29,7 @@ public sealed partial class SimulationEngine
     /// take the first and second prices and neither can wait for the other to finish to pay less.
     /// </para>
     /// </summary>
-    public void PrepareSpace(ExecutorId facility)
+    internal void PrepareSpace(ExecutorId facility)
     {
         var slot = _facilitiesById.GetValueOrDefault(facility)
             ?? throw new ArgumentException($"No facility '{facility}'.");

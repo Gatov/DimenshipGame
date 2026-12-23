@@ -292,7 +292,7 @@ public sealed partial class SimulationEngine
     /// before the first haul is made, so a refusal changes nothing.
     /// </para>
     /// </summary>
-    public void UnloadPad(ExecutorId pad)
+    internal void UnloadPad(ExecutorId pad)
     {
         if (!_facilitiesById.TryGetValue(pad, out var facility))
         {

@@ -17,7 +17,7 @@ namespace Dimenship.Core.Simulation;
 public sealed partial class SimulationEngine
 {
     /// <summary>Keeps a program the player wrote and answers its id (<see cref="Simulation.AddProgram"/>).</summary>
-    public ProgramId AddProgram(ProgramFor type, string name, IReadOnlyList<ProgramRule> rules)
+    internal ProgramId AddProgram(ProgramFor type, string name, IReadOnlyList<ProgramRule> rules)
     {
         if (Catalog.FirstProgramFor(type) is null)
         {
@@ -38,7 +38,7 @@ public sealed partial class SimulationEngine
     /// A target that ran the source runs the copy, so the player who clones the program of the facility in front
     /// of them goes on to change that facility alone.
     /// </summary>
-    public ProgramId CloneProgram(ProgramId source, ExecutorId? target)
+    internal ProgramId CloneProgram(ProgramId source, ExecutorId? target)
     {
         var program = RequireProgram(source);
         FacilityInstance? facility = null;
@@ -60,7 +60,7 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>Gives one of the player's programs other rules (<see cref="Simulation.ChangeProgram"/>).</summary>
-    public void ChangeProgram(ProgramId id, IReadOnlyList<ProgramRule> rules)
+    internal void ChangeProgram(ProgramId id, IReadOnlyList<ProgramRule> rules)
     {
         var program = RequireWritten(id);
         RequireRules(program.For, rules);
@@ -69,7 +69,7 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>Gives one of the player's programs another name (<see cref="Simulation.RenameProgram"/>).</summary>
-    public void RenameProgram(ProgramId id, string name)
+    internal void RenameProgram(ProgramId id, string name)
     {
         var program = RequireWritten(id);
         RequireName(name, program.For, except: id);
@@ -81,7 +81,7 @@ public sealed partial class SimulationEngine
     /// Forgets one of the player's programs (<see cref="Simulation.DeleteProgram"/>). Refused while a facility
     /// runs it, built or not: choosing another in its place would be the kernel deciding what that facility does.
     /// </summary>
-    public void DeleteProgram(ProgramId id)
+    internal void DeleteProgram(ProgramId id)
     {
         var program = RequireProgram(id);
         if (!id.IsWritten)
@@ -113,7 +113,7 @@ public sealed partial class SimulationEngine
     /// Refused for an item that is no bot, a bot no program is for, and a program for anything else; a refusal changes
     /// nothing. Setting the shipped default is held like any other choice.
     /// </summary>
-    public void SetLaunchProgram(ItemId bot, ProgramId id)
+    internal void SetLaunchProgram(ItemId bot, ProgramId id)
     {
         var item = Catalog.Item(bot) ?? throw new ArgumentException($"No item '{bot}' in the catalog.");
         if (!item.Bot)
