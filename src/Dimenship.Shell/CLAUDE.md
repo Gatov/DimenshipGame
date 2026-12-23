@@ -76,6 +76,6 @@ disguise is one shape or nothing; a test holds the bot's drawing to it. The clea
 lengths `CleanerGait` walks on, which a test holds too: a redrawn leg of another length would slide.
 **What she does at the stairwell door is `CleanerErrand`'s**, timed by the trip's `DoorErrand`: the cart left and taken up, the
 mop lifted out of it, the door opened, the mop planted under the leaf, both her arms and her turns, which go through a front view
-(`ErrandPose.Widths`) so she never narrows to nothing. It is posed so a test can measure her hand on
+(`ErrandPose.Widths`) so she never narrows to nothing. `CleanerErrand.Angles` turns the pose into the rig's angles, and a test holds the hand it draws to the hand the others measure. It is posed so a test can measure her hand on
 the handle and on the mop, because the lead's words are that she wedged the door and a trip that did not show it said she had
 not. `CleanerGait`'s hips rise over the standing leg; the cart hangs from the fixed `HipHeight`. `DoorLeaf` is the corridor's one door leaf swung on its hinge, and matches the drawing's shut one.

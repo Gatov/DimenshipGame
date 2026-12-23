@@ -139,8 +139,8 @@ public sealed partial class MissionScene : Control
     /// <summary>The craft that stays next door, behind the scene's own lines, at a site whose sidecar says so.</summary>
     private readonly GhostCraft _ghost;
 
-    /// <summary>The bot, renamed on each <see cref="Bind"/> to the glyph its timeline names.</summary>
-    private Actor _bot;
+    /// <summary>The first lane's miner. A covert trip's bot is <see cref="_covert"/>'s.</summary>
+    private readonly Actor _bot;
 
     /// <summary>The actors in drawing order, craft under bot, then any further lane.</summary>
     private Actor[] _actors;
@@ -478,10 +478,7 @@ public sealed partial class MissionScene : Control
             _worked[place] = (rock, stand);
         }
 
-        // The glyph is the timeline's, and
-        // Layout below rasterises it under its own name, which is its cache key, at its own size.
-        _bot = _bot with { Name = timeline.BotGlyph, Canvas = MissionGlyphs.Side(timeline.BotGlyph) };
-        SetCrew(timeline.FurtherLanes?.Count ?? 0, timeline.BotGlyph);
+        SetCrew(timeline.FurtherLanes?.Count ?? 0);
         _actors = new[] { _craft, _drive, _bot }.Concat(_crew.Select(c => c.Actor)).ToArray();
 
         // Nothing stands on the new scene until the first moment is presented, so the last trip's
@@ -534,8 +531,7 @@ public sealed partial class MissionScene : Control
     }
 
     /// <summary>
-    /// Holds <paramref name="further"/> lanes past the first, each a glyph named
-    /// <paramref name="glyph"/> (every lane shares the timeline's one) with its marks, cargo marks and
+    /// Holds <paramref name="further"/> lanes past the first, each a miner with its marks, cargo marks and
     /// locator. Nodes are added or freed only when the count changes, so binding trip after trip of
     /// one crew builds nothing, and a one-bot trip after a crew's frees what the crew had.
     /// <para>
@@ -543,7 +539,7 @@ public sealed partial class MissionScene : Control
     /// them, as the first's are, so a plume never covers a hull.
     /// </para>
     /// </summary>
-    private void SetCrew(int further, string glyph)
+    private void SetCrew(int further)
     {
         while (_crew.Count > further)
         {
@@ -555,18 +551,13 @@ public sealed partial class MissionScene : Control
             _crew.RemoveAt(_crew.Count - 1);
         }
 
-        for (var i = 0; i < _crew.Count; i++)
-        {
-            _crew[i] = _crew[i] with { Actor = _crew[i].Actor with { Name = glyph, Canvas = MissionGlyphs.Side(glyph) } };
-        }
-
         while (_crew.Count < further)
         {
             var marks = new Marks { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
             AddChild(marks);
             MoveChild(marks, _craft.Rect.GetIndex());
 
-            var actor = new Actor(glyph, Projected(_glow), MissionGlyphs.Side(glyph));
+            var actor = new Actor(_bot.Name, Projected(_glow), _bot.Canvas);
             AddChild(actor.Rect);
             MoveChild(actor.Rect, _cargo.GetIndex());
 
@@ -644,15 +635,7 @@ public sealed partial class MissionScene : Control
 
         _rockShown = shown;
         var tint = new Color(ShellPalette.Projection, ShellPalette.Projection.A * shown / 1000f);
-
-        if (_rockGlow is not null)
-        {
-            _rockGlow.SetShaderParameter("tint", tint);
-        }
-        else
-        {
-            _rocks.SelfModulate = tint;
-        }
+        ProjectionGlow.Tint(_rocks, _rockGlow, tint);
     }
 
     /// <summary>
@@ -1142,15 +1125,7 @@ public sealed partial class MissionScene : Control
         }
 
         var tint = new Color(ShellPalette.Projection, ShellPalette.Projection.A * permille / 1000f);
-        if (material is not null)
-        {
-            material.SetShaderParameter("tint", tint);
-        }
-        else
-        {
-            item.SelfModulate = tint;
-        }
-
+        ProjectionGlow.Tint(item, material, tint);
         return permille;
     }
 

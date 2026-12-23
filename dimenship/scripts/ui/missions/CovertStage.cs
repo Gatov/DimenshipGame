@@ -32,15 +32,11 @@ public sealed partial class CovertStage : Control
     /// <summary>The work's last permille, which is how the corridor stands once the bot has left it.</summary>
     private const double WorkEnds = 1000;
 
-    /// <summary>The door she leaves by, which every covert trip's scene must place.</summary>
-    private const string Stairwell = "stairwell";
-
     /// <summary>The wall clock's middle. A scene without one has no hands to draw.</summary>
     private const string Clock = "clock";
 
-    /// <summary>The viewfinder's frames in scene units from a subject's place on the floor: a door, and her with her cart ahead of her.</summary>
-    private static readonly Rect2 DoorFrame = new(-CovertActors.DoorReach, -138, 2 * CovertActors.DoorReach, 130),
-        HerFrame = new(-CovertActors.AheadOfHer, -98, CovertActors.AheadOfHer + CovertActors.BehindHer, 110);
+    /// <summary>A light's outline about its middle, kept because every light and the bot are filled with it on every frame of a pan.</summary>
+    private static readonly Vector2[] Dome = DomeShape.Points().Select(p => new Vector2(p.X, p.Y)).ToArray();
 
     /// <summary>How far the antenna stands over the bot's back, in scene units.</summary>
     private const double AntennaHeight = 12;
@@ -73,6 +69,9 @@ public sealed partial class CovertStage : Control
     private IReadOnlyList<WalkLeg> _walk = Array.Empty<WalkLeg>();
 
     private StagePose? _pose;
+
+    /// <summary>Everyone at the moment last shown, or null while no covert bot works: what <see cref="Idle"/> draws the bot from again.</summary>
+    private CovertReading? _reading;
     private double _permille;
     private StageFit _fit;
     private long _idleMs;
@@ -147,6 +146,7 @@ public sealed partial class CovertStage : Control
         _flight = _trip is null ? Array.Empty<HoverLeg>() : CovertTrip.FlightOf(timeline.Bot, art.Places);
         _walk = _trip?.WalkOn(art.Places) ?? Array.Empty<WalkLeg>();
         _pose = null;
+        _reading = null;
         _idleMs = 0;
         Bot = null;
     }
@@ -157,13 +157,19 @@ public sealed partial class CovertStage : Control
         Redraw();
     }
 
-    /// <summary>The bot's drift in the air, on frame time: 0 on a card and under reduce motion.</summary>
+    /// <summary>
+    /// The bot's drift in the air, on frame time: 0 on a card and under reduce motion. It redraws the bot alone, because
+    /// nothing else here reads frame time and a paused feed calls this on every frame.
+    /// </summary>
     public void Idle(long ms)
     {
         if (Visible && ms != _idleMs)
         {
             _idleMs = ms;
-            Redraw();
+            if (_reading is { } reading)
+            {
+                DrawBot(reading);
+            }
         }
     }
 
@@ -175,13 +181,13 @@ public sealed partial class CovertStage : Control
         }
 
         var covert = _trip is null ? null : _pose.Covert;
-        var lit = (covert?.DisguisePermille ?? 0) / 1000d;
         _lamps.Show(_art.Lights, _fit);
         DrawClock();
 
         if (_trip is null || covert is null || _flight.Count == 0)
         {
             Bot = null;
+            _reading = null;
             _past.Visible = false;
             _ripple.Visible = false;
             _mark.Visible = false;
@@ -204,8 +210,9 @@ public sealed partial class CovertStage : Control
         }
 
         var reading = CovertActors.At(_flight, _walk, _trip.Gazes, _permille);
+        _reading = reading;
         DrawRipple();
-        DrawBot(reading, lit);
+        DrawBot(reading);
         DrawCorridor(_permille, reading.Cleaner);
         DrawMark(covert);
     }
@@ -236,22 +243,32 @@ public sealed partial class CovertStage : Control
         var open = _trip!.Ripples.Max(r => Math.Clamp(Math.Min(_permille - r.Start, r.End - _permille) / RippleOpens, 0, 1));
         _ripple.Show(Stage(gate.X, gate.Y), new Vector2((float)(RippleWidth * open), (float)(RippleHeight * open)) * Scaled, (float)open, (float)(_permille / 9 % 1));
 
-        // The clip's edge is the ripple's line, and what stands inside it is laid out as if it were not there. It starts no
-        // further left than the view: a clip begun outside it drew nothing at all in a card, whose window is past the ripple.
-        _past.Position = new Vector2(Math.Clamp(Stage(gate.X, 0).X, 0, Size.X), 0);
-        _past.Size = new Vector2(Math.Max(0, Size.X - _past.Position.X), Size.Y);
+        ClipWestOf(_past, gate.X);
     }
 
-    private void DrawBot(CovertReading reading, double lit)
+    /// <summary>
+    /// Hides what <paramref name="clip"/> holds west of <paramref name="sceneX"/>. It starts no further left than the view: a
+    /// clip begun outside it drew nothing at all in a card, whose window is past the ripple.
+    /// </summary>
+    private void ClipWestOf(Control clip, double sceneX)
+    {
+        clip.Position = new Vector2(Math.Clamp(Stage(sceneX, 0).X, 0, Size.X), 0);
+        clip.Size = new Vector2(Math.Max(0, Size.X - clip.Position.X), Size.Y);
+    }
+
+    /// <summary>The fit for what stands in <paramref name="clip"/>, which is drawn from its left edge and laid out as if it were not there.</summary>
+    private StageFit Inside(Control clip) => _fit with { OffsetX = _fit.OffsetX - (int)Math.Round(clip.Position.X) };
+
+    private void DrawBot(CovertReading reading)
     {
         var bot = reading.Bot;
+        var lit = (_pose?.Covert?.DisguisePermille ?? 0) / 1000d;
         var (driftX, driftY) = HoverFlight.Drift(_idleMs, bot.Airborne * (1 - lit));
         var (x, y) = (bot.X + driftX, bot.Y + driftY);
         Bot = (x, y);
         _past.Visible = true;
 
-        // Everything in the clip is drawn from its left edge.
-        var inside = _fit with { OffsetX = _fit.OffsetX - (int)Math.Round(_past.Position.X) };
+        var inside = Inside(_past);
         var ink = ShellPalette.GlassRim.Lerp(ShellPalette.Projection, (float)lit);
 
         if (_botArt is not null)
@@ -291,7 +308,7 @@ public sealed partial class CovertStage : Control
         _doorways.Show(_walk[0].From.X, lab, _trip.Errand.Hinge, stairwell, _fit);
         _leaf.Show(_trip.Errand.Hinge, stairwell, _fit);
 
-        double Through(Span span) => HoverFlight.Eased((permille - span.Start) / (span.End - span.Start));
+        double Through(Span span) => HoverFlight.Ease((permille - span.Start) / (span.End - span.Start));
     }
 
     private void DrawCleaner(WalkPose? walk, ErrandPose errand, double permille)
@@ -317,15 +334,9 @@ public sealed partial class CovertStage : Control
         // As she goes through, the open leaf's edge and not the jamb: its foot slants, and the cart's wheels showed beneath it.
         var hides = permille < _trip!.Errand.TakesHold ? _trip.Errand.Hinge
             : DoorLeaf.At(_trip.Errand.Hinge, 1, errand.Open, DoorLeaf.Toward, DoorLeaf.Width, 0).X;
-        _corridor.Position = new Vector2(Math.Clamp(Stage(hides, 0).X, 0, Size.X), 0);
-        _corridor.Size = new Vector2(Math.Max(0, Size.X - _corridor.Position.X), Size.Y);
-        var inside = _fit with { OffsetX = _fit.OffsetX - (int)Math.Round(_corridor.Position.X) };
-
-        // She is drawn walking west, so an angle toward where she walks turns clockwise, and the other way once she has
-        // turned round. Her legs stay under her when she bends, though they hang from what bends.
+        ClipWestOf(_corridor, hides);
+        var inside = Inside(_corridor);
         var (side, front) = errand.Widths;
-        var way = side < 0 ? -1 : 1;
-        var lean = way * errand.Lean;
         var hips = (at.X, at.Y - at.Hip);
 
         // Before the leaf while she stands at it, or it hid her head as she planted the mop; behind it as she goes through.
@@ -335,23 +346,12 @@ public sealed partial class CovertStage : Control
             MoveChild(_corridor, _leaf.GetIndex());
         }
 
-        var angles = new Dictionary<string, double>
-        {
-            ["near_upper"] = (way * at.Near.Upper) - lean,
-            ["near_lower"] = way * (at.Near.Lower - at.Near.Upper),
-            ["far_upper"] = (way * at.Far.Upper) - lean,
-            ["far_lower"] = way * (at.Far.Lower - at.Far.Upper),
-            ["near_arm"] = (way * errand.Near.Upper) - lean,
-            ["near_forearm"] = way * (errand.Near.Lower - errand.Near.Upper),
-            ["far_arm"] = (way * errand.Far.Upper) - lean,
-            ["far_forearm"] = way * (errand.Far.Lower - errand.Far.Upper),
-        };
         _cart.Show(carted, inside, ink);
-        _her.Show(RigPose.Place(_herArt, hips, lean, side, angles), inside, errand.FromTheFront ? Colors.Transparent : ink);
+        _her.Show(RigPose.Place(_herArt, hips, errand.Way * errand.Lean, side, CleanerErrand.Angles(at, errand)), inside, errand.FromTheFront ? Colors.Transparent : ink);
         _front.Show(RigPose.Place(_herArt, hips, 0, front), inside, errand.FromTheFront ? ink : Colors.Transparent);
     }
 
-    /// <summary>The viewfinder: on the lab's door until she comes out of it, on her and her cart while she is there, and on the door she wedged once she has gone.</summary>
+    /// <summary>The viewfinder, on what the recording films (<see cref="CovertActors.Viewfinder"/>).</summary>
     private void DrawMark(CovertPose covert)
     {
         _mark.Visible = covert.Recording && _walk.Count > 0;
@@ -360,33 +360,29 @@ public sealed partial class CovertStage : Control
             return;
         }
 
-        var (enters, leaves) = (_walk[0].Start, _walk[^1].End);
-        var door = At(DoorFrame, _walk[0].From.X, _walk[0].From.Y);
-        var held = At(HerFrame, CleanerErrand.Middle(_walk, _trip!.Errand, _permille), _walk[0].From.Y);
-        var wedged = At(DoorFrame, _art!.Places[Stairwell].X, _art.Places[Stairwell].Y);
-        var framed = Between(Between(door, held, Smooth((_permille - enters) / CovertActors.FrameSwing)), wedged, Smooth((_permille - leaves) / CovertActors.FrameSwing));
-        _mark.Position = Stage(framed.Position.X, framed.Position.Y);
-        _mark.Size = framed.Size * Scaled;
+        var framed = CovertActors.Viewfinder(_walk, _trip!.Errand, _permille);
+        _mark.Position = Stage(framed.Left, framed.Top);
+        _mark.Size = Stage(framed.Right, framed.Bottom) - _mark.Position;
         _mark.LampPermille = (int)(650 + (350 * Math.Cos(Math.Tau * _permille / 30)));
         _mark.Timecode = covert.Timecode;
         _mark.Worded = _mark.Size.X >= RecordMark.WordedSidePx;
         _mark.QueueRedraw();
-
-        static Rect2 At(Rect2 frame, double x, double y) => new(frame.Position + new Vector2((float)x, (float)y), frame.Size);
-        static Rect2 Between(Rect2 a, Rect2 b, float share) => new(a.Position.Lerp(b.Position, share), a.Size.Lerp(b.Size, share));
-        static float Smooth(double u) => (float)Math.Clamp(u, 0, 1) is var t ? t * t * (3f - (2f * t)) : 0f;
     }
 
     private float Scaled => _fit.ScalePermille / 1000f;
 
     private Vector2 Stage(double x, double y) => StageIn(_fit, x, y);
 
-    private static Vector2 StageIn(StageFit fit, double x, double y) =>
+    /// <summary>A point in scene units, in control pixels and unrounded: rounded to whole ones, an actor hops.</summary>
+    internal static Vector2 StageIn(StageFit fit, double x, double y) =>
         new((float)(fit.OffsetX + (x * fit.ScalePermille / 1000d)), (float)(fit.OffsetY + (y * fit.ScalePermille / 1000d)));
 
     /// <summary>The dome's outline on the stage, leaned.</summary>
-    private static Vector2[] Domed(double x, double y, double tilt, StageFit fit) =>
-        DomeShape.Points().Select(p => StageIn(fit, x, y) + (new Vector2(p.X, p.Y) * fit.ScalePermille / 1000f).Rotated((float)tilt)).ToArray();
+    private static Vector2[] Domed(double x, double y, double tilt, StageFit fit)
+    {
+        var (middle, scale) = (StageIn(fit, x, y), fit.ScalePermille / 1000f);
+        return Array.ConvertAll(Dome, p => middle + (p * scale).Rotated((float)tilt));
+    }
 
     /// <summary>
     /// A ceiling light's light: a soft fill in its dome and a fall of it down the wall. One drawing for every light and for
@@ -545,7 +541,7 @@ public sealed partial class CovertStage : Control
         {
             foreach (var x in _lights?.At ?? Array.Empty<int>())
             {
-                Lamp(this, Domed(x, _lights!.Y + (_lights.Depth / 2d), 0, _fit), StageIn(_fit, x, _lights.Y), _fit.ScalePermille / 1000f, 1f);
+                Lamp(this, Domed(x, _lights!.Y + (DomeShape.Depth / 2d), 0, _fit), StageIn(_fit, x, _lights.Y), _fit.ScalePermille / 1000f, 1f);
             }
         }
     }

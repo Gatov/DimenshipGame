@@ -58,7 +58,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   run on the feed's frame time (`Spinning`), keep going while paused, hold still under reduce motion,
   and are still on a card. A miner under 12 pixels on screen (`MissionScene.LocatorPx`, a card under
   about 100 square) is a locator, a lit dot in corner brackets, with no marks.
-  Its readings sit on `ShellTheme.Scrim()` strips: a header (pad, site, phase or ALARM or RECORDING, the rocks cut
+  Its readings sit on `ShellTheme.Scrim()` strips: a header (pad, site, phase or RECORDING, the rocks cut
   and kilograms landed (`TripHeader.Progress`), and HOME IN as a `Value`), the cargo bar (`MissionProgress`'s landed of
   the hold, or the trip's share at a timed site) and a ticker of the latest news whose subject is the pad. A trip with no
   `TripClock` moment (cancelled while preparing) reads `PAD 1 · SHALLOW RIFT · CANCELLED` with no
@@ -91,7 +91,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   layer for plume, laser and spall, a cargo marks layer and a locator) for each lane past the first when a
   trip binds, sized to `timeline.FurtherLanes`, and frees them when a later bind has fewer, never per frame.
   Further actors are inserted over the first bot, their marks under every actor and their cargo marks
-  under the alarm ring, so a plume never covers a hull, and each miner's laser, plume, load and locator
+  under the locator, so a plume never covers a hull, and each miner's laser, plume, load and locator
   follow its own pose, facing and rock; a load rides home to `dock` or any `dock_{n}`. With one lane no node is added and the
   calls are step A's. **The camera follows lane 0 only** (Ruling TB6-1): `MissionScene.Focus`, the feed's
   window and a card's crop are unchanged, because the spec asks for a miner per bot and not a reframed
@@ -113,7 +113,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   out, on her and her cart while she is there, and then on the stairwell door she wedged, and says the
   recording's time. The wall clock's hands (`ClockHands`, at the sidecar's `clock`) stand at the same time; the artwork's clock has none. **The artwork draws every door shut**, so an
   open one is drawn over it (`Doorways`, and `OpenLeaf` in front of her); she goes out of sight by a clip at the door's open leaf, and the viewfinder stops at that door
-  and does not follow her behind the wall (`CleanerErrand.Middle`).
+  and does not follow her behind the wall (`CleanerErrand.Middle`). `CovertActors.Viewfinder` is that frame, which the stage draws and the camera holds.
   Once the bot is home the corridor stays as the work left it (`StagePose.CovertDone`), or the wedged door would shut by itself. `GhostCraft` is drawn before the scene, so the wall is over it. The
   sidecar's `focusY` fixes the window's height on the wall and the camera follows along x only. **While the bot records, the
   camera holds the bot and what it films together** (`CovertActors.InView`, `PointOfInterest.Hold`), so it pans to the lab's
@@ -131,13 +131,3 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   while the game is paused. Featuring a feed closes it, the demo's `FeatureTrip` included, so in the campaign a launch
   takes the space from a replay and in Sandbox it waits as a card. `EventLogPanel.Write` leaves unchanged text alone:
   setting it scrolls the log and drops the link under the pointer.
-- **The corridor draws the drone's sight and a hiding bot** (`MissionScene.Sight`, `Cloak`). The sight is a
-  faint wash with dashed edges and a floor bracket, `SceneArt.PatrolSight` canvas units either side of the
-  patrol (the sidecar's `patrolSight`, 335: the resolver's 20 m at the drawing's scale, which
-  `TheCorridorsPatrolSight_IsTheDronesSight_AtTheDrawingsScale` holds to the corner and the watch), under
-  every actor, `StateWarn` while quiet and `StateFault` while the alarm rings, so a spotted bot is
-  seen caught inside it and the uploaded mission's waits outside it. A scene with no `patrolSight` draws none. The bot
-  has its own projection material (the shader discards a modulate, and the patrol and cleaner share the
-  glyphs'), and while `MissionTimeline.HiddenPermille` says it hides it is drawn at 30% of its strength
-  with a slow shimmer on the feed's frame time, still on a card and under reduce motion. Translucency was
-  chosen over an outline-only or dithered glyph, which would need a second drawing of every bot.

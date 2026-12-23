@@ -15,7 +15,7 @@ public class SceneArtTests
     private static string SidecarOf(string scene) =>
         File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "scenes", scene + ".json"));
 
-    private static SceneArt Scene(string scene) => SceneArtSerializer.Load(SidecarOf(scene)).Art!;
+    internal static SceneArt Scene(string scene) => SceneArtSerializer.Load(SidecarOf(scene)).Art!;
 
     [TestCase("shallow_rift")]
     [TestCase("native_day_behind")]

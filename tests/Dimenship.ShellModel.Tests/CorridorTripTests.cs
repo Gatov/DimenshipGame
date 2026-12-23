@@ -1,3 +1,4 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.State;
 using Dimenship.Shell;
 using Dimenship.ShellModel.Demo;
@@ -15,8 +16,10 @@ public class CorridorTripTests
     private static readonly MissionTimeline Trip = DemoTimelines.DayBehind;
     private static readonly CovertTrip Covert = DemoTimelines.DayBehind.Covert!;
 
-    private static readonly SceneArt Scene = SceneArtSerializer.Load(
-        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "scenes", "native_day_behind.json"))).Art!;
+    private static readonly SceneArt Scene = SceneArtTests.Scene("native_day_behind");
+
+    private static readonly string Drawing = File.ReadAllText(
+        Path.Combine(AppContext.BaseDirectory, "assets", "missions", "scenes", "native_day_behind.svg"));
 
     private static readonly IReadOnlyList<HoverLeg> Flight = CovertTrip.FlightOf(Trip.Bot, Scene.Places);
     private static readonly IReadOnlyList<WalkLeg> Walk = Covert.WalkOn(Scene.Places);
@@ -44,6 +47,11 @@ public class CorridorTripTests
             Assert.That((Covert.Walk[i].Start, Covert.Walk[i].From), Is.EqualTo((Covert.Walk[i - 1].End, Covert.Walk[i - 1].To)));
         }
     }
+
+    /// <summary>The lean, the turns and her pace are all worked out for this length, so a retuned site would skew them in silence.</summary>
+    [Test]
+    public void TheShippedWork_LastsAsLongAsTheFlightTakesItTo() =>
+        Assert.That(Vessel.Catalog.Stratum(new StratumId("native_day_behind"))!.WorkTicks * 1000 / MissionPace.DemoSpeed, Is.EqualTo(HoverFlight.NominalWorkMs));
 
     [Test]
     public void NothingJumps_OnTheShippedCorridor()
@@ -120,14 +128,12 @@ public class CorridorTripTests
     public void TheBot_HangsAsALightDoes_AndMeetsNone()
     {
         var lights = Scene.Lights!;
-        Assert.That((lights.Width, lights.Depth), Is.EqualTo((DomeShape.Width, DomeShape.Depth)));
-
         var bot = At(500).Bot;
         Assert.That(bot.Y - (DomeShape.Depth / 2d), Is.EqualTo(lights.Y).Within(0.01), "its back is on the ceiling");
         Assert.That(bot.Tilt, Is.Zero);
         foreach (var x in lights.At)
         {
-            Assert.That(Math.Abs(bot.X - x), Is.GreaterThan(lights.Width + 20), $"a gap to the light at {x}");
+            Assert.That(Math.Abs(bot.X - x), Is.GreaterThan(DomeShape.Width + 20), $"a gap to the light at {x}");
         }
     }
 
@@ -197,7 +203,7 @@ public class CorridorTripTests
     [Test]
     public void TheViewfinder_StopsAtTheStairwellDoor_AsSheGoesThrough()
     {
-        var onTheDoor = Scene.Places["stairwell"].X - CovertActors.DoorReach;
+        var onTheDoor = Errand.Middle - CovertActors.DoorReach;
         for (var p = (double)Her.Enters; p <= Her.Leaves; p += 0.25)
         {
             Assert.That(CleanerErrand.Middle(Walk, Errand, p) - CovertActors.AheadOfHer, Is.GreaterThanOrEqualTo(onTheDoor), $"its west edge at {p}");
@@ -233,8 +239,7 @@ public class CorridorTripTests
     [Test]
     public void TheWallsClock_IsPlacedWhereItIsDrawn()
     {
-        var drawing = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "assets", "missions", "scenes", "native_day_behind.svg"));
-        Assert.That(drawing, Does.Contain($"<circle cx=\"{Scene.Places["clock"].X}\" cy=\"{Scene.Places["clock"].Y}\" r=\"18\"/>"));
+        Assert.That(Drawing, Does.Contain($"<circle cx=\"{Scene.Places["clock"].X}\" cy=\"{Scene.Places["clock"].Y}\" r=\"18\"/>"));
     }
 
     [Test]
@@ -342,13 +347,12 @@ public class CorridorTripTests
     [Test]
     public void TheLights_AreWhereTheDrawingDrawsThem()
     {
-        var drawing = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "assets", "missions", "scenes", "native_day_behind.svg"));
         foreach (var x in Scene.Lights!.At)
         {
-            Assert.That(drawing, Does.Contain($"d=\"{DomeShape.Path(x, Scene.Lights.Y)}\""), $"the light at {x}");
+            Assert.That(Drawing, Does.Contain($"d=\"{DomeShape.Path(x, Scene.Lights.Y)}\""), $"the light at {x}");
         }
 
-        Assert.That(drawing.Split("C").Length, Is.GreaterThan(Scene.Lights.At.Count), "guards the read");
+        Assert.That(Drawing.Split("C").Length, Is.GreaterThan(Scene.Lights.At.Count), "guards the read");
     }
 
     /// <summary>
@@ -358,27 +362,26 @@ public class CorridorTripTests
     [Test]
     public void EveryDoor_IsMadeOfTheSameLeaf()
     {
-        var drawing = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "assets", "missions", "scenes", "native_day_behind.svg"));
         foreach (var c in new[] { 472, 650, 1500 })
         {
-            Assert.That(drawing, Does.Contain($"<path d=\"M{c - 30} 224 L{c - 30} 120 L{c + 30} 120 L{c + 30} 224\"/>"), $"the frame at {c}");
+            Assert.That(Drawing, Does.Contain($"<path d=\"M{c - 30} 224 L{c - 30} 120 L{c + 30} 120 L{c + 30} 224\"/>"), $"the frame at {c}");
         }
 
-        Assert.That(drawing, Does.Contain("<path d=\"M1230 224 L1230 120 L1350 120 L1350 224 M1290 120 L1290 224\"/>"), "the lab's, two leaves wide");
+        Assert.That(Drawing, Does.Contain("<path d=\"M1230 224 L1230 120 L1350 120 L1350 224 M1290 120 L1290 224\"/>"), "the lab's, two leaves wide");
         foreach (var (c, handle) in new[] { (472, 22), (650, 22), (1260, 22), (1320, -22), (1500, 22) })
         {
-            Assert.That(drawing, Does.Contain($"<rect x=\"{c - 18}\" y=\"134\" width=\"36\" height=\"28\" rx=\"1\" stroke-width=\"1\"/>"), $"the pane at {c}");
-            Assert.That(drawing, Does.Contain($"<circle cx=\"{c + handle}\" cy=\"176\" r=\"2\" stroke-width=\"1\"/>"), $"the handle at {c}");
+            Assert.That(Drawing, Does.Contain($"<rect x=\"{c - 18}\" y=\"134\" width=\"36\" height=\"28\" rx=\"1\" stroke-width=\"1\"/>"), $"the pane at {c}");
+            Assert.That(Drawing, Does.Contain($"<circle cx=\"{c + handle}\" cy=\"176\" r=\"2\" stroke-width=\"1\"/>"), $"the handle at {c}");
         }
 
-        var frames = System.Text.RegularExpressions.Regex.Matches(drawing, @"M\d+ 224 L\d+ \d+ L\d+ \d+ L\d+ 224");
+        var frames = System.Text.RegularExpressions.Regex.Matches(Drawing, @"M\d+ 224 L\d+ \d+ L\d+ \d+ L\d+ 224");
         Assert.That(frames, Has.Count.EqualTo(4), "and there is no fifth of another kind");
     }
 
     [Test]
     public void SheComesAndGoes_ByADoorsMiddle()
     {
-        Assert.That((Scene.Places["cleaner_in"].X, Scene.Places["stairwell"].X, Errand.Hinge + 30), Is.EqualTo((1290, 472, 472)));
+        Assert.That((Scene.Places["cleaner_in"].X, Errand.Middle), Is.EqualTo((1290, 472d)));
     }
 
     /// <summary>The ceiling and the floor both clear the feed's header and its bar, about 24 units of a 240 window.</summary>

@@ -17,17 +17,20 @@ public sealed partial class RigView : Control
     private const float HaloPx = 3f;
 
     private readonly RigArt _art;
-    private readonly HashSet<string> _drawn;
+
+    /// <summary>The pieces of the parts this view draws, by part: a pose holds every part of the rig, and most are another view's.</summary>
+    private readonly Dictionary<string, RigPiece> _drawn;
+
     private readonly ShaderMaterial? _glow;
 
     private IReadOnlyList<PlacedPart> _placed = Array.Empty<PlacedPart>();
     private StageFit _fit;
 
-    /// <summary>A view of the parts of <paramref name="art"/> named in <paramref name="parts"/>, or of all of them when none is.</summary>
+    /// <summary>A view of the parts of <paramref name="art"/> named in <paramref name="parts"/>.</summary>
     public RigView(RigArt art, params string[] parts)
     {
         _art = art;
-        _drawn = (parts.Length > 0 ? parts : art.Parts.Select(p => p.Id)).ToHashSet();
+        _drawn = art.Parts.Where(p => parts.Contains(p.Id)).ToDictionary(p => p.Id, art.PieceOf);
         _glow = ProjectionGlow.Create();
         MouseFilter = MouseFilterEnum.Ignore;
         ProjectionGlow.Apply(this, _glow);
@@ -38,15 +41,7 @@ public sealed partial class RigView : Control
         Visible = tint.A > 0.004f;
         _placed = placed;
         _fit = fit;
-        if (_glow is not null)
-        {
-            _glow.SetShaderParameter("tint", tint);
-        }
-        else
-        {
-            SelfModulate = tint;
-        }
-
+        ProjectionGlow.Tint(this, _glow, tint);
         QueueRedraw();
     }
 
@@ -59,8 +54,7 @@ public sealed partial class RigView : Control
 
         foreach (var placed in _placed)
         {
-            var piece = _art.PieceOf(placed.Part);
-            if (!_drawn.Contains(placed.Part.Id) || Math.Abs(placed.Mirror) < 0.02
+            if (!_drawn.TryGetValue(placed.Part.Id, out var piece) || Math.Abs(placed.Mirror) < 0.02
                 || MissionArtLibrary.Piece(piece) is not { } svg
                 || SvgRaster.Rasterise($"rig:{piece.Artwork}", svg, shown) is not { } texture)
             {
@@ -77,9 +71,7 @@ public sealed partial class RigView : Control
             var (from, to) = (origin - pad, origin + size + pad);
             var (uvFrom, uvTo) = (-pad / size, Vector2.One + (pad / size));
 
-            DrawSetTransform(
-                new Vector2(_fit.OffsetX + ((float)placed.X * _fit.ScalePermille / 1000f), _fit.OffsetY + ((float)placed.Y * _fit.ScalePermille / 1000f)),
-                (float)placed.Angle, new Vector2((float)placed.Mirror, 1f));
+            DrawSetTransform(CovertStage.StageIn(_fit, placed.X, placed.Y), (float)placed.Angle, new Vector2((float)placed.Mirror, 1f));
             DrawPolygon(
                 new[] { from, new Vector2(to.X, from.Y), to, new Vector2(from.X, to.Y) },
                 new[] { Colors.White },

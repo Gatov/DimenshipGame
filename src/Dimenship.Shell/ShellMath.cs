@@ -30,4 +30,11 @@ public static class ShellMath
     /// tuned to zero skips it rather than stalls on it.
     /// </summary>
     public static int Permille(long into, long of) => of <= 0 ? 1000 : (int)(into * 1000 / of);
+
+    /// <summary>0 to 1 along a smoothstep, for a frame or a view that moves: gentler to write than <see cref="HoverFlight.Ease"/>, whose speed an actor's lean is read from.</summary>
+    public static double Smooth(double u)
+    {
+        u = Math.Clamp(u, 0, 1);
+        return u * u * (3 - (2 * u));
+    }
 }

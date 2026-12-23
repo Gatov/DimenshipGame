@@ -39,7 +39,11 @@ public static class DoorLeaf
 /// </summary>
 /// <param name="Hinge">The door's hinge along x. The leaf lies east of it when shut.</param>
 public sealed record DoorErrand(
-    int Hinge, int LetsGo, int Lifts, int Lifted, int Opens, int Opened, int Plants, int Planted, int TakesHold);
+    int Hinge, int LetsGo, int Lifts, int Lifted, int Opens, int Opened, int Plants, int Planted, int TakesHold)
+{
+    /// <summary>The middle of the doorway along x, where the viewfinder stands once she has gone.</summary>
+    public double Middle => Hinge + (DoorLeaf.Width / 2);
+}
 
 /// <summary>Her mop: the middle of its head's foot in scene units, and how far its handle leans from upright, in radians, west negative.</summary>
 public readonly record struct MopPose(double X, double Y, double Turn);
@@ -59,6 +63,9 @@ public readonly record struct ErrandPose(
     public (double Side, double Front) Widths => (Math.Cos(Turned), Math.Sin(Turned));
 
     public bool FromTheFront => Widths.Front > Math.Abs(Widths.Side);
+
+    /// <summary>Which way an angle toward where she faces turns: 1 as she is drawn, walking west, and -1 once she has turned round.</summary>
+    public int Way => Widths.Side < 0 ? -1 : 1;
 }
 
 /// <summary>
@@ -81,8 +88,8 @@ public static class CleanerErrand
     /// <summary>Her shoulder from her hips.</summary>
     private const double ShoulderX = 3, ShoulderY = -26;
 
-    /// <summary>The cart's handle from the point on the floor under the hips of whoever pushes it.</summary>
-    private const double HandleX = -19, HandleY = -51;
+    /// <summary>The cart's handle from the point on the floor under the hips of whoever pushes it, as <c>cleaner.json</c> hangs it.</summary>
+    public const double HandleX = -19, HandleY = -51;
 
     private static readonly double Bend = double.DegreesToRadians(-30), InCart = double.DegreesToRadians(-5);
 
@@ -123,6 +130,27 @@ public static class CleanerErrand
         return (x - (UpperArm * Math.Sin(arm.Upper)) - (Forearm * Math.Sin(arm.Lower)), y + (UpperArm * Math.Cos(arm.Upper)) + (Forearm * Math.Cos(arm.Lower)));
     }
 
+    /// <summary>
+    /// Her limbs' own turns, by the part ids of <c>cleaner.json</c>, for <see cref="RigPose.Place"/> with her body turned by
+    /// <see cref="ErrandPose.Way"/> times <see cref="ErrandPose.Lean"/>. Her legs stay under her when she bends, though they
+    /// hang from what bends. Here and not in the stage, so a test can hold the drawn hand to <see cref="Hand"/>.
+    /// </summary>
+    public static IReadOnlyDictionary<string, double> Angles(WalkPose her, ErrandPose pose)
+    {
+        var angles = new Dictionary<string, double>();
+        Limb("near_upper", "near_lower", her.Near);
+        Limb("far_upper", "far_lower", her.Far);
+        Limb("near_arm", "near_forearm", pose.Near);
+        Limb("far_arm", "far_forearm", pose.Far);
+        return angles;
+
+        void Limb(string upper, string lower, LimbPose limb)
+        {
+            angles[upper] = pose.Way * (limb.Upper - pose.Lean);
+            angles[lower] = pose.Way * (limb.Lower - limb.Upper);
+        }
+    }
+
     /// <summary>A point of the mop, 0 at its foot and 1 at the end of its handle.</summary>
     public static (double X, double Y) Along(MopPose mop, double share) =>
         (mop.X + (MopLength * share * Math.Sin(mop.Turn)), mop.Y - (MopLength * share * Math.Cos(mop.Turn)));
@@ -135,7 +163,7 @@ public static class CleanerErrand
     public static double Middle(IReadOnlyList<WalkLeg> walk, DoorErrand errand, double permille) =>
         Math.Max(
             (Her(walk, permille).X + At(walk, errand, permille).Cart.X) / 2,
-            errand.Hinge + (DoorLeaf.Width / 2) - CovertActors.DoorReach + CovertActors.AheadOfHer);
+            errand.Middle - CovertActors.DoorReach + CovertActors.AheadOfHer);
 
     private static WalkPose Her(IReadOnlyList<WalkLeg> walk, double permille) =>
         CleanerGait.At(walk, Math.Clamp(permille, walk[0].Start, walk[^1].End - 0.001))!.Value;

@@ -3,6 +3,14 @@ namespace Dimenship.Shell;
 /// <summary>The evidence trip's actors at one moment: the bot, where its eye points in radians, and the cleaner, or null when she is not in the corridor.</summary>
 public readonly record struct CovertReading(HoverPose Bot, double Eye, WalkPose? Cleaner);
 
+/// <summary>The viewfinder's edges in scene units.</summary>
+public readonly record struct SceneFrame(double Left, double Top, double Right, double Bottom)
+{
+    public static SceneFrame Lerp(SceneFrame a, SceneFrame b, double share) => new(
+        double.Lerp(a.Left, b.Left, share), double.Lerp(a.Top, b.Top, share),
+        double.Lerp(a.Right, b.Right, share), double.Lerp(a.Bottom, b.Bottom, share));
+}
+
 /// <summary>
 /// The one place the bot, its eye and the cleaner are read together, so the eye follows the cleaner that is drawn and a
 /// test of the shipped trip reads what the stage draws.
@@ -15,8 +23,8 @@ public static class CovertActors
     /// <summary>How far the viewfinder reaches either side of the middle of the lab's door, and ahead of the cleaner and behind her, in scene units.</summary>
     public const int DoorReach = 70, AheadOfHer = 100, BehindHer = 26;
 
-    /// <summary>How long the viewfinder takes to swing from the door to her, in permille of the work.</summary>
-    public const double FrameSwing = 22;
+    /// <summary>How long the viewfinder takes to swing from one subject to the next, in permille of the work.</summary>
+    private const double FrameSwing = 22;
 
     /// <summary>How long the view takes to widen from the bot to the door, in permille of the work: two and a half seconds, and over before she comes out.</summary>
     private const double Widens = 60;
@@ -43,18 +51,31 @@ public static class CovertActors
         }
 
         var bot = HoverFlight.At(flight, permille).X;
-        var her = CleanerErrand.Middle(walk, errand, permille);
-        var on = Smooth((permille - walk[0].Start) / FrameSwing);
-        var from = double.Lerp(walk[0].From.X - DoorReach, her - AheadOfHer, on);
-        var to = double.Lerp(walk[0].From.X + DoorReach, her + BehindHer, on);
-        var wide = Smooth((permille - recordingStarts) / Widens);
+        var filmed = Viewfinder(walk, errand, permille);
+        var wide = ShellMath.Smooth((permille - recordingStarts) / Widens);
 
         const double half = DomeShape.Width / 2d;
-        return ((int)Math.Floor(Math.Min(bot - half, double.Lerp(bot, from, wide)) - Clear),
-            (int)Math.Ceiling(Math.Max(bot + half, double.Lerp(bot, to, wide)) + Clear));
+        return ((int)Math.Floor(Math.Min(bot - half, double.Lerp(bot, filmed.Left, wide)) - Clear),
+            (int)Math.Ceiling(Math.Max(bot + half, double.Lerp(bot, filmed.Right, wide)) + Clear));
     }
 
-    private static double Smooth(double u) => Math.Clamp(u, 0, 1) is var t ? t * t * (3 - (2 * t)) : 0;
+    /// <summary>
+    /// What the recording frames at <paramref name="permille"/>: the lab's door until she comes out of it, her and her cart
+    /// while she is there, and the door she wedged once she has gone. The camera holds this and the stage draws it, from
+    /// here, because two copies retimed apart would film one stretch and bracket another.
+    /// </summary>
+    public static SceneFrame Viewfinder(IReadOnlyList<WalkLeg> walk, DoorErrand errand, double permille)
+    {
+        ArgumentNullException.ThrowIfNull(walk);
+        ArgumentNullException.ThrowIfNull(errand);
+        var (door, floor) = walk[0].From;
+        var her = CleanerErrand.Middle(walk, errand, permille);
+        var held = new SceneFrame(her - AheadOfHer, floor - 98, her + BehindHer, floor + 12);
+        var framed = SceneFrame.Lerp(OnDoor(door), held, ShellMath.Smooth((permille - walk[0].Start) / FrameSwing));
+        return SceneFrame.Lerp(framed, OnDoor(errand.Middle), ShellMath.Smooth((permille - walk[^1].End) / FrameSwing));
+
+        SceneFrame OnDoor(double middle) => new(middle - DoorReach, floor - 138, middle + DoorReach, floor - 8);
+    }
 
     /// <summary>
     /// Everyone at <paramref name="permille"/> of the work. The eye's target stands at the walk's ends before it starts

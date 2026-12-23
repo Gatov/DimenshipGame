@@ -1,5 +1,6 @@
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.ShellModel.Programs;
 
 namespace Dimenship.ShellModel;
 
@@ -25,7 +26,7 @@ public static class CameraFit
     /// <summary>What the bot arrives with in the same socket.</summary>
     public const string Gripper = "precision_manipulator";
 
-    public static readonly ItemId Bot = new("evidence_bot");
+    public static readonly ItemId Bot = ProgramTargets.EvidenceBot;
 
     /// <summary>Whether <paramref name="item"/> may be ordered with <paramref name="tool"/> in the evidence bot's tool socket, null for an empty one. Anything but that bot always may.</summary>
     public static bool Allows(ItemId item, string? tool) => item != Bot || tool == Fitting;

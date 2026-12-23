@@ -113,7 +113,7 @@ rock the run cut gone from the trip home on, and nothing touched before the work
 shifting in, present, shifting out, departed): a shift lasts `ShiftMs` (1.2 s) of real time read from
 the kernel's clock, or 300 permille of the transit with no real-time reading, which at ×5 is the same
 1.2 s. `StagePose.Craft` carries it, and
-`MissionTimeline.BotGlyph` is `"miner"`, one glyph for every lane; the corridor's bot is a rig and has none.
+every lane's bot is a miner; the corridor's is a rig, the stage's own.
 `MissionTimeline.LaneAt` says where a lane stands, and a further lane is **aboard (null) outside its
 first and last event** unless its last runs to the end of the work, because standing such a miner at its
 dock would draw it idling outside the craft for work it never did. `StagePose.Crew` is one
@@ -145,8 +145,8 @@ what has landed. `MissionMonitorModel.ReportOf(mission)` is the run's report, on
 (`BOT 2 WAITED 16 S AT ROCK 1: BOT 1 WAS CUTTING IT`, `THE HOLD IS FULL`), and only once the trip is `Delivered`.
 The craft does not fly; it moves by dimensional shift, so it appears at its station (`landing`) and
 leaves it in place, and no scene has an approach corridor or an `approach` place any more. Its glyph
-is a hexagonal hull with no nose or tail, never rotated, on a 128-unit canvas (`MissionGlyphs.CraftSide`,
-twice a walker's), split into the hull (`craft.svg`) and the drive (`craft_drive.svg`) so the drive can
+is a hexagonal hull with no nose or tail, never rotated, on a 128-unit canvas (`MissionGlyphs.CraftSide`),
+split into the hull (`craft.svg`) and the drive (`craft_drive.svg`) so the drive can
 turn. The Rift's miner is a 24-unit silhouette, a lit body under a full-strength edge, about a fifth of
 the craft. The miner's `dock` is outside the craft's open starboard cradle.
 `Launch/` holds the launch holoscreen's rules (launch holoscreen spec, Decisions 3 to 9, as built through

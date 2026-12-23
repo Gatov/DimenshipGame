@@ -39,11 +39,11 @@ public sealed record SceneArt(
 }
 
 /// <summary>
-/// The scene's ceiling lights: domes <see cref="Width"/> wide and <see cref="Depth"/> deep hung from the line at
-/// <see cref="Y"/>, one at each x of <see cref="At"/>. The artwork draws them and the stage lights them, so the numbers are
-/// here once, and a disguised bot takes its size and its height from them.
+/// The scene's ceiling lights: domes (<see cref="DomeShape"/>) hung from the line at <see cref="Y"/>, one at each x of
+/// <see cref="At"/>. The artwork draws them and the stage lights them. Their size is not the scene's to say: the bot passes
+/// for one, so a light of another size here would be one it could not copy.
 /// </summary>
-public sealed record SceneLights(int Y, int Width, int Depth, IReadOnlyList<int> At);
+public sealed record SceneLights(int Y, IReadOnlyList<int> At);
 
 /// <summary>
 /// One rock the stage draws as an actor rather than as part of the scene's artwork, so it can be
@@ -101,7 +101,7 @@ public static class SceneArtSerializer
         int? FocusY,
         LightsDto? Lights);
 
-    private sealed record LightsDto(int? Y, int? Width, int? Depth, List<int>? At);
+    private sealed record LightsDto(int? Y, List<int>? At);
 
     private sealed record RockDto(string? Place, string? Shape, int? Size);
 
@@ -143,7 +143,7 @@ public static class SceneArtSerializer
         return focusY;
     }
 
-    /// <summary>The optional lights. A light half off the canvas or with no size is refused, because the bot would copy it.</summary>
+    /// <summary>The optional lights. A light half off the canvas is refused, because the bot would copy it.</summary>
     private static SceneLights? ReadLights(LightsDto? dto, (int Width, int Height)? canvas, List<string> warnings)
     {
         if (dto is null)
@@ -151,19 +151,19 @@ public static class SceneArtSerializer
             return null;
         }
 
-        if (dto is not { Y: { } y, Width: > 0 and { } width, Depth: > 0 and { } depth, At: { Count: > 0 } at })
+        if (dto is not { Y: { } y, At: { Count: > 0 } at })
         {
-            warnings.Add("lights must give y, width, depth and at");
+            warnings.Add("lights must give y and at");
             return null;
         }
 
-        if (canvas is { } c && (y < 0 || y + depth > c.Height || at.Any(x => x < 0 || x > c.Width)))
+        if (canvas is { } c && (y < 0 || y + DomeShape.Depth > c.Height || at.Any(x => x < 0 || x > c.Width)))
         {
             warnings.Add($"lights hang outside the {c.Width}x{c.Height} canvas");
             return null;
         }
 
-        return new SceneLights(y, width, depth, at);
+        return new SceneLights(y, at);
     }
 
     /// <summary>
@@ -273,7 +273,7 @@ public static class SceneArtSerializer
                 continue;
             }
 
-            if (canvas is { } c && (point.X < 0 || point.Y < 0 || point.X > c.Width || point.Y > c.Height))
+            if (canvas is { } c && !ArtSidecar.On(point, c))
             {
                 warnings.Add($"place '{id}' ({point.X}, {point.Y}) lies outside the {c.Width}x{c.Height} canvas");
                 continue;

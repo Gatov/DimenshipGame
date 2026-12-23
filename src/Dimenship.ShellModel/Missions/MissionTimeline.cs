@@ -68,14 +68,13 @@ public sealed record Leg(string From, string To, int Permille)
 /// The lists compare by reference, as every record holding a list does here; compare them by
 /// sequence. An empty bot list is a bot that never left the landing, which is what a program that
 /// does nothing at the site looks like, and the bot then stands at the landing for the whole span.
-/// <see cref="BotGlyph"/> names the glyph the stage stands the bot as, so a site's look is the timeline's to say.
 /// <para>
 /// <b>A crew is a lane per bot</b> (launch holoscreen spec, step B). <see cref="Bot"/> is the first
 /// lane, and <see cref="FurtherLanes"/> the rest, one per bot past the first, in the crew's order;
 /// <see cref="Lanes"/> is the whole crew. The further lanes are a defaulted parameter rather than a
 /// list replacing <see cref="Bot"/>, so every timeline of one bot (the corridor's, the
 /// launch screen's empty one) is the record it was, and a one-bot timeline has no further lanes at
-/// all, not an empty list that would compare differently. Every lane shares one bot glyph.
+/// all, not an empty list that would compare differently. Every lane is a miner.
 /// </para>
 /// <para>
 /// <see cref="Covert"/> is what a trip that must not be seen has beside its bot's path, and null for every other: the
@@ -84,7 +83,6 @@ public sealed record Leg(string From, string To, int Permille)
 /// </remarks>
 public sealed record MissionTimeline(
     IReadOnlyList<TimelineEvent> Bot,
-    string BotGlyph = "miner",
     IReadOnlyList<IReadOnlyList<TimelineEvent>>? FurtherLanes = null,
     CovertTrip? Covert = null,
     long WorkTicks = 0)

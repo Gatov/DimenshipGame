@@ -137,5 +137,25 @@ public class RigSerializerTests
         Assert.That((mop.X, mop.Y), Is.EqualTo((CleanerErrand.MopX, CleanerErrand.MopY)), "the mop leaves the cart from where it stands in it");
         var axle = (cart.At.Y - art.PieceOf(art.Root).Pivot.Y + wheel.At.Y - art.PieceOf(cart).Pivot.Y) * art.ScalePermille / 1000d;
         Assert.That(axle + CleanerGait.WheelRadius, Is.EqualTo(CleanerGait.HipHeight).Within(0.6), "the cart stands on her floor");
+        var hung = RigPose.Place(art, (0, 0), 0, 1).Single(p => p.Part.Id == "cart");
+        Assert.That((hung.X, hung.Y), Is.EqualTo((CleanerErrand.HandleX, CleanerErrand.HandleY + CleanerGait.HipHeight)), "and she reaches for its handle where it is");
+    }
+
+    /// <summary>The trip's tests measure <see cref="CleanerErrand.Hand"/>, so it has to be the hand the rig draws.</summary>
+    [Test]
+    public void TheCleanersDrawnHand_IsTheOneTheTestsMeasure()
+    {
+        var art = Shipped("cleaner");
+        var her = new WalkPose(500, 240, new LimbPose(0.3, 0.1), new LimbPose(-0.2, -0.4), 0, 40, 0, 0);
+        var pose = new ErrandPose((500, 240), 0, 0, -0.35, new LimbPose(0.9, 1.4), new LimbPose(0.2, 0.7), default, 0);
+        var placed = RigPose.Place(art, (her.X, her.Y - her.Hip), pose.Way * pose.Lean, 1, CleanerErrand.Angles(her, pose));
+        foreach (var (part, arm) in new[] { ("near_forearm", pose.Near), ("far_forearm", pose.Far) })
+        {
+            var drawn = placed.Single(p => p.Part.Id == part);
+            var (sin, cos) = Math.SinCos(drawn.Angle);
+            var hand = CleanerErrand.Hand(her, pose, arm);
+            Assert.That(drawn.X - (CleanerErrand.Forearm * sin), Is.EqualTo(hand.X).Within(0.001), part);
+            Assert.That(drawn.Y + (CleanerErrand.Forearm * cos), Is.EqualTo(hand.Y).Within(0.001), part);
+        }
     }
 }

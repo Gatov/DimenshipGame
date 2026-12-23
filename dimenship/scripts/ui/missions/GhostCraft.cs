@@ -78,16 +78,7 @@ public sealed partial class GhostCraft : Control
             _stray = new Vector2(Stray * _side * (float)(0.7 + (0.3 * Wave(5300, 0))), 2f * (float)Wave(3700, _side));
             _drive = (float)drive * _side;
             var flicker = 0.82 + (0.18 * Wave(910, _side) * Wave(2300, 1));
-            var tint = new Color(ShellPalette.Projection, _strength * shown * (float)flicker);
-            if (_glow is not null)
-            {
-                _glow.SetShaderParameter("tint", tint);
-            }
-            else
-            {
-                SelfModulate = tint;
-            }
-
+            ProjectionGlow.Tint(this, _glow, new Color(ShellPalette.Projection, _strength * shown * (float)flicker));
             QueueRedraw();
         }
 
@@ -95,7 +86,7 @@ public sealed partial class GhostCraft : Control
         {
             var scale = _fit.ScalePermille / 1000f;
             var side = MissionGlyphs.CraftSide * scale;
-            var at = new Vector2(_fit.OffsetX + ((_station.X + _stray.X) * scale), _fit.OffsetY + ((_station.Y + _stray.Y) * scale));
+            var at = CovertStage.StageIn(_fit, _station.X + _stray.X, _station.Y + _stray.Y);
             foreach (var (name, turn) in new[] { ("craft", 0f), ("craft_drive", _drive) })
             {
                 if (MissionArtLibrary.Glyph(name) is { } svg && SvgRaster.Rasterise($"glyph:{name}", svg, _fit.ScalePermille) is { } texture)

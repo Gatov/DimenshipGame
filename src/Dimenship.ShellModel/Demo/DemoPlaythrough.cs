@@ -45,7 +45,7 @@ public static class DemoPlaythrough
     private static readonly StratumId Rift = new("shallow_rift");
     private static readonly StratumId DayBehind = new("native_day_behind");
     private static readonly ItemId ExtractionBot = new("extraction_bot");
-    private static readonly ItemId EvidenceBot = new("evidence_bot");
+    private static readonly ItemId EvidenceBot = ProgramTargets.EvidenceBot;
 
     /// <summary>
     /// The most ticks one run plays: two hours, well past the presenter's path of under one, so a

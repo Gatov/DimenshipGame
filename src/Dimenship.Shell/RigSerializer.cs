@@ -79,7 +79,7 @@ public static class RigSerializer
                 continue;
             }
 
-            if (!On(at, size))
+            if (!ArtSidecar.On(at, size))
             {
                 warnings.Add($"piece '{id}' turns about a point off its canvas");
             }
@@ -127,7 +127,7 @@ public static class RigSerializer
             {
                 warnings.Add($"part '{part.Id}' hangs from '{part.Parent}', which is no part");
             }
-            else if (!On(part.At, pieces.Single(p => p.Id == parent.Piece).Canvas))
+            else if (!ArtSidecar.On(part.At, pieces.Single(p => p.Id == parent.Piece).Canvas))
             {
                 warnings.Add($"part '{part.Id}' hangs from a point off '{parent.Id}'");
             }
@@ -155,9 +155,6 @@ public static class RigSerializer
 
         return true;
     }
-
-    private static bool On((int X, int Y) point, (int Width, int Height) canvas) =>
-        point.X >= 0 && point.Y >= 0 && point.X <= canvas.Width && point.Y <= canvas.Height;
 }
 
 /// <summary>

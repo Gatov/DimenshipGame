@@ -110,9 +110,8 @@ public class DemoTimelinesTests
     }
 
     [Test]
-    public void TheRiftsBot_IsTheMiner_AndItsTripIsNotCovert()
+    public void TheRiftsTrip_IsNotCovert()
     {
-        Assert.That(DemoTimelines.Rift(RiftWork).BotGlyph, Is.EqualTo("miner"));
         Assert.That(DemoTimelines.Rift(RiftWork).Covert, Is.Null);
         Assert.That(Working(DemoTimelines.Rift(RiftWork), 500).Covert, Is.Null);
     }

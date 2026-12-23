@@ -79,7 +79,7 @@ public sealed partial class TripStills : Control
                 feed.Frame(0.1, milli / 1000, (int)(milli % 1000), 0);
             }
 
-            if (TripMomentOf(mission, site, milli) is { } moment)
+            if (TripClock.Of(mission, site, milli / 1000, (int)(milli % 1000)) is { } moment)
             {
                 card.Present(moment);
                 card.Crop = card.WindowFor(card.Size);
@@ -96,7 +96,4 @@ public sealed partial class TripStills : Control
         GD.Print($"{number} stills in {_folder}");
         GetTree().Quit();
     }
-
-    private static TripMoment? TripMomentOf(MissionState mission, StratumDefinition site, long milli) =>
-        TripClock.Of(mission, site, milli / 1000, (int)(milli % 1000));
 }
