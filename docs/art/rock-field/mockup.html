@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rock field mockup</title>
+<style>
+  :root { --bg:#0A0D0F; --panel:#12181C; --line:#1E2A31; --line2:#2E414D; --text:#8FA3AD; --dim:#6B8EA2; --title:#D6E4EC; --ok:#00E5C0; --proj:#9CE6F2; --accent:#58A6D9; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:13px/1.45 "Segoe UI",system-ui,sans-serif; padding:16px; }
+  h1 { color:var(--title); font-size:17px; font-weight:600; margin:0 0 2px; }
+  p { margin:0 0 12px; max-width:80ch; }
+  #wrap { position:relative; border:1px solid var(--line2); border-radius:4px; overflow:hidden; height:340px; background:#07090b; }
+  canvas { display:block; width:100%; height:100%; }
+  .strip { position:absolute; left:0; right:0; display:flex; gap:18px; padding:6px 12px; background:#0A0D0FA6; font:12px/1.4 Consolas,monospace; letter-spacing:.03em; color:var(--text); flex-wrap:wrap; }
+  .strip.top { top:0; } .strip b { color:var(--title); font-weight:400; }
+  .strip .home { margin-left:auto; }
+  .row { display:flex; flex-wrap:wrap; gap:8px 18px; margin-top:12px; align-items:flex-start; }
+  .group { display:flex; flex-direction:column; gap:5px; }
+  .group > span { color:var(--dim); font-size:12px; }
+  .btns { display:flex; flex-wrap:wrap; gap:4px; }
+  button { background:var(--panel); color:var(--text); border:1px solid var(--line2); border-radius:3px; padding:5px 10px; font:inherit; cursor:pointer; }
+  button:hover { border-color:var(--accent); color:var(--title); }
+  button:focus-visible, input:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+  button[aria-pressed="true"] { background:#16364A; border-color:var(--accent); color:var(--title); }
+  #scrub { width:100%; margin:10px 0 0; accent-color:var(--proj); }
+</style>
+</head>
+<body>
+<h1>Shallow Rift, a seeded field</h1>
+<p>Throwaway mockup. The trip is worked out first with the rules we agreed (1,600 kg bots, planned flights, shared rocks), then drawn.</p>
+
+<div id="wrap">
+  <canvas id="c"></canvas>
+  <div class="strip top"><span>PAD 1 · SHALLOW RIFT · <b id="hPhase"></b></span><span>LANDED <b id="hLand"></b></span><span id="hBots"></span><span class="home">HOME IN <b id="hHome"></b></span></div>
+</div>
+<input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Trip time">
+
+<div class="row">
+  <div class="group"><span>Playback</span><div class="btns" id="play"></div></div>
+  <div class="group"><span>Field</span><div class="btns" id="field"></div></div>
+  <div class="group"><span>Bots</span><div class="btns" id="bots"></div></div>
+  <div class="group"><span>Program</span><div class="btns" id="prog"></div></div>
+  <div class="group"><span>Camera</span><div class="btns" id="cam"></div></div>
+</div>
+<div class="row">
+  <div class="group"><span>Nebula colour</span><div class="btns" id="neb"></div></div>
+  <div class="group"><span>Nebula strength</span><div class="btns" id="str"></div></div>
+  <div class="group"><span>Effects (click to turn each off)</span><div class="btns" id="fx"></div></div>
+</div>
+
+<script>
+'use strict';
+const PROJ=[156,230,242], $=id=>document.getElementById(id);
+const S={seed:7,bots:2,prog:'nearest',cam:'follow',neb:'seed',str:0.55,speed:5,playing:true,
+  fx:{nebula:true,stars:true,dust:true,spall:true,static:true,puffs:true,events:true,depth:true,readouts:true}};
+const rgba=(c,a)=>`rgba(${c[0]},${c[1]},${c[2]},${a})`;
+const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t, smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
+function rng(seed){let a=(seed*2654435761)>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
+const hash=(a,b,c=0)=>{let h=(a*374761393+b*668265263+c*2147483647)|0;h=Math.imul(h^h>>>13,1274126177);return((h^h>>>16)>>>0)/4294967296};
+
+/* ---------- glyphs, from the game's own art ---------- */
+const PEB=[
+ ["M5 12 L9 6 L17 4 L25 6 L28 12 L27 21 L22 27 L13 28 L6 24 L4 18 Z","M9 6 L14 13 L27 21 M27 21 L22 18"],
+ ["M3 15 L7 10 L15 8 L24 9 L29 13 L28 19 L22 23 L12 24 L5 21 Z","M7 10 L13 15 L22 23 M22 23 L24 17"],
+ ["M6 10 L12 5 L20 5 L26 10 L28 17 L25 24 L18 28 L10 27 L5 21 L4 15 Z","M12 5 L15 14 L25 24 M5 21 L11 19"],
+ ["M4 20 L9 8 L16 3 L22 9 L28 13 L25 23 L17 29 L9 26 Z","M16 3 L15 17 L25 23 M15 17 L9 26 M28 13 L20 15"],
+ ["M5 14 L8 7 L15 4 L21 7 L19 12 L24 14 L28 19 L24 26 L15 28 L8 25 L4 20 Z","M19 12 L16 18 L8 25 M28 19 L21 20"]
+].map(p=>p.map(d=>new Path2D(d)));
+const MINER=new Path2D("M3 10.125 L5.25 8.625 L6.375 8.625 L5.625 4.5 L9.75 4.5 L9 8.625 L12.75 8.625 L20.25 4.5 L22.125 5.625 L22.125 18.375 L20.25 19.5 L12.75 15.375 L9 15.375 L9.75 19.5 L5.625 19.5 L6.375 15.375 L5.25 15.375 L3 13.875 Z");
+const HULL=[["M64 11.8 L109.21 37.9 L109.21 90.1 L64 116.2 L18.79 90.1 L18.79 37.9 Z",3.3],["M64 19 L102.97 41.5 L102.97 86.5 L64 109 L25.03 86.5 L25.03 41.5 Z",1.7],["M64 31.6 L92.06 47.8 L92.06 80.2 L64 96.4 L35.94 80.2 L35.94 47.8 Z",1],["M64 43.3 L64 19 M81.93 53.65 L102.97 41.5 M81.93 74.35 L102.97 86.5 M64 84.7 L64 109 M46.07 74.35 L25.03 86.5 M46.07 53.65 L25.03 41.5",1.3],["M75.11 26.76 L90.69 35.76 L92.94 31.87 L77.36 22.87 Z M90.69 92.24 L75.11 101.24 L77.36 105.13 L92.94 96.13 Z M52.89 101.24 L37.31 92.24 L35.06 96.13 L50.64 105.13 Z M26.2 73 L26.2 55 L21.7 55 L21.7 73 Z M37.31 35.76 L52.89 26.76 L50.64 22.87 L35.06 31.87 Z",1.7],["M109.21 55.5 H114.51 L117.51 58.5 M109.21 72.5 H114.51 L117.51 69.5",2.3]].map(([d,w])=>[new Path2D(d),w]);
+const DRIVE=new Path2D("M68.05 56.99 L71.88 50.36 M72.1 64 L79.75 64 M68.05 71.01 L71.88 77.64 M59.95 71.01 L56.12 77.64 M55.9 64 L48.25 64 M59.95 56.99 L56.12 50.36 M68.05 56.99 L72.1 64 L68.05 71.01 L59.95 71.01 L55.9 64 L59.95 56.99 Z");
+const EMIT=[[64,6.85],[113.49,35.43],[113.49,92.57],[64,121.15],[14.51,92.57],[14.51,35.42]];
+
+/* ---------- the trip, worked out before it is drawn ---------- */
+const CAP=1600,RATE=200,HOLD=8000,ACC=12,TURN=1.35,UNLOAD=2,CRAFT={x:150,y:150},DOCK=[{x:230,y:150},{x:230,y:174}];
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y), radius=w=>7*Math.cbrt(w/533);
+let trip,time,cam={x:150,y:150},neb,stars,dust,farRocks;
+function makeField(seed){
+  const r=rng(seed),rocks=[];let total=0;
+  while((total<2*HOLD||rocks.length<6)&&rocks.length<16){
+    const w=Math.round(CAP/3*Math.pow(9,r())),rad=radius(w);let x,y,ok=false;
+    for(let i=0;i<300&&!ok;i++){x=292+r()*395;y=66+rad+r()*(168-2*rad);ok=rocks.every(o=>Math.hypot(o.x-x,o.y-y)>o.rad+rad+26)}
+    if(!ok)break;
+    rocks.push({x,y,w,rad,shape:Math.floor(r()*5),a0:r()*6.28,spin:(r()<.5?-1:1)*6.28/(150+r()*300)});total+=w;
+  }
+  return rocks;
+}
+function plan(){
+  const rocks=makeField(S.seed),left=rocks.map(r=>r.w),n=S.bots;
+  const B=[...Array(n)].map((_,i)=>({i,p:DOCK[i],at:-1,cargo:0,doing:null,until:0,tgt:-1,spot:null,legs:[],face:0}));
+  const W=[],C=B.map(()=>[]),L=[];let landed=0,t=0;
+  const start=(b,k,ticks,o)=>{b.doing=k;b.until=t+ticks;b.legs.push({k,t0:t,t1:t+ticks,a:b.p,b:o.to||b.p,rock:o.rock??-1,face0:b.face,face1:o.face})};
+  for(;t<1500;t++){
+    const room=()=>HOLD-landed-B.reduce((s,b)=>s+b.cargo,0);
+    for(const b of B){
+      if(b.doing&&b.doing!=='cut'&&t>=b.until){
+        const g=b.legs[b.legs.length-1];b.face=g.face1;
+        if(b.doing==='fly'){b.p=g.b;b.at=g.rock}
+        if(b.doing==='unload'){landed+=b.cargo;b.cargo=0}
+        b.doing=null;
+      }
+    }
+    for(const b of B){
+      if(b.doing==='cut'){if(left[b.tgt]>0&&b.cargo<CAP&&room()>0)continue;b.legs[b.legs.length-1].t1=t;b.doing=null}
+      if(b.doing)continue;
+      if(b.tgt>=0&&left[b.tgt]<=0)b.tgt=-1;
+      const full=b.cargo>=CAP,home=room()<=0||full||(S.prog==='nearest'&&b.cargo>0&&b.tgt<0);
+      let pick=-1;
+      if(!home&&b.tgt<0){
+        let c=left.map((w,k)=>k).filter(k=>left[k]>0);
+        const taken=k=>B.some(o=>o!==b&&o.tgt===k);
+        if(S.prog==='skip'||S.prog==='spread'){const d=c.filter(k=>left[k]>=800);if(d.length)c=d}
+        if(S.prog==='spread'){const d=c.filter(k=>!taken(k));if(d.length)c=d}
+        pick=c.sort((x,y)=>dist(rocks[x],b.p)-dist(rocks[y],b.p))[0]??-1;b.tgt=pick;
+      }
+      const flyTo=(to,rock,face)=>start(b,'fly',Math.max(4,Math.ceil(2*Math.sqrt(dist(b.p,to)/ACC)+4)),{to,rock,face});
+      if(home||b.tgt<0){
+        b.tgt=-1;b.spot=null;
+        if(b.p!==DOCK[b.i])flyTo(DOCK[b.i],-1,0);
+        else if(b.cargo>0)start(b,'unload',UNLOAD,{face:0});
+        continue;
+      }
+      const R=rocks[b.tgt];
+      if(b.at!==b.tgt){
+        const spots=[...Array(8)].map((_,s)=>{const a=s*Math.PI/4;return{x:R.x+Math.cos(a)*(R.rad+19),y:R.y+Math.sin(a)*(R.rad+19),a}})
+          .filter(s=>!B.some(o=>o!==b&&o.spot&&dist(o.spot,s)<22)).sort((p,q)=>dist(p,b.p)-dist(q,b.p));
+        b.spot=spots[0];flyTo(spots[0],b.tgt,spots[0].a+Math.PI);
+      }else start(b,'cut',1e9,{rock:b.tgt,face:b.face});
+    }
+    W.push(left.slice());L.push(landed);B.forEach((b,i)=>C[i].push(b.cargo));
+    if(t>0&&room()<=0&&B.every(b=>!b.doing&&!b.cargo))break;
+    for(const b of B)if(b.doing==='cut'){const m=Math.min(RATE,CAP-b.cargo,left[b.tgt],room());b.cargo+=m;left[b.tgt]-=m}
+  }
+  const gone=rocks.map((_,k)=>{const g=W.findIndex(w=>w[k]<=0);return g<0?1e9:g});
+  return{rocks,W,C,L,bots:B,work:t,gone,t0:-8,t1:t+8};
+}
+const at=(arr,t,k)=>{const i=clamp(Math.floor(t),0,arr.length-1),j=Math.min(i+1,arr.length-1),f=clamp(t-i,0,1);return k===undefined?lerp(arr[i],arr[j],f):lerp(arr[i][k],arr[j][k],f)};
+
+/* ---------- a backdrop from the same seed ---------- */
+const HUES={cold:[[24,92,120],[38,64,120]],violet:[[70,48,128],[28,80,120]],ember:[[120,62,34],[74,38,86]],green:[[16,96,84],[24,60,96]]};
+function backdrop(){
+  const r=rng(S.seed*31+5),names=Object.keys(HUES),hue=HUES[S.neb==='seed'?names[Math.floor(r()*names.length)]:S.neb];
+  const w=420,h=130,cv=document.createElement('canvas');cv.width=w;cv.height=h;const x=cv.getContext('2d'),im=x.createImageData(w,h),sd=S.seed*17;
+  const vn=(px,py,s)=>{const i=Math.floor(px),j=Math.floor(py),u=smooth(px-i),v=smooth(py-j);return lerp(lerp(hash(i,j,s),hash(i+1,j,s),u),lerp(hash(i,j+1,s),hash(i+1,j+1,s),u),v)};
+  const fbm=(px,py,s)=>{let a=.5,t=0;for(let o=0;o<5;o++){t+=a*vn(px,py,s+o);px*=2.03;py*=2.03;a*=.5}return t};
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+    const u=i/62,v=j/62,q=fbm(u,v,sd),q2=fbm(u+4.1,v+2.7,sd+9),a=fbm(u+2.4*q,v+2.4*q2,sd+20),b=fbm(u*.7-1.8*q2,v*.7+1.6*q,sd+40);
+    const A=Math.pow(clamp((a-.36)*2.6,0,1),1.5),D=Math.pow(clamp((b-.40)*2.6,0,1),1.6),lane=1-.65*clamp((fbm(u*2+q,v*2,sd+60)-.5)*4,0,1),o=(j*w+i)*4;
+    for(let c=0;c<3;c++)im.data[o+c]=clamp((hue[0][c]*A+hue[1][c]*D)*lane*1.25,0,255);
+    im.data[o+3]=255;
+  }
+  x.putImageData(im,0,0);neb=cv;
+  stars=[...Array(170)].map(()=>({x:r(),y:r(),s:.4+r()*r()*1.3,a:.15+r()*.6,p:r()*6.28,tw:r()<.15}));
+  dust=[.25,.55,1.5].map((d,l)=>({d,p:[...Array([70,45,14][l])].map(()=>({x:r(),y:r(),s:[.5,.8,1.7][l]*(.7+r()*.7),a:[.22,.28,.12][l]*(.5+r()),v:(.3+r())*[1,1.7,4][l]}))}));
+  farRocks=[...Array(20)].map(()=>({x:r()*1100-60,y:30+r()*240,s:3+r()*7,k:Math.floor(r()*5),a:r()*6.28}));
+}
+
+/* ---------- drawing: everything is a function of trip time ---------- */
+const cv=$('c'),g=cv.getContext('2d');
+function pose(b,t){
+  const legs=b.legs;let q=legs[0];
+  if(!q||t<q.t0)return{x:DOCK[b.i].x,y:DOCK[b.i].y,a:0,k:'dock'};
+  for(const l of legs){if(l.t0<=t)q=l;else break}
+  if(t>=q.t1)return{x:q.b.x,y:q.b.y,a:q.face1,k:'dock',l:q};
+  if(q.k!=='fly')return{x:q.a.x,y:q.a.y,a:q.face1,k:q.k,l:q};
+  const L=q.t1-q.t0,u=t-q.t0,T=Math.min(TURN,L*.24),M=L-2*T,p=clamp((u-T)/M,0,1),f=p<.5?2*p*p:1-2*(1-p)*(1-p),th=Math.atan2(q.b.y-q.a.y,q.b.x-q.a.x);
+  const turn=(a,b,s)=>{let d=((b-a+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;return a+d*smooth(s)};
+  const F=Math.min(TURN,M*.3),m0=T+M/2-F/2,m1=m0+F;let a,burn=false,puff=null;
+  if(u<T){a=turn(q.face0,th,u/T);puff=u/T}else if(u<m0){a=th;burn=true}else if(u<m1){a=th+Math.PI*smooth((u-m0)/F);puff=(u-m0)/F}else if(u<L-T){a=th+Math.PI;burn=true}else{a=turn(th+Math.PI,q.face1,(u-L+T)/T);puff=(u-L+T)/T}
+  return{x:lerp(q.a.x,q.b.x,f),y:lerp(q.a.y,q.b.y,f),a,k:'fly',burn,puff,l:q};
+}
+function glow(path,w,alpha,fill){
+  g.lineJoin=g.lineCap='round';
+  g.strokeStyle=rgba(PROJ,alpha*.16);g.lineWidth=w*3.6;g.stroke(path);
+  if(fill){g.fillStyle=rgba(PROJ,alpha*fill);g.fill(path)}
+  g.strokeStyle=rgba(PROJ,alpha);g.lineWidth=w;g.stroke(path);
+}
+function dot(x,y,r,a,c=PROJ){g.fillStyle=rgba(c,a);g.beginPath();g.arc(x,y,r,0,7);g.fill()}
+let clock=0;
+function draw(dt){
+  const dpr=Math.min(2,devicePixelRatio||1),w=cv.clientWidth,h=cv.clientHeight;
+  if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}
+  g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle='#07090b';g.fillRect(0,0,w,h);
+  const poses=trip.bots.map(b=>pose(b,time)),vh=S.cam==='follow'?125:200,k=h/vh,vw=w/k;
+  // camera: still until the first miner nears an edge, as the game's feed does
+  const focus=time<-1||time>trip.work+1?CRAFT:poses[0],mx=vw*.3,my=vh*.32;
+  let tx=clamp(cam.x,focus.x-vw/2+mx,focus.x+vw/2-mx),ty=clamp(cam.y,focus.y-vh/2+my,focus.y+vh/2-my);
+  const field0=60,field1=760;tx=vw>=field1-field0?(field0+field1)/2:clamp(tx,field0+vw/2,field1-vw/2);ty=clamp(ty,50+vh/2,250-vh/2);
+  const e=1-Math.pow(.5,dt/260);cam.x+=(tx-cam.x)*e;cam.y+=(ty-cam.y)*e;
+  const ox=cam.x-vw/2,oy=cam.y-vh/2;
+
+  if(S.fx.nebula){g.globalAlpha=S.str;g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';const s=Math.max(w/neb.width,h/neb.height);g.drawImage(neb,(w-neb.width*s)/2,(h-neb.height*s)/2,neb.width*s,neb.height*s);g.globalAlpha=1}
+  if(S.fx.stars)for(const s of stars)dot(s.x*w,s.y*h,s.s,s.a*(s.tw?.6+.4*Math.sin(clock/900+s.p):1),[214,228,236]);
+  if(S.fx.events){ // rare: an ice streak, and a far flash
+    const c=clock/1000,e1=Math.floor(c/13),p=(c%13)/1.1;
+    if(p<1){const x0=hash(e1,S.seed,1)*w,y0=hash(e1,S.seed,2)*h*.6,d=hash(e1,S.seed,3)<.5?-1:1,x=x0+d*p*260,y=y0+p*70,a=Math.sin(p*Math.PI)*.55,gr=g.createLinearGradient(x,y,x-d*95,y-26);gr.addColorStop(0,rgba([214,228,236],a));gr.addColorStop(1,'rgba(214,228,236,0)');g.strokeStyle=gr;g.lineWidth=1.2;g.beginPath();g.moveTo(x,y);g.lineTo(x-d*95,y-26);g.stroke()}
+    const e2=Math.floor((c+6)/19),q=((c+6)%19)/1.8;
+    if(q<1){const x=hash(e2,S.seed,5)*w,y=hash(e2,S.seed,6)*h,R=70*Math.sqrt(q)+10,a=.30*Math.pow(1-q,2),gr=g.createRadialGradient(x,y,0,x,y,R);gr.addColorStop(0,rgba([214,228,236],a));gr.addColorStop(1,'rgba(120,170,210,0)');g.fillStyle=gr;g.fillRect(x-R,y-R,2*R,2*R)}
+  }
+  const layer=l=>{const L=dust[l],W=w+40,H=h+40;for(const p of L.p){const x=(((p.x*W-ox*k*L.d-clock/1000*p.v*2)%W)+W)%W-20,y=(((p.y*H-oy*k*L.d+clock/1000*p.v*.4)%H)+H)%H-20;dot(x,y,p.s,p.a)}};
+  if(S.fx.dust){layer(0);layer(1)}
+
+  g.save();g.scale(k,k);
+  // far rocks, dashed, slower than the field
+  g.save();g.translate(-ox*.6-60,-oy*.8-20);g.setLineDash([3,3]);
+  for(const f of farRocks){g.save();g.translate(f.x,f.y);g.rotate(f.a);const s=f.s/16;g.scale(s,s);g.translate(-16,-16);g.strokeStyle=rgba(PROJ,.17);g.lineWidth=.7/s;g.stroke(PEB[f.k][0]);g.restore()}
+  g.restore();
+  g.translate(-ox,-oy);
+
+  // craft
+  const inn=clamp((time-trip.t0-1)/4,0,1),out=clamp((time-trip.work-3)/4,0,1),vis=smooth(inn)*(1-smooth(out));
+  for(const [p,dir] of [[inn,1],[out,-1]])if(p>0&&p<1)for(let i=0;i<3;i++){const q=clamp(p*1.3-i*.12,0,1),R=dir>0?lerp(120,42,q):lerp(42,130,q);g.strokeStyle=rgba(PROJ,.55*Math.sin(q*Math.PI));g.lineWidth=1.2;g.beginPath();g.arc(CRAFT.x,CRAFT.y,R,0,7);g.stroke()}
+  g.save();g.setLineDash([5,5]);g.strokeStyle=rgba(PROJ,.2);g.lineWidth=.8;g.beginPath();g.arc(CRAFT.x,CRAFT.y,68,0,7);g.stroke();g.restore();
+  if(vis>0){g.save();g.translate(CRAFT.x-64,CRAFT.y-64);for(const [p,wd] of HULL)glow(p,wd*.6,vis*.9);
+    g.save();g.translate(64,64);g.rotate(clock/6400);g.translate(-64,-64);glow(DRIVE,1.1,vis);g.restore();
+    g.strokeStyle=rgba(PROJ,vis*.9);g.lineWidth=1.6;g.beginPath();g.arc(64,64,20.7,0,7);g.stroke();
+    EMIT.forEach(([x,y],i)=>{const b=Math.max(0,1-Math.abs((clock/500)%6-i));dot(x,y,3,vis*(.25+.7*b))});g.restore()}
+
+  // rocks: they shrink as they are cut
+  trip.rocks.forEach((R,i)=>{
+    const left=at(trip.W,time,i),since=time-trip.gone[i];
+    if(left<=0||since>=0){if(since<14)for(let n=0;n<18;n++){const a=hash(i,n,2)*6.28,d=R.rad*.5+since*(.3+hash(i,n,3)*1.1);dot(R.x+Math.cos(a)*d,R.y+Math.sin(a)*d,.5+hash(i,n,4)*.6,.5*(1-since/14))}return}
+    const rad=radius(left),s=rad/12.5,cutting=trip.bots.some((b,n)=>poses[n].k==='cut'&&poses[n].l.rock===i),j=cutting?.25:0;
+    g.save();g.translate(R.x+j*Math.sin(clock/23),R.y+j*Math.cos(clock/31));g.rotate(R.a0+R.spin*clock/200);g.scale(s,s);g.translate(-16,-16);
+    g.fillStyle='rgba(16,30,38,.92)';g.fill(PEB[R.shape][0]);glow(PEB[R.shape][0],1.15/s,.92);g.strokeStyle=rgba(PROJ,.5);g.lineWidth=.7/s;g.stroke(PEB[R.shape][1]);g.restore();
+    if(S.fx.readouts){g.fillStyle=rgba([143,163,173],.85);g.font='6.5px Consolas,monospace';g.textAlign='center';g.fillText(Math.round(left).toLocaleString('en-US'),R.x,R.y+R.rad+9)}
+  });
+
+  // bots: the second flies at its own depth, a little behind
+  for(let i=trip.bots.length-1;i>=0;i--){
+    const p=poses[i],deep=S.fx.depth&&i===1,sc=deep?.82:1,al=(deep?.72:1)*vis,cargo=at(trip.C[i],time);
+    if(al<=0)continue;
+    const c=Math.cos(p.a),s=Math.sin(p.a),P=(x,y)=>[p.x+(x*c-y*s)*sc,p.y+(x*s+y*c)*sc];
+    if(p.k==='cut'){
+      const R=trip.rocks[p.l.rock],rad=radius(Math.max(1,at(trip.W,time,p.l.rock))),face=Math.atan2(p.y-R.y,p.x-R.x),wob=.35*Math.sin(time*1.7+i),hx=R.x+Math.cos(face+wob)*rad*.86,hy=R.y+Math.sin(face+wob)*rad*.86,[mx0,my0]=P(9,0),ram=smooth((time-p.l.t0)/1.2);
+      if(S.fx.static){for(let n=0;n<4;n++){const side=(n-1.5)*7,[ax,ay]=P(10,side*.8),bx=R.x+Math.cos(face+side*.09)*rad,by=R.y+Math.sin(face+side*.09)*rad,cx=(ax+bx)/2-Math.sin(face)*side*.9,cy=(ay+by)/2+Math.cos(face)*side*.9;g.strokeStyle=rgba([88,166,217],al*ram*(.22+.16*Math.sin(clock/90+n*2)));g.lineWidth=.6;g.beginPath();g.moveTo(ax,ay);g.quadraticCurveTo(cx,cy,bx,by);g.stroke()}}
+      g.strokeStyle=rgba([0,229,192],al*.25*ram);g.lineWidth=2.4;g.beginPath();g.moveTo(mx0,my0);g.lineTo(hx,hy);g.stroke();
+      g.strokeStyle=rgba([190,255,240],al*ram*(.75+.25*Math.sin(clock/35)));g.lineWidth=.7;g.beginPath();g.moveTo(mx0,my0);g.lineTo(hx,hy);g.stroke();dot(hx,hy,1.8,al*ram*.9,[214,255,246]);
+      if(S.fx.spall)for(let n=0;n<44;n++){
+        const life=4+hash(n,i,1)*4,ph=time/life+hash(n,i,2),cyc=Math.floor(ph),q=ph-cyc,born=(cyc-hash(n,i,2))*life;if(born<p.l.t0)continue;
+        const sp=(hash(n,cyc,3)-.5),lost=hash(n,cyc,4)<.14,a=face+sp*1.9,sx=R.x+Math.cos(a)*rad*.9,sy=R.y+Math.sin(a)*rad*.9;
+        if(lost){const d=q*34;dot(sx+Math.cos(a+sp)*d,sy+Math.sin(a+sp)*d,.55,al*.55*(1-q));continue}
+        const kx=R.x+Math.cos(face+sp*2.6)*(rad+13),ky=R.y+Math.sin(face+sp*2.6)*(rad+13),z=q*q*.75+q*.25,o=1-z,[ex,ey]=P(8,sp*6);
+        dot(o*o*sx+2*o*z*kx+z*z*ex,o*o*sy+2*o*z*ky+z*z*ey,(.45+hash(n,cyc,5)*.8)*(1-.45*q),al*(q<.08?q/.08:q>.9?(1-q)/.1:1)*.85,hash(n,cyc,6)<.3?[214,255,246]:PROJ);
+      }
+    }
+    if(p.burn){const L=9+3*Math.sin(clock/28+i),[x0,y0]=P(-9,0),[x1,y1]=P(-9-L,0),gr=g.createLinearGradient(x0,y0,x1,y1);gr.addColorStop(0,rgba([214,250,255],al*.95));gr.addColorStop(1,'rgba(88,166,217,0)');g.strokeStyle=gr;g.lineWidth=3*sc;g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.stroke()}
+    if(S.fx.puffs&&p.puff!=null){const e2=Math.sin(p.puff*Math.PI);for(const [x,y,d] of [[8,-7,-1],[-6,7,1]])for(let n=0;n<5;n++){const [px,py]=P(x+(hash(n,i,7)-.5)*3,y+d*(2+n*1.8*p.puff+n));dot(px,py,.7+n*.25,al*e2*.4*(1-n/6),[214,228,236])}}
+    // sparks left hanging where a burn began
+    if(S.fx.puffs&&p.k==='fly')for(let n=0;n<10;n++){const age=time-p.l.t0-TURN-n*.35;if(age>0&&age<5){const th=Math.atan2(p.l.b.y-p.l.a.y,p.l.b.x-p.l.a.x);dot(p.l.a.x-Math.cos(th)*(6+age*3.2+n)+(hash(n,i,8)-.5)*7,p.l.a.y-Math.sin(th)*(6+age*3.2+n)+(hash(n,i,9)-.5)*7,.5,al*.4*(1-age/5))}}
+    g.save();g.translate(p.x,p.y);g.rotate(p.a);g.scale(sc,sc);g.translate(-12,-12);g.fillStyle='rgba(10,20,26,.9)';g.fill(MINER);glow(MINER,1.05,al,.16+.5*cargo/CAP);g.restore();
+    if(S.fx.readouts&&(p.k!=='dock')){const bw=20*sc,x=p.x-bw/2,y=p.y-15*sc-2;g.fillStyle=rgba([46,65,77],.9*al);g.fillRect(x,y,bw,1.7);g.fillStyle=rgba(cargo>=CAP?[0,229,192]:PROJ,al);g.fillRect(x,y,bw*cargo/CAP,1.7)}
+  }
+  g.restore();
+  if(S.fx.dust)layer(2);
+  hud(poses);
+}
+const mm=t=>{t=Math.max(0,Math.ceil(t));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')},kg=v=>Math.round(v).toLocaleString('en-US');
+const word={dock:'AT CRAFT',fly:'FLYING',cut:'CUTTING',unload:'UNLOADING'};
+let scrubbing=false;
+function hud(poses){
+  $('hPhase').textContent=time<-3?'ARRIVING':time<=trip.work?'ON SITE':'HOMEWARD';
+  $('hLand').textContent=kg(trip.L[clamp(Math.floor(time),0,trip.L.length-1)])+' / '+kg(HOLD)+' KG';
+  $('hBots').innerHTML=poses.map((p,i)=>`BOT ${i+1} <b>${word[p.k]} ${kg(at(trip.C[i],time))}</b>`).join(' &nbsp; ');
+  $('hHome').textContent=time<0?'· · ·':mm(trip.work-time+20);
+  if(!scrubbing)$('scrub').value=Math.round((time-trip.t0)/(trip.t1-trip.t0)*1000);
+}
+/* ---------- controls ---------- */
+const restart=()=>{trip=plan();time=trip.t0;cam={x:150,y:150};window.__trip=trip};
+function group(id,items,get,set){const el=$(id);el.innerHTML='';for(const [v,label] of items){const b=document.createElement('button');b.type='button';b.textContent=label;b.dataset.choice=id+':'+v;b.setAttribute('aria-pressed',String(get(v)));b.onclick=()=>{set(v);controls()};el.append(b)}}
+function controls(){
+  group('play',[['p',S.playing?'Pause':'Play'],[1,'×1'],[5,'×5'],[15,'×15']],v=>v===S.speed,v=>{if(v==='p')S.playing=!S.playing;else S.speed=v});
+  group('field',[['same','Fly again'],['new','New seed'],['n','Seed '+S.seed]],v=>false,v=>{if(v==='new'){S.seed++;backdrop()}restart()});
+  group('bots',[[1,'1'],[2,'2']],v=>v===S.bots,v=>{S.bots=v;restart()});
+  group('prog',[['nearest','Nearest Rock'],['fill','Fill up first'],['skip','+ skip small'],['spread','+ spread out']],v=>v===S.prog,v=>{S.prog=v;restart()});
+  group('cam',[['follow','Follow miner'],['wide','Whole field']],v=>v===S.cam,v=>{S.cam=v});
+  group('neb',[['seed','From the seed'],['cold','Cold'],['violet','Violet'],['ember','Ember'],['green','Green']],v=>v===S.neb,v=>{S.neb=v;backdrop()});
+  group('str',[[.3,'Faint'],[.55,'Medium'],[.9,'Strong']],v=>v===S.str,v=>{S.str=v});
+  group('fx',[['nebula','Nebula'],['stars','Stars'],['dust','Dust layers'],['spall','Rock dust'],['static','Static field'],['puffs','Thruster puffs'],['events','Streaks and flashes'],['depth','Second bot further back'],['readouts','Weights and cargo']],v=>S.fx[v],v=>{S.fx[v]=!S.fx[v]});
+}
+$('scrub').oninput=e=>{scrubbing=true;time=lerp(trip.t0,trip.t1,e.target.value/1000)};
+$('scrub').onchange=()=>{scrubbing=false};
+let last=performance.now();
+function frame(now){const dt=Math.min(60,now-last);last=now;clock+=dt;if(S.playing&&!scrubbing){time+=dt/1000*S.speed;if(time>trip.t1+4){time=trip.t0}}draw(dt);requestAnimationFrame(frame)}
+backdrop();restart();controls();requestAnimationFrame(frame);
+</script>
+</body>
+</html>

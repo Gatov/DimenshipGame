@@ -49,6 +49,7 @@ A date in the name means a record of that day. Its paths are kept working; its w
 | `docs/art/programming-view.png` | A concept picture of the programming view |
 | `docs/art/projection-panel-sketch.jpg` | The owner's sketch of the rising glass and a mission directive |
 | `docs/art/launch-holoscreen/` | Mockups of the launch screen, with notes |
+| `docs/art/rock-field/mockup.html` | An animated mockup of a seeded rock field, opened in a browser (2026-12-23) |
 
 They are where an idea came from. The running game and the specs have since moved on from their labels and numbers.
 
