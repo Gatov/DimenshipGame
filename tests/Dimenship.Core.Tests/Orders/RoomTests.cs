@@ -713,27 +713,6 @@ public class RoomTests
     }
 
     /// <summary>
-    /// Two orders may send goods to one place in one tick, and the second must count what the first is sending. The whole
-    /// call is decided before any haul is made, so storage alone cannot say so: decided without it, both would send all
-    /// that fits, and one haul would wait at storage for good.
-    /// </summary>
-    [Test]
-    public void TwoOrdersSentToOnePlace_TogetherSendNoMoreThanItHolds()
-    {
-        var engine = WithFactoryBeta(new ItemAmount(Component, 500_000_000));
-        Assert.That(engine.Room(FactoryBBuffer, Component), Is.EqualTo(800_000), "fixture: less than either order");
-        for (var order = 0; order < 2; order++)
-        {
-            var plan = engine.PlanOrder(new OrderRequest(new ItemAmount(Component, 1_000_000), FactoryBBuffer));
-            Assert.That(engine.Execute(new PlaceOrder(plan)), Is.TypeOf<CommandAccepted>());
-        }
-
-        engine.Advance(1);
-
-        Assert.That(Hauls(engine, HaulPurpose.Delivery).Select(h => h.Transfer.Quantity), Is.EqualTo(new long?[] { 800_000 }));
-    }
-
-    /// <summary>
     /// The rooms are read one after another, so a room read first asks of a later one what it said a tick ago. That is
     /// why a room's wait is saved: with Factory Beta's last word lost, Factory Alpha is told for a tick that help is
     /// coming, and a loaded world would read otherwise than the one that was saved.

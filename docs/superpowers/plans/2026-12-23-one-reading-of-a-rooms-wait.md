@@ -168,9 +168,10 @@ made.ForEach(make => make());
 - [x] **Step 7: Commit** `refactor: the call is decided whole and then made`.
 
 **Built otherwise than written:**
-- `ForecastCall` is `DecideCall`, since the call goes through it too. It hands on no tally, and a delivery is one `Sending` (what is free, how much, where to, by which line).
+- `ForecastCall` is `DecideCall`, since the call goes through it too. It hands on no tally, and a delivery is one `Sending` (what is free, how much, by which line).
 - `Refused` is gone: what is short is in the decision, and the rest of it is a case of `SayWhy`.
-- The tally counts two more things, which neither this plan nor the prototype had. A room about to take an order's batch has all it sends home spoken for (`CallTally.OnOrders`), and only a factory's ordered kit answers an order's need. Neither can happen aboard the shipped vessel: the first takes a third factory, the second a reactor recipe fed by a reactor's product.
+- The tally keeps the decisions themselves (`CallTally.Call`), and `Needs` reads a decided batch by the rules it reads a real one by, so `Needs.Forecast` and its sums are gone. The sums had missed two rules this plan and the prototype did not see: a room on an order's batch has all it sends home spoken for, and only a factory's ordered kit answers an order's need. Neither can matter aboard the shipped vessel: the first takes a third factory, the second a reactor recipe fed by a reactor's product.
+- `CallTally.Send` counts a haul at both its ends, in place of `Spoken` and `Bind`.
 - One thing is still not in it: a delivery to a **built** room can change what that room sends home, and so what a later room reads as coming, one tick later than before. No screen can place such an order (`docs/known-issues.md`).
 - Checked by a copy that decided every call and delivery again, just before it was made, from the world as it then stood, and stopped at any difference.
 

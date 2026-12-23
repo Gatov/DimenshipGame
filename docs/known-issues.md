@@ -65,7 +65,8 @@ change planned; the player's answer is given with each. The room programs' rando
   a press by hand miss. To be hardened if the owner's play sees it.
 - **An order may name an already built room as its delivery place, and its goods then go straight home.**
   The kernel does not refuse one at placing (the owner's to decide). No screen can place one: the composer and
-  the inspector send goods to storage or to an unbuilt slot.
+  the inspector send goods to storage or to an unbuilt slot. Were one placed, the call would also read what its
+  delivery makes the room send home a tick late, since `CallTally` does not count it.
 - **The content version is still 0.3.0 though the content changed** with the room programs (the owner's to
   decide). A save names its content by that version, so a save from before reads as the same content.
 - **An armed CANCEL disarms in the tick between two runs.** The armed CANCEL says what the second press costs,

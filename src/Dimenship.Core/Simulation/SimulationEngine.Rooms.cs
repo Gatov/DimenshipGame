@@ -39,8 +39,7 @@ public sealed partial class SimulationEngine
     private static bool IsEmpty(FacilityInstance room) => room.Batch is null && room.PendingScrap == 0;
 
     /// <summary>
-    /// The call (facility programs spec, Decisions 1 to 5): every empty room runs its program, in
-    /// <see cref="InCallOrder"/>, and each order's delivery sends what is free on to its slot
+    /// The call (facility programs spec, Decisions 1 to 5): every empty room runs its program, and each order's delivery sends what is free on to its slot
     /// (<see cref="Deliver"/>) after its factories have called, so a delivery and a room wanting the same stock
     /// are ranked by their orders. It is decided whole (<see cref="DecideCall"/>) and then made in the same order, so a
     /// reading while paused is this call with nothing made. Launch Pads run theirs last, in declaration order: an
@@ -53,49 +52,19 @@ public sealed partial class SimulationEngine
         DecideCall(
             firsts,
             (room, decision) => made.Add(() => Call(room, decision, firsts.GetValueOrDefault(room.Id))),
-            (order, sending) => made.Add(() => Deliver(order, sending)));
+            (order, sending) =>
+            {
+                if (sending is { Quantity: > 0, Line: { } line })
+                {
+                    made.Add(() => Deliver(order, line, sending.Quantity));
+                }
+            });
         made.ForEach(make => make());
         foreach (var pad in State.Vessel.Facilities)
         {
             if (Archetype(pad).Type == FacilityType.MissionDock && WhyNotUnload(pad) is null && _calls.Unloads(pad))
             {
                 Unload(pad);
-            }
-        }
-    }
-
-    /// <summary>
-    /// The call's order, written once (fix round 2, item 1). Reactors first, because no factory makes anything a
-    /// reactor loads and what a factory says it waits for then reads what they are doing now; then factories.
-    /// Within each, those with ordered work by their orders' rank, so of two wanting the last kit the
-    /// higher-ranked order's gets all of it, and then the rest; equals go in declaration order.
-    /// </summary>
-    private void InCallOrder(
-        IReadOnlyDictionary<ExecutorId, RoomList.First> firsts, Action<FacilityInstance> room, Action<Order> delivery)
-    {
-        foreach (var reactors in new[] { true, false })
-        {
-            foreach (var order in State.Orders.Ranked)
-            {
-                Ask(reactors, order);
-                if (!reactors)
-                {
-                    delivery(order);
-                }
-            }
-
-            Ask(reactors, null);
-        }
-
-        void Ask(bool reactors, Order? order)
-        {
-            foreach (var facility in State.Vessel.Facilities)
-            {
-                if (facility.Built && IsRoom(facility) && IsReactor(facility) == reactors && IsEmpty(facility)
-                    && firsts.GetValueOrDefault(facility.Id).Order == order)
-                {
-                    room(facility);
-                }
             }
         }
     }
@@ -312,11 +281,16 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>
-    /// Decides the next call whole, changing nothing, in the call's own order (<see cref="InCallOrder"/>): what each
-    /// empty room would call, and what each order's delivery would send, beside what the rooms and deliveries before it
-    /// would take and make (<see cref="CallTally"/>). <see cref="CallBatches"/> makes what it comes to;
-    /// <see cref="ReadRooms"/> and <see cref="RoomReadings"/> read the rooms by it and <see cref="DeliveryReadings"/> the
-    /// deliveries, so what they say a room would call or an order would send is what the call does.
+    /// Decides the next call whole, changing nothing: what each empty room would call, and what each order's delivery
+    /// would send, beside what the rooms and deliveries before it would take and make (<see cref="CallTally"/>).
+    /// <see cref="CallBatches"/> makes what it comes to; <see cref="ReadRooms"/> and <see cref="RoomReadings"/> read the
+    /// rooms by it and <see cref="DeliveryReadings"/> the deliveries, so what they say a room would call or an order
+    /// would send is what the call does.
+    /// <para>
+    /// Reactors first, because no factory makes anything a reactor loads and what a factory says it waits for then reads
+    /// what they are doing now; then factories. Within each, those with ordered work by their orders' rank, so of two
+    /// wanting the last kit the higher-ranked order's gets all of it, and then the rest; equals go in declaration order.
+    /// </para>
     /// </summary>
     private void DecideCall(
         IReadOnlyDictionary<ExecutorId, RoomList.First> firsts,
@@ -324,28 +298,37 @@ public sealed partial class SimulationEngine
         Action<Order, Sending>? delivery)
     {
         var tally = new CallTally();
-        InCallOrder(
-            firsts,
-            facility =>
+        foreach (var reactors in new[] { true, false })
+        {
+            foreach (var order in State.Orders.Ranked)
             {
-                var decision = _calls.Decide(facility, firsts.GetValueOrDefault(facility.Id).Job, tally);
-                room?.Invoke(facility, decision);
-                _needs.Forecast(tally, facility, decision);
-            },
-            order =>
-            {
-                if (DeliveryToSend(order, tally) is not { } sending)
+                Ask(reactors, order);
+                if (!reactors && DeliveryToSend(order, tally) is { } sending)
                 {
-                    return;
+                    delivery?.Invoke(order, sending);
+                    if (sending is { Quantity: > 0, Line: { } line })
+                    {
+                        tally.Send(line.To, order.Goal.Item, sending.Quantity);
+                    }
                 }
+            }
 
-                delivery?.Invoke(order, sending);
-                if (sending.Quantity > 0)
+            Ask(reactors, null);
+        }
+
+        void Ask(bool reactors, Order? order)
+        {
+            foreach (var facility in State.Vessel.Facilities)
+            {
+                if (facility.Built && IsRoom(facility) && IsReactor(facility) == reactors && IsEmpty(facility)
+                    && firsts.GetValueOrDefault(facility.Id) is var first && first.Order == order)
                 {
-                    CallTally.Add(tally.Spoken, order.Goal.Item, sending.Quantity);
-                    tally.Bind(sending.To, order.Goal.Item, sending.Quantity);
+                    var decision = _calls.Decide(facility, first.Job, tally);
+                    room?.Invoke(facility, decision);
+                    tally.Call(facility, decision);
                 }
-            });
+            }
+        }
     }
 
     /// <summary>

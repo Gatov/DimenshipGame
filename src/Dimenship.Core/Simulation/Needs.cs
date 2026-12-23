@@ -53,9 +53,9 @@ internal sealed class Needs
     /// What the factory jobs of unfinished orders take of a reactor good, for runs no kit has been called for,
     /// and nothing of any other item. A held order's are left out until it is released, and whatever its rank
     /// an order counts in full. A called kit is out of storage's free stock already, so counting its run here
-    /// would need it twice.
+    /// would need it twice, and so is one <paramref name="tally"/> says is about to be called.
     /// </summary>
-    private long TakenByOrders(ItemId item, out int orders)
+    private long TakenByOrders(ItemId item, CallTally? tally, out int orders)
     {
         var taken = 0L;
         orders = 0;
@@ -81,7 +81,8 @@ internal sealed class Needs
                 }
 
                 var notCalled = RoomList.RunsLeft(job) - (job.RunActive || job.RunAwaitingDeposit ? 1 : 0)
-                    - RoomList.KitsCalledNotStarted(_state, job);
+                    - RoomList.KitsCalledNotStarted(_state, job)
+                    - (tally?.Of(job.ExecutorId) is { } decided && decided.Ordered == job ? decided.Batches : 0);
                 foreach (var input in schematic.Inputs)
                 {
                     if (input.Item == item && notCalled > 0)
@@ -112,7 +113,7 @@ internal sealed class Needs
         facilities = 0;
         foreach (var room in _state.Vessel.Facilities)
         {
-            var chosen = tally is not null && tally.Waiting.TryGetValue(room.Id, out var forecast) ? forecast : room.Waiting;
+            var chosen = tally?.Of(room.Id) is { } decided ? decided.Waiting : room.Waiting;
             if (chosen is not { } waiting || room.Id == asking)
             {
                 continue;
@@ -138,8 +139,8 @@ internal sealed class Needs
     /// stock, sending it home moves it to a return, and landing moves it to storage.
     /// <para>
     /// For a reactor good that is whoever it is for, since orders ask for those here too. For anything else
-    /// what belongs to an order is left out, as the order has spoken for it: all a room on an order's batch has,
-    /// and so, while a call is being decided, all a room that would take one has.
+    /// what belongs to an order is left out, as the order has spoken for it: all a room on an order's batch has.
+    /// A batch <paramref name="tally"/> says is about to be called counts as one that is there.
     /// </para>
     /// </summary>
     public long Coming(ItemId item, CallTally? tally = null)
@@ -153,7 +154,8 @@ internal sealed class Needs
                 continue;
             }
 
-            if (!whoever && (tally?.OnOrders.Contains(room.Id) == true
+            var decided = tally?.Of(room.Id);
+            if (!whoever && (decided is { Batches: > 0, Ordered: not null }
                 || (room.Batch is { } spokenFor && _state.Orders.Owning(spokenFor.Job) is not null)))
             {
                 continue;
@@ -165,6 +167,11 @@ internal sealed class Needs
             {
                 var inHand = room.Current == job.Id && (job.RunActive || job.RunAwaitingDeposit) ? 1 : 0;
                 coming += (long)(batch.Kits - batch.Started + inHand) * making.Output.Quantity;
+            }
+
+            if (decided is { Batches: > 0, Recipe.Output: var output } && output.Item == item)
+            {
+                coming += (long)decided.Batches * output.Quantity;
             }
 
             coming += _storage.SendingHome(room, item) + _storage.GoingHomeOnLanding(room, item);
@@ -193,51 +200,8 @@ internal sealed class Needs
     /// </summary>
     public long StillToMake(ItemId item, ExecutorId? asking, CallTally? tally = null)
     {
-        var need = TakenByOrders(item, out _) + TakenByFacilities(item, asking, tally, out _)
-            - _storage.Free(_state.Vessel.Hold, item) - Coming(item, tally);
-        if (tally is not null)
-        {
-            need += tally.Spoken.GetValueOrDefault(item) - tally.Answered.GetValueOrDefault(item) - tally.Promised.GetValueOrDefault(item);
-        }
-
-        return Math.Max(0, need);
-    }
-
-    /// <summary>
-    /// Writes into the tally what calling <paramref name="decision"/> would change for the rooms asked after:
-    /// the stock its kits take and the room they are bound for, what it makes as <see cref="Coming"/> will count it,
-    /// the runs an order no longer asks material for (a factory's alone, as <see cref="TakenByOrders"/> has it),
-    /// whether an order has spoken for the room, and the waiting job it is left with. The call is decided by this, so
-    /// a sum that differs from what its batches and hauls come to would have a later room call by a world that never is.
-    /// What the room sends home needs no entry: a kit adds as much to what it still needs as to what is on its way in.
-    /// </summary>
-    public void Forecast(CallTally tally, FacilityInstance room, RoomDecision decision)
-    {
-        tally.Waiting[room.Id] = decision.Waiting;
-        if (decision is not { Batches: > 0 and var batches, Recipe: { } recipe })
-        {
-            return;
-        }
-
-        if (decision.Ordered is not null)
-        {
-            tally.OnOrders.Add(room.Id);
-        }
-
-        foreach (var input in recipe.Inputs)
-        {
-            CallTally.Add(tally.Spoken, input.Item, (long)batches * input.Quantity);
-            tally.Bind(room.LocalStorage, input.Item, (long)batches * input.Quantity);
-            if (decision.Ordered is not null && recipe.RequiredFacilityType == FacilityType.Factory && ReactorGoods.Contains(input.Item))
-            {
-                CallTally.Add(tally.Answered, input.Item, (long)batches * input.Quantity);
-            }
-        }
-
-        if (decision.Ordered is null || ReactorGoods.Contains(recipe.Output.Item))
-        {
-            CallTally.Add(tally.Promised, recipe.Output.Item, (long)batches * recipe.Output.Quantity);
-        }
+        var free = _storage.Free(_state.Vessel.Hold, item) - (tally?.Taken(item) ?? 0);
+        return Math.Max(0, TakenByOrders(item, tally, out _) + TakenByFacilities(item, asking, tally, out _) - free - Coming(item, tally));
     }
 
     /// <summary>
@@ -249,7 +213,7 @@ internal sealed class Needs
         var all = new List<NeedReading>();
         foreach (var item in ReactorGoods.Concat(_catalog.Items.Select(i => i.Id).Except(ReactorGoods)))
         {
-            var asked = TakenByOrders(item, out var orders) + TakenByFacilities(item, null, null, out var facilities);
+            var asked = TakenByOrders(item, null, out var orders) + TakenByFacilities(item, null, null, out var facilities);
             if (asked == 0 && !ReactorGoods.Contains(item))
             {
                 continue;

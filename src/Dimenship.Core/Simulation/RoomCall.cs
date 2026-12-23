@@ -51,52 +51,58 @@ internal sealed record RoomDecision(
 internal sealed record RoomReading(RoomDecision Decision, RoomWait? OnceCalled, ExecutorId? AnsweredBy);
 
 /// <summary>
-/// What the rooms and deliveries decided so far in a call would change once made, so that each later one is decided
-/// in the world they leave: the stock taken and where it is bound, what is being made, the ordered runs no longer
-/// waiting for a kit, the rooms given over to an order, and the waiting jobs chosen again.
+/// What a call has decided so far, so that each later room and delivery is decided in the world the ones before leave:
+/// what each room came to, what goes from the hold, and where that is bound.
 /// <para>
 /// The call is decided whole against this and then made, and a reading while paused is the same deciding with nothing
-/// made. A call that decided each room in the world the ones before had already changed, beside a forecast that kept a
-/// tally, was one rule written twice.
+/// made. It keeps the decisions and not what follows from them: <see cref="Needs"/> reads a decided batch by the rules
+/// it reads a real one by, where sums kept here would say those rules a second time.
+/// </para>
+/// <para>
+/// <b>Not counted</b>: what a call or a delivery makes a room send home. A room's own kits need no entry, adding as much to what it
+/// still needs as to what is on its way in. A delivery to a built room would, and is read a tick late, but no screen
+/// can place such an order (<c>docs/known-issues.md</c>).
 /// </para>
 /// </summary>
 internal sealed class CallTally
 {
-    /// <summary>Stock the rooms and deliveries before would take from the hold.</summary>
-    public Dictionary<ItemId, long> Spoken { get; } = new();
-
-    /// <summary>What the batches called before would count as coming (<see cref="Needs.Coming"/>).</summary>
-    public Dictionary<ItemId, long> Promised { get; } = new();
-
-    /// <summary>What ordered work would stop asking for, its kits being called.</summary>
-    public Dictionary<ItemId, long> Answered { get; } = new();
-
-    /// <summary>The rooms that would hold a batch for an order, whose goods an order has spoken for (<see cref="Needs.Coming"/>).</summary>
-    public HashSet<ExecutorId> OnOrders { get; } = new();
-
-    /// <summary>The waiting job each room asked before would be left with, null for none.</summary>
-    public Dictionary<ExecutorId, WaitingJob?> Waiting { get; } = new();
-
+    private readonly Dictionary<ExecutorId, RoomDecision> _decided = new();
+    private readonly Dictionary<ItemId, long> _taken = new();
     private readonly Dictionary<StorageId, List<ItemAmount>> _bound = new();
 
-    /// <summary>
-    /// What the calls and deliveries before would have on their way into a storage, beside the hauls there are
-    /// (<see cref="StorageMath.StillToLoadInto"/>). Null when nothing is.
-    /// </summary>
-    public IReadOnlyList<ItemAmount>? BoundFor(StorageId storage) => _bound.GetValueOrDefault(storage);
+    /// <summary>What a room came to, or null for one not asked yet, or not empty.</summary>
+    public RoomDecision? Of(ExecutorId room) => _decided.GetValueOrDefault(room);
 
-    public void Bind(StorageId storage, ItemId item, long quantity)
+    /// <summary>Stock that would be taken from the hold.</summary>
+    public long Taken(ItemId item) => _taken.GetValueOrDefault(item);
+
+    /// <summary>What would be on its way into a storage, beside the hauls there are (<see cref="StorageMath.StillToLoadInto"/>).</summary>
+    public IReadOnlyList<ItemAmount> BoundFor(StorageId storage) =>
+        _bound.TryGetValue(storage, out var bound) ? bound : Array.Empty<ItemAmount>();
+
+    public void Call(FacilityInstance room, RoomDecision decision)
     {
-        if (!_bound.TryGetValue(storage, out var bound))
+        _decided[room.Id] = decision;
+        if (decision is { Batches: > 0 and var batches, Recipe: { } recipe })
         {
-            _bound[storage] = bound = new List<ItemAmount>();
+            foreach (var input in recipe.Inputs)
+            {
+                Send(room.LocalStorage, input.Item, (long)batches * input.Quantity);
+            }
+        }
+    }
+
+    /// <summary>A haul out of the hold, counted at both its ends at once: with either forgotten, stock or room is given out twice.</summary>
+    public void Send(StorageId to, ItemId item, long quantity)
+    {
+        _taken[item] = Taken(item) + quantity;
+        if (!_bound.TryGetValue(to, out var bound))
+        {
+            _bound[to] = bound = new List<ItemAmount>();
         }
 
         StorageMath.AddTo(bound, item, quantity);
     }
-
-    public static void Add(Dictionary<ItemId, long> tally, ItemId item, long quantity) =>
-        tally[item] = tally.GetValueOrDefault(item) + quantity;
 }
 
 /// <summary>
@@ -135,10 +141,7 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
                 .ToList();
             return sources.Count == 0
                 ? Refuse(CallRefusal.NoLoadRule)
-                : Refuse(CallRefusal.CannotCall, sources) with
-                {
-                    Missing = sources[0] with { Quantity = sources[0].Quantity - readings.Stock(sources[0].Item) },
-                };
+                : Refuse(CallRefusal.CannotCall, sources[0] with { Quantity = sources[0].Quantity - readings.Stock(sources[0].Item) }, sources);
         }
 
         if (loading.Item is { } source)
@@ -171,7 +174,7 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
             ? RoomFit.MostThatFit(storages, room, recipe, (int)batches, tally.BoundFor(room.LocalStorage))
             : 0;
         return called == 0
-            ? Refuse(CallRefusal.CannotCall) with { Missing = FirstShort(recipe) }
+            ? Refuse(CallRefusal.CannotCall, FirstShort(recipe))
             : new RoomDecision(job.Product, recipe, called, job.Ordered, null, Array.Empty<ItemAmount>(), CallRefusal.None);
 
         int Wanted(SchematicDefinition made) => job.Size.Kind == SizeKind.UpToNeed
@@ -195,16 +198,16 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
             return null;
         }
 
-        RoomDecision Refuse(CallRefusal why, IReadOnlyList<ItemAmount>? unmet = null) => new(
+        RoomDecision Refuse(CallRefusal why, ItemAmount? missing = null, IReadOnlyList<ItemAmount>? unmet = null) => new(
             job.Product, recipe, 0, job.Ordered,
             job.Ordered is null && recipe is not null ? new WaitingJob(recipe.Id, Wanted(recipe)) : null,
-            unmet ?? Array.Empty<ItemAmount>(), why);
+            unmet ?? Array.Empty<ItemAmount>(), why, missing);
     }
 
     /// <summary>Whether a Launch Pad's program says to unload it now. Whether it can is the engine's to check.</summary>
     public bool Unloads(FacilityInstance pad)
     {
-        var readings = new Readings(this, pad, null, null);
+        var readings = new Readings(this, pad, null, new CallTally());
         RuleRunner.Run(ProgramOf(pad), readings);
         return readings.Unloading;
     }
@@ -297,9 +300,9 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
     /// Each action overwrites what it sets, so what stands at the end of the run is what the last one reached said; a
     /// question about the job reads the job set so far, so <c>job needs material</c> above every job line is false. The
     /// load is only recorded, and applies to the job that stands at the end: a load line above the job line loads for it.
-    /// It lives for one decision and changes nothing, which is what lets a forecast run the same cycle a call does.
+    /// It lives for one decision and changes nothing, which is what lets a whole call be decided before any of it is made.
     /// </summary>
-    private sealed class Readings(RoomCall call, FacilityInstance room, TaskInstance? ordered, CallTally? tally) : IProgramCycle
+    private sealed class Readings(RoomCall call, FacilityInstance room, TaskInstance? ordered, CallTally tally) : IProgramCycle
     {
         private (ItemId Item, long Amount)? _need;
 
@@ -353,7 +356,7 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
             return last.Amount;
         }
 
-        public long Stock(ItemId item) => call.Free(item) - (tally?.Spoken.GetValueOrDefault(item) ?? 0);
+        public long Stock(ItemId item) => call.Free(item) - tally.Taken(item);
 
         public int StoragePercentFull => call.PercentFull;
 
@@ -362,9 +365,9 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
             : InputOf(call.RecipeTaking(job, item), item) is { } input && Stock(item) >= batches * input.Quantity;
     }
 
-    private long StillToMake(ItemId item, ExecutorId asking, CallTally? tally) => needs.StillToMake(item, asking, tally);
+    private long StillToMake(ItemId item, ExecutorId asking, CallTally tally) => needs.StillToMake(item, asking, tally);
 
-    private long Free(ItemId item) => storages.Free(state.Vessel.Hold, item);
+    private long Free(ItemId item) => orders.Free(item);
 
     private int PercentFull => (int)(storages.FillPermille(state.Vessel.Hold) / 10);
 }

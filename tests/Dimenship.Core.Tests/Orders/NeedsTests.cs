@@ -22,7 +22,8 @@ public class NeedsTests
     private static CallTally Promised(ItemId item, long quantity)
     {
         var tally = new CallTally();
-        CallTally.Add(tally.Promised, item, quantity);
+        var recipe = Shipped.Catalog.Schematics.ForOutput(item).First() with { Output = new ItemAmount(item, quantity) };
+        tally.Call(Room(WithHold(), ReactorA), new RoomDecision(item, recipe, 1, null, null, Array.Empty<ItemAmount>(), CallRefusal.None));
         return tally;
     }
 
@@ -60,25 +61,25 @@ public class NeedsTests
         var tally = new CallTally();
         Assert.That(needs.StillToMake(Component, null, tally), Is.EqualTo(22_000), "fixture: 32 wanted, 10 going home");
 
-        needs.Forecast(tally, Room(engine, FactoryA), Calls(job));
+        tally.Call(Room(engine, FactoryA), Calls(job));
 
         var decided = needs.StillToMake(Component, null, tally);
-        Room(engine, FactoryA).Batch = new Batch { Job = job.Id, Kits = 1, Started = 0 };
+        PressComponentsInAlpha(engine, job);
         Assert.That((decided, needs.StillToMake(Component, null)), Is.EqualTo((32_000L, 32_000L)), "decided, and made");
     }
 
-    /// <summary>Orders ask material for their factory jobs alone, so a reactor's kit takes nothing off what they ask.</summary>
-    [TestCase(FacilityType.Factory, 80_000)]
-    [TestCase(FacilityType.MatterReactor, 0)]
-    public void AnOrderedKit_AnswersItsOrdersNeed_OnlyWhereTheNeedCountedIt(FacilityType made, long answered)
+    /// <summary>Two runs of 80 kg are ordered and 100 kg is there. A kit takes its metal and its run's asking together, decided or made.</summary>
+    [Test]
+    public void AKitDecidedForAnOrder_LeavesItNeedingWhatItNeeded()
     {
-        var engine = WithHold(new ItemAmount(BasicMetals, 500_000));
-        var calls = Calls(Job(engine, Order(engine, Component, 16_000, PressComponents, FactoryA)));
+        var engine = WithHold(new ItemAmount(BasicMetals, 100_000));
+        var job = Job(engine, Order(engine, Component, 32_000, PressComponents, FactoryA));
         var tally = new CallTally();
+        Assert.That(StillToMake(engine), Is.EqualTo(60_000));
 
-        Over(engine).Forecast(tally, Room(engine, FactoryA), calls with { Recipe = calls.Recipe! with { RequiredFacilityType = made } });
+        tally.Call(Room(engine, FactoryA), Calls(job));
 
-        Assert.That(tally.Answered.GetValueOrDefault(BasicMetals), Is.EqualTo(answered));
+        Assert.That(Over(engine).StillToMake(BasicMetals, null, tally), Is.EqualTo(60_000));
     }
 
     /// <summary>A call of one batch for an ordered job.</summary>

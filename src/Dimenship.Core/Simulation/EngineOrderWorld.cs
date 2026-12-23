@@ -156,19 +156,24 @@ internal sealed class EngineOrderWorld(
     }
 
     /// <inheritdoc />
-    /// <remarks>Built lines only; the fastest, and the first declared of equals, which is the line a haul takes.</remarks>
-    public long? FastestLine(StorageId from, StorageId to)
+    /// <remarks>The rate of the line a haul takes (<see cref="LineBetween"/>).</remarks>
+    public long? FastestLine(StorageId from, StorageId to) =>
+        LineBetween(from, to) is { } line ? resolve.Throughput(line) : null;
+
+    /// <summary>
+    /// The fastest built line from <paramref name="from"/> to <paramref name="to"/>, and the first
+    /// declared of equals (Decision 3), or null when no built line joins them. The player no longer
+    /// chooses lines.
+    /// </summary>
+    public TransportInstance? LineBetween(StorageId from, StorageId to)
     {
-        long? fastest = null;
+        TransportInstance? fastest = null;
         foreach (var line in state.Vessel.Transports)
         {
-            if (line.Built && line.From == from && line.To == to)
+            if (line.Built && line.From == from && line.To == to
+                && (fastest is null || resolve.Throughput(line) > resolve.Throughput(fastest)))
             {
-                var rate = resolve.Throughput(line);
-                if (fastest is not { } best || rate > best)
-                {
-                    fastest = rate;
-                }
+                fastest = line;
             }
         }
 

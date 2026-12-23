@@ -21,7 +21,7 @@ internal static class RoomFit
     /// there too (<see cref="CallTally.BoundFor"/>).
     /// </summary>
     public static bool Fits(
-        StorageMath storages, FacilityInstance room, SchematicDefinition schematic, int kits, IReadOnlyList<ItemAmount>? bound)
+        StorageMath storages, FacilityInstance room, SchematicDefinition schematic, int kits, IReadOnlyList<ItemAmount> bound)
     {
         if (kits <= 0)
         {
@@ -41,8 +41,7 @@ internal static class RoomFit
         }
 
         amounts.Add(schematic.Output);
-        amounts.AddRange(storages.StillToLoadInto(buffer));
-        amounts.AddRange(bound ?? Array.Empty<ItemAmount>());
+        amounts.AddRange(storages.StillToLoadInto(buffer, bound));
         return storages.Fits(buffer, amounts, countAboard: true);
     }
 
@@ -51,7 +50,7 @@ internal static class RoomFit
     /// sum that only grows with the kits, so the answer is exact without trying every count.
     /// </summary>
     public static int MostThatFit(
-        StorageMath storages, FacilityInstance room, SchematicDefinition schematic, int most, IReadOnlyList<ItemAmount>? bound)
+        StorageMath storages, FacilityInstance room, SchematicDefinition schematic, int most, IReadOnlyList<ItemAmount> bound)
     {
         int low = 0, high = Math.Max(0, most);
         while (low < high)

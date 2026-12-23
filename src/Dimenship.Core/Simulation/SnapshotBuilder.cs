@@ -60,8 +60,8 @@ internal sealed class SnapshotBuilder
     /// in the state: the engine measures it across a tick, and a builder that could read the
     /// engine's fields to find it could read the rest of its scratch as well. <paramref name="deliveries"/>
     /// is passed in too: what an order sending goods to a slot reads (<c>SimulationEngine.DeliveryReadings</c>)
-    /// is the engine's own call forecast and help predicate over the state, which this builder cannot run. So
-    /// is <paramref name="rooms"/>: what each empty room's program comes to, forecast in the call's order.
+    /// is the engine's own next call, decided and not made, and its help predicate over the state, which this builder cannot run. So
+    /// is <paramref name="rooms"/>: what each empty room's program comes to in that call.
     /// </summary>
     public WorldSnapshot Build(
         IReadOnlyDictionary<ItemId, long> lastDelta,

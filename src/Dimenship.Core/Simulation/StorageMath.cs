@@ -439,19 +439,14 @@ internal sealed class StorageMath
     /// at its source for good. <paramref name="bound"/> is what the call being decided would send there before it,
     /// for the same reason (<see cref="CallTally.BoundFor"/>).
     /// </summary>
-    public long RoomToSend(StorageId storage, ItemId item, IReadOnlyList<ItemAmount>? bound = null)
+    public long RoomToSend(StorageId storage, ItemId item, IReadOnlyList<ItemAmount> bound)
     {
         if (!_storages.TryGetValue(storage, out var instance) || !_items.ContainsKey(item) || !CanHold(storage, item))
         {
             return 0;
         }
 
-        var coming = StillToLoadInto(storage);
-        foreach (var amount in bound ?? Array.Empty<ItemAmount>())
-        {
-            AddTo(coming, amount.Item, amount.Quantity);
-        }
-
+        var coming = StillToLoadInto(storage, bound);
         var change = new List<(ItemId Item, long Delta)>(coming.Count);
         foreach (var amount in coming)
         {
@@ -698,9 +693,10 @@ internal sealed class StorageMath
     /// <summary>
     /// What calls and deliveries into a storage have still to load, per item in the order the registry
     /// first names them. Aboard is counted by the belts (<see cref="Aboard"/>), so a fit check adding
-    /// this to the cargo aboard counts every unit on its way exactly once.
+    /// this to the cargo aboard counts every unit on its way exactly once. <paramref name="bound"/> is what
+    /// a call being decided would send there too (<see cref="CallTally.BoundFor"/>).
     /// </summary>
-    public List<ItemAmount> StillToLoadInto(StorageId storage)
+    public IReadOnlyList<ItemAmount> StillToLoadInto(StorageId storage, IReadOnlyList<ItemAmount> bound)
     {
         var tally = new List<ItemAmount>();
         foreach (var task in _state.Tasks.All)
@@ -713,6 +709,11 @@ internal sealed class StorageMath
             {
                 AddTo(tally, transfer.Item, quantity - task.LoadedQuantity);
             }
+        }
+
+        foreach (var amount in bound)
+        {
+            AddTo(tally, amount.Item, amount.Quantity);
         }
 
         return tally;
