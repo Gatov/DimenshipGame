@@ -21,10 +21,12 @@
   <path d="M795 495 L823 278 L782 261 L765 438 M817 260 L819 241 L791 235 L789 251 L817 260" stroke-width="3"/>
   <path d="M765 438 L692 470 L701 271 L782 261 L765 438" stroke-width="3"/>
   <path d="M761 342 L715 354 L718 298 L766 290 L761 342 M707 386 L703 383 L708 378 L712 381 L707 386" stroke-width="2"/>
-  <!-- Her mop, wedged from the floor against the leaf's edge so the door cannot swing shut: the handle,
-       then the strands of its head on the floor. In the forged clip a man holds this door; here nobody does. -->
-  <path d="M731 493 L697 366" stroke-width="4"/>
-  <path d="M731 493 L723 514 M731 493 L737 517 M731 493 L750 514 M731 493 L755 507 M731 493 L712 504" stroke-width="2"/>
+  <!-- Her mop, wedged from the floor against the leaf's edge so the door cannot swing shut: the handle, then
+       the clamp and the head, then its strands. It is the mission scene's own mop (cleaner_mop.svg) seen
+       from the ceiling, so redraw the two together. In the forged clip a man holds this door; here nobody does. -->
+  <path d="M727 472 L695 400" stroke-width="4"/>
+  <path d="M720 475 L735 469 L737 475 L722 481 Z M723 481 C715 489 716 499 721 502 C726 505 728 500 730 500 C734 504 738 500 738 497 C740 499 746 499 746 494 C747 492 753 494 754 489 C755 483 748 475 736 475 Z" stroke-width="3"/>
+  <path d="M725 481 C722 488 727 491 727 498 M730 479 C730 486 737 487 737 494 M735 477 C743 480 741 485 746 490" stroke-width="2"/>
   <!-- The cleaner, seen from behind and above, walking toward it alone with her cart before her. -->
   <path d="M597 388 L596 381 L592 374 L587 370 L580 368 L574 370 L569 374 L566 381 L565 388 L567 396 L570 402 L576 406 L582 408 L588 406 L593 402 L596 396 L597 388 M570 411 L550 425 L560 487 L611 487 L616 425 L594 411 M565 487 L568 534 L573 572 L563 576 L582 576 L582 534 L586 494 M606 487 L608 516 L607 546 L600 550 L615 550 L595 516 L586 494 M550 425 L540 457 L564 467 M616 425 L631 454 L648 452" stroke-width="3"/>
   <path d="M563 403 L600 403 M559 472 L611 472" stroke-width="2"/>
