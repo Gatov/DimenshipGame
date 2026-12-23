@@ -39,7 +39,7 @@ public class ProgramBlocksTests
             Assert.That(ProgramCheck.Faults(type, rules, Vessel.Catalog.Items, Vessel.Catalog.Schematics.All, Vessel.Catalog.TargetKinds), Is.Empty, $"{type}: {block.Keyword} {block.Words}");
         }
 
-        Assert.That(Types.Select(t => ProgramBlocks.For(t, snapshot, Vessel.Catalog).Count), Is.EqualTo(new[] { 13, 13, 4, 8 }));
+        Assert.That(Types.Select(t => ProgramBlocks.For(t, snapshot, Vessel.Catalog).Count), Is.EqualTo(new[] { 13, 13, 4, 9 }));
     }
 
     [Test]
@@ -132,9 +132,41 @@ public class ProgramBlocksTests
 
         Assert.That(blocks.Select(b => $"{b.Keyword} {b.Words}"), Is.EqualTo(new[]
         {
-            "IF this has no target", "IF this carries cargo", "IF this is at the craft",
+            "IF this has no target", "IF this carries cargo", "IF this is at the craft", "IF cargo is [n] % full",
             "TARGET = [kind]", "WHERE [property] [cmp] [n]", "SORT BY [property] [low|high] first", "RETURN to craft", "EXIT ",
         }));
+    }
+
+    /// <summary>
+    /// The question a player turns Nearest Rock into Fill with (seeded rock field spec, Decision 7): a bot's alone, asking
+    /// for a full bot as it comes, and edited by a comparison and a percent as the pad's <c>storage is … % full</c> is.
+    /// </summary>
+    [Test]
+    public void TheBlockForAFullBot()
+    {
+        var snapshot = new Vessel().Engine.Snapshot;
+        var bot = ProgramFor.OfBot(new ItemId("extraction_bot"));
+        var block = ProgramBlocks.For(bot, snapshot, Vessel.Catalog).Single(b => b.Step is Branch { If: CargoFillIs });
+
+        Assert.That(RuleText.Words(block.Step, Vessel.Catalog), Is.EqualTo("if cargo is >= 100 % full"));
+        foreach (var type in new[] { FacilityType.Factory, FacilityType.MatterReactor, FacilityType.MissionDock })
+            Assert.That(ProgramBlocks.For(type, snapshot, Vessel.Catalog).Select(b => (b.Step as Branch)?.If), Has.None.InstanceOf<CargoFillIs>(), type.ToString());
+
+        var slots = ProgramBlocks.Slots(block.Step, bot, snapshot, Vessel.Catalog);
+        Assert.That(slots.Select(s => s.Use), Is.EqualTo(new[] { SlotUse.Comparison, SlotUse.Percent }));
+        Assert.That((slots[0].Lead, slots[1].Trail), Is.EqualTo(("cargo is", "% full")));
+        Assert.That((slots[1].Number, slots[1].Min, slots[1].Max), Is.EqualTo((100L, 0L, 100L)));
+
+        Assert.That(Asked(ProgramBlocks.With(block.Step, 0, nameof(Comparison.LessThan), 0)), Is.EqualTo(new CargoFillIs(Comparison.LessThan, 100)));
+        Assert.That(Asked(ProgramBlocks.With(block.Step, 1, null, 50)), Is.EqualTo(new CargoFillIs(Comparison.GreaterOrEqual, 50)));
+        Assert.That(Asked(ProgramBlocks.With(block.Step, 1, null, 900)), Is.EqualTo(new CargoFillIs(Comparison.GreaterOrEqual, 100)));
+
+        var editor = ProgramEditor.For(Runs.NearestRock);
+        Assert.That(editor.CanInsert("rules[0].body", 0, block.Step), Is.True);
+        editor.SetCondition("rules[0].body[0]", Asked(block.Step));
+        Assert.That(editor.Faults(Vessel.Catalog), Is.Empty, "put for \"this carries cargo\", it is Fill");
+
+        static RuleCondition Asked(RuleStep step) => ((Branch)step).If;
     }
 
     [Test]

@@ -91,7 +91,7 @@ public static class ProgramBlocks
 
     /// <summary>
     /// The blocks for a type of facility or bot, questions first, each filled in with values that can run. A bot is
-    /// offered its own three questions and two actions and nothing of a facility's, which the kernel would refuse.
+    /// offered its own four questions and two actions and nothing of a facility's, which the kernel would refuse.
     /// </summary>
     public static IReadOnlyList<ProgramBlock> For(ProgramFor program, WorldSnapshot snapshot, ContentCatalog catalog)
     {
@@ -104,6 +104,10 @@ public static class ProgramBlocks
                 new("this has no target", Asking(Fact.HasNoTarget)),
                 new("this carries cargo", Asking(Fact.CarriesCargo)),
                 new("this is at the craft", Asking(Fact.AtCraft)),
+
+                // Dropped as it comes it asks for a full bot: put for "this carries cargo" in Nearest Rock, it is the
+                // whole of the improvement a field of small rocks asks for (seeded rock field spec, Decision 7).
+                new("cargo is [n] % full", new Branch(new CargoFillIs(Comparison.GreaterOrEqual, 100), Array.Empty<RuleStep>(), null)),
             };
             if (KindsFor(program, catalog) is [var first, ..])
             {
@@ -259,6 +263,9 @@ public static class ProgramBlocks
             (Branch { If: StorageFillIs fill }, SlotUse.Comparison) => Compare("storage is", fill.Compare),
             (Branch { If: StorageFillIs fill }, _) =>
                 new BlockSlot(use, "", "% full", "", fill.Percent, 0, ProgramCheck.MostPercent, null, NoOptions),
+            (Branch { If: CargoFillIs fill }, SlotUse.Comparison) => Compare("cargo is", fill.Compare),
+            (Branch { If: CargoFillIs fill }, _) =>
+                new BlockSlot(use, "", "% full", "", fill.Percent, 0, ProgramCheck.MostPercent, null, NoOptions),
             (SetJob job, SlotUse.Item) => Item("=", ",", job.Product, Products(type, snapshot, catalog)),
             (SetJob job, SlotUse.Size) => Size("", job.Size, SizeKind.UpToNeed),
             (SetJob job, _) => Batches("", job.Size.Kind == SizeKind.UpToNeed ? ")" : "", job.Size.Batches),
@@ -353,7 +360,9 @@ public static class ProgramBlocks
             (StockCovers covers, SlotUse.Item) => covers with { Item = Picked() },
             (StockCovers covers, _) => covers with { Batches = Batches() },
             (StorageFillIs fill, SlotUse.Comparison) => fill with { Compare = Compared() },
-            (StorageFillIs fill, _) => fill with { Percent = (int)Math.Clamp(number, 0, ProgramCheck.MostPercent) },
+            (StorageFillIs fill, _) => fill with { Percent = Percent() },
+            (CargoFillIs fill, SlotUse.Comparison) => fill with { Compare = Compared() },
+            (CargoFillIs fill, _) => fill with { Percent = Percent() },
             _ => throw new InvalidOperationException($"{condition} has no controls."),
         };
 
@@ -380,6 +389,7 @@ public static class ProgramBlocks
         Comparison Compared() => Enum.Parse<Comparison>(value ?? throw new ArgumentNullException(nameof(value)));
         long MilliUnits() => Math.Clamp(number, 0, ProgramCheck.MostAmount / Units.MilliPerUnit) * Units.MilliPerUnit;
         int Batches() => (int)Math.Clamp(number, 1, ProgramCheck.MostBatches);
+        int Percent() => (int)Math.Clamp(number, 0, ProgramCheck.MostPercent);
 
         JobSize Sized(JobSize size)
         {
@@ -399,7 +409,7 @@ public static class ProgramBlocks
     {
         Branch { If: NeedIs or StockIs } => new[] { SlotUse.Item, SlotUse.Comparison, SlotUse.Amount },
         Branch { If: StockCovers } => new[] { SlotUse.Item, SlotUse.Batches },
-        Branch { If: StorageFillIs } => new[] { SlotUse.Comparison, SlotUse.Percent },
+        Branch { If: StorageFillIs or CargoFillIs } => new[] { SlotUse.Comparison, SlotUse.Percent },
         SetJob => new[] { SlotUse.Item, SlotUse.Size, SlotUse.Batches },
         TakeOrderedWork { Size.Kind: SizeKind.All } => new[] { SlotUse.Size },
         TakeOrderedWork => new[] { SlotUse.Size, SlotUse.Batches },

@@ -66,13 +66,27 @@ public sealed record ItemDto
     /// <summary>Optional, false when absent: at most one item is Scrap.</summary>
     public bool? Scrap { get; init; }
 
-    /// <summary>Millimetres a tick. Required on a bot a rock field site is crewed by.</summary>
-    public long? Speed { get; init; }
+    /// <summary>What a mining bot can do. Required on a bot a rock field site is crewed by, and only on a bot.</summary>
+    public BotMiningDto? Mining { get; init; }
 
     /// <summary>The kinds of target a bot's program may name. Optional, and only on a bot.</summary>
     public IReadOnlyList<string>? Targets { get; init; }
 
     public string? Notes { get; init; }
+}
+
+/// <summary>What a mining bot can do: milli-units, millimetres and ticks. Every number is required.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record BotMiningDto
+{
+    public long? Carries { get; init; }
+
+    public long? CutsPerTick { get; init; }
+
+    /// <summary>Millimetres per tick, every tick.</summary>
+    public long? Thrust { get; init; }
+
+    public long? TurnTicks { get; init; }
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -494,29 +508,38 @@ public sealed record ScenarioFile
     public string? Notes { get; init; }
 }
 
-/// <summary>A rock field: its rocks, nearest first, and how long a cut and an unload take.</summary>
+/// <summary>
+/// A rock field: the rules a trip's rocks are grown by. Loads are milli-units and distances millimetres, and every one is
+/// required.
+/// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record RockFieldDto
 {
     /// <summary>The kind of target its rocks are; required.</summary>
     public string? Kind { get; init; }
 
-    public IReadOnlyList<RockDto>? Rocks { get; init; }
+    /// <summary>Rock loads, small to large.</summary>
+    public IReadOnlyList<long>? Sizes { get; init; }
 
-    public long? CutTicks { get; init; }
+    public long? LeastTotal { get; init; }
+
+    public long? Fewest { get; init; }
+
+    public long? Most { get; init; }
+
+    public long? Near { get; init; }
+
+    public long? Far { get; init; }
+
+    public long? Side { get; init; }
+
+    public long? Gap { get; init; }
+
+    public long? Stand { get; init; }
 
     public long? UnloadTicks { get; init; }
 
     public long? WorkLimit { get; init; }
-}
-
-/// <summary>One rock: whole metres from the craft, and its load in milli-units.</summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record RockDto
-{
-    public long? Distance { get; init; }
-
-    public long? Load { get; init; }
 }
 
 /// <summary><c>catalog/targets.json</c>: the kinds of thing a bot can target (target picker spec, Decision 2).</summary>

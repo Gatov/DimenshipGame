@@ -23,7 +23,8 @@ public enum FlightStage
 /// <para>
 /// The products are taken in <see cref="long"/>. The largest is a distance times the square of the milli-ticks of half
 /// the thrust time: a kilometre flown at a thrust of one millimetre is 1,000,000 by 1,000,000 squared, 10^18, which
-/// fits. So no flight of up to a kilometre at a thrust of 1 mm or more overflows; a longer one needs this looked at.
+/// fits. The longest flight a field allows (<see cref="FieldRules.LongestDistance"/>) is under 2,240 metres, which at that
+/// thrust comes to 5 × 10^18 and fits as well; a longer one needs this looked at.
 /// </para>
 /// </summary>
 public static class Flight

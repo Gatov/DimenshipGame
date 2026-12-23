@@ -363,8 +363,8 @@ public class WorldSaveTests
     {
         var catalog = Shipped.Catalog;
 
-        // The Shallow Rift: twenty ticks each way and 160 at work.
-        const long trip = SimulationEngine.LaunchPreparationTicks + 2 * 20 + 160;
+        // The Shallow Rift: twenty ticks each way and 217 at work, on the field every new game meets first.
+        const long trip = SimulationEngine.LaunchPreparationTicks + 2 * 20 + 217;
 
         var interrupted = Launched();
         interrupted.Advance(100);
@@ -425,7 +425,7 @@ public class WorldSaveTests
         // The save is made in Outbound, before the work has a length: the Working phase's end is
         // worked out when the craft arrives, from the crew the reloaded manifest and programs name and
         // nowhere else. A load that lost a bot would fly the field with one and land on another tick
-        // (160 ticks of work, a 210-tick trip, and not 103 and 153).
+        // (217 ticks of work, a 267-tick trip, and not 142 and 192).
         var catalog = Shipped.Catalog;
         var original = Launched(bots: 2);
         var mixBefore = original.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix);
@@ -437,7 +437,7 @@ public class WorldSaveTests
         var loaded = new SimulationEngine(catalog, Load(WorldSave.Write(catalog, original.State), catalog));
         Assert.That(loaded.State.Missions.Missions.Single().Phase, Is.EqualTo(MissionPhase.Outbound), "fixture: saved before the work");
         Assert.That(loaded.Snapshot.Missions.Single().Work.Bots, Is.EqualTo(2), "the crew is read back off the manifest");
-        Assert.That(loaded.Snapshot.Missions.Single().Work.WorkTicks, Is.EqualTo(103), "two bots on Nearest Rock");
+        Assert.That(loaded.Snapshot.Missions.Single().Work.WorkTicks, Is.EqualTo(142), "two bots on Nearest Rock");
 
         foreach (var engine in new[] { original, loaded })
         {
@@ -449,7 +449,7 @@ public class WorldSaveTests
         }
 
         Assert.That(loaded.State.Clock.Tick, Is.EqualTo(original.State.Clock.Tick), "on the same tick");
-        Assert.That(loaded.State.Clock.Tick, Is.EqualTo(153), "two bots, not one");
+        Assert.That(loaded.State.Clock.Tick, Is.EqualTo(192), "two bots, not one");
         Assert.That(loaded.Available(DefaultVessel.Hangar, DefaultVessel.ExtractionBot), Is.EqualTo(2_000),
             "both bots are home in the hangar");
         Assert.That(loaded.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix), Is.EqualTo(mixBefore + 8_000_000));
@@ -1222,7 +1222,7 @@ public class WorldSaveTests
         // The owner's decision: the room programs change what a room and an order are, and a version 6
         // world has plans, claims and queues no order could be made from. Nothing upgrades it.
         var catalog = Shipped.Catalog;
-        Assert.That(WorldSave.CurrentVersion, Is.EqualTo(12));
+        Assert.That(WorldSave.CurrentVersion, Is.EqualTo(13));
         var written = WorldSave.Write(catalog, Busy().State)
             .Replace($"\"saveVersion\": {WorldSave.CurrentVersion}", "\"saveVersion\": 6");
 
@@ -1234,7 +1234,7 @@ public class WorldSaveTests
         Assert.That(refusal.Path, Is.EqualTo("saveVersion"));
         Assert.That(
             refusal.Message,
-            Is.EqualTo("This save is version 6. This build plays by new production rules and reads version 12 only."));
+            Is.EqualTo("This save is version 6. This build plays by new production rules and reads version 13 only."));
     }
 
     /// <summary>
@@ -1254,7 +1254,29 @@ public class WorldSaveTests
 
         Assert.That(result.Errors.Select(e => (e.Path, e.Message)), Is.EqualTo(new[]
         {
-            ("saveVersion", "This save is version 11. This build plays by new production rules and reads version 12 only."),
+            ("saveVersion", "This save is version 11. This build plays by new production rules and reads version 13 only."),
+        }));
+    }
+
+    /// <summary>
+    /// A version 12 trip was flown among eight fixed rocks and names no seed, so there is no field to resume it on. It says
+    /// <c>rngStream</c> where this version says <c>fieldSeed</c>, and is refused for its version and not for that word.
+    /// </summary>
+    [Test]
+    public void AVersion12Save_IsRefused()
+    {
+        var catalog = Shipped.Catalog;
+        var written = System.Text.RegularExpressions.Regex.Replace(
+            WorldSave.Write(catalog, Launched().State).Replace("\"saveVersion\": 13", "\"saveVersion\": 12"),
+            "\"fieldSeed\": \\d+", "\"rngStream\": 0");
+        Assert.That(written, Does.Contain("\"saveVersion\": 12").And.Contain("\"rngStream\": 0"), "fixture");
+
+        var result = WorldSave.Read(written, catalog, Scenarios);
+
+        Assert.That(result.State, Is.Null);
+        Assert.That(result.Errors.Select(e => (e.Path, e.Message)), Is.EqualTo(new[]
+        {
+            ("saveVersion", "This save is version 12. This build plays by new production rules and reads version 13 only."),
         }));
     }
 
@@ -1277,7 +1299,7 @@ public class WorldSaveTests
             Is.EqualTo(new[]
             {
                 ("saveVersion",
-                    $"This save is version {version}. This build plays by new production rules and reads version 12 only."),
+                    $"This save is version {version}. This build plays by new production rules and reads version 13 only."),
             }));
     }
 
@@ -1644,6 +1666,7 @@ public class WorldSaveTests
             DepartedAtTick = state.Clock.Tick,
             ArrivesAtTick = state.Clock.Tick + 600,
             Destination = DefaultVessel.DockAHold,
+            FieldSeed = 7,
         };
         mission.Manifest.Add(new ItemAmount(DefaultVessel.ExtractionBot, 1_000));
         state.Missions.Missions.Add(mission);
@@ -1678,6 +1701,7 @@ public class WorldSaveTests
         Assert.That(shapes, Has.Member("state.robots.robots[].sockets[].storage"), "the fixture has no robot");
         Assert.That(shapes, Has.Member("state.alerts.alerts[].rootCause"), "the fixture has no alert");
         Assert.That(shapes, Has.Member("state.missions.missions[].manifest[].item"), "the fixture has no mission");
+        Assert.That(shapes, Has.Member("state.missions.missions[].fieldSeed"), "the fixture has no field trip");
         Assert.That(shapes, Has.Member("state.storyLocks"), "the save does not write the story locks");
         Assert.That(shapes, Has.Member("state.storyFlags"), "the save does not write the story flags");
         Assert.That(shapes, Has.Member("state.vessel.facilities[].space.fitted"), "the save does not write a facility's space");

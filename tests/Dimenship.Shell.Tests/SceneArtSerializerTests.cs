@@ -131,37 +131,38 @@ public class SceneArtSerializerTests
         Assert.That(ScenePoint.Lerp(from, to, 1750), Is.EqualTo(to));
     }
 
-    /// <summary>The fixture with a window height and two rocks, one on the seam and one on the landing.</summary>
-    private static string WithRocks(string rocks = """
-        [ { "place": "seam", "shape": "pebble_1", "size": 18 }, { "place": "landing", "shape": "pebble_2", "size": 9 } ]
-        """, string viewHeight = "480") =>
-        Valid.Replace("\"places\": {", $"\"viewHeight\": {viewHeight}, \"rocks\": {rocks}, \"places\": {{");
+    /// <summary>The fixture with a window height.</summary>
+    private static string WithViewHeight(string viewHeight) =>
+        Valid.Replace("\"places\": {", $"\"viewHeight\": {viewHeight}, \"places\": {{");
 
     [Test]
-    public void AViewHeightAndRocks_AreRead_InTheFilesOrder()
+    public void AViewHeight_IsRead_AndAbsentIsTheWholeHeight()
     {
-        var result = SceneArtSerializer.Load(WithRocks());
+        var result = SceneArtSerializer.Load(WithViewHeight("480"));
 
         Assert.That(result.Warnings, Is.Empty);
         Assert.That(result.Art!.ViewHeight, Is.EqualTo(480));
-        Assert.That(result.Art.Rocks, Is.EqualTo(new[] { new SceneRock("seam", "pebble_1", 18), new SceneRock("landing", "pebble_2", 9) }));
-        Assert.That(result.Art.Rocks[0].Radius, Is.EqualTo(9));
+        Assert.That(SceneArtSerializer.Load(Valid).Art!.ViewHeight, Is.Null);
     }
 
+    /// <summary>
+    /// A rock's place is its trip's (seeded rock field spec, Decision 10). A sidecar that still lists rocks would have
+    /// them ignored in silence, and its author would look for them on the screen.
+    /// </summary>
     [Test]
-    public void ASidecarWithNeither_HasTheWholeHeight_AndNoRocks()
+    public void ASidecarThatListsRocks_IsRefused()
     {
-        var art = SceneArtSerializer.Load(Valid).Art!;
+        var result = SceneArtSerializer.Load(Valid.Replace("\"places\": {", "\"rocks\": [], \"places\": {"));
 
-        Assert.That(art.ViewHeight, Is.Null);
-        Assert.That(art.Rocks, Is.Empty);
+        Assert.That(result.Art, Is.Null);
+        Assert.That(result.Warnings, Is.Not.Empty);
     }
 
     [TestCase("0")]
     [TestCase("721")]
     public void AViewHeightOutsideTheCanvas_IsWarned(string height)
     {
-        var result = SceneArtSerializer.Load(WithRocks(viewHeight: height));
+        var result = SceneArtSerializer.Load(WithViewHeight(height));
 
         Assert.That(result.Art, Is.Null);
         Assert.That(result.Warnings, Has.Some.Contains("viewHeight"));
@@ -185,19 +186,5 @@ public class SceneArtSerializerTests
 
         Assert.That(result.Art, Is.Null);
         Assert.That(result.Warnings, Has.Some.Contains("patrolSight"));
-    }
-
-    [TestCase("""[ { "place": "nowhere", "shape": "pebble_1", "size": 18 } ]""", "does not place")]
-    [TestCase("""[ { "place": "seam", "shape": "pebble_1", "size": 18 }, { "place": "seam", "shape": "pebble_2", "size": 9 } ]""", "already stands")]
-    [TestCase("""[ { "place": "seam", "shape": "Pebble 1", "size": 18 } ]""", "no valid shape")]
-    [TestCase("""[ { "place": "seam", "size": 18 } ]""", "no valid shape")]
-    [TestCase("""[ { "place": "seam", "shape": "pebble_1", "size": 0 } ]""", "no positive size")]
-    [TestCase("""[ null ]""", "is null")]
-    public void ABadRock_IsWarned_AndThereIsNoArt(string rocks, string named)
-    {
-        var result = SceneArtSerializer.Load(WithRocks(rocks));
-
-        Assert.That(result.Art, Is.Null);
-        Assert.That(result.Warnings, Has.Some.Contains(named));
     }
 }

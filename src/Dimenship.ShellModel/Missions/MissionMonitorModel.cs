@@ -104,8 +104,8 @@ public sealed class MissionMonitorModel
 
     /// <summary>
     /// What a landed field trip says about itself (mining bot programs spec, Decision 6): the run's report, one line a
-    /// note in the report's order (<see cref="RunNote.Text"/>), such as <c>BOT 2 WAITED 16 S AT ROCK 1: BOT 1 WAS CUTTING
-    /// IT</c>. Empty until the craft is home and unloaded, because the lines explain a trip the player has watched end,
+    /// note in the report's order (<see cref="RunNote.Text"/>), such as <c>BOTS 1 AND 2 SPLIT ROCK 3: 350 KG
+    /// EACH</c>. Empty until the craft is home and unloaded, because the lines explain a trip the player has watched end,
     /// and a line read while the bots still fly would answer a question nobody has asked yet; empty for a trip with no
     /// run. The notes need no catalog: a field's rocks are weighed, and bays and rocks are numbers.
     /// </summary>

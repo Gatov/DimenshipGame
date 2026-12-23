@@ -24,8 +24,9 @@ namespace Dimenship.Core.Simulation;
 /// <para>
 /// Everything here is ordinary storage and the existing <see cref="Mission"/> ledger, which save
 /// version 4 already carried. No robot is created: a bot is an item until robots are designed, so
-/// <see cref="Mission.Group"/> stays empty, and a mission draws no random number, so
-/// <see cref="Mission.RngStream"/> stays 0.
+/// <see cref="Mission.Group"/> stays empty. A launch to a rock field draws one number and keeps it on the mission
+/// (<see cref="Mission.FieldSeed"/>), from which the trip's field is grown; nothing after the launch is left to chance,
+/// and a launch to a timed site draws nothing.
 /// </para>
 /// </summary>
 public sealed partial class SimulationEngine
@@ -59,6 +60,11 @@ public sealed partial class SimulationEngine
     /// total. The manifest is the crew's one record; the work (<c>Resolver.WorkOf</c>), the room held
     /// for the return and a cancel all read it, so none keeps a second count.
     /// </para>
+    /// <para>
+    /// The field's seed is drawn after every check, with the other writes: a refused launch that had drawn would change
+    /// the next trip's field while the player was told nothing happened. A cancelled launch has used its number, and
+    /// putting it back would hand the player the same field again for the price of a cancel.
+    /// </para>
     /// </summary>
     internal MissionId Launch(
         ExecutorId dock, StratumId site, int bots = 1, IReadOnlyList<ProgramId>? programs = null, IReadOnlyList<int>? bays = null)
@@ -83,6 +89,7 @@ public sealed partial class SimulationEngine
             DepartedAtTick = now,
             ArrivesAtTick = now + LaunchPreparationTicks,
             Destination = pad.LocalStorage,
+            FieldSeed = stratum.Field is null ? null : State.Random.Next(RngDomain.Mission),
         };
         mission.Manifest.AddRange(crew);
         mission.Crew.AddRange(flown);

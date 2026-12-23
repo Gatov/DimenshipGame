@@ -1,24 +1,13 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Tests.Simulation;
 using NUnit.Framework;
 
 namespace Dimenship.Core.Tests.Content;
 
-/// <summary>A rock field grown from a seed (seeded rock field spec, Decision 2), on the numbers the Rift is to author.</summary>
+/// <summary>A rock field grown from a seed (seeded rock field spec, Decision 2), on the Rift's numbers.</summary>
 public class FieldRulesTests
 {
-    private static readonly FieldRules Rift = new(
-        new TargetKindId("rock"),
-        new long[] { 530_000, 700_000, 920_000, 1_210_000, 1_600_000, 2_110_000, 2_780_000, 3_660_000, 4_800_000 },
-        LeastTotal: 16_000_000,
-        Fewest: 6,
-        Most: 16,
-        Near: 40_000,
-        Far: 300_000,
-        Side: 55_000,
-        Gap: 34_000,
-        Stand: 20_000,
-        UnloadTicks: 2,
-        WorkLimit: 600);
+    private static readonly FieldRules Rift = FieldVessel.Field;
 
     private static readonly FieldPoint Dock = new(0, 0);
 

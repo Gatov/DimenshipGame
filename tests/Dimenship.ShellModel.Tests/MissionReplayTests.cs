@@ -1,6 +1,8 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.State.Save;
+using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Missions;
 using NUnit.Framework;
 
@@ -74,6 +76,64 @@ public class MissionReplayTests
         vessel.LaunchToTheDayBehind();
 
         AssertReplaysAsItFlew(vessel);
+    }
+
+    /// <summary>
+    /// The trip is grown again from its seed after a load and again for a replay, so what is drawn then is what was drawn:
+    /// each bot's place, and what is left of every rock, at every tick (seeded rock field spec, Decision 1). It is saved
+    /// and loaded half way out among the rocks, and another trip flies between, on another field.
+    /// </summary>
+    [Test]
+    public void ATripReplayed_IsTheTripFlown()
+    {
+        var vessel = new Vessel();
+        Missions.LaunchFromDockA(vessel);
+        var engine = vessel.Engine;
+        var id = engine.Snapshot.Missions[^1].Id;
+        var live = new List<(StagePose Pose, string Rocks)>();
+        MissionState Mission() => engine.Snapshot.Missions.Single(m => m.Id == id);
+        while (Mission().Phase != MissionPhase.Delivered)
+        {
+            live.Add(Drawn(Mission(), engine.Snapshot.Tick));
+            if (live.Count == 100)
+            {
+                Assert.That(Mission().Phase, Is.EqualTo(MissionPhase.Working), "fixture");
+                var read = WorldSave.Read(WorldSave.Write(Vessel.Catalog, engine.State), Vessel.Catalog, new[] { Vessel.Scenario, Vessel.Campaign });
+                Assert.That(read.Errors, Is.Empty);
+                engine = new SimulationEngine(Vessel.Catalog, read.State!);
+            }
+
+            engine.Advance(1);
+        }
+
+        Assert.That(engine.Execute(new UnloadPad(new ExecutorId("dock_a"))), Is.InstanceOf<CommandAccepted>());
+        engine.Advance(1_000);
+        var launch = engine.Execute(new LaunchExpedition(new ExecutorId("dock_a"), Missions.Rift));
+        Assert.That(launch, Is.InstanceOf<CommandAccepted>(), (launch as CommandRefused)?.Reason);
+        Missions.AdvanceUntilAllHome(engine);
+        Assert.That(engine.Snapshot.Missions[^1].Run!.Rocks, Is.Not.EqualTo(Mission().Run!.Rocks), "another trip, another field");
+
+        var replay = new MissionReplay(Mission(), SiteOf(Mission()));
+        while (replay.Speed != 1)
+            replay.NextSpeed();
+        foreach (var (pose, rocks) in live)
+        {
+            Assert.That(Drawn(replay.Mission, replay.Tick), Is.EqualTo((pose, rocks)), $"at tick {replay.Tick - Mission().DepartedAtTick} of the trip");
+            replay.Step(1000);
+        }
+
+        static (StagePose, string) Drawn(MissionState mission, long tick)
+        {
+            var moment = TripClock.Of(mission, SiteOf(mission), tick, 0)!;
+            var sub = TripClock.PhaseSubPermille(mission, SiteOf(mission), tick, 0);
+            var run = mission.Run!;
+            var rift = DemoTimelines.Rift(run);
+            var at = rift.WorkAt(moment, sub);
+            if (moment.Phase == MissionPhase.Working)
+                Assert.That(at, Is.EqualTo(TripClock.PhaseMilliTicks(mission, SiteOf(mission), tick, 0)));
+            return (StagePose.At(moment, rift, CraftShift.Of(moment), sub),
+                string.Join(" ", Enumerable.Range(1, run.Rocks.Count).Select(k => run.Left(k, at))));
+        }
     }
 
     [Test]

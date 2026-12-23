@@ -8,8 +8,8 @@ namespace Dimenship.Core.Tests.Content;
 
 /// <summary>
 /// A site's work as the kernel derives it: a timed site's authored ticks, or a rock field's run, worked out from the
-/// crew's programs (mining bot programs spec). Nothing here is saved; it is a function of the site, the pad and, for a
-/// field, the programs the crew launched with.
+/// trip's seed and the crew's programs (seeded rock field spec). Nothing here is saved; it is a function of the site, the
+/// pad and, for a field, the seed and the programs the mission keeps.
 /// </summary>
 public class SiteWorkTests
 {
@@ -35,10 +35,10 @@ public class SiteWorkTests
     [Test]
     public void AFieldSite_IsItsRun()
     {
-        var run = SiteRun.Of(Rift, Dock(2),
-            new[] { new CrewMember(FieldVessel.Miner, Field.Program(new ProgramId("nearest_rock"))!) }, Field);
+        var run = FieldRun.Of(Rift, Dock(2),
+            new[] { new CrewMember(FieldVessel.Miner, Field.Program(new ProgramId("nearest_rock"))!) }, Field, seed: 7);
 
-        Assert.That(SiteWork.Of(Rift, run, 1), Is.EqualTo(new SiteWork(160, MatterMix, 8_000_000)));
+        Assert.That(SiteWork.Of(Rift, run, 1), Is.EqualTo(new SiteWork(211, MatterMix, 8_000_000)));
     }
 
     [Test]

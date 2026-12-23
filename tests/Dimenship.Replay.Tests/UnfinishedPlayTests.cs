@@ -172,9 +172,9 @@ public class UnfinishedPlayTests
         // starts, which is after Pad 1 is built (the spec's players start the next space when the last
         // facility is built, and preparing first spent the opening metals' factory time). Run only far
         // enough for the first trip home and the second away. Pad 1's unit lands at 146 and the miner
-        // reaches the hangar at 222 and flies that tick; the trip lands at 432, UNLOAD empties the pad's
-        // hold by 448, and an attentive player relaunches the tick it is empty.
-        var script = Unfinished("first-reactor_b.json") with { EndTick = 450 };
+        // reaches the hangar at 222 and flies that tick; the trip lands at 489, UNLOAD empties the pad's
+        // hold by 505, and an attentive player relaunches the tick it is empty.
+        var script = Unfinished("first-reactor_b.json") with { EndTick = 507 };
         var watch = new Watch(Policies.Create("attentive")!);
 
         var result = Replay.Run(
@@ -189,9 +189,9 @@ public class UnfinishedPlayTests
             }),
             "Pad 1 and the first miner are ordered at once from the opening hold");
         Assert.That(watch.PadBuiltAt, Is.EqualTo(146), "Pad 1 is built the tick its unit lands");
-        Assert.That(watch.Trips, Is.EqualTo(new[] { (222L, MissionPhase.Delivered), (448L, MissionPhase.Preparing) }),
+        Assert.That(watch.Trips, Is.EqualTo(new[] { (222L, MissionPhase.Delivered), (505L, MissionPhase.Preparing) }),
             "one trip home, and the next leaving as soon as the hold is unloaded");
-        Assert.That(result.Mined.Select(f => (f.Tick, f.Item.Value)), Is.EqualTo(new[] { (432L, "matter_mix") }),
+        Assert.That(result.Mined.Select(f => (f.Tick, f.Item.Value)), Is.EqualTo(new[] { (489L, "matter_mix") }),
             "the first trip's yield, counted as it lands");
         Assert.That(result.Ejected, Is.Empty, "nothing is full yet");
         Assert.That(watch.PreparingAt, Is.Not.Null.And.GreaterThanOrEqualTo(watch.PadBuiltAt!.Value),

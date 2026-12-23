@@ -11,13 +11,14 @@ cards is the shorter `WideHeight`; in grid space, origin at column 0 row 0, with
 or over the first row, which is why a route from `GraphRouting` may hold negative coordinates),
 `GraphSelection`, `FlowBands`, `SelectionHalo` (how bright a selected card's halo is, from the time since it was selected: full at the moment, falling to a steady share over `PulseMs`, so a selection pulses once and then stays lit; `PulseMs` 600 and `SteadyPermille` 600, tuned on screen), `FrameArtSerializer`, `SceneArtSerializer` (a mission scene's canvas
 and named places, with `ScenePoint.Lerp` between two of them, an optional `viewHeight` the feed's
-camera frames no taller than, and the `rocks` the stage draws as actors), `StageGeometry`, `BayLayout` and
+camera frames no taller than; a trip's rocks are the trip's own and a sidecar that lists any is refused), `StageGeometry`, `BayLayout` and
 `ShellMath` (a meter's share of its track, worked out once). The Rift's animation
 (`docs/superpowers/specs/2026-12-14-rift-mining-animation-design.md`) adds `MissionGlyphs` (each
 glyph's square: craft and its drive 128, the miner 24, a walker 64, and the craft's six emitter
 centres), `RockSpin` (a rock's slow turn, 30 to 90 s a lap, a hash of its index over frame time) and
-`RockPieces` (a worked rock's halves parting across the cut and its shards flying into the miner's
-mouth). Pure logic that the Godot
+`RockLook` (seeded rock field spec, Decision 10: the radius a rock is drawn at for what is left of it, `7 × ∛(kg / 533)`
+scene units, and the pebble and spin it takes from its field's seed and its number, so a replay's rocks are the trip's).
+Pure logic that the Godot
 layer renders, so it can be tested without booting an engine. It does not reference
 `Dimenship.Core`. `BayLayout.Place` is the rule that stands a craft's bays on the launch holoscreen
 (launch holoscreen spec Decision 6, Ruling TB5-1): bays 1 and 2 keep the boxes the craft's sidecar authors,

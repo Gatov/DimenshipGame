@@ -226,8 +226,8 @@ public class PublisherDemoTests
 
         var crews = engine.Snapshot.Missions.Where(m => m.Site.Value == "shallow_rift" && m.Run is { Bots.Count: 2 }).ToList();
         Assert.That(crews, Has.Count.EqualTo(2));
-        Assert.That(crews[0].Run!.Report.Select(n => n.Kind), Does.Contain(RunNoteKind.Waited), "while Mara checked, bot 2 waited at the first rock");
-        Assert.That(crews[1].Run!.Report.Select(n => n.Kind), Does.Not.Contain(RunNoteKind.Waited));
+        Assert.That(crews[0].Run!.Report.Select(n => n.Kind), Does.Contain(RunNoteKind.Split), "while Mara checked, both went for one rock and split it");
+        Assert.That(crews[1].Run!.Report.Select(n => n.Kind), Does.Not.Contain(RunNoteKind.Split));
         Assert.That(crews[1].Run!.WorkTicks, Is.LessThan(crews[0].Run!.WorkTicks));
     }
 

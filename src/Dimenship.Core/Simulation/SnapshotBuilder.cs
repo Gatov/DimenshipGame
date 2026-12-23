@@ -217,7 +217,7 @@ internal sealed class SnapshotBuilder
                         ? m.ArrivesAtTick
                         : null,
                     m.Manifest.ToList(), m.Destination, _resolve.WorkOf(m), _resolve.RunOf(m),
-                    m.Crew.ToList()))
+                    m.Crew.ToList(), m.FieldSeed))
                 .ToList(),
             _state.StoryLocks,
             _state.StoryFlags.ToList())

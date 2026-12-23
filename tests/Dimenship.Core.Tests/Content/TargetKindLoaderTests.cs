@@ -18,19 +18,12 @@ public class TargetKindLoaderTests
             { "id": "rock", "label": "Rock", "properties": [ { "id": "load", "label": "load", "type": "number", "unit": "kg" } ] } ] }
         """;
 
-    /// <summary>The tree with alloy a bot that targets rock, at 10 m a tick, so a field site may be crewed by it.</summary>
+    /// <summary>The tree with alloy a bot that mines and targets rock, so a field site may be crewed by it.</summary>
     private static MemoryContentFileSystem WithRockBot(string targets = ", \"targets\": [ \"rock\" ]") => ContentTree.Valid()
-        .Edit(ContentTree.Items, "\"holdCapacity\": 500000, \"bot\": false", $"\"holdCapacity\": 500000, \"bot\": true, \"speed\": 10000{targets}");
+        .Edit(ContentTree.Items, "\"holdCapacity\": 500000, \"bot\": false", $"\"holdCapacity\": 500000, \"bot\": true, {ContentTree.Mining}{targets}");
 
-    private static string FieldSite(string kind = "\"kind\": \"rock\", ") => $$"""
-        { "strata": [ {
-            "id": "shelf", "label": "Shelf", "kind": "mining",
-            "requires": [ { "item": "alloy", "quantity": 1000 } ],
-            "yields": [ { "item": "ore", "quantity": 500 } ],
-            "transitTicks": 5,
-            "field": { {{kind}}"rocks": [ { "distance": 60, "load": 500 } ], "cutTicks": 16, "unloadTicks": 2, "workLimit": 600 },
-            "botLimit": 2, "energyCost": 0, "hazardPermille": 0 } ] }
-        """;
+    private static string FieldSite(string kind = "\"kind\": \"rock\", ") =>
+        ContentTree.FieldSite.Replace("\"kind\": \"rock\", ", kind, StringComparison.Ordinal);
 
     private static string Messages(ContentLoadResult result) => string.Join("\n", result.Errors.Select(e => e.ToString()));
 

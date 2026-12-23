@@ -2,12 +2,10 @@ using Dimenship.Core.Content;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.Tests.Programs;
+using Dimenship.Core.Tests.Simulation;
 using NUnit.Framework;
 
 namespace Dimenship.Core.Tests.Content;
-
-// Inside the namespace, so that its legs and notes win over SiteRun's of the same names until SiteRun goes.
-using Dimenship.Core.Content.Fields;
 
 /// <summary>
 /// A crew working a field of rocks it shares and leaves half cut (seeded rock field spec, Decisions 3 to 8), on the
@@ -26,21 +24,9 @@ public class FieldRunTests
     private static readonly ItemId SlowBot = new("slow_bot");
     private static readonly ItemId MatterMix = new("matter_mix");
 
-    private static readonly FieldRules Rift = new(
-        RockKind,
-        new long[] { 530_000, 700_000, 920_000, 1_210_000, 1_600_000, 2_110_000, 2_780_000, 3_660_000, 4_800_000 },
-        LeastTotal: 16_000_000,
-        Fewest: 6,
-        Most: 16,
-        Near: 40_000,
-        Far: 300_000,
-        Side: 55_000,
-        Gap: 34_000,
-        Stand: 20_000,
-        UnloadTicks: 2,
-        WorkLimit: 600);
+    private static readonly FieldRules Rift = FieldVessel.Field;
 
-    private static readonly BotMining Mining = new(Carries, 200_000, 10_000, 4);
+    private static readonly BotMining Mining = FieldVessel.Mining;
 
     private static readonly ContentCatalog Catalog = new WorldBuilder()
         .Item(Bot, bot: true, mining: Mining)
@@ -61,12 +47,15 @@ public class FieldRunTests
 
     private static readonly FacilityProgram NoReturn = Program(Nearest.Rules[1]);
 
-    /// <summary>The trips of seeds 1 to 200 with one bot and with two on Nearest Rock, which the invariants are asked of.</summary>
+    /// <summary>
+    /// The trips of seeds 1 to 200 which the invariants are asked of: one bot and two on Nearest Rock, and two on Fill,
+    /// whose bots go on to a second rock with cargo aboard.
+    /// </summary>
     private static readonly Lazy<IReadOnlyList<(string Trip, FieldRun Run)>> Trips = new(() =>
         (from seed in Enumerable.Range(1, (int)LastSeed)
          let rocks = Rift.Grow((ulong)seed)
-         from bots in new[] { 1, 2 }
-         select ($"seed {seed}, {bots} bots", Run(rocks, Enumerable.Repeat(Nearest, bots).ToArray()))).ToList());
+         from crew in new[] { ("one on Nearest", new[] { Nearest }), ("two on Nearest", new[] { Nearest, Nearest }), ("two on Fill", new[] { Fill, Fill }) }
+         select ($"seed {seed}, {crew.Item1}", Run(rocks, crew.Item2))).ToList());
 
     private static FacilityProgram Program(params ProgramRule[] rules) => Nearest with { Rules = rules };
 
@@ -208,6 +197,11 @@ public class FieldRunTests
         }
     }
 
+    /// <summary>
+    /// Every sum here is read off the legs. What ties those to the kernel's own books, kept a tick at a time, is
+    /// <see cref="ABotsLegs_FollowOneAnother_AndACutIsAtTheFullRate"/>, <see cref="EveryField_FillsTheHold_BeforeTheLimit"/>
+    /// and the pinned trips, whose <c>Landed</c> and length are the books' and not the legs'.
+    /// </summary>
     [Test]
     public void NoBotTakesMoreThanItMay_AndNothingIsLost()
     {
@@ -528,6 +522,38 @@ public class FieldRunTests
         Assert.That(run.Report.First(n => n.Bay == 3).Kind, Is.EqualTo(RunNoteKind.NoRockMatched));
         Assert.That(Texts(run).First(t => t.StartsWith("BOT 3", StringComparison.Ordinal)),
             Is.EqualTo("BOT 3 WAITED 18 S AT THE CRAFT: NO ROCK MATCHED ITS TARGET"));
+    }
+
+    /// <summary>
+    /// The tick on which a trip is found to have ended is not a tick of it. The bot comes home, unloads and finds no rock
+    /// of 2,500 kg left on that very tick, and so waited nowhere: <c>BOT 1 WAITED 1 S AT THE CRAFT</c> would send the player
+    /// looking for a wait nobody saw.
+    /// </summary>
+    [Test]
+    public void TheTickThatEndsATrip_IsNoWait()
+    {
+        var big = Program(Nearest.Rules[0], Find(new WhereNumber("load", Comparison.GreaterOrEqual, 2_500_000), new SortBy("distance", SortOrder.Low)));
+
+        var run = Run(Rift.Grow(7), big);
+
+        Assert.That(run.Report.Select(n => n.Kind), Is.EqualTo(new[] { RunNoteKind.Short }));
+        Assert.That(run.Bots[0][^1].Kind, Is.EqualTo(LegKind.Unload));
+        Assert.That(run.Bots[0][^1].End, Is.EqualTo(run.WorkTicks), "the trip ends as the last load lands");
+    }
+
+    /// <summary>
+    /// Nobody aboard, nobody to report on: a short-hold line would blame a program nobody flew. The site's own hold is
+    /// still the hold, which a reading of the trip's progress measures against.
+    /// </summary>
+    [Test]
+    public void ACrewOfNobody_WorksNoTime_AndReportsNothing()
+    {
+        var run = Run(Rift.Grow(7));
+
+        Assert.That((run.WorkTicks, run.Landed, run.Hold), Is.EqualTo((0L, 0L, Hold)));
+        Assert.That(run.Report, Is.Empty);
+        Assert.That(run.Bots, Is.Empty);
+        Assert.That(run.Left(1, 0), Is.EqualTo(run.Rocks[0].Load));
     }
 
     /// <summary>

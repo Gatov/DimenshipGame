@@ -1,8 +1,7 @@
 using System.Globalization;
 using Dimenship.Core.Simulation;
 
-// Beside SiteRun's notes of the same names, which stay in Dimenship.Core.Content until SiteRun goes.
-namespace Dimenship.Core.Content.Fields;
+namespace Dimenship.Core.Content;
 
 /// <summary>What a line of a field trip's report is about (seeded rock field spec, Decision 8).</summary>
 public enum RunNoteKind

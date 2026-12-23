@@ -7,20 +7,20 @@ namespace Dimenship.ShellModel.Tests;
 public class TripHeaderTests
 {
     [Test]
-    public void TripHeader_CountsRocksAndCargo()
+    public void TripHeader_SaysWhatHasLanded_AndWhatIsAboard()
     {
-        Assert.That(TripHeader.Progress(new RunProgress(2, 4, 4_000_000, 8_000_000)), Is.EqualTo("2/4 ROCKS · 4,000/8,000"));
+        Assert.That(TripHeader.Progress(new RunProgress(2_400_000, 800_000, 8_000_000)), Is.EqualTo("LANDED 2,400 kg · ABOARD 800 kg"));
     }
 
     [Test]
-    public void BeforeTheFirstCut_ItCountsFromNothing()
+    public void BeforeTheFirstCut_BothAreNothing()
     {
-        Assert.That(TripHeader.Progress(new RunProgress(0, 4, 0, 8_000_000)), Is.EqualTo("0/4 ROCKS · 0/8,000"));
+        Assert.That(TripHeader.Progress(new RunProgress(0, 0, 8_000_000)), Is.EqualTo("LANDED 0 kg · ABOARD 0 kg"));
     }
 
     [Test]
-    public void OneRock_IsNotWordedAsMany_AndAFractionIsKept()
+    public void AFraction_IsKept()
     {
-        Assert.That(TripHeader.Progress(new RunProgress(1, 1, 1_500, 12_345_500)), Is.EqualTo("1/1 ROCK · 1.5/12,345.5"));
+        Assert.That(TripHeader.Progress(new RunProgress(12_345_500, 1_500, 20_000_000)), Is.EqualTo("LANDED 12,345.5 kg · ABOARD 1.5 kg"));
     }
 }

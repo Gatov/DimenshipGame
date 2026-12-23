@@ -95,9 +95,9 @@
       "holdCapacity": 200000,
       "bot": true,
       "unit": "count",
-      "speed": 10000,
+      "mining": { "carries": 1600000, "cutsPerTick": 200000, "thrust": 10000, "turnTicks": 4 },
       "targets": [ "rock" ],
-      "notes": "The publisher demo's mining bot. It flies 10 m a tick between the rocks of a field ('speed', millimetres a tick), so a flight to the Shallow Rift's nearest rock at 60 m is 6 ticks; a flight of d metres is ceil(d x 1000 / speed) ticks. An ordinary stored item, not a robot: no robot exists in the kernel yet, so a bot is what a factory makes and a Launch Pad sends to a site. A bot, so it is accepted only by the hangar and by the buffer of a factory that assembles it, never by the main hold or a pad's hold: it is made in a factory, carried up the factory's line to the hangar, launched from the hangar and lands back in the hangar, while what it brings back lands in the pad's hold. One whole bot (1000) is a sixth of the 30-permille hangar, so the hangar holds six."
+      "notes": "The publisher demo's mining bot. What it can do at a rock field is its 'mining': it 'carries' 1,600 kg, cuts 200 kg a tick ('cutsPerTick'), and flies on a 'thrust' of 10 m per tick, every tick (10000 mm), with 'turnTicks' of turning in each flight. A flight is planned from rest to rest, half of it burning and half braking, so one of d mm takes turnTicks plus the least whole t with thrust x t x t at least 4 x d: 100 m is 4 + 7 = 11 ticks, and a flight four times as long takes only twice the thrust time, which is what makes a small rock near by worth less than it looks (docs/superpowers/specs/2026-12-23-seeded-rock-field-design.md, Decisions 3 and 4; docs/design/balance.md has why the thrust is 10). An ordinary stored item, not a robot: no robot exists in the kernel yet, so a bot is what a factory makes and a Launch Pad sends to a site. A bot, so it is accepted only by the hangar and by the buffer of a factory that assembles it, never by the main hold or a pad's hold: it is made in a factory, carried up the factory's line to the hangar, launched from the hangar and lands back in the hangar, while what it brings back lands in the pad's hold. One whole bot (1000) is a sixth of the 30-permille hangar, so the hangar holds six."
     },
     {
       "id": "evidence_bot",

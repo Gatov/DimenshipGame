@@ -34,22 +34,18 @@ namespace Dimenship.Core.Content;
 /// that does not; a weighed item may not carry one, because a kilogram already weighs a kilogram.
 /// </para>
 /// <para>
-/// <paramref name="Speed"/> is how far a bot flies in a tick, in millimetres (mining bot programs spec, Decision 1). It
-/// is the bot type's and not a fitting's while loadouts are a mock. The loader requires it on a bot a rock field site
-/// is crewed by, because a field's trip is flights between rocks and a bot with no speed would never arrive.
-/// </para>
-/// <para>
 /// <paramref name="Targets"/> are the kinds a bot's program may target (target picker spec, Decision 2), null for an
 /// item that is no bot. The editor offers only these, and the check refuses any other, so a miner cannot be written a
 /// program that hunts enemies it has no way to find.
 /// </para>
 /// <para>
 /// <paramref name="Mining"/> is what a bot that works a rock field can do, null for an item that does not mine (seeded
-/// rock field spec, Decision 3).
+/// rock field spec, Decision 3). It is the bot type's and not a fitting's while loadouts are a mock. The loader requires it
+/// on a bot a rock field site is crewed by, because a bot that cuts nothing would fly there and land nothing.
 /// </para>
 /// </summary>
 public sealed record ItemDefinition(
-    ItemId Id, string Label, long HoldCapacity, ItemUnit Unit, bool Bot = false, long? PieceWeight = null, long? Speed = null,
+    ItemId Id, string Label, long HoldCapacity, ItemUnit Unit, bool Bot = false, long? PieceWeight = null,
     IReadOnlyList<TargetKindId>? Targets = null, BotMining? Mining = null)
 {
     /// <summary>
@@ -239,9 +235,9 @@ public sealed record ReactorArchetype(
 /// </para>
 /// <para>
 /// A site authors its work one of two ways, and exactly one. A <b>timed</b> site authors
-/// <see cref="WorkTicks"/>. A <b>rock field</b> authors <see cref="Field"/> instead (mining bot programs spec): its
-/// crew fly the programs they launched with among its rocks until the craft's hold is full, and the work is as long as
-/// that takes, which <see cref="SiteRun"/> works out. <see cref="WorkTicks"/> is null exactly when <see cref="Field"/>
+/// <see cref="WorkTicks"/>. A <b>rock field</b> authors <see cref="Field"/> instead, the rules each trip's rocks are grown
+/// by from its seed (seeded rock field spec): its crew fly the programs they launched with among them until the craft's
+/// hold is full, and the work is as long as that takes, which <see cref="FieldRun"/> works out. <see cref="WorkTicks"/> is null exactly when <see cref="Field"/>
 /// is set, and it is nullable on purpose: a reader that took it as the work would be wrong for every field, so every
 /// reader goes through <see cref="SiteWork"/> instead, which the compiler insists on. A field trip was once authored as
 /// sorties, even rounds of equal loads; the run replaced them.
@@ -268,37 +264,4 @@ public sealed record StratumDefinition(
     long HazardPermille,
     int BotLimit,
     string? Unlock = null,
-    RockField? Field = null);
-
-/// <summary>
-/// A rock field (mining bot programs spec, Decision 1): the rocks a crew's programs choose among, nearest first, and the
-/// times a cut and an unload take. A site that authors one has no <see cref="StratumDefinition.WorkTicks"/>: its work is
-/// what <see cref="SiteRun"/> works out from the crew's programs, so the same field is quicker for a crew that spreads
-/// out. <see cref="WorkLimit"/> is when the craft recalls a crew whose program never brings it home, so a trip always
-/// ends.
-/// <para>
-/// The rocks are fixed and authored, not rolled: the run is a function of the site and the crew, and a random field would
-/// need a seed the launch saves (the spec's non-goals).
-/// </para>
-/// <para>
-/// <see cref="Kind"/> is the kind of target its rocks are (target picker spec, Decision 2): a program whose TARGET names
-/// another kind finds none of them.
-/// </para>
-/// </summary>
-public sealed record RockField(TargetKindId Kind, IReadOnlyList<Rock> Rocks, long CutTicks, long UnloadTicks, long WorkLimit);
-
-/// <summary>
-/// One rock: how far it lies from the craft, in millimetres (the JSON writes whole metres), and the load it gives, in
-/// milli-units of the site's one yielded item. Its number is its place in the field, from 1.
-/// </summary>
-public sealed record Rock(long DistanceMm, long Load)
-{
-    /// <summary>The properties a rock carries for a picker to ask, beside the engine's: its load.</summary>
-    public static readonly IReadOnlyList<string> Carried = new[] { "load" };
-
-    /// <summary>
-    /// A property of this rock by its id, or null for one it does not carry. <c>load</c> is the field's own word, as it
-    /// is in <c>strata.json</c>; the loader holds a field's kind to declaring nothing else.
-    /// </summary>
-    public long? Number(string property) => property == "load" ? Load : null;
-}
+    FieldRules? Field = null);

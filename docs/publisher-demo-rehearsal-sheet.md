@@ -53,7 +53,7 @@ The **Beat** number is this sheet's and the rehearsal report's. **On screen** is
 
 Campaign continues with DIRECTIVE 8; the demo does not. After her reply the glass rises once more with *Teach the miners to share the field*: that is the campaign going on, and the place to stop presenting.
 
-Three trips fly, two to the Rift (42 s with one bot, 31 s with two, where the second bot waits at the first rock while the first cuts it) and one to the corridor (50 s) at the demo's speed, and they are your time to talk. Mara replies on her own clock, 96 seconds of game time at the demo's speed after SUBMIT TO MARA, whatever you have done, so taking no suggestion only means waiting (or F8). If you take them, the crew is home a few seconds before she replies.
+Three trips fly, two to the Rift (53 s with one bot, 43 s with two, which go for the same rocks and split them) and one to the corridor (50 s) at the demo's speed, and they are your time to talk. Mara replies on her own clock, 110 seconds of game time at the demo's speed after SUBMIT TO MARA, whatever you have done, so taking no suggestion only means waiting (or F8). If you take them, the crew is home a few seconds before she replies.
 
 The checklist for the directive you are on stands at the foot of the right-hand column, under the inspector, and ticks itself. The log in the console shows news in words; its VERBOSE button brings back every event in the kernel's terms, with the tick count on the status bar, if someone asks to see the simulation's own record.
 
@@ -63,7 +63,7 @@ A draft, to put into your own words. It is here because the demo leaves you minu
 
 **While the pad builds and the first bot is assembled (beats 1 and 2).** "He left with the ship half built, because at home every section needed cranes and weeks. Here it weighs nothing, and the machines aboard can finish it. Nothing here is scripted. BUILD placed an order; the factory is making the pad's unit from metal in the hold, and a line is carrying it across. The whole vessel runs like that: reactors, factories, storage, the lines between them. I supervise it; I do not place each piece."
 
-**The first Rift trip (42 s).** "This is the loop the whole game stands on. I make a machine, I send it somewhere I cannot go, and what it brings back pays for the next machine. I cannot steer it once it leaves. The four sorties you are watching are the simulation's, not an animation played over it: the trip is as long as the work takes." Then the honest line, once, early: "Robotics says PREVIEW. It is where the game is going, and it is further behind than the vessel. The art and the music are placeholders."
+**The first Rift trip (53 s).** "This is the loop the whole game stands on. I make a machine, I send it somewhere I cannot go, and what it brings back pays for the next machine. I cannot steer it once it leaves. The flights you are watching are the simulation's, not an animation played over it: the trip is as long as the work takes." Then the honest line, once, early: "Robotics says PREVIEW. It is where the game is going, and it is further behind than the vessel. The art and the music are placeholders."
 
 **The pad's program (beat 4).** "I have just done that by hand, and I do not want to do it again. So I tell the pad: unload this. That is a program, one line of it, and the reactors and the factories run theirs the same way. What you read there is what runs."
 

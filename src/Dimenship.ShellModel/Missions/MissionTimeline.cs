@@ -10,17 +10,20 @@ namespace Dimenship.ShellModel.Missions;
 public enum TimelineEventKind { Move, Hold, Wait, Record, Alarm, Mine, Return, Fly, Cut, Collect, Unload }
 
 /// <summary>
-/// One thing an actor does during the Working phase. <see cref="Start"/> and <see cref="End"/> are
-/// permille of the phase, as every ratio here is, so a pose is a pure function of the moment and
-/// holds no float. An event that stands still has <see cref="From"/> equal to <see cref="To"/>.
+/// One thing an actor does during the Working phase. <see cref="Start"/> and <see cref="End"/> are whole numbers, so a
+/// pose is a pure function of the moment and holds no float: permille of the phase in an authored timeline, which fits
+/// whatever length the work has, and the phase's own ticks in one laid from a run (<see cref="MissionTimeline.WorkTicks"/>),
+/// which the kernel worked out in ticks and a permille cannot name. An event that stands still has <see cref="From"/>
+/// equal to <see cref="To"/>.
 /// <para>
 /// <see cref="Face"/> is the place the bot faces at the end of a <see cref="TimelineEventKind.Fly"/>
 /// and throughout a <see cref="TimelineEventKind.Cut"/>, <see cref="TimelineEventKind.Collect"/>
 /// or <see cref="TimelineEventKind.Unload"/>: the rock it works, or the craft it unloads into. A
-/// walking bot faces nothing, and leaves it null.
+/// walking bot faces nothing, and leaves it null. <see cref="TurnTicks"/> is how much of a
+/// <see cref="TimelineEventKind.Fly"/> the bot spends turning, which <see cref="FlightProfile"/> asks the kernel's flight with.
 /// </para>
 /// </summary>
-public sealed record TimelineEvent(TimelineEventKind Kind, string From, string To, int Start, int End, string? Face = null)
+public sealed record TimelineEvent(TimelineEventKind Kind, string From, string To, int Start, int End, string? Face = null, long TurnTicks = 0)
 {
     /// <summary>What the bot faces through this event: its <see cref="Face"/>, or else where it goes.</summary>
     public string Faces => Face ?? To;
@@ -85,6 +88,11 @@ public sealed record Leg(string From, string To, int Permille)
 /// they differ from trip to trip. They are laid over the scene's (<see cref="PlacesOver"/>) and compare by
 /// reference, as the lists do. Null, not empty, for a trip with none, so such a timeline is the record it was.
 /// </para>
+/// <para>
+/// <see cref="WorkTicks"/> says what every event's times are counted in: ticks of a work that long, or, when it is 0,
+/// permille of a work of any length. The reads below take a moment in permille and thousandths of one either way, since
+/// that is what a <see cref="TripMoment"/> has.
+/// </para>
 /// </remarks>
 public sealed record MissionTimeline(
     IReadOnlyList<TimelineEvent> Bot,
@@ -126,8 +134,33 @@ public sealed record MissionTimeline(
     /// <summary>Where a bot with no events stands: every scene places the craft's landing.</summary>
     private const string Landing = SceneArtSerializer.Landing;
 
-    /// <summary>The permille at which the Working phase ends, which a lane flying to the end reaches.</summary>
-    private const int WorkEnd = 1000;
+    /// <summary>Where the Working phase ends in the events' own count, which a lane flying to the end reaches.</summary>
+    private long WorkEnd => WorkTicks > 0 ? WorkTicks : 1000;
+
+    /// <summary>
+    /// A moment of the Working phase in thousandths of the events' own count: milli-ticks where they are in ticks. A
+    /// moment is a tick rounded down to a thousandth of a permille (<see cref="TripClock.PhaseSubPermille"/>), which is
+    /// finer than a milli-tick for a work of under a thousand ticks, so rounding up here gives back the very milli-tick
+    /// it was made from. Rounded down, every whole tick would be read as the last instant of the one before it, and a bot
+    /// that begins a leg on a tick would be drawn ending the last one.
+    /// </summary>
+    private long Into(int permille, int subPermille)
+    {
+        var moment = ((long)permille * 1000) + Math.Clamp(subPermille, 0, 999);
+        return WorkTicks > 0 ? ((moment * WorkTicks) + 999) / 1000 : moment;
+    }
+
+    /// <summary>
+    /// How far into the work a moment of the trip is, in milli-ticks where the events are in ticks (<see cref="WorkTicks"/>):
+    /// 0 until the craft is there and all of it once the craft has left. It is <see cref="Into"/>'s own reading, so a rock
+    /// worn by it is worn at the very instant its miner is drawn at.
+    /// </summary>
+    public long WorkAt(TripMoment moment, int subPermille = 0) => moment.Phase switch
+    {
+        MissionPhase.Preparing or MissionPhase.Outbound => 0,
+        MissionPhase.Working => Into(moment.PhasePermille, subPermille),
+        _ => WorkEnd * 1000L,
+    };
 
     /// <summary>
     /// Every flying bot's events, one list per bot: <see cref="Bot"/> first, then
@@ -206,10 +239,11 @@ public sealed record MissionTimeline(
             throw new ArgumentOutOfRangeException(nameof(lane), lane, $"The timeline has {Lanes.Count} lane(s).");
 
         var events = FurtherLanes[lane - 1];
-        if (events.Count == 0 || permille < events[0].Start || (permille >= events[^1].End && events[^1].End < WorkEnd))
+        var moment = Into(permille, subPermille);
+        if (events.Count == 0 || moment < events[0].Start * 1000L || (moment >= events[^1].End * 1000L && events[^1].End < WorkEnd))
             return null;
 
-        return WithFacing(events, permille, subPermille, WorkTicks);
+        return WithFacing(events, moment);
     }
 
     /// <summary>Where the bot is at <paramref name="permille"/> of the Working phase, and what it is doing.</summary>
@@ -230,45 +264,45 @@ public sealed record MissionTimeline(
         if (Bot.Count == 0)
             return (new Leg(Landing, Landing, 0), TimelineEventKind.Hold, null);
 
-        return WithFacing(Bot, permille, subPermille, WorkTicks);
+        return WithFacing(Bot, Into(permille, subPermille));
     }
 
-    /// <summary>Where a lane with events stands at <paramref name="permille"/>, doing what, facing which way.</summary>
-    private static (Leg Where, TimelineEventKind Doing, Facing? Facing) WithFacing(
-        IReadOnlyList<TimelineEvent> events, int permille, int subPermille, long workTicks)
+    /// <summary>Where a lane with events stands at <paramref name="moment"/> (<see cref="Into"/>), doing what, facing which way.</summary>
+    private static (Leg Where, TimelineEventKind Doing, Facing? Facing) WithFacing(IReadOnlyList<TimelineEvent> events, long moment)
     {
-        var (where, doing, inside, progress, before) = Resolve(events, permille, subPermille);
-        return (where, doing, inside is null ? null : FacingIn(inside, progress, before, workTicks));
+        var (where, doing, inside, into, before) = Resolve(events, moment);
+        return (where, doing, inside is null ? null : FacingIn(inside, into, before));
     }
 
     /// <summary>
-    /// Which way the bot faces <paramref name="progress"/> permille through <paramref name="inside"/>,
+    /// Which way the bot faces <paramref name="into"/> thousandths of the events' count into <paramref name="inside"/>,
     /// the event after <paramref name="before"/> (null for the first): a flight starts by turning
     /// from whatever the last event faced, so the drone never snaps from the rock to the dock.
     /// </summary>
-    /// <remarks>
-    /// <paramref name="workTicks"/> is the Working phase's length (<see cref="MissionTimeline.WorkTicks"/>), which gives
-    /// a flight its length in milli-ticks, so its turns take their own time (<see cref="FlightProfile.Windows"/>); 0, a
-    /// timeline that does not say, keeps the share-of-a-flight turns.
-    /// </remarks>
-    public static Facing? FacingIn(TimelineEvent inside, int progress, TimelineEvent? before, long workTicks = 0) => inside.Kind switch
+    public static Facing? FacingIn(TimelineEvent inside, long into, TimelineEvent? before) => inside.Kind switch
     {
-        TimelineEventKind.Fly => FlightProfile.FacingAt(inside, progress, before?.Faces, (long)(inside.End - inside.Start) * workTicks),
+        TimelineEventKind.Fly => FlightProfile.FacingAt(inside, into, before?.Faces),
         TimelineEventKind.Cut or TimelineEventKind.Collect or TimelineEventKind.Unload =>
             new Facing(inside.Faces, null, 0, Burning: false),
 
-        // A miner waiting its turn at a rock faces the rock it waits for, as its flight there left it facing; a hold
+        // A miner with nothing to do at a rock faces that rock, as its flight there left it facing; a hold
         // that names nothing to face (the corridor's) faces nothing, as it always did.
         TimelineEventKind.Hold when inside.Face is { } face => new Facing(face, null, 0, Burning: false),
         _ => null,
     };
 
-    /// <summary>Where the bot is <paramref name="progress"/> permille through <paramref name="inside"/>.</summary>
-    public static Leg LegIn(TimelineEvent inside, int progress) => new(
-        inside.From, inside.To, inside.Kind == TimelineEventKind.Fly ? FlightProfile.Distance(progress) : progress);
+    /// <summary>
+    /// Where the bot is <paramref name="into"/> thousandths of the events' count into <paramref name="inside"/>. A
+    /// <see cref="TimelineEventKind.Fly"/> speeds up and slows down as the kernel's flight does
+    /// (<see cref="FlightProfile.Distance"/>); every other kind moves at one speed.
+    /// </summary>
+    public static Leg LegIn(TimelineEvent inside, long into) => new(
+        inside.From, inside.To, inside.Kind == TimelineEventKind.Fly
+            ? FlightProfile.Distance(inside, into)
+            : Math.Min(1000, ShellMath.Permille(into, (inside.End - inside.Start) * 1000L)));
 
     /// <summary>Where the patrol is at <paramref name="permille"/>, or null for a site with none.</summary>
-    public Leg? PatrolAt(int permille, int subPermille = 0) => Patrol.Count == 0 ? null : Resolve(Patrol, permille, subPermille).Where;
+    public Leg? PatrolAt(int permille, int subPermille = 0) => Patrol.Count == 0 ? null : Resolve(Patrol, Into(permille, subPermille)).Where;
 
     /// <summary>
     /// Where the cleaner is at <paramref name="permille"/>, and null outside her walk or on a timeline
@@ -276,38 +310,37 @@ public sealed record MissionTimeline(
     /// corridor, walks it once and leaves it, and a witness drawn standing at the door before she came
     /// would be someone the recording never saw.
     /// </summary>
-    public Leg? CleanerAt(int permille, int subPermille = 0) =>
-        Cleaner?.FirstOrDefault(e => e.Start <= permille && permille < e.End) is { } walk
-            ? LegIn(walk, ProgressIn(walk, permille, subPermille))
+    public Leg? CleanerAt(int permille, int subPermille = 0)
+    {
+        var moment = Into(permille, subPermille);
+        return Cleaner?.FirstOrDefault(e => e.Start * 1000L <= moment && moment < e.End * 1000L) is { } walk
+            ? LegIn(walk, moment - (walk.Start * 1000L))
             : null;
+    }
 
     /// <summary>
     /// Inside an event, the way through it. Between events or after the last, standing at the
     /// previous event's end; before the first, at its start. Standing is <see cref="TimelineEventKind.Hold"/>
     /// whatever the neighbouring event was, so a bot that has finished mining is not drawn mining.
-    /// A <see cref="TimelineEventKind.Fly"/> is eased along its leg by
-    /// <see cref="FlightProfile.Distance"/>, so the bot speeds up and slows down rather than
-    /// gliding; every other kind moves at one speed. The event it is inside, and how far through
-    /// it in permille, come back with it, for the facing.
+    /// The event it is inside, and how far into it, come back with it, for the facing.
     /// <para>
-    /// <paramref name="subPermille"/> places the moment between <paramref name="permille"/> and the next, and only the
-    /// way through an event reads it: an event starts and ends on a whole permille, so which event the moment is in is
-    /// the permille's alone. Without it the way through a short event moved in steps: the Rift's work is 160 ticks, so
-    /// a permille is 32 ms at the demo's ×5, and a flight over forty of them stood still for a frame in every few.
+    /// <paramref name="moment"/> is in thousandths of the events' count (<see cref="Into"/>). In whole permille the way
+    /// through a short event moved in steps: a permille of the Rift's work is about 45 ms at the demo's ×5, so a flight
+    /// stood still for a frame in every few.
     /// </para>
     /// </summary>
-    private static (Leg Where, TimelineEventKind Doing, TimelineEvent? Inside, int Progress, TimelineEvent? Before) Resolve(
-        IReadOnlyList<TimelineEvent> events, int permille, int subPermille = 0)
+    private static (Leg Where, TimelineEventKind Doing, TimelineEvent? Inside, long Into, TimelineEvent? Before) Resolve(
+        IReadOnlyList<TimelineEvent> events, long moment)
     {
         TimelineEvent? previous = null;
         foreach (var e in events)
         {
-            if (permille < e.Start)
+            if (moment < e.Start * 1000L)
                 break;
-            if (permille < e.End)
+            if (moment < e.End * 1000L)
             {
-                var progress = ProgressIn(e, permille, subPermille);
-                return (LegIn(e, progress), e.Kind, e, progress, previous);
+                var into = moment - (e.Start * 1000L);
+                return (LegIn(e, into), e.Kind, e, into, previous);
             }
 
             previous = e;
@@ -316,10 +349,6 @@ public sealed record MissionTimeline(
         var place = previous?.To ?? events[0].From;
         return (new Leg(place, place, 0), TimelineEventKind.Hold, null, 0, previous);
     }
-
-    /// <summary>How far through <paramref name="e"/> the moment is, in permille, read to a thousandth of a phase permille.</summary>
-    private static int ProgressIn(TimelineEvent e, int permille, int subPermille) =>
-        Math.Min(1000, ShellMath.Permille(((long)(permille - e.Start) * 1000) + Math.Clamp(subPermille, 0, 999), (long)(e.End - e.Start) * 1000));
 }
 
 /// <summary>

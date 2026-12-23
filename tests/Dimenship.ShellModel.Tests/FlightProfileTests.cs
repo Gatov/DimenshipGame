@@ -1,78 +1,66 @@
+using Dimenship.Core.Content;
 using Dimenship.ShellModel.Missions;
 using NUnit.Framework;
 
 namespace Dimenship.ShellModel.Tests;
 
 /// <summary>
-/// The miner's flight between two places: burn toward the target, flip at the midpoint, burn to
-/// stop, then turn to face what it came for (the space mining bot spec). Integer permille
-/// throughout, a function of progress alone.
+/// The miner's flight between two places as it is drawn: burn toward the target, flip at the midpoint, burn to stop, then
+/// turn to face what it came for, on the stages and the distance the kernel flies it by (<see cref="Flight"/>).
 /// </summary>
 public class FlightProfileTests
 {
-    private static readonly TimelineEvent Out = new(TimelineEventKind.Fly, "dock", "stand_1", 0, 300, Face: "rock_1");
+    /// <summary>Fourteen ticks, four of them turning: turns of 1.333 ticks and thrusts of 5.</summary>
+    private static readonly TimelineEvent Out = new(TimelineEventKind.Fly, "dock", "stand_1", 0, 14, Face: "rock_1", TurnTicks: 4);
 
     [Test]
-    public void Distance_IsZeroHalfAndWhole_AtStartMidAndEnd()
+    public void TheDistance_IsTheKernels_AtEveryMoment()
     {
-        Assert.That(FlightProfile.Distance(0), Is.EqualTo(0));
-        Assert.That(FlightProfile.Distance(500), Is.EqualTo(500));
-        Assert.That(FlightProfile.Distance(1000), Is.EqualTo(1000));
-        Assert.That(FlightProfile.Distance(250), Is.EqualTo(125), "a quarter of the time covers an eighth of the way");
+        const long real = 250_000;
+        for (var into = 0L; into <= 14_000; into += 10)
+        {
+            Assert.That(FlightProfile.Distance(Out, into), Is.EqualTo(Flight.Travelled(real, 14, 4, into) * 1000d / real).Within(1), $"at {into}");
+        }
+
+        Assert.That((FlightProfile.Distance(Out, 0), FlightProfile.Distance(Out, 14_000)), Is.EqualTo((0, 1000)));
     }
 
     [Test]
-    public void Distance_NeverGoesBack()
+    public void TheBot_TurnsOut_Burns_Flips_Brakes_AndTurnsToFace()
     {
-        for (var p = 1; p <= 1000; p++)
+        var stages = Enumerable.Range(0, 14_000).Select(into => (Stage: Flight.StageAt(14, 4, into), Facing: FlightProfile.FacingAt(Out, into, "rock_2")));
+
+        foreach (var (stage, facing) in stages)
         {
-            Assert.That(FlightProfile.Distance(p), Is.GreaterThanOrEqualTo(FlightProfile.Distance(p - 1)), $"p={p}");
+            Assert.That(facing, Is.EqualTo(stage.Stage switch
+            {
+                FlightStage.TurnOut => new Facing("stand_1", "rock_2", stage.Permille, Burning: false),
+                FlightStage.Burn => new Facing("stand_1", null, 0, Burning: true),
+                FlightStage.Flip => new Facing("dock", "stand_1", stage.Permille, Burning: false),
+                FlightStage.Brake => new Facing("dock", null, 0, Burning: true),
+                _ => new Facing("rock_1", "dock", stage.Permille, Burning: false),
+            }));
         }
     }
 
+    /// <summary>
+    /// The first flight of a trip has faced nothing before, and points at its target from the start. It is not under way
+    /// yet, so its plume is out.
+    /// </summary>
     [Test]
-    public void TheBot_FacesItsTarget_ThenFlips_ThenBrakes_ThenTurnsToFace()
+    public void AFirstFlight_PointsAtItsTarget_AndWaitsOutTheTurnUnlit()
     {
-        Assert.That(FlightProfile.FacingAt(Out, 100), Is.EqualTo(new Facing("stand_1", null, 0, Burning: true)));
-        Assert.That(FlightProfile.FacingAt(Out, 500), Is.EqualTo(new Facing("dock", "stand_1", 500, Burning: false)));
-        Assert.That(FlightProfile.FacingAt(Out, 700), Is.EqualTo(new Facing("dock", null, 0, Burning: true)));
-        Assert.That(FlightProfile.FacingAt(Out, 970), Is.EqualTo(new Facing("rock_1", "dock", 500, Burning: false)));
-        Assert.That(FlightProfile.FacingAt(Out, 1000), Is.EqualTo(new Facing("rock_1", "dock", 1000, Burning: false)));
+        Assert.That(FlightProfile.FacingAt(Out, 500), Is.EqualTo(new Facing("stand_1", null, 0, Burning: false)));
+        Assert.That(FlightProfile.FacingAt(Out, 2_000), Is.EqualTo(new Facing("stand_1", null, 0, Burning: true)));
     }
 
+    /// <summary>A bot may choose the place it already stands at. A flight that goes nowhere has no direction to face.</summary>
     [Test]
-    public void AKnownFlight_TurnsInTwoTicks_WhateverItsLength()
+    public void AFlightToWhereItIs_FacesWhatItCameFor_Throughout()
     {
-        // Twenty ticks of flight: two ticks of turn is a tenth of it, and the flip sits either side of the midpoint.
-        Assert.That(FlightProfile.Windows(20_000), Is.EqualTo((100, 450, 550, 900)));
+        var nowhere = Out with { From = "stand_1", End = 4 };
 
-        // Forty ticks: the same two ticks are half the share.
-        Assert.That(FlightProfile.Windows(40_000), Is.EqualTo((60, 470, 530, 940)), "never less than the old share");
-        Assert.That(FlightProfile.Windows(25_000), Is.EqualTo((80, 460, 540, 920)));
-    }
-
-    [Test]
-    public void AShortHop_TurnsInAtMostAQuarterOfItsFlight()
-    {
-        // Six ticks, a hop between two rocks of the Rift: two ticks would be a third, so it is cut to a quarter.
-        Assert.That(FlightProfile.Windows(6_000), Is.EqualTo((250, 375, 625, 750)));
-    }
-
-    [Test]
-    public void AnUnknownFlight_KeepsTheShareOfAFlight()
-    {
-        Assert.That(FlightProfile.Windows(0),
-            Is.EqualTo((FlightProfile.DepartTurnEnd, FlightProfile.FlipStart, FlightProfile.FlipEnd, FlightProfile.ArriveTurnStart)));
-        Assert.That(FlightProfile.FacingAt(Out, 970), Is.EqualTo(FlightProfile.FacingAt(Out, 970, flightMilliTicks: 0)));
-    }
-
-    [Test]
-    public void ATimedTurn_IsHalfWayAtTheMiddleOfItsWindow()
-    {
-        // Ten ticks of flight: each turn is a fifth of it.
-        Assert.That(FlightProfile.FacingAt(Out, 500, flightMilliTicks: 10_000), Is.EqualTo(new Facing("dock", "stand_1", 500, Burning: false)));
-        Assert.That(FlightProfile.FacingAt(Out, 799, flightMilliTicks: 10_000), Is.EqualTo(new Facing("dock", null, 0, Burning: true)));
-        Assert.That(FlightProfile.FacingAt(Out, 900, flightMilliTicks: 10_000), Is.EqualTo(new Facing("rock_1", "dock", 500, Burning: false)));
-        Assert.That(FlightProfile.FacingAt(Out, 100, "rock_2", flightMilliTicks: 10_000), Is.EqualTo(new Facing("stand_1", "rock_2", 500, Burning: false)));
+        for (var into = 0L; into < 4_000; into += 100)
+            Assert.That(FlightProfile.FacingAt(nowhere, into, "rock_2"), Is.EqualTo(new Facing("rock_1", null, 0, Burning: false)));
     }
 }

@@ -67,7 +67,7 @@ assets/icons/{facility,item,status,control}/   Flat SVG icons, tinted at runtime
 assets/loadouts/{frames,fittings}/   Loadout frame line art + JSON placement sidecars, fitting images
 assets/missions/scenes/      A site's scene line art + its JSON sidecar of named places, one pair per site
 assets/missions/glyphs/      The craft (hull and drive), miner, bot, patrol and cleaner glyphs the mission animation stands on a scene
-assets/missions/rocks/       The pebbles a scene's rock actors are drawn as, in line art on a 32-unit square
+assets/missions/rocks/       The five pebbles a trip's rocks are drawn as, in line art on a 32-unit square
 assets/demo/                 The demo's own line art (Plan 6, the intro redrawn to the story): four intro panels, the lawyer,
                              the corridor (the lead's recording) and the launch pad, each with a Keep File sidecar
 ```
@@ -82,7 +82,7 @@ such as "the Gotchas" or "the content pipeline" means the section named here.
 | Notes | What they cover |
 | :--- | :--- |
 | `src/Dimenship.Core/CLAUDE.md` | The kernel's namespaces; **orders and rooms** (planning, the order book, a room's program and waits, hold / cancel / eject, deliveries); the **projections**; the **determinism contract** in full (tick phases, conveyor belts, `Built` / `Commandable` gates); the **save format**; the **Gotchas** (recipe choice, a slot's surplus, standing orders, commands, expeditions, sorties, story locks); and the **designed-but-not-built** refit/salvage rules (`module` and `slot` already mean something else). |
-| `dimenship/content/CLAUDE.md` | The **content pipeline**: manifest, `basedOn`, story locks, sites and sorties, the hangar and bot tier, loader phases; route lengths; demo trip timing. |
+| `dimenship/content/CLAUDE.md` | The **content pipeline**: manifest, `basedOn`, story locks, sites and rock fields, the hangar and bot tier, loader phases; route lengths; demo trip timing. |
 | `src/Dimenship.Shell/CLAUDE.md` | Engine-free shell rules: `BayLayout`, `SvgStrokes` / `StrokeTrace`, `GlassMotion`, `SvgSource.IsWellFormed` (Godot crashes on malformed SVG), `FrameClock.StepMs`. |
 | `src/Dimenship.ShellModel/CLAUDE.md` | `MakeHereModel`, the demo director and beats, presenter kit and rehearsal rules, mission animation timelines, `LaunchComposer`, the chats with Mara and `LawyerRequest`. |
 | `tools/Dimenship.Replay/CLAUDE.md` | The replay harness: scripts, commands, controllers, `assign`. |
@@ -171,7 +171,7 @@ The full contract is in `src/Dimenship.Core/CLAUDE.md`; these are the rules any 
 - **A tick advances expeditions, then the rooms' calls, then transport, then commissioning, then production, then sending home**, and
   `SimulationEngine.Tick` is the one place that order is written.
 - **`(catalog, state)` is sufficient**: advancing 500 ticks, saving, loading and advancing 500 more
-  equals advancing 1,000, byte for byte. Saves are version 12; versions 1 to 11 are refused and nothing upgrades them.
+  equals advancing 1,000, byte for byte. Saves are version 13; versions 1 to 12 are refused and nothing upgrades them.
 - **Anything outside the kernel changes the world through `SimulationEngine.Execute(Command)`**
   (the shell through `ShellActions.Execute`). Every command validates before it mutates, so a
   refusal changes nothing.

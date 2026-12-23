@@ -46,10 +46,12 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   drone centred moved with every step it took. **What it follows is `MissionScene.Interest`, which is the patrol while `StagePose.PatrolInFocus` holds and `Focus` otherwise**, so the corridor's camera eases to the drone as the bot starts to wait or is spotted and eases back; it is the same follow rule and no cut. A card is still `Frame` around `Focus`, centred, because it is a still.
   On a resize the window takes the new shape in the same frame and keeps its corner. The scene is
   traced on as the trip is bound, and its rock actors fade in over the trace's last 150 ms. **The Rift is drawn as mining**
-  (`docs/superpowers/specs/2026-12-14-rift-mining-animation-design.md`): each rock the run cuts is cut in two,
-  broken to shards that fly into the miner's mouth, and gone as the miner turns for home; the laser
-  cuts the piece nearest the mouth and the spall streams from the pieces; the collector's mouth glows
-  while it gathers, a load rides lit in the cone on the way home, and unloading ends with a pulse into
+  (`docs/superpowers/specs/2026-12-14-rift-mining-animation-design.md`, its rocks replaced by
+  `2026-12-23-seeded-rock-field-design.md`, Decision 10). **Its rocks are the bound trip's** (`MissionScene.Bind` takes the
+  mission), each one pebble whose shape, spin and size are `RockLook`'s: it shrinks as it is cut and is gone at nothing. A
+  scene bound with no trip, the launch screen's, draws the artwork and no rocks. The laser stops at the outline the rock
+  has at that moment and the spall streams from it; the collector's mouth glows
+  while it gathers, a load rides lit in the cone while the bot flies with anything aboard, and unloading ends with a pulse into
   the craft (those three draw in a marks layer over the actors, the flame, laser and spall under them).
   The craft shifts in at its station under a contracting ripple, the drive fading in before the hull,
   and out the same way reversed; a lit arc turns on the station's ring while it waits or fades behind
@@ -58,15 +60,15 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   run on the feed's frame time (`Spinning`), keep going while paused, hold still under reduce motion,
   and are still on a card. A miner under 12 pixels on screen (`MissionScene.LocatorPx`, a card under
   about 100 square) is a locator, a lit dot in corner brackets, with no marks.
-  Its readings sit on `ShellTheme.Scrim()` strips: a header (pad, site, phase or ALARM or RECORDING, the rocks cut
-  and kilograms landed (`TripHeader.Progress`), and HOME IN as a `Value`), the cargo bar (`MissionProgress`'s landed of
+  Its readings sit on `ShellTheme.Scrim()` strips: a header (pad, site, phase or ALARM or RECORDING, the
+  kilograms landed and aboard (`TripHeader.Progress`), and HOME IN as a `Value`), the cargo bar (`MissionProgress`'s landed of
   the hold, or the trip's share at a timed site) and a ticker of the latest news whose subject is the pad. A trip with no
   `TripClock` moment (cancelled while preparing) reads `PAD 1 · SHALLOW RIFT · CANCELLED` with no
   HOME IN and an empty bar over its last frame, and binding a trip clears every reading first, so
   no header or ticker outlives its trip. Together they take at most
   20% of the view's height; the bottom strip is dropped first, then the header. **A card is calm**: a
   `MissionScene` with `Traced = false`, cropped to its own square around the focus, presented only
-  when its standing (mission, phase, rocks cut, attention) changes, with the phase word, a thin trip
+  when its standing (mission, phase, kilograms landed) changes, with the phase word, a thin trip
   bar and an attention dot (News `TextPrimary`, Waiting `StateWarn`, Trouble `StateFault`). Its side is
   the row's height, at most 180, shrinking to fit 40% of the width down to 96; below 96 it keeps its
   words only. The cards sit in a plain `Control` that the panel lays out, never a box, because a box
@@ -74,16 +76,17 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   featured trip is presented every frame with `TripClock.Of` over the delivered tick and
   `ShellContext.TickPhasePermille`, the one place the driver's float becomes the trip clock's integer. **The feed is drawn between permilles**: it hands
   `TripClock.PhaseSubPermille` to `MissionScene.Present` and so to `StagePose.At`, which reads the way through an event to a
-  thousandth of a phase permille (a permille of the Rift's work is 32 ms at ×5, and a flight stood still a frame in every
+  thousandth of a phase permille (a permille of the Rift's work is about 45 ms at ×5, and a flight stood still a frame in every
   few), and `MissionScene` stands actors and their marks on `AtExact`, the leg's point unrounded, where the whole scene
   units of `At` hopped two or three pixels at a time; the camera, a card and a rock's cut face keep whole units.
   **A field trip is drawn on the kernel's clock, as its run flies it** (mining bot programs spec, Decision 9):
-  `DemoTimelines.Rift(run)` lays one lane per bot from the run's legs and `RockWear.At(moment, run)` wears the rocks,
-  so every miner is where the kernel has it, a bot that waits at a taken rock is seen hovering there facing it, and a
+  `DemoTimelines.Rift(run)` lays one lane per bot from the run's legs and `FieldRun.Left` says what each rock has at the
+  same instant (`MissionTimeline.WorkAt`), so every miner is where the kernel has it, and a
   paused, resumed or sped-up feed keeps no clock of its own. `PacedSortie`, which drew a sortie in real seconds
   whatever the trip's length, went with the sorties; a fast trip is fast on screen. Once the trip is `Delivered` the
   featured feed shows the run's report in a scrim strip standing on its footer
-  (`MissionMonitorModel.ReportOf`: `BOT 2 WAITED 16 S AT ROCK 1: BOT 1 WAS CUTTING IT`, `THE HOLD IS FULL`), while the
+  (`MissionMonitorModel.ReportOf`: `BOTS 1 AND 2 SPLIT ROCK 3: 350 KG EACH`, `THE HOLD IS FULL`), its lines side by side in as few columns as fit (a
+  two-bot trip on Nearest Rock leaves two to eight), while the
   header, report and footer together fit 45% of the view's height, and until the pad's next trip. There is no beat queue: the departure and landing are the kernel's own
   moments, and a pass the clock has left is never drawn, so none can play stale. A card is a still of
   the kernel's moment and is never paced.

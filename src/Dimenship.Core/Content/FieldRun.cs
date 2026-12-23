@@ -1,7 +1,13 @@
+using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 
-// Beside SiteRun's legs and notes of the same names, which stay in Dimenship.Core.Content until SiteRun goes.
-namespace Dimenship.Core.Content.Fields;
+namespace Dimenship.Core.Content;
+
+/// <summary>
+/// One bot of a crew, the program it flies (mining bot programs spec, Decision 7) and the bay it flies from, counted from
+/// 1. A bay of 0 is the next in order, so a crew named with no bays fills bays 1, 2 and so on.
+/// </summary>
+public sealed record CrewMember(ItemId Bot, FacilityProgram Program, int Bay = 0);
 
 /// <summary>What a bot is doing over one leg of a field trip.</summary>
 public enum LegKind
@@ -106,8 +112,38 @@ public sealed class FieldRun : IEquatable<FieldRun>
     public IReadOnlyList<RunNote> Report { get; }
 
     /// <summary>
+    /// The most a trip to a field site can land: what every field of the site holds at the least, or the craft's hold if
+    /// that is less. What a launch keeps room for in the pad's hold, whatever the crew's programs will do. The least total
+    /// and not the field's own, because the launch screen says it before there is a field, and room kept by the field
+    /// flown would tell the player how rich it is.
+    /// </summary>
+    public static long MostLanded(StratumDefinition site, FacilityArchetype? dock)
+    {
+        ArgumentNullException.ThrowIfNull(site);
+        var field = site.Field ?? throw new ArgumentException($"'{site.Id}' is not a rock field.", nameof(site));
+        return dock?.CraftHold is { } hold ? Math.Min(field.LeastTotal, hold) : field.LeastTotal;
+    }
+
+    /// <summary>
+    /// The trip <paramref name="crew"/>, in bay order, flies at <paramref name="site"/> on the field of
+    /// <paramref name="seed"/>. It lands at most <see cref="MostLanded"/>, which is the room the launch kept, so a craft
+    /// with no hold authored never brings back more than was made room for.
+    /// </summary>
+    public static FieldRun Of(
+        StratumDefinition site, FacilityArchetype? dock, IReadOnlyList<CrewMember> crew, ContentCatalog catalog, ulong seed)
+    {
+        ArgumentNullException.ThrowIfNull(site);
+        var most = MostLanded(site, dock);
+        var item = site.Yields.Count == 1
+            ? site.Yields[0].Item
+            : throw new ArgumentException($"'{site.Id}' yields {site.Yields.Count} items; a field yields one.", nameof(site));
+        return Of(site.Field!, site.Field!.Grow(seed), item, most, crew, catalog);
+    }
+
+    /// <summary>
     /// The trip <paramref name="crew"/>, in bay order, flies on <paramref name="rocks"/> for a craft that holds
-    /// <paramref name="hold"/>.
+    /// <paramref name="hold"/>. A crew of nobody works no time and has nothing to report: a line about a hold left short
+    /// would blame programs nobody flew.
     /// </summary>
     public static FieldRun Of(
         FieldRules rules, IReadOnlyList<FieldRock> rocks, ItemId item, long hold, IReadOnlyList<CrewMember> crew, ContentCatalog catalog)
@@ -129,6 +165,13 @@ public sealed class FieldRun : IEquatable<FieldRun>
 
         var mining = crew.Select(member => catalog.Item(member.Bot)?.Mining
             ?? throw new ArgumentException($"'{member.Bot}' does not mine; a bot that works a field needs to.", nameof(crew))).ToList();
+        if (crew.Count == 0)
+        {
+            return new FieldRun(
+                0, item, 0, Math.Min(rocks.Sum(r => r.Load), hold), rocks, mining, Array.Empty<IReadOnlyList<BotLeg>>(), bays,
+                Array.Empty<RunNote>());
+        }
+
         return new FieldTrip(rules, rocks, hold, crew, bays, mining).Fly(item);
     }
 
@@ -161,6 +204,12 @@ public sealed class FieldRun : IEquatable<FieldRun>
             ? Flight.Place(leg.From, leg.To, leg.End - leg.Start, _mining[bot].TurnTicks, milliTick - leg.Start * MilliTick)
             : leg.To;
     }
+
+    /// <summary>
+    /// The ticks a bot spends turning on each of its flights. For the drawing, which asks <see cref="Flight"/> for the
+    /// stages of the flights in <see cref="Bots"/> and could not without the number this run was flown with.
+    /// </summary>
+    public long TurnTicks(int bot) => _mining[bot].TurnTicks;
 
     /// <summary>What a bot carries, in milli-units.</summary>
     public long Carried(int bot, long milliTick)

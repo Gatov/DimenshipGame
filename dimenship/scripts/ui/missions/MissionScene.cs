@@ -5,6 +5,7 @@ using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Shell;
+using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Missions;
 using Godot;
 
@@ -123,9 +124,6 @@ public sealed partial class MissionScene : Control
     /// <summary>The drone's sight along the floor, under every actor.</summary>
     private readonly Sight _sight;
 
-    /// <summary>The place a miner flies home to and unloads at, beside the craft's cradle.</summary>
-    private const string DockPlace = "dock";
-
     /// <summary>How many spall dots stream into the collector while it gathers.</summary>
     private const int SpallDots = 12;
 
@@ -209,7 +207,7 @@ public sealed partial class MissionScene : Control
     /// <summary>Whether the bot is drawn as the locator at the current scale, set by <see cref="Layout"/>.</summary>
     private bool _locating;
 
-    /// <summary>The scene's rocks, drawn as actors under the craft (rift mining animation spec, Decision 4).</summary>
+    /// <summary>The trip's own rocks, drawn as actors under the craft (seeded rock field spec, Decision 10).</summary>
     private readonly RockField _rocks;
 
     /// <summary>The rocks' own projection material, whose tint carries their fade; null with no shader.</summary>
@@ -229,20 +227,21 @@ public sealed partial class MissionScene : Control
     private StratumDefinition? _site;
     private MissionTimeline? _timeline;
 
-    /// <summary>The bound trip's work, which a moment's rock wear is read against (<see cref="RockWear.At"/>).</summary>
-    private SiteRun? _run;
-
     /// <summary>
-    /// The place each worked rock is cut from, by the rock's place: a cut's own stand-off, read off the
-    /// timeline once on <see cref="Bind"/>, which is where its halves part from and its shards fly to.
+    /// The bound trip's run at a rock field, whose rocks these are and which says what is left of each at a moment
+    /// (<see cref="FieldRun.Left"/>) and what each miner has aboard; null for a scene with no trip and at a timed site.
     /// </summary>
-    private readonly Dictionary<string, (int Rock, string Stand)> _worked = new();
+    private FieldRun? _run;
 
-    /// <summary>The rock actor on each place, for the laser and the spall to find its pieces.</summary>
+    /// <summary>The seed the bound trip's field was grown from, which its rocks' looks are read from (<see cref="RockLook.Index"/>).</summary>
+    private ulong _fieldSeed;
+
+    /// <summary>The rock actor on each place, for the laser and the spall to find its outline.</summary>
     private readonly Dictionary<string, RockField.Rock> _rockOn = new();
 
-    /// <summary>The wear last presented with <see cref="_presented"/>.</summary>
-    private RockWear _wear = RockWear.Untouched;
+    /// <summary>How far into its work the presented moment is, in milli-ticks (<see cref="MissionTimeline.WorkAt"/>).</summary>
+    private long _workMilliTick;
+
     private SceneArt? _art;
 
     /// <summary>
@@ -512,23 +511,17 @@ public sealed partial class MissionScene : Control
     /// does the scene change, and checking a scene's places against a timeline every frame would
     /// be the same answer sixty times a second.
     /// </summary>
-    /// <paramref name="run"/> is the trip's run at a rock field, which wears its rocks, and null for a scene bound with
-    /// no trip (the launch screen's previews of a site) or a timed site, where every rock stands whole.
-    public void Bind(StratumDefinition site, MissionTimeline timeline, SiteRun? run)
+    /// <param name="mission">
+    /// The trip, whose field's rocks are drawn, or null for a scene bound with no trip (the launch screen's previews of a
+    /// site): a field is a trip's, so a site with nobody there yet has no rocks to show.
+    /// </param>
+    public void Bind(StratumDefinition site, MissionTimeline timeline, MissionState? mission)
     {
         _site = site;
         _timeline = timeline;
-        _run = run;
+        _run = mission?.Run;
+        _fieldSeed = mission?.FieldSeed ?? 0;
         Problem = null;
-
-        // Which rock of the run each place is, and where it is cut from, so a rock's wear and its pieces' stand-off are
-        // the timeline's and never a second numbering of the rocks.
-        _worked.Clear();
-        foreach (var (place, rock) in RockWear.Worked(timeline))
-        {
-            var stand = timeline.Lanes.SelectMany(l => l).First(e => e.Kind == TimelineEventKind.Cut && e.Faces == place).From;
-            _worked[place] = (rock, stand);
-        }
 
         // The glyph is the timeline's (a walker at the corridor, the funnel drone at the rift), and
         // Layout below rasterises it under its own name, which is its cache key, at its own size.
@@ -540,7 +533,7 @@ public sealed partial class MissionScene : Control
         // actors are not left where its pose put them.
         _pose = null;
         _presented = null;
-        _wear = RockWear.Untouched;
+        _workMilliTick = 0;
         _traceMs = 0;
         _spinMs = 0;
         _driveAngle = 0;
@@ -722,26 +715,25 @@ public sealed partial class MissionScene : Control
     {
         if (_timeline is not null)
         {
-            Present(moment, RockWear.At(moment, _run), CraftShift.Of(moment));
+            Present(moment, CraftShift.Of(moment));
         }
     }
 
     /// <summary>
-    /// Draws <paramref name="moment"/> with the rocks worn to <paramref name="wear"/> and the craft at
-    /// <paramref name="craft"/>: the feed's, whose shift is read from real time and not from the moment it draws
+    /// Draws <paramref name="moment"/> with the craft at <paramref name="craft"/>: the feed's, whose shift is read from real time and not from the moment it draws
     /// (<see cref="CraftShift.At"/>), which is what lets a shift last 1.2 real seconds whatever the transit's length.
     /// </summary>
-    public void Present(TripMoment moment, RockWear wear, CraftShift craft, int phaseSubPermille = 0)
+    public void Present(TripMoment moment, CraftShift craft, int phaseSubPermille = 0)
     {
         if (_timeline is null
-            || (moment == _presented && phaseSubPermille == _presentedSub && wear == _wear && _pose?.Craft == craft))
+            || (moment == _presented && phaseSubPermille == _presentedSub && _pose?.Craft == craft))
         {
             return;
         }
 
         _presented = moment;
         _presentedSub = phaseSubPermille;
-        _wear = wear;
+        _workMilliTick = _timeline.WorkAt(moment, phaseSubPermille);
         _pose = StagePose.At(moment, _timeline, craft, phaseSubPermille);
         Place();
     }
@@ -908,10 +900,9 @@ public sealed partial class MissionScene : Control
     }
 
     /// <summary>
-    /// The rocks at the current fit: each one's texture, rasterised at its own size, and where and
-    /// how large it is drawn. A rock whose pebble will not load is left out: the art library has
-    /// already refused a scene naming a pebble that is not there, so this is a drawing that would
-    /// not rasterise, which costs that rock and not the scene.
+    /// The trip's rocks at the current fit: where each stands, and its texture, rasterised once at the size it has
+    /// whole and drawn smaller as it is cut. A rock whose pebble will not load is left out, which costs that rock and
+    /// not the scene.
     /// </summary>
     private void LayOutRocks()
     {
@@ -925,30 +916,20 @@ public sealed partial class MissionScene : Control
             return;
         }
 
-        // A worked rock breaks into smaller copies of the next shape in the list, so a half never
-        // reads as the whole rock shrunk.
-        var shapes = _art.Rocks.Select(r => r.Shape).Distinct().OrderBy(n => n, StringComparer.Ordinal).ToList();
-
-        for (var i = 0; i < _art.Rocks.Count; i++)
+        for (var number = 1; number <= (_run?.Rocks.Count ?? 0); number++)
         {
-            var rock = _art.Rocks[i];
-            var texture = Pebble(rock.Shape, rock.Size * 1000);
+            var index = RockLook.Index(_fieldSeed, number);
+            var whole = RockLook.Radius(_run!.Rocks[number - 1].Load);
+            var place = DemoTimelines.RockPlace(number);
 
-            if (texture is null)
+            if (Pebble(RockLook.Shape(index), whole * 2f) is not { } texture)
             {
                 continue;
             }
 
-            var worked = _worked.ContainsKey(rock.Place);
-            var next = shapes[(shapes.IndexOf(rock.Shape) + 1) % shapes.Count];
-            var actor = new RockField.Rock(i, _places[rock.Place], rock.Size, texture)
-            {
-                HalfTexture = worked ? Pebble(next, rock.Size * RockPieces.HalfPermille) : null,
-                ShardTexture = worked ? Pebble(next, rock.Size * RockPieces.ShardPermille) : null,
-            };
-
+            var actor = new RockField.Rock(number, index, _places[place], texture) { Radius = whole };
             _rocks.Add(actor);
-            _rockOn[rock.Place] = actor;
+            _rockOn[place] = actor;
         }
 
         Fade();
@@ -957,45 +938,30 @@ public sealed partial class MissionScene : Control
     }
 
     /// <summary>
-    /// Pebble <paramref name="shape"/> rasterised at <paramref name="milliUnits"/> across, in
-    /// thousandths of a scene unit; null if it will not load or rasterise.
+    /// Pebble <paramref name="shape"/> rasterised at <paramref name="across"/> scene units across; null if it will not
+    /// load or rasterise.
     /// </summary>
-    private Texture2D? Pebble(string shape, int milliUnits)
+    private Texture2D? Pebble(string shape, float across)
     {
-        var scale = (int)((long)_fit.ScalePermille * milliUnits / 1000 / RockCanvas);
+        var scale = (int)(_fit.ScalePermille * across / RockCanvas);
         return MissionArtLibrary.Rock(shape) is { } svg && scale > 0
             ? SvgRaster.Rasterise($"rock:{shape}", svg, scale)
             : null;
     }
 
     /// <summary>
-    /// Wears each worked rock to the presented moment (<see cref="RockWear"/>): whole, its two halves
-    /// parting, its shards flying into the miner's mouth, or gone. Every other rock is scenery.
+    /// Draws each rock at the size of what is left of it at the presented moment, and one with nothing left not at all.
     /// </summary>
     private void Wear()
     {
-        if (_art is null)
+        if (_run is null)
         {
             return;
         }
 
-        var mouthReach = _bot.Canvas * NoseReachPermille / 1000f;
-
-        foreach (var (place, (number, stand)) in _worked)
+        foreach (var rock in _rockOn.Values)
         {
-            if (!_rockOn.TryGetValue(place, out var rock) || !_places.TryGetValue(stand, out var standAt))
-            {
-                continue;
-            }
-
-            var (stage, permille) = _wear.Of(number);
-            rock.Gone = stage == WearStage.Gone;
-            rock.Pieces = stage switch
-            {
-                WearStage.Split => RockPieces.Halves(rock.At, rock.Size, standAt, permille),
-                WearStage.Shards => RockPieces.Shards(rock.At, rock.Size, StageMarks.Toward(standAt, rock.At, mouthReach), permille),
-                _ => null,
-            };
+            rock.Radius = RockLook.Radius(_run!.Left(rock.Number, _workMilliTick));
         }
 
         _rocks.QueueRedraw();
@@ -1050,7 +1016,7 @@ public sealed partial class MissionScene : Control
 
         var heading = Heading(_pose.Bot, _pose.BotFacing);
         Turn(_bot, heading);
-        Mark(_marks, _cargo, _bot, _pose.Bot, _pose.Doing, _pose.BotFacing, heading);
+        Mark(_marks, _cargo, _bot, _pose.Bot, _pose.Doing, _pose.BotFacing, heading, Laden(0));
 
         if (_crew.Count > 0)
         {
@@ -1066,7 +1032,7 @@ public sealed partial class MissionScene : Control
                 Locate(lane.Actor, lane.Locator);
                 var turned = Heading(member?.Where, member?.Facing);
                 Turn(lane.Actor, turned);
-                Mark(lane.Marks, lane.Cargo, lane.Actor, member?.Where, member?.Doing, member?.Facing, turned);
+                Mark(lane.Marks, lane.Cargo, lane.Actor, member?.Where, member?.Doing, member?.Facing, turned, Laden(i + 1));
             }
         }
 
@@ -1348,9 +1314,10 @@ public sealed partial class MissionScene : Control
     /// plume while it burns, the laser while it cuts and the spall while it gathers, and the cargo's
     /// glow, load and pulse. Every mark is worked out from that bot's pose and the scene's places, so
     /// it is the moment's and never a frame's, and called once per lane, because each miner cuts and
-    /// gathers at its own rock.
+    /// gathers at its own rock. <paramref name="laden"/> is whether it has anything aboard.
     /// </summary>
-    private void Mark(Marks marks, Marks cargo, Actor actor, Leg? where, TimelineEventKind? doing, Facing? toward, double? facingAngle)
+    private void Mark(
+        Marks marks, Marks cargo, Actor actor, Leg? where, TimelineEventKind? doing, Facing? toward, double? facingAngle, bool laden)
     {
         marks.Visible = actor.Rect.Visible && facingAngle is not null;
         cargo.Visible = marks.Visible;
@@ -1385,25 +1352,19 @@ public sealed partial class MissionScene : Control
         marks.Load = false;
         marks.Pulse = null;
 
-        _rockOn.TryGetValue(facing.Toward, out var worked);
-        var pieces = worked?.Pieces;
-        var gone = worked?.Gone == true;
+        // Another miner may be taking the rock too, so it can be gone while this one is still drawn at it.
+        var radius = _rockOn.TryGetValue(facing.Toward, out var worked) ? worked.Radius : 0f;
 
-        if (doing == TimelineEventKind.Cut && !gone && _presented is { } shown && StageMarks.BeamOn(shown.PhasePermille))
+        if (doing == TimelineEventKind.Cut && radius > 0 && _presented is { } shown && StageMarks.BeamOn(shown.PhasePermille))
         {
-            // A rock in pieces is cut at the piece nearest the miner, a whole one at its outline.
-            var (x, y) = pieces is not null && RockPieces.Nearest(pieces, mouth) is { } piece
-                ? RockPieces.Face(piece, mouth)
-                : CutFace(atUnits, _places[facing.Toward], facing.Toward);
+            // The laser stops at the outline the rock has now, which draws in as it is cut.
+            var target = _places[facing.Toward];
+            var (x, y) = StageMarks.Toward(atUnits, target, StageMarks.Distance(atUnits, target) - radius);
             marks.Beam = (nose, Stage(x, y));
         }
-        else if (doing == TimelineEventKind.Collect && !gone)
+        else if (doing == TimelineEventKind.Collect && radius > 0)
         {
-            // The spall streams from the pieces once there are any, never from a ring around a rock
-            // that has broken up (rift mining animation spec, Decision 5).
-            var sources = pieces is not null
-                ? pieces.Select(p => RockPieces.Face(p, mouth)).ToList()
-                : StageMarks.SpallSources(_places[facing.Toward], atUnits, RadiusOf(facing.Toward));
+            var sources = StageMarks.SpallSources(_places[facing.Toward], atUnits, radius);
 
             for (var i = 0; i < SpallDots && sources.Count > 0; i++)
             {
@@ -1413,9 +1374,9 @@ public sealed partial class MissionScene : Control
 
             marks.Glow = true;
         }
-        else if (doing == TimelineEventKind.Fly && IsDock(leg.To))
+        else if (doing == TimelineEventKind.Fly && laden)
         {
-            // Home with a load: what was collected rides lit inside the cone.
+            // What was collected rides lit inside the cone: home, or on to the next rock while there is room for more.
             marks.Load = true;
         }
         else if (doing == TimelineEventKind.Unload && _places.TryGetValue(facing.Toward, out var craft))
@@ -1430,34 +1391,8 @@ public sealed partial class MissionScene : Control
         cargo.QueueRedraw();
     }
 
-    /// <summary>
-    /// Whether <paramref name="place"/> is a miner's dock: <c>dock</c>, or a further lane's
-    /// <c>dock_{n}</c> (<see cref="Dimenship.ShellModel.Demo.DemoTimelines.Rift"/>), where a load carried home is going.
-    /// </summary>
-    private static bool IsDock(string place) =>
-        place == DockPlace || place.StartsWith(DockPlace + "_", StringComparison.Ordinal);
-
-    /// <summary>The point on a whole rock's outline that a laser from <paramref name="at"/> stops at.</summary>
-    private (float X, float Y) CutFace((int X, int Y) at, (int X, int Y) target, string place) =>
-        StageMarks.Toward(at, target, StageMarks.Distance(at, target) - RadiusOf(place));
-
-    /// <summary>
-    /// The radius of the rock standing on <paramref name="place"/>, in scene units, where the laser
-    /// stops and the spall starts; zero for a place no rock actor stands on, so a scene that names
-    /// none cuts at the place itself.
-    /// </summary>
-    private int RadiusOf(string place)
-    {
-        foreach (var rock in _art!.Rocks)
-        {
-            if (rock.Place == place)
-            {
-                return rock.Radius;
-            }
-        }
-
-        return 0;
-    }
+    /// <summary>Whether the bot of lane <paramref name="lane"/>, which is the run's bot of that number, has anything aboard now.</summary>
+    private bool Laden(int lane) => _run is not null && lane < _run.Bots.Count && _run.Carried(lane, _workMilliTick) > 0;
 
     /// <summary>A point in scene units, in control pixels: the fit's scale and offset, unrounded.</summary>
     private Vector2 Stage(Vector2 point) => Stage(point.X, point.Y);
@@ -1664,45 +1599,29 @@ public sealed partial class MissionScene : Control
     }
 
     /// <summary>
-    /// The scene's rocks, every one drawn from this one node through the projection material, each
-    /// turned about its centre by <see cref="RockSpin"/> (rift mining animation spec, Decisions 4 and
-    /// 6). One node and not a rect per rock, because thirty rotated rects would each need laying out
+    /// The trip's rocks, every one drawn from this one node through the projection material, each
+    /// turned about its centre by <see cref="RockSpin"/> (rift mining animation spec, Decision 6).
+    /// One node and not a rect per rock, because sixteen rotated rects would each need laying out
     /// on every slide of the camera, and here a slide is one redraw.
     /// </summary>
     private sealed partial class RockField : Control
     {
         /// <summary>
-        /// One rock: its index in the sidecar's list (its spin), where it stands, its size across, its
-        /// texture, and for a worked rock its pieces' textures and its wear at the presented moment.
+        /// One rock: its number in the run, the index it turns by (<see cref="RockLook.Index"/>), where it stands, its
+        /// texture, and the radius it has at the presented moment, 0 for one that is gone.
         /// </summary>
-        public sealed class Rock(int index, (int X, int Y) at, int size, Texture2D texture)
+        public sealed class Rock(int number, int index, (int X, int Y) at, Texture2D texture)
         {
+            public int Number { get; } = number;
+
             public int Index { get; } = index;
 
             public (int X, int Y) At { get; } = at;
 
-            public int Size { get; } = size;
-
             public Texture2D Texture { get; } = texture;
 
-            /// <summary>A half's texture (<see cref="RockPieces.HalfPermille"/> of the rock), for a worked rock.</summary>
-            public Texture2D? HalfTexture { get; init; }
-
-            /// <summary>A shard's texture (<see cref="RockPieces.ShardPermille"/> of the rock), for a worked rock.</summary>
-            public Texture2D? ShardTexture { get; init; }
-
-            /// <summary>The pieces drawn in its place while it is split or in shards, else null.</summary>
-            public IReadOnlyList<RockPieces.Piece>? Pieces { get; set; }
-
-            /// <summary>Whether it has been collected, and is not drawn.</summary>
-            public bool Gone { get; set; }
+            public float Radius { get; set; }
         }
-
-        /// <summary>
-        /// A spin index for piece <paramref name="number"/> of rock <paramref name="index"/>, apart from
-        /// every rock's own, so two pieces and their rock never turn as one.
-        /// </summary>
-        private static int PieceSpin(int index, int number) => 1000 + (index * 8) + number;
 
         private readonly List<Rock> _rocks = new();
 
@@ -1724,37 +1643,18 @@ public sealed partial class MissionScene : Control
 
             foreach (var rock in _rocks)
             {
-                if (rock.Gone)
+                if (rock.Radius <= 0)
                 {
                     continue;
                 }
 
-                if (rock.Pieces is { } pieces)
-                {
-                    // Halves and shards are told apart by their size, which is all that differs.
-                    var shards = pieces.Count > 2;
-                    var texture = (shards ? rock.ShardTexture : rock.HalfTexture) ?? rock.Texture;
-
-                    foreach (var piece in pieces)
-                    {
-                        DrawRock(texture, piece.At.X, piece.At.Y, piece.Size, PieceSpin(rock.Index, piece.Number), scale);
-                    }
-
-                    continue;
-                }
-
-                DrawRock(rock.Texture, rock.At.X, rock.At.Y, rock.Size, rock.Index, scale);
+                var side = rock.Radius * 2f * scale;
+                var centre = new Vector2(Fit.OffsetX + (rock.At.X * scale), Fit.OffsetY + (rock.At.Y * scale));
+                DrawSetTransform(centre, (float)RockSpin.Angle(rock.Index, SpinMs), Vector2.One);
+                DrawTextureRect(rock.Texture, new Rect2(-side / 2, -side / 2, side, side), tile: false);
             }
 
             DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
-        }
-
-        /// <summary>A pebble of <paramref name="size"/> scene units centred at (<paramref name="x"/>, <paramref name="y"/>), turned by spin <paramref name="spin"/>.</summary>
-        private void DrawRock(Texture2D texture, float x, float y, float size, int spin, float scale)
-        {
-            var side = size * scale;
-            DrawSetTransform(new Vector2(Fit.OffsetX + (x * scale), Fit.OffsetY + (y * scale)), (float)RockSpin.Angle(spin, SpinMs), Vector2.One);
-            DrawTextureRect(texture, new Rect2(-side / 2, -side / 2, side, side), tile: false);
         }
     }
 

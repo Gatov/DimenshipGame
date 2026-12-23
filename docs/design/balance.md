@@ -147,7 +147,7 @@ Until 2026-12-22 this was hydrogen and synthesis. The words changed and nothing 
 | Collector | 20 kg a minute, always on |
 | Emergency separation | 5 kg of void dust makes 1 kg of metal |
 | One miner, from nothing | 1,500 kg of void dust: 75 game minutes to gather, a few more to make the metal and the bot. With a pad and nothing else in the hold or the collector's buffer, one order for the miner finishes in 75 to 90 game minutes (`ShippedBalanceTests.WithAPadAndNothingElse_OneOrder_MakesAMiner_In75To90GameMinutes`) |
-| The same metal by mining | one trip, 3.5 game minutes, with 1,300 kg of metal to spare |
+| The same metal by mining | one trip, about 4.5 game minutes with one miner, with 1,300 kg of metal to spare |
 
 - **It is a way back to a bot, not to a pad.** A pad's metal would take about 25 game hours. With
   the whole opening hold pressed into components first, the reactor makes Pad 1's
@@ -163,6 +163,26 @@ Until 2026-12-22 this was hydrogen and synthesis. The words changed and nothing 
 - **It does not compete with mining.** An hour of void dust is 240 kg of metal. An hour of trips is
   more than 20 tonnes.
 - **It makes no Technical Materials,** so an evidence bot always needs a trip.
+
+## The Extraction Bot and its trip
+
+| | Value |
+|---|---|
+| Carries | 1,600 kg |
+| Cuts | 200 kg a tick, so a load is 8 ticks |
+| Turns | 4 ticks a flight |
+| Thrust | 10 m a tick, every tick |
+| Puts a load down | 2 ticks |
+
+- **Five loads fill the craft.** The hold is 8,000 kg, and what a program wins or loses is what it does between them.
+- **A trip is timed by its middle field, not by each one.** Every trip finds new rocks, so its length varies. On Nearest
+  Rock the middle trip is **257 ticks with one bot and 185 with two**, 51 and 37 seconds at the demo's ×5, inside the 35
+  to 55 a watched trip should last (`TripClockTests.TheTypicalTrip_PlaysInThirtyFiveToFiftyFiveSeconds`).
+- **Thrust is 10 and not the 8 first proposed.** At 8 the middle trip of a lone bot is about 268 ticks, 54 seconds, at the
+  very top of the window, and four trips in ten run past it. At 10 about one in four does.
+- **A new game's first field takes one bot 267 ticks,** and its second takes two bots 217 on Nearest Rock and 192 on a
+  program that prefers a free rock. The demo flies the first two, so they are held to the same window.
+- **A trip always brings 8,000 kg.** A field holds 16,000 kg or more, so no price in this document moves with the seed.
 
 ## Changeover
 

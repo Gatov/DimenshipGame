@@ -47,7 +47,17 @@ public readonly record struct FieldPoint(long X, long Y)
 }
 
 /// <summary>One rock of a grown field: where it lies, and the load it gives in milli-units.</summary>
-public sealed record FieldRock(FieldPoint At, long Load);
+public sealed record FieldRock(FieldPoint At, long Load)
+{
+    /// <summary>What a program asks a rock's load by: the word of the kind in <c>targets.json</c>.</summary>
+    internal const string LoadProperty = "load";
+
+    /// <summary>
+    /// The properties a rock carries for a picker to ask, beside the engine's own. The loader holds a field's kind to
+    /// declaring nothing else, or a program could ask a rock for something it has no value for.
+    /// </summary>
+    public static readonly IReadOnlyList<string> Carried = new[] { LoadProperty };
+}
 
 /// <summary>
 /// What a site says about its rock fields (seeded rock field spec, Decision 2). The site authors these rules and not the
@@ -58,8 +68,10 @@ public sealed record FieldRock(FieldPoint At, long Load);
 /// small rocks as common as big ones without a logarithm in the kernel. <see cref="LeastTotal"/> is what every field
 /// holds at the least, in <see cref="Fewest"/> to <see cref="Most"/> rocks. Rocks lie from <see cref="Near"/> to
 /// <see cref="Far"/> out and <see cref="Side"/> to either side, their centres <see cref="Gap"/> apart where that can be
-/// had. <see cref="Stand"/> is how far from a rock's centre a bot works; <see cref="UnloadTicks"/>,
-/// <see cref="WorkLimit"/> and <see cref="Kind"/> mean what they do on a <see cref="RockField"/>.
+/// had. <see cref="Stand"/> is how far from a rock's centre a bot works, and <see cref="UnloadTicks"/> how long a bot takes
+/// to put its load into the craft. <see cref="WorkLimit"/> is when the craft recalls a crew whose programs never bring it
+/// home, so a trip always ends. <see cref="Kind"/> is the kind of target the rocks are (target picker spec, Decision 2): a
+/// program whose target names another kind finds none of them.
 /// </para>
 /// </summary>
 public sealed record FieldRules(
@@ -78,6 +90,13 @@ public sealed record FieldRules(
 {
     /// <summary>A load is drawn in whole kilograms, which is what the screens show.</summary>
     private const long Kilogram = 1000;
+
+    /// <summary>
+    /// The longest any distance of a field may be, in millimetres. A flight's sums multiply a distance by the square of its
+    /// time (<see cref="Flight"/>), and in a field this wide or less they stay inside a <c>long</c> for any thrust, so a
+    /// typo in content is refused at the load and never wraps round into a rock beside the craft.
+    /// </summary>
+    public const long LongestDistance = 500_000;
 
     /// <summary>
     /// How many places are tried for a rock before the best of them is taken. A bound, because an area too crowded for

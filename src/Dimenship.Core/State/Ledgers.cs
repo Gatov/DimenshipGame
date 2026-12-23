@@ -200,8 +200,8 @@ public sealed class ProgressLedger
 /// mission existed, and still are.
 /// <para>
 /// <see cref="Dock"/> is an ordinary executor with a queue, so nothing here is built as a parallel
-/// system. And <see cref="RngStream"/> is per mission rather than per world, so a mission that draws
-/// from its own stream replays identically whether or not another mission ran first. (A mission once
+/// system. And <see cref="FieldSeed"/> is the mission's own and not the world's stream read again, so a trip is the
+/// same trip whatever was launched after it. (A mission once
 /// named the plan whose shortage it was mounted to fix; it went with the plans, room programs plan,
 /// Task 12, and nothing had ever set it.)
 /// </para>
@@ -258,8 +258,12 @@ public sealed class Mission
     /// </summary>
     public required StorageId Destination { get; init; }
 
-    /// <summary>This mission's generator as it now stands, not the seed it started from.</summary>
-    public ulong RngStream { get; set; }
+    /// <summary>
+    /// The number the launch drew from <see cref="RngDomain.Mission"/>, from which the trip's rock field is grown (seeded
+    /// rock field spec, Decision 1). The field itself is never saved: the site's rules and this answer it. Null at a site
+    /// that is no field, where nothing is drawn, and never 0 for that, since 0 is a seed like any other.
+    /// </summary>
+    public ulong? FieldSeed { get; init; }
 
     /// <summary>
     /// Launched and not yet landed: from <see cref="MissionPhase.Preparing"/> through

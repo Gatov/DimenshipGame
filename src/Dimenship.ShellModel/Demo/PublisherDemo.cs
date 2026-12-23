@@ -213,16 +213,17 @@ public static class PublisherDemo
     /// the campaign's lag is the evidence spec's, not yet built.
     /// <para>
     /// Measured on the playthrough (<see cref="DemoPlaythrough"/>), which takes every suggestion: the lead
-    /// goes in at tick 1164 and the two-bot trip is home at 1514, 350 ticks on (a second bot assembled,
-    /// then the 153-tick crew trip, two bots on Nearest Rock). A presenter adds <see cref="PresenterTicks"/> (100)
-    /// before ASSEMBLE, so 350 plus 100 plus 30 to spare, rounded up to ten, is 480, which is 96 seconds
-    /// at the demo's ×5. It was 460 while two bots flew the Rift in two even rounds of 130 ticks. A presenter who talks longer over the briefing gets her reply sooner against
+    /// goes in at tick 1221 and the two-bot trip is home at 1635, 414 ticks on (a second bot assembled,
+    /// then the 217-tick crew trip, two bots on Nearest Rock in the second field of a new game). A presenter adds
+    /// <see cref="PresenterTicks"/> (100) before ASSEMBLE, so 414 plus 100 plus 30 to spare, rounded up to ten, is 550,
+    /// which is 110 seconds at the demo's ×5. It was 480 while the Rift had one field of eight rocks. A
+    /// presenter who talks longer over the briefing gets her reply sooner against
     /// the trip, which the spec allows: the plate rises over the trip and the trip goes on. A content
     /// change that moves the gap moves this by hand, and
     /// <c>ThePlaythrough_BringsTheCrewTripHome_BeforeMarasReply</c> fails until it does.
     /// </para>
     /// </summary>
-    public const long ReplyLagTicks = 480;
+    public const long ReplyLagTicks = 550;
 
     /// <summary>
     /// The ticks a presenter spends between SUBMIT TO MARA and the fast-forwarded ASSEMBLE, which the

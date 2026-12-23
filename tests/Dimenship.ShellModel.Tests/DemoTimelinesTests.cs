@@ -280,34 +280,100 @@ public class DemoTimelinesTests
         }));
     }
 
-    /// <summary>The shipped Rift flown by one bot on Nearest Rock: four rocks, one at a time, in 160 ticks.</summary>
-    private static SiteRun RiftWork => Runs.Of(1);
-
-    /// <summary>The permille at which tick <paramref name="tick"/> of <paramref name="run"/>'s work is laid, floored.</summary>
-    private static int At(SiteRun run, long tick) => (int)(tick * 1000 / run.WorkTicks);
+    /// <summary>The shipped Rift flown by one bot on Nearest Rock, on some seed's field.</summary>
+    private static FieldRun RiftWork => Runs.Of(1);
 
     [Test]
     public void Rift_LaysOneLanePerBot_FromTheRun()
     {
-        // Two bots on Nearest Rock both make for rock 1; bot 2 waits there while bot 1 cuts it, ticks 6 to 22.
         var run = Runs.Of(2);
         var rift = DemoTimelines.Rift(run);
 
+        Assert.That(rift.WorkTicks, Is.EqualTo(run.WorkTicks));
         Assert.That(rift.Lanes, Has.Count.EqualTo(2));
-        Assert.That(rift.Lanes[1], Does.Contain(new TimelineEvent(TimelineEventKind.Hold, "stand_1", "stand_1", At(run, 6), At(run, 22), "rock_1")));
-        Assert.That(rift.Lanes[0][0], Is.EqualTo(new TimelineEvent(TimelineEventKind.Fly, "dock", "stand_1", 0, At(run, 6), "rock_1")));
-        Assert.That(rift.Lanes[1][0], Is.EqualTo(new TimelineEvent(TimelineEventKind.Fly, "dock_2", "stand_1", 0, At(run, 6), "rock_1")),
-            "the second lane leaves from the second dock");
-        Assert.That(rift.Lanes[0][1], Is.EqualTo(new TimelineEvent(TimelineEventKind.Cut, "stand_1", "stand_1", At(run, 6), At(run, 14), "rock_1")));
-        Assert.That(rift.Lanes[0][2], Is.EqualTo(new TimelineEvent(TimelineEventKind.Collect, "stand_1", "stand_1", At(run, 14), At(run, 22), "rock_1")),
-            "a cut is a cut for its first half and a collection for its second");
+        for (var b = 0; b < 2; b++)
+        {
+            var (fly, cut) = (run.Bots[b][0], run.Bots[b][1]);
+            Assert.That((fly.Kind, cut.Kind), Is.EqualTo((LegKind.Fly, LegKind.Cut)), "fixture");
+            var (stand, rock) = (rift.Lanes[b][0].To, $"rock_{fly.Rock}");
+            Assert.That(stand, Does.StartWith($"stand_{fly.Rock}_"));
+            var middle = (int)((cut.Start + cut.End + 1) / 2);
+
+            Assert.That(rift.Lanes[b].Take(3), Is.EqualTo(new[]
+            {
+                new TimelineEvent(TimelineEventKind.Fly, b == 0 ? "dock" : "dock_2", stand, 0, (int)fly.End, rock, TurnTicks: 4),
+                new TimelineEvent(TimelineEventKind.Cut, stand, stand, (int)cut.Start, middle, rock),
+                new TimelineEvent(TimelineEventKind.Collect, stand, stand, middle, (int)cut.End, rock),
+            }), $"bot {b + 1}");
+        }
+
+        Assert.That(rift.Lanes[0][0].To, Is.Not.EqualTo(rift.Lanes[1][0].To), "each to a place of its own");
+    }
+
+    /// <summary>
+    /// The rule the scene stands on (seeded rock field spec, Decision 4): at every tick and half way through each, on
+    /// twenty fields, the pose the panel is given for the moment is the kernel's own place at the field's one scale. It
+    /// asks as the panel does, by the clock's permille, so the reading back from permille to ticks is held too.
+    /// </summary>
+    [Test]
+    public void ABotIsDrawn_WhereTheKernelHasIt()
+    {
+        for (ulong seed = 1; seed <= 20; seed++)
+        {
+            var run = Runs.Of(2, seed: seed);
+            var rift = DemoTimelines.Rift(run);
+            for (var milliTick = 0L; milliTick < run.WorkTicks * 1000; milliTick += 500)
+            {
+                var (permille, sub) = Runs.MomentAt(run, milliTick);
+                var crew = StagePose.At(new TripMoment(MissionPhase.Working, permille, 500), rift, new CraftShift(CraftPresence.Present, 0), sub).Crew;
+                for (var b = 0; b < 2; b++)
+                {
+                    var leg = run.LegAt(b, milliTick);
+                    var name = $"seed {seed}, bot {b + 1}, milli-tick {milliTick}, {leg.Kind}";
+                    if (crew[b] is not { } pose)
+                    {
+                        Assert.That(leg.Kind, Is.EqualTo(LegKind.Docked), name);
+                        continue;
+                    }
+
+                    var (from, to) = (rift.Placed![pose.Where.From], rift.Placed[pose.Where.To]);
+                    var at = run.Place(b, milliTick);
+                    double Drawn(int f, int t) => f + ((t - f) * pose.Where.Permille / 1000d);
+                    Assert.That(Drawn(from.X, to.X), Is.EqualTo(230 + (at.X * 0.0015)).Within(1), name);
+                    Assert.That(Drawn(from.Y, to.Y), Is.EqualTo(150 + (at.Y * 0.0015)).Within(1), name);
+                    Assert.That(pose.Doing, Is.AnyOf(leg.Kind switch
+                    {
+                        LegKind.Fly => new object[] { TimelineEventKind.Fly },
+                        LegKind.Cut => new object[] { TimelineEventKind.Cut, TimelineEventKind.Collect },
+                        LegKind.Unload => new object[] { TimelineEventKind.Unload },
+                        _ => new object[] { TimelineEventKind.Hold },
+                    }), name);
+                }
+            }
+        }
+    }
+
+    /// <summary>Every rock of the field is placed, one no bot goes near too, at the scale the bots fly by.</summary>
+    [Test]
+    public void Rift_PlacesEveryRockOfTheField()
+    {
+        var run = RiftWork;
+        var placed = DemoTimelines.Rift(run).Placed!;
+
+        Assert.That(placed.Keys.Count(k => k.StartsWith("rock_")), Is.EqualTo(run.Rocks.Count));
+        for (var k = 1; k <= run.Rocks.Count; k++)
+        {
+            var (x, y) = placed[DemoTimelines.RockPlace(k)];
+            Assert.That(x, Is.EqualTo(230 + (run.Rocks[k - 1].At.X * 0.0015)).Within(0.5), $"rock {k}");
+            Assert.That(y, Is.EqualTo(150 + (run.Rocks[k - 1].At.Y * 0.0015)).Within(0.5), $"rock {k}");
+        }
     }
 
     /// <summary>A lane leaves from its bot's bay: one bot flown from bay 2 leaves from the second dock.</summary>
     [Test]
     public void Rift_LeavesFromEachBotsBay()
     {
-        var run = SiteRun.Of(Runs.Rift, Runs.Dock, new[] { new CrewMember(Runs.Miner, Runs.NearestRock, Bay: 2) }, Vessel.Catalog);
+        var run = FieldRun.Of(Runs.Rift, Runs.Dock, new[] { new CrewMember(Runs.Miner, Runs.NearestRock, Bay: 2) }, Vessel.Catalog, Runs.AnySeed);
 
         Assert.That(DemoTimelines.Rift(run).Lanes[0][0].From, Is.EqualTo("dock_2"));
     }
@@ -332,29 +398,32 @@ public class DemoTimelinesTests
             for (var i = 0; i < lane.Count; i++)
             {
                 Assert.That(lane[i].End, Is.GreaterThan(lane[i].Start), $"{name} event {i} has a length");
-                if (i > 0)
+                if (i > 0 && lane[i - 1].Kind != TimelineEventKind.Unload)
                     Assert.That(lane[i].Start, Is.EqualTo(lane[i - 1].End), $"{name} event {i}: no gap while the bot is out");
+                if (i > 0)
+                    Assert.That(lane[i].From, Is.EqualTo(lane[i - 1].To), $"{name} event {i} starts where the last ended");
             }
 
-            Assert.That(lane[^1].Kind, Is.EqualTo(TimelineEventKind.Unload), $"{name}: the last thing a bot does is unload");
+            Assert.That(lane[^1].To, Is.EqualTo(dock), $"{name}: it ends at its own dock, to unload or with nothing aboard");
             Assert.That(lane.Where(e => e.Kind == TimelineEventKind.Unload).Select(e => e.To), Is.All.EqualTo(dock), $"{name}: it unloads at its own dock");
         }
 
-        Assert.That(rift.Lanes.Max(l => l[^1].End), Is.EqualTo(1000), "the last bot home ends the work");
+        Assert.That(rift.Lanes.Max(l => l[^1].End), Is.EqualTo(run.WorkTicks), "the last bot home ends the work");
     }
 
     [TestCase(1, false)]
     [TestCase(2, false)]
     [TestCase(2, true)]
-    public void Rift_VisitsOnlyRocksTheRunCut(int bots, bool spread)
+    public void Rift_CutsTheRocksTheRunCut_InItsOrder(int bots, bool spread)
     {
         var run = Runs.Of(bots, spread);
-        var events = DemoTimelines.Rift(run).Lanes.SelectMany(l => l).ToList();
+        var rift = DemoTimelines.Rift(run);
 
-        var cut = events.Where(e => e.Kind == TimelineEventKind.Cut).Select(e => e.Face).ToList();
-        Assert.That(cut, Is.EquivalentTo(run.CutOrder.Select(k => $"rock_{k}")), "every rock the run cut, once");
-        Assert.That(events.Select(e => e.To).Where(t => t.StartsWith("stand_")).Distinct(),
-            Is.SubsetOf(run.CutOrder.Select(k => $"stand_{k}")), "no bot goes where the run did not");
+        for (var b = 0; b < bots; b++)
+        {
+            Assert.That(rift.Lanes[b].Where(e => e.Kind == TimelineEventKind.Cut).Select(e => e.Face),
+                Is.EqualTo(run.Bots[b].Where(l => l.Kind == LegKind.Cut).Select(l => $"rock_{l.Rock}")));
+        }
     }
 
     [Test]
@@ -388,14 +457,16 @@ public class DemoTimelinesTests
     {
         var rift = DemoTimelines.Rift(RiftWork);
 
-        var first = rift.Bot[0];
-        var fifth = first.Start + ((first.End - first.Start) / 5);
-        Assert.That(rift.BotAt(fifth).Where.Permille, Is.EqualTo(FlightProfile.Distance((fifth - first.Start) * 1000 / (first.End - first.Start))),
-            "a fifth of the way out in time");
-        var pose = StagePose.At(new TripMoment(MissionPhase.Working, 10, 300), rift);
-        Assert.That(pose.BotFacing, Is.EqualTo(new Facing("stand_1", null, 0, Burning: true)));
-        Assert.That(StagePose.At(new TripMoment(MissionPhase.Working, rift.Bot[1].Start + 1, 300), rift).BotFacing,
-            Is.EqualTo(new Facing("rock_1", null, 0, Burning: false)), "cutting, it faces the rock");
+        var (first, cut) = (rift.Bot[0], rift.Bot[1]);
+        (Leg Where, TimelineEventKind Doing, Facing? Facing) At(long milliTick)
+        {
+            var (permille, sub) = Runs.MomentAt(RiftWork, milliTick);
+            return rift.BotWithFacing(permille, sub);
+        }
+
+        Assert.That(At(2_000).Where.Permille, Is.EqualTo(FlightProfile.Distance(first, 2_000)));
+        Assert.That(At(2_000).Facing, Is.EqualTo(new Facing(first.To, null, 0, Burning: true)));
+        Assert.That(At(cut.Start * 1000L).Facing, Is.EqualTo(new Facing(first.Faces, null, 0, Burning: false)), "cutting, it faces the rock");
     }
 
     [Test]

@@ -90,16 +90,24 @@ public static class MissionArtLibrary
     }
 
     /// <summary>
-    /// The SVG source of the pebble called <paramref name="shape"/> (<c>pebble_1</c>), or null when
-    /// there is no such file. A scene naming a missing pebble is refused when it loads, so this is
-    /// read only for pebbles that are there.
+    /// The SVG source of the pebble called <paramref name="shape"/> (<c>pebble_1</c>, one of
+    /// <see cref="RockLook.Shape"/>'s), or null when there is no such file, which is warned once.
     /// </summary>
     public static string? Rock(string shape)
     {
         if (!Rocks.TryGetValue(shape, out var svg))
         {
             var path = $"{RocksRoot}/{shape}.svg";
-            svg = FileAccess.FileExists(path) ? FileAccess.GetFileAsString(path) : null;
+
+            if (FileAccess.FileExists(path))
+            {
+                svg = FileAccess.GetFileAsString(path);
+            }
+            else
+            {
+                GD.PushWarning($"Mission art: rock '{shape}.svg' is missing.");
+            }
+
             Rocks[shape] = svg;
         }
 
@@ -136,16 +144,6 @@ public static class MissionArtLibrary
                 if (!FileAccess.FileExists(artwork))
                 {
                     warnings.Add($"artwork '{parsed.Artwork}' is missing");
-                }
-
-                // A rock with no pebble would leave a miner cutting empty space, and nothing on
-                // screen would say why, so it refuses the scene as a missing artwork does.
-                foreach (var shape in parsed.Rocks.Select(rock => rock.Shape).Distinct())
-                {
-                    if (!FileAccess.FileExists($"{RocksRoot}/{shape}.svg"))
-                    {
-                        warnings.Add($"rock shape '{shape}' is missing");
-                    }
                 }
 
                 art = parsed;

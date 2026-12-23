@@ -36,7 +36,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   tick (`DemoDirector.LeadSubmittedAt`, in `DirectorMemory` and the checkpoint file). DIRECTIVE 7
   (`prepare`) has three **suggested** objectives (`Objective.Suggested`: they tick like any other, the
   checklist draws them faint and worded `Suggested · `, and the director advances when every *required*
-  one holds) and one required, `PublisherDemo.ReplyArrived`, `ReplyLagTicks` (460: the playthrough's gap plus `PresenterTicks`, measured on the
+  one holds) and one required, `PublisherDemo.ReplyArrived`, `ReplyLagTicks` (550: the playthrough's gap plus `PresenterTicks`, measured on the
   playthrough) after the press. The crew line counts only a Rift trip of two bots launched after the lead.
   F8 runs to her reply when nothing else is under way (`DemoDirector.ReplyPending`, `FastForward`'s
   `storyPending`), and the demo ends on her reply. Between the press and the wait she answers at once, in the

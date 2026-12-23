@@ -11,8 +11,8 @@ namespace Dimenship.Core.Tests.Simulation;
 
 /// <summary>
 /// A field trip flown by the programs its bots launched with (mining bot programs spec, Decision 7): what each bay
-/// flies, what a launch refuses, that a trip keeps its programs whatever happens to them after, and that a save taken
-/// mid-run finishes as one never taken.
+/// flies, what a launch refuses, and that a trip keeps its programs whatever happens to them after. A trip saved mid-run is
+/// <see cref="FieldSeedTests"/>'s.
 /// </summary>
 public class LaunchProgramTests
 {
@@ -25,7 +25,7 @@ public class LaunchProgramTests
 
         var mission = engine.State.Missions.Missions.Single();
         Assert.That(mission.Crew.Select(p => p.Id.Value), Is.EqualTo(new[] { "nearest_rock", "nearest_rock" }));
-        Assert.That(UntilDelivered(engine), Is.EqualTo(Trip(103)));
+        Assert.That(UntilDelivered(engine), Is.EqualTo(Trip(FirstWorkOfTwo)));
         Assert.That(engine.Available(PadHold, MatterMix), Is.EqualTo(8_000_000));
     }
 
@@ -61,7 +61,7 @@ public class LaunchProgramTests
 
         Assert.That(engine.Execute(new LaunchExpedition(Pad, Rift, 2, new[] { spread, spread })), Is.InstanceOf<CommandAccepted>());
 
-        Assert.That(UntilDelivered(engine), Is.EqualTo(Trip(86)));
+        Assert.That(UntilDelivered(engine), Is.EqualTo(Trip(FirstWorkSpreadOut)));
     }
 
     [TestCase(false)]
@@ -137,34 +137,6 @@ public class LaunchProgramTests
             new[] { new ProgramId("nearest_rock") }));
 
         Assert.That(result, Is.InstanceOf<CommandRefused>());
-    }
-
-    [Test]
-    public void AWorld_SavedMidRun_FinishesAsOneNeverSaved()
-    {
-        var builder = Builder();
-        var catalog = builder.Catalog();
-
-        SimulationEngine Launched()
-        {
-            var engine = builder.Engine();
-            Assert.That(engine.Execute(new LaunchExpedition(Pad, Rift, 2)), Is.InstanceOf<CommandAccepted>());
-
-            // Ten ticks into the work, while bay 2 waits at Rock 1 for bay 1.
-            engine.Advance(SimulationEngine.LaunchPreparationTicks + Transit + 10);
-            return engine;
-        }
-
-        var straight = Launched();
-        var saved = WorldSave.Read(WorldSave.Write(catalog, Launched().State), catalog, new[] { builder.Scenario() });
-        Assert.That(saved.Errors.Select(e => e.ToString()), Is.Empty);
-        var resumed = new SimulationEngine(catalog, saved.State!);
-
-        straight.Advance(200);
-        resumed.Advance(200);
-
-        Assert.That(resumed.State.Missions.Missions.Single().Phase, Is.EqualTo(MissionPhase.Delivered));
-        Assert.That(WorldSave.Write(catalog, resumed.State), Is.EqualTo(WorldSave.Write(catalog, straight.State)));
     }
 
     /// <summary>

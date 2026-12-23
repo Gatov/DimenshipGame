@@ -49,7 +49,7 @@ It is written first for whoever writes the story, and second for the team buildi
 | **Gravity** | Heavy at home, none in the void. Building is easy out here, which is why the ship is finished here. |
 | **Matter** | Rocks of Matter Mix at mining sites; a fine void dust everywhere, gathered slowly. |
 | **Energy** | Holding anything near home costs the most. Close strata are reliable and expensive. |
-| **No dice** | The same mission to the same place ends the same way. A world's version of a night never changes. |
+| **No dice** | A trip's field is settled the moment it is launched, and nothing during a trip is left to chance. A world's version of a night never changes. |
 
 ---
 
@@ -121,9 +121,13 @@ Open.
 **A mining site is a field of rocks hanging in the void of some stratum, worked by bots the craft brings.** *Settled for
 the Shallow Rift (the game's first site).*
 
-- **The Shallow Rift is eight small asteroids of Matter Mix, 60 to 300 metres from where the craft holds station.** The
-  bots fly between them, cut a rock whole and bring it back. There is no ground and no gravity. *Settled (shipped in the
-  game, 2026-12-20).*
+- **The Shallow Rift is a drift of small asteroids of Matter Mix, and no two trips find the same ones.** There are 6 to
+  16 of them, half a tonne to five tonnes each, 40 to 300 metres from where the craft holds station. The bots fly between
+  them, cut them into dust and bring it back, a load at a time. There is no ground and no gravity. *Settled (the owner,
+  2026-12-23).*
+- **A trip's field is settled the moment it is launched, and nothing during a trip is left to chance.** The same field,
+  crew and programs always end the same way, the report says why, and no reload changes it. *Settled (the owner,
+  2026-12-23).*
 - **A field holds more than one trip can carry.** A trip ends when the craft's hold is full, never because the rocks ran
   out. *Settled.*
 - **The Shallow Rift is safe.** It never costs a bot, so it is where a player learns and recovers. *Draft (GDD §5.12).*
@@ -362,12 +366,12 @@ For the team. A writer can skip this section.
 |---|---|---|
 | A craft always returns; crew and cargo can be lost | GDD §5.12 | Bots cannot be lost in the game yet |
 | A trip is counted in ship seconds (one tick is one ship second) | `TripClock.TripLength`; `strata.json` `transitTicks`, `workTicks` | |
-| The Shallow Rift is eight rocks 60 to 300 m out, and holds more than one hold | `strata.json`, `shallow_rift` | |
+| The Shallow Rift is 6 to 16 rocks 40 to 300 m out, new each trip, and holds more than one hold | `strata.json`, `shallow_rift`: the rules a field is grown by (`FieldRules`) | |
 | How many bots a trip carries | `facilities.json` `craftBays`, `strata.json` `botLimit` | |
 | The time rate (1:30) | — | Words only: no code reads it |
 | A lag's trust, sampling, agreement | — | Not built (evidence design, Decision 4) |
 | Energy near home; the tether's draw | — | `strata.json` `energyCost` is authored and unread |
-| No dice | GDD §3; the kernel's determinism contract | `hazardPermille` is authored and unread, since a roll would break it |
+| No dice | GDD §3; the kernel's determinism contract; `Mission.FieldSeed`, drawn at the launch and saved | `hazardPermille` is authored and unread, since a roll during a trip would break it |
 | A reactor's remainder is burnt or wasted | — | Not shown anywhere yet: ticket #98 |
 | Void dust gathered slowly | `extract_hydrogen` (20 kg a minute), the Emergency Dust Collector | The ids still say hydrogen |
 | The day-behind stratum opens with Mara's request | `strata.json` `native_day_behind`, `unlock: lawyer_request` | |
@@ -377,6 +381,8 @@ For the team. A writer can skip this section.
 
 ## 11. Revision notes
 
+- 2026-12-23: §2.6, the summary table and §10: a mining site's rocks are new for every trip, and "No dice" says what is
+  settled and when (`docs/superpowers/specs/2026-12-23-seeded-rock-field-design.md`, Decision 13).
 - v0.1 (2026-12-22): started at the owner's request, to gather the rules the story and the game share. Moved here from
   `story.md` §1 (the shift, the craft, gravity, the time rate), §3.1 (the strata and lagging strata) and §4
   (question 8); from GDD §5.12 (the pull, and the proposed tether and two returns); and from the evidence design,

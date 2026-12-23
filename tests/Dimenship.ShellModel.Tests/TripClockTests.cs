@@ -149,32 +149,54 @@ public class TripClockTests
     }
 
     [Test]
-    public void EveryShippedTrip_PlaysInThirtyFiveToFiftyFiveSeconds_AtTheDemoSpeed()
+    public void EveryTimedTrip_PlaysInThirtyFiveToFiftyFiveSeconds_AtTheDemoSpeed()
     {
-        foreach (var site in Vessel.Catalog.Strata)
-        {
-            var seconds = (double)TripClock.TripLength(site, WorkAt(site)) / MissionPace.DemoSpeed;
-            Assert.That(seconds, Is.InRange(35, 55), $"{site.Id}");
-        }
+        var timed = Vessel.Catalog.Strata.Where(s => s.Field is null).ToList();
+        Assert.That(timed, Is.Not.Empty);
+
+        foreach (var site in timed)
+            Assert.That(Seconds(site, SiteWork.Of(site, null, 1)), Is.InRange(35, 55), $"{site.Id}");
+    }
+
+    /// <summary>
+    /// A field's trip is as long as its rocks and its programs make it, so it is the middle one that is held to the window
+    /// and not each: a lone bot sent to a poor field plays for longer, and that is the player's to mend.
+    /// </summary>
+    [TestCase(1)]
+    [TestCase(2)]
+    public void TheTypicalTrip_PlaysInThirtyFiveToFiftyFiveSeconds(int bots)
+    {
+        var seconds = Enumerable.Range(1, 200).Select(seed => RiftSeconds(Runs.Of(bots, seed: (ulong)seed))).Order().ToList();
+
+        Assert.That(seconds[100], Is.InRange(35, 55));
+    }
+
+    /// <summary>
+    /// The two trips the demo flies, on the fields every new game meets first and second: one bot, then two on Nearest Rock
+    /// or on the program the lesson after the demo ends with. The numbers are the plan's model's.
+    /// </summary>
+    [Test]
+    public void TheDemosOwnTrips_PlayInThirtyFiveToFiftyFiveSeconds()
+    {
+        var random = new Vessel().Engine.State.Random;
+        var (first, second) = (random.Next(RngDomain.Mission), random.Next(RngDomain.Mission));
+        var trips = new[] { Runs.Of(1, seed: first), Runs.Of(2, seed: second), Runs.Of(2, Runs.FreeFirst, second) };
+
+        Assert.That(trips.Select(run => TripClock.TripLength(Site("shallow_rift"), Work(run))), Is.EqualTo(new long[] { 267, 217, 192 }));
+        Assert.That(trips.Select(RiftSeconds), Is.All.InRange(35, 55));
     }
 
     [Test]
     public void TheTripLength_OfAField_IsTheRunsWork()
     {
-        var rift = Site("shallow_rift");
+        var run = Runs.Of(1);
 
-        Assert.That(TripClock.TripLength(rift, WorkAt(rift)), Is.EqualTo(210), "one bot on Nearest Rock works 160");
+        Assert.That(TripClock.TripLength(Site("shallow_rift"), Work(run)), Is.EqualTo(SimulationEngine.LaunchPreparationTicks + (2 * 20) + run.WorkTicks));
     }
 
-    [Test]
-    public void TwoBotsToTheRift_OnNearestRock_Work103Ticks_AndTheTripIs153()
-    {
-        var rift = Site("shallow_rift");
+    private static double RiftSeconds(FieldRun run) => Seconds(Site("shallow_rift"), Work(run));
 
-        Assert.That(TripClock.TripLength(rift, WorkAt(rift, bots: 2)), Is.EqualTo(153), "they crowd the nearest rocks");
-    }
+    private static double Seconds(StratumDefinition site, SiteWork work) => (double)TripClock.TripLength(site, work) / MissionPace.DemoSpeed;
 
-    /// <summary>What a trip to <paramref name="site"/> works: the Rift's run on Nearest Rock, or a timed site's ticks.</summary>
-    private static SiteWork WorkAt(StratumDefinition site, int bots = 1) =>
-        SiteWork.Of(site, site.Field is null ? null : Runs.Of(bots), bots);
+    private static SiteWork Work(FieldRun run) => SiteWork.Of(Site("shallow_rift"), run, run.Bots.Count);
 }

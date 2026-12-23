@@ -451,12 +451,13 @@ public class MissionMonitorModelTests
     }
 
     [Test]
-    public void TheReport_SaysBay2Waited_AfterADefaultCrewLands()
+    public void TheReport_SaysWhatADefaultCrewLost_AfterItLands()
     {
         Assert.That(MissionMonitorModel.ReportOf(RiftTrip(MissionPhase.Delivered, 2)), Is.EqualTo(new[]
         {
-            "BOT 2 WAITED 16 S AT ROCK 1: BOT 1 WAS CUTTING IT",
-            "BOT 1 WAITED 2 S AT ROCK 2: BOT 2 WAS CUTTING IT",
+            "BOT 1 FOUND ROCK 1 GONE: BOT 2 HAD CUT IT",
+            "BOT 2 FOUND ROCK 3 GONE: BOT 1 HAD CUT IT",
+            "BOT 1 FOUND ROCK 4 GONE: BOT 2 HAD CUT IT",
             "THE HOLD IS FULL",
         }));
     }

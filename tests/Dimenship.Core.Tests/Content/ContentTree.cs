@@ -71,6 +71,24 @@ internal static class ContentTree
     public const string Targets = "catalog/targets.json";
     public const string Scenario = "scenarios/vessel.json";
 
+    /// <summary>What a bot that works a rock field authors on its item, for a test that makes one of the tree's items such a bot.</summary>
+    public const string Mining = "\"mining\": { \"carries\": 2000, \"cutsPerTick\": 500, \"thrust\": 10000, \"turnTicks\": 4 }";
+
+    /// <summary>
+    /// A strata file of one rock field, the least one the loader takes: worked by an <c>alloy</c> bot for <c>ore</c>, two or
+    /// three rocks of 1 to 3 kg holding 4 kg at the least, in an area with room for four.
+    /// </summary>
+    public const string FieldSite = """
+        { "strata": [ {
+            "id": "shelf", "label": "Shelf", "kind": "mining",
+            "requires": [ { "item": "alloy", "quantity": 1000 } ],
+            "yields": [ { "item": "ore", "quantity": 4000 } ],
+            "transitTicks": 5,
+            "field": { "kind": "rock", "sizes": [ 1000, 2000, 3000 ], "leastTotal": 4000, "fewest": 2, "most": 3,
+                       "near": 40000, "far": 75000, "side": 20000, "gap": 34000, "stand": 20000, "unloadTicks": 2, "workLimit": 600 },
+            "botLimit": 2, "energyCost": 0, "hazardPermille": 0 } ] }
+        """;
+
     public static MemoryContentFileSystem Valid() =>
         new MemoryContentFileSystem()
             .Write(Manifest, """

@@ -607,9 +607,9 @@ public sealed record NeedReading(ItemId Item, long Needed, long Coming, int Orde
 /// <para>
 /// <paramref name="Work"/> is what the trip does at its site (<see cref="SiteWork"/>): the work's
 /// length and what lands. <paramref name="Run"/> is the whole run at a rock field, each bot's legs and the report
-/// (<see cref="SiteRun"/>), and null elsewhere. Both are on the snapshot, and not left for the shell to work out,
+/// (<see cref="FieldRun"/>), and null elsewhere. Both are on the snapshot, and not left for the shell to work out,
 /// because the shell cannot see a pad's archetype and must not work the numbers a second way; neither is saved,
-/// because the catalog and the mission's copied programs answer them.
+/// because the catalog, the mission's seed and its copied programs answer them.
 /// </para>
 /// <para>
 /// <paramref name="Crew"/> is the program each bot flies, in bay order, as it was when the craft launched: the
@@ -617,6 +617,11 @@ public sealed record NeedReading(ItemId Item, long Needed, long Coming, int Orde
 /// (<c>PAD 1 · BAY 2</c>), and the campaign's lesson asks what the copy did: an id alone let a trip flown before the
 /// player added a locks filter pass for one flown after it, since both name the same program. Empty for a trip whose
 /// bots run none.
+/// </para>
+/// <para>
+/// <paramref name="FieldSeed"/> is what the trip's rock field was grown from (<see cref="Mission.FieldSeed"/>), null at a
+/// site that is none. The rocks are the run's; the scene draws from this what the kernel has no word for, such as the shape
+/// of each rock, so a trip replayed looks like the trip flown.
 /// </para>
 /// </summary>
 public sealed record MissionState(
@@ -630,8 +635,9 @@ public sealed record MissionState(
     IReadOnlyList<ItemAmount> Manifest,
     StorageId Destination,
     SiteWork Work,
-    SiteRun? Run = null,
-    IReadOnlyList<FacilityProgram>? Crew = null);
+    FieldRun? Run = null,
+    IReadOnlyList<FacilityProgram>? Crew = null,
+    ulong? FieldSeed = null);
 
 /// <summary>
 /// A live alert as the shell sees it, in the order raised. <paramref name="RelatedSubjectId"/> is

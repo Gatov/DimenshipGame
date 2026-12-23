@@ -881,7 +881,7 @@ public sealed partial class LaunchHoloscreen : Control
         if (site.Field is { } field)
         {
             var most = SiteWork.MostYields(site, _composer.Dock).FirstOrDefault();
-            return $"{Labels.ShortQuantity(most.Item, most.Quantity)} {Labels.Item(most.Item)}\n{field.Rocks.Count} ROCKS";
+            return $"{Labels.ShortQuantity(most.Item, most.Quantity)} {Labels.Item(most.Item)}\n{field.Fewest} TO {field.Most} ROCKS";
         }
 
         return site.Yields.Count == 0

@@ -6,7 +6,7 @@ using NUnit.Framework;
 namespace Dimenship.ShellModel.Tests;
 
 /// <summary>
-/// The featured feed draws a trip every frame, and a permille of the Rift's work is 32 ms at the demo's ×5: a pose read
+/// The featured feed draws a trip every frame, and a permille of the Rift's work is about 45 ms at the demo's ×5: a pose read
 /// only to the permille stood still for a frame in every few. These hold the finer reading to the moment's.
 /// </summary>
 public class SubPermilleTests

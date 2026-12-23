@@ -11,7 +11,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
 | `Content/` | The catalog and scenarios: `ContentCatalog`, `Scenario`, `Archetypes`, the JSON loader (`JsonContentSource`) and its file-system seam (`IContentFileSystem`), and where an item may be stored: `ItemAcceptance`, one question over `BotAcceptance`. `StoryLock` is the one question of whether the story has opened a site: `ClosedBy(site, storyLocks, flags)` answers the flag the site still waits for, or null, and `IsOpen` is that being null, so the kernel's launch and the launch composer cannot each decide it. |
 | `Simulation/` | `SimulationEngine`, `WorldSnapshot`, `Ids`, `Quantities`, `Units`, `SimEvent`. The engine is one partial class across files by concern: `SimulationEngine.cs` (state, `Advance`, `Tick`, the forwards to its collaborators) and `.Commands`, `.Orders`, `.Rooms`, `.Hauls`, `.Production`, `.Transport`, `.Power`, `.Space`, `.Expeditions`. A new member goes in the file of its concern; `Tick` stays the one place the phase order is written. Beside it are four internal, stateless collaborators, each built over the catalog and the state and never handed the engine, so none can read its per-tick scratch: `Resolver` (archetypes, rates, queues), `StorageMath` (stock, free stock, room, volume, the writes; a write to a storage the vessel lacks throws), `SnapshotBuilder` (the snapshot, given the tick's deltas as an argument) and `EngineOrderWorld` (the order planner's `IOrderWorld`). Each has direct tests (`Collaborators.Over` builds them with no engine). Three more serve the programs: `Needs` (what is still to be made of an item, and who asks), `RoomCall` (what a room's program comes to, changing nothing) and `RoomFit` (how many batches fit). `.Programs` holds the commands that write, clone, change, rename and delete the player's programs. |
 | `Production/` | `SchematicDefinition`, `SchematicCatalog`, `ProductionTask`, `TransportTask`. |
-| `Programs/` | The one language every facility's program is written in (`docs/superpowers/specs/2026-12-18-facility-programs-design.md`): `FacilityProgram` (`For` one `FacilityType`, a list of named `ProgramRule`s, each a `Name` and a tree of steps, with no kind: `docs/superpowers/specs/2026-12-21-named-rules-design.md`), the steps (`Branch`, whose `Else` is null for none; `SetJob`, `TakeOrderedWork`, `LoadJob`, `UnloadThis`, and `ExitProgram`), the conditions (`FactHolds`, `NeedIs`, `StockIs`, `StockCovers`, `StorageFillIs`, and a bot's `CargoFillIs`) and `JobSize`. **A program runs once a cycle like statements**: `RuleRunner.Run(program, cycle)` walks every rule in order and hands each action reached to the `IProgramCycle`, which sets what it sets (`Sets`: Job, Load, Unload, Course), so **a later action overwrites an earlier one**, a job of nothing sets no job, and a question reads what the actions above left; `exit` ends the run, and `RunEnd` says so and lists the `StockCovers` that were false on the way (`StockCovers` answers null with no job, which adds none); it names no program id. What a rule may hold is the type's alone (`ProgramCheck.SetsFor`, `SetsOf`, `Fits(condition, ProgramFor)`): nothing may follow an exit in its list, no rule may follow one whose body holds an exit directly, and a rule's name is 1 to `LongestRuleName` (24) letters, digits, spaces and `- ' . , ! ?`, unique in any case (`RuleNameFault`); its heading prints in capitals. `ProgramPath` addresses a step (nothing else takes a path's text apart) and `ProgramPath.Any` walks the steps without writing paths, for what the kernel asks each tick, `RuleText` prints the player's text from the same tree (`LineOfJob` finds, in the lines printed, the one that set a job), `ProgramCheck` says what is wrong with a tree or a name (`MostBatches` 99, `LongestName` 24) for the loader, the save, the commands and the editor alike, and `ProgramNames.ForCopy` names a clone (`F.A` then `F.A v2`, by `NextClone`), except that a copy of a program with no rules is named as a new one (`Program 1`), since the pad's first program, copied from `Empty`, read `EMPTY V2` beside its unload rule. `ProgramFault.IsEmptyList` is a body, then or else left empty: unfinished, not wrong, which the editor draws in the warning colour. The JSON form is in the content notes. `Comparison` is shared with the demo's mission programs, and `RuleRunner.Compares` is its one meaning. A program is `For` a `ProgramFor`: a facility type, or a bot type by its item id (mining bot programs spec), whose actions are `SetTarget(TargetKindId Kind, IReadOnlyList<TargetStage> Stages)` and `ReturnToCraft`, and facts `HasNoTarget`, `CarriesCargo` and `AtCraft`; `ProgramCheck` refuses a facility's words in a bot's program and the reverse. A target's stages (`docs/superpowers/specs/2026-12-21-target-picker-design.md`) are `WhereNumber`, `WhereTag` and `SortBy`, steps of their own at `…stages[i]` (`ProgramPath.Stages`); `TargetPicker.Pick(stages, candidates)` filters, sorts top to bottom, breaks ties by the lower number and answers the first or null, a pure function the site run calls; `ProgramCheck.Faults` takes the catalog's `TargetKinds` and refuses an unknown kind, one the bot's item does not list, a property the kind lacks, a tag sorted or compared by order, a where after a sort, more than `MostStages` (6), and locks outside 0 to `MostLocks` (8). |
+| `Programs/` | The one language every facility's program is written in (`docs/superpowers/specs/2026-12-18-facility-programs-design.md`): `FacilityProgram` (`For` one `FacilityType`, a list of named `ProgramRule`s, each a `Name` and a tree of steps, with no kind: `docs/superpowers/specs/2026-12-21-named-rules-design.md`), the steps (`Branch`, whose `Else` is null for none; `SetJob`, `TakeOrderedWork`, `LoadJob`, `UnloadThis`, and `ExitProgram`), the conditions (`FactHolds`, `NeedIs`, `StockIs`, `StockCovers`, `StorageFillIs`, and a bot's `CargoFillIs`) and `JobSize`. **A program runs once a cycle like statements**: `RuleRunner.Run(program, cycle)` walks every rule in order and hands each action reached to the `IProgramCycle`, which sets what it sets (`Sets`: Job, Load, Unload, Course), so **a later action overwrites an earlier one**, a job of nothing sets no job, and a question reads what the actions above left; `exit` ends the run, and `RunEnd` says so and lists the `StockCovers` that were false on the way (`StockCovers` answers null with no job, which adds none); it names no program id. What a rule may hold is the type's alone (`ProgramCheck.SetsFor`, `SetsOf`, `Fits(condition, ProgramFor)`): nothing may follow an exit in its list, no rule may follow one whose body holds an exit directly, and a rule's name is 1 to `LongestRuleName` (24) letters, digits, spaces and `- ' . , ! ?`, unique in any case (`RuleNameFault`); its heading prints in capitals. `ProgramPath` addresses a step (nothing else takes a path's text apart) and `ProgramPath.Any` walks the steps without writing paths, for what the kernel asks each tick, `RuleText` prints the player's text from the same tree (`LineOfJob` finds, in the lines printed, the one that set a job), `ProgramCheck` says what is wrong with a tree or a name (`MostBatches` 99, `LongestName` 24) for the loader, the save, the commands and the editor alike, and `ProgramNames.ForCopy` names a clone (`F.A` then `F.A v2`, by `NextClone`), except that a copy of a program with no rules is named as a new one (`Program 1`), since the pad's first program, copied from `Empty`, read `EMPTY V2` beside its unload rule. `ProgramFault.IsEmptyList` is a body, then or else left empty: unfinished, not wrong, which the editor draws in the warning colour. The JSON form is in the content notes. `Comparison` is shared with the demo's mission programs, and `RuleRunner.Compares` is its one meaning. A program is `For` a `ProgramFor`: a facility type, or a bot type by its item id (mining bot programs spec), whose actions are `SetTarget(TargetKindId Kind, IReadOnlyList<TargetStage> Stages)` and `ReturnToCraft`, and facts `HasNoTarget`, `CarriesCargo` and `AtCraft`; `ProgramCheck` refuses a facility's words in a bot's program and the reverse. A target's stages (`docs/superpowers/specs/2026-12-21-target-picker-design.md`) are `WhereNumber`, `WhereTag` and `SortBy`, steps of their own at `…stages[i]` (`ProgramPath.Stages`); `TargetPicker.Pick(stages, candidates)` filters, sorts top to bottom, breaks ties by the lower number and answers the first or null, a pure function the field run calls; `ProgramCheck.Faults` takes the catalog's `TargetKinds` and refuses an unknown kind, one the bot's item does not list, a property the kind lacks, a tag sorted or compared by order, a where after a sort, more than `MostStages` (6), and locks outside 0 to `MostLocks` (8). |
 | `Orders/` | The order planner (*Orders and rooms*, below): `OrderPlanner.Plan` (pure) over `IOrderWorld`, the `OrderRequest` / `OrderPlan` records, and `RecipeWords`, which words a recipe (`Basic Metals from Matter Mix`) for the planner's refusals, the engine's placing refusals and the shell alike. |
 | `State/` | `WorldState` and its ledgers, `VesselState`, `ScenarioSeeder`, `State/Orders.cs` (`OrderBook`, `Order`, `Batch`) and `State/Save/` (the save DTOs and `WorldSave`). `WorldState.StoryLocks` and `StoryFlags` are the story's two facts the kernel keeps (the Gotchas have the rules). |
 | `Presentation/` | Projections of a snapshot, made and thrown away by the shell (*Projections*, below). |
@@ -143,7 +143,9 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   loader, and `TryParse` alone accepts `"42"`.
 - **Sets are written sorted** and ordered collections as arrays, so two saves of one world are
   byte-identical and a diff between saves means something.
-- Saves are **version 12**: a rule is a name and a body, and `exit` is a step (named rules spec), so a program of version
+- Saves are **version 13**: a mission to a rock field carries its `fieldSeed` (seeded rock field spec, Decision 1), required
+  at a field and refused at a timed site, and a bot's program may hold `CargoFillIs`. Version 12 has trips over a fixed field
+  this build cannot fly, so it is refused. In version 12 a rule became a name and a body, and `exit` is a step (named rules spec), so a program of version
   11, whose rules have kinds (`"rule": "job"`), is refused. Version 11 made a target a kind and its stages (target picker
   spec), so a crew or player program of version 10, written `nearest rock with locks`, is refused. Version 10 added each mission's `crew` (the programs its bots launched with, copied whole, in bay order, as
   `WrittenProgramDto`, so editing or deleting a program never changes a trip under way), its `bays` (the bay each bot
@@ -166,9 +168,10 @@ rather than reusing it, and `WorldSave.cs` maps between them.
   while a changed supply line or bare slot is, at `vessel.facilities[i].space`. A space no play could
   leave (fitted past its price, ready short of it, built while not ready, starts fewer than spaces
   started) is reported by path.
-- **Every save before version 12 is refused, and nothing upgrades one** (the owner, 2026-12-16; version 10 by the mining
-  bot programs spec, 2026-12-20; version 11 by the target picker spec and version 12 by the named rules spec, 2026-12-21):
-  `This save is version {n}. This build plays by new production rules and reads version 12 only.` A version 6 world is
+- **Every save before version 13 is refused, and nothing upgrades one** (the owner, 2026-12-16; version 10 by the mining
+  bot programs spec, 2026-12-20; version 11 by the target picker spec and version 12 by the named rules spec, 2026-12-21; version 13 by the seeded rock
+  field spec, 2026-12-23):
+  `This save is version {n}. This build plays by new production rules and reads version 13 only.` A version 6 world is
   plans, claims and queues, and no order, rank or batch can be made from them without guessing, so there
   is no upgrader and no upgrader seam. No released build wrote a player save, and the demo's checkpoints
   are re-recorded by `tools/Dimenship.DemoCheckpoints`. A holding the world cannot back is reported, never clamped.
@@ -360,30 +363,39 @@ rather than reusing it, and `WorldSave.cs` maps between them.
     ordered while its brother is away is refused at the order when the brother's room is the last
     (`OrderPlanner.NoHangarPlace`), and would otherwise wait in the factory's room rather than
     take it.
-  - **A rock field's trip is flown by the programs its bots launched with, and worked out whole at the launch,
-    derived and never saved** (`docs/superpowers/specs/2026-12-20-mining-bot-programs-design.md`; it replaced the
-    sorties and even rounds of `2026-12-12-space-mining-bot-design.md`). A site's `field` is fixed, scattered rocks (each
-    a distance in mm from the craft and an amount), a `cut` and `unload` time and a work `limit`; an item's `speed` is a
-    bot's in mm a tick. `SiteRun.Of(site, dock, crew, catalog)` is the one answer: every bot, in bay order, runs its
+  - **A rock field's trip is flown by the programs its bots launched with, over a field grown from a seed, and worked out
+    whole at the launch, derived and never saved** (`docs/superpowers/specs/2026-12-20-mining-bot-programs-design.md` for
+    the programs, `2026-12-23-seeded-rock-field-design.md` for the field, the flights and the cutting). **The seed is the
+    mission's** (`Mission.FieldSeed`, one draw of `RngDomain.Mission`): `LaunchExpedition` draws it **after every check has
+    passed**, so a refused launch takes no number and changes nothing, a timed site takes none, and nothing else about a
+    trip is random. The field itself is never saved: `FieldRules.Grow(seed)` answers the same rocks each time, and the save
+    holds the seed, so changing the generator or the Rift's numbers changes trips already under way. `FieldRun.Of(site,
+    dock, crew, catalog, seed)` is the one answer: every bot, in bay order, runs its
     program once each tick it is free, as one cycle (`RuleRunner.Run` over the bot's facts `HasNoTarget`, `CarriesCargo`,
-    `AtCraft`; `return to craft` sets it going home and drops its target, so a target line below picks again and
+    `AtCraft` and the question `CargoFillIs`; `return to craft` sets it going home and drops its target, so a target line
+    below picks again and
     overwrites it, which is why Nearest Rock's Go home ends in `exit`; a pick that finds nothing sets no target and
-    leaves going home as it was; **a target is kept until its rock is gone, no longer fits, or a return drops it**, so a
+    leaves going home as it was; **a target is kept until its rock is gone or a return drops it**, so a
     target line reached while one is held changes nothing, and an unconditional `target = rock / sort by distance high
-    first` does not flip on each arrival), flies to its target, waits while another bot cuts it, cuts it whole, flies home and unloads; **the trip
+    first` does not flip on each arrival), flies to a place of its own beside its target (`Flight`: turn, burn, flip,
+    brake, turn, in whole ticks), cuts dust until it is full, the rock is gone or the craft's room is spoken for, and flies
+    home and unloads. **Bots share a rock and never wait for one another**, and never touch: each bay flies at its own
+    depth. What a rock has left is divided as it is cut, so what the rocks lose is what lands. **The trip
     stops the tick the craft's hold (`craftHold`) is full**, or at the limit. Locks are the other bots targeting a rock,
     so `where locks < 1` skips a taken one and `sort by locks low first` prefers a free one. A rock is picked by
-    `TargetPicker` over the rocks still targetable, each with its `distance` from the bot in mm, its `locks` and its
-    `load`; a target of another kind than the field's (`RockField.Kind`) matches nothing. It answers each bot's legs (`BotLeg`: Docked, Fly, Wait, Cut, Unload), the
-    work, what landed, the most it could land (`Hold`), the bay each bot flew from (`Bays`, which number the report's
-    bots), the rocks in the order cut, and a `Report` of `RunNote`s worded by `RunNote.Text` (`BOT 2 WAITED 16 S AT ROCK
-    1: BOT 1 WAS CUTTING IT`, `THE HOLD IS FULL`, a short trip, the work limit; a bot that never left says what kept
+    `TargetPicker` over the rocks with anything left, each with its `distance` from the bot in mm, its `locks` and its
+    `load`, what is left of it; a target of another kind than the field's (`FieldRules.Kind`) matches nothing. It answers
+    each bot's legs (`BotLeg`: Docked, Fly, Hover, Cut, Unload), its place, its cargo, each rock's rest and what has
+    landed at any milli-tick (`Place`, `Carried`, `Left`, `LandedAt`), which the drawing reads and never works out again,
+    the work, the most it could land (`Hold`), the bay each bot flew from (`Bays`, which number the report's
+    bots), and a `Report` of `RunNote`s worded by `RunNote.Text` (`BOTS 1 AND 2 SPLIT ROCK 3: 350 KG EACH`, `BOT 2 FOUND
+    ROCK 4 GONE: BOT 1 HAD CUT IT`, `THE HOLD IS FULL`, a short trip, the work limit; a bot that never left says what kept
     it: no target line, `RETURN TO CRAFT KEPT IT AT THE CRAFT`, or a target no rock answered (only when a pick that cycle
     found nothing and nothing else decided it); a bot with no rock to answer its TARGET waits
-    `AT ROCK k` or `AT THE CRAFT`, and is reported; and any tick a loaded bot spends not on its way home is `HELD
+    `AT ROCK k` or `AT THE CRAFT`, and is reported; and any tick a loaded bot has nothing in hand is `HELD
     CARGO`). A run compares by value, its lists by what they hold. `SiteWork.Of(site, run, bots)` is the work and amount for any site (a timed site answers its
     `workTicks`), `SiteWork.MostYields(site, dock)` the most a trip could land, which the launch's room check holds
-    back, and `MaxRocks` (8) the most rocks a field may have. A mission keeps its crew's programs as copies
+    back. A mission keeps its crew's programs as copies
     (`Mission.Crew`) and `Resolver.RunOf` caches the run per mission; `WorkOf` and `YieldsOf` read it, so the engine,
     the return yield, the snapshot (`MissionState.Work`, `Run` and `Crew`, the crew's program copies in bay order, rules and all) and `TripClock`
     never disagree. `LaunchExpedition(Dock, Site, Bots, Programs, Bays)` names one program per bot, each for that bot
@@ -391,14 +403,14 @@ rather than reusing it, and `WorldSave.cs` maps between them.
     `SiteWork.MostBots` (none named is bays 1 up; the launch screen names the bays that hold a bot, so a bot left alone in
     bay 2 is bay 2 in the report and on the Programs screen; `Mission.Bays`, saved); none named flies every bay on the bot's launch default,
     `WorldState.LaunchProgramOf(catalog, bot)`: the one `SetLaunchProgram` set, else the bot's first shipped program
-    (`nearest_rock`). The shipped Rift has eight rocks of 2,000 kg at 60 to 300 m and a craft hold of 8,000 kg: one bot
-    on Nearest Rock works it in 160 ticks (a 210-tick trip), two in 103 with bay 2 waiting 16 s at rock 1, and two on a
-    program that skips taken rocks in 86. `Presentation/MissionProgress` reads a trip's rocks cut and kilograms landed
+    (`nearest_rock`). The shipped Rift grows 6 to 16 rocks of 530 to 4,800 kg, 40 to 300 m out, for a craft hold of 8,000 kg: the
+    middle trip on Nearest Rock is 257 ticks with one bot and 185 with two, and a new game's first is 267
+    (`docs/design/balance.md`). `Presentation/MissionProgress` reads the kilograms a trip has landed and has aboard
     at a moment (`RunProgress`, measured against the run's `Hold`, so a short trip reads short), for the pad card and the
     Missions feed alike.
   - `StratumDefinition.EnergyCost` and `HazardPermille` are **unread on purpose**: a hazard would be
-    a per-attempt roll, which a mission as a pure function of site and what was sent forbids, and
-    the energy model has no stored energy to spend. `Mission.RngStream` stays `0`.
+    a roll during the trip, which a mission settled at its launch forbids, and
+    the energy model has no stored energy to spend.
   - **Bots are items until robots are designed.** `extraction_bot` and `evidence_bot` are ordinary
     stored goods of the bot tier (above), living in the hangar, which ASSEMBLE delivers to;
     `Mission.Group` stays empty, and no `Robot` is created. What happens at the site

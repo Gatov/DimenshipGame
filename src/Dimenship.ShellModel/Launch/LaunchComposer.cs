@@ -26,18 +26,18 @@ public sealed record LaunchBay(int Number, bool Open, ItemId? Bot, string? Note,
 public sealed record HangarBot(ItemId Item, int Free, bool Taken, string? Note);
 
 /// <summary>
-/// The trip a launch would fly, phase by phase, in ticks: the same numbers the kernel will step, so
-/// the screen never promises a trip the craft does not fly: at a rock field the work is the run the bays' programs
-/// fly (<see cref="SiteRun"/>). <see cref="OneBotTotal"/> is the same trip flown by one bot on the first bay's program,
-/// the ghost a bigger crew is measured against, so <see cref="Saving"/> is what the crew in the bays buys and is 0 for
-/// one bot. The rounds it once carried went with the even rounds of sorties: a run's bots keep no common step.
+/// The trip a launch would fly, phase by phase, in ticks. At a timed site they are the numbers the kernel will step. At a
+/// rock field the work is what the bays' programs make (<see cref="FieldRun"/>) of a sample field
+/// (<see cref="LaunchComposer.SampleSeed"/>), since the field flown is grown by the launch and nobody has seen it.
+/// <see cref="OneBotTotal"/> is the same trip flown by one bot on the first bay's program, the ghost a bigger crew is
+/// measured against, so <see cref="Saving"/> is what the crew in the bays buys and is 0 for one bot.
 /// </summary>
 public readonly record struct TripEstimate(long Prep, long Out, long Work, long Back, long OneBotTotal)
 {
     /// <summary>Launch to landing, which is <see cref="TripClock.TripLength"/>.</summary>
     public long Total => Prep + Out + Work + Back;
 
-    /// <summary>The ticks the crew saves against one bot: 57 for two on Nearest Rock at the Shallow Rift, 74 on Spread Out.</summary>
+    /// <summary>The ticks the crew saves against one bot.</summary>
     public long Saving => OneBotTotal - Total;
 }
 
@@ -94,11 +94,17 @@ public sealed class LaunchComposer
     public const string NoBotNeeded = "NO BOT NEEDED";
 
     /// <summary>
-    /// A filled bay's note when the run with its bot is no shorter than the run without it: three bots on Spread Out
-    /// work 88 ticks where two work 86, so the third flies and saves nothing, and the screen says so rather than let
-    /// the player spend a bot on a trip it does not shorten.
+    /// A filled bay's note when the run with its bot is no shorter than the run without it, as a bot whose program finds
+    /// it nothing to do, so the screen says so rather than let the player spend a bot on a trip it does not shorten.
     /// </summary>
     public const string SavesNoTime = "SAVES NO TIME";
+
+    /// <summary>
+    /// The field a rock field's estimate is worked out on. One fixed field and never the next trip's, which the launch
+    /// screen must not give away; every estimate on the screen is of the same one, so two crews or two programs differ by
+    /// themselves and not by their rocks.
+    /// </summary>
+    public const ulong SampleSeed = 1;
 
     private readonly ContentCatalog _catalog;
     private readonly int _craftBays;
@@ -248,8 +254,8 @@ public sealed class LaunchComposer
         }).ToList();
 
     /// <summary>
-    /// The trip the crew in the bays would fly, beside the one-bot trip. An empty craft is estimated
-    /// as one bot, which is what a site taking no bot flies and what filling one bay would.
+    /// The trip the crew in the bays would fly, on the sample field at a rock field, beside the one-bot trip. An
+    /// empty craft is estimated as one bot, which is what a site taking no bot flies and what filling one bay would.
     /// </summary>
     public TripEstimate Estimate
     {
@@ -547,11 +553,11 @@ public sealed class LaunchComposer
     }
 
     /// <summary>
-    /// The run <paramref name="crew"/> would fly at the chosen rock field: the kernel's own <see cref="SiteRun.Of"/>,
-    /// so the estimate is the trip flown. Null at a timed site, and for no crew.
+    /// The run <paramref name="crew"/> would fly on the sample field of the chosen site, by the kernel's own rules. Null at
+    /// a timed site, and for no crew.
     /// </summary>
-    private SiteRun? RunOf(IReadOnlyList<CrewMember> crew) =>
-        Site.Field is null || crew.Count == 0 ? null : SiteRun.Of(Site, Dock, crew, _catalog);
+    private FieldRun? RunOf(IReadOnlyList<CrewMember> crew) =>
+        Site.Field is null || crew.Count == 0 ? null : FieldRun.Of(Site, Dock, crew, _catalog, SampleSeed);
 
     /// <summary>
     /// What bay <paramref name="i"/> (from 0) flies: the program chosen for it while that still exists, else its bot

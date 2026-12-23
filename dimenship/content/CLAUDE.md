@@ -64,13 +64,15 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   flag id of the catalog id pattern, which the day-behind site sets to `lawyer_request`: see the story lock below. A site's `kind`, `requires` and
   `transitTicks` are required (`travelTicks` is gone, and the loader refuses it), and so is
   **exactly one of** `workTicks` (a timed site, the day behind) and `field` (a rock field, the Rift:
-  the `kind` of target its rocks are (required, a kind in `targets.json` that declares no property but `load`, and one the
-  site's bot lists in its `targets`), `rocks`, 1 to `SiteWork.MaxRocks` (8), each a `distance` in whole metres from the craft (at most
-  `SiteWork.MostMetres`, a million km, so its millimetres never wrap) and a `load` in milli-units, nearest first, and the `cutTicks`, `unloadTicks` and `workLimit`; mining bot programs spec,
-  Decision 1); `requires` may be an empty array but never omitted, except at a field, which is worked by one bot and
-  refuses an empty one. A field has exactly one yield, the rocks'
-  total, and the bot that crews it authors a positive `speed` in `items.json` (mm a tick, read in metres a
-  tick ×1000). The Rift's eight rocks hold 16,000 kg, twice the craft hold, so a trip ends when the hold is full
+  the rules a trip's rocks are grown by and never the rocks, `FieldRules`, seeded rock field spec, Decision 2). A field's
+  `kind` is the kind of target its rocks are (required, a kind in `targets.json` that declares no property but `load`, and
+  one the site's bot lists in its `targets`); with it go the sizes a rock may have, the least the field holds in all, the
+  fewest and most rocks, how near, how far and how far to either side they lie, the least gap between two, how far off a
+  bot stands, `unloadTicks` and `workLimit`. **The loader refuses rules it cannot always grow a field by**, so no launch
+  can fail for its seed. `requires` may be an empty array but never omitted, except at a field, which is worked by one bot and
+  refuses an empty one. A field has exactly one yield, which names its item, and the bot that crews it authors `mining` in
+  `items.json`: what it carries, what it cuts a tick, the ticks it turns on a flight and its thrust. The Rift's fields hold
+  at least 16,000 kg, twice the craft hold, so a trip ends when the hold is full
   and never by running out of rocks. A `mission_dock` archetype requires a positive `craftHold` (the most its
   craft brings back, and where a field trip stops) and no other archetype may carry one. **A `mission_dock` likewise requires a positive `craftBays`** (launch holoscreen spec step B: how
   many bays its craft has, each holding one bot, so the most one trip from it may carry), refused
@@ -160,10 +162,11 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   C#. The vessel is content; there is no longer a hand-written `WorldDefinition` to construct one
   from.
 - **A demo trip is timed for ×5, and the two sites are authored to it** (Plan 5). A trip is
-  `LaunchPreparationTicks + 2 × transitTicks + workTicks` (`TripClock.TripLength`): 210 ticks to
-  the Shallow Rift and 250 to the day behind, 42 s and 50 s at `MissionPace.DemoSpeed`.
-  `EveryShippedTrip_PlaysInThirtyFiveToFiftyFiveSeconds_AtTheDemoSpeed` holds every site to 35 to
-  55 s, so a retune of `strata.json` or of the speed changes both, and the checkpoints are then
-  re-recorded. `DemoSpeed` must stay one of `SimulationDriver.Speeds`, which ShellModel cannot see.
+  `LaunchPreparationTicks + 2 × transitTicks + workTicks` (`TripClock.TripLength`): 250 ticks to
+  the day behind, 50 s at `MissionPace.DemoSpeed`, and at the Rift as many as the trip's field and programs make it.
+  `EveryTimedTrip_PlaysInThirtyFiveToFiftyFiveSeconds_AtTheDemoSpeed` holds a timed site to 35 to
+  55 s, `TheTypicalTrip_…` the middle of 200 fields (260 ticks with one bot, 188 with two; 257 and 185 over 2,000) and `TheDemosOwnTrips_…` the
+  fields a new game meets first and second (267, then 217 with two), so a retune of `strata.json` or of the bot's `mining`
+  changes them, and the checkpoints are then re-recorded. `DemoSpeed` must stay one of `SimulationDriver.Speeds`, which ShellModel cannot see.
   A timeline is laid out in permille of the work span, never in seconds, so a retune stretches the
   animation with the trip and the craft still lands as it ends.

@@ -42,17 +42,20 @@ public static class DemoTimelines
 
     /// <summary>
     /// Where the first miner leaves the craft and comes back to unload, beside the landing; a further
-    /// miner's dock is this with its lane's number after it (<c>dock_2</c>), beside it on the same
-    /// starboard side, which the scene's sidecar places.
+    /// miner's dock is this with its bay's number after it (<c>dock_2</c>), beside it on the same
+    /// starboard side.
     /// </summary>
     private const string Dock = "dock";
 
     /// <summary>
-    /// How many rocks the Rift's scene places, as <c>rock_1</c>..<c>rock_8</c> with a <c>stand_k</c> before each: one per
-    /// rock of the most a field may have, so the field's rock <c>k</c> is drawn as <c>rock_k</c> and a rock cut is
-    /// collected away (rift mining animation spec, Decision 3; mining bot programs spec, Decision 9).
+    /// Where the Rift's scene has the first dock, which the kernel counts a field from. A field is laid from here and not
+    /// from the sidecar, which this has no hand on; the sidecar's docks are for the launch screen's still, and a test
+    /// holds them to these.
     /// </summary>
-    public const int RiftRocks = SiteWork.MaxRocks;
+    private static readonly (int X, int Y) RiftDock = (230, 150);
+
+    /// <summary>Three scene units to two metres (seeded rock field spec, Decision 10): one scale for the whole field.</summary>
+    private const long UnitsPerSpan = 3, MillimetresPerSpan = 2_000;
     private const string PatrolPost = "patrol_post", PatrolWatch = "patrol_watch";
 
     /// <summary>
@@ -81,10 +84,10 @@ public static class DemoTimelines
     /// <summary>
     /// The timeline of <paramref name="site"/>, or null for a site with no scene. The corridor's is the
     /// uploaded mission's (<see cref="CorridorWatch.Uploaded"/>), the only one a trip there flies.
-    /// </summary>
     /// <paramref name="run"/> is the trip's run as the snapshot carries it on the mission (<c>MissionState.Run</c>), which
     /// is what the Rift's miners fly; a Rift trip with none has nothing to draw.
-    public static MissionTimeline? For(StratumId site, SiteRun? run)
+    /// </summary>
+    public static MissionTimeline? For(StratumId site, FieldRun? run)
     {
         if (site == RiftSite)
             return run is null ? null : Rift(run);
@@ -94,91 +97,119 @@ public static class DemoTimelines
     }
 
     /// <summary>
-    /// The Shallow Rift: a crew of space miners flying <paramref name="run"/>, one lane per bot, every leg the kernel worked
-    /// out laid at its own ticks (mining bot programs spec, Decision 9). There is no patrol.
+    /// The Shallow Rift: a crew of space miners flying <paramref name="run"/>, one lane per bot, on the trip's own field
+    /// (seeded rock field spec, Decisions 4 and 10). There is no patrol.
     /// </summary>
     /// <remarks>
     /// <para>
-    /// A leg from tick <c>s</c> to <c>e</c> spans <c>s × 1000 / WorkTicks</c> to <c>e × 1000 / WorkTicks</c> of the work,
-    /// floored, so the work's last tick ends at 1000 exactly and two lanes' legs that start on one tick start on one
-    /// permille: two bots that meet at a rock are drawn meeting. A leg the floor leaves no length is not drawn, so no event
-    /// is empty. Place 0 is the craft: a lane leaves from and unloads at its bot's bay (<see cref="SiteRun.Bays"/>),
-    /// bay 1 at <c>dock</c>, the craft's open starboard cradle, and bay <c>n</c> at <c>dock_n</c>, so two miners never
-    /// stand on one place and a bot sent from bay 2 alone leaves from the second dock; place <c>k</c> is <c>stand_k</c>,
-    /// before <c>rock_k</c>.
+    /// The events are in the run's own ticks (<see cref="MissionTimeline.WorkTicks"/>) and the places are the kernel's, one
+    /// scale for the whole field, so a miner is drawn where the kernel has it and two that meet at a rock are drawn
+    /// meeting. As shares of the work, which they were, a leg began up to a permille early, a quarter of a tick on a long
+    /// trip, in which a bot at full speed covers its own width.
     /// </para>
     /// <para>
-    /// A flight out faces the rock it is going to, a flight home the landing. A wait is a <c>Hold</c> at the stand,
-    /// facing the rock, so a bot waiting its turn is seen waiting. A cut is a <c>Cut</c> for its first half and a
-    /// <c>Collect</c> for its second, the two steps the miner's glyph acts. An unload is at the lane's dock. A bot docked
-    /// has no event: it is aboard (<see cref="MissionTimeline.LaneAt"/>), which is where a bot with nothing to do is.
+    /// <see cref="MissionTimeline.Placed"/> names every rock of the field, <c>rock_k</c>, whether or not a bot goes there,
+    /// because the stage draws them all; the docks of the crew's bays; and every place a leg ends at, <c>stand_k_i</c>
+    /// being the <c>i</c>th place taken at rock <c>k</c>. A rock has no one place to work it from: a bot comes to the side
+    /// it is on, and two at a rock stand a bot's width apart.
     /// </para>
     /// <para>
-    /// Rejected: the even shares of a round this replaced, which drew every bot on the same step whatever its program
-    /// did, so two bots crowding one rock looked like two bots spreading out. The run is the trip; any second layout of
-    /// it is a trip the craft did not fly.
+    /// A flight out faces the rock it is going to, a flight home the landing. A hover is a <c>Hold</c>, facing the rock.
+    /// A cut is a <c>Cut</c> for its first half and a <c>Collect</c> for its second, the two steps the miner's glyph acts;
+    /// a cut of one tick is all <c>Cut</c>. An unload is at the bot's own dock. A bot docked has no event: it is aboard
+    /// (<see cref="MissionTimeline.LaneAt"/>), which is where a bot with nothing to do is.
+    /// </para>
+    /// <para>
+    /// The run is the trip; any second layout of it is a trip the craft did not fly.
     /// </para>
     /// </remarks>
-    public static MissionTimeline Rift(SiteRun run)
+    public static MissionTimeline Rift(FieldRun run)
     {
         ArgumentNullException.ThrowIfNull(run);
-        var lanes = new List<TimelineEvent>[Math.Max(1, run.Bots.Count)];
-        for (var b = 0; b < lanes.Length; b++)
-        {
-            lanes[b] = new List<TimelineEvent>();
-            if (b < run.Bots.Count && run.WorkTicks > 0)
-            {
-                var bay = b < run.Bays.Count ? run.Bays[b] : b + 1;
-                Legs(lanes[b], bay == 1 ? Dock : $"{Dock}_{bay}", run.Bots[b], run.WorkTicks);
-            }
-        }
+        var placed = new Dictionary<string, (int X, int Y)>();
+        for (var k = 1; k <= run.Rocks.Count; k++)
+            placed[RockPlace(k)] = OnTheScene(run.Rocks[k - 1].At);
 
+        var lanes = Enumerable.Range(0, Math.Max(1, run.Bots.Count))
+            .Select(b => b < run.Bots.Count ? Legs(run, b, placed) : new List<TimelineEvent>())
+            .ToArray();
         var further = lanes.Length > 1 ? lanes.Skip(1).ToArray() : null;
-        // The work's length rides along so a flight knows its own in milli-ticks and turns in its own time (FlightProfile.Windows).
-        return new MissionTimeline(lanes[0], Array.Empty<TimelineEvent>(), BotGlyph: "miner", FurtherLanes: further, WorkTicks: run.WorkTicks);
+        return new MissionTimeline(
+            lanes[0], Array.Empty<TimelineEvent>(), BotGlyph: "miner", FurtherLanes: further, WorkTicks: run.WorkTicks, Placed: placed);
     }
 
-    /// <summary>Appends one bot's <paramref name="legs"/> to <paramref name="lane"/>, flown from <paramref name="dock"/>.</summary>
-    private static void Legs(List<TimelineEvent> lane, string dock, IReadOnlyList<BotLeg> legs, long workTicks)
-    {
-        int At(long tick) => (int)(tick * WorkSpan / workTicks);
-        string Stand(int place) => place == 0 ? dock : $"stand_{place}";
-        string Rock(int place) => $"rock_{place}";
+    /// <summary>The place in <see cref="MissionTimeline.Placed"/> of a field's rock <paramref name="rock"/>, numbered from 1.</summary>
+    public static string RockPlace(int rock) => $"rock_{rock}";
 
-        void Add(TimelineEventKind kind, string from, string to, int start, int end, string face)
+    /// <summary>A place of the kernel's in scene units, to the nearest whole one.</summary>
+    private static (int X, int Y) OnTheScene(FieldPoint at)
+    {
+        // Halves up, port and starboard alike: a division that rounds toward zero would set the two sides of the field
+        // half a unit nearer each other than the kernel has them.
+        static int Units(long millimetres)
+        {
+            var twice = (2 * millimetres * UnitsPerSpan) + MillimetresPerSpan;
+            var (units, left) = Math.DivRem(twice, 2 * MillimetresPerSpan);
+            return (int)(left < 0 ? units - 1 : units);
+        }
+
+        return (RiftDock.X + Units(at.X), RiftDock.Y + Units(at.Y));
+    }
+
+    /// <summary>One bot's lane, laid from its legs; the places its legs end at are put in <paramref name="placed"/>.</summary>
+    private static List<TimelineEvent> Legs(FieldRun run, int bot, Dictionary<string, (int X, int Y)> placed)
+    {
+        var lane = new List<TimelineEvent>();
+        var turnTicks = run.TurnTicks(bot);
+        var bay = run.Bays[bot];
+        var dock = bay == 1 ? Dock : $"{Dock}_{bay}";
+        placed[dock] = OnTheScene(run.Place(bot, 0));
+
+        string Stand(int rock, FieldPoint at)
+        {
+            var where = OnTheScene(at);
+            for (var i = 1; ; i++)
+            {
+                var name = $"stand_{rock}_{i}";
+                if (placed.TryAdd(name, where) || placed[name] == where)
+                    return name;
+            }
+        }
+
+        void Add(TimelineEventKind kind, string from, string to, long start, long end, string face)
         {
             if (end > start)
-            {
-                lane.Add(new TimelineEvent(kind, from, to, start, end, face));
-            }
+                lane.Add(new TimelineEvent(kind, from, to, (int)start, (int)end, face, kind == TimelineEventKind.Fly ? turnTicks : 0));
         }
 
-        foreach (var leg in legs)
+        // A leg names the rock it ends at and not the one it leaves, so where the bot stands is carried from leg to leg.
+        var at = dock;
+        foreach (var leg in run.Bots[bot])
         {
-            var (start, end) = (At(leg.Start), At(leg.End));
+            var to = leg.Rock == 0 ? dock : Stand(leg.Rock, leg.To);
+            var face = leg.Rock == 0 ? Landing : RockPlace(leg.Rock);
             switch (leg.Kind)
             {
-                case LegKind.Fly when leg.To == 0:
-                    Add(TimelineEventKind.Fly, Stand(leg.From), dock, start, end, Landing);
-                    break;
                 case LegKind.Fly:
-                    Add(TimelineEventKind.Fly, Stand(leg.From), Stand(leg.To), start, end, Rock(leg.To));
+                    Add(TimelineEventKind.Fly, at, to, leg.Start, leg.End, face);
                     break;
-                case LegKind.Wait when leg.To != 0:
-                    Add(TimelineEventKind.Hold, Stand(leg.To), Stand(leg.To), start, end, Rock(leg.To));
+                case LegKind.Hover:
+                    Add(TimelineEventKind.Hold, to, to, leg.Start, leg.End, face);
                     break;
                 case LegKind.Cut:
-                    // The cut's middle, (Start + End) / 2 ticks, floored once as a permille and never as a tick, so a cut of
-                    // an odd length still halves where the wear turns from split to shards (RockWear).
-                    var middle = (int)((leg.Start + leg.End) * WorkSpan / (2 * workTicks));
-                    Add(TimelineEventKind.Cut, Stand(leg.To), Stand(leg.To), start, middle, Rock(leg.To));
-                    Add(TimelineEventKind.Collect, Stand(leg.To), Stand(leg.To), middle, end, Rock(leg.To));
+                    var middle = (leg.Start + leg.End + 1) / 2;
+                    Add(TimelineEventKind.Cut, to, to, leg.Start, middle, face);
+                    Add(TimelineEventKind.Collect, to, to, middle, leg.End, face);
                     break;
                 case LegKind.Unload:
-                    Add(TimelineEventKind.Unload, dock, dock, start, end, Landing);
+                    Add(TimelineEventKind.Unload, to, to, leg.Start, leg.End, face);
                     break;
             }
+
+            at = to;
         }
+
+        return lane;
     }
 
     /// <summary>

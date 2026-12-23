@@ -1,7 +1,7 @@
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 
-namespace Dimenship.Core.Content.Fields;
+namespace Dimenship.Core.Content;
 
 /// <summary>
 /// The working state of one trip while <see cref="FieldRun.Of"/> works it out, and the rules it is flown by. Made for one
@@ -24,9 +24,6 @@ internal sealed class FieldTrip
 {
     /// <summary>How far a bot at one rock keeps from the centre of another: the largest rock's half, and half a bot.</summary>
     private const long RockClearance = 18_000;
-
-    /// <summary>The property a rock carries for a picker to ask, beside the engine's own: what is left of it.</summary>
-    private const string Load = "load";
 
     private static readonly IReadOnlyDictionary<string, string> NoTags = new Dictionary<string, string>();
 
@@ -142,7 +139,7 @@ internal sealed class FieldTrip
         }
         else if (bot.Target is { } rock)
         {
-            EndNoMatch(bot);
+            EndNoMatch(bot, tick);
             if (bot.At != rock)
             {
                 Fly(bot, tick, rock, PlaceAt(rock, bot));
@@ -167,7 +164,7 @@ internal sealed class FieldTrip
             }
             else
             {
-                EndNoMatch(bot);
+                EndNoMatch(bot, tick);
             }
 
             Idle(bot, tick);
@@ -177,7 +174,7 @@ internal sealed class FieldTrip
     /// <summary>One step of the way home: the flight, then the unload, then nothing.</summary>
     private void GoHome(Bot bot, long tick)
     {
-        EndNoMatch(bot);
+        EndNoMatch(bot, tick);
         bot.Target = null;
         if (bot.At != 0)
         {
@@ -289,7 +286,7 @@ internal sealed class FieldTrip
                 {
                     [TargetProperties.Distance.Id] = bot.Place.DistanceTo(_rocks[rock - 1].At),
                     [TargetProperties.Locks.Id] = _bots.Count(o => o != bot && o.Target == rock),
-                    [Load] = _left[rock],
+                    [FieldRock.LoadProperty] = _left[rock],
                 }, NoTags));
             }
         }
@@ -432,24 +429,25 @@ internal sealed class FieldTrip
         bot.HeldTicks = 0;
     }
 
-    /// <summary>One more tick a bot stands with no rock to answer its TARGET action, where it is.</summary>
-    private void NoMatch(Bot bot, long tick)
+    /// <summary>A bot stands from this tick with no rock to answer its TARGET action, where it is, unless it already did.</summary>
+    private static void NoMatch(Bot bot, long tick)
     {
-        if (bot.NoMatchStart is null || bot.NoMatchAt != bot.At)
+        if (bot.NoMatchStart is null)
         {
-            EndNoMatch(bot);
             bot.NoMatchStart = tick;
             bot.NoMatchAt = bot.At;
         }
-
-        bot.NoMatchTicks = tick + 1 - bot.NoMatchStart.Value;
     }
 
-    private void EndNoMatch(Bot bot)
+    /// <summary>
+    /// The wait, if any, is over as this tick begins. One that began on it was none: the tick on which a trip is found to
+    /// have ended is not a tick of the trip, and a bot home with no rock left for it would be said to have waited there.
+    /// </summary>
+    private void EndNoMatch(Bot bot, long tick)
     {
-        if (bot.NoMatchStart is { } start)
+        if (bot.NoMatchStart is { } start && tick > start)
         {
-            _notes.Add((start, new RunNote(RunNoteKind.NoRockMatched, bot.Bay, bot.NoMatchAt, 0, bot.NoMatchTicks, 0)));
+            _notes.Add((start, new RunNote(RunNoteKind.NoRockMatched, bot.Bay, bot.NoMatchAt, 0, tick - start, 0)));
         }
 
         bot.NoMatchStart = null;
@@ -460,7 +458,7 @@ internal sealed class FieldTrip
         foreach (var bot in _bots)
         {
             bot.End(workTicks);
-            EndNoMatch(bot);
+            EndNoMatch(bot, workTicks);
             if (!bot.EverLeft)
             {
                 // A bot that never left says why once, by the rule that kept it, and not again as a wait at the craft.
@@ -549,8 +547,6 @@ internal sealed class FieldTrip
         public long? NoMatchStart { get; set; }
 
         public int NoMatchAt { get; set; }
-
-        public long NoMatchTicks { get; set; }
 
         /// <summary>Takes something in hand. A cut is given no ticks, since what ends it is not known as it begins.</summary>
         public void Begin(LegKind kind, long tick, int rock, FieldPoint to, long ticks = 0)
