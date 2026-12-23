@@ -67,8 +67,8 @@ public sealed class OtherVesselTests
     public void ASlotsBuild_IsForWhatThisScenarioPutsThere_NotWhatTheDefaultVesselDoes()
     {
         var snapshot = new Vessel(Other()).Engine.Snapshot;
-        var changed = snapshot.Executors.Single(e => e.Id == ReactorB);
-        var added = snapshot.Executors.Single(e => e.Id == FactoryD);
+        var changed = snapshot.Executor(ReactorB)!;
+        var added = snapshot.Executor(FactoryD)!;
         var factoryUnit = new ItemId("factory_construction_unit");
 
         Assert.Multiple(() =>

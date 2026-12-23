@@ -140,7 +140,7 @@ public sealed partial class PadControls : VBoxContainer
         }
 
         // A pad with no rules says who does the work instead: an empty listing would read as one not loaded.
-        var executor = snapshot.Executors.FirstOrDefault(e => e.Id == dock);
+        var executor = snapshot.Executor(dock);
         var program = executor?.Program is { } runs ? snapshot.Program(runs) : null;
         if (executor is not null)
         {

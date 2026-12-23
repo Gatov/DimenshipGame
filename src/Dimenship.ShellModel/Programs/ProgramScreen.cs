@@ -88,7 +88,7 @@ public sealed class ProgramScreen
         }
     }
 
-    private ExecutorState? Facility => Target is { } target ? _snapshot?.Executors.FirstOrDefault(e => e.Id == target) : null;
+    private ExecutorState? Facility => Target is { } target ? _snapshot?.Executor(target) : null;
 
     /// <summary>Whether a program has changes that were not applied.</summary>
     public bool IsEdited(ProgramId program) => _drafts.TryGetValue(program, out var draft) && draft.Changed;
@@ -163,7 +163,7 @@ public sealed class ProgramScreen
     /// <summary>Picks a facility and shows the program it runs. Nothing for one that is not built or runs none.</summary>
     public void Pick(ExecutorId facility)
     {
-        if (_snapshot?.Executors.FirstOrDefault(e => e.Id == facility) is not { Built: true, Program: { } program } state)
+        if (_snapshot?.Executor(facility) is not { Built: true, Program: { } program } state)
         {
             return;
         }

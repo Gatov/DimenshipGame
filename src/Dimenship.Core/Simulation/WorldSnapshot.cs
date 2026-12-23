@@ -532,8 +532,29 @@ public sealed record WorldSnapshot(
     /// <summary>The order a job belongs to, or null for a job a facility's own program chose, which is in no order.</summary>
     public OrderReading? Owning(TaskId job) => Orders.FirstOrDefault(o => o.Jobs.Any(j => j.Id == job));
 
+    /// <summary>
+    /// The facility with this id, or null. Null and never a throw, here and in the three below, because an id
+    /// outlives what it names: a selection, an event or a saved view can name something this snapshot does not
+    /// carry, and each reader once wrote its own search and its own answer to that. A reader for which a missing
+    /// one is a bug says so beside the call.
+    /// <para>
+    /// A walk of the list and not an index: a vessel has tens of these, and an index held on a record would be
+    /// copied, stale, by every <c>with</c>.
+    /// </para>
+    /// </summary>
+    public ExecutorState? Executor(ExecutorId id) => Executors.FirstOrDefault(e => e.Id == id);
+
+    /// <summary>The storage with this id, a facility's buffer included, or null.</summary>
+    public StorageState? Storage(StorageId id) => Storages.FirstOrDefault(s => s.Id == id);
+
+    /// <summary>The transport line with this id, or null. A line's id is an <see cref="ExecutorId"/> too, and <see cref="Executor"/> never answers for one.</summary>
+    public TransportExecutorState? Transport(ExecutorId id) => Transports.FirstOrDefault(t => t.Id == id);
+
+    /// <summary>The order with this id, or null for one the book has let go of.</summary>
+    public OrderReading? Order(OrderId id) => Orders.FirstOrDefault(o => o.Id == id);
+
     /// <summary>A facility's label, or its id for one the snapshot does not carry, which only a hand-built one lacks.</summary>
-    public string LabelOf(ExecutorId facility) => Executors.FirstOrDefault(e => e.Id == facility)?.Label ?? facility.Value;
+    public string LabelOf(ExecutorId facility) => Executor(facility)?.Label ?? facility.Value;
 
     /// <summary>The program with this id, or null.</summary>
     public FacilityProgram? Program(ProgramId id) => Programs.FirstOrDefault(p => p.Id == id);

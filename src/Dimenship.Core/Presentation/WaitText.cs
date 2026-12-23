@@ -114,7 +114,7 @@ public static class WaitText
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(catalog);
-        var executor = snapshot.Executors.FirstOrDefault(e => e.Id == room)
+        var executor = snapshot.Executor(room)
             ?? throw new KeyNotFoundException($"No executor '{room}' in this snapshot.");
         if (executor.Room is not { } state)
         {
@@ -141,7 +141,7 @@ public static class WaitText
 
         // The kernel names it only while none is being made or coming, so nothing else here could say more.
         if (state.AnsweredBy is { } answering && catalog.Item(missing.Item) is { } part
-            && snapshot.Executors.FirstOrDefault(e => e.Id == answering) is { } maker)
+            && snapshot.Executor(answering) is { } maker)
         {
             return new WaitReading(
                 $"NEEDS {Amount(part, missing.Quantity)} · {maker.Label.ToUpperInvariant()} WILL MAKE {Pronoun(part, missing.Quantity)}",
@@ -175,7 +175,7 @@ public static class WaitText
     public static string? TakesNoOrderedWork(WorldSnapshot snapshot, ExecutorId room)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
-        return snapshot.Executors.FirstOrDefault(e => e.Id == room) is { Program: { } runs } facility
+        return snapshot.Executor(room) is { Program: { } runs } facility
             && snapshot.Program(runs) is { TakesOrderedWork: false }
                 ? $"{facility.Label.ToUpperInvariant()}'S PROGRAM TAKES NO ORDERED WORK"
                 : null;
@@ -523,7 +523,7 @@ public static class WaitText
 
         if (passive.Count == 0 && !InHand(snapshot, catalog, item) && Loop(snapshot, catalog, waiting) is { Count: > 0 } loop)
         {
-            var labels = loop.Select(id => snapshot.Executors.First(e => e.Id == id).Label.ToUpperInvariant()).ToList();
+            var labels = loop.Select(id => snapshot.LabelOf(id).ToUpperInvariant()).ToList();
             return new HelpReading(HelpKind.Loop, labels, loop.First(id => id != waiting.Id));
         }
 
@@ -624,7 +624,7 @@ public static class WaitText
 
     private static bool HoldIsFull(WorldSnapshot snapshot) =>
         snapshot.Hold is { } hold
-        && snapshot.Storages.FirstOrDefault(s => s.Id == hold) is { FillPermille: >= StorageArchetype.FullHold };
+        && snapshot.Storage(hold) is { FillPermille: >= StorageArchetype.FullHold };
 
     /// <summary>
     /// The loop the waiting room is stuck on, its rooms in the order the sentence names them, or none. The stuck rooms are those that lack

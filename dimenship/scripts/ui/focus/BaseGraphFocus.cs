@@ -869,7 +869,7 @@ public sealed partial class BaseGraphFocus : PanelBase
         }
 
         var id = new ExecutorId(selection.Id);
-        var executor = snapshot.Executors.FirstOrDefault(e => e.Id == id);
+        var executor = snapshot.Executor(id);
         if (executor is null)
         {
             return;

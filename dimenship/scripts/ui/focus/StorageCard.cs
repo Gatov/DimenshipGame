@@ -117,7 +117,7 @@ public sealed partial class StorageCard : NodeCard
 
     public override void Refresh(WorldSnapshot snapshot)
     {
-        var storage = snapshot.Storages.FirstOrDefault(s => s.Id == _id);
+        var storage = snapshot.Storage(_id);
         if (storage is null)
         {
             Status(string.Empty, "ABSENT", ShellPalette.StateFault);

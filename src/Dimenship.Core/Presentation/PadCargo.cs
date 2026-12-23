@@ -33,7 +33,7 @@ public static class PadCargo
     /// </summary>
     public static UnloadPad? UnloadCommand(WorldSnapshot snapshot, ExecutorId pad)
     {
-        var executor = snapshot.Executors.FirstOrDefault(e => e.Id == pad);
+        var executor = snapshot.Executor(pad);
         if (executor is not { Built: true })
         {
             return null;
@@ -45,7 +45,7 @@ public static class PadCargo
             return null;
         }
 
-        var cargo = snapshot.Storages.FirstOrDefault(s => s.Id == hold)?.Items ?? Array.Empty<ItemStock>();
+        var cargo = snapshot.Storage(hold)?.Items ?? Array.Empty<ItemStock>();
         return cargo.Any(i => i.Amount - i.Held > 0) ? new UnloadPad(pad) : null;
     }
 }

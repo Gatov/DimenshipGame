@@ -350,7 +350,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
 
     private void Executor(WorldSnapshot snapshot, string id)
     {
-        var executor = snapshot.Executors.FirstOrDefault(e => e.Id.Value == id);
+        var executor = snapshot.Executor(new ExecutorId(id));
         if (executor is null)
         {
             Gone(id);
@@ -552,7 +552,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
 
     private void Transport(WorldSnapshot snapshot, string id)
     {
-        var line = snapshot.Transports.FirstOrDefault(t => t.Id.Value == id);
+        var line = snapshot.Transport(new ExecutorId(id));
         if (line is null)
         {
             Gone(id);
@@ -655,7 +655,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
 
     private void Storage(WorldSnapshot snapshot, string id)
     {
-        var storage = snapshot.Storages.FirstOrDefault(s => s.Id.Value == id);
+        var storage = snapshot.Storage(new StorageId(id));
         if (storage is null)
         {
             Gone(id);
@@ -779,7 +779,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
     /// </summary>
     private void Contents(WorldSnapshot snapshot, StorageId id, bool presentOnly = false)
     {
-        var storage = snapshot.Storages.FirstOrDefault(s => s.Id == id);
+        var storage = snapshot.Storage(id);
         if (storage is null)
         {
             Row("—", "NO SUCH STORAGE", ShellPalette.StateFault);
@@ -853,8 +853,8 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         foreach (var arriving in incoming)
         {
             var from = arriving.Place == StockPlace.Belt
-                ? snapshot.Transports.FirstOrDefault(t => t.Id == arriving.From)?.Label
-                : snapshot.Executors.FirstOrDefault(e => e.Id == arriving.From)?.Label;
+                ? snapshot.Transport(arriving.From)?.Label
+                : snapshot.Executor(arriving.From)?.Label;
             var how = arriving.Place == StockPlace.Belt ? "ON BELT" : "IN RUN";
             Row(
                 from ?? arriving.From.Value,

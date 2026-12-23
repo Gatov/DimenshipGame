@@ -101,7 +101,7 @@ public sealed partial class RoomControls : VBoxContainer
     public void Refresh(WorldSnapshot snapshot, ExecutorId room, RoomReport report)
     {
         _room = room;
-        var executor = snapshot.Executors.First(e => e.Id == room);
+        var executor = snapshot.Executor(room)!;
         _program.Refresh(snapshot, executor);
         Fill(_programText, report.ProgramLines.Select(line => line.Text).ToList(), report.CurrentLine);
 

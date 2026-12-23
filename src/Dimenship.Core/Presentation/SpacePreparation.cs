@@ -60,12 +60,11 @@ public sealed record SpacePreparation(
             return null;
         }
 
-        var executor = snapshot.Executors.FirstOrDefault(e => e.Id == slot)
+        var executor = snapshot.Executor(slot)
             ?? throw new KeyNotFoundException($"No executor '{slot}' in this snapshot.");
         var space = executor.Space;
 
-        var stock = snapshot.Storages
-            .FirstOrDefault(s => s.Id == hold)?.Items
+        var stock = snapshot.Storage(hold)?.Items
             .FirstOrDefault(i => i.Id == material);
         var inHold = stock is null ? 0 : stock.Amount - stock.Held;
 

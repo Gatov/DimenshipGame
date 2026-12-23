@@ -115,7 +115,7 @@ public sealed partial class FacilityEditor : HSplitContainer
         _run.Visible = program is not null && !_screen.TargetRunsShown && (_screen.Target is not null || _screen.Bot is not null);
         _run.Text = _screen.Bot is not null
             ? ProgramTargets.LaunchDefault
-            : $"RUN ON {snapshot.Executors.FirstOrDefault(e => e.Id == _screen.Target)?.Label.ToUpperInvariant()}";
+            : $"RUN ON {(_screen.Target is { } target ? snapshot.LabelOf(target).ToUpperInvariant() : string.Empty)}";
 
         var refused = _screen.Refused;
         _note.Text = refused is not null ? Labels.Refusal(refused)

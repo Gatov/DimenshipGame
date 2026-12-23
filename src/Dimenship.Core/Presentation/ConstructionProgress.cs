@@ -78,20 +78,8 @@ public sealed record ConstructionProgress(ConstructionPhase Phase, PostponeReaso
     /// </summary>
     public static ConstructionProgress For(WorldSnapshot snapshot, ExecutorId slot)
     {
-        ExecutorState? executor = null;
-        foreach (var candidate in snapshot.Executors)
-        {
-            if (candidate.Id == slot)
-            {
-                executor = candidate;
-                break;
-            }
-        }
-
-        if (executor is null)
-        {
-            throw new KeyNotFoundException($"No executor '{slot}' in this snapshot.");
-        }
+        var executor = snapshot.Executor(slot)
+            ?? throw new KeyNotFoundException($"No executor '{slot}' in this snapshot.");
 
         if (FindOrder(snapshot, executor) is { } order)
         {
@@ -110,7 +98,7 @@ public sealed record ConstructionProgress(ConstructionPhase Phase, PostponeReaso
     /// </summary>
     public static OrderId? ActiveOrder(WorldSnapshot snapshot, ExecutorId slot) =>
         For(snapshot, slot) is { Phase: not ConstructionPhase.Complete, Order: { } id }
-        && snapshot.Orders.FirstOrDefault(o => o.Id == id) is { State: OrderState.Active }
+        && snapshot.Order(id) is { State: OrderState.Active }
             ? id
             : null;
 

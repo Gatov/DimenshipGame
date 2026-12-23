@@ -95,7 +95,7 @@ public sealed partial class ExecutorCard : NodeCard
 
     public override void Refresh(WorldSnapshot snapshot)
     {
-        var executor = snapshot.Executors.FirstOrDefault(e => e.Id == _id);
+        var executor = snapshot.Executor(_id);
         if (executor is null)
         {
             Status(string.Empty, "ABSENT", ShellPalette.StateFault);
@@ -219,7 +219,7 @@ public sealed partial class ExecutorCard : NodeCard
         // the only place on the graph that a facility starved of input can be seen filling or
         // emptying. A buffer the snapshot does not carry is reported as missing rather than as
         // empty: the two look identical on a meter and mean entirely different things.
-        var buffer = snapshot.Storages.FirstOrDefault(s => s.Id == _buffer);
+        var buffer = snapshot.Storage(_buffer);
         _queue.Text = buffer is null
             ? $"{lead}BUFFER ABSENT"
             : $"{lead}BUF {Units.FormatPermille(buffer.FillPermille)}";

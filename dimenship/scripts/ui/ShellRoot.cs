@@ -1005,7 +1005,7 @@ public sealed partial class ShellRoot : Control
         // would plan a launch from a factory.
         var pads = MissionMonitorModel.PadsOf(ShellContent.Catalog, ShellLaunch.Playing);
         if (!pads.Contains(pad)
-            || snapshot.Executors.FirstOrDefault(e => e.Id == pad) is not { Built: true }
+            || snapshot.Executor(pad) is not { Built: true }
             || PadMissions.For(snapshot, pad).UnderWay is not null)
         {
             return;

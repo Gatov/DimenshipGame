@@ -606,7 +606,7 @@ public sealed class LaunchComposer
 
     private int FreeOf(ItemId bot)
     {
-        var stock = _snapshot?.Storages.FirstOrDefault(s => s.Id == Hangar)?.Items.FirstOrDefault(i => i.Id == bot);
+        var stock = _snapshot?.Storage(Hangar)?.Items.FirstOrDefault(i => i.Id == bot);
         return stock is null ? 0 : (int)((stock.Amount - stock.Held) / Units.MilliPerUnit);
     }
 }

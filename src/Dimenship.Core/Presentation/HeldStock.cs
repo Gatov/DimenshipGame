@@ -56,7 +56,7 @@ public static class HeldStock
                 && transfer.From == storage)
             {
                 var to = snapshot.Executors.FirstOrDefault(e => e.LocalStorage == transfer.To)?.Label.ToUpperInvariant()
-                         ?? snapshot.Storages.FirstOrDefault(s => s.Id == transfer.To)?.Label.ToUpperInvariant()
+                         ?? snapshot.Storage(transfer.To)?.Label.ToUpperInvariant()
                          ?? "ANOTHER STORAGE";
                 Add(transfer.Item, Math.Max(0, quantity - task.LoadedQuantity),
                     task.Purpose == HaulPurpose.Call ? $"CALLED BY {to}" : $"TO BE SENT TO {to}");
