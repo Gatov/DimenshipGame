@@ -79,7 +79,9 @@ public sealed partial class RoomControls : VBoxContainer
             Visible = false,
             ClipText = true,
             TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
-            SizeFlagsHorizontal = SizeFlags.ShrinkBegin,
+            // ExpandFill, as every clipped control in the inspector: a clipped button's minimum width leaves its text out,
+            // so a shrinking one is sized to its padding and shows nothing.
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
         };
         ShellTheme.ApplyGlass(_waitSubject);
         _waitSubject.Pressed += () => GoTo(context, _subject);

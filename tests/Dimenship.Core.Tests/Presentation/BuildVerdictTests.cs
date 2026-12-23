@@ -32,11 +32,35 @@ public class BuildVerdictTests
         Assert.That(BuildVerdict.Of(quote), Is.EqualTo(new BuildVerdict(BuildVerdictKind.Short, DefaultVessel.Component)));
     }
 
-    [TestCase(RawSource.MineOnly)]
-    [TestCase(RawSource.MineOrWait)]
-    public void AQuoteWhoseRawNeedsMining_NamesIt(RawSource source)
+    [Test]
+    public void AQuoteWhoseRawOnlyMiningBrings_NamesIt()
     {
-        var quote = Quote() with { Raws = new[] { new RawNeed(DefaultVessel.MatterMix, 250_000, 0, source) } };
+        var quote = Quote() with { Raws = new[] { new RawNeed(DefaultVessel.MatterMix, 250_000, 0, RawSource.MineOnly) } };
+
+        Assert.That(BuildVerdict.Of(quote), Is.EqualTo(new BuildVerdict(BuildVerdictKind.NeedsMining, DefaultVessel.MatterMix)));
+    }
+
+    [Test]
+    public void AQuoteWhoseRawCanBeMinedOrWaitedFor_SaysSo_NotThatOnlyMiningBringsIt()
+    {
+        // The inspector's raw row for the same quote reads MINE MORE, OR WAIT ON VOID DUST: the card must not tell
+        // the player a trip is needed when the reactors will get there slowly by themselves.
+        var quote = Quote() with { Raws = new[] { new RawNeed(DefaultVessel.MatterMix, 250_000, 0, RawSource.MineOrWait) } };
+
+        Assert.That(BuildVerdict.Of(quote), Is.EqualTo(new BuildVerdict(BuildVerdictKind.MineOrWait, DefaultVessel.MatterMix)));
+    }
+
+    [Test]
+    public void AQuoteNeedingMining_SaysOnlyMining_BeforeMineOrWait()
+    {
+        var quote = Quote() with
+        {
+            Raws = new[]
+            {
+                new RawNeed(DefaultVessel.Hydrogen, 1_000, 0, RawSource.MineOrWait),
+                new RawNeed(DefaultVessel.MatterMix, 250_000, 0, RawSource.MineOnly),
+            },
+        };
 
         Assert.That(BuildVerdict.Of(quote), Is.EqualTo(new BuildVerdict(BuildVerdictKind.NeedsMining, DefaultVessel.MatterMix)));
     }

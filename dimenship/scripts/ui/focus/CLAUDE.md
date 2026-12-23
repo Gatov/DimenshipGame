@@ -142,7 +142,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   than re-derived, so the card and the inspector cannot name one condition
   two ways. Before any order the card says there whether BUILD would be accepted now, quoting its own build as the
   inspector does (`BuildQuote.For` over `ShellContext.PlanOrder`, then `BuildVerdict.Of`, on every refresh while the
-  slot is unordered on a ready space): `READY TO BUILD` (`StateOk`), `SHORT` or `MINING ONLY` beside the item's icon
+  slot is unordered on a ready space): `READY TO BUILD` (`StateOk`), `SHORT`, `MINING ONLY` or `MINE OR WAIT` beside the item's icon
   (`StateWarn`), or `CANNOT BUILD` (`StateFault`, the refusal in the tooltip). `SELECT TO BUILD` is left only for a
   card refreshed before the graph is mounted, which has no planner yet; every later phase names itself. `ShellTheme.DrawDashedPolyline` — mark and space as the separate `ShellPalette`
   constants `DashLength` and `DashGap` — outlines an unbuilt card (`NodeCard._Draw`, over a frame
@@ -172,6 +172,6 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   sentence stays in the tooltip (`Conditions.Explain`) and the inspector. A facility set up for a recipe draws it as a
   `RecipeRow` (`[inputs] → [output]`, and `» [next recipe]` during a changeover; `»` because the IBM Plex faces
   certainly carry it), rebuilt only when the recipes change; one set up for nothing, a pad at rest included, keeps its
-  words. An unbuilt slot's phase line is the phase icon and its word; an unordered slot's verdict is words, with the item's icon for SHORT and MINING ONLY. A storage
+  words. An unbuilt slot's phase line is the phase icon and its word; an unordered slot's verdict is words, with the item's icon for SHORT, MINING ONLY and MINE OR WAIT. A storage
   card's cells and rows are an icon and a quantity, and its tooltip lists the names, never an amount (a tooltip
   already showing is not redrawn). The mark for material nothing will bring is issue #94, which gives it `status/alert`.
