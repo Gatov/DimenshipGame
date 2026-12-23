@@ -58,6 +58,12 @@ public sealed class RandomState
     }
 
     /// <summary>
+    /// Draws the next number of one domain's stream and keeps the advanced state, so the draw is not made again after a
+    /// load. Only that domain's stream moves, which is what the streams are apart for.
+    /// </summary>
+    public ulong Next(RngDomain domain) => Content.SeededSequence.Step(ref Streams[(int)domain]);
+
+    /// <summary>
     /// Extends a save made before a domain was appended, rather than failing on it. Domains are
     /// append-only, so a shorter array is an older save and never a re-pointed one.
     /// </summary>
