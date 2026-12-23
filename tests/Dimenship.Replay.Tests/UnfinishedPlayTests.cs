@@ -226,7 +226,9 @@ public class UnfinishedPlayTests
         }
     }
 
+    /// <summary>Twenty-seven operational hours of play, so it is kept out of the quick suite (issue #101).</summary>
     [Test]
+    [Category("Medium")]
     public void AVesselThatMisspentItsMetals_StillGetsAMiner()
     {
         // docs/superpowers/specs/2026-12-18-reactor-program-design.md, Decisions 2 and 3: with no metal and
@@ -252,13 +254,20 @@ public class UnfinishedPlayTests
         TestContext.Out.WriteLine($"miner ready at {miner!.ReadyAtTick}, Pad 1 built at {watch.PadBuiltAt}, first trip {watch.Trips[0].Departed}");
     }
 
+    /// <summary>
+    /// Two whole plays of the unfinished vessel, which were two thirds of this suite's time (issue #101),
+    /// so it is kept out of the quick suite. The two run side by side: they share the catalog, which is
+    /// immutable, and nothing else, and a report that depended on what ran beside it would fail here.
+    /// </summary>
     [Test]
+    [Category("Medium")]
     public void OneBuildOrder_RunTwice_GivesByteIdenticalReports()
     {
         var script = Unfinished("first-reactor_b.json");
 
-        var first = ReplayReport.Format(Run(script, "attentive"));
-        var second = ReplayReport.Format(Run(script, "attentive"));
+        var reports = new string[2];
+        Parallel.For(0, reports.Length, i => reports[i] = ReplayReport.Format(Run(script, "attentive")));
+        var (first, second) = (reports[0], reports[1]);
 
         Assert.That(second, Is.EqualTo(first));
         Assert.That(first, Does.Contain("## Facilities finished"));
