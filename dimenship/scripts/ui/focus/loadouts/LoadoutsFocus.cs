@@ -29,7 +29,8 @@ namespace Dimenship.Ui;
 /// </para>
 /// <para>
 /// The two bot templates are the exception to "nothing builds them". They are <b>recipe-bound</b>
-/// (<see cref="LoadoutDraft.Recipe"/>): locked against every edit, costed from the factory's recipe
+/// (<see cref="LoadoutDraft.Recipe"/>): locked against every edit but the evidence bot's tool
+/// (<see cref="LoadoutDraft.OpenSocket"/>), costed from the factory's recipe
 /// rather than from their frame and fittings, and ASSEMBLE places that recipe's order through
 /// <see cref="ShellActions.Execute"/> as BUILD does. Locked in this view, at each entry point
 /// that would change a template, so a picker never opens over a bill the factory sets.
@@ -138,6 +139,9 @@ public sealed partial class LoadoutsFocus : PanelBase
     /// </summary>
     private const string LockedCaption = "FACTORY RECIPE · LOCKED";
 
+    /// <summary>The same for the evidence bot, whose tool is the player's to change.</summary>
+    private const string ToolCaption = "FACTORY RECIPE · THE TOOL CAN CHANGE";
+
     public override PanelId Id => ShellRoot.RoboticsId;
 
     public override string Title => "Robotics";
@@ -146,8 +150,8 @@ public sealed partial class LoadoutsFocus : PanelBase
         _selected >= 0 && _selected < _templates.Count ? _templates[_selected] : null;
 
     /// <summary>
-    /// True when the selected template is recipe-bound and so cannot change frame or fittings. One
-    /// answer for every entry point, so a new way to edit a template has one line to remember.
+    /// True when the selected template is recipe-bound and so cannot change frame. What a socket holds has a lock of
+    /// its own (<see cref="LoadoutDraft.CanFit"/>), which leaves the evidence bot's tool open.
     /// </summary>
     private bool Locked => Current?.RecipeBound == true;
 
@@ -161,6 +165,13 @@ public sealed partial class LoadoutsFocus : PanelBase
     public override void OnMount(ShellContext context)
     {
         _context = context;
+
+        // The templates are made afresh with the view, and the fit is the session's.
+        if (_templates.Find(t => t.Recipe == CameraFit.Bot.Value) is { } evidence)
+        {
+            evidence.Fitted[ToolSocket(evidence)] = context.EvidenceTool;
+            _baseline = Current?.Clone();
+        }
 
         _side = new LoadoutSidePanel(_stock)
         {
@@ -448,9 +459,8 @@ public sealed partial class LoadoutsFocus : PanelBase
 
     private void Remove(int socket)
     {
-        if (Locked
-            || Current is not { } template
-            || socket < 0
+        if (Current is not { } template
+            || !template.CanFit(socket)
             || socket >= template.Fitted.Count
             || template.Fitted[socket] is null)
         {
@@ -480,9 +490,7 @@ public sealed partial class LoadoutsFocus : PanelBase
     /// </summary>
     private void RecordEdit()
     {
-        // A recipe-bound template is never edited, so there is nothing to record and nothing for
-        // an undo to restore: an entry here would be a step that changes nothing.
-        if (Current is null || Locked)
+        if (Current is null)
         {
             return;
         }
@@ -499,8 +507,27 @@ public sealed partial class LoadoutsFocus : PanelBase
 
         _redo.Clear();
         _baseline = Current.Clone();
+        KeepTool();
 
         Rebuild();
+    }
+
+    private static int ToolSocket(LoadoutDraft template)
+    {
+        var sockets = LoadoutCatalog.Frame(template.FrameId).Sockets;
+        return Enumerable.Range(0, sockets.Count).First(i => sockets[i].Id == template.OpenSocket);
+    }
+
+    /// <summary>
+    /// Hands the evidence bot's tool to the session after every change of it, undo and redo included, which is where
+    /// the next Robotics and the demo read it (<see cref="ShellContext.EvidenceTool"/>).
+    /// </summary>
+    private void KeepTool()
+    {
+        if (_context is { } context && Current is { OpenSocket: not null } template)
+        {
+            context.EvidenceTool = template.Fitted[ToolSocket(template)];
+        }
     }
 
     /// <summary>
@@ -509,7 +536,7 @@ public sealed partial class LoadoutsFocus : PanelBase
     /// </summary>
     private void Step(List<LoadoutDraft> from, List<LoadoutDraft> to)
     {
-        if (from.Count == 0 || Current is null || Locked)
+        if (from.Count == 0 || Current is null)
         {
             return;
         }
@@ -520,6 +547,7 @@ public sealed partial class LoadoutsFocus : PanelBase
 
         _templates[_selected] = restored;
         _baseline = restored.Clone();
+        KeepTool();
 
         Rebuild();
     }
@@ -545,7 +573,7 @@ public sealed partial class LoadoutsFocus : PanelBase
         _verdict.AddThemeColorOverride("font_color", VerdictText.Colour(rollup.Verdict));
 
         var locked = template.RecipeBound;
-        var caption = locked ? LockedCaption : ConceptCaption;
+        var caption = template.OpenSocket is not null ? ToolCaption : locked ? LockedCaption : ConceptCaption;
 
         if (_caption.Text != caption)
         {
@@ -600,7 +628,7 @@ public sealed partial class LoadoutsFocus : PanelBase
     /// <summary>
     /// ASSEMBLE for the selected template: hidden unless it is recipe-bound and its recipe
     /// resolves, QUEUING just after an order, HANGAR FULL while the order's draft says the hangar has no
-    /// room left for the bot, otherwise the two-press button. A full hangar also disarms the gate, so a
+    /// room left for the bot, FIT CAMERA while the evidence bot has none, otherwise the two-press button. A full hangar also disarms the gate, so a
     /// press armed before cannot confirm into an order the kernel would refuse. Orders under way for the
     /// item are a line above it and stop nothing: a crew needs two bots, and the reading that stood in the
     /// button's place until the first was done left no way to queue the second.
@@ -615,6 +643,12 @@ public sealed partial class LoadoutsFocus : PanelBase
         var state = AssembleState.Hidden;
         AssemblyProgress? progress = null;
 
+        // A press armed with the camera in must not confirm once it is out, whatever the button reads meanwhile.
+        if (!CameraIn)
+        {
+            _assembleGate.Disarm();
+        }
+
         if (CurrentOrder is { } order)
         {
             progress = _snapshot is { } snapshot ? RecipeOrder.Progress(snapshot, order.Recipe.Output.Item) : null;
@@ -627,6 +661,10 @@ public sealed partial class LoadoutsFocus : PanelBase
                 _assembleGate.Disarm();
                 state = AssembleState.HangarFull;
             }
+            else if (!CameraIn)
+            {
+                state = AssembleState.NeedsCamera;
+            }
             else
             {
                 state = _assembleGate.Armed ? AssembleState.Armed : AssembleState.Ready;
@@ -635,6 +673,11 @@ public sealed partial class LoadoutsFocus : PanelBase
 
         _strip.SetAssemble(state, _assembleRefusal, progress);
     }
+
+    /// <summary>Whether the selected bot has what it needs to be ordered: true for any but the evidence bot.</summary>
+    private bool CameraIn =>
+        Current is not { Recipe: { } recipe, OpenSocket: not null } template
+        || CameraFit.Allows(new ItemId(recipe), template.Fitted[ToolSocket(template)]);
 
     /// <summary>
     /// Whether the planner refuses <paramref name="order"/> because the hangar is full (Ruling F-1,
@@ -704,7 +747,7 @@ public sealed partial class LoadoutsFocus : PanelBase
     /// </summary>
     private void OnAssemblePressed()
     {
-        if (Current is not { RecipeBound: true })
+        if (Current is not { RecipeBound: true } || !CameraIn)
         {
             return;
         }
@@ -734,7 +777,7 @@ public sealed partial class LoadoutsFocus : PanelBase
     /// </summary>
     private void Choose(int socket, string? fitting)
     {
-        if (Locked || Current is not { } template || socket < 0 || socket >= template.Fitted.Count)
+        if (Current is not { } template || !template.CanFit(socket) || socket >= template.Fitted.Count)
         {
             return;
         }

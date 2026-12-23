@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Dimenship.ShellModel;
 
 namespace Dimenship.Ui;
 
@@ -14,7 +15,8 @@ namespace Dimenship.Ui;
 /// contradict itself. The Extraction Bot is a Hauler frame with the Mining Laser Mk1,
 /// Electrostatic Collector, Power Core Mk1, Ablative Plating and Basic Sensor Array: −220, −120
 /// and −90 against +600, every socket filled. The Evidence Bot is a Surveyor frame with the Precision Manipulator, Basic
-/// Sensor Array, Power Core Mk1 and Evidence Collector: −120, −90 and −120 against +600. The
+/// Sensor Array, Power Core Mk1 and Active Camouflage: −120, −90 and −180 against +600, and −150 for the first once it is
+/// the High-Res Evidence Camera, which is the one thing about it the player changes. The
 /// fittings shape the stats only; the stock they would cost in a composed template is not charged.
 /// </para>
 /// <para>
@@ -75,20 +77,23 @@ public static class LoadoutLibrary
 
     /// <summary>
     /// The investigation bot: the shipped <c>evidence_bot</c> on the Surveyor frame. Every socket
-    /// filled and +270 in the budget, so its verdict is <c>COMPLETE</c>.
+    /// filled and +210 in the budget, so its verdict is <c>COMPLETE</c> with the gripper it arrives with too, and
+    /// ASSEMBLE has to say what is missing. The view puts the session's fit in its tool socket
+    /// (<see cref="ShellContext.EvidenceTool"/>).
     /// </summary>
     private static LoadoutDraft EvidenceBot() => new()
     {
         Name = "Evidence Bot",
-        Description = "Watches the native strata unseen and records what it sees. Built by the factory from its recipe.",
+        Description = "Hangs from a ceiling as one more light and films what passes. Built by the factory from its recipe.",
         FrameId = LoadoutCatalog.Surveyor,
-        Recipe = "evidence_bot",
+        Recipe = CameraFit.Bot.Value,
+        OpenSocket = "tool",
         Fitted = new List<string?>
         {
-            "precision_manipulator",
+            CameraFit.Gripper,
             "basic_sensor_array",
             "power_core_mk1",
-            "evidence_collector",
+            "active_camouflage",
         },
     };
 
@@ -103,12 +108,12 @@ public static class LoadoutLibrary
             "precision_manipulator",
             "basic_sensor_array",
             "power_core_mk1",
-            "evidence_collector",
+            "ablative_plating",
         },
     };
 
     /// <summary>
-    /// Two hungry sensors over the smaller core: −340 and −160 against +600, and the mock's only
+    /// Three hungry fittings over the smaller core: −220, −340 and −180 against +600, and the mock's only
     /// invented constraint is what says so.
     /// </summary>
     private static LoadoutDraft DeepProspector() => new()
@@ -121,7 +126,7 @@ public static class LoadoutLibrary
             "mining_laser_mk1",
             "phase_resonance_probe",
             "power_core_mk1",
-            "forensic_sampler",
+            "countermeasure_pod",
         },
     };
 

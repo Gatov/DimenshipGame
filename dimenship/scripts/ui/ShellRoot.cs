@@ -6,6 +6,7 @@ using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Rehearsal;
 using Dimenship.Shell;
+using Dimenship.ShellModel;
 using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Launch;
 using Dimenship.ShellModel.Missions;
@@ -178,6 +179,7 @@ public sealed partial class ShellRoot : Control
             TickPhase = () => _driver.TickPhase,
             TickPhasePermille = TickPhasePermille,
             MsPerTick = MsPerTick,
+            EvidenceTool = CameraFit.OpensWith(_driver.Snapshot),
         };
 
         RegisterPanels();
@@ -323,6 +325,7 @@ public sealed partial class ShellRoot : Control
         _context.ProgramScreen = null;
         _context.MissionMonitor = null;
         _context.MakeHere = null;
+        _context.EvidenceTool = CameraFit.OpensWith(_driver.Snapshot);
         _actions.SelectionChanged(null);
         foreach (var zone in new[] { _console, _inspector })
         {

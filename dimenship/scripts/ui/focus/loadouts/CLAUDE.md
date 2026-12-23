@@ -12,14 +12,21 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   engine and two outrigger pods, and forward the Electrostatic Collector's cone with the Mining
   Laser Mk1 on its axis. The Extraction Bot fits both (the laser has the old mining head's stats
   and cost; the collector draws 120 for its field), at +170 and COMPLETE. In both, `LoadoutDraft.Recipe` names the schematic that makes the bot, they
-  are locked against every edit, and their cost is the recipe's inputs rather than a roll-up of
+  are locked against every edit but one, the evidence bot's tool socket, and their cost is the recipe's inputs rather than a roll-up of
   frame and fittings, so the cost shown is what the factory consumes. **ASSEMBLE is the mock's one
   command**: two presses through `ConfirmGate` (ASSEMBLE, then CONFIRM ASSEMBLE beside BACK, a `ConfirmRow`) plan the
   recipe's `RecipeOrder.Request` through `ShellContext.PlanOrder` and place it through
   `ShellActions.Execute(new PlaceOrder(plan))`, an order and never a task queued by hand, and the bot is an item of the bot tier, delivered to the hangar, with no
   robot created. While the order's plan is refused with `OrderPlanner.NoHangarPlace` the button reads
   HANGAR FULL and is disabled rather than arming, read off the plan (`ShellContext.PlanOrder`)
-  and never re-derived in the view. **Orders under way stop nothing** (`2026-12-22-facility-queues-design.md`,
+  and never re-derived in the view. **The evidence bot cannot be ordered until its camera is in**
+  (`2026-12-17-evidence-drone-design.md`, Decision 8): it arrives with the Precision Manipulator, and until the High-Res
+  Evidence Camera is in its tool socket the button reads FIT CAMERA over *It has nothing to film with.* The rule is
+  `ShellModel`'s `CameraFit`, asked here alone because ASSEMBLE is the one way to a bot. The socket is open because its
+  template names it (`LoadoutDraft.OpenSocket`), and every way to change a socket asks `LoadoutDraft.CanFit`. What is fitted is
+  kept on `ShellContext.EvidenceTool` for the session, never saved, and set by `CameraFit.OpensWith` as a world opens and after
+  a demo jump: the camera if the world has an evidence bot anywhere. There is no Investigation socket: what investigates is a
+  tool. **Orders under way stop nothing** (`2026-12-22-facility-queues-design.md`,
   Decision 8): their progress is a line above the button (`AssemblyProgress.Words`: `ASSEMBLING · STEP 1 OF 2`,
   `2 ORDERED · STEP 1 OF 2`), and an order placed turns the button to QUEUING for two real seconds (`QueuingHold`),
   ended by choosing another template and by a snapshot without that order. QUEUE BUILD is hidden for them because ASSEMBLE is the control
@@ -72,7 +79,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   and a cost line names its item by `Labels.Item`. The scroll bar's width is reserved
   (`ScrollMode.Reserve`), so the panel never narrows as it appears. `Enter` on a box, or `Tab` on the last box (`FittingBox.TabbedOut`), moves the focus
   into the list (`FittingBox.KeyChosen` → `LoadoutSidePanel.FocusList`); `Esc` goes back to the box,
-  and from the box to the overview. A recipe-bound bot's rows are greyed (`PickerRow.Muted`) but can
+  and from the box to the overview. A locked socket's rows, and a recipe-bound bot's frames, are greyed (`PickerRow.Muted`) but can
   be highlighted and read under `FACTORY RECIPE · LOCKED`, with no action slot (the owner wants the
   alternatives readable). The panel is **lent, never registered**: `OnMount` calls
   `ShellActions.SideLent` and hands the panel the strip (`ShowSummary`; the strip is built in `_Ready`

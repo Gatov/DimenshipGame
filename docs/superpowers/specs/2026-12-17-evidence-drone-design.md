@@ -154,10 +154,10 @@ The Surveyor's sockets become **Tool, Sensor, Power and Defense**.
   Extraction Bot. The picker offers every tool, and only the camera satisfies the lock.
 - Until it is in, ASSEMBLE is disabled and reads **FIT CAMERA**, and one line says why: *It has nothing to film with.* The
   verdict reads `COMPLETE` either way, so the button has to give the hint. A press armed before the camera came out is disarmed.
-- **MAKE HERE on a factory obeys the same rule.** Both ask one rule in `Dimenship.ShellModel`. The issue's Operations view
-  no longer exists.
-- **A factory's program may still make one without the camera** (the owner, 2026-12-23). The rule is the shell's, because
-  fittings are not in the kernel.
+- **ASSEMBLE is the only button that asks.** The approved draft had MAKE HERE obey the rule too, and let a factory's program make
+  a bot without the camera. Building it showed that neither can make a bot at all: MAKE HERE leaves bots out, and a program
+  that names one is refused. A test holds both, so a second way to a bot cannot go round the camera unnoticed. The issue's
+  Operations view no longer exists.
 - The fit is kept on `ShellContext` for the session and is not saved. A world opens fitted if an evidence bot exists in it or
   is being made, and unfitted if not.
 - The bot's cost does not change: the recipe's price is for the complete bot, camera included.
@@ -207,7 +207,8 @@ says which event is happening and holds no float.
   release it does not move; the disguise is whole before she appears and until she has gone, and never on in flight;
   recording covers her whole walk; a disguised bot has a real light's size and height, and overlaps none; her standing foot
   does not slide; the timecode runs from 01:59 to 02:29, never backwards, and at one second a second while she is there.
-- Tests for the lock: ASSEMBLE and MAKE HERE both refuse until the camera is in, and a world opens with the right fit.
+- Tests for the lock: the bot is refused until the camera is in, nothing but ASSEMBLE orders one, and a world opens with the
+  right fit.
 - The playthrough finishes the demo, and the checkpoints are recorded again.
 - The exported build rehearses clean at 1920 × 1080.
 - **The owner watches the trip in the running game and says it looks right.**

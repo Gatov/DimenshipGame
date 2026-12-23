@@ -112,7 +112,7 @@ rock the run cut gone from the trip home on, and nothing touched before the work
 shifting in, present, shifting out, departed): a shift lasts `ShiftMs` (1.2 s) of real time read from
 the kernel's clock, or 300 permille of the transit with no real-time reading, which at ×5 is the same
 1.2 s. `StagePose.Craft` carries it, and
-`MissionTimeline.BotGlyph` is `"miner"` there and `"bot"` at the corridor, one glyph for every lane.
+`MissionTimeline.BotGlyph` is `"miner"`, one glyph for every lane; the corridor's bot is a rig and has none.
 `MissionTimeline.LaneAt` says where a lane stands, and a further lane is **aboard (null) outside its
 first and last event** unless its last runs to the end of the work, because standing such a miner at its
 dock would draw it idling outside the craft for work it never did. `StagePose.Crew` is one
