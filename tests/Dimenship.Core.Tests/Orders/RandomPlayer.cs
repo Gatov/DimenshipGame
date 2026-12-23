@@ -40,9 +40,6 @@ internal sealed record RandomPlayResult(
     IReadOnlyList<string> Actions)
 {
     public IReadOnlyDictionary<string, int> RemedyOrders { get; init; } = new Dictionary<string, int>();
-
-    /// <summary>What <see cref="WordsComparison"/> found, or null when it was not asked for.</summary>
-    public WordsComparison? Words { get; init; }
 }
 
 /// <summary>
@@ -124,7 +121,6 @@ internal sealed class RandomPlayer
 
     /// <summary>Orders the player has waited on once for their unmade input to come home (ruling R19, 1), logged once each.</summary>
     private readonly HashSet<OrderId> _waitedOn = new();
-    private readonly WordsComparison? _words = WordsComparison.IfAsked();
     private int _reorders;
     private long _passiveAt = -1;
 
@@ -256,12 +252,12 @@ internal sealed class RandomPlayer
             var played = WorldSave.Write(Catalog, State);
             if (!finish)
             {
-                return new RandomPlayResult(null, played, State.Clock.Tick, _remedies, _actions) { RemedyOrders = RemedyOrderCounts(), Words = _words };
+                return new RandomPlayResult(null, played, State.Clock.Tick, _remedies, _actions) { RemedyOrders = RemedyOrderCounts() };
             }
 
             return Finish() is { } stall
                 ? Failed(stall) with { PlayedSave = played }
-                : new RandomPlayResult(null, played, State.Clock.Tick, _remedies, _actions) { RemedyOrders = RemedyOrderCounts(), Words = _words };
+                : new RandomPlayResult(null, played, State.Clock.Tick, _remedies, _actions) { RemedyOrders = RemedyOrderCounts() };
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -280,7 +276,7 @@ internal sealed class RandomPlayer
             text.AppendLine("  " + action);
         }
 
-        return new RandomPlayResult(text.ToString(), null, State.Clock.Tick, _remedies, _actions) { RemedyOrders = RemedyOrderCounts(), Words = _words };
+        return new RandomPlayResult(text.ToString(), null, State.Clock.Tick, _remedies, _actions) { RemedyOrders = RemedyOrderCounts() };
     }
 
     // ------------------------------------------------------------------------------------------------
@@ -292,9 +288,7 @@ internal sealed class RandomPlayer
         _jobsBefore = JobsNow();
         var hauls = HaulsNow();
         var asked = NeedsNow();
-        var ledger = _ledger.StepAndCheck();
-        _words?.Compare(_seed, _engine.Snapshot, Catalog, "tick");
-        return ledger ?? NoStorageIsOverFull() ?? EveryIdleRoomNamesATrueCause() ?? NothingSaidMissingArrives(hauls)
+        return _ledger.StepAndCheck() ?? NoStorageIsOverFull() ?? EveryIdleRoomNamesATrueCause() ?? NothingSaidMissingArrives(hauls)
             ?? NoBatchPassesItsSize(asked);
     }
 
@@ -1075,11 +1069,6 @@ internal sealed class RandomPlayer
               + (plan.Shortages.Count > 0 ? $", short [{string.Join(", ", plan.Shortages.Select(x => $"{x.Item} {x.Quantity}"))}]" : "")
             : command.ToString();
         _actions.Add($"t{State.Clock.Tick} {said} -> {(accepted ? "accepted" + (result is CommandAccepted { Order: { } o } ? $" #{o}" : "") : "refused: " + ((CommandRefused)result).Reason)}");
-        if (accepted)
-        {
-            _words?.Compare(_seed, _engine.Snapshot, Catalog, command.GetType().Name);
-        }
-
         if (accepted && command is HoldOrder or CancelOrder or UnloadPad)
         {
             _said.Clear();

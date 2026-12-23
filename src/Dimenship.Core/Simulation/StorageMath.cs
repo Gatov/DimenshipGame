@@ -560,56 +560,25 @@ internal sealed class StorageMath
     }
 
     /// <summary>
-    /// The goods a built room holds that it will send home to the main storage at the end of this tick
-    /// (<see cref="ToSendHome"/>, on a built line from its room to the hold; a bot goes to its hangar
-    /// instead and is left out), in the room's stock order. They are on their way to storage before any
-    /// return carries them: the rooms are read at the call, before <c>SendHome</c> makes the return, and
-    /// after a command, before the tick, and reading only returns told a room waiting for the item, for
-    /// that one tick, that nobody was making it (fix round 3: seven seeds of the 2,000-seed run, each a
-    /// hold or cancel that let a batch go with its kit, or part of it, already in the room). The engine
-    /// counts them as help coming and the snapshot carries them (<see cref="RoomState.SendingHome"/>), so
-    /// the room's words read ON THE WAY.
+    /// How much of an item a room holds that it will send home at the end of this tick (<see cref="ToSendHome"/>), when a
+    /// built line goes there; a bot goes to its hangar instead and counts as none. It is on its way to storage before any
+    /// return carries it: the rooms are read at the call, before <c>SendHome</c> makes the return, and after a command,
+    /// before the tick, and reading only returns told a room waiting for the item, for that one tick, that nobody was
+    /// making it (seven seeds of the 2,000-seed run, each a hold or cancel that let a batch go with its kit in the room).
     /// </summary>
-    public IReadOnlyList<ItemAmount> SendingHome(FacilityInstance room)
-    {
-        if (!_storages.TryGetValue(room.LocalStorage, out var buffer) || !CanSendHome(room))
-        {
-            return Array.Empty<ItemAmount>();
-        }
-
-        List<ItemAmount>? sending = null;
-        foreach (var stored in buffer.Stock)
-        {
-            if (SentHome(room, stored.Item) is > 0 and var send)
-            {
-                (sending ??= new List<ItemAmount>()).Add(new ItemAmount(stored.Item, send));
-            }
-        }
-
-        // The one shared empty list when there is nothing, so two snapshots of rooms sending nothing
-        // home stay equal as records (a list compares by reference): after every tick there is nothing,
-        // since SendHome has just sent it.
-        return sending is null ? Array.Empty<ItemAmount>() : sending;
-    }
-
-    /// <summary>
-    /// How much of one item <see cref="SendingHome(FacilityInstance)"/> lists. Its own question because need asks it
-    /// of every room for one item, each tick, and the list works out every other item the room holds too.
-    /// </summary>
-    public long SendingHome(FacilityInstance room, ItemId item) => CanSendHome(room) ? SentHome(room, item) : 0;
-
-    private bool CanSendHome(FacilityInstance room) =>
-        room.Built && _state.Vessel.Transports.Any(l => l.Built && l.From == room.LocalStorage && l.To == _state.Vessel.Hold);
-
-    private long SentHome(FacilityInstance room, ItemId item) => _acceptance.IsBot(item) ? 0 : ToSendHome(room, item);
+    public long SendingHome(FacilityInstance room, ItemId item) =>
+        room.Built && !_acceptance.IsBot(item)
+        && _state.Vessel.Transports.Any(l => l.Built && l.From == room.LocalStorage && l.To == _state.Vessel.Hold)
+            ? ToSendHome(room, item)
+            : 0;
 
     /// <summary>
     /// How much of an item already aboard a line into a room the room will send home as it lands:
     /// <c>SendHome</c>'s own formula looking ahead. It sends now what it holds beyond what is still to
     /// land and what its batch still needs, so what lands later goes home as far as it is more than the
     /// batch needs (what is on its way in, less <see cref="StillNeeded"/>), no further than what is
-    /// aboard. The engine counts it as help coming, and the snapshot marks the calls carrying it
-    /// (<see cref="CallGoingHome"/>, <see cref="TaskInstanceState.GoingHome"/>) so the room's words can.
+    /// aboard. <see cref="RoomHelp"/> counts it as help coming
+    /// (<see cref="CallGoingHome"/>).
     /// <para>
     /// It reads what the room will do and not why a call was cut (fix round 1, item 2): a hold, a
     /// release and the same job called again left the first call's cargo aboard beside a batch again for

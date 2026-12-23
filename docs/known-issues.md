@@ -80,9 +80,8 @@ change planned; the player's answer is given with each. The room programs' rando
 - **Formulas written twice, which can drift apart.** Each is right today and is checked by tests, but each lives
   in two places with nothing making them one: a job's runs left (`RoomList.RunsLeft`, and the save's batch check
   and the projections that count runs), the gate on what a room sends home (`StorageMath.SendingHome` and the
-  rooms' own step), what fits in a room (`StorageMath.RoomToSend` and the call's own reading), and whether help is
-  coming, which the kernel answers (`RoomHelp.SomebodyMakes`) and `WaitText` re-derives to choose between ON THE WAY and
-  BEING MADE. A change to one without the other would make a screen say something the kernel does not do.
+  rooms' own step), and what fits in a room (`StorageMath.RoomToSend` and the call's own reading). A change to one
+  without the other would make a screen say something the kernel does not do.
 
 ## Before the room programs
 

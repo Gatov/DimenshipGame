@@ -121,7 +121,7 @@ public class UndeliveredOrderTests
             var phase = ConstructionProgress.For(engine.Snapshot, DefaultVessel.DockB).Phase;
             Assert.That(phase, Is.EqualTo(status == "DELIVERING" ? ConstructionPhase.InTransit : ConstructionPhase.Waiting),
                 $"tick {engine.Snapshot.Tick}: the slot's card reads what the order list reads ({status})");
-            Assert.That(engine.Snapshot.Orders.Single(o => o.Id == second).HelpComing || status == "DELIVERING", Is.True,
+            Assert.That(engine.Snapshot.Orders.Single(o => o.Id == second).Help is { Kind: not HelpKind.Nobody } || status == "DELIVERING", Is.True,
                 $"tick {engine.Snapshot.Tick}: help is coming from the moment the unit is ordered");
             if (readings[^1] != status)
             {

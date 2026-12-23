@@ -42,9 +42,8 @@ internal sealed class RoomHelp(
     /// </para>
     /// <para>
     /// An order whose goods for a slot are made and not in storage asks it too, with no waiting room
-    /// (<paramref name="waiting"/> null, so no job is passed over), and the snapshot carries its answer
-    /// (<see cref="OrderReading.HelpComing"/>; final fix wave, item 1), so the order list and the rooms
-    /// say whether help is coming by one predicate.
+    /// (<paramref name="waiting"/> null, so no job is passed over), through <see cref="OfOrder"/>, so the order list and the
+    /// rooms say whether help is coming by one predicate.
     /// </para>
     /// </summary>
     public bool SomebodyMakes(FacilityInstance? waiting, ItemId item)
@@ -326,7 +325,7 @@ internal sealed class RoomHelp(
     /// return or an unloading to storage not yet fully landed, which counts goods in a room that are leaving and cargo
     /// aboard alike; cargo aboard a call that its room will send home as it lands, more than its batch still needs
     /// (<see cref="StorageMath.CallGoingHome"/>), as after a hold or cancel cut the call short; or goods in a room that it
-    /// will send home at the end of this tick (<see cref="StorageMath.SendingHome(FacilityInstance, ItemId)"/>), which no
+    /// will send home at the end of this tick (<see cref="StorageMath.SendingHome"/>), which no
     /// return carries yet. A standing transfer the scenario seeded is not counted: nothing says its goods were made for
     /// anyone.
     /// </summary>

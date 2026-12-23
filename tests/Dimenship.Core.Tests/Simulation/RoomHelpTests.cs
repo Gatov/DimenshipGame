@@ -331,7 +331,8 @@ public class RoomHelpTests
         Assert.That(Help(ReactorA), Is.EqualTo(Says(HelpKind.BeingMade)), "a run in hand, of whatever order");
 
         run.RunActive = false;
-        Assert.That(Help(ReactorA), Does.StartWith("Loop"), "fixture: only the run broke it");
+        Task(new Produce(PressComponents, null), FactoryC).RunActive = true;
+        Assert.That(Help(ReactorA), Does.StartWith("Loop"), "a run nobody ordered is no help, and only the other broke it");
         GoesHome(Component);
         Assert.That(Help(ReactorA), Is.EqualTo(Says(HelpKind.BeingMade)), "goods going home");
     }

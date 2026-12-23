@@ -1,6 +1,6 @@
 # A Room's Wait Is Read in One Place: Implementation Plan
 
-Status: Draft (Tasks 1 to 5 built 2026-12-23, the 500-seed comparison of Task 5 still to be read)
+Status: Draft (Tasks 1 to 6 built 2026-12-23, the 500-seed comparison of Task 5 still to be read)
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -363,17 +363,39 @@ A review of the whole change found three pieces that did no work of their own. T
 - Test: `WaitTextTests.cs`, `RoomHelpTests.cs`, `UndeliveredOrderTests.cs`, `SnapshotBuilderTests.cs`
 - Docs: `src/Dimenship.Core/CLAUDE.md`, `docs/known-issues.md`
 
-- [ ] **Step 1: `Reading` and `Undelivered` read the help,** through `FromHelp`, which takes their names. Delete from `WaitText`: its own `HelpKind` and `HelpReading`, `HelpForAnyOf`, `ReactorsFor`, `IsMaking`, `Lacking`, `FirstLacking`, `ReactorsLack`, `ReactorHelp`, `Help`, `RoomsMaking`, `GoingHome`, `InHand`, `HoldIsFull`, `Loop` and `Reach`. `Making` stays for `RoomReport` and `PassiveMakers` for the plan's warnings.
-- [ ] **Step 2: Drop the four fields:** `RoomState.SendingHome`, `RoomState.AnsweredBy`, `TaskInstanceState.GoingHome` and `OrderReading.HelpComing`. `StorageMath`'s list form of `SendingHome` goes with them if nothing else reads it. The form for one item stays, because need asks it.
-- [ ] **Step 3: Split the hand-built tests.** These write a snapshot and assert which help it shows, so the kind moves to `RoomHelpTests` over a world, and one words test per kind stays over a given `HelpReading`:
+- [x] **Step 1: `Reading` and `Undelivered` read the help,** through `FromHelp`, which takes their names. Delete from `WaitText`: its own `HelpKind` and `HelpReading`, `HelpForAnyOf`, `ReactorsFor`, `IsMaking`, `Lacking`, `FirstLacking`, `ReactorsLack`, `ReactorHelp`, `Help`, `RoomsMaking`, `GoingHome`, `InHand`, `HoldIsFull`, `Loop` and `Reach`. `Making` stays for `RoomReport` and `PassiveMakers` for the plan's warnings.
+- [x] **Step 2: Drop the four fields:** `RoomState.SendingHome`, `RoomState.AnsweredBy`, `TaskInstanceState.GoingHome` and `OrderReading.HelpComing`. `StorageMath`'s list form of `SendingHome` goes with them if nothing else reads it. The form for one item stays, because need asks it.
+- [x] **Step 3: Split the hand-built tests.** These write a snapshot and assert which help it shows, so the kind moves to `RoomHelpTests` over a world, and one words test per kind stays over a given `HelpReading`:
 
   `ARoomShortOfAMinedMaterial_ThatIsOnTheWay…`, `TwoRoomsWaitingOnEachOther_AreNamed`, `ARoomWaitingOnAWorkingMaker_IsNotInALoop`, `ARoomShortOfHydrogen_WhoseOnlyMakerIsStopped…`, `ARoomShortOfGoodsAlreadyTravellingHome…`, `ThreeRoomsWaitingInACircle…`, `ARoomWaitingBehindALoop…`, `TwoSeparateLoops…`, the three `ARunInHand_…`, `OnlyAReturnOrAnUnload…`, `GoodsOnTheWay_BesideARoomMakingMore…`, `StorageIsFull_IsNotSaid_WhileOneMakerCanWork`, `AMakerStoppedByAFullStorage…`, `TwoRoomsWaitingOnEachOther_EachNamesTheOther`.
 
   The tests that play an engine stay as they are and must pass untouched. No case is dropped: the commit lists each old test with where it went.
-- [ ] **Step 4: Remove the comparison** and the old words it read.
-- [ ] **Step 5: Rewrite the notes.** In `src/Dimenship.Core/CLAUDE.md`: the collaborators' row gains `RoomWaits` and `RoomHelp`; *Why a room is not working*, the `WaitText` bullet and the note on an accepted command become the rule and a pointer to the spec. In `docs/known-issues.md`, *Formulas written twice* loses whether help is coming, and the fit in a room if Task 3 left it one sum.
-- [ ] **Step 6: Check.** `git grep -nE "HelpComing|AnsweredBy|\.GoingHome|SendingHome" -- src` shows only `RoomSays`, `SomebodyMakes`' callers and `StorageMath`. Quick suites, `replay-diff`, Medium suite.
-- [ ] **Step 7: Commit** `refactor: the words of a wait only word the kernel's reading`.
+- [x] **Step 4: Remove the comparison** and the old words it read.
+- [x] **Step 5: Rewrite the notes.** In `src/Dimenship.Core/CLAUDE.md`: the collaborators' row gains `RoomWaits` and `RoomHelp`; *Why a room is not working*, the `WaitText` bullet and the note on an accepted command become the rule and a pointer to the spec. In `docs/known-issues.md`, *Formulas written twice* loses whether help is coming, and the fit in a room if Task 3 left it one sum.
+- [x] **Step 6: Check.** `git grep -nE "HelpComing|AnsweredBy|\.GoingHome|SendingHome" -- src` shows only `RoomSays`, `SomebodyMakes`' callers and `StorageMath`. Quick suites, `replay-diff`, Medium suite.
+- [x] **Step 7: Commit** `refactor: the words of a wait only word the kernel's reading`.
+
+**Built otherwise than written:**
+- `FromHelp` did not take the old names: a room's half is `Lacking`, and an order's is `Undelivered`. `WaitText.For(RoomState, ...)`, which worded a room without its vessel, had only tests for readers and is gone.
+- `StorageMath`'s list form of `SendingHome` is gone. Nothing else read it.
+- Nothing in `WaitTextTests` played an engine and changed except one line, which filled the hold of a finished snapshot by hand.
+- Run on the simplified code just before the copy was deleted, the comparison read 747,772 waits both ways over the Medium seeds and none differed. The 500-seed run of Task 5 is on a copy of that task's code, so it still answers for this one.
+- From the start of the plan to here the code of `src` and `dimenship/scripts`, without comments and blanks, went from 41,584 lines to 41,487, and the tests' from 30,868 to 31,259.
+
+Where each hand-built test went. The kinds are in `RoomHelpTests`, and every sentence and its subject is a case of `WhatARoomLacks_IsNamedWithItsHelp_AndWhatTheSentenceIsAbout`:
+
+| Was in `WaitTextTests` | Its kind is now in |
+| :--- | :--- |
+| `ARoomShortOfComponents_NobodyIsMaking…`, `…_ThatAreBeingMade…`, `ARoomShortOfScrap…`, `ARoomShortOfAMinedMaterial_NobodyIsBringing…` | They asserted words only |
+| `ARoomShortOfAMinedMaterial_ThatIsOnTheWay…`, `ARoomShortOfGoodsAlreadyTravellingHome…`, `OnlyAReturnOrAnUnload…` | `GoodsGoingHome_AreOnTheWay_AndAStandingTransferIsNotThat` |
+| `TwoRoomsWaitingOnEachOther_AreNamed`, `…_EachNamesTheOther` | `TwoRoomsWaitingOnEachOther_AreALoop_TheWaitingOneLast` |
+| `ThreeRoomsWaitingInACircle…` | `ThreeRoomsWaitingInACircle_AreNamedInTheOrderTheRoomReachesThem` |
+| `ARoomWaitingBehindALoop…` | `ARoomBehindALoop_IsToldTheLoop_AndIsNotOnIt` |
+| `TwoSeparateLoops…` | The same name |
+| `ARoomWaitingOnAWorkingMaker…`, `ARunInHand_OfWhateverOrder…`, `ARunInHand_OfNoOrdersJob…` | `AMakerThatWorks_ARunInHand_OrGoodsGoingHome_BreakALoop` |
+| `ARunInHand_WithNobodyElseMakingIt…` | `AnUnfinishedRunOfACancelledOrder_ReadsBeingMade_NotOnTheWay` |
+| `ARoomShortOfHydrogen…`, `AMakerStoppedByAFullStorage…` | `AGatheredMaterial_IsBeingMade_UntilItsSourceHasNowhereToPutIt` |
+| `StorageIsFull_IsNotSaid…`, `GoodsOnTheWay_BesideARoomMakingMore…` | `StorageIsFull_IsSaid_OnlyWhenNoMakerCanWork` |
 
 ### Task 7: The long checks
 

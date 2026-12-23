@@ -182,7 +182,7 @@ public sealed partial class SimulationEngine
     /// <summary>
     /// What each order sending goods to a slot reads once its jobs are made and its goal has not all
     /// arrived (final fix wave, item 1), keyed by order, for the snapshot (<see cref="OrderReading.Delivering"/>,
-    /// <see cref="OrderReading.HelpComing"/>). Delivering is a delivery of it unfinished, or free stock of
+    /// <see cref="OrderReading.Help"/>). Delivering is a delivery of it unfinished, or free stock of
     /// its goods standing in the hold for it by the call's own order (<see cref="DecideCall"/>: what is
     /// free once the rooms and deliveries ranked before it have taken theirs), which its next delivery
     /// sends. Otherwise its goods are not in storage for it, and the help it can expect is read as a room's

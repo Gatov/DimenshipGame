@@ -183,7 +183,6 @@ internal sealed class SnapshotBuilder
             {
                 Purpose = task.Purpose,
                 ForOrder = task.ForOrder,
-                GoingHome = task.IsTransfer && _storage.CallGoingHome(task),
             });
         }
 
@@ -308,12 +307,10 @@ internal sealed class SnapshotBuilder
             PendingScrap = facility.PendingScrap,
             Kits = facility.Batch?.Kits ?? 0,
             Made = facility.Batch is { } batch ? batch.Started - inHand : 0,
-            SendingHome = _storage.SendingHome(facility),
             Recipe = recipe,
             Product = recipe is { } made ? _catalog.Schematics.Get(made).Output.Item : decision?.Product,
             Waiting = facility.Waiting,
             Help = help,
-            AnsweredBy = help is { Kind: HelpKind.WillMake } ? help.Facilities[0] : null,
             AnyOf = facility.Wait == RoomWait.MissingMaterial && decision is { Unmet: { Count: > 0 } unmet }
                 ? unmet.Select(u => u.Item).ToList()
                 : Array.Empty<ItemId>(),
@@ -346,7 +343,6 @@ internal sealed class SnapshotBuilder
             {
                 Delivering = delivery.Delivering,
                 Help = delivery.Help,
-                HelpComing = delivery.Help is { Kind: not HelpKind.Nobody },
             });
         }
 
