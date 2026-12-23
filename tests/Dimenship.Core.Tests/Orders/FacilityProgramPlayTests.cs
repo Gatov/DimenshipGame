@@ -217,7 +217,7 @@ public class FacilityProgramPlayTests
     }
 
     /// <summary>Beta makes parts others need and takes nothing ordered: a factory given over to one thing.</summary>
-    private static void BetaOnlyMakesNeededParts(SimulationEngine engine) =>
+    internal static void BetaOnlyMakesNeededParts(SimulationEngine engine) =>
         Run(engine, FactoryB, "Parts only",
             SpecPrograms.Job(SpecPrograms.If(SpecPrograms.Needed(Component), new RuleStep[] { new SetJob(Component, SpecPrograms.UpToNeed(5)) })),
             SpecPrograms.LoadWhatJobNeeds);

@@ -118,11 +118,12 @@ public sealed partial class RoomControls : VBoxContainer
         _lossRow.Visible = loss is not null;
         _loss.Text = loss ?? string.Empty;
 
-        var waitColor = report.Wait == "WORKING" ? ShellPalette.StateOk : ShellPalette.StateWarn;
+        var wait = executor.Room.Wait;
+        var waitColor = wait == RoomWait.None ? ShellPalette.StateOk : ShellPalette.StateWarn;
         _wait.Text = report.Wait;
         ShellTheme.Tint(_wait, waitColor);
-        var wait = StageIcons.For(executor.Room!.Wait);
-        _waitIcon.SetIcon(wait.Domain, wait.Name);
+        var waitIcon = StageIcons.For(wait);
+        _waitIcon.SetIcon(waitIcon.Domain, waitIcon.Name);
         _waitIcon.SetTint(waitColor);
 
         _subject = report.WaitSubject;

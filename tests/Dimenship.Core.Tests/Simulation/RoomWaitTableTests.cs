@@ -1,10 +1,10 @@
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
-using Dimenship.Core.State;
 using Dimenship.Core.Tests.Content;
+using Dimenship.Core.Tests.Presentation;
 using NUnit.Framework;
 
-namespace Dimenship.Core.Tests.Presentation;
+namespace Dimenship.Core.Tests.Simulation;
 
 /// <summary>
 /// The table of what a room's wait means (issue #104). It is asked for every member of <see cref="RoomWait"/>, so a
@@ -12,22 +12,15 @@ namespace Dimenship.Core.Tests.Presentation;
 /// </summary>
 public class RoomWaitTableTests
 {
+    /// <summary>
+    /// Read off a snapshot, so it holds the row's subject too: a row may only name one the wait alone can point at.
+    /// </summary>
     [Test]
     public void EveryWait_HasARow([Values] RoomWait wait)
     {
-        Assert.That(() => RoomWaitTable.Of(wait), Throws.Nothing);
-        Assert.That(RoomWaitTable.Of(wait).Words, Is.Not.Empty);
-    }
+        var snapshot = WaitTextTests.WithRooms(Shipped.Engine().Snapshot, (DefaultVessel.FactoryA, WaitTextTests.Room(wait)));
 
-    /// <summary>A row may only name a subject the wait alone can point at; the sentence of any other is worded with it.</summary>
-    [Test]
-    public void EveryWait_CanBeRead_OffASnapshot([Values] RoomWait wait)
-    {
-        var snapshot = Shipped.Engine().Snapshot;
-        var waiting = WaitTextTests.WithRooms(snapshot,
-            (DefaultVessel.FactoryA, new RoomState(new ProgramId("basic"), wait, null, false, null)));
-
-        Assert.That(WaitText.Reading(waiting, Shipped.Catalog, DefaultVessel.FactoryA).Text, Is.Not.Empty);
+        Assert.That(WaitText.Reading(snapshot, Shipped.Catalog, DefaultVessel.FactoryA).Text, Is.Not.Empty);
     }
 
     /// <summary>

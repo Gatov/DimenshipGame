@@ -289,7 +289,7 @@ public class RoomTests
         return (engine, refine);
     }
 
-    /// <summary>What Factory Alpha's room read at this tick's call: missing metal, and whether help is coming.</summary>
+    /// <summary>What Factory Alpha's room last read: its wait, what it lacks, and whether help is coming.</summary>
     private static (RoomWait Wait, ItemId? Missing, bool SomebodyIsMakingIt) PressReading(SimulationEngine engine)
     {
         var room = Room(engine, FactoryA);
@@ -702,19 +702,15 @@ public class RoomTests
     public void ARoomThatTakesNoOrderedWork_IsStillHelp_ForWhatItsOwnLinesMake()
     {
         var engine = WithFactoryBeta(new ItemAmount(BasicMetals, 5_000_000), new ItemAmount(TechnicalMaterials, 500_000));
-        Run(engine, FactoryB, "Parts when needed", new ProgramRule("Job", new RuleStep[]
-        {
-            SpecPrograms.If(SpecPrograms.Needed(Component), new RuleStep[] { new SetJob(Component, SpecPrograms.UpToNeed(5)) }),
-        }), SpecPrograms.LoadWhatJobNeeds);
+        FacilityProgramPlayTests.BetaOnlyMakesNeededParts(engine);
         Order(engine, Component, 16_000, PressComponents, FactoryB);
         engine.Advance(1);
         Assert.That(Room(engine, FactoryB).Wait, Is.EqualTo(RoomWait.NoOrderedWorkRule), "fixture");
 
         // Read while paused: Factory Beta still says what it said before anything needed its parts.
-        Run(engine, FactoryA, "Modules", new ProgramRule("Job", new RuleStep[] { new SetJob(Module, SpecPrograms.Batches(2)) }), SpecPrograms.LoadWhatJobNeeds);
+        Run(engine, FactoryA, "Modules", SpecPrograms.Job(new SetJob(Module, SpecPrograms.Batches(2))), SpecPrograms.LoadWhatJobNeeds);
 
-        var room = Room(engine, FactoryA);
-        Assert.That((room.Wait, room.Missing?.Item, room.SomebodyIsMakingIt), Is.EqualTo((RoomWait.MissingMaterial, (ItemId?)Component, true)));
+        Assert.That(PressReading(engine), Is.EqualTo((RoomWait.MissingMaterial, (ItemId?)Component, true)));
     }
 
     /// <summary>

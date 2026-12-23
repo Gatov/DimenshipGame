@@ -1,5 +1,4 @@
 using Dimenship.Core.Simulation;
-using Dimenship.ShellModel;
 using NUnit.Framework;
 
 namespace Dimenship.ShellModel.Tests;

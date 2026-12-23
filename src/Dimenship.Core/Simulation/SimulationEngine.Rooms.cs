@@ -1,6 +1,5 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
-using Dimenship.Core.Presentation;
 using Dimenship.Core.Production;
 using Dimenship.Core.Programs;
 using Dimenship.Core.State;
@@ -658,10 +657,9 @@ public sealed partial class SimulationEngine
         && _calls.Answers(room, item);
 
     /// <summary>
-    /// A room nothing will get moving without the player: it lacks material nobody brings, its
-    /// program has come to a recipe the campaign has not unlocked, or no rule loads its job. The lines after the
-    /// one it stopped at are not tried, so it is no help to another room waiting for what they would make either.
-    /// Which waits those are is <see cref="RoomWaitRow.StopsHelp"/>.
+    /// A room nothing will get moving without the player: it lacks material nobody brings, or its wait stops help
+    /// (<see cref="RoomWaitRow.StopsHelp"/>). The lines after the one it stopped at are not tried, so it is no help
+    /// to another room waiting for what they would make either.
     /// </summary>
     private static bool IsStuck(FacilityInstance room) =>
         RoomWaitTable.Of(room.Wait).StopsHelp
@@ -1026,35 +1024,25 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>
-    /// Says why a room is not working, or that it is, and the status and reason the shell's executor
-    /// readings take from it: the card and the status bar read <see cref="ExecutorStatus"/> and
-    /// <see cref="FacilityInstance.BlockReason"/> through <c>ExecutorCondition</c>, so each wait is given
-    /// the reading closest to it. Waiting for delivery and goods leaving name no postpone reason: the room
-    /// is short of nothing, its kit is coming in or its goods are going home, and the reading for a full
-    /// destination would name the fault the goods-leaving wait exists to deny. Both read
-    /// InsufficientInputMaterial, saved and on the snapshot, which told any reader of the executor's reason
-    /// that the room lacked input it had called (final fix wave, item 3). Only material missing names it.
-    /// A room's status stays AllQueuedTasksBlocked with no reason, which nothing reads by its reason: the
-    /// card reads the room's wait (<c>ExecutorCondition</c>) and utilization counts it by its wait
+    /// Says why a room is not working, or that it is, with the status and reason nearest to it
+    /// (<see cref="RoomWaitTable"/>). A room waiting for a delivery or for goods to leave is stopped for no reason a
+    /// postponement names, so its status is AllQueuedTasksBlocked with none. Nothing reads that status by its reason:
+    /// the card reads the room's wait (<c>ExecutorCondition</c>) and utilization counts it by its wait
     /// (<see cref="UtilizationWindow.CategoryOf(RoomWait)"/>).
     /// </summary>
     private static void SetWait(FacilityInstance room, RoomWait wait, ItemAmount? missing = null, bool somebodyIsMakingIt = false)
     {
+        var row = RoomWaitTable.Of(wait);
         room.Wait = wait;
         room.Missing = wait == RoomWait.MissingMaterial ? missing : null;
         room.SomebodyIsMakingIt = wait == RoomWait.MissingMaterial && somebodyIsMakingIt;
-        (room.Status, room.BlockReason) = wait switch
+        room.BlockReason = row.Reason;
+        room.Status = row.Category switch
         {
-            RoomWait.None => (ExecutorStatus.RunningTask, (PostponeReason?)null),
-            RoomWait.NoOrders or RoomWait.NothingNeeded or RoomWait.RecipeLocked or RoomWait.NoLoadRule
-                or RoomWait.SourceNotNamed or RoomWait.NoOrderedWorkRule => (ExecutorStatus.NoTasksQueued, null),
-            RoomWait.ChangingOver => (ExecutorStatus.SwitchingOver, null),
-            RoomWait.OrdersHeld => (ExecutorStatus.AllQueuedTasksBlocked, PostponeReason.SafetyLock),
-            RoomWait.WaitingForDelivery or RoomWait.GoodsLeaving => (ExecutorStatus.AllQueuedTasksBlocked, null),
-            RoomWait.MissingMaterial => (ExecutorStatus.AllQueuedTasksBlocked, PostponeReason.InsufficientInputMaterial),
-            RoomWait.StorageFull => (ExecutorStatus.AllQueuedTasksBlocked, PostponeReason.DestinationFull),
-            RoomWait.NoPower => (ExecutorStatus.AllQueuedTasksBlocked, PostponeReason.InsufficientEnergy),
-            _ => throw new ArgumentOutOfRangeException(nameof(wait), wait, "A room wait with no reading."),
+            UtilizationCategory.Working => ExecutorStatus.RunningTask,
+            UtilizationCategory.Idle => ExecutorStatus.NoTasksQueued,
+            UtilizationCategory.SwitchingOver => ExecutorStatus.SwitchingOver,
+            _ => ExecutorStatus.AllQueuedTasksBlocked,
         };
     }
 }

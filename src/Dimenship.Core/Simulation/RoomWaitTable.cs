@@ -1,7 +1,7 @@
-using Dimenship.Core.Simulation;
+using Dimenship.Core.Presentation;
 using Dimenship.Core.State;
 
-namespace Dimenship.Core.Presentation;
+namespace Dimenship.Core.Simulation;
 
 /// <summary>
 /// Everything a <see cref="RoomWait"/> means that follows from the wait alone. What needs the room as well
@@ -33,9 +33,14 @@ internal sealed record RoomWaitRow(
 
 /// <summary>
 /// The one table of what each <see cref="RoomWait"/> means: the utilization window, the engine's test of who can help,
-/// the words and the card's standing all read it. Each once had a switch of its own, so a new wait was an edit in every
-/// one of them, and a switch it was left out of threw in play or fell through to a neighbour's answer. Now a wait
-/// needs a row here and one in the shell's icons, and <c>EveryWait_HasARow</c> fails by name without it.
+/// a room's saved status, the words and the card's standing all read it. Each once had a switch of its own, so a new
+/// wait was an edit in every one of them, and a switch it was left out of threw in play or fell through to a
+/// neighbour's answer. Now a wait needs a row here and one in the shell's icons, and <c>EveryWait_HasARow</c> fails by
+/// name without it.
+/// <para>
+/// It stands beside <see cref="RoomWait"/> and not among the projections, because a tick reads it: the category is
+/// counted into the saved utilization, and who can help into what a room says.
+/// </para>
 /// <para>
 /// It is about rooms only. A transport line and a passive source have <see cref="ExecutorStatus"/> and
 /// <see cref="PostponeReason"/>, and share none of these waits.

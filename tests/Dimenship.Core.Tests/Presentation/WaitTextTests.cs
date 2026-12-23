@@ -23,7 +23,7 @@ public class WaitTextTests
     private static readonly ItemId Scrap = new("scrap");
     private static readonly ItemId Bulkhead = new("bulkhead");
 
-    private static RoomState Room(RoomWait wait, ItemAmount? missing = null, bool somebody = false, long scrap = 0) =>
+    internal static RoomState Room(RoomWait wait, ItemAmount? missing = null, bool somebody = false, long scrap = 0) =>
         new(Basic, wait, missing, somebody, null) { PendingScrap = scrap };
 
     private static string Plain(RoomState room) => WaitText.For(room, Shipped.Catalog);

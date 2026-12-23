@@ -62,9 +62,9 @@ The 500-seed set and the Slow tests were not run on it.
 ### Task 1: One row per wait (#104)
 
 **Files:**
-- Create: `src/Dimenship.Core/Presentation/RoomWaitTable.cs`, `tests/Dimenship.Core.Tests/Presentation/RoomWaitTableTests.cs`, `tests/Dimenship.ShellModel.Tests/StageIconsTests.cs`
+- Create: `src/Dimenship.Core/Simulation/RoomWaitTable.cs`, `tests/Dimenship.Core.Tests/Simulation/RoomWaitTableTests.cs`, `tests/Dimenship.ShellModel.Tests/StageIconsTests.cs`
 - Move: `dimenship/scripts/ui/StageIcons.cs` to `src/Dimenship.ShellModel/StageIcons.cs`, namespace `Dimenship.ShellModel`. Delete its `.uid`.
-- Modify: `State/VesselState.cs` (`CategoryOf(RoomWait)`), `Simulation/SimulationEngine.Rooms.cs` (`IsStuck`), `Presentation/WaitText.cs` (`For(RoomState, …)`, and the subject switch in `Reading`), `Presentation/ExecutorCondition.cs` (`StandingOf`); `ExecutorCard.cs`, `NodeCard.cs`, `RoomControls.cs`, `FacilityInspectorPanel.cs` and `Conditions.cs` in the shell
+- Modify: `State/VesselState.cs` (`CategoryOf(RoomWait)`), `Simulation/SimulationEngine.Rooms.cs` (`IsStuck`, and `SetWait`'s status and reason), `Presentation/ConstructionProgress.cs` (what blocks a slot's order), `Presentation/WaitText.cs` (`For(RoomState, …)`, and the subject switch in `Reading`), `Presentation/ExecutorCondition.cs` (`StandingOf`); `ExecutorCard.cs`, `NodeCard.cs`, `RoomControls.cs`, `FacilityInspectorPanel.cs` and `Conditions.cs` in the shell
 
 **Interfaces:**
 
@@ -97,7 +97,7 @@ internal static class RoomWaitTable { public static RoomWaitRow Of(RoomWait wait
 Three readings need more than the wait and stay as code before the table is read: `CLEARING SCRAP`, the locked recipe by name, and `Missing`. `IsStuck` stays `StopsHelp`, or `MissingMaterial` with nobody making it.
 
 - [x] **Step 1: Write the failing tests.** `EveryWait_HasARow` walks `Enum.GetValues<RoomWait>()`. `ARoomThatTakesNoOrderedWork_IsStillHelp_ForWhatItsOwnLinesMake` pins the bold cell: Factory Beta has a job ordered and a program with a line for Components (`min(need, 5)`) but none for ordered work, so it reads `NoOrderedWorkRule`. Alpha is then given `job = Robot Modules, 2` while paused, and must read `NEEDS 32 COMPONENTS · BEING MADE` at once. With that wait counted as stuck it read `NOBODY IS MAKING THEM` until the next tick. `EveryWait_HasAnIconOfItsOwn` asks `StageIcons.HasRow` of every wait, so one left on the quiet default fails and a new one with a row needs no edit to a test.
-- [x] **Step 2: Add the table and read it** from the four places. The throw for a wait with no row is in `Of` alone.
+- [x] **Step 2: Add the table and read it** from every place that maps a wait. The throw for a wait with no row is in `Of` alone.
 - [x] **Step 3: Move `StageIcons`.** It uses only Core types. `RecipeLocked`, `NoOrders` and `NothingNeeded` are drawn `idle` by the default arm today, so name them there. A wait with no row still draws `idle` and never throws in a render. Add the card's two short words, `DELIVERY` and `LEAVING`, beside the icons and let `ExecutorCard.Headline` read them. `<see cref>` to a Godot type becomes `<c>`.
 - [x] **Step 4: Check.** Quick suites, the Godot assembly builds, `tools/replay-diff.sh`. Update the `StageIcons` bullet in `dimenship/scripts/ui/CLAUDE.md` and add the class to `src/Dimenship.ShellModel/CLAUDE.md`.
 - [x] **Step 5: Commit** `refactor: a room's wait is described in one table`, closing #104.
