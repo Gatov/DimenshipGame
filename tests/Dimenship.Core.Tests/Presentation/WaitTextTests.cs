@@ -649,6 +649,134 @@ public class WaitTextTests
             Is.EqualTo(new[] { "NEEDS 1,200 kg VOID DUST · ABOUT 60 MINUTES TO GATHER" }));
     }
 
+    // ---- What a wait names (issue #80, UX-05) ----------------------------------------------------
+    // The subject is what the sentence's last clause is about, so a button can take the player there.
+
+    private static WaitSubject? Subject(WorldSnapshot snapshot, ExecutorId room) =>
+        WaitText.Reading(snapshot, Shipped.Catalog, room).Subject;
+
+    [Test]
+    public void AFullStorage_NamesTheMainHold()
+    {
+        var snapshot = WithRooms(Shipped.Engine().Snapshot, (DefaultVessel.FactoryA, Room(RoomWait.StorageFull)));
+
+        Assert.That(WaitText.Reading(snapshot, Shipped.Catalog, DefaultVessel.FactoryA),
+            Is.EqualTo(new WaitReading("STORAGE FULL", WaitSubject.OfStorage(DefaultVessel.ResourceStorage))));
+    }
+
+    [Test]
+    public void AFullStorage_InAVesselWithNoHold_NamesNothing()
+    {
+        var snapshot = WithRooms(Shipped.Engine().Snapshot, (DefaultVessel.FactoryA, Room(RoomWait.StorageFull))) with { Hold = null };
+
+        Assert.That(Subject(snapshot, DefaultVessel.FactoryA), Is.Null);
+    }
+
+    [Test]
+    public void AMakerStoppedByAFullStorage_NamesTheMainHold()
+    {
+        var engine = Shipped.Engine();
+        engine.Advance(1);
+        var snapshot = WithFullHold(WithRooms(engine.Snapshot,
+            (DefaultVessel.ReactorA, Room(RoomWait.MissingMaterial, new ItemAmount(DefaultVessel.Hydrogen, 100_000), somebody: true))));
+
+        Assert.That(Text(snapshot, DefaultVessel.ReactorA), Is.EqualTo("NEEDS 100 kg VOID DUST · STORAGE IS FULL"), "fixture");
+        Assert.That(Subject(snapshot, DefaultVessel.ReactorA), Is.EqualTo(WaitSubject.OfStorage(DefaultVessel.ResourceStorage)));
+    }
+
+    [Test]
+    public void HeldOrders_NameTheOrderList()
+    {
+        var snapshot = WithRooms(Shipped.Engine().Snapshot, (DefaultVessel.FactoryA, Room(RoomWait.OrdersHeld)));
+
+        Assert.That(Subject(snapshot, DefaultVessel.FactoryA), Is.EqualTo(WaitSubject.Orders));
+    }
+
+    [Test]
+    public void AMinedMaterialNobodyBrings_NamesTheLaunchPad()
+    {
+        var engine = OrderEngine.WithHold(new ItemAmount(DefaultVessel.BasicMetals, 65 * Kg));
+        OrderEngine.Order(engine, DefaultVessel.EvidenceBot, 1_000);
+        engine.Advance(1);
+
+        Assert.That(Text(engine.Snapshot, DefaultVessel.ReactorA), Is.EqualTo("NEEDS 250 kg MATTER MIX: MINING ONLY"), "fixture");
+        Assert.That(Subject(engine.Snapshot, DefaultVessel.ReactorA), Is.EqualTo(WaitSubject.LaunchPad));
+    }
+
+    [Test]
+    public void ABusyFactoryThatWillMakeTheParts_IsNamed()
+    {
+        var engine = OrderEngine.WithFactoryBeta(
+            new ItemAmount(DefaultVessel.BasicMetals, 20_000 * Kg), new ItemAmount(DefaultVessel.TechnicalMaterials, 35 * Kg));
+        OrderEngine.Order(engine, DefaultVessel.EvidenceBot, 1_000, new SchematicId("assemble_evidence_bot"), DefaultVessel.FactoryA);
+        engine.Advance(1);
+        FacilityProgramPlayTests.BetaStocksBulkheads(engine, below: 10_000);
+        engine.Advance(1);
+
+        Assert.That(Text(engine.Snapshot, DefaultVessel.FactoryB), Is.EqualTo("NEEDS 8 COMPONENTS · FACTORY ALPHA WILL MAKE THEM"), "fixture");
+        Assert.That(Subject(engine.Snapshot, DefaultVessel.FactoryB), Is.EqualTo(WaitSubject.OfFacility(DefaultVessel.FactoryA)));
+    }
+
+    [Test]
+    public void TwoRoomsWaitingOnEachOther_EachNamesTheOther()
+    {
+        var snapshot = WithRooms(Shipped.Engine().Snapshot,
+            (DefaultVessel.ReactorA, Room(RoomWait.MissingMaterial, new ItemAmount(DefaultVessel.Component, 2_000), somebody: true)),
+            (DefaultVessel.FactoryA, Room(RoomWait.MissingMaterial, new ItemAmount(DefaultVessel.BasicMetals, 800_000), somebody: true)))
+            with
+            {
+                Orders = new[]
+                {
+                    Order(1, 0, Bulkhead,
+                        Job(1, DefaultVessel.SeparateBasic, DefaultVessel.ReactorA),
+                        Job(2, DefaultVessel.PressComponents, DefaultVessel.FactoryA)),
+                },
+            };
+
+        Assert.That(Subject(snapshot, DefaultVessel.ReactorA), Is.EqualTo(WaitSubject.OfFacility(DefaultVessel.FactoryA)));
+        Assert.That(Subject(snapshot, DefaultVessel.FactoryA), Is.EqualTo(WaitSubject.OfFacility(DefaultVessel.ReactorA)));
+    }
+
+    [Test]
+    public void ReactorsMakingSomethingFirst_NameAReactorWithABatch()
+    {
+        var snapshot = TechnicalMaterialsBehindMetal().Snapshot;
+        var named = Subject(snapshot, DefaultVessel.FactoryA)!;
+        var reactor = snapshot.Executors.Single(e => e.Id == named.Facility);
+
+        Assert.That(named.Kind, Is.EqualTo(WaitSubjectKind.Facility));
+        Assert.That(reactor.Type, Is.EqualTo(FacilityType.MatterReactor));
+        Assert.That(reactor.Room!.Kits, Is.GreaterThan(0));
+    }
+
+    [Test]
+    public void ReactorsNeedingASource_NameAReactorThatWaitsForIt()
+    {
+        var engine = OrderEngine.WithHold(new ItemAmount(DefaultVessel.BasicMetals, 65 * Kg));
+        OrderEngine.Order(engine, DefaultVessel.EvidenceBot, 1_000);
+        engine.Advance(1);
+        var named = Subject(engine.Snapshot, DefaultVessel.FactoryA)!;
+        var reactor = engine.Snapshot.Executors.Single(e => e.Id == named.Facility);
+
+        Assert.That(Text(engine.Snapshot, DefaultVessel.FactoryA), Is.EqualTo("NEEDS 35 kg TECHNICAL MATERIALS · REACTORS NEED MATTER MIX"), "fixture");
+        Assert.That(reactor.Type, Is.EqualTo(FacilityType.MatterReactor));
+        Assert.That(reactor.Room!.Wait, Is.EqualTo(RoomWait.MissingMaterial));
+    }
+
+    [TestCase(RoomWait.NoLoadRule)]
+    [TestCase(RoomWait.SourceNotNamed)]
+    [TestCase(RoomWait.NoOrderedWorkRule)]
+    [TestCase(RoomWait.NoPower)]
+    [TestCase(RoomWait.WaitingForDelivery)]
+    [TestCase(RoomWait.ChangingOver)]
+    [TestCase(RoomWait.None)]
+    public void AWaitOnlyItsProgramCanEnd_OrAnyOtherWait_NamesNothing(RoomWait wait)
+    {
+        var snapshot = WithRooms(Shipped.Engine().Snapshot, (DefaultVessel.FactoryA, Room(wait)));
+
+        Assert.That(Subject(snapshot, DefaultVessel.FactoryA), Is.Null);
+    }
+
     // ---- Support --------------------------------------------------------------------------------
 
     private static OrderPlan Plan(

@@ -99,8 +99,18 @@ public static class WaitText
     /// A room's wait as a screen shows it: <see cref="For(RoomState, ContentCatalog)"/>, sharpened by what
     /// the snapshot shows of the rest of the vessel when the room lacks material. Throws for an executor
     /// the snapshot does not have; answers the plain reading's <c>NOTHING TO DO</c> for one that is not a room.
+    /// It is <see cref="Reading"/>'s words.
     /// </summary>
-    public static string For(WorldSnapshot snapshot, ContentCatalog catalog, ExecutorId room)
+    public static string For(WorldSnapshot snapshot, ContentCatalog catalog, ExecutorId room) =>
+        Reading(snapshot, catalog, room).Text;
+
+    /// <summary>
+    /// A room's wait as <see cref="For(WorldSnapshot, ContentCatalog, ExecutorId)"/> words it, with the thing its
+    /// sentence is about (<see cref="WaitSubject"/>), chosen by the branch that chose the words so the two cannot
+    /// disagree: a full storage names the main hold, held orders the order list, a mined material nobody brings a
+    /// launch pad, and a maker, a loop or the reactors the facility the sentence names first.
+    /// </summary>
+    public static WaitReading Reading(WorldSnapshot snapshot, ContentCatalog catalog, ExecutorId room)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(catalog);
@@ -108,29 +118,54 @@ public static class WaitText
             ?? throw new KeyNotFoundException($"No executor '{room}' in this snapshot.");
         if (executor.Room is not { } state)
         {
-            return NothingToDo;
+            return new WaitReading(NothingToDo, null);
         }
 
+        var hold = snapshot.Hold is { } main ? WaitSubject.OfStorage(main) : null;
         if (state is not { Wait: RoomWait.MissingMaterial, Missing: { } missing })
         {
-            return For(state, catalog);
+            var subject = state.Wait switch
+            {
+                RoomWait.StorageFull => hold,
+                RoomWait.OrdersHeld => WaitSubject.Orders,
+                _ => null,
+            };
+            return new WaitReading(For(state, catalog), subject);
         }
 
         if (state.AnyOf.Count > 1)
         {
-            return AnyOf(state, catalog, HelpForAnyOf(snapshot, catalog, state));
+            var help = HelpForAnyOf(snapshot, catalog, state);
+            return new WaitReading(AnyOf(state, catalog, help), help == HelpKind.StorageFull ? hold : null);
         }
 
         // The kernel names it only while none is being made or coming, so nothing else here could say more.
         if (state.AnsweredBy is { } answering && catalog.Item(missing.Item) is { } part
             && snapshot.Executors.FirstOrDefault(e => e.Id == answering) is { } maker)
         {
-            return $"NEEDS {Amount(part, missing.Quantity)} · {maker.Label.ToUpperInvariant()} WILL MAKE {Pronoun(part, missing.Quantity)}";
+            return new WaitReading(
+                $"NEEDS {Amount(part, missing.Quantity)} · {maker.Label.ToUpperInvariant()} WILL MAKE {Pronoun(part, missing.Quantity)}",
+                WaitSubject.OfFacility(maker.Id));
         }
 
-        return !state.SomebodyIsMakingIt && Lacking(snapshot, catalog, missing.Item) is { } lacking && catalog.Item(missing.Item) is { } item
-            ? $"NEEDS {Amount(item, missing.Quantity)} · {lacking}"
-            : Missing(state, catalog, Help(snapshot, catalog, executor));
+        if (!state.SomebodyIsMakingIt && Lacking(snapshot, catalog, missing.Item) is { } lacking && catalog.Item(missing.Item) is { } item)
+        {
+            return new WaitReading($"NEEDS {Amount(item, missing.Quantity)} · {lacking.Text}", WaitSubject.OfFacility(lacking.Reactor));
+        }
+
+        var reading = Help(snapshot, catalog, executor);
+        var text = Missing(state, catalog, reading);
+        if (!state.SomebodyIsMakingIt)
+        {
+            return new WaitReading(text, Mined(catalog, missing.Item) ? WaitSubject.LaunchPad : null);
+        }
+
+        return new WaitReading(text, reading switch
+        {
+            { Kind: HelpKind.StorageFull } => hold,
+            { Subject: { } facility } => WaitSubject.OfFacility(facility),
+            _ => null,
+        });
     }
 
     /// <summary>
@@ -298,8 +333,12 @@ public static class WaitText
         ReactorsNeed,
     }
 
-    /// <summary>A reading of help, and the names its sentence needs: the rooms of a loop, or what reactors make first or lack.</summary>
-    private sealed record HelpReading(HelpKind Kind, IReadOnlyList<string> Names);
+    /// <summary>
+    /// A reading of help, and the names its sentence needs: the rooms of a loop, or what reactors make first or lack.
+    /// <paramref name="Subject"/> is the facility the sentence is about (<see cref="WaitSubject"/>): the first room of
+    /// the loop that is not the waiting one, the first reactor busy first, or the first reactor that lacks a source.
+    /// </summary>
+    private sealed record HelpReading(HelpKind Kind, IReadOnlyList<string> Names, ExecutorId? Subject = null);
 
     private static string Missing(RoomState room, ContentCatalog catalog, HelpReading? help)
     {
@@ -392,15 +431,25 @@ public static class WaitText
     /// <summary>
     /// Why no reactor can make an item now (reactor program spec, Decision 6): what those that would make it
     /// lack, or that a locked recipe stops them; null when no reactor would, which is then nobody making it.
+    /// The reactor is the first the sentence speaks of: one that lacks a source, or one whose recipe is locked.
     /// </summary>
-    private static string? Lacking(WorldSnapshot snapshot, ContentCatalog catalog, ItemId item)
+    private static (string Text, ExecutorId Reactor)? Lacking(WorldSnapshot snapshot, ContentCatalog catalog, ItemId item)
     {
         var reactors = ReactorsFor(snapshot, item);
         var lacks = ReactorsLack(reactors, catalog);
-        return lacks.Count > 0 ? $"REACTORS NEED {Join(lacks, "OR")}"
-            : reactors.Any(r => r.Room!.Wait == RoomWait.RecipeLocked) ? "REACTORS ARE STOPPED BY A LOCKED RECIPE"
+        if (lacks.Count > 0)
+        {
+            return ($"REACTORS NEED {Join(lacks, "OR")}", FirstLacking(reactors));
+        }
+
+        return reactors.FirstOrDefault(r => r.Room!.Wait == RoomWait.RecipeLocked) is { } locked
+            ? ("REACTORS ARE STOPPED BY A LOCKED RECIPE", locked.Id)
             : null;
     }
+
+    /// <summary>The first of <paramref name="reactors"/> waiting for material, which <see cref="ReactorsLack"/> reads first.</summary>
+    private static ExecutorId FirstLacking(IEnumerable<ExecutorState> reactors) =>
+        reactors.First(r => r.Room is { Wait: RoomWait.MissingMaterial }).Id;
 
     /// <summary>Every source the reactors waiting for material looked for, once each, in the order they looked.</summary>
     private static IReadOnlyList<string> ReactorsLack(IEnumerable<ExecutorState> reactors, ContentCatalog catalog) =>
@@ -431,11 +480,11 @@ public static class WaitText
         var first = reactors.Select(r => Making(r, catalog)).OfType<ItemId>().Distinct().Select(i => Name(catalog, i)).ToList();
         if (first.Count > 0)
         {
-            return new HelpReading(HelpKind.Behind, first);
+            return new HelpReading(HelpKind.Behind, first, reactors.First(r => Making(r, catalog) is not null).Id);
         }
 
         var lacks = ReactorsLack(reactors, catalog);
-        return lacks.Count > 0 ? new HelpReading(HelpKind.ReactorsNeed, lacks) : null;
+        return lacks.Count > 0 ? new HelpReading(HelpKind.ReactorsNeed, lacks, FirstLacking(reactors)) : null;
     }
 
     /// <summary>
@@ -474,7 +523,8 @@ public static class WaitText
 
         if (passive.Count == 0 && !InHand(snapshot, catalog, item) && Loop(snapshot, catalog, waiting) is { Count: > 0 } loop)
         {
-            return new HelpReading(HelpKind.Loop, loop);
+            var labels = loop.Select(id => snapshot.Executors.First(e => e.Id == id).Label.ToUpperInvariant()).ToList();
+            return new HelpReading(HelpKind.Loop, labels, loop.First(id => id != waiting.Id));
         }
 
         var holdFull = HoldIsFull(snapshot);
@@ -577,7 +627,7 @@ public static class WaitText
         && snapshot.Storages.FirstOrDefault(s => s.Id == hold) is { FillPermille: >= StorageArchetype.FullHold };
 
     /// <summary>
-    /// The loop the waiting room is stuck on, by label, or none. The stuck rooms are those that lack
+    /// The loop the waiting room is stuck on, its rooms in the order the sentence names them, or none. The stuck rooms are those that lack
     /// material with no passive source and no help in hand, and whose every maker is itself stuck: the
     /// largest such set, found by striking out, until none is left to strike, any room one of whose makers
     /// is not in it. A stuck room waits only on stuck rooms, so following its makers always comes to a loop.
@@ -589,7 +639,7 @@ public static class WaitText
     /// merging them would send the player to break a loop that is not theirs to break.
     /// </para>
     /// </summary>
-    private static IReadOnlyList<string> Loop(WorldSnapshot snapshot, ContentCatalog catalog, ExecutorState waiting)
+    private static IReadOnlyList<ExecutorId> Loop(WorldSnapshot snapshot, ContentCatalog catalog, ExecutorState waiting)
     {
         var makersOf = new Dictionary<ExecutorId, IReadOnlyList<ExecutorState>>();
         foreach (var executor in snapshot.Executors)
@@ -612,7 +662,7 @@ public static class WaitText
 
         if (!stuck.Contains(waiting.Id))
         {
-            return Array.Empty<string>();
+            return Array.Empty<ExecutorId>();
         }
 
         // Every stuck room the waiting room reaches through its makers, in the order it reaches them:
@@ -622,11 +672,10 @@ public static class WaitText
         var loopOf = onLoop ? waiting.Id : reach.First(id => Reach(makersOf, id).Contains(id));
         var members = Reach(makersOf, loopOf).Where(id => Reach(makersOf, id).Contains(loopOf)).ToHashSet();
 
-        var labels = snapshot.Executors.ToDictionary(e => e.Id, e => e.Label.ToUpperInvariant());
-        var named = reach.Where(id => id != waiting.Id && members.Contains(id)).Select(id => labels[id]).ToList();
+        var named = reach.Where(id => id != waiting.Id && members.Contains(id)).ToList();
         if (onLoop)
         {
-            named.Add(labels[waiting.Id]);
+            named.Add(waiting.Id);
         }
 
         return named;
