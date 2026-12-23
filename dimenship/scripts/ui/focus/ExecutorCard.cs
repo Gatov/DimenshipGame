@@ -34,11 +34,13 @@ public sealed partial class ExecutorCard : NodeCard
     private readonly ConstructionOrder? _construction;
 
     /// <summary>
-    /// Plans an order as BUILD would (<see cref="ShellContext.PlanOrder"/>), or null before the graph is mounted. The
+    /// Plans an order as BUILD would (<see cref="ShellContext.PlanOrder"/>). The
     /// card quotes its own build with it while it is unordered, so the player sees which slots can be built now
     /// without selecting each (<see cref="BuildVerdict"/>, issue #80).
     /// </summary>
-    private readonly Func<OrderRequest, OrderPlan?> _planOrder;
+    private readonly Func<OrderRequest, OrderPlan> _planOrder;
+
+    private readonly ContentCatalog _catalog;
 
     private IconRow _detail = null!;
     private RecipeRow _recipe = null!;
@@ -48,7 +50,7 @@ public sealed partial class ExecutorCard : NodeCard
     private ProgramButton _program = null!;
 
     public ExecutorCard(
-        ExecutorState executor, string badge, Func<OrderRequest, OrderPlan?> planOrder)
+        ExecutorState executor, string badge, ContentCatalog catalog, Func<OrderRequest, OrderPlan> planOrder)
         : base(
             new GraphSelection(GraphNodeKind.Executor, executor.Id.Value),
             executor.Label,
@@ -60,8 +62,8 @@ public sealed partial class ExecutorCard : NodeCard
         _id = executor.Id;
         _buffer = executor.LocalStorage;
         _planOrder = planOrder;
-
-        _construction = ConstructionOrder.For(ShellContent.Catalog, executor);
+        _catalog = catalog;
+        _construction = ConstructionOrder.For(_catalog, executor);
     }
 
     /// <summary>Raised by the card's <c>PROGRAM</c> button, which opens the program this facility runs.</summary>
@@ -80,7 +82,7 @@ public sealed partial class ExecutorCard : NodeCard
         // The phase line stays at full strength on an unbuilt card, beside the name: it is what a player choosing
         // the next build reads (NodeCard.ApplyDimming, issue #80).
         KeepLegible(_detail);
-        _recipe = new RecipeRow();
+        _recipe = new RecipeRow(_catalog);
         column.AddChild(_recipe);
         _queue = Row(column, ShellPalette.TextFaint, reading: true);
         _run = Meter(column, ShellPalette.StateOk);
@@ -126,7 +128,7 @@ public sealed partial class ExecutorCard : NodeCard
         // One reading for the card and the inspector (U3): blocked is output that cannot be put
         // down, and a facility waiting for input it asked for is amber, not the fault colour.
         // With the catalog, so a room on its program reads its wait in the inspector's own words.
-        var condition = ExecutorCondition.For(snapshot, ShellContent.Catalog, _id);
+        var condition = ExecutorCondition.For(snapshot, _catalog, _id);
         var mission = executor.Built && executor.Type == FacilityType.MissionDock
             ? PadMissions.For(snapshot, _id).UnderWay
             : null;
@@ -293,10 +295,10 @@ public sealed partial class ExecutorCard : NodeCard
     private static string Preparing(SpaceReading space, bool iconShown) =>
         $"{(iconShown ? string.Empty : "PREPARING ")}{space.Fitted / Units.MilliPerUnit}/{space.Price / Units.MilliPerUnit}";
 
-    /// <summary>This slot's build quoted as the inspector quotes it, or null with no planner yet or nothing to build.</summary>
+    /// <summary>This slot's build quoted as the inspector quotes it, or null with nothing to build.</summary>
     private BuildQuote? Quote(WorldSnapshot snapshot) =>
-        _construction is { } order && _planOrder(order.Request) is { } plan
-            ? BuildQuote.For(plan, snapshot, ShellContent.Catalog)
+        _construction is { } order
+            ? BuildQuote.For(_planOrder(order.Request), snapshot, _catalog)
             : null;
 
     /// <summary>
@@ -337,7 +339,7 @@ public sealed partial class ExecutorCard : NodeCard
     /// TRANSIT for ever when another order's delivery had taken the unit or the player had ejected it.
     /// </para>
     /// </summary>
-    private static string Phase(ConstructionProgress progress, WorldSnapshot snapshot) => progress.Phase switch
+    private string Phase(ConstructionProgress progress, WorldSnapshot snapshot) => progress.Phase switch
     {
         ConstructionPhase.Unplanned => "UNBUILT",
         ConstructionPhase.Queued => "QUEUED",
@@ -347,7 +349,7 @@ public sealed partial class ExecutorCard : NodeCard
             $"{Conditions.Verb(progress.BlockedReason)} — {Conditions.Describe(progress.BlockedReason)}",
         ConstructionPhase.Complete => "COMMISSIONING",
         ConstructionPhase.Waiting =>
-            OrderList.For(snapshot, ShellContent.Catalog).FirstOrDefault(row => row.Id == progress.Order)?.Status ?? "WAITING",
+            OrderList.For(snapshot, _catalog).FirstOrDefault(row => row.Id == progress.Order)?.Status ?? "WAITING",
         ConstructionPhase.Held => "HELD",
 
         // Every currently-declared ConstructionPhase member is named explicitly above; this is

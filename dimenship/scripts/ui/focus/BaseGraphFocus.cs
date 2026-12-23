@@ -32,10 +32,11 @@ public sealed partial class BaseGraphFocus : PanelBase
     /// <summary>Below this a press-and-release is a click, not a pan.</summary>
     private const float DragThreshold = 4f;
 
-    // Projected from the authored slots alone of the scenario being played, never the default vessel's (issue #102). Every slot is placed, built or not: a
+    // Projected from the authored slots alone of the scenario being played, never the default vessel's (issue #102), and so
+    // read at the mount, which is where the scenario is handed over. Every slot is placed, built or not: a
     // dock commissioned mid-run has to stay where it was drawn, so built-ness is the card's
     // business and never the layout's.
-    private readonly BaseGraphLayout _placements = BaseGraphLayout.For(ShellLaunch.Playing);
+    private BaseGraphLayout _placements = null!;
     private readonly List<NodeCard> _cards = new();
     // The card each storage is drawn on, as its rectangle in grid space: its own, or the card of the
     // facility that works it. A rectangle and not a cell, because a card may span columns and an
@@ -107,6 +108,7 @@ public sealed partial class BaseGraphFocus : PanelBase
     public override void OnMount(ShellContext context)
     {
         _context = context;
+        _placements = BaseGraphLayout.For(context.Scenario);
         _selection = context.CurrentSelection;
         _mountedSelection = _selection;
 
@@ -177,10 +179,17 @@ public sealed partial class BaseGraphFocus : PanelBase
 
     public override void OnSnapshot(WorldSnapshot snapshot)
     {
+        // The cards stand where the scenario places them, and the mount hands it over. Nothing is lost by waiting:
+        // Zone.Show mounts a panel and then delivers the last snapshot it saw.
+        if (_context is not { } context)
+        {
+            return;
+        }
+
         var first = !_built;
         if (first)
         {
-            Build(snapshot);
+            Build(snapshot, context);
             _built = true;
         }
 
@@ -265,7 +274,7 @@ public sealed partial class BaseGraphFocus : PanelBase
     /// places — the vessel's central hold — stand on the grid by themselves.
     /// </para>
     /// </summary>
-    private void Build(WorldSnapshot snapshot)
+    private void Build(WorldSnapshot snapshot, ShellContext context)
     {
         var used = new HashSet<(int, int)>();
         var maxRow = _placements.Power.Row;
@@ -303,11 +312,9 @@ public sealed partial class BaseGraphFocus : PanelBase
                 (cell, badge) = Stray(executor.Id.Value, ref strayColumn, strayRow);
             }
 
-            // The planner is read when a card refreshes, not now: the graph builds its cards from the first snapshot it is
-            // handed, which can be before it is mounted, and a card without one says SELECT TO BUILD until then.
             var card = new ExecutorCard(
-                executor, badge, request => _context?.PlanOrder(request));
-            card.ProgramPressed += id => _context?.Actions.ProgramRequested.Invoke(id);
+                executor, badge, context.Catalog, context.PlanOrder);
+            card.ProgramPressed += id => context.Actions.ProgramRequested.Invoke(id);
             Place(card, cell, used);
         }
 
@@ -317,7 +324,7 @@ public sealed partial class BaseGraphFocus : PanelBase
             {
                 _storageRects[storage.Id] = _grid.Rect(at.Column, at.Row, at.Span);
                 Place(
-                    new StorageCard(storage.Id, storage.Label, at.Badge, at.Span),
+                    new StorageCard(storage.Id, storage.Label, at.Badge, context.Catalog, at.Span),
                     (at.Column, at.Row, at.Span),
                     used);
                 continue;
@@ -333,7 +340,7 @@ public sealed partial class BaseGraphFocus : PanelBase
 
             var (cell, badge) = Stray(storage.Id.Value, ref strayColumn, strayRow);
             _storageRects[storage.Id] = _grid.Rect(cell.Column, cell.Row, cell.Span);
-            Place(new StorageCard(storage.Id, storage.Label, badge), cell, used);
+            Place(new StorageCard(storage.Id, storage.Label, badge, context.Catalog), cell, used);
         }
 
         // Authored like every other card, and edgeless: energy is a global pool, so drawing power
@@ -870,15 +877,15 @@ public sealed partial class BaseGraphFocus : PanelBase
 
         var id = new ExecutorId(selection.Id);
         var executor = snapshot.Executor(id);
-        if (executor is null)
+        if (executor is null || _context is not { } context)
         {
             return;
         }
 
-        var pads = MissionMonitorModel.PadsOf(ShellContent.Catalog, ShellLaunch.Playing);
+        var pads = MissionMonitorModel.PadsOf(context.Catalog, context.Scenario);
         if (executor.Built && pads.Contains(id) && PadMissions.For(snapshot, id).UnderWay is null)
         {
-            _context?.Actions.LaunchRequested.Invoke(id);
+            context.Actions.LaunchRequested.Invoke(id);
         }
     }
 

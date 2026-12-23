@@ -176,8 +176,8 @@ public sealed partial class OrderCards : VBoxContainer
         }
     }
 
-    private static (OrderId Order, bool Scraps) Subject(WorldSnapshot snapshot, OrderId order) =>
-        (order, OrderList.CancelScrapsARun(snapshot, ShellContent.Catalog, order));
+    private (OrderId Order, bool Scraps) Subject(WorldSnapshot snapshot, OrderId order) =>
+        (order, OrderList.CancelScrapsARun(snapshot, _context.Catalog, order));
 
     private Card NewCard(OrderId id)
     {
@@ -322,7 +322,7 @@ public sealed partial class OrderCards : VBoxContainer
             "CANCEL ORDER",
             "CONFIRM CANCEL",
             armed,
-            cost: armed ? OrderList.CancelCost(snapshot, ShellContent.Catalog, row.Id) : null,
+            cost: armed ? OrderList.CancelCost(snapshot, _context.Catalog, row.Id) : null,
             resting: CommandLook.Secondary);
     }
 

@@ -1,3 +1,4 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.ShellModel.Programs;
@@ -33,12 +34,12 @@ public sealed partial class FacilityPalette : VBoxContainer
         scroll.AddChild(_rows);
     }
 
-    public void Refresh(ProgramFor type, WorldSnapshot snapshot)
+    public void Refresh(ProgramFor type, WorldSnapshot snapshot, ContentCatalog catalog)
     {
         _title.Text = $"BLOCKS FOR {RuleText.Kind(type).ToUpperInvariant()}";
         ShellTheme.Clear(_rows);
 
-        foreach (var block in ProgramBlocks.For(type, snapshot, ShellContent.Catalog))
+        foreach (var block in ProgramBlocks.For(type, snapshot, catalog))
         {
             _rows.AddChild(new PaletteEntry(
                 block.Step is Branch ? BlockKind.Condition : BlockKind.Action,

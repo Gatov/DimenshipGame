@@ -1,4 +1,5 @@
 using System;
+using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -19,6 +20,20 @@ public sealed class ShellContext
     public ShellContext(ShellActions actions) => Actions = actions;
 
     public ShellActions Actions { get; }
+
+    /// <summary>
+    /// The rulebook the world is played by. Here beside <see cref="Scenario"/>, so a panel is handed both by the one
+    /// object it is mounted with and reads neither off a static: a static has to be told which scenario is being
+    /// played, and three views that asked the wrong one drew the default vessel's (issue #102).
+    /// </summary>
+    public required ContentCatalog Catalog { get; init; }
+
+    /// <summary>
+    /// The scenario being played, for what only content holds: placements, the hold, what a slot's hull costs.
+    /// Never the default vessel's in its place. What stands in a slot is the world's to say
+    /// (<see cref="ExecutorState.Archetype"/>), not this one's.
+    /// </summary>
+    public required Scenario Scenario { get; init; }
 
     /// <summary>
     /// What is selected in the focus view. Held here rather than passed with the selection event

@@ -20,7 +20,6 @@ namespace Dimenship.ShellModel.Programs;
 /// </summary>
 public sealed class ProgramScreen
 {
-    private readonly ContentCatalog _catalog;
     private readonly Func<Command, CommandResult> _execute;
     private readonly Dictionary<ProgramId, ProgramEditor> _drafts = new();
     private readonly Dictionary<ProgramFor, ProgramEditor> _new = new();
@@ -30,9 +29,12 @@ public sealed class ProgramScreen
     {
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(execute);
-        _catalog = catalog;
+        Catalog = catalog;
         _execute = execute;
     }
+
+    /// <summary>The rulebook the programs here are checked against, for the views that draw them: one of their own could offer a block this refuses.</summary>
+    public ContentCatalog Catalog { get; }
 
     /// <summary>
     /// A bot no program is for is picked, the Evidence Bot. Its mission is uploaded, and nothing else here speaks of
@@ -79,7 +81,7 @@ public sealed class ProgramScreen
     {
         get
         {
-            if (Target is null || !TargetRunsShown || Draft!.Changed || RoomReport.For(_snapshot!, _catalog, Target!.Value) is not { CurrentLine: { } line } report)
+            if (Target is null || !TargetRunsShown || Draft!.Changed || RoomReport.For(_snapshot!, Catalog, Target!.Value) is not { CurrentLine: { } line } report)
             {
                 return null;
             }
@@ -124,7 +126,7 @@ public sealed class ProgramScreen
         if (Facility is null)
         {
             // In the list's order and not the vessel's, so the one picked is the one at the top.
-            var first = ProgramTargets.Of(snapshot, _catalog).SelectMany(g => g.Targets).FirstOrDefault(t => t is { Built: true, Facility: not null });
+            var first = ProgramTargets.Of(snapshot, Catalog).SelectMany(g => g.Targets).FirstOrDefault(t => t is { Built: true, Facility: not null });
             if (first?.Facility is { } facility)
             {
                 Pick(facility);

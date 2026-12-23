@@ -257,9 +257,9 @@ public sealed partial class EventLogPanel : PanelBase
     /// alike. Only called for news, which always has a sentence; the raw line is the fallback, never
     /// an empty row.
     /// </summary>
-    private static string RenderNews(SimEvent e, WorldSnapshot snapshot)
+    private string RenderNews(SimEvent e, WorldSnapshot snapshot)
     {
-        if (EventNews.Sentence(e, snapshot, ShellContent.Catalog) is not { } sentence)
+        if (EventNews.Sentence(e, snapshot, _context!.Catalog) is not { } sentence)
         {
             return Render(e);
         }

@@ -87,7 +87,7 @@ public sealed partial class FacilityEditor : HSplitContainer
 
         if (afresh)
         {
-            _palette.Refresh(type, snapshot);
+            _palette.Refresh(type, snapshot, _screen.Catalog);
             AddRules();
         }
 
@@ -127,7 +127,7 @@ public sealed partial class FacilityEditor : HSplitContainer
         _note.AddThemeColorOverride("font_color", refused is null ? ShellPalette.TextDim : ShellPalette.StateFault);
 
         _canvas.Refresh(snapshot, afresh);
-        var faults = draft.Faults(ShellContent.Catalog);
+        var faults = draft.Faults(_screen.Catalog);
         _faulty = faults.Count > 0;
         var faultShown = _canvas.ShowFaults(faults);
         _reason.Text = _canvas.Said ?? faultShown ?? (_screen.BuiltIn || !draft.Changed ? string.Empty : "NOT APPLIED");

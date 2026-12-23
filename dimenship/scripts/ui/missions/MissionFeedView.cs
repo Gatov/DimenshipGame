@@ -133,8 +133,11 @@ public sealed partial class MissionFeedView : Control
     /// <summary>The bound trip's timeline: the run's lanes at a rock field, the corridor's walk at the Day Behind.</summary>
     private MissionTimeline? _timeline;
 
-    public MissionFeedView()
+    private readonly ContentCatalog _catalog;
+
+    public MissionFeedView(ContentCatalog catalog)
     {
+        _catalog = catalog;
         ClipContents = true;
         MouseFilter = MouseFilterEnum.Ignore;
         Resized += Relayout;
@@ -296,7 +299,7 @@ public sealed partial class MissionFeedView : Control
 
     private void Bind(MissionState mission)
     {
-        _site = ShellContent.Catalog.Stratum(mission.Site);
+        _site = _catalog.Stratum(mission.Site);
         _shown = null;
         _shownScene = null;
         _ended = null;

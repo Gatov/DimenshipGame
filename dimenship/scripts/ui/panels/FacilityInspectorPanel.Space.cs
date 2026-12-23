@@ -36,7 +36,7 @@ public sealed partial class FacilityInspectorPanel
     /// </summary>
     private bool Space(WorldSnapshot snapshot, ExecutorState executor, FacilityArchetype? archetype)
     {
-        if (SpacePreparation.For(snapshot, executor.Id, ShellLaunch.Playing.Hold) is not { } space
+        if (SpacePreparation.For(snapshot, executor.Id, _context!.Scenario.Hold) is not { } space
             || space.State == SpaceState.Ready)
         {
             return false;
@@ -63,7 +63,7 @@ public sealed partial class FacilityInspectorPanel
         }
 
         // The one line of what happened to it, which the scenario authors and the kernel never reads.
-        if (ShellLaunch.Playing.Unfinished?.Slots.FirstOrDefault(s => s.Facility == executor.Id) is { } slot)
+        if (_context!.Scenario.Unfinished?.Slots.FirstOrDefault(s => s.Facility == executor.Id) is { } slot)
         {
             Row("HISTORY", slot.History, prose: true);
         }

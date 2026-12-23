@@ -41,7 +41,7 @@ public sealed partial class TargetList : ScrollContainer
     {
         ShellTheme.Clear(_rows);
 
-        foreach (var group in ProgramTargets.Of(snapshot, ShellContent.Catalog))
+        foreach (var group in ProgramTargets.Of(snapshot, screen.Catalog))
         {
             Heading(group.Title);
             foreach (var target in group.Targets)

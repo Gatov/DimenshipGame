@@ -43,20 +43,23 @@ public sealed partial class StorageCard : NodeCard
     private CardMeter _fill = null!;
 
     /// <summary>
-    /// The catalog's name for an item, read through <see cref="ShellContent.Catalog"/>. An id the
+    /// The catalog's name for an item, read through the catalog the graph hands over. An id the
     /// catalog lacks falls back to the id itself rather than to nothing: the snapshot only names
     /// catalog items, so the fallback is a guard, and a blank row would hide whatever went wrong.
     /// </summary>
-    private static string LabelOf(ItemId id) =>
-        ShellContent.Catalog.Items.FirstOrDefault(item => item.Id == id)?.Label ?? id.Value;
+    private string LabelOf(ItemId id) =>
+        _catalog.Items.FirstOrDefault(item => item.Id == id)?.Label ?? id.Value;
 
-    private static bool IsBot(ItemId id) =>
-        ShellContent.Catalog.Items.FirstOrDefault(item => item.Id == id)?.Bot ?? false;
+    private bool IsBot(ItemId id) =>
+        _catalog.Items.FirstOrDefault(item => item.Id == id)?.Bot ?? false;
 
-    public StorageCard(StorageId id, string label, string badge, int span = 1)
+    private readonly ContentCatalog _catalog;
+
+    public StorageCard(StorageId id, string label, string badge, ContentCatalog catalog, int span = 1)
         : base(new GraphSelection(GraphNodeKind.Storage, id.Value), label, badge, "storage")
     {
         _id = id;
+        _catalog = catalog;
         _span = span;
     }
 

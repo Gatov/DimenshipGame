@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
@@ -39,8 +40,11 @@ public sealed partial class MakeControls : VBoxContainer
     /// <summary>True while a refresh writes the controls, whose change signals are the player's requests.</summary>
     private bool _syncing;
 
+    private readonly ContentCatalog _catalog;
+
     public MakeControls(ShellContext context)
     {
+        _catalog = context.Catalog;
         // Kept for as long as the panel is: a demo jump drops the model and mounts the panel afresh.
         _model = context.MakeHere ??= NewModel(context);
         AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
@@ -82,7 +86,7 @@ public sealed partial class MakeControls : VBoxContainer
 
     /// <summary>Of the context alone: the model outlives these controls, and a delegate that held them would keep a freed panel.</summary>
     private static MakeHereModel NewModel(ShellContext context) => new(
-        kind => MakeTargets.For(ShellContent.Catalog, ShellLaunch.Playing, kind, Labels.Item),
+        kind => MakeTargets.For(context.Catalog, context.Scenario, kind, Labels.Item),
         context.PlanOrder,
         plan => context.Actions.Execute(new PlaceOrder(plan)));
 
@@ -172,7 +176,7 @@ public sealed partial class MakeControls : VBoxContainer
         _make.Text = queuing ? "QUEUING" : "MAKE HERE";
         _make.Disabled = queuing || _model.Plan is not { Refusal: null };
 
-        var here = OrderList.At(OrderList.For(snapshot, ShellContent.Catalog), facility);
+        var here = OrderList.At(OrderList.For(snapshot, _catalog), facility);
         _queue.Refresh(snapshot, here, facility, _model.Queuing.Order);
     }
 
@@ -264,7 +268,7 @@ public sealed partial class MakeControls : VBoxContainer
             foreach (var raw in plan.Raws)
             {
                 yield return (raw.Item,
-                    $"{Labels.Amount(raw.Item, raw.Needed)} · {WaitText.Raw(raw, plan, ShellContent.Catalog)}",
+                    $"{Labels.Amount(raw.Item, raw.Needed)} · {WaitText.Raw(raw, plan, _catalog)}",
                     raw.NeedsMining ? ShellPalette.StateWarn : ShellPalette.TextDim);
             }
 
@@ -280,18 +284,18 @@ public sealed partial class MakeControls : VBoxContainer
             }
 
             // What the order's runs lose, summed (issue #98): only a reactor's job loses anything it can say.
-            if (RecipeLoss.Total(plan.Jobs, ShellContent.Catalog) is { } lost)
+            if (RecipeLoss.Total(plan.Jobs, _catalog) is { } lost)
             {
                 yield return (null, lost, ShellPalette.TextDim);
             }
 
             foreach (var job in plan.Jobs.Where(j => j.Room != facility))
             {
-                var output = ShellContent.Catalog.Schematics.Get(job.Schematic).Output;
+                var output = _catalog.Schematics.Get(job.Schematic).Output;
                 yield return (output.Item, $"ALSO MAKES {Labels.Pieces(job.Runs * output.Quantity, output.Item)} · {snapshot.LabelOf(job.Room).ToUpperInvariant()}", ShellPalette.TextDim);
             }
 
-            foreach (var warning in WaitText.Warnings(plan, snapshot, ShellContent.Catalog))
+            foreach (var warning in WaitText.Warnings(plan, snapshot, _catalog))
             {
                 yield return (null, warning, ShellPalette.StateWarn);
             }

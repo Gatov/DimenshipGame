@@ -575,7 +575,7 @@ public sealed partial class LoadoutsFocus : PanelBase
 
         RefreshSide();
 
-        var rollup = LoadoutRollup.Of(template);
+        var rollup = LoadoutRollup.Of(template, template.Recipe is { } recipe ? OrderFor(recipe) : null);
 
         _supply = Supply();
         // No preview: the strip is shown only while no socket is selected, and a candidate's effect on
@@ -615,7 +615,7 @@ public sealed partial class LoadoutsFocus : PanelBase
         AssemblyProgress? progress = null;
 
         if (Current is { Recipe: { } recipe }
-            && RecipeOrder.For(ShellContent.Catalog, ShellLaunch.Playing, new ItemId(recipe)) is { } order)
+            && OrderFor(recipe) is { } order)
         {
             progress = _snapshot is { } snapshot ? RecipeOrder.Progress(snapshot, new ItemId(recipe)) : null;
             if (_queuing.Active)
@@ -644,6 +644,13 @@ public sealed partial class LoadoutsFocus : PanelBase
     /// </summary>
     private bool HangarFull(RecipeOrder order) =>
         OrderPlanOf(order)?.Refusal == OrderPlanner.NoHangarPlace;
+
+    /// <summary>
+    /// The order that makes the bot <paramref name="recipe"/> names, or null when no one schematic does. Null before the
+    /// view is mounted too, and the mount draws the readouts again.
+    /// </summary>
+    private RecipeOrder? OrderFor(string recipe) =>
+        _context is { } context ? RecipeOrder.For(context.Catalog, context.Scenario, new ItemId(recipe)) : null;
 
     /// <summary>
     /// The plan ASSEMBLE would place for <paramref name="order"/>, planned through
@@ -676,9 +683,9 @@ public sealed partial class LoadoutsFocus : PanelBase
     /// </summary>
     private IReadOnlyList<InputSupply>? Supply() =>
         Current is { Recipe: { } recipe }
-        && RecipeOrder.For(ShellContent.Catalog, ShellLaunch.Playing, new ItemId(recipe)) is { } order
+        && OrderFor(recipe) is { } order
         && OrderPlanOf(order) is { } plan
-            ? RecipeSupply.Of(plan, order.Recipe, ShellContent.Catalog.Schematics)
+            ? RecipeSupply.Of(plan, order.Recipe, _context!.Catalog.Schematics)
             : null;
 
     /// <summary>Two supply readings are the same when every input has the same source and the same makings, in order.</summary>
@@ -708,7 +715,7 @@ public sealed partial class LoadoutsFocus : PanelBase
         }
 
         if (_context is not null
-            && RecipeOrder.For(ShellContent.Catalog, ShellLaunch.Playing, new ItemId(recipe)) is { } order)
+            && OrderFor(recipe) is { } order)
         {
             (var placed, _assembleRefusal) = _context.Place(order.Request);
             if (placed is { } bot)

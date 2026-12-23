@@ -60,7 +60,7 @@ public sealed partial class ProgramsFocus : PanelBase
     public override void OnMount(ShellContext context)
     {
         _context = context;
-        _screen = context.ProgramScreen ??= new ProgramScreen(ShellContent.Catalog, context.Actions.Execute);
+        _screen = context.ProgramScreen ??= new ProgramScreen(context.Catalog, context.Actions.Execute);
 
         _wanted = context.PendingProgramTarget;
         context.PendingProgramTarget = null;

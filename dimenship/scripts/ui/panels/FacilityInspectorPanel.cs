@@ -22,6 +22,9 @@ public sealed partial class FacilityInspectorPanel : PanelBase
     private readonly List<Line> _lines = new();
 
     private ShellContext? _context;
+
+    /// <summary>The rulebook. Read only while drawing a snapshot, which a zone delivers after the mount.</summary>
+    private ContentCatalog Catalog => _context!.Catalog;
     private IconSlot _icon = null!;
     private Label _title = null!;
     private Label _subtitle = null!;
@@ -332,7 +335,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
     private void Orders(WorldSnapshot snapshot)
     {
         Head("ORDERS", "TOP GETS MATERIAL FIRST", null);
-        var rows = OrderList.For(snapshot, ShellContent.Catalog);
+        var rows = OrderList.For(snapshot, Catalog);
         _shown.Add(_orders!);
         _orders!.Refresh(snapshot, rows);
     }
@@ -343,7 +346,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
     /// </summary>
     private void SlotOrder(WorldSnapshot snapshot, OrderId order)
     {
-        var all = OrderList.For(snapshot, ShellContent.Catalog);
+        var all = OrderList.For(snapshot, Catalog);
         _shown.Add(_slotOrder!);
         _slotOrder!.Refresh(snapshot, all.Where(r => r.Id == order).ToList(), among: all);
     }
@@ -370,7 +373,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         // it from here (U4), which reverses construction-interface Decision 3.
         if (!executor.Built)
         {
-            var archetype = ShellContent.Catalog.Facility(executor.Archetype);
+            var archetype = Catalog.Facility(executor.Archetype);
 
             // A slot whose hull is not there yet is prepared before it is built (unfinished vessel
             // spec, What the player sees); a ready one falls through to BUILD, unchanged.
@@ -391,7 +394,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
             // all caps reads as a shouted wall of text rather than a label.
             Row("PURPOSE", archetype.Purpose, prose: true);
 
-            if (ConstructionOrder.For(ShellContent.Catalog, executor) is not { } order)
+            if (ConstructionOrder.For(Catalog, executor) is not { } order)
             {
                 // No construction unit named at all: never commissioned this way (already built,
                 // or not a buildable slot — see FacilityArchetype.ConstructionUnit). Nothing to
@@ -405,7 +408,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
             // exactly one whole unit (SimulationEngine.WholeConstructionUnit), never a fraction and
             // never more, which is the quantity the order asks for.
             var unit = order.Goal.Item;
-            var schematic = ShellContent.Catalog.Schematics.ForOutput(unit).FirstOrDefault();
+            var schematic = Catalog.Schematics.ForOutput(unit).FirstOrDefault();
             Row(
                 "REQUIRES",
                 schematic is not null
@@ -433,7 +436,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
                 return;
             }
 
-            var quote = BuildQuote.For(_context.PlanOrder(order.Request), snapshot, ShellContent.Catalog);
+            var quote = BuildQuote.For(_context.PlanOrder(order.Request), snapshot, Catalog);
             Quote(snapshot, quote);
 
             if (!quote.Committable)
@@ -448,7 +451,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
 
         // The card's reading, from the same projection (U3), so the two never disagree about
         // whether a facility is waiting or blocked.
-        var condition = ExecutorCondition.For(snapshot, ShellContent.Catalog, executor.Id);
+        var condition = ExecutorCondition.For(snapshot, Catalog, executor.Id);
         var underWay = executor.Type == FacilityType.MissionDock
             ? PadMissions.For(snapshot, executor.Id).UnderWay
             : null;
@@ -479,7 +482,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         // The output's icon beside the recipe in words: the card draws the recipe in icons alone, and
         // this is where the player learns which icon is which.
         Row("SETUP", Conditions.Setup(condition), ShellPalette.TextPrimary, null,
-            condition.Setup is { } setup && ShellContent.Catalog.Schematics.TryGet(setup, out var made)
+            condition.Setup is { } setup && Catalog.Schematics.TryGet(setup, out var made)
                 ? new IconRef("item", made.Output.Item.Value)
                 : null);
         Power(executor);
@@ -519,7 +522,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         // What it is asked to make and the orders with work in it, then the program that takes them, and its
         // storage under both.
         if (executor.Room is not null && _roomControls is not null
-            && RoomReport.For(snapshot, ShellContent.Catalog, executor.Id) is { } report)
+            && RoomReport.For(snapshot, Catalog, executor.Id) is { } report)
         {
             _shown.Add(_roomControls);
             if (_makeControls!.Refresh(snapshot, executor))
@@ -818,7 +821,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
     /// </summary>
     private void Held(WorldSnapshot snapshot, StorageId id)
     {
-        var held = HeldStock.For(snapshot, ShellContent.Catalog, id);
+        var held = HeldStock.For(snapshot, Catalog, id);
         if (held.Count == 0)
         {
             return;

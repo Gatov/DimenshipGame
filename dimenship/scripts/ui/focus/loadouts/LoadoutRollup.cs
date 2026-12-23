@@ -48,21 +48,26 @@ public sealed record Rollup(
 /// </para>
 /// <para>
 /// One draft kind does reach beyond the mock: a recipe-bound one (the two bots a factory makes) is
-/// priced from <c>ShellContent.Catalog</c> through <see cref="RecipeOrder"/>, because the factory
+/// priced from its <see cref="RecipeOrder"/>, because the factory
 /// charges its schematic's inputs and nothing a frame or fitting would add. A second copy of those
 /// inputs authored here would drift from the schematic and show a bill the order never spends.
-/// That makes this class dependent on the process-wide catalog, so it is not a pure function of its
-/// argument for such a draft; a free template still is.
+/// The caller resolves that order and hands it in, so this stays a pure function of its arguments; it once
+/// read the process-wide catalog itself.
 /// </para>
 /// </summary>
 public static class LoadoutRollup
 {
-    public static Rollup Of(LoadoutDraft draft)
+    /// <summary>
+    /// Rolls <paramref name="draft"/> up. <paramref name="recipe"/> is what a recipe-bound draft is priced from, and
+    /// only a reader of <see cref="Rollup.Cost"/> has to give it: without it such a draft shows no cost, and every
+    /// other reading is the same.
+    /// </summary>
+    public static Rollup Of(LoadoutDraft draft, RecipeOrder? recipe = null)
     {
         var frame = LoadoutCatalog.Frame(draft.FrameId);
         var contributions = new List<Contribution> { new(frame.Label, null, frame.Baseline) };
         var totals = frame.Baseline;
-        var cost = new List<ItemCost>(draft.RecipeBound ? RecipeCost(draft) : frame.Cost);
+        var cost = new List<ItemCost>(draft.RecipeBound ? RecipeCost(recipe) : frame.Cost);
         var empty = 0;
 
         for (var i = 0; i < frame.Sockets.Count; i++)
@@ -98,9 +103,9 @@ public static class LoadoutRollup
     /// recipe that resolves to nothing (no schematic, or two) shows no cost, and the view hides
     /// ASSEMBLE with it.
     /// </summary>
-    private static IEnumerable<ItemCost> RecipeCost(LoadoutDraft draft) =>
-        RecipeOrder.For(ShellContent.Catalog, ShellLaunch.Playing, new ItemId(draft.Recipe!)) is { } order
-            ? order.Recipe.Inputs.Select(input => new ItemCost(input.Item.Value, input.Quantity))
+    private static IEnumerable<ItemCost> RecipeCost(RecipeOrder? recipe) =>
+        recipe is not null
+            ? recipe.Recipe.Inputs.Select(input => new ItemCost(input.Item.Value, input.Quantity))
             : Enumerable.Empty<ItemCost>();
 
     /// <summary>

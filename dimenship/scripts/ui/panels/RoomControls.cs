@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using Dimenship.Core.Content;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -40,11 +41,14 @@ public sealed partial class RoomControls : VBoxContainer
     private readonly Label _needsHead;
     private readonly VBoxContainer _needs;
 
+    private readonly ContentCatalog _catalog;
+
     private ExecutorId _room;
     private WaitSubject? _subject;
 
     public RoomControls(ShellContext context)
     {
+        _catalog = context.Catalog;
         AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
 
         _program = new ProgramButton();
@@ -107,8 +111,8 @@ public sealed partial class RoomControls : VBoxContainer
 
         _job.Text = report.Job is { } job ? JobText(job) : "NONE";
 
-        var loss = executor.Room!.Recipe is { } recipe && ShellContent.Catalog.Schematics.TryGet(recipe, out var schematic)
-            ? RecipeLoss.EachRun(schematic, ShellContent.Catalog)
+        var loss = executor.Room!.Recipe is { } recipe && _catalog.Schematics.TryGet(recipe, out var schematic)
+            ? RecipeLoss.EachRun(schematic, _catalog)
             : null;
         _lossRow.Visible = loss is not null;
         _loss.Text = loss ?? string.Empty;

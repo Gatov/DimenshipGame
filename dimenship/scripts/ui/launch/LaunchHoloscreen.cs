@@ -148,11 +148,11 @@ public sealed partial class LaunchHoloscreen : Control
         _whole = whole;
         Name = "LaunchHoloscreen";
 
-        var scenario = ShellLaunch.Playing;
-        _composer = new LaunchComposer(ShellContent.Catalog, scenario, pad);
-        _padName = $"PAD {MissionMonitorModel.PadsOf(ShellContent.Catalog, scenario).ToList().IndexOf(pad) + 1}";
+        var scenario = context.Scenario;
+        _composer = new LaunchComposer(context.Catalog, scenario, pad);
+        _padName = $"PAD {MissionMonitorModel.PadsOf(context.Catalog, scenario).ToList().IndexOf(pad) + 1}";
         var archetype = scenario.Facilities.Single(f => f.Id == pad).Archetype;
-        _dock = ShellContent.Catalog.Facility(archetype);
+        _dock = context.Catalog.Facility(archetype);
     }
 
     /// <summary>The screen has gone: CANCEL, Esc, a launch or the caller. The caller gives the keyboard back.</summary>

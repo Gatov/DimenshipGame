@@ -149,7 +149,7 @@ public sealed partial class PadControls : VBoxContainer
 
         RoomControls.Fill(_programText,
             program is null or { Rules.Count: 0 } ? new[] { "(no rules: you press UNLOAD)" }
-                : RuleText.Lines(program, ShellContent.Catalog).Select(line => line.Text).ToList(),
+                : RuleText.Lines(program, _context.Catalog).Select(line => line.Text).ToList(),
             null);
 
         var idle = _underWay is null;
