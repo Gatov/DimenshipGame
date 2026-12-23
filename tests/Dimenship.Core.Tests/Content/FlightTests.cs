@@ -16,6 +16,7 @@ public class FlightTests
     [TestCase(1, 5)]
     [TestCase(16_000, 7)]
     [TestCase(40_000, 8)]
+    [TestCase(40_001, 9)]
     [TestCase(100_000, 11)]
     [TestCase(250_000, 14)]
     [TestCase(300_000, 15)]
@@ -100,6 +101,19 @@ public class FlightTests
 
         Assert.That(seen, Is.EqualTo(Enum.GetValues<FlightStage>()));
         Assert.That(previous, Is.EqualTo((FlightStage.TurnIn, 1000)));
+    }
+
+    [TestCase(1332, FlightStage.TurnOut, 999)]
+    [TestCase(1333, FlightStage.Burn, 0)]
+    [TestCase(4332, FlightStage.Burn, 999)]
+    [TestCase(4333, FlightStage.Flip, 0)]
+    [TestCase(5665, FlightStage.Flip, 999)]
+    [TestCase(5666, FlightStage.Brake, 0)]
+    [TestCase(8665, FlightStage.Brake, 999)]
+    [TestCase(8666, FlightStage.TurnIn, 0)]
+    public void TheStagesOfEightyMetres_ChangeAtTheseMoments(long moment, FlightStage stage, int permille)
+    {
+        Assert.That(Flight.StageAt(10, Turn, moment), Is.EqualTo((stage, permille)));
     }
 
     [Test]

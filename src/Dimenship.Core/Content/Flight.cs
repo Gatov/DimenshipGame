@@ -60,10 +60,11 @@ public static class Flight
             return milliTick >= ticks * MilliTick ? distance : 0;
         }
 
-        // The flight's halfway point, in the middle of the flip; the brake ends at twice this.
-        var middle = half + turn;
+        // s = h + f: how long the whole distance would take at the top speed, and so the divisor that makes
+        // the burn, the flip and the brake add up to it. The brake ends 2s after the flight starts.
+        var atTopSpeed = half + turn;
         var burnt = milliTick - turn;
-        var left = 2 * middle - milliTick;
+        var left = 2 * atTopSpeed - milliTick;
 
         if (burnt <= 0)
         {
@@ -77,15 +78,15 @@ public static class Flight
 
         if (burnt < half)
         {
-            return distance * burnt * burnt / (2 * half * middle);
+            return distance * burnt * burnt / (2 * half * atTopSpeed);
         }
 
         if (left < half)
         {
-            return distance - distance * left * left / (2 * half * middle);
+            return distance - distance * left * left / (2 * half * atTopSpeed);
         }
 
-        return distance * (half + 2 * (burnt - half)) / (2 * middle);
+        return distance * (half + 2 * (burnt - half)) / (2 * atTopSpeed);
     }
 
     /// <summary>
