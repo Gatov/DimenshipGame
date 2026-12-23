@@ -111,7 +111,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   not start outside the view: one that did drew nothing on a card. `RigView` is one view per colour, because the projection
   shader discards what a part was drawn with. `RecordMark`, the viewfinder, stands on the lab's door until the cleaner comes
   out, on her and her cart while she is there, and then on the stairwell door she wedged. **The artwork draws every door shut**, so an
-  open one is drawn over it (`Doorways`, and `OpenLeaf` in front of her); she goes out of sight by a clip at the door's west jamb. `GhostCraft` is drawn before the scene, so the wall is over it. The
+  open one is drawn over it (`Doorways`, and `OpenLeaf` in front of her); she goes out of sight by a clip at the door's west jamb.
+  Once the bot is home the corridor stays as the work left it (`StagePose.CovertDone`), or the wedged door would shut by itself. `GhostCraft` is drawn before the scene, so the wall is over it. The
   sidecar's `focusY` fixes the window's height on the wall and the camera follows along x only. **While the bot records, the
   camera holds the bot and what it films together** (`CovertActors.InView`, `PointOfInterest.Hold`), so it pans to the lab's
   door before the cleaner opens it and goes back west with her; a feed too narrow for both keeps to the bot, and a card is centred

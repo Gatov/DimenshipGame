@@ -340,6 +340,27 @@ public class CorridorTripTests
         Assert.That(Trip.Lanes, Has.Count.EqualTo(1));
     }
 
+    /// <summary>
+    /// A corridor the bot has left is not one it has yet to reach: with nothing to tell them apart the stage drew the
+    /// artwork's shut doors again, and the one she had wedged closed by itself as the bot went into the ripple.
+    /// </summary>
+    [Test]
+    public void TheTripHome_KnowsTheWorkIsDone_AndTheTripOutDoesNot()
+    {
+        foreach (var phase in new[] { MissionPhase.Inbound, MissionPhase.Unloading, MissionPhase.Delivered })
+        {
+            Assert.That(Pose(phase, 0).CovertDone, Is.True, phase.ToString());
+        }
+
+        foreach (var phase in new[] { MissionPhase.Preparing, MissionPhase.Outbound, MissionPhase.Working })
+        {
+            Assert.That(Pose(phase, 0).CovertDone, Is.False, phase.ToString());
+        }
+
+        var home = Pose(MissionPhase.Inbound, 0);
+        Assert.That(home with { CovertDone = false }, Is.Not.EqualTo(home), "or a view that redraws on a changed pose would miss it");
+    }
+
     /// <summary>The stage and the feed's header redraw on a changed pose, so numerals that changed alone must change it.</summary>
     [Test]
     public void TwoPosesDifferingOnlyInTheTimecode_AreNotEqual()

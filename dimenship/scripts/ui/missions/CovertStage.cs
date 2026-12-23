@@ -29,6 +29,9 @@ public sealed partial class CovertStage : Control
     /// <summary>How long the cleaner takes to come into sight in a doorway, in permille of the work.</summary>
     private const double DoorwayFade = 8;
 
+    /// <summary>The work's last permille, which is how the corridor stands once the bot has left it.</summary>
+    private const double WorkEnds = 1000;
+
     /// <summary>The door she leaves by, which every covert trip's scene must place.</summary>
     private const string Stairwell = "stairwell";
 
@@ -174,6 +177,13 @@ public sealed partial class CovertStage : Control
             _past.Visible = false;
             _ripple.Visible = false;
             _mark.Visible = false;
+            if (_trip is not null && _pose.CovertDone && _walk.Count > 0)
+            {
+                // The bot has gone home and the corridor has not changed: the door she wedged stands as she left it.
+                DrawCorridor(WorkEnds, null);
+                return;
+            }
+
             _corridor.Visible = false;
             _doorways.Visible = false;
             _leaf.Visible = false;
@@ -188,10 +198,16 @@ public sealed partial class CovertStage : Control
         var reading = CovertActors.At(_flight, _walk, _trip.Gazes, _permille);
         DrawRipple();
         DrawBot(reading, lit);
-        var errand = CleanerErrand.At(_walk, _trip.Errand, _permille);
-        DrawDoors(errand.Open);
-        DrawCleaner(reading.Cleaner, errand);
+        DrawCorridor(_permille, reading.Cleaner);
         DrawMark(covert);
+    }
+
+    /// <summary>The doors, the cleaner and what she leaves behind her, at <paramref name="permille"/> of the work.</summary>
+    private void DrawCorridor(double permille, WalkPose? cleaner)
+    {
+        var errand = CleanerErrand.At(_walk, _trip!.Errand, permille);
+        DrawDoors(errand.Open, permille);
+        DrawCleaner(cleaner, errand, permille);
     }
 
     private void DrawRipple()
@@ -249,16 +265,16 @@ public sealed partial class CovertStage : Control
         _lens.Show(StageIn(inside, x + (eyeX * tiltCos) - (eyeY * tiltSin), y + (eyeX * tiltSin) + (eyeY * tiltCos)), Scaled);
     }
 
-    private void DrawDoors(double stairwell)
+    private void DrawDoors(double stairwell, double permille)
     {
         var lab = Through(_trip!.LabOpens) - Through(_trip.LabShuts);
         _doorways.Show(_walk[0].From.X, lab, _trip.Errand.Hinge, stairwell, _fit);
         _leaf.Show(_trip.Errand.Hinge, stairwell, _fit);
 
-        double Through(Span span) => HoverFlight.Eased((_permille - span.Start) / (span.End - span.Start));
+        double Through(Span span) => HoverFlight.Eased((permille - span.Start) / (span.End - span.Start));
     }
 
-    private void DrawCleaner(WalkPose? walk, ErrandPose errand)
+    private void DrawCleaner(WalkPose? walk, ErrandPose errand, double permille)
     {
         if (_her is null || _cart is null || _mop is null || _herArt is null)
         {
@@ -266,7 +282,7 @@ public sealed partial class CovertStage : Control
         }
 
         // Drawn at every moment since it is left behind her, and faded in with her at the lab's door.
-        var seen = Math.Clamp((_permille - _walk[0].Start) / DoorwayFade, 0, 1);
+        var seen = Math.Clamp((permille - _walk[0].Start) / DoorwayFade, 0, 1);
         var ink = new Color(ShellPalette.Projection, (float)seen);
         var carted = RigPose.Place(_herArt, (errand.Cart.X, errand.Cart.Y - CleanerGait.HipHeight), 0, 1,
             new Dictionary<string, double> { ["wheel_fore"] = -errand.Wheel, ["wheel_aft"] = -errand.Wheel });

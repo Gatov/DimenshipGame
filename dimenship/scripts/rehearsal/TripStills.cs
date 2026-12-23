@@ -62,7 +62,7 @@ public sealed partial class TripStills : Control
         var work = SiteWork.Of(site, null, 1);
         var moments = new[] { (MissionPhase.Outbound, 500), (MissionPhase.Outbound, 900) }
             .Concat(Enumerable.Range(0, Math.Max(0, (_to - _from) / _every) + 1).Select(i => (MissionPhase.Working, Math.Min(_from + (i * _every), 999))))
-            .Append((MissionPhase.Inbound, 150));
+            .Append((MissionPhase.Inbound, 150)).Append((MissionPhase.Delivered, 999));
 
         var number = 0;
         foreach (var (phase, permille) in moments)

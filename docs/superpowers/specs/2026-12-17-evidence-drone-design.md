@@ -120,7 +120,7 @@ does not slide, because a fixed picture that slides would be the worst thing lef
 office door, and then fade at a shut stairwell door, so she seemed to try one door and walk past another. Now the lab's two
 leaves open for her and shut behind her, and she passes the office door without a pause. She leaves her cart short of the
 stairwell door, opens it, takes the mop out of the cart and wedges the leaf with it, goes back for the cart and pushes it
-through. The door stands wedged until the trip ends, and the viewfinder stays on it. The stop beneath the bot is gone: there
+through. The door stands wedged through the trip home and after it, and the viewfinder stays on it while the bot records. The stop beneath the bot is gone: there
 was no time for both, and beside a door it said the wrong thing.
 
 ### 6. The corridor

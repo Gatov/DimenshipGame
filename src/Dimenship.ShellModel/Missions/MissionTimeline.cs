@@ -263,7 +263,8 @@ public sealed record CrewPose(Leg Where, TimelineEventKind Doing, Facing? Facing
 /// <remarks>
 /// The bot is null while it is aboard: until the craft has shifted in and after it has shifted out,
 /// no bot stands on the ground, and drawing one anyway would put it in two places. <see cref="Covert"/> is set while a
-/// covert bot works and null otherwise. <see cref="BotFacing"/> is set only while the bot
+/// covert bot works and null otherwise, and <see cref="CovertDone"/> from then on: the place stays as the trip left it, where a
+/// null alone read as a trip not begun and shut the door the witness had wedged. <see cref="BotFacing"/> is set only while the bot
 /// flies, cuts, collects or unloads (see <see cref="FlightProfile"/>); a hovering bot, and one standing
 /// between events, faces nothing and is drawn upright. The craft was a leg from <c>approach</c> to
 /// <c>landing</c> until it moved by dimensional shift (rift mining animation spec, Decision 7).
@@ -279,7 +280,7 @@ public sealed record CrewPose(Leg Where, TimelineEventKind Doing, Facing? Facing
 /// </para>
 /// </remarks>
 public sealed record StagePose(CraftShift Craft, Leg? Bot, TimelineEventKind? Doing, Facing? BotFacing = null,
-    IReadOnlyList<CrewPose?>? FurtherCrew = null, CovertPose? Covert = null)
+    IReadOnlyList<CrewPose?>? FurtherCrew = null, CovertPose? Covert = null, bool CovertDone = false)
 {
     /// <summary>
     /// Every lane's bot, in lane order, one entry per lane and null while that bot is aboard.
@@ -301,11 +302,11 @@ public sealed record StagePose(CraftShift Craft, Leg? Bot, TimelineEventKind? Do
     public bool Equals(StagePose? other) =>
         other is not null
         && Craft == other.Craft && Bot == other.Bot && Doing == other.Doing
-        && BotFacing == other.BotFacing && Covert == other.Covert
+        && BotFacing == other.BotFacing && Covert == other.Covert && CovertDone == other.CovertDone
         && (FurtherCrew is null ? other.FurtherCrew is null : other.FurtherCrew is not null && FurtherCrew.SequenceEqual(other.FurtherCrew));
 
     /// <summary>A hash over the members <see cref="Equals(StagePose?)"/> compares, the further crew by count.</summary>
-    public override int GetHashCode() => HashCode.Combine(Craft, Bot, Doing, BotFacing, FurtherCrew?.Count, Covert);
+    public override int GetHashCode() => HashCode.Combine(Craft, Bot, Doing, BotFacing, FurtherCrew?.Count, Covert, CovertDone);
 
     /// <summary>The further lanes' poses at <paramref name="permille"/>, or every one aboard when null; null with no further lane.</summary>
     private static IReadOnlyList<CrewPose?>? Further(MissionTimeline timeline, int? permille, int subPermille = 0)
@@ -355,7 +356,7 @@ public sealed record StagePose(CraftShift Craft, Leg? Bot, TimelineEventKind? Do
             case MissionPhase.Inbound:
             case MissionPhase.Unloading:
             case MissionPhase.Delivered:
-                return new StagePose(craft, null, null, FurtherCrew: Further(timeline, null));
+                return new StagePose(craft, null, null, FurtherCrew: Further(timeline, null), CovertDone: timeline.Covert is not null);
             default:
                 throw new ArgumentOutOfRangeException(nameof(moment), moment.Phase, "A trip with no moment has no pose.");
         }
