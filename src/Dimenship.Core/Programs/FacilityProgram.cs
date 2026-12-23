@@ -202,6 +202,13 @@ public sealed record StockCovers(ItemId Item, int Batches) : RuleCondition;
 public sealed record StorageFillIs(Comparison Compare, int Percent) : RuleCondition;
 
 /// <summary>
+/// <c>cargo is &gt;= n % full</c>: how full a bot is, of what it can carry (seeded rock field spec, Decision 7). A percent
+/// and not an amount, so a program that fills its bot up still does when a better bot carries more; and beside
+/// <see cref="Fact.CarriesCargo"/>, which is all a bot could ask when every rock was a whole load.
+/// </summary>
+public sealed record CargoFillIs(Comparison Compare, int Percent) : RuleCondition;
+
+/// <summary>
 /// What a facility answers when its program asks. An interface and not the engine's state, so the language
 /// is tested on readings alone, and the kernel decides in one place how a facility answers them.
 /// </summary>
@@ -217,6 +224,9 @@ public interface IRuleReadings
 
     /// <summary>What <see cref="StorageFillIs"/> compares.</summary>
     int StoragePercentFull { get; }
+
+    /// <summary>What <see cref="CargoFillIs"/> compares, rounded down, so only a full bot reads 100. 0 for any facility.</summary>
+    int CargoPercentFull { get; }
 
     /// <summary>
     /// Whether enough is free for this many batches of the job made from the item: false for a job it cannot be made from,

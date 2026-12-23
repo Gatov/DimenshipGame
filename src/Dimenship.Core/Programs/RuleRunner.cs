@@ -73,6 +73,8 @@ public static class RuleRunner
                 return Compares(readings.Stock(stock.Item), stock.Compare, stock.Amount);
             case StorageFillIs fill:
                 return Compares(readings.StoragePercentFull, fill.Compare, fill.Percent);
+            case CargoFillIs cargo:
+                return Compares(readings.CargoPercentFull, cargo.Compare, cargo.Percent);
             case StockCovers covers:
                 switch (readings.StockCovers(covers.Item, covers.Batches))
                 {

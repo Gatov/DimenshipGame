@@ -329,6 +329,8 @@ public sealed record SiteRun(
         /// <summary>A rock a bot may hold as its target: there, and either being cut or with a load that fits the hold.</summary>
         private bool Targetable(int rock) => !_gone[rock] && (_cutBy[rock] != 0 || Fits(_field.Rocks[rock - 1].Load));
 
+        public long HeaviestLoad => _field.Rocks.Max(r => r.Load);
+
         private bool Fits(long load) => Committed() + load <= _hold;
 
         private long Committed() =>
@@ -761,6 +763,9 @@ public sealed record SiteRun(
         public long Stock(ItemId item) => 0;
 
         public int StoragePercentFull => 0;
+
+        /// <summary>Of the heaviest rock's load, which is the most a bot of this run is ever given.</summary>
+        public int CargoPercentFull => (int)(bot.Cargo * 100 / trip.HeaviestLoad);
 
         public bool? StockCovers(ItemId item, int batches) => false;
     }

@@ -128,6 +128,8 @@ public class FacilityProgramTests
 
         public int StoragePercentFull { get; init; }
 
+        public int CargoPercentFull => 0;
+
         public bool Holds(Fact fact) => Facts.Contains(fact);
 
         public long Need(ItemId item) => NeedOf.GetValueOrDefault(item);

@@ -114,7 +114,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   one kind of facility (`factory`, `matter_reactor` or `mission_dock`) or one type of bot, named by its item id
   (`extraction_bot`), and **the first for a kind is what that kind starts on** (a bot's is its launch default until
   the player sets another). A bot's actions are `target` and `return` (`craft`), and its conditions `no_target`,
-  `carries_cargo` and `at_craft`, and no other. A program is `rules`, which may be empty for any kind; a rule is a
+  `carries_cargo`, `at_craft` and `cargo_fill` (`compare` and `percent`, of what the bot can carry), and no other. A program is `rules`, which may be empty for any kind; a rule is a
   `name` (1 to 24 plain characters, unique in any case) and a `body` of steps, with no kind: what a rule may hold is
   the program's type's (`unload` for a pad alone), and the rules run top to bottom, a later action overwriting an
   earlier one (`2026-12-21-named-rules-design.md`). A rule written with `"rule"` is refused at that field. A step is exactly one verb: `if` (a condition, `then` and optionally `else`), `exit` (`here`; nothing may follow it

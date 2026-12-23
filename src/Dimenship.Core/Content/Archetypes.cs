@@ -43,10 +43,14 @@ namespace Dimenship.Core.Content;
 /// item that is no bot. The editor offers only these, and the check refuses any other, so a miner cannot be written a
 /// program that hunts enemies it has no way to find.
 /// </para>
+/// <para>
+/// <paramref name="Mining"/> is what a bot that works a rock field can do, null for an item that does not mine (seeded
+/// rock field spec, Decision 3).
+/// </para>
 /// </summary>
 public sealed record ItemDefinition(
     ItemId Id, string Label, long HoldCapacity, ItemUnit Unit, bool Bot = false, long? PieceWeight = null, long? Speed = null,
-    IReadOnlyList<TargetKindId>? Targets = null)
+    IReadOnlyList<TargetKindId>? Targets = null, BotMining? Mining = null)
 {
     /// <summary>
     /// What <paramref name="quantity"/> milli-units of the item weigh, in milli-kilograms: the quantity
@@ -63,6 +67,14 @@ public sealed record ItemDefinition(
                 $"'{Id}' is counted and has no piece weight, so it cannot be weighed."),
     };
 }
+
+/// <summary>
+/// What a mining bot can do (seeded rock field spec, Decision 3): the most it <see cref="Carries"/>, and how much of a rock
+/// it cuts in a tick, in milli-units; its <see cref="Thrust"/> in millimetres per tick, every tick, and the ticks of a
+/// flight it spends turning. On the bot and not on the site, because the job belongs to the equipment: a better bot is
+/// then a better item, and no site has to say what each kind of bot does there.
+/// </summary>
+public sealed record BotMining(long Carries, long CutsPerTick, long Thrust, long TurnTicks);
 
 /// <summary>
 /// What an item is measured in. <see cref="Kilogram"/> is a material, weighed; <see cref="Count"/> is

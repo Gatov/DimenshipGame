@@ -1,0 +1,622 @@
+using Dimenship.Core.Content;
+using Dimenship.Core.Programs;
+using Dimenship.Core.Simulation;
+using Dimenship.Core.Tests.Programs;
+using NUnit.Framework;
+
+namespace Dimenship.Core.Tests.Content;
+
+// Inside the namespace, so that its legs and notes win over SiteRun's of the same names until SiteRun goes.
+using Dimenship.Core.Content.Fields;
+
+/// <summary>
+/// A crew working a field of rocks it shares and leaves half cut (seeded rock field spec, Decisions 3 to 8), on the
+/// Rift's rules and the Extraction Bot's numbers: 1,600 kg carried, 200 kg cut a tick, 10 m a tick every tick, 4 ticks
+/// of turning, and a hold of 8,000 kg. The pinned results are the plan's, from a model of the rules apart from this code.
+/// </summary>
+public class FieldRunTests
+{
+    private const long Hold = 8_000_000;
+    private const long Carries = 1_600_000;
+    private const long BotWidth = 16_000;
+    private const ulong LastSeed = 200;
+
+    private static readonly TargetKindId RockKind = new("rock");
+    private static readonly ItemId Bot = new("extraction_bot");
+    private static readonly ItemId SlowBot = new("slow_bot");
+    private static readonly ItemId MatterMix = new("matter_mix");
+
+    private static readonly FieldRules Rift = new(
+        RockKind,
+        new long[] { 530_000, 700_000, 920_000, 1_210_000, 1_600_000, 2_110_000, 2_780_000, 3_660_000, 4_800_000 },
+        LeastTotal: 16_000_000,
+        Fewest: 6,
+        Most: 16,
+        Near: 40_000,
+        Far: 300_000,
+        Side: 55_000,
+        Gap: 34_000,
+        Stand: 20_000,
+        UnloadTicks: 2,
+        WorkLimit: 600);
+
+    private static readonly BotMining Mining = new(Carries, 200_000, 10_000, 4);
+
+    private static readonly ContentCatalog Catalog = new WorldBuilder()
+        .Item(Bot, bot: true, mining: Mining)
+        .Item(SlowBot, bot: true, mining: Mining with { Thrust = 1_000 })
+        .Item(MatterMix)
+        .Catalog();
+
+    private static readonly RuleStep[] HomeAndExit = { new ReturnToCraft(), new ExitProgram() };
+
+    private static readonly FacilityProgram Nearest = SpecPrograms.NearestRock;
+
+    /// <summary>Nearest Rock, going home only when full: the improvement the design wants a player to find.</summary>
+    private static readonly FacilityProgram Fill = Program(FillsFirst(100), Nearest.Rules[1]);
+
+    /// <summary>Nearest Rock, taking a rock nobody has before a nearer one somebody has.</summary>
+    private static readonly FacilityProgram Free = Program(
+        Nearest.Rules[0], Find(new SortBy("locks", SortOrder.Low), new SortBy("distance", SortOrder.Low)));
+
+    private static readonly FacilityProgram NoReturn = Program(Nearest.Rules[1]);
+
+    /// <summary>The trips of seeds 1 to 200 with one bot and with two on Nearest Rock, which the invariants are asked of.</summary>
+    private static readonly Lazy<IReadOnlyList<(string Trip, FieldRun Run)>> Trips = new(() =>
+        (from seed in Enumerable.Range(1, (int)LastSeed)
+         let rocks = Rift.Grow((ulong)seed)
+         from bots in new[] { 1, 2 }
+         select ($"seed {seed}, {bots} bots", Run(rocks, Enumerable.Repeat(Nearest, bots).ToArray()))).ToList());
+
+    private static FacilityProgram Program(params ProgramRule[] rules) => Nearest with { Rules = rules };
+
+    private static ProgramRule FillsFirst(int percent) =>
+        new("Go home", new RuleStep[] { SpecPrograms.If(new CargoFillIs(Comparison.GreaterOrEqual, percent), HomeAndExit) });
+
+    private static ProgramRule Find(params TargetStage[] stages) => Find("Find", RockKind, stages);
+
+    private static ProgramRule Find(string name, TargetKindId kind, params TargetStage[] stages) =>
+        new(name, new RuleStep[] { SpecPrograms.If(new FactHolds(Fact.HasNoTarget), new RuleStep[] { new SetTarget(kind, stages) }) });
+
+    private static FieldRock Rock(long metres, long kilograms) => new(new FieldPoint(metres * 1000, 0), kilograms * 1000);
+
+    private static FieldRun Run(IReadOnlyList<FieldRock> rocks, params FacilityProgram[] programs) =>
+        Run(rocks, Hold, programs.Select(p => new CrewMember(Bot, p)).ToArray());
+
+    private static FieldRun Run(IReadOnlyList<FieldRock> rocks, long hold, params CrewMember[] crew) =>
+        FieldRun.Of(Rift, rocks, MatterMix, hold, crew, Catalog);
+
+    private static IEnumerable<string> Texts(FieldRun run) => run.Report.Select(RunNote.Text);
+
+    [Test]
+    public void OneRockOfALoad_IsOneBotsTrip_AndTwoBotsSplitIt()
+    {
+        var rocks = new[] { Rock(100, 1_600) };
+
+        var one = Run(rocks, Nearest);
+        var two = Run(rocks, Nearest, Nearest);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(one.WorkTicks, Is.EqualTo(30));
+            Assert.That(one.Landed, Is.EqualTo(1_600_000));
+            Assert.That(one.Hold, Is.EqualTo(1_600_000), "the most this field could land");
+            Assert.That(one.Item, Is.EqualTo(MatterMix));
+            Assert.That(one.Report, Is.Empty);
+            Assert.That(two.WorkTicks, Is.EqualTo(28));
+            Assert.That(Texts(two), Is.EqualTo(new[] { "BOTS 1 AND 2 SPLIT ROCK 1: 1,000 AND 600 KG" }));
+        });
+    }
+
+    [Test]
+    public void ASmallRock_IsSplitUnequally()
+    {
+        var run = Run(new[] { Rock(100, 700) }, Nearest, Nearest);
+
+        Assert.That(run.WorkTicks, Is.EqualTo(26));
+        Assert.That(run.Landed, Is.EqualTo(700_000));
+        Assert.That(Texts(run), Is.EqualTo(new[] { "BOTS 1 AND 2 SPLIT ROCK 1: 500 AND 200 KG" }));
+    }
+
+    /// <summary>
+    /// At 100 m bot 2's flight is a tick longer than bot 1's, since the nearest place is taken; at 120 m the two last the
+    /// same, so the shares are equal. Fields seldom make it so, and this is what keeps the word EACH read.
+    /// </summary>
+    [Test]
+    public void TwoBotsThatArriveTogether_SplitItEqually()
+    {
+        var run = Run(new[] { Rock(120, 1_600) }, Nearest, Nearest);
+
+        Assert.That(run.Bots.Select(legs => legs[0].End), Is.EqualTo(new[] { 11L, 11L }));
+        Assert.That(Texts(run), Is.EqualTo(new[] { "BOTS 1 AND 2 SPLIT ROCK 1: 800 KG EACH" }));
+    }
+
+    /// <summary>
+    /// Bot 2 begins its cut on the tick bot 1 takes the last of the rock. It cut nothing, so it split nothing: a share of
+    /// 0 KG would tell the player two bots did a job that one did.
+    /// </summary>
+    [Test]
+    public void ABotThatArrivesAsTheLastOfItGoes_FoundItGone()
+    {
+        var run = Run(new[] { Rock(100, 400) }, Nearest, Nearest);
+
+        var cut = run.Bots[1].Single(l => l.Kind == LegKind.Cut);
+        Assert.That((cut.Start, cut.End, cut.CargoBefore, cut.CargoAfter), Is.EqualTo((11L, 12L, 0L, 0L)));
+        Assert.That(run.Report, Is.EqualTo(new[] { new RunNote(RunNoteKind.FoundGone, 2, 1, 1, 0, 0) }));
+        Assert.That(Texts(run), Is.EqualTo(new[] { "BOT 2 FOUND ROCK 1 GONE: BOT 1 HAD CUT IT" }));
+        Assert.That(run.WorkTicks, Is.EqualTo(24));
+    }
+
+    /// <summary>Two bots that both leave full have split nothing worth a line: neither flew home with room to spare.</summary>
+    [Test]
+    public void ABigRock_IsWorkedInSeveralVisits_AndNoFullBotIsSaidToSplitIt()
+    {
+        var rocks = new[] { Rock(100, 4_800) };
+
+        Assert.That(Run(rocks, Nearest).WorkTicks, Is.EqualTo(90));
+        Assert.That(Run(rocks, Nearest, Nearest).WorkTicks, Is.EqualTo(59));
+        Assert.That(Run(new[] { Rock(100, 3_200) }, Nearest, Nearest).Report, Is.Empty);
+    }
+
+    [Test]
+    public void TwoSmallRocks_AreOneTrip_ForABotThatFillsUp()
+    {
+        var rocks = new[] { Rock(60, 800), Rock(100, 800) };
+
+        Assert.That(Run(rocks, Nearest).WorkTicks, Is.EqualTo(48));
+        Assert.That(Run(rocks, Fill).WorkTicks, Is.EqualTo(36));
+    }
+
+    [Test]
+    public void ThreeBots_AreNamedInOneLine() => Assert.Multiple(() =>
+    {
+        Assert.That(Split((1, 350_000), (2, 350_000), (3, 350_000)), Is.EqualTo("BOTS 1, 2 AND 3 SPLIT ROCK 3: 350 KG EACH"));
+        Assert.That(Split((1, 350_000), (2, 1_410_500), (3, 90_000)), Is.EqualTo("BOTS 1, 2 AND 3 SPLIT ROCK 3: 350, 1,410.5 AND 90 KG"));
+
+        static string Split(params (int Bay, long Amount)[] shares) => RunNote.Text(
+            new RunNote(RunNoteKind.Split, 1, 3, 0, 0, 0, Shares: shares.Select(s => new BotShare(s.Bay, s.Amount)).ToList()));
+    });
+
+    [Test]
+    public void SeedSeven_IsWorkedIn()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(Work(7, Nearest), Is.EqualTo(211));
+            Assert.That(Work(7, Nearest, Nearest), Is.EqualTo(116));
+            Assert.That(Work(7, Fill), Is.EqualTo(172));
+            Assert.That(Work(7, Fill, Fill), Is.EqualTo(115));
+            Assert.That(Work(7, Free, Free), Is.EqualTo(112));
+            Assert.That(Work(1, Nearest), Is.EqualTo(215));
+            Assert.That(Work(1, Nearest, Nearest), Is.EqualTo(131));
+            Assert.That(Work(1, Fill), Is.EqualTo(184));
+            Assert.That(Work(1, Fill, Fill), Is.EqualTo(115));
+            Assert.That(Work(1, Free, Free), Is.EqualTo(108));
+        });
+
+        static long Work(ulong seed, params FacilityProgram[] programs) => Run(Rift.Grow(seed), programs).WorkTicks;
+    }
+
+    [Test]
+    public void EveryField_FillsTheHold_BeforeTheLimit()
+    {
+        foreach (var (trip, run) in Trips.Value)
+        {
+            Assert.That(run.Landed, Is.EqualTo(Hold), trip);
+            Assert.That(run.WorkTicks, Is.LessThan(Rift.WorkLimit), trip);
+            Assert.That(run.Report[^1].Kind, Is.EqualTo(RunNoteKind.HoldFull), trip);
+        }
+    }
+
+    [Test]
+    public void NoBotTakesMoreThanItMay_AndNothingIsLost()
+    {
+        foreach (var (trip, run) in Trips.Value)
+        {
+            var bots = Enumerable.Range(0, run.Bots.Count).ToList();
+            var total = run.Rocks.Sum(r => r.Load);
+            var before = bots.Select(_ => 0L).ToList();
+            for (var tick = 0L; tick <= run.WorkTicks; tick++)
+            {
+                var now = tick * 1000;
+                var carried = bots.Select(b => run.Carried(b, now)).ToList();
+                var left = Enumerable.Range(1, run.Rocks.Count).Select(k => run.Left(k, now)).ToList();
+                var landed = run.LandedAt(now);
+                if (carried.Any(c => c is < 0 or > Carries) || left.Any(l => l < 0) || landed + carried.Sum() > Hold
+                    || total - left.Sum() != landed + carried.Sum()
+                    || carried.Zip(before).Any(c => c.First - c.Second > Mining.CutsPerTick))
+                {
+                    Assert.Fail($"{trip}, tick {tick}: carried {string.Join(" and ", carried)}, landed {landed}, rocks lost {total - left.Sum()}");
+                }
+
+                before = carried;
+            }
+
+            Assert.That(run.LandedAt(run.WorkTicks * 1000), Is.EqualTo(run.Landed), trip);
+        }
+    }
+
+    /// <summary>
+    /// What lets a run answer for any moment from its legs alone: they tile the work, each begins where and with what the
+    /// last one ended, and a cut took its full rate on every tick but its last.
+    /// </summary>
+    [Test]
+    public void ABotsLegs_FollowOneAnother_AndACutIsAtTheFullRate()
+    {
+        foreach (var (trip, run) in Trips.Value)
+        {
+            foreach (var (legs, bay) in run.Bots.Zip(run.Bays))
+            {
+                var tick = 0L;
+                var at = new FieldPoint(0, BotWidth * (bay - 1));
+                var cargo = 0L;
+                foreach (var leg in legs)
+                {
+                    Assert.That((leg.Start, leg.From, leg.CargoBefore), Is.EqualTo((tick, at, cargo)), $"{trip}, bay {bay}: {leg}");
+                    Assert.That(leg.End, Is.GreaterThan(leg.Start), $"{trip}, bay {bay}: {leg}");
+                    (tick, at, cargo) = (leg.End, leg.To, leg.CargoAfter);
+                    if (leg.Kind == LegKind.Cut)
+                    {
+                        var (ticks, taken) = (leg.End - leg.Start, leg.CargoAfter - leg.CargoBefore);
+                        Assert.That(taken, Is.InRange((ticks - 1) * Mining.CutsPerTick, ticks * Mining.CutsPerTick), $"{trip}, bay {bay}: {leg}");
+                        Assert.That(at.DistanceTo(run.Rocks[leg.Rock - 1].At), Is.InRange(Rift.Stand - 2, Rift.Stand), $"{trip}, bay {bay}: {leg}");
+                    }
+                }
+
+                Assert.That((tick, cargo), Is.EqualTo((run.WorkTicks, 0L)), $"{trip}, bay {bay}");
+            }
+        }
+    }
+
+    [Test]
+    public void TwoBots_AreNeverPlacedCloserThanABot()
+    {
+        var stood = 0;
+        foreach (var (trip, run) in Trips.Value.Where(t => t.Run.Bots.Count == 2))
+        {
+            for (var tick = 0L; tick < run.WorkTicks; tick++)
+            {
+                var now = tick * 1000;
+                if (run.LegAt(0, now).Kind == LegKind.Fly || run.LegAt(1, now).Kind == LegKind.Fly)
+                {
+                    continue;
+                }
+
+                stood++;
+                var apart = run.Place(0, now).DistanceTo(run.Place(1, now));
+                if (apart < BotWidth)
+                {
+                    Assert.Fail($"{trip}, tick {tick}: the bots stand {apart} mm apart");
+                }
+            }
+        }
+
+        Assert.That(stood, Is.GreaterThan(1000), "ticks on which both bots stood still");
+    }
+
+    /// <summary>Two rocks as near as a field puts them: the place between them is too near the other, until that one is gone.</summary>
+    [Test]
+    public void ABotKeepsClear_OfARockStillThere()
+    {
+        var rocks = new[] { Rock(60, 1_600), Rock(94, 1_600) };
+
+        var beside = Run(rocks, Program(Nearest.Rules[0], Find(new SortBy("distance", SortOrder.High))));
+        var after = Run(rocks, Nearest);
+
+        Assert.That(beside.Bots[0][0].To, Is.EqualTo(new FieldPoint(79_858, 14_142)), "of two places as near, the lower number");
+        Assert.That(after.Bots[0].First(l => l.Rock == 2).To, Is.EqualTo(new FieldPoint(74_000, 0)));
+    }
+
+    /// <summary>A crew too many to stand a bot's width apart still has a place each, and works.</summary>
+    [Test]
+    public void EightBotsAtOneRock_HaveAPlaceEach()
+    {
+        var run = Run(new[] { Rock(100, 4_800) }, Enumerable.Repeat(Nearest, FieldRun.PlacesAtARock).ToArray());
+
+        Assert.That(run.Bots.Select(legs => legs[0].To).Distinct().Count(), Is.EqualTo(FieldRun.PlacesAtARock));
+        Assert.That(run.Landed, Is.EqualTo(4_800_000));
+    }
+
+    /// <summary>
+    /// The two lines the shared rock brought, worked out again from the legs: every rock that ran out under two bots that
+    /// had each cut some of it, one of them not full; and every bot that came to a rock gone, or going as it began on it.
+    /// Each is said once and nothing else is said, so no share is 0.
+    /// </summary>
+    [Test]
+    public void TheReport_NamesEverySplit_AndEveryRockFoundGone()
+    {
+        var (splits, gone) = (0, 0);
+        foreach (var (trip, run) in Trips.Value)
+        {
+            var legs = run.Bots.SelectMany((bot, i) => bot.Select(leg => (Bay: run.Bays[i], Leg: leg))).ToList();
+            var expected = new List<RunNote>();
+            for (var rock = 1; rock <= run.Rocks.Count; rock++)
+            {
+                var cuts = legs.Where(l => l.Leg.Kind == LegKind.Cut && l.Leg.Rock == rock).ToList();
+                if (cuts.Count == 0 || run.Left(rock, run.WorkTicks * 1000) > 0)
+                {
+                    continue;
+                }
+
+                var ranOut = cuts.Max(c => c.Leg.End);
+                var last = cuts.Where(c => c.Leg.End == ranOut && c.Leg.CargoAfter > c.Leg.CargoBefore).OrderBy(c => c.Bay).ToList();
+                if (last.Count > 1 && last.Any(c => c.Leg.CargoAfter < Carries))
+                {
+                    splits++;
+                    expected.Add(new RunNote(RunNoteKind.Split, last[0].Bay, rock, 0, 0, 0,
+                        Shares: last.Select(c => new BotShare(c.Bay, c.Leg.CargoAfter - c.Leg.CargoBefore)).ToList()));
+                }
+
+                foreach (var late in legs.Where(l => l.Leg.Rock == rock
+                    && (l.Leg.Kind == LegKind.Fly ? l.Leg.End >= ranOut : l.Leg.Kind == LegKind.Cut && l.Leg.CargoAfter == l.Leg.CargoBefore)))
+                {
+                    gone++;
+                    expected.Add(new RunNote(RunNoteKind.FoundGone, late.Bay, rock, last[^1].Bay, 0, 0));
+                }
+            }
+
+            Assert.That(run.Report.Where(n => n.Kind is RunNoteKind.Split or RunNoteKind.FoundGone), Is.EquivalentTo(expected), trip);
+            Assert.That(run.Report.SelectMany(n => n.Shares ?? Array.Empty<BotShare>()).Select(s => s.Amount), Has.All.GreaterThan(0), trip);
+        }
+
+        Assert.That((splits > 0, gone > 0), Is.EqualTo((true, true)), $"{splits} splits and {gone} rocks found gone over these trips");
+    }
+
+    [Test]
+    public void AProgramThatSkipsSmallRocks_NeverTargetsOne_WhileABiggerIsLeft()
+    {
+        const long small = 1_000_000;
+        var skip = Program(
+            FillsFirst(100),
+            Find("Find a big one", RockKind, new WhereNumber("load", Comparison.GreaterOrEqual, small), new SortBy("distance", SortOrder.Low)),
+            Find("Or any", RockKind, new SortBy("distance", SortOrder.Low)));
+
+        Assert.That(FlightsToSmall(skip), Is.Empty);
+        Assert.That(FlightsToSmall(Fill), Is.Not.Empty, "the same program without the filter does fly to one");
+        Assert.That(Run(new[] { Rock(60, 600), Rock(120, 1_600) }, skip).Bots[0].Where(l => l.Kind == LegKind.Cut).Select(l => l.Rock),
+            Is.EqualTo(new[] { 2, 1 }), "the small rock is nearer, and is still worked once no bigger is left");
+
+        static List<string> FlightsToSmall(FacilityProgram program) =>
+            (from seed in Enumerable.Range(1, 40)
+             let run = Run(Rift.Grow((ulong)seed), program, program)
+             from leg in run.Bots.SelectMany(legs => legs)
+             where leg.Kind == LegKind.Fly && leg.Rock != 0 && run.Left(leg.Rock, leg.Start * 1000) < small
+                && Enumerable.Range(1, run.Rocks.Count).Any(k => run.Left(k, leg.Start * 1000) >= small)
+             select $"seed {seed}: {leg}").ToList();
+    }
+
+    private static IEnumerable<TestCaseData> AwkwardPrograms()
+    {
+        yield return new TestCaseData(NoReturn).SetArgDisplayNames("no return rule");
+        yield return new TestCaseData(Program(Nearest.Rules[0])).SetArgDisplayNames("no target rule");
+        yield return new TestCaseData(Program(Nearest.Rules[0], Find(new WhereNumber("load", Comparison.GreaterThan, 9_000_000))))
+            .SetArgDisplayNames("a target no rock matches");
+        yield return new TestCaseData(Program(
+                new ProgramRule("Go home", new RuleStep[] { SpecPrograms.If(new CargoFillIs(Comparison.GreaterThan, 100), HomeAndExit) }),
+                Nearest.Rules[1]))
+            .SetArgDisplayNames("home at more than it holds");
+        yield return new TestCaseData(Program()).SetArgDisplayNames("no rules");
+        yield return new TestCaseData(Program(Find(new SortBy("distance", SortOrder.High)),
+                new ProgramRule("Go home", new RuleStep[] { SpecPrograms.If(new FactHolds(Fact.AtCraft), Array.Empty<RuleStep>(), HomeAndExit) })))
+            .SetArgDisplayNames("out and home for ever, cutting nothing");
+    }
+
+    [TestCaseSource(nameof(AwkwardPrograms))]
+    public void ATripAlwaysEnds(FacilityProgram program)
+    {
+        for (ulong seed = 1; seed <= 20; seed++)
+        {
+            foreach (var bots in new[] { 1, 2 })
+            {
+                var trip = $"seed {seed}, {bots} bots";
+                var run = Run(Rift.Grow(seed), Enumerable.Repeat(program, bots).ToArray());
+                var end = run.WorkTicks * 1000;
+                var lost = run.Rocks.Sum(r => r.Load) - Enumerable.Range(1, run.Rocks.Count).Sum(k => run.Left(k, end));
+
+                Assert.That(run.WorkTicks, Is.LessThanOrEqualTo(Rift.WorkLimit + 40), trip);
+                Assert.That(run.Landed, Is.EqualTo(lost), trip);
+                Assert.That(Enumerable.Range(0, bots).Sum(b => run.Carried(b, end)), Is.Zero, trip);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The limit ends a cut under way, and what the bot has comes home. On a rock of no end to a bot that carries more
+    /// than it can cut by then, nothing else would end it.
+    /// </summary>
+    [Test]
+    public void ACutUnderWayAtTheLimit_EndsThere_AndItsCargoLands()
+    {
+        var early = Rift with { WorkLimit = 13 };
+
+        var run = FieldRun.Of(early, new[] { Rock(100, 4_800) }, MatterMix, Hold, new[] { new CrewMember(Bot, Nearest) }, Catalog);
+
+        Assert.That(run.Bots[0][1], Is.EqualTo(
+            new BotLeg(LegKind.Cut, 10, 13, 1, new FieldPoint(80_000, 0), new FieldPoint(80_000, 0), 0, 600_000)));
+        Assert.That((run.WorkTicks, run.Landed), Is.EqualTo((25L, 600_000L)));
+        Assert.That(Texts(run), Is.EqualTo(new[] { "RECALLED AT THE WORK LIMIT", "4,200 KG SHORT" }));
+    }
+
+    [Test]
+    public void ABotWhoseRockIsGone_ArrivesFirst_AndChoosesThere()
+    {
+        var run = Run(new[] { Rock(60, 400), Rock(120, 1_600) }, Hold, new CrewMember(Bot, Nearest), new CrewMember(SlowBot, Nearest));
+
+        var gone = run.Bots[0].First(l => l.Kind == LegKind.Cut).End;
+        var (there, on) = (run.Bots[1][0], run.Bots[1][1]);
+        Assert.Multiple(() =>
+        {
+            Assert.That((there.Kind, there.Rock), Is.EqualTo((LegKind.Fly, 1)));
+            Assert.That(there.End, Is.GreaterThan(gone), "it is still flying when the rock runs out");
+            Assert.That(there.End, Is.EqualTo(Flight.Ticks(there.From.DistanceTo(there.To), 1_000, 4)), "and flies on to the end");
+            Assert.That((on.Kind, on.Rock, on.Start, on.From), Is.EqualTo((LegKind.Fly, 2, there.End, there.To)), "and chooses from there");
+            Assert.That(run.Report[0], Is.EqualTo(new RunNote(RunNoteKind.FoundGone, 2, 1, 1, 0, 0)));
+            Assert.That(Texts(run).First(), Is.EqualTo("BOT 2 FOUND ROCK 1 GONE: BOT 1 HAD CUT IT"));
+        });
+    }
+
+    [Test]
+    public void ABotRecalledInFlight_FinishesIt_ThenComesHome()
+    {
+        var run = Run(new[] { Rock(60, 1_600) }, 400_000, new CrewMember(Bot, Nearest), new CrewMember(SlowBot, Nearest));
+
+        var spoken = run.Bots[0].First(l => l.Kind == LegKind.Cut).End;
+        var legs = run.Bots[1];
+        Assert.Multiple(() =>
+        {
+            Assert.That(legs.Select(l => (l.Kind, l.Rock)), Is.EqualTo(new[] { (LegKind.Fly, 1), (LegKind.Fly, 0) }));
+            Assert.That(legs[0].End, Is.GreaterThan(spoken), "the hold is spoken for while it flies");
+            Assert.That((legs[1].Start, legs[1].From), Is.EqualTo((legs[0].End, legs[0].To)));
+            Assert.That(legs[1].To, Is.EqualTo(new FieldPoint(0, BotWidth)), "its own dock");
+            Assert.That(run.WorkTicks, Is.EqualTo(legs[1].End));
+            Assert.That((run.Landed, run.Hold), Is.EqualTo((400_000L, 400_000L)));
+            Assert.That(Texts(run), Is.EqualTo(new[] { "THE HOLD IS FULL" }), "its rock is still there, so it found nothing gone");
+        });
+    }
+
+    [Test]
+    public void ALoadedBotOnItsWayToAnotherRock_HeldNothing()
+    {
+        var rocks = new[] { Rock(60, 800), Rock(100, 800) };
+
+        var run = Run(rocks, Fill);
+
+        Assert.That(run.Bots[0].Any(l => l.Kind == LegKind.Fly && l.Rock == 2 && l.CargoBefore == 800_000), Is.True);
+        Assert.That(run.Report, Is.Empty);
+    }
+
+    /// <summary>
+    /// Full at rock 1 on tick 16, the bot flies on to rock 2 and stands there with no room and no way home until the
+    /// limit. The flight is not cargo held: only the standing is.
+    /// </summary>
+    [Test]
+    public void ABotWithNoWayHome_HeldItsCargo_OnlyWhileItStood()
+    {
+        var run = Run(new[] { Rock(60, 1_600), Rock(100, 1_600) }, NoReturn);
+
+        var stood = run.Bots[0].Single(l => l.Kind == LegKind.Hover);
+        Assert.That((stood.Start, stood.End, stood.Rock, stood.CargoBefore), Is.EqualTo((24L, 600L, 2, Carries)));
+        Assert.That(Texts(run), Is.EqualTo(new[]
+        {
+            "BOT 1 HELD CARGO 576 S: NO RULE RETURNS IT", "RECALLED AT THE WORK LIMIT", "1,600 KG SHORT",
+        }));
+    }
+
+    [Test]
+    public void ABotThatNeverLeft_SaysWhatKeptIt() => Assert.Multiple(() =>
+    {
+        var rocks = Rift.Grow(7);
+        Assert.That(Texts(Run(rocks, Program(Nearest.Rules[0])))
+            .First(), Is.EqualTo("BOT 1 NEVER LEFT: NO RULE GAVE IT A TARGET"));
+        Assert.That(Texts(Run(rocks, Program(Find("Find", new TargetKindId("gas")))))
+            .First(), Is.EqualTo("BOT 1 NEVER LEFT: NO ROCK MATCHED ITS TARGET"));
+        Assert.That(Texts(Run(rocks, Program(new ProgramRule("Stay", new RuleStep[] { new ReturnToCraft() }))))
+            .First(), Is.EqualTo("BOT 1 NEVER LEFT: RETURN TO CRAFT KEPT IT AT THE CRAFT"));
+    });
+
+    /// <summary>
+    /// A bot that takes only free rocks has none while the other two are at both. It waits until bot 2, full on tick 18,
+    /// goes home and lets rock 2 go; rock 1 ran out on tick 10.
+    /// </summary>
+    [Test]
+    public void ABotWithNoRockToAnswerItsTarget_SaysSo()
+    {
+        var unlocked = Program(Nearest.Rules[0], Find(new WhereNumber("locks", Comparison.LessThan, 1), new SortBy("distance", SortOrder.Low)));
+
+        var run = Run(new[] { Rock(60, 400), Rock(100, 4_800) }, unlocked, unlocked, unlocked);
+
+        Assert.That(run.Report.First(n => n.Bay == 3).Kind, Is.EqualTo(RunNoteKind.NoRockMatched));
+        Assert.That(Texts(run).First(t => t.StartsWith("BOT 3", StringComparison.Ordinal)),
+            Is.EqualTo("BOT 3 WAITED 18 S AT THE CRAFT: NO ROCK MATCHED ITS TARGET"));
+    }
+
+    /// <summary>
+    /// The percent rounds down, so a bot a kilogram short of full is not full and goes on to the next rock, and one
+    /// holding exactly half answers that it is half full.
+    /// </summary>
+    [Test]
+    public void ABotIsFull_AtItsCapacityAndNotAKilogramUnder()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(NextAfterFirstCut(1_599, 100), Is.EqualTo(2), "at 1,599 kg");
+            Assert.That(NextAfterFirstCut(1_600, 100), Is.EqualTo(0), "at 1,600 kg");
+            Assert.That(NextAfterFirstCut(800, 50), Is.EqualTo(0), "at 800 kg, asked for half");
+            Assert.That(NextAfterFirstCut(799, 50), Is.EqualTo(2), "at 799 kg, asked for half");
+        });
+
+        static int NextAfterFirstCut(long kilograms, int percent)
+        {
+            var run = Run(new[] { Rock(60, kilograms), Rock(100, 1_600) }, Program(FillsFirst(percent), Nearest.Rules[1]));
+            return run.Bots[0][2].Rock;
+        }
+    }
+
+    [Test]
+    public void TheAnswersAtAMoment_AreTheLegs()
+    {
+        var run = Run(Rift.Grow(7), Nearest, Nearest);
+        for (var bot = 0; bot < 2; bot++)
+        {
+            foreach (var leg in run.Bots[bot])
+            {
+                Assert.That(run.LegAt(bot, leg.Start * 1000), Is.EqualTo(leg));
+                Assert.That(run.LegAt(bot, leg.End * 1000 - 1), Is.EqualTo(leg));
+                Assert.That((run.Place(bot, leg.Start * 1000), run.Place(bot, leg.End * 1000)), Is.EqualTo((leg.From, leg.To)), $"{leg}");
+                Assert.That((run.Carried(bot, leg.Start * 1000), run.Carried(bot, leg.End * 1000)), Is.EqualTo((leg.CargoBefore, leg.CargoAfter)), $"{leg}");
+            }
+        }
+    }
+
+    [Test]
+    public void BetweenTicks_ACutGrowsEvenly_AndAMomentOutsideTheRunIsItsEnd()
+    {
+        // Out in 10 ticks, 700 kg cut in 4 of which the last takes 100, home in 10, unloaded in 2.
+        var run = Run(new[] { Rock(100, 700) }, Nearest);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(run.WorkTicks, Is.EqualTo(26));
+            Assert.That(run.Carried(0, 11_250), Is.EqualTo(250_000));
+            Assert.That(run.Left(1, 11_250), Is.EqualTo(450_000));
+            Assert.That(run.Carried(0, 13_500), Is.EqualTo(650_000), "half of the last tick's 100 kg");
+            Assert.That(run.Place(0, 5_000).X, Is.EqualTo(40_000).Within(20), "halfway, give or take the turns' rounding");
+            Assert.That((run.Carried(0, 25_000), run.LandedAt(25_000)), Is.EqualTo((700_000L, 0L)), "an unload lands at its end");
+            Assert.That((run.Carried(0, 25_500), run.LandedAt(25_500)), Is.EqualTo((350_000L, 350_000L)));
+            Assert.That((run.LandedAt(99_000), run.Carried(0, 99_000), run.Left(1, 99_000)), Is.EqualTo((700_000L, 0L, 0L)));
+            Assert.That((run.LandedAt(-5), run.Left(1, -5), run.Place(0, -5)), Is.EqualTo((0L, 700_000L, new FieldPoint(0, 0))));
+        });
+    }
+
+    /// <summary>A craft whose bay 1 is empty sends its bot from bay 2, which docks there and is called bay 2.</summary>
+    [Test]
+    public void ABotAloneInBayTwo_FliesFromItsOwnDock()
+    {
+        var run = Run(Rift.Grow(7), Hold, new CrewMember(Bot, Program(Nearest.Rules[0]), Bay: 2));
+
+        Assert.That(run.Bays, Is.EqualTo(new[] { 2 }));
+        Assert.That(run.Report[0].Bay, Is.EqualTo(2));
+        Assert.That(run.WorkTicks, Is.Zero);
+        Assert.That((run.LegAt(0, 0).Kind, run.Place(0, 0)), Is.EqualTo((LegKind.Docked, new FieldPoint(0, BotWidth))), "it has no legs, and is still somewhere");
+    }
+
+    [Test]
+    public void TheSameTrip_IsAnEqualRun_AndAnotherIsNot()
+    {
+        var run = Run(Rift.Grow(7), Nearest, Nearest);
+
+        Assert.That(Run(Rift.Grow(7), Nearest, Nearest), Is.EqualTo(run));
+        Assert.That(Run(Rift.Grow(7), Nearest, Nearest).GetHashCode(), Is.EqualTo(run.GetHashCode()));
+        Assert.That(Run(Rift.Grow(7), Free, Free), Is.Not.EqualTo(run));
+        Assert.That(Run(Rift.Grow(8), Nearest, Nearest), Is.Not.EqualTo(run));
+    }
+
+    [Test]
+    public void ACrewThatCannotFly_IsRefused() => Assert.Multiple(() =>
+    {
+        var rocks = Rift.Grow(7);
+        Assert.That(() => Run(rocks, Hold, new CrewMember(MatterMix, Nearest)), Throws.ArgumentException, "an item that does not mine");
+        Assert.That(() => Run(rocks, Hold, new CrewMember(Bot, Nearest, 2), new CrewMember(Bot, Nearest, 1)), Throws.ArgumentException, "bays out of order");
+        Assert.That(() => Run(rocks, Enumerable.Repeat(Nearest, 9).ToArray()), Throws.ArgumentException, "more bots than places at a rock");
+    });
+}

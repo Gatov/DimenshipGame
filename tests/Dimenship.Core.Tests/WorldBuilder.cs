@@ -85,7 +85,7 @@ internal sealed class WorldBuilder
 
     public WorldBuilder Item(
         ItemId id, long holdCapacity = 1_000_000, bool bot = false, ItemUnit? unit = null, long? speed = null,
-        IReadOnlyList<TargetKindId>? targets = null)
+        IReadOnlyList<TargetKindId>? targets = null, BotMining? mining = null)
     {
         // Kilograms, as the shipped materials are, except what is counted: a bot, and an item some
         // facility names as its construction unit (settled in Catalog(), since the facility is added
@@ -97,7 +97,8 @@ internal sealed class WorldBuilder
         }
 
         _items.Add(new ItemDefinition(
-            id, id.Value, holdCapacity, unit ?? (bot ? ItemUnit.Count : ItemUnit.Kilogram), bot, Speed: speed, Targets: targets));
+            id, id.Value, holdCapacity, unit ?? (bot ? ItemUnit.Count : ItemUnit.Kilogram), bot, Speed: speed, Targets: targets,
+            Mining: mining));
         return this;
     }
 

@@ -830,6 +830,8 @@ internal sealed class RandomPlayer
 
         public int StoragePercentFull => (int)(player._storage.FillPermille(player.Hold) / 10);
 
+        public int CargoPercentFull => 0;
+
         public bool? StockCovers(ItemId item, int batches)
         {
             if (Job is not { } job)
