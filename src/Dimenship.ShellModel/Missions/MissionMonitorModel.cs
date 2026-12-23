@@ -175,10 +175,42 @@ public sealed class MissionMonitorModel
     /// <summary>
     /// Whether the featured feed is a pad's with a mission under way, as of the last observation: the
     /// demo raises the console while one is on screen (Decision 9), and a landed trip featured for its
-    /// result does not count.
+    /// result does not count. False while a replay has the main space, because the trip is then not on
+    /// screen.
     /// </summary>
-    public bool FeaturedUnderWay => Featured.Pad is { } pad
+    public bool FeaturedUnderWay => Replay is null && Featured.Pad is { } pad
         && _readings.TryGetValue(pad, out var reading) && reading.UnderWay is not null;
+
+    /// <summary>
+    /// The trip being played again in the main space, over whatever is <see cref="Featured"/>, or null
+    /// (mission replay spec, Decision 6). It is kept here, not on the panel, so a switch of console
+    /// panel does not lose the player's place in it, and it goes with this model when a demo jump
+    /// replaces the world its mission belongs to.
+    /// <para>
+    /// While it is open nothing in <see cref="Featured"/> is on screen, so nothing there is seen: a
+    /// launch waits as a card, a landing stays news and events count as unseen. The player asked for
+    /// this trip, and a monitor that swapped it for a launch would break the one rule that protects the
+    /// viewer (see the class remarks).
+    /// </para>
+    /// </summary>
+    public MissionReplay? Replay { get; private set; }
+
+    /// <summary>Puts <paramref name="replay"/> in the main space, in place of any replay open before it.</summary>
+    public void OpenReplay(MissionReplay replay)
+    {
+        ArgumentNullException.ThrowIfNull(replay);
+        Replay = replay;
+    }
+
+    /// <summary>
+    /// CLOSE: the feed that was featured when the replay opened has the main space again, and what it
+    /// shows is seen from here on.
+    /// </summary>
+    public void CloseReplay()
+    {
+        Replay = null;
+        SeeMainSpace();
+    }
 
     /// <summary>
     /// The news events (<see cref="EventNews.IsNews"/>) emitted since the events feed was last
@@ -258,14 +290,14 @@ public sealed class MissionMonitorModel
         TrackUnloading(snapshot);
 
         // The first launch may take the main space; every launch that did not is a card asking for a look.
-        if (launched.Count > 0 && Featured.IsEvents && !FeaturedChosen)
+        if (launched.Count > 0 && Featured.IsEvents && !FeaturedChosen && Replay is null)
         {
             Featured = launched[0].Key;
         }
 
         foreach (var (key, id) in launched)
         {
-            if (key != Featured)
+            if (!InMainSpace(key))
             {
                 _unwatched.Add(id);
             }
@@ -276,7 +308,10 @@ public sealed class MissionMonitorModel
 
         if (Featured.Pad is { } featuredPad)
         {
-            MarkFeaturedSeen();
+            if (Replay is null)
+            {
+                MarkFeaturedSeen();
+            }
 
             if (!_readings.TryGetValue(featuredPad, out var current) || !Exists(featuredPad, current))
             {
@@ -288,7 +323,7 @@ public sealed class MissionMonitorModel
         // After the featured feed is settled, so a pad that gave the main space back this tick has its
         // events counted as seen: the log is what the player is looking at now.
         CountNews(snapshot, first);
-        if (first || Featured.IsEvents)
+        if (first || InMainSpace(FeedKey.Events))
         {
             _eventsSeen = _eventsTotal;
         }
@@ -328,7 +363,8 @@ public sealed class MissionMonitorModel
     /// <summary>
     /// The player featured a card. A pad with no feed cannot be featured. Choosing the events feed
     /// over a pad whose trip has landed is not a choice (see the class remarks), so the next launch
-    /// may take the main space again; over a trip still under way it is.
+    /// may take the main space again; over a trip still under way it is. A feed featured closes an open
+    /// replay.
     /// </summary>
     public void Choose(FeedKey key)
     {
@@ -340,11 +376,20 @@ public sealed class MissionMonitorModel
         var leftLanding = key.IsEvents && Featured.Pad is { } left
             && _readings.TryGetValue(left, out var reading) && reading.UnderWay is null;
 
+        Replay = null;
         Featured = key;
         FeaturedChosen = !leftLanding;
-        MarkFeaturedSeen();
+        SeeMainSpace();
+    }
 
-        if (key.IsEvents)
+    /// <summary>Whether <paramref name="key"/>'s feed is what the player is looking at: featured, with no replay over it.</summary>
+    private bool InMainSpace(FeedKey key) => Replay is null && key == Featured;
+
+    /// <summary>What the main space shows is seen: a pad's trip or landing, or the log's events.</summary>
+    private void SeeMainSpace()
+    {
+        MarkFeaturedSeen();
+        if (Featured.IsEvents)
         {
             _eventsSeen = _eventsTotal;
         }
@@ -403,7 +448,7 @@ public sealed class MissionMonitorModel
 
     private FeedAttention AttentionOf(FeedKey key, PadReading reading)
     {
-        if (key == Featured)
+        if (InMainSpace(key))
         {
             return FeedAttention.None;
         }
