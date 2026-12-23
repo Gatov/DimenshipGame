@@ -22,11 +22,11 @@ namespace Dimenship.Ui;
 /// </summary>
 public sealed partial class RecipeRow : HBoxContainer
 {
+    private readonly ContentCatalog _catalog;
+
     private SchematicId? _current;
     private SchematicId? _next;
     private bool _set;
-
-    private readonly ContentCatalog _catalog;
 
     public RecipeRow(ContentCatalog catalog)
     {

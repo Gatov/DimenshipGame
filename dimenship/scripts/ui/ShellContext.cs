@@ -29,9 +29,10 @@ public sealed class ShellContext
     public required ContentCatalog Catalog { get; init; }
 
     /// <summary>
-    /// The scenario being played, for what only content holds: placements, the hold, what a slot's hull costs.
-    /// Never the default vessel's in its place. What stands in a slot is the world's to say
-    /// (<see cref="ExecutorState.Archetype"/>), not this one's.
+    /// The scenario being played, for what only content holds: placements, the intro, a bare slot's history.
+    /// Never the default vessel's in its place. What stands in a slot
+    /// (<see cref="ExecutorState.Archetype"/>) and which storage is the hold (<see cref="WorldSnapshot.Hold"/>) are the
+    /// world's to say, not this one's.
     /// </summary>
     public required Scenario Scenario { get; init; }
 

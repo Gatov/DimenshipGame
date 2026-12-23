@@ -1005,9 +1005,7 @@ public sealed partial class ShellRoot : Control
 
         // A pad, first: the composer is built over a Launch Pad, and handed any other executor it
         // would plan a launch from a factory.
-        var pads = MissionMonitorModel.PadsOf(_context.Catalog, _context.Scenario);
-        if (!pads.Contains(pad)
-            || snapshot.Executor(pad) is not { Built: true }
+        if (snapshot.Executor(pad) is not { Built: true, Type: FacilityType.MissionDock }
             || PadMissions.For(snapshot, pad).UnderWay is not null)
         {
             return;

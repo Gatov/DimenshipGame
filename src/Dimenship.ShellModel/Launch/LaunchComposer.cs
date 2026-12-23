@@ -102,7 +102,6 @@ public sealed class LaunchComposer
 
     private readonly ContentCatalog _catalog;
     private readonly int _craftBays;
-    private readonly FacilityArchetype? _dock;
     private readonly IReadOnlyList<ItemId> _bots;
 
     private readonly ItemId?[] _aboard;
@@ -127,12 +126,11 @@ public sealed class LaunchComposer
         Pad = pad;
         Hangar = facility.Hangar
                  ?? throw new ArgumentException($"{pad} names no hangar.", nameof(pad));
-        Title = $"LAUNCH · PAD {index + 1}";
-        var archetype = catalog.Facility(facility.Archetype);
-        _dock = archetype;
+        PadName = $"PAD {index + 1}";
+        Dock = catalog.Facility(facility.Archetype);
 
         // A dock that never authored bays has one, as the kernel reads it (Ruling TB1-2).
-        _craftBays = Math.Max(1, archetype?.CraftBays ?? 1);
+        _craftBays = Math.Max(1, Dock?.CraftBays ?? 1);
         _aboard = new ItemId?[_craftBays];
         _choices = new BayChoice[_craftBays];
         _programs = new ProgramId?[_craftBays];
@@ -165,7 +163,13 @@ public sealed class LaunchComposer
     public StorageId Hangar { get; }
 
     /// <summary>"LAUNCH · PAD 1": the pad by its place among the pads, as its Missions feed names it.</summary>
-    public string Title { get; }
+    public string Title => $"LAUNCH · {PadName}";
+
+    /// <summary>"PAD 1", numbered once here, so the screen's title and its lines cannot number one pad two ways.</summary>
+    public string PadName { get; }
+
+    /// <summary>What the pad is, for what its craft carries and how many bays it has; null for one the catalog lost.</summary>
+    public FacilityArchetype? Dock { get; }
 
     /// <summary>
     /// The mission kinds some site in the catalog has, in enum order, a locked one included: the
@@ -186,7 +190,7 @@ public sealed class LaunchComposer
     /// <c>craftBays</c>, and one where the site takes no bot), so the screen and the kernel cannot
     /// count the most one launch may carry two ways.
     /// </summary>
-    public int OpenBays => SiteWork.MostBots(Site, _dock);
+    public int OpenBays => SiteWork.MostBots(Site, Dock);
 
     /// <summary>"CLOSED · SITE LIMIT 1": a bay the site's limit closes.</summary>
     public static string ClosedSiteLimit(int n) => $"CLOSED · SITE LIMIT {n}";
@@ -347,7 +351,7 @@ public sealed class LaunchComposer
 
     /// <summary>Why <paramref name="site"/> cannot be chosen, or null while it is open (or unknown).</summary>
     public string? SiteLock(StratumId site) =>
-        _catalog.Strata.FirstOrDefault(s => s.Id == site) is { } stratum && ClosedBy(stratum) is { } flag
+        _catalog.Stratum(site) is { } stratum && ClosedBy(stratum) is { } flag
             ? LawyerRequest.Reason(flag)
             : null;
 
@@ -547,7 +551,7 @@ public sealed class LaunchComposer
     /// so the estimate is the trip flown. Null at a timed site, and for no crew.
     /// </summary>
     private SiteRun? RunOf(IReadOnlyList<CrewMember> crew) =>
-        Site.Field is null || crew.Count == 0 ? null : SiteRun.Of(Site, _dock, crew, _catalog);
+        Site.Field is null || crew.Count == 0 ? null : SiteRun.Of(Site, Dock, crew, _catalog);
 
     /// <summary>
     /// What bay <paramref name="i"/> (from 0) flies: the program chosen for it while that still exists, else its bot

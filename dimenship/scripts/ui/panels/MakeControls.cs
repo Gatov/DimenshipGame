@@ -26,6 +26,7 @@ public sealed partial class MakeControls : VBoxContainer
 {
     private const double MostUnits = 1_000_000;
 
+    private readonly ContentCatalog _catalog;
     private readonly MakeHereModel _model;
     private readonly OptionButton _item;
     private readonly AmountBox _quantity;
@@ -39,8 +40,6 @@ public sealed partial class MakeControls : VBoxContainer
 
     /// <summary>True while a refresh writes the controls, whose change signals are the player's requests.</summary>
     private bool _syncing;
-
-    private readonly ContentCatalog _catalog;
 
     public MakeControls(ShellContext context)
     {

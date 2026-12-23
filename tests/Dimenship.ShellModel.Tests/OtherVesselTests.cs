@@ -82,7 +82,7 @@ public sealed class OtherVesselTests
         });
 
         // The default vessel's own slot still builds a reactor, so the two readings above are the scenario's doing.
-        var shipped = new Vessel().Engine.Snapshot.Executors.Single(e => e.Id == ReactorB);
+        var shipped = new Vessel().Engine.Snapshot.Executor(ReactorB)!;
         Assert.That(
             ConstructionOrder.For(Vessel.Catalog, shipped)?.Goal.Item,
             Is.EqualTo(new ItemId("matter_reactor_construction_unit")));

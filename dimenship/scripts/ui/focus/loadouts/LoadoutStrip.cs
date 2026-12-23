@@ -224,9 +224,10 @@ public sealed partial class LoadoutStrip : PanelContainer
     }
 
 
+    /// <param name="cost">The template's bill (<see cref="LoadoutRollup.CostOf"/>).</param>
     /// <param name="supply">Where each input of a recipe-bound template's order comes from, or null
     /// for a template only composed, whose cost compares with the hold as before.</param>
-    public void Refresh(Rollup current, IReadOnlyList<InputSupply>? supply = null)
+    public void Refresh(Rollup current, IReadOnlyList<ItemCost> cost, IReadOnlyList<InputSupply>? supply)
     {
         if (!IsNodeReady())
         {
@@ -244,7 +245,7 @@ public sealed partial class LoadoutStrip : PanelContainer
             _stats[i].Text = StatFormat.Reading(StatFormat.Columns[i].Read(current.Totals));
         }
 
-        _cost.Refresh(current.Cost, supply);
+        _cost.Refresh(cost, supply);
     }
 
     private static Label Trimmed(int fontSize)

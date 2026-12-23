@@ -53,6 +53,7 @@ public sealed partial class MissionCard : PanelContainer
     private readonly Control? _stage;
 
     private readonly MissionScene? _scene;
+    private readonly ContentCatalog _catalog;
     private readonly Label _title;
     private readonly Label _word;
     private readonly Label? _line;
@@ -71,8 +72,6 @@ public sealed partial class MissionCard : PanelContainer
 
     private bool _hasScene;
     private int _side;
-
-    private readonly ContentCatalog _catalog;
 
     public MissionCard(ContentCatalog catalog, FeedKey key, string title)
     {

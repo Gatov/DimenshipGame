@@ -21,10 +21,8 @@ public sealed partial class FacilityInspectorPanel : PanelBase
 {
     private readonly List<Line> _lines = new();
 
-    private ShellContext? _context;
-
-    /// <summary>The rulebook. Read only while drawing a snapshot, which a zone delivers after the mount.</summary>
-    private ContentCatalog Catalog => _context!.Catalog;
+    // Set by the mount, which a zone makes before it delivers a snapshot.
+    private ShellContext _context = null!;
     private IconSlot _icon = null!;
     private Label _title = null!;
     private Label _subtitle = null!;
@@ -128,13 +126,15 @@ public sealed partial class FacilityInspectorPanel : PanelBase
 
     public override string Title => "Facility Inspector";
 
+    private ContentCatalog Catalog => _context.Catalog;
+
     /// <summary>
     /// The schematic that makes a slot's unit, after the unit's name, at the verbose level only
     /// (<see cref="ShellContext.Verbose"/>): it is an id (<c>ASSEMBLE_DOCK_UNIT</c>), which a
     /// schematic has no player-facing name to replace, and the row already names what is required.
     /// </summary>
     private string SchematicNote(SchematicId schematic) =>
-        _context?.Verbose == true ? $" · {schematic.Value.ToUpperInvariant()}" : string.Empty;
+        _context.Verbose ? $" · {schematic.Value.ToUpperInvariant()}" : string.Empty;
 
     public override void OnMount(ShellContext context)
     {
@@ -253,7 +253,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         _shown.Clear();
         _splitAt = null;
 
-        var selectedId = _context?.CurrentSelection?.Id;
+        var selectedId = _context.CurrentSelection?.Id;
         if (selectedId != _actionFor)
         {
             _actionFor = selectedId;
@@ -270,7 +270,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         _actionFeedback.Text = _refusal ?? string.Empty;
         _actionFeedback.Visible = _refusal is not null;
 
-        var selection = _context?.CurrentSelection;
+        var selection = _context.CurrentSelection;
         if (selection is not { } selected)
         {
             Orders(snapshot);
@@ -431,11 +431,6 @@ public sealed partial class FacilityInspectorPanel : PanelBase
 
             // Planned as BUILD plans it, so the quote is of the order BUILD would place
             // (U4), and planned again per snapshot while the slot is selected and unordered.
-            if (_context is null)
-            {
-                return;
-            }
-
             var quote = BuildQuote.For(_context.PlanOrder(order.Request), snapshot, Catalog);
             Quote(snapshot, quote);
 
@@ -928,7 +923,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
     {
         if (Confirms(_buildGate))
         {
-            ShowRefusal(_context?.Place(order.Request).Refusal);
+            ShowRefusal(_context.Place(order.Request).Refusal);
         }
     }
 

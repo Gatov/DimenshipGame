@@ -36,7 +36,8 @@ public sealed partial class FacilityInspectorPanel
     /// </summary>
     private bool Space(WorldSnapshot snapshot, ExecutorState executor, FacilityArchetype? archetype)
     {
-        if (SpacePreparation.For(snapshot, executor.Id, _context!.Scenario.Hold) is not { } space
+        if (snapshot.Hold is not { } hold
+            || SpacePreparation.For(snapshot, executor.Id, hold) is not { } space
             || space.State == SpaceState.Ready)
         {
             return false;
@@ -63,7 +64,7 @@ public sealed partial class FacilityInspectorPanel
         }
 
         // The one line of what happened to it, which the scenario authors and the kernel never reads.
-        if (_context!.Scenario.Unfinished?.Slots.FirstOrDefault(s => s.Facility == executor.Id) is { } slot)
+        if (_context.Scenario.Unfinished?.Slots.FirstOrDefault(s => s.Facility == executor.Id) is { } slot)
         {
             Row("HISTORY", slot.History, prose: true);
         }
@@ -127,7 +128,7 @@ public sealed partial class FacilityInspectorPanel
     /// </summary>
     private void OnPreparePressed(ExecutorId slot)
     {
-        if (!Confirms(_prepareGate) || _context is null)
+        if (!Confirms(_prepareGate))
         {
             return;
         }
@@ -146,5 +147,5 @@ public sealed partial class FacilityInspectorPanel
     /// ordinary order for the material (spec Decision 3) and never reads as the slot's construction. A
     /// refusal leaves the space preparing and ORDER offered again.
     /// </summary>
-    private void OrderRemainder(OrderRequest remainder) => ShowRefusal(_context?.Place(remainder).Refusal);
+    private void OrderRemainder(OrderRequest remainder) => ShowRefusal(_context.Place(remainder).Refusal);
 }

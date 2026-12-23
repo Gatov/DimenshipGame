@@ -113,9 +113,9 @@ public sealed partial class FacilityEditor : HSplitContainer
             tooltip: held ? "A program somebody runs cannot be deleted." : string.Empty);
 
         _run.Visible = program is not null && !_screen.TargetRunsShown && (_screen.Target is not null || _screen.Bot is not null);
-        _run.Text = _screen.Bot is not null
-            ? ProgramTargets.LaunchDefault
-            : $"RUN ON {(_screen.Target is { } target ? snapshot.LabelOf(target).ToUpperInvariant() : string.Empty)}";
+        _run.Text = _screen.Target is { } target
+            ? $"RUN ON {snapshot.LabelOf(target).ToUpperInvariant()}"
+            : ProgramTargets.LaunchDefault;
 
         var refused = _screen.Refused;
         _note.Text = refused is not null ? Labels.Refusal(refused)

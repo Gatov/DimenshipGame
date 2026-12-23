@@ -3,7 +3,6 @@ using System.Linq;
 using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
-using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Shell;
@@ -25,7 +24,6 @@ public sealed partial class ExecutorCard : NodeCard
         executor.Configured is { } recipe ? $"MAKES {Labels.Makes(recipe)}" : string.Empty;
 
     private readonly ExecutorId _id;
-    private readonly StorageId _buffer;
 
     /// <summary>
     /// The order BUILD would place for this slot, null for one that cannot be built, whose archetype names no
@@ -34,9 +32,9 @@ public sealed partial class ExecutorCard : NodeCard
     private readonly ConstructionOrder? _construction;
 
     /// <summary>
-    /// Plans an order as BUILD would (<see cref="ShellContext.PlanOrder"/>). The
-    /// card quotes its own build with it while it is unordered, so the player sees which slots can be built now
-    /// without selecting each (<see cref="BuildVerdict"/>, issue #80).
+    /// Plans an order as BUILD would (<see cref="ShellContext.PlanOrder"/>). The card quotes its own build with it
+    /// while it is unordered, so the player sees which slots can be built now without selecting each
+    /// (<see cref="BuildVerdict"/>, issue #80).
     /// </summary>
     private readonly Func<OrderRequest, OrderPlan> _planOrder;
 
@@ -60,7 +58,6 @@ public sealed partial class ExecutorCard : NodeCard
             executor.Type.ToString().ToLowerInvariant())
     {
         _id = executor.Id;
-        _buffer = executor.LocalStorage;
         _planOrder = planOrder;
         _catalog = catalog;
         _construction = ConstructionOrder.For(_catalog, executor);
@@ -183,15 +180,12 @@ public sealed partial class ExecutorCard : NodeCard
                 snapshot.PreparationMaterial is { } fitting ? new StageIcon("item", fitting.Value) : null,
                 Preparing(space, snapshot.PreparationMaterial is not null));
         }
-        else if (progress.Phase == ConstructionPhase.Unplanned && _construction is not null)
+        else if (progress.Phase == ConstructionPhase.Unplanned && _construction is { } build)
         {
             // Before any order the line says whether BUILD would be accepted now (issue #80, UX-07), quoted as BUILD
-            // plans it, so the card and the inspector's quote cannot disagree; SELECT TO BUILD only until the graph
-            // is mounted and has a planner.
-            quote = Quote(snapshot);
-            var (icon, said, colour) = quote is null
-                ? ((StageIcon?)null, "SELECT TO BUILD", ShellPalette.TextDim)
-                : Verdict(BuildVerdict.Of(quote));
+            // plans it, so the card and the inspector's quote cannot disagree.
+            quote = BuildQuote.For(_planOrder(build.Request), snapshot, _catalog);
+            var (icon, said, colour) = Verdict(BuildVerdict.Of(quote));
             _detail.Set(icon, said);
             verdictColour = colour;
         }
@@ -221,7 +215,7 @@ public sealed partial class ExecutorCard : NodeCard
         // the only place on the graph that a facility starved of input can be seen filling or
         // emptying. A buffer the snapshot does not carry is reported as missing rather than as
         // empty: the two look identical on a meter and mean entirely different things.
-        var buffer = snapshot.Storage(_buffer);
+        var buffer = snapshot.Storage(executor.LocalStorage);
         _queue.Text = buffer is null
             ? $"{lead}BUFFER ABSENT"
             : $"{lead}BUF {Units.FormatPermille(buffer.FillPermille)}";
@@ -289,17 +283,11 @@ public sealed partial class ExecutorCard : NodeCard
     /// the snapshot names no material to draw (<paramref name="iconShown"/> false): bulkheads fitted of the price fixed when it
     /// started, in whole units. Fitted is rounded down, by integer division, because the space is
     /// ready only at the whole price, and a count rounded up would read 6/6 over a slot that still
-    /// cannot be built in. This line and not the construction phase, which would say UNBUILT or
-    /// SELECT TO BUILD of a slot whose hull is not yet there to build on.
+    /// cannot be built in. This line and not the construction phase, which would say UNBUILT
+    /// of a slot whose hull is not yet there to build on.
     /// </summary>
     private static string Preparing(SpaceReading space, bool iconShown) =>
         $"{(iconShown ? string.Empty : "PREPARING ")}{space.Fitted / Units.MilliPerUnit}/{space.Price / Units.MilliPerUnit}";
-
-    /// <summary>This slot's build quoted as the inspector quotes it, or null with nothing to build.</summary>
-    private BuildQuote? Quote(WorldSnapshot snapshot) =>
-        _construction is { } order
-            ? BuildQuote.For(_planOrder(order.Request), snapshot, _catalog)
-            : null;
 
     /// <summary>
     /// A verdict as the card's phase line draws it, an icon where it names an item: READY TO BUILD in the working

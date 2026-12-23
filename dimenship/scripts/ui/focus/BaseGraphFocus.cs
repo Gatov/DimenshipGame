@@ -3,7 +3,6 @@ using System.Linq;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Shell;
-using Dimenship.ShellModel.Missions;
 using Godot;
 
 namespace Dimenship.Ui;
@@ -32,10 +31,10 @@ public sealed partial class BaseGraphFocus : PanelBase
     /// <summary>Below this a press-and-release is a click, not a pan.</summary>
     private const float DragThreshold = 4f;
 
-    // Projected from the authored slots alone of the scenario being played, never the default vessel's (issue #102), and so
-    // read at the mount, which is where the scenario is handed over. Every slot is placed, built or not: a
-    // dock commissioned mid-run has to stay where it was drawn, so built-ness is the card's
-    // business and never the layout's.
+    // Projected from the authored slots alone of the scenario being played, never the default vessel's
+    // (issue #102), and so read at the mount, which is where the scenario is handed over. Every slot is
+    // placed, built or not: a dock commissioned mid-run has to stay where it was drawn, so built-ness is
+    // the card's business and never the layout's.
     private BaseGraphLayout _placements = null!;
     private readonly List<NodeCard> _cards = new();
     // The card each storage is drawn on, as its rectangle in grid space: its own, or the card of the
@@ -179,17 +178,10 @@ public sealed partial class BaseGraphFocus : PanelBase
 
     public override void OnSnapshot(WorldSnapshot snapshot)
     {
-        // The cards stand where the scenario places them, and the mount hands it over. Nothing is lost by waiting:
-        // Zone.Show mounts a panel and then delivers the last snapshot it saw.
-        if (_context is not { } context)
-        {
-            return;
-        }
-
         var first = !_built;
         if (first)
         {
-            Build(snapshot, context);
+            Build(snapshot);
             _built = true;
         }
 
@@ -274,8 +266,10 @@ public sealed partial class BaseGraphFocus : PanelBase
     /// places — the vessel's central hold — stand on the grid by themselves.
     /// </para>
     /// </summary>
-    private void Build(WorldSnapshot snapshot, ShellContext context)
+    private void Build(WorldSnapshot snapshot)
     {
+        // A zone mounts a panel before it delivers a snapshot, so the scenario's cells and the context are here.
+        var context = _context!;
         var used = new HashSet<(int, int)>();
         var maxRow = _placements.Power.Row;
         var placed = _placements.Producers.Values
@@ -312,8 +306,7 @@ public sealed partial class BaseGraphFocus : PanelBase
                 (cell, badge) = Stray(executor.Id.Value, ref strayColumn, strayRow);
             }
 
-            var card = new ExecutorCard(
-                executor, badge, context.Catalog, context.PlanOrder);
+            var card = new ExecutorCard(executor, badge, context.Catalog, context.PlanOrder);
             card.ProgramPressed += id => context.Actions.ProgramRequested.Invoke(id);
             Place(card, cell, used);
         }
@@ -876,16 +869,10 @@ public sealed partial class BaseGraphFocus : PanelBase
         }
 
         var id = new ExecutorId(selection.Id);
-        var executor = snapshot.Executor(id);
-        if (executor is null || _context is not { } context)
+        if (snapshot.Executor(id) is { Built: true, Type: FacilityType.MissionDock }
+            && PadMissions.For(snapshot, id).UnderWay is null)
         {
-            return;
-        }
-
-        var pads = MissionMonitorModel.PadsOf(context.Catalog, context.Scenario);
-        if (executor.Built && pads.Contains(id) && PadMissions.For(snapshot, id).UnderWay is null)
-        {
-            context.Actions.LaunchRequested.Invoke(id);
+            _context?.Actions.LaunchRequested.Invoke(id);
         }
     }
 

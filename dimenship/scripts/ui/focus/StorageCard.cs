@@ -30,6 +30,7 @@ public sealed partial class StorageCard : NodeCard
 
     private readonly StorageId _id;
     private readonly int _span;
+    private readonly ContentCatalog _catalog;
     private readonly List<IconRow> _items = new();
 
     // The wide form's cells, an item's icon over its quantity. Empty in the narrow form, whose rows
@@ -41,19 +42,6 @@ public sealed partial class StorageCard : NodeCard
     private string _names = string.Empty;
 
     private CardMeter _fill = null!;
-
-    /// <summary>
-    /// The catalog's name for an item, read through the catalog the graph hands over. An id the
-    /// catalog lacks falls back to the id itself rather than to nothing: the snapshot only names
-    /// catalog items, so the fallback is a guard, and a blank row would hide whatever went wrong.
-    /// </summary>
-    private string LabelOf(ItemId id) =>
-        _catalog.Items.FirstOrDefault(item => item.Id == id)?.Label ?? id.Value;
-
-    private bool IsBot(ItemId id) =>
-        _catalog.Items.FirstOrDefault(item => item.Id == id)?.Bot ?? false;
-
-    private readonly ContentCatalog _catalog;
 
     public StorageCard(StorageId id, string label, string badge, ContentCatalog catalog, int span = 1)
         : base(new GraphSelection(GraphNodeKind.Storage, id.Value), label, badge, "storage")
@@ -146,13 +134,13 @@ public sealed partial class StorageCard : NodeCard
         // item and a row never changes what it is describing between snapshots. A hangar lists
         // its bots alone: the snapshot lists every item in every storage, and a hangar's first
         // three rows were matter mix, void dust and basic metals at nothing, which it can never hold.
-        var items = hangar ? storage.Items.Where(item => IsBot(item.Id)).ToList() : storage.Items;
+        var items = hangar ? storage.Items.Where(item => _catalog.Item(item.Id) is { Bot: true }).ToList() : storage.Items;
 
         // The names leave the card for its tooltip, in the order the cells show them and without an
         // amount: Godot does not redraw a tooltip already showing, so an amount there would stand
         // frozen beside the live one on the card.
         var shown = System.Math.Min(items.Count, VisibleItems);
-        var names = string.Join("\n", items.Take(shown).Select(item => LabelOf(item.Id).ToUpperInvariant()));
+        var names = string.Join("\n", items.Take(shown).Select(item => Labels.Item(item.Id)));
         if (names != _names)
         {
             _names = names;
