@@ -132,7 +132,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   The UX review spec named above
   also fixes the colour vocabulary: `Accent` for selection, `TextPrimary` for routine and held,
   `StateWarn` for waiting, `StateFault` for output that cannot be put down. The rail and zone
-  headings no longer use `StateWarn`. A new Sandbox starts paused and a Campaign (the demo shell) at ×1. **In both, a finished order resets the speed
+  headings no longer use `StateWarn`, nor do a busy conveyor (`FlowHigh`, the accent brightened) or the power readings (DRAW and RESERVE read in `TextPrimary` or the accent, RESERVE in `StateFault` at zero; issue #80); the title bar's `▮ DIMENSHIP` brand is the one amber that is identity and not state. A new Sandbox starts paused and a Campaign (the demo shell) at ×1. **In both, a finished order resets the speed
   to ×1 and never stops the clock** (`SimulationDriver.CheckOrderCompleted`, one rule with no mode flag); a clock
   already paused stays paused and resumes at ×1, so a jump still lands paused and the player's own PAUSE is unchanged,
   and a concept view's

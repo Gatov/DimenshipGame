@@ -383,7 +383,8 @@ public sealed partial class FacilityInspectorPanel : PanelBase
                 return;
             }
 
-            Row("STATUS", "UNBUILT", ShellPalette.StateWarn, null, new IconRef("status", "idle"));
+            // TextDim, as the card's Not built: an unbuilt slot is not waiting for anything until it is ordered.
+            Row("STATUS", "UNBUILT", ShellPalette.TextDim, null, new IconRef("status", "idle"));
             if (archetype is null)
             {
                 return;
@@ -745,16 +746,19 @@ public sealed partial class FacilityInspectorPanel : PanelBase
             ShellPalette.TextPrimary,
             null,
             new IconRef("status", "capacity"));
+        // Readings, not warnings (UX-04): amber means waiting, and drawing power is what a working vessel
+        // does. DRAW is in the accent because its row's bar takes the row's colour, and a storage's fill
+        // already reads in the accent; only a reserve run dry takes a state colour, as on the power card.
         Row(
             "DRAW",
             $"{Units.Format(energy.Draw)} MW",
-            ShellPalette.StateWarn,
+            ShellPalette.Accent,
             ShellMath.Fill(energy.Draw, energy.Capacity),
             new IconRef("status", "energy"));
         Row(
             "RESERVE",
             $"{Units.Format(energy.Reserve)} MW",
-            ShellPalette.StateWarn,
+            energy.Reserve == 0 ? ShellPalette.StateFault : ShellPalette.TextPrimary,
             null,
             new IconRef("status", "durability"));
         Row(

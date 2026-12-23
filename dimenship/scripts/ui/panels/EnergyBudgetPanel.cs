@@ -32,7 +32,9 @@ public sealed partial class EnergyBudgetPanel : PanelBase
         AddChild(_column);
 
         _capacity = AddRow("CAPACITY", ShellPalette.TextPrimary, "capacity");
-        _draw = AddRow("DRAW", ShellPalette.StateWarn, "energy");
+        // Readings, not warnings: amber means waiting (UX-04), and drawing power is what a working
+        // vessel does, as the power card already reads it. Only a reserve run dry takes a state colour.
+        _draw = AddRow("DRAW", ShellPalette.TextPrimary, "energy");
 
         _drawBar = new ProgressBar
         {
@@ -42,7 +44,7 @@ public sealed partial class EnergyBudgetPanel : PanelBase
             CustomMinimumSize = new Vector2(0, DrawBarHeight),
         };
         _drawBar.AddThemeStyleboxOverride(
-            "fill", ShellTheme.MeterFill(ShellPalette.StateWarn, DrawBarHeight));
+            "fill", ShellTheme.MeterFill(ShellPalette.Accent, DrawBarHeight));
         _drawBar.AddThemeStyleboxOverride("background", ShellTheme.MeterTrough(DrawBarHeight));
         _column.AddChild(_drawBar);
 
@@ -53,7 +55,7 @@ public sealed partial class EnergyBudgetPanel : PanelBase
         _consumers.AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
         _column.AddChild(_consumers);
 
-        _reserve = AddRow("RESERVE", ShellPalette.StateWarn, "durability");
+        _reserve = AddRow("RESERVE", ShellPalette.TextPrimary, "durability");
         _capHits = AddRow("CAP HITS", ShellPalette.StateFault, "alert");
 
         // Sits next to CAP HITS because the two answer different questions and the operator needs
@@ -70,6 +72,8 @@ public sealed partial class EnergyBudgetPanel : PanelBase
         _draw.Text = $"{Units.Format(energy.Draw)} MW";
         _drawBar.Value = ShellMath.Fill(energy.Draw, energy.Capacity);
         _reserve.Text = $"{Units.Format(energy.Reserve)} MW";
+        _reserve.AddThemeColorOverride(
+            "font_color", energy.Reserve == 0 ? ShellPalette.StateFault : ShellPalette.TextPrimary);
         _capHits.Text = energy.CapHits.ToString();
 
         // Guarded the way Task 6's rows are: Label.Text dedupes internally, the colour override

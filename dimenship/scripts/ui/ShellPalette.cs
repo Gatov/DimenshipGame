@@ -215,10 +215,17 @@ public static class ShellPalette
     public static readonly Color BackdropStarTint = Projection;
 
     /// <summary>
-    /// How hard a transport line is working, reading grey → green → blue → orange → red: idle,
-    /// plenty of headroom, working, near capacity, stopped. Every one aliases another token and
-    /// they are named separately anyway — an edge asking for <see cref="StateWarn"/> when it means
-    /// "high load" is how the rule that nothing outside this file names a colour erodes.
+    /// How hard a transport line is working, reading grey → green → blue → pale blue → red: idle,
+    /// plenty of headroom, working, near capacity, stopped. All but two alias another token and
+    /// they are named separately anyway — an edge asking for <see cref="StateOk"/> when it means
+    /// "low load" is how the rule that nothing outside this file names a colour erodes.
+    /// <para>
+    /// <see cref="FlowHigh"/> is the other one that aliases nothing. It was <see cref="StateWarn"/>, and
+    /// amber means waiting in the shell's vocabulary (UX-04): a conveyor near capacity is the vessel
+    /// working well, and drawing it in the colour the status bar uses for ATTENTION taught the player
+    /// to stop reading amber (UX-06, issue #80). It is the accent brightened, so a busy line reads as
+    /// more of the same healthy flow; not <see cref="Projection"/>, which is the selection halo's.
+    /// </para>
     /// <para>
     /// <see cref="FlowIdle"/> is the exception that aliases nothing. It was <see cref="TextDim"/>,
     /// which made a dozen idle routes the brightest, longest marks on the graph: the eye landed on
@@ -231,7 +238,7 @@ public static class ShellPalette
     public static readonly Color FlowIdle = Color.FromHtml("3A5260");
     public static readonly Color FlowLow = StateOk;
     public static readonly Color FlowNormal = Accent;
-    public static readonly Color FlowHigh = StateWarn;
+    public static readonly Color FlowHigh = Color.FromHtml("B8DCF2");
     public static readonly Color FlowBlocked = StateFault;
 
     /// <summary>
