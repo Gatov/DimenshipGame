@@ -18,7 +18,7 @@ public readonly record struct FieldPoint(long X, long Y)
     }
 
     /// <summary>The floor of the square root, found a bit at a time from the highest.</summary>
-    private static long Root(long square)
+    internal static long Root(long square)
     {
         long root = 0;
         var bit = 1L << 62;
