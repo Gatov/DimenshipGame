@@ -28,12 +28,9 @@ public sealed partial class ExecutorCard : NodeCard
     private readonly StorageId _buffer;
 
     /// <summary>
-    /// Whether the inspector can build this slot: its archetype names a construction unit. Read once, because it is
-    /// content and a slot's archetype never changes.
+    /// The order BUILD would place for this slot, null for one that cannot be built, whose archetype names no
+    /// construction unit. Read once, because it is content and a slot's archetype never changes.
     /// </summary>
-    private readonly bool _buildable;
-
-    /// <summary>The order BUILD would place for this slot, null for one that cannot be built; content, so read once.</summary>
     private readonly ConstructionOrder? _construction;
 
     /// <summary>
@@ -51,24 +48,20 @@ public sealed partial class ExecutorCard : NodeCard
     private ProgramButton _program = null!;
 
     public ExecutorCard(
-        ExecutorId id, string label, FacilityType type, string badge, StorageId buffer,
-        Func<OrderRequest, OrderPlan?> planOrder)
+        ExecutorState executor, string badge, Func<OrderRequest, OrderPlan?> planOrder)
         : base(
-            new GraphSelection(GraphNodeKind.Executor, id.Value),
-            label,
+            new GraphSelection(GraphNodeKind.Executor, executor.Id.Value),
+            executor.Label,
             badge,
             // The icon name is the facility kind, lowercased: one file per kind, and a kind added
             // to the enum without an icon beside it renders an empty slot rather than the wrong one.
-            type.ToString().ToLowerInvariant())
+            executor.Type.ToString().ToLowerInvariant())
     {
-        _id = id;
-        _buffer = buffer;
+        _id = executor.Id;
+        _buffer = executor.LocalStorage;
         _planOrder = planOrder;
 
-        var archetype = ShellContent.DefaultVessel.Facilities.FirstOrDefault(f => f.Id == id)?.Archetype;
-        var definition = archetype is { } archetypeId ? ShellContent.Catalog.Facility(archetypeId) : null;
-        _buildable = definition?.ConstructionUnit is not null;
-        _construction = definition is null ? null : ConstructionOrder.For(definition, id, buffer);
+        _construction = ConstructionOrder.For(ShellContent.Catalog, executor);
     }
 
     /// <summary>Raised by the card's <c>PROGRAM</c> button, which opens the program this facility runs.</summary>
@@ -188,7 +181,7 @@ public sealed partial class ExecutorCard : NodeCard
                 snapshot.PreparationMaterial is { } fitting ? new StageIcon("item", fitting.Value) : null,
                 Preparing(space, snapshot.PreparationMaterial is not null));
         }
-        else if (progress.Phase == ConstructionPhase.Unplanned && _buildable)
+        else if (progress.Phase == ConstructionPhase.Unplanned && _construction is not null)
         {
             // Before any order the line says whether BUILD would be accepted now (issue #80, UX-07), quoted as BUILD
             // plans it, so the card and the inspector's quote cannot disagree; SELECT TO BUILD only until the graph

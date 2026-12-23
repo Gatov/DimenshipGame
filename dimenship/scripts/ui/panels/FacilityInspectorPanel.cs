@@ -370,11 +370,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         // it from here (U4), which reverses construction-interface Decision 3.
         if (!executor.Built)
         {
-            // ExecutorState carries no FacilityArchetypeId of its own, so the scenario is what leads from
-            // a placed facility back to the archetype that defines it.
-            var archetypeId = ShellContent.DefaultVessel.Facilities
-                .FirstOrDefault(f => f.Id == executor.Id)?.Archetype;
-            var archetype = archetypeId is { } resolvedId ? ShellContent.Catalog.Facility(resolvedId) : null;
+            var archetype = ShellContent.Catalog.Facility(executor.Archetype);
 
             // A slot whose hull is not there yet is prepared before it is built (unfinished vessel
             // spec, What the player sees); a ready one falls through to BUILD, unchanged.
@@ -395,7 +391,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
             // all caps reads as a shouted wall of text rather than a label.
             Row("PURPOSE", archetype.Purpose, prose: true);
 
-            if (ConstructionOrder.For(archetype, executor.Id, executor.LocalStorage) is not { } order)
+            if (ConstructionOrder.For(ShellContent.Catalog, executor) is not { } order)
             {
                 // No construction unit named at all: never commissioned this way (already built,
                 // or not a buildable slot — see FacilityArchetype.ConstructionUnit). Nothing to

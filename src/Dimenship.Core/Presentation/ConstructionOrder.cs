@@ -37,4 +37,14 @@ public sealed record ConstructionOrder(ItemAmount Goal, StorageId Destination, E
         archetype.ConstructionUnit is { } unit
             ? new ConstructionOrder(new ItemAmount(unit, SimulationEngine.WholeConstructionUnit), buffer, slot)
             : null;
+
+    /// <summary>
+    /// The order for a facility as a snapshot shows it, its archetype read off <paramref name="catalog"/>
+    /// through the id it carries, or null for one never commissioned this way. The base graph's card and the
+    /// inspector both ask here, so the card cannot quote one build and the inspector place another.
+    /// </summary>
+    public static ConstructionOrder? For(ContentCatalog catalog, ExecutorState facility) =>
+        catalog.Facility(facility.Archetype) is { } archetype
+            ? For(archetype, facility.Id, facility.LocalStorage)
+            : null;
 }

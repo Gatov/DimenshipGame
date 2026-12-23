@@ -104,6 +104,7 @@ internal sealed class SnapshotBuilder
         {
             executors.Add(new ExecutorState(
                 executor.Id,
+                executor.Archetype,
                 WorldState.NameOf(_catalog, executor),
                 _resolve.Archetype(executor).Type,
                 executor.LocalStorage,

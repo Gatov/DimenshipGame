@@ -81,10 +81,17 @@ public sealed record UtilizationReading(
     long Held);
 
 /// <summary>
-/// What one executor is doing this tick. <paramref name="RunTicksRemaining"/> is derived from the
+/// What one executor is and what it is doing this tick. <paramref name="Archetype"/> is the instance's own,
+/// so a view asks the catalog what stands here (its purpose, the unit that builds it) without going through
+/// a scenario. Two views once did, through the default vessel's, and would have quoted the wrong build for
+/// any scenario with other facilities (issue #102). The id and never the archetype: the catalog is the
+/// rulebook, and a snapshot carrying a copy of it would be a second one.
+/// <para>
+/// <paramref name="RunTicksRemaining"/> is derived from the
 /// work left on the run in progress, so it counts down honestly through a postponement rather
 /// than pretending progress was made. <paramref name="RunTicksTotal"/> is what the whole run
 /// costs; remaining ticks alone cannot express progress.
+/// </para>
 /// <para>
 /// <paramref name="RunOutput"/> is what the run in progress will deposit, including a finished run
 /// held for want of room, and null when no run is in progress (K5a). It is the one place an item
@@ -101,6 +108,7 @@ public sealed record UtilizationReading(
 /// </summary>
 public sealed record ExecutorState(
     ExecutorId Id,
+    FacilityArchetypeId Archetype,
     string Label,
     FacilityType Type,
     StorageId LocalStorage,

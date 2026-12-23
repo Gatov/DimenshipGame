@@ -32,10 +32,10 @@ public sealed partial class BaseGraphFocus : PanelBase
     /// <summary>Below this a press-and-release is a click, not a pan.</summary>
     private const float DragThreshold = 4f;
 
-    // Projected from the campaign's authored slots alone. Every slot is placed, built or not: a
+    // Projected from the authored slots alone of the scenario being played, never the default vessel's (issue #102). Every slot is placed, built or not: a
     // dock commissioned mid-run has to stay where it was drawn, so built-ness is the card's
     // business and never the layout's.
-    private readonly BaseGraphLayout _placements = BaseGraphLayout.For(ShellContent.DefaultVessel);
+    private readonly BaseGraphLayout _placements = BaseGraphLayout.For(ShellLaunch.Playing);
     private readonly List<NodeCard> _cards = new();
     // The card each storage is drawn on, as its rectangle in grid space: its own, or the card of the
     // facility that works it. A rectangle and not a cell, because a card may span columns and an
@@ -306,8 +306,7 @@ public sealed partial class BaseGraphFocus : PanelBase
             // The planner is read when a card refreshes, not now: the graph builds its cards from the first snapshot it is
             // handed, which can be before it is mounted, and a card without one says SELECT TO BUILD until then.
             var card = new ExecutorCard(
-                executor.Id, executor.Label, executor.Type, badge, executor.LocalStorage,
-                request => _context?.PlanOrder(request));
+                executor, badge, request => _context?.PlanOrder(request));
             card.ProgramPressed += id => _context?.Actions.ProgramRequested.Invoke(id);
             Place(card, cell, used);
         }
