@@ -694,6 +694,30 @@ public class RoomTests
     }
 
     /// <summary>
+    /// A room whose program takes no ordered work stands beside its orders until the player acts, and is help all the
+    /// same to a room short of what its own lines make: it takes the part up at the next call. Counted as stuck, it
+    /// had the waiting room told that nobody was making what was about to be made.
+    /// </summary>
+    [Test]
+    public void ARoomThatTakesNoOrderedWork_IsStillHelp_ForWhatItsOwnLinesMake()
+    {
+        var engine = WithFactoryBeta(new ItemAmount(BasicMetals, 5_000_000), new ItemAmount(TechnicalMaterials, 500_000));
+        Run(engine, FactoryB, "Parts when needed", new ProgramRule("Job", new RuleStep[]
+        {
+            SpecPrograms.If(SpecPrograms.Needed(Component), new RuleStep[] { new SetJob(Component, SpecPrograms.UpToNeed(5)) }),
+        }), SpecPrograms.LoadWhatJobNeeds);
+        Order(engine, Component, 16_000, PressComponents, FactoryB);
+        engine.Advance(1);
+        Assert.That(Room(engine, FactoryB).Wait, Is.EqualTo(RoomWait.NoOrderedWorkRule), "fixture");
+
+        // Read while paused: Factory Beta still says what it said before anything needed its parts.
+        Run(engine, FactoryA, "Modules", new ProgramRule("Job", new RuleStep[] { new SetJob(Module, SpecPrograms.Batches(2)) }), SpecPrograms.LoadWhatJobNeeds);
+
+        var room = Room(engine, FactoryA);
+        Assert.That((room.Wait, room.Missing?.Item, room.SomebodyIsMakingIt), Is.EqualTo((RoomWait.MissingMaterial, (ItemId?)Component, true)));
+    }
+
+    /// <summary>
     /// Help coming is a reading only: nothing the rooms do reads it. A busy vessel (refining, pressing,
     /// modules, bulkheads, and a cancel that leaves Scrap to recycle) is played twice, once with every
     /// room's reading inverted after every tick, and the two worlds stay the same in everything else.

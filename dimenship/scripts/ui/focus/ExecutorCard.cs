@@ -6,6 +6,7 @@ using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Shell;
+using Dimenship.ShellModel;
 using Godot;
 
 namespace Dimenship.Ui;
@@ -248,7 +249,7 @@ public sealed partial class ExecutorCard : NodeCard
     /// wait sentence (<c>NEEDS 800 kg BASIC METALS · NOBODY IS MAKING IT</c>) was cut to an ellipsis at
     /// body size on every card; the icon now says what kind of wait it is, so the words keep only the
     /// reading: what is missing as its item's icon and amount, Scrap a cancel left the same way, and a
-    /// short word where the wait has no amount. A reactor that several sources would serve has none
+    /// short word where the wait has one (<see cref="StageIcons.ShortWord"/>). A reactor that several sources would serve has none
     /// either: the first one's icon and amount alone sent the player to mine while the extractor was already
     /// bringing void dust. The whole sentence stays in the tooltip
     /// (<see cref="Conditions.Explain(ExecutorCondition)"/>) and in the inspector.
@@ -272,9 +273,7 @@ public sealed partial class ExecutorCard : NodeCard
                 (Labels.ShortQuantity(missing.Item, missing.Quantity), missing.Item),
             { Wait: RoomWait.GoodsLeaving, PendingScrap: > 0 } when scrap is { } scrapItem =>
                 (Labels.ShortQuantity(scrapItem, room.PendingScrap), scrapItem),
-            { Wait: RoomWait.WaitingForDelivery } => ("DELIVERY", null),
-            { Wait: RoomWait.GoodsLeaving } => ("LEAVING", null),
-            _ => (standing, null),
+            _ => (StageIcons.ShortWord(room.Wait) ?? standing, null),
         };
     }
 

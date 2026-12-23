@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 
 namespace Dimenship.Core.State;
@@ -188,24 +189,9 @@ public sealed class UtilizationWindow
     /// <summary>
     /// The category one tick of a room on its program falls under: the wait its step named, counted
     /// as itself (room programs spec, Decision 11). A room is filled from its wait and never from its
-    /// status, so the cause it names and the share of time it shows are one answer. Goods leaving is
-    /// waiting for delivery: its kit is in storage and comes once the room has made room, which is a
-    /// delivery on its way and not a storage at fault.
+    /// status, so the cause it names and the share of time it shows are one answer (<see cref="RoomWaitTable"/>).
     /// </summary>
-    public static UtilizationCategory CategoryOf(RoomWait wait) => wait switch
-    {
-        RoomWait.None => UtilizationCategory.Working,
-        RoomWait.NoOrders or RoomWait.NothingNeeded or RoomWait.RecipeLocked or RoomWait.NoLoadRule
-            or RoomWait.SourceNotNamed or RoomWait.NoOrderedWorkRule => UtilizationCategory.Idle,
-        RoomWait.OrdersHeld => UtilizationCategory.Held,
-        RoomWait.WaitingForDelivery => UtilizationCategory.WaitingForDelivery,
-        RoomWait.ChangingOver => UtilizationCategory.SwitchingOver,
-        RoomWait.MissingMaterial => UtilizationCategory.MissingMaterial,
-        RoomWait.StorageFull => UtilizationCategory.StorageFull,
-        RoomWait.NoPower => UtilizationCategory.Throttled,
-        RoomWait.GoodsLeaving => UtilizationCategory.WaitingForDelivery,
-        _ => throw new ArgumentOutOfRangeException(nameof(wait), wait, "A room wait with no category."),
-    };
+    public static UtilizationCategory CategoryOf(RoomWait wait) => RoomWaitTable.Of(wait).Category;
 
     /// <summary>
     /// Counts one tick. When the head bucket is already full the ring moves on first, and the

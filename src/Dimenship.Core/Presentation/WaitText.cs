@@ -30,12 +30,6 @@ namespace Dimenship.Core.Presentation;
 public static class WaitText
 {
     /// <summary>
-    /// A factory whose program came to no job. Not that it has no orders: since a program can choose a job by
-    /// itself, a factory with none is as often one whose program asks for nothing now.
-    /// </summary>
-    private const string NothingToDo = "NOTHING TO DO";
-
-    /// <summary>
     /// A room's wait from its own reading alone: what the kernel named, and nothing worked out from the
     /// rest of the vessel. <see cref="For(WorldSnapshot, ContentCatalog, ExecutorId)"/> is the fuller
     /// reading a screen shows; this is what it falls back to.
@@ -55,23 +49,10 @@ public static class WaitText
 
         return room.Wait switch
         {
-            RoomWait.None => "WORKING",
-            RoomWait.NoOrders => NothingToDo,
-            RoomWait.OrdersHeld => "ORDERS HELD",
-            RoomWait.WaitingForDelivery => "WAITING FOR DELIVERY",
-            RoomWait.ChangingOver => "CHANGING OVER",
             RoomWait.MissingMaterial => Missing(room, catalog, help: null),
-            RoomWait.StorageFull => "STORAGE FULL",
-            RoomWait.NoPower => "NO POWER",
-            RoomWait.GoodsLeaving => "FINISHED GOODS ARE LEAVING",
-            RoomWait.NothingNeeded => "NOTHING NEEDED",
-            RoomWait.NoLoadRule => "NO RULE LOADS THIS JOB",
-            RoomWait.SourceNotNamed => "NAME A SOURCE TO LOAD",
-            RoomWait.NoOrderedWorkRule => "NO RULE TAKES ORDERED WORK",
-            RoomWait.RecipeLocked => room.Recipe is { } recipe && catalog.Schematics.TryGet(recipe, out var locked)
-                ? $"{RecipeWords.Of(locked, item => catalog.Item(item)?.Label ?? item.Value).ToUpperInvariant()} IS NOT UNLOCKED YET"
-                : "ITS RECIPE IS NOT UNLOCKED YET",
-            _ => throw new ArgumentOutOfRangeException(nameof(room), room.Wait, "A room wait with no words."),
+            RoomWait.RecipeLocked when room.Recipe is { } recipe && catalog.Schematics.TryGet(recipe, out var locked) =>
+                $"{RecipeWords.Of(locked, item => catalog.Item(item)?.Label ?? item.Value).ToUpperInvariant()} IS NOT UNLOCKED YET",
+            _ => RoomWaitTable.Of(room.Wait).Words,
         };
     }
 
@@ -118,17 +99,18 @@ public static class WaitText
             ?? throw new KeyNotFoundException($"No executor '{room}' in this snapshot.");
         if (executor.Room is not { } state)
         {
-            return new WaitReading(NothingToDo, null);
+            return new WaitReading(RoomWaitTable.Of(RoomWait.NoOrders).Words, null);
         }
 
         var hold = snapshot.Hold is { } main ? WaitSubject.OfStorage(main) : null;
         if (state is not { Wait: RoomWait.MissingMaterial, Missing: { } missing })
         {
-            var subject = state.Wait switch
+            var subject = RoomWaitTable.Of(state.Wait).Subject switch
             {
-                RoomWait.StorageFull => hold,
-                RoomWait.OrdersHeld => WaitSubject.Orders,
-                _ => null,
+                null => null,
+                WaitSubjectKind.Storage => hold,
+                WaitSubjectKind.Orders => WaitSubject.Orders,
+                var kind => throw new InvalidOperationException($"The wait '{state.Wait}' alone cannot say which {kind} it is about."),
             };
             return new WaitReading(For(state, catalog), subject);
         }
@@ -349,7 +331,7 @@ public static class WaitText
 
         if (room.Missing is not { } missing || catalog.Item(missing.Item) is not { } item)
         {
-            return "WAITING FOR MATERIAL";
+            return RoomWaitTable.Of(RoomWait.MissingMaterial).Words;
         }
 
         var needs = $"NEEDS {Amount(item, missing.Quantity)}";

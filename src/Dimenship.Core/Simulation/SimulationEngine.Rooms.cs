@@ -1,5 +1,6 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
+using Dimenship.Core.Presentation;
 using Dimenship.Core.Production;
 using Dimenship.Core.Programs;
 using Dimenship.Core.State;
@@ -660,9 +661,10 @@ public sealed partial class SimulationEngine
     /// A room nothing will get moving without the player: it lacks material nobody brings, its
     /// program has come to a recipe the campaign has not unlocked, or no rule loads its job. The lines after the
     /// one it stopped at are not tried, so it is no help to another room waiting for what they would make either.
+    /// Which waits those are is <see cref="RoomWaitRow.StopsHelp"/>.
     /// </summary>
     private static bool IsStuck(FacilityInstance room) =>
-        room.Wait is RoomWait.RecipeLocked or RoomWait.NoLoadRule or RoomWait.SourceNotNamed
+        RoomWaitTable.Of(room.Wait).StopsHelp
         || (room.Wait == RoomWait.MissingMaterial && !room.SomebodyIsMakingIt);
 
     /// <summary>
