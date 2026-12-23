@@ -20,8 +20,21 @@ public static class TripHeader
     public static string Progress(RunProgress progress)
     {
         ArgumentNullException.ThrowIfNull(progress);
-        return $"LANDED {Grouped(progress.Landed)} kg · ABOARD {Grouped(progress.Carried)} kg";
+        return $"{Landed(progress)} · ABOARD {Grouped(progress.Carried)} kg";
     }
+
+    /// <summary>
+    /// What has landed alone, for a line too narrow for both, such as the pad's graph card: cut to fit, the whole reading
+    /// lost the kilograms, <c>LANDED 5…</c>, which were all it was there to say.
+    /// </summary>
+    public static string Landed(RunProgress progress)
+    {
+        ArgumentNullException.ThrowIfNull(progress);
+        return $"LANDED {Grouped(progress.Landed)} kg";
+    }
+
+    /// <summary>The words before a countdown's time: <c>SITE IN</c> 0:24 on the way to an unseen field, <c>HOME IN</c> 3:20 after.</summary>
+    public static string Caption(TripCountdown countdown) => countdown.Home ? "HOME IN" : "SITE IN";
 
     /// <summary><c>4,000</c> for 4,000,000 milli-units, <c>1.5</c> for 1,500: the whole part grouped, the fraction compact.</summary>
     private static string Grouped(long milliUnits)

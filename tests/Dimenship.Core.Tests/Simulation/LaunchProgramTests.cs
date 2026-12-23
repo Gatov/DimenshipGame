@@ -153,10 +153,14 @@ public class LaunchProgramTests
         Assert.That(engine.Execute(new LaunchExpedition(Pad, Rift, 1, null, new[] { 2 })), Is.InstanceOf<CommandAccepted>());
 
         Assert.That(engine.State.Missions.Missions.Single().Bays, Is.EqualTo(new[] { 2 }));
-        Assert.That(engine.Snapshot.Missions.Single().Run!.Bays, Is.EqualTo(new[] { 2 }));
         var saved = WorldSave.Read(WorldSave.Write(catalog, engine.State), catalog, new[] { builder.Scenario() });
         Assert.That(saved.Errors.Select(e => e.ToString()), Is.Empty);
-        Assert.That(new SimulationEngine(catalog, saved.State!).Snapshot.Missions.Single().Run!.Bays, Is.EqualTo(new[] { 2 }));
+        foreach (var flown in new[] { engine, new SimulationEngine(catalog, saved.State!) })
+        {
+            Assert.That(flown.Snapshot.Missions.Single().Bays, Is.EqualTo(new[] { 2 }));
+            UntilDelivered(flown);
+            Assert.That(flown.Snapshot.Missions.Single().Run!.Bays, Is.EqualTo(new[] { 2 }));
+        }
     }
 
     [Test]

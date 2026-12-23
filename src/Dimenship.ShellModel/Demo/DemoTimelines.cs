@@ -85,16 +85,25 @@ public static class DemoTimelines
     /// The timeline of <paramref name="site"/>, or null for a site with no scene. The corridor's is the
     /// uploaded mission's (<see cref="CorridorWatch.Uploaded"/>), the only one a trip there flies.
     /// <paramref name="run"/> is the trip's run as the snapshot carries it on the mission (<c>MissionState.Run</c>), which
-    /// is what the Rift's miners fly; a Rift trip with none has nothing to draw.
+    /// is what the Rift's miners fly. A Rift trip with none is one whose field is unseen, and its timeline the craft's flight
+    /// alone (<see cref="RiftUnseen"/>): null there would have the feed say the site has no scene.
     /// </summary>
     public static MissionTimeline? For(StratumId site, FieldRun? run)
     {
         if (site == RiftSite)
-            return run is null ? null : Rift(run);
+            return run is null ? RiftUnseen : Rift(run);
         if (site == DayBehindSite)
             return DayBehind(CorridorWatch.Walk(CorridorWatch.Uploaded));
         return null;
     }
+
+    /// <summary>
+    /// The Shallow Rift before the craft arrives, and all a trip called back ever has (seeded rock field spec, Decision 9):
+    /// the station and the craft, with no miner flying and no rock placed. How many bots are aboard is not said here either,
+    /// since nobody is drawn; the lanes come with the run (<c>MissionScene.Reveal</c>).
+    /// </summary>
+    private static readonly MissionTimeline RiftUnseen =
+        new(Array.Empty<TimelineEvent>(), Array.Empty<TimelineEvent>(), BotGlyph: "miner");
 
     /// <summary>
     /// The Shallow Rift: a crew of space miners flying <paramref name="run"/>, one lane per bot, on the trip's own field

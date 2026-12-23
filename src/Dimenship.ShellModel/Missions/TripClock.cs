@@ -5,12 +5,36 @@ using Dimenship.Core.State;
 namespace Dimenship.ShellModel.Missions;
 
 /// <summary>
-/// Where a launched trip is, as shares of two spans: how far through its current timed phase it is
-/// and how far through the whole trip. Both are permille, as every ratio in the kernel is, so the
-/// animation that reads them holds no float of the kernel's making and a moment is a pure function
+/// Where a launched trip is, as shares of three spans: how far through its current timed phase it is, how far through
+/// the whole trip, and how far on the way to its site, preparing included. All are permille, as every ratio in the kernel
+/// is, so the animation that reads them holds no float of the kernel's making and a moment is a pure function
 /// of the mission, the site and the tick.
+/// <para>
+/// <paramref name="TripPermille"/> is null while the field is unseen (<see cref="MissionState.Work"/>; seeded rock field
+/// spec, Decision 9): a share of the trip beside the time gone would tell its length. <paramref name="OutPermille"/> is
+/// always known, and is a thousand from arrival on.
+/// </para>
 /// </summary>
-public sealed record TripMoment(MissionPhase Phase, int PhasePermille, int TripPermille);
+public sealed record TripMoment(MissionPhase Phase, int PhasePermille, int? TripPermille, int OutPermille)
+{
+    /// <summary>
+    /// What a bar of the trip shows: the whole trip where its length is known, and until then the way to the site. One
+    /// answer for the feed and its card, so the two never measure one craft against different ends.
+    /// </summary>
+    public int BarPermille => TripPermille ?? OutPermille;
+
+    /// <summary>
+    /// Whether a scene may draw the trip's rocks: the craft has arrived. Asked of the phase and not of whether the run is
+    /// known, because a replay knows its run from the launch and its rocks still wait for the craft, as they did.
+    /// </summary>
+    public bool FieldSeen => MissionPhases.HasArrived(Phase);
+}
+
+/// <summary>
+/// The time a trip has left before the next thing worth waiting for, in ticks: until the craft is <paramref name="Home"/>,
+/// or, while its field is unseen, until it is at the site (seeded rock field spec, Decision 9).
+/// </summary>
+public readonly record struct TripCountdown(bool Home, long Ticks);
 
 /// <summary>
 /// Turns a mission and a tick into a <see cref="TripMoment"/>. It exists so the mission animation
@@ -19,7 +43,7 @@ public sealed record TripMoment(MissionPhase Phase, int PhasePermille, int TripP
 /// checkpoint, and then a craft lands on screen while the kernel still has it at sea.
 /// <para>
 /// A phase's length is what the kernel steps it by (<see cref="SimulationEngine.LaunchPreparationTicks"/>,
-/// the site's <c>TransitTicks</c> either way, its <c>WorkTicks</c>), and its start is the stored
+/// the site's <c>TransitTicks</c> either way, the trip's <see cref="MissionState.Work"/>), and its start is the stored
 /// end tick less that length. The stored end is the one truth about the phase (see
 /// <c>AdvanceExpeditions</c>), so a content edit reaches a trip in flight at its next phase here
 /// exactly as it does in the kernel. The whole trip is measured from
@@ -49,13 +73,43 @@ public static class TripClock
                 return null;
             case MissionPhase.Unloading:
             case MissionPhase.Delivered:
-                return new TripMoment(mission.Phase, 1000, 1000);
+                return new TripMoment(mission.Phase, 1000, 1000, 1000);
         }
 
         var length = LengthOf(mission.Phase, site, mission.Work);
         var phase = (int)(Elapsed(mission, tick, subTickPermille, length) / length);
-        var trip = Permille(tick - mission.DepartedAtTick, subTickPermille, TripLength(site, mission.Work));
-        return new TripMoment(mission.Phase, phase, trip);
+        var gone = tick - mission.DepartedAtTick;
+        int? trip = mission.Work is { } work ? Permille(gone, subTickPermille, TripLength(site, work)) : null;
+        return new TripMoment(mission.Phase, phase, trip, Permille(gone, subTickPermille, SimulationEngine.LaunchPreparationTicks + site.TransitTicks));
+    }
+
+    /// <summary>
+    /// What <paramref name="mission"/> counts down to at <paramref name="tick"/>: home, or the site while its field is
+    /// unseen; null with nothing to count, for a trip landed, cancelled or lost. One answer for the feed and the
+    /// inspector, so neither says when the craft is home before the craft itself could know.
+    /// <para>
+    /// The phase's stored end and the lengths of the phases still to come, exact to the tick. The feed once worked it back
+    /// from the trip's permille, which on a long trip is a third of a tick wide, and could stand a second out.
+    /// </para>
+    /// </summary>
+    public static TripCountdown? Countdown(MissionState mission, StratumDefinition site, long tick)
+    {
+        ArgumentNullException.ThrowIfNull(mission);
+        ArgumentNullException.ThrowIfNull(site);
+        var at = Array.IndexOf(TimedPhases, mission.Phase);
+        if (at < 0 || mission.PhaseEndsAtTick is not { } ends)
+        {
+            return null;
+        }
+
+        var home = mission.Work is not null;
+        var left = ends - tick;
+        foreach (var phase in TimedPhases.Skip(at + 1).Where(p => home || !MissionPhases.HasArrived(p)))
+        {
+            left += LengthOf(phase, site, mission.Work);
+        }
+
+        return new TripCountdown(home, Math.Max(0, left));
     }
 
     /// <summary>
@@ -113,12 +167,17 @@ public static class TripClock
         MissionPhase.Preparing, MissionPhase.Outbound, MissionPhase.Working, MissionPhase.Inbound,
     };
 
-    /// <summary>The length of one of the <see cref="TimedPhases"/>, in ticks.</summary>
-    internal static long LengthOf(MissionPhase phase, StratumDefinition site, SiteWork work) => phase switch
+    /// <summary>
+    /// The length of one of the <see cref="TimedPhases"/>, in ticks. <paramref name="work"/> is null for a trip whose field
+    /// is unseen, which has no working phase to ask about yet: asking is a mistake in the caller, and a made-up length would
+    /// be drawn as the trip's.
+    /// </summary>
+    internal static long LengthOf(MissionPhase phase, StratumDefinition site, SiteWork? work) => phase switch
     {
         MissionPhase.Preparing => SimulationEngine.LaunchPreparationTicks,
         MissionPhase.Outbound or MissionPhase.Inbound => site.TransitTicks,
-        MissionPhase.Working => work.WorkTicks,
+        MissionPhase.Working => work?.WorkTicks
+            ?? throw new ArgumentNullException(nameof(work), $"The work at {site.Id} has no length before the craft arrives."),
         _ => throw new ArgumentOutOfRangeException(nameof(phase), phase, "Not a timed phase."),
     };
 

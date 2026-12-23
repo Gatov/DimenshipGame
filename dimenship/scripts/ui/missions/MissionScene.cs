@@ -229,7 +229,8 @@ public sealed partial class MissionScene : Control
 
     /// <summary>
     /// The bound trip's run at a rock field, whose rocks these are and which says what is left of each at a moment
-    /// (<see cref="FieldRun.Left"/>) and what each miner has aboard; null for a scene with no trip and at a timed site.
+    /// (<see cref="FieldRun.Left"/>) and what each miner has aboard; null for a scene with no trip, at a timed site, and
+    /// until the craft arrives (<see cref="Reveal"/>).
     /// </summary>
     private FieldRun? _run;
 
@@ -252,8 +253,8 @@ public sealed partial class MissionScene : Control
 
     /// <summary>
     /// The one lookup every place is read through: the bound trip's own places over the scene's
-    /// (<see cref="MissionTimeline.PlacesOver"/>), built at <see cref="Bind"/> with <see cref="_art"/> and read
-    /// only while that is set. Reading the sidecar beside it would stand a trip's rock where the scene's was.
+    /// (<see cref="MissionTimeline.PlacesOver"/>), built at <see cref="Bind"/> with <see cref="_art"/>, and again at
+    /// <see cref="Reveal"/>, and read only while that is set. Reading the sidecar beside it would stand a trip's rock where the scene's was.
     /// </summary>
     private IReadOnlyDictionary<string, (int X, int Y)> _places = new Dictionary<string, (int X, int Y)>();
 
@@ -519,21 +520,14 @@ public sealed partial class MissionScene : Control
     /// </summary>
     /// <param name="mission">
     /// The trip, whose field's rocks are drawn, or null for a scene bound with no trip (the launch screen's previews of a
-    /// site): a field is a trip's, so a site with nobody there yet has no rocks to show.
+    /// site): a field is a trip's, so a site with nobody there yet has no rocks to show. A trip whose craft has not arrived
+    /// has none to show either, and takes them later (<see cref="Reveal"/>).
     /// </param>
     public void Bind(StratumDefinition site, MissionTimeline timeline, MissionState? mission)
     {
         _site = site;
-        _timeline = timeline;
-        _run = mission?.Run;
-        _fieldSeed = mission?.FieldSeed ?? 0;
         Problem = null;
-
-        // The glyph is the timeline's (a walker at the corridor, the funnel drone at the rift), and
-        // Layout below rasterises it under its own name, which is its cache key, at its own size.
-        _bot = _bot with { Name = timeline.BotGlyph, Canvas = MissionGlyphs.Side(timeline.BotGlyph) };
-        SetCrew(timeline.FurtherLanes?.Count ?? 0, timeline.BotGlyph);
-        _actors = new[] { _patrol, _craft, _drive, _bot, _cleaner }.Concat(_crew.Select(c => c.Actor)).ToArray();
+        Take(timeline, mission);
 
         // Nothing stands on the new scene until the first moment is presented, so the last trip's
         // actors are not left where its pose put them.
@@ -582,6 +576,46 @@ public sealed partial class MissionScene : Control
 
         Layout();
         CheckScene();
+    }
+
+    /// <summary>
+    /// Gives the bound trip its field once <paramref name="mission"/> carries one, which is when its craft arrives (seeded
+    /// rock field spec, Decision 9): its rocks, its lanes and its places, taken where the scene stands. The trace, the
+    /// presented pose, the crop and what turns are left alone, because the trip is the one already on screen: bound again,
+    /// the scene would be drawn from nothing and the camera cut to the dock at the very moment there is something to see.
+    /// Nothing happens for a trip that has its run, or none yet, so a host may call it with every snapshot.
+    /// </summary>
+    public void Reveal(MissionState mission)
+    {
+        if (_run is not null || _art is null || _site is null
+            || mission.Run is not { } run || DemoTimelines.For(_site.Id, run) is not { } timeline)
+        {
+            return;
+        }
+
+        if (MissingPlace(_site.Id, _art, timeline) is { } missing)
+        {
+            FallBack(missing);
+            return;
+        }
+
+        Take(timeline, mission);
+        _places = timeline.PlacesOver(_art.Places);
+        Layout();
+    }
+
+    /// <summary>Takes the trip's timeline and run, and the actors they call for, which the next <see cref="Layout"/> sizes.</summary>
+    private void Take(MissionTimeline timeline, MissionState? mission)
+    {
+        _timeline = timeline;
+        _run = mission?.Run;
+        _fieldSeed = mission?.FieldSeed ?? 0;
+
+        // The glyph is the timeline's (a walker at the corridor, the funnel drone at the rift), and
+        // Layout rasterises it under its own name, which is its cache key, at its own size.
+        _bot = _bot with { Name = timeline.BotGlyph, Canvas = MissionGlyphs.Side(timeline.BotGlyph) };
+        SetCrew(timeline.FurtherLanes?.Count ?? 0, timeline.BotGlyph);
+        _actors = new[] { _patrol, _craft, _drive, _bot, _cleaner }.Concat(_crew.Select(c => c.Actor)).ToArray();
     }
 
     /// <summary>
@@ -681,12 +715,14 @@ public sealed partial class MissionScene : Control
 
     /// <summary>
     /// The rocks' share of the trace's last <see cref="RockFadeMs"/>: hidden before it, whole once the
-    /// scene is, so they arrive with the station and the actors stand on a belt already there.
+    /// scene is, so they arrive with the station and the actors stand on a belt already there. None is drawn at a moment
+    /// before the craft arrives (<see cref="TripMoment.FieldSeen"/>), a replay's included, whose rocks are laid out from its
+    /// launch.
     /// </summary>
     private void Fade()
     {
         var shown = _sceneWhole ? 1000 : ShellMath.Permille(Math.Max(0, _traceMs - (SceneTraceMs - RockFadeMs)), RockFadeMs);
-        _rocks.Visible = shown > 0 && _rocks.Count > 0;
+        _rocks.Visible = shown > 0 && _rocks.Count > 0 && _presented is { FieldSeen: true };
 
         // Place calls this every frame a moment is presented; the tint is set only when it changes.
         if (shown == _rockShown)

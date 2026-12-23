@@ -150,7 +150,7 @@ public sealed partial class ExecutorCard : NodeCard
         // still names itself here, in the vocabulary the inspector shares.
         //
         // A built pad with a craft out spends the line on the mission instead, in the words its
-        // inspector controls use: MISSION DOCK · UNCONFIGURED is true of a pad whose craft is at
+        // inspector controls use, as many as fit (Labels.CardLine): MISSION DOCK · UNCONFIGURED is true of a pad whose craft is at
         // the site, and says nothing about the one thing the pad is doing.
         //
         // A built facility set up for a recipe draws it in icons (RecipeRow): the words were cut on
@@ -171,7 +171,7 @@ public sealed partial class ExecutorCard : NodeCard
             _detail.Set(
                 (StageIcon?)null,
                 mission is not null
-                    ? $"{Labels.Site(mission.Site)} · {Labels.Phase(mission, snapshot.Tick)}"
+                    ? Labels.CardLine(mission, snapshot.Tick)
                     : $"{Spaced(executor.Type)} · {Conditions.Setup(condition)}");
         }
         else if (space.State == SpaceState.Preparing)

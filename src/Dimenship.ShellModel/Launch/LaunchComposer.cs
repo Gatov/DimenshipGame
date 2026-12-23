@@ -53,7 +53,7 @@ public readonly record struct TripEstimate(long Prep, long Out, long Work, long 
 /// bots are derived (Decision 9: the crew last sent on a trip of this kind, clipped to the free bots
 /// and both limits), so a composer rebuilt from the snapshot shows what one kept across a view
 /// change would, and parking it would only be a second copy of the hangar that could go stale. The
-/// remembered crew is read off the snapshot's missions, the manifest of the latest of the kind, and
+/// remembered crew is read off the snapshot's missions, the bays of the latest of the kind, and
 /// stored nowhere: a count kept here would be lost on every opening, and one kept in the world would
 /// be the count stored a second way. It holds no float and no clock.
 /// </para>
@@ -496,12 +496,12 @@ public sealed class LaunchComposer
     }
 
     /// <summary>
-    /// The crew last sent on a trip of the chosen kind, from any pad: <c>Work.Bots</c> of the latest
+    /// The crew last sent on a trip of the chosen kind, from any pad: one bot a bay of the latest
     /// such mission (the greatest departure tick, then the greatest id), whatever its phase, because
     /// a trip called back while preparing still says what the player meant to send. It is read off the
-    /// mission's work, the one place the crew is read from, and not summed from the manifest a second
-    /// way. One when no trip of the kind has flown, or when the last took no bot (the work's crew is
-    /// never below one).
+    /// bays (<see cref="MissionState.Bays"/>), which the launch chose, and not off the mission's work, which such a trip
+    /// never shows (seeded rock field spec, Decision 9). One when no trip of the kind has flown, or when the last took no
+    /// bot (a craft that needs none flies from bay 1).
     /// </summary>
     private int Remembered()
     {
@@ -510,12 +510,7 @@ public sealed class LaunchComposer
             .OrderByDescending(m => m.DepartedAtTick)
             .ThenByDescending(m => m.Id.Value)
             .FirstOrDefault();
-        if (last is null)
-        {
-            return 1;
-        }
-
-        return Math.Max(1, last.Work.Bots);
+        return last?.Bays.Count ?? 1;
     }
 
     /// <summary>

@@ -307,7 +307,7 @@ public class PublisherDemoTests
         var rift = Vessel.Catalog.Strata.Single(s => s.Id.Value == "shallow_rift");
         MissionState Trip(long id, long departed, int bots, MissionPhase phase) =>
             new(new MissionId(id), rift.Id, new ExecutorId("dock_a"), MissionKind.Mining, phase, departed, null,
-                new[] { new ItemAmount(new ItemId("extraction_bot"), bots * 1_000L) }, new StorageId("dock_a_hold"),
+                new[] { new ItemAmount(new ItemId("extraction_bot"), bots * 1_000L) }, Enumerable.Range(1, bots).ToList(), new StorageId("dock_a_hold"),
                 SiteWork.Of(rift, Runs.Of(bots), bots), Runs.Of(bots));
         const long lead = 900;
         DemoState With(params MissionState[] missions) =>

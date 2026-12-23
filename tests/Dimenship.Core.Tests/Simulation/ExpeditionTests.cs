@@ -629,12 +629,13 @@ public class ExpeditionTests
         var mission = engine.State.Missions.Missions.Single();
         Assert.That(mission.Manifest, Is.EqualTo(new[] { new ItemAmount(DefaultVessel.ExtractionBot, 2_000) }),
             "one entry for the item, carrying the whole crew");
-        Assert.That(engine.Snapshot.Missions.Single().Work.Bots, Is.EqualTo(2));
-        Assert.That(engine.Snapshot.Missions.Single().Run!.Bots, Has.Count.EqualTo(2));
+        Assert.That(engine.Snapshot.Missions.Single().Bays, Is.EqualTo(new[] { 1, 2 }));
 
         var trip = FieldVessel.Trip(FieldVessel.FirstWorkOfTwo);
         engine.Advance(trip - 1);
         Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Inbound), "142 ticks of work on Nearest Rock, so the trip is 192 ticks");
+        Assert.That(engine.Snapshot.Missions.Single().Work!.Bots, Is.EqualTo(2));
+        Assert.That(engine.Snapshot.Missions.Single().Run!.Bots, Has.Count.EqualTo(2));
 
         engine.Advance(1);
         Assert.That(engine.State.Clock.Tick, Is.EqualTo(launchedAt + trip));
@@ -702,7 +703,7 @@ public class ExpeditionTests
         Assert.That(engine.Execute(new LaunchExpedition(Pad, Survey)), Is.InstanceOf<CommandAccepted>());
         Assert.That(engine.State.Missions.Missions.Single().Manifest, Is.Empty, "a crewless trip takes nothing");
         Assert.That(engine.Available(Hangar, Bot), Is.EqualTo(2_000));
-        Assert.That(engine.Snapshot.Missions.Single().Work.Bots, Is.EqualTo(1), "a manifest with no bot reads as a crew of one");
+        Assert.That(engine.Snapshot.Missions.Single().Work!.Bots, Is.EqualTo(1), "a manifest with no bot reads as a crew of one");
     }
 
     [Test]

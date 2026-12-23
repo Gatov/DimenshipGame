@@ -326,7 +326,7 @@ public class DemoTimelinesTests
             for (var milliTick = 0L; milliTick < run.WorkTicks * 1000; milliTick += 500)
             {
                 var (permille, sub) = Runs.MomentAt(run, milliTick);
-                var crew = StagePose.At(new TripMoment(MissionPhase.Working, permille, 500), rift, new CraftShift(CraftPresence.Present, 0), sub).Crew;
+                var crew = StagePose.At(new TripMoment(MissionPhase.Working, permille, 500, 1000), rift, new CraftShift(CraftPresence.Present, 0), sub).Crew;
                 for (var b = 0; b < 2; b++)
                 {
                     var leg = run.LegAt(b, milliTick);
@@ -367,7 +367,7 @@ public class DemoTimelinesTests
     public void OutsideTheWork_TheRocksAreWholeBefore_AndStayCutAfter(MissionPhase phase, bool worked)
     {
         var run = Runs.Of(2);
-        var at = DemoTimelines.Rift(run).WorkAt(new TripMoment(phase, 500, 500));
+        var at = DemoTimelines.Rift(run).WorkAt(new TripMoment(phase, 500, 500, 1000));
 
         var left = Enumerable.Range(1, run.Rocks.Count).Select(k => run.Left(k, at)).ToList();
 
@@ -391,12 +391,12 @@ public class DemoTimelinesTests
         var rift = DemoTimelines.Rift(run);
         var mission = new MissionState(
             new MissionId(1), Runs.RiftId, new ExecutorId("dock_a"), MissionKind.Mining, MissionPhase.Working, 0, null,
-            new[] { new ItemAmount(Runs.Miner, 2_000) }, new StorageId("dock_a_hold"), SiteWork.Of(Runs.Rift, run, 2), run);
+            new[] { new ItemAmount(Runs.Miner, 2_000) }, new[] { 1, 2 }, new StorageId("dock_a_hold"), SiteWork.Of(Runs.Rift, run, 2), run);
 
         for (var tick = 0L; tick < run.WorkTicks; tick++)
         {
             var (permille, sub) = Runs.MomentAt(run, tick * 1000);
-            var at = rift.WorkAt(new TripMoment(MissionPhase.Working, permille, 500), sub);
+            var at = rift.WorkAt(new TripMoment(MissionPhase.Working, permille, 500, 1000), sub);
             var header = MissionProgress.Of(mission, permille, sub)!;
 
             Assert.That(at, Is.EqualTo(tick * 1000));
@@ -527,7 +527,7 @@ public class DemoTimelinesTests
         var rift = DemoTimelines.Rift(RiftWork);
         for (var p = 0; p <= 1000; p += 7)
         {
-            var moment = new TripMoment(MissionPhase.Working, p, 500);
+            var moment = new TripMoment(MissionPhase.Working, p, 500, 1000);
             Assert.That(StagePose.At(moment, rift), Is.EqualTo(StagePose.At(moment with { }, rift)), $"p={p}");
         }
     }
@@ -535,7 +535,7 @@ public class DemoTimelinesTests
     [Test]
     public void TheCorridorsBot_HasNoFacing()
     {
-        var pose = StagePose.At(new TripMoment(MissionPhase.Working, 100, 300), Of(CorridorWatch.Preset));
+        var pose = StagePose.At(new TripMoment(MissionPhase.Working, 100, 300, 1000), Of(CorridorWatch.Preset));
 
         Assert.That(pose.BotFacing, Is.Null);
     }
@@ -546,24 +546,24 @@ public class DemoTimelinesTests
         var timeline = Of(CorridorWatch.Preset);
         var post = new Leg("patrol_post", "patrol_post", 0);
 
-        var preparing = StagePose.At(new TripMoment(MissionPhase.Preparing, 400, 40), timeline);
+        var preparing = StagePose.At(new TripMoment(MissionPhase.Preparing, 400, 40, 1000), timeline);
         Assert.That(preparing, Is.EqualTo(new StagePose(new CraftShift(CraftPresence.Absent, 0), null, null, post)));
 
-        var outbound = StagePose.At(new TripMoment(MissionPhase.Outbound, 600, 200), timeline);
+        var outbound = StagePose.At(new TripMoment(MissionPhase.Outbound, 600, 200, 1000), timeline);
         Assert.That(outbound, Is.EqualTo(new StagePose(new CraftShift(CraftPresence.Awaited, 0), null, null, post)));
 
-        var working = StagePose.At(new TripMoment(MissionPhase.Working, 100, 400), timeline);
+        var working = StagePose.At(new TripMoment(MissionPhase.Working, 100, 400, 1000), timeline);
         Assert.That(working.Craft, Is.EqualTo(new CraftShift(CraftPresence.Present, 0)));
         Assert.That(working.Bot, Is.EqualTo(new Leg(Landing, Corner, 252)), "a hundred permille into a walk of 396");
         Assert.That(working.Doing, Is.EqualTo(TimelineEventKind.Move));
         Assert.That(working.Patrol, Is.EqualTo(post));
 
-        var inbound = StagePose.At(new TripMoment(MissionPhase.Inbound, 150, 800), timeline);
+        var inbound = StagePose.At(new TripMoment(MissionPhase.Inbound, 150, 800, 1000), timeline);
         Assert.That(inbound, Is.EqualTo(new StagePose(new CraftShift(CraftPresence.ShiftingOut, 500), null, null, post)));
 
         foreach (var phase in new[] { MissionPhase.Unloading, MissionPhase.Delivered })
         {
-            var home = StagePose.At(new TripMoment(phase, 1000, 1000), timeline);
+            var home = StagePose.At(new TripMoment(phase, 1000, 1000, 1000), timeline);
             Assert.That(home, Is.EqualTo(new StagePose(new CraftShift(CraftPresence.Absent, 0), null, null, post)), phase.ToString());
         }
     }
@@ -573,9 +573,9 @@ public class DemoTimelinesTests
     {
         var timeline = Of(CorridorWatch.Preset);
 
-        Assert.That(StagePose.At(new TripMoment(MissionPhase.Working, 475, 0), timeline).Alarm, Is.True);
-        Assert.That(StagePose.At(new TripMoment(MissionPhase.Working, 300, 0), timeline).Alarm, Is.False);
-        Assert.That(StagePose.At(new TripMoment(MissionPhase.Working, 600, 0), timeline).Alarm, Is.False);
+        Assert.That(StagePose.At(new TripMoment(MissionPhase.Working, 475, 0, 1000), timeline).Alarm, Is.True);
+        Assert.That(StagePose.At(new TripMoment(MissionPhase.Working, 300, 0, 1000), timeline).Alarm, Is.False);
+        Assert.That(StagePose.At(new TripMoment(MissionPhase.Working, 600, 0, 1000), timeline).Alarm, Is.False);
     }
 
     [Test]
@@ -610,7 +610,31 @@ public class DemoTimelinesTests
         Assert.That(DemoTimelines.For(new StratumId("nowhere"), RiftWork), Is.Null);
         Assert.That(DemoTimelines.Sites, Is.EquivalentTo(new[] { new StratumId("shallow_rift"), new StratumId("native_day_behind") }));
         Assert.That(DemoTimelines.For(new StratumId("shallow_rift"), RiftWork)!.Bot, Is.EqualTo(DemoTimelines.Rift(RiftWork).Bot));
-        Assert.That(DemoTimelines.For(new StratumId("shallow_rift"), null), Is.Null, "a Rift trip with no run has nothing to draw");
+    }
+
+    /// <summary>
+    /// A field not yet seen is a craft's flight and nothing else (seeded rock field spec, Decision 9): the feed traces the
+    /// station and shifts the craft in, with no rock placed, no miner flying and no word that the scene is missing.
+    /// </summary>
+    [Test]
+    public void ARiftTrip_WhoseRunIsWithheld_IsTheCraftsFlight()
+    {
+        var unseen = DemoTimelines.For(new StratumId("shallow_rift"), null)!;
+
+        Assert.That(unseen.Placed, Is.Null, "a placed rock would be drawn");
+        Assert.That(unseen.Lanes.SelectMany(l => l), Is.Empty);
+        Assert.That(unseen.BotGlyph, Is.EqualTo("miner"), "the glyph the crew comes out as");
+
+        var seen = DemoTimelines.Rift(Runs.Of(2));
+        foreach (var phase in new[] { MissionPhase.Preparing, MissionPhase.Outbound })
+            for (var p = 0; p <= 1000; p += 50)
+            {
+                var moment = new TripMoment(phase, p, null, p);
+                var (before, after) = (StagePose.At(moment, unseen), StagePose.At(moment, seen));
+                Assert.That(before.Craft, Is.EqualTo(after.Craft), $"{phase} {p}: the craft flies as it does with the run known");
+                Assert.That(before.Crew.Concat(after.Crew), Is.All.Null, $"{phase} {p}: all aboard");
+                Assert.That(unseen.WorkAt(moment), Is.Zero);
+            }
     }
 
     [Test]
@@ -620,7 +644,7 @@ public class DemoTimelinesTests
 
         for (var p = 0; p <= 1000; p += 7)
         {
-            var moment = new TripMoment(MissionPhase.Working, p, 500);
+            var moment = new TripMoment(MissionPhase.Working, p, 500, 1000);
             var pose = StagePose.At(moment, rift);
 
             Assert.That(pose.Crew, Has.Count.EqualTo(2), $"p={p}");
@@ -631,18 +655,18 @@ public class DemoTimelinesTests
         }
 
         foreach (var phase in new[] { MissionPhase.Preparing, MissionPhase.Outbound, MissionPhase.Inbound, MissionPhase.Delivered })
-            Assert.That(StagePose.At(new TripMoment(phase, 500, 500), rift).Crew, Is.EqualTo(new CrewPose?[] { null, null }), $"{phase}: all aboard");
+            Assert.That(StagePose.At(new TripMoment(phase, 500, 500, 1000), rift).Crew, Is.EqualTo(new CrewPose?[] { null, null }), $"{phase}: all aboard");
     }
 
     [Test]
     public void OneBotsPose_HasOneCrewPose_AndNoFurther()
     {
         var rift = DemoTimelines.Rift(RiftWork);
-        var pose = StagePose.At(new TripMoment(MissionPhase.Working, 100, 300), rift);
+        var pose = StagePose.At(new TripMoment(MissionPhase.Working, 100, 300, 1000), rift);
 
         Assert.That(pose.Crew, Is.EqualTo(new CrewPose?[] { new CrewPose(pose.Bot!, pose.Doing!.Value, pose.BotFacing) }));
         Assert.That(pose.FurtherCrew, Is.Null, "a one-bot pose is the record it always was");
-        Assert.That(StagePose.At(new TripMoment(MissionPhase.Preparing, 0, 0), rift).Crew, Is.EqualTo(new CrewPose?[] { null }));
+        Assert.That(StagePose.At(new TripMoment(MissionPhase.Preparing, 0, 0, 1000), rift).Crew, Is.EqualTo(new CrewPose?[] { null }));
     }
 
     [Test]
@@ -703,7 +727,7 @@ public class DemoTimelinesTests
     // The cleaner: the witness the recording names, walking the corridor once (demo design, Decision 8).
 
     private static StagePose Working(MissionTimeline timeline, int permille) =>
-        StagePose.At(new TripMoment(MissionPhase.Working, permille, 500), timeline);
+        StagePose.At(new TripMoment(MissionPhase.Working, permille, 500, 1000), timeline);
 
     [Test]
     public void TheCleanerWalksPastTheCorner_WhileTheFixedProgramRecords()
@@ -762,7 +786,7 @@ public class DemoTimelinesTests
         Assert.That(Working(timeline, walk.Start - 1).Cleaner, Is.Null);
         Assert.That(Working(timeline, (walk.Start + walk.End) / 2).Cleaner, Is.EqualTo(new Leg("cleaner_in", "cleaner_out", 500)));
         Assert.That(Working(timeline, walk.End).Cleaner, Is.Null);
-        Assert.That(StagePose.At(new TripMoment(MissionPhase.Inbound, 500, 900), timeline).Cleaner, Is.Null);
+        Assert.That(StagePose.At(new TripMoment(MissionPhase.Inbound, 500, 900, 1000), timeline).Cleaner, Is.Null);
     }
 
     [Test]
@@ -837,7 +861,7 @@ public class DemoTimelinesTests
             Assert.That(Working(rift, p).PatrolInFocus, Is.False, $"rift p={p}");
 
         var corridor = Of(CorridorWatch.Preset);
-        Assert.That(StagePose.At(new TripMoment(MissionPhase.Outbound, 500, 100), corridor).PatrolInFocus, Is.False);
-        Assert.That(StagePose.At(new TripMoment(MissionPhase.Inbound, 500, 900), corridor).PatrolInFocus, Is.False);
+        Assert.That(StagePose.At(new TripMoment(MissionPhase.Outbound, 500, 100, 1000), corridor).PatrolInFocus, Is.False);
+        Assert.That(StagePose.At(new TripMoment(MissionPhase.Inbound, 500, 900, 1000), corridor).PatrolInFocus, Is.False);
     }
 }

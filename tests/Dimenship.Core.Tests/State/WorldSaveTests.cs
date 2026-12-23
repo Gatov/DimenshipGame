@@ -436,8 +436,6 @@ public class WorldSaveTests
 
         var loaded = new SimulationEngine(catalog, Load(WorldSave.Write(catalog, original.State), catalog));
         Assert.That(loaded.State.Missions.Missions.Single().Phase, Is.EqualTo(MissionPhase.Outbound), "fixture: saved before the work");
-        Assert.That(loaded.Snapshot.Missions.Single().Work.Bots, Is.EqualTo(2), "the crew is read back off the manifest");
-        Assert.That(loaded.Snapshot.Missions.Single().Work.WorkTicks, Is.EqualTo(142), "two bots on Nearest Rock");
 
         foreach (var engine in new[] { original, loaded })
         {
@@ -450,6 +448,8 @@ public class WorldSaveTests
 
         Assert.That(loaded.State.Clock.Tick, Is.EqualTo(original.State.Clock.Tick), "on the same tick");
         Assert.That(loaded.State.Clock.Tick, Is.EqualTo(192), "two bots, not one");
+        Assert.That(loaded.Snapshot.Missions.Single().Work!.Bots, Is.EqualTo(2), "the crew is read back off the manifest");
+        Assert.That(loaded.Snapshot.Missions.Single().Work!.WorkTicks, Is.EqualTo(142), "two bots on Nearest Rock");
         Assert.That(loaded.Available(DefaultVessel.Hangar, DefaultVessel.ExtractionBot), Is.EqualTo(2_000),
             "both bots are home in the hangar");
         Assert.That(loaded.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix), Is.EqualTo(mixBefore + 8_000_000));

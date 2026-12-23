@@ -150,6 +150,26 @@ public class LaunchComposerTests
         Assert.That(next.Command, Is.EqualTo(RiftLaunch(2)));
     }
 
+    /// <summary>
+    /// A trip called back still says what the player meant to send, and its field was never seen: the crew is read from
+    /// the bays it stood in, which the launch chose, and not from the work.
+    /// </summary>
+    [Test]
+    public void AfterATwoBotTripCalledBack_TheScreenOpensWithTwo()
+    {
+        var vessel = VesselWith(ExtractionBot, ExtractionBot);
+        var composer = Composer(DockA);
+        composer.Refresh(vessel.Engine.Snapshot);
+        composer.Fill(2, ExtractionBot);
+        Assert.That(vessel.Engine.Execute(composer.Command!), Is.InstanceOf<CommandAccepted>());
+        Assert.That(vessel.Engine.Execute(new CancelExpedition(vessel.Engine.Snapshot.Missions.Single().Id)), Is.InstanceOf<CommandAccepted>());
+
+        var next = Composer(DockA);
+        next.Refresh(vessel.Engine.Snapshot);
+
+        Assert.That(next.Command, Is.EqualTo(RiftLaunch(2)));
+    }
+
     [Test]
     public void TheRemembered_IsClippedToTheFreeBots()
     {
@@ -486,7 +506,7 @@ public class LaunchComposerTests
 
         Assert.That(result, Is.InstanceOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
         Assert.That(vessel.Engine.Available(Vessel.Hangar, ExtractionBot), Is.EqualTo(0));
-        Assert.That(vessel.Engine.Snapshot.Missions.Single().Work.Bots, Is.EqualTo(2));
+        Assert.That(vessel.Engine.Snapshot.Missions.Single().Bays, Is.EqualTo(new[] { 1, 2 }));
     }
 
     [Test]
@@ -797,6 +817,7 @@ public class LaunchComposerTests
         Assert.That(composer.Estimate.Typical, Is.EqualTo(TripSamples.Fly(
             composer.Site, composer.Dock, Enumerable.Repeat(new CrewMember(ExtractionBot, program), bots).ToList(), Vessel.Catalog)));
         Assert.That(vessel.Engine.Execute(composer.Command!), Is.InstanceOf<CommandAccepted>());
+        RunHome(vessel);
 
         var mission = vessel.Engine.Snapshot.Missions.Single();
         Assert.That(mission.FieldSeed, Is.GreaterThan((ulong)TripSamples.Count), "no sample is the field flown");

@@ -550,9 +550,9 @@ public static class Replay
                         // What landed is what the crew's run brought home at a rock field, the one reading the
                         // kernel lands (SiteWork, from the run); a timed site lands its yields whole.
                         var mission = snapshot.Missions.Single(m => m.Id.Value == e.Data["mission"]);
-                        if (mission.Work.Item is { } mined)
+                        if (mission.Work is { Item: { } mined } work)
                         {
-                            Mined.Add(new Flow(e.Tick, mined, mission.Work.Amount));
+                            Mined.Add(new Flow(e.Tick, mined, work.Amount));
                         }
                         else if (_catalog.Stratum(mission.Site) is { } site)
                         {

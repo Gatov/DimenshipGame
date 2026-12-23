@@ -398,7 +398,11 @@ rather than reusing it, and `WorldSave.cs` maps between them.
     back. A mission keeps its crew's programs as copies
     (`Mission.Crew`) and `Resolver.RunOf` caches the run per mission; `WorkOf` and `YieldsOf` read it, so the engine,
     the return yield, the snapshot (`MissionState.Work`, `Run` and `Crew`, the crew's program copies in bay order, rules and all) and `TripClock`
-    never disagree. `LaunchExpedition(Dock, Site, Bots, Programs, Bays)` names one program per bot, each for that bot
+    never disagree. **The snapshot withholds a field trip's `Work` and `Run` until the craft arrives** (`MissionPhases.HasArrived`;
+    seeded rock field spec, Decision 9), and for good on a trip called back, though the engine knows both from the launch: no
+    surface can then give the field or the trip's length away. A timed site's work is content and never withheld. The bays
+    are on the mission itself (`MissionState.Bays`), known from the launch, and `FieldSeed` stays on it for the
+    background alone. `LaunchExpedition(Dock, Site, Bots, Programs, Bays)` names one program per bot, each for that bot
     (refused otherwise, and for a site that is no field), and the bay each flies from, going up, within
     `SiteWork.MostBots` (none named is bays 1 up; the launch screen names the bays that hold a bot, so a bot left alone in
     bay 2 is bay 2 in the report and on the Programs screen; `Mission.Bays`, saved); none named flies every bay on the bot's launch default,

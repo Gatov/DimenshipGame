@@ -61,8 +61,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   and are still on a card. A miner under 12 pixels on screen (`MissionScene.LocatorPx`, a card under
   about 100 square) is a locator, a lit dot in corner brackets, with no marks.
   Its readings sit on `ShellTheme.Scrim()` strips: a header (pad, site, phase or ALARM or RECORDING, the
-  kilograms landed and aboard (`TripHeader.Progress`), and HOME IN as a `Value`), the cargo bar (`MissionProgress`'s landed of
-  the hold, or the trip's share at a timed site) and a ticker of the latest news whose subject is the pad. A trip with no
+  kilograms landed and aboard (`TripHeader.Progress`), and SITE IN then HOME IN as a `Value`, `TripClock.Countdown`), the cargo bar (`MissionProgress`'s landed of
+  the hold, the trip's share at a timed site, or `TO SITE`, the way there, while a field is unseen) and a ticker of the latest news whose subject is the pad. A trip with no
   `TripClock` moment (cancelled while preparing) reads `PAD 1 · SHALLOW RIFT · CANCELLED` with no
   HOME IN and an empty bar over its last frame, and binding a trip clears every reading first, so
   no header or ticker outlives its trip. Together they take at most
@@ -104,6 +104,13 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   layout opens the console at about 250 pixels at 1536x864 (`ConsoleSplitOffset` 196, measured on
   screen); a saved layout keeps its own, and the demo raises it to 40% of the window while a trip
   plays.
+- **A field is unseen until the craft arrives** (seeded rock field spec, Decision 9). The snapshot carries no run and no
+  work before that, so a trip is bound with the craft's flight alone, and the feed and its card call `MissionScene.Reveal`
+  with every later snapshot: at arrival the scene takes the field, the lanes and the places **where it stands**, with no
+  new trace, no camera cut and no reading cleared, and does nothing at any other time. A trip first shown after arrival
+  has them from its bind. The rocks are drawn by the phase (`TripMoment.FieldSeen`) and never by whether there is a run:
+  a replay has its run from the launch and would show its rocks before its craft. A card's words are
+  `Labels.ShortPhase`, `WORKING · LANDED 700 kg`: the whole reading was cut at 170 pixels.
 - **Any trip that is home can be played again** (`docs/superpowers/specs/2026-12-23-mission-replay-design.md`). A trip's
   line in the log links to it: a launch's and a landing's at either level, and every line of the log's `missions` filter,
   which reads the mission records (`TripLog`) and not the journal, whose 512 events lose a launch in about two hours.

@@ -38,7 +38,8 @@ public static class MissionProgress
     /// <summary>
     /// The progress of <paramref name="mission"/> at <paramref name="workingPermille"/> of its work, and
     /// <paramref name="subPermille"/> thousandths of the next, while Working: nothing before it and everything after.
-    /// Null for a trip that is not a field's, which has nothing to weigh.
+    /// Null for a trip that is not a field's, which has nothing to weigh, and for a field's trip the craft has not arrived
+    /// on, whose run the snapshot withholds (<see cref="MissionState.Run"/>).
     /// </summary>
     public static RunProgress? Of(MissionState mission, int workingPermille, int subPermille = 0)
     {

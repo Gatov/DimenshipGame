@@ -60,7 +60,7 @@ Bots visually advance through the mission from left to right. As mission events 
 
 These positions are presentation positions only, with one exception below. The game does not simulate tactical coordinates, pathfinding, cover geometry, or player-directed movement. The visualization translates mission state into a readable staged scene.
 
-**A rock field is the exception** (2026-12-23, `docs/superpowers/specs/2026-12-23-seeded-rock-field-design.md`). Its rocks and bots have real places in metres, which the simulation flies the trip by, and the Rift's scene draws them at one scale: a bot is where the simulation has it at every tick, and a rock shrinks as it is cut. The monitor still only watches.
+**A rock field is the exception** (2026-12-23, `docs/superpowers/specs/2026-12-23-seeded-rock-field-design.md`). Its rocks and bots have real places in metres, which the simulation flies the trip by, and the Rift's scene draws them at one scale: a bot is where the simulation has it at every tick, and a rock shrinks as it is cut. The field is not seen, and the length of the trip not said, until the craft arrives. The monitor still only watches.
 
 A simple logical sequence is enough:
 

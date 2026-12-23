@@ -72,7 +72,7 @@ public class SubPermilleTests
         mission = vessel.Engine.Snapshot.Missions.Single();
         var tick = vessel.Engine.Snapshot.Tick;
 
-        var length = mission.Work.WorkTicks;
+        var length = mission.Work!.WorkTicks;
         var milliTicks = TripClock.PhaseMilliTicks(mission, site, tick, 400)!.Value;
         var moment = TripClock.Of(mission, site, tick, 400)!;
 

@@ -52,8 +52,11 @@ public class MissionReplayTests
         foreach (var (tick, moment) in live)
         {
             Assert.That(replay.Tick, Is.EqualTo(tick));
-            Assert.That(TripClock.Of(replay.Mission, SiteOf(home), replay.Tick, replay.SubTickPermille), Is.EqualTo(moment),
-                $"at tick {tick - home.DepartedAtTick} of the trip");
+            var replayed = TripClock.Of(replay.Mission, SiteOf(home), replay.Tick, replay.SubTickPermille)!;
+
+            // The one thing a replay says that the live trip did not: how long it all is, before the craft had seen it.
+            Assert.That(replayed with { TripPermille = moment.TripPermille }, Is.EqualTo(moment), $"at tick {tick - home.DepartedAtTick} of the trip");
+            Assert.That(replayed.TripPermille, moment.TripPermille is { } known ? Is.EqualTo(known) : Is.Not.Null);
             replay.Step(1000);
         }
 
@@ -94,8 +97,10 @@ public class MissionReplayTests
         MissionState Mission() => engine.Snapshot.Missions.Single(m => m.Id == id);
         while (Mission().Phase != MissionPhase.Delivered)
         {
-            live.Add(Drawn(Mission(), engine.Snapshot.Tick));
-            if (live.Count == 100)
+            // Before arrival there is no run to draw: the craft flies alone.
+            if (Mission().Run is not null)
+                live.Add(Drawn(Mission(), engine.Snapshot.Tick));
+            if (live.Count == 70)
             {
                 Assert.That(Mission().Phase, Is.EqualTo(MissionPhase.Working), "fixture");
                 var read = WorldSave.Read(WorldSave.Write(Vessel.Catalog, engine.State), Vessel.Catalog, new[] { Vessel.Scenario, Vessel.Campaign });
@@ -116,6 +121,7 @@ public class MissionReplayTests
         var replay = new MissionReplay(Mission(), SiteOf(Mission()));
         while (replay.Speed != 1)
             replay.NextSpeed();
+        replay.Step((SimulationEngine.LaunchPreparationTicks + SiteOf(Mission()).TransitTicks) * 1000);
         foreach (var (pose, rocks) in live)
         {
             Assert.That(Drawn(replay.Mission, replay.Tick), Is.EqualTo((pose, rocks)), $"at tick {replay.Tick - Mission().DepartedAtTick} of the trip");
@@ -134,6 +140,32 @@ public class MissionReplayTests
             return (StagePose.At(moment, rift, CraftShift.Of(moment), sub),
                 string.Join(" ", Enumerable.Range(1, run.Rocks.Count).Select(k => run.Left(k, at))));
         }
+    }
+
+    /// <summary>
+    /// A replay is of a trip that is home, so its length and the way home are told from its first moment, where the live
+    /// trip told neither; its rocks still wait for the craft, as they did (seeded rock field spec, Decision 9).
+    /// </summary>
+    [Test]
+    public void AReplay_KnowsItsLengthFromTheStart()
+    {
+        var home = Missions.HomeFromTheRift(new Vessel());
+        var site = SiteOf(home);
+        var replay = new MissionReplay(home, site);
+        var length = TripClock.TripLength(site, home.Work!);
+
+        var first = TripClock.Of(replay.Mission, site, replay.Tick, 0)!;
+        Assert.That(first.TripPermille, Is.Zero);
+        Assert.That(TripClock.Countdown(replay.Mission, site, replay.Tick), Is.EqualTo(new TripCountdown(Home: true, length)));
+        Assert.That(replay.Mission.Run, Is.Not.Null, "the run is known");
+        Assert.That(first.FieldSeen, Is.False, "and its rocks are not there yet");
+
+        while (replay.Speed != 1)
+            replay.NextSpeed();
+        replay.Step((SimulationEngine.LaunchPreparationTicks + site.TransitTicks) * 1000);
+        Assert.That(TripClock.Of(replay.Mission, site, replay.Tick, 0)!.FieldSeen, Is.True, "until the craft is");
+        Assert.That(TripClock.Countdown(replay.Mission, site, replay.Tick),
+            Is.EqualTo(new TripCountdown(Home: true, home.Work!.WorkTicks + site.TransitTicks)));
     }
 
     [Test]

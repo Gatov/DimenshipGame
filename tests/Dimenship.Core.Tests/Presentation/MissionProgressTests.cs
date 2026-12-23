@@ -25,7 +25,7 @@ public class MissionProgressTests
 
     private static MissionState Mission(MissionPhase phase) => new(
         new MissionId(1), FieldVessel.Rift, FieldVessel.Pad, MissionKind.Mining, phase, 0, null,
-        new[] { new ItemAmount(FieldVessel.Miner, 1_000) }, FieldVessel.PadHold,
+        new[] { new ItemAmount(FieldVessel.Miner, 1_000) }, new[] { 1 }, FieldVessel.PadHold,
         new SiteWork(OneBot.WorkTicks, OneBot.Item, OneBot.Landed), OneBot);
 
     /// <summary>The least permille of the work at which tick <paramref name="tick"/> of it has been reached.</summary>

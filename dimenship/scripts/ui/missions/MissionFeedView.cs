@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Globalization;
 using Dimenship.Core.Content;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
@@ -35,7 +34,7 @@ namespace Dimenship.Ui;
 /// </para>
 /// <para>
 /// <b>The readings are thin and never beside the picture.</b> A header (pad, site, phase word, what has landed
-/// and is aboard, and the time until the craft is home), a cargo bar and a ticker of the pad's latest event take at
+/// and is aboard, and the time until the craft is at its field and then until it is home), a cargo bar and a ticker of the pad's latest event take at
 /// most <see cref="OverlayPermille"/> of the view's height between them. When the view is too short
 /// for both, the bottom strip goes first and then the header, rather than covering more of the scene:
 /// statistics are welcome, pictures first (the owner's direction, made a number).
@@ -66,7 +65,7 @@ public sealed partial class MissionFeedView : Control
     private const int BarHeight = 4;
 
     /// <summary>What the header and the bar show, so their words are built only when it changes and not on every new moment.</summary>
-    private readonly record struct Shown(MissionPhase Phase, long? Carried, bool Alarm, bool Recording, long Remaining, long Bar);
+    private readonly record struct Shown(MissionPhase Phase, long? Carried, bool Alarm, bool Recording, TripCountdown? Left, long Bar);
 
     private readonly ContentCatalog _catalog;
     private readonly MissionScene _scene;
@@ -224,7 +223,8 @@ public sealed partial class MissionFeedView : Control
     /// Shows <paramref name="mission"/> from the pad <paramref name="padWord"/> names, with
     /// <paramref name="latest"/>, the latest news naming that pad, on the ticker in
     /// <paramref name="sentence"/>'s words. Called per snapshot; a mission it has not shown before is
-    /// bound afresh, which snaps the camera and traces the scene on.
+    /// bound afresh, which snaps the camera and traces the scene on. The one it is showing is not bound again when its
+    /// craft arrives and its run is known: the scene takes the field where it stands (<see cref="MissionScene.Reveal"/>).
     /// </summary>
     public void Show(string padWord, MissionState mission, SimEvent? latest, string? sentence)
     {
@@ -233,6 +233,10 @@ public sealed partial class MissionFeedView : Control
         if (_mission?.Id != mission.Id)
         {
             Bind(mission);
+        }
+        else if (_hasScene)
+        {
+            _scene.Reveal(mission);
         }
 
         _mission = mission;
@@ -296,7 +300,7 @@ public sealed partial class MissionFeedView : Control
             {
                 _shown = moment;
                 _shownPhaseTick = phaseTick;
-                Readings(_mission, _site, moment, drawn.Sub);
+                Readings(_mission, _site, moment, tick, drawn.Sub);
             }
         }
 
@@ -359,18 +363,18 @@ public sealed partial class MissionFeedView : Control
     /// what is aboard are <see cref="MissionProgress"/>' reading of the same moment of the work the miners fly by, so the
     /// header never counts a load the scene has not put down.
     /// </summary>
-    private void Readings(MissionState mission, StratumDefinition site, TripMoment moment, int phaseSubPermille)
+    private void Readings(MissionState mission, StratumDefinition site, TripMoment moment, long tick, int phaseSubPermille)
     {
         var alarm = _hasScene && _scene.Pose is { Alarm: true };
         var recording = _hasScene && _scene.Pose is { Recording: true };
         var progress = MissionProgress.Of(mission with { Phase = moment.Phase }, moment.PhasePermille, phaseSubPermille);
-        var length = TripClock.TripLength(site, mission.Work);
-        var remaining = length - (moment.TripPermille * length / 1000);
+        var left = TripClock.Countdown(mission, site, tick);
 
         // The cargo landed in the craft of the hold, where the site is a rock field;
-        // a timed site (the corridor) carries no amount, so its one bar is the trip's progress.
+        // a timed site (the corridor) carries no amount, so its one bar is the trip's progress. A field not yet seen has no
+        // cargo to measure either, and its bar is the way there.
         var cargo = progress is not null && progress.Hold > 0;
-        var key = new Shown(moment.Phase, progress?.Carried, alarm, recording, remaining, cargo ? progress!.Landed : moment.TripPermille);
+        var key = new Shown(moment.Phase, progress?.Carried, alarm, recording, left, cargo ? progress!.Landed : moment.BarPermille);
         if (key == _readings)
         {
             return;
@@ -386,25 +390,24 @@ public sealed partial class MissionFeedView : Control
 
         Set(_title, title);
 
-        var landed = moment.Phase is MissionPhase.Unloading or MissionPhase.Delivered;
-        Set(_homeCaption, landed ? "LANDED" : "HOME IN");
-        Set(_home, landed ? "" : Clock(remaining));
+        Set(_homeCaption, left is { } counting ? TripHeader.Caption(counting) : "LANDED");
+        Set(_home, left is { } until ? TripBar.Clock(until.Ticks) : "");
 
         if (cargo)
         {
             Set(_barCaption, "CARGO");
             // A site with an amount names its item; one that did not would read as a bare number,
             // Labels' guard for an id it does not know, rather than as a unit the item lacks.
-            var item = mission.Work.Item ?? default;
+            var item = mission.Work?.Item ?? default;
             var shown = $"{Labels.ShortQuantity(item, progress!.Landed)}/{Labels.ShortQuantity(item, progress.Hold)}";
             Set(_barValue, shown);
             _bar.Value = ShellMath.Permille(progress.Landed, progress.Hold);
         }
         else
         {
-            Set(_barCaption, "TRIP");
-            Set(_barValue, Units.FormatPermille(moment.TripPermille));
-            _bar.Value = moment.TripPermille;
+            Set(_barCaption, moment.TripPermille is null ? "TO SITE" : "TRIP");
+            Set(_barValue, Units.FormatPermille(moment.BarPermille));
+            _bar.Value = moment.BarPermille;
         }
     }
 
@@ -598,9 +601,4 @@ public sealed partial class MissionFeedView : Control
         label.VerticalAlignment = VerticalAlignment.Center;
         return label;
     }
-
-    /// <summary>Simulated time as <c>mm:ss</c>. A trip is minutes long, so it never needs the hour.</summary>
-    private static string Clock(long ticks) => string.Create(
-        CultureInfo.InvariantCulture,
-        $"{ticks / Units.TicksPerMinute:00}:{ticks % Units.TicksPerMinute:00}");
 }

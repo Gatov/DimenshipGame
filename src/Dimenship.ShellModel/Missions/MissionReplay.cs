@@ -15,6 +15,11 @@ namespace Dimenship.ShellModel.Missions;
 /// rejected: they would be a second copy of the trip that could disagree with the first.
 /// </para>
 /// <para>
+/// <b>It knows its field from the launch</b>, as the live trip did not (seeded rock field spec, Decision 9): the trip is
+/// home, so its length is no secret and it counts home all the way. Its rocks still wait for the craft, because a scene
+/// draws them by the phase (<see cref="TripMoment.FieldSeen"/>).
+/// </para>
+/// <para>
 /// It is the one clock in the Missions panel that is not the kernel's, and it may be, because no
 /// craft is flying: a replay on the vessel's clock would stand still while the game is paused, which
 /// is when a player stops to look at a trip. It counts whole milli-ticks, so a scrub to a moment and

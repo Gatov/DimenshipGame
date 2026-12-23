@@ -95,9 +95,10 @@ public class SnapshotBuilderTests
 
         Assert.That(preparing, Is.EqualTo(new MissionState(
             recorded.Id, Rift, Pad, MissionKind.Mining, MissionPhase.Preparing, recorded.DepartedAtTick,
-            recorded.ArrivesAtTick, preparing.Manifest, PadHold,
+            recorded.ArrivesAtTick, preparing.Manifest, preparing.Bays, PadHold,
             SiteWork.Of(engine.Catalog.Stratum(Rift)!, null, 1), null, preparing.Crew)));
         Assert.That(preparing.Manifest, Is.EqualTo(new[] { new ItemAmount(Bot, 1_000) }));
+        Assert.That(preparing.Bays, Is.EqualTo(new[] { 1 }));
         Assert.That(preparing.Crew, Is.Empty, "a site whose bots run no program flies no crew programs");
 
         engine.Advance(SimulationEngine.LaunchPreparationTicks + 4);
@@ -132,6 +133,133 @@ public class SnapshotBuilderTests
             MissionPhase.Preparing, MissionPhase.Outbound, MissionPhase.Working, MissionPhase.Inbound,
         }));
         Assert.That(engine.Snapshot.Missions.Single().PhaseEndsAtTick, Is.Null, "a finished mission has no phase to end");
+    }
+
+    /// <summary>
+    /// The field is unseen until the craft arrives (seeded rock field spec, Decision 9): two worlds that differ in their
+    /// seed alone make one launch, and nothing on the snapshot tells them apart at any tick before the work, the seed
+    /// itself left out. Were a length, a run, an event or a reserved room to say it, a player could cancel and launch
+    /// until the field was a rich one.
+    /// </summary>
+    [Test]
+    public void TwoLaunchesThatDifferOnlyInSeed_LookAlikeUntilArrival()
+    {
+        var (one, other) = (Launched(seed: 1), Launched(seed: 2));
+        Assert.That(one.Snapshot.Missions.Single().FieldSeed, Is.Not.EqualTo(other.Snapshot.Missions.Single().FieldSeed), "fixture");
+
+        for (var tick = 0; tick < SimulationEngine.LaunchPreparationTicks + FieldVessel.Transit; tick++)
+        {
+            var mission = one.Snapshot.Missions.Single();
+            Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Preparing).Or.EqualTo(MissionPhase.Outbound), "fixture");
+            Assert.That((mission.Work, mission.Run), Is.EqualTo(((SiteWork?)null, (FieldRun?)null)), $"at tick {tick}");
+            Assert.That(Shown(one), Is.EqualTo(Shown(other)), $"at tick {tick}");
+            one.Advance(1);
+            other.Advance(1);
+        }
+
+        Assert.That(one.Snapshot.Missions.Single().Phase, Is.EqualTo(MissionPhase.Working), "the craft is there");
+        Assert.That(one.Snapshot.Missions.Single().Run!.Rocks, Is.EqualTo(FieldVessel.Field.Grow(one.Snapshot.Missions.Single().FieldSeed!.Value)));
+        Assert.That(one.Snapshot.Missions.Single().Work!.WorkTicks, Is.EqualTo(one.Snapshot.Missions.Single().Run!.WorkTicks));
+        Assert.That(Shown(one), Is.Not.EqualTo(Shown(other)), "and each has seen its own field");
+    }
+
+    /// <summary>A trip called back never saw its field, and says so for as long as the ledger keeps it.</summary>
+    [Test]
+    public void ATripCalledBack_NeverShowsItsField()
+    {
+        var (one, other) = (Launched(seed: 1), Launched(seed: 2));
+
+        foreach (var engine in new[] { one, other })
+        {
+            engine.Advance(3);
+            Assert.That(engine.Execute(new CancelExpedition(engine.Snapshot.Missions.Single().Id)), Is.InstanceOf<CommandAccepted>());
+        }
+
+        Assert.That(Shown(one), Is.EqualTo(Shown(other)), "as it is cancelled");
+        one.Advance(500);
+        other.Advance(500);
+        var cancelled = one.Snapshot.Missions.Single();
+        Assert.That((cancelled.Phase, cancelled.Work, cancelled.Run), Is.EqualTo((MissionPhase.Cancelled, (SiteWork?)null, (FieldRun?)null)));
+        Assert.That(Shown(one), Is.EqualTo(Shown(other)), "and long after");
+    }
+
+    /// <summary>A site with nothing to find is known before anyone goes, called back or not: its work is never withheld.</summary>
+    [Test]
+    public void ATimedSitesWork_IsKnownFromTheLaunch()
+    {
+        var engine = PadVessel().Engine();
+        engine.Execute(new LaunchExpedition(Pad, Rift));
+        Assert.That(engine.Snapshot.Missions.Single().Work, Is.EqualTo(SiteWork.Of(engine.Catalog.Stratum(Rift)!, null, 1)));
+
+        engine.Execute(new CancelExpedition(engine.Snapshot.Missions.Single().Id));
+        Assert.That(engine.Snapshot.Missions.Single().Work, Is.Not.Null);
+    }
+
+    /// <summary>The launch chose the bay and not the field, so it is told while the run is not.</summary>
+    [Test]
+    public void TheBaysACrewStandsIn_AreKnownFromTheLaunch()
+    {
+        var engine = FieldVessel.Builder().Engine();
+        engine.Execute(new LaunchExpedition(FieldVessel.Pad, FieldVessel.Rift, 1, null, new[] { 2 }));
+
+        Assert.That(engine.Snapshot.Missions.Single().Run, Is.Null);
+        Assert.That(engine.Snapshot.Missions.Single().Bays, Is.EqualTo(new[] { 2 }));
+    }
+
+    /// <summary>Two bots just launched to the Rift, in a world of its own seed.</summary>
+    private static SimulationEngine Launched(ulong seed)
+    {
+        var builder = FieldVessel.Builder();
+        var catalog = builder.Catalog();
+        var engine = new SimulationEngine(catalog, ScenarioSeeder.Seed(catalog, builder.Scenario(), seed));
+        Assert.That(engine.Execute(new LaunchExpedition(FieldVessel.Pad, FieldVessel.Rift, 2)), Is.InstanceOf<CommandAccepted>());
+        return engine;
+    }
+
+    /// <summary>
+    /// Everything the snapshot shows, as text, the missions' seeds left out. Read by reflection and not member by member,
+    /// so a reading added to the snapshot later is compared without anyone remembering to.
+    /// </summary>
+    private static string Shown(SimulationEngine engine)
+    {
+        var text = new System.Text.StringBuilder();
+        Write(engine.Snapshot);
+        return text.ToString();
+
+        void Write(object? value)
+        {
+            switch (value)
+            {
+                case null:
+                    text.Append("null");
+                    break;
+                case string or bool or Enum or IFormattable:
+                    text.Append(value);
+                    break;
+                case System.Collections.IEnumerable list:
+                    text.Append('[');
+                    foreach (var entry in list)
+                    {
+                        Write(entry);
+                        text.Append(", ");
+                    }
+
+                    text.Append(']');
+                    break;
+                default:
+                    text.Append(value.GetType().Name).Append('{');
+                    foreach (var member in value.GetType().GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)
+                                 .Where(p => p.GetIndexParameters().Length == 0 && p.Name != nameof(MissionState.FieldSeed)))
+                    {
+                        text.Append(member.Name).Append('=');
+                        Write(member.GetValue(value));
+                        text.Append(", ");
+                    }
+
+                    text.Append('}').AppendLine();
+                    break;
+            }
+        }
     }
 
     [Test]

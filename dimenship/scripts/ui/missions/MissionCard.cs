@@ -194,7 +194,7 @@ public sealed partial class MissionCard : PanelContainer
         _mark.Attention = feed.Attention;
         if (_bar is not null)
         {
-            _bar.Value = moment?.TripPermille ?? 0;
+            _bar.Value = moment?.BarPermille ?? 0;
         }
 
         var standing = (mission.Id, mission.Phase, landed);
@@ -205,11 +205,15 @@ public sealed partial class MissionCard : PanelContainer
 
         var rebind = _standing?.Mission != mission.Id;
         _standing = standing;
-        _word.Text = Labels.Phase(mission, tick);
+        _word.Text = Labels.ShortPhase(mission, tick);
 
         if (rebind)
         {
             Bind(mission, site);
+        }
+        else if (_hasScene)
+        {
+            _scene!.Reveal(mission);
         }
 
         if (_hasScene && moment is not null)

@@ -98,8 +98,12 @@ hasArt: true)` plus 200 ms), `PresenterPace.Calm` (the autopilot's pauses; `Vide
 switch's parse). A report is Markdown in the invariant culture, and carries the exit code.
 Plan 5's mission animation rules live here as well, in `Missions/` and `Demo/`. `TripClock.Of` turns
 a mission, its site and a tick (plus the driver's sub-tick share, in permille) into a `TripMoment`:
-how far through its phase and through the whole trip, both permille, from the kernel's stored phase
-end and the site's authored lengths, and never from a clock of its own. A rock field's trip is drawn on that clock too, as its run flies it (mining bot programs spec, Decision 9); `PacedSortie`, which once drew a sortie in real seconds whatever the trip's length, went with the sorties. `TripOnScreen.Pick` is the
+how far through its phase, through the whole trip and through the way out, all permille, from the kernel's stored phase
+end and the site's authored lengths, and never from a clock of its own. **A field is unseen until the craft arrives**
+(seeded rock field spec, Decision 9): until then the snapshot's `Work` and `Run` are null, so `TripPermille` is null, a bar
+shows `BarPermille` (the way to the site, `OutPermille`), and `TripClock.Countdown` counts to the site (`TripCountdown`,
+`Home` false; `TripHeader.Caption` words it `SITE IN`, then `HOME IN`), where a timed trip counts home from its launch.
+`TripMoment.FieldSeen` is when a scene may draw rocks, asked of the phase, since a replay has its run from the start. A rock field's trip is drawn on that clock too, as its run flies it (mining bot programs spec, Decision 9); `PacedSortie`, which once drew a sortie in real seconds whatever the trip's length, went with the sorties. `TripOnScreen.Pick` is the
 newest trip under way at a site with a scene, and `MissionPace.DemoSpeed` (×5) the speed the demo's
 trips are timed for. A `MissionTimeline` is a bot's and a patrol's `TimelineEvent`s over the work
 span in permille, and `StagePose.At` where the craft, the bot and the patrol stand at a moment.
@@ -136,8 +140,9 @@ a `Collect`, split at its midpoint; an `Unload` is at the dock; a `Docked` leg d
 **The trip places its own rocks and stands** (`MissionTimeline.Placed`, over the sidecar's through `PlacesOver`; seeded rock
 field spec, Decision 10): rock `k` of the field is `rock_k` (`RockPlace`), a place a bot stands at is `stand_k_i`, and all are at 3
 units to 2 metres from `RiftDock`, which `TheRiftsDocks_AreWhereItsFieldIsCountedFrom` holds to the sidecar.
-A lane docks at its bot's bay (`FieldRun.Bays`): bay 1 at `dock`, bay `n` at `dock_n`. `DemoTimelines.For(site, run)` is null for
-the Rift with no run. A rock's size is no timeline's: the scene asks the run what is left of it (`FieldRun.Left`).
+A lane docks at its bot's bay (`FieldRun.Bays`): bay 1 at `dock`, bay `n` at `dock_n`. `DemoTimelines.For(site, run)` for
+the Rift with no run is the craft's flight alone, with no miner, lane or rock (`RiftUnseen`), and never null, which reads
+`NO SCENE FOR`. A rock's size is no timeline's: the scene asks the run what is left of it (`FieldRun.Left`).
 `CraftShift` is the craft's presence at its station (absent, awaited,
 shifting in, present, shifting out, departed): a shift lasts `ShiftMs` (1.2 s) of real time read from
 the kernel's clock, or 300 permille of the transit with no real-time reading, which at ×5 is the same
@@ -199,7 +204,7 @@ composer that re-derived the launch's checks would one day hide a launch the ker
 one it refuses. It is **built afresh on each opening and never parked or saved**, because the bays' bots
 are derived, so a rebuilt composer shows what a kept one would and a parked
 one would be a second copy of the hangar that could go stale. **The screen opens with the crew last
-sent** (Decision 9): the bots in the manifest of the latest mission of the chosen kind, from any pad and
+sent** (Decision 9): one bot a bay (`MissionState.Bays`, which a trip called back keeps and its work never shows) of the latest mission of the chosen kind, from any pad and
 in any phase (a trip called back while preparing still says what the player meant to send), clipped to the
 hangar's free bots and both limits, and one the first time. The count is read off the snapshot's missions
 and stored nowhere, because a count kept in the composer is lost on every opening and one kept in the world
@@ -271,7 +276,7 @@ type some program is for (the Extraction Bot, `Bot` set and `Runs` its launch de
 null, only to say its mission is uploaded: `Missions/EvidenceMission`); and the programs of a type with who runs
 each, unbuilt slots included, since the kernel refuses to delete a program for those too, and for a bot program
 `LAUNCH DEFAULT` and `PAD 1 · BAY 2` for each bay of a trip under way flying it (`MissionState.Crew`, numbered by the
-run's `Bays`).
+mission's own `Bays`, which are known before the run is).
 
 **`MissionReplay`** (`Missions/`, `2026-12-23-mission-replay-design.md`) plays a delivered mission again: whole milli-ticks
 from the launch, and `Mission`, the record as the snapshot carried it at that moment, which `TripClock` reads like a live

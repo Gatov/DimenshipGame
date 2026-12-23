@@ -167,7 +167,9 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   recipe, and for every factory recipe, which turns kilograms into pieces), WAIT in the colour of the STATUS row above it (`RoomControls.Refresh` is handed it and chooses none) with, under it, a button to what the wait names (`RoomReport.WaitSubject`, captioned by `Labels.WaitSubject`: `INSPECT {storage or facility}` selects it, `SHOW ORDERS` clears the selection to ORDERS, `GO TO LAUNCH PAD` is that command; hidden when the wait names nothing; issue #80), TIME shares (named by
   `WaitText.Time`, so the share the wait line calls NO POWER is NO POWER too), NEEDED from `RoomReport.Needs` (always
   for a reactor, for a factory only when something is needed of it), and
-  LOCAL STORAGE under them. A program's text is one wrapping label per line, indented by a margin, because one label
+  LOCAL STORAGE under them. **A pad's MISSION line** ends in the feed's own countdown, `SITE IN 0:16` or `HOME IN 1:58`
+  (`TripClock.Countdown`), and its graph card's line is `Labels.CardLine`, which drops the site and what is aboard while
+  the crew works a field so the kilograms landed are never cut. A program's text is one wrapping label per line, indented by a margin, because one label
   of the whole text asked for its longest line's width; **a Launch Pad** shows its program from `PadControls`. A facility that is no room (the extractor) shows its RUN and OUTPUT and
   LOCAL STORAGE, and nothing else. **A storage** lists
   HELD from `Presentation/HeldStock` (who holds it: a room's call, a delivery to a slot), which per item sums to the HELD figure beside

@@ -46,13 +46,13 @@ public class FieldSeedTests
         Accept(engine, new LaunchExpedition(Pad, Rift, 2));
         Assert.That(engine.State.Missions.Missions[^1].FieldSeed, Is.EqualTo(First), "the first number, for the first field");
         Assert.That(engine.Snapshot.Missions[^1].FieldSeed, Is.EqualTo(First));
-        Assert.That(engine.Snapshot.Missions[^1].Run!.Rocks, Is.EqualTo(FieldVessel.Field.Grow(First)));
         var expected = before.ToArray();
         SeededSequence.Step(ref expected[(int)RngDomain.Mission]);
         Assert.That(Streams(engine), Is.EqualTo(expected), "one step of one stream, whatever the crew");
 
         UntilDelivered(engine);
         Assert.That(Streams(engine), Is.EqualTo(expected), "and nothing during the trip");
+        Assert.That(engine.Snapshot.Missions[^1].Run!.Rocks, Is.EqualTo(FieldVessel.Field.Grow(First)));
     }
 
     /// <summary>
