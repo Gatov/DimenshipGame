@@ -175,7 +175,7 @@ The beats stay, and so do their numbers. Two change:
 - **`evidence_bot`** has two objectives, *The camera is fitted* and *An evidence bot is assembled*. Its briefing keeps its first
   paragraph and its second becomes: *The bot can pass for a ceiling light, but it comes with a gripper and no camera. Fit the
   camera, then have the factory make it.*
-- **`watch`** ends its briefing: *It will hang there as one more ceiling light from 01:59 to 02:29.*
+- **`watch`** ends its briefing: *The bot will hang there as one more ceiling light from 01:59 to 02:29.*
 
 The lead's plate, `corridor.svg`, is redrawn: **one view, from the ceiling**, of Ruta walking alone toward the stairwell
 door with her mop wedged in it. The issue's two frames side by side were turned down (the owner, 2026-12-23). Its sentence

@@ -81,6 +81,9 @@ public sealed partial class DemoOverlay : Control
     /// <summary>Whether the tracker was last placed with the Programs screen up, which is where its corner moves.</summary>
     private bool _placedOverPrograms;
 
+    /// <summary>The camera reading the director was last handed.</summary>
+    private bool _cameraFitted;
+
     /// <summary>Frame milliseconds (<see cref="FrameClock"/>) into the reveal of the briefing or plate on screen.</summary>
     private long _revealMs;
 
@@ -254,8 +257,14 @@ public sealed partial class DemoOverlay : Control
         }
 
         _snapshot = snapshot;
-        _director.Observe(snapshot);
+        Observe(snapshot);
         Present();
+    }
+
+    private void Observe(WorldSnapshot snapshot)
+    {
+        _cameraFitted = _ports.CameraFitted();
+        _director.Observe(snapshot, _cameraFitted);
     }
 
     /// <summary>
@@ -356,6 +365,13 @@ public sealed partial class DemoOverlay : Control
         if (_finished)
         {
             return;
+        }
+
+        // Fitting the camera changes no snapshot, so while the vessel is paused nothing would be delivered and the
+        // checklist would stand unticked over a camera the player has just fitted.
+        if (_snapshot is not null && _cameraFitted != _ports.CameraFitted())
+        {
+            Deliver(_snapshot);
         }
 
         // Asked each frame and not on a snapshot: a paused vessel sends none, and the player opens Programs paused too.
@@ -558,7 +574,7 @@ public sealed partial class DemoOverlay : Control
 
         if (_snapshot is not null)
         {
-            _director.Observe(_snapshot);
+            Observe(_snapshot);
         }
 
         Present();

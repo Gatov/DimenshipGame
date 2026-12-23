@@ -31,7 +31,7 @@ public class RehearsalTests
     }
 
     [Test]
-    public void D1_HasTenRows_SummingToNineFifteen()
+    public void D1_HasTenRows_SummingToNineThirty()
     {
         Assert.That(RehearsalTargets.D1.Select(t => t.Number), Is.EqualTo(Enumerable.Range(0, 10)));
         Assert.That(RehearsalTargets.D1.Select(t => t.Name), Is.EqualTo(new[]
@@ -40,8 +40,8 @@ public class RehearsalTests
             "Teach the pad to unload itself", "The lawyer", "Assemble the evidence bot", "Watch the night again", "While Mara checks", "Mara's reply",
         }));
         Assert.That(RehearsalTargets.D1.Select(t => t.TargetMs),
-            Is.EqualTo(new long[] { 45_000, 60_000, 45_000, 60_000, 45_000, 45_000, 45_000, 105_000, 60_000, 45_000 }));
-        Assert.That(RehearsalTargets.D1.Sum(t => t.TargetMs), Is.EqualTo(555_000));
+            Is.EqualTo(new long[] { 45_000, 60_000, 45_000, 60_000, 45_000, 45_000, 60_000, 105_000, 60_000, 45_000 }));
+        Assert.That(RehearsalTargets.D1.Sum(t => t.TargetMs), Is.EqualTo(570_000));
         Assert.That(RehearsalTargets.D1.Select(t => t.BeatIds), Is.EqualTo(new[]
         {
             new[] { "intro" }, new[] { "build_pad" }, new[] { "extraction_bot" }, new[] { "rift" }, new[] { "automate_pad" }, new[] { "lawyer" },
@@ -366,7 +366,7 @@ public class RehearsalTests
         Assert.That(markdown, Does.Contain("Window: 1920x1080 · Presenter pace: briefing 6.0 s, plate 5.0 s\n"));
         Assert.That(markdown, Does.Contain("| # | Beat | Target | Run | Waiting |\n"));
         Assert.That(markdown, Does.Contain("| 0 | Intro | 0:45 | 0:02 | 0:01 |\n"));
-        Assert.That(markdown, Does.Contain("| | Total | 9:15 | 0:02 | |\n"));
+        Assert.That(markdown, Does.Contain("| | Total | 9:30 | 0:02 | |\n"));
         Assert.That(markdown, Does.Contain("## Findings\n- none\n"));
         Assert.That(markdown, Does.Contain("## Briefings\n1. 1.0 s\n"));
         Assert.That(markdown, Does.EndWith("\n"));

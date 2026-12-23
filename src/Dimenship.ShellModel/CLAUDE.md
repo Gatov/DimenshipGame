@@ -38,7 +38,8 @@ is entered once, so a beat's index is all a checkpoint needs to name it. **The p
 (`PublisherDemo.DemoEnds`, `DemoBeatCount` twelve, `DemoIsOver`): the overlay's glance reads finished there, so the
 rehearsal's autopilot stops, the checkpoints are the twelve, and `DemoPlaythrough.Run` stops there unless asked for the
 campaign (`campaign: true`), which edits the bot's target on `ProgramScreen` and launches two through the composer. `DemoState` is
-the snapshot and the tick the lead went to Mara (`LeadSubmittedAt`), which the kernel cannot say. **Every
+the snapshot and the two things the kernel cannot say: the tick the lead went to Mara (`LeadSubmittedAt`) and whether the
+evidence bot has its camera (`CameraFitted`, from `CameraFit`, handed to `Observe` and `WouldTick` by the caller). **Every
 evidence trip is the one authored trip**, `DemoTimelines.DayBehind`: the bot hides as a ceiling light, records the cleaner and
 comes home, every time, in a demo, a campaign and Sandbox alike. No screen asks for a program for that bot, and there is no
 outcome to resolve; the mission programs, the corridor's walk and the patrol that once laid the trip out are gone. An objective latches, so a
@@ -73,7 +74,7 @@ checkpoint a jump lands on: the beat on screen names it).
 Plan 7's rehearsal rules are in `Demo/Rehearsal/`: `DemoGlance` (what the overlay shows this frame,
 read and never acted on), `RehearsalLog` (fed one glance per frame of frame time, with whether the
 presenter is waiting on the game), `RehearsalReport` (the log judged against `RehearsalTargets.D1`, the
-specs' ten beat-time rows summing to 9:15, estimates until a rehearsal, under `RehearsalLimits.Spec`: under ten minutes, no still
+specs' ten beat-time rows summing to 9:30, estimates until a rehearsal, under `RehearsalLimits.Spec`: under ten minutes, no still
 screen over 3 s, and a briefing from its third appearance revealed in `GlassMotion.Total(GlassPace.Later,
 hasArt: true)` plus 200 ms), `PresenterPace.Calm` (the autopilot's pauses; `Video`, slower, for a recording, by `--rehearse-pace video`) and `RehearsalArguments` (the
 switch's parse). A report is Markdown in the invariant culture, and carries the exit code.

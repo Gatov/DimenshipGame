@@ -30,9 +30,10 @@ public sealed record RehearsalTarget(int Number, string Name, IReadOnlyList<stri
 public static class RehearsalTargets
 {
     /// <summary>
-    /// The ten rows, summing to 9:15: the 8:30 of the demo that wins Mara over
-    /// (<c>docs/superpowers/specs/2026-12-19-demo-wins-mara-over-design.md</c>, Decision 8) and 0:45 for the
-    /// first program (<c>2026-12-20-first-program-lesson-design.md</c>, Decision 5). The times are
+    /// The ten rows, summing to 9:30: the 8:30 of the demo that wins Mara over
+    /// (<c>docs/superpowers/specs/2026-12-19-demo-wins-mara-over-design.md</c>, Decision 8), 0:45 for the
+    /// first program (<c>2026-12-20-first-program-lesson-design.md</c>, Decision 5) and 0:15 for fitting the evidence
+    /// bot's camera (<c>2026-12-17-evidence-drone-design.md</c>, Decision 9). The times are
     /// estimates until a rehearsal replaces them. A short beat that belongs to its neighbour shares its
     /// row, because a row of its own would hold a target too small to judge; every beat is in exactly
     /// one row (<c>D1_CountsEveryBeatOnce</c>).
@@ -45,7 +46,7 @@ public static class RehearsalTargets
         new RehearsalTarget(3, "Extraction mission", new[] { "rift" }, 60_000),
         new RehearsalTarget(4, "Teach the pad to unload itself", new[] { "automate_pad" }, 45_000),
         new RehearsalTarget(5, "The lawyer", new[] { "lawyer" }, 45_000),
-        new RehearsalTarget(6, "Assemble the evidence bot", new[] { "evidence_bot" }, 45_000),
+        new RehearsalTarget(6, "Assemble the evidence bot", new[] { "evidence_bot" }, 60_000),
         new RehearsalTarget(7, "Watch the night again", new[] { "watch", "lead", "answer" }, 105_000),
         new RehearsalTarget(8, "While Mara checks", new[] { "prepare" }, 60_000),
         new RehearsalTarget(9, "Mara's reply", new[] { "reply" }, 45_000),

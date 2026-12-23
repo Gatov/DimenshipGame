@@ -229,6 +229,7 @@ public sealed partial class ShellRoot : Control
                     _driver,
                     () => _director,
                     () => _demo is { } demo && IsInstanceValid(demo) && demo.HoldsInput,
+                    CameraFitted,
                     RestartDemo);
             }
         }
@@ -354,7 +355,10 @@ public sealed partial class ShellRoot : Control
                 GD.PushWarning($"The story flag '{flag}' was not recorded: {refused.Reason}");
             }
         },
-        ProgramsShown: () => _centre.CurrentId == DoctrineId);
+        ProgramsShown: () => _centre.CurrentId == DoctrineId,
+        CameraFitted: CameraFitted);
+
+    private bool CameraFitted() => CameraFit.Allows(CameraFit.Bot, _context.EvidenceTool);
 
     /// <summary>
     /// Whether any modal surface holds the shell's accelerators: the settings menu, the campaign

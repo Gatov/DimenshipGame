@@ -160,13 +160,14 @@ drawing still follows the story. The mission animation does not show the door: t
 *She won't take my word. But one stratum runs a day behind home, and there that night hasn't happened yet. A machine of mine
 could be in that corridor at 02:14 and film who really walks it.*
 
-*Have the factory make an evidence bot.*
+*The bot can pass for a ceiling light, but it comes with a gripper and no camera. Fit the camera, then have the factory
+make it.*
 
 ### Beat 7 — the lead (one sentence; the button reads SUBMIT TO MARA)
 
 *In a stratum a day behind home, my bot watched that night again: Ruta Lind walked the corridor
 at 02:14, alone, and wedged the stairwell door open with her mop. Mara can ask her how she got through.* Drawing:
-`corridor.svg`, the recording itself: the corridor outside Varn's lab in perspective, as the bot saw it from the
+`corridor.svg`, the recording itself: the corridor outside Varn's lab in perspective, looking west as the bot saw it from the
 ceiling, where it hung as one more light, with the cleaner walking it alone toward the stairwell door, which stands ajar with her mop wedged in
 it, framed by the viewfinder's brackets.
 
@@ -471,5 +472,8 @@ these are the ones that would change the most if the owner answers differently:
   recorded checkpoints, with three ways and none chosen, left to the story's writer.
 - 2026-12-23: the evidence bot hides on the ceiling, as one more of the corridor's lights, and not in the pillar's shadow (the
   owner, on issue #95). Beat 7's drawing is the recording seen from there; `corridor.svg` is redrawn with the bot. No
-  sentence the demo shows changes yet: the two briefings' new words are in
+  sentence the demo shows changed with it: the two briefings' new words are in
   `docs/superpowers/specs/2026-12-17-evidence-drone-design.md`, Decision 9, and arrive with the demo's change.
+- 2026-12-23, later: they have arrived. Beat 6 asks for the camera, and the watch's briefing ends *The bot will hang there as
+  one more ceiling light from 01:59 to 02:29.* Beat 7's drawing looks west from the bot's place, so Varn's lab is behind it and
+  not in the picture.

@@ -1,44 +1,33 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
-  <!-- The recording: the corridor outside Varn's lab at night, seen as the bot saw it from the
-       pillar's shadow, down the corridor toward the lab. The cleaner walks it alone, pushing her
-       cart toward the stairwell door she has wedged open with her mop, under the night lights. The viewfinder's brackets, its recording lamp and its time bar
-       frame it. Line art only: colour and glow are the shader's. No text: the time and what she
-       saw are the owner's sentence beside it. -->
+  <!-- The recording: the corridor outside Varn's lab at night, looking west from the ceiling, where the
+       bot hung as one more light. It is the mission scene's corridor (native_day_behind) put in
+       perspective from the bot's own place, so the lab is behind it and the door ahead on the right
+       is the stairwell's. Line art only: colour and glow are the shader's. No text: the time and what
+       she saw are the owner's sentence beside it. -->
   <!-- The viewfinder: corner brackets, the recording lamp and the time bar, its digits dashes. -->
   <path d="M60 110 V60 H110 M1170 60 H1220 V110 M1220 610 V660 H1170 M110 660 H60 V610"/>
   <circle cx="104" cy="104" r="10" stroke-width="2"/>
   <path d="M130 104 H250" stroke-width="2" stroke-dasharray="22 8 22 14 22 8 22"/>
-  <!-- The corridor in one-point perspective: its near edges, its far end, and the four lines
-       between them. -->
-  <path d="M170 120 L1110 120 M170 630 L1110 630"/>
-  <rect x="580" y="290" width="120" height="96" stroke-width="2"/>
-  <path d="M170 120 L580 290 M1110 120 L700 290 M170 630 L580 386 M1110 630 L700 386"/>
-  <!-- The night lights down the ceiling's centre, each a little smaller toward the far end. -->
-  <path d="M560 150 H720 L700 166 H580 Z" stroke-width="2"/>
-  <path d="M588 214 H692 L680 224 H600 Z" stroke-width="2"/>
-  <path d="M606 252 H674 L668 258 H612 Z" stroke-width="2"/>
-  <!-- The floor's joints, converging on the far end, dashed. -->
-  <path d="M640 630 L640 386 M400 630 L610 386 M880 630 L670 386" stroke-width="2" stroke-dasharray="20 14"/>
-  <path d="M300 548 H980 M440 464 H840 M528 412 H752" stroke-width="2" stroke-dasharray="20 14"/>
-  <!-- Varn's lab on the right wall: its double door in perspective, its two lights and its plate. -->
-  <path d="M900 222 L900 500 L1010 566 L1010 180 Z M955 201 L955 533" stroke-width="2"/>
-  <path d="M912 246 L944 234 L944 280 L912 290 Z M966 226 L998 214 L998 262 L966 272 Z" stroke-width="2"/>
-  <path d="M906 214 L1004 174" stroke-width="2"/>
-  <!-- The stairwell door on the left wall, far down: its doorway, and the leaf swung out into the
-       corridor on its far hinge, standing ajar. -->
-  <path d="M470 262 L470 420 L520 400 L520 282 Z" stroke-width="2"/>
-  <path d="M520 282 L552 258 L552 440 L520 400" stroke-width="2"/>
-  <!-- Her mop, wedged from the floor against the leaf's edge so the door cannot swing shut: the
-       handle, then the head's strands splayed on the floor. In the forged clip a man holds this
-       door; here nobody does. -->
-  <path d="M504 444 L550 340" stroke-width="3"/>
-  <path d="M490 444 H518 M492 444 L488 470 M498 444 L496 472 M504 444 L504 472 M510 444 L512 472 M516 444 L520 470" stroke-width="2"/>
-  <!-- The cleaner, mid-corridor, walking toward the stairwell with her cart before her. -->
-  <circle cx="676" cy="356" r="16"/>
-  <path d="M676 372 L672 450"/>
-  <path d="M674 392 L640 420 L616 420"/>
-  <path d="M672 450 L690 498 L684 540 M672 450 L654 498 L656 540"/>
-  <path d="M560 420 H620 M566 420 L566 486 H620 V420" stroke-width="2"/>
-  <circle cx="574" cy="500" r="7" stroke-width="2"/>
-  <circle cx="610" cy="500" r="7" stroke-width="2"/>
+  <!-- The corridor: its floor and ceiling edges, and its far end. -->
+  <path d="M414 630 L584 306 L687 306 M765 438 L866 630 M170 120 L580 190 L700 190 L1110 120 M584 306 L580 190 M697 261 L700 190"/>
+  <!-- The rail and the skirting, broken by the stairwell door. -->
+  <path d="M170 600 L582 250 M1110 600 L814 349 M396 630 L584 299 M884 630 L798 478" stroke-width="2"/>
+  <!-- The lights ahead of it, in the row it hangs in. -->
+  <path d="M681 178 L680 186 L675 192 L668 197 L660 201 L650 203 L640 204 L630 203 L620 201 L612 197 L605 192 L600 186 L599 178 L681 178 M665 187 L664 192 L661 196 L657 199 L652 201 L646 202 L640 202 L634 202 L628 201 L623 199 L619 196 L616 192 L615 187 L665 187" stroke-width="2"/>
+  <!-- The floor's joints, dashed. -->
+  <path d="M577 320 L686 320 M565 343 L685 343 M613 378 L685 378" stroke-width="2" stroke-dasharray="20 14"/>
+  <!-- The stairwell door on the right wall: the frame, its sign, and the corridor's own leaf, with its
+       pane and handle, hinged on the far side and standing open into the corridor. -->
+  <path d="M795 495 L823 278 L782 261 L765 438 M817 260 L819 241 L791 235 L789 251 L817 260" stroke-width="3"/>
+  <path d="M765 438 L692 470 L701 271 L782 261 L765 438" stroke-width="3"/>
+  <path d="M761 342 L715 354 L718 298 L766 290 L761 342 M707 386 L703 383 L708 378 L712 381 L707 386" stroke-width="2"/>
+  <!-- Her mop, wedged from the floor against the leaf's edge so the door cannot swing shut: the handle,
+       then the strands of its head on the floor. In the forged clip a man holds this door; here nobody does. -->
+  <path d="M731 493 L697 366" stroke-width="4"/>
+  <path d="M731 493 L723 514 M731 493 L737 517 M731 493 L750 514 M731 493 L755 507 M731 493 L712 504" stroke-width="2"/>
+  <!-- The cleaner, seen from behind and above, walking toward it alone with her cart before her. -->
+  <path d="M597 388 L596 381 L592 374 L587 370 L580 368 L574 370 L569 374 L566 381 L565 388 L567 396 L570 402 L576 406 L582 408 L588 406 L593 402 L596 396 L597 388 M570 411 L550 425 L560 487 L611 487 L616 425 L594 411 M565 487 L568 534 L573 572 L563 576 L582 576 L582 534 L586 494 M606 487 L608 516 L607 546 L600 550 L615 550 L595 516 L586 494 M550 425 L540 457 L564 467 M616 425 L631 454 L648 452" stroke-width="3"/>
+  <path d="M563 403 L600 403 M559 472 L611 472" stroke-width="2"/>
+  <!-- Her cart, pushed ahead on her right: its handle, its top, its near side and its wheels. -->
+  <path d="M627 474 L696 474 L688 434 L629 434 L627 474 L627 542 L693 542 L696 474 M693 542 L686 495 L688 434 M627 474 L626 459 L698 459 L696 474 M627 510 L695 510 M646 549 L644 545 L640 542 L635 542 L631 545 L629 549 L631 553 L635 556 L640 556 L644 553 L646 549 M691 549 L690 545 L686 542 L680 542 L676 545 L674 549 L676 553 L680 556 L685 556 L689 553 L691 549" stroke-width="2"/>
 </svg>
