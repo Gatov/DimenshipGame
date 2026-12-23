@@ -687,6 +687,23 @@ public sealed partial class ShellRoot : Control
 
         LaunchRequested = OpenLaunch,
 
+        MissionRequested = mission =>
+        {
+            if (_console.CurrentId != MissionMonitorId || _layout.ConsoleCollapsed)
+            {
+                _layout = _layout with { ConsolePanel = MissionMonitorId, ConsoleCollapsed = false };
+                if (_console.CurrentId != MissionMonitorId)
+                {
+                    _console.Show(MissionMonitorId);
+                }
+
+                ApplyZoneVisibility();
+                Persist();
+            }
+
+            (_console.Current as MissionMonitorPanel)?.Open(mission);
+        },
+
         // The menu is modal, so the accelerators are suspended for as long as it is up: Space
         // must not pause a simulation the player cannot see while they are setting a volume.
         SettingsRequested = () =>

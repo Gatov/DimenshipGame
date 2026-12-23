@@ -273,3 +273,10 @@ null, only to say its mission is uploaded: `Missions/EvidenceMission`); and the 
 each, unbuilt slots included, since the kernel refuses to delete a program for those too, and for a bot program
 `LAUNCH DEFAULT` and `PAD 1 · BAY 2` for each bay of a trip under way flying it (`MissionState.Crew`, numbered by the
 run's `Bays`).
+
+**`MissionReplay`** (`Missions/`, `2026-12-23-mission-replay-design.md`) plays a delivered mission again: whole milli-ticks
+from the launch, and `Mission`, the record as the snapshot carried it at that moment, which `TripClock` reads like a live
+one. Nothing is recorded: `MissionState.Run` already holds the run the kernel works out from the saved crew and programs, so
+**a replay is worked out with today's catalog**, and a retuned site replays an old trip differently (#115). A seeded field
+(#97) must save the seed it was made from, because `Mission.RngStream` is the generator as it now stands. The open replay is
+`MissionMonitorModel.Replay`: while there is one, nothing featured counts as seen.

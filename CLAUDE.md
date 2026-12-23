@@ -55,7 +55,7 @@ scripts/ui/launch/           The launch holoscreen: LaunchHoloscreen (a pad's LA
                              FlightPlanStage (the craft, its bays and the route to the site), CraftBayArt (the craft's
                              drawing and where its bays sit) and TripBar (the trip's phases, to scale)
 scripts/ui/missions/         The mission animation and the Mission Monitor: MissionScene (a site's scene with its actors,
-                             drawn whole or as a window), MissionMonitorPanel (the console's Missions panel), MissionFeedView (its featured feed),
+                             drawn whole or as a window), MissionMonitorPanel (the console's Missions panel), MissionFeedView (its featured feed), MissionReplayView (a past trip, played again),
                              MissionCard (a feed as a square card), MissionArtLibrary (a site's scene and the glyphs)
                              and SvgRaster
 scripts/rehearsal/           The demo's autopilot (Plan 7): Autopilot, PresenterHands, RehearsalSession.

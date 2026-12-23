@@ -101,6 +101,16 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   layout opens the console at about 250 pixels at 1536x864 (`ConsoleSplitOffset` 196, measured on
   screen); a saved layout keeps its own, and the demo raises it to 40% of the window while a trip
   plays.
+- **Any trip that is home can be played again** (`docs/superpowers/specs/2026-12-23-mission-replay-design.md`). A trip's
+  line in the log links to it: a launch's and a landing's at either level, and every line of the log's `missions` filter,
+  which reads the mission records (`TripLog`) and not the journal, whose 512 events lose a launch in about two hours.
+  The link is `REPLAY`, or `WATCH` for a trip still away, and goes through `ShellActions.MissionRequested`, which opens the
+  console on this panel first when it shows something else. `MissionReplayView` stands in the main space over whatever is
+  featured, with every feed a card beside it, and has a `MissionFeedView` of its own, because a feed is bound by mission
+  id and the last trip home and its replay share one. Its time is `MissionReplay`'s and never the vessel's, so it plays
+  while the game is paused. Featuring a feed closes it, the demo's `FeatureTrip` included, so in the campaign a launch
+  takes the space from a replay and in Sandbox it waits as a card. `EventLogPanel.Write` leaves unchanged text alone:
+  setting it scrolls the log and drops the link under the pointer.
 - **The corridor draws the drone's sight and a hiding bot** (`MissionScene.Sight`, `Cloak`). The sight is a
   faint wash with dashed edges and a floor bracket, `SceneArt.PatrolSight` canvas units either side of the
   patrol (the sidecar's `patrolSight`, 335: the resolver's 20 m at the drawing's scale, which

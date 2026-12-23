@@ -1,6 +1,6 @@
 # Any Mission Can Be Replayed From the Log: Implementation Plan
 
-Status: Draft
+Status: Built, 2026-12-23
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -40,8 +40,8 @@ The owner calls it essential: a trip is where the player's programs are judged, 
 - `MissionReplay(MissionState mission, StratumDefinition site)`: `Mission` (as it stood, a new record only when the phase changes), `Tick`, `SubTickPermille`, `Permille`, `Playing`, `AtEnd`, `Speed`, `MsPerTick`, `Step(long ms)`, `TogglePlay()`, `NextSpeed()`, `Seek(int permille)`.
 - `TripLink { None, Watch, Replay }`; `TripRow(MissionId Id, long LaunchedAt, string Sentence, TripLink Link)`; `TripLog.Of(snapshot, catalog)`, `TripLog.LinkOf(MissionState, catalog)`, `TripLog.LinkOf(SimEvent, snapshot, catalog)` returning `(MissionId, TripLink)?`.
 
-- [ ] Tests: the replay at every tick of a Rift trip and of a corridor trip reads the same `TripClock.Of` moment the live snapshot gave; stepping 1,000 ms at ×5 moves five ticks; it stops at its end as Delivered; PLAY at the end restarts; seeking back leaves the end; rows survive the journal's window; links by standing.
-- [ ] Run, see them fail to compile, implement, run to green, commit.
+- [x] Tests: the replay at every tick of a Rift trip and of a corridor trip reads the same `TripClock.Of` moment the live snapshot gave; stepping 1,000 ms at ×5 moves five ticks; it stops at its end as Delivered; PLAY at the end restarts; seeking back leaves the end; rows survive the journal's window; links by standing.
+- [x] Run, see them fail to compile, implement, run to green, commit.
 
 ### Task 2: The monitor holds a replay
 
@@ -49,8 +49,8 @@ The owner calls it essential: a trip is where the player's programs are judged, 
 
 **Produces:** `MissionReplay? Replay`, `void OpenReplay(MissionReplay replay)`, `void CloseReplay()`. `FeaturedUnderWay` is false while one is open. `Choose` and `Select` close it when they feature a feed.
 
-- [ ] Tests: a launch during a replay is a News card and takes nothing; a landing during one is News after it; events during one are unseen; choosing a feed closes it; closing goes back to what was featured.
-- [ ] Implement, run to green, commit.
+- [x] Tests: a launch during a replay is a News card and takes nothing; a landing during one is News after it; events during one are unseen; choosing a feed closes it; closing goes back to what was featured.
+- [x] Implement, run to green, commit.
 
 ### Task 3: The log's links and the replay on screen
 
@@ -58,5 +58,5 @@ The owner calls it essential: a trip is where the player's programs are judged, 
 
 **Produces:** `ShellActions.MissionRequested: Action<MissionId>`; `MissionMonitorPanel.Open(MissionId)`; `MissionReplayView(ContentCatalog)` with `Show(string padWord, MissionReplay)` and `event Action Closed`.
 
-- [ ] Build `dimenship/Dimenship.csproj`; smoke on the real shell: the filter lists the trip, the link opens the replay, it plays while the vessel is paused, scrubs, ends with the report, and CLOSE returns to the log.
-- [ ] Update `missions/CLAUDE.md`, `ShellModel/CLAUDE.md` and `docs/design/mission-monitor.md` §9, set both statuses to Built, commit.
+- [x] Build `dimenship/Dimenship.csproj`; smoke on the real shell: the filter lists the trip, the link opens the replay, it plays while the vessel is paused, scrubs, ends with the report, and CLOSE returns to the log.
+- [x] Update `missions/CLAUDE.md`, `ShellModel/CLAUDE.md` and `docs/design/mission-monitor.md` §9, set both statuses to Built, commit.

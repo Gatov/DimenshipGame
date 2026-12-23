@@ -1,6 +1,8 @@
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
 using Dimenship.Shell;
 using Dimenship.ShellModel.Missions;
 using Godot;
@@ -18,6 +20,12 @@ namespace Dimenship.Ui;
 /// text surface in the console was ids and task numbers in front of whoever was watching; the
 /// VERBOSE button beside the filters brings it back, and nothing is lost by the default.
 /// </para>
+/// <para>
+/// <b>A trip's line carries a link to the trip</b> (mission replay spec): a launch's and a landing's at
+/// either level, and every line of the <c>missions</c> filter, which lists the campaign's trips from
+/// the mission records (<see cref="TripLog"/>) and not from the events, because the events are a
+/// window and a trip worth another look is often older than it.
+/// </para>
 /// </summary>
 public sealed partial class EventLogPanel : PanelBase
 {
@@ -33,23 +41,29 @@ public sealed partial class EventLogPanel : PanelBase
     /// not the button's: FAULT carries the same alert triangle the status bar raises, so the two
     /// surfaces cannot end up illustrating the same condition two different ways.
     /// </summary>
-    private static readonly (string Label, EventCategory? Category, string Domain, string Icon)[]
-        Filters =
-        {
-            ("all", null, "control", "filter"),
-            ("production", EventCategory.Production, "status", "active"),
-            ("power", EventCategory.Power, "status", "energy"),
-            ("fault", EventCategory.Fault, "status", "alert"),
-        };
+    private static readonly Filter[] Filters =
+    {
+        new("all", null, "control", "filter"),
+        new("production", EventCategory.Production, "status", "active"),
+        new("power", EventCategory.Power, "status", "energy"),
+        new("fault", EventCategory.Fault, "status", "alert"),
+        new("missions", null, "status", "outgoing", Trips: true),
+    };
+
+    /// <summary>
+    /// One of the log's filters. <see cref="Trips"/> is the one that is no filter of the events: it lists
+    /// the campaign's trips instead of them.
+    /// </summary>
+    private sealed record Filter(string Label, EventCategory? Category, string Domain, string Icon, bool Trips = false);
 
     private readonly List<Button> _filterButtons = new();
 
     private ShellContext? _context;
     private Button _verboseButton = null!;
 
-    private EventCategory? _filter;
+    private Filter _filter = Filters[0];
     private long _lastTotal = -1;
-    private EventCategory? _lastAppliedFilter;
+    private Filter? _lastAppliedFilter;
     private bool _lastAppliedVerbose;
 
     /// <summary>The level in force: the context's, and info for a log mounted with none.</summary>
@@ -95,10 +109,10 @@ public sealed partial class EventLogPanel : PanelBase
         filterRow.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         column.AddChild(filterRow);
 
-        foreach (var (label, category, domain, icon) in Filters)
+        foreach (var filter in Filters)
         {
-            var captured = category;
-            var button = new Button { Text = label, Icon = IconSlot.Load(domain, icon) };
+            var captured = filter;
+            var button = new Button { Text = filter.Label, Icon = IconSlot.Load(filter.Domain, filter.Icon) };
             button.Pressed += () =>
             {
                 _filter = captured;
@@ -150,6 +164,7 @@ public sealed partial class EventLogPanel : PanelBase
             FitContent = false,
         };
         _output.AddThemeFontSizeOverride("normal_font_size", ShellPalette.FontMicro);
+        _output.MetaClicked += OnLink;
         column.AddChild(_output);
 
         UpdateFilterButtons();
@@ -184,12 +199,18 @@ public sealed partial class EventLogPanel : PanelBase
         _lastAppliedFilter = _filter;
         var verbose = _lastAppliedVerbose = Verbose;
 
+        if (_filter.Trips)
+        {
+            Write(Trips(snapshot));
+            return;
+        }
+
         // What the kernel's window no longer holds is said at the verbose level only: at info it is
         // a count of routine events nobody was shown, and the news it may include is still on the
         // Missions card, which keeps the latest past the window.
         var dropped = verbose ? snapshot.TotalEventsEmitted - snapshot.RecentEvents.Count : 0;
         var matched = snapshot.RecentEvents
-            .Where(e => (_filter is null || e.Category == _filter) && (verbose || EventNews.IsNews(e)))
+            .Where(e => (_filter.Category is null || e.Category == _filter.Category) && (verbose || EventNews.IsNews(e)))
             .ToList();
         var hiddenByCap = System.Math.Max(0, matched.Count - MaxRenderedEvents);
         var shown = hiddenByCap > 0 ? matched.Skip(hiddenByCap) : matched;
@@ -208,7 +229,7 @@ public sealed partial class EventLogPanel : PanelBase
 
         foreach (var e in shown)
         {
-            text.AppendLine(verbose ? Render(e) : RenderNews(e, snapshot));
+            text.AppendLine((verbose ? Render(e) : RenderNews(e, snapshot)) + LinkOf(e, snapshot));
         }
 
         if (matched.Count == 0 && dropped == 0)
@@ -217,7 +238,68 @@ public sealed partial class EventLogPanel : PanelBase
                 $"[color=#{ShellPalette.TextDim.ToHtml(false)}]{Empty(snapshot)}[/color]");
         }
 
-        _output.Text = text.ToString();
+        Write(text.ToString());
+    }
+
+    /// <summary>
+    /// Puts the lines on screen, and leaves a log that already shows them alone: setting the text
+    /// scrolls it to its end and drops the link under the pointer, and the missions filter's lines are
+    /// the same through hundreds of events that are not about a trip.
+    /// </summary>
+    private void Write(string text)
+    {
+        if (_written != text)
+        {
+            _written = text;
+            _output.Text = text;
+        }
+    }
+
+    /// <summary>What <see cref="Write"/> last put on screen. Kept because the label hands its text back as a copy.</summary>
+    private string? _written;
+
+    /// <summary>
+    /// Every trip of the campaign, a line each, whatever the level: the events' cap does not apply,
+    /// because a list that dropped its oldest trips would be the window this filter is here to get round.
+    /// </summary>
+    private string Trips(WorldSnapshot snapshot)
+    {
+        var rows = TripLog.Of(snapshot, _context!.Catalog);
+        if (rows.Count == 0)
+        {
+            return $"[color=#{ShellPalette.TextDim.ToHtml(false)}]No trips yet. A Launch Pad sends one.[/color]";
+        }
+
+        var faint = ShellPalette.TextFaint.ToHtml(false);
+        var words = ShellPalette.TextPrimary.ToHtml(false);
+        var text = new System.Text.StringBuilder();
+        foreach (var row in rows)
+        {
+            text.AppendLine($"[color=#{faint}]{Units.FormatSimTime(row.LaunchedAt)}[/color] " +
+                            $"[color=#{words}]{row.Sentence}[/color]{Link(row.Id, row.Link)}");
+        }
+
+        return text.ToString();
+    }
+
+    private string LinkOf(SimEvent e, WorldSnapshot snapshot) =>
+        _context is not null && TripLog.LinkOf(e, snapshot, _context.Catalog) is { } trip ? Link(trip.Id, trip.Link) : "";
+
+    /// <summary>
+    /// A line's link to its trip, or nothing. The accent colour as well as the underline, because the
+    /// underline alone is a hairline at the log's size and the word has to read as something to press.
+    /// </summary>
+    private static string Link(MissionId id, TripLink link) => link == TripLink.None
+        ? ""
+        : $"  [url={id.Value}][color=#{ShellPalette.Accent.ToHtml(false)}]{(link == TripLink.Watch ? "WATCH" : "REPLAY")}[/color][/url]";
+
+    /// <summary>A link was pressed. The only links written are <see cref="Link"/>'s, whose target is a mission's number.</summary>
+    private void OnLink(Variant meta)
+    {
+        if (long.TryParse(meta.AsString(), NumberStyles.None, CultureInfo.InvariantCulture, out var id))
+        {
+            _context?.Actions.MissionRequested(new MissionId(id));
+        }
     }
 
     /// <summary>
@@ -240,13 +322,13 @@ public sealed partial class EventLogPanel : PanelBase
                    "and press F to fit the whole vessel in view.";
         }
 
-        var name = Filters.First(f => f.Category == _filter).Label;
+        var name = _filter.Label;
         if (Verbose)
         {
             return $"No {name} events among the last {snapshot.RecentEvents.Count}.";
         }
 
-        return _filter is null
+        return _filter.Category is null
             ? "Nothing to report yet. VERBOSE shows every event."
             : $"No {name} news yet. VERBOSE shows every event.";
     }
@@ -371,7 +453,7 @@ public sealed partial class EventLogPanel : PanelBase
     {
         for (var i = 0; i < _filterButtons.Count; i++)
         {
-            _filterButtons[i].Disabled = Filters[i].Category == _filter;
+            _filterButtons[i].Disabled = Filters[i] == _filter;
         }
     }
 }

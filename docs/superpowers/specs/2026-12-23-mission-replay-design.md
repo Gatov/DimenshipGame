@@ -1,7 +1,7 @@
 # Any Mission Can Be Replayed From the Log: Design
 
 Date: 2026-12-23
-Status: Approved by the owner in conversation, 2026-12-23. The plan is
+Status: Built, 2026-12-23. Approved by the owner in conversation the same day; the plan is
 `docs/superpowers/plans/2026-12-23-mission-replay.md`.
 It takes up the "mission replay" that `docs/design/mission-monitor.md` §9 left for later.
 

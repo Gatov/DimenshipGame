@@ -192,7 +192,8 @@ The SCADA screen remains the calm diagnostic view. The Mission Monitor becomes t
 
 ## 9. Later Enhancement
 
-- Post-MVP: mission replay/reconstruction and richer visual variety can be considered later if players actually use and enjoy the Mission Monitor.
+- Mission replay is built: any trip that is home can be played again from its line in the event log (`docs/superpowers/specs/2026-12-23-mission-replay-design.md`). Analysing a replay is issue #115.
+- Post-MVP: richer visual variety can be considered later if players actually use and enjoy the Mission Monitor.
 
 ## 10. Recommendation
 
