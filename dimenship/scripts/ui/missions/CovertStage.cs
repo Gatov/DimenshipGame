@@ -30,7 +30,7 @@ public sealed partial class CovertStage : Control
     private const double DoorwayFade = 8, FrameSwing = 22;
 
     /// <summary>The viewfinder's frames in scene units from a subject's place on the floor: the lab's door, and her with her cart ahead of her.</summary>
-    private static readonly Rect2 DoorFrame = new(-50, -138, 100, 130), HerFrame = new(-100, -98, 126, 110);
+    private static readonly Rect2 DoorFrame = new(-70, -138, 140, 130), HerFrame = new(-100, -98, 126, 110);
 
     /// <summary>How far the antenna stands over the bot's back, in scene units.</summary>
     private const double AntennaHeight = 12;

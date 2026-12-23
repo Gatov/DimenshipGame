@@ -125,8 +125,8 @@ animation still does not show the wedged door; the lead's plate does.
 - **Removed**: the broken west wall, the sunken pad and its brackets, the alcove, the security drone's dock, watch ring and
   sightline. The corridor runs off both ends.
 - **Kept**: the doors' places, the noticeboard, the skirting and the rail.
-- **Made uniform** (the owner, 2026-12-23): every door is one single door, 60 × 104, with one pane and one handle. The lab and
-  the stairwell are told apart by what stands beside them, a sign over each and the lab's keypad, and never by their shape.
+- **Made uniform** (the owner, 2026-12-23): every door is made of one leaf, 60 × 104, with one pane and one handle. The lab has
+  two, the second mirrored, and is as high as the rest. It and the stairwell have the same sign over the head, and it keeps its keypad.
 - **Added**: a few ordinary things, such as a fire extinguisher, a vent and a wall clock with no numerals. None on the
   ceiling between x 600 and 800, which must read as plain.
 

@@ -25,10 +25,10 @@
   <path d="M1376 78 L1424 78 C1424 87 1412.5 92 1400 92 C1387.5 92 1376 87 1376 78 Z"/>
   <path d="M383 94 L356 160 M417 94 L444 160 M583 94 L556 160 M617 94 L644 160 M783 94 L756 160 M817 94 L844 160 M983 94 L956 160 M1017 94 L1044 160 M1183 94 L1156 160 M1217 94 L1244 160 M1383 94 L1356 160 M1417 94 L1444 160" stroke-width="1" stroke-dasharray="4 10"/>
   <!-- The skirting and the rail at hand height, broken by the doors and the pilaster. -->
-  <path d="M0 214 L442 214 M502 214 L620 214 M680 214 L880 214 M910 214 L1260 214 M1320 214 L1470 214 M1530 214 L1600 214" stroke-width="1"/>
-  <path d="M0 150 L442 150 M502 150 L620 150 M680 150 L880 150 M910 150 L1260 150 M1320 150 L1470 150 M1530 150 L1600 150" stroke-width="1"/>
-  <!-- The doors are one door drawn four times, moved along x and nothing else: a frame, a pane and a
-       handle. What a door is for is said beside it, by a sign or a keypad, and never by its shape. -->
+  <path d="M0 214 L442 214 M502 214 L620 214 M680 214 L880 214 M910 214 L1230 214 M1350 214 L1470 214 M1530 214 L1600 214" stroke-width="1"/>
+  <path d="M0 150 L442 150 M502 150 L620 150 M680 150 L880 150 M910 150 L1230 150 M1350 150 L1470 150 M1530 150 L1600 150" stroke-width="1"/>
+  <!-- The doors are all made of one leaf, 60 by 104, with a pane and a handle, moved along x and
+       nothing else. The lab alone has two, the second mirrored so their handles meet. -->
   <!-- The stairwell door (cleaner_out), with the exit lamp over it. -->
   <path d="M442 224 L442 120 L502 120 L502 224"/>
   <rect x="454" y="134" width="36" height="28" rx="1" stroke-width="1"/>
@@ -53,12 +53,14 @@
   <!-- A vent, low in the wall. -->
   <rect x="1130" y="168" width="44" height="28" rx="1" stroke-width="1"/>
   <path d="M1136 175 L1168 175 M1136 182 L1168 182 M1136 189 L1168 189" stroke-width="1"/>
-  <!-- Varn's lab (cleaner_in), with the plate over it and the keypad beside it. -->
-  <path d="M1260 224 L1260 120 L1320 120 L1320 224"/>
-  <rect x="1272" y="134" width="36" height="28" rx="1" stroke-width="1"/>
-  <circle cx="1312" cy="176" r="2" stroke-width="1"/>
+  <!-- Varn's lab (cleaner_in), the double door, with the plate over it and the keypad beside it. -->
+  <path d="M1230 224 L1230 120 L1350 120 L1350 224 M1290 120 L1290 224"/>
+  <rect x="1242" y="134" width="36" height="28" rx="1" stroke-width="1"/>
+  <rect x="1302" y="134" width="36" height="28" rx="1" stroke-width="1"/>
+  <circle cx="1282" cy="176" r="2" stroke-width="1"/>
+  <circle cx="1298" cy="176" r="2" stroke-width="1"/>
   <rect x="1270" y="106" width="40" height="8" rx="1" stroke-width="1"/>
-  <rect x="1326" y="160" width="10" height="18" rx="2" stroke-width="1"/>
+  <rect x="1357" y="164" width="10" height="18" rx="2" stroke-width="1"/>
   <!-- Another office door. -->
   <path d="M1470 224 L1470 120 L1530 120 L1530 224"/>
   <rect x="1482" y="134" width="36" height="28" rx="1" stroke-width="1"/>

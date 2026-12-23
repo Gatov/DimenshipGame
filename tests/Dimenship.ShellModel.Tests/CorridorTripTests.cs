@@ -191,18 +191,23 @@ public class CorridorTripTests
     }
 
     /// <summary>
-    /// One door drawn four times, so the corridor reads as one building. What a door is for is said beside it, by a sign or a
-    /// keypad, and a door redrawn alone would go back to saying it by its shape.
+    /// One leaf in every doorway, so the corridor reads as one building: the lab alone has two, the second mirrored. A door
+    /// redrawn alone would bring back three designs in one wall.
     /// </summary>
     [Test]
-    public void EveryDoor_IsTheSameDoor()
+    public void EveryDoor_IsMadeOfTheSameLeaf()
     {
         var drawing = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "assets", "missions", "scenes", "native_day_behind.svg"));
-        foreach (var c in new[] { 472, 650, 1290, 1500 })
+        foreach (var c in new[] { 472, 650, 1500 })
         {
             Assert.That(drawing, Does.Contain($"<path d=\"M{c - 30} 224 L{c - 30} 120 L{c + 30} 120 L{c + 30} 224\"/>"), $"the frame at {c}");
+        }
+
+        Assert.That(drawing, Does.Contain("<path d=\"M1230 224 L1230 120 L1350 120 L1350 224 M1290 120 L1290 224\"/>"), "the lab's, two leaves wide");
+        foreach (var (c, handle) in new[] { (472, 22), (650, 22), (1260, 22), (1320, -22), (1500, 22) })
+        {
             Assert.That(drawing, Does.Contain($"<rect x=\"{c - 18}\" y=\"134\" width=\"36\" height=\"28\" rx=\"1\" stroke-width=\"1\"/>"), $"the pane at {c}");
-            Assert.That(drawing, Does.Contain($"<circle cx=\"{c + 22}\" cy=\"176\" r=\"2\" stroke-width=\"1\"/>"), $"the handle at {c}");
+            Assert.That(drawing, Does.Contain($"<circle cx=\"{c + handle}\" cy=\"176\" r=\"2\" stroke-width=\"1\"/>"), $"the handle at {c}");
         }
 
         var frames = System.Text.RegularExpressions.Regex.Matches(drawing, @"M\d+ 224 L\d+ \d+ L\d+ \d+ L\d+ 224");

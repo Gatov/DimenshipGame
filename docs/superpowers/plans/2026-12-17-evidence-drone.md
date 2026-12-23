@@ -1,8 +1,8 @@
 # The Evidence Bot Passes for a Ceiling Light: Implementation Plan
 
 Status: Approved 2026-12-23, being built: Tasks 1 to 7a are in, but for the checks left open in 5 and 6. Task 7a (the doors)
-was added the same day, after the owner saw the trip in `build/trip-look/`. Left, in order: the open checks, the owner's
-first look, 8, 9. The plan for the
+was added the same day, after the owner saw the trip in `build/trip-look/`. The owner's first look approved
+the trip. Left, in order: the open checks, 8, 9. The plan for the
 hovering drone of 2026-12-17 is in this file's git history.
 
 **Goal:** The corridor trip becomes covert: a flattened hemisphere flies out of a ripple, clamps to the ceiling between two
@@ -205,7 +205,8 @@ public sealed record TimecodeKey(int Permille, int Seconds);
 - [x] Look at the stills in order, at feed size and at a card's: can you say which light is ours, and only by the lens?
 - [ ] Check reduce motion, a paused feed and a dragged console.
 - [x] Commit `feat: the evidence bot hides as one of the corridor's lights`
-- [ ] **The owner's first look**, before Task 8: movement, size, the extra light, the timecode. The perch may move here.
+- [x] **The owner's first look**, before Task 8: movement, size, the extra light, the timecode. Approved 2026-12-23, the lab's
+  door aside (Task 7a); the perch stays.
 
 ### Task 7: Fitting the camera
 
@@ -257,6 +258,9 @@ a push bar, the offices 60 × 96 with one pane, the lab 80 × 114, double, with 
   from the offices while the viewfinder waits on it?
 - [x] Say so in the spec's Decision 6, which keeps the doors' places but not their shapes.
 - [x] Commit `feat: every door in the corridor is the same door`
+- [x] **Changed at the owner's first look**: the lab is a double door again, in the same style and height. It is the same leaf
+  twice, centred at 1260 and 1320, the second mirrored; its keypad moves to (1357, 164), the rail and skirting break at 1230 and
+  1350, and the viewfinder's `DoorFrame` widens from 100 to 140. The test is now `EveryDoor_IsMadeOfTheSameLeaf`.
 
 ### Task 8: The demo's path
 
@@ -270,7 +274,7 @@ a push bar, the offices 60 × 96 with one pane, the lab 80 × 114, double, with 
   `!director.Ticks[0]`; left alone it would find the camera ticked and never order. It must ask `Ticks[1]`.
 - The beat's hint must name the fit: *Open Robotics, select Evidence Bot, click its Tool socket and take the High-Res Evidence
   Camera, then press ASSEMBLE.*
-- `corridor.svg`'s doors follow Task 7a: the lab a single door with a pane, a sign and a keypad, the stairwell the same door
+- `corridor.svg`'s doors follow Task 7a: the lab two of the leaf with a sign and a keypad, the stairwell one leaf
   standing ajar on the mop.
 - `ReplyLagTicks` is measured again by its own rule. Targets: `evidence_bot` 0:45 → 1:00, total 9:30; `watch` keeps 1:45.
 - [ ] Tests: the beat holds until the camera is in; the playthrough flies one corridor trip; targets sum to 9:30. The recorded
