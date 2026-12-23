@@ -63,7 +63,7 @@ Today the only way to tell is to play the demo by hand and use a stopwatch, and 
   - 1: the run finished with findings;
   - 2: the run could not finish.
 - The fallback video and rehearsal output go under `build/` (gitignored) and are never committed.
-- Do not touch `docs/Game Design.md`.
+- Do not touch `docs/design/game-design.md`.
 - Commit subjects are a conventional prefix and a lowercase sentence about behaviour. Commit bodies are prose. Every commit ends with:
   ```
   Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

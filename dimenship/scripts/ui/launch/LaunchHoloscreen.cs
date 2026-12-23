@@ -14,7 +14,7 @@ namespace Dimenship.Ui;
 
 /// <summary>
 /// The launch holoscreen (<c>docs/superpowers/specs/2026-12-13-launch-holoscreen-design.md</c>,
-/// Decisions 3, 5 and 6; direction C, <c>docs/mockups/launch-holoscreen/</c>): the flight plan of one
+/// Decisions 3, 5 and 6; direction C, <c>docs/art/launch-holoscreen/</c>): the flight plan of one
 /// Launch Pad on the projector glass. The mission type, the site and the hangar's bots down a rail on
 /// the left; the craft with its bays, the route and the site in the middle
 /// (<see cref="FlightPlanStage"/>); the trip along the foot; CANCEL and CONFIRM LAUNCH.

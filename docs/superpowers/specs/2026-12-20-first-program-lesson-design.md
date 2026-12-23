@@ -106,7 +106,7 @@ recorded in place of eleven. Mara's reply keeps its 460 ticks: the lesson comes 
 
 ### 6. The words
 
-They go into `docs/Story.md` first, as a beat of its own between the first mining trip and the lawyer, and are copied
+They go into `docs/design/story.md` first, as a beat of its own between the first mining trip and the lawyer, and are copied
 from there.
 
 ## Left to the builder

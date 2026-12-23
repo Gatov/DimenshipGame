@@ -6,7 +6,7 @@ Status: Built
 ## Why
 
 The base graph drew the four-node demonstration vessel the kernel shipped with: one extractor, one
-smelter, a hold and a buffer. `docs/Dimenship Base Overview.png` and GDD Appendix 1 describe the real
+smelter, a hold and a buffer. `docs/art/base-overview.png` and GDD Appendix 1 describe the real
 thing — *one global Resource Storage in the centre, an interconnected array of factories, a
 separating tier, mission docks connected only to storage, a Power Core* — and the view could not be
 judged against the concept until it drew that shape.

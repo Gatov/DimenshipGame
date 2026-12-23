@@ -3,7 +3,7 @@
 Status: the measurement was not taken. Everything but it is built. The co-input room fix landed and
 the stopgaps are out, but six of the eight runs stall at the second slot, so the table below is still empty
 and no price is recommended or changed. What was found, and the two runs that do finish all four, is in
-`docs/reviews/2026-12-16-known-issues.md` (section 1).
+`docs/known-issues.md` (section 1).
 
 ## What was to be measured
 

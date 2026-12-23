@@ -9,7 +9,7 @@ can be ejected`, 3bc795b). Finding 8 was a kernel fault against the spec and is 
 already on their way as help coming). Findings 1, 2, 3, 5 and 6 changed no rule, price, speed or timing:
 the screens word each as a reading the player can act on, and the owner keeps 1, 3 and 5 as they stand (cancel
 and order again; split a large order; cancel an order for Scrap). What stands is listed in
-`docs/reviews/2026-12-16-known-issues.md`. Section 5, the unfinished vessel played by orders, was added at
+`docs/known-issues.md`. Section 5, the unfinished vessel played by orders, was added at
 Task 9 (2026-12-17): every slot finishes, first or not, in all sixteen runs.
 
 # Room programs: the first measurements
@@ -359,7 +359,7 @@ times what the same four slots took the relaxed one, and throws 300 to 910 t of 
 tick its hold is unloaded, so it fills the hold faster than the rooms spend it. Storage is not what is too
 small, since the relaxed player finishes with the same hold and no eject; the attentive player mines several
 times what it uses. Before the room programs the attentive player stalled at the third slot in all four of its
-runs with the hold full (`docs/reviews/2026-12-16-known-issues.md`, section 1); ejecting as a person would is
+runs with the hold full (`docs/known-issues.md`, section 1); ejecting as a person would is
 what lets it finish now, first. No run cancelled anything: the double-booking remedy is written but was not needed on these build orders. A run
 ends near 38,000 ticks for the relaxed player whatever the batch, because mining paces it, and near 29,000
 (batch 1) or 17,400 (batch 5) for the attentive one, whose rooms are the limit, so the larger batch saves

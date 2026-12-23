@@ -18,7 +18,7 @@ facility, with its legs rerouted.
 
 ## Source material
 
-- `docs/production scheduling and automation - gameplay design.md` §5: *assign eligible work* is a
+- `docs/design/production-scheduling.md` §5: *assign eligible work* is a
   player control for configurations, capabilities, queues and setup costs.
 - `docs/superpowers/specs/2026-10-09-kernel-command-surface-design.md`: commands are values,
   `Execute` is the one door, and every command validates before it mutates.

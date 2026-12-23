@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-Status: Built; first-choice measurement not taken (see docs/reviews/2026-12-16-known-issues.md)
+Status: Built; first-choice measurement not taken (see docs/known-issues.md)
 
 **Goal:** A new scenario, *Unfinished vessel*, opens with four facility slots as bare hull, which the player prepares with bulkheads, in any order, before building there.
 

@@ -37,19 +37,19 @@ facility position on the schematic and is not used here for anything else.
 
 ## Source material
 
-- **Read in full:** `docs/Dimenship Programming.md`;
+- **Read in full:** `docs/design/programming.md`;
   `docs/superpowers/specs/2026-08-11-programming-view-design.md` (the editor and runtime spec);
   `docs/superpowers/specs/2026-08-21-bot-composition-design.md`;
-  `docs/Dimenship Mission Visualization Proposal.md`; the Programs mock's vocabulary, library and
+  `docs/design/mission-monitor.md`; the Programs mock's vocabulary, library and
   model (`dimenship/scripts/ui/focus/programs/ProgramVocabulary.cs`, `ProgramLibrary.cs`,
   `ProgramModel.cs`); the neutral mission program and its stand-in resolver
   (`src/Dimenship.ShellModel/Demo/MissionProgram.cs`, `CorridorWatch.cs`); and the nested notes for
   the kernel, the content pipeline, the shell models and the Programs mock.
-- **Read in the parts that carry decisions:** `docs/Game Design.md` (§1, §3, §4, §5.10, §7,
+- **Read in the parts that carry decisions:** `docs/design/game-design.md` (§1, §3, §4, §5.10, §7,
   §10, the glossary); `docs/reviews/2026-11-09-game-design-review.md` (issues 4 and 10, proposals
   P5 and P6); `2026-12-11-publisher-demo-design.md` (Decision 8, the throwaway table, *Left to the
   builder*); `2026-12-14-demo-watches-the-night-again-design.md` (Decision 4);
-  `2026-12-14-evidence-witnesses-and-hearings-design.md` (Decision 9); `docs/Story.md` (the
+  `2026-12-14-evidence-witnesses-and-hearings-design.md` (Decision 9); `docs/design/story.md` (the
   act outline).
 - **Checked against the code and content:** `catalog/strata.json`, `catalog/programs.json`, the
   corridor scene's sidecar of places, `RngDomain`, `Robot`, the loadout mock's fitting list.
@@ -121,7 +121,7 @@ command behind it, so nobody can yet say which of the other two it is.
 | Record | action | S in form, G in substance | "Use the fitting I carry on the objective" is general; a verb per fitting is not. |
 | Return To Craft | action | G | |
 
-**`docs/Dimenship Programming.md`, Example A (Evidence-Safe Investigator):**
+**`docs/design/programming.md`, Example A (Evidence-Safe Investigator):**
 
 | Term | Verdict | Why |
 | :--- | :--- | :--- |
@@ -192,7 +192,7 @@ target, a fitting's on state, and elapsed seconds. Today:
 - **`2026-08-21-bot-composition-design.md`, *What this deliberately does not add*:** "No tactical
   statistics. No range, accuracy, cooldown or facing … the simulation resolves missions rather
   than fights." And: "No per-tick field energy model."
-- **`Dimenship Mission Visualization Proposal.md` §4:** "The game does not simulate tactical
+- **`mission-monitor.md` §4:** "The game does not simulate tactical
   coordinates, pathfinding, cover geometry, or player-directed movement. The visualization
   translates mission state into a readable staged scene."
 
@@ -618,7 +618,7 @@ Each of these is a property of the general vocabulary that the specific blocks d
 - **Stage 0, on paper, now.** The owner confirms the direction (Open questions 1 and 2). The bot
   composition spec's and the visualization proposal's refusals are amended to the boundary of
   Proposal 3: one axis, ranges, locks and timers are in; geometry, facing, accuracy, dice and
-  field energy stay out. The admission rule goes into `Dimenship Programming.md`, whose
+  field energy stay out. The admission rule goes into `programming.md`, whose
   examples are rewritten in the sentence shape (they also still speak v0.9's withdrawn refinery
   vocabulary, so the document is due an edit anyway). Then write three sites on paper, with
   contacts and positions, and check that no single program is best at all three (Cost 3.7). This
@@ -633,7 +633,7 @@ Each of these is a property of the general vocabulary that the specific blocks d
   case: two miners spread over the rocks because their program says so, where today lane `b`
   flies sortie `r × Bots + b` by formula. This is where the economy and the replay hashes move.
 - **Stage 3, hostiles that fight back.** Integrity, weapons, shields, `WEAKEST`, `targets me`.
-  Not before the story needs it, which by `Story.md`'s outline is its third act.
+  Not before the story needs it, which by `story.md`'s outline is its third act.
 
 **Do not reshape the demo's mock in the meantime.** It is tempting to rename `Patrol In Range` to
 *hostile within [40]* now. The stand-in resolver would ignore the number, and a slot that is a

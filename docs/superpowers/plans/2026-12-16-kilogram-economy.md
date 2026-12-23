@@ -4,13 +4,13 @@
 
 Status: Built, except Task 4 (deferred to the simpler room rules)
 
-**Goal:** Put the economy of `docs/Dimenship Balance.md` into the game: kilogram prices, an opening stock that one pad and one miner nearly empty, and a hydrogen path the planner can order. Orders that give their material back when cancelled (Task 4) wait for the simpler room rules.
+**Goal:** Put the economy of `docs/design/balance.md` into the game: kilogram prices, an opening stock that one pad and one miner nearly empty, and a hydrogen path the planner can order. Orders that give their material back when cancelled (Task 4) wait for the simpler room rules.
 
 **Architecture:** The kernel gains two rules, each testable on today's content: a cancelled or amended order queues transfers that carry its unused material home, and the planner picks among an item's recipes by what the hold can pay for. Items gain a display unit that one formatter reads. The new numbers then land in one commit with the tests, replay scripts and demo checkpoints that depend on them.
 
 **Tech Stack:** C# on .NET 8, NUnit 4.5.1, Godot 4.7.1 (`dimenship/`), JSON content under `dimenship/content/`.
 
-**Spec:** `docs/superpowers/specs/2026-12-16-kilogram-economy-design.md`. Prices: `docs/Dimenship Balance.md`. Read both. Where this plan says "Decision N", it means the spec's.
+**Spec:** `docs/superpowers/specs/2026-12-16-kilogram-economy-design.md`. Prices: `docs/design/balance.md`. Read both. Where this plan says "Decision N", it means the spec's.
 
 ## Why
 
@@ -186,7 +186,7 @@ Run: `dotnet test tests/Dimenship.Core.Tests --filter "FullyQualifiedName~Recipe
 
 ### Task 4: A cancelled order sends its material home (deferred)
 
-**Not built by this plan.** The owner chose, on 2026-12-16, to build it after the simpler room rules that follow the co-input change (`docs/reviews/2026-12-16-known-issues.md`). The co-input change rewrote `SimulationEngine.Claims.cs`, `StorageMath` and the transport phase, so this task's line references and the spike's result are from `478e9d8` and must be tried again on the rules then in force. It may also close known issues 3 and 4 (an amend or a lone order leaving material stranded). Its tests, including the cancel-at-any-tick balance test that was in Task 6, go with it. The later tasks below do not depend on it.
+**Not built by this plan.** The owner chose, on 2026-12-16, to build it after the simpler room rules that follow the co-input change (`docs/known-issues.md`). The co-input change rewrote `SimulationEngine.Claims.cs`, `StorageMath` and the transport phase, so this task's line references and the spike's result are from `478e9d8` and must be tried again on the rules then in force. It may also close known issues 3 and 4 (an amend or a lone order leaving material stranded). Its tests, including the cancel-at-any-tick balance test that was in Task 6, go with it. The later tasks below do not depend on it.
 
 **Files:**
 - Create: `src/Dimenship.Core/Simulation/SimulationEngine.Returns.cs`
@@ -270,7 +270,7 @@ One commit: content, tests, scripts and checkpoints cannot pass apart.
 **Files:**
 - Modify: `dimenship/content/manifest.json`, `catalog/{items,schematics,storages,facilities,transports,strata}.json`, `scenarios/default_vessel.json`, `scenarios/unfinished_vessel.json` (its `openingStock` and `notes`; the `prices` stay 6,000 / 10,000 / 16,000 / 24,000)
 - Modify: every file in `tools/Dimenship.Replay/scripts/`, `dimenship/scripts/ui/focus/loadouts/LoadoutCatalog.cs`, `dimenship/demo/checkpoints/`
-- Modify: `docs/Dimenship Balance.md`
+- Modify: `docs/design/balance.md`
 - Test: `tests/Dimenship.Core.Tests/Content/ShippedBalanceTests.cs` (create), and the tests listed in Step 5
 
 **Interfaces:**
@@ -329,7 +329,7 @@ One commit: content, tests, scripts and checkpoints cannot pass apart.
 | `ReplayTests.AMoveCommand_…`, `AHeldPlansStock_…`, `ADemandStarvedForAnHour_…` | the fixture's order must outlast the command or the hour, so raise its quantity; the demands and reasons named stay |
 | `ExperimentTests.InSituationA_AHardeningAssignment_…` | Reactor Beta now works without the assignment, so total working ticks no longer prove it. Assert that Beta, and not Alpha, ran the assigned hardening runs |
 | Added by master, on the unfinished vessel: `ShippedScenarioTests`, `ScenarioSeederTests`, `SpacePreparationTests`, `SpacePreparationViewTests`, `DrawnGraphTests`, `PreparingFirstTests`, `ComposerModelTests`, `EventNewsTests`, `LaunchPadChoiceTests`, `MissionMonitorModelTests` | the opening hold's numbers and any wording of a quantity. Prices in bulkheads do not change |
-| `UnfinishedPlayTests.EverySlot_CanBeFirst_AndAllFourAreFinished` (`Slow`) | run all eight first choices. Record which finish all four in `docs/reviews/2026-12-16-known-issues.md` issue 1, and ignore by name only those that stall, citing it. Do not tune a price to make one finish |
+| `UnfinishedPlayTests.EverySlot_CanBeFirst_AndAllFourAreFinished` (`Slow`) | run all eight first choices. Record which finish all four in `docs/known-issues.md` issue 1, and ignore by name only those that stall, citing it. Do not tune a price to make one finish |
 
 - [ ] **Step 6: Re-scale the Loadouts mock.** In `LoadoutCatalog.Fittings`, multiply every `BasicMetals` cost by 10 (the laser's 6,000 becomes 60,000, so 60 kg). Technical materials, components, modules and frames stay. The two demo presets read their recipes and need nothing.
 
@@ -340,7 +340,7 @@ Expected: the playthrough finishes near tick 1,898. If a suggestion in the last 
 
 - [ ] **Step 8: Run `dotnet test DimenshipGame.sln`.** Expected: all pass.
 
-- [ ] **Step 9: Update `docs/Dimenship Balance.md`:** Status `Built`; the slot table measured from the unfinished replays; the rescue measured at the value Step 1 gives; "Not measured" loses the hydrogen path. Grep `src/Dimenship.Core/CLAUDE.md`, `dimenship/content/CLAUDE.md` and `src/Dimenship.ShellModel/CLAUDE.md` for old numbers (`20 units`, `3600 / 6150`, `120000`, changeover 120) and correct them.
+- [ ] **Step 9: Update `docs/design/balance.md`:** Status `Built`; the slot table measured from the unfinished replays; the rescue measured at the value Step 1 gives; "Not measured" loses the hydrogen path. Grep `src/Dimenship.Core/CLAUDE.md`, `dimenship/content/CLAUDE.md` and `src/Dimenship.ShellModel/CLAUDE.md` for old numbers (`20 units`, `3600 / 6150`, `120000`, changeover 120) and correct them.
 
 - [ ] **Step 10: Commit** `feat: the economy is priced in kilograms, and the opening buys one pad and one miner`
 
@@ -362,7 +362,7 @@ Expected: the playthrough finishes near tick 1,898. If a suggestion in the last 
 ### Task 8: Documents, and the game itself
 
 **Files:**
-- Modify: `docs/Game Design.md` §5.9, §5.11 and its revision list, `docs/publisher-demo-rehearsal-sheet.md`, the design spec and this plan (Status `Built`)
+- Modify: `docs/design/game-design.md` §5.9, §5.11 and its revision list, `docs/publisher-demo-rehearsal-sheet.md`, the design spec and this plan (Status `Built`)
 
 - [ ] **Step 1: GDD §5.9 and §5.11.** After the recovery invariant, add: emergency synthesis leads back to one miner in about 75 to 90 game minutes; it does not lead back to a Launch Pad in any reasonable time; a player who spends the opening before the first pad restarts. In §5.11, put the slot table in kilograms (6 bulkheads of about 820 kg, about 3 trips of 8,000 kg Matter Mix, and so on), the opening hold and unit costs in kilograms, and replace the sentence on emergency synthesis's quarter of the hydrogen with the planner choosing it. Its "Proposed, not decided" note stays. Add a revision line.
 

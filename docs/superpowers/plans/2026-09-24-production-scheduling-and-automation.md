@@ -2,13 +2,12 @@
 
 Status: Draft
 
-**Goal:** Turn the exploratory design in `docs/production scheduling and automation - gameplay
-design.md` (2026-09-23) into a sequence of tickets that can be picked up one at a time, in an order
+**Goal:** Turn the exploratory design in `docs/design/production-scheduling.md` (2026-09-23) into a sequence of tickets that can be picked up one at a time, in an order
 that answers the design's open questions before committing to its most expensive changes. The first
 deliverable is a measured result, not a feature: whether costly changeovers and player-controlled
 priority create real scheduling decisions on the vessel that already ships.
 
-**Design:** `docs/production scheduling and automation - gameplay design.md`. Its status is *Draft —
+**Design:** `docs/design/production-scheduling.md`. Its status is *Draft —
 exploratory*, and it says in so many words that it "does not supersede the GDD or authorise
 implementation". This plan respects that: Phase 0 turns each of its §7 open decisions into a dated
 spec, and no kernel ticket starts before the decision it depends on has one.

@@ -29,7 +29,7 @@ The owner's words, 2026-12-19:
 - The chat is on the story plate.
 - What comes after (the bots' optimization, the ship's AI, Recon and Scavenging) is for the documents only.
 
-Related: `docs/Story.md` (the words start there), `2026-12-14-demo-watches-the-night-again-design.md` (the demo as it
+Related: `docs/design/story.md` (the words start there), `2026-12-14-demo-watches-the-night-again-design.md` (the demo as it
 stands, whose Decisions 2, 4 and 5 this replaces in part), #95 (the new bot and mission), #96 (programs for bots).
 
 ## Goals, non-goals, anti-goals
@@ -84,7 +84,7 @@ The owner picked A on 2026-12-19, because these are the demo's two most importan
 
 ### 2. The words
 
-They go into `docs/Story.md` first and are copied from there.
+They go into `docs/design/story.md` first and are copied from there.
 
 **Intro.** Sentence 1 begins "I was still building the Dimenship when my AI cut in" in place of "I was tuning the Dimenship",
 which sounds like a finished ship. *(Claude's call.)* Sentence 3 ends "where time runs slow, and every day at home lasts a

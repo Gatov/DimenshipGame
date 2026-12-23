@@ -24,7 +24,7 @@ Ticket: E3 (#74) in `docs/superpowers/plans/2026-09-24-production-scheduling-and
 
 ## Goal
 
-The scheduling design (`docs/production scheduling and automation - gameplay design.md`) is a
+The scheduling design (`docs/design/production-scheduling.md`) is a
 *Draft — exploratory*. Its §7 says how to find out whether it should become more than that. It
 proposes replaying identical states and events under four policies: basic queue order, manual
 scheduling, simple replenishment and an improved controller. It names three results that would send

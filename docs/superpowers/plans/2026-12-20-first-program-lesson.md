@@ -20,7 +20,7 @@ Programs are the game's central idea and nothing teaches them. The facility prog
 
 - `Dimenship.Core` is not touched. No save format, content or Programs screen change.
 - `Dimenship.ShellModel` never references Godot. Nothing in the shell hard-codes a colour (`ShellPalette`, `ShellTheme`).
-- The words are Decisions 1 and 4's, letter for letter. They go into `docs/Story.md` first.
+- The words are Decisions 1 and 4's, letter for letter. They go into `docs/design/story.md` first.
 - Checkpoints are recorded by the tool, never edited by hand.
 - Doc comments explain why and name the failure they prevent. Each task updates the `CLAUDE.md` notes of what it changes.
 - Commit straight to `master`, with the session's attribution lines. Do not push.
@@ -96,7 +96,7 @@ Expected: 0 errors, no new warnings.
 ### Task 2: The lesson
 
 **Files:**
-- Modify: `docs/Story.md`
+- Modify: `docs/design/story.md`
 - Modify: `src/Dimenship.ShellModel/Demo/PublisherDemo.cs`, `DemoPlaythrough.cs`, `Rehearsal/RehearsalReport.cs` (all under `Demo/`)
 - Modify: `dimenship/demo/checkpoints/*` (recorded)
 - Modify: `CLAUDE.md`, `src/Dimenship.ShellModel/CLAUDE.md`, `dimenship/scripts/ui/demo/CLAUDE.md`
@@ -106,7 +106,7 @@ Expected: 0 errors, no new warnings.
 - Consumes: `Objective.Hint` (Task 1); `ProgramId.IsWritten`, `ProgramPath.Any(rules, step => ...)`, `WorldSnapshot.Program(id)`, `ExecutorState.Program` (kernel); `ProgramScreen` (`See`, `Pick`, `Edit`, `Apply`, `Draft`, `Refused`) and `ProgramEditor` (`AddRule`, `Insert`)
 - Produces: beat id `automate_pad` at index 4
 
-- [ ] **Step 1: Write the words** into `docs/Story.md`: a section `### Beat 4 — Teach the pad to unload itself (the briefing)` before the lawyer's, with Decision 1's sentence. Renumber the section 2 beat headings after it (4, 5, 6, 6, 8 become 5, 6, 7, 7, 9). Add *The pad unloads itself now.* to the sentence about the directive between Mara's two chats. Add a dated line to the document's history. The history's old beat numbers stay.
+- [ ] **Step 1: Write the words** into `docs/design/story.md`: a section `### Beat 4 — Teach the pad to unload itself (the briefing)` before the lawyer's, with Decision 1's sentence. Renumber the section 2 beat headings after it (4, 5, 6, 6, 8 become 5, 6, 7, 7, 9). Add *The pad unloads itself now.* to the sentence about the directive between Mara's two chats. Add a dated line to the document's history. The history's old beat numbers stay.
 
 - [ ] **Step 2: Write the failing tests** in `PublisherDemoTests`
 

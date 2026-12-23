@@ -16,7 +16,7 @@ written against them:
 
 The GDD's central-storage model is the thing this changes, and item ids in this repository come
 from the GDD, so the output is this document **and** the GDD amendment in the same change
-(`docs/Game Design.md` §5.8, §5.10, Appendix A and the revision notes). It gates K3
+(`docs/design/game-design.md` §5.8, §5.10, Appendix A and the revision notes). It gates K3
 (local-only items), K4 (the revisit chain and its routes) and K5b (the location-aware planner). It
 changes no code, no content and no save format.
 
@@ -31,7 +31,7 @@ changes no code, no content and no save format.
 > Keep the vocabulary distinct from the recycling spec's fitted equipment and from the shipped
 > `module` commodity. Local-only intermediates are not equipment-tier items.
 
-`docs/production scheduling and automation - gameplay design.md`, §4 *Local Intermediates and
+`docs/design/production-scheduling.md`, §4 *Local Intermediates and
 Facility Revisits*:
 
 > A few common components serve several products. Keeping them outside central storage commits
@@ -334,7 +334,7 @@ channel).
 
 ## GDD amendment
 
-Made in this change, in `docs/Game Design.md`:
+Made in this change, in `docs/design/game-design.md`:
 
 - §5.8, the facility table: Resource Storage holds everything *except workpieces*; a Matter
   Reactor also treats workpieces.

@@ -4,7 +4,7 @@ namespace Dimenship.Ui;
 
 /// <summary>
 /// The projector glass a briefing and the campaign intro stand on, drawn as the owner's sketch draws
-/// it (<c>docs/Dimenship Projection Panel Sketch.jpg</c>): a pane of transparent glass lit from an
+/// it (<c>docs/art/projection-panel-sketch.jpg</c>): a pane of transparent glass lit from an
 /// emitter at its foot, its fill brighter where the light enters, a cone of that light rising
 /// through it, faint scanlines, a diagonal sheen, a glowing edge and a bright top rim. It replaced a
 /// frosted <see cref="ShellPalette.BgPanel"/> box with a hairline border, which a playtest read as

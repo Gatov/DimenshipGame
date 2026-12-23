@@ -57,7 +57,7 @@ Investigation opens when the lawyer asks for it.
 **The mockups.** The owner chose direction C, the flight plan. The files are
 `C-flight-plan.png` and `C2-flight-plan-picker.png`. The 4-bay variants are
 `C4-flight-plan-4bays.png` and `C4-flight-plan-4bays-limit2.png`, with the designer's `notes.md`.
-They are committed in `docs/mockups/launch-holoscreen/`.
+They are committed in `docs/art/launch-holoscreen/`.
 
 **Existing designs this builds on:**
 
@@ -70,7 +70,7 @@ They are committed in `docs/mockups/launch-holoscreen/`.
   bot rule copies.
 - `2026-08-20-recycling-refit-and-construction-design.md`: refit, not built, which a factory's
   claim on bots leaves room for.
-- `docs/Story.md`: the lawyer plate's sentences.
+- `docs/design/story.md`: the lawyer plate's sentences.
 
 ## Non-goals and anti-goals
 
@@ -315,7 +315,7 @@ saving it with the game; deriving it does both with no new state.)*
 yield, the lawyer's story plate plays on the rising glass, as the campaign intro does.
 
 **One copy of the text.** Its text and art move out of `PublisherDemo` into one shared source,
-`StoryPlates.Lawyer` in ShellModel, copied from `docs/Story.md`. The demo's lawyer beat
+`StoryPlates.Lawyer` in ShellModel, copied from `docs/design/story.md`. The demo's lawyer beat
 reads it too. A test holds the plate to the Story document's sentences, as
 `IntroductionStoryTests` holds the intro.
 

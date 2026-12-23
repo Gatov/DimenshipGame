@@ -8,7 +8,7 @@ Guidance for AI assistants working in this repository.
 The player supervises a dimensional vessel through a SCADA-style schematic: production facilities,
 transport lines, storage, energy, and (eventually) autonomous missions, robots and a case board.
 
-`docs/Game Design.md` is the authoritative design document. When two documents disagree on
+`docs/design/game-design.md` is the authoritative design document. When two documents disagree on
 vocabulary or behaviour, the GDD wins — that rule is stated in the specs and is followed by the code
 (`FacilityType`'s members, item ids and facility labels all come from GDD §5.8 / §5.9).
 
@@ -293,22 +293,24 @@ NUnit 4 (`Microsoft.NET.Test.Sdk` 18.8.1, `NUnit3TestAdapter` 6.2.0), mirroring 
 
 ## Documentation workflow
 
-**A living document's file name carries no version** (`Game Design.md`, not `Game Design v0.9.md`), so a new
-version never breaks the paths that cite it. Its version is a line in its header, and its revision notes record each
-change. Dated specs, plans and reviews are named by date instead, and prose in them that cites a version
-("Programming v0.1 §4.1") means the version of its day and is left as written.
+**A current document lives in `docs/design/`, and its name is lowercase words joined by hyphens**, with no date and no
+`Dimenship` in it. Pictures go in `docs/art/`, and `docs/known-issues.md` is the standing list of faults in orders and
+rooms. The name carries no version either (`game-design.md`, not `game-design-v0.9.md`), so a new version never breaks
+the paths that cite it: its version is a line in its header, and its revision notes record each change. Dated specs,
+plans and reviews are records of their day instead, and prose in them that cites a version ("Programming v0.1 §4.1")
+means the version of its day and is left as written.
 
 `docs/README.md` is the index: every current document, its status, and which one wins when two disagree. A new
 undated document gets a row there. Design work lands in `docs/` before the code does:
 
-- `docs/Game Design.md` — the foundation GDD, and the tiebreaker on vocabulary.
-- `docs/Dimenship World Rules.md` — how the world works: the strata and their clocks, the shift, the craft's pull,
+- `docs/design/game-design.md` — the foundation GDD, and the tiebreaker on vocabulary.
+- `docs/design/world-rules.md` — how the world works: the strata and their clocks, the shift, the craft's pull,
   gravity and matter, and what a sighting in another stratum is worth. It wins on those rules; the GDD and
-  `docs/Story.md` point to it rather than restating them. Written for the story's writer first, with the game's
+  `docs/design/story.md` point to it rather than restating them. Written for the story's writer first, with the game's
   side kept to its last sections.
-- `docs/Dimenship Programming.md` — programs as first-class objects.
-- `docs/Dimenship Balance.md` — the economy's reasons. The JSON holds the values, and a retune edits both in one commit.
-- `docs/Dimenship Mission Visualization Proposal.md` — the Mission Monitor: a docked, watch-only
+- `docs/design/programming.md` — programs as first-class objects.
+- `docs/design/balance.md` — the economy's reasons. The JSON holds the values, and a retune edits both in one commit.
+- `docs/design/mission-monitor.md` — the Mission Monitor: a docked, watch-only
   left-to-right rendering of a mission the simulation is already resolving. Its dock is being built
   as the console's Missions panel (`2026-12-13-mission-monitor-dock-design.md`); the wide scenes
   and the real-time motion are not yet.

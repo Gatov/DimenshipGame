@@ -29,7 +29,7 @@ wait, reply) is the investigation's core and what a publisher should see.
 - Outcomes `Recorded`, `Spotted`, `Stalled`; walk steps `MoveTo`, `WaitForPatrol`, `Record`, `Spotted`, `ReturnToCraft`.
 - Beat ids: `archive` → `watch`, `evidence` → `lead`; new `prepare` (DIRECTIVE 8) and `reply`.
 - Lead plate button: `SUBMIT TO MARA`. Every other plate keeps `CONTINUE`.
-- Story sentences live in `docs/Story.md` first and are copied from there; no placeholder ships.
+- Story sentences live in `docs/design/story.md` first and are copied from there; no placeholder ships.
 - Every objective must last once it holds (CLAUDE.md, the director's rule for any new beat).
 - Checkpoints are recorded by `tools/Dimenship.DemoCheckpoints`, never hand-edited.
 - Every shipped line art stays inside the traceable subset; a scene's sidecar `canvas` equals its SVG `viewBox` (1600×300).
@@ -250,7 +250,7 @@ Back up and restore `layout.json` around a free-play run.
 ### Task 4: The beats tell the evidence loop
 
 **Files:**
-- Modify: `docs/Story.md` §2 (beat 8's sentence becomes the lead plate's; a beat 9, Mara's reply; the proposal paragraph goes)
+- Modify: `docs/design/story.md` §2 (beat 8's sentence becomes the lead plate's; a beat 9, Mara's reply; the proposal paragraph goes)
 - Modify: `src/Dimenship.ShellModel/Demo/PublisherDemo.cs`
 - Modify: `dimenship/scripts/ui/demo/StoryPlate.cs` (the button reads `beat.CloseText ?? "CONTINUE"`), `ObjectiveChecklist.cs` (a suggested objective's text in `ShellPalette.TextFaint` with the prefix `Suggested · `, and its mark `○` until ticked)
 - Test: `tests/Dimenship.ShellModel.Tests/PublisherDemoTests.cs`, `DemoArtTests.cs`
@@ -298,7 +298,7 @@ Expected: FAIL on the missing beats.
 
 - [ ] **Step 3: Write the story sentences, then the beats**
 
-`docs/Story.md` first, then `PublisherDemo`. `ReplyLagTicks` starts at 600; Task 5 tunes it.
+`docs/design/story.md` first, then `PublisherDemo`. `ReplyLagTicks` starts at 600; Task 5 tunes it.
 "A second extraction bot" holds while two whole extraction bots are aboard (hangar or a craft's
 manifest) and no order for one is under way. "Two bots sent" holds for a Rift mission whose manifest
 carries 2000 of `extraction_bot` and whose `DepartedAtTick >= LeadSubmittedAt`. "The craft is home"

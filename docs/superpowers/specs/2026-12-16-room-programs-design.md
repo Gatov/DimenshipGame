@@ -38,7 +38,7 @@ can read. The starting program is simple and visibly wasteful. Improving on it i
 - **The current rules are clever where nobody can see them.** An order is broken up in advance, and
   its materials are hauled whole into small shared buffers. Reserved room, stock owned by orders and
   surplus trimming exist to stop those hauls choking each other. They took four design rounds and
-  still stall in known cases (`docs/reviews/2026-12-16-known-issues.md`).
+  still stall in known cases (`docs/known-issues.md`).
 - **A stall teaches the player nothing.** "Factory Alpha is waiting 58% of the time" does: it can be
   seen, understood and fixed.
 - **It opens a progression.** Better programs, and the words inside them, become things to find.
@@ -54,8 +54,8 @@ can read. The starting program is simple and visibly wasteful. Improving on it i
   - The player improves by programming, or by finding better ready-made programs. A found program may
     unlock a word usable in other programs. Using either is optional, which allows gradual learning.
   - Resolving double-booked resources is part of planning, optimization and programming.
-- `docs/Dimenship Programming.md`: presets, readable rules, found programs, reports.
-- `docs/Game Design.md` §5.8, which this design asks to amend (see "Documents this changes").
+- `docs/design/programming.md`: presets, readable rules, found programs, reports.
+- `docs/design/game-design.md` §5.8, which this design asks to amend (see "Documents this changes").
 
 ## The three projects
 
@@ -462,7 +462,7 @@ are the build's, recorded in its ledger.
 - **Random play's open findings are worded, not fixed.** Two rooms waiting on each other read `ARE WAITING ON
   EACH OTHER`; an order for Scrap reads `NOTHING ABOARD MAKES SCRAP`; an order to a bare slot reads `WAITING:
   PREPARE THIS SPACE FIRST`. The owner keeps findings 1, 3 and 5 as they stand
-  (`docs/reviews/2026-12-16-known-issues.md`).
+  (`docs/known-issues.md`).
 - **An order to a storage no built or planned line will ever reach is refused at placing**, since it could
   never finish. Holding an order no room has called for is allowed, which is how a waiting room is passed
   over.

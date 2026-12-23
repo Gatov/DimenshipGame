@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-Status: Built through Task 4 and Task 6; Task 5 and the measurement not built (known issues, docs/reviews/2026-12-16-known-issues.md)
+Status: Built through Task 4 and Task 6; Task 5 and the measurement not built (known issues, docs/known-issues.md)
 
 **Goal:** Any single order the planner accepts completes: lines book room when they load, every admitted schematic keeps room for one run's missing inputs and its output, and the unfinished vessel's stopgaps come out once that holds.
 
@@ -204,7 +204,7 @@ L(base, floors) = Σ_X Vol_S(max(base(X), Floor(X)))      fits when  L ≤ FullV
 
 **Files:**
 - Modify: `src/Dimenship.Core/Simulation/SimulationEngine.cs` (`_budget`, built after `_storage` and handed to `_view`; `_admitted`; an `AdmitWork()` call in `Tick` after `AdvanceExpeditions`; `RoomForDelivery`), `tests/Dimenship.Core.Tests/Simulation/Collaborators.cs` (`View()` passes the budget), `SimulationEngine.Transport.cs` (`Unload`, `CanLoad`, comments on `StepHauler`, `Load`, `Freeze`), `SimulationEngine.Production.cs` (`CanStart`, `TryDeposit`), `SimulationEngine.Expeditions.cs:184` (launch), `EngineWorldView.cs:89`, `StorageMath.cs` (delete `RoomForDelivery`, the private `ReservedVolume`, `OutputOf`, the plain `RunFits`, and `Fits`'s `besideReservations`; `Room` becomes exact and counts aboard)
-- Modify, notes: `src/Dimenship.Core/CLAUDE.md` (the conveyor bullet: loading asks the destination, a booked head always lands, freezing is defensive and unreachable in play; the `RoomForDelivery` sentences in the expedition bullets; the Gotchas' "A large order does not complete yet" sentence becomes the fix), `docs/reviews/2026-12-16-co-input-deadlock.md` (Status: fixed, naming this plan), `docs/superpowers/specs/2026-09-04-conveyor-belt-design.md` (a dated amendment note under its Status line: since 2026-12-16 `CanLoad` asks the destination and a line books room at loading, superseding the decision that loading ignores the destination; cite the co-input spec), `docs/Game Design.md:234` (below), `docs/superpowers/specs/2026-12-16-co-input-room-design.md` (Status: Built)
+- Modify, notes: `src/Dimenship.Core/CLAUDE.md` (the conveyor bullet: loading asks the destination, a booked head always lands, freezing is defensive and unreachable in play; the `RoomForDelivery` sentences in the expedition bullets; the Gotchas' "A large order does not complete yet" sentence becomes the fix), `docs/reviews/2026-12-16-co-input-deadlock.md` (Status: fixed, naming this plan), `docs/superpowers/specs/2026-09-04-conveyor-belt-design.md` (a dated amendment note under its Status line: since 2026-12-16 `CanLoad` asks the destination and a line books room at loading, superseding the decision that loading ignores the destination; cite the co-input spec), `docs/design/game-design.md:234` (below), `docs/superpowers/specs/2026-12-16-co-input-room-design.md` (Status: Built)
 - Test: `tests/Dimenship.Core.Tests/Simulation/RoomWatch.cs` (new), `CoInputRoomTests.cs`, `tests/Dimenship.Core.Tests/Production/TransportTests.cs`; existing tests as Step 6 says
 - Regenerate if moved: `dimenship/demo/checkpoints/`
 

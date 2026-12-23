@@ -33,7 +33,7 @@ format.
 > **Final remainder:** does a remainder shorter than a full run consume inputs and energy pro rata
 > or round? Integers only.
 
-`docs/production scheduling and automation - gameplay design.md`, §4 *Production Campaigns and
+`docs/design/production-scheduling.md`, §4 *Production Campaigns and
 Setup*:
 
 > The proposed setup cost follows recipe configuration: two orders for the same part can run

@@ -67,7 +67,7 @@ public class PublisherDemoTests
     }
 
     /// <summary>
-    /// The story's words start in <c>docs/Story.md</c> and are copied here, and a copy drifts: whoever edits one
+    /// The story's words start in <c>docs/design/story.md</c> and are copied here, and a copy drifts: whoever edits one
     /// of the two sees this name the sentence the other does not have.
     /// </summary>
     [Test]

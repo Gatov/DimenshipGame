@@ -11,7 +11,7 @@ is timed for a 42–50 second trip at ×5, and it lays its moves out as a share 
 mission lasting minutes would play the same moves slowly.
 
 This design moves it into the bottom panel as the **Mission Monitor**, the docked, watch-only panel
-that `docs/Dimenship Mission Visualization Proposal.md` asked for. There is one feed per Launch Pad
+that `docs/design/mission-monitor.md` asked for. There is one feed per Launch Pad
 and one for the event log. The featured feed takes the main space, and the others wait beside it as
 square cards, each showing its point of interest. **Animation and pictures take most of the
 space**; readings are thin and laid over them.
@@ -34,7 +34,7 @@ changing where it is drawn or how the player moves between feeds.
   - There are two or three missions at most, limited by the number of Launch Pads, because the
     craft keeps its link to its pad through the dimensional shift.
   - Statistics are welcome, but animation and images take most of the space.
-- **`docs/Dimenship Mission Visualization Proposal.md`**:
+- **`docs/design/mission-monitor.md`**:
   - a watch-only panel and not the main view;
   - a flat left-to-right presentation;
   - stable systems look stable, and movement draws attention only when something meaningful

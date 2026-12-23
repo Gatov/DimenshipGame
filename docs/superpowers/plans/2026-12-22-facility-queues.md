@@ -411,7 +411,7 @@ check("the slot says select", visible_labels("SELECT TO BUILD").size() > 0 and v
 - [ ] **Step 5: Bring the words up to date.**
   - `grep -rnE "Operations|VIEW ORDER|DOUBLE-CLICK|OrderComposer|ORDERED WORK" src dimenship tests tools CLAUDE.md` finds the comments and notes. Each is reworded or removed. What may remain is history that says it is history.
   - Nested notes: `scripts/ui/CLAUDE.md` (panel ids, quantity boxes, the inspector, `OperationsRequested`), `scripts/ui/focus/CLAUDE.md` (double-click, slot text), `Dimenship.ShellModel/CLAUDE.md`, `Dimenship.Core/CLAUDE.md`, and the root file's layout line and table. The notes about order cards move from the deleted file to `scripts/ui/CLAUDE.md`.
-  - `docs/Game Design.md`: the lines the spec lists under "Documents to change with it".
+  - `docs/design/game-design.md`: the lines the spec lists under "Documents to change with it".
   - `docs/superpowers/specs/2026-12-16-room-programs-design.md`: a dated line saying `2026-12-22-facility-queues-design.md` replaces its Operations view.
 - [ ] **Step 6: Verify.** The smokes of Tasks 3 to 6 pass, `dotnet build DimenshipGame.sln` has no new warning, and `dotnet test DimenshipGame.sln --filter "TestCategory!=Slow"` passes.
 - [ ] **Step 7: Commit** `feat: the operations tab goes, and a slot is built from the inspector alone`.

@@ -16,7 +16,7 @@ them.
 While this design was being built on a branch, the publisher demo landed on master with its own
 rising glass (`GlassSlab`, `GlassMotion`, demo spec D3) and its own story plates, which trace line
 art as a laser and flicker sentences on (`LaserArt`, `PlateSequence`, D12). It also landed
-`docs/Story.md`, which settles the opening this intro tells and the vessel it shows. Two
+`docs/design/story.md`, which settles the opening this intro tells and the vessel it shows. Two
 rising panels in one shell, with different timings and looks, and an intro contradicting the
 settled story, were not worth merging, so the intro was rebuilt on master's parts. What that
 changed:
@@ -40,7 +40,7 @@ changed:
   and the intro draws with it too. Its drawings are fitted to the centre view, between 158 and 315
   pixels tall, so the four sentences still fit on the glass at 1280x720.
 - **The copy and the drawings are the story's** (Decision 12 superseded). The intro's four
-  paragraphs are `docs/Story.md` section 2's four sentences, and each names the story's
+  paragraphs are `docs/design/story.md` section 2's four sentences, and each names the story's
   drawing for it (`intro_1` to `intro_4`, the demo's own `assets/demo/intro_*.svg`).
   `ShellModel.StoryArt.PathOf` is the one rule from a name to a file, and
   `IntroductionStoryTests` holds the scenario and `PublisherDemo`'s intro plate to the same
@@ -82,7 +82,7 @@ use comes later and is sketched at the end, so the component is not designed int
 
 ## Source material
 
-- **`docs/Dimenship Projection Panel Sketch.jpg`** — the project owner's sketch, *Dimenship —
+- **`docs/art/projection-panel-sketch.jpg`** — the project owner's sketch, *Dimenship —
   In-game UI design sketches: Intro / Mission glass panel*. A three-frame storyboard shows a glass
   panel on an emitter base at 0° (flat on the surface, a deep trapezoid), 45° (rising) and 90°
   (upright, front-facing). Below it, the deployed panel at 90° over the dimmed SCADA, at about 65%
@@ -105,10 +105,10 @@ use comes later and is sketched at the end, so the component is not designed int
 - **`docs/superpowers/specs/2026-09-14-glass-console-loadout-editor-design.md`** — the projected
   line-art look (`projection.gdshader`, `ShellPalette.Projection`) this panel shares, and its
   asset-budget discipline.
-- **`docs/Dimenship Mission Visualization Proposal.md`** §1: *stable systems should look stable;
+- **`docs/design/mission-monitor.md`** §1: *stable systems should look stable;
   movement or warnings should attract attention only when something meaningful changes.* This is
   the rule that licenses the motion here and limits where it may be used.
-- **`docs/Game Design.md`** §1 (the premise the intro's copy comes from) and the quest
+- **`docs/design/game-design.md`** §1 (the premise the intro's copy comes from) and the quest
   operation readiness example (*Recover Witness Trace*), which the mission use would present.
 - CLAUDE.md, *The Godot shell* — binding without restatement: no hard-coded colour, `ShellPalette`
   and `ShellTheme` as the sources of colour, spacing, type and boxes, the three type roles, every
@@ -385,7 +385,7 @@ copy goes in the scenario JSON, parsed and linked like everything else, not into
 
 ### Decision 12. What the intro says
 
-*Superseded* by `docs/Story.md`, which settled the opening after this was approved; the
+*Superseded* by `docs/design/story.md`, which settled the opening after this was approved; the
 intro now tells that document's four sentences (see *As built on the demo's glass*). Kept as the
 record.
 
