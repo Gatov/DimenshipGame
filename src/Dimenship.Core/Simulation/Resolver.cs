@@ -90,7 +90,7 @@ internal sealed class Resolver(ContentCatalog catalog, WorldState state)
     /// </summary>
     public IReadOnlyList<ItemAmount> YieldsOf(Mission mission) =>
         catalog.Stratum(mission.Target) is not { } site ? Array.Empty<ItemAmount>()
-        : RunOf(mission) is { Item: { } item } run ? new[] { new ItemAmount(item, run.Landed) }
+        : RunOf(mission) is { } run ? new[] { new ItemAmount(run.Item, run.Landed) }
         : site.Yields;
 
     /// <summary>

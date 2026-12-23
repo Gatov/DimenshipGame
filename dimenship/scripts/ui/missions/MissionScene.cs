@@ -242,6 +242,12 @@ public sealed partial class MissionScene : Control
     /// <summary>How far into its work the presented moment is, in milli-ticks (<see cref="MissionTimeline.WorkAt"/>).</summary>
     private long _workMilliTick;
 
+    /// <summary>
+    /// The milli-tick the rocks were last worn at, or -1 for rocks just laid out whole. The feed's camera stands the actors
+    /// again on frames whose moment has not moved, and most frames are of a phase in which nothing is cut.
+    /// </summary>
+    private long _wornMilliTick = -1;
+
     private SceneArt? _art;
 
     /// <summary>
@@ -933,6 +939,7 @@ public sealed partial class MissionScene : Control
         }
 
         Fade();
+        _wornMilliTick = -1;
         Wear();
         _rocks.QueueRedraw();
     }
@@ -951,17 +958,20 @@ public sealed partial class MissionScene : Control
 
     /// <summary>
     /// Draws each rock at the size of what is left of it at the presented moment, and one with nothing left not at all.
+    /// Nothing is done while that moment of the work stands (<see cref="_wornMilliTick"/>).
     /// </summary>
     private void Wear()
     {
-        if (_run is null)
+        if (_run is null || _wornMilliTick == _workMilliTick)
         {
             return;
         }
 
+        _wornMilliTick = _workMilliTick;
+
         foreach (var rock in _rockOn.Values)
         {
-            rock.Radius = RockLook.Radius(_run!.Left(rock.Number, _workMilliTick));
+            rock.Radius = RockLook.Radius(_run.Left(rock.Number, _workMilliTick));
         }
 
         _rocks.QueueRedraw();
@@ -987,6 +997,10 @@ public sealed partial class MissionScene : Control
             return;
         }
 
+        // Before the scene is whole as well: the rocks fade in with it, and a feed opened on a half-done trip would show
+        // them uncut and then snap them to their size.
+        Wear();
+
         // The actors wait for the scene to be drawn: a craft standing on a half-traced pad would
         // show the panel ahead of its own picture.
         if (!_sceneWhole)
@@ -997,7 +1011,6 @@ public sealed partial class MissionScene : Control
         }
 
         Fade();
-        Wear();
 
         var station = _pose.Craft.Shown ? new Leg(SceneArtSerializer.Landing, SceneArtSerializer.Landing, 0) : null;
         Put(_craft, station);

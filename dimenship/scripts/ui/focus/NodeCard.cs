@@ -762,7 +762,7 @@ public abstract partial class NodeCard : Control
         /// card's state (an unbuilt slot's phase is a status glyph, its preparing space the material's
         /// item) cannot keep one domain. A null icon hides the slot, unlike the other overload's empty
         /// name: this is one line, with no rows beside it to align with, and an empty slot kept its
-        /// 20 pixels out of words that never have an icon (a pad's SITE · PHASE · 2/4 ROCKS).
+        /// 20 pixels out of words that never have an icon (a pad's SITE · PHASE · LANDED 2,400 kg).
         /// </summary>
         public void Set(StageIcon? icon, string text)
         {

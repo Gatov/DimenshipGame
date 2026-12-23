@@ -1,5 +1,7 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
 using NUnit.Framework;
 
 namespace Dimenship.Core.Tests.Content;
@@ -76,6 +78,27 @@ public class FieldSiteLoaderTests
     public void SizesThatDoNotRise_OrAreNoWholeKilograms_AreRefused(string sizes, int at) =>
         AssertOnlyError(Broken("[ 1000, 2000, 3000 ]", sizes).Load(), $"{Field}.sizes[{at}]");
 
+    /// <summary>Past the most a number may be, a field's sums wrap or its trip takes the game's time to work out.</summary>
+    [TestCase("[ 1000, 2000, 3000 ]", "[ 1000, 2000, 1000001000 ]", "sizes[2]")]
+    [TestCase("\"most\": 3", "\"most\": 65", "most")]
+    [TestCase("\"unloadTicks\": 2", "\"unloadTicks\": 3601", "unloadTicks")]
+    [TestCase("\"workLimit\": 600", "\"workLimit\": 3601", "workLimit")]
+    public void ANumberPastItsMost_IsRefused(string find, string replace, string field) =>
+        AssertOnlyError(Broken(find, replace).Load(), $"{Field}.{field}");
+
+    /// <summary>At a millimetre the eight places round a rock are five, and a full crew has a bot with nowhere to stand.</summary>
+    [Test]
+    public void AStandWhosePlacesRunTogether_IsRefused()
+    {
+        Assert.That(Messages(Broken("\"stand\": 20000", "\"stand\": 1000").Load()), Is.Empty);
+        AssertOnlyError(Broken("\"stand\": 20000", "\"stand\": 999").Load(), $"{Field}.stand");
+    }
+
+    [Test]
+    public void ALeastTotal_ThatIsNoWholeKilograms_IsRefused() => AssertOnlyError(
+        Broken("\"leastTotal\": 4000", "\"leastTotal\": 4001").Edit(ContentTree.Strata, "\"quantity\": 4000", "\"quantity\": 4001").Load(),
+        $"{Field}.leastTotal");
+
     /// <summary>With a craft that holds the least total, no trip is ever ended by a full hold.</summary>
     [Test]
     public void ALeastTotal_NoPadsHoldIsBelow_IsRefused() =>
@@ -83,7 +106,7 @@ public class FieldSiteLoaderTests
 
     [Test]
     public void TooFewRocksToReachTheTotal_IsRefused() => AssertOnlyError(
-        Broken("\"leastTotal\": 4000", "\"leastTotal\": 9001").Edit(ContentTree.Strata, "\"quantity\": 4000", "\"quantity\": 9001").Load(),
+        Broken("\"leastTotal\": 4000", "\"leastTotal\": 10000").Edit(ContentTree.Strata, "\"quantity\": 4000", "\"quantity\": 10000").Load(),
         $"{Field}.most");
 
     [Test]
@@ -127,6 +150,49 @@ public class FieldSiteLoaderTests
         Assert.That(before, Is.EqualTo(distance));
     }
 
+    /// <summary>
+    /// The largest field the loader takes, worked by the largest crew at the least thrust and at the most, by a program that
+    /// goes home, by one that never does, and by one whose full bots look for a rock there is none of, and so weigh every
+    /// rock again on every tick to the limit, which is the most work a trip can be. None throws or wraps: what the rocks lose
+    /// is what lands, and every trip ends.
+    /// </summary>
+    [Test]
+    public void TheLargestField_IsWorkedToItsEnd(
+        [Values(1, FieldRules.LongestDistance)] long thrust, [Values(1, FieldRules.LongestTicks)] long wait, [Values(0, 1, 2)] int program)
+    {
+        const long far = FieldRules.LongestDistance;
+        const long load = FieldRules.LargestLoad;
+        var rules = new FieldRules(
+            new TargetKindId("rock"), new[] { load - 1000, load }, LeastTotal: FieldRules.MostRocks * load, Fewest: FieldRules.MostRocks,
+            Most: FieldRules.MostRocks, Near: 1, Far: far, Side: far, Gap: far / 8, Stand: far, UnloadTicks: wait, WorkLimit: FieldRules.LongestTicks);
+        var nearest = Shipped.Catalog.Program(new ProgramId("nearest_rock"))!;
+        var never = new SetTarget(rules.Kind, new TargetStage[] { new WhereNumber("load", Comparison.LessThan, 0), new SortBy("distance", SortOrder.Low) });
+        var flown = nearest with
+        {
+            Rules = program switch
+            {
+                0 => nearest.Rules,
+                1 => new[] { nearest.Rules[1] },
+                _ => new[] { new ProgramRule("Find", new RuleStep[] { new Branch(new FactHolds(Fact.CarriesCargo), new RuleStep[] { never }, nearest.Rules[1].Body) }) },
+            },
+        };
+        var bot = new ItemId("extraction_bot");
+        var catalog = new WorldBuilder().Item(bot, bot: true, mining: new BotMining(load, load, thrust, wait)).Catalog();
+        var rocks = rules.Grow(1);
+
+        var run = FieldRun.Of(
+            rules, rocks, new ItemId("matter_mix"), rules.LeastTotal, Enumerable.Repeat(new CrewMember(bot, flown), FieldRun.PlacesAtARock).ToList(), catalog);
+
+        var left = Enumerable.Range(1, rocks.Count).Sum(rock => run.Left(rock, run.WorkTicks * 1000));
+        Assert.That(rocks.Sum(r => r.Load), Is.EqualTo(rules.LeastTotal));
+        Assert.That(rules.LeastTotal - left, Is.EqualTo(run.Landed));
+        Assert.That(run.LandedAt(run.WorkTicks * 1000), Is.EqualTo(run.Landed));
+        if (program == 2)
+        {
+            Assert.That(run.WorkTicks, Is.GreaterThanOrEqualTo(FieldRules.LongestTicks), "it asked to the limit");
+        }
+    }
+
     [Test]
     public void MoreBotsThanPlacesRoundARock_AreRefused()
     {
@@ -155,11 +221,13 @@ public class FieldSiteLoaderTests
     [TestCase("\"cutsPerTick\": 500", "\"cutsPerTick\": 0", "cutsPerTick")]
     [TestCase("\"thrust\": 10000", "\"thrust\": 0", "thrust")]
     [TestCase("\"turnTicks\": 4", "\"turnTicks\": -1", "turnTicks")]
+    [TestCase("\"thrust\": 10000", "\"thrust\": 500001", "thrust")]
+    [TestCase("\"turnTicks\": 4", "\"turnTicks\": 3601", "turnTicks")]
     [TestCase("\"carries\": 2000, ", "", "carries")]
     [TestCase("\"cutsPerTick\": 500, ", "", "cutsPerTick")]
     [TestCase("\"thrust\": 10000, ", "", "thrust")]
     [TestCase(", \"turnTicks\": 4", "", "turnTicks")]
-    public void ABotsNumbers_AreRequired_AndAtLeastOne_OrNoTurns(string find, string replace, string field)
+    public void ABotsNumbers_AreRequired_AndWithinTheirBounds(string find, string replace, string field)
     {
         var result = Valid().Edit(ContentTree.Items, find, replace).Load();
 

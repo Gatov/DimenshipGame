@@ -80,7 +80,7 @@ public sealed class FieldRun : IEquatable<FieldRun>
     private readonly IReadOnlyList<BotMining> _mining;
 
     internal FieldRun(
-        long workTicks, ItemId? item, long landed, long hold, IReadOnlyList<FieldRock> rocks, IReadOnlyList<BotMining> mining,
+        long workTicks, ItemId item, long landed, long hold, IReadOnlyList<FieldRock> rocks, IReadOnlyList<BotMining> mining,
         IReadOnlyList<IReadOnlyList<BotLeg>> bots, IReadOnlyList<int> bays, IReadOnlyList<RunNote> report)
     {
         WorkTicks = workTicks;
@@ -96,7 +96,7 @@ public sealed class FieldRun : IEquatable<FieldRun>
 
     public long WorkTicks { get; }
 
-    public ItemId? Item { get; }
+    public ItemId Item { get; }
 
     public long Landed { get; }
 
@@ -185,11 +185,13 @@ public sealed class FieldRun : IEquatable<FieldRun>
             return new BotLeg(LegKind.Docked, 0, 0, 0, dock, dock, 0, 0);
         }
 
-        foreach (var leg in legs)
+        // By index, here and in the answers below: the scene asks them for every bot and rock on every frame, and an
+        // enumerator over an interface's list is an allocation each time.
+        for (var i = 0; i < legs.Count; i++)
         {
-            if (milliTick < leg.End * MilliTick)
+            if (milliTick < legs[i].End * MilliTick)
             {
-                return leg;
+                return legs[i];
             }
         }
 
@@ -224,9 +226,10 @@ public sealed class FieldRun : IEquatable<FieldRun>
         var left = Rocks[rock - 1].Load;
         for (var bot = 0; bot < Bots.Count; bot++)
         {
-            foreach (var leg in Bots[bot])
+            var legs = Bots[bot];
+            for (var i = 0; i < legs.Count; i++)
             {
-                left -= leg.Rock == rock ? Taken(bot, leg, milliTick) : 0;
+                left -= legs[i].Rock == rock ? Taken(bot, legs[i], milliTick) : 0;
             }
         }
 
@@ -234,7 +237,20 @@ public sealed class FieldRun : IEquatable<FieldRun>
     }
 
     /// <summary>What has been put into the hold, in milli-units.</summary>
-    public long LandedAt(long milliTick) => Bots.Sum(legs => legs.Sum(leg => Unloaded(leg, milliTick)));
+    public long LandedAt(long milliTick)
+    {
+        long landed = 0;
+        for (var bot = 0; bot < Bots.Count; bot++)
+        {
+            var legs = Bots[bot];
+            for (var i = 0; i < legs.Count; i++)
+            {
+                landed += Unloaded(legs[i], milliTick);
+            }
+        }
+
+        return landed;
+    }
 
     public bool Equals(FieldRun? other) =>
         other is not null

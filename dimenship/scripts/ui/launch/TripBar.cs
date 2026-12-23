@@ -21,7 +21,7 @@ namespace Dimenship.Ui;
 /// <para>
 /// <b>A crew is drawn against the one-bot ghost</b> (Decision 3): when the bots aboard save time,
 /// the bar is scaled to the one-bot trip, the crew's trip ends short of it, and the rest of the
-/// one-bot trip runs on as a dashed outline captioned with its length (<c>1 BOT 3:30</c>), so the
+/// one-bot trip runs on as a dashed outline captioned with its length (<c>1 BOT 4:25</c>), so the
 /// saving is a length the player sees and not only a number in the readout.
 /// </para>
 /// </summary>

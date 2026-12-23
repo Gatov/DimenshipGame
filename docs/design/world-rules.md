@@ -326,7 +326,8 @@ Check a scene against this list. Each line is a rule above, said as a prohibitio
 6. The refuge never shows home's past. Only a lagging stratum does. (3.1)
 7. A moment of home is never seen twice in the same lagging stratum. (2.4)
 8. A second visit to the same stratum never tells you anything new. (7)
-9. Nothing about a mission is luck. The same mission ends the same way. (7, and GDD §3)
+9. Nothing during a trip is left to chance. Its field is settled the moment it is launched, and the same field, crew and
+   programs always end the same way. (2.6, 7, and GDD §3)
 10. A reactor never makes an element. It separates what is already there. (5)
 11. Time aboard is never slower than at home. The ship's clock is the fast one. (2.3)
 

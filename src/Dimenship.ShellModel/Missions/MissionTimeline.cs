@@ -1,3 +1,4 @@
+using Dimenship.Core.Presentation;
 using Dimenship.Core.State;
 using Dimenship.Shell;
 
@@ -138,26 +139,23 @@ public sealed record MissionTimeline(
     private long WorkEnd => WorkTicks > 0 ? WorkTicks : 1000;
 
     /// <summary>
-    /// A moment of the Working phase in thousandths of the events' own count: milli-ticks where they are in ticks. A
-    /// moment is a tick rounded down to a thousandth of a permille (<see cref="TripClock.PhaseSubPermille"/>), which is
-    /// finer than a milli-tick for a work of under a thousand ticks, so rounding up here gives back the very milli-tick
-    /// it was made from. Rounded down, every whole tick would be read as the last instant of the one before it, and a bot
-    /// that begins a leg on a tick would be drawn ending the last one.
+    /// A moment of the Working phase in thousandths of the events' own count: milli-ticks where they are in ticks, by the
+    /// kernel's own reading of a moment (<see cref="MissionProgress.MilliTick"/>), which the header counts by too. A
+    /// rounding of its own here once had the header a tick behind the rocks.
     /// </summary>
-    private long Into(int permille, int subPermille)
-    {
-        var moment = ((long)permille * 1000) + Math.Clamp(subPermille, 0, 999);
-        return WorkTicks > 0 ? ((moment * WorkTicks) + 999) / 1000 : moment;
-    }
+    private long Into(int permille, int subPermille) => WorkTicks > 0
+        ? MissionProgress.MilliTick(WorkTicks, permille, subPermille)
+        : ((long)permille * 1000) + Math.Clamp(subPermille, 0, 999);
 
     /// <summary>
     /// How far into the work a moment of the trip is, in milli-ticks where the events are in ticks (<see cref="WorkTicks"/>):
-    /// 0 until the craft is there and all of it once the craft has left. It is <see cref="Into"/>'s own reading, so a rock
+    /// 0 until the craft is there, or for a trip called back before it left, and all of it once the craft has left, so a rock
+    /// that was cut does not grow back for the flight home. It is <see cref="Into"/>'s own reading, so a rock
     /// worn by it is worn at the very instant its miner is drawn at.
     /// </summary>
     public long WorkAt(TripMoment moment, int subPermille = 0) => moment.Phase switch
     {
-        MissionPhase.Preparing or MissionPhase.Outbound => 0,
+        MissionPhase.Preparing or MissionPhase.Outbound or MissionPhase.Cancelled => 0,
         MissionPhase.Working => Into(moment.PhasePermille, subPermille),
         _ => WorkEnd * 1000L,
     };

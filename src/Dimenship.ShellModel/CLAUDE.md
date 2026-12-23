@@ -130,7 +130,7 @@ then `FurtherLanes`, null for one bot so a one-bot timeline is the record it was
 ticks** (`MissionTimeline.WorkTicks` above 0; 0 means permille, as the corridor's are), and `Into` reads the clock's
 permille and thousandths back into the very milli-tick they were made from, so a miner is drawn where the kernel has it:
 `ABotIsDrawn_WhereTheKernelHasIt` holds the two together at every half tick of twenty fields. `WorkAt(moment, sub)` is the
-same reading for what a rock has left. A `Fly` home faces `landing` and any other faces its rock; a `Hover` is a
+same reading for what a rock has left, and `MissionProgress.MilliTick` the one rounding both it and the header use. A `Fly` home faces `landing` and any other faces its rock; a `Hover` is a
 `Hold` facing the rock; a `Cut` is a `Cut` and then
 a `Collect`, split at its midpoint; an `Unload` is at the dock; a `Docked` leg draws nothing.
 **The trip places its own rocks and stands** (`MissionTimeline.Placed`, over the sidecar's through `PlacesOver`; seeded rock
@@ -272,6 +272,6 @@ run's `Bays`).
 **`MissionReplay`** (`Missions/`, `2026-12-23-mission-replay-design.md`) plays a delivered mission again: whole milli-ticks
 from the launch, and `Mission`, the record as the snapshot carried it at that moment, which `TripClock` reads like a live
 one. Nothing is recorded: `MissionState.Run` already holds the run the kernel works out from the saved crew and programs, so
-**a replay is worked out with today's catalog**, and a retuned site replays an old trip differently (#115). A seeded field
-(#97) must save the seed it was made from, because `Mission.RngStream` is the generator as it now stands. The open replay is
+**a replay is worked out with today's catalog**, and a retuned site replays an old trip differently (#115). A rock
+field is grown again from the seed the mission saved (`Mission.FieldSeed`), so the rocks of a replay are the trip's. The open replay is
 `MissionMonitorModel.Replay`: while there is one, nothing featured counts as seen.

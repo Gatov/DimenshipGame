@@ -75,7 +75,7 @@ A draft, to put into your own words. It is here because the demo leaves you minu
 
 **The recording and her answer.** "It is not evidence, and Mara says so. In this world every record can be forged, and that is how I was framed. What a person saw cannot be. So the bot does not bring back proof; it brings back who to ask."
 
-**While Mara checks, and the two-bot trip (26 s).** "This is the rest of the game in small. Her answer takes an hour at home and more than a day here, and that time is mine: more bots, a crew of two brings the same load home in less time, a second pad, more sites."
+**While Mara checks, and the two-bot trip (43 s).** "This is the rest of the game in small. Her answer takes an hour at home and more than a day here, and that time is mine: more bots, a crew of two brings the same load home in less time, a second pad, more sites."
 
 **Mara's reply.** Let it play. The cleaner has a name, she is a witness, and Mara takes the case. The hearing is one day away, which is a month on the ship. End on her last message, not on yours.
 

@@ -648,7 +648,7 @@ public sealed partial class LaunchHoloscreen : Control
         _confirm.Modulate = ready ? Colors.White : ShellPalette.UnbuiltModulate;
     }
 
-    /// <summary>"2 BOTS · 1:43 AMONG THE ROCKS · HAUL 8,000 KG MATTER MIX", or a timed site's time on site.</summary>
+    /// <summary>"2 BOTS · 2:11 AMONG THE ROCKS · HAUL 8,000 KG MATTER MIX", or a timed site's time on site.</summary>
     private string TripLine(StratumDefinition site, TripEstimate estimate)
     {
         var bots = _bays.Count(bay => bay.Bot is not null);

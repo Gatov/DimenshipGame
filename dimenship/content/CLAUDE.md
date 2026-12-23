@@ -68,8 +68,10 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `kind` is the kind of target its rocks are (required, a kind in `targets.json` that declares no property but `load`, and
   one the site's bot lists in its `targets`); with it go the sizes a rock may have, the least the field holds in all, the
   fewest and most rocks, how near, how far and how far to either side they lie, the least gap between two, how far off a
-  bot stands, `unloadTicks` and `workLimit`. **The loader refuses rules it cannot always grow a field by**, so no launch
-  can fail for its seed. `requires` may be an empty array but never omitted, except at a field, which is worked by one bot and
+  bot stands, `unloadTicks` and `workLimit`. **The loader refuses rules it cannot always grow a field by, and numbers a trip
+  could not be worked out with**, so no launch can fail for its seed or stop the game: whole kilograms throughout, a rock at
+  most 1,000,000 kg, at most 64 rocks, distances and thrust at most 500,000 mm, a stand of 1,000 mm or more, and the work limit, an
+  unloading and a flight's turning at most 3,600 ticks (`FieldRules`' constants). `requires` may be an empty array but never omitted, except at a field, which is worked by one bot and
   refuses an empty one. A field has exactly one yield, which names its item, and the bot that crews it authors `mining` in
   `items.json`: what it carries, what it cuts a tick, the ticks it turns on a flight and its thrust. The Rift's fields hold
   at least 16,000 kg, twice the craft hold, so a trip ends when the hold is full

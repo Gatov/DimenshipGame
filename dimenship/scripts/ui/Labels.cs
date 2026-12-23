@@ -172,10 +172,10 @@ public static class Labels
     };
 
     /// <summary>
-    /// A mission's phase word, followed while its crew works a rock field by the rocks cut and the cargo landed
-    /// (<c>WORKING · 2/4 ROCKS · 4,000/8,000</c>). The count is read off the same working permille the Missions
+    /// A mission's phase word, followed while its crew works a rock field by the cargo landed and aboard
+    /// (<c>WORKING · LANDED 2,400 kg · ABOARD 800 kg</c>). It is read off the same moment of the work the Missions
     /// feed's scene reads (<see cref="TripClock"/>, then <see cref="MissionProgress"/>), so a pad's
-    /// card and the feed never count a craft's rocks differently.
+    /// card and the feed never weigh a craft's cargo differently.
     /// </summary>
     public static string Phase(MissionState mission, long tick)
     {
@@ -183,7 +183,7 @@ public static class Labels
         if (mission.Phase != MissionPhase.Working
             || ShellContent.Catalog.Stratum(mission.Site) is not { } site
             || TripClock.Of(mission, site, tick, 0) is not { } moment
-            || MissionProgress.Of(mission, moment.PhasePermille) is not { } progress)
+            || MissionProgress.Of(mission, moment.PhasePermille, TripClock.PhaseSubPermille(mission, site, tick, 0)) is not { } progress)
         {
             return word;
         }

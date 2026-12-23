@@ -13,8 +13,8 @@ namespace Dimenship.Core.Simulation;
 /// launch holoscreen spec Decision 7). This is the near side of a mission and all of it the
 /// kernel owns. The far side, what happens at the site, is authored outside the kernel on purpose
 /// (spec D6): the demo's site plays an animation the player cannot change, and the game design
-/// review's P6 makes a mission a pure function of the site and what was sent, so nothing that
-/// happens there can change the cargo.
+/// review's P6 makes a mission a pure function of the site, what was sent and, at a rock field, the seed the
+/// launch drew, so nothing that happens there can change the cargo.
 /// <para>
 /// The return splits because a pad's hold accepts no bot (spec Decision 2): the hangar is the one
 /// place a launch crews from. Each part's room is held at its own destination from the launch on

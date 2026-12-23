@@ -17,7 +17,8 @@ public sealed record RunProgress(long Landed, long Carried, long Hold);
 /// <summary>
 /// A projection, thrown away after use: a field trip's progress, from its run and a moment.
 /// <para>
-/// It reads a <b>working permille</b>, not a tick, so the header and the animation read one number. The moment is taken to
+/// It reads a <b>working permille</b> and the thousandths past it, not a tick, and turns them into a milli-tick as the
+/// animation does (<see cref="MilliTick"/>), so the header and the rocks read one number. The moment is then taken to
 /// the last whole tick, where the run's answers are the kernel's own and in whole kilograms: inside a tick a cut is drawn
 /// growing evenly, and the header would flicker through grams no bot ever holds.
 /// </para>
@@ -25,10 +26,21 @@ public sealed record RunProgress(long Landed, long Carried, long Hold);
 public static class MissionProgress
 {
     /// <summary>
-    /// The progress of <paramref name="mission"/> at <paramref name="workingPermille"/> of its work while Working:
-    /// nothing before it and everything after. Null for a trip that is not a field's, which has nothing to weigh.
+    /// The milli-tick of a work of <paramref name="workTicks"/> that a moment of it is: <paramref name="permille"/> and
+    /// <paramref name="subPermille"/>, the thousandths past it. A moment is a milli-tick rounded down to a thousandth of a
+    /// permille, which is finer than a milli-tick for a work of under a thousand ticks, so rounding up here gives back the
+    /// very one it was made from. Rounded down, every whole tick would be read as the last instant of the one before it: a
+    /// header would count a load a tick after its bot was drawn putting it down.
     /// </summary>
-    public static RunProgress? Of(MissionState mission, int workingPermille)
+    public static long MilliTick(long workTicks, int permille, int subPermille) =>
+        (((((long)permille * 1000) + Math.Clamp(subPermille, 0, 999)) * workTicks) + 999) / 1000;
+
+    /// <summary>
+    /// The progress of <paramref name="mission"/> at <paramref name="workingPermille"/> of its work, and
+    /// <paramref name="subPermille"/> thousandths of the next, while Working: nothing before it and everything after.
+    /// Null for a trip that is not a field's, which has nothing to weigh.
+    /// </summary>
+    public static RunProgress? Of(MissionState mission, int workingPermille, int subPermille = 0)
     {
         ArgumentNullException.ThrowIfNull(mission);
         if (mission.Run is not { } run)
@@ -41,9 +53,14 @@ public static class MissionProgress
             case MissionPhase.Preparing or MissionPhase.Outbound or MissionPhase.Cancelled:
                 return new RunProgress(0, 0, run.Hold);
             case MissionPhase.Working:
-                var milliTick = Math.Clamp(workingPermille, 0, 1000) * run.WorkTicks / 1000 * 1000;
-                return new RunProgress(
-                    run.LandedAt(milliTick), Enumerable.Range(0, run.Bots.Count).Sum(bot => run.Carried(bot, milliTick)), run.Hold);
+                var wholeTick = MilliTick(run.WorkTicks, Math.Clamp(workingPermille, 0, 1000), subPermille) / 1000 * 1000;
+                long carried = 0;
+                for (var bot = 0; bot < run.Bots.Count; bot++)
+                {
+                    carried += run.Carried(bot, wholeTick);
+                }
+
+                return new RunProgress(run.LandedAt(wholeTick), carried, run.Hold);
             default:
                 return new RunProgress(run.Landed, 0, run.Hold);
         }

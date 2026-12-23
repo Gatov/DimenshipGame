@@ -3,9 +3,9 @@ namespace Dimenship.Shell;
 /// <summary>
 /// How a mission scene's rocks turn (<c>2026-12-14-rift-mining-animation-design.md</c>, Decision 6):
 /// each slowly, about its centre, with its own period, direction and starting angle. All three come
-/// from a fixed integer hash of the rock's index in its sidecar's list, so a rock turns the same way
-/// on every run and on every machine, and nothing is authored per rock: a list of thirty spins in a
-/// sidecar would be thirty numbers nobody tunes.
+/// from a fixed integer hash of the rock's index (<see cref="RockLook.Index"/>, made of its field's seed and its number), so
+/// a rock turns the same way on every machine and in every replay of its trip, and nothing is authored per rock: a field is
+/// grown for one trip, and nobody could tune the spins of rocks nobody has seen.
 /// <para>
 /// It answers an angle, which is a float, so it lives here and not beside the timeline in
 /// <c>Dimenship.ShellModel</c>. Time is the scene's frame time (the sum of

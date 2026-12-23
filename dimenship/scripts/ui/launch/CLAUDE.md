@@ -48,7 +48,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   chooses copy and `Fill` stays the arbiter. The route's ring draws one segment for the work, thick for one
   bot and n thin concentric arcs for n, `TripBar` draws the work as one span (a run's bots keep no common rounds;
   the stage's reading is `WORK m:ss`, and a field site's detail `8,000 KG MATTER MIX` over `6 TO 16 ROCKS`), and it scales to the one-bot trip when
-  a crew saves time, leaving the crew's trip with a dashed outline run on to `1 BOT 3:30`. The hangar's
+  a crew saves time, leaving the crew's trip with a dashed outline run on to `1 BOT 4:25`. The hangar's
   rows say `IN BAY 1` or `IN BAYS 1, 2`. `FlightPlanStage` takes the composer's bay count, and a bay the
   sidecar gives no anchor falls back to step A's column with the notice `CRAFT ART UNAVAILABLE`.
   **A four-bay craft must also move bays 1 and 2's boxes** in `craft.json`, because bays 3 and 4 stand a

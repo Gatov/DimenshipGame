@@ -492,6 +492,10 @@ public sealed class JsonContentSource : IContentSource
                 var cuts = Positive(mines.CutsPerTick, path, $"{at}.mining.cutsPerTick", errors);
                 var thrust = Positive(mines.Thrust, path, $"{at}.mining.thrust", errors);
                 var turn = NonNegative(mines.TurnTicks, path, $"{at}.mining.turnTicks", errors);
+                AtMost(turn, FieldRules.LongestTicks, "ticks; a flight turns for at most", path, $"{at}.mining.turnTicks", errors);
+
+                // A stronger one has nothing left to save on a field this wide, and one near the top of a long wraps the flight's sums.
+                AtMost(thrust, FieldRules.LongestDistance, "mm; a thrust is at most", path, $"{at}.mining.thrust", errors);
                 mining = new BotMining(carries ?? 0, cuts ?? 0, thrust ?? 0, turn ?? 0);
             }
 
@@ -1106,7 +1110,9 @@ public sealed class JsonContentSource : IContentSource
     /// A rock field (seeded rock field spec, Decision 2): the rules its rocks are grown by, each required. What is refused
     /// is what would leave a trip with a field that breaks its own rules, and be found out only by the seed that does it:
     /// sizes no load can be drawn between, a least total the rocks allowed cannot reach, and an area with no room for them.
-    /// The last is counted on a grid of <c>gap</c> cells, whose corners are places that far apart.
+    /// The last is counted on a grid of <c>gap</c> cells, whose corners are places that far apart. The most any number may
+    /// be (<see cref="FieldRules.LargestLoad"/> and those beside it) is what lets a launch grow a field and work its trip out
+    /// for any seed, with no sum wrapping and no wait the player would notice.
     /// </summary>
     private static FieldRules? Field(RockFieldDto dto, string path, string at, IReadOnlyList<TargetKind> kinds, List<ContentError> errors)
     {
@@ -1127,15 +1133,30 @@ public sealed class JsonContentSource : IContentSource
 
         var sizes = Sizes(dto.Sizes, path, $"{at}.sizes", errors);
         var total = Positive(dto.LeastTotal, path, $"{at}.leastTotal", errors);
+        if (total % Units.MilliPerUnit > 0)
+        {
+            // The load that makes the total up is raised by what is missing, and would be the one rock not in whole kilograms.
+            errors.Add(new ContentError(path, $"{at}.leastTotal", $"is {total}; a field's total is a whole number of kilograms."));
+        }
+
         var fewest = Count(dto.Fewest, path, $"{at}.fewest", errors);
         var most = Count(dto.Most, path, $"{at}.most", errors);
+        AtMost(most, FieldRules.MostRocks, "rocks; a field has at most", path, $"{at}.most", errors);
         var near = Distance(dto.Near, path, $"{at}.near", errors);
         var far = Distance(dto.Far, path, $"{at}.far", errors);
         var side = Distance(dto.Side, path, $"{at}.side", errors);
         var gap = Distance(dto.Gap, path, $"{at}.gap", errors);
         var stand = Distance(dto.Stand, path, $"{at}.stand", errors);
+        if (stand < FieldRules.LeastStand)
+        {
+            errors.Add(new ContentError(path, $"{at}.stand",
+                $"is {stand} mm; a bot stands {FieldRules.LeastStand} mm or more from a rock's centre, or the places round it run together."));
+        }
+
         var unload = Positive(dto.UnloadTicks, path, $"{at}.unloadTicks", errors);
+        AtMost(unload, FieldRules.LongestTicks, "ticks; an unloading lasts at most", path, $"{at}.unloadTicks", errors);
         var limit = Positive(dto.WorkLimit, path, $"{at}.workLimit", errors);
+        AtMost(limit, FieldRules.LongestTicks, "ticks; a field's work lasts at most", path, $"{at}.workLimit", errors);
         if (errors.Count > before || total is not { } least || fewest is not { } few || most is not { } many
             || near is not { } from || far is not { } to || side is not { } half || gap is not { } apart
             || stand is not { } standing || unload is not { } unloading || limit is not { } worked)
@@ -1187,6 +1208,10 @@ public sealed class JsonContentSource : IContentSource
             {
                 errors.Add(new ContentError(path, $"{at}[{j}]", $"is {authored[j]}; a load is a whole number of kilograms, 1000 or more."));
             }
+            else if (authored[j] > FieldRules.LargestLoad)
+            {
+                errors.Add(new ContentError(path, $"{at}[{j}]", $"is {authored[j]}; a rock's load is at most {FieldRules.LargestLoad}."));
+            }
             else if (j > 0 && authored[j] <= authored[j - 1])
             {
                 errors.Add(new ContentError(path, $"{at}[{j}]", $"is {authored[j]}, not more than the size before it, {authored[j - 1]}; sizes rise."));
@@ -1194,6 +1219,18 @@ public sealed class JsonContentSource : IContentSource
         }
 
         return authored;
+    }
+
+    /// <summary>
+    /// Reports a number past the most it may be, worded <c>is 4000 ticks; a field's work lasts at most 3600.</c> A missing one
+    /// has been reported already.
+    /// </summary>
+    private static void AtMost(long? value, long most, string words, string path, string at, List<ContentError> errors)
+    {
+        if (value > most)
+        {
+            errors.Add(new ContentError(path, at, $"is {value} {words} {most}."));
+        }
     }
 
     /// <summary>A distance of a field, in millimetres: positive, and no longer than a flight's sums allow.</summary>

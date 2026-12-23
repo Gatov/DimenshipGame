@@ -119,6 +119,9 @@ public sealed partial class MissionFeedView : Control
     /// <summary>The kernel's moment the readings were last worked out for, and the moment the scene last drew (paced, outside a demo).</summary>
     private TripMoment? _shown;
 
+    /// <summary>The whole tick of the phase <see cref="Readings"/> last read, beside <see cref="_shown"/>.</summary>
+    private long? _shownPhaseTick;
+
     /// <summary>The drawn moment, wear and shift last handed to the scene.</summary>
     private (TripMoment Moment, CraftShift Craft, int Sub)? _shownScene;
 
@@ -286,10 +289,14 @@ public sealed partial class MissionFeedView : Control
                 _scene.Present(drawn.Moment, drawn.Craft, drawn.Sub);
             }
 
-            if (moment != _shown)
+            // And again as each whole tick of the phase is reached, which is when a load lands or is cut: a permille of the
+            // work is part of a tick, and the header would trail the rocks until the next one.
+            var phaseTick = milliTicks / 1000;
+            if (moment != _shown || phaseTick != _shownPhaseTick)
             {
                 _shown = moment;
-                Readings(_mission, _site, moment);
+                _shownPhaseTick = phaseTick;
+                Readings(_mission, _site, moment, drawn.Sub);
             }
         }
 
@@ -349,14 +356,14 @@ public sealed partial class MissionFeedView : Control
     /// (<see cref="Labels.Phase(MissionPhase)"/>), but ALARM while the pose has the alarm going, so a
     /// presenter reads the alarm in the header as the ring goes up on the scene, and RECORDING while
     /// the bot records, which before read WORKING over the one step the trip was sent for; what has landed and
-    /// what is aboard are <see cref="MissionProgress"/>' reading of the same working permille the miners fly by, so the
+    /// what is aboard are <see cref="MissionProgress"/>' reading of the same moment of the work the miners fly by, so the
     /// header never counts a load the scene has not put down.
     /// </summary>
-    private void Readings(MissionState mission, StratumDefinition site, TripMoment moment)
+    private void Readings(MissionState mission, StratumDefinition site, TripMoment moment, int phaseSubPermille)
     {
         var alarm = _hasScene && _scene.Pose is { Alarm: true };
         var recording = _hasScene && _scene.Pose is { Recording: true };
-        var progress = MissionProgress.Of(mission with { Phase = moment.Phase }, moment.PhasePermille);
+        var progress = MissionProgress.Of(mission with { Phase = moment.Phase }, moment.PhasePermille, phaseSubPermille);
         var length = TripClock.TripLength(site, mission.Work);
         var remaining = length - (moment.TripPermille * length / 1000);
 
@@ -531,7 +538,7 @@ public sealed partial class MissionFeedView : Control
 
     /// <summary>
     /// The report's height, its lines in as few columns side by side as bring it within <paramref name="room"/> and never
-    /// more than hold the longest line whole. Two bots on Nearest Rock leave four to eight lines, and at the console's
+    /// more than hold the longest line whole. Two bots on Nearest Rock leave two to eight lines, and at the console's
     /// usual height a single column of more than three was over the limit, so the longest reports were not shown at all.
     /// </summary>
     private float ReportHeight(float room)

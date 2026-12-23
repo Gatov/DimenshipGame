@@ -1,5 +1,6 @@
 using Dimenship.Core.Programs;
 using Dimenship.Core.Content;
+using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Shell;
@@ -350,6 +351,57 @@ public class DemoTimelinesTests
                     }), name);
                 }
             }
+        }
+    }
+
+    /// <summary>
+    /// The rocks are whole until the crew works, and on a trip called back before it left, and what was cut of them stays
+    /// cut from then on: read as no work at all, the flight home would grow every one of them back.
+    /// </summary>
+    [TestCase(MissionPhase.Preparing, false)]
+    [TestCase(MissionPhase.Outbound, false)]
+    [TestCase(MissionPhase.Cancelled, false)]
+    [TestCase(MissionPhase.Inbound, true)]
+    [TestCase(MissionPhase.Unloading, true)]
+    [TestCase(MissionPhase.Delivered, true)]
+    public void OutsideTheWork_TheRocksAreWholeBefore_AndStayCutAfter(MissionPhase phase, bool worked)
+    {
+        var run = Runs.Of(2);
+        var at = DemoTimelines.Rift(run).WorkAt(new TripMoment(phase, 500, 500));
+
+        var left = Enumerable.Range(1, run.Rocks.Count).Select(k => run.Left(k, at)).ToList();
+
+        Assert.That(left, Is.EqualTo(worked
+            ? Enumerable.Range(1, run.Rocks.Count).Select(k => run.Left(k, run.WorkTicks * 1000))
+            : run.Rocks.Select(r => r.Load)));
+        Assert.That(left.Sum(), Is.EqualTo(run.Rocks.Sum(r => r.Load) - (worked ? run.Landed : 0)));
+    }
+
+    /// <summary>
+    /// The header and the rocks are read off one moment by one rounding: at every whole tick of the demo's two-bot trip what
+    /// the rocks have lost is what the header says is landed and aboard. The header once read the permille alone, and ran up to a
+    /// tick behind the scene over it.
+    /// </summary>
+    [Test]
+    public void TheHeader_CountsWhatTheRocksHaveLost_AtEveryTick()
+    {
+        var random = new Vessel().Engine.State.Random;
+        random.Next(RngDomain.Mission);
+        var run = Runs.Of(2, seed: random.Next(RngDomain.Mission));
+        var rift = DemoTimelines.Rift(run);
+        var mission = new MissionState(
+            new MissionId(1), Runs.RiftId, new ExecutorId("dock_a"), MissionKind.Mining, MissionPhase.Working, 0, null,
+            new[] { new ItemAmount(Runs.Miner, 2_000) }, new StorageId("dock_a_hold"), SiteWork.Of(Runs.Rift, run, 2), run);
+
+        for (var tick = 0L; tick < run.WorkTicks; tick++)
+        {
+            var (permille, sub) = Runs.MomentAt(run, tick * 1000);
+            var at = rift.WorkAt(new TripMoment(MissionPhase.Working, permille, 500), sub);
+            var header = MissionProgress.Of(mission, permille, sub)!;
+
+            Assert.That(at, Is.EqualTo(tick * 1000));
+            Assert.That(header.Landed + header.Carried,
+                Is.EqualTo(Enumerable.Range(1, run.Rocks.Count).Sum(k => run.Rocks[k - 1].Load - run.Left(k, at))), $"at tick {tick}");
         }
     }
 

@@ -98,6 +98,28 @@ public sealed record FieldRules(
     /// </summary>
     public const long LongestDistance = 500_000;
 
+    /// <summary>The largest load a rock may have, in milli-units: a thousand tonnes, past which a field's total could wrap.</summary>
+    public const long LargestLoad = 1_000_000_000;
+
+    /// <summary>
+    /// The most rocks a field may have. Every one is measured against every other as it is placed, and by every bot that
+    /// chooses, so a number typed with a nought too many would hang the launch and not fail it.
+    /// </summary>
+    public const int MostRocks = 64;
+
+    /// <summary>
+    /// The longest any length of time of a field trip may be, in ticks: the work limit, an unloading, a flight's turning. An
+    /// hour, six times the shipped work limit. A trip is worked out whole at its launch, a tick at a time, and a bot that
+    /// finds nothing to do asks its program again on every one of them, so a limit of a day would stop the game for seconds.
+    /// </summary>
+    public const long LongestTicks = 3_600;
+
+    /// <summary>
+    /// The least a bot may stand from a rock's centre, in millimetres. Nearer, the eight places round a rock run together
+    /// (<see cref="FieldRun.PlacesAtARock"/>), and a full crew at one rock has a bot with no place of its own.
+    /// </summary>
+    public const long LeastStand = 1_000;
+
     /// <summary>
     /// How many places are tried for a rock before the best of them is taken. A bound, because an area too crowded for
     /// its gap would otherwise be searched for ever.
