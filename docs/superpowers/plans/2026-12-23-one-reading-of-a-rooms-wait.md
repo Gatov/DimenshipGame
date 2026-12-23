@@ -401,7 +401,7 @@ Where each hand-built test went. The kinds are in `RoomHelpTests`, and every sen
 
 - [x] **Step 1:** `tools/replay-diff.sh <master before Task 1>`, with no switches. Run on cf2dfd0 against 425d1a5: 20 identical, 0 differ.
 - [ ] **Step 2:** The kernel's Slow tests, 2,000 seeds on both vessels, `NothingSaidMissingArrives` included. This is hours, so run it on a machine that stays up, not in a cloud session that may be reclaimed.
-- [ ] **Step 3:** Set this plan to Built and the spec to Built, with what ran and what did not. Close #103.
+- [ ] **Step 3:** Set this plan to Built and the spec to Built, with what ran and what did not. Close #103. The ten seeds that failed before this work (*The 500-seed set*, below) do not keep it open: they are left to #116 (the owner, 2026-12-23). A seed that fails and is not one of them is played on 425d1a5 first.
 
 ## The 500-seed set
 
