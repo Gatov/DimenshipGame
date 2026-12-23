@@ -17,6 +17,11 @@ namespace Dimenship.Ui;
 /// (<see cref="MakeControls"/>). A program is chosen and changed on
 /// the Programs screen and nowhere else: a second list of programs here was a second place to look for the same thing.
 /// <para>
+/// Under the WAIT line, a button to what the wait is about (<see cref="RoomReport.WaitSubject"/>, issue #80, UX-05):
+/// the storage, the order list, a launch pad or the facility its sentence names. It is the wait's own subject, never a
+/// second guess at it, and it is hidden while the wait names nothing.
+/// </para>
+/// <para>
 /// Every reading is <see cref="RoomReport"/>'s. Built once, when the inspector mounts, and refreshed per snapshot, as
 /// <see cref="PadControls"/> is, so a button is never taken from under the cursor.
 /// </para>
@@ -30,11 +35,13 @@ public sealed partial class RoomControls : VBoxContainer
     private readonly Label _loss;
     private readonly Label _wait;
     private readonly IconSlot _waitIcon;
+    private readonly Button _waitSubject;
     private readonly VBoxContainer _time;
     private readonly Label _needsHead;
     private readonly VBoxContainer _needs;
 
     private ExecutorId _room;
+    private WaitSubject? _subject;
 
     public RoomControls(ShellContext context)
     {
@@ -62,6 +69,21 @@ public sealed partial class RoomControls : VBoxContainer
         waitRow.AddChild(_waitIcon);
         waitRow.MoveChild(_waitIcon, 0);
         _wait = Reading(waitRow);
+
+        // Clipped, with its caption as the tooltip: the side zone is a fixed width and nothing in it may ask for more,
+        // and INSPECT MATTER REACTOR ALPHA would. Pressed, it goes where the wait's sentence points, from the subject of
+        // the last refresh: if the wait has moved on since, the next refresh hides or recaptions it.
+        _waitSubject = new Button
+        {
+            FocusMode = FocusModeEnum.None,
+            Visible = false,
+            ClipText = true,
+            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+            SizeFlagsHorizontal = SizeFlags.ShrinkBegin,
+        };
+        ShellTheme.ApplyGlass(_waitSubject);
+        _waitSubject.Pressed += () => GoTo(context, _subject);
+        AddChild(_waitSubject);
 
         AddChild(ShellTheme.Text("TIME", ShellTheme.Caption));
         _time = Listing();
@@ -96,6 +118,12 @@ public sealed partial class RoomControls : VBoxContainer
         _waitIcon.SetIcon(wait.Domain, wait.Name);
         _waitIcon.SetTint(waitColor);
 
+        _subject = report.WaitSubject;
+        _waitSubject.Visible = _subject is not null;
+        var caption = _subject is null ? string.Empty : Labels.WaitSubject(_subject, snapshot);
+        _waitSubject.Text = caption;
+        _waitSubject.TooltipText = caption;
+
         Lines(_time, report.Time.Count == 0 ? new[] { ((StageIcon?)null, "NOT MEASURED YET", string.Empty, false) }
             : report.Time.Select(t => ((StageIcon?)StageIcons.For(t.Category), Labels.Time(t.Category), $"{t.Percent}%", false)).ToArray());
 
@@ -105,6 +133,30 @@ public sealed partial class RoomControls : VBoxContainer
         _needsHead.Visible = _needs.Visible = reactor || report.Needs.Count > 0;
         Lines(_needs, report.Needs.Count == 0 ? new[] { ((StageIcon?)null, "NOTHING", string.Empty, false) }
             : report.Needs.SelectMany(Need).ToArray());
+    }
+
+    /// <summary>
+    /// Takes the player to what a wait names: a storage or facility is selected, as a click on its card selects it, so
+    /// the inspector turns to it and the graph's halo moves there; the order list is the inspector with nothing selected;
+    /// a launch pad is GO TO LAUNCH PAD, which picks the pad and brings the base graph forward.
+    /// </summary>
+    private static void GoTo(ShellContext context, WaitSubject? subject)
+    {
+        switch (subject)
+        {
+            case { Kind: WaitSubjectKind.Storage, Storage: { } storage }:
+                context.Actions.SelectionChanged(new GraphSelection(GraphNodeKind.Storage, storage.Value));
+                break;
+            case { Kind: WaitSubjectKind.Facility, Facility: { } facility }:
+                context.Actions.SelectionChanged(new GraphSelection(GraphNodeKind.Executor, facility.Value));
+                break;
+            case { Kind: WaitSubjectKind.Orders }:
+                context.Actions.SelectionChanged(null);
+                break;
+            case { Kind: WaitSubjectKind.LaunchPad }:
+                context.Actions.GoToLaunchPadRequested();
+                break;
+        }
     }
 
     /// <summary>A job as its row reads it: <c>COMPONENTS 2 / 5</c>, or the product alone while its source is not chosen.</summary>

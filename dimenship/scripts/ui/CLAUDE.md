@@ -150,7 +150,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   the line that set the job marked `← LAST CHOICE`, JOB (`COMPONENTS 2 / 5`,
   whoever it is for; the product alone while a reactor has found no source), under it what each run of the room's
   `Recipe` loses (`RecipeLoss.EachRun`: `EACH RUN 250 kg MATTER MIX → 50 kg · 200 kg LOST`, issue #98; hidden with no
-  recipe, and for every factory recipe, which turns kilograms into pieces), WAIT, TIME shares (named by
+  recipe, and for every factory recipe, which turns kilograms into pieces), WAIT with, under it, a button to what the wait names (`RoomReport.WaitSubject`, captioned by `Labels.WaitSubject`: `INSPECT {storage or facility}` selects it, `SHOW ORDERS` clears the selection to ORDERS, `GO TO LAUNCH PAD` is that command; hidden when the wait names nothing; issue #80), TIME shares (named by
   `WaitText.Time`, so the share the wait line calls NO POWER is NO POWER too), NEEDED from `RoomReport.Needs` (always
   for a reactor, for a factory only when something is needed of it), and
   LOCAL STORAGE under them. A program's text is one wrapping label per line, indented by a margin, because one label

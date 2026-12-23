@@ -763,6 +763,16 @@ public class WaitTextTests
         Assert.That(reactor.Room!.Wait, Is.EqualTo(RoomWait.MissingMaterial));
     }
 
+    [Test]
+    public void ARoomsReport_CarriesWhatItsWaitNames()
+    {
+        var snapshot = WithRooms(Shipped.Engine().Snapshot, (DefaultVessel.FactoryA, Room(RoomWait.StorageFull)));
+        var report = RoomReport.For(snapshot, Shipped.Catalog, DefaultVessel.FactoryA)!;
+
+        Assert.That(report.Wait, Is.EqualTo("STORAGE FULL"));
+        Assert.That(report.WaitSubject, Is.EqualTo(WaitSubject.OfStorage(DefaultVessel.ResourceStorage)));
+    }
+
     [TestCase(RoomWait.NoLoadRule)]
     [TestCase(RoomWait.SourceNotNamed)]
     [TestCase(RoomWait.NoOrderedWorkRule)]

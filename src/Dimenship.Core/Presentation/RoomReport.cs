@@ -56,6 +56,12 @@ public sealed record RoomReport(
     /// <summary>What is needed that its kind makes, the same for every facility of the kind since they share it.</summary>
     public IReadOnlyList<RoomNeedRow> Needs { get; init; } = Array.Empty<RoomNeedRow>();
 
+    /// <summary>
+    /// What <see cref="Wait"/> is about, which the inspector offers a button to (issue #80, UX-05), or null. Read with
+    /// the words in one <see cref="WaitText.Reading"/>, so the button never goes somewhere the sentence does not name.
+    /// </summary>
+    public WaitSubject? WaitSubject { get; init; }
+
     /// <summary>The index in <see cref="ProgramLines"/> of the line that set <see cref="Job"/>, or null with no job.</summary>
     public int? CurrentLine { get; init; }
 
@@ -74,12 +80,14 @@ public sealed record RoomReport(
         var program = snapshot.Program(state.Program);
         var lines = program is null ? Array.Empty<ProgramLine>() : RuleText.Lines(program, catalog);
         var job = JobNow(snapshot, program, state);
+        var wait = WaitText.Reading(snapshot, catalog, room);
         return new RoomReport(
             program?.Label ?? state.Program.Value,
             lines,
-            WaitText.For(snapshot, catalog, room),
+            wait.Text,
             Shares(executor.Utilization))
         {
+            WaitSubject = wait.Subject,
             Needs = NeedsOf(snapshot, catalog, executor.Type),
             Job = job,
             CurrentLine = program is null || job is null ? null

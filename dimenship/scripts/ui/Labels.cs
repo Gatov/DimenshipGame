@@ -29,6 +29,23 @@ public static class Labels
     /// </summary>
     public const string GoToLaunchPad = "GO TO LAUNCH PAD";
 
+    /// <summary>
+    /// The caption of the button under a room's WAIT line (<see cref="RoomControls"/>, issue #80): <c>INSPECT
+    /// RESOURCE STORAGE</c>, <c>INSPECT FACTORY ALPHA</c>, <c>SHOW ORDERS</c>, or <see cref="GoToLaunchPad"/>. Its
+    /// first words are none the rehearsal presses (<c>ALL ORDERS</c> is the QUEUE heading's), so it never finds this
+    /// button in that one's place. A subject the snapshot no longer has is named by its id rather than dropped.
+    /// </summary>
+    public static string WaitSubject(Dimenship.Core.Presentation.WaitSubject subject, WorldSnapshot snapshot) => subject.Kind switch
+    {
+        WaitSubjectKind.Storage when subject.Storage is { } storage =>
+            $"INSPECT {(snapshot.Storages.FirstOrDefault(s => s.Id == storage)?.Label ?? storage.Value).ToUpperInvariant()}",
+        WaitSubjectKind.Facility when subject.Facility is { } facility =>
+            $"INSPECT {snapshot.LabelOf(facility).ToUpperInvariant()}",
+        WaitSubjectKind.Orders => "SHOW ORDERS",
+        WaitSubjectKind.LaunchPad => GoToLaunchPad,
+        _ => string.Empty,
+    };
+
     public static string Item(ItemId id) =>
         (ShellContent.Catalog.Item(id)?.Label ?? id.Value).ToUpperInvariant();
 
