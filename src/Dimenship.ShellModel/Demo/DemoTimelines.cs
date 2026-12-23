@@ -1,44 +1,22 @@
 using Dimenship.Core.Content;
+using Dimenship.Shell;
 using Dimenship.ShellModel.Missions;
 
 namespace Dimenship.ShellModel.Demo;
 
 /// <summary>
 /// The demo's mission scenes as timelines: the Rift's space miners flying the run the kernel worked out from their
-/// programs, and the corridor's bot laid out from the walk of its mission under one authored patrol.
+/// programs, and the corridor's covert trip.
 /// </summary>
 /// <remarks>
-/// The corridor's bot is built from <see cref="CorridorWatch.Walk"/> and from nothing else, so
-/// what is drawn is what the bot did and never contradicts the outcome: an alarm exists exactly
-/// when the walk was spotted, a recording exactly when the walk recorded, and the bot ends every trip
-/// at the landing. The trip reads as a homecoming with the recording only when the night was recorded: a
-/// bot that recorded and stalled stands idle where it stopped and is recalled at the end of
-/// the work, rather than walked home straight after the recording as a recorded one is. A walk whose
-/// own move records to the landing keeps that move, because it is what the bot did, and
-/// the outcome's trace says why that is still no recording. The patrol is the same list for every
-/// program, so a test of two programs compares what the bots did and nothing else. What happens here is authored and confined to the far side of the
-/// launch (D6); none of it is read by the kernel.
+/// The corridor's trip is authored whole and is the same every time (<c>2026-12-17-evidence-drone-design.md</c>): the mission
+/// is uploaded and always succeeds, so there is no outcome for a drawing to contradict. It was once laid out from the walk of
+/// a mission program under an authored patrol, which was a second small simulation nobody played. What happens here is
+/// confined to the far side of the launch (D6); none of it is read by the kernel.
 /// </remarks>
 public static class DemoTimelines
 {
-    /// <summary>The permille of the work span at which the patrol reaches the corner and leaves it.</summary>
-    public const int PatrolArrives = 350, PatrolLeaves = 650;
-
-    /// <summary>The permille of the work span at which the patrol is back at its post.</summary>
-    public const int PatrolHome = 850;
-
-    /// <summary>
-    /// The permille of the work span at which the cleaner comes out of Varn's lab and leaves by the
-    /// stairwell. Her walk spans the uploaded mission's recording (from 714, when the drone is 25 m off
-    /// and the hold lets go, to 809) with 40 to spare either side, and she passes the corner at about
-    /// 765, so the corner sees her pass while it records. Like the patrol, she is
-    /// the same for every program and never waits on a bot.
-    /// </summary>
-    public const int CleanerEnters = 670, CleanerLeaves = 850;
-
-    private const string CleanerIn = "cleaner_in", CleanerOut = "cleaner_out";
-
-    private const string Landing = CorridorWatch.Landing;
+    private const string Landing = SceneArtSerializer.Landing;
 
     /// <summary>
     /// Where the first miner leaves the craft and comes back to unload, beside the landing; a further
@@ -53,24 +31,8 @@ public static class DemoTimelines
     /// collected away (rift mining animation spec, Decision 3; mining bot programs spec, Decision 9).
     /// </summary>
     public const int RiftRocks = SiteWork.MaxRocks;
-    private const string PatrolPost = "patrol_post", PatrolWatch = "patrol_watch";
 
-    /// <summary>
-    /// A walk's natural length per metre the step says it covered, in permille of the span. Eleven
-    /// puts the preset's one walk from the landing into reach at the corner (36 m) at 396, where its
-    /// two walks via the alcove ended at 400 before the Evidence Collector walked the bot in by
-    /// itself, so the trip keeps its timing.
-    /// </summary>
-    private const int MovePerMetre = 11;
-
-    private const int WaitedLength = 50, RecordingLength = 100, AlarmLength = 150, ReturnLength = 200;
     private const int WorkSpan = 1000;
-
-    /// <summary>The least a compressed step is given, so it is still seen to happen.</summary>
-    private const int MinimumLength = 20;
-
-    /// <summary>The least a stalled bot stands idle before the craft recalls it, so the stall is seen.</summary>
-    private const int StandLength = 50;
 
     private static readonly StratumId RiftSite = new("shallow_rift");
     private static readonly StratumId DayBehindSite = new("native_day_behind");
@@ -79,8 +41,8 @@ public static class DemoTimelines
     public static IReadOnlyCollection<StratumId> Sites { get; } = new[] { RiftSite, DayBehindSite };
 
     /// <summary>
-    /// The timeline of <paramref name="site"/>, or null for a site with no scene. The corridor's is the
-    /// uploaded mission's (<see cref="CorridorWatch.Uploaded"/>), the only one a trip there flies.
+    /// The timeline of <paramref name="site"/>, or null for a site with no scene. The corridor's is
+    /// <see cref="DayBehind"/>, the only one a trip there flies.
     /// </summary>
     /// <paramref name="run"/> is the trip's run as the snapshot carries it on the mission (<c>MissionState.Run</c>), which
     /// is what the Rift's miners fly; a Rift trip with none has nothing to draw.
@@ -89,13 +51,13 @@ public static class DemoTimelines
         if (site == RiftSite)
             return run is null ? null : Rift(run);
         if (site == DayBehindSite)
-            return DayBehind(CorridorWatch.Walk(CorridorWatch.Uploaded));
+            return DayBehind;
         return null;
     }
 
     /// <summary>
     /// The Shallow Rift: a crew of space miners flying <paramref name="run"/>, one lane per bot, every leg the kernel worked
-    /// out laid at its own ticks (mining bot programs spec, Decision 9). There is no patrol.
+    /// out laid at its own ticks (mining bot programs spec, Decision 9).
     /// </summary>
     /// <remarks>
     /// <para>
@@ -135,7 +97,7 @@ public static class DemoTimelines
 
         var further = lanes.Length > 1 ? lanes.Skip(1).ToArray() : null;
         // The work's length rides along so a flight knows its own in milli-ticks and turns in its own time (FlightProfile.Windows).
-        return new MissionTimeline(lanes[0], Array.Empty<TimelineEvent>(), BotGlyph: "miner", FurtherLanes: further, WorkTicks: run.WorkTicks);
+        return new MissionTimeline(lanes[0], FurtherLanes: further, WorkTicks: run.WorkTicks);
     }
 
     /// <summary>Appends one bot's <paramref name="legs"/> to <paramref name="lane"/>, flown from <paramref name="dock"/>.</summary>
@@ -182,201 +144,45 @@ public static class DemoTimelines
     }
 
     /// <summary>
-    /// The corridor a day behind for <paramref name="walk"/>. The patrol and the cleaner do not read the walk.
+    /// The corridor a day behind: the bot flies out of the ripple, clamps to the ceiling between two lights, passes for a
+    /// third, films the cleaner's walk and flies home.
     /// </summary>
-    public static MissionTimeline DayBehind(MissionWalk walk) => new(BotEvents(walk), Patrol(), Cleaner: CleanersWalk, Cover: CorridorCover);
-
-    /// <summary>The corridor's places a still bot hides at, the resolver's own COVER places.</summary>
-    private static readonly IReadOnlyCollection<string> CorridorCover =
-        CorridorWatch.Places.Where(p => p.Class == ContactClass.Cover).Select(p => p.Id).ToArray();
-
-    private static readonly IReadOnlyList<TimelineEvent> CleanersWalk = new[]
-    {
-        new TimelineEvent(TimelineEventKind.Move, CleanerIn, CleanerOut, CleanerEnters, CleanerLeaves),
-    };
-
-    private static IReadOnlyList<TimelineEvent> Patrol() => new[]
-    {
-        new TimelineEvent(TimelineEventKind.Move, PatrolPost, PatrolWatch, 150, PatrolArrives),
-        new TimelineEvent(TimelineEventKind.Hold, PatrolWatch, PatrolWatch, PatrolArrives, PatrolLeaves),
-        new TimelineEvent(TimelineEventKind.Move, PatrolWatch, PatrolPost, PatrolLeaves, PatrolHome),
-    };
-
-    /// <summary>
-    /// Lays the walk's steps out in order, each beginning where the last ended, around the one step
-    /// that meets the patrol: the <see cref="TimelineEventKind.Alarm"/> when the walk was spotted,
-    /// else its first <see cref="TimelineEventKind.Wait"/> (a hold). A walk can hold and still be
-    /// spotted, by a hold that let go while the drone could still see it, and then the alarm is the
-    /// anchor, because it has to sound while the patrol is at its watch, and the hold is drawn before it.
-    /// <list type="bullet">
-    /// <item>A hold ends where it let go on the patrol's way home (<see cref="Released"/>), so a
-    /// recording after it is taken with the drone as far off as the program waited for, and never
-    /// before the patrol leaves (<see cref="PatrolLeaves"/>). The steps before it fit before
-    /// <c>PatrolLeaves - WaitedLength</c>, so the wait is never shorter than a beat.</item>
-    /// <item>An alarm sounds no earlier than the patrol arrives (<see cref="PatrolArrives"/>) and ends
-    /// by the time it leaves. A bot at the corner early stands there, with no event, until the patrol
-    /// is at its watch; the steps before it fit before <c>PatrolLeaves - AlarmLength</c>.</item>
-    /// <item>The steps after the anchor, and a walk with no anchor at all, fit what is left of the
-    /// span.</item>
-    /// </list>
-    /// Steps that do not fit are compressed, never cut, and each keeps at least
-    /// <see cref="MinimumLength"/>. The whole layout was once scaled to the span instead, which
-    /// dragged the wait, the recording and the alarm off the patrol, which is not scaled: a long
-    /// recorded trip recorded in front of the patrol, and a short spotted one alarmed before it
-    /// had arrived. Only the steps before and after the anchor move, so it stays where the outcome
-    /// says it was.
-    /// <para>
-    /// A bot that is not at the landing when its program ends is recalled, because the kernel
-    /// brings it home either way and the craft must not leave without it. The recall is the last
-    /// <see cref="ReturnLength"/> of the span, and the walk is laid out to end at least
-    /// <see cref="StandLength"/> before it, so the bot stands idle where it stopped and the stall is
-    /// seen. Laid straight after the walk, a bot that stalled holding the recording walked it home
-    /// exactly as a recorded one does, and the animation told the outcome's "Nothing recorded" the other
-    /// way. A walk whose own move reaches the landing is not recalled and keeps that move: moving to
-    /// the landing is not returning to the craft, and the outcome's trace says so.
-    /// </para>
-    /// <para>
-    /// A span that cannot give every step a permille (several hundred steps, which no canvas
-    /// program reaches) gives the surplus steps no length; they are never drawn, and the layout
-    /// still ends at the landing.
-    /// </para>
-    /// </summary>
-    private static IReadOnlyList<TimelineEvent> BotEvents(MissionWalk walk)
-    {
-        var steps = Steps(walk, out var stoppedAt);
-        var recalled = stoppedAt != Landing;
-        var end = recalled ? WorkSpan - ReturnLength - StandLength : WorkSpan;
-
-        var events = new List<TimelineEvent>();
-        var anchor = steps.FindIndex(s => s.Kind == TimelineEventKind.Alarm);
-        if (anchor < 0) anchor = steps.FindIndex(s => s.Kind == TimelineEventKind.Wait);
-
-        if (anchor < 0)
+    /// <remarks>
+    /// Times are permille of the work, tuned for its 40 seconds at the demo's ×5, so a permille is 40 ms. Their order is the
+    /// design and their values are to be tuned by eye: the disguise is whole before she opens the lab door at 305 and until
+    /// after she has left at 695, and the timecode runs at one second a second from 300 to 700, which holds her whole walk.
+    /// </remarks>
+    public static MissionTimeline DayBehind { get; } = new(
+        new[]
         {
-            Fit(events, steps, 0, end);
-        }
-        else
-        {
-            var meets = steps[anchor];
-            var waits = meets.Kind == TimelineEventKind.Wait;
-            var before = Fit(events, steps.GetRange(0, anchor), 0, PatrolLeaves - (waits ? WaitedLength : AlarmLength));
-            var start = waits ? before : Math.Max(before, PatrolArrives);
-            var stop = waits ? Math.Max(start + WaitedLength, Released(meets.DroneReleasedAt)) : start + AlarmLength;
-
-            events.Add(new TimelineEvent(meets.Kind, meets.From, meets.To, start, stop));
-            Fit(events, steps.GetRange(anchor + 1, steps.Count - anchor - 1), stop, end);
-        }
-
-        if (recalled)
-            events.Add(new TimelineEvent(TimelineEventKind.Return, stoppedAt, Landing, WorkSpan - ReturnLength, WorkSpan));
-
-        return events;
-    }
-
-    /// <summary>
-    /// The walk's steps as events not yet placed in time, each with its natural length, and where
-    /// the bot stood when the walk ended.
-    /// </summary>
-    private static List<Unplaced> Steps(MissionWalk walk, out string stoppedAt)
-    {
-        var steps = new List<Unplaced>();
-        var at = Landing;
-        var metres = 0;
-
-        void Add(TimelineEventKind kind, string to, int length)
-        {
-            steps.Add(new Unplaced(kind, at, to, length));
-            at = to;
-        }
-
-        foreach (var step in walk.Steps)
-        {
-            switch (step.Kind)
+            new TimelineEvent(TimelineEventKind.Hover, "behind", "hover", 0, 65),
+            new TimelineEvent(TimelineEventKind.Look, "hover", "hover", 65, 80),
+            new TimelineEvent(TimelineEventKind.Hover, "hover", "under", 80, 145),
+            new TimelineEvent(TimelineEventKind.Rise, "under", "perch", 145, 170),
+            new TimelineEvent(TimelineEventKind.Grip, "perch", "perch", 170, 185),
+            new TimelineEvent(TimelineEventKind.Cling, "perch", "perch", 185, 825),
+            new TimelineEvent(TimelineEventKind.Drop, "perch", "under", 825, 850),
+            new TimelineEvent(TimelineEventKind.Hover, "under", "behind", 850, WorkSpan),
+        },
+        BotGlyph: "bot",
+        Covert: new CovertTrip(
+            DisguiseOn: new Span(185, 220),
+            DisguiseOff: new Span(790, 825),
+            Recording: new Span(220, 790),
+            Ripples: new[] { new Span(0, 50), new Span(920, WorkSpan) },
+            Timecode: new[] { new TimecodeKey(220, At(1, 59)), new TimecodeKey(300, At(2, 14)), new TimecodeKey(700, At(2, 14) + 16), new TimecodeKey(790, At(2, 29)) },
+            Gazes: new[]
             {
-                case WalkStepKind.MoveTo:
-                    Add(TimelineEventKind.Move, step.Waypoint, Math.Max(MinimumLength, Math.Abs(step.Metres - metres) * MovePerMetre));
-                    metres = step.Metres;
-                    break;
-                case WalkStepKind.HoldPosition:
-                    // The first hold is stretched to its release on the patrol's way home when it is
-                    // the anchor; any other is a short beat.
-                    steps.Add(new Unplaced(TimelineEventKind.Wait, at, at, WaitedLength, step.DroneReleasedAt));
-                    break;
-                case WalkStepKind.Record:
-                    Add(TimelineEventKind.Record, at, RecordingLength);
-                    break;
-                case WalkStepKind.Spotted:
-                    Add(TimelineEventKind.Alarm, at, AlarmLength);
-                    Add(TimelineEventKind.Return, Landing, ReturnLength);
-                    break;
-                case WalkStepKind.ReturnToCraft:
-                    Add(TimelineEventKind.Return, Landing, ReturnLength);
-                    break;
-            }
-        }
-
-        stoppedAt = at;
-        return steps;
-    }
-
-    /// <summary>
-    /// Places <paramref name="steps"/> end to end from <paramref name="from"/>, at their natural
-    /// lengths when they fit before <paramref name="to"/> and compressed to end on it when they do
-    /// not, and answers where the last one ends. Compression gives each step
-    /// <see cref="MinimumLength"/> (or an equal share of the span, if that is less) and shares the
-    /// rest in proportion to what each step had above it, with the boundaries worked out
-    /// cumulatively, so the lengths sum to the span exactly and never go backwards.
-    /// </summary>
-    private static int Fit(List<TimelineEvent> events, IReadOnlyList<Unplaced> steps, int from, int to)
-    {
-        var natural = steps.Sum(s => s.Length);
-        var t = from;
-
-        if (from + natural <= to)
-        {
-            foreach (var s in steps)
+                new Gaze(GazeAt.East, 0), new Gaze(GazeAt.Below, 65), new Gaze(GazeAt.West, 72), new Gaze(GazeAt.East, 80),
+                new Gaze(GazeAt.Door, 220), new Gaze(GazeAt.Cleaner, 305), new Gaze(GazeAt.Door, 720), new Gaze(GazeAt.West, 790),
+            },
+            Walk: new[]
             {
-                events.Add(new TimelineEvent(s.Kind, s.From, s.To, t, t + s.Length));
-                t += s.Length;
-            }
+                new TimelineEvent(TimelineEventKind.Move, "cleaner_in", "cleaner_stop", 305, 550),
+                new TimelineEvent(TimelineEventKind.Hold, "cleaner_stop", "cleaner_stop", 550, 600),
+                new TimelineEvent(TimelineEventKind.Move, "cleaner_stop", "cleaner_out", 600, 695),
+            }));
 
-            return t;
-        }
-
-        var span = to - from;
-        var floor = Math.Min(MinimumLength, span / steps.Count);
-        var spare = span - (floor * steps.Count);
-        var above = natural - (floor * steps.Count);
-        var shared = 0;
-
-        for (var i = 0; i < steps.Count; i++)
-        {
-            var s = steps[i];
-            shared += s.Length - floor;
-            var stop = from + (floor * (i + 1)) + (shared * spare / above);
-            events.Add(new TimelineEvent(s.Kind, s.From, s.To, t, stop));
-            t = stop;
-        }
-
-        return t;
-    }
-
-    /// <summary>
-    /// The permille at which a hold let go with the drone <paramref name="drone"/> metres from the
-    /// craft: on the patrol's way home from its watch (<see cref="PatrolLeaves"/>) to its post
-    /// (<see cref="PatrolHome"/>), where the drone is that far along, because the patrol is drawn at an
-    /// even pace and the resolver's sweep reads it a metre at a time. A hold with no release on the
-    /// sweep ends as the patrol leaves, as every hold did before the release was recorded.
-    /// </summary>
-    private static int Released(int? drone)
-    {
-        if (drone is not { } metres)
-            return PatrolLeaves;
-
-        var along = Math.Clamp(metres - CorridorWatch.DroneWatch, 0, CorridorWatch.DroneDock - CorridorWatch.DroneWatch);
-        return PatrolLeaves + (along * (PatrolHome - PatrolLeaves) / (CorridorWatch.DroneDock - CorridorWatch.DroneWatch));
-    }
-
-    /// <summary>A step of the walk as an event with its natural length and no place in time yet, and a hold's release.</summary>
-    private sealed record Unplaced(TimelineEventKind Kind, string From, string To, int Length, int? DroneReleasedAt = null);
+    /// <summary>A time of night in seconds.</summary>
+    private static int At(int hour, int minute) => ((hour * 60) + minute) * 60;
 }

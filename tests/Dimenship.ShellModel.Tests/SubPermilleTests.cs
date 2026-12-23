@@ -17,8 +17,7 @@ public class SubPermilleTests
             new TimelineEvent(TimelineEventKind.Hold, "a", "a", 0, 100),
             new TimelineEvent(TimelineEventKind.Move, "a", "b", 100, 140),
             new TimelineEvent(TimelineEventKind.Hold, "b", "b", 140, 1000),
-        },
-        Patrol: new[] { new TimelineEvent(TimelineEventKind.Move, "p", "q", 0, 1000) });
+        });
 
     [Test]
     public void ABotBetweenTwoPermilles_StandsBetweenThem()
@@ -35,7 +34,6 @@ public class SubPermilleTests
     public void NoSubPermille_IsThePermilleItself()
     {
         Assert.That(Walk.BotWithFacing(120, 0), Is.EqualTo(Walk.BotWithFacing(120)));
-        Assert.That(Walk.PatrolAt(333, 0), Is.EqualTo(Walk.PatrolAt(333)));
     }
 
     [Test]
@@ -46,14 +44,6 @@ public class SubPermilleTests
 
         Assert.That(doing, Is.EqualTo(TimelineEventKind.Move));
         Assert.That(where.Permille, Is.LessThan(1000));
-    }
-
-    [Test]
-    public void ThePatrol_GlidesBetweenPermilles_Too()
-    {
-        Assert.That(Walk.PatrolAt(500, 0)!.Permille, Is.EqualTo(500));
-        Assert.That(Walk.PatrolAt(500, 999)!.Permille, Is.EqualTo(500), "a thousand-permille walk moves one of its thousand each permille");
-        Assert.That(Walk.PatrolAt(501, 0)!.Permille, Is.EqualTo(501));
     }
 
     [Test]

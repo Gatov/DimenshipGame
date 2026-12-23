@@ -115,8 +115,7 @@ public class MinerFacingTests
     public void ATimelinesPlaces_IncludeThePlacesItsBotFaces()
     {
         var timeline = new MissionTimeline(
-            new[] { new TimelineEvent(TimelineEventKind.Fly, "dock", "stand_1", 0, 1000, Face: "rock_1") },
-            Array.Empty<TimelineEvent>());
+            new[] { new TimelineEvent(TimelineEventKind.Fly, "dock", "stand_1", 0, 1000, Face: "rock_1") });
 
         Assert.That(timeline.Places, Does.Contain("rock_1"));
     }

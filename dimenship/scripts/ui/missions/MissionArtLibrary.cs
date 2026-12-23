@@ -63,8 +63,8 @@ public static class MissionArtLibrary
     }
 
     /// <summary>
-    /// The SVG source of the glyph called <paramref name="name"/> (<c>craft</c>, <c>bot</c>,
-    /// <c>patrol</c>), or null when there is no such file, which is warned once. A missing glyph
+    /// The SVG source of the glyph called <paramref name="name"/> (<c>craft</c>,
+    /// <c>miner</c>), or null when there is no such file, which is warned once. A missing glyph
     /// costs that actor and not the scene: the craft still lands on a drawing with no bot on it.
     /// </summary>
     public static string? Glyph(string name)

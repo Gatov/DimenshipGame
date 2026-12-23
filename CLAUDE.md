@@ -66,7 +66,8 @@ content/                     The JSON content tree: manifest.json, catalog/, sce
 assets/icons/{facility,item,status,control}/   Flat SVG icons, tinted at runtime
 assets/loadouts/{frames,fittings}/   Loadout frame line art + JSON placement sidecars, fitting images
 assets/missions/scenes/      A site's scene line art + its JSON sidecar of named places, one pair per site
-assets/missions/glyphs/      The craft (hull and drive), miner, bot, patrol and cleaner glyphs the mission animation stands on a scene
+assets/missions/glyphs/      The craft (hull and drive), miner and bot glyphs, and the evidence bot and the cleaner in jointed
+                             pieces with a file of joints each, that the mission animation stands on a scene
 assets/missions/rocks/       The pebbles a scene's rock actors are drawn as, in line art on a 32-unit square
 assets/demo/                 The demo's own line art (Plan 6, the intro redrawn to the story): four intro panels, the lawyer,
                              the corridor (the lead's recording) and the launch pad, each with a Keep File sidecar

@@ -14,13 +14,15 @@ namespace Dimenship.Shell;
 /// (<c>2026-12-14-rift-mining-animation-design.md</c>, Decision 2); the corridor does not.
 /// </param>
 /// <param name="Rocks">The scene's rocks the stage draws as actors, in the file's order, which is the order their spin is drawn from.</param>
-/// <param name="PatrolSight">
-/// How far the patrol sees, in canvas units along the floor either side of it, or null for a scene
-/// whose patrol draws no sight. The corridor sets it, so the audience sees the zone the bot is
-/// caught in when it records in its sight and waits out otherwise. It is placement and not a rule: the
-/// drone's sight in metres is the resolver's (<c>CorridorWatch.DroneSight</c>), and this is that
-/// distance as the drawing shows it, which a test holds to the places either side of it.
+/// <param name="Ghost">
+/// Whether the craft stays in the stratum next door and is only seen through (<c>craft: "ghost"</c>), in place of standing
+/// at its station. The scene's to say, because it is about the place: nothing the player owns may stand in the corridor.
 /// </param>
+/// <param name="FocusY">
+/// The height a viewer's window is centred on, or null to follow the action's own. The corridor sets it: its bot works at
+/// the very top, and a window centred on it would show the ceiling and lose the floor the cleaner walks on.
+/// </param>
+/// <param name="Lights">The ceiling lights drawn in the artwork, for the stage to light and for the bot to pass for one, or null.</param>
 public sealed record SceneArt(
     string Scene,
     string Artwork,
@@ -28,11 +30,20 @@ public sealed record SceneArt(
     IReadOnlyDictionary<string, (int X, int Y)> Places,
     int? ViewHeight = null,
     IReadOnlyList<SceneRock>? Rocks = null,
-    int? PatrolSight = null)
+    bool Ghost = false,
+    int? FocusY = null,
+    SceneLights? Lights = null)
 {
     /// <summary>The scene's rocks, none if the file lists none.</summary>
     public IReadOnlyList<SceneRock> Rocks { get; init; } = Rocks ?? Array.Empty<SceneRock>();
 }
+
+/// <summary>
+/// The scene's ceiling lights: domes <see cref="Width"/> wide and <see cref="Depth"/> deep hung from the line at
+/// <see cref="Y"/>, one at each x of <see cref="At"/>. The artwork draws them and the stage lights them, so the numbers are
+/// here once, and a disguised bot takes its size and its height from them.
+/// </summary>
+public sealed record SceneLights(int Y, int Width, int Depth, IReadOnlyList<int> At);
 
 /// <summary>
 /// One rock the stage draws as an actor rather than as part of the scene's artwork, so it can be
@@ -76,6 +87,8 @@ public static class SceneArtSerializer
     /// <summary>The place every scene's craft shifts in and holds station at, and every bot starts and ends at.</summary>
     public const string Landing = "landing";
 
+    private const string Standing = "standing", Ghost = "ghost";
+
     private sealed record Dto(
         string? Notes,
         string? Scene,
@@ -84,7 +97,11 @@ public static class SceneArtSerializer
         Dictionary<string, ArtSidecar.PointDto?>? Places,
         int? ViewHeight,
         List<RockDto?>? Rocks,
-        int? PatrolSight);
+        string? Craft,
+        int? FocusY,
+        LightsDto? Lights);
+
+    private sealed record LightsDto(int? Y, int? Width, int? Depth, List<int>? At);
 
     private sealed record RockDto(string? Place, string? Shape, int? Size);
 
@@ -102,31 +119,51 @@ public static class SceneArtSerializer
         var places = ReadPlaces(dto.Places, canvas, warnings);
         var viewHeight = ReadViewHeight(dto.ViewHeight, canvas, warnings);
         var rocks = ReadRocks(dto.Rocks, places, warnings);
-        var sight = ReadPatrolSight(dto.PatrolSight, canvas, warnings);
+        var focusY = ReadFocusY(dto.FocusY, canvas, warnings);
+        var lights = ReadLights(dto.Lights, canvas, warnings);
+        if (dto.Craft is not (null or Standing or Ghost))
+        {
+            warnings.Add($"craft '{dto.Craft}' is neither '{Standing}' nor '{Ghost}'");
+        }
 
         return warnings.Count > 0 || scene is null || artwork is null || canvas is null
             ? new SceneArtLoadResult(null, warnings)
-            : new SceneArtLoadResult(new SceneArt(scene, artwork, canvas.Value, places, viewHeight, rocks, sight), warnings);
+            : new SceneArtLoadResult(new SceneArt(scene, artwork, canvas.Value, places, viewHeight, rocks, dto.Craft == Ghost, focusY, lights), warnings);
     }
 
-    /// <summary>
-    /// The optional patrol sight: absent draws none, and anything present must be positive and no
-    /// wider than the canvas, the same rule as <see cref="ReadViewHeight"/> and for its reason.
-    /// </summary>
-    private static int? ReadPatrolSight(int? sight, (int Width, int Height)? canvas, List<string> warnings)
+    /// <summary>The optional height a window is centred on, which must be on the canvas for <see cref="ReadViewHeight"/>'s reason.</summary>
+    private static int? ReadFocusY(int? focusY, (int Width, int Height)? canvas, List<string> warnings)
     {
-        if (sight is not { } units)
+        if (focusY is { } y && (y < 0 || (canvas is { } c && y > c.Height)))
+        {
+            warnings.Add($"focusY {y} lies outside the canvas");
+            return null;
+        }
+
+        return focusY;
+    }
+
+    /// <summary>The optional lights. A light half off the canvas or with no size is refused, because the bot would copy it.</summary>
+    private static SceneLights? ReadLights(LightsDto? dto, (int Width, int Height)? canvas, List<string> warnings)
+    {
+        if (dto is null)
         {
             return null;
         }
 
-        if (units <= 0 || (canvas is { } c && units > c.Width))
+        if (dto is not { Y: { } y, Width: > 0 and { } width, Depth: > 0 and { } depth, At: { Count: > 0 } at })
         {
-            warnings.Add($"patrolSight {units} is not between 1 and the canvas's width");
+            warnings.Add("lights must give y, width, depth and at");
             return null;
         }
 
-        return units;
+        if (canvas is { } c && (y < 0 || y + depth > c.Height || at.Any(x => x < 0 || x > c.Width)))
+        {
+            warnings.Add($"lights hang outside the {c.Width}x{c.Height} canvas");
+            return null;
+        }
+
+        return new SceneLights(y, width, depth, at);
     }
 
     /// <summary>

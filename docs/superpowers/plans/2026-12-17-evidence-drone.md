@@ -164,7 +164,7 @@ public sealed record TimecodeKey(int Permille, int Seconds);
 
 - Bot: Hover `behind`→`hover` 0–65, Look 65–80, Hover →`under` 80–145, Rise →`perch` 145–170, Grip 170–185, Cling 185–825,
   Drop →`under` 825–850, Hover →`behind` 850–1000.
-- Disguise on 185–220, off 790–825. Recording 220–790. Ripples 0–50 and 950–1000.
+- Disguise on 185–220, off 790–825. Recording 220–790. Ripples 0–50 and 920–1000 (950 in the draft, by which time the bot has reached the line).
 - Cleaner: `cleaner_in`→`cleaner_stop` 305–550, stop 550–600, →`cleaner_out` 600–695.
 - Timecode: 220 = 01:59:00, 300 = 02:14:00, 700 = 02:14:16, 790 = 02:29:00, linear between.
 

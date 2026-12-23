@@ -8,8 +8,7 @@ namespace Dimenship.Shell;
 /// <para>
 /// The craft is the largest, because it carries the bots. The Rift's miner is about a fifth of it
 /// (<c>2026-12-14-rift-mining-animation-design.md</c>, Decision 1): drawn at a walker's 64 units
-/// it was half the craft that holds it in a cradle. The corridor's walker and its patrol keep 64,
-/// because they work at human scale beside a craft that has landed. The craft is two drawings on one
+/// it was half the craft that holds it in a cradle. The craft is two drawings on one
 /// square, its hull (<c>craft</c>) and its drive (<c>craft_drive</c>), so the drive can turn.
 /// </para>
 /// </summary>
@@ -21,7 +20,7 @@ public static class MissionGlyphs
     /// <summary>The Rift's miner: a silhouette about a fifth of the craft.</summary>
     public const int MinerSide = 24;
 
-    /// <summary>The corridor's walker and its patrol.</summary>
+    /// <summary>A bot at human scale.</summary>
     public const int WalkerSide = 64;
 
     /// <summary>

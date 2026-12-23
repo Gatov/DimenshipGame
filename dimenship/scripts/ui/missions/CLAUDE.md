@@ -43,7 +43,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   while the focus is a quarter of the window (`FollowMarginPermille`) inside every edge, and follows
   only when it comes nearer one** (`PointOfInterest.Follow`, per axis, just far enough), easing there
   by `1 - 0.5^(StepMs / 120)` of the gap per frame and snapping on a new trip: a camera that kept the
-  drone centred moved with every step it took. **What it follows is `MissionScene.Interest`, which is the patrol while `StagePose.PatrolInFocus` holds and `Focus` otherwise**, so the corridor's camera eases to the drone as the bot starts to wait or is spotted and eases back; it is the same follow rule and no cut. A card is still `Frame` around `Focus`, centred, because it is a still.
+  drone centred moved with every step it took. What it follows is `MissionScene.Focus`. A card is still `Frame` around `Focus`, centred, because it is a still.
   On a resize the window takes the new shape in the same frame and keeps its corner. The scene is
   traced on as the trip is bound, and its rock actors fade in over the trace's last 150 ms. **The Rift is drawn as mining**
   (`docs/superpowers/specs/2026-12-14-rift-mining-animation-design.md`): each rock the run cuts is cut in two,
@@ -96,8 +96,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   calls are step A's. **The camera follows lane 0 only** (Ruling TB6-1): `MissionScene.Focus`, the feed's
   window and a card's crop are unchanged, because the spec asks for a miner per bot and not a reframed
   camera, and the wide feed shows both rocks at the shipped sizes. The cost is that on a narrow feed or a
-  card, which is a calm still, the second miner may be out of frame while the words say `2 BOTS`; the
-  alarm ring belongs to lane 0. `MissionMonitorPanel.FeaturedTrip` is for the demo (its `TripFeatured` port, above). The default
+  card, which is a calm still, the second miner may be out of frame while the words say `2 BOTS`. `MissionMonitorPanel.FeaturedTrip` is for the demo (its `TripFeatured` port, above). The default
   layout opens the console at about 250 pixels at 1536x864 (`ConsoleSplitOffset` 196, measured on
   screen); a saved layout keeps its own, and the demo raises it to 40% of the window while a trip
   plays.

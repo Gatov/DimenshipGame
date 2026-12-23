@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
-  <!-- The patrol: a sentinel on its stand, under the arc its sweep covers. Line art only: colour
-       and glow are the shader's. Drawn about the centre (32, 32), which is where a scene places it. -->
-  <path d="M11 26 A24 24 0 0 1 53 26"/>
-  <path d="M26 34 L15 27 M38 34 L49 27" stroke-width="2"/>
-  <circle cx="32" cy="38" r="8"/>
-  <circle cx="32" cy="38" r="2" stroke-width="2"/>
-  <path d="M32 46 V54 M24 56 H40"/>
-</svg>

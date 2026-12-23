@@ -29,9 +29,7 @@ namespace Dimenship.Ui;
 /// direction): a camera that kept the drone centred moved with every step it took. It eases toward
 /// where it follows to, closing 1 - 0.5^(step / <see cref="EaseHalfLifeMs"/>) of the gap per frame
 /// of <see cref="FrameClock"/> time, so a focus passing from the bot to the craft is a pan and never
-/// a cut. <b>What it follows is <see cref="MissionScene.Interest"/></b>: the bot, but the patrol for
-/// the first half of the step in which the bot meets it, so the drone that spots the bot is on
-/// screen when the alarm goes up (before, it stood at the window's edge or past it).
+/// a cut.
 /// </para>
 /// <para>
 /// <b>The readings are thin and never beside the picture.</b> A header (pad, site, phase word, rocks cut,
@@ -66,7 +64,7 @@ public sealed partial class MissionFeedView : Control
     private const int BarHeight = 4;
 
     /// <summary>What the header and the bar show, so their words are built only when it changes and not on every new moment.</summary>
-    private readonly record struct Shown(MissionPhase Phase, int? Rocks, bool Alarm, bool Recording, long Remaining, long Bar);
+    private readonly record struct Shown(MissionPhase Phase, int? Rocks, CovertPose? Covert, long Remaining, long Bar);
 
     private readonly ContentCatalog _catalog;
     private readonly MissionScene _scene;
@@ -292,7 +290,7 @@ public sealed partial class MissionFeedView : Control
 
             // The readings follow the kernel's moment and not the drawn one: the rocks cut are the same
             // in both, and the rest of what they say is the kernel's.
-            if (moment != _shown)
+            if (moment != _shown || (_hasScene && _scene.Pose?.Covert != _readings?.Covert))
             {
                 _shown = moment;
                 Readings(_mission, _site, moment);
@@ -353,16 +351,15 @@ public sealed partial class MissionFeedView : Control
 
     /// <summary>
     /// The header, the bar and the ticker's caption for one moment. The phase word is the pad's own
-    /// (<see cref="Labels.Phase(MissionPhase)"/>), but ALARM while the pose has the alarm going, so a
-    /// presenter reads the alarm in the header as the ring goes up on the scene, and RECORDING while
-    /// the bot records, which before read WORKING over the one step the trip was sent for; the rocks and cargo are
+    /// (<see cref="Labels.Phase(MissionPhase)"/>), but RECORDING while
+    /// the bot records, with whether it is disguised and what its recorder's clock reads: the half hour it films in half a
+    /// minute is told by those numerals, and that it is hiding is told in words and never by its colour alone. The rocks and cargo are
     /// <see cref="MissionProgress"/>' reading of the same working permille the miners fly by, so the header never counts a
     /// rock the scene has not cut.
     /// </summary>
     private void Readings(MissionState mission, StratumDefinition site, TripMoment moment)
     {
-        var alarm = _hasScene && _scene.Pose is { Alarm: true };
-        var recording = _hasScene && _scene.Pose is { Recording: true };
+        var covert = _hasScene ? _scene.Pose?.Covert : null;
         var progress = MissionProgress.Of(mission with { Phase = moment.Phase }, moment.PhasePermille);
         var length = TripClock.TripLength(site, mission.Work);
         var remaining = length - (moment.TripPermille * length / 1000);
@@ -370,7 +367,7 @@ public sealed partial class MissionFeedView : Control
         // The cargo landed in the craft of the hold, where the site is a rock field;
         // a timed site (the corridor) carries no amount, so its one bar is the trip's progress.
         var cargo = progress is not null && progress.Hold > 0;
-        var key = new Shown(moment.Phase, progress?.RocksCut, alarm, recording, remaining, cargo ? progress!.Landed : moment.TripPermille);
+        var key = new Shown(moment.Phase, progress?.RocksCut, covert, remaining, cargo ? progress!.Landed : moment.TripPermille);
         if (key == _readings)
         {
             return;
@@ -378,7 +375,7 @@ public sealed partial class MissionFeedView : Control
 
         _readings = key;
 
-        var title = Title(site.Id, alarm ? "ALARM" : recording ? "RECORDING" : Labels.Phase(moment.Phase));
+        var title = Title(site.Id, Word(moment.Phase, covert));
         if (moment.Phase == MissionPhase.Working && progress is not null)
         {
             title += $" · {TripHeader.Progress(progress)}";
@@ -407,6 +404,14 @@ public sealed partial class MissionFeedView : Control
             _bar.Value = moment.TripPermille;
         }
     }
+
+    /// <summary>The header's word for a moment: the phase, or what a covert bot is doing.</summary>
+    private static string Word(MissionPhase phase, CovertPose? covert) => covert switch
+    {
+        { Recording: true, Disguised: true } => $"RECORDING · DISGUISED · {covert.Timecode}",
+        { Recording: true } => $"RECORDING · {covert.Timecode}",
+        _ => Labels.Phase(phase),
+    };
 
     /// <summary>
     /// The readings of a trip that ended without landing: its phase word in the header (CANCELLED,
@@ -437,7 +442,7 @@ public sealed partial class MissionFeedView : Control
         _readings = null;
     }
 
-    /// <summary>The header's words: the pad, the site and <paramref name="word"/> (a phase, or ALARM).</summary>
+    /// <summary>The header's words: the pad, the site and <paramref name="word"/> (<see cref="Word"/>).</summary>
     private string Title(StratumId site, string word) => $"{_padWord} · {Labels.Site(site)} · {word}";
 
     /// <summary>
@@ -474,10 +479,7 @@ public sealed partial class MissionFeedView : Control
         {
             // Where the camera follows to from where it stands, which is where it stands while the
             // focus is far enough from every edge: the target centred on the focus is only a snap's.
-            // The patrol for a moment when the bot meets it, else the bot (MissionScene.Interest):
-            // the camera pans far enough to take the patrol in and, the bot still being well inside
-            // the window, stands there when the interest passes back.
-            var focus = _scene.Interest ?? (canvas.Width / 2, canvas.Height / 2);
+            var focus = _scene.Focus ?? (canvas.Width / 2, canvas.Height / 2);
             var current = ((int)Math.Round(at.X), (int)Math.Round(at.Y), target.Width, target.Height);
             target = PointOfInterest.Follow(canvas, current, focus, FollowMarginPermille);
 

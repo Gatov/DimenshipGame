@@ -133,7 +133,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   and an `amount` in milli-units for kg and m or a plain count, or a `tag`) and `sort` (a property and `order`, `low` or
   `high`); the old `"target": "nearest"` and `locks` are refused. The program that prefers a free rock is not shipped:
   the campaign's DIRECTIVE 8 has the player write it. The evidence bot's mission is pre-coded
-  (`CorridorWatch.Uploaded` in the shell model) and none of these. A scenario authors no tasks: `initialTasks` is refused
+  (`DemoTimelines.DayBehind` in the shell model) and none of these. A scenario authors no tasks: `initialTasks` is refused
   as an unknown field, and only `initialTransfers` (standing hauls) remain.
 - Each JSON file carries a `notes` field explaining its own conventions — read it before editing.
 - The test project copies the shipped tree beside the test binary, so the fidelity test reads the

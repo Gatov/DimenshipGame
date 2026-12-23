@@ -221,7 +221,7 @@ public sealed partial class FlightPlanStage : Control
             _siteName.Text = site.Label.ToUpperInvariant();
 
             // The site's scene with nobody on it: a preview of where the craft goes, not a trip.
-            _scene.Bind(site, new MissionTimeline(Array.Empty<TimelineEvent>(), Array.Empty<TimelineEvent>()), null);
+            _scene.Bind(site, new MissionTimeline(Array.Empty<TimelineEvent>()), null);
             relayout = true;
         }
 
