@@ -53,6 +53,7 @@ public sealed partial class MissionCard : PanelContainer
     private readonly Control? _stage;
 
     private readonly MissionScene? _scene;
+    private readonly ContentCatalog _catalog;
     private readonly Label _title;
     private readonly Label _word;
     private readonly Label? _line;
@@ -72,8 +73,9 @@ public sealed partial class MissionCard : PanelContainer
     private bool _hasScene;
     private int _side;
 
-    public MissionCard(FeedKey key, string title)
+    public MissionCard(ContentCatalog catalog, FeedKey key, string title)
     {
+        _catalog = catalog;
         Key = key;
         ClipContents = true;
         MouseFilter = MouseFilterEnum.Stop;
@@ -184,7 +186,7 @@ public sealed partial class MissionCard : PanelContainer
             return;
         }
 
-        var site = ShellContent.Catalog.Stratum(mission.Site);
+        var site = _catalog.Stratum(mission.Site);
         var moment = site is null ? null : TripClock.Of(mission, site, tick, 0);
         var rocks = moment is null ? 0 : MissionProgress.Of(mission with { Phase = moment.Phase }, moment.PhasePermille)?.RocksCut ?? 0;
 

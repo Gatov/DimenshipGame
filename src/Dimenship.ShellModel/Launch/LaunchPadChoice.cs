@@ -34,7 +34,7 @@ public static class LaunchPadChoice
 
         foreach (var pad in pads)
         {
-            var executor = snapshot.Executors.FirstOrDefault(e => e.Id == pad);
+            var executor = snapshot.Executor(pad);
             if (executor is not { Built: true })
             {
                 continue;

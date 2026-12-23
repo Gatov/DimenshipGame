@@ -51,6 +51,31 @@ public class SnapshotBuilderTests
         Assert.That(after.Storages.Single(s => s.Id == Annex).FillPermille, Is.EqualTo(100));
     }
 
+    /// <summary>
+    /// An id outlives what it names: a selection, an event or a saved view. A lookup that threw would crash the
+    /// shell on the frame that found out, so each answers null, and a line is never answered as a facility
+    /// although the two share an id type.
+    /// </summary>
+    [Test]
+    public void ALookup_AnswersTheOneWithThatId_AndNullForOneTheSnapshotDoesNotCarry()
+    {
+        var snapshot = Content.Shipped.Engine().Snapshot;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(snapshot.Executors.Select(e => snapshot.Executor(e.Id)), Is.EqualTo(snapshot.Executors));
+            Assert.That(snapshot.Storages.Select(s => snapshot.Storage(s.Id)), Is.EqualTo(snapshot.Storages));
+            Assert.That(snapshot.Transports.Select(t => snapshot.Transport(t.Id)), Is.EqualTo(snapshot.Transports));
+            Assert.That(snapshot.Transports.Select(t => snapshot.Executor(t.Id)), Is.All.Null, "a line is no facility");
+
+            Assert.That(snapshot.Executor(new ExecutorId("gone")), Is.Null);
+            Assert.That(snapshot.Storage(new StorageId("gone")), Is.Null);
+            Assert.That(snapshot.Transport(new ExecutorId("gone")), Is.Null);
+            Assert.That(snapshot.Order(new OrderId(999)), Is.Null);
+            Assert.That(snapshot.LabelOf(new ExecutorId("gone")), Is.EqualTo("gone"));
+        });
+    }
+
     [Test]
     public void AnItemsCapacity_IsSummedOverEveryStorage_ThroughEachStoragesArchetype()
     {

@@ -97,7 +97,6 @@ public static class DemoPlaythrough
     {
         var rift = catalog.Stratum(Rift) ?? throw new ArgumentException($"The catalog has no site '{Rift}'.", nameof(catalog));
         var corridor = catalog.Stratum(DayBehind) ?? throw new ArgumentException($"The catalog has no site '{DayBehind}'.", nameof(catalog));
-        var slot = scenario.Facilities.Single(f => f.Id == Pad);
 
         var transitions = new List<string>();
         var endTick = engine.Snapshot.Tick + TickLimit;
@@ -258,10 +257,9 @@ public static class DemoPlaythrough
             {
                 switch (director.Current.Id)
                 {
-                    case "build_pad" when !snapshot.Executors.Any(e => e.Id == Pad && e.Built)
+                    case "build_pad" when snapshot.Executor(Pad) is { Built: false } pad
                                           && ConstructionProgress.ActiveOrder(snapshot, Pad) is null:
-                        var order = ConstructionOrder.For(catalog.Facility(slot.Archetype)!, slot.Id, slot.LocalStorage)!;
-                        Order(order.Request);
+                        Order(ConstructionOrder.For(catalog, pad)!.Request);
                         break;
 
                     case "extraction_bot" when !director.Ticks[0] && !RecipeOrder.UnderWay(snapshot, ExtractionBot):

@@ -88,7 +88,7 @@ public sealed record ExecutorCondition(
     {
         ArgumentNullException.ThrowIfNull(catalog);
         var condition = For(snapshot, id);
-        var readFromWait = snapshot.Executors.First(e => e.Id == id) is { Built: true, Room: not null };
+        var readFromWait = snapshot.Executor(id) is { Built: true, Room: not null };
         return readFromWait && condition.Standing is not (ExecutorStanding.Working or ExecutorStanding.Idle or ExecutorStanding.ChangingOver)
             ? condition with { Cause = WaitText.For(snapshot, catalog, id) }
             : condition;
@@ -96,7 +96,7 @@ public sealed record ExecutorCondition(
 
     public static ExecutorCondition For(WorldSnapshot snapshot, ExecutorId id)
     {
-        var executor = snapshot.Executors.FirstOrDefault(e => e.Id == id)
+        var executor = snapshot.Executor(id)
             ?? throw new ArgumentException($"The snapshot has no facility '{id}'.", nameof(id));
 
         var (standing, reason) = StandingOf(snapshot, executor);

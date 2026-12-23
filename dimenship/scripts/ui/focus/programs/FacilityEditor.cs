@@ -87,7 +87,7 @@ public sealed partial class FacilityEditor : HSplitContainer
 
         if (afresh)
         {
-            _palette.Refresh(type, snapshot);
+            _palette.Refresh(type, snapshot, _screen.Catalog);
             AddRules();
         }
 
@@ -113,9 +113,9 @@ public sealed partial class FacilityEditor : HSplitContainer
             tooltip: held ? "A program somebody runs cannot be deleted." : string.Empty);
 
         _run.Visible = program is not null && !_screen.TargetRunsShown && (_screen.Target is not null || _screen.Bot is not null);
-        _run.Text = _screen.Bot is not null
-            ? ProgramTargets.LaunchDefault
-            : $"RUN ON {snapshot.Executors.FirstOrDefault(e => e.Id == _screen.Target)?.Label.ToUpperInvariant()}";
+        _run.Text = _screen.Target is { } target
+            ? $"RUN ON {snapshot.LabelOf(target).ToUpperInvariant()}"
+            : ProgramTargets.LaunchDefault;
 
         var refused = _screen.Refused;
         _note.Text = refused is not null ? Labels.Refusal(refused)
@@ -127,7 +127,7 @@ public sealed partial class FacilityEditor : HSplitContainer
         _note.AddThemeColorOverride("font_color", refused is null ? ShellPalette.TextDim : ShellPalette.StateFault);
 
         _canvas.Refresh(snapshot, afresh);
-        var faults = draft.Faults(ShellContent.Catalog);
+        var faults = draft.Faults(_screen.Catalog);
         _faulty = faults.Count > 0;
         var faultShown = _canvas.ShowFaults(faults);
         _reason.Text = _canvas.Said ?? faultShown ?? (_screen.BuiltIn || !draft.Changed ? string.Empty : "NOT APPLIED");

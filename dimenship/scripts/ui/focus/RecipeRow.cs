@@ -1,3 +1,4 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
 using Godot;
 
@@ -21,12 +22,15 @@ namespace Dimenship.Ui;
 /// </summary>
 public sealed partial class RecipeRow : HBoxContainer
 {
+    private readonly ContentCatalog _catalog;
+
     private SchematicId? _current;
     private SchematicId? _next;
     private bool _set;
 
-    public RecipeRow()
+    public RecipeRow(ContentCatalog catalog)
     {
+        _catalog = catalog;
         AddThemeConstantOverride("separation", ShellPalette.SpaceSm / 2);
         MouseFilter = MouseFilterEnum.Ignore;
     }
@@ -71,7 +75,7 @@ public sealed partial class RecipeRow : HBoxContainer
 
     private void Recipe(SchematicId id)
     {
-        if (!ShellContent.Catalog.Schematics.TryGet(id, out var schematic))
+        if (!_catalog.Schematics.TryGet(id, out var schematic))
         {
             // A recipe the catalog lost is save drift the loader reports; its id is still better than
             // an empty row.

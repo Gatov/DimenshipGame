@@ -26,8 +26,9 @@ public static class ShellLaunch
     public static Scenario? Scenario { get; private set; }
 
     /// <summary>
-    /// The scenario being played: <see cref="Scenario"/>, or the default vessel without one. Whatever asks what this
-    /// campaign has reads it here; MAKE once read the default vessel's and offered recipes a Campaign has not unlocked.
+    /// The scenario being played: <see cref="Scenario"/>, or the default vessel without one. Read once, by
+    /// <c>ShellRoot</c> to fill its <c>ShellContext</c>, and everything drawn asks the context. MAKE once read the
+    /// default vessel's and offered recipes a Campaign has not unlocked.
     /// </summary>
     public static Scenario Playing => Scenario ?? ShellContent.DefaultVessel;
 

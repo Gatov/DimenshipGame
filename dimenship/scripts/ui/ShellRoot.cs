@@ -172,6 +172,8 @@ public sealed partial class ShellRoot : Control
         _actions = WireActions();
         _context = new ShellContext(_actions)
         {
+            Catalog = ShellContent.Catalog,
+            Scenario = ShellLaunch.Playing,
             PlanOrder = _driver.PlanOrder,
             TickPhase = () => _driver.TickPhase,
             TickPhasePermille = TickPhasePermille,
@@ -660,7 +662,7 @@ public sealed partial class ShellRoot : Control
         // first, because a card pulses only on a change and the player was just pointed here.
         GoToLaunchPadRequested = () =>
         {
-            var pads = MissionMonitorModel.PadsOf(ShellContent.Catalog, ShellLaunch.Playing);
+            var pads = MissionMonitorModel.PadsOf(_context.Catalog, _context.Scenario);
             if (_lastSnapshot is null || LaunchPadChoice.For(_lastSnapshot, pads) is not { } pad)
             {
                 return;
@@ -894,11 +896,11 @@ public sealed partial class ShellRoot : Control
     }
 
     /// <summary>
-    /// The intro of the scenario this shell is running, or null when it has none. Read from the
-    /// scenario the start screen launched, since the shell has no load of a save yet; once it has,
-    /// this must read the world's scenario id, or a loaded Introduction would lose its menu entry.
+    /// The intro of the scenario this shell is running, or null when it has none. Read off the
+    /// context, whose scenario is the one the start screen launched, since the shell has no load of a save yet; once it
+    /// has, the context must hold the loaded world's, or a loaded Introduction would lose its menu entry.
     /// </summary>
-    private static ScenarioIntro? RunningIntro => ShellLaunch.Playing.Intro;
+    private ScenarioIntro? RunningIntro => _context.Scenario.Intro;
 
     /// <summary>
     /// Opens the running scenario's intro over the base graph
@@ -1003,9 +1005,7 @@ public sealed partial class ShellRoot : Control
 
         // A pad, first: the composer is built over a Launch Pad, and handed any other executor it
         // would plan a launch from a factory.
-        var pads = MissionMonitorModel.PadsOf(ShellContent.Catalog, ShellLaunch.Playing);
-        if (!pads.Contains(pad)
-            || snapshot.Executors.FirstOrDefault(e => e.Id == pad) is not { Built: true }
+        if (snapshot.Executor(pad) is not { Built: true, Type: FacilityType.MissionDock }
             || PadMissions.For(snapshot, pad).UnderWay is not null)
         {
             return;

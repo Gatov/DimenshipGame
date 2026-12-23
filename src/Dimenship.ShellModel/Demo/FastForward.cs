@@ -102,7 +102,7 @@ public static class FastForward
 
         foreach (var order in Running(before))
         {
-            var after = now.Orders.FirstOrDefault(o => o.Id == order.Id);
+            var after = now.Order(order.Id);
             if (after is null || after.State != OrderState.Active)
                 return true;
         }

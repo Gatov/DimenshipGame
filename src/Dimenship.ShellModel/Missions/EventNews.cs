@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.ShellModel.Story;
@@ -74,7 +75,7 @@ public static class EventNews
             case EventCode.StoryFlagRecorded:
                 return e.Subject == LawyerRequest.Flag ? "The lawyer asked for evidence" : "The story moved on";
             case EventCode.AllTasksBlocked:
-                var line = snapshot.Transports.FirstOrDefault(t => t.Id.Value == e.Subject)?.Label ?? e.Subject;
+                var line = snapshot.Transport(new ExecutorId(e.Subject))?.Label ?? e.Subject;
                 return $"{line} is blocked: its cargo cannot be put down";
             default:
                 return null;
@@ -82,7 +83,7 @@ public static class EventNews
     }
 
     private static string Executor(string id, WorldSnapshot snapshot) =>
-        snapshot.Executors.FirstOrDefault(x => x.Id.Value == id)?.Label ?? id;
+        snapshot.LabelOf(new ExecutorId(id));
 
     /// <summary>The site of the mission an expedition event names, with its article: "the Shallow Rift".</summary>
     private static string Site(SimEvent e, WorldSnapshot snapshot, ContentCatalog catalog)
@@ -106,7 +107,7 @@ public static class EventNews
     private static string Done(SimEvent e, WorldSnapshot snapshot, ContentCatalog catalog)
     {
         var order = e.Data.TryGetValue("order", out var id)
-            ? snapshot.Orders.FirstOrDefault(o => o.Id.Value == id)
+            ? snapshot.Order(new OrderId(id))
             : null;
         return order is null
             ? "An order is done"

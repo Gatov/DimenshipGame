@@ -393,7 +393,7 @@ public sealed partial class FacilityCanvas : ScrollContainer
         {
             if (ProgramPath.Step(e.Rules, path) is SetTarget && value is not null)
             {
-                e.SetKind(path, new TargetKindId(value), ShellContent.Catalog);
+                e.SetKind(path, new TargetKindId(value), _screen.Catalog);
             }
             else
             {
@@ -418,12 +418,12 @@ public sealed partial class FacilityCanvas : ScrollContainer
 
     /// <summary>A step's controls; a stage's offer what the kind of the target above it has.</summary>
     private IReadOnlyList<BlockSlot> Read(RuleStep step, string path) =>
-        ProgramBlocks.Slots(step, _screen.Type!.Value, _snapshot!, ShellContent.Catalog, Within(_screen.Draft?.Rules ?? _drawn!, path));
+        ProgramBlocks.Slots(step, _screen.Type!.Value, _snapshot!, _screen.Catalog, Within(_screen.Draft?.Rules ?? _drawn!, path));
 
-    private static TargetKind? Within(IReadOnlyList<ProgramRule> rules, string path) => ProgramBlocks.Within(rules, path, ShellContent.Catalog);
+    private TargetKind? Within(IReadOnlyList<ProgramRule> rules, string path) => ProgramBlocks.Within(rules, path, _screen.Catalog);
 
-    private static string? Words(RuleStep step) =>
-        ProgramBlocks.Plain(step, ShellContent.Catalog) is { Length: > 0 } words ? words : null;
+    private string? Words(RuleStep step) =>
+        ProgramBlocks.Plain(step, _screen.Catalog) is { Length: > 0 } words ? words : null;
 
     private Control Remove(string path) =>
         Tools(new[] { path }, new[] { Ladder.SmallButton("REMOVE", () => Change(e => e.Remove(path))) });

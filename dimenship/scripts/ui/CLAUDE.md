@@ -6,6 +6,13 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
 
 - **`WorldSnapshot` is replaced wholesale, never mutated**, so `ShellRoot._Process` uses reference
   inequality as an exact change test — no dirty flags, no per-field comparison.
+- **A panel reads the catalog and the scenario being played off its `ShellContext`** (`Catalog`, `Scenario`, issue #102),
+  handed on to the cards and rows it builds, and never off `ShellContent` or `ShellLaunch`: those are the start screen's
+  and `ShellRoot`'s, which fills the context once, and `SimulationDriver`'s and `PresenterKit`'s, which open worlds.
+  `Labels` alone still reads `ShellContent.Catalog`, because the catalog is one per process and it words every surface.
+  No view names the default vessel: three once did where they meant the scenario being played. What stands in a slot is
+  the world's to say, `ExecutorState.Archetype`; where it is drawn is the scenario's. One entry of a snapshot is found
+  with `Executor(id)`, `Storage(id)`, `Transport(id)` or `Order(id)`, each null for an id it does not carry.
 - **Panel ids are persisted in `user://layout.json`** and must not be renamed casually. Two carry
   historical names on purpose: the centre view is `"overview"` although it draws the base graph, and the
   programming view is `"doctrine"` although it is titled Programs. (`"processes"` was the Operations view, gone since
@@ -104,7 +111,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   under reduce motion); a press while it rises finishes it and is consumed. Along the foot of the sky, outside
   the glass and still from the first frame, `StartScreen.PrototypeNotice` says the game is a proof of
   concept whose art, music and voice are mostly AI-generated placeholders. **After Campaign it offers Sandbox**, the
-  default vessel with no story (`ShellContent.DefaultVessel`), and no other scenario.
+  shipped default vessel with no story, and no other scenario.
 - **`GO TO LAUNCH PAD` is a command, `ShellActions.GoToLaunchPadRequested`, used by the Debug menu and by
   the lawyer's plate** (`Labels.GoToLaunchPad`; the Debug menu exists in debug builds only, `OS.IsDebugBuild`,
   beside *Advance 1 hour*; the plate's button is the one above). The demo's directives still keep their

@@ -1,7 +1,7 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Dimenship.Core.Presentation;
-using Dimenship.Core.Simulation;
 
 namespace Dimenship.Ui;
 
@@ -11,8 +11,9 @@ namespace Dimenship.Ui;
 public sealed record Contribution(string Source, int? SocketIndex, StatBlock Stats);
 
 /// <summary>
-/// What the composer reads out: the totals, who contributed what to them, the summed cost, and
-/// where the template stands.
+/// What the composer reads out: the totals, who contributed what to them, and where the
+/// template stands. The bill is apart (<see cref="LoadoutRollup.CostOf"/>), because pricing a bot takes its recipe's
+/// order, which most readers of a roll-up have no need of.
 /// <para>
 /// <see cref="Supply"/> and <see cref="Draw"/> split the net power total into its two halves —
 /// every positive contribution, and every negative one made positive — because the power bar
@@ -25,7 +26,6 @@ public sealed record Rollup(
     FrameDef Frame,
     StatBlock Totals,
     IReadOnlyList<Contribution> Contributions,
-    IReadOnlyList<ItemCost> Cost,
     Verdict Verdict,
     int EmptySockets,
     long Supply,
@@ -48,11 +48,10 @@ public sealed record Rollup(
 /// </para>
 /// <para>
 /// One draft kind does reach beyond the mock: a recipe-bound one (the two bots a factory makes) is
-/// priced from <c>ShellContent.Catalog</c> through <see cref="RecipeOrder"/>, because the factory
-/// charges its schematic's inputs and nothing a frame or fitting would add. A second copy of those
-/// inputs authored here would drift from the schematic and show a bill the order never spends.
-/// That makes this class dependent on the process-wide catalog, so it is not a pure function of its
-/// argument for such a draft; a free template still is.
+/// priced from its <see cref="RecipeOrder"/>, because the factory charges its schematic's inputs and
+/// nothing a frame or fitting would add. A second copy of those inputs authored here would drift from
+/// the schematic and show a bill the order never spends. The caller resolves that order and hands it
+/// in, so this stays a pure function of its arguments; it once read the process-wide catalog itself.
 /// </para>
 /// </summary>
 public static class LoadoutRollup
@@ -62,7 +61,6 @@ public static class LoadoutRollup
         var frame = LoadoutCatalog.Frame(draft.FrameId);
         var contributions = new List<Contribution> { new(frame.Label, null, frame.Baseline) };
         var totals = frame.Baseline;
-        var cost = new List<ItemCost>(draft.RecipeBound ? RecipeCost(draft) : frame.Cost);
         var empty = 0;
 
         for (var i = 0; i < frame.Sockets.Count; i++)
@@ -77,31 +75,35 @@ public static class LoadoutRollup
 
             contributions.Add(new Contribution(fitting.Label, i, fitting.Delta));
             totals += fitting.Delta;
-
-            if (!draft.RecipeBound)
-            {
-                cost.AddRange(fitting.Cost);
-            }
         }
 
         var supply = contributions.Where(entry => entry.Stats.Power > 0).Sum(entry => entry.Stats.Power);
         var draw = -contributions.Where(entry => entry.Stats.Power < 0).Sum(entry => entry.Stats.Power);
 
         return new Rollup(
-            frame, totals, contributions, Sum(cost), Judge(totals, empty), empty, supply, draw);
+            frame, totals, contributions, Judge(totals, empty), empty, supply, draw);
     }
 
     /// <summary>
-    /// A recipe-bound draft's bill: the inputs of the one schematic that makes its item, read from
-    /// the catalog the factory runs on. The frame and fitting costs are not added, because the
-    /// factory does not charge them; summing both would show a bill the order never spends. A
-    /// recipe that resolves to nothing (no schematic, or two) shows no cost, and the view hides
-    /// ASSEMBLE with it.
+    /// What building <paramref name="draft"/> takes: the frame's cost and every fitted fitting's, or, for a
+    /// recipe-bound draft, the inputs of <paramref name="recipe"/>'s schematic alone, because the factory
+    /// charges those and nothing else; summing both would show a bill the order never spends. A recipe that
+    /// resolves to nothing (no schematic, or two) shows no cost, and the view hides ASSEMBLE with it. The
+    /// order is asked for even where it is null, so no caller shows a bot as free by leaving it out.
     /// </summary>
-    private static IEnumerable<ItemCost> RecipeCost(LoadoutDraft draft) =>
-        RecipeOrder.For(ShellContent.Catalog, ShellLaunch.Playing, new ItemId(draft.Recipe!)) is { } order
-            ? order.Recipe.Inputs.Select(input => new ItemCost(input.Item.Value, input.Quantity))
-            : Enumerable.Empty<ItemCost>();
+    public static IReadOnlyList<ItemCost> CostOf(LoadoutDraft draft, RecipeOrder? recipe)
+    {
+        if (draft.RecipeBound)
+        {
+            return recipe is null
+                ? Array.Empty<ItemCost>()
+                : Sum(recipe.Recipe.Inputs.Select(input => new ItemCost(input.Item.Value, input.Quantity)));
+        }
+
+        var frame = LoadoutCatalog.Frame(draft.FrameId);
+        var fitted = draft.Fitted.Take(frame.Sockets.Count);
+        return Sum(frame.Cost.Concat(fitted.SelectMany(id => LoadoutCatalog.Fitting(id)?.Cost ?? Array.Empty<ItemCost>())));
+    }
 
     /// <summary>
     /// Over-budget outranks incomplete. Both keep a template from being built, but an empty socket

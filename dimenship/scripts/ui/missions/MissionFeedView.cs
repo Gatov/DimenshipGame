@@ -68,6 +68,7 @@ public sealed partial class MissionFeedView : Control
     /// <summary>What the header and the bar show, so their words are built only when it changes and not on every new moment.</summary>
     private readonly record struct Shown(MissionPhase Phase, int? Rocks, bool Alarm, bool Recording, long Remaining, long Bar);
 
+    private readonly ContentCatalog _catalog;
     private readonly MissionScene _scene;
     private readonly Label _problem;
 
@@ -133,8 +134,9 @@ public sealed partial class MissionFeedView : Control
     /// <summary>The bound trip's timeline: the run's lanes at a rock field, the corridor's walk at the Day Behind.</summary>
     private MissionTimeline? _timeline;
 
-    public MissionFeedView()
+    public MissionFeedView(ContentCatalog catalog)
     {
+        _catalog = catalog;
         ClipContents = true;
         MouseFilter = MouseFilterEnum.Ignore;
         Resized += Relayout;
@@ -296,7 +298,7 @@ public sealed partial class MissionFeedView : Control
 
     private void Bind(MissionState mission)
     {
-        _site = ShellContent.Catalog.Stratum(mission.Site);
+        _site = _catalog.Stratum(mission.Site);
         _shown = null;
         _shownScene = null;
         _ended = null;

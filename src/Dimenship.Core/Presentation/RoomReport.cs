@@ -71,7 +71,7 @@ public sealed record RoomReport(
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(catalog);
 
-        var executor = snapshot.Executors.FirstOrDefault(e => e.Id == room);
+        var executor = snapshot.Executor(room);
         if (executor?.Room is not { } state)
         {
             return null;

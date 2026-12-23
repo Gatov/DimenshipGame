@@ -101,9 +101,9 @@ public sealed partial class MissionMonitorPanel : PanelBase
     public override void OnMount(ShellContext context)
     {
         _context = context;
-        _pads = MissionMonitorModel.PadsOf(ShellContent.Catalog, ShellLaunch.Playing);
+        _pads = MissionMonitorModel.PadsOf(context.Catalog, context.Scenario);
 
-        _feed = new MissionFeedView() { Visible = false };
+        _feed = new MissionFeedView(context.Catalog) { Visible = false };
         _main.AddChild(_feed);
 
         _log = new EventLogPanel(embedded: true);
@@ -183,7 +183,7 @@ public sealed partial class MissionMonitorPanel : PanelBase
             _feed.Visible = true;
             var news = LatestNaming(snapshot, pad);
             _feed.Show(PadWord(pad), mission, news,
-                news is null ? null : EventNews.Sentence(news, snapshot, ShellContent.Catalog, about: pad));
+                news is null ? null : EventNews.Sentence(news, snapshot, _context.Catalog, about: pad));
         }
         else
         {
@@ -193,7 +193,7 @@ public sealed partial class MissionMonitorPanel : PanelBase
         }
 
         var latest = model.LatestNews;
-        var sentence = latest is null ? null : EventNews.Sentence(latest, snapshot, ShellContent.Catalog);
+        var sentence = latest is null ? null : EventNews.Sentence(latest, snapshot, _context.Catalog);
         foreach (var card in _cards)
         {
             if (card.Key.IsEvents)
@@ -226,7 +226,7 @@ public sealed partial class MissionMonitorPanel : PanelBase
                 continue;
             }
 
-            card = new MissionCard(key, key.Pad is { } pad ? PadWord(pad) : "EVENTS");
+            card = new MissionCard(_context.Catalog, key, key.Pad is { } pad ? PadWord(pad) : "EVENTS");
             card.Pressed += OnCardPressed;
             _cards.Add(card);
             _gallery.AddChild(card);

@@ -21,7 +21,8 @@ public sealed partial class FacilityInspectorPanel : PanelBase
 {
     private readonly List<Line> _lines = new();
 
-    private ShellContext? _context;
+    // Set by the mount, which a zone makes before it delivers a snapshot.
+    private ShellContext _context = null!;
     private IconSlot _icon = null!;
     private Label _title = null!;
     private Label _subtitle = null!;
@@ -125,13 +126,15 @@ public sealed partial class FacilityInspectorPanel : PanelBase
 
     public override string Title => "Facility Inspector";
 
+    private ContentCatalog Catalog => _context.Catalog;
+
     /// <summary>
     /// The schematic that makes a slot's unit, after the unit's name, at the verbose level only
     /// (<see cref="ShellContext.Verbose"/>): it is an id (<c>ASSEMBLE_DOCK_UNIT</c>), which a
     /// schematic has no player-facing name to replace, and the row already names what is required.
     /// </summary>
     private string SchematicNote(SchematicId schematic) =>
-        _context?.Verbose == true ? $" · {schematic.Value.ToUpperInvariant()}" : string.Empty;
+        _context.Verbose ? $" · {schematic.Value.ToUpperInvariant()}" : string.Empty;
 
     public override void OnMount(ShellContext context)
     {
@@ -250,7 +253,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         _shown.Clear();
         _splitAt = null;
 
-        var selectedId = _context?.CurrentSelection?.Id;
+        var selectedId = _context.CurrentSelection?.Id;
         if (selectedId != _actionFor)
         {
             _actionFor = selectedId;
@@ -267,7 +270,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         _actionFeedback.Text = _refusal ?? string.Empty;
         _actionFeedback.Visible = _refusal is not null;
 
-        var selection = _context?.CurrentSelection;
+        var selection = _context.CurrentSelection;
         if (selection is not { } selected)
         {
             Orders(snapshot);
@@ -332,7 +335,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
     private void Orders(WorldSnapshot snapshot)
     {
         Head("ORDERS", "TOP GETS MATERIAL FIRST", null);
-        var rows = OrderList.For(snapshot, ShellContent.Catalog);
+        var rows = OrderList.For(snapshot, Catalog);
         _shown.Add(_orders!);
         _orders!.Refresh(snapshot, rows);
     }
@@ -343,14 +346,14 @@ public sealed partial class FacilityInspectorPanel : PanelBase
     /// </summary>
     private void SlotOrder(WorldSnapshot snapshot, OrderId order)
     {
-        var all = OrderList.For(snapshot, ShellContent.Catalog);
+        var all = OrderList.For(snapshot, Catalog);
         _shown.Add(_slotOrder!);
         _slotOrder!.Refresh(snapshot, all.Where(r => r.Id == order).ToList(), among: all);
     }
 
     private void Executor(WorldSnapshot snapshot, string id)
     {
-        var executor = snapshot.Executors.FirstOrDefault(e => e.Id.Value == id);
+        var executor = snapshot.Executor(new ExecutorId(id));
         if (executor is null)
         {
             Gone(id);
@@ -370,11 +373,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         // it from here (U4), which reverses construction-interface Decision 3.
         if (!executor.Built)
         {
-            // ExecutorState carries no FacilityArchetypeId of its own, so the scenario is what leads from
-            // a placed facility back to the archetype that defines it.
-            var archetypeId = ShellContent.DefaultVessel.Facilities
-                .FirstOrDefault(f => f.Id == executor.Id)?.Archetype;
-            var archetype = archetypeId is { } resolvedId ? ShellContent.Catalog.Facility(resolvedId) : null;
+            var archetype = Catalog.Facility(executor.Archetype);
 
             // A slot whose hull is not there yet is prepared before it is built (unfinished vessel
             // spec, What the player sees); a ready one falls through to BUILD, unchanged.
@@ -395,7 +394,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
             // all caps reads as a shouted wall of text rather than a label.
             Row("PURPOSE", archetype.Purpose, prose: true);
 
-            if (ConstructionOrder.For(archetype, executor.Id, executor.LocalStorage) is not { } order)
+            if (ConstructionOrder.For(Catalog, executor) is not { } order)
             {
                 // No construction unit named at all: never commissioned this way (already built,
                 // or not a buildable slot — see FacilityArchetype.ConstructionUnit). Nothing to
@@ -409,7 +408,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
             // exactly one whole unit (SimulationEngine.WholeConstructionUnit), never a fraction and
             // never more, which is the quantity the order asks for.
             var unit = order.Goal.Item;
-            var schematic = ShellContent.Catalog.Schematics.ForOutput(unit).FirstOrDefault();
+            var schematic = Catalog.Schematics.ForOutput(unit).FirstOrDefault();
             Row(
                 "REQUIRES",
                 schematic is not null
@@ -432,12 +431,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
 
             // Planned as BUILD plans it, so the quote is of the order BUILD would place
             // (U4), and planned again per snapshot while the slot is selected and unordered.
-            if (_context is null)
-            {
-                return;
-            }
-
-            var quote = BuildQuote.For(_context.PlanOrder(order.Request), snapshot, ShellContent.Catalog);
+            var quote = BuildQuote.For(_context.PlanOrder(order.Request), snapshot, Catalog);
             Quote(snapshot, quote);
 
             if (!quote.Committable)
@@ -452,7 +446,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
 
         // The card's reading, from the same projection (U3), so the two never disagree about
         // whether a facility is waiting or blocked.
-        var condition = ExecutorCondition.For(snapshot, ShellContent.Catalog, executor.Id);
+        var condition = ExecutorCondition.For(snapshot, Catalog, executor.Id);
         var underWay = executor.Type == FacilityType.MissionDock
             ? PadMissions.For(snapshot, executor.Id).UnderWay
             : null;
@@ -483,7 +477,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         // The output's icon beside the recipe in words: the card draws the recipe in icons alone, and
         // this is where the player learns which icon is which.
         Row("SETUP", Conditions.Setup(condition), ShellPalette.TextPrimary, null,
-            condition.Setup is { } setup && ShellContent.Catalog.Schematics.TryGet(setup, out var made)
+            condition.Setup is { } setup && Catalog.Schematics.TryGet(setup, out var made)
                 ? new IconRef("item", made.Output.Item.Value)
                 : null);
         Power(executor);
@@ -523,7 +517,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         // What it is asked to make and the orders with work in it, then the program that takes them, and its
         // storage under both.
         if (executor.Room is not null && _roomControls is not null
-            && RoomReport.For(snapshot, ShellContent.Catalog, executor.Id) is { } report)
+            && RoomReport.For(snapshot, Catalog, executor.Id) is { } report)
         {
             _shown.Add(_roomControls);
             if (_makeControls!.Refresh(snapshot, executor))
@@ -556,7 +550,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
 
     private void Transport(WorldSnapshot snapshot, string id)
     {
-        var line = snapshot.Transports.FirstOrDefault(t => t.Id.Value == id);
+        var line = snapshot.Transport(new ExecutorId(id));
         if (line is null)
         {
             Gone(id);
@@ -659,7 +653,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
 
     private void Storage(WorldSnapshot snapshot, string id)
     {
-        var storage = snapshot.Storages.FirstOrDefault(s => s.Id.Value == id);
+        var storage = snapshot.Storage(new StorageId(id));
         if (storage is null)
         {
             Gone(id);
@@ -783,7 +777,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
     /// </summary>
     private void Contents(WorldSnapshot snapshot, StorageId id, bool presentOnly = false)
     {
-        var storage = snapshot.Storages.FirstOrDefault(s => s.Id == id);
+        var storage = snapshot.Storage(id);
         if (storage is null)
         {
             Row("—", "NO SUCH STORAGE", ShellPalette.StateFault);
@@ -822,7 +816,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
     /// </summary>
     private void Held(WorldSnapshot snapshot, StorageId id)
     {
-        var held = HeldStock.For(snapshot, ShellContent.Catalog, id);
+        var held = HeldStock.For(snapshot, Catalog, id);
         if (held.Count == 0)
         {
             return;
@@ -857,8 +851,8 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         foreach (var arriving in incoming)
         {
             var from = arriving.Place == StockPlace.Belt
-                ? snapshot.Transports.FirstOrDefault(t => t.Id == arriving.From)?.Label
-                : snapshot.Executors.FirstOrDefault(e => e.Id == arriving.From)?.Label;
+                ? snapshot.Transport(arriving.From)?.Label
+                : snapshot.Executor(arriving.From)?.Label;
             var how = arriving.Place == StockPlace.Belt ? "ON BELT" : "IN RUN";
             Row(
                 from ?? arriving.From.Value,
@@ -929,7 +923,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
     {
         if (Confirms(_buildGate))
         {
-            ShowRefusal(_context?.Place(order.Request).Refusal);
+            ShowRefusal(_context.Place(order.Request).Refusal);
         }
     }
 

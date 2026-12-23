@@ -153,7 +153,7 @@ public sealed class MissionMonitorModel
         var ready = new List<ExecutorId>(pads.Count);
         foreach (var pad in pads)
         {
-            if (snapshot.Executors.FirstOrDefault(e => e.Id == pad) is { Space.State: SpaceState.Ready })
+            if (snapshot.Executor(pad) is { Space.State: SpaceState.Ready })
             {
                 ready.Add(pad);
             }

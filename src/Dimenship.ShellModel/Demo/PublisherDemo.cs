@@ -294,14 +294,14 @@ public static class PublisherDemo
         snapshot.Missions.Where(m => m.Site.Value == NativeDayBehind);
 
     private static bool Built(WorldSnapshot snapshot, string executor) =>
-        snapshot.Executors.Any(e => e.Id.Value == executor && e.Built);
+        snapshot.Executor(new ExecutorId(executor)) is { Built: true };
 
     /// <summary>
     /// The program a facility runs, if the player wrote it. One written and not set to run is null here, because it does
     /// nothing for the facility, and a step ticked by it would leave the player with a pad that still waits for a press.
     /// </summary>
     private static FacilityProgram? WrittenProgram(WorldSnapshot snapshot, string executor) =>
-        snapshot.Executors.FirstOrDefault(e => e.Id.Value == executor)?.Program is { IsWritten: true } program
+        snapshot.Executor(new ExecutorId(executor))?.Program is { IsWritten: true } program
             ? snapshot.Program(program)
             : null;
 
@@ -314,7 +314,7 @@ public static class PublisherDemo
 
     /// <summary>What one storage holds of an item, present or held for a plan; none listed reads as none.</summary>
     private static long Stock(WorldSnapshot snapshot, string storage, string item) =>
-        snapshot.Storages.FirstOrDefault(s => s.Id.Value == storage)?.Items.FirstOrDefault(i => i.Id.Value == item)?.Amount ?? 0;
+        snapshot.Storage(new StorageId(storage))?.Items.FirstOrDefault(i => i.Id.Value == item)?.Amount ?? 0;
 
     /// <summary>
     /// A bot is aboard when some storage holds a whole one or a craft carries one. Anywhere, not

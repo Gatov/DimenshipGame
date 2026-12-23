@@ -89,8 +89,6 @@ public sealed partial class LaunchHoloscreen : Control
     private readonly Control _frame;
     private readonly bool _whole;
     private readonly LaunchComposer _composer;
-    private readonly string _padName;
-    private readonly FacilityArchetype? _dock;
 
     private ColorRect _scrim = null!;
     private GlassSlab _slab = null!;
@@ -148,11 +146,7 @@ public sealed partial class LaunchHoloscreen : Control
         _whole = whole;
         Name = "LaunchHoloscreen";
 
-        var scenario = ShellLaunch.Playing;
-        _composer = new LaunchComposer(ShellContent.Catalog, scenario, pad);
-        _padName = $"PAD {MissionMonitorModel.PadsOf(ShellContent.Catalog, scenario).ToList().IndexOf(pad) + 1}";
-        var archetype = scenario.Facilities.Single(f => f.Id == pad).Archetype;
-        _dock = ShellContent.Catalog.Facility(archetype);
+        _composer = new LaunchComposer(context.Catalog, context.Scenario, pad);
     }
 
     /// <summary>The screen has gone: CANCEL, Esc, a launch or the caller. The caller gives the keyboard back.</summary>
@@ -675,7 +669,7 @@ public sealed partial class LaunchHoloscreen : Control
             return $"{crew} · {TripBar.Clock(estimate.Work)} ON SITE · NOTHING TO HAUL";
         }
 
-        var haul = string.Concat(SiteWork.MostYields(site, _dock)
+        var haul = string.Concat(SiteWork.MostYields(site, _composer.Dock)
             .Select(y => $" · HAUL {Labels.ShortQuantity(y.Item, y.Quantity)} {Labels.Item(y.Item)}"));
         return $"{crew} · {TripBar.Clock(estimate.Work)} AMONG THE ROCKS{haul}";
     }
@@ -693,14 +687,14 @@ public sealed partial class LaunchHoloscreen : Control
     {
         var crew = _composer.Crew;
         return crew == 0
-            ? $"CRAFT · {_padName} · {_bays.Count} BAYS"
-            : $"CRAFT · {_padName} · {crew} OF {_bays.Count} BAYS FILLED";
+            ? $"CRAFT · {_composer.PadName} · {_bays.Count} BAYS"
+            : $"CRAFT · {_composer.PadName} · {crew} OF {_bays.Count} BAYS FILLED";
     }
 
     /// <summary>The line beside CANCEL, in the crew's number.</summary>
     private string Note(int crew) => crew > 1
-        ? $"On confirm the bots leave the hangar and the craft lifts off from {Title(_padName)}."
-        : $"On confirm the bot leaves the hangar and the craft lifts off from {Title(_padName)}.";
+        ? $"On confirm the bots leave the hangar and the craft lifts off from {Title(_composer.PadName)}."
+        : $"On confirm the bot leaves the hangar and the craft lifts off from {Title(_composer.PadName)}.";
 
     /// <summary>Free bots of the site's type not already in a bay: what one more bay could take.</summary>
     private int Spare => (_stock.FirstOrDefault(bot => bot.Taken)?.Free ?? 0) - _composer.Crew;
@@ -886,7 +880,7 @@ public sealed partial class LaunchHoloscreen : Control
     {
         if (site.Field is { } field)
         {
-            var most = SiteWork.MostYields(site, _dock).FirstOrDefault();
+            var most = SiteWork.MostYields(site, _composer.Dock).FirstOrDefault();
             return $"{Labels.ShortQuantity(most.Item, most.Quantity)} {Labels.Item(most.Item)}\n{field.Rocks.Count} ROCKS";
         }
 

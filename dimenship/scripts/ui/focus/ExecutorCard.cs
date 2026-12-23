@@ -3,7 +3,6 @@ using System.Linq;
 using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
-using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Shell;
@@ -25,23 +24,21 @@ public sealed partial class ExecutorCard : NodeCard
         executor.Configured is { } recipe ? $"MAKES {Labels.Makes(recipe)}" : string.Empty;
 
     private readonly ExecutorId _id;
-    private readonly StorageId _buffer;
 
     /// <summary>
-    /// Whether the inspector can build this slot: its archetype names a construction unit. Read once, because it is
-    /// content and a slot's archetype never changes.
+    /// The order BUILD would place for this slot, null for one that cannot be built, whose archetype names no
+    /// construction unit. Read once, because it is content and a slot's archetype never changes.
     /// </summary>
-    private readonly bool _buildable;
-
-    /// <summary>The order BUILD would place for this slot, null for one that cannot be built; content, so read once.</summary>
     private readonly ConstructionOrder? _construction;
 
     /// <summary>
-    /// Plans an order as BUILD would (<see cref="ShellContext.PlanOrder"/>), or null before the graph is mounted. The
-    /// card quotes its own build with it while it is unordered, so the player sees which slots can be built now
-    /// without selecting each (<see cref="BuildVerdict"/>, issue #80).
+    /// Plans an order as BUILD would (<see cref="ShellContext.PlanOrder"/>). The card quotes its own build with it
+    /// while it is unordered, so the player sees which slots can be built now without selecting each
+    /// (<see cref="BuildVerdict"/>, issue #80).
     /// </summary>
-    private readonly Func<OrderRequest, OrderPlan?> _planOrder;
+    private readonly Func<OrderRequest, OrderPlan> _planOrder;
+
+    private readonly ContentCatalog _catalog;
 
     private IconRow _detail = null!;
     private RecipeRow _recipe = null!;
@@ -51,24 +48,19 @@ public sealed partial class ExecutorCard : NodeCard
     private ProgramButton _program = null!;
 
     public ExecutorCard(
-        ExecutorId id, string label, FacilityType type, string badge, StorageId buffer,
-        Func<OrderRequest, OrderPlan?> planOrder)
+        ExecutorState executor, string badge, ContentCatalog catalog, Func<OrderRequest, OrderPlan> planOrder)
         : base(
-            new GraphSelection(GraphNodeKind.Executor, id.Value),
-            label,
+            new GraphSelection(GraphNodeKind.Executor, executor.Id.Value),
+            executor.Label,
             badge,
             // The icon name is the facility kind, lowercased: one file per kind, and a kind added
             // to the enum without an icon beside it renders an empty slot rather than the wrong one.
-            type.ToString().ToLowerInvariant())
+            executor.Type.ToString().ToLowerInvariant())
     {
-        _id = id;
-        _buffer = buffer;
+        _id = executor.Id;
         _planOrder = planOrder;
-
-        var archetype = ShellContent.DefaultVessel.Facilities.FirstOrDefault(f => f.Id == id)?.Archetype;
-        var definition = archetype is { } archetypeId ? ShellContent.Catalog.Facility(archetypeId) : null;
-        _buildable = definition?.ConstructionUnit is not null;
-        _construction = definition is null ? null : ConstructionOrder.For(definition, id, buffer);
+        _catalog = catalog;
+        _construction = ConstructionOrder.For(_catalog, executor);
     }
 
     /// <summary>Raised by the card's <c>PROGRAM</c> button, which opens the program this facility runs.</summary>
@@ -87,7 +79,7 @@ public sealed partial class ExecutorCard : NodeCard
         // The phase line stays at full strength on an unbuilt card, beside the name: it is what a player choosing
         // the next build reads (NodeCard.ApplyDimming, issue #80).
         KeepLegible(_detail);
-        _recipe = new RecipeRow();
+        _recipe = new RecipeRow(_catalog);
         column.AddChild(_recipe);
         _queue = Row(column, ShellPalette.TextFaint, reading: true);
         _run = Meter(column, ShellPalette.StateOk);
@@ -102,7 +94,7 @@ public sealed partial class ExecutorCard : NodeCard
 
     public override void Refresh(WorldSnapshot snapshot)
     {
-        var executor = snapshot.Executors.FirstOrDefault(e => e.Id == _id);
+        var executor = snapshot.Executor(_id);
         if (executor is null)
         {
             Status(string.Empty, "ABSENT", ShellPalette.StateFault);
@@ -133,7 +125,7 @@ public sealed partial class ExecutorCard : NodeCard
         // One reading for the card and the inspector (U3): blocked is output that cannot be put
         // down, and a facility waiting for input it asked for is amber, not the fault colour.
         // With the catalog, so a room on its program reads its wait in the inspector's own words.
-        var condition = ExecutorCondition.For(snapshot, ShellContent.Catalog, _id);
+        var condition = ExecutorCondition.For(snapshot, _catalog, _id);
         var mission = executor.Built && executor.Type == FacilityType.MissionDock
             ? PadMissions.For(snapshot, _id).UnderWay
             : null;
@@ -188,15 +180,12 @@ public sealed partial class ExecutorCard : NodeCard
                 snapshot.PreparationMaterial is { } fitting ? new StageIcon("item", fitting.Value) : null,
                 Preparing(space, snapshot.PreparationMaterial is not null));
         }
-        else if (progress.Phase == ConstructionPhase.Unplanned && _buildable)
+        else if (progress.Phase == ConstructionPhase.Unplanned && _construction is { } build)
         {
             // Before any order the line says whether BUILD would be accepted now (issue #80, UX-07), quoted as BUILD
-            // plans it, so the card and the inspector's quote cannot disagree; SELECT TO BUILD only until the graph
-            // is mounted and has a planner.
-            quote = Quote(snapshot);
-            var (icon, said, colour) = quote is null
-                ? ((StageIcon?)null, "SELECT TO BUILD", ShellPalette.TextDim)
-                : Verdict(BuildVerdict.Of(quote));
+            // plans it, so the card and the inspector's quote cannot disagree.
+            quote = BuildQuote.For(_planOrder(build.Request), snapshot, _catalog);
+            var (icon, said, colour) = Verdict(BuildVerdict.Of(quote));
             _detail.Set(icon, said);
             verdictColour = colour;
         }
@@ -226,7 +215,7 @@ public sealed partial class ExecutorCard : NodeCard
         // the only place on the graph that a facility starved of input can be seen filling or
         // emptying. A buffer the snapshot does not carry is reported as missing rather than as
         // empty: the two look identical on a meter and mean entirely different things.
-        var buffer = snapshot.Storages.FirstOrDefault(s => s.Id == _buffer);
+        var buffer = snapshot.Storage(executor.LocalStorage);
         _queue.Text = buffer is null
             ? $"{lead}BUFFER ABSENT"
             : $"{lead}BUF {Units.FormatPermille(buffer.FillPermille)}";
@@ -294,17 +283,11 @@ public sealed partial class ExecutorCard : NodeCard
     /// the snapshot names no material to draw (<paramref name="iconShown"/> false): bulkheads fitted of the price fixed when it
     /// started, in whole units. Fitted is rounded down, by integer division, because the space is
     /// ready only at the whole price, and a count rounded up would read 6/6 over a slot that still
-    /// cannot be built in. This line and not the construction phase, which would say UNBUILT or
-    /// SELECT TO BUILD of a slot whose hull is not yet there to build on.
+    /// cannot be built in. This line and not the construction phase, which would say UNBUILT
+    /// of a slot whose hull is not yet there to build on.
     /// </summary>
     private static string Preparing(SpaceReading space, bool iconShown) =>
         $"{(iconShown ? string.Empty : "PREPARING ")}{space.Fitted / Units.MilliPerUnit}/{space.Price / Units.MilliPerUnit}";
-
-    /// <summary>This slot's build quoted as the inspector quotes it, or null with no planner yet or nothing to build.</summary>
-    private BuildQuote? Quote(WorldSnapshot snapshot) =>
-        _construction is { } order && _planOrder(order.Request) is { } plan
-            ? BuildQuote.For(plan, snapshot, ShellContent.Catalog)
-            : null;
 
     /// <summary>
     /// A verdict as the card's phase line draws it, an icon where it names an item: READY TO BUILD in the working
@@ -344,7 +327,7 @@ public sealed partial class ExecutorCard : NodeCard
     /// TRANSIT for ever when another order's delivery had taken the unit or the player had ejected it.
     /// </para>
     /// </summary>
-    private static string Phase(ConstructionProgress progress, WorldSnapshot snapshot) => progress.Phase switch
+    private string Phase(ConstructionProgress progress, WorldSnapshot snapshot) => progress.Phase switch
     {
         ConstructionPhase.Unplanned => "UNBUILT",
         ConstructionPhase.Queued => "QUEUED",
@@ -354,7 +337,7 @@ public sealed partial class ExecutorCard : NodeCard
             $"{Conditions.Verb(progress.BlockedReason)} — {Conditions.Describe(progress.BlockedReason)}",
         ConstructionPhase.Complete => "COMMISSIONING",
         ConstructionPhase.Waiting =>
-            OrderList.For(snapshot, ShellContent.Catalog).FirstOrDefault(row => row.Id == progress.Order)?.Status ?? "WAITING",
+            OrderList.For(snapshot, _catalog).FirstOrDefault(row => row.Id == progress.Order)?.Status ?? "WAITING",
         ConstructionPhase.Held => "HELD",
 
         // Every currently-declared ConstructionPhase member is named explicitly above; this is

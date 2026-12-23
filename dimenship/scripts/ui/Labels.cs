@@ -38,7 +38,7 @@ public static class Labels
     public static string WaitSubject(Dimenship.Core.Presentation.WaitSubject subject, WorldSnapshot snapshot) => subject.Kind switch
     {
         WaitSubjectKind.Storage when subject.Storage is { } storage =>
-            $"INSPECT {(snapshot.Storages.FirstOrDefault(s => s.Id == storage)?.Label ?? storage.Value).ToUpperInvariant()}",
+            $"INSPECT {(snapshot.Storage(storage)?.Label ?? storage.Value).ToUpperInvariant()}",
         WaitSubjectKind.Facility when subject.Facility is { } facility =>
             $"INSPECT {snapshot.LabelOf(facility).ToUpperInvariant()}",
         WaitSubjectKind.Orders => "SHOW ORDERS",

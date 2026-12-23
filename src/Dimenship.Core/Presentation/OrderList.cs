@@ -105,7 +105,7 @@ public static class OrderList
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(catalog);
 
-        if (catalog.Scrap is null || snapshot.Orders.FirstOrDefault(o => o.Id == order) is not { } reading)
+        if (catalog.Scrap is null || snapshot.Order(order) is not { } reading)
         {
             return false;
         }
@@ -133,7 +133,7 @@ public static class OrderList
     /// </summary>
     public static string NameOf(WorldSnapshot snapshot, ContentCatalog catalog, OrderId id)
     {
-        var order = snapshot.Orders.FirstOrDefault(o => o.Id == id);
+        var order = snapshot.Order(id);
         if (order is null || order.Place < 0)
         {
             return $"ORDER {id}";
@@ -172,7 +172,7 @@ public static class OrderList
 
     /// <summary>Whether the job's room is on it: its batch is for it, or it is its first job.</summary>
     private static bool IsNow(WorldSnapshot snapshot, JobState job) =>
-        job.Made < job.Runs && snapshot.Executors.Any(e => e.Id == job.Room && e.Room?.Job == job.Id);
+        job.Made < job.Runs && snapshot.Executor(job.Room)?.Room?.Job == job.Id;
 
     private static long Done(WorldSnapshot snapshot, ContentCatalog catalog, OrderReading order)
     {
@@ -228,7 +228,7 @@ public static class OrderList
             return "WAITING: PREPARE THIS SPACE FIRST";
         }
 
-        if (jobs.Any(j => j.Now && snapshot.Executors.Any(e => e.Id == j.Room && e.Room?.Wait == RoomWait.None)))
+        if (jobs.Any(j => j.Now && snapshot.Executor(j.Room)?.Room?.Wait == RoomWait.None))
         {
             return "MAKING";
         }
@@ -256,7 +256,7 @@ public static class OrderList
     /// the order at the top of the list read WAITING while its reactor worked on something no list names.
     /// </summary>
     private static bool NeedsComeFirst(WorldSnapshot snapshot, OrderJobRow job) =>
-        snapshot.Executors.FirstOrDefault(e => e.Id == job.Room) is { Type: FacilityType.MatterReactor, Room: { } room }
+        snapshot.Executor(job.Room) is { Type: FacilityType.MatterReactor, Room: { } room }
         && (room.Job is { } on
             ? snapshot.Owning(on) is null
             : room.Recipe is not null || room.AnyOf.Count > 0);
@@ -266,7 +266,7 @@ public static class OrderList
     {
         if (order.AssemblyTarget is { } target)
         {
-            return snapshot.Executors.FirstOrDefault(e => e.Id == target && !e.Built);
+            return snapshot.Executor(target) is { Built: false } slot ? slot : null;
         }
 
         return order.Destination is { } to

@@ -143,8 +143,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   two ways. Before any order the card says there whether BUILD would be accepted now, quoting its own build as the
   inspector does (`BuildQuote.For` over `ShellContext.PlanOrder`, then `BuildVerdict.Of`, on every refresh while the
   slot is unordered on a ready space): `READY TO BUILD` (`StateOk`), `SHORT`, `MINING ONLY` or `MINE OR WAIT` beside the item's icon
-  (`StateWarn`), or `CANNOT BUILD` (`StateFault`, the refusal in the tooltip). `SELECT TO BUILD` is left only for a
-  card refreshed before the graph is mounted, which has no planner yet; every later phase names itself. `ShellTheme.DrawDashedPolyline` — mark and space as the separate `ShellPalette`
+  (`StateWarn`), or `CANNOT BUILD` (`StateFault`, the refusal in the tooltip). Every later phase names itself. `ShellTheme.DrawDashedPolyline` — mark and space as the separate `ShellPalette`
   constants `DashLength` and `DashGap` — outlines an unbuilt card (`NodeCard._Draw`, over a frame
   whose stylebox gives its border up) and strokes an unbuilt route (`GraphCanvas`), both, because
   `factory_link_ab` and `factory_link_bc` ship unbuilt and a vocabulary covering cards but not the

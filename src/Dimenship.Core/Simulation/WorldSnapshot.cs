@@ -81,10 +81,17 @@ public sealed record UtilizationReading(
     long Held);
 
 /// <summary>
-/// What one executor is doing this tick. <paramref name="RunTicksRemaining"/> is derived from the
+/// What one executor is and what it is doing this tick. <paramref name="Archetype"/> is the instance's own,
+/// so a view asks the catalog what stands here (its purpose, the unit that builds it) without going through
+/// a scenario. Two views once did, through the default vessel's, and would have quoted the wrong build for
+/// any scenario with other facilities (issue #102). The id and never the archetype: the catalog is the
+/// rulebook, and a snapshot carrying a copy of it would be a second one.
+/// <para>
+/// <paramref name="RunTicksRemaining"/> is derived from the
 /// work left on the run in progress, so it counts down honestly through a postponement rather
 /// than pretending progress was made. <paramref name="RunTicksTotal"/> is what the whole run
 /// costs; remaining ticks alone cannot express progress.
+/// </para>
 /// <para>
 /// <paramref name="RunOutput"/> is what the run in progress will deposit, including a finished run
 /// held for want of room, and null when no run is in progress (K5a). It is the one place an item
@@ -101,6 +108,7 @@ public sealed record UtilizationReading(
 /// </summary>
 public sealed record ExecutorState(
     ExecutorId Id,
+    FacilityArchetypeId Archetype,
     string Label,
     FacilityType Type,
     StorageId LocalStorage,
@@ -524,8 +532,29 @@ public sealed record WorldSnapshot(
     /// <summary>The order a job belongs to, or null for a job a facility's own program chose, which is in no order.</summary>
     public OrderReading? Owning(TaskId job) => Orders.FirstOrDefault(o => o.Jobs.Any(j => j.Id == job));
 
+    /// <summary>
+    /// The facility with this id, or null. Null and never a throw, here and in the three below, because an id
+    /// outlives what it names: a selection, an event or a saved view can name something this snapshot does not
+    /// carry, and each reader once wrote its own search and its own answer to that. A reader for which a missing
+    /// one is a bug says so beside the call.
+    /// <para>
+    /// A walk of the list and not an index: a vessel has tens of these, and an index held on a record would be
+    /// copied, stale, by every <c>with</c>.
+    /// </para>
+    /// </summary>
+    public ExecutorState? Executor(ExecutorId id) => Executors.FirstOrDefault(e => e.Id == id);
+
+    /// <summary>The storage with this id, a facility's buffer included, or null.</summary>
+    public StorageState? Storage(StorageId id) => Storages.FirstOrDefault(s => s.Id == id);
+
+    /// <summary>The transport line with this id, or null. A line's id is an <see cref="ExecutorId"/> too, and <see cref="Executor"/> never answers for one.</summary>
+    public TransportExecutorState? Transport(ExecutorId id) => Transports.FirstOrDefault(t => t.Id == id);
+
+    /// <summary>The order with this id, or null for one the book has let go of.</summary>
+    public OrderReading? Order(OrderId id) => Orders.FirstOrDefault(o => o.Id == id);
+
     /// <summary>A facility's label, or its id for one the snapshot does not carry, which only a hand-built one lacks.</summary>
-    public string LabelOf(ExecutorId facility) => Executors.FirstOrDefault(e => e.Id == facility)?.Label ?? facility.Value;
+    public string LabelOf(ExecutorId facility) => Executor(facility)?.Label ?? facility.Value;
 
     /// <summary>The program with this id, or null.</summary>
     public FacilityProgram? Program(ProgramId id) => Programs.FirstOrDefault(p => p.Id == id);
