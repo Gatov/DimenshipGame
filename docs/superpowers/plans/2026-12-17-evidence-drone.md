@@ -1,8 +1,9 @@
 # The Evidence Bot Passes for a Ceiling Light: Implementation Plan
 
-Status: Approved 2026-12-23, being built: Tasks 1 to 7a are in, but for the checks left open in 5 and 6. Task 7a (the doors)
+Status: Approved 2026-12-23, being built: Tasks 0 to 9 are in. Left: the Windows build's
+own rehearsal, on a Windows machine, and the owner's second look. Task 7a (the doors)
 was added the same day, after the owner saw the trip in `build/trip-look/`. The owner's first look approved
-the trip. Left, in order: the open checks, 8, 9. The plan for the
+the trip. The plan for the
 hovering drone of 2026-12-17 is in this file's git history.
 
 **Goal:** The corridor trip becomes covert: a flattened hemisphere flies out of a ripple, clamps to the ceiling between two
@@ -64,8 +65,8 @@ the local image `dimenship-godot-display:4.7.1` (Task 0), which runs all of the 
 
 - [x] Build a local image on `dimenship-godot:4.7.1` with Xvfb, Mesa's software renderer and the 4.7.1 .NET export
   templates. Keep its Dockerfile out of the repository unless the owner wants it.
-- [ ] Prove it: one frame of the start screen saved under Xvfb, and `tools/export-demo.sh` writes the Windows build.
-- [ ] The Windows build cannot run here without Wine. `tools/rehearse.sh` also expects `Dimenship.console.exe` and
+- [x] Prove it: one frame of the start screen saved under Xvfb, and `tools/export-demo.sh` writes the Windows build.
+- [x] The Windows build cannot run here without Wine. `tools/rehearse.sh` also expects `Dimenship.console.exe` and
   `pwd -W`. Rehearse a Linux run of the project under Xvfb instead, and leave the Windows run to the owner's machine; say so in the report.
 
 ### Task 1: The bot's flight
@@ -190,7 +191,8 @@ public sealed record TimecodeKey(int Permille, int Seconds);
 
 - The ripple's reveal is a clipping container whose edge is the ripple's line. No shader is added.
 - `--trip-stills DIR` saves the trip every 10 permille, started only by its switch. It needs a window, so it runs under Xvfb.
-- [ ] Build, run the stills, look at the arrival and the departure. Check the Rift is as before.
+- [x] Build, run the stills, look at the arrival and the departure. Check the Rift is as before. (The rehearsal recorded here and
+  on `master`: the Rift's trip is the same picture, pixel for pixel.)
 - [x] Commit `feat: the craft ghosts beside the corridor and a ripple opens for the bot`
 
 ### Task 6: The bot, its disguise and the cleaner on the stage
@@ -203,7 +205,8 @@ public sealed record TimecodeKey(int Permille, int Seconds);
 - The lens is drawn in every state. The header reads `RECORDING · DISGUISED · 02:14:07`.
 - `focusY` fixes the window's height; the camera still follows along x. Below `LocatorPx` wide the locator stands in.
 - [x] Look at the stills in order, at feed size and at a card's: can you say which light is ours, and only by the lens?
-- [ ] Check reduce motion, a paused feed and a dragged console.
+- [x] Check reduce motion, a paused feed and a dragged console. (Under reduce motion one moment is one picture, however it is
+  reached. A console under about 190 pixels at 1536 wide crops the ceiling, and the bot with it; the default is 250.)
 - [x] Commit `feat: the evidence bot hides as one of the corridor's lights`
 - [x] **The owner's first look**, before Task 8: movement, size, the extra light, the timecode. Approved 2026-12-23, the lab's
   door aside (Task 7a); the perch stays.
@@ -274,20 +277,22 @@ a push bar, the offices 60 × 96 with one pane, the lab 80 × 114, double, with 
   `!director.Ticks[0]`; left alone it would find the camera ticked and never order. It must ask `Ticks[1]`.
 - The beat's hint must name the fit: *Open Robotics, select Evidence Bot, click its Tool socket and take the High-Res Evidence
   Camera, then press ASSEMBLE.*
-- `corridor.svg`'s doors follow Task 7a: the lab two of the leaf with a sign and a keypad, the stairwell one leaf
-  standing ajar on the mop.
+- `corridor.svg`'s doors follow Task 7a: the stairwell's is one leaf, standing ajar on the mop. The view
+  looks west from the bot's own place, so the lab is behind it and not in the picture.
 - `ReplyLagTicks` is measured again by its own rule. Targets: `evidence_bot` 0:45 → 1:00, total 9:30; `watch` keeps 1:45.
-- [ ] Tests: the beat holds until the camera is in; the playthrough flies one corridor trip; targets sum to 9:30. The recorded
+- [x] Tests: the beat holds until the camera is in; the playthrough flies one corridor trip; targets sum to 9:30. The recorded
   checkpoints match, which the existing test holds. `PublisherDemoTests` (the beat's body, its single objective, its hint) and
   `RehearsalTests` (the 9:15 total) pin the old words and numbers, and change with them.
-- [ ] Commit `feat: the demo gives its bot a camera before it sends it`
+- [x] Commit `feat: the demo gives its bot a camera before it sends it`
 
 ### Task 9: The rehearsal and the notes
 
-- [ ] Run every suite's quick and Medium tests, and `Dimenship.Replay.Tests`' and ShellModel's Slow ones, side by side.
-- [ ] Export, verify the checkpoints (twelve `ok` lines), rehearse, and fix what it finds.
-- [ ] Update the presenter's sheet (beat 6 gains the camera and 1:00, the total 9:30; the corridor trip's row and its *What to say*
+- [x] Run every suite's quick and Medium tests, and `Dimenship.Replay.Tests`' and ShellModel's Slow ones, side by side.
+- [x] Export, verify the checkpoints (twelve `ok` lines), rehearse, and fix what it finds. (Clean, 4:44, headless on Linux from
+  the project. The checkpoints recorded again are the same files, since a fitting is in no world.)
+- [ ] Rehearse the exported build on a Windows machine with `tools/rehearse.sh`.
+- [x] Update the presenter's sheet (beat 6 gains the camera and 1:00, the total 9:30; the corridor trip's row and its *What to say*
   still have the drone and the pillar), `art-direction.md` (the glyph lists), and each `CLAUDE.md` that names what
   changed. `grep -rniE "corridorwatch|missionprogram|patrol|pillar's shadow"` then finds only records.
-- [ ] Commit `docs: the notes and the presenter's sheet say what the corridor trip is now`
+- [x] Commit `docs: the notes and the presenter's sheet say what the corridor trip is now`
 - [ ] **The owner's second look**, in the running game. Then the spec's and this plan's Status become Built, and #95 is updated.
