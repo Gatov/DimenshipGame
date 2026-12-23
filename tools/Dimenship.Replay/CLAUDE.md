@@ -78,12 +78,13 @@ scheduling ticket reports against. It references `Dimenship.Core` only.
   mining counted up to the last facility built and over the whole run (`ReplayResult.Ejected`, `.Mined`):
   a run goes on to its `endTick`, so whole-run counts are not what finishing took. Neither policy nor the
   `unfinished/` folder is in `tools/replay-diff.sh`, which keeps its own two policies and its
-  non-recursive glob. `EverySlot_CanBeFirst_AndAllFourAreFinished` is `[Category("Slow")]` (`--filter
-  "TestCategory!=Slow"` skips it): four first choices, two policies and batch 1 and 5, sixteen runs, none
+  non-recursive glob. `EverySlot_CanBeFirst_AndAllFourAreFinished` is `[Category("Slow")]`, run by
+  hand and not by CI: four first choices, two policies and batch 1 and 5, sixteen runs, none
   ignored, no finishing tick asserted, and a run not finished by `endTick` fails only if it built nothing
   in its last 20,000 ticks (otherwise it runs further). The times are in
   `docs/reviews/2026-12-16-room-programs-first-measurements.md`. `Pad1IsBuilt_AndTheFirstMinerFlies_WithinThe600Ticks`
-  is quick. `AVesselThatMisspentItsMetals_StillGetsAMiner` is
-  quick too (26 operational hours): nobody orders metal, because the reactor makes what Pad 1 and the miner need
+  is quick. `OneBuildOrder_RunTwice_GivesByteIdenticalReports` and `AVesselThatMisspentItsMetals_StillGetsAMiner`
+  (26 operational hours) are `[Category("Medium")]`, being three quarters of this suite's time between them.
+  In the second, nobody orders metal, because the reactor makes what Pad 1 and the miner need
   from void dust by itself (reactor program spec, Decision 3). `--ignore-hash` drops the
   final-state hash line for a commit that moves the save version.

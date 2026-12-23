@@ -12,7 +12,7 @@ namespace Dimenship.Core.Tests.Orders;
 /// orders, cancels, holds, re-ranks, ejects, program changes, launches, unloads and recycling for
 /// <see cref="RandomPlayer.PlayTicks"/> ticks, every tick checked for material that appeared or vanished,
 /// a storage over full and a room standing still without a true cause; then the design's remedies only,
-/// until every order has finished. One seed in ten (the fifth, in the quick suite) is saved and loaded at a tick of its own and must end
+/// until every order has finished. One seed in ten (the fifth, in the medium suite) is saved and loaded at a tick of its own and must end
 /// its random part byte for byte where its twin, never saved, does.
 /// <para>
 /// Sessions run in parallel, each on its own engine. A failure lists every failing session with its
@@ -23,14 +23,15 @@ namespace Dimenship.Core.Tests.Orders;
 public class RandomPlayTests
 {
     /// <summary>
-    /// Five seeds a vessel in the quick suite, the fifth saved and loaded, where the brief asked for a
-    /// hundred: a session is 2 to 30 seconds in Release and about twice that in Debug, a hundred of each
-    /// vessel took seven and a half minutes on sixteen cores, and even ten took two and a half minutes in
-    /// Debug, far past the minute the quick suite can spare. The slow suite plays all two thousand of each,
-    /// one in ten saved.
+    /// Five seeds a vessel, the fifth saved and loaded, in a middle category of their own: run before a
+    /// commit and by CI, and not after every edit. They were in the quick suite, where these two cases were
+    /// nine tenths of its time (issue #101), and even one seed a vessel is 2 to 30 seconds in Release and
+    /// about twice that in Debug, so the quick suite plays none. The slow suite plays all two thousand of
+    /// each, one in ten saved.
     /// </summary>
     [TestCase(PlayedVessel.Stocked)]
     [TestCase(PlayedVessel.Unfinished)]
+    [Category("Medium")]
     public void RandomPlay_LosesNothing_AndEveryOrderFinishes(PlayedVessel vessel) =>
         Play(vessel, Enumerable.Range(1, 5), saveEvery: 5);
 

@@ -194,8 +194,16 @@ dotnet test tests/Dimenship.Core.Tests
 dotnet test tests/Dimenship.Shell.Tests
 dotnet test tests/Dimenship.ShellModel.Tests
 dotnet test tests/Dimenship.Replay.Tests
-dotnet test DimenshipGame.sln          # all four suites
-dotnet test DimenshipGame.sln --filter "TestCategory!=Slow"   # skips the long runs
+dotnet test DimenshipGame.sln          # all four suites, the Slow tests included: hours
+
+# Which filter, when. The same filters work on one suite's project.
+# After every edit: the quick tests.
+dotnet test DimenshipGame.sln --filter "TestCategory!=Slow&TestCategory!=Medium"
+# Before a commit: the Medium tests too (random play at five seeds a vessel, two long replays). Release halves the wait.
+dotnet test DimenshipGame.sln -c Release --filter "TestCategory!=Slow"
+# Before merging a change to orders, rooms or the save: the Slow tests of the suite it touches, by hand. CI never runs them.
+# The kernel's are 2,000 seeds a vessel, which is hours.
+dotnet test tests/Dimenship.Replay.Tests -c Release --filter "TestCategory=Slow"
 
 # A replay: content root, then script. Prints a Markdown report to stdout.
 dotnet run --project tools/Dimenship.Replay -- dimenship/content tools/Dimenship.Replay/scripts/smoke.json
@@ -243,10 +251,13 @@ Notes:
   Where no toolchain can be had, verify by reading carefully, and do not claim tests passed if you
   could not run them.
 - CI is `.github/workflows/ci.yml` and is **on-demand only** — `workflow_dispatch`, run from the
-  Actions tab against a chosen ref. It restores, builds and tests `src/`, `tools/` and `tests/` on .NET 8,
-  uploads the `.trx` results and writes a per-suite table to the run summary, then builds the Godot
-  assembly as its own step (`Godot.NET.Sdk/4.7.1` resolves from nuget.org, so a stock runner is
-  enough; the step is separate, and behind an input, so an SDK-availability failure is never
+  Actions tab against a chosen ref. It builds and tests `src/`, `tools/` and `tests/` on .NET 8, one job
+  a suite, side by side: the quick tests in the configuration asked for, and the `Medium` tests always in
+  Release. **CI's tests may not take longer than two minutes**, so each test step is stopped at two and the
+  `Slow` tests are never run there; a job that nears the limit is split, not given longer. It uploads the
+  `.trx` results and writes a per-suite table to the run summary, and builds the Godot
+  assembly as its own job (`Godot.NET.Sdk/4.7.1` resolves from nuget.org, so a stock runner is
+  enough; the job is separate, and behind an input, so an SDK-availability failure is never
   mistaken for a failing suite). Nothing runs on push or on a pull request; a run happens because
   someone asked for one.
 - **NUnit is held at 4.5.1 in both test projects, on purpose.** 4.6.0 added an
