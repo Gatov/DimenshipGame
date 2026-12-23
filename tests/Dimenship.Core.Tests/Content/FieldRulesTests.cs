@@ -69,6 +69,38 @@ public class FieldRulesTests
     }
 
     /// <summary>
+    /// With the Rift's numbers as authored the raise never fires in the fields above, so six rocks at most is what makes
+    /// it: without it, or with the rocks still allowed miscounted, a field falls short of the hold or holds another load.
+    /// </summary>
+    [Test]
+    public void AFieldShortOfRocks_IsRaisedToWhatTheHoldNeeds()
+    {
+        var few = Rift with { Most = 6 };
+        var seven = few.Grow(7);
+
+        Assert.That(seven, Is.EqualTo(new[]
+        {
+            Rock(40830, -22315, 1835),
+            Rock(106622, 50138, 3912),
+            Rock(178275, 7429, 1371),
+            Rock(208391, -27492, 4800),
+            Rock(218246, 30661, 3063),
+            Rock(262846, -28368, 1019),
+        }));
+        Assert.That(seven.Sum(r => r.Load), Is.EqualTo(16_000_000));
+
+        for (ulong seed = 1; seed <= 500; seed++)
+        {
+            var field = few.Grow(seed);
+            var at = $"seed {seed}";
+
+            Assert.That(field, Has.Count.EqualTo(6), at);
+            Assert.That(field.Sum(r => r.Load), Is.GreaterThanOrEqualTo(16_000_000), at);
+            Assert.That(field.Max(r => r.Load), Is.LessThanOrEqualTo(4_800_000), at);
+        }
+    }
+
+    /// <summary>
     /// Sixteen rocks cannot be 34 m apart in 10 by 10 m. The bound is what sets the widest of the tries apart from any
     /// one of them: taking the last try, or the first, leaves rocks all but on top of each other in some of these fields.
     /// </summary>
