@@ -554,21 +554,21 @@ public class KnownStallTests
     }
 
     /// <summary>
-    /// Two rooms promise each other the same part (#114). Each program's last line wants modules, so neither ever makes
+    /// Two rooms promise each other the same part (#114). The program's last line wants modules, so neither ever makes
     /// the components both lack, and each counts as help to the other because it has a line that would. This is the
     /// reading as it stands and not the one wanted: #114 changes what the two say and nothing they do.
     /// </summary>
     [Test]
     public void TwoFactoriesPromisingEachOtherTheSameParts_BothReadBeingMade_AndNobodyMakesAny()
     {
-        var engine = WithFactoryBeta(new ItemAmount(BasicMetals, 5_000_000), new ItemAmount(TechnicalMaterials, 500_000));
-        Run(engine, FactoryA, "Both, Alpha", SpecPrograms.MakesEach(Component, Module), SpecPrograms.LoadWhatJobNeeds);
-        Run(engine, FactoryB, "Both, Beta", SpecPrograms.MakesEach(Component, Module), SpecPrograms.LoadWhatJobNeeds);
+        var engine = FactoriesShortOfComponents();
+        var both = Run(engine, FactoryA, "Both", SpecPrograms.MakesEach(Component, Module), SpecPrograms.LoadWhatJobNeeds);
+        Program(engine, FactoryB, both);
 
         engine.Advance(2_000);
 
         Assert.That(
-            (Says(engine, FactoryA), Says(engine, FactoryB)),
+            (WaitLine(engine, FactoryA), WaitLine(engine, FactoryB)),
             Is.EqualTo(("NEEDS 32 COMPONENTS · BEING MADE", "NEEDS 32 COMPONENTS · BEING MADE")));
         Assert.That(InHold(engine, Component), Is.Zero, "nobody made any");
     }

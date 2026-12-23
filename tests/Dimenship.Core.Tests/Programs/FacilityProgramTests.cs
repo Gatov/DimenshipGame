@@ -92,14 +92,15 @@ internal static class SpecPrograms
 
     /// <summary>Two batches of each product, whatever is wanted: a later line overwrites an earlier one, so the last one stands.</summary>
     public static ProgramRule MakesEach(params ItemId[] products) =>
-        Job(products.Select(product => (RuleStep)new SetJob(product, Batches(2))).ToArray());
+        Job(products.Select(product => new SetJob(product, Batches(2))).ToArray());
 
     /// <summary>
-    /// A load rule that never runs, because no storage in a test is that full. The program is a sound one, so it can
-    /// be written and run, and its room stands on <see cref="RoomWait.NoLoadRule"/>: no help to anyone.
+    /// A load line that is never reached, because storage is never more than full, so its room stands on
+    /// <see cref="RoomWait.NoLoadRule"/>. Leaving the line out would read the same for that room and be another world for
+    /// the rest: a program that cannot load what it makes is never counted as help, whatever its room last said.
     /// </summary>
     public static ProgramRule NeverLoads =>
-        Load(If(new StorageFillIs(Comparison.GreaterThan, 99), LoadWhatJobNeeds.Body.ToArray()));
+        Load(If(new StorageFillIs(Comparison.GreaterThan, 100), LoadWhatJobNeeds.Body));
 
     /// <summary>Basic's rules with another size for ordered work.</summary>
     public static ProgramRule[] FactoryRules(JobSize ordered) => new[]

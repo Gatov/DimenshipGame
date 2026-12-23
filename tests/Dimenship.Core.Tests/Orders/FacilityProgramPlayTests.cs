@@ -248,8 +248,8 @@ public class FacilityProgramPlayTests
         Assert.That(engine.Execute(new PlaceOrder(plan)), Is.TypeOf<CommandAccepted>());
         engine.Advance(200);
 
-        Assert.That(WaitText.For(engine.Snapshot, Shipped.Catalog, FactoryB), Is.EqualTo("NO RULE TAKES ORDERED WORK"));
-        Assert.That(WaitText.For(engine.Snapshot, Shipped.Catalog, FactoryA), Does.StartWith("NEEDS").And.EndsWith("NOBODY IS MAKING THEM"), "Beta's ordered parts are nobody's work");
+        Assert.That(WaitLine(engine, FactoryB), Is.EqualTo("NO RULE TAKES ORDERED WORK"));
+        Assert.That(WaitLine(engine, FactoryA), Does.StartWith("NEEDS").And.EndsWith("NOBODY IS MAKING THEM"), "Beta's ordered parts are nobody's work");
         Assert.That(OrderList.For(engine.Snapshot, Shipped.Catalog).Single().Status, Is.EqualTo("WAITING: FACTORY BETA'S PROGRAM TAKES NO ORDERED WORK"));
     }
 

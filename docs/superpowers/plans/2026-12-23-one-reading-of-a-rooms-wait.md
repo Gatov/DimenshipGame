@@ -114,13 +114,13 @@ private static ProgramRule Makes(params ItemId[] products) =>
     new("Job", products.Select(p => (RuleStep)new SetJob(p, SpecPrograms.Batches(2))).ToArray());
 
 private static ProgramRule NeverLoads => SpecPrograms.Load(SpecPrograms.If(
-    new StorageFillIs(Comparison.GreaterThan, 99), SpecPrograms.LoadWhatJobNeeds.Body.ToArray()));
+    new StorageFillIs(Comparison.GreaterThan, 100), SpecPrograms.LoadWhatJobNeeds.Body));
 ```
 
 - [x] **Step 1: `TwoFactoriesPromisingEachOtherTheSameParts_BothReadBeingMade_AndNobodyMakesAny`** (`KnownStallTests`). Both run `Makes(Component, Module)` with `LoadWhatJobNeeds`. After 2,000 ticks both read `NEEDS 32 COMPONENTS · BEING MADE` and the hold has none. The comment and a new entry in `docs/known-issues.md` name #114, which will change it.
-- [x] **Step 2: `ACommandThatTouchesNeitherRoom_ChangesWhatOneSays_UntilTheNextTick`** (`ChangingYourMindTests`). Beta runs `Makes(Module)` and loads. Alpha runs `Makes(Component)` and `NeverLoads`, with `Configured = AssembleModules`, `SwitchOverRemaining = 40` and `SwitchTarget = null` set by hand. Advance 3, then `EjectStock(BasicMetals, 1_000)`. Beta reads `NOBODY IS MAKING THEM`, then `BEING MADE`, then `NOBODY IS MAKING THEM` a tick later. Task 4 flips the middle one.
+- [x] **Step 2: `ACommandThatTouchesNeitherRoom_ChangesWhatOneSays_UntilTheNextTick`** (`ChangingYourMindTests`). Beta runs `Makes(Module)` and loads. Alpha runs `Makes(Component)` and `NeverLoads`, while still changing over for an Extraction Bot order cancelled a tick after it was placed. Advance 3, then `EjectStock(BasicMetals, 1_000)`. Beta reads `NOBODY IS MAKING THEM`, then `BEING MADE`, then `NOBODY IS MAKING THEM` a tick later. Task 4 flips the middle one.
 - [x] **Step 3: `ARoomAskedFirst_ReadsWhatAStuckRoomSaidLast`** (`RoomTests`). Alpha runs `Makes(Module)` and loads, Beta `Makes(Component)` and `NeverLoads`. Advance 3, then 1. Alpha reads `NOBODY IS MAKING THEM`. With Beta's `Wait` set to `NoOrders` before the last tick it reads `BEING MADE`. This is why the wait stays saved.
-- [x] **Step 4: Widen `TheHelpComingReading_ChangesNothingTheRoomsDo`** to the wait. A third play sets every room's `Wait` to `NoOrders`, `Missing` to null and `SomebodyIsMakingIt` to false after each tick. The saves must match with those three fields stripped, utilization windows included. Tried on 425d1a5 over 3,000 ticks, they do. Rename it `WhatARoomSays_ChangesNothingTheRoomsDo`.
+- [x] **Step 4: Widen `TheHelpComingReading_ChangesNothingTheRoomsDo`** to the wait. A third play sets every room's `Wait` to `NoOrders`, `Missing` to null and `SomebodyIsMakingIt` to false after each tick. The saves must match with those three fields stripped, utilization windows included. Tried on 425d1a5 over 3,000 ticks, they do; built to stop at 600, before the counted window loses the busy ticks. Rename it `WhatARoomSays_ChangesNothingTheRoomsDo`.
 - [x] **Step 5: Commit** `test: three worlds pin what a room's wait reads today`. No source changes.
 
 ### Task 3: The call is decided whole, and then made

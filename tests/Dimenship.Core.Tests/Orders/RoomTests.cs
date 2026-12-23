@@ -1,6 +1,5 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
-using Dimenship.Core.Presentation;
 using Dimenship.Core.Production;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
@@ -395,7 +394,7 @@ public class RoomTests
         Assert.That(engine.Free(ResourceStorage, MatterMix), Is.Zero, "fixture: storage has none to call");
         var beta = Room(engine, ReactorB);
         Assert.That((beta.Wait, beta.Missing?.Item, beta.SomebodyIsMakingIt), Is.EqualTo((RoomWait.MissingMaterial, (ItemId?)MatterMix, true)));
-        Assert.That(WaitText.For(engine.Snapshot, engine.Catalog, ReactorB), Does.EndWith("ON THE WAY"), "and the room's words say so");
+        Assert.That(WaitLine(engine, ReactorB), Does.EndWith("ON THE WAY"), "and the room's words say so");
     }
 
     /// <summary>
@@ -429,7 +428,7 @@ public class RoomTests
 
         var beta = Room(engine, ReactorB);
         Assert.That((beta.Wait, beta.Missing?.Item, beta.SomebodyIsMakingIt), Is.EqualTo((RoomWait.MissingMaterial, (ItemId?)MatterMix, true)));
-        Assert.That(WaitText.For(engine.Snapshot, engine.Catalog, ReactorB), Does.EndWith("ON THE WAY"), "and the room's words say so");
+        Assert.That(WaitLine(engine, ReactorB), Does.EndWith("ON THE WAY"), "and the room's words say so");
     }
 
     /// <summary>
@@ -463,7 +462,7 @@ public class RoomTests
         var alpha = Room(engine, FactoryA);
         Assert.That((alpha.Batch, alpha.Wait, alpha.Missing?.Item, alpha.SomebodyIsMakingIt),
             Is.EqualTo(((Batch?)null, RoomWait.MissingMaterial, (ItemId?)Component, true)), "after the hold, while paused");
-        Assert.That(WaitText.For(engine.Snapshot, engine.Catalog, FactoryA), Does.EndWith("ON THE WAY"), "and the room's words say so");
+        Assert.That(WaitLine(engine, FactoryA), Does.EndWith("ON THE WAY"), "and the room's words say so");
         Assert.That(Hauls(engine, HaulPurpose.Return).Where(h => h.Transfer.Item == Component), Is.Empty,
             "fixture: nothing is sent home until the tick");
 
@@ -473,7 +472,7 @@ public class RoomTests
             "at the next tick's call, before the components are sent home");
         Assert.That(Hauls(engine, HaulPurpose.Return).Where(h => h.Transfer.Item == Component).Sum(h => h.Transfer.Quantity), Is.EqualTo(16_000),
             "fixture: the components were sent home at the end of that tick");
-        Assert.That(WaitText.For(engine.Snapshot, engine.Catalog, FactoryA), Does.EndWith("ON THE WAY"));
+        Assert.That(WaitLine(engine, FactoryA), Does.EndWith("ON THE WAY"));
     }
 
     /// <summary>
@@ -504,7 +503,7 @@ public class RoomTests
         Assert.That(engine.Execute(new CancelOrder(first.Id)), Is.TypeOf<CommandAccepted>());
 
         Assert.That((Room(engine, ReactorA).Batch, beta.SomebodyIsMakingIt), Is.EqualTo(((Batch?)null, true)), "after the cancel, while paused");
-        Assert.That(WaitText.For(engine.Snapshot, engine.Catalog, ReactorB), Does.EndWith("ON THE WAY"));
+        Assert.That(WaitLine(engine, ReactorB), Does.EndWith("ON THE WAY"));
 
         engine.Advance(1);
 
@@ -701,14 +700,14 @@ public class RoomTests
     [Test]
     public void ARoomThatTakesNoOrderedWork_IsStillHelp_ForWhatItsOwnLinesMake()
     {
-        var engine = WithFactoryBeta(new ItemAmount(BasicMetals, 5_000_000), new ItemAmount(TechnicalMaterials, 500_000));
+        var engine = FactoriesShortOfComponents();
         FacilityProgramPlayTests.BetaOnlyMakesNeededParts(engine);
         Order(engine, Component, 16_000, PressComponents, FactoryB);
         engine.Advance(1);
         Assert.That(Room(engine, FactoryB).Wait, Is.EqualTo(RoomWait.NoOrderedWorkRule), "fixture");
 
         // Read while paused: Factory Beta still says what it said before anything needed its parts.
-        Run(engine, FactoryA, "Modules", SpecPrograms.Job(new SetJob(Module, SpecPrograms.Batches(2))), SpecPrograms.LoadWhatJobNeeds);
+        Run(engine, FactoryA, "Modules", SpecPrograms.MakesEach(Module), SpecPrograms.LoadWhatJobNeeds);
 
         Assert.That(PressReading(engine), Is.EqualTo((RoomWait.MissingMaterial, (ItemId?)Component, true)));
     }
@@ -722,7 +721,7 @@ public class RoomTests
     [TestCase(true, "NEEDS 32 COMPONENTS · BEING MADE")]
     public void ARoomAskedFirst_ReadsWhatAStuckRoomSaidLast(bool forgotten, string says)
     {
-        var engine = WithFactoryBeta(new ItemAmount(BasicMetals, 5_000_000), new ItemAmount(TechnicalMaterials, 500_000));
+        var engine = FactoriesShortOfComponents();
         Run(engine, FactoryA, "Modules", SpecPrograms.MakesEach(Module), SpecPrograms.LoadWhatJobNeeds);
         Run(engine, FactoryB, "Never loads", SpecPrograms.MakesEach(Component), SpecPrograms.NeverLoads);
         engine.Advance(3);
@@ -735,14 +734,17 @@ public class RoomTests
 
         engine.Advance(1);
 
-        Assert.That(Says(engine, FactoryA), Is.EqualTo(says));
+        Assert.That(WaitLine(engine, FactoryA), Is.EqualTo(says));
     }
 
     /// <summary>
     /// What a room says is a reading only: nothing the rooms do reads it, though another room's reading may
     /// (<see cref="ARoomAskedFirst_ReadsWhatAStuckRoomSaidLast"/>). A busy vessel (refining, pressing, modules,
     /// bulkheads, and a cancel that leaves Scrap to recycle) is played with what every room said altered after every
-    /// tick, and the worlds stay the same in everything else, the counted time included.
+    /// tick, and the worlds stay the same in everything else, the counted time included. Its last order that can end does
+    /// by tick 300, and it stops at the counted window's length, because a longer play pushes the busy ticks out of it.
+    /// No room here comes to wait for its goods to leave. The status and block reason are written from the wait and
+    /// are not altered.
     /// </summary>
     [Test]
     public void WhatARoomSays_ChangesNothingTheRoomsDo()
@@ -762,7 +764,7 @@ public class RoomTests
             Order(engine, Module, 8_000);
             Order(engine, Bulkhead, 2_000);
             Refine(engine, 4, ReactorA);
-            for (var tick = 0; tick < 3_000; tick++)
+            for (var tick = 0; tick < UtilizationWindow.DefaultWindowTicks; tick++)
             {
                 if (tick == 20)
                 {

@@ -802,32 +802,33 @@ public class ChangingYourMindTests
 
     /// <summary>
     /// A reading drifts while the game is paused. Factory Alpha has a job and no rule that loads it, and is still
-    /// changing over. In a tick's call it says it has no load rule, so Factory Beta reads that nobody helps; later in
-    /// the tick the changeover covers that word. A command reads the rooms by another route, where Alpha is changing
-    /// over by the time Beta asks, and a room changing over is help. So ejecting a little metal, which touches neither
-    /// room, changes Beta's line until the next tick changes it back. The middle reading is the fault #103 is about,
-    /// pinned here so that the change that mends it has to say so.
+    /// changing over for an order the player cancelled. In a tick's call it says it has no load rule, so Factory Beta
+    /// reads that nobody helps; later in the tick the changeover covers that word. A command reads the rooms by another
+    /// route, where Alpha is changing over by the time Beta asks, and a room changing over is help. So ejecting a little
+    /// metal, which touches neither room, changes Beta's line until the next tick changes it back. The middle reading is
+    /// the fault #103 is about, pinned here so that the change that mends it has to say so.
     /// </summary>
     [Test]
     public void ACommandThatTouchesNeitherRoom_ChangesWhatOneSays_UntilTheNextTick()
     {
-        var engine = WithFactoryBeta(new ItemAmount(BasicMetals, 5_000_000), new ItemAmount(TechnicalMaterials, 500_000));
+        var engine = FactoriesShortOfComponents();
+        var bot = Order(engine, ExtractionBot, 1_000, AssembleExtractionBot, FactoryA);
+        engine.Advance(1);
+        Accept(engine, new CancelOrder(bot.Id));
+        var alpha = Room(engine, FactoryA);
+        Assert.That((alpha.Batch, alpha.SwitchOverRemaining > 3), Is.EqualTo(((Batch?)null, true)), "fixture: the job let go mid-changeover");
         Run(engine, FactoryB, "Modules", SpecPrograms.MakesEach(Module), SpecPrograms.LoadWhatJobNeeds);
         Run(engine, FactoryA, "Never loads", SpecPrograms.MakesEach(Component), SpecPrograms.NeverLoads);
-        var alpha = Room(engine, FactoryA);
-        alpha.Configured = AssembleModules;
-        alpha.SwitchOverRemaining = 40;
-        alpha.SwitchTarget = null;
         engine.Advance(3);
         Assert.That(alpha.Wait, Is.EqualTo(RoomWait.ChangingOver), "fixture: the tick ends on the changeover");
 
-        var ticked = Says(engine, FactoryB);
+        var ticked = WaitLine(engine, FactoryB);
         Accept(engine, new EjectStock(BasicMetals, 1_000));
-        var paused = Says(engine, FactoryB);
+        var paused = WaitLine(engine, FactoryB);
         engine.Advance(1);
 
         Assert.That(
-            (ticked, paused, Says(engine, FactoryB)),
+            (ticked, paused, WaitLine(engine, FactoryB)),
             Is.EqualTo((
                 "NEEDS 32 COMPONENTS · NOBODY IS MAKING THEM",
                 "NEEDS 32 COMPONENTS · BEING MADE",
