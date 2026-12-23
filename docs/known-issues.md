@@ -21,6 +21,11 @@ change planned; the player's answer is given with each. The room programs' rando
 - **Two orders can count on the same factory parts**, and one then waits for parts nobody is making. The plan
   says so before approval; cancel the order that waits and order it again. Raw materials no longer do this
   (2026-12-18): a reactor makes what every order together needs.
+- **Two factories can each say the other is making a part neither makes** (#114). A room is told `BEING MADE` when
+  another factory's program has a line for the part, and not asked whether that factory waits for the same part. It
+  takes two programs the player wrote, each with a line for the part and a later line that overwrites it
+  (`KnownStallTests.TwoFactoriesPromisingEachOtherTheSameParts_BothReadBeingMade_AndNobodyMakesAny`). Give one
+  factory a program that makes the part and nothing else.
 - **A stock order for metal keeps the source it was placed with** (found by the review of 2026-12-18). Ordered
   with no Matter Mix aboard it is planned on hydrogen, and stays on hydrogen after a trip lands rock. Cancel it and
   order again. **Closed 2026-12-18** (the owner): the composer offers each source by name and the order keeps the one

@@ -714,14 +714,47 @@ public class RoomTests
     }
 
     /// <summary>
-    /// Help coming is a reading only: nothing the rooms do reads it. A busy vessel (refining, pressing,
-    /// modules, bulkheads, and a cancel that leaves Scrap to recycle) is played twice, once with every
-    /// room's reading inverted after every tick, and the two worlds stay the same in everything else.
+    /// The rooms are read one after another, so a room read first asks of a later one what it said a tick ago. That is
+    /// why a room's wait is saved: with Factory Beta's last word lost, Factory Alpha is told for a tick that help is
+    /// coming, and a loaded world would read otherwise than the one that was saved.
+    /// </summary>
+    [TestCase(false, "NEEDS 32 COMPONENTS · NOBODY IS MAKING THEM")]
+    [TestCase(true, "NEEDS 32 COMPONENTS · BEING MADE")]
+    public void ARoomAskedFirst_ReadsWhatAStuckRoomSaidLast(bool forgotten, string says)
+    {
+        var engine = WithFactoryBeta(new ItemAmount(BasicMetals, 5_000_000), new ItemAmount(TechnicalMaterials, 500_000));
+        Run(engine, FactoryA, "Modules", SpecPrograms.MakesEach(Module), SpecPrograms.LoadWhatJobNeeds);
+        Run(engine, FactoryB, "Never loads", SpecPrograms.MakesEach(Component), SpecPrograms.NeverLoads);
+        engine.Advance(3);
+        Assert.That(Room(engine, FactoryB).Wait, Is.EqualTo(RoomWait.NoLoadRule), "fixture");
+
+        if (forgotten)
+        {
+            Room(engine, FactoryB).Wait = RoomWait.NoOrders;
+        }
+
+        engine.Advance(1);
+
+        Assert.That(Says(engine, FactoryA), Is.EqualTo(says));
+    }
+
+    /// <summary>
+    /// What a room says is a reading only: nothing the rooms do reads it, though another room's reading may
+    /// (<see cref="ARoomAskedFirst_ReadsWhatAStuckRoomSaidLast"/>). A busy vessel (refining, pressing, modules,
+    /// bulkheads, and a cancel that leaves Scrap to recycle) is played with what every room said altered after every
+    /// tick, and the worlds stay the same in everything else, the counted time included.
     /// </summary>
     [Test]
-    public void TheHelpComingReading_ChangesNothingTheRoomsDo()
+    public void WhatARoomSays_ChangesNothingTheRoomsDo()
     {
-        static string Play(bool invert)
+        static void Forget(FacilityInstance room)
+        {
+            room.Wait = RoomWait.NoOrders;
+            room.Missing = null;
+            room.SomebodyIsMakingIt = false;
+        }
+
+        static string Play(Action<FacilityInstance> alter)
         {
             var engine = Shipped.StockedEngine();
             Program(engine, FactoryA, Basic, 3);
@@ -738,19 +771,18 @@ public class RoomTests
                 }
 
                 engine.Advance(1);
-                if (invert)
-                {
-                    foreach (var room in engine.State.Vessel.Facilities)
-                    {
-                        room.SomebodyIsMakingIt = !room.SomebodyIsMakingIt;
-                    }
-                }
+                engine.State.Vessel.Facilities.ForEach(alter);
             }
 
-            return System.Text.RegularExpressions.Regex.Replace(WorldSave.Write(engine.Catalog, engine.State), "\"somebodyIsMakingIt\": (true|false)", "");
+            // What the rooms say is all the worlds may differ in, so it is left out of every save.
+            engine.State.Vessel.Facilities.ForEach(Forget);
+            return WorldSave.Write(engine.Catalog, engine.State);
         }
 
-        Assert.That(Play(invert: true), Is.EqualTo(Play(invert: false)));
+        var untouched = Play(_ => { });
+
+        Assert.That(Play(room => room.SomebodyIsMakingIt = !room.SomebodyIsMakingIt), Is.EqualTo(untouched), "help coming inverted");
+        Assert.That(Play(Forget), Is.EqualTo(untouched), "every room's wait forgotten");
     }
 
     [Test]

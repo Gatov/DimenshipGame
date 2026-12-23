@@ -1,5 +1,6 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
+using Dimenship.Core.Presentation;
 using Dimenship.Core.Production;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
@@ -118,6 +119,10 @@ internal static class OrderEngine
 
     public static FacilityInstance Room(SimulationEngine engine, ExecutorId room) =>
         engine.State.Vessel.Facilities.Single(f => f.Id == room);
+
+    /// <summary>What the screen says a room is waiting for, as the player reads it now.</summary>
+    public static string Says(SimulationEngine engine, ExecutorId room) =>
+        WaitText.For(engine.Snapshot, engine.Catalog, room);
 
     public static TaskInstance Job(SimulationEngine engine, Order order, int index = 0) =>
         engine.State.Tasks.Task(order.Jobs[index])!;

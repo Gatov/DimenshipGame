@@ -147,8 +147,8 @@ There are two reasons, and neither is the utilization window:
 
 So the last thing a room said is an input to the reading in three places, each named in `RoomWaits`' doc comment: a run
 in hand read after a command, an empty room read after transport, and whether another room is stuck. It is never an
-input to what a room does. `RoomTests.TheHelpComingReading_ChangesNothingTheRoomsDo` holds that for the help and is
-widened to hold it for the wait.
+input to what a room does. `RoomTests.WhatARoomSays_ChangesNothingTheRoomsDo` holds that for the help and for
+the wait.
 
 ### 6. The kernel says what the help is
 

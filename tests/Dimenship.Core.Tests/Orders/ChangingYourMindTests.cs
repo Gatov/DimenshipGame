@@ -4,6 +4,7 @@ using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.State.Save;
 using Dimenship.Core.Tests.Content;
+using Dimenship.Core.Tests.Programs;
 using NUnit.Framework;
 using static Dimenship.Core.Tests.Content.DefaultVessel;
 using static Dimenship.Core.Tests.Orders.OrderEngine;
@@ -797,6 +798,40 @@ public class ChangingYourMindTests
         ledger.AdvanceUntil(() => order.State == OrderState.Complete, 1_000, "the order completes");
 
         Assert.That((InHold(engine, Scrap), InHold(engine, BasicMetals)), Is.EqualTo((0L, 720_000L)));
+    }
+
+    /// <summary>
+    /// A reading drifts while the game is paused. Factory Alpha has a job and no rule that loads it, and is still
+    /// changing over. In a tick's call it says it has no load rule, so Factory Beta reads that nobody helps; later in
+    /// the tick the changeover covers that word. A command reads the rooms by another route, where Alpha is changing
+    /// over by the time Beta asks, and a room changing over is help. So ejecting a little metal, which touches neither
+    /// room, changes Beta's line until the next tick changes it back. The middle reading is the fault #103 is about,
+    /// pinned here so that the change that mends it has to say so.
+    /// </summary>
+    [Test]
+    public void ACommandThatTouchesNeitherRoom_ChangesWhatOneSays_UntilTheNextTick()
+    {
+        var engine = WithFactoryBeta(new ItemAmount(BasicMetals, 5_000_000), new ItemAmount(TechnicalMaterials, 500_000));
+        Run(engine, FactoryB, "Modules", SpecPrograms.MakesEach(Module), SpecPrograms.LoadWhatJobNeeds);
+        Run(engine, FactoryA, "Never loads", SpecPrograms.MakesEach(Component), SpecPrograms.NeverLoads);
+        var alpha = Room(engine, FactoryA);
+        alpha.Configured = AssembleModules;
+        alpha.SwitchOverRemaining = 40;
+        alpha.SwitchTarget = null;
+        engine.Advance(3);
+        Assert.That(alpha.Wait, Is.EqualTo(RoomWait.ChangingOver), "fixture: the tick ends on the changeover");
+
+        var ticked = Says(engine, FactoryB);
+        Accept(engine, new EjectStock(BasicMetals, 1_000));
+        var paused = Says(engine, FactoryB);
+        engine.Advance(1);
+
+        Assert.That(
+            (ticked, paused, Says(engine, FactoryB)),
+            Is.EqualTo((
+                "NEEDS 32 COMPONENTS · NOBODY IS MAKING THEM",
+                "NEEDS 32 COMPONENTS · BEING MADE",
+                "NEEDS 32 COMPONENTS · NOBODY IS MAKING THEM")));
     }
 
     /// <summary>Tops storage up with Matter Mix to exactly full, as a trip landing would.</summary>
