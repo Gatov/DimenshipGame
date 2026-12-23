@@ -22,18 +22,18 @@ enforced: the kernel knows no Godot and no float, the world changes through one 
 an immutable snapshot, and the words a screen shows are projections with tests. The risk is in ten
 places where one fact has several homes, or one class has become the place every new thing lands.
 
-| # | Finding | Where a small change pays for it | Size of the fix |
-| :--- | :--- | :--- | :--- |
-| S1 | A room's wait is worked out three times | Every change to what a room does or says | Large, last |
-| S2 | Six vocabularies say why something is not working | A new wait reason touches about ten switches | Small |
-| S3 | One new state field is seven edits, two of them in 450 to 580-line methods | Every engine change that keeps something | Medium, mechanical |
-| S4 | The snapshot lacks the archetype, so the shell reads the wrong scenario | Any scenario whose layout differs from the default vessel | Small |
-| S5 | `ShellRoot` is where every overlay, demo hook and layout rule lands | Every new modal surface or demo feature | Medium |
-| S6 | `ShellContext` is a parking lot cleared by hand | Every view that keeps state across a switch | Small |
-| S7 | The inspector decides in Godot code, which has no unit tests | Every inspector row | Medium |
-| S8 | The largest UI area is a concept mock | Every theme or shared-control change | A decision |
-| S9 | The quick kernel suite takes 4m43s, 230 s of it two test cases | Every change, on every run | Trivial |
-| S10 | History lives in comments and notes | Every change has a 300-word bullet to edit | A convention |
+| # | Finding | Where a small change pays for it | Size of the fix | Issue |
+| :--- | :--- | :--- | :--- | :--- |
+| S1 | A room's wait is worked out three times | Every change to what a room does or says | Large, last | #103 |
+| S2 | Six vocabularies say why something is not working | A new wait reason touches about ten switches | Small | #104 |
+| S3 | One new state field is seven edits, two of them in 450 to 580-line methods | Every engine change that keeps something | Medium, mechanical | #108 |
+| S4 | The snapshot lacks the archetype, so the shell reads the wrong scenario | Any scenario whose layout differs from the default vessel | Small | #102 |
+| S5 | `ShellRoot` is where every overlay, demo hook and layout rule lands | Every new modal surface or demo feature | Medium | #105 |
+| S6 | `ShellContext` is a parking lot cleared by hand | Every view that keeps state across a switch | Small | #106 |
+| S7 | The inspector decides in Godot code, which has no unit tests | Every inspector row | Medium | #107 |
+| S8 | The largest UI area is a concept mock | Every theme or shared-control change | A decision | #109 |
+| S9 | The quick kernel suite takes 4m43s, 230 s of it two test cases | Every change, on every run | Trivial | #101 |
+| S10 | History lives in comments and notes | Every change has a 300-word bullet to edit | A convention | #110 |
 
 ---
 
@@ -304,9 +304,10 @@ to what a change touches.
 
 ## Suggested order
 
-1. **No behaviour change, small.** S9 (minutes of work, and every later step runs the suite), S4, S2.
-2. **Shell structure.** S5, S6, S7. Each stands alone; S6 before #87, which needs it.
-3. **Mechanical splits.** S3, under the save round-trip tests and `replay-diff`.
-4. **S1, alone,** with a spec first, then the 2,000-seed play and `replay-diff` on every step.
+1. **No behaviour change, small.** S9 (#101; minutes of work, and every later step runs the suite), S4
+   (#102), S2 (#104).
+2. **Shell structure.** S5 (#105), S6 (#106), S7 (#107). Each stands alone; S6 before #87, which needs it.
+3. **Mechanical splits.** S3 (#108), under the save round-trip tests and `replay-diff`.
+4. **S1 (#103), alone,** with a spec first, then the 2,000-seed play and `replay-diff` on every step.
 
-S8 and S10 are decisions and a convention, to settle whenever the owner chooses.
+S8 (#109) and S10 (#110) are a decision and a convention, to settle whenever the owner chooses.
