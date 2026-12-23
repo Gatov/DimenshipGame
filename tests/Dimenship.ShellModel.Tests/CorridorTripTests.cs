@@ -173,6 +173,24 @@ public class CorridorTripTests
         static double Apart((double X, double Y) a, (double X, double Y) b) => Math.Sqrt(Math.Pow(a.X - b.X, 2) + Math.Pow(a.Y - b.Y, 2));
     }
 
+    /// <summary>
+    /// The viewfinder stops at the door she wedged and never follows her behind the wall, where it filmed blank wall for a
+    /// second and a half and swung back.
+    /// </summary>
+    [Test]
+    public void TheViewfinder_StopsAtTheStairwellDoor_AsSheGoesThrough()
+    {
+        var onTheDoor = Scene.Places["stairwell"].X - CovertActors.DoorReach;
+        for (var p = (double)Her.Enters; p <= Her.Leaves; p += 0.25)
+        {
+            Assert.That(CleanerErrand.Middle(Walk, Errand, p) - CovertActors.AheadOfHer, Is.GreaterThanOrEqualTo(onTheDoor), $"its west edge at {p}");
+        }
+
+        var last = CleanerErrand.Middle(Walk, Errand, Her.Leaves);
+        Assert.That(last - CovertActors.AheadOfHer, Is.EqualTo(onTheDoor), "so there is nothing to swing back from");
+        Assert.That(last + CovertActors.BehindHer, Is.GreaterThan(Errand.Hinge + DoorLeaf.Width), "and the whole doorway is in it");
+    }
+
     [Test]
     public void TheLabsDoor_IsOpenAsSheComesOut_AndShutBehindHer()
     {
@@ -264,7 +282,8 @@ public class CorridorTripTests
             if (now.Cleaner is { } her)
             {
                 var cart = CleanerErrand.At(Walk, Errand, p).Cart.X;
-                Assert.That((left <= Math.Min(her.X - 15, cart - 66), right >= Math.Max(her.X, cart) + 15), Is.EqualTo((true, true)), $"her and her cart at {p}");
+                // Past the jamb the wall hides them, and there is nothing there to hold in view.
+                Assert.That((left <= Math.Max(Errand.Hinge, Math.Min(her.X - 15, cart - 66)), right >= Math.Max(her.X, cart) + 15), Is.EqualTo((true, true)), $"her and her cart at {p}");
             }
 
             if (p >= Errand.Opens && p < Covert.Recording.End)

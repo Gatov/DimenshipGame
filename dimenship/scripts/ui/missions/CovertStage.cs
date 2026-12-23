@@ -54,7 +54,7 @@ public sealed partial class CovertStage : Control
     private readonly Doorways _doorways = new() { MouseFilter = MouseFilterEnum.Ignore };
     private readonly OpenLeaf _leaf = new() { MouseFilter = MouseFilterEnum.Ignore };
 
-    /// <summary>What is east of the stairwell door's west jamb: she goes on past it into the stairwell, and the wall hides her.</summary>
+    /// <summary>What is east of the stairwell door's west jamb, or of its open leaf as she goes through: she goes on past it into the stairwell, and it hides her.</summary>
     private readonly Control _corridor = new() { MouseFilter = MouseFilterEnum.Ignore, ClipContents = true };
 
     private readonly Under _under = new() { MouseFilter = MouseFilterEnum.Ignore };
@@ -294,7 +294,10 @@ public sealed partial class CovertStage : Control
             return;
         }
 
-        _corridor.Position = new Vector2(Math.Clamp(Stage(_trip!.Errand.Hinge, 0).X, 0, Size.X), 0);
+        // As she goes through, the open leaf's edge and not the jamb: its foot slants, and the cart's wheels showed beneath it.
+        var hides = permille < _trip!.Errand.TakesHold ? _trip.Errand.Hinge
+            : DoorLeaf.At(_trip.Errand.Hinge, 1, errand.Open, DoorLeaf.Toward, DoorLeaf.Width, 0).X;
+        _corridor.Position = new Vector2(Math.Clamp(Stage(hides, 0).X, 0, Size.X), 0);
         _corridor.Size = new Vector2(Math.Max(0, Size.X - _corridor.Position.X), Size.Y);
         var inside = _fit with { OffsetX = _fit.OffsetX - (int)Math.Round(_corridor.Position.X) };
 

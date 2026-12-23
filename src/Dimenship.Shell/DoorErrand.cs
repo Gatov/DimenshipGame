@@ -108,8 +108,14 @@ public static class CleanerErrand
     }
 
     /// <summary>Where along x the viewfinder holds her: between her and her cart, so both are in it while she is away from it.</summary>
+    /// <remarks>
+    /// It goes no further west than the frame that stands on the stairwell door. She goes on past the jamb behind the wall,
+    /// and a frame that went with her filmed blank wall and swung back to the door once she had gone.
+    /// </remarks>
     public static double Middle(IReadOnlyList<WalkLeg> walk, DoorErrand errand, double permille) =>
-        (Her(walk, permille).X + At(walk, errand, permille).Cart.X) / 2;
+        Math.Max(
+            (Her(walk, permille).X + At(walk, errand, permille).Cart.X) / 2,
+            errand.Hinge + (DoorLeaf.Width / 2) - CovertActors.DoorReach + CovertActors.AheadOfHer);
 
     private static WalkPose Her(IReadOnlyList<WalkLeg> walk, double permille) =>
         CleanerGait.At(walk, Math.Clamp(permille, walk[0].Start, walk[^1].End - 0.001))!.Value;
