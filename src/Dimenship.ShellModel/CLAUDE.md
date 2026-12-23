@@ -135,8 +135,7 @@ ticks** (`MissionTimeline.WorkTicks` above 0; 0 means permille, as the corridor'
 permille and thousandths back into the very milli-tick they were made from, so a miner is drawn where the kernel has it:
 `ABotIsDrawn_WhereTheKernelHasIt` holds the two together at every half tick of twenty fields. `WorkAt(moment, sub)` is the
 same reading for what a rock has left, and `MissionProgress.MilliTick` the one rounding both it and the header use. A `Fly` home faces `landing` and any other faces its rock; a `Hover` is a
-`Hold` facing the rock; a `Cut` is a `Cut` and then
-a `Collect`, split at its midpoint; an `Unload` is at the dock; a `Docked` leg draws nothing.
+`Hold` facing the rock; a `Cut` is one `Cut`; an `Unload` is at the dock; a `Docked` leg draws nothing.
 **The trip places its own rocks and stands** (`MissionTimeline.Placed`, over the sidecar's through `PlacesOver`; seeded rock
 field spec, Decision 10): rock `k` of the field is `rock_k` (`RockPlace`), a place a bot stands at is `stand_k_i`, and all are at 3
 units to 2 metres from `RiftDock`, which `TheRiftsDocks_AreWhereItsFieldIsCountedFrom` holds to the sidecar.
@@ -166,8 +165,9 @@ which made the flip swing both ways by turns; `MinerFacingTests` samples every h
 trips for a jump. `MissionTimeline.Places` includes the places the bot only faces.
 `StagePose.BotFacing` names the place the drone faces (and the one it is turning from) and never
 an angle, because ShellModel holds no float; `Dimenship.Shell`'s `StageMarks` turns it into one,
-a half turn always counter-clockwise, and works out the laser's end and the spall dots from the
-moment alone. `TripHeader.Progress` words a field trip's progress (`MissionProgress.Of(mission, permille)`, a
+a half turn always counter-clockwise, and works out the laser's end and the collector's field from the
+moment alone (the dust is `CuttingDust`). `SinceArrival` is `WorkAt` running on through the flight home, which a gone rock's
+puff thins by, and `FieldRun.GoneAt` the tick it went at. `TripHeader.Progress` words a field trip's progress (`MissionProgress.Of(mission, permille)`, a
 `RunProgress`) for the pad's card and the Missions feed's header alike: `LANDED 2,400 kg · ABOARD 800 kg`, what is in the craft
 and what its bots carry; the feed's cargo bar shows
 what has landed of the most the trip could land (`FieldRun.Hold`, the craft's hold at the Rift). `MissionMonitorModel.ReportOf(mission)` is the run's report, one line a `RunNote`

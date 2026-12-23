@@ -14,6 +14,12 @@ namespace Dimenship.Ui;
 public sealed record SceneArtEntry(SceneArt? Art, IReadOnlyList<string> Warnings);
 
 /// <summary>
+/// One pebble's lines, about its own centre and at a radius of about 1, for the stage to stroke at whatever size and angle
+/// a rock has: its closed outline, whose first point is repeated last, and the edges of its facets.
+/// </summary>
+public sealed record RockDrawing(Vector2[] Outline, Vector2[][] Facets);
+
+/// <summary>
 /// Loads each site's scene (the placement sidecar, and a check that its artwork exists) from
 /// <c>res://assets/missions/scenes/</c>, named by site id, and the actors' glyphs from
 /// <c>res://assets/missions/glyphs/</c>, named by what they draw.
@@ -48,7 +54,10 @@ public static class MissionArtLibrary
 
     private static readonly Dictionary<StratumId, SceneArtEntry> Scenes = new();
     private static readonly Dictionary<string, string?> Glyphs = new();
-    private static readonly Dictionary<string, string?> Rocks = new();
+    /// <summary>The centre of the 32-unit square a pebble is drawn on, and how far its outline reaches from it, about.</summary>
+    private const float RockCentre = 16f, RockReach = 12.5f;
+
+    private static readonly Dictionary<string, RockDrawing?> Rocks = new();
 
     /// <summary>The scene of <paramref name="site"/>, loaded on first use.</summary>
     public static SceneArtEntry Scene(StratumId site)
@@ -90,29 +99,42 @@ public static class MissionArtLibrary
     }
 
     /// <summary>
-    /// The SVG source of the pebble called <paramref name="shape"/> (<c>pebble_1</c>, one of
-    /// <see cref="RockLook.Shape"/>'s), or null when there is no such file, which is warned once.
+    /// The lines of the pebble called <paramref name="shape"/> (<c>pebble_1</c>, one of
+    /// <see cref="RockLook.Shape"/>'s), or null when there is no such file or none that can be traced, which is warned once.
+    /// Its first path is its outline and every other an edge of a facet, as the files are drawn.
     /// </summary>
-    public static string? Rock(string shape)
+    public static RockDrawing? Rock(string shape)
     {
-        if (!Rocks.TryGetValue(shape, out var svg))
+        if (!Rocks.TryGetValue(shape, out var rock))
         {
             var path = $"{RocksRoot}/{shape}.svg";
 
             if (FileAccess.FileExists(path))
             {
-                svg = FileAccess.GetFileAsString(path);
+                var traced = SvgStrokes.Parse(FileAccess.GetFileAsString(path));
+
+                if (traced.Drawing is { Strokes.Count: > 0 } drawing)
+                {
+                    rock = new RockDrawing(Centred(drawing.Strokes[0]), drawing.Strokes.Skip(1).Select(Centred).ToArray());
+                }
+                else
+                {
+                    GD.PushWarning($"Mission art: rock '{shape}.svg' cannot be traced: {string.Join("; ", traced.Warnings)}.");
+                }
             }
             else
             {
                 GD.PushWarning($"Mission art: rock '{shape}.svg' is missing.");
             }
 
-            Rocks[shape] = svg;
+            Rocks[shape] = rock;
         }
 
-        return svg;
+        return rock;
     }
+
+    private static Vector2[] Centred(SvgStroke stroke) =>
+        stroke.Points.Select(point => new Vector2(point.X - RockCentre, point.Y - RockCentre) / RockReach).ToArray();
 
     private static SceneArtEntry Load(StratumId site)
     {

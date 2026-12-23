@@ -124,8 +124,7 @@ public static class DemoTimelines
     /// </para>
     /// <para>
     /// A flight out faces the rock it is going to, a flight home the landing. A hover is a <c>Hold</c>, facing the rock.
-    /// A cut is a <c>Cut</c> for its first half and a <c>Collect</c> for its second, the two steps the miner's glyph acts;
-    /// a cut of one tick is all <c>Cut</c>. An unload is at the bot's own dock. A bot docked has no event: it is aboard
+    /// A cut is one <c>Cut</c>, since the bot draws the dust in as it cuts. An unload is at the bot's own dock. A bot docked has no event: it is aboard
     /// (<see cref="MissionTimeline.LaneAt"/>), which is where a bot with nothing to do is.
     /// </para>
     /// <para>
@@ -206,9 +205,7 @@ public static class DemoTimelines
                     Add(TimelineEventKind.Hold, to, to, leg.Start, leg.End, face);
                     break;
                 case LegKind.Cut:
-                    var middle = (leg.Start + leg.End + 1) / 2;
-                    Add(TimelineEventKind.Cut, to, to, leg.Start, middle, face);
-                    Add(TimelineEventKind.Collect, to, to, middle, leg.End, face);
+                    Add(TimelineEventKind.Cut, to, to, leg.Start, leg.End, face);
                     break;
                 case LegKind.Unload:
                     Add(TimelineEventKind.Unload, to, to, leg.Start, leg.End, face);

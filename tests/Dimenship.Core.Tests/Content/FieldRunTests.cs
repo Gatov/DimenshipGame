@@ -614,6 +614,44 @@ public class FieldRunTests
         });
     }
 
+    /// <summary>
+    /// The tick a rock is gone at is the first with nothing left of it, whoever cut it and in however many visits, and a rock
+    /// a full bot left something of has none.
+    /// </summary>
+    [Test]
+    public void ARockIsGone_AtTheTickTheLastOfItIsCut()
+    {
+        foreach (var (trip, run) in Trips.Value)
+        {
+            for (var rock = 1; rock <= run.Rocks.Count; rock++)
+            {
+                if (run.GoneAt(rock) is { } tick)
+                {
+                    Assert.That(run.Left(rock, tick * 1000), Is.Zero, $"{trip}, rock {rock}");
+                    Assert.That(run.Left(rock, (tick * 1000) - 1), Is.Positive, $"{trip}, rock {rock}");
+                }
+                else
+                {
+                    Assert.That(run.Left(rock, run.WorkTicks * 1000), Is.Positive, $"{trip}, rock {rock}");
+                }
+            }
+        }
+
+        Assert.That(Trips.Value.Count(t => Enumerable.Range(1, t.Run.Rocks.Count).Any(k => t.Run.GoneAt(k) is null)), Is.Positive, "fixture: some rock is left");
+    }
+
+    /// <summary>A cargo bar is what a bot carries over what it can, so the most any bot is ever seen with is a full bar and never more.</summary>
+    [Test]
+    public void ABotsCargo_IsMeasuredAgainstWhatItCarries()
+    {
+        var fullest = (from trip in Trips.Value
+                       from bot in Enumerable.Range(0, trip.Run.Bots.Count)
+                       from leg in trip.Run.Bots[bot]
+                       select leg.CargoAfter - trip.Run.Carries(bot)).Max();
+
+        Assert.That(fullest, Is.Zero);
+    }
+
     /// <summary>A craft whose bay 1 is empty sends its bot from bay 2, which docks there and is called bay 2.</summary>
     [Test]
     public void ABotAloneInBayTwo_FliesFromItsOwnDock()

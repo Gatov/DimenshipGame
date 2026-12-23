@@ -213,6 +213,9 @@ public sealed class FieldRun : IEquatable<FieldRun>
     /// </summary>
     public long TurnTicks(int bot) => _mining[bot].TurnTicks;
 
+    /// <summary>The most a bot carries, in milli-units, which its cargo is measured against.</summary>
+    public long Carries(int bot) => _mining[bot].Carries;
+
     /// <summary>What a bot carries, in milli-units.</summary>
     public long Carried(int bot, long milliTick)
     {
@@ -234,6 +237,26 @@ public sealed class FieldRun : IEquatable<FieldRun>
         }
 
         return left;
+    }
+
+    /// <summary>
+    /// The tick the last of a rock is cut at, or null for one the trip leaves something of. Every cut of
+    /// a rock under way ends with the tick that empties it and none begins after, so it is the last cut's end and needs no
+    /// searching for. For the puff a rock leaves as it goes, which is drawn by the time since.
+    /// </summary>
+    public long? GoneAt(int rock)
+    {
+        long last = 0;
+        for (var bot = 0; bot < Bots.Count; bot++)
+        {
+            var legs = Bots[bot];
+            for (var i = 0; i < legs.Count; i++)
+            {
+                last = legs[i].Kind == LegKind.Cut && legs[i].Rock == rock ? Math.Max(last, legs[i].End) : last;
+            }
+        }
+
+        return Left(rock, last * MilliTick) == 0 ? last : null;
     }
 
     /// <summary>What has been put into the hold, in milli-units.</summary>

@@ -140,7 +140,7 @@ public sealed partial class MissionFeedView : Control
         MouseFilter = MouseFilterEnum.Ignore;
         Resized += Relayout;
 
-        _scene = new MissionScene { Traced = true, Spinning = true };
+        _scene = new MissionScene { Traced = true, Live = true };
         _scene.ProblemFound += FallBack;
         AddChild(_scene);
 
@@ -484,6 +484,13 @@ public sealed partial class MissionFeedView : Control
             var current = ((int)Math.Round(at.X), (int)Math.Round(at.Y), target.Width, target.Height);
             target = PointOfInterest.Follow(canvas, current, focus, FollowMarginPermille);
 
+            // And then to the rock the bot cuts, by the same rule. A bot stands a quarter of the Rift's window off its rock,
+            // so a camera following the bot alone could stand with the rock under the header, or out of sight.
+            if (_scene.Worked is { } rock)
+            {
+                target = PointOfInterest.Follow(canvas, target, rock, FollowMarginPermille);
+            }
+
             var share = 1d - Math.Pow(0.5d, stepMs / (double)EaseHalfLifeMs);
             x = at.X + ((target.X - at.X) * share);
             y = at.Y + ((target.Y - at.Y) * share);
@@ -537,6 +544,10 @@ public sealed partial class MissionFeedView : Control
         _report.Visible = _reportShown.Count > 0 && _footer.Visible && report <= room;
         _report.Position = new Vector2(0, Size.Y - footer - report);
         _report.Size = new Vector2(Size.X, report);
+
+        _scene.Covered = (
+            _header.Visible ? header : 0f,
+            (_footer.Visible ? footer : 0f) + (_report.Visible ? report : 0f));
     }
 
     /// <summary>

@@ -298,13 +298,11 @@ public class DemoTimelinesTests
             Assert.That((fly.Kind, cut.Kind), Is.EqualTo((LegKind.Fly, LegKind.Cut)), "fixture");
             var (stand, rock) = (rift.Lanes[b][0].To, $"rock_{fly.Rock}");
             Assert.That(stand, Does.StartWith($"stand_{fly.Rock}_"));
-            var middle = (int)((cut.Start + cut.End + 1) / 2);
 
-            Assert.That(rift.Lanes[b].Take(3), Is.EqualTo(new[]
+            Assert.That(rift.Lanes[b].Take(2), Is.EqualTo(new[]
             {
                 new TimelineEvent(TimelineEventKind.Fly, b == 0 ? "dock" : "dock_2", stand, 0, (int)fly.End, rock, TurnTicks: 4),
-                new TimelineEvent(TimelineEventKind.Cut, stand, stand, (int)cut.Start, middle, rock),
-                new TimelineEvent(TimelineEventKind.Collect, stand, stand, middle, (int)cut.End, rock),
+                new TimelineEvent(TimelineEventKind.Cut, stand, stand, (int)cut.Start, (int)cut.End, rock),
             }), $"bot {b + 1}");
         }
 
@@ -345,7 +343,7 @@ public class DemoTimelinesTests
                     Assert.That(pose.Doing, Is.AnyOf(leg.Kind switch
                     {
                         LegKind.Fly => new object[] { TimelineEventKind.Fly },
-                        LegKind.Cut => new object[] { TimelineEventKind.Cut, TimelineEventKind.Collect },
+                        LegKind.Cut => new object[] { TimelineEventKind.Cut },
                         LegKind.Unload => new object[] { TimelineEventKind.Unload },
                         _ => new object[] { TimelineEventKind.Hold },
                     }), name);
@@ -375,6 +373,26 @@ public class DemoTimelinesTests
             ? Enumerable.Range(1, run.Rocks.Count).Select(k => run.Left(k, run.WorkTicks * 1000))
             : run.Rocks.Select(r => r.Load)));
         Assert.That(left.Sum(), Is.EqualTo(run.Rocks.Sum(r => r.Load) - (worked ? run.Landed : 0)));
+    }
+
+    /// <summary>
+    /// A rock may go a few ticks before the work ends, and its dust thins for longer than that. Read by the work alone, which
+    /// ends with it, the puff would hang there half thinned all the way home.
+    /// </summary>
+    [Test]
+    public void TheTimeSinceTheArrival_RunsOnPastTheWork()
+    {
+        var run = Runs.Of(2);
+        var rift = DemoTimelines.Rift(run);
+        const long transit = 20;
+        long At(MissionPhase phase, int permille, int sub = 0) => rift.SinceArrival(new TripMoment(phase, permille, 500, 1000), transit, sub);
+
+        var (permille, sub) = Runs.MomentAt(run, 31_500);
+        Assert.That(At(MissionPhase.Outbound, 500), Is.Zero);
+        Assert.That(At(MissionPhase.Working, permille, sub), Is.EqualTo(31_500), "the work's own time while it lasts");
+        Assert.That(At(MissionPhase.Inbound, 0), Is.EqualTo(run.WorkTicks * 1000));
+        Assert.That(At(MissionPhase.Inbound, 250), Is.EqualTo((run.WorkTicks + 5) * 1000));
+        Assert.That(At(MissionPhase.Delivered, 1000), Is.EqualTo((run.WorkTicks + transit) * 1000));
     }
 
     /// <summary>

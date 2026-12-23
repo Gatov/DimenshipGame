@@ -154,6 +154,32 @@ public static class ShellPalette
     public static readonly Color ProjectionGuide = Color.FromHtml("2E5A66");
 
     /// <summary>
+    /// A miner's laser at a rock: the core of its beam, the soft glow about it, and the white-hot point it cuts at, which
+    /// three in ten of the specks it throws off still have. Brighter and greener than the art they cross, so the one thing
+    /// at work on a stage of outlines is seen first. The glow is <see cref="StateOk"/>'s hue and is declared below it.
+    /// </summary>
+    public static readonly Color CutBeam = Color.FromHtml("BEFFF0");
+    public static readonly Color CutGlow = new(StateOk, 0.25f);
+    public static readonly Color CutSpark = Color.FromHtml("D6FFF6");
+
+    /// <summary>
+    /// The static field a miner draws dust in along, in <see cref="Accent"/>: blue, so its lines are never taken for the
+    /// laser they lie beside.
+    /// </summary>
+    public static readonly Color CollectorField = Accent;
+
+    /// <summary>
+    /// A miner's plume, at the engine and where it has thinned to nothing, and the gas of its small thrusters, which is
+    /// unlit and so nearly white.
+    /// </summary>
+    public static readonly Color Exhaust = new(Color.FromHtml("D6FAFF"), 0.95f);
+    public static readonly Color ExhaustEnd = new(Accent, 0f);
+    public static readonly Color ThrusterGas = TextTitle;
+
+    /// <summary>A rock's body, dark and all but solid, so what lies behind a rock is behind it and not in it.</summary>
+    public static readonly Color RockBody = new(Color.FromHtml("101E26"), 0.92f);
+
+    /// <summary>
     /// A line drawn on the lit projector glass, where <see cref="ProjectionGuide"/> all but vanishes:
     /// the launch holoscreen's leader lines, its glass boxes' borders and a closed bay's dashes. The
     /// projection colour at a little over half strength, so it reads against the glass and still

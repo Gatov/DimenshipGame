@@ -39,25 +39,38 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   registered, so a saved layout that chose it keeps it. **The featured feed (`MissionFeedView`) fills
   its view and is never letterboxed**: the scene's window is `PointOfInterest.Frame` of the view's
   own shape around `MissionScene.Focus` as a trip is bound, never taller than the scene's `viewHeight`
-  (the Rift's is 200 of its 300 units, so its small miner reads). **After that the camera stands still
+  (the Rift's is 125 of its 300 units, so its small miner, the dust and the weights read). **After that the camera stands still
   while the focus is a quarter of the window (`FollowMarginPermille`) inside every edge, and follows
   only when it comes nearer one** (`PointOfInterest.Follow`, per axis, just far enough), easing there
   by `1 - 0.5^(StepMs / 120)` of the gap per frame and snapping on a new trip: a camera that kept the
-  drone centred moved with every step it took. **What it follows is `MissionScene.Interest`, which is the patrol while `StagePose.PatrolInFocus` holds and `Focus` otherwise**, so the corridor's camera eases to the drone as the bot starts to wait or is spotted and eases back; it is the same follow rule and no cut. A card is still `Frame` around `Focus`, centred, because it is a still.
+  drone centred moved with every step it took. **What it follows is `MissionScene.Interest`, which is the patrol while `StagePose.PatrolInFocus` holds and `Focus` otherwise**, so the corridor's camera eases to the drone as the bot starts to wait or is spotted and eases back; it is the same follow rule and no cut. **While the first bot cuts, the same rule is then asked of its
+  rock** (`MissionScene.Worked`): a bot stands 30 units off its rock, a quarter of the Rift's window, and a camera minding
+  the bot alone could stand with the rock under the header. A card is still `Frame` around `Focus`, centred, because it is a still.
   On a resize the window takes the new shape in the same frame and keeps its corner. The scene is
   traced on as the trip is bound, and its rock actors fade in over the trace's last 150 ms. **The Rift is drawn as mining**
   (`docs/superpowers/specs/2026-12-14-rift-mining-animation-design.md`, its rocks replaced by
   `2026-12-23-seeded-rock-field-design.md`, Decision 10). **Its rocks are the bound trip's** (`MissionScene.Bind` takes the
   mission), each one pebble whose shape, spin and size are `RockLook`'s: it shrinks as it is cut and is gone at nothing. A
-  scene bound with no trip, the launch screen's, draws the artwork and no rocks. The laser stops at the outline the rock
-  has at that moment and the spall streams from it; the collector's mouth glows
-  while it gathers, a load rides lit in the cone while the bot flies with anything aboard, and unloading ends with a pulse into
-  the craft (those three draw in a marks layer over the actors, the flame, laser and spall under them).
+  scene bound with no trip, the launch screen's, draws the artwork and no rocks. **Two clocks**: what the trip does is a function of its moment, so a pause holds it and a scrub draws it right both ways
+  (`CuttingDust`, the dust and a gone rock's puff; `ThrusterPuffs`; `StageMarks.HotSpot` and `FieldCurve`), under reduce
+  motion too; what decorates runs on frame time (the turning, the laser's shimmer, the scan ring). Every speck is asked
+  for by index as it is drawn, so a frame of dust makes no garbage. One puff a rock, at `FieldRun.GoneAt`, thinning by
+  `MissionTimeline.SinceArrival`, which goes on past the work. **The rocks are stroked as lines** (`RockField`, over
+  `MissionArtLibrary.Rock`'s traced pebble) and not drawn from textures through the projection shader: a texture's lines
+  shrank with the rock, the shader's one tint a node could not bring rocks up one by one, and rasterising a field held up
+  the frame the craft arrived in. The laser wanders the outline the rock
+  has at that moment and the dust streams from it; the collector's mouth glows
+  while it cuts, a load rides lit in the cone while the bot flies with anything aboard, and unloading ends with a pulse into
+  the craft (those three draw in a marks layer over the actors, the flame, laser and dust under them).
+  **The feed reads out each rock's kilograms and each bot's cargo** (`Readings`, `MissionScene.Read`), over every actor: each
+  takes the first of its places clear of the bots at rest, the cuts and the feed's strips (`MissionScene.Covered`,
+  `StageMarks.FirstClear`), because two bots at one rock stand a bot's width apart, and all are left off when the letters
+  would be under 9 pixels. A card has no dust, puffs, field, readings or ring.
   The craft shifts in at its station under a contracting ripple, the drive fading in before the hull,
   and out the same way reversed; a lit arc turns on the station's ring while it waits or fades behind
   the craft. On station the drive turns about once in 40 s, spinning up during a shift, and the six
   emitters pulse one after another every 3 s. The rocks' turning, the drive, the arc and the emitters
-  run on the feed's frame time (`Spinning`), keep going while paused, hold still under reduce motion,
+  run on the feed's frame time (`MissionScene.Live`, which only a feed is), keep going while paused, hold still under reduce motion,
   and are still on a card. A miner under 12 pixels on screen (`MissionScene.LocatorPx`, a card under
   about 100 square) is a locator, a lit dot in corner brackets, with no marks.
   Its readings sit on `ShellTheme.Scrim()` strips: a header (pad, site, phase or ALARM or RECORDING, the
@@ -90,11 +103,12 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   header, report and footer together fit 45% of the view's height, and until the pad's next trip. There is no beat queue: the departure and landing are the kernel's own
   moments, and a pass the clock has left is never drawn, so none can play stale. A card is a still of
   the kernel's moment and is never paced.
-  **`MissionScene` draws a miner per lane** (spec Decision 6): `SetCrew` builds a `CrewLane` (a glyph, a marks
-  layer for plume, laser and spall, a cargo marks layer and a locator) for each lane past the first when a
+  **`MissionScene` draws a miner per lane** (spec Decision 6): `SetCrew` builds a `CrewLane` (a glyph with a projection material of its own, a marks
+  layer for plume, laser and dust, a cargo marks layer and a locator) for each lane past the first when a
   trip binds, sized to `timeline.FurtherLanes`, and frees them when a later bind has fewer, never per frame.
-  Further actors are inserted over the first bot, their marks under every actor and their cargo marks
-  under the alarm ring, so a plume never covers a hull, and each miner's laser, plume, load and locator
+  Further actors are inserted **under** the first bot, their marks under every actor and their cargo marks
+  straight over their own glyph, so a plume never covers a hull and the nearer bot covers all of the farther. A bot from
+  any bay past the first is drawn at 82% size and 72% strength, by its bay and not its lane, because each bay flies at its own depth, and each miner's laser, plume, load and locator
   follow its own pose, facing and rock; a load rides home to `dock` or any `dock_{n}`. With one lane no node is added and the
   calls are step A's. **The camera follows lane 0 only** (Ruling TB6-1): `MissionScene.Focus`, the feed's
   window and a card's crop are unchanged, because the spec asks for a miner per bot and not a reframed
@@ -107,7 +121,9 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
 - **A field is unseen until the craft arrives** (seeded rock field spec, Decision 9). The snapshot carries no run and no
   work before that, so a trip is bound with the craft's flight alone, and the feed and its card call `MissionScene.Reveal`
   with every later snapshot: at arrival the scene takes the field, the lanes and the places **where it stands**, with no
-  new trace, no camera cut and no reading cleared, and does nothing at any other time. A trip first shown after arrival
+  new trace, no camera cut and no reading cleared, and does nothing at any other time. An arrival that is watched is scanned:
+  a ring spreads from the craft over a second of frame time and each rock fades in as it passes (`FieldReveal`), a paused
+  game included. A trip bound after its arrival, a replay scrubbed past it, reduce motion and a card show the rocks at once. A trip first shown after arrival
   has them from its bind. The rocks are drawn by the phase (`TripMoment.FieldSeen`) and never by whether there is a run:
   a replay has its run from the launch and would show its rocks before its craft. A card's words are
   `Labels.ShortPhase`, `WORKING · LANDED 700 kg`: the whole reading was cut at 170 pixels.

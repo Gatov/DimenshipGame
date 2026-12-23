@@ -22,7 +22,7 @@ public static class RockLook
 
     /// <summary>
     /// The radius a rock with <paramref name="milliUnits"/> left is drawn at, in scene units: the laser ends here and the
-    /// spall starts here. 0 for a rock that is gone.
+    /// dust starts here. 0 for a rock that is gone.
     /// </summary>
     public static float Radius(long milliUnits) =>
         milliUnits <= 0 ? 0f : UnitRadius * MathF.Cbrt(milliUnits / 1000f / UnitKilograms);

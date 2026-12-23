@@ -3,10 +3,10 @@
        only: colour and glow are the shader's. The craft shifts in and out in place, inside the
        dashed ring at the left where it holds station (landing, which here means a station and not
        a pad); it has no nose and no engines, so it reads the same whichever way it faces. The miner leaves and returns at the craft's starboard cradle (dock), flies out
-       to a stand-off before one rock, cuts it and gathers the spall, and flies back.
-       The near rocks are not drawn here: the stage draws them as actors from the sidecar's rocks,
-       so that a worked rock can be cut apart and collected away and every one of them can turn
-       (2026-12-14-rift-mining-animation-design.md, Decisions 4 to 6). What is drawn here is what
+       to a stand-off before one rock, cuts it to dust and draws the dust in, and flies back.
+       The near rocks are not drawn here: the stage draws the trip's own field,
+       so that a worked rock can shrink as it is cut and every one of them can turn
+       (2026-12-23-seeded-rock-field-design.md, Decision 10). What is drawn here is what
        never changes: the dust, the far rocks, the station and the lane. The dust
        keeps clear of every rock actor. The top and bottom 40 units are left to dust: the feed's
        header and its bar and ticker sit over them. Place centres must match shallow_rift.json. -->

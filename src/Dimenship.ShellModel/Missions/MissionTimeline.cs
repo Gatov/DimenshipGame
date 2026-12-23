@@ -5,10 +5,10 @@ using Dimenship.Shell;
 namespace Dimenship.ShellModel.Missions;
 
 /// <summary>What an actor is doing during a timeline event. Members are appended, never inserted.</summary>
-/// <see cref="Fly"/>, <see cref="Cut"/>, <see cref="Collect"/> and <see cref="Unload"/> are the
+/// <see cref="Fly"/>, <see cref="Cut"/> and <see cref="Unload"/> are the
 /// space miner's work at a rock (the space mining bot spec; its legs are the run's, mining bot programs spec): it flies
-/// to a rock, cuts it with its laser, gathers the spall on its collector, flies back and unloads into the craft.
-public enum TimelineEventKind { Move, Hold, Wait, Record, Alarm, Mine, Return, Fly, Cut, Collect, Unload }
+/// to a rock, cuts it with its laser while its collector draws the dust in, flies back and unloads into the craft.
+public enum TimelineEventKind { Move, Hold, Wait, Record, Alarm, Mine, Return, Fly, Cut, Unload }
 
 /// <summary>
 /// One thing an actor does during the Working phase. <see cref="Start"/> and <see cref="End"/> are whole numbers, so a
@@ -18,8 +18,7 @@ public enum TimelineEventKind { Move, Hold, Wait, Record, Alarm, Mine, Return, F
 /// equal to <see cref="To"/>.
 /// <para>
 /// <see cref="Face"/> is the place the bot faces at the end of a <see cref="TimelineEventKind.Fly"/>
-/// and throughout a <see cref="TimelineEventKind.Cut"/>, <see cref="TimelineEventKind.Collect"/>
-/// or <see cref="TimelineEventKind.Unload"/>: the rock it works, or the craft it unloads into. A
+/// and throughout a <see cref="TimelineEventKind.Cut"/> or <see cref="TimelineEventKind.Unload"/>: the rock it works, or the craft it unloads into. A
 /// walking bot faces nothing, and leaves it null. <see cref="TurnTicks"/> is how much of a
 /// <see cref="TimelineEventKind.Fly"/> the bot spends turning, which <see cref="FlightProfile"/> asks the kernel's flight with.
 /// </para>
@@ -161,6 +160,19 @@ public sealed record MissionTimeline(
     };
 
     /// <summary>
+    /// How long the craft has been at its field, in milli-ticks: <see cref="WorkAt"/> while there is work, and running on
+    /// through the flight home, a transit of <paramref name="transitTicks"/>. It is what the dust of a gone rock thins by:
+    /// by the work alone, which ends, the puff of a rock cut near the end would hang there all the way home. Only of a
+    /// timeline laid from a run (<see cref="WorkTicks"/>).
+    /// </summary>
+    public long SinceArrival(TripMoment moment, long transitTicks, int subPermille = 0) => WorkAt(moment, subPermille) + moment.Phase switch
+    {
+        MissionPhase.Inbound => MissionProgress.MilliTick(transitTicks, moment.PhasePermille, subPermille),
+        MissionPhase.Unloading or MissionPhase.Delivered => transitTicks * 1000,
+        _ => 0,
+    };
+
+    /// <summary>
     /// Every flying bot's events, one list per bot: <see cref="Bot"/> first, then
     /// <see cref="FurtherLanes"/>. At a rock field it is one lane per bot of the run (<c>DemoTimelines.Rift</c>), laid
     /// from each bot's legs; it is one for every timeline with no further lanes.
@@ -252,8 +264,8 @@ public sealed record MissionTimeline(
     }
 
     /// <summary>
-    /// <see cref="BotAt"/>, and which way the bot faces: non-null only while it flies, cuts,
-    /// collects or unloads, which are the events that name a <see cref="TimelineEvent.Face"/>.
+    /// <see cref="BotAt"/>, and which way the bot faces: non-null only while it flies, cuts
+    /// or unloads, which are the events that name a <see cref="TimelineEvent.Face"/>.
     /// <paramref name="subPermille"/> is how far the moment is between <paramref name="permille"/> and the next
     /// (<see cref="TripClock.PhaseSubPermille"/>), 0 for the permille itself; see <see cref="Resolve"/>.
     /// </summary>
@@ -280,7 +292,7 @@ public sealed record MissionTimeline(
     public static Facing? FacingIn(TimelineEvent inside, long into, TimelineEvent? before) => inside.Kind switch
     {
         TimelineEventKind.Fly => FlightProfile.FacingAt(inside, into, before?.Faces),
-        TimelineEventKind.Cut or TimelineEventKind.Collect or TimelineEventKind.Unload =>
+        TimelineEventKind.Cut or TimelineEventKind.Unload =>
             new Facing(inside.Faces, null, 0, Burning: false),
 
         // A miner with nothing to do at a rock faces that rock, as its flight there left it facing; a hold
@@ -365,7 +377,7 @@ public sealed record CrewPose(Leg Where, TimelineEventKind Doing, Facing? Facing
 /// no bot stands on the ground, and drawing one anyway would put it in two places. The patrol keeps
 /// its place through the phases outside the work, at the start of its list before and at the end
 /// after, so it never pops in at the landing. <see cref="BotFacing"/> is set only while the bot
-/// flies, cuts, collects or unloads (see <see cref="FlightProfile"/>); a walker, and a bot standing
+/// flies, cuts or unloads (see <see cref="FlightProfile"/>); a walker, and a bot standing
 /// between events, faces nothing and is drawn upright. The craft was a leg from <c>approach</c> to
 /// <c>landing</c> until it moved by dimensional shift (rift mining animation spec, Decision 7).
 /// <para>
