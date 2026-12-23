@@ -9,6 +9,22 @@ namespace Dimenship.Core.Programs;
 /// </summary>
 public static class ProgramNames
 {
+    /// <summary>The stem a new program's name counts on from: <c>Program 1</c>, <c>Program 2</c>.</summary>
+    public const string NewProgram = "Program";
+
+    /// <summary>
+    /// The name a copy of <paramref name="source"/> is given: the next version of its name (<see cref="NextClone"/>), or,
+    /// for a program with no rules, the name a new program is given (<see cref="NextFree"/> over <see cref="NewProgram"/>).
+    /// A copy of nothing is a new program and no version of one. A Launch Pad starts on the built-in <c>Empty</c>, and
+    /// the player's first program, copied from it and given an unload rule, read <c>EMPTY V2</c> on the pad beside the
+    /// very rule its name denied, for the rest of the publisher's demo.
+    /// </summary>
+    public static string ForCopy(FacilityProgram source, IEnumerable<string> taken)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        return source.Rules.Count == 0 ? NextFree(NewProgram, taken) : NextClone(source.Label, taken);
+    }
+
     /// <summary>
     /// <c>{stem} 1</c>, or the first number after it not in <paramref name="taken"/>, ignoring letter case: the name a
     /// new program (<c>Program 2</c>) or a new rule (<c>RULE 3</c>) is given before the player names it.
