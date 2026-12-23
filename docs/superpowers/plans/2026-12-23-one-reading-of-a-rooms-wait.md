@@ -1,0 +1,365 @@
+# A Room's Wait Is Read in One Place: Implementation Plan
+
+Status: Draft
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Close #104, then #103. Each wait is described in one table, and which wait a room is in, and what help is coming, is worked out once in the kernel.
+
+**Architecture:** `RoomWaitTable` holds one row per `RoomWait`. `RoomWaits` answers a room's wait from the state and the room's turn. `RoomHelp` answers what help is coming, and `WaitText` only words it. The call is decided whole against one tally and then made.
+
+**Tech Stack:** C# / .NET 8, NUnit 4.5.1, `tools/replay-diff.sh`.
+
+**Spec:** `docs/superpowers/specs/2026-12-23-one-reading-of-a-rooms-wait-design.md` (#103). Task 1 is #104, whose issue is its spec.
+
+## Why
+
+Adding one reason a room can wait means finding about ten switches in twelve files. The wait itself is then worked out three times: by the tick, by the reading after a command, and by `WaitText`'s own copy of the kernel's rules. The copies already disagree. A command that touches neither of two rooms can turn one from `NOBODY IS MAKING THEM` to `BEING MADE` until the next tick.
+
+## What was tried before this plan
+
+Tasks 3 and 4 were built once in a throwaway copy of 425d1a5, without comments or new tests, and the copy is not kept. The code in those tasks is from it. Tasks 1, 2 and 5 to 7 have not been tried, except that Task 2's worlds were run.
+
+| Check on the copy | Result |
+| :--- | :--- |
+| Quick kernel tests | 1,334 of 1,334 pass |
+| `tools/replay-diff.sh` against its base | 20 identical, 0 differ, no switches |
+| Medium random play | Both vessels pass |
+| The paused drift (Task 2, second world) | There on the base, gone in the copy |
+| `SetWait` callers | One. `SimulationEngine.Rooms.cs` went from 1,058 lines to 709 |
+| Time of the Medium suite, two runs each | 93 and 110 s on the base, 112 and 118 s on the copy. The runs vary too much to call it slower |
+| Time of the ten replay scripts, best of three each | 27.1 s on the base, 27.3 s on the copy |
+
+The 500-seed set and the Slow tests were not run on it.
+
+## Four things the spec did not see
+
+1. **The tally must also count what is bound for each storage.** Two orders may send goods to one place in one tick. The call reads the first haul before it sizes the second, but the forecast tallies only stock leaving the hold. With room for 800 components, the call sends 800 and a call made from today's forecast would send 1,600. No screen can place such orders (`docs/known-issues.md`), so random play never met it. Task 3.
+2. **`IsStuck` does not list `NoOrderedWorkRule`,** though its doc comment and the kernel notes read as if every wait only the player can end were in it. A room that takes no ordered work can still take up a part its own lines make, so it is help. The table's column is therefore `StopsHelp`, false for that wait and for `OrdersHeld`. Task 1.
+3. **An order waiting on its delivery uses only three readings today**: nobody, on the way, being made. Given a room's reading it would start to say `STORAGE IS FULL`. `RoomHelp` answers orders by a method of their own. Task 5.
+4. **The words read reactors as the snapshot shows them, not as the state has them.** A reactor whose source has just landed shows the wait its call will leave (`RoomReading.OnceCalled`), and what a reactor looked for comes from the forecast. `RoomHelp` must be handed the forecast's readings. Task 5.
+
+## Global Constraints
+
+- No room calls, makes, sends home or waits for anything different. Save version 12, content and the demo's checkpoints do not move.
+- `tools/replay-diff.sh <the commit before the task>` reports no difference after Tasks 1, 3, 4, 5 and 6, with no switches. It compares no `WaitText` sentence, so Tasks 5 and 6 have a check of their own.
+- No new sentence, icon or colour.
+- `Dimenship.Core` names no Godot type and holds no `float` or `double`. The new classes are stateless and are never handed the engine.
+- Every walk over rooms, items and lines keeps its order. A `HashSet` or a dictionary is for lookup only.
+- Doc comments move with their code, say the rule as it is and name the failure it prevents. How a rule was found goes in the commit (#110).
+- Every task ends with the quick suites, `dotnet test DimenshipGame.sln -c Release --filter "TestCategory!=Slow&TestCategory!=Medium"`, and its own commit in the house form. Without the Godot SDK, test the four projects directly and build `dimenship/Dimenship.csproj` for Task 1.
+
+## Review Focus
+
+1. **Two orders sending to one place in one tick.** Together they send no more than it holds. Task 3's test.
+2. **A changeover the call will abandon, read while paused.** It reads `WAITING FOR DELIVERY`, not `CHANGING OVER`. `AChangeoverTheCallWillAbandon_ReadsAsTheCallLeavesIt_WhilePaused` fails if the second pass reads a room the call would serve.
+3. **A factory asked after a reactor that has just called.** It must see that batch as help. Whether help is coming is read as each call is made, never while it is decided. Task 4.
+4. **A paused game loaded with a run in hand.** The room keeps what it last said, because nothing else says whether it had power.
+5. **Time.** The call now keeps a tally every tick, and the help is worked out for every snapshot and not only when a screen asks. The Medium suite is timed before and after Tasks 3, 4 and 5, alone on the machine. CI stops a step at two minutes.
+
+---
+
+### Task 1: One row per wait (#104)
+
+**Files:**
+- Create: `src/Dimenship.Core/Presentation/RoomWaitTable.cs`, `tests/Dimenship.Core.Tests/Presentation/RoomWaitTableTests.cs`, `tests/Dimenship.ShellModel.Tests/StageIconsTests.cs`
+- Move: `dimenship/scripts/ui/StageIcons.cs` to `src/Dimenship.ShellModel/StageIcons.cs`, namespace `Dimenship.ShellModel`. Delete its `.uid`.
+- Modify: `State/VesselState.cs` (`CategoryOf(RoomWait)`), `Simulation/SimulationEngine.Rooms.cs` (`IsStuck`), `Presentation/WaitText.cs` (`For(RoomState, …)`, and the subject switch in `Reading`), `Presentation/ExecutorCondition.cs` (`StandingOf`); `ExecutorCard.cs`, `NodeCard.cs`, `RoomControls.cs`, `FacilityInspectorPanel.cs` and `Conditions.cs` in the shell
+
+**Interfaces:**
+
+```csharp
+/// StopsHelp: the room will make nothing for anyone until the player acts, so it is no help to another.
+internal sealed record RoomWaitRow(
+    UtilizationCategory Category, bool StopsHelp, string Words,
+    ExecutorStanding Standing, PostponeReason? Reason, WaitSubjectKind? Subject);
+
+internal static class RoomWaitTable { public static RoomWaitRow Of(RoomWait wait); }   // throws for a wait with no row
+```
+
+| Wait | Category | StopsHelp | Words | Standing | Reason | Subject |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `None` | Working | | WORKING | Working | | |
+| `NoOrders` | Idle | | NOTHING TO DO | Idle | | |
+| `OrdersHeld` | Held | | ORDERS HELD | Held | SafetyLock | Orders |
+| `WaitingForDelivery` | WaitingForDelivery | | WAITING FOR DELIVERY | Waiting | | |
+| `ChangingOver` | SwitchingOver | | CHANGING OVER | ChangingOver | | |
+| `MissingMaterial` | MissingMaterial | | WAITING FOR MATERIAL | Waiting | InsufficientInputMaterial | |
+| `StorageFull` | StorageFull | | STORAGE FULL | Blocked | DestinationFull | Storage |
+| `NoPower` | Throttled | | NO POWER | Throttled | InsufficientEnergy | |
+| `GoodsLeaving` | WaitingForDelivery | | FINISHED GOODS ARE LEAVING | Waiting | | |
+| `NothingNeeded` | Idle | | NOTHING NEEDED | Idle | | |
+| `RecipeLocked` | Idle | yes | ITS RECIPE IS NOT UNLOCKED YET | Idle | | |
+| `NoLoadRule` | Idle | yes | NO RULE LOADS THIS JOB | Idle | | |
+| `SourceNotNamed` | Idle | yes | NAME A SOURCE TO LOAD | Idle | | |
+| `NoOrderedWorkRule` | Idle | **no** | NO RULE TAKES ORDERED WORK | Idle | | |
+
+Three readings need more than the wait and stay as code before the table is read: `CLEARING SCRAP`, the locked recipe by name, and `Missing`. `IsStuck` stays `StopsHelp`, or `MissingMaterial` with nobody making it.
+
+- [ ] **Step 1: Write the failing tests.** `EveryWait_HasARow` walks `Enum.GetValues<RoomWait>()`. `ARoomThatTakesNoOrderedWork_IsStillHelp_ForWhatItsOwnLinesMake` pins the bold cell: Factory Beta has a job ordered and a program with a line for Components (`min(need, 5)`) but none for ordered work, so it reads `NoOrderedWorkRule`. Alpha is then given `job = Robot Modules, 2` while paused, and must read `NEEDS 32 COMPONENTS · BEING MADE` at once. With that wait counted as stuck it read `NOBODY IS MAKING THEM` until the next tick. `EveryWait_HasAnIcon_ByName` compares each wait's icon with a list in the test, so a wait on the quiet default fails.
+- [ ] **Step 2: Add the table and read it** from the four places. The throw for a wait with no row is in `Of` alone.
+- [ ] **Step 3: Move `StageIcons`.** It uses only Core types. `RecipeLocked`, `NoOrders` and `NothingNeeded` are drawn `idle` by the default arm today, so name them there. A wait with no row still draws `idle` and never throws in a render. Add the card's two short words, `DELIVERY` and `LEAVING`, beside the icons and let `ExecutorCard.Headline` read them. `<see cref>` to a Godot type becomes `<c>`.
+- [ ] **Step 4: Check.** Quick suites, the Godot assembly builds, `tools/replay-diff.sh`. Update the `StageIcons` bullet in `dimenship/scripts/ui/CLAUDE.md` and add the class to `src/Dimenship.ShellModel/CLAUDE.md`.
+- [ ] **Step 5: Commit** `refactor: a room's wait is described in one table`, closing #104.
+
+### Task 2: The worlds, as they read today
+
+**Files:**
+- Modify: `tests/.../Orders/KnownStallTests.cs`, `ChangingYourMindTests.cs`, `RoomTests.cs`, `docs/known-issues.md`
+
+**Interfaces:** both worlds start from `WithFactoryBeta(new ItemAmount(BasicMetals, 5_000_000), new ItemAmount(TechnicalMaterials, 500_000))`, and use two rules:
+
+```csharp
+private static ProgramRule Makes(params ItemId[] products) =>
+    new("Job", products.Select(p => (RuleStep)new SetJob(p, SpecPrograms.Batches(2))).ToArray());
+
+private static ProgramRule NeverLoads => SpecPrograms.Load(SpecPrograms.If(
+    new StorageFillIs(Comparison.GreaterThan, 99), SpecPrograms.LoadWhatJobNeeds.Body.ToArray()));
+```
+
+- [ ] **Step 1: `TwoFactoriesPromisingEachOtherTheSameParts_BothReadBeingMade_AndNobodyMakesAny`** (`KnownStallTests`). Both run `Makes(Component, Module)` with `LoadWhatJobNeeds`. After 2,000 ticks both read `NEEDS 32 COMPONENTS · BEING MADE` and the hold has none. The comment and a new entry in `docs/known-issues.md` name #114, which will change it.
+- [ ] **Step 2: `ACommandThatTouchesNeitherRoom_ChangesWhatOneSays_UntilTheNextTick`** (`ChangingYourMindTests`). Beta runs `Makes(Module)` and loads. Alpha runs `Makes(Component)` and `NeverLoads`, with `Configured = AssembleModules`, `SwitchOverRemaining = 40` and `SwitchTarget = null` set by hand. Advance 3, then `EjectStock(BasicMetals, 1_000)`. Beta reads `NOBODY IS MAKING THEM`, then `BEING MADE`, then `NOBODY IS MAKING THEM` a tick later. Task 4 flips the middle one.
+- [ ] **Step 3: `ARoomAskedFirst_ReadsWhatAStuckRoomSaidLast`** (`RoomTests`). Alpha runs `Makes(Module)` and loads, Beta `Makes(Component)` and `NeverLoads`. Advance 3, then 1. Alpha reads `NOBODY IS MAKING THEM`. With Beta's `Wait` set to `NoOrders` before the last tick it reads `BEING MADE`. This is why the wait stays saved.
+- [ ] **Step 4: Widen `TheHelpComingReading_ChangesNothingTheRoomsDo`** to the wait. A third play sets every room's `Wait` to `NoOrders`, `Missing` to null and `SomebodyIsMakingIt` to false after each tick. The saves must match with those three fields stripped, utilization windows included. Tried on 425d1a5 over 3,000 ticks, they do. Rename it `WhatARoomSays_ChangesNothingTheRoomsDo`.
+- [ ] **Step 5: Commit** `test: three worlds pin what a room's wait reads today`. No source changes.
+
+### Task 3: The call is decided whole, and then made
+
+**Files:**
+- Modify: `Simulation/RoomCall.cs` (`CallTally`, `RoomDecision`, `Decide`), `RoomFit.cs`, `StorageMath.cs` (`RoomToSend`), `Needs.cs` (`Forecast`), `SimulationEngine.Rooms.cs` (`CallBatches`, `Call`, `ForecastCall`, `SayWhy`, `Refused`), `SimulationEngine.Hauls.cs` (`Deliver`, `DeliveryToSend`, `DeliveryReadings`)
+- Test: `RoomTests.cs`, `RoomCall`'s own tests
+
+**Interfaces:**
+
+```csharp
+// CallTally: beside Spoken, what the calls and deliveries before would have on their way into each storage.
+public IReadOnlyList<ItemAmount> BoundFor(StorageId storage);
+public void Bind(StorageId storage, ItemAmount amount);
+
+// Both add it to StillToLoadInto, which holds the hauls that exist.
+RoomFit.MostThatFit(storages, room, schematic, most, IReadOnlyList<ItemAmount>? bound = null)
+StorageMath.RoomToSend(storage, item, IReadOnlyList<ItemAmount>? bound = null)
+
+// RoomDecision gains the first input short, and by how much. Null when nothing is short.
+ItemAmount? Missing = null
+
+private void ForecastCall(firsts, Action<FacilityInstance, RoomDecision, …>? room,
+    Action<Order, long Free, long Send, StorageId To, TransportInstance? Line>? delivery);
+```
+
+- [ ] **Step 1: Write the failing test.** `TwoOrdersSentToOnePlace_TogetherSendNoMoreThanItHolds`: a hold of 500,000 Components, and two orders of 1,000 each to `FactoryBBuffer`, which has room for 800. After one tick exactly one delivery exists, of 800,000 milli-units. It passes today, and fails at Step 3 until `Bind` is in. See it fail there.
+- [ ] **Step 2: Move what is missing into `Decide`**, where the free stock is already known. For a refused recipe it is the first input short, for one batch of ordered work or the whole job a program chose. With no line from the hold the free stock counts as nothing, as `Refused` has it. For unmet sources it is the first of them less what is free. `SayWhy` reads `decision.Missing`.
+- [ ] **Step 3: Decide, then make.**
+
+```csharp
+var made = new List<Action>();
+ForecastCall(
+    firsts,
+    (room, decision, _) => made.Add(() => Call(room, decision, firsts.GetValueOrDefault(room.Id))),
+    (order, _, send, to, line) => made.Add(() => Deliver(order, send, to, line)));
+made.ForEach(make => make());
+```
+
+`Call` and `Deliver` no longer decide. `SayWhy` still runs inside `Call`, so a factory sees what a reactor before it has just called. The pads' unloading stays after the list.
+
+- [ ] **Step 4: `Bind` in both places** that add to `Spoken`: `Needs.Forecast` for a room's inputs, `ForecastCall` for a delivery.
+- [ ] **Step 5: Drop the comments** that name `ACommandWhilePaused_ReadsEveryRoomAsTheNextTickWill_UnlessTheTickMovesItOn` as the guard against the two sums drifting: `RoomCall.cs`, `ReadRooms`, the test itself. The test stays.
+- [ ] **Step 6: Check.** Quick suites, `replay-diff`, Medium suite and its time, and the 500-seed set (below).
+- [ ] **Step 7: Commit** `refactor: the call is decided whole and then made`.
+
+### Task 4: One reading of the wait
+
+**Files:**
+- Create: `Simulation/RoomWaits.cs`, `Simulation/RoomHelp.cs`, `tests/.../Simulation/RoomWaitsTests.cs`
+- Modify: `SimulationEngine.Rooms.cs`, `SimulationEngine.cs` (the two fields, and the production phase), `SimulationEngine.Hauls.cs`, `tests/.../Simulation/Collaborators.cs`, `ChangingYourMindTests.cs`
+
+**Interfaces:**
+
+```csharp
+internal enum RoomDid { Stood, Worked, HadNoPower, HeldItsOutput, Retooled, PutScrapDown }
+
+internal abstract record RoomTurn
+{
+    internal sealed record Asked(RoomDecision Decision, RoomList.First First) : RoomTurn;
+    internal sealed record Stepped(RoomDid Did) : RoomTurn;
+}
+
+internal sealed record RoomSays(RoomWait Wait, ItemAmount? Missing = null, bool HelpComing = false);
+
+internal sealed class RoomWaits(WorldState state, Resolver resolve, StorageMath storages, EngineOrderWorld orders, RoomHelp help)
+{
+    public RoomSays Of(FacilityInstance room, RoomTurn turn);
+    public bool TakesOverChangeover(FacilityInstance room, SchematicDefinition schematic);
+    public bool NeedsChangeover(FacilityInstance room, SchematicDefinition schematic);
+}
+
+// Moved as they are, with their doc comments. Task 5 adds the reading.
+internal sealed class RoomHelp(ContentCatalog catalog, WorldState state, StorageMath storages, EngineOrderWorld orders, RoomCall calls)
+{
+    public bool SomebodyMakes(FacilityInstance? waiting, ItemId item);
+    public bool TakesOrderedWork(FacilityInstance room);
+    public ExecutorId? WhoWillMakeIt(FacilityInstance room);
+}
+```
+
+- [ ] **Step 1: Write the failing tests** over `Collaborators` with no engine: one per turn, and one per line of a room that stood (spec, Decision 1). Flip Task 2's second world to `ACommandThatTouchesNeitherRoom_LeavesTheirReadingsAsTheTickDid`.
+- [ ] **Step 2: Move the help predicates to `RoomHelp`,** and `GoodsCannotGoHome` and `CallCannotLoad` to `RoomWaits`.
+- [ ] **Step 3: Write `Of`.** The part that is not a plain mapping:
+
+```csharp
+private RoomSays Stood(FacilityInstance room)
+{
+    if (room.SwitchOverRemaining > 0)
+    {
+        return new(RoomWait.ChangingOver);
+    }
+
+    if (room.PendingScrap > 0)
+    {
+        return new(GoodsCannotGoHome(room) ? RoomWait.StorageFull : RoomWait.GoodsLeaving);
+    }
+
+    if (resolve.CurrentOf(room) is { RunActive: true } or { RunAwaitingDeposit: true })
+    {
+        return Said(room);   // only after a command: in a tick a run in hand always has another turn
+    }
+
+    if (room.Batch is { } batch)
+    {
+        return new(CallCannotLoad(room, batch) && GoodsCannotGoHome(room) ? RoomWait.StorageFull : RoomWait.WaitingForDelivery);
+    }
+
+    var nothingToDoButLeave = room.Wait is RoomWait.NoOrders or RoomWait.OrdersHeld or RoomWait.NothingNeeded
+        or RoomWait.NoOrderedWorkRule or RoomWait.GoodsLeaving;
+    return nothingToDoButLeave && GoodsCannotGoHome(room) ? new(RoomWait.StorageFull) : Said(room);
+}
+
+private static RoomSays Said(FacilityInstance room) => new(room.Wait, room.Missing, room.SomebodyIsMakingIt);
+```
+
+- [ ] **Step 4: The step says what it did.** `StepRoom`, `StartRun`, `WorkRun` and `PutDownScrap` answer a `RoomDid`, and `PutDown` keeps its bool. The production phase becomes `Read(executor, new RoomTurn.Stepped(StepRoom(executor)))`, before the utilization is recorded. `SetUp` only sets up, and `Call` reads the room before it.
+
+```csharp
+private void Read(FacilityInstance room, RoomTurn turn) => SetWait(room, _waits.Of(room, turn));
+```
+
+- [ ] **Step 5: `ReadRooms` goes through the same two moments.**
+
+```csharp
+var firsts = RoomList.Of(State);
+ForecastCall(firsts, (room, decision, _) => room.Waiting = decision.Waiting, delivery: null);
+
+var served = new HashSet<ExecutorId>();
+ForecastCall(
+    firsts,
+    (room, decision, _) =>
+    {
+        Read(room, new RoomTurn.Asked(decision, firsts.GetValueOrDefault(room.Id)));
+        if (decision.Refusal == CallRefusal.None)
+        {
+            served.Add(room.Id);
+        }
+    },
+    delivery: null);
+
+foreach (var room in State.Vessel.Facilities)
+{
+    if (room.Built && IsRoom(room) && !served.Contains(room.Id))
+    {
+        Read(room, new RoomTurn.Stepped(RoomDid.Stood));
+    }
+}
+```
+
+- [ ] **Step 6: Check.** `grep -c "SetWait(" src/Dimenship.Core/Simulation/SimulationEngine.Rooms.cs` answers 2, the definition and `Read`. Quick suites, `replay-diff`, Medium suite and its time, the 500-seed set.
+- [ ] **Step 7: Commit** `refactor: a room's wait is read in one place`. The body names the one reading that changes, while paused.
+
+### Task 5: The kernel says what the help is, beside the old words
+
+**Files:**
+- Modify: `Simulation/RoomHelp.cs`, `RoomCall.cs` (`RoomReading`), `SnapshotBuilder.cs`, `WorldSnapshot.cs`, `SimulationEngine.Rooms.cs` (`RoomReadings`), `SimulationEngine.Hauls.cs`, `Presentation/WaitText.cs`
+- Create: `tests/.../Simulation/RoomHelpTests.cs`
+- Test: `tests/.../Orders/RandomPlayer.cs`
+
+**Interfaces:**
+
+```csharp
+public enum HelpKind { Nobody, BeingMade, OnTheWay, StorageFull, Loop, Behind, Lacking, Locked }
+
+/// Equal by what the lists hold, as SiteRun is, so two snapshots of one world stay equal as records.
+public sealed record HelpReading(HelpKind Kind, IReadOnlyList<ExecutorId> Facilities, IReadOnlyList<ItemId> Items);
+
+// RoomHelp
+public IReadOnlyDictionary<ExecutorId, HelpReading> OfRooms(IReadOnlyDictionary<ExecutorId, RoomReading> readings);
+public HelpReading OfOrder(ItemId item);
+
+// The snapshot
+RoomState.Help (HelpReading?), OrderReading.Help (HelpReading?)
+```
+
+A room's kind is the first line that fits. This is `WaitText`'s order today:
+
+| | When | Answers |
+| :-- | :--- | :--- |
+| 1 | The room does not lack material, or its call will load now (`OnceCalled`) | null |
+| 2 | Its program looked for several sources | `Nobody` if no help is coming, else `StorageFull` if the hold is full, else `OnTheWay` if any of them is going home, else `BeingMade` |
+| 3 | `WhoWillMakeIt` names a factory | `Behind`, with that factory and no items |
+| 4 | No help is coming | `Lacking` if a reactor with a line for it lacks material, else `Locked` if one is stopped by a locked recipe, else `Nobody` |
+| 5 | No room and no passive source makes it, and some is going home | `StorageFull` if the hold is full, else `OnTheWay` |
+| 6 | No room and no passive source makes it | What the reactors say (below), else `BeingMade` |
+| 7 | No passive source, none in hand, and the room is stuck on a loop | `Loop`, its rooms in the sentence's order |
+| 8 | None is going home or the hold is full, every maker reads `StorageFull`, and every passive source is stopped by a full storage | `StorageFull` |
+| 9 | No passive source and none going home | What the reactors say, else `BeingMade` |
+| 10 | Otherwise | `BeingMade` |
+
+The reactors with a line for the item say nothing if one is making it. Otherwise it is `StorageFull` if all of them read so, else `Behind` with the first busy one and what they are making, else `Lacking` with the first short one and what they looked for, else nothing.
+
+- [ ] **Step 1: Write the failing tests** in `RoomHelpTests`, over a world built with `Collaborators`, one per row and per arm of the reactors' answer. The loop cases come from the hand-built tests of `WaitTextTests` (Task 6 has the list).
+- [ ] **Step 2: Split `OnItsWayToStorage`** into `IsGoingHome` (Scrap waiting, returns, unloadings, cargo and goods going home) and the runs in hand. Rows 5, 8 and 9 read the first, row 7 both.
+- [ ] **Step 3: Write `OfRooms`.** It runs once a snapshot, after `RoomReadings`, and takes those readings for two things: a reactor with an `OnceCalled` is read as that wait, and what a reactor looked for is its `Decision.Unmet`. Work out who makes what for the loop once for all rooms, and only when a room reaches row 7. `RoomReading.AnsweredBy` goes.
+- [ ] **Step 4: Write `OfOrder`,** which answers `Nobody`, `OnTheWay` or `BeingMade` and nothing else.
+- [ ] **Step 5: Word it beside the old words.** An internal `WaitText.FromHelp` words `RoomState.Help` and `OrderReading.Help`, with the sentences and subjects of today. Nothing on screen reads it yet. `Behind` with a facility and no items is `FACTORY ALPHA WILL MAKE THEM`, and with items it is `REACTORS ARE MAKING X FIRST`. A loop's subject is its first room that is not the waiting one. `MINING ONLY` and `NOTHING ABOARD MAKES IT` stay a question to the catalog under `Nobody`.
+- [ ] **Step 6: Compare the two.** `RandomPlayer` compares the sentence and its subject for every room, and the words of every undelivered order, after every tick and every accepted command. It counts each pair that differs instead of failing, and keeps the seed and tick of the first ten. Run it over the Medium seeds first, then the 500-seed set.
+- [ ] **Step 7: Account for every difference.** Two are expected (spec, Decision 6), and only the second should change a sentence: a batch called and not yet running, and a room whose program takes no ordered work. For each kind of difference the commit gives a seed and tick, both sentences and which is right. **A difference that is neither is a fault in this task until shown otherwise.** If the old words turn out right, ask the owner before keeping the new ones.
+- [ ] **Step 8: Check.** Quick suites, `replay-diff`, Medium suite. Time the Medium suite with the comparison switched off.
+- [ ] **Step 9: Commit** `refactor: the kernel says what help a waiting room can expect`.
+
+### Task 6: The words only word it
+
+**Files:**
+- Modify: `Presentation/WaitText.cs`, `WorldSnapshot.cs`, `SnapshotBuilder.cs`, `StorageMath.cs`, `Presentation/OrderList.cs`, `RandomPlayer.cs`
+- Test: `WaitTextTests.cs`, `RoomHelpTests.cs`, `UndeliveredOrderTests.cs`, `SnapshotBuilderTests.cs`
+- Docs: `src/Dimenship.Core/CLAUDE.md`, `docs/known-issues.md`
+
+- [ ] **Step 1: `Reading` and `Undelivered` read the help,** through `FromHelp`, which takes their names. Delete from `WaitText`: its own `HelpKind` and `HelpReading`, `HelpForAnyOf`, `ReactorsFor`, `IsMaking`, `Lacking`, `FirstLacking`, `ReactorsLack`, `ReactorHelp`, `Help`, `RoomsMaking`, `GoingHome`, `InHand`, `HoldIsFull`, `Loop` and `Reach`. `Making` stays for `RoomReport` and `PassiveMakers` for the plan's warnings.
+- [ ] **Step 2: Drop the four fields:** `RoomState.SendingHome`, `RoomState.AnsweredBy`, `TaskInstanceState.GoingHome` and `OrderReading.HelpComing`. `StorageMath`'s list form of `SendingHome` goes with them if nothing else reads it. The form for one item stays, because need asks it.
+- [ ] **Step 3: Split the hand-built tests.** These write a snapshot and assert which help it shows, so the kind moves to `RoomHelpTests` over a world, and one words test per kind stays over a given `HelpReading`:
+
+  `ARoomShortOfAMinedMaterial_ThatIsOnTheWay…`, `TwoRoomsWaitingOnEachOther_AreNamed`, `ARoomWaitingOnAWorkingMaker_IsNotInALoop`, `ARoomShortOfHydrogen_WhoseOnlyMakerIsStopped…`, `ARoomShortOfGoodsAlreadyTravellingHome…`, `ThreeRoomsWaitingInACircle…`, `ARoomWaitingBehindALoop…`, `TwoSeparateLoops…`, the three `ARunInHand_…`, `OnlyAReturnOrAnUnload…`, `GoodsOnTheWay_BesideARoomMakingMore…`, `StorageIsFull_IsNotSaid_WhileOneMakerCanWork`, `AMakerStoppedByAFullStorage…`, `TwoRoomsWaitingOnEachOther_EachNamesTheOther`.
+
+  The tests that play an engine stay as they are and must pass untouched. No case is dropped: the commit lists each old test with where it went.
+- [ ] **Step 4: Remove the comparison** and the old words it read.
+- [ ] **Step 5: Rewrite the notes.** In `src/Dimenship.Core/CLAUDE.md`: the collaborators' row gains `RoomWaits` and `RoomHelp`; *Why a room is not working*, the `WaitText` bullet and the note on an accepted command become the rule and a pointer to the spec. In `docs/known-issues.md`, *Formulas written twice* loses whether help is coming, and the fit in a room if Task 3 left it one sum.
+- [ ] **Step 6: Check.** `git grep -nE "HelpComing|AnsweredBy|\.GoingHome|SendingHome" -- src` shows only `RoomSays`, `SomebodyMakes`' callers and `StorageMath`. Quick suites, `replay-diff`, Medium suite.
+- [ ] **Step 7: Commit** `refactor: the words of a wait only word the kernel's reading`.
+
+### Task 7: The long checks
+
+- [ ] **Step 1:** `tools/replay-diff.sh <master before Task 1>`, with no switches.
+- [ ] **Step 2:** The kernel's Slow tests, 2,000 seeds on both vessels, `NothingSaidMissingArrives` included. This is hours, so run it on a machine that stays up, not in a cloud session that may be reclaimed.
+- [ ] **Step 3:** Set this plan to Built and the spec to Built, with what ran and what did not. Close #103.
+
+## The 500-seed set
+
+`RandomPlay_FirstFiveHundred_AndEverySeedThatEverFailed` is `[Explicit]` and about an hour a run by its own note. Name it to run it:
+
+```bash
+dotnet test tests/Dimenship.Core.Tests -c Release --filter "FullyQualifiedName~RandomPlay_FirstFiveHundred"
+```
+
+Run it once each for Tasks 3 and 4 and once for Task 5 with the comparison on. The Medium suite comes first each time, because most faults show there in two minutes.
+
+## Left out
+
+- Two rooms promising each other the same part is #114. Task 2 pins it.
+- `Status` and `BlockReason` of a room stay until the save version next moves (spec, Decision 8).

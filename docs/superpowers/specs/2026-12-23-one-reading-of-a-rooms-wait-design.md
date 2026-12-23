@@ -1,7 +1,7 @@
 # A Room's Wait Is Read in One Place: Design
 
 Date: 2026-12-23
-Status: Draft, for the owner's approval. Issue #103. No code is written.
+Status: Approved by the owner, 2026-12-23. Issue #103. Not built; the plan is `docs/superpowers/plans/2026-12-23-one-reading-of-a-rooms-wait.md`.
 Refactors what `2026-12-16-room-programs-design.md` (Decisions 2, 6 and 10), `2026-12-18-reactor-program-design.md`
 (Decision 6) and `2026-12-18-facility-programs-design.md` (Decision 10) built. It changes none of their rules.
 
@@ -125,7 +125,9 @@ Today the call decides and acts room by room, while the forecast decides against
 taken. They are two sums that must agree, and one test watches them.
 
 `CallBatches` will run the forecast's walk to get every room's decision and every delivery's amount, and then make them
-in the same order. The tally becomes the only sum. The probe found no case where the two differ.
+in the same order. The tally becomes the only sum. Random play found no case where the two differ, but a world built by hand while planning
+did: two orders sending goods to one place in one tick. The tally counts what leaves the hold and not what is bound for
+each storage, so with room for 800 components it would send 1,600. It must count both.
 
 Two details:
 
@@ -173,7 +175,8 @@ it names, the items it names.
 - **The kernel learns the loop.** The words' algorithm moves whole. It is a reading: no room acts on it.
 - **Which of `MINING ONLY` and `NOTHING ABOARD MAKES IT` a room says stays with the words.** It is a question to the
   catalog, not to the vessel.
-- **An order waiting on its delivery gets the same reading**, with no waiting room, in place of `HelpComing`.
+- **An order waiting on its delivery gets a `HelpReading` too**, in place of `HelpComing`, but only ever `Nobody`,
+  `OnTheWay` or `BeingMade`. Those are the three it words today, and more would be new sentences.
 
 Where the words' copy and the kernel disagree today, the kernel's definition is the one kept:
 
@@ -212,13 +215,13 @@ should go the next time it moves for another reason.
 Facility programs Decision 10 keeps `NOBODY IS MAKING THEM` for a part no other factory's program has a line for, and
 here one has. Changing that changes what rooms say in play, which this change promises not to do.
 
-This spec pins it with a test in `KnownStallTests` and an entry in `docs/known-issues.md`. A ticket of its own then
+This spec pins it with a test in `KnownStallTests` and an entry in `docs/known-issues.md`. Ticket #114
 settles the rule. The likely one: a room counts as help only if something that is not itself waiting stands behind it.
 With all the help in one class, that is one edit.
 
 ## Order of work
 
-#104 (one descriptor per wait) goes first if it is wanted at all. It turns `IsStuck` and the plain words into a table
+#104 (one descriptor per wait) goes first (the owner, 2026-12-23). It turns `IsStuck` and the plain words into a table
 that this change then moves once and not twice.
 
 Each step is a commit that passes its checks alone.
@@ -267,10 +270,12 @@ a kernel test over a world, and the sentence is a words test over a given `HelpR
 - Whether `RoomWaits` and `RoomHelp` are two classes or one. They are two here because the snapshot needs only the
   second.
 
-## For the owner to check
+## What the owner was asked to check
+
+The owner answered 3 and 4 directly on 2026-12-23. 1 and 2 stand with the spec's approval.
 
 1. **The wait stays saved** (Decision 5). The save version does not move.
 2. **Lines and passive sources stay as they are** (Decision 8).
-3. **Two factories promising each other gets its own ticket** (Decision 9), so the false `BEING MADE` stays in the game
-   until then.
+3. **Two factories promising each other has its own ticket, #114** (Decision 9), so the false `BEING MADE`
+   stays in the game until then.
 4. **#104 before this one.**
