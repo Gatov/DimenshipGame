@@ -109,6 +109,9 @@ One method writes the answer to the room. It is `SetWait`'s one caller, and is i
 `StepRoom` keeps every action and answers a turn. `WorkRun`, `PutDown`, `PutDownScrap` and `SetUp` lose their `SetWait`
 calls. The step no longer names a wait.
 
+*Built otherwise (2026-12-23):* what the step did turned out to be a wait under another name in five cases of six, so
+the step answers the wait it knows, or null when it did nothing. It still writes none.
+
 ### 3. The reading after a command goes through the tick's two moments
 
 `ReadRooms` settles the waiting jobs as it does now. Then it asks every empty room in the call's order, and after that
@@ -255,7 +258,7 @@ a kernel test over a world, and the sentence is a words test over a given `HelpR
 
 ## Done when
 
-- `SetWait` has one caller, and `StepRoom` and `ReadRooms` name no wait.
+- One method writes a room's wait (`Read`, which took in `SetWait`), and `ReadRooms` names no wait.
 - `CallTally` is the only sum of what a call takes. The comments naming one test as the guard against drift are gone,
   and that test still passes.
 - For a wait, `WaitText` reads no executor but the waiting room and the ones the kernel's reading names. A plan's

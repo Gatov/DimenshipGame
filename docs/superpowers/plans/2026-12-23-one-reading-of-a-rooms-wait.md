@@ -1,6 +1,6 @@
 # A Room's Wait Is Read in One Place: Implementation Plan
 
-Status: Draft (Tasks 1 to 6 built 2026-12-23, the 500-seed comparison of Task 5 still to be read)
+Status: Draft (Tasks 1 to 6 built 2026-12-23; the 500-seed comparison of Task 5 and the 2,000 seeds of Task 7 still to be read)
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -399,7 +399,7 @@ Where each hand-built test went. The kinds are in `RoomHelpTests`, and every sen
 
 ### Task 7: The long checks
 
-- [ ] **Step 1:** `tools/replay-diff.sh <master before Task 1>`, with no switches.
+- [x] **Step 1:** `tools/replay-diff.sh <master before Task 1>`, with no switches. Run on cf2dfd0 against 425d1a5: 20 identical, 0 differ.
 - [ ] **Step 2:** The kernel's Slow tests, 2,000 seeds on both vessels, `NothingSaidMissingArrives` included. This is hours, so run it on a machine that stays up, not in a cloud session that may be reclaimed.
 - [ ] **Step 3:** Set this plan to Built and the spec to Built, with what ran and what did not. Close #103.
 
