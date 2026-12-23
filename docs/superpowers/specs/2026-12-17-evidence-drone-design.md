@@ -1,314 +1,223 @@
-# The evidence mission is covert: a hovering drone, a ghost craft and no guard
+# The evidence mission is covert: a bot that passes for a ceiling light
 
-Date: 2026-12-17
+Date: 2026-12-17, revised 2026-12-23
 
-Status: Approved by the project owner, 2026-12-17. Not built.
+Status: Approved by the project owner, 2026-12-23, with the trip kept at its present 50 seconds. Not built. The version
+approved on 2026-12-17 had a flat hovering drone that took on the wall's look; it is in this file's git history.
 
 ## Goal
 
-The corridor mission ("Native Strata · a day behind") is the ugliest thing in the demo, and it should be
-the one a publisher remembers. Make it look like a covert operation: a machine flies out of
-nothing into a real corridor, clamps itself to the ceiling, takes on the look of what is behind it, films
-a witness walking underneath, and leaves no trace.
+The corridor mission ("Native Strata · a day behind") is the ugliest thing in the demo, and it should be the one a
+publisher remembers. A machine flies out of nothing into an ordinary corridor, settles between two ceiling lights, lights
+up as one more of them, films half an hour of a night, and leaves no trace.
 
-The owner's reasons, from the conversation of 2026-12-17: the bot does not look covert; its movement
-looks unreal; the craft should not need a gate built for it, so that a site can be a realistic place;
-and the security drone is uglier than the bot and can go, with the programming lesson it carried.
+## Source material
 
-## This is the first of two projects
-
-1. **This document**: the evidence mission, which succeeds on the first trip.
-2. **The two miners** (not designed here): the programming lesson moves to a crew of two at the Shallow
-   Rift. Both run the same real program, both go for the same rock, one fills up and the other flies on
-   empty, and the player adds the rule that spreads them out. The program changes the trip's length, so
-   that simulation belongs in `Dimenship.Core`. It takes over from the programming review
-   (`docs/reviews/2026-12-15-programming-conditions-and-actions-review.md`, Stage 2).
-
-**Between the two, the demo has no programming in it.** That is accepted, not overlooked. A demo that
-must show programming before project two lands should be given from a build before this one.
+- Issue #95, the owner's concept of 2026-12-18: a covert recorder, no programming, half an hour filmed in about a minute,
+  a camera the player fits.
+- The owner's correction of 2026-12-23, which wins over the issue: **the bot is a flattened hemisphere and not a sphere, and
+  it hides on the ceiling as one of the lights and not on the floor in the pillar's shadow.**
+- `2026-12-19-demo-wins-mara-over-design.md`: the recording earns Mara's trust and proves nothing; the mission is uploaded
+  and always succeeds. Built.
+- `docs/design/story.md`, beats 6 and 7: Ruta Lind, her cart, her mop, 02:14.
 
 ## Goals, non-goals, anti-goals
 
 **Goals**
 
-- The bot reads as covert at a glance, in the mission feed and in Loadouts, and is one machine in both.
-- Its movement has weight: it tilts to speed up, swings back to stop, settles, and its camera looks.
+- The disguise is understood at a glance: a row of lights, and one of them is ours.
+- The bot's movement has weight: it tilts to speed up, swings back to stop, and settles against the ceiling.
 - The site is an intact, ordinary corridor. Nothing in it was built for the player's craft.
-- The camouflage is seen to happen, and has a visible reason: a person walks right under the bot.
-- The player makes the bot covert by fitting the camouflage, and the first trip then always succeeds.
+- The player makes the bot fit for the job by giving it a camera, and the trip then always succeeds.
 
 **Non-goals**
 
-- No site simulation. The path is authored (Approaches, below).
-- No change to `Dimenship.Core`, to the save format, to the site's times or to the economy.
-- No change to the Rift, its miners or the way the craft stands there.
-- No separate camera-view inset. The REC frame the scene already draws does that job.
-- No alarm, guard or failure of any kind on this mission.
+- No site simulation: the path is authored.
+- No change to `Dimenship.Core`, the save format, the site's times or the economy.
+- No change to the Rift, its miners or how the craft stands there.
+- No failure, alarm or guard on this mission.
 
 **Anti-goals** (failures even if everything works)
 
 - A bot that glides: constant speed, body level, stopping dead.
-- A bot that could be mistaken for a toy quadcopter or a pest.
-- Camouflage that reads as the bot fading out or leaving. The viewer must always be able to find it.
-- A craft so visible that the player asks why nobody in the corridor sees it.
-- A cleaner who seems to be hunted. She is a witness and the bot is careful around her, no more.
+- A disguise that reads as the bot fading out or leaving. The viewer must always be able to say which light it is.
+- A cleaner who seems to be hunted. She is a witness.
 
-## Approaches considered
+## Decisions
 
-| | What it is | Trade-off |
+### 1. An extra light, lit
+
+The corridor's lights hang every 200 units, at x 400, 600, 800, 1000, 1200 and 1400. The bot clamps on at **x 700**, between
+two of them, where the ceiling is plain, and becomes a seventh. It is **lit like the rest**.
+
+An empty mount for it to fill was considered, because the finished row would then be regular. The owner chose the extra
+light on 2026-12-23: nobody left a gap in that ceiling for it. It may change once seen, so the spot is the place `perch` in
+the scene's sidecar and nothing else knows it; `under` and `cleaner_stop` share its x, and a test holds them together.
+
+### 2. The bot's shape
+
+A **flattened hemisphere**, flat back up and dome down, the whole time: it needs no second view. It is drawn the size of a
+light, **48 × 14** scene units, against a cleaner 84 tall. In flight it carries things a light does not, and each folds flush
+when it hides: two thrusters at the rim, a fin behind, an antenna, two clamps on its back. Its camera is an eye that slides
+along the dome's edge.
+
+Claude draws it, from the owner's description. The concept picture is not used: it shows a sphere.
+
+| | Mission | Loadouts frame |
 | --- | --- | --- |
-| **1. Scripted path, simulated body (chosen by the owner)** | Stops, the freeze and the cleaner's walk are authored, as today. Code works out acceleration, tilt, settling, the colour change and where the camera looks. | Any moment can be drawn directly, so pause, speed changes, demo jumps and still cards all keep working. The bot does not truly react; the two are timed to match. |
-| 2. A small simulation on the display side | The bot senses the cleaner and decides to freeze; the feed replays the result. | Looks almost the same with one behaviour and one cleaner, and would be thrown away when project two puts the real one in the kernel. |
-| 3. A real simulation in the kernel now | Both missions run programs. | Nothing is thrown away, but it moves mining times and the economy, and this mission would wait for all of it. |
+| Files | White SVG pieces in `assets/missions/glyphs/` and a JSON sidecar of joints | `surveyor_frame.svg` and its sidecar, replaced |
+| Style | A lit body at partial opacity under a full-strength edge, as the miner is | Strokes only, 1200 × 720, because the briefing's tracer refuses a fill |
+| Pose | Posed by code | Fixed: in flight, everything unfolded, sockets readable |
 
-How the bot gets about was settled in two steps. A ceiling crawler on jointed legs was designed first and
-the owner turned it down on 2026-12-17 for a bot that **hovers to its place, attaches to the ceiling and
-waits there camouflaged**, then flies back to the craft once the cleaner has gone.
+### 3. The disguise
 
-## The mission, as it plays
+Today a hidden bot is the same picture at 30% strength, which reads as fading away. Instead:
 
-The site's work is 200 ticks, 40 seconds at the demo's ×5. Times below are permille of the work and are
-a starting point, to be tuned by eye; their order and what overlaps what are the design.
+- **In flight** it is near white (`ShellPalette.GlassRim`) and solid, so it hides the wall lines behind it.
+- **Hiding**, over about a second and a half: thrusters, fin and antenna fold in, the body takes the lights' colour, and it
+  warms up as a lamp does, throwing the same dashed cone they throw.
+- **Hidden**, its outline is a light's outline. One thing gives it away to the viewer: the **lens**, a small bright point on
+  the dome that follows her. The feed's header also says `DISGUISED`, so colour is never the only sign.
+- **Leaving**, the same run back.
 
-| Permille | Bot | Cleaner | Craft |
+The shipped lights are drawn in the scene's art and the bot is an actor, so both take their dome and cone from one set of
+numbers, held by a test. A disguised bot cannot move, and its sensors and recorder keep working; any later rule about
+camouflage starts from this.
+
+### 4. The trip, as it plays
+
+The trip's length does not change (the owner, 2026-12-23): `workTicks` stays 200, 40 seconds at the demo's ×5, and the whole
+trip 50. A minute of work, as the issue asked, was proposed and turned down. Times are permille of the work, a starting
+point to tune by eye; their order and overlaps are the design.
+
+| Permille | Bot | Cleaner | Timecode |
 | ---: | --- | --- | --- |
-| before 0 | aboard | | The ghost fades up behind the wall as the craft arrives. |
-| 0 to 60 | Flies out of the ripple, nose first. | | Ghost brightens while the ripple is open. |
-| 60 to 300 | Flies east, low under the lamps, in two or three stretches. Between them it stops, hovers and looks about. | | Ghost, faint. |
-| 300 to 340 | Slows under its perch, between two lamps and halfway from the stairwell to the lab door, and rises to the ceiling. | | |
-| 340 to 360 | Its clamps open, touch and grip. The thrusters go dark. | | |
-| 360 to 400 | The camouflage sweeps over it from nose to tail. The camera swings to the door. Recording starts. | | |
-| 400 to 440 | Still and hidden. The door opens. | Not seen yet; she steps out of the lab with her cart at 440. | |
-| 440 to 720 | Still and hidden. Only the camera moves, following her. | Walks west, passes right under the bot, stops for about two seconds just beneath it, walks on and leaves by the stairwell. | |
-| 720 to 760 | Waits a moment after the door shuts. Recording ends, and the camouflage sweeps off. | gone | |
-| 760 to 780 | Thrusters light, the clamps let go, and it drops a little before it catches itself. | | |
-| 780 to 940 | Flies back in one go. | | |
-| 940 to 1000 | Flies into the ripple, which closes behind it. | | Ghost brightens, then fades out on the trip home. |
+| 0 to 65 | Flies out of the ripple, nose first, and east under the lights | | |
+| 65 to 80 | Stops, hovers, looks about | | |
+| 80 to 145 | Flies on and stops under its spot | | |
+| 145 to 185 | Rises, clamps on, thrusters go dark | | |
+| 185 to 220 | Becomes a light | | |
+| 220 to 300 | Films an empty corridor | | 01:59 to 02:14, fast |
+| 300 to 700 | Films her | 305 to 695: out of the lab, west beneath the bot, a stop of about two seconds there, on, and out by the stairwell | 02:14, at real speed |
+| 700 to 790 | Films an empty corridor | gone | 02:14 to 02:29, fast |
+| 790 to 825 | Stops being a light | | |
+| 825 to 850 | Lets go, drops a little, catches itself | | |
+| 850 to 1000 | Flies back in one go, into the ripple | | |
 
-The cleaner's stop is there so the viewer holds their breath once. Her hand goes to
-the cart's handle and back, and she does not look up.
+**The half hour is shown by its timecode**, in the feed's header: `RECORDING · DISGUISED · 02:14:07`. It runs fast over
+the empty corridor, about four minutes to the second, drops to real speed as she comes out, and runs fast again. The
+corridor's lights and the bot's glow do not speed up with it; only the numerals do. "Real speed" is real at ×5, the speed
+this trip is timed for; at other speeds everything plays in step.
 
-**She really walks.** Today she is one fixed picture that slides. Under a bot that flies with weight, that
-would be the worst thing left on screen. So she is drawn in pieces (head and body, arm, upper leg, lower leg,
-cart), code poses her legs so that her standing foot does not slide, and the cart's wheels turn. Claude
-draws her.
-Her walk must look unhurried: about 400 units in nine seconds at ×5, which is why the stairwell door
-moves closer to the lab (The corridor, below).
+**She walks 818 units in about 14 seconds**, an ordinary walking pace, so neither door moves.
 
-**The trip is timed for ×5**, the demo's speed, as it is today. At other speeds everything in the
-corridor plays faster or slower in step. The Rift's real-time pacing is not extended to this site here.
+### 5. The cleaner
 
-**Camouflage stops the movement and nothing else.** The owner's earlier answer was that camouflage freezes
-the bot, and the programming review read that as pausing its fittings too. Here the camera has to keep
-recording, or the cleaner is never filmed. So the rule is now: a cloaked bot cannot move, and its sensors
-and recorder keep working. Project two and any later rule about camouflage start from this.
+She has her **cart and her mop**, as the story says. She is drawn in pieces and walks on jointed legs whose standing foot
+does not slide, because a fixed picture that slides would be the worst thing left on screen. She does not look up. The
+animation still does not show the wedged door; the lead's plate does.
 
-The feed's header reads `RECORDING` while the recorder runs and the bot is visible, and
-`RECORDING · CLOAKED` while it is hidden. `ALARM` goes.
-
-## The bot
-
-### Drawing it
-
-The owner draws it in raster. Claude redraws it as SVG over that raster by hand. Automatic tracing is
-not used: it yields filled shapes, and the frame's drawing is also traced by the laser on the mission
-briefing, which refuses a fill.
-
-**What the owner delivers**, into `docs/art/evidence-drone/`:
-
-- Side view, in level flight. The ceiling clamps are on its back, folded.
-- Four separate pieces: **body**, **camera**, **thruster pod** and **clamp**, plus one picture of the whole
-  bot assembled in flight, which is what settles how they join.
-- Black on white, flat, no shading, at least 1024 pixels wide.
-- A silhouette that reads with no inner detail, because the feed shows it small.
-
-**One thruster drawing is used for every pod** and one clamp drawing for every clamp: two near pods, two far
-ones drawn dimmer, and two clamps. Pods tilt; clamps unfold upward. The bot stays the same way up the whole
-time, with its camera underneath, so it needs no second view.
-
-**Until the drawing arrives**, Claude draws a plain stand-in with the same four pieces and the same
-joints, so the code is not blocked. Swapping the art must then be a change of files and joint
-coordinates and of no code. The stand-in is not what ships: the project is done when the owner's bot is
-in it.
-
-### The two versions
-
-| | Mission glyph | Loadouts frame |
-| --- | --- | --- |
-| Files | Four white SVG pieces in `assets/missions/glyphs/`, and a JSON sidecar of joints | `surveyor_frame.svg` and its sidecar, replaced |
-| Style | Silhouette: lit body at partial opacity under a full-strength edge, as the miner is | Strokes only, 1200 × 720, as every frame is |
-| Pose | Posed by code | Fixed: level flight, clamps half open so they are seen |
-
-**The drone replaces the Surveyor frame's drawing; it is not a third frame.** The GDD's budget is two
-frames. Every other template on the Surveyor becomes a drone too, which is right: one frame, one
-machine.
-
-The Surveyor gains a fifth socket, **Defense**, so its ports are tool, sensor, power, investigation and
-defense. The other Surveyor templates get an empty or filled Defense socket as suits what each is an
-example of; a template meant to read `COMPLETE` must still do so.
-
-## How it moves
-
-- **Flight**: it tilts nose down to speed up, levels, and tilts back to stop. The thruster pods swing
-  further than the body and slightly before it. Speed and tilt come from one curve, so it never moves
-  without leaning.
-- **Stopping**: it overshoots a little and eases back, once.
-- **Hovering**: a slow, small drift. It is never quite still in the air, which is what makes it look so
-  still on the ceiling.
-- **Attaching**: the last rise is slow. The clamps open, touch, and the body is drawn up against the ceiling
-  with one short settle. The thrusters go dark only once it is held.
-- **Letting go**: thrusters light first, then the clamps open. It drops by about a third of its own height
-  and catches itself.
-- **Camera**: turns at a limited speed, toward where it flies, then about, then the door, then the cleaner.
-- **In and out of the ripple**: the ripple stands upright. Whatever is past its line is drawn and the rest
-  is not, so the bot is revealed nose first and never faded in whole.
-- **Thrusters** are a dim glow and no plume. This is a quiet machine, not the miner.
-
-**All of this is a function of the trip's moment and of nothing the view remembers.** Tilt and overshoot are
-worked out from the flight curve, not from a running simulation. That is what lets a paused feed, a speed
-change, a demo jump and a still card agree. The only motion on frame time is idle life: the hover's drift,
-the ghost's flicker and the camouflage's slight shimmer. Reduce motion stops those three; the flight stays.
-
-The flight math goes in `Dimenship.Shell`, beside `StageMarks`, where floats are allowed and tests need no
-Godot. `Dimenship.ShellModel` says which event is happening and holds no float, as now.
-
-## How it hides
-
-Today a hidden bot is the same picture at 30% strength. That reads as fading away. This is a change of
-surface instead, and it is seen to happen.
-
-- **In flight** the bot is its own thing: near white (`ShellPalette.GlassRim`), and solid, so it hides the
-  wall lines behind it.
-- **The sweep**: a soft bright edge passes over it from nose to tail in about a second and a half. Behind
-  that edge the bot has the corridor's cyan at the corridor's own strength, and the lines behind it show
-  through its body as though printed on it.
-- **Hidden**, only a thin outline and a faint shimmer give it away. The camera's lens stays a small lit
-  point, so the viewer never loses it and sees it follow her.
-- **Uncloaking** is the same sweep run back, tail to nose.
-
-The colours are the palette's; no asset carries one. Colour is not the only sign: the header says `CLOAKED`,
-and the lines showing through are a change of shape as well.
-
-**Size.** The bot is about one and a half times as wide as the cleaner is tall, and about a third of that
-deep, small enough to sit between two lamps. Below `MissionScene.LocatorPx` it gives way to the locator, as the miner does.
-
-## The corridor
+### 6. The corridor
 
 `native_day_behind.svg` and its sidecar are redrawn on the same 1600 × 300 canvas.
 
-- **Moved**: the stairwell door, to about 400 units west of the lab door, with the perch between the two
-  and the ripple west of the stairwell, about 600 units from the perch. The bot flies past that door on
-  its way.
-- **Removed**: the broken west wall, the sunken pad with its brackets, the security drone's dock, its watch ring
-  and sightline, and the alcove, which was only cover from it.
-- **Kept**: the stairwell door, the office door, the noticeboard, Varn's lab with its double door, the
-  ceiling lamps, the skirting and rail. The corridor now runs off both ends of the canvas.
-- **The pillar** becomes a shallow pilaster against the back wall, so the bot can pass in front of it.
-- **More like a real place**: a few ordinary things, such as a bench, a fire extinguisher, a vent and a
-  wall clock with no numerals. Enough to feel used, not enough to lose the bot in flight. The wall behind
-  the perch keeps a few clear lines, such as a panel joint and a conduit, because they are what the hidden
-  bot shows through itself.
-- The lab's doors can stand shut or open, because one opens when she comes out.
+- **Changed**: the lights, from flat boxes to shallow domes. The pillar becomes a shallow pilaster, so the bot passes before it.
+- **Removed**: the broken west wall, the sunken pad and its brackets, the alcove, the security drone's dock, watch ring and
+  sightline. The corridor runs off both ends.
+- **Kept**: both doors where they are, the office door, the noticeboard, the skirting and the rail.
+- **Added**: a few ordinary things, such as a fire extinguisher, a vent and a wall clock with no numerals. None on the
+  ceiling between x 600 and 800, which must read as plain.
 
-Places in the sidecar: `landing` (required of every scene; here the centre of the ghost), `ripple`
-in front of it, `perch` on the ceiling, `cleaner_in`, `cleaner_stop`, `cleaner_out`, and whatever hover
-stops the timeline names. `patrolSight` and the security drone's places go.
+A light-sized bot is small, so the feed frames the scene closer: `viewHeight` **240**, not the Rift's 200, because ceiling
+(y 78) and floor (y 240) must both clear the feed's strips. The window is centred on the bot, which sits at the very top, so
+the sidecar gains an optional `focusY` (160 here) that fixes the window's height on the wall and lets it follow along x only.
 
-## The craft that is almost there
+### 7. The craft that is almost there
 
-At this site the craft never arrives. It stays in the stratum next door, close enough to pass a bot
-through and to pull it back.
+At this site the craft stays in the stratum next door. It is drawn behind the corridor's lines as two faint copies that
+drift and flicker, never solid, with no ring, arc or floor mark. The **ripple** is all that enters the corridor: an upright
+ring at the height the bot flies. What is past the ripple's line is drawn and the rest is not. Whether a craft stands or
+ghosts is the scene's to say, in its sidecar; the Rift keeps standing.
 
-- It is drawn **behind** the corridor's lines, at about a quarter strength, as two copies of itself a few
-  units apart that drift and flicker slowly. It never becomes solid.
-- It has no ring, no station arc and no floor mark here.
-- The **ripple** is the only thing that enters the corridor: the contracting ring of the dimensional shift,
-  seen nearly edge-on and upright, at the height the bot flies. While it is open the ghost brightens to about half strength.
-- Whether a craft stands at a site or ghosts beside it is the scene's to say, in its sidecar, with standing
-  as the default. The Rift is open space and keeps the craft as it is. Claude's call: the owner asked for
-  this about the corridor, and the docking cradle the miners fly to needs a craft that is there.
+### 8. Fitting the camera
 
-## Fitting the camouflage
+The Surveyor's sockets become **Tool, Sensor, Power and Defense**.
 
-- A new Defense fitting, **Active Camouflage**: about −180 power, so the evidence bot still reads
-  `COMPLETE` with it, and its own image.
-- The **Evidence Bot** template arrives with its Defense socket empty. That one socket can be edited;
-  every other socket, the frame and the name stay locked, as does the whole Extraction Bot.
-- The picker offers every Defense fitting, as it does anywhere. Only Active Camouflage satisfies the
-  request.
-- Until it is fitted, ASSEMBLE is disabled and reads **FIT CAMOUFLAGE**. A press armed before the fitting
-  was taken out is disarmed.
-- **The fit is kept on `ShellContext`**, because loadout edits are otherwise lost on leaving the view.
-  It lasts the session and is not saved. A demo jump sets it from the world it lands in: fitted if any
-  evidence bot exists there or is being made, empty if not. Free play starts by the same rule.
-- **Operations obeys the same lock.** It can order an evidence bot too, and a bot ordered round the lock
-  would cloak with a fitting it never had. Both views ask one rule in `Dimenship.ShellModel`.
-- **The cost does not change.** The recipe's price is for the complete bot, camouflage included, so the
-  figure is the same before and after. Fittings are still not items in the kernel.
+| Socket | The Evidence Bot arrives with | Power |
+| --- | --- | ---: |
+| Tool | Precision Manipulator, to be swapped for the new **High-Res Evidence Camera** | −120, then −150 |
+| Sensor | Basic Sensor Array | −90 |
+| Power | Power Core Mk1 | +600 |
+| Defense | the new **Active Camouflage** | −180 |
 
-## The demo's path
+- **Only the Tool socket can be edited.** The other sockets, the frame and the name stay locked, as does all of the
+  Extraction Bot. The picker offers every tool, and only the camera satisfies the lock.
+- Until it is in, ASSEMBLE is disabled and reads **FIT CAMERA**, and one line says why: *It has nothing to film with.* The
+  verdict reads `COMPLETE` either way, so the button has to give the hint. A press armed before the camera came out is disarmed.
+- **MAKE HERE on a factory obeys the same rule.** Both ask one rule in `Dimenship.ShellModel`. The issue's Operations view
+  no longer exists.
+- **A factory's program may still make one without the camera** (the owner, 2026-12-23). The rule is the shell's, because
+  fittings are not in the kernel.
+- The fit is kept on `ShellContext` for the session and is not saved. A world opens fitted if an evidence bot exists in it or
+  is being made, and unfitted if not.
+- The bot's cost does not change: the recipe's price is for the complete bot, camera included.
 
-Beats `program`, `debrief` and `fix` go. Ten remain:
+**The Investigation socket goes, since no frame has one left.** Its three fittings would then fit nothing. The Evidence
+Collector becomes the High-Res Evidence Camera; the Forensic Sampler and Contradiction Logger become tools. Survey Pattern A
+takes Ablative Plating and still reads `COMPLETE`; Deep Prospector takes the Countermeasure Pod and is still over budget.
 
-`intro` → `build_pad` → `extraction_bot` → `rift` → `lawyer` → `evidence_bot` → `watch` → `lead` →
-`prepare` → `reply`
+### 9. The demo's path
 
-- **`evidence_bot` (DIRECTIVE 4)** has two objectives: *Active Camouflage is fitted*, then *An evidence bot
-  is assembled*. Its words say what the player is doing: nobody who walks that corridor may
-  know it is being watched, the bot has an empty socket, fit the camouflage, then assemble. **They do not
-  mention the cleaner.** She is what the recording finds, and the `lead` plate is where the player first
-  hears of her.
-- **`watch` (DIRECTIVE 5)** goes straight to `lead` when the craft is home.
-- **`prepare`** becomes DIRECTIVE 6. Its content does not change here; project two will rebuild it.
-- `lead`, `reply` and their sentences do not change. She still walks the corridor alone at 02:14.
-- The lead plate's drawing, `corridor.svg`, is redrawn: it shows what the bot saw, and the bot is now above
-  her. `docs/design/story.md` describes that drawing and is changed first, as its rule is.
-- The briefing for `evidence_bot` already draws the Surveyor frame, so it shows the new bot by itself.
+The beats stay, and so do their numbers. Two change:
 
-With it change the checkpoints (ten, re-recorded), the playthrough, the autopilot (it fits the camouflage;
-it no longer edits a program), the rehearsal's target times and the presenter's sheet, whose talking
-points about the failed trip are rewritten. `PublisherDemo.ReplyLagTicks` is measured again.
+- **`evidence_bot`** has two objectives, *The camera is fitted* and *An evidence bot is assembled*. Its briefing keeps its first
+  paragraph and its second becomes: *The bot can pass for a ceiling light, but it comes with a gripper and no camera. Fit the
+  camera, then have the factory make it.*
+- **`watch`** ends its briefing: *It will hang there as one more ceiling light from 01:59 to 02:29.*
 
-## What goes, and what stays for project two
+The lead's plate, `corridor.svg`, is redrawn: **one view, from the ceiling**, of Ruta walking alone toward the stairwell
+door with her mop wedged in it. The issue's two frames side by side were turned down (the owner, 2026-12-23). Its sentence
+does not change.
 
-**Goes**: the corridor resolver (`CorridorWatch`'s walk, its trace, its places and its preset), the
-Corridor Watch entry in the Programs library, the patrol in timelines, poses and the scene with its sight,
-alarm ring and camera glance, and `patrol.svg` and `bot.svg`.
+### 10. What goes
 
-**Stays**: the Programs view and its Mission blocks, the neutral `MissionProgram` records, and the
-director's general ability to debrief a trip, loop and open a program. Project two uses each of them. The
-lists of selectors, classes and comparisons the blocks read now live in `CorridorWatch` and move to a home
-of their own. Where a kept piece has only corridor tests, they are rewritten on a made-up beat or program.
+`CorridorWatch`, `MissionProgram` and the walk they lay out; the patrol, its sight, its alarm and its glance; `patrolSight`;
+`patrol.svg`, `bot.svg` and `cleaner.svg`; and their tests. Bots have real programs now (`2026-12-20-mining-bot-programs-design.md`),
+so nothing waits for these.
 
-**Left to the builder**: whether a checkpoint file still carries a program; the split of types and files;
-how the ghost's two copies are drawn.
+## How it moves
+
+- **Flight**: it tilts nose down to speed up, levels, and tilts back to stop. The thrusters swing further than the body and
+  slightly before it.
+- **Stopping**: it overshoots a little and eases back, once.
+- **Attaching**: the last rise is slow. The clamps touch, the body is drawn up, and it settles once. Thrusters go dark only
+  once it is held.
+- **Letting go**: thrusters first, then the clamps. It drops by about its own depth and catches itself.
+- **The eye** turns at a limited speed: where it flies, then about, then the lab door, then her.
+
+**All of it is a function of the trip's moment and of nothing the view remembers**, so a paused feed, a speed change, a demo
+jump and a still card agree. Frame time drives only the hover's drift and the ghost's flicker, and reduce motion stops both.
+
+The flight and gait math goes in `Dimenship.Shell`, where floats are allowed and tests need no Godot. `Dimenship.ShellModel`
+says which event is happening and holds no float.
 
 ## How we know it is right
 
-- Tests, without Godot: position, tilt and camera never jump between neighbouring moments; the bot leans
-  whenever it speeds up or slows down; from the grip to the release it does not move at all; the camouflage is
-  complete before the cleaner appears and until she has gone; it is never on while the bot flies; recording
-  covers her whole walk; the bot clears every lamp; her standing foot does not slide.
-- Tests for the lock: ASSEMBLE and Operations both refuse until the camouflage is in, and a jump lands with
-  the right fit.
-- The playthrough finishes the demo with one corridor trip.
-- The rehearsal plays the exported build clean at 1920 × 1080.
-- **The owner watches the trip in the running game and says it looks right.** No test stands in for that.
-  Two looks are planned: once with the stand-in, for movement, timing and the ghost, and once with the
-  owner's art.
+- Tests, without Godot: nothing jumps between neighbouring moments; the bot leans when it speeds up or slows; from clamp to
+  release it does not move; the disguise is whole before she appears and until she has gone, and never on in flight;
+  recording covers her whole walk; a disguised bot has a real light's size and height, and overlaps none; her standing foot
+  does not slide; the timecode runs from 01:59 to 02:29, never backwards, and at one second a second while she is there.
+- Tests for the lock: ASSEMBLE and MAKE HERE both refuse until the camera is in, and a world opens with the right fit.
+- The playthrough finishes the demo, and the checkpoints are recorded again.
+- The exported build rehearses clean at 1920 × 1080.
+- **The owner watches the trip in the running game and says it looks right.**
 
-## Calls made here that the owner has not ruled on
+## Calls made here, approved with the design on 2026-12-23
 
-1. The bot is near white in flight and takes the corridor's cyan when it hides, with the wall's lines
-   showing through it and its lens still lit.
-2. The cleaner walks on jointed legs, drawn by Claude, and stops for a moment under the bot.
-3. The drone replaces the Surveyor for every template, and the frame gains a Defense socket.
-4. The ghost craft is for the corridor only.
-5. The recording is shown by the existing REC frame and not by a separate inset.
-6. The Corridor Watch program leaves the Programs view.
-7. The evidence bot's cost already includes the camouflage.
-8. Operations obeys the camouflage lock.
-9. The bot flies out of an upright ripple, and flies back in one go without stopping to look.
-10. The stairwell door moves closer to the lab, so her walk is unhurried.
-11. The mission text does not mention the cleaner before the recording finds her.
-12. The corridor stays timed for ×5 and plays faster or slower with the clock.
+1. The Investigation socket is removed, and its fittings become tools (Decision 8).
+2. The issue's *Wide-Range Sonar & Basic Optical Array* and *Micro Power Core Mk1* are the Basic Sensor Array and Power Core
+   Mk1 the game already has.
+3. The ghost craft and its ripple survive from the approved design.
+4. The filmed half hour is 01:59 to 02:29.
+5. The cleaner stops for about two seconds beneath the bot.
+6. The words of Decision 9.

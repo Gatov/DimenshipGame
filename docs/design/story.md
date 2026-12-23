@@ -167,7 +167,7 @@ could be in that corridor at 02:14 and film who really walks it.*
 *In a stratum a day behind home, my bot watched that night again: Ruta Lind walked the corridor
 at 02:14, alone, and wedged the stairwell door open with her mop. Mara can ask her how she got through.* Drawing:
 `corridor.svg`, the recording itself: the corridor outside Varn's lab in perspective, as the bot saw it from the
-pillar's shadow, with the cleaner walking it alone toward the stairwell door, which stands ajar with her mop wedged in
+ceiling, where it hung as one more light, with the cleaner walking it alone toward the stairwell door, which stands ajar with her mop wedged in
 it, framed by the viewfinder's brackets.
 
 The plate's button reads *SUBMIT TO MARA* rather than CONTINUE. There is no choice to make: the
@@ -469,3 +469,7 @@ these are the ones that would change the most if the owner answers differently:
   the demo shows changes.
 - 2026-12-22, later still: section 4 gains question 11, how the demo's minutes stand for home's hours, measured on the
   recorded checkpoints, with three ways and none chosen, left to the story's writer.
+- 2026-12-23: the evidence bot hides on the ceiling, as one more of the corridor's lights, and not in the pillar's shadow (the
+  owner, on issue #95). Beat 7's drawing is the recording seen from there; `corridor.svg` is redrawn with the bot. No
+  sentence the demo shows changes yet: the two briefings' new words are in
+  `docs/superpowers/specs/2026-12-17-evidence-drone-design.md`, Decision 9, and arrive with the demo's change.
