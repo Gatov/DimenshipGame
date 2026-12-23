@@ -131,7 +131,10 @@ public sealed partial class FacilityEditor : HSplitContainer
         _faulty = faults.Count > 0;
         var faultShown = _canvas.ShowFaults(faults);
         _reason.Text = _canvas.Said ?? faultShown ?? (_screen.BuiltIn || !draft.Changed ? string.Empty : "NOT APPLIED");
-        _reason.AddThemeColorOverride("font_color", _faulty || _canvas.Said is not null ? ShellPalette.StateFault : ShellPalette.StateWarn);
+        // A list left empty is unfinished and reads in the warning colour, as NOT APPLIED does; only what is written
+        // wrong reads as a fault. APPLY waits for both.
+        var wrong = faults.Any(f => !f.IsEmptyList);
+        _reason.AddThemeColorOverride("font_color", wrong || _canvas.Said is not null ? ShellPalette.StateFault : ShellPalette.StateWarn);
         _apply.Disabled = _faulty || !draft.Changed;
         _revert.Disabled = !draft.Changed;
         MarkJob();

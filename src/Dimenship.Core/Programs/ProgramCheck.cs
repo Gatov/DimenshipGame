@@ -16,6 +16,14 @@ public sealed record ProgramFault(string Step, string? Field, string Message)
 {
     /// <summary>The place in full, as a refused file names it: <c>rules[0].body[0].item</c>.</summary>
     public string Path => Field is null ? Step : $"{Step}.{Field}";
+
+    /// <summary>
+    /// Whether it is a list left empty, a rule's body or a branch's then or else: something still to be filled in, and
+    /// not something written wrong. The program still cannot run, so APPLY waits for it, but the editor draws it as
+    /// unfinished rather than as an error, because + ADD RULE makes exactly this: a rule outlined in red the moment it
+    /// was added read as the player's mistake before they had made one.
+    /// </summary>
+    public bool IsEmptyList => Field is ProgramPath.Body or ProgramPath.Then or ProgramPath.Else;
 }
 
 /// <summary>

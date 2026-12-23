@@ -63,8 +63,10 @@ public sealed partial class BlockView : PanelContainer
     private StyleBoxFlat? _resting;
     private StyleBoxFlat? _highlighted;
     private StyleBoxFlat? _faulted;
+    private StyleBoxFlat? _waiting;
     private Label? _mark;
     private string? _fault;
+    private bool _unfinished;
     private bool _marked;
     private DropHint _hint;
     private bool _selected;
@@ -103,6 +105,8 @@ public sealed partial class BlockView : PanelContainer
         _highlighted = ShellTheme.Block(ShellPalette.BgPanel, highlighted: true);
         _faulted = ShellTheme.Block(ShellPalette.BgPanel, highlighted: false);
         _faulted.BorderColor = ShellPalette.StateFault;
+        _waiting = ShellTheme.Block(ShellPalette.BgPanel, highlighted: false);
+        _waiting.BorderColor = ShellPalette.StateWarn;
 
         // Applied rather than assumed resting: a block may already have been marked selected by the
         // canvas that built it, before it ever entered the tree.
@@ -150,16 +154,19 @@ public sealed partial class BlockView : PanelContainer
 
     /// <summary>
     /// Marks the block the program cannot run with, or clears it on null. The reason is its tooltip and stands beside
-    /// APPLY too, so the colour is never the only thing that says it.
+    /// APPLY too, so the colour is never the only thing that says it. An <paramref name="unfinished"/> one, a list left
+    /// empty (<c>ProgramFault.IsEmptyList</c>), is outlined in the warning colour and not the fault's: a rule
+    /// + ADD RULE has just made is waiting for its first block, and is no mistake.
     /// </summary>
-    public void SetFault(string? reason)
+    public void SetFault(string? reason, bool unfinished = false)
     {
-        if (_fault == reason)
+        if (_fault == reason && _unfinished == unfinished)
         {
             return;
         }
 
         _fault = reason;
+        _unfinished = unfinished;
         TooltipText = reason ?? string.Empty;
         ApplyChrome();
     }
@@ -349,11 +356,14 @@ public sealed partial class BlockView : PanelContainer
     /// </summary>
     private void ApplyChrome()
     {
-        if (_resting is null || _highlighted is null || _faulted is null)
+        if (_resting is null || _highlighted is null || _faulted is null || _waiting is null)
         {
             return;
         }
 
-        AddThemeStyleboxOverride("panel", _selected || _focused ? _highlighted : _fault is not null ? _faulted : _resting);
+        AddThemeStyleboxOverride("panel", _selected || _focused ? _highlighted
+            : _fault is null ? _resting
+            : _unfinished ? _waiting
+            : _faulted);
     }
 }
