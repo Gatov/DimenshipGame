@@ -170,7 +170,7 @@ public class LaunchComposerTests
     }
 
     [Test]
-    public void FillingBayTwo_SendsTwo_AndSaves84TicksOfTheSampleField()
+    public void FillingBayTwo_SendsTwo_AndSavesTheDifferenceOfTheMiddles()
     {
         var vessel = VesselWith(ExtractionBot, ExtractionBot);
         var composer = Composer(DockA);
@@ -180,9 +180,10 @@ public class LaunchComposerTests
         Assert.That(composer.Fill(2, ExtractionBot), Is.True);
 
         Assert.That(composer.Command!.Bots, Is.EqualTo(2));
-        Assert.That(composer.Estimate.Total, Is.EqualTo(181), "two bots on Nearest Rock work 131 ticks");
-        Assert.That(composer.Estimate.OneBotTotal, Is.EqualTo(265));
-        Assert.That(composer.Estimate.Saving, Is.EqualTo(84));
+        Assert.That(composer.Estimate.Total, Is.EqualTo(182), "two bots on Nearest Rock, the middle sample");
+        Assert.That(composer.Estimate.OneBotTotal, Is.EqualTo(261));
+        Assert.That(composer.Estimate.Saving, Is.EqualTo(79));
+        Assert.That(composer.Estimate.Typical, Is.EqualTo(new TripRange(163, 182, 248)));
         Assert.That(composer.Bays[1].Note, Is.Null, "a second bot fetches rocks the first would have, so it saves time");
     }
 
@@ -278,8 +279,8 @@ public class LaunchComposerTests
         Assert.That(composer.Fill(2, ExtractionBot), Is.True);
         Assert.That(composer.Fill(3, ExtractionBot), Is.True);
 
-        // On Nearest Rock a third bot shortens the sample field's 131 ticks to 104, so it is not marked.
-        Assert.That(composer.Estimate.Work, Is.EqualTo(104));
+        // On Nearest Rock a third bot shortens the middle sample's 132 ticks of work to 110, so it is not marked.
+        Assert.That(composer.Estimate.Work, Is.EqualTo(110));
         Assert.That(composer.Bays.Select(b => b.Note), Is.EqualTo(new string?[] { null, null, null }));
 
         // On a program that goes for no rock the field has, it stays at the craft and the two work as they would alone.
@@ -292,7 +293,7 @@ public class LaunchComposerTests
         }));
         composer.Refresh(engine.Snapshot);
         Assert.That(composer.ChooseProgram(3, ((CommandAccepted)idle).Program!.Value), Is.True);
-        Assert.That(composer.Estimate.Work, Is.EqualTo(131));
+        Assert.That(composer.Estimate.Work, Is.EqualTo(132));
         Assert.That(composer.Bays.Select(b => b.Note), Is.EqualTo(new string?[] { null, null, "SAVES NO TIME" }));
         Assert.That(LaunchComposer.SavesNoTime, Is.EqualTo("SAVES NO TIME"));
         Assert.That(engine.Execute(composer.Command!), Is.InstanceOf<CommandAccepted>(), "the kernel takes three");
@@ -446,17 +447,16 @@ public class LaunchComposerTests
     }
 
     [Test]
-    public void TheEstimate_IsTheSampleFieldsTrip_OrATimedSitesOwn()
+    public void TheEstimate_IsTheMiddleSample_OrATimedSitesOwn()
     {
         var composer = Composer(DockA);
 
-        Assert.That(composer.Estimate, Is.EqualTo(new TripEstimate(10, 20, 215, 20, 265)));
-        Assert.That(composer.Estimate.Total, Is.EqualTo(265));
-        Assert.That(composer.Estimate.Total, Is.EqualTo(TripClock.TripLength(composer.Site, SiteWork.Of(composer.Site, Runs.Of(1, seed: LaunchComposer.SampleSeed), 1))));
+        Assert.That(composer.Estimate, Is.EqualTo(new TripEstimate(10, 20, 211, 20, 261, new TripRange(236, 261, 317))));
+        Assert.That(composer.Estimate.Total, Is.EqualTo(261));
 
         composer.ChooseKind(MissionKind.Investigation);
 
-        Assert.That(composer.Estimate, Is.EqualTo(new TripEstimate(10, 20, 200, 20, 250)));
+        Assert.That(composer.Estimate, Is.EqualTo(new TripEstimate(10, 20, 200, 20, 250, new TripRange(250, 250, 250))));
         Assert.That(composer.Estimate.Total, Is.EqualTo(250));
         Assert.That(composer.Estimate.Total, Is.EqualTo(TripClock.TripLength(composer.Site, SiteWork.Of(composer.Site, null, 1))));
     }
@@ -639,16 +639,16 @@ public class LaunchComposerTests
     }
 
     [Test]
-    public void TheDefault_InBothBays_EstimatesWork131()
+    public void TheDefault_InBothBays_EstimatesWork132()
     {
         var composer = TwoAboard(VesselWith(ExtractionBot, ExtractionBot));
 
-        Assert.That(composer.Estimate.Work, Is.EqualTo(131));
-        Assert.That(composer.Estimate.OneBotTotal, Is.EqualTo(265));
+        Assert.That(composer.Estimate.Work, Is.EqualTo(132));
+        Assert.That(composer.Estimate.OneBotTotal, Is.EqualTo(261));
     }
 
     [Test]
-    public void ChoosingSpreadOut_InBothBays_EstimatesWork108()
+    public void ChoosingSpreadOut_InBothBays_EstimatesWork115()
     {
         var vessel = VesselWith(ExtractionBot, ExtractionBot);
         var spread = WriteSpreadOut(vessel);
@@ -660,7 +660,7 @@ public class LaunchComposerTests
         composer.Refresh(vessel.Engine.Snapshot);
 
         Assert.That(composer.Bays.Select(b => b.Program), Is.EqualTo(new ProgramId?[] { spread, spread }), "a choice survives a refresh");
-        Assert.That(composer.Estimate.Work, Is.EqualTo(108));
+        Assert.That(composer.Estimate.Work, Is.EqualTo(115));
     }
 
     [Test]
@@ -703,6 +703,60 @@ public class LaunchComposerTests
     }
 
     [Test]
+    public void ATickOnTheClock_FliesNoSampleAgain()
+    {
+        var shipped = Vessel.Catalog;
+        var elsewhere = new StratumId("deeper_rift");
+        var catalog = shipped with
+        {
+            Strata = shipped.Strata.Append(shipped.Stratum(Rift)! with { Id = elsewhere }).ToList(),
+        };
+        var engine = SimulationEngine.NewGame(catalog, Vessel.Scenario);
+        engine.State.Vessel.Facilities.Single(f => f.Id == DockA).Built = true;
+        engine.State.Vessel.Storages.Single(s => s.Id == Vessel.Hangar).Stock.Add(new StoredItem(ExtractionBot, 2_000));
+        var spread = ((CommandAccepted)engine.Execute(new AddProgram(ProgramFor.OfBot(ExtractionBot), "Spread Out", Runs.SpreadOut.Rules))).Program!.Value;
+        engine.Advance(1);
+        var composer = new LaunchComposer(catalog, Vessel.Scenario, DockA);
+
+        // What the screen reads on every snapshot.
+        int Draw()
+        {
+            composer.Refresh(engine.Snapshot);
+            _ = composer.Estimate;
+            _ = composer.Bays;
+            return composer.SamplesFlown;
+        }
+
+        var flown = Draw();
+        Assert.That(flown, Is.EqualTo(TripSamples.Count), "one bot: one crew over the samples");
+        for (var i = 0; i < 100; i++)
+        {
+            engine.Advance(1);
+            Assert.That(Draw(), Is.EqualTo(flown), "only the tick moved");
+        }
+
+        int Rises(string why)
+        {
+            var now = Draw();
+            Assert.That(now, Is.GreaterThan(flown), why);
+            return now;
+        }
+
+        Assert.That(composer.Fill(2, ExtractionBot), Is.True);
+        flown = Rises("another bay");
+        Assert.That(composer.ChooseProgram(2, spread), Is.True);
+        flown = Rises("another program");
+        Assert.That(composer.ChooseSite(elsewhere), Is.True);
+        flown = Rises("another site");
+
+        Assert.That(composer.ChooseProgram(1, spread), Is.True);
+        flown = Draw();
+        var edited = engine.Execute(new ChangeProgram(spread, new[] { Runs.SpreadOut.Rules[1] }));
+        Assert.That(edited, Is.InstanceOf<CommandAccepted>(), (edited as CommandRefused)?.Reason);
+        Rises("the same program, another text");
+    }
+
+    [Test]
     public void AnEvidenceBay_HasNoProgram_AndNoChoice()
     {
         var vessel = VesselWith(EvidenceBot);
@@ -719,7 +773,7 @@ public class LaunchComposerTests
 
     /// <summary>
     /// The estimate and the launch are of one crew on one set of programs, by one set of rules. Only the field differs:
-    /// the estimate's is the sample and the trip's its own, so the two lengths are not the same and are not promised to be.
+    /// the estimate's are the samples and the trip's its own, so the trip's length is not promised.
     /// </summary>
     [TestCase(1, false)]
     [TestCase(2, false)]
@@ -739,11 +793,13 @@ public class LaunchComposerTests
                 composer.ChooseProgram(bay, id);
         }
 
-        Assert.That(composer.Estimate.Work, Is.EqualTo(Runs.Of(bots, spread, LaunchComposer.SampleSeed).WorkTicks));
+        var program = spread ? Runs.SpreadOut : Runs.NearestRock;
+        Assert.That(composer.Estimate.Typical, Is.EqualTo(TripSamples.Fly(
+            composer.Site, composer.Dock, Enumerable.Repeat(new CrewMember(ExtractionBot, program), bots).ToList(), Vessel.Catalog)));
         Assert.That(vessel.Engine.Execute(composer.Command!), Is.InstanceOf<CommandAccepted>());
 
         var mission = vessel.Engine.Snapshot.Missions.Single();
-        Assert.That(mission.FieldSeed, Is.Not.EqualTo(LaunchComposer.SampleSeed), "the sample is nobody's field");
+        Assert.That(mission.FieldSeed, Is.GreaterThan((ulong)TripSamples.Count), "no sample is the field flown");
         Assert.That(mission.Run, Is.EqualTo(Runs.Of(bots, spread, mission.FieldSeed!.Value)));
     }
 

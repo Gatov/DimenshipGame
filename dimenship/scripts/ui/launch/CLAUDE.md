@@ -10,7 +10,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   sets state, a refresh follows against the latest snapshot, and the view draws what the model says.
   The player picks the mission type, then the site, sees the craft with its bays (placed by `BayLayout`),
   the hangar's bots on a rail and the trip as a bar (`TripBar`, drawn from the kernel's own phase lengths,
-  so the bar and the trip cannot disagree), and presses CONFIRM LAUNCH, which issues the composer's `LaunchExpedition`
+  so a timed site's bar and its trip cannot disagree; a rock field's is the middle sample's), and presses CONFIRM LAUNCH, which issues the composer's `LaunchExpedition`
   through `ShellActions.Execute` and closes on an accepted launch; a refusal stays on the screen in the
   kernel's words. `ShellRoot.OpenLaunch` is `ShellActions.LaunchRequested`, from the pad's LAUNCH and from
   a double-click on a built pad's card, and opens it only for a built pad with no craft under way. The
@@ -47,9 +47,15 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   boxes against the craft's drawing and has no room under them. The view's own spare count only
   chooses copy and `Fill` stays the arbiter. The route's ring draws one segment for the work, thick for one
   bot and n thin concentric arcs for n, `TripBar` draws the work as one span (a run's bots keep no common rounds;
-  the stage's reading is `WORK m:ss`, and a field site's detail `8,000 KG MATTER MIX` over `6 TO 16 ROCKS`), and it scales to the one-bot trip when
+  the stage's and the bar's reading is `WORK TYPICALLY m:ss`, and a field site's detail `8,000 KG MATTER MIX` over `6 TO 16 ROCKS`), and it scales to the one-bot trip when
   a crew saves time, leaving the crew's trip with a dashed outline run on to `1 BOT 4:25`. The hangar's
-  rows say `IN BAY 1` or `IN BAYS 1, 2`. `FlightPlanStage` takes the composer's bay count, and a bay the
+  rows say `IN BAY 1` or `IN BAYS 1, 2`.
+  **A rock field's trip is shown as a range** (seeded rock field spec, Decision 9): the field is unseen until the craft
+  arrives, so the readout is `TYPICAL TRIP 3:56 TO 5:17`, the composer's `Estimate.Typical` over the sample fields
+  (`TripSamples`), and everything that is one number (the ghost, the saving, the ×5 reading, the bar, the line's time
+  among the rocks) is of the middle sample and says `TYPICALLY` where it could be read as a promise. A timed site
+  keeps `TRIP AT ×1` and its exact length. The screen adds no sampling of its own: the composer flies the samples again
+  only when the site, a bay's bot or a program's text changes. `FlightPlanStage` takes the composer's bay count, and a bay the
   sidecar gives no anchor falls back to step A's column with the notice `CRAFT ART UNAVAILABLE`.
   **A four-bay craft must also move bays 1 and 2's boxes** in `craft.json`, because bays 3 and 4 stand a
   column starboard of them and the shipped boxes would put that column over the hull. **`ShellRoot.KeysHeld()` is the one predicate for releasing the

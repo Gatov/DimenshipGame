@@ -27,14 +27,15 @@ public sealed record HangarBot(ItemId Item, int Free, bool Taken, string? Note);
 
 /// <summary>
 /// The trip a launch would fly, phase by phase, in ticks. At a timed site they are the numbers the kernel will step. At a
-/// rock field the work is what the bays' programs make (<see cref="FieldRun"/>) of a sample field
-/// (<see cref="LaunchComposer.SampleSeed"/>), since the field flown is grown by the launch and nobody has seen it.
+/// rock field nobody can say how long the work is before the craft has seen the field, so <see cref="Typical"/> is the
+/// range the bays' crew makes over the sample fields (<see cref="TripSamples"/>), and <see cref="Work"/>,
+/// <see cref="Total"/>, <see cref="OneBotTotal"/> and <see cref="Saving"/> are the middles of their ranges.
 /// <see cref="OneBotTotal"/> is the same trip flown by one bot on the first bay's program, the ghost a bigger crew is
 /// measured against, so <see cref="Saving"/> is what the crew in the bays buys and is 0 for one bot.
 /// </summary>
-public readonly record struct TripEstimate(long Prep, long Out, long Work, long Back, long OneBotTotal)
+public readonly record struct TripEstimate(long Prep, long Out, long Work, long Back, long OneBotTotal, TripRange Typical)
 {
-    /// <summary>Launch to landing, which is <see cref="TripClock.TripLength"/>.</summary>
+    /// <summary>Launch to landing, which is <see cref="TripClock.TripLength"/> of the middle sample.</summary>
     public long Total => Prep + Out + Work + Back;
 
     /// <summary>The ticks the crew saves against one bot.</summary>
@@ -94,17 +95,11 @@ public sealed class LaunchComposer
     public const string NoBotNeeded = "NO BOT NEEDED";
 
     /// <summary>
-    /// A filled bay's note when the run with its bot is no shorter than the run without it, as a bot whose program finds
-    /// it nothing to do, so the screen says so rather than let the player spend a bot on a trip it does not shorten.
+    /// A filled bay's note when the trip with its bot is no shorter, on the middle sample, than the trip without it, as
+    /// a bot whose program finds it nothing to do, so the screen says so rather than let the player spend a bot on a
+    /// trip it does not shorten.
     /// </summary>
     public const string SavesNoTime = "SAVES NO TIME";
-
-    /// <summary>
-    /// The field a rock field's estimate is worked out on. One fixed field and never the next trip's, which the launch
-    /// screen must not give away; every estimate on the screen is of the same one, so two crews or two programs differ by
-    /// themselves and not by their rocks.
-    /// </summary>
-    public const ulong SampleSeed = 1;
 
     private readonly ContentCatalog _catalog;
     private readonly int _craftBays;
@@ -115,6 +110,12 @@ public sealed class LaunchComposer
 
     /// <summary>The program chosen for each bay, or null where the player chose none and its launch program flies.</summary>
     private readonly ProgramId?[] _programs;
+
+    /// <summary>
+    /// The crews already flown over the samples, by what decides a flight (<see cref="Typical"/>). The screen reads the
+    /// estimate and the bays on every snapshot, and twenty runs for each of them would be flown again on every tick.
+    /// </summary>
+    private readonly Dictionary<string, TripRange> _flown = new();
     private WorldSnapshot? _snapshot;
 
     public LaunchComposer(ContentCatalog catalog, Scenario scenario, ExecutorId pad)
@@ -254,7 +255,7 @@ public sealed class LaunchComposer
         }).ToList();
 
     /// <summary>
-    /// The trip the crew in the bays would fly, on the sample field at a rock field, beside the one-bot trip. An
+    /// The trip the crew in the bays would fly, over the sample fields at a rock field, beside the one-bot trip. An
     /// empty craft is estimated as one bot, which is what a site taking no bot flies and what filling one bay would.
     /// </summary>
     public TripEstimate Estimate
@@ -262,13 +263,19 @@ public sealed class LaunchComposer
         get
         {
             var crew = Flown();
-            var work = SiteWork.Of(Site, RunOf(crew), Math.Max(1, crew.Count));
-            var one = SiteWork.Of(Site, RunOf(crew.Take(1).ToList()), 1);
+            var typical = Typical(crew);
             var legs = SimulationEngine.LaunchPreparationTicks + (2 * Site.TransitTicks);
             return new TripEstimate(
-                SimulationEngine.LaunchPreparationTicks, Site.TransitTicks, work.WorkTicks, Site.TransitTicks, legs + one.WorkTicks);
+                SimulationEngine.LaunchPreparationTicks, Site.TransitTicks, typical.Middle - legs, Site.TransitTicks,
+                Typical(crew.Take(1).ToList()).Middle, typical);
         }
     }
+
+    /// <summary>
+    /// How many sample fields this composer has flown, which only a change of site, of a bay's bot or of the text of a
+    /// bay's program may raise. Read by the tests, which could not otherwise tell a kept range from one flown again.
+    /// </summary>
+    public int SamplesFlown { get; private set; }
 
     /// <summary>
     /// That the bot aboard carries its mission, at an investigation, where the player might look for a program to
@@ -512,15 +519,14 @@ public sealed class LaunchComposer
     }
 
     /// <summary>
-    /// Whether the <paramref name="ordinal"/>th bot aboard leaves the work no shorter than the run without it: a run of
-    /// the first <paramref name="ordinal"/> bays' bots on their programs against the first one fewer, or a timed site,
-    /// whose work is the same for any crew.
+    /// Whether the <paramref name="ordinal"/>th bot aboard leaves the trip no shorter than the trip without it: the
+    /// middle sample of the first <paramref name="ordinal"/> bays' bots on their programs against that of the first one
+    /// fewer, or a timed site, whose work is the same for any crew.
     /// </summary>
     private bool AddsNoRound(int ordinal)
     {
         var crew = Flown();
-        return SiteWork.Of(Site, RunOf(crew.Take(ordinal).ToList()), ordinal).WorkTicks
-               >= SiteWork.Of(Site, RunOf(crew.Take(ordinal - 1).ToList()), ordinal - 1).WorkTicks;
+        return Typical(crew.Take(ordinal).ToList()).Middle >= Typical(crew.Take(ordinal - 1).ToList()).Middle;
     }
 
     /// <summary>
@@ -553,11 +559,28 @@ public sealed class LaunchComposer
     }
 
     /// <summary>
-    /// The run <paramref name="crew"/> would fly on the sample field of the chosen site, by the kernel's own rules. Null at
-    /// a timed site, and for no crew.
+    /// <see cref="TripSamples.Fly"/> for <paramref name="crew"/> at the chosen site, flown once for each site, crew and
+    /// program text. The key holds the text and not the program's object, because a snapshot hands out new objects on
+    /// ticks that change nothing and the player can edit a program's rules under the same id while the screen is up. It
+    /// holds the bay too, since a bot's dock is part of how far it flies.
     /// </summary>
-    private FieldRun? RunOf(IReadOnlyList<CrewMember> crew) =>
-        Site.Field is null || crew.Count == 0 ? null : FieldRun.Of(Site, Dock, crew, _catalog, SampleSeed);
+    private TripRange Typical(IReadOnlyList<CrewMember> crew)
+    {
+        var key = string.Join('\n', crew
+            .Select(m => $"{m.Bot} {m.Bay}\n{string.Join('\n', RuleText.Lines(m.Program, _catalog).Select(l => l.Text))}")
+            .Prepend(Site.Id.ToString()));
+        if (!_flown.TryGetValue(key, out var range))
+        {
+            range = TripSamples.Fly(Site, Dock, crew, _catalog);
+            _flown[key] = range;
+            if (Site.Field is not null && crew.Count > 0)
+            {
+                SamplesFlown += TripSamples.Count;
+            }
+        }
+
+        return range;
+    }
 
     /// <summary>
     /// What bay <paramref name="i"/> (from 0) flies: the program chosen for it while that still exists, else its bot

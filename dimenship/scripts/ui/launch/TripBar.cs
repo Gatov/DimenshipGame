@@ -11,7 +11,8 @@ namespace Dimenship.Ui;
 /// its share of the trip, the work in one span (a crew's bots keep no common rounds; each flies its program), and the
 /// phases named under
 /// it in the Missions feed's words. It draws the composer's <see cref="TripEstimate"/>, which is the
-/// kernel's own numbers, so the bar and the trip the craft flies cannot disagree.
+/// kernel's own numbers: a timed site's exactly, and at a rock field the middle of the sample trips, whose work is
+/// captioned <c>TYPICALLY</c> because the field flown has not been seen. Preparation and the two legs are exact at both.
 /// <para>
 /// The legs and the preparation are drawn in the glass's guide colour and the work in the projection
 /// colour: the work is what the trip is for, and the rest is getting there. The short phases share
@@ -38,6 +39,7 @@ public sealed partial class TripBar : Control
     private readonly Label _ghost;
 
     private TripEstimate _estimate;
+    private bool _typical;
 
     public TripBar()
     {
@@ -65,16 +67,18 @@ public sealed partial class TripBar : Control
         CultureInfo.InvariantCulture,
         $"{ticks / Units.TicksPerMinute}:{ticks % Units.TicksPerMinute:00}");
 
-    public void Show(TripEstimate estimate)
+    /// <param name="typical">The work is a sample field's middle and not the trip's own, and its caption says so.</param>
+    public void Show(TripEstimate estimate, bool typical)
     {
-        if (estimate == _estimate)
+        if (estimate == _estimate && typical == _typical)
         {
             return;
         }
 
         _estimate = estimate;
+        _typical = typical;
         _lead.Text = $"PREP {Clock(estimate.Prep)} · OUT {Clock(estimate.Out)}";
-        _work.Text = $"WORK {Clock(estimate.Work)}";
+        _work.Text = typical ? $"WORK TYPICALLY {Clock(estimate.Work)}" : $"WORK {Clock(estimate.Work)}";
         _back.Text = $"BACK {Clock(estimate.Back)}";
         _ghost.Text = $"1 BOT {Clock(estimate.OneBotTotal)}";
         _ghost.Visible = estimate.Saving > 0;

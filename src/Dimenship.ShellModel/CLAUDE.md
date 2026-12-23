@@ -185,11 +185,15 @@ issues, carrying `Crew`, the bays that hold a bot. **Each bay flies a program** 
 `LaunchBay.Program` starts on the bot's launch default and `ChooseProgram(bay, id)` takes one of `ProgramsFor(bay)`,
 the bot type's programs; a choice is forgotten when its bay is emptied or takes another bot, and with the kind or
 site. The command names the bays that hold a bot (`Bays`), so a bot left alone in bay 2 flies from bay 2 and the report,
-RUN BY and the scene's dock all say bay 2. At a field the estimate is the run the bays would fly, the kernel's own `FieldRun.Of` over each bot aboard on its
-bay's program, on one sample field (`SampleSeed`): the trip's own is drawn at the launch, so its length is not known before and is not promised. The command carries each bay's program in bay order (`Programs`); a
+RUN BY and the scene's dock all say bay 2. At a field the estimate is the range the bays would make over twenty fixed sample fields (`TripSamples.Fly`, seeds 1
+to 20, the kernel's own `FieldRun.Of` over each bot aboard on its bay's program; the 3rd, 11th and 18th length, seeded
+rock field spec, Decision 9): the trip's own field is drawn at the launch, so its length is not known before and is not
+promised. `Estimate.Typical` is the range, and `Work`, `Total`, `OneBotTotal`, `Saving` and `SAVES NO TIME` read the
+middles. **A crew is flown once** (`_flown`, keyed by site, each bay's bot and number, and its program's text, never a
+snapshot's object), because the screen reads the estimate on every snapshot; `SamplesFlown` counts for the test. The command carries each bay's program in bay order (`Programs`); a
 timed site's bots run none. `OneBotTotal` is the same trip flown by one bot on the first bay's program, so `Saving` is
-what the crew buys (84 ticks for two on Nearest Rock on the sample field, which the screen draws as the ghost of the one-bot
-trip and as `3:01 −1:24`, U+2212). The estimate keeps no rounds: a run's bots keep no common step. **It adds no launch rule of its own**: `Command` is formed
+what the crew buys (79 ticks for two on Nearest Rock between the middles, which the screen draws as the ghost of the one-bot
+trip and as `3:02 −1:19`, U+2212). The estimate keeps no rounds: a run's bots keep no common step. **It adds no launch rule of its own**: `Command` is formed
 whenever a bay holds the site's bot, and a refusal is the kernel's, worded by the kernel, because a
 composer that re-derived the launch's checks would one day hide a launch the kernel takes or offer
 one it refuses. It is **built afresh on each opening and never parked or saved**, because the bays' bots
@@ -206,7 +210,7 @@ bays in bay order, so a bot that leaves empties the last bay that held one. It k
 bay apart, per bay: one the player emptied with LEAVE EMPTY stays empty until they fill it, and one
 empty because no bot was free (or its bot left) fills again on a later refresh, so a screen open while
 ASSEMBLE finishes needs no hand to put the new bot in; choosing another kind or site forgets every
-choice, which were about the old one. A bot whose run is no shorter than the run without it (one on
+choice, which were about the old one. A bot whose middle trip is no shorter than the one without it (one on
 a program that goes for no rock the field has) is noted `SAVES NO TIME`, counted by bots aboard and not by
 bay number, so emptying bay 1 does not make bay 2's bot a second one. `LaunchPadChoice.For` is the pad `GO TO LAUNCH PAD` lands on: the first
 built pad with no craft under way, else the first built pad, else the first pad, among the pads whose
