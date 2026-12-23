@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="64" viewBox="0 0 200 64" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+  <!-- The evidence bot's body: a flattened hemisphere, flat back up, the outline of one of the corridor's ceiling lights at four to one (DomeShape). It holds nothing else, because in its disguise this is all of it that shows. The eye is the stage's to draw. -->
+  <path d="M4 4 L196 4 C196 40 150 60 100 60 C50 60 4 40 4 4 Z"/>
+</svg>

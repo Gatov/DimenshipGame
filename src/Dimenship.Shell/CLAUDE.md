@@ -64,3 +64,13 @@ capped, one not and one reading the wall, so a hitch could spend the uncapped tr
 `--fixed-fps` or `--write-movie` run, which renders slower than real time on a fixed step, saw a
 fade finish in a frame or two of the video because the wall had moved on while the frames had not.
 A recording therefore draws what a live run draws.
+
+**The evidence trip's actors are posed here** (`docs/superpowers/specs/2026-12-17-evidence-drone-design.md`).
+`HoverFlight` (the bot's place, lean, clamps and thrust), `HoverEye` (where its lens looks) and `CleanerGait` (her legs, by
+two-bone reach, with the standing foot still) are functions of the authored legs and the moment and of nothing remembered, so
+a paused feed, a jump and a still card agree; only `HoverFlight.Drift` takes frame time, and it is worth at most a unit and a
+half. `RigSerializer` reads an actor drawn in jointed pieces (`assets/missions/glyphs/{rig}.json`) on `SceneArtSerializer`'s
+contract, and `RigPose.Place` stands its parts: they are listed in **drawing** order, which is not parent order, and a part
+with a `folded` joint is put away there. `DomeShape` is a ceiling light's outline and so the bot's, written once, because the
+disguise is one shape or nothing; a test holds the bot's drawing to it. The cleaner's thigh and shin in the drawing are the
+lengths `CleanerGait` walks on, which a test holds too: a redrawn leg of another length would slide.

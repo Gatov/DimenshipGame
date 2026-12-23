@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="56" viewBox="0 0 36 56" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+  <!-- A shin and its shoe, 42 units from knee to sole, the toe to the west. Turned about the knee. -->
+  <path d="M17 7 L27 7 L26 42 L18 42 Z" fill="#ffffff" fill-opacity="0.22"/>
+  <path d="M27 42 L27 49 L6 49 C6 44 14 43 18 40" fill="#ffffff" fill-opacity="0.22"/>
+</svg>

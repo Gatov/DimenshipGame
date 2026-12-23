@@ -114,7 +114,7 @@ public readonly record struct LimbPose(double Upper, double Lower);
 public readonly record struct WalkPose(double X, double Y, double Bob, LimbPose Near, LimbPose Far, double Arm, double Wheel);
 public static class CleanerGait
 {
-    public const double Stride = 44, UpperLeg = 21, LowerLeg = 21, HipHeight = 40, WheelRadius = 4;
+    public const double Stride = 44, UpperLeg = 21, LowerLeg = 21, HipHeight = 39, WheelRadius = 4;
     public static WalkPose? At(IReadOnlyList<WalkLeg> legs, double permille);        // null outside the walk
     public static (double X, double Y) Foot(WalkPose pose, LimbPose leg, int direction);
 }
