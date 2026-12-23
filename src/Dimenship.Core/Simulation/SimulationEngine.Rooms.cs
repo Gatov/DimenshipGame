@@ -38,6 +38,12 @@ public sealed partial class SimulationEngine
     /// <summary>Decision 4's <c>room is empty</c>: no batch, and no scrap waiting to be put down.</summary>
     private static bool IsEmpty(FacilityInstance room) => room.Batch is null && room.PendingScrap == 0;
 
+    /// <summary>One turn in a call as decided: a room asked, or an order's delivery (<see cref="OrderSends"/>).</summary>
+    private abstract record CallStep;
+
+    /// <summary>An empty room and what its program came to; <paramref name="First"/> is the ordered work it had.</summary>
+    private sealed record RoomAsked(FacilityInstance Room, RoomDecision Decision, RoomList.First First) : CallStep;
+
     /// <summary>
     /// The call (facility programs spec, Decisions 1 to 5): every empty room runs its program, and each order's delivery sends what is free on to its slot
     /// (<see cref="Deliver"/>) after its factories have called, so a delivery and a room wanting the same stock
@@ -47,19 +53,19 @@ public sealed partial class SimulationEngine
     /// </summary>
     private void CallBatches()
     {
-        var firsts = RoomList.Of(State);
-        var made = new List<Action>();
-        DecideCall(
-            firsts,
-            (room, decision) => made.Add(() => Call(room, decision, firsts.GetValueOrDefault(room.Id))),
-            (order, sending) =>
+        foreach (var step in DecideCall())
+        {
+            switch (step)
             {
-                if (sending is { Quantity: > 0, Line: { } line })
-                {
-                    made.Add(() => Deliver(order, line, sending.Quantity));
-                }
-            });
-        made.ForEach(make => make());
+                case RoomAsked asked:
+                    Call(asked);
+                    break;
+                case OrderSends { Quantity: > 0, Line: { } line } sends:
+                    Deliver(sends.Order, line, sends.Quantity);
+                    break;
+            }
+        }
+
         foreach (var pad in State.Vessel.Facilities)
         {
             if (Archetype(pad).Type == FacilityType.MissionDock && WhyNotUnload(pad) is null && _calls.Unloads(pad))
@@ -83,10 +89,11 @@ public sealed partial class SimulationEngine
     /// again, and a cancel of that order would scrap what three others wait for.
     /// </para>
     /// </summary>
-    private void Call(FacilityInstance room, RoomDecision decision, RoomList.First first)
+    private void Call(RoomAsked asked)
     {
+        var (room, decision, first) = asked;
         room.Waiting = decision.Waiting;
-        Read(room, new RoomTurn.Asked(decision, first));
+        Read(room, _waits.Asked(room, decision, first));
         if (decision.Refusal != CallRefusal.None)
         {
             return;
@@ -125,25 +132,21 @@ public sealed partial class SimulationEngine
     /// to, what it looked for and did not find, and, for a reactor whose source has landed since it was asked, what it
     /// will read once it has called (<see cref="RoomReading"/>).
     /// </summary>
-    private IReadOnlyDictionary<ExecutorId, RoomReading> RoomReadings()
-    {
-        var readings = new Dictionary<ExecutorId, RoomReading>();
-        DecideCall(
-            RoomList.Of(State),
-            (room, decision) => readings[room.Id] = new RoomReading(
-                decision,
-                decision.Refusal == CallRefusal.None && room.Wait == RoomWait.MissingMaterial && _resolve.IsReactor(room)
-                    ? _waits.OnceCalled(room, decision.Recipe!)
-                    : null),
-            delivery: null);
-        return readings;
-    }
+    private IReadOnlyDictionary<ExecutorId, RoomReading> RoomReadings(IReadOnlyList<CallStep> call) =>
+        call.OfType<RoomAsked>().ToDictionary(asked => asked.Room.Id, asked => new RoomReading(
+            asked.Decision,
+            asked is { Decision.Refusal: CallRefusal.None, Room.Wait: RoomWait.MissingMaterial } && _resolve.IsReactor(asked.Room)
+                ? _waits.OnceCalled(asked.Room, asked.Decision.Recipe!)
+                : null));
 
     /// <summary>
     /// Reads every room as it stands, after an accepted command and before its snapshot (Task 12, D),
     /// changing nothing but the readings. Only a tick set a reading before, so a cancel pressed while
     /// the game was paused left a room reading WORKING beside no jobs and the Scrap of the run it had
     /// just lost, and an order placed then left NO ORDERS beside the job, until time ran again.
+    /// <para>
+    /// It answers the call it read them by, which the snapshot reads too: no reading changes what a room would call.
+    /// </para>
     /// <para>
     /// The rooms are read at the tick's own two moments and in its order: every empty room as the next call asks it
     /// (<see cref="DecideCall"/>, decided and not made), and then every room as having stood. So a room asked later
@@ -152,8 +155,8 @@ public sealed partial class SimulationEngine
     /// state.
     /// </para>
     /// <para>
-    /// The call is walked once more before that, to drop or take up each room's waiting job as the changed program or
-    /// order has it. Read in the same walk, a room asked early answered a job that the same command had just taken off
+    /// The call is decided once more before that, to drop or take up each room's waiting job as the changed program or
+    /// order has it. Read by the same one, a room asked early answered a job that the same command had just taken off
     /// a later one.
     /// </para>
     /// <para>
@@ -162,35 +165,37 @@ public sealed partial class SimulationEngine
     /// moves the simulation.
     /// </para>
     /// </summary>
-    private void ReadRooms()
+    private IReadOnlyList<CallStep> ReadRooms()
     {
-        var firsts = RoomList.Of(State);
-        DecideCall(firsts, (room, decision) => room.Waiting = decision.Waiting, delivery: null);
+        foreach (var asked in DecideCall().OfType<RoomAsked>())
+        {
+            asked.Room.Waiting = asked.Decision.Waiting;
+        }
 
+        var call = DecideCall();
         var served = new HashSet<ExecutorId>();
-        DecideCall(
-            firsts,
-            (room, decision) =>
+        foreach (var (room, decision, first) in call.OfType<RoomAsked>())
+        {
+            Read(room, _waits.Asked(room, decision, first));
+            if (decision.Refusal == CallRefusal.None)
             {
-                Read(room, new RoomTurn.Asked(decision, firsts.GetValueOrDefault(room.Id)));
-                if (decision.Refusal == CallRefusal.None)
-                {
-                    served.Add(room.Id);
-                }
-            },
-            delivery: null);
+                served.Add(room.Id);
+            }
+        }
 
         foreach (var room in State.Vessel.Facilities)
         {
             if (room.Built && IsRoom(room) && !served.Contains(room.Id))
             {
-                Read(room, new RoomTurn.Stepped(RoomDid.Stood));
+                Read(room, _waits.Stood(room));
             }
         }
+
+        return call;
     }
 
     /// <summary>
-    /// Decides the next call whole, changing nothing: what each empty room would call, and what each order's delivery
+    /// Decides the next call whole and in order, changing nothing: what each empty room would call, and what each order's delivery
     /// would send, beside what the rooms and deliveries before it would take and make (<see cref="CallTally"/>).
     /// <see cref="CallBatches"/> makes what it comes to; <see cref="ReadRooms"/> and <see cref="RoomReadings"/> read the
     /// rooms by it and <see cref="DeliveryReadings"/> the deliveries, so what they say a room would call or an order
@@ -201,29 +206,30 @@ public sealed partial class SimulationEngine
     /// wanting the last kit the higher-ranked order's gets all of it, and then the rest; equals go in declaration order.
     /// </para>
     /// </summary>
-    private void DecideCall(
-        IReadOnlyDictionary<ExecutorId, RoomList.First> firsts,
-        Action<FacilityInstance, RoomDecision>? room,
-        Action<Order, Sending>? delivery)
+    private IReadOnlyList<CallStep> DecideCall()
     {
+        var firsts = RoomList.Of(State);
         var tally = new CallTally();
+        var call = new List<CallStep>();
         foreach (var reactors in new[] { true, false })
         {
             foreach (var order in State.Orders.Ranked)
             {
                 Ask(reactors, order);
-                if (!reactors && DeliveryToSend(order, tally) is { } sending)
+                if (!reactors && DeliveryToSend(order, tally) is { } sends)
                 {
-                    delivery?.Invoke(order, sending);
-                    if (sending is { Quantity: > 0, Line: { } line })
+                    call.Add(sends);
+                    if (sends is { Quantity: > 0, Line: { } line })
                     {
-                        tally.Send(line.To, order.Goal.Item, sending.Quantity);
+                        tally.Send(line.To, order.Goal.Item, sends.Quantity);
                     }
                 }
             }
 
             Ask(reactors, null);
         }
+
+        return call;
 
         void Ask(bool reactors, Order? order)
         {
@@ -233,7 +239,7 @@ public sealed partial class SimulationEngine
                     && firsts.GetValueOrDefault(facility.Id) is var first && first.Order == order)
                 {
                     var decision = _calls.Decide(facility, first.Job, tally);
-                    room?.Invoke(facility, decision);
+                    call.Add(new RoomAsked(facility, decision, first));
                     tally.Call(facility, decision);
                 }
             }
@@ -244,11 +250,7 @@ public sealed partial class SimulationEngine
     /// The snapshot an accepted command leaves: every room read as it then is (<see cref="ReadRooms"/>),
     /// then the snapshot built. Every command method ends with it, and <see cref="Execute"/>'s net too.
     /// </summary>
-    private WorldSnapshot AfterCommand()
-    {
-        ReadRooms();
-        return BuildSnapshot();
-    }
+    private WorldSnapshot AfterCommand() => BuildSnapshot(ReadRooms());
 
     /// <summary>
     /// Sets a room up for the recipe of the job it has just called for. A room already set up for it
@@ -351,29 +353,30 @@ public sealed partial class SimulationEngine
     /// <summary>
     /// Puts the Scrap a cancel left in a room down in it, when it fits with every cargo aboard counted,
     /// for the room to send home by its ordinary rule (Decision 9: Scrap travels through storage). Until
-    /// it fits the room is not empty and calls nothing.
+    /// it fits the room is not empty and calls nothing. Null while it does not fit.
     /// </summary>
-    private RoomDid PutDownScrap(FacilityInstance room)
+    private RoomWait? PutDownScrap(FacilityInstance room)
     {
         var scrap = new ItemAmount(Catalog.Scrap!.Value, room.PendingScrap);
         if (_storage.Fits(room.LocalStorage, new[] { scrap }, countAboard: true))
         {
             _storage.Deposit(room.LocalStorage, scrap.Item, scrap.Quantity);
             room.PendingScrap = 0;
-            return RoomDid.PutScrapDown;
+            return RoomWait.GoodsLeaving;
         }
 
-        return RoomDid.Stood;
+        return null;
     }
 
     /// <summary>
     /// A room's own step, in production's place: a changeover counts down; Scrap a cancel left is put
     /// down (<see cref="PutDownScrap"/>); a run whose output would not fit tries again to put it down; a run in progress works; and otherwise the next kit of its batch,
     /// once it is all in the room, starts a run and works it the same tick. A run's kit is the whole of
-    /// one run's inputs present and not already sent home. It answers what it did, and names no wait
-    /// (<see cref="RoomWaits"/>).
+    /// one run's inputs present and not already sent home. It answers the wait only the step can know, since a run that
+    /// finished or had no power leaves nothing in the state to know it by, or null when it did nothing and why is read
+    /// off the room as it stands (<see cref="RoomWaits.Stood"/>).
     /// </summary>
-    private RoomDid StepRoom(FacilityInstance room)
+    private RoomWait? StepRoom(FacilityInstance room)
     {
         if (room.SwitchOverRemaining > 0)
         {
@@ -388,7 +391,7 @@ public sealed partial class SimulationEngine
                 room.SwitchTarget = null;
             }
 
-            return RoomDid.Retooled;
+            return RoomWait.ChangingOver;
         }
 
         if (room.PendingScrap > 0)
@@ -398,7 +401,7 @@ public sealed partial class SimulationEngine
 
         if (CurrentOf(room) is { RunAwaitingDeposit: true } holding)
         {
-            return PutDown(room, holding) ? RoomDid.Worked : RoomDid.HeldItsOutput;
+            return PutDown(room, holding) ? RoomWait.None : RoomWait.StorageFull;
         }
 
         if (CurrentOf(room) is { RunActive: true } running)
@@ -410,7 +413,7 @@ public sealed partial class SimulationEngine
         return room.Batch is { } batch && batch.Started < batch.Kits
             && State.Tasks.Task(batch.Job) is { } next && KitInRoom(room, next)
                 ? StartRun(room, next, batch)
-                : RoomDid.Stood;
+                : null;
     }
 
     /// <summary>Whether one run's inputs are all in the room, not counting what is already on its way home.</summary>
@@ -432,7 +435,7 @@ public sealed partial class SimulationEngine
     /// an order's job is the one event a job's start writes; a batch no order owns writes none, here
     /// or when it is made, because it is no job the player gave anyone and one would come every few minutes.
     /// </summary>
-    private RoomDid StartRun(FacilityInstance room, TaskInstance job, Batch batch)
+    private RoomWait? StartRun(FacilityInstance room, TaskInstance job, Batch batch)
     {
         foreach (var input in Catalog.Schematics.Get(job.Produce.Schematic).Inputs)
         {
@@ -469,7 +472,7 @@ public sealed partial class SimulationEngine
     /// One tick of a room's run, powered by the same rule as every run (<see cref="PowerRefused"/>), and
     /// its output put down when its effort is done.
     /// </summary>
-    private RoomDid WorkRun(FacilityInstance room, TaskInstance job)
+    private RoomWait? WorkRun(FacilityInstance room, TaskInstance job)
     {
         var effort = Catalog.Schematics.Get(job.Produce.Schematic).EffortPerRun.Value;
         var charge = RunCharge(room, job, out var work, out var targetTotal);
@@ -477,11 +480,11 @@ public sealed partial class SimulationEngine
         {
             _starvedThisTick = true;
             PostponeTask(room.Id, job, PostponeReason.InsufficientEnergy, EventCategory.Power);
-            return RoomDid.HadNoPower;
+            return RoomWait.NoPower;
         }
 
         Work(room, job, charge, work, targetTotal);
-        return job.WorkDoneThisRun < effort || PutDown(room, job) ? RoomDid.Worked : RoomDid.HeldItsOutput;
+        return job.WorkDoneThisRun < effort || PutDown(room, job) ? RoomWait.None : RoomWait.StorageFull;
     }
 
     /// <summary>
@@ -629,15 +632,14 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>
-    /// Reads a room after its turn and writes the answer to it, with the status and reason nearest to it
+    /// Writes what a room reads (<see cref="RoomWaits"/>, or its own step) to it, with the status and reason nearest to it
     /// (<see cref="RoomWaitTable"/>): the one place either is written for a room. A room waiting for a delivery or for
     /// goods to leave is stopped for no reason a postponement names, so its status is AllQueuedTasksBlocked with none.
     /// Nothing reads that status by its reason: the card reads the room's wait (<c>ExecutorCondition</c>) and utilization
     /// counts it by its wait (<see cref="UtilizationWindow.CategoryOf(RoomWait)"/>).
     /// </summary>
-    private void Read(FacilityInstance room, RoomTurn turn)
+    private void Read(FacilityInstance room, RoomSays says)
     {
-        var says = _waits.Of(room, turn);
         var row = RoomWaitTable.Of(says.Wait);
         room.Wait = says.Wait;
         room.Missing = says.Missing;

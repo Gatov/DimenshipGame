@@ -14,8 +14,6 @@ namespace Dimenship.Core.Tests.Simulation;
 /// </summary>
 public class RoomWaitsTests
 {
-    private static readonly RoomTurn Stood = new RoomTurn.Stepped(RoomDid.Stood);
-
     private WorldState _state = null!;
     private Collaborators _world = null!;
 
@@ -30,16 +28,21 @@ public class RoomWaitsTests
 
     private FacilityInstance Room(ExecutorId id) => _state.Vessel.Facilities.Single(f => f.Id == id);
 
-    private RoomWait Reads(FacilityInstance room, RoomTurn turn) => _world.Waits().Of(room, turn).Wait;
+    private RoomSays Asked(FacilityInstance room, (RoomDecision Decision, RoomList.First First) asked) =>
+        _world.Waits().Asked(room, asked.Decision, asked.First);
+
+    private RoomWait Reads(FacilityInstance room, (RoomDecision, RoomList.First) asked) => Asked(room, asked).Wait;
+
+    private RoomWait Stands(FacilityInstance room) => _world.Waits().Stood(room).Wait;
 
     private static RoomDecision Decided(CallRefusal refusal, SchematicId? recipe = null, ItemAmount? missing = null) => new(
         null, recipe is { } id ? Shipped.Catalog.Schematics.Get(id) : null, refusal == CallRefusal.None ? 1 : 0, null,
         null, Array.Empty<ItemAmount>(), refusal, missing);
 
-    private static RoomTurn Refused(CallRefusal refusal, RoomList.First first = default, ItemAmount? missing = null) =>
-        new RoomTurn.Asked(Decided(refusal, missing: missing), first);
+    private static (RoomDecision, RoomList.First) Refused(CallRefusal refusal, RoomList.First first = default, ItemAmount? missing = null) =>
+        (Decided(refusal, missing: missing), first);
 
-    private static RoomTurn Called(SchematicId recipe) => new RoomTurn.Asked(Decided(CallRefusal.None, recipe), default);
+    private static (RoomDecision, RoomList.First) Called(SchematicId recipe) => (Decided(CallRefusal.None, recipe), default);
 
     private TaskInstance Task(TaskAction action, ExecutorId executor, HaulPurpose purpose = HaulPurpose.None, TaskId? forJob = null)
     {
@@ -78,18 +81,6 @@ public class RoomWaitsTests
         return job;
     }
 
-    [TestCase(nameof(RoomDid.Worked), RoomWait.None)]
-    [TestCase(nameof(RoomDid.HadNoPower), RoomWait.NoPower)]
-    [TestCase(nameof(RoomDid.HeldItsOutput), RoomWait.StorageFull)]
-    [TestCase(nameof(RoomDid.Retooled), RoomWait.ChangingOver)]
-    [TestCase(nameof(RoomDid.PutScrapDown), RoomWait.GoodsLeaving)]
-    public void ARoomThatDidSomething_ReadsWhatItDid(string did, RoomWait wait) =>
-        Assert.That(Reads(Alpha, new RoomTurn.Stepped(Enum.Parse<RoomDid>(did))), Is.EqualTo(wait));
-
-    [Test]
-    public void EveryStep_HasAReading() =>
-        Assert.That(Enum.GetValues<RoomDid>().Select(did => Reads(Alpha, new RoomTurn.Stepped(did))), Has.All.Matches<RoomWait>(Enum.IsDefined));
-
     [Test]
     public void ACalledRoom_WaitsForItsKit_OrChangesOver()
     {
@@ -118,13 +109,13 @@ public class RoomWaitsTests
     {
         var short32 = new ItemAmount(Component, 32_000);
         Assert.That(
-            _world.Waits().Of(Alpha, Refused(CallRefusal.CannotCall, missing: short32)),
+            Asked(Alpha, Refused(CallRefusal.CannotCall, missing: short32)),
             Is.EqualTo(new RoomSays(RoomWait.MissingMaterial, short32, HelpComing: false)));
 
         var job = Task(new Produce(PressComponents, 1), FactoryB);
         Room(FactoryB).Batch = new Batch { Job = job.Id, Kits = 1 };
         Assert.That(
-            _world.Waits().Of(Alpha, Refused(CallRefusal.CannotCall, missing: short32)),
+            Asked(Alpha, Refused(CallRefusal.CannotCall, missing: short32)),
             Is.EqualTo(new RoomSays(RoomWait.MissingMaterial, short32, HelpComing: true)));
     }
 
@@ -152,7 +143,7 @@ public class RoomWaitsTests
         Assert.That(Readings(), Is.EqualTo((RoomWait.StorageFull, RoomWait.StorageFull, RoomWait.StorageFull)));
 
         (RoomWait, RoomWait, RoomWait) Readings() =>
-            (Reads(Alpha, Refused(CallRefusal.NothingToDo)), Reads(Alpha, Refused(CallRefusal.CannotCall)), Reads(Alpha, Stood));
+            (Reads(Alpha, Refused(CallRefusal.NothingToDo)), Reads(Alpha, Refused(CallRefusal.CannotCall)), Stands(Alpha));
     }
 
     /// <summary>Each fact is added over the ones below it, so each line is read before the lines after it.</summary>
@@ -160,18 +151,18 @@ public class RoomWaitsTests
     public void ARoomThatStood_ReadsItsChangeover_ThenItsScrap_ThenItsRun_ThenItsBatch()
     {
         var job = AlphaCallsAKit();
-        Assert.That(Reads(Alpha, Stood), Is.EqualTo(RoomWait.WaitingForDelivery), "a batch");
+        Assert.That(Stands(Alpha), Is.EqualTo(RoomWait.WaitingForDelivery), "a batch");
 
         Alpha.Current = job.Id;
         job.RunActive = true;
         Alpha.Wait = RoomWait.NoPower;
-        Assert.That(Reads(Alpha, Stood), Is.EqualTo(RoomWait.NoPower), "a run in hand keeps what the tick said");
+        Assert.That(Stands(Alpha), Is.EqualTo(RoomWait.NoPower), "a run in hand keeps what the tick said");
 
         Alpha.PendingScrap = 1;
-        Assert.That(Reads(Alpha, Stood), Is.EqualTo(RoomWait.GoodsLeaving), "Scrap waiting");
+        Assert.That(Stands(Alpha), Is.EqualTo(RoomWait.GoodsLeaving), "Scrap waiting");
 
         Alpha.SwitchOverRemaining = 1;
-        Assert.That(Reads(Alpha, Stood), Is.EqualTo(RoomWait.ChangingOver), "a changeover under way");
+        Assert.That(Stands(Alpha), Is.EqualTo(RoomWait.ChangingOver), "a changeover under way");
     }
 
     [Test]
@@ -180,13 +171,13 @@ public class RoomWaitsTests
         AlphaCallsAKit();
         GoodsLeaveAlpha(1_000);
         FillStorage();
-        Assert.That(Reads(Alpha, Stood), Is.EqualTo(RoomWait.WaitingForDelivery), "goods are stuck, and the kit has room beside them");
+        Assert.That(Stands(Alpha), Is.EqualTo(RoomWait.WaitingForDelivery), "goods are stuck, and the kit has room beside them");
 
         FillAlphaWithGoodsLeaving();
-        Assert.That(Reads(Alpha, Stood), Is.EqualTo(RoomWait.StorageFull), "neither can move");
+        Assert.That(Stands(Alpha), Is.EqualTo(RoomWait.StorageFull), "neither can move");
 
         _state.Vessel.Storages.Single(s => s.Id == _state.Vessel.Hold).Stock.Clear();
-        Assert.That(Reads(Alpha, Stood), Is.EqualTo(RoomWait.WaitingForDelivery), "the goods can leave, and make it room");
+        Assert.That(Stands(Alpha), Is.EqualTo(RoomWait.WaitingForDelivery), "the goods can leave, and make it room");
     }
 
     /// <summary>What it lacks included. A wait on something else than goods leaving stands, though they cannot.</summary>
@@ -200,7 +191,7 @@ public class RoomWaitsTests
         Alpha.SomebodyIsMakingIt = true;
 
         Assert.That(
-            _world.Waits().Of(Alpha, Stood),
+            _world.Waits().Stood(Alpha),
             Is.EqualTo(new RoomSays(RoomWait.MissingMaterial, new ItemAmount(Component, 4_000), HelpComing: true)));
     }
 }

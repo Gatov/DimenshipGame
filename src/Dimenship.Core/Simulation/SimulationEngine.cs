@@ -86,7 +86,7 @@ public sealed partial class SimulationEngine
         _waits = new RoomWaits(state, _resolve, _storage, _orders, _help);
         _snapshots = new SnapshotBuilder(catalog, state, _resolve, _storage, _needs);
 
-        Snapshot = BuildSnapshot();
+        Snapshot = BuildSnapshot(DecideCall());
     }
 
     /// <summary>
@@ -127,7 +127,7 @@ public sealed partial class SimulationEngine
             Tick();
         }
 
-        Snapshot = BuildSnapshot();
+        Snapshot = BuildSnapshot(DecideCall());
     }
 
     private void Tick()
@@ -223,7 +223,7 @@ public sealed partial class SimulationEngine
             // after its step, anything else from its status.
             if (IsRoom(executor))
             {
-                Read(executor, new RoomTurn.Stepped(StepRoom(executor)));
+                Read(executor, StepRoom(executor) is { } did ? new RoomSays(did) : _waits.Stood(executor));
                 executor.Utilization.Record(UtilizationWindow.CategoryOf(executor.Wait));
                 continue;
             }
@@ -303,10 +303,11 @@ public sealed partial class SimulationEngine
     /// <inheritdoc cref="StorageMath.FillPermille"/>
     public long FillPermille(StorageId storage) => _storage.FillPermille(storage);
 
-    private WorldSnapshot BuildSnapshot()
+    /// <summary>The world as it stands, with <paramref name="call"/> the next call as decided over it.</summary>
+    private WorldSnapshot BuildSnapshot(IReadOnlyList<CallStep> call)
     {
-        var rooms = RoomReadings();
-        return _snapshots.Build(_lastDelta, DeliveryReadings(), rooms, _help.OfRooms(rooms));
+        var rooms = RoomReadings(call);
+        return _snapshots.Build(_lastDelta, DeliveryReadings(call), rooms, _help.OfRooms(rooms));
     }
 
     /// <summary>

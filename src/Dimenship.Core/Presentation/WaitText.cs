@@ -323,7 +323,7 @@ public static class WaitText
             Simulation.HelpKind.StorageFull =>
                 new($"{needs} · STORAGE IS FULL", snapshot.Hold is { } hold ? WaitSubject.OfStorage(hold) : null),
             Simulation.HelpKind.Loop => new($"{needs} · {Join(Labels(snapshot, help.Facilities))} ARE WAITING ON EACH OTHER", facility),
-            Simulation.HelpKind.Behind when help.Items.Count == 0 =>
+            Simulation.HelpKind.WillMake =>
                 new($"{needs} · {Labels(snapshot, help.Facilities)[0]} WILL MAKE {it}", facility),
             Simulation.HelpKind.Behind => new($"{needs} · REACTORS ARE MAKING {Join(Names(catalog, help.Items))} FIRST", facility),
             Simulation.HelpKind.Lacking => new($"{needs} · REACTORS NEED {Join(Names(catalog, help.Items), "OR")}", facility),

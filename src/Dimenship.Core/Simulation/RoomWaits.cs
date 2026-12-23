@@ -4,46 +4,14 @@ using Dimenship.Core.State;
 
 namespace Dimenship.Core.Simulation;
 
-/// <summary>What a room's own step came to, for its wait to be read by (<see cref="RoomWaits"/>).</summary>
-internal enum RoomDid
-{
-    /// <summary>Nothing. Why is read off the room as it stands.</summary>
-    Stood,
-
-    /// <summary>A run got its tick of work, or its output was put down.</summary>
-    Worked,
-
-    HadNoPower,
-
-    /// <summary>A finished run's output does not fit in the room.</summary>
-    HeldItsOutput,
-
-    /// <summary>A tick of a changeover, its last included.</summary>
-    Retooled,
-
-    PutScrapDown,
-}
-
-/// <summary>
-/// What has just happened to a room. A run that finished, or stood without power, leaves nothing in the state to know
-/// it by, so the wait cannot be read off the state alone.
-/// </summary>
-internal abstract record RoomTurn
-{
-    /// <summary>The call asked it, and what its program came to is about to be made, or was refused.</summary>
-    internal sealed record Asked(RoomDecision Decision, RoomList.First First) : RoomTurn;
-
-    /// <summary>It took its own step.</summary>
-    internal sealed record Stepped(RoomDid Did) : RoomTurn;
-}
-
 /// <summary>Why a room is not working: the wait, and for missing material how much of what, and whether any is coming.</summary>
 internal sealed record RoomSays(RoomWait Wait, ItemAmount? Missing = null, bool HelpComing = false);
 
 /// <summary>
-/// The one reading of why a room is not working, from the room and its turn. The tick takes it when the call asks a
-/// room and again after the room's step, and a command takes it in the same order, so the two cannot name different
-/// causes for one state. It changes nothing.
+/// The one reading of why a room is not working. The tick takes it when the call asks a room (<see cref="Asked"/>) and
+/// again after a step in which the room did nothing (<see cref="Stood"/>), and a command takes the two in the same order,
+/// so they cannot name different causes for one state. What a room that did something reads is its step's to say. It
+/// changes nothing.
 /// <para>
 /// <b>What a room last said is read in three places</b>, which is why it is saved: a run in hand after a command, since
 /// only a tick knows whether it had power; an empty room after transport, since only the call knows why it called
@@ -56,22 +24,9 @@ internal sealed record RoomSays(RoomWait Wait, ItemAmount? Missing = null, bool 
 /// </summary>
 internal sealed class RoomWaits(WorldState state, Resolver resolve, StorageMath storages, EngineOrderWorld orders, RoomHelp help)
 {
-    public RoomSays Of(FacilityInstance room, RoomTurn turn) => turn switch
-    {
-        RoomTurn.Asked { Decision: { Refusal: CallRefusal.None } called } => new(OnceCalled(room, called.Recipe!)),
-        RoomTurn.Asked asked => Refused(room, asked.Decision, asked.First),
-        RoomTurn.Stepped { Did: var did } => did switch
-        {
-            RoomDid.Stood => Stood(room),
-            RoomDid.Worked => new(RoomWait.None),
-            RoomDid.HadNoPower => new(RoomWait.NoPower),
-            RoomDid.HeldItsOutput => new(RoomWait.StorageFull),
-            RoomDid.Retooled => new(RoomWait.ChangingOver),
-            RoomDid.PutScrapDown => new(RoomWait.GoodsLeaving),
-            _ => throw new ArgumentOutOfRangeException(nameof(turn), did, "A step with no reading."),
-        },
-        _ => throw new ArgumentOutOfRangeException(nameof(turn), turn, "A turn with no reading."),
-    };
+    /// <summary>What a room reads when the call asks it: what the call will leave it, or why it called nothing.</summary>
+    public RoomSays Asked(FacilityInstance room, RoomDecision decision, RoomList.First first) =>
+        decision.Refusal == CallRefusal.None ? new(OnceCalled(room, decision.Recipe!)) : Refused(room, decision, first);
 
     /// <summary>
     /// What a room reads once it has called for this recipe: a changeover taken over or started, or a kit to wait for. Not
@@ -129,7 +84,7 @@ internal sealed class RoomWaits(WorldState state, Resolver resolve, StorageMath 
     /// <see cref="RoomWait.StorageFull"/> the call read stays so for the tick, even if transport has since made room.
     /// </para>
     /// </summary>
-    private RoomSays Stood(FacilityInstance room)
+    public RoomSays Stood(FacilityInstance room)
     {
         if (room.SwitchOverRemaining > 0)
         {

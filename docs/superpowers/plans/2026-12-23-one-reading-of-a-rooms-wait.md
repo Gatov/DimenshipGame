@@ -1,6 +1,6 @@
 # A Room's Wait Is Read in One Place: Implementation Plan
 
-Status: Draft (Tasks 1 to 4 built 2026-12-23)
+Status: Draft (Tasks 1 to 5 built 2026-12-23, the 500-seed comparison of Task 5 still to be read)
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -346,6 +346,15 @@ The reactors with a line for the item say nothing if one is making it. Otherwise
 - `RoomState.AnsweredBy` and `OrderReading.HelpComing` stay for the old words, filled from the new reading, until Task 6.
 - The comparison is a test class, `WordsComparison`, off unless `DIMENSHIP_COMPARE_WORDS` is set. It counts by kind of difference, and also counts a room that lacks material and has no help read.
 - Medium seeds, both vessels: 747,772 waits read both ways, none differ. With the comparison off the Medium suite takes 1 m 41 s.
+
+### Between Tasks 5 and 6: what was simpler
+
+A review of the whole change found three pieces that did no work of their own. The interfaces in Tasks 3 to 5 above are as first built.
+
+- `RoomTurn` and `RoomDid` are gone. Five of `RoomDid`'s six values were `RoomWait` values under other names. A room's step answers the wait it knows, or null when it did nothing, and `RoomWaits` has two methods, `Asked` and `Stood`.
+- `DecideCall` answers the call as a list, in order, where it took two callbacks and the call queued closures. The snapshot after a command reads the call `ReadRooms` read the rooms by, so a command decides the call twice, not three or four times.
+- `HelpReading` has no equality of its own. Nothing but its tests compared two.
+- `Behind` was two things, told apart by an empty list. A factory that will come to it is `WillMake`.
 
 ### Task 6: The words only word it
 

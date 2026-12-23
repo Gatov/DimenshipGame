@@ -313,7 +313,7 @@ internal sealed class SnapshotBuilder
             Product = recipe is { } made ? _catalog.Schematics.Get(made).Output.Item : decision?.Product,
             Waiting = facility.Waiting,
             Help = help,
-            AnsweredBy = help is { Kind: HelpKind.Behind, Items.Count: 0 } ? help.Facilities[0] : null,
+            AnsweredBy = help is { Kind: HelpKind.WillMake } ? help.Facilities[0] : null,
             AnyOf = facility.Wait == RoomWait.MissingMaterial && decision is { Unmet: { Count: > 0 } unmet }
                 ? unmet.Select(u => u.Item).ToList()
                 : Array.Empty<ItemId>(),

@@ -137,7 +137,7 @@ public sealed partial class SimulationEngine
     /// One order's delivery in a call: the free stock left for it (<paramref name="Free"/>), what it would send now
     /// (<paramref name="Quantity"/>, 0 for nothing) and by which line, null while no built one goes there.
     /// </summary>
-    private readonly record struct Sending(long Free, long Quantity, TransportInstance? Line);
+    private sealed record OrderSends(Order Order, long Free, long Quantity, TransportInstance? Line) : CallStep;
 
     /// <summary>
     /// An order's delivery, the last part of its turn in the call phase, after its rooms have called
@@ -153,7 +153,7 @@ public sealed partial class SimulationEngine
     /// (Decision 6).
     /// </para>
     /// </summary>
-    private Sending? DeliveryToSend(Order order, CallTally tally)
+    private OrderSends? DeliveryToSend(Order order, CallTally tally)
     {
         if (SendsTo(order) is not { } destination)
         {
@@ -176,7 +176,7 @@ public sealed partial class SimulationEngine
         var line = HaulLine(State.Vessel.Hold, destination);
         var free = _orders.Free(item) - tally.Taken(item);
         var send = Math.Min(toSend, Math.Min(free, _storage.RoomToSend(destination, item, tally.BoundFor(destination))));
-        return new Sending(free, line is null ? 0 : Math.Max(0, send), line);
+        return new OrderSends(order, free, line is null ? 0 : Math.Max(0, send), line);
     }
 
     /// <summary>
@@ -197,10 +197,9 @@ public sealed partial class SimulationEngine
     /// the state alone, so it is never saved and reads the same after a tick and after a command.
     /// </para>
     /// </summary>
-    private IReadOnlyDictionary<OrderId, (bool Delivering, HelpReading? Help)> DeliveryReadings()
+    private IReadOnlyDictionary<OrderId, (bool Delivering, HelpReading? Help)> DeliveryReadings(IReadOnlyList<CallStep> call)
     {
         var readings = new Dictionary<OrderId, (bool, HelpReading?)>();
-        List<Order>? unsent = null;
         foreach (var order in State.Orders.Ranked)
         {
             if (!AwaitsDelivery(order))
@@ -214,20 +213,7 @@ public sealed partial class SimulationEngine
                 continue;
             }
 
-            (unsent ??= new List<Order>()).Add(order);
-        }
-
-        if (unsent is null)
-        {
-            return readings;
-        }
-
-        var forIt = new Dictionary<OrderId, long>();
-        DecideCall(RoomList.Of(State), room: null, (order, sending) => forIt[order.Id] = sending.Free);
-
-        foreach (var order in unsent)
-        {
-            var inStorage = forIt.GetValueOrDefault(order.Id) > 0;
+            var inStorage = call.OfType<OrderSends>().Any(s => s.Order == order && s.Free > 0);
             readings[order.Id] = (inStorage, inStorage ? null : _help.OfOrder(order.Goal.Item));
         }
 

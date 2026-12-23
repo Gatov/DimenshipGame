@@ -20,7 +20,10 @@ public enum HelpKind
     /// <summary>The rooms that would make it wait on each other, and nothing they do ends that.</summary>
     Loop,
 
-    /// <summary>A room will come to it once it is done with something else.</summary>
+    /// <summary>A factory's program will come to it once it is done with something else.</summary>
+    WillMake,
+
+    /// <summary>The reactors will come to it once they are done with something else.</summary>
     Behind,
 
     /// <summary>The reactors that would make it lack something themselves.</summary>
@@ -36,12 +39,9 @@ public enum HelpKind
 /// two disagreed about a run or a program, and the screen named a room that was no help.
 /// <para>
 /// <paramref name="Facilities"/>: for <see cref="HelpKind.Loop"/> the rooms on it, in the order the sentence names them;
-/// for <see cref="HelpKind.Behind"/>, <see cref="HelpKind.Lacking"/> and <see cref="HelpKind.Locked"/> the one the
-/// reading is about; none otherwise. <paramref name="Items"/>: what the reactors make first (<see cref="HelpKind.Behind"/>;
-/// none when it is one factory that is busy) or what they lack (<see cref="HelpKind.Lacking"/>); none otherwise.
-/// </para>
-/// <para>
-/// Equal by what the lists hold and not by reference, so two snapshots of one world stay equal as records.
+/// for <see cref="HelpKind.WillMake"/>, <see cref="HelpKind.Behind"/>, <see cref="HelpKind.Lacking"/> and
+/// <see cref="HelpKind.Locked"/> the one the reading is about; none otherwise. <paramref name="Items"/>: what the reactors
+/// make first (<see cref="HelpKind.Behind"/>) or what they lack (<see cref="HelpKind.Lacking"/>); none otherwise.
 /// </para>
 /// </summary>
 public sealed record HelpReading(HelpKind Kind, IReadOnlyList<ExecutorId> Facilities, IReadOnlyList<ItemId> Items)
@@ -54,27 +54,5 @@ public sealed record HelpReading(HelpKind Kind, IReadOnlyList<ExecutorId> Facili
     internal HelpReading(HelpKind kind, ExecutorId facility, IReadOnlyList<ItemId>? items = null)
         : this(kind, new[] { facility }, items ?? Array.Empty<ItemId>())
     {
-    }
-
-    /// <inheritdoc/>
-    public bool Equals(HelpReading? other) =>
-        other is not null && Kind == other.Kind && Facilities.SequenceEqual(other.Facilities) && Items.SequenceEqual(other.Items);
-
-    /// <inheritdoc/>
-    public override int GetHashCode()
-    {
-        var hash = new HashCode();
-        hash.Add(Kind);
-        foreach (var facility in Facilities)
-        {
-            hash.Add(facility);
-        }
-
-        foreach (var item in Items)
-        {
-            hash.Add(item);
-        }
-
-        return hash.ToHashCode();
     }
 }

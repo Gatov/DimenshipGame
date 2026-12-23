@@ -111,7 +111,7 @@ internal sealed class RoomHelp(
 
         if (WhoWillMakeIt(room) is { } busy)
         {
-            return new(HelpKind.Behind, busy);
+            return new(HelpKind.WillMake, busy);
         }
 
         if (!room.SomebodyIsMakingIt)
