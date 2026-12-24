@@ -99,6 +99,9 @@ Each `tests/*/CLAUDE.md` imports the notes of the project it tests.
 one beside the code if none exists, and add it to the table above). Only a rule that binds every
 project belongs here.
 
+A bullet in any of these files is **the invariant and a pointer** to the spec or the code that explains it. One that needs
+more than a few sentences is a section of a spec. *Orders and rooms* in `src/Dimenship.Core/CLAUDE.md` is the worked example.
+
 ## The rules that are enforced, not just agreed
 
 `tests/Dimenship.Core.Tests/Content/CoreAssemblyTests.cs` asserts two invariants by reflection.
@@ -284,6 +287,10 @@ Notes:
   `EnergyState`. New public types are expected to carry the same kind of comment: what the thing is,
   what alternative was rejected, and what goes wrong if the rule is broken. Match the register of
   the surrounding file; do not add thin comments that restate the signature.
+- **A comment states the rule as it is and the failure it prevents, not the story of how it was found.** The seed, the
+  fix round, the task and what the code used to do go in the commit message, and in a dated review when they matter.
+  A spec's decision number stays, since it points at a document that explains it. This applies to what a change touches:
+  do not sweep old comments, which would change thousands of lines for no behaviour and bury the next year of `git blame`.
 - Where something is deliberately absent (programs for bots, the robot domain, mission systems), say
   so in the doc comment rather than leaving a gap.
 
