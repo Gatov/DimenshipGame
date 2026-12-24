@@ -1,6 +1,6 @@
 # A Room's Wait Is Read in One Place: Implementation Plan
 
-Status: Draft (Tasks 1 to 6 built 2026-12-23; the 500-seed comparison of Task 5 and the 2,000 seeds of Task 7 still to be read)
+Status: Draft (Tasks 1 to 6 built 2026-12-23; the 2,000 seeds of Task 7 still to be read)
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -334,8 +334,8 @@ The reactors with a line for the item say nothing if one is making it. Otherwise
 - [x] **Step 3: Write `OfRooms`.** It runs once a snapshot, after `RoomReadings`, and takes those readings for two things: a reactor with an `OnceCalled` is read as that wait, and what a reactor looked for is its `Decision.Unmet`. Work out who makes what for the loop once for all rooms, and only when a room reaches row 7. `RoomReading.AnsweredBy` goes.
 - [x] **Step 4: Write `OfOrder`,** which answers `Nobody`, `OnTheWay` or `BeingMade` and nothing else.
 - [x] **Step 5: Word it beside the old words.** An internal `WaitText.FromHelp` words `RoomState.Help` and `OrderReading.Help`, with the sentences and subjects of today. Nothing on screen reads it yet. `Behind` with a facility and no items is `FACTORY ALPHA WILL MAKE THEM`, and with items it is `REACTORS ARE MAKING X FIRST`. A loop's subject is its first room that is not the waiting one. `MINING ONLY` and `NOTHING ABOARD MAKES IT` stay a question to the catalog under `Nobody`.
-- [ ] **Step 6: Compare the two.** `RandomPlayer` compares the sentence and its subject for every room, and the words of every undelivered order, after every tick and every accepted command. It counts each pair that differs instead of failing, and keeps the seed and tick of the first ten. Run it over the Medium seeds first, then the 500-seed set.
-- [ ] **Step 7: Account for every difference.** Two are expected (spec, Decision 6), and only the second should change a sentence: a batch called and not yet running, and a room whose program takes no ordered work. For each kind of difference the commit gives a seed and tick, both sentences and which is right. **A difference that is neither is a fault in this task until shown otherwise.** If the old words turn out right, ask the owner before keeping the new ones.
+- [x] **Step 6: Compare the two.** `RandomPlayer` compares the sentence and its subject for every room, and the words of every undelivered order, after every tick and every accepted command. It counts each pair that differs instead of failing, and keeps the seed and tick of the first ten. Run it over the Medium seeds first, then the 500-seed set.
+- [x] **Step 7: Account for every difference.** There were none to account for (below). Two are expected (spec, Decision 6), and only the second should change a sentence: a batch called and not yet running, and a room whose program takes no ordered work. For each kind of difference the commit gives a seed and tick, both sentences and which is right. **A difference that is neither is a fault in this task until shown otherwise.** If the old words turn out right, ask the owner before keeping the new ones.
 - [x] **Step 8: Check.** Quick suites, `replay-diff`, Medium suite. Time the Medium suite with the comparison switched off.
 - [x] **Step 9: Commit** `refactor: the kernel says what help a waiting room can expect`.
 
@@ -346,6 +346,7 @@ The reactors with a line for the item say nothing if one is making it. Otherwise
 - `RoomState.AnsweredBy` and `OrderReading.HelpComing` stay for the old words, filled from the new reading, until Task 6.
 - The comparison is a test class, `WordsComparison`, off unless `DIMENSHIP_COMPARE_WORDS` is set. It counts by kind of difference, and also counts a room that lacks material and has no help read.
 - Medium seeds, both vessels: 747,772 waits read both ways, none differ. With the comparison off the Medium suite takes 1 m 41 s.
+- The 500-seed set, on a copy of this task's code: 68,216,639 waits read both ways, 32,549,559 on Stocked and 35,667,080 on Unfinished, 531 sessions each, and none differ. Neither of the two differences the spec expected was met in a sentence. The set failed on its ten known seeds and no other. It ended on 2026-12-24, after Task 6 was committed.
 
 ### Between Tasks 5 and 6: what was simpler
 
@@ -379,7 +380,7 @@ A review of the whole change found three pieces that did no work of their own. T
 - `FromHelp` did not take the old names: a room's half is `Lacking`, and an order's is `Undelivered`. `WaitText.For(RoomState, ...)`, which worded a room without its vessel, had only tests for readers and is gone.
 - `StorageMath`'s list form of `SendingHome` is gone. Nothing else read it.
 - Nothing in `WaitTextTests` played an engine and changed except one line, which filled the hold of a finished snapshot by hand.
-- Run on the simplified code just before the copy was deleted, the comparison read 747,772 waits both ways over the Medium seeds and none differed. The 500-seed run of Task 5 is on a copy of that task's code, so it still answers for this one.
+- Run on the simplified code just before the copy was deleted, the comparison read 747,772 waits both ways over the Medium seeds and none differed. The 500-seed run of Task 5 is on a copy of that task's code, before the simplification. For the code after it there are these Medium seeds, the quick suites and `replay-diff`.
 - From the start of the plan to here the code of `src` and `dimenship/scripts`, without comments and blanks, went from 41,584 lines to 41,487, and the tests' from 30,868 to 31,259.
 
 Where each hand-built test went. The kinds are in `RoomHelpTests`, and every sentence and its subject is a case of `WhatARoomLacks_IsNamedWithItsHelp_AndWhatTheSentenceIsAbout`:
