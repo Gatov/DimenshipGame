@@ -129,6 +129,9 @@ internal sealed class RandomPlayer
     /// ids: a reactor's job for a need is forgotten in the tick its last run is made.
     /// </summary>
     private List<(TaskInstance Task, int Made)> _jobsBefore = new();
+
+    /// <summary>The rooms with no batch before the tick and the job each was waiting to load for, in the order the call asks them.</summary>
+    private List<(ExecutorId Room, WaitingJob? Waiting)> _askedBefore = new();
     private SimulationEngine _engine;
     private MaterialLedger _ledger;
     private StorageMath _storage;
@@ -206,6 +209,17 @@ internal sealed class RandomPlayer
         var player = new RandomPlayer(engine);
         player._jobsBefore.Clear();
         return player.NoBatchPassesItsSize(new Dictionary<(ExecutorId Room, ItemId Item), long>());
+    }
+
+    /// <summary>The batch check run on the next tick of a world a test built, with <paramref name="meddle"/> done between the two.</summary>
+    internal static string? CheckBatchesOfATick(SimulationEngine engine, Action? meddle = null)
+    {
+        var player = new RandomPlayer(engine);
+        player._askedBefore = player.RoomsAsked();
+        var asked = player.NeedsNow();
+        engine.Advance(1);
+        meddle?.Invoke();
+        return player.NoBatchPassesItsSize(asked);
     }
 
     private ContentCatalog Catalog => _engine.Catalog;
@@ -286,6 +300,7 @@ internal sealed class RandomPlayer
     private string? Tick()
     {
         _jobsBefore = JobsNow();
+        _askedBefore = RoomsAsked();
         var hauls = HaulsNow();
         var asked = NeedsNow();
         return _ledger.StepAndCheck() ?? NoStorageIsOverFull() ?? EveryIdleRoomNamesATrueCause() ?? NothingSaidMissingArrives(hauls)
@@ -308,10 +323,53 @@ internal sealed class RandomPlayer
     }
 
     /// <summary>
+    /// Reactors and then factories; of each, those with ordered work by their orders' rank and then the rest, equals in
+    /// declaration order.
+    /// </summary>
+    private List<(ExecutorId Room, WaitingJob? Waiting)> RoomsAsked()
+    {
+        var orders = State.Orders.Ranked.Where(o => !o.Held).ToList();
+        return State.Vessel.Facilities
+            .Where(f => f.Built && IsRoom(f) && f.Batch is null)
+            .OrderBy(f => Catalog.Facility(f.Archetype)!.Type == FacilityType.Factory)
+            .ThenBy(f => orders.FindIndex(o => o.Jobs.Any(j => State.Tasks.Task(j) is { IsFinished: false } job && job.ExecutorId == f.Id)) is >= 0 and var rank
+                ? rank
+                : int.MaxValue)
+            .Select(f => (f.Id, f.Waiting))
+            .ToList();
+    }
+
+    /// <summary>
+    /// What the rooms asked after this one did to the need of an item in the tick, which it could not know: the jobs
+    /// they no longer wait to load, less the ones they wait for now and what they loaded. A load for an order of what
+    /// reactors make leaves the need as it was, taking from storage what the order no longer asks for.
+    /// </summary>
+    private long EndedByRoomsAskedAfter(ExecutorId room, ItemId item)
+    {
+        long Takes(SchematicId recipe, int batches) =>
+            batches * Catalog.Schematics.Get(recipe).Inputs.Where(i => i.Item == item).Sum(i => i.Quantity);
+
+        var ended = 0L;
+        foreach (var (id, waited) in _askedBefore.SkipWhile(a => a.Room != room).Skip(1))
+        {
+            var later = State.Vessel.Facilities.Single(f => f.Id == id);
+            ended += waited is null ? 0 : Takes(waited.Recipe, waited.Batches);
+            ended -= later.Waiting is { } waits ? Takes(waits.Recipe, waits.Batches) : 0;
+            if (later.Batch is { } batch && !(MadeByReactors(item) && State.Orders.Owning(batch.Job) is not null))
+            {
+                ended -= Takes(State.Tasks.Task(batch.Job)!.Produce.Schematic, batch.Kits);
+            }
+        }
+
+        return ended;
+    }
+
+    /// <summary>
     /// A batch called this tick is no more than its line says: <c>n</c> batches, and for <c>min(need, n)</c> never
-    /// more than the need takes, rounded up to a batch. The need is the larger of what it was before the tick and
-    /// what it would be after it without this batch, since rooms asked earlier in the tick may ask for more. And a
-    /// job waiting to load is never beside a batch.
+    /// more than the need takes, rounded up to a batch. The need is the largest of three: what it was before the tick;
+    /// what it would be after it without this batch, since rooms asked earlier in the tick may ask for more; and that
+    /// again as it was when this room was asked, since one asked later may load for part of what it waited for and wait
+    /// no more (issue #119). And a job waiting to load is never beside a batch.
     /// </summary>
     private string? NoBatchPassesItsSize(Dictionary<(ExecutorId Room, ItemId Item), long> before)
     {
@@ -339,7 +397,9 @@ internal sealed class RandomPlayer
                 return $"{room.Id} called {batch.Kits} batches of {output.Item}, which no line of its program asks for";
             }
 
-            var need = Math.Max(before.GetValueOrDefault((room.Id, output.Item)), StillToMake(output.Item, room.Id) + batch.Kits * output.Quantity);
+            var need = Math.Max(
+                before.GetValueOrDefault((room.Id, output.Item)),
+                StillToMake(output.Item, room.Id) + batch.Kits * output.Quantity + Math.Max(0, EndedByRoomsAskedAfter(room.Id, output.Item)));
             if (lines.All(l => l.Size.Kind == SizeKind.UpToNeed) && (batch.Kits - 1) * output.Quantity >= need)
             {
                 return $"{room.Id} called {batch.Kits} batches of {output.Item} for a need of {need}";
