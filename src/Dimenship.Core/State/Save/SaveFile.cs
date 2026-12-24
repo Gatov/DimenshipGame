@@ -74,8 +74,6 @@ public sealed record WorldStateDto
     /// </summary>
     public IReadOnlyList<LaunchProgramDto>? LaunchPrograms { get; init; }
 
-    public RobotsDto? Robots { get; init; }
-
     /// <summary>
     /// Whether the campaign's sites wait for their story flags, as its scenario says. Required; a
     /// value that disagrees with the scenario is drift, reported naming the scenario.
@@ -119,10 +117,6 @@ public sealed record VesselDto
     public IReadOnlyList<string>? Sinks { get; init; }
 
     public BudgetDto? Energy { get; init; }
-
-    public BudgetDto? Compute { get; init; }
-
-    public IReadOnlyList<ReservationDto>? Reservations { get; init; }
 
     /// <summary>
     /// The preparation of bare slots (version 6). Null on a vessel with none, which is a value and
@@ -240,10 +234,6 @@ public sealed record FacilityDto
 
     public long? WorkRatePermille { get; init; }
 
-    public long? EnergyEfficiencyPermille { get; init; }
-
-    public long? IntegrityPermille { get; init; }
-
     public string? Configured { get; init; }
 
     public long? SwitchOverRemaining { get; init; }
@@ -253,8 +243,6 @@ public sealed record FacilityDto
     public IReadOnlyList<long>? Queue { get; init; }
 
     public long? Current { get; init; }
-
-    public IReadOnlyList<long>? Programs { get; init; }
 
     public string? Status { get; init; }
 
@@ -421,18 +409,6 @@ public sealed record BudgetDto
     public int? CapHits { get; init; }
 
     public int? StarvedTicks { get; init; }
-}
-
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record ReservationDto
-{
-    public string? Storage { get; init; }
-
-    public string? Item { get; init; }
-
-    public long? Quantity { get; init; }
-
-    public long? Owner { get; init; }
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -603,8 +579,6 @@ public sealed record MissionDto
 
     public string? Dock { get; init; }
 
-    public IReadOnlyList<long>? Group { get; init; }
-
     public long? DepartedAtTick { get; init; }
 
     public long? ArrivesAtTick { get; init; }
@@ -690,44 +664,4 @@ public sealed record JournalDto
 
     /// <summary>Saved in full. A console that goes blank on load is a bug report.</summary>
     public IReadOnlyList<EventDto>? Events { get; init; }
-}
-
-/// <summary>One socket and the storage behind it, written in the frame's declaration order.</summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record RobotSocketDto
-{
-    public string? Socket { get; init; }
-
-    public string? Storage { get; init; }
-}
-
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record RobotDto
-{
-    public long? Id { get; init; }
-
-    public string? Frame { get; init; }
-
-    public string? NameOverride { get; init; }
-
-    /// <summary>
-    /// Every socket the frame declares, in its order. An empty socket is an entry whose storage
-    /// holds nothing, not a missing entry — which is the distinction the flat list of fitted ids
-    /// this replaced could not make, and the reason the shape changed while it was still free to.
-    /// </summary>
-    public IReadOnlyList<RobotSocketDto>? Sockets { get; init; }
-
-    public long? IntegrityPermille { get; init; }
-
-    public string? Group { get; init; }
-
-    public long? OnMission { get; init; }
-}
-
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record RobotsDto
-{
-    public long? NextRobotId { get; init; }
-
-    public IReadOnlyList<RobotDto>? Robots { get; init; }
 }

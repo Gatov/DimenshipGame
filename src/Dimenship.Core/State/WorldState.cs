@@ -78,8 +78,6 @@ public sealed class WorldState
     /// </summary>
     public required SortedSet<string> StoryFlags { get; init; }
 
-    // Declared, deferred. Each is a domain of its own rather than a field to fill in here.
-
     public required ProgramLedger Programs { get; init; }
 
     /// <summary>
@@ -109,10 +107,6 @@ public sealed class WorldState
     /// <summary>Every program there is, the catalog's first and then the player's: the one order they are listed in.</summary>
     public IReadOnlyList<FacilityProgram> AllPrograms(ContentCatalog catalog) =>
         Programs.Written.Count == 0 ? catalog.Programs : catalog.Programs.Concat(Programs.Written).ToList();
-
-    public required RobotLedger Robots { get; init; }
-
-    public required CaseLedger Case { get; init; }
 
     /// <summary>
     /// The name to show for a facility: its own if the player gave it one, and the archetype's

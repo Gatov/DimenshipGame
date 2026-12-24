@@ -1222,7 +1222,7 @@ public class WorldSaveTests
         // The owner's decision: the room programs change what a room and an order are, and a version 6
         // world has plans, claims and queues no order could be made from. Nothing upgrades it.
         var catalog = Shipped.Catalog;
-        Assert.That(WorldSave.CurrentVersion, Is.EqualTo(13));
+        Assert.That(WorldSave.CurrentVersion, Is.EqualTo(14));
         var written = WorldSave.Write(catalog, Busy().State)
             .Replace($"\"saveVersion\": {WorldSave.CurrentVersion}", "\"saveVersion\": 6");
 
@@ -1234,7 +1234,7 @@ public class WorldSaveTests
         Assert.That(refusal.Path, Is.EqualTo("saveVersion"));
         Assert.That(
             refusal.Message,
-            Is.EqualTo("This save is version 6. This build plays by new production rules and reads version 13 only."));
+            Is.EqualTo("This save is version 6. This build plays by new production rules and reads version 14 only."));
     }
 
     /// <summary>
@@ -1254,7 +1254,7 @@ public class WorldSaveTests
 
         Assert.That(result.Errors.Select(e => (e.Path, e.Message)), Is.EqualTo(new[]
         {
-            ("saveVersion", "This save is version 11. This build plays by new production rules and reads version 13 only."),
+            ("saveVersion", "This save is version 11. This build plays by new production rules and reads version 14 only."),
         }));
     }
 
@@ -1267,7 +1267,7 @@ public class WorldSaveTests
     {
         var catalog = Shipped.Catalog;
         var written = System.Text.RegularExpressions.Regex.Replace(
-            WorldSave.Write(catalog, Launched().State).Replace("\"saveVersion\": 13", "\"saveVersion\": 12"),
+            WorldSave.Write(catalog, Launched().State).Replace($"\"saveVersion\": {WorldSave.CurrentVersion}", "\"saveVersion\": 12"),
             "\"fieldSeed\": \\d+", "\"rngStream\": 0");
         Assert.That(written, Does.Contain("\"saveVersion\": 12").And.Contain("\"rngStream\": 0"), "fixture");
 
@@ -1276,7 +1276,7 @@ public class WorldSaveTests
         Assert.That(result.State, Is.Null);
         Assert.That(result.Errors.Select(e => (e.Path, e.Message)), Is.EqualTo(new[]
         {
-            ("saveVersion", "This save is version 12. This build plays by new production rules and reads version 13 only."),
+            ("saveVersion", "This save is version 12. This build plays by new production rules and reads version 14 only."),
         }));
     }
 
@@ -1286,6 +1286,7 @@ public class WorldSaveTests
     [TestCase(9)]
     [TestCase(10)]
     [TestCase(11)]
+    [TestCase(13)]
     public void AnyOlderSave_IsRefused_InTheSameWords(int version)
     {
         var catalog = Shipped.Catalog;
@@ -1299,7 +1300,7 @@ public class WorldSaveTests
             Is.EqualTo(new[]
             {
                 ("saveVersion",
-                    $"This save is version {version}. This build plays by new production rules and reads version 13 only."),
+                    $"This save is version {version}. This build plays by new production rules and reads version 14 only."),
             }));
     }
 
@@ -1542,62 +1543,6 @@ public class WorldSaveTests
         Assert.That(reloaded.Random.Streams[(int)RngDomain.Mission], Is.EqualTo(123_456));
     }
 
-    [Test]
-    public void ARobotKeepsItsEmptySockets_WhichAListOfFittedIdsCouldNotHave()
-    {
-        // Why the loadout is socket-shaped rather than a list of what is installed. This robot is
-        // mid-refit: both sockets exist and neither holds anything. A save that wrote only the
-        // fitted ids would write nothing at all here, and the machine would come back off the save
-        // reading as a frame with no sockets — indistinguishable from one that never had any.
-        var catalog = Shipped.Catalog;
-        var state = Shipped.ReadyState();
-        var robot = new Robot
-        {
-            Id = state.Robots.Mint(),
-            Frame = new RobotFrameId("utility_frame"),
-        };
-
-        robot.Sockets.Add(new RobotSocket(new SocketId("mobility"), new StorageId("scout_1_mobility")));
-        robot.Sockets.Add(new RobotSocket(new SocketId("payload"), new StorageId("scout_1_payload")));
-        state.Robots.Robots.Add(robot);
-
-        var reloaded = Load(WorldSave.Write(catalog, state), catalog);
-
-        Assert.That(reloaded.Robots.NextRobotId, Is.EqualTo(1));
-        Assert.That(
-            reloaded.Robots.Robots.Single().Sockets.Select(s => $"{s.Socket}={s.Storage}").ToList(),
-            Is.EqualTo(new[] { "mobility=scout_1_mobility", "payload=scout_1_payload" }));
-    }
-
-    [Test]
-    public void SocketOrderIsTheFramesOrder_NotSortedLikeASet()
-    {
-        // Sockets are an ordered collection, not a set: the frame declares them in the order a
-        // loadout panel reads them, so they are written as an array in that order rather than
-        // sorted. Sorting them here would put a payload socket before a mobility one and quietly
-        // rewrite what the panel shows.
-        var catalog = Shipped.Catalog;
-        var state = Shipped.ReadyState();
-        var robot = new Robot
-        {
-            Id = state.Robots.Mint(),
-            Frame = new RobotFrameId("light_frame"),
-        };
-
-        foreach (var socket in new[] { "mobility", "hardpoint_1", "systems", "payload" })
-        {
-            robot.Sockets.Add(new RobotSocket(new SocketId(socket), new StorageId($"scout_1_{socket}")));
-        }
-
-        state.Robots.Robots.Add(robot);
-
-        var reloaded = Load(WorldSave.Write(catalog, state), catalog);
-
-        Assert.That(
-            reloaded.Robots.Robots.Single().Sockets.Select(s => s.Socket.Value).ToList(),
-            Is.EqualTo(new[] { "mobility", "hardpoint_1", "systems", "payload" }));
-    }
-
     /// <summary>
     /// Every path, with indices folded to <c>[]</c>, that a save may leave out because the state
     /// holds it as optional: absent is the value null, not a gap. Nothing else may be absent.
@@ -1635,14 +1580,11 @@ public class WorldSaveTests
         "state.orders.orders[].assemblyTarget",
         "state.alerts.alerts[].rootCause",
         "state.alerts.alerts[].relatedSubjectId",
-        "state.robots.robots[].nameOverride",
-        "state.robots.robots[].group",
-        "state.robots.robots[].onMission",
     };
 
     /// <summary>
-    /// A world with something in most branches: a standing haul postponed for want of material, a
-    /// robot with sockets, an expedition away with its manifest, an alert carrying its optional
+    /// A world with something in most branches: a standing haul postponed for want of material, an
+    /// expedition away with its manifest, an alert carrying its optional
     /// fields, and orders with a batch, scrap waiting and a call haul.
     /// </summary>
     private static string Populated()
@@ -1652,10 +1594,6 @@ public class WorldSaveTests
         engine.Advance(3);
 
         var state = engine.State;
-        var robot = new Robot { Id = state.Robots.Mint(), Frame = new RobotFrameId("utility_frame") };
-        robot.Sockets.Add(new RobotSocket(new SocketId("mobility"), new StorageId("scout_1_mobility")));
-        state.Robots.Robots.Add(robot);
-
         var mission = new Mission
         {
             Id = state.Missions.Mint(),
@@ -1698,7 +1636,6 @@ public class WorldSaveTests
         var (shapes, silent, refusedOptional) = RemoveEachField(Populated(), Shipped.Catalog, Scenarios);
 
         Assert.That(shapes, Has.Member("state.tasks.tasks[].history[].reason"), "the fixture has no postponed haul");
-        Assert.That(shapes, Has.Member("state.robots.robots[].sockets[].storage"), "the fixture has no robot");
         Assert.That(shapes, Has.Member("state.alerts.alerts[].rootCause"), "the fixture has no alert");
         Assert.That(shapes, Has.Member("state.missions.missions[].manifest[].item"), "the fixture has no mission");
         Assert.That(shapes, Has.Member("state.missions.missions[].fieldSeed"), "the fixture has no field trip");

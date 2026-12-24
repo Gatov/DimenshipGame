@@ -32,8 +32,6 @@ public static partial class WorldSave
         {
             Hold = new StorageId(read.Text(vesselDto.Hold, "vessel.hold")),
             Energy = Budget(read.Branch(vesselDto.Energy, "vessel.energy"), "vessel.energy", read),
-            Compute = Compute(read.Branch(vesselDto.Compute, "vessel.compute"), "vessel.compute", read),
-            Reservations = new ReservationLedger(),
             Preparation = Restore(vesselDto.Preparation, "vessel.preparation", read),
         };
 
@@ -46,8 +44,6 @@ public static partial class WorldSave
             vessel.Sinks.Add(new PowerSinkId(sink));
         }
 
-        RestoreReservations(vesselDto, vessel, read);
-
         var tasks = RestoreTasks(tasksDto, read, errors);
 
         var progress = read.Branch(dto.Progress, "progress");
@@ -55,7 +51,6 @@ public static partial class WorldSave
         var missionsDto = read.Branch(dto.Missions, "missions");
         var alertsDto = read.Branch(dto.Alerts, "alerts");
         var journalDto = read.Branch(dto.Journal, "journal");
-        var robotsDto = read.Branch(dto.Robots, "robots");
 
         var state = new WorldState
         {
@@ -93,13 +88,8 @@ public static partial class WorldSave
             {
                 NextInstanceId = read.Value(dto.NextProgramInstanceId, "nextProgramInstanceId"),
             },
-            Robots = new RobotLedger
-            {
-                NextRobotId = robotsDto is null ? 0 : read.Value(robotsDto.NextRobotId, "robots.nextRobotId"),
-            },
             StoryLocks = read.Value(dto.StoryLocks, "storyLocks"),
             StoryFlags = StoryFlags(dto.StoryFlags, read, errors),
-            Case = new CaseLedger(),
         };
 
         RestorePrograms(dto.Programs, state, read, errors);
@@ -113,7 +103,6 @@ public static partial class WorldSave
         RestoreMissions(missionsDto, state, read, errors);
         RestoreAlerts(alertsDto, state, read);
         RestoreJournal(journalDto, state, read);
-        RestoreRobots(robotsDto, state, read);
 
         return state;
     }
@@ -543,8 +532,6 @@ public static partial class WorldSave
                 Built = read.Value(f.Built, $"{at}.built"),
                 Space = Restore(f.Space, $"{at}.space", read),
                 WorkRatePermille = read.Value(f.WorkRatePermille, $"{at}.workRatePermille"),
-                EnergyEfficiencyPermille = read.Value(f.EnergyEfficiencyPermille, $"{at}.energyEfficiencyPermille"),
-                IntegrityPermille = read.Value(f.IntegrityPermille, $"{at}.integrityPermille"),
                 Configured = f.Configured is null ? null : new SchematicId(f.Configured),
                 SwitchOverRemaining = read.Value(f.SwitchOverRemaining, $"{at}.switchOverRemaining"),
                 SwitchTarget = f.SwitchTarget is { } target ? new TaskId(target) : null,
@@ -582,11 +569,6 @@ public static partial class WorldSave
             foreach (var id in read.List(f.Queue, $"{at}.queue"))
             {
                 facility.Queue.Add(new TaskId(id));
-            }
-
-            foreach (var id in read.List(f.Programs, $"{at}.programs"))
-            {
-                facility.Programs.Add(new ProgramInstanceId(id));
             }
 
             vessel.Facilities.Add(facility);
@@ -673,21 +655,6 @@ public static partial class WorldSave
             }
 
             vessel.Reactors.Add(reactor);
-        }
-    }
-
-    private static void RestoreReservations(VesselDto vesselDto, VesselState vessel, SaveFields read)
-    {
-        var reservations = read.List(vesselDto.Reservations, "vessel.reservations");
-        for (var i = 0; i < reservations.Count; i++)
-        {
-            var r = reservations[i];
-            var at = $"vessel.reservations[{i}]";
-            vessel.Reservations.Held.Add(new Reservation(
-                new StorageId(read.Text(r.Storage, $"{at}.storage")),
-                new ItemId(read.Text(r.Item, $"{at}.item")),
-                read.Value(r.Quantity, $"{at}.quantity"),
-                new ProgramInstanceId(read.Value(r.Owner, $"{at}.owner"))));
         }
     }
 
@@ -801,11 +768,6 @@ public static partial class WorldSave
                 FieldSeed = m.FieldSeed,
             };
 
-            foreach (var robot in read.List(m.Group, $"{at}.group"))
-            {
-                mission.Group.Add(new RobotId(robot));
-            }
-
             var manifest = read.List(m.Manifest, $"{at}.manifest");
             for (var j = 0; j < manifest.Count; j++)
             {
@@ -874,40 +836,6 @@ public static partial class WorldSave
         }
     }
 
-    private static void RestoreRobots(RobotsDto? robotsDto, WorldState state, SaveFields read)
-    {
-        if (robotsDto is null)
-        {
-            return;
-        }
-
-        var robotDtos = read.List(robotsDto.Robots, "robots.robots");
-        for (var i = 0; i < robotDtos.Count; i++)
-        {
-            var r = robotDtos[i];
-            var at = $"robots.robots[{i}]";
-            var robot = new Robot
-            {
-                Id = new RobotId(read.Value(r.Id, $"{at}.id")),
-                Frame = new RobotFrameId(read.Text(r.Frame, $"{at}.frame")),
-                NameOverride = r.NameOverride,
-                IntegrityPermille = read.Value(r.IntegrityPermille, $"{at}.integrityPermille"),
-                Group = r.Group is null ? null : new RobotGroupId(r.Group),
-                OnMission = r.OnMission is { } mission ? new MissionId(mission) : null,
-            };
-
-            var sockets = read.List(r.Sockets, $"{at}.sockets");
-            for (var j = 0; j < sockets.Count; j++)
-            {
-                robot.Sockets.Add(new RobotSocket(
-                    new SocketId(read.Text(sockets[j].Socket, $"{at}.sockets[{j}].socket")),
-                    new StorageId(read.Text(sockets[j].Storage, $"{at}.sockets[{j}].storage"))));
-            }
-
-            state.Robots.Robots.Add(robot);
-        }
-    }
-
     /// <summary>
     /// The saved story flags, as the world keeps them. A flag with no name is reported rather than
     /// kept, because nothing could ever have recorded it. Whether each flag is one a site waits for
@@ -968,14 +896,6 @@ public static partial class WorldSave
             };
 
     private static EnergyLedger Budget(BudgetDto? dto, string path, SaveFields read) => new()
-    {
-        Capacity = dto is null ? 0 : read.Value(dto.Capacity, $"{path}.capacity"),
-        DrawLastTick = dto is null ? 0 : read.Value(dto.DrawLastTick, $"{path}.drawLastTick"),
-        CapHits = dto is null ? 0 : read.Value(dto.CapHits, $"{path}.capHits"),
-        StarvedTicks = dto is null ? 0 : read.Value(dto.StarvedTicks, $"{path}.starvedTicks"),
-    };
-
-    private static ComputeLedger Compute(BudgetDto? dto, string path, SaveFields read) => new()
     {
         Capacity = dto is null ? 0 : read.Value(dto.Capacity, $"{path}.capacity"),
         DrawLastTick = dto is null ? 0 : read.Value(dto.DrawLastTick, $"{path}.drawLastTick"),

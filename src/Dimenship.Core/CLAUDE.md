@@ -150,7 +150,10 @@ rather than reusing it, and `WorldSave` maps between them, one method per part o
   loader, and `TryParse` alone accepts `"42"`.
 - **Sets are written sorted** and ordered collections as arrays, so two saves of one world are
   byte-identical and a diff between saves means something.
-- Saves are **version 13**: a mission to a rock field carries its `fieldSeed` (seeded rock field spec, Decision 1), required
+- Saves are **version 14**. It dropped what nothing in the kernel used (#108): the compute budget, reservations, robots,
+  the mission's robot group, and a facility's efficiency, integrity and installed programs. **Do not declare state ahead of
+  the system that uses it**: each such field is carried through the seeder, the save and the tests for nothing, and the
+  version moves anyway when the real one arrives. Version 13 is where a mission to a rock field carries its `fieldSeed` (seeded rock field spec, Decision 1), required
   at a field and refused at a timed site, and a bot's program may hold `CargoFillIs`. Version 12 has trips over a fixed field
   this build cannot fly, so it is refused. In version 12 a rule became a name and a body, and `exit` is a step (named rules spec), so a program of version
   11, whose rules have kinds (`"rule": "job"`), is refused. Version 11 made a target a kind and its stages (target picker
@@ -175,10 +178,10 @@ rather than reusing it, and `WorldSave` maps between them, one method per part o
   while a changed supply line or bare slot is, at `vessel.facilities[i].space`. A space no play could
   leave (fitted past its price, ready short of it, built while not ready, starts fewer than spaces
   started) is reported by path.
-- **Every save before version 13 is refused, and nothing upgrades one** (the owner, 2026-12-16; version 10 by the mining
+- **Every save before version 14 is refused, and nothing upgrades one** (the owner, 2026-12-16; version 10 by the mining
   bot programs spec, 2026-12-20; version 11 by the target picker spec and version 12 by the named rules spec, 2026-12-21; version 13 by the seeded rock
-  field spec, 2026-12-23):
-  `This save is version {n}. This build plays by new production rules and reads version 13 only.` A version 6 world is
+  field spec, 2026-12-23; version 14 by #108, 2026-12-24):
+  `This save is version {n}. This build plays by new production rules and reads version 14 only.` A version 6 world is
   plans, claims and queues, and no order, rank or batch can be made from them without guessing, so there
   is no upgrader and no upgrader seam. No released build wrote a player save, and the demo's checkpoints
   are re-recorded by `tools/Dimenship.DemoCheckpoints`. A holding the world cannot back is reported, never clamped.
@@ -445,7 +448,9 @@ central decisions are ones an implementer would otherwise make differently and w
 - **An equipment socket is a storage.** A fitted module is an item occupying one, so equipping and
   removing are `TransportTask`s. There is no `RefitOrder`, no `UpgradeTask` and no refit state
   machine — a refit is a set of ordinary tasks, and every intermediate state is "a part is in a
-  storage".
+  storage". A robot keeps an entry for every socket its frame declares, empty ones too, and **names a socket, never
+  numbers it**: a frame's sockets will be put in a new order one day, and a saved position would then move every
+  fitting without a word. No robot or socket is declared in the kernel yet (#108).
 - **Salvage reverses the build schematic; never author a recycle schematic.** A recycle names the
   build schematic and a direction, and returns its inputs scaled by a permille recovery fraction.
   Authoring a separate recycle recipe duplicates the inputs into a record that can drift from them,

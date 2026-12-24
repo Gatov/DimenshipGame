@@ -29,8 +29,6 @@ public static class ScenarioSeeder
         {
             Hold = scenario.Hold,
             Energy = new EnergyLedger { Capacity = scenario.EnergyCapacity },
-            Compute = new ComputeLedger(),
-            Reservations = new ReservationLedger(),
 
             // Copied, as a dock's hangar is: the prices are indexed by starts the world has made, so
             // a list read back from content could re-price a campaign already under way.
@@ -137,8 +135,6 @@ public static class ScenarioSeeder
             Alerts = new AlertLedger(),
             Journal = new JournalLedger(),
             Programs = new ProgramLedger(),
-            Robots = new RobotLedger(),
-            Case = new CaseLedger(),
 
             // Locks are the scenario's, and a new campaign has told the story nothing yet.
             StoryLocks = scenario.StoryLocks,

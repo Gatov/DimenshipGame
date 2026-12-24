@@ -77,11 +77,6 @@ public static partial class WorldSave
         // built with.
         StoryLocks = state.StoryLocks,
         StoryFlags = state.StoryFlags.OrderBy(s => s, StringComparer.Ordinal).ToList(),
-        Robots = new RobotsDto
-        {
-            NextRobotId = state.Robots.NextRobotId,
-            Robots = state.Robots.Robots.Select(Capture).ToList(),
-        },
     };
 
     private static VesselDto Capture(VesselState vessel) => new()
@@ -107,20 +102,6 @@ public static partial class WorldSave
             CapHits = vessel.Energy.CapHits,
             StarvedTicks = vessel.Energy.StarvedTicks,
         },
-        Compute = new BudgetDto
-        {
-            Capacity = vessel.Compute.Capacity,
-            DrawLastTick = vessel.Compute.DrawLastTick,
-            CapHits = vessel.Compute.CapHits,
-            StarvedTicks = vessel.Compute.StarvedTicks,
-        },
-        Reservations = vessel.Reservations.Held.Select(r => new ReservationDto
-        {
-            Storage = r.Storage.Value,
-            Item = r.Item.Value,
-            Quantity = r.Quantity,
-            Owner = r.Owner.Value,
-        }).ToList(),
         Preparation = vessel.Preparation is { } preparation
             ? new PreparationDto
             {
@@ -148,14 +129,11 @@ public static partial class WorldSave
             SupplyLine = f.Space.SupplyLine?.Value,
         },
         WorkRatePermille = f.WorkRatePermille,
-        EnergyEfficiencyPermille = f.EnergyEfficiencyPermille,
-        IntegrityPermille = f.IntegrityPermille,
         Configured = f.Configured?.Value,
         SwitchOverRemaining = f.SwitchOverRemaining,
         SwitchTarget = f.SwitchTarget?.Value,
         Queue = f.Queue.Select(t => t.Value).ToList(),
         Current = f.Current?.Value,
-        Programs = f.Programs.Select(p => p.Value).ToList(),
         Status = f.Status.ToString(),
         BlockReason = f.BlockReason?.ToString(),
         PowerDrawLastTick = f.PowerDrawLastTick,
@@ -253,7 +231,6 @@ public static partial class WorldSave
         Kind = m.Kind.ToString(),
         Phase = m.Phase.ToString(),
         Dock = m.Dock.Value,
-        Group = m.Group.Select(r => r.Value).ToList(),
         DepartedAtTick = m.DepartedAtTick,
         ArrivesAtTick = m.ArrivesAtTick,
         Manifest = m.Manifest
@@ -276,21 +253,6 @@ public static partial class WorldSave
         RelatedSubjectId = a.RelatedSubjectId,
         Acknowledged = a.Acknowledged,
         Pinned = a.Pinned,
-    };
-
-    private static RobotDto Capture(Robot r) => new()
-    {
-        Id = r.Id.Value,
-        Frame = r.Frame.Value,
-        NameOverride = r.NameOverride,
-        Sockets = r.Sockets.Select(socket => new RobotSocketDto
-        {
-            Socket = socket.Socket.Value,
-            Storage = socket.Storage.Value,
-        }).ToList(),
-        IntegrityPermille = r.IntegrityPermille,
-        Group = r.Group?.Value,
-        OnMission = r.OnMission?.Value,
     };
 
     /// <summary>A program in its saved form: id, label, what it is for and its rules as the content writes them.</summary>

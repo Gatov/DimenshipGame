@@ -96,8 +96,6 @@ public class ScenarioSeederTests
         foreach (var facility in state.Vessel.Facilities)
         {
             Assert.That(facility.WorkRatePermille, Is.EqualTo(1000), facility.Id.Value);
-            Assert.That(facility.EnergyEfficiencyPermille, Is.EqualTo(1000), facility.Id.Value);
-            Assert.That(facility.IntegrityPermille, Is.EqualTo(1000), facility.Id.Value);
         }
 
         Assert.That(
@@ -174,7 +172,6 @@ public class ScenarioSeederTests
         Assert.That(state.Missions.NextMissionId, Is.Zero);
         Assert.That(state.Alerts.NextAlertId, Is.Zero);
         Assert.That(state.Programs.NextInstanceId, Is.Zero);
-        Assert.That(state.Robots.NextRobotId, Is.Zero);
     }
 
     [Test]

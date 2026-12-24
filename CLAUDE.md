@@ -125,7 +125,7 @@ only), `EveryValueTheSnapshotShows_ComesFromTheCatalogAndTheState`, and
   remainder (R7). The reflection guard reads signatures, so a cast inside a method body is the
   reviewer's to catch. Quantities are **milli-units** (`3600000` = 3,600 units), work is
   in milli-work, energy in the same milli-watt units as capacity and draw.
-- **Ratios are permille**: `WorkRatePermille`, `CapacityPermille`, `IntegrityPermille`, all `1000` =
+- **Ratios are permille**: `WorkRatePermille`, `CapacityPermille`, `ThroughputPermille`, all `1000` =
   100%. Divide by `1000` (or `StorageArchetype.FullHold`) at the point of use.
 - **One tick is one simulated second.** Scale through `Units.TicksPerMinute` / `TicksPerHour`; never
   hand-roll a `60`.
@@ -175,7 +175,7 @@ The full contract is in `src/Dimenship.Core/CLAUDE.md`; these are the rules any 
 - **A tick advances expeditions, then the rooms' calls, then transport, then commissioning, then production, then sending home**, and
   `SimulationEngine.Tick` is the one place that order is written.
 - **`(catalog, state)` is sufficient**: advancing 500 ticks, saving, loading and advancing 500 more
-  equals advancing 1,000, byte for byte. Saves are version 13; versions 1 to 12 are refused and nothing upgrades them.
+  equals advancing 1,000, byte for byte. Saves are version 14; versions 1 to 13 are refused and nothing upgrades them.
 - **Anything outside the kernel changes the world through `SimulationEngine.Execute(Command)`**
   (the shell through `ShellActions.Execute`). Every command validates before it mutates, so a
   refusal changes nothing.
