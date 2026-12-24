@@ -418,6 +418,10 @@ Run it once each for Tasks 3 and 4 and once for Task 5 with the comparison on. T
 
 Run on Task 4's code (8f23384), it fails on exactly those ten. On Stocked its finishing ticks and its counts of every remedy are those of Task 3's run. The Unfinished half of Task 3's run was stopped before it finished, as this one covers its code.
 
+**Above 500 more seeds fail, and they are as old.** The 2,000-seed run of Task 7 has played seeds 1 to 900 on both vessels so far (2026-12-24). Besides the ten it fails on Stocked 565, 606, 678, 693, 741, 822 and 835. All seven were played on 425d1a5, before Task 1, and fail there with the same reports, line for line. Their end states are the two stalls of #116: 565, 606 and 678 are factories waiting on each other, 741, 822 and 835 a factory waiting for Technical Materials while the reactors make Basic Metals. Neither was traced further.
+
+693 is another fault, and `NothingSaidMissingArrives` caught it. At tick 4124 a launch pad's program starts to unload Matter Mix, and Reactor Beta still reads `NEEDS 245 kg MATTER MIX: MINING ONLY` for that one tick; at 4125 it reads `ON THE WAY`. The rooms are read before the pads' programs run in the same tick. #116 does not cover it.
+
 ## Left out
 
 - Two rooms promising each other the same part is #114. Task 2 pins it.
