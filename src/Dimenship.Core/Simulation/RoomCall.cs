@@ -209,13 +209,56 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
             unmet ?? Array.Empty<ItemAmount>(), why, missing);
     }
 
-    /// <summary>Whether a Launch Pad's program says to unload it now. Whether it can is the engine's to check.</summary>
+    /// <summary>
+    /// Whether a facility is a Launch Pad whose program unloads it now: the rule says to, and the player's press would be
+    /// accepted. The call and what a waiting room is told of the cargo both ask it, so neither can answer without the other.
+    /// </summary>
     public bool Unloads(FacilityInstance pad)
     {
+        // The kind first: every facility is asked on every tick, and the refusal for a room is words nobody reads.
+        if (catalog.Facility(pad.Archetype)!.Type != FacilityType.MissionDock || WhyNotUnload(pad) is not null)
+        {
+            return false;
+        }
+
         var readings = new Readings(this, pad, null, new CallTally());
         RuleRunner.Run(ProgramOf(pad), readings);
         return readings.Unloading;
     }
+
+    /// <summary>
+    /// Why a pad cannot be unloaded now, or null when it can. The player's press is refused in these words and a
+    /// pad's program acts only on null, so a rule can never do what the press could not.
+    /// </summary>
+    public string? WhyNotUnload(FacilityInstance pad)
+    {
+        var name = WorldState.NameOf(catalog, pad);
+        if (catalog.Facility(pad.Archetype)!.Type != FacilityType.MissionDock)
+        {
+            return $"'{name}' is not a launch pad.";
+        }
+
+        if (!pad.Built)
+        {
+            return $"'{name}' is not built yet.";
+        }
+
+        if (state.Tasks.All.Any(t => !t.IsFinished && t.Purpose == HaulPurpose.Unload && t.Transfer.From == pad.LocalStorage))
+        {
+            return $"'{name}' is being unloaded already.";
+        }
+
+        return CargoOf(pad).Count == 0 ? $"'{name}' has nothing in its hold to unload."
+            : orders.LineBetween(pad.LocalStorage, state.Vessel.Hold) is null ? $"'{name}' has no built line home to storage."
+            : null;
+    }
+
+    /// <summary>What unloading a pad would send home: the free stock in its hold.</summary>
+    public IReadOnlyList<ItemAmount> CargoOf(FacilityInstance pad) =>
+        state.Vessel.Storages.First(s => s.Id == pad.LocalStorage).Stock
+            .Select(s => new ItemAmount(s.Item, storages.Free(pad.LocalStorage, s.Item)))
+            .Where(a => a.Quantity > 0)
+            .ToList();
 
     /// <summary>
     /// Whether the room's program has a line that sets a job making this item and one that loads for it, by a
