@@ -404,7 +404,7 @@ Where each hand-built test went. The kinds are in `RoomHelpTests`, and every sen
 - [x] **Step 2:** The kernel's Slow tests, 2,000 seeds on both vessels, `NothingSaidMissingArrives` included. Run on cf2dfd0, a hundred seeds at a time, and ended 2026-12-24: 1,957 of 2,000 sessions pass on Stocked and 1,992 on Unfinished. The 51 that fail are sorted below.
 - [x] **Step 3:** Set this plan to Built and the spec to Built, with what ran and what did not. Close #103. The ten seeds that failed before this work (*The 500-seed set*, below) do not keep it open: they are left to #116 (the owner, 2026-12-23). A seed that fails and is not one of them is played on 425d1a5 first. Closed 2026-12-24 with 41 more failing, all as old: the owner had the 27 that never finish added to #116 and the other 14 filed as #117, #118 and #119.
 
-  Not run: the Slow tests of `Dimenship.Replay.Tests` and `Dimenship.ShellModel.Tests`, which `CLAUDE.md` asks for before a merge, and the game itself.
+  Run on the merge with master (bb0febd, 2026-12-24): the quick and Medium tests of every suite and the Slow tests of `Dimenship.Replay.Tests` and `Dimenship.ShellModel.Tests` pass, and `replay-diff` against d5a60a8, the master merged in, reads 20 identical. The autopilot played the demo through in Godot, unexported, at 1280x720, and its report is master's own line for line: beats 3 and 8 run 0:10 and 0:07 over target on both. The kernel's 2,000 seeds were not run again on the merge.
 
 ## The 500-seed set
 
