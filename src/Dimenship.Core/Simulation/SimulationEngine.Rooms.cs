@@ -49,7 +49,8 @@ public sealed partial class SimulationEngine
     /// (<see cref="Deliver"/>) after its factories have called, so a delivery and a room wanting the same stock
     /// are ranked by their orders. It is decided whole (<see cref="DecideCall"/>) and then made in the same order, so a
     /// reading while paused is this call with nothing made. Launch Pads run theirs last, in declaration order: an
-    /// unloading sets nothing in storage aside, so no room's call depends on it.
+    /// unloading sets nothing in storage aside, so no room's call depends on it. What a room says does, so
+    /// <see cref="RoomHelp"/> counts a pad about to unload.
     /// </summary>
     private void CallBatches()
     {
@@ -68,7 +69,7 @@ public sealed partial class SimulationEngine
 
         foreach (var pad in State.Vessel.Facilities)
         {
-            if (Archetype(pad).Type == FacilityType.MissionDock && WhyNotUnload(pad) is null && _calls.Unloads(pad))
+            if (_calls.Unloads(pad))
             {
                 Unload(pad);
             }

@@ -36,7 +36,7 @@ internal sealed class RoomHelp(
     /// (random play's finding 2, which stays open): telling which can come first would be predicting
     /// the rooms, and the reading stays a plain question of whether anything means to bring it. Goods
     /// set aside for or staying in another room, a delivery to a slot, and cargo in a pad's hold that
-    /// nobody is unloading are not coming. Before random play's finding 8 only the source and the jobs
+    /// nobody is unloading, nor its program about to, are not coming. Before random play's finding 8 only the source and the jobs
     /// were counted, and a recycling told nobody is making the Scrap a cancel had left in a room on its
     /// way home. A reading only: no room calls, waits or hauls by it.
     /// </para>
@@ -324,10 +324,11 @@ internal sealed class RoomHelp(
     /// Whether some of an item is made and going home to the main storage: Scrap a cancel left waiting in a room; a
     /// return or an unloading to storage not yet fully landed, which counts goods in a room that are leaving and cargo
     /// aboard alike; cargo aboard a call that its room will send home as it lands, more than its batch still needs
-    /// (<see cref="StorageMath.CallGoingHome"/>), as after a hold or cancel cut the call short; or goods in a room that it
+    /// (<see cref="StorageMath.CallGoingHome"/>), as after a hold or cancel cut the call short; goods in a room that it
     /// will send home at the end of this tick (<see cref="StorageMath.SendingHome"/>), which no
-    /// return carries yet. A standing transfer the scenario seeded is not counted: nothing says its goods were made for
-    /// anyone.
+    /// return carries yet; or cargo a pad's program will unload in this call or the next (<see cref="RoomCall.Unloads"/>),
+    /// because the pads' programs run after the rooms are asked. A standing transfer the scenario seeded is not counted:
+    /// nothing says its goods were made for anyone.
     /// </summary>
     private bool IsGoingHome(ItemId item)
     {
@@ -336,9 +337,10 @@ internal sealed class RoomHelp(
             return true;
         }
 
-        foreach (var room in state.Vessel.Facilities)
+        foreach (var facility in state.Vessel.Facilities)
         {
-            if (room.Built && resolve.IsRoom(room) && storages.SendingHome(room, item) > 0)
+            if ((facility.Built && resolve.IsRoom(facility) && storages.SendingHome(facility, item) > 0)
+                || (calls.Unloads(facility) && calls.CargoOf(facility).Any(cargo => cargo.Item == item)))
             {
                 return true;
             }

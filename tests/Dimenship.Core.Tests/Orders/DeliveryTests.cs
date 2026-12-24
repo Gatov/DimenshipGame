@@ -533,6 +533,52 @@ public class DeliveryTests
     }
 
     /// <summary>
+    /// The pads' programs run after the rooms have been asked, so a reactor was told for one tick that only mining
+    /// brings the rock its own pad had just begun to unload (issue #117).
+    /// </summary>
+    [Test]
+    public void AReactor_ReadsOnTheWay_TheTickAPadsProgramStartsToUnload()
+    {
+        var engine = PadHolding();
+        Run(engine, DockA, "Unload", new ProgramRule("Unload", new RuleStep[] { new UnloadThis() }));
+        Order(engine, BasicMetals, 100_000, SeparateBasic, ReactorA);
+        engine.Advance(1);
+        Assert.That(WaitLine(engine, ReactorA), Does.EndWith("MINING ONLY"), "fixture: no rock aboard");
+        engine.State.Vessel.Storages.Single(s => s.Id == DockAHold).Stock.Add(new StoredItem(MatterMix, 8_000_000));
+
+        engine.Advance(1);
+
+        Assert.That(Hauls(engine, HaulPurpose.Unload), Has.Count.EqualTo(1), "fixture: the program unloads it this tick");
+        Assert.That(WaitLine(engine, ReactorA), Does.EndWith("ON THE WAY"));
+    }
+
+    /// <summary>
+    /// A pad's cargo is on its way once its program will unload it at the next tick, and not merely for being there. Read
+    /// off the unloading alone, a program set while paused left the reactor saying MINING ONLY until time ran.
+    /// </summary>
+    [Test]
+    public void AReactor_ReadsOnTheWay_AsSoonAsAPausedPadIsGivenAProgramThatUnloads()
+    {
+        var engine = PadHolding(new ItemAmount(MatterMix, 8_000_000));
+        Order(engine, BasicMetals, 100_000, SeparateBasic, ReactorA);
+        Run(engine, DockA, "When full", new ProgramRule("Unload", new RuleStep[]
+        {
+            new Branch(new StorageFillIs(Comparison.GreaterThan, 80), new RuleStep[] { new UnloadThis() }, null),
+        }));
+        engine.Advance(1);
+        Assert.That(WaitLine(engine, ReactorA), Does.EndWith("MINING ONLY"), "the program does not unload it");
+
+        Run(engine, DockA, "Unload", new ProgramRule("Unload", new RuleStep[] { new UnloadThis() }));
+
+        Assert.That(Hauls(engine, HaulPurpose.Unload), Is.Empty, "fixture: nothing is unloading while paused");
+        Assert.That(WaitLine(engine, ReactorA), Does.EndWith("ON THE WAY"));
+
+        engine.Advance(1);
+
+        Assert.That(WaitLine(engine, ReactorA), Does.EndWith("ON THE WAY"), "the tick reads it alike");
+    }
+
+    /// <summary>
     /// A bot order goes to the hangar whatever destination it names: the main storage takes no bot, and
     /// the order is not refused for naming it but sends the bot where every bot goes.
     /// </summary>
