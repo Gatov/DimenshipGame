@@ -194,7 +194,7 @@ public static class PublisherDemo
 
         // The campaign goes on past the demo's end (DemoEnds): the month before the first hearing, Story section 3.6, item 1.
         Directive(8, "share_field", "Teach the miners to share the field",
-            new[] { "Both miners go for the nearest rock. When it is a small one they split it, and each has to fly on nearly empty. One should look for a rock nobody has taken." },
+            new[] { "Both miners go for the nearest rock. When it is a small one they split it, and each flies home nearly empty. One should look for a rock nobody has taken." },
             new[]
             {
                 new Objective("The Extraction Bot launches with a program of yours", d => OwnMinerProgram(d.Snapshot) is not null, Hint: OwnMinerHint),

@@ -37,7 +37,10 @@ Everything the player sees is something the vessel's instruments draw. There is 
 - **Silhouettes where line art breaks down.** Anything drawn very small (a miner 12 to 30 pixels across) becomes one outline with a dim lit body inside and no inner detail.
 - **Laser holo glass for the moments that matter.** Story plates, mission briefings, the launch screen and the start menu stand on a pane of transparent glass that rises off an emitter. Drawings are traced onto it stroke by stroke, like a laser projector; sentences flicker on after.
 - **A restrained SCADA console underneath.** The everyday screen is an industrial control display: dark panels, hairline borders, small uppercase labels, flat icons and coloured state words. It is calm on purpose, so that anything that moves or turns red means something.
-- **One sky behind it all.** A dark nebula, very slow, with a rare ripple of a dimensional shift passing through it.
+- **One sky behind the vessel, one for each field.** The console and the start screen share one: a dark nebula, very slow,
+  with a rare ripple of a dimensional shift passing through it. Each rock field has its own, grown from the trip's seed
+  and fixed to the view: a nebula in one of four colour pairs, stars, drifting dust, and now and then an ice streak or a
+  far flash.
 
 The owner's sketches are the closest thing to a mood board: `docs/art/console-overview-sketch.jpg` (the console), `docs/art/projection-panel-sketch.jpg` (the rising glass and a mission directive) and `docs/art/base-overview.png`.
 
@@ -92,6 +95,7 @@ The palette is fixed in code (`ShellPalette.cs`), and no asset carries a colour 
 | Glass fill, top to bottom | `#0F2633` to `#16364A`, translucent | The projector pane, lighter near the emitter. |
 | Glass rim | `#DCFAFF` | The lit top edge of the pane. |
 | Console ground | `#0A0D0F` | Behind everything on the console. |
+| Field nebula: cold, violet, ember, green | `#185C78` and `#264078`, `#463080` and `#1C5078`, `#783E22` and `#4A2656`, `#106054` and `#183C60`, at 55% | The clouds behind a rock field, one pair to a field. |
 | Panel | `#12181C` | Boxes, cards, bar troughs. |
 | Hairline | `#1E2A31` | 1 px borders and dividers. |
 | Text: title / body / label | `#D6E4EC` / `#8FA3AD` / `#4A6270` | Three tiers of grey-blue text. |

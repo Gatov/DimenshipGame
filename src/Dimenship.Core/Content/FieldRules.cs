@@ -116,8 +116,9 @@ public sealed record FieldRules(
     /// <summary>
     /// The longest work limit, in ticks. A moment of a trip is drawn from a permille and its thousandths, which give back
     /// the very milli-tick only for a work of 1,000 ticks or fewer (<c>MissionProgress.MilliTick</c>); past that a header
-    /// could count a load a tick off the bot drawn putting it down. 900 leaves a hundred ticks for the cut under way at
-    /// the limit and the flight home, more than the shipped thrust needs. It also bounds the launch's working out, in which
+    /// could count a load a tick off the bot drawn putting it down. A cut under way ends at the limit; 900 leaves a
+    /// hundred ticks for what runs past it, a flight already begun, the flight home and the unloading, more than the
+    /// shipped thrust needs. It also bounds the launch's working out, in which
     /// a bot that finds nothing to do asks its program again on every tick.
     /// </summary>
     public const long LongestWork = 900;

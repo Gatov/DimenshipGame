@@ -82,8 +82,8 @@ public class DemoPlaythroughTests
 
     /// <summary>
     /// The lesson after the demo says two miners split a small rock and that a free rock mends it. Flown on the field the
-    /// play-through's crew trip met: Nearest Rock reports a split, and the program the lesson's hints lead to reports none.
-    /// Without this a change to the content or the default seed could leave DIRECTIVE 8 naming a fault nobody sees.
+    /// play-through's crew trip met: Nearest Rock reports a split, the one the story quotes among them, and the program the
+    /// lesson's hints lead to reports none and lands sooner. Without this a change to the content or the default seed could leave DIRECTIVE 8 naming a fault nobody sees.
     /// </summary>
     [Test]
     public void TheLessonPaysOff()
@@ -97,7 +97,9 @@ public class DemoPlaythroughTests
 
         Assert.That(PublisherDemo.PrefersFreeRocks(Runs.FreeFirst), Is.True, "the program the lesson's middle step ticks");
         Assert.That(nearest.Report.Where(n => n.Kind == RunNoteKind.Split), Is.Not.Empty);
+        Assert.That(nearest.Report.Select(RunNote.Text), Does.Contain("BOTS 1 AND 2 SPLIT ROCK 1: 500 AND 200 KG"), "story section 3.6 quotes it");
         Assert.That(taught.Report.Where(n => n.Kind == RunNoteKind.Split), Is.Empty);
+        Assert.That(taught.WorkTicks, Is.LessThan(nearest.WorkTicks), "story section 3.6: it lands sooner");
     }
 
     /// <summary>

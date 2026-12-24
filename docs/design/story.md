@@ -323,8 +323,8 @@ mission (#95), are done.** It extends the demo past Mara's reply.
 
    **Teach the miners to share the field**
 
-   *Both miners go for the nearest rock. When it is a small one they split it, and each has to fly on nearly empty. One
-   should look for a rock nobody has taken.*
+   *Both miners go for the nearest rock. When it is a small one they split it, and each flies home nearly empty. One should
+   look for a rock nobody has taken.*
 
    | Step | Hint under it |
    |---|---|

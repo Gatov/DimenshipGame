@@ -79,7 +79,7 @@ A draft, to put into your own words. It is here because the demo leaves you minu
 
 **Mara's reply.** Let it play. The cleaner has a name, she is a witness, and Mara takes the case. The hearing is one day away, which is a month on the ship. End on her last message, not on yours.
 
-If you are asked what does not run yet: the programs of factories, reactors and launch pads run, and the player writes them in the Programs view. An evidence bot flies a mission made for it, which the game says in two places as MISSION IS UPLOADED; a mining bot works by the game's own rule for now, and programs for mining bots are planned.
+If you are asked what does not run yet: the programs of factories, reactors and launch pads run, and the player writes them in the Programs view. An evidence bot flies a mission made for it, which the game says in two places as MISSION IS UPLOADED; mining bots run programs too, which the player writes in the same Programs view.
 
 ## If something goes wrong
 
