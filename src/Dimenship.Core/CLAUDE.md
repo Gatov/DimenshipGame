@@ -130,7 +130,7 @@ The rules are `docs/superpowers/specs/2026-12-16-room-programs-design.md`; "Deci
 ## Save format
 
 `src/Dimenship.Core/State/Save/` — `SaveFile.cs` holds one DTO per state type, mirroring the tree
-rather than reusing it, and `WorldSave.cs` maps between them.
+rather than reusing it, and `WorldSave` maps between them, one method per part of the state: `.Capture.cs` out, `.Restore.cs` back, and `.Checks.cs` holds the restored world to the content and the scenario.
 
 - `SaveEnvelope` carries `saveVersion`, `contentVersion`, `savedAtTick` around the world. Versions
   live on the file, not inside the world.
