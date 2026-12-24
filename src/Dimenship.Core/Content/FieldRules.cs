@@ -108,11 +108,19 @@ public sealed record FieldRules(
     public const int MostRocks = 64;
 
     /// <summary>
-    /// The longest any length of time of a field trip may be, in ticks: the work limit, an unloading, a flight's turning. An
-    /// hour, six times the shipped work limit. A trip is worked out whole at its launch, a tick at a time, and a bot that
-    /// finds nothing to do asks its program again on every one of them, so a limit of a day would stop the game for seconds.
+    /// The longest an unloading or a flight's turning may be, in ticks: an hour. A trip is worked out whole at its launch,
+    /// a tick at a time, so a length of a day would stop the game for seconds.
     /// </summary>
     public const long LongestTicks = 3_600;
+
+    /// <summary>
+    /// The longest work limit, in ticks. A moment of a trip is drawn from a permille and its thousandths, which give back
+    /// the very milli-tick only for a work of 1,000 ticks or fewer (<c>MissionProgress.MilliTick</c>); past that a header
+    /// could count a load a tick off the bot drawn putting it down. 900 leaves a hundred ticks for the cut under way at
+    /// the limit and the flight home, more than the shipped thrust needs. It also bounds the launch's working out, in which
+    /// a bot that finds nothing to do asks its program again on every tick.
+    /// </summary>
+    public const long LongestWork = 900;
 
     /// <summary>
     /// The least a bot may stand from a rock's centre, in millimetres. Nearer, the eight places round a rock run together

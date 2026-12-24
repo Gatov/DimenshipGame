@@ -636,7 +636,7 @@ public sealed partial class LaunchHoloscreen : Control
 
         // A field's trip has no length to give before the craft has seen the field, so it is given the range the crew
         // makes over the sample fields; what is one number beside it (the saving, the ×5 reading, the bar) is of the
-        // middle one, and says TYPICALLY where it could be read as a promise.
+        // middle one, and says TYPICALLY or ABOUT where it could be read as a promise.
         var field = site.Field is not null;
         var usually = field ? "TYPICALLY " : "";
         _tripCaption.Text = field ? "TYPICAL TRIP" : "TRIP AT ×1";
@@ -644,7 +644,8 @@ public sealed partial class LaunchHoloscreen : Control
             ? $"{TripBar.Clock(estimate.Typical.Shortest)} TO {TripBar.Clock(estimate.Typical.Longest)}"
             : TripBar.Clock(estimate.Total);
         _tripSaving.Visible = estimate.Saving > 0;
-        _tripSaving.Text = $"\u2212{TripBar.Clock(Math.Max(0, estimate.Saving))}";
+        var saving = $"\u2212{TripBar.Clock(Math.Max(0, estimate.Saving))}";
+        _tripSaving.Text = field ? $"ABOUT {saving}" : saving;
         // The mission's line is the one place this screen says what the bot will do, so it is lit, where the line it
         // stands in for is only a reminder.
         _note.Text = _composer.MissionNote ?? Note(_composer.Crew);

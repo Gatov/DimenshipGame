@@ -82,7 +82,7 @@ public class FieldSiteLoaderTests
     [TestCase("[ 1000, 2000, 3000 ]", "[ 1000, 2000, 1000001000 ]", "sizes[2]")]
     [TestCase("\"most\": 3", "\"most\": 65", "most")]
     [TestCase("\"unloadTicks\": 2", "\"unloadTicks\": 3601", "unloadTicks")]
-    [TestCase("\"workLimit\": 600", "\"workLimit\": 3601", "workLimit")]
+    [TestCase("\"workLimit\": 600", "\"workLimit\": 901", "workLimit")]
     public void ANumberPastItsMost_IsRefused(string find, string replace, string field) =>
         AssertOnlyError(Broken(find, replace).Load(), $"{Field}.{field}");
 
@@ -164,7 +164,7 @@ public class FieldSiteLoaderTests
         const long load = FieldRules.LargestLoad;
         var rules = new FieldRules(
             new TargetKindId("rock"), new[] { load - 1000, load }, LeastTotal: FieldRules.MostRocks * load, Fewest: FieldRules.MostRocks,
-            Most: FieldRules.MostRocks, Near: 1, Far: far, Side: far, Gap: far / 8, Stand: far, UnloadTicks: wait, WorkLimit: FieldRules.LongestTicks);
+            Most: FieldRules.MostRocks, Near: 1, Far: far, Side: far, Gap: far / 8, Stand: far, UnloadTicks: wait, WorkLimit: FieldRules.LongestWork);
         var nearest = Shipped.Catalog.Program(new ProgramId("nearest_rock"))!;
         var never = new SetTarget(rules.Kind, new TargetStage[] { new WhereNumber("load", Comparison.LessThan, 0), new SortBy("distance", SortOrder.Low) });
         var flown = nearest with
@@ -189,7 +189,7 @@ public class FieldSiteLoaderTests
         Assert.That(run.LandedAt(run.WorkTicks * 1000), Is.EqualTo(run.Landed));
         if (program == 2)
         {
-            Assert.That(run.WorkTicks, Is.GreaterThanOrEqualTo(FieldRules.LongestTicks), "it asked to the limit");
+            Assert.That(run.WorkTicks, Is.GreaterThanOrEqualTo(FieldRules.LongestWork), "it asked to the limit");
         }
     }
 

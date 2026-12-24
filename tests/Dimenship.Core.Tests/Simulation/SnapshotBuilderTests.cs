@@ -249,7 +249,8 @@ public class SnapshotBuilderTests
                 default:
                     text.Append(value.GetType().Name).Append('{');
                     foreach (var member in value.GetType().GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)
-                                 .Where(p => p.GetIndexParameters().Length == 0 && p.Name != nameof(MissionState.FieldSeed)))
+                                 .Where(p => p.GetIndexParameters().Length == 0
+                                     && !(value is MissionState && p.Name == nameof(MissionState.FieldSeed))))
                     {
                         text.Append(member.Name).Append('=');
                         Write(member.GetValue(value));

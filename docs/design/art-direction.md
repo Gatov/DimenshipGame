@@ -144,7 +144,7 @@ Every asset is a hand-authored SVG. The game tests every shipped file, and a fil
 | Rock (pebble) | 32 x 32 | 2.5 | 5 |
 | Console icon | 40 x 40 | filled | 51 |
 
-**Sidecars.** Some drawings have a JSON file beside them naming points in the drawing's own coordinates: a frame's socket ports, the craft's cargo bay hatches, a scene's landing ring and rock positions. If you move a port, hatch or landmark, the sidecar must move with it. Tell the developer which points changed, or edit the coordinates yourself.
+**Sidecars.** Some drawings have a JSON file beside them naming points in the drawing's own coordinates: a frame's socket ports, the craft's cargo bay hatches, a scene's landing ring and docks. If you move a port, hatch or landmark, the sidecar must move with it. Tell the developer which points changed, or edit the coordinates yourself.
 
 **Every connector stays drawn.** A robot frame shows every socket as a ringed port whether or not anything is fitted. That is what lets one drawing serve every loadout.
 
@@ -157,7 +157,7 @@ About 90 drawings ship in the build, all under `dimenship/assets/` in the reposi
 | `demo/` | `intro_1` to `intro_4`, `lawyer`, `corridor`, `launch_pad` | The story plates: the control room alarm, enforcement drones at the hangar, the shift, the ring in the void, Mara with her tablet, the evidence clip, the launch pad. |
 | `missions/scenes/` | `shallow_rift`, `native_day_behind` (+ JSON) | Mission sites: the asteroid belt, and the corridor outside the victim's lab. |
 | `missions/glyphs/` | `craft`, `craft_drive`, `miner`, `bot`, `patrol`, `cleaner` | The actors on a mission scene. |
-| `missions/rocks/` | `pebble_1` to `pebble_5` | Asteroids a miner works, split and shattered. |
+| `missions/rocks/` | `pebble_1` to `pebble_5` | Asteroids a miner works, shrinking as they are cut and ending in dust. |
 | `loadouts/frames/` | `surveyor_frame`, `hauler_frame` (+ JSON) | The two robot chassis, with their ports. |
 | `loadouts/fittings/` | 17, from `mining_laser_mk1` to `forensic_sampler` | Equipment that fits a robot's sockets. |
 | `icons/facility/` | 6 | Factory, extractor, matter reactor, mission dock, power, storage. |

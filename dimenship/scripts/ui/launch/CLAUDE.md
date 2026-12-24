@@ -48,12 +48,12 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   chooses copy and `Fill` stays the arbiter. The route's ring draws one segment for the work, thick for one
   bot and n thin concentric arcs for n, `TripBar` draws the work as one span (a run's bots keep no common rounds;
   the stage's and the bar's reading is `WORK TYPICALLY m:ss`, and a field site's detail `8,000 KG MATTER MIX` over `6 TO 16 ROCKS`), and it scales to the one-bot trip when
-  a crew saves time, leaving the crew's trip with a dashed outline run on to `1 BOT 4:25`. The hangar's
+  a crew saves time, leaving the crew's trip with a dashed outline run on to `1 BOT 4:21` (`1 BOT ABOUT 4:21` at a field). The hangar's
   rows say `IN BAY 1` or `IN BAYS 1, 2`.
   **A rock field's trip is shown as a range** (seeded rock field spec, Decision 9): the field is unseen until the craft
   arrives, so the readout is `TYPICAL TRIP 3:56 TO 5:17`, the composer's `Estimate.Typical` over the sample fields
   (`TripSamples`), and everything that is one number (the ghost, the saving, the ×5 reading, the bar, the line's time
-  among the rocks) is of the middle sample and says `TYPICALLY` where it could be read as a promise. A timed site
+  among the rocks) is of the middle sample and says `TYPICALLY` or `ABOUT` (the saving, `ABOUT −1:19`, and the ghost) where it could be read as a promise. A timed site
   keeps `TRIP AT ×1` and its exact length. The screen adds no sampling of its own: the composer flies the samples again
   only when the site, a bay's bot or a program's text changes. `FlightPlanStage` takes the composer's bay count, and a bay the
   sidecar gives no anchor falls back to step A's column with the notice `CRAFT ART UNAVAILABLE`.

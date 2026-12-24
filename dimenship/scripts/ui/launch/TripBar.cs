@@ -22,8 +22,9 @@ namespace Dimenship.Ui;
 /// <para>
 /// <b>A crew is drawn against the one-bot ghost</b> (Decision 3): when the bots aboard save time,
 /// the bar is scaled to the one-bot trip, the crew's trip ends short of it, and the rest of the
-/// one-bot trip runs on as a dashed outline captioned with its length (<c>1 BOT 4:25</c>), so the
-/// saving is a length the player sees and not only a number in the readout.
+/// one-bot trip runs on as a dashed outline captioned with its length (<c>1 BOT 4:21</c>), so the
+/// saving is a length the player sees and not only a number in the readout. At a rock field the ghost's length is the
+/// middle of the sample trips and is captioned <c>ABOUT</c>, or it would read as exact beside the range.
 /// </para>
 /// </summary>
 public sealed partial class TripBar : Control
@@ -67,7 +68,7 @@ public sealed partial class TripBar : Control
         CultureInfo.InvariantCulture,
         $"{ticks / Units.TicksPerMinute}:{ticks % Units.TicksPerMinute:00}");
 
-    /// <param name="typical">The work is a sample field's middle and not the trip's own, and its caption says so.</param>
+    /// <param name="typical">The work and the ghost are a sample field's middle and not the trip's own, and say so.</param>
     public void Show(TripEstimate estimate, bool typical)
     {
         if (estimate == _estimate && typical == _typical)
@@ -80,7 +81,7 @@ public sealed partial class TripBar : Control
         _lead.Text = $"PREP {Clock(estimate.Prep)} · OUT {Clock(estimate.Out)}";
         _work.Text = typical ? $"WORK TYPICALLY {Clock(estimate.Work)}" : $"WORK {Clock(estimate.Work)}";
         _back.Text = $"BACK {Clock(estimate.Back)}";
-        _ghost.Text = $"1 BOT {Clock(estimate.OneBotTotal)}";
+        _ghost.Text = typical ? $"1 BOT ABOUT {Clock(estimate.OneBotTotal)}" : $"1 BOT {Clock(estimate.OneBotTotal)}";
         _ghost.Visible = estimate.Saving > 0;
         Layout();
         QueueRedraw();

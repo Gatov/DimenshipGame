@@ -122,10 +122,23 @@ public class CuttingDustTests
         foreach (var flight in Flights(cut))
         {
             var (from, to) = (flight[0].Ticks, flight[^1].Ticks);
-            Assert.That(to - from, Is.InRange(CuttingDust.LeastFlight - 0.02f, CuttingDust.LongestLife));
+            Assert.That(to - from, Is.InRange(CuttingDust.LeastFlight - 0.02f, 4f));
             if (to < cut - 0.02f)
-                Assert.That(to - from, Is.GreaterThan(CuttingDust.ShortestLife - 0.02f));
+                Assert.That(to - from, Is.GreaterThan(2f - 0.02f));
         }
+    }
+
+    /// <summary>
+    /// The numbers themselves, not the constants: a range read from them would pass with lives of any length. Lives are
+    /// spread over the whole of two to four ticks, so the stream is not a row of specks all flying alike.
+    /// </summary>
+    [Test]
+    public void ALife_IsSpread_FromTwoTicksToFour()
+    {
+        var lives = Flights(8).Where(f => f[^1].Ticks < 8 - 0.02f).Select(f => f[^1].Ticks - f[0].Ticks).ToList();
+
+        Assert.That(lives.Min(), Is.InRange(1.98f, 2.2f));
+        Assert.That(lives.Max(), Is.InRange(3.8f, 4f));
     }
 
     /// <summary>Two miners at one rock have dust of their own: drawn from the same numbers, the two streams would move as one.</summary>

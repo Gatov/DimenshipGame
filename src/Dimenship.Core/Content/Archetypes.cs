@@ -202,8 +202,9 @@ public sealed record ReactorArchetype(
 /// A mission target stratum: where an expedition goes, what it must be sent, and what it brings
 /// back. The publisher demo's expeditions read it (<c>SimulationEngine.Launch</c>): a launch takes
 /// <see cref="Requires"/>, one whole bot or nothing, out of the pad's hangar, and the return puts
-/// the bot back in the hangar and <see cref="Yields"/> in the pad's hold. A site is a pure function of what was sent (the game design review's P6),
-/// so the same launch always brings the same cargo home.
+/// the bot back in the hangar and <see cref="Yields"/> in the pad's hold. Nothing during a trip is left to chance (the game
+/// design review's P6): a timed site is a pure function of what was sent, and a rock field's trip of that and the field's
+/// seed, drawn once at the launch, so no reload changes what comes home.
 /// <para>
 /// A trip has two times the site authors. <see cref="TransitTicks"/> is <b>one leg</b>, flown out
 /// and flown home, so the craft is on the way for twice that; <see cref="WorkTicks"/> is the time at

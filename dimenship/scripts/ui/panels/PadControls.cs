@@ -214,7 +214,8 @@ public sealed partial class PadControls : VBoxContainer
     private static Label Reading(Control row)
     {
         // The rest of the row, right-aligned, wrapping rather than widening the inspector: a trip's
-        // line (NATIVE STRATA · A DAY BEHIND · WORKING · 0:38 LEFT) is the longest reading it shows, and it
+        // line is the longest reading it shows, a field trip's with what has landed, what is aboard and HOME IN
+        // (SHALLOW RIFT · WORKING · LANDED 6,400 kg · ABOARD 1,600 kg · HOME IN 1:38), and unwrapped it
         // pushed the panel wider for as long as a craft was away.
         var reading = ShellTheme.Text(string.Empty, ShellTheme.Value);
         reading.AutowrapMode = TextServer.AutowrapMode.WordSmart;

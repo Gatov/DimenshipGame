@@ -1156,7 +1156,7 @@ public sealed class JsonContentSource : IContentSource
         var unload = Positive(dto.UnloadTicks, path, $"{at}.unloadTicks", errors);
         AtMost(unload, FieldRules.LongestTicks, "ticks; an unloading lasts at most", path, $"{at}.unloadTicks", errors);
         var limit = Positive(dto.WorkLimit, path, $"{at}.workLimit", errors);
-        AtMost(limit, FieldRules.LongestTicks, "ticks; a field's work lasts at most", path, $"{at}.workLimit", errors);
+        AtMost(limit, FieldRules.LongestWork, "ticks; a field's work lasts at most", path, $"{at}.workLimit", errors);
         if (errors.Count > before || total is not { } least || fewest is not { } few || most is not { } many
             || near is not { } from || far is not { } to || side is not { } half || gap is not { } apart
             || stand is not { } standing || unload is not { } unloading || limit is not { } worked)
@@ -1222,7 +1222,7 @@ public sealed class JsonContentSource : IContentSource
     }
 
     /// <summary>
-    /// Reports a number past the most it may be, worded <c>is 4000 ticks; a field's work lasts at most 3600.</c> A missing one
+    /// Reports a number past the most it may be, worded <c>is 1000 ticks; a field's work lasts at most 900.</c> A missing one
     /// has been reported already.
     /// </summary>
     private static void AtMost(long? value, long most, string words, string path, string at, List<ContentError> errors)
