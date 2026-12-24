@@ -233,7 +233,8 @@ rules (palette, projection glow, scrims, reduce motion, frame time) win where th
 - **Flight**: plume while burning, small thruster puffs at each turn and the flip.
 - **The bay 2 miner is drawn a little smaller and dimmer**, and behind, for its depth.
 - **Readings on the feed**: what is left in kilograms under each rock, and a cargo bar over each bot.
-- **The camera** follows the first miner as now, closer in: a window 125 units high where it is 200.
+- **The camera** follows the first miner that is out, closer in: a window 125 units high where it was 200. While bots cut one
+  rock it keeps them all in view.
 - **The header** counts what is landed and carried, not rocks cut out of a total, since a rock is no longer a unit of work.
 
 ### 11. The background
