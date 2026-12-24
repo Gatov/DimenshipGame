@@ -53,10 +53,11 @@ public class RandomPlayTests
     /// cancel had left in a room to go home. The seventh, 151 (Stocked), is below 500, in every set that
     /// plays the first five hundred, and in <see cref="FailedBelow500"/>. And 693 (Stocked), a reactor told that
     /// only mining brings what its pad's program began to unload that same tick (issue #117), and 1966 (Stocked), a
-    /// batch the check called one too many when a room asked later had stopped waiting for it (issue #119).
+    /// batch the check called one too many when a room asked later had stopped waiting for it (issue #119). And 1105
+    /// (Unfinished), a reactor whose cancelled job's changeover covered that it lacked rock (issue #118).
     /// </summary>
     public const string FailedAbove500 =
-        "502,526,543,584,605,693,722,730,816,836,872,911,924,984,1054,1060,1197,1273,1330,1352,1382,1488,1582,1598,1661,1667,1680,1731,1741,1793,1914,1944,1966";
+        "502,526,543,584,605,693,722,730,816,836,872,911,924,984,1054,1060,1105,1197,1273,1330,1352,1382,1488,1582,1598,1661,1667,1680,1731,1741,1793,1914,1944,1966";
 
     /// <summary>
     /// The seeds of 500 and below that failed after Task 8's gate was set, so a run of the first thirty
