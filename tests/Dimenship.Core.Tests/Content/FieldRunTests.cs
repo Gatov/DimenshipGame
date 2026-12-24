@@ -45,6 +45,10 @@ public class FieldRunTests
 
     private static readonly FacilityProgram NoReturn = Program(Nearest.Rules[1]);
 
+    /// <summary>Nearest Rock among rocks with 2,500 kg or more left: it leaves the rest of a rock behind once it is under that.</summary>
+    private static readonly FacilityProgram OnlyBig = Program(
+        Nearest.Rules[0], Find(new WhereNumber("load", Comparison.GreaterOrEqual, 2_500_000), new SortBy("distance", SortOrder.Low)));
+
     /// <summary>
     /// The trips of seeds 1 to 200 which the invariants are asked of: one bot and two on Nearest Rock, and two on Fill,
     /// whose bots go on to a second rock with cargo aboard.
@@ -375,6 +379,29 @@ public class FieldRunTests
              select $"seed {seed}: {leg}").ToList();
     }
 
+    /// <summary>
+    /// What a program is worth is mostly time, since every field can fill the hold and a program that takes any rock does.
+    /// The amount is the program's too: seed 7 has three rocks of 2,500 kg or more, one load brings each under that, and a
+    /// program that takes no other goes home with three loads from a field that Nearest Rock fills the hold from.
+    /// </summary>
+    [Test]
+    public void TwoPrograms_LandDifferentAmounts_FromTheSameField()
+    {
+        var rocks = Rift.Grow(7);
+
+        var any = Run(rocks, Nearest);
+        var onlyBig = Run(rocks, OnlyBig);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(onlyBig.Rocks, Is.EqualTo(any.Rocks), "one field");
+            Assert.That(any.Landed, Is.EqualTo(Hold));
+            Assert.That(onlyBig.Landed, Is.EqualTo(3 * Carries));
+            Assert.That(Texts(any), Does.Contain("THE HOLD IS FULL"));
+            Assert.That(Texts(onlyBig).Single(), Does.StartWith("3,200 KG SHORT"));
+        });
+    }
+
     private static IEnumerable<TestCaseData> AwkwardPrograms()
     {
         yield return new TestCaseData(NoReturn).SetArgDisplayNames("no return rule");
@@ -528,9 +555,7 @@ public class FieldRunTests
     [Test]
     public void TheTickThatEndsATrip_IsNoWait()
     {
-        var big = Program(Nearest.Rules[0], Find(new WhereNumber("load", Comparison.GreaterOrEqual, 2_500_000), new SortBy("distance", SortOrder.Low)));
-
-        var run = Run(Rift.Grow(7), big);
+        var run = Run(Rift.Grow(7), OnlyBig);
 
         Assert.That(run.Report.Select(n => n.Kind), Is.EqualTo(new[] { RunNoteKind.Short }));
         Assert.That(run.Bots[0][^1].Kind, Is.EqualTo(LegKind.Unload));
