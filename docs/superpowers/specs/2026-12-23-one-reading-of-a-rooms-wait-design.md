@@ -266,7 +266,8 @@ a kernel test over a world, and the sentence is a words test over a given `HelpR
 - `tools/replay-diff.sh master` reports no difference, with no switches.
 - The 2,000-seed random play passes on both vessels, `NothingSaidMissingArrives` included. **Not met:** 51 of the 4,000
   sessions fail, 11 of them on `NothingSaidMissingArrives`. All 51 fail on the code from before this work too, with the
-  same reports. The plan lists them (*The 500-seed set*).
+  same reports. The plan lists them (*The 500-seed set*), and #116 to #119 are their
+  tickets.
 - The comparison in step 4 has run over the 500-seed set, and every difference is accounted for.
 
 ## Left to the builder

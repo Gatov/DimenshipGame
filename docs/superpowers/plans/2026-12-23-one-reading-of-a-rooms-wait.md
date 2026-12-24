@@ -402,7 +402,9 @@ Where each hand-built test went. The kinds are in `RoomHelpTests`, and every sen
 
 - [x] **Step 1:** `tools/replay-diff.sh <master before Task 1>`, with no switches. Run on cf2dfd0 against 425d1a5: 20 identical, 0 differ.
 - [x] **Step 2:** The kernel's Slow tests, 2,000 seeds on both vessels, `NothingSaidMissingArrives` included. Run on cf2dfd0, a hundred seeds at a time, and ended 2026-12-24: 1,957 of 2,000 sessions pass on Stocked and 1,992 on Unfinished. The 51 that fail are sorted below.
-- [ ] **Step 3:** Set this plan to Built and the spec to Built, with what ran and what did not. Close #103. The ten seeds that failed before this work (*The 500-seed set*, below) do not keep it open: they are left to #116 (the owner, 2026-12-23). A seed that fails and is not one of them is played on 425d1a5 first.
+- [x] **Step 3:** Set this plan to Built and the spec to Built, with what ran and what did not. Close #103. The ten seeds that failed before this work (*The 500-seed set*, below) do not keep it open: they are left to #116 (the owner, 2026-12-23). A seed that fails and is not one of them is played on 425d1a5 first. Closed 2026-12-24 with 41 more failing, all as old: the owner had the 27 that never finish added to #116 and the other 14 filed as #117, #118 and #119.
+
+  Not run: the Slow tests of `Dimenship.Replay.Tests` and `Dimenship.ShellModel.Tests`, which `CLAUDE.md` asks for before a merge, and the game itself.
 
 ## The 500-seed set
 
@@ -428,11 +430,11 @@ Run on Task 4's code (8f23384), it fails on exactly those ten. On Stocked its fi
 | A factory says nobody is making its Technical Materials, and the simulated player finds help coming, for 3 ticks | none | 1105, 1478 |
 | A factory calls a batch of Components for a need already covered | 1966 | none |
 
-The first two rows are sorted by what the rooms lack at the end, and look like the two stalls of #116. None of them was traced further. #116 does not cover the other three.
+The first two rows are sorted by what the rooms lack at the end, and look like the two stalls of #116. None of them was traced further. #116 does not cover the other three, which are #117, #118 and #119 in that order.
 
 **A reactor says nobody is making Matter Mix as it arrives.** Only 693 was traced. At tick 4124 a launch pad's program starts to unload Matter Mix, and Reactor Beta still reads `NEEDS 245 kg MATTER MIX: MINING ONLY` for that one tick; at 4125 it reads `ON THE WAY`. The rooms are read before the pads' programs run in the same tick.
 
-**The last two rows were not traced.** In 1105 (tick 58) and 1478 (tick 715) the only reactor is changing over. In 1966 (tick 52,987) Factory Beta calls one batch for a need of -549. Whether the kernel or the simulated player's check is wrong is not known for either.
+**The last two rows were not traced.** In 1105 (tick 58) and 1478 (tick 715) the only reactor is running out a changeover of a cancelled order. By the code the factory is right and the simulated player's check is not (#118). In 1966 (tick 52,987) Factory Beta calls one batch for a need of -549, and which side is wrong is not known (#119).
 
 ## Left out
 
