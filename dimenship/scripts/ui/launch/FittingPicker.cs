@@ -6,7 +6,7 @@ using Godot;
 namespace Dimenship.Ui;
 
 /// <summary>
-/// One row of a <see cref="FittingPicker"/> or of Robotics' <see cref="LoadoutSidePanel"/>, drawn by
+/// One row of a <see cref="FittingPicker"/> or of Robotics' side panel, drawn by
 /// a <see cref="PickerRow"/>: a name over a subline, an image (<c>res://</c> path,
 /// <see cref="LineArtThumb.Create"/>; null draws a cross), a chip and a note on the right, whether
 /// it can be chosen, and whether it is what the box holds now.
@@ -24,11 +24,6 @@ public sealed record PickerChoice(
 /// The choices one box offers, opened beside that box: the bots a craft bay can take on the launch
 /// holoscreen (launch holoscreen spec, Decision 3). It draws the rows it is handed and knows nothing
 /// of bays, in <see cref="PickerRow"/>s.
-/// <para>
-/// It once opened beside a loadout socket's box too. Robotics lists a socket's fittings in its side
-/// panel now (<see cref="LoadoutSidePanel"/>, issue #93), in the same rows, so the two still read as
-/// one look and not two copies.
-/// </para>
 /// </summary>
 public sealed partial class FittingPicker : StagePopover
 {

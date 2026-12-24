@@ -44,7 +44,7 @@ scripts/GodotContentFileSystem.cs   The one place in the repo that must name a G
 scripts/ui/                  Shell chrome: ShellRoot, Zone, Rail, StatusBar, ShellActions, panels
 scripts/ui/focus/            Centre views — BaseGraphFocus, cards, GraphCanvas, IconSlot
 scripts/ui/focus/programs/   The programming view: the facilities' programs, and the Evidence Bot's uploaded mission
-scripts/ui/focus/loadouts/   The loadout composer (a concept mock — see below)
+scripts/ui/focus/loadouts/   The loadout composer (a concept mock, frozen: nothing new is built on it, and nothing outside names it)
 scripts/ui/demo/              The publisher demo's glass: DemoOverlay, BriefingPanel, StoryPlate, GlassSlab
                              (the rising pane), ProjectorGlass (the glass and its emitter, drawn), PlateFrame (a plate's drawings and sentences, which the
                              campaign intro draws with too), LaserArt (a drawing traced as a laser), DemoArtLibrary
@@ -53,7 +53,8 @@ scripts/ui/demo/              The publisher demo's glass: DemoOverlay, BriefingP
 scripts/ui/intro/            CampaignIntro: a scenario's intro, and the lawyer's plate, each a story plate on the demo's rising glass
 scripts/ui/launch/           The launch holoscreen: LaunchHoloscreen (a pad's LAUNCH, on the projector glass),
                              FlightPlanStage (the craft, its bays and the route to the site), CraftBayArt (the craft's
-                             drawing and where its bays sit) and TripBar (the trip's phases, to scale)
+                             drawing and where its bays sit), BotPicture (a bot's frame and drawing), TripBar (the trip's phases, to
+                             scale), and the box, picker, leader lines and thumbnail it draws with
 scripts/ui/missions/         The mission animation and the Mission Monitor: MissionScene (a site's scene with its actors,
                              drawn whole or as a window), MissionMonitorPanel (the console's Missions panel), MissionFeedView (its featured feed), MissionReplayView (a past trip, played again),
                              MissionCard (a feed as a square card), FieldBackdropLayer (a field's nebula, stars and dust), MissionArtLibrary (a site's scene and the glyphs)

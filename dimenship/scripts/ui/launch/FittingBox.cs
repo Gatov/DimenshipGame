@@ -4,24 +4,22 @@ using Godot;
 namespace Dimenship.Ui;
 
 /// <summary>
-/// One socket on the stage: what kind it is, what is fitted in it, and that fitting's image. The
-/// ticket's <i>equipment box</i> — a visual element, not an inventory object; nothing is stored in
-/// it.
+/// One box beside a drawing on a stage: a craft bay on the launch holoscreen, a socket in Robotics. It says what
+/// the place is, what is in it, and shows that thing's image. A visual element, not an inventory object: nothing is
+/// stored in it.
 /// <para>
-/// Its size is fixed in pixels and never scales with the frame art, because it carries text and
+/// Its size is fixed in pixels and never scales with the drawing, because it carries text and
 /// text stays at the palette's sizes. Only its centre moves with the drawing.
 /// </para>
 /// <para>
-/// An empty socket says <c>EMPTY</c> in words over a dashed <c>+</c>, drawn with
+/// An empty box says <c>EMPTY</c> in words over a dashed <c>+</c>, drawn with
 /// <see cref="ShellTheme.DrawDashedPolyline"/> — the base graph's vocabulary for "nothing is here
 /// yet", so the two views say one thing one way. Selection is the card's border colour and nothing
 /// else, the shell's one selection signal.
 /// </para>
 /// <para>
 /// <b>It draws what it is handed and knows no loadout</b>: a title, then on each refresh a name, a
-/// subline, an art path and whether it is open. The loadout composer's socket overloads forward to
-/// that, and the launch holoscreen's craft bays use it directly (launch holoscreen spec,
-/// Decision 3), so a bay and a socket are one look and not two copies that drift. A box that is not
+/// subline, an art path and whether it is open (launch holoscreen spec, Decision 3), so a bay and a socket are one look and not two copies that drift. A box that is not
 /// open (a bay the trip cannot use) is drawn as an unbuilt slot is, a dashed outline over a recessed
 /// fill (on glass, over no fill at all), with a crossed plate where the <c>+</c> would be, and takes
 /// no press.
@@ -94,12 +92,6 @@ public sealed partial class FittingBox : PanelContainer
     public static int HeightFor(bool subline, int artHeight) =>
         Height - ImageSize + artHeight + (subline ? SublineHeight : 0);
 
-    /// <summary>A loadout socket's box, titled by the socket's kind.</summary>
-    public FittingBox(int index, SocketDef socket)
-        : this(index, LoadoutCatalog.Label(socket.Kind).ToUpperInvariant())
-    {
-    }
-
     /// <summary>
     /// Raised with this box's socket index on <c>ui_accept</c> only, after <see cref="Chosen"/>: a
     /// keyboard player's choice, which Robotics answers by moving the focus into its side panel's list.
@@ -161,15 +153,6 @@ public sealed partial class FittingBox : PanelContainer
         FocusEntered += () => Focused?.Invoke(_index);
         ApplyChrome();
     }
-
-    /// <summary>A loadout socket's refresh: the fitting's name and image, or empty.</summary>
-    public void Refresh(FittingDef? fitting, bool selected) =>
-        Refresh(
-            fitting?.Label,
-            subline: null,
-            fitting is null ? null : LoadoutCatalog.FittingArtPath(fitting.Id),
-            enabled: true,
-            selected);
 
     /// <summary>
     /// Draws <paramref name="name"/> over the art at <paramref name="art"/> (a <c>res://</c> path,

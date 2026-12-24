@@ -11,7 +11,7 @@ namespace Dimenship.Ui;
 /// loadout frame's sockets are, beside the <c>craft.svg</c> the Missions feed stands on a scene. One
 /// drawing for both, so the craft the player crews is the craft they then watch fly.
 /// <para>
-/// The Godot half of the sidecar's check, as <see cref="FrameArtLibrary"/> is for a frame: that the
+/// The Godot half of the sidecar's check, as <see cref="MissionArtLibrary"/> is for a scene: that the
 /// placement is the craft's and that the artwork exists. Whether every bay the screen draws has an
 /// anchor is <see cref="BayLayout"/>'s question, because it depends on how many bays the pad's craft
 /// has and which of them stand on leaders (a bay in the strip past four needs none), and the screen

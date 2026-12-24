@@ -129,7 +129,7 @@ public sealed partial class LoadoutStage : Control
 
             for (var i = 0; i < frame.Sockets.Count; i++)
             {
-                var box = new FittingBox(i, frame.Sockets[i])
+                var box = new FittingBox(i, LoadoutCatalog.Label(frame.Sockets[i].Kind).ToUpperInvariant())
                 {
                     Chosen = index => SocketChosen?.Invoke(index),
                     KeyChosen = index => SocketKeyed?.Invoke(index),
@@ -145,7 +145,12 @@ public sealed partial class LoadoutStage : Control
         for (var i = 0; i < _boxes.Count; i++)
         {
             var fitting = i < template.Fitted.Count ? LoadoutCatalog.Fitting(template.Fitted[i]) : null;
-            _boxes[i].Refresh(fitting, i == selected);
+            _boxes[i].Refresh(
+                fitting?.Label,
+                subline: null,
+                fitting is null ? null : LoadoutCatalog.FittingArtPath(fitting.Id),
+                enabled: true,
+                i == selected);
         }
 
         Layout();

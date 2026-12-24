@@ -469,6 +469,23 @@ The zone is `ShellRoot.InspectorWidth` wide and nothing in the panel asks for wi
 lines and notes wrap, and the column scrolls vertically. A row has no tooltip: one repeating its name
 was tried and dropped as saying nothing the row did not already show.
 
+### 17. The mock is frozen (amended 2026-12-24, issue #109)
+
+The owner chose to freeze the composer rather than cut it. Robots are not designed, so nothing here can be built on, yet
+it was the largest area of the shell's code and every change to the theme or a shared control had to keep it right.
+
+- Nothing new is built on it or in it until robots are designed.
+- Shared code never changes for its sake. What a change breaks here is fixed here.
+- Nothing outside `scripts/ui/focus/loadouts/` names a type in it, but the registration in `ShellRoot`.
+- What it may use is listed in that folder's `CLAUDE.md`, and the list only gets shorter.
+
+**It keeps the controls it shares with the launch holoscreen** (the box, the picker's row, the leader lines, the
+thumbnail, the glow), which now live with that screen. Copying them into the mock would have cut the last tie at the
+price of about 900 lines more of the code this decision is about.
+
+**Cutting it was rejected.** ASSEMBLE is the only way to order a bot, and Decision 16's side panel and the camera's
+socket are what the demo shows around it, so a cut would have been a new screen and not a deletion.
+
 ## Where the code lives
 
 All of it in `dimenship/scripts/ui/focus/loadouts/`, the Godot assembly, except the two pieces that

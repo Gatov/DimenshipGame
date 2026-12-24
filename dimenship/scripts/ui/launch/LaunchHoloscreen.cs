@@ -81,9 +81,6 @@ public sealed partial class LaunchHoloscreen : Control
     /// <summary>The room under a site's name for its two detail lines.</summary>
     private const int SiteDetailRoom = 30;
 
-    /// <summary>Each bot's frame, found once: the presets are rebuilt by every call to the library.</summary>
-    private static readonly Dictionary<ItemId, FrameDef?> BotFrames = new();
-
     private readonly ShellContext _context;
     private readonly ExecutorId _pad;
     private readonly Control _frame;
@@ -730,12 +727,12 @@ public sealed partial class LaunchHoloscreen : Control
             return new BayFace(null, bay.Note ?? (Spare > 0 ? "ADD A BOT" : LaunchComposer.AssembleOne), null, true);
         }
 
-        var frame = BotFrame(bot);
+        var picture = BotPicture.Of(bot);
         var program = ProgramName(bay);
         return new BayFace(
             Labels.Item(bot),
-            bay.Note ?? (program is null ? frame?.Label.ToUpperInvariant() : $"PROGRAM: {program}"),
-            frame is null ? null : FrameArt(frame),
+            bay.Note ?? (program is null ? picture?.Frame.ToUpperInvariant() : $"PROGRAM: {program}"),
+            picture?.Art,
             true);
     }
 
@@ -924,10 +921,10 @@ public sealed partial class LaunchHoloscreen : Control
             row.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
             card.AddChild(row);
 
-            var frame = BotFrame(bot.Item);
-            row.AddChild(frame is null
+            var picture = BotPicture.Of(bot.Item);
+            row.AddChild(picture is null
                 ? new Control { CustomMinimumSize = BotThumb }
-                : LineArtThumb.Create(FrameArt(frame), BotThumb, usable ? ShellPalette.Projection : ShellPalette.TextFaint));
+                : LineArtThumb.Create(picture.Art, BotThumb, usable ? ShellPalette.Projection : ShellPalette.TextFaint));
 
             var text = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
             text.AddThemeConstantOverride("separation", 0);
@@ -990,14 +987,14 @@ public sealed partial class LaunchHoloscreen : Control
 
         var choices = _stock.Select(bot =>
         {
-            var frame = BotFrame(bot.Item);
+            var picture = BotPicture.Of(bot.Item);
             var current = bay?.Bot == bot.Item;
             var spare = bot.Free - _bays.Count(b => b.Bot == bot.Item);
             var usable = bot.Taken && (current || spare > 0);
             return new PickerChoice(
                 Labels.Item(bot.Item),
-                frame?.Label.ToUpperInvariant(),
-                frame is null ? null : FrameArt(frame),
+                picture?.Frame.ToUpperInvariant(),
+                picture?.Art,
                 usable,
                 bot.Note ?? (bot.Free == 0 ? "NONE IN HANGAR" : current || spare > 0 ? "IN HANGAR" : "ALL IN BAYS"),
                 $"×{bot.Free}",
@@ -1199,25 +1196,6 @@ public sealed partial class LaunchHoloscreen : Control
 
     /// <summary>"Pad 1" from "PAD 1", for a sentence.</summary>
     private static string Title(string name) => $"Pad {name["PAD ".Length..]}";
-
-    /// <summary>
-    /// The frame a bot is built on, which is the drawing its thumbnail is cut from: the recipe-bound
-    /// loadout preset whose recipe makes it. Null for a bot no preset makes, which then shows no picture.
-    /// </summary>
-    private static FrameDef? BotFrame(ItemId bot)
-    {
-        if (!BotFrames.TryGetValue(bot, out var frame))
-        {
-            frame = LoadoutLibrary.Create().FirstOrDefault(draft => draft.Recipe == bot.Value) is { } preset
-                ? LoadoutCatalog.Frame(preset.FrameId)
-                : null;
-            BotFrames[bot] = frame;
-        }
-
-        return frame;
-    }
-
-    private static string FrameArt(FrameDef frame) => $"res://assets/loadouts/frames/{frame.Id}.svg";
 
     /// <summary>
     /// The middle row, which carries the projection-shaded art: the craft, the site and the pictures.
