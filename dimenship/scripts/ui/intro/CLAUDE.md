@@ -33,13 +33,13 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   because a trip that lands under the launch holoscreen or settings must wait for that to close and the
   clock may be paused by then, so no snapshot would come to ask again. It opens only when `LawyerRequest.Due`
   holds on the latest snapshot, the shell is not a demo's and not a rehearsal's, no new game's intro is
-  still to open, the centre view has a size, `KeysHeld()` is false and it has not been offered before: the
+  still to open, the centre view has a size, no modal surface is up (`ShellActions.Modals.Any`) and it has not been offered before: the
   session guard `_lawyerOffered` is set when it opens and not saved, and without it a kernel refusal of
-  the flag (content whose sites no longer wait for it) would reopen the plate every frame. It is held in
-  `_intro`, so the intro, the holoscreen and the plate cannot stack, and it pauses the vessel and holds
+  the flag (content whose sites no longer wait for it) would reopen the plate every frame. It is held on
+  `ModalLayer.Plate`, so the intro, the holoscreen and the plate cannot stack, and it pauses the vessel and holds
   the keys as the intro does; it does not switch the centre view. **On the first close, by either button
   or Esc, the shell records `RecordStoryFlag(lawyer_request)` through `ShellActions.Execute` (a refusal is
-  a pushed warning), then releases the keys (`Suspended = KeysHeld()`), then, if GO TO LAUNCH PAD was the
+  a pushed warning), then releases the keys, then, if GO TO LAUNCH PAD was the
   button, calls `GoToLaunchPadRequested`**, in that order, so the day-behind site is open by the time the player
   reaches the pad. The Vessel menu lists *Lawyer's request* while the snapshot holds the flag, rebuilt on
   the menu's `AboutToPopup`, and it replays the plate at `GlassPace.Later` with `record` false: a replay

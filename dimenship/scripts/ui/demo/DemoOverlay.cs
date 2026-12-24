@@ -75,7 +75,10 @@ public sealed partial class DemoOverlay : Control
     private View _view = View.None;
     private int _beat = -1;
     private WorldSnapshot? _snapshot;
-    private bool _suspending;
+
+    /// <summary>This overlay's hold on the shell's keys while a panel or a plate is up, null while tracking.</summary>
+    private IDisposable? _keys;
+
     private bool _finished;
 
     /// <summary>Whether the tracker was last placed with the Programs screen up, which is where its corner moves.</summary>
@@ -269,13 +272,9 @@ public sealed partial class DemoOverlay : Control
 
     /// <summary>
     /// Whether a panel or a plate is up, which is to say whether this overlay is what holds the
-    /// accelerators off. <see cref="ShellActions.Suspended"/> is one flag with two writers, this
-    /// overlay and the settings menu, so the settings menu cannot lift it on close without asking:
-    /// a beat that completes under the menu raises a briefing whose <see cref="Suspend"/> changes
-    /// nothing (the menu already set the flag), and the menu closing would then hand the keyboard
-    /// to a vessel the presenter is not looking at.
+    /// accelerators off (<see cref="ModalLayer.Demo"/>).
     /// </summary>
-    public bool HoldsInput => _suspending;
+    public bool HoldsInput => _keys is not null;
 
     /// <summary>
     /// While a briefing or plate is up, a plain Space still pauses the vessel and does nothing else.
@@ -723,21 +722,21 @@ public sealed partial class DemoOverlay : Control
 
     private void Suspend(bool suspended)
     {
-        if (_suspending == suspended)
+        if (HoldsInput == suspended)
         {
             return;
         }
 
-        _suspending = suspended;
-
-        // A briefing or plate is never drawn under the launch holoscreen (DemoPorts.MakeWay). After
-        // the flag, so the screen's close finds this overlay holding the keys and leaves them held.
-        if (suspended)
+        if (!suspended)
         {
-            _ports.MakeWay();
+            _keys?.Dispose();
+            _keys = null;
+            return;
         }
 
-        // A release hands the keys back only if nothing else holds them (DemoPorts.KeysHeldElsewhere).
-        _actions.Suspended = suspended || _ports.KeysHeldElsewhere();
+        // Held before the launch screen closes, so the keys are never free between the two. A briefing or plate is never
+        // drawn under that screen (DemoPorts.MakeWay).
+        _keys = _actions.Modals.Open(ModalLayer.Demo);
+        _ports.MakeWay();
     }
 }

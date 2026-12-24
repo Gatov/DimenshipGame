@@ -58,8 +58,5 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   only when the site, a bay's bot or a program's text changes. `FlightPlanStage` takes the composer's bay count, and a bay the
   sidecar gives no anchor falls back to step A's column with the notice `CRAFT ART UNAVAILABLE`.
   **A four-bay craft must also move bays 1 and 2's boxes** in `craft.json`, because bays 3 and 4 stand a
-  column starboard of them and the shipped boxes would put that column over the hull. **`ShellRoot.KeysHeld()` is the one predicate for releasing the
-  accelerators**: the settings menu, the intro, the holoscreen and the demo overlay each used to release
-  them alone, so closing one under another handed the keys back while a briefing was still up. Every close
-  asks it, and the overlay asks `DemoPorts.KeysHeldElsewhere`, which is it without the overlay's own
-  hold, or the overlay would block its own release.
+  column starboard of them and the shipped boxes would put that column over the hull. It is held on
+  `ModalLayer.Launch` (the modal stack, in `dimenship/scripts/ui/CLAUDE.md`).

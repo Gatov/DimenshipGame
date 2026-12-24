@@ -7,7 +7,6 @@ using Dimenship.Core.State;
 using Dimenship.Rehearsal;
 using Dimenship.Shell;
 using Dimenship.ShellModel;
-using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Launch;
 using Dimenship.ShellModel.Missions;
 using Dimenship.ShellModel.Story;
@@ -39,28 +38,6 @@ public sealed partial class ShellRoot : Control
     public static readonly PanelId MissionMonitorId = new("mission_monitor");
 
     /// <summary>
-    /// The layout a player without a saved one opens on, and the one the demo and a rehearsal always
-    /// use. The side panel opens on the inspector, whose ORDERS tell a new player where to make something
-    /// (facility queues spec, Decision 4); it opened on Energy Budget. The console opens on the Missions panel, about 250 pixels tall at 1536x864 (an offset of
-    /// 320 gave about 125): a wide scene's slice any thinner is too thin to read (mission monitor
-    /// spec, Decision 3).
-    /// The offset is the split container's own measure (from the middle, both zones expanding), so it
-    /// was set by measuring the console on screen and not by working it out. A saved layout keeps its
-    /// own height and panel.
-    /// </summary>
-    private static readonly LayoutState Defaults =
-        new(OverviewId, FacilityInspectorId, MissionMonitorId, 900, 196, false, false);
-
-    /// <summary>
-    /// How much of the window's height the console stands at while the demo shows a trip, in
-    /// permille (mission monitor spec, Decision 9): a wide scene at the console's everyday 250 pixels
-    /// is a strip an audience across a meeting room cannot read. The base graph above it keeps its
-    /// camera, so the lowest cards (the Launch Pads) may stand under the raised console until the
-    /// trip lands; the pad's inspector stays up beside it, which is where a presenter acts.
-    /// </summary>
-    public const int RaisedConsolePermille = 400;
-
-    /// <summary>
     /// The side zone's width in pixels, whatever it shows. The zone is as wide as its content's
     /// minimum, and the inspector's content once set it: a pad with a craft away stood about 355
     /// pixels wide and a factory about 270, so every selection moved the graph's edge and refitted
@@ -77,14 +54,6 @@ public sealed partial class ShellRoot : Control
     private Zone _centre = null!;
     private Zone _inspector = null!;
 
-    /// <summary>
-    /// Whether the side zone shows while a centre view has lent it a panel (<see cref="ShellActions.SideLent"/>),
-    /// or null while nothing is lent. Kept apart from <see cref="LayoutState.InspectorCollapsed"/> so a
-    /// panel the player needs to compose in opens even over a collapsed zone, and the collapse the
-    /// player chose is still there when they leave, whatever was persisted in between.
-    /// </summary>
-    private bool? _lentSideVisible;
-
     /// <summary>The inspector zone's column, and the slot under the zone the demo's tracker stands in.</summary>
     private VBoxContainer _side = null!;
     private Control _trackerSlot = null!;
@@ -92,19 +61,13 @@ public sealed partial class ShellRoot : Control
     private HSplitContainer _inspectorSplit = null!;
     private VSplitContainer _consoleSplit = null!;
 
-    private LayoutState _layout = Defaults;
-
-    /// <summary>
-    /// True when the layout is the player's, read from and saved to <c>user://layout.json</c>.
-    /// False in a rehearsal and in the demo, which run from <see cref="Defaults"/> and save nothing.
-    /// </summary>
-    private bool _layoutIsOwn;
+    private LayoutController _layout = null!;
     private WorldSnapshot? _lastSnapshot;
     private Control? _backdropImage;
     private Control? _backdropScrim;
-    private SettingsOverlay? _settings;
-    private DemoOverlay? _demo;
-    private CampaignIntro? _intro;
+
+    /// <summary>The demo, in a shell the start screen's Campaign opened, and null in any other.</summary>
+    private DemoHost? _demo;
 
     /// <summary>The launch holoscreen while it is up, null otherwise. One at a time, over one pad.</summary>
     private LaunchHoloscreen? _launch;
@@ -125,32 +88,6 @@ public sealed partial class ShellRoot : Control
     /// loads into a new shell with the plate still due, as it should.
     /// </summary>
     private bool _lawyerOffered;
-
-    /// <summary>
-    /// The demo's director, kept beside the overlay and outliving it: the overlay frees itself after
-    /// the last beat, and Previous has to find the beat it finished on.
-    /// </summary>
-    private DemoDirector? _director;
-
-    private PresenterKit? _presenter;
-
-    /// <summary>
-    /// The console split's offset before the demo raised it, which <see cref="RaiseConsole"/> puts
-    /// back; null while the console is not raised. Held here and not in <see cref="_layout"/>, so a
-    /// raise is never what the layout records, even in a shell that saves one.
-    /// </summary>
-    private int? _offsetBeforeRaise;
-
-    /// <summary>
-    /// Whether the presenter dragged the console split while it was raised. Lowering then keeps the
-    /// drag instead of putting back the offset from before the raise, because a height the presenter
-    /// chose by hand during a trip is theirs, and undoing it as the craft lands would be the demo
-    /// overriding the presenter.
-    /// </summary>
-    private bool _draggedWhileRaised;
-
-    /// <summary>The split's height when the raise was last measured, so only a change of height measures again.</summary>
-    private float _raisedSplitHeight;
 
     public override void _Ready()
     {
@@ -186,7 +123,7 @@ public sealed partial class ShellRoot : Control
 
         // A Campaign is its own entry (D10): TakeRequest is true only for a shell the start screen's
         // Campaign opened, and it clears as it reads, so a Sandbox opened afterwards has no director.
-        var demo = DemoSession.TakeRequest();
+        var demo = DemoHost.TakeRequest();
 
         // Neither a rehearsal nor a presentation reads the player's layout, and neither saves one.
         // Every rehearsal starts from the same layout, or two reports of one build would differ by
@@ -195,8 +132,8 @@ public sealed partial class ShellRoot : Control
         // graph its first hint points at: read from the file alone, it opened on whatever view was
         // last showing, which a playtest found to be Robotics, with the hint naming a view not on
         // screen.
-        _layoutIsOwn = !RehearsalSession.Active && !(demo && DemoSession.Presenting);
-        _layout = _layoutIsOwn ? LayoutStore.Load(_registry.Descriptors, Defaults).State : Defaults;
+        var ownLayout = !RehearsalSession.Active && !(demo && DemoHost.Presenting);
+        var opening = ownLayout ? LayoutStore.Load(_registry.Descriptors, LayoutController.Defaults).State : LayoutController.Defaults;
         if (demo)
         {
             // The console opens on the Missions panel and not on whatever the player's file last held:
@@ -204,107 +141,39 @@ public sealed partial class ShellRoot : Control
             // chose the Event Log, which the registry keeps registered for exactly that, left a
             // Campaign's launch with no card and no animation, though the rehearsal, which starts from
             // Defaults, played it. Sandbox keeps the player's choice.
-            _layout = _layout with { ActiveFocus = OverviewId, ConsolePanel = MissionMonitorId, ConsoleCollapsed = false };
+            opening = opening with { ActiveFocus = OverviewId, ConsolePanel = MissionMonitorId, ConsoleCollapsed = false };
         }
 
-        BuildTree();
-        ApplyLayout();
+        BuildTree(opening, ownLayout);
+        _layout.Apply();
 
         if (demo)
         {
-            // A Campaign opens running at ×1, where Sandbox opens paused: a clock the presenter must
-            // start is a key pressed in front of the audience. A finished order resets the speed to ×1
-            // in both, and stops neither (SimulationDriver.CheckOrderCompleted).
-            _driver.SetSpeed(1);
-
-            var ports = BuildDemoPorts();
-            _director = PublisherDemo.CreateDirector();
-            AddDemoOverlay(_director, ports);
-
-            // The kit is a presenter's (start-screen spec, Decision 2): a player's Campaign has no
-            // F5 to F8, so the beats cannot be jumped and nothing is fast-forwarded past the story.
-            if (DemoSession.Presenting)
-            {
-                _presenter = new PresenterKit(
-                    _driver,
-                    () => _director,
-                    () => _demo is { } demo && IsInstanceValid(demo) && demo.HoldsInput,
-                    CameraFitted,
-                    RestartDemo);
-            }
+            _demo = new DemoHost(this, _context, _driver, _centre, _console, _consoleSplit, _trackerSlot, () => _launch?.Close(), OnWorldReplaced);
+            _demo.Start();
         }
 
         _introPending = ShellLaunch.TakeIntro();
     }
 
-    private void AddDemoOverlay(DemoDirector director, DemoPorts ports)
+    /// <summary>
+    /// The driver holds another world: every zone is handed it, the base graph is shown and what spoke of the old one is
+    /// dropped, in that order. The parked state is dropped after the focus change, because <see cref="Zone.Show"/> unmounts
+    /// the view it replaces and a view may park what it holds as it goes.
+    /// </summary>
+    private void OnWorldReplaced()
     {
-        var overlay = new DemoOverlay(_actions, director, _centre, _trackerSlot, ports);
-
-        // The overlay frees itself after the last beat. Dropping the reference as it leaves the
-        // tree is what keeps _Process from delivering a snapshot to a freed node. Compared by
-        // reference, because a restart can replace the overlay before the old one has left.
-        overlay.TreeExiting += () =>
-        {
-            if (ReferenceEquals(_demo, overlay))
-            {
-                _demo = null;
-            }
-        };
-        _demo = overlay;
-        AddChild(overlay);
+        DeliverToZones(_driver.Snapshot);
+        _actions.FocusRequested(OverviewId);
+        ClearParkedSession();
     }
 
-    /// <summary>
-    /// Puts a checked checkpoint in play (the presenter kit's jump). The director is restored first,
-    /// so a memory it refuses leaves the world untouched. Then, in this order: the world is replaced
-    /// and its snapshot delivered to the zones, Base Graph is shown, the
-    /// parked session state is cleared, the old overlay is freed and a new one is built over the
-    /// restored director.
-    /// <para>
-    /// The parked state is cleared after the focus change, because <see cref="Zone.Show"/> unmounts
-    /// the view it replaces and a view may park what it holds as it goes: cleared before, a jump
-    /// could carry the old world's state into the new one. The new overlay
-    /// is handed the snapshot directly, because <c>_Process</c> delivers only on a change and the
-    /// snapshot this restart made is already the one it last saw.
-    /// </para>
-    /// </summary>
-    private void RestartDemo(WorldState state, DirectorMemory memory)
+    private void DeliverToZones(WorldSnapshot snapshot)
     {
-        // A launch screen was planning a trip in the world the jump is leaving, from a hangar that
-        // world had: it closes first, so it never launches into the restored one.
-        _launch?.Close();
-
-        var director = PublisherDemo.CreateDirector();
-        try
-        {
-            director.Restore(memory);
-        }
-        catch (System.ArgumentException e)
-        {
-            GD.PushError($"Presenter kit: the checkpoint's director memory was refused, and nothing was changed: {e.Message}");
-            return;
-        }
-
-        _driver.Load(state);
-        var snapshot = _driver.Snapshot;
         _lastSnapshot = snapshot;
         _centre.Deliver(snapshot);
         _inspector.Deliver(snapshot);
         _console.Deliver(snapshot);
-
-        _actions.FocusRequested(OverviewId);
-        ClearParkedSession();
-
-        if (_demo is { } old && IsInstanceValid(old))
-        {
-            RemoveChild(old);
-            old.QueueFree();
-        }
-
-        _director = director;
-        AddDemoOverlay(director, BuildDemoPorts());
-        _demo!.Deliver(snapshot);
     }
 
     /// <summary>
@@ -333,123 +202,6 @@ public sealed partial class ShellRoot : Control
     }
 
     /// <summary>
-    /// The demo's reads of and writes to the shell, built once per overlay and closed over this
-    /// shell.
-    /// </summary>
-    private DemoPorts BuildDemoPorts() => new(
-        RunTrip: () => _driver.SetSpeed(MissionPace.DemoSpeed),
-        TripFeatured: () => _console.Visible && _console.Current is MissionMonitorPanel { FeaturedTrip: true },
-        RaiseConsole: RaiseConsole,
-        FeatureTrip: pad => (_console.Current as MissionMonitorPanel)?.Feature(pad),
-        KeysHeldElsewhere: KeysHeldElsewhere,
-        MakeWay: () => _launch?.Close(),
-        RecordStoryFlag: flag =>
-        {
-            if (_actions.Execute(new RecordStoryFlag(flag)) is CommandRefused refused)
-            {
-                GD.PushWarning($"The story flag '{flag}' was not recorded: {refused.Reason}");
-            }
-        },
-        ProgramsShown: () => _centre.CurrentId == DoctrineId,
-        CameraFitted: CameraFitted);
-
-    private bool CameraFitted() => CameraFit.Allows(CameraFit.Bot, _context.Parked.Find<EvidenceSocket>()?.Tool);
-
-    /// <summary>
-    /// Whether any modal surface holds the shell's accelerators: the settings menu, the campaign
-    /// intro, a demo panel or plate, or the launch holoscreen. Every close writes this into
-    /// <see cref="ShellActions.Suspended"/> rather than false, because the flag has a writer per
-    /// surface, and one surface closing over another must not hand the keyboard to a vessel the player
-    /// cannot see. One predicate, so a surface added later is added once and every close knows it.
-    /// </summary>
-    private bool KeysHeld() => KeysHeldElsewhere() || (_demo is { } demo && IsInstanceValid(demo) && demo.HoldsInput);
-
-    /// <summary>
-    /// <see cref="KeysHeld"/> without the demo overlay's own hold: what the overlay asks on its release
-    /// (<see cref="DemoPorts.KeysHeldElsewhere"/>), which would otherwise always find itself.
-    /// </summary>
-    private bool KeysHeldElsewhere() => _settings is not null || _intro is not null || _launch is not null;
-
-    /// <summary>
-    /// Raises the console to <see cref="RaisedConsolePermille"/> of the window, or puts back the
-    /// offset the raise replaced. A collapsed console is left alone: raising a zone nobody can see
-    /// would only move the split the player finds when they open it again.
-    /// <para>
-    /// The offset is found by measuring and not worked out: the console's height moves one pixel
-    /// against each pixel of offset, so the offset that gives the target is the current one plus
-    /// the console's height less the target. Working it out from the split container's own rule
-    /// would tie this to how Godot shares a split between two expanding zones, which the layout's
-    /// own default was measured rather than derived for the same reason. A window resized while
-    /// raised measures again once the split has laid itself out (<see cref="OnConsoleSplitResized"/>).
-    /// </para>
-    /// <para>
-    /// Lowering keeps a drag the presenter made while raised (<see cref="_draggedWhileRaised"/>); only a
-    /// height the raise set is put back. A window resized after such a drag measures the raise again,
-    /// which wins over the drag: the raise is a share of the window, and the drag was a share of a
-    /// window that is gone.
-    /// </para>
-    /// </summary>
-    private void RaiseConsole(bool raise)
-    {
-        if (raise == _offsetBeforeRaise.HasValue)
-        {
-            return;
-        }
-
-        if (!raise)
-        {
-            if (!_draggedWhileRaised)
-            {
-                _consoleSplit.SplitOffsets = new[] { _offsetBeforeRaise!.Value };
-            }
-
-            _offsetBeforeRaise = null;
-            _draggedWhileRaised = false;
-            return;
-        }
-
-        if (!_console.Visible)
-        {
-            return;
-        }
-
-        _offsetBeforeRaise = _consoleSplit.SplitOffsets[0];
-        PlaceRaisedConsole();
-    }
-
-    private void PlaceRaisedConsole()
-    {
-        if (_offsetBeforeRaise is null || !_console.Visible)
-        {
-            return;
-        }
-
-        _raisedSplitHeight = _consoleSplit.Size.Y;
-        _draggedWhileRaised = false;
-        var target = Mathf.RoundToInt(GetViewportRect().Size.Y * RaisedConsolePermille / 1000f);
-        var error = Mathf.RoundToInt(_console.Size.Y) - target;
-        if (error != 0)
-        {
-            _consoleSplit.SplitOffsets = new[] { _consoleSplit.SplitOffsets[0] + error };
-        }
-    }
-
-    /// <summary>
-    /// The split changed height (the window was resized) while the console is raised: measure again,
-    /// deferred, because the split lays its zones out after it is resized and the console's height
-    /// read now would be the old one. A change of width alone (the inspector opened or closed) moves
-    /// no console height and measures nothing, and neither does a drag of the split, which moves no
-    /// size here, so a presenter's drag is undone only by a change of window height.
-    /// </summary>
-    private void OnConsoleSplitResized()
-    {
-        if (_offsetBeforeRaise is not null && !Mathf.IsEqualApprox(_consoleSplit.Size.Y, _raisedSplitHeight))
-        {
-            Callable.From(PlaceRaisedConsole).CallDeferred();
-        }
-    }
-
-    /// <summary>
     /// The driver's fraction of a tick in permille, the one place a float of the clock becomes the
     /// integer the trip clock reads. It belongs to the snapshot this shell delivered this frame,
     /// because the driver runs first (<c>ProcessPriority</c>, in <c>_Ready</c>); capped at 999 so a
@@ -461,10 +213,10 @@ public sealed partial class ShellRoot : Control
     /// Real milliseconds per tick at the driver's speed, for timing the craft's shift in real seconds
     /// (<c>CraftShift.At</c>), paused or not, so a pause freezes the picture where it stands; and
     /// 0 in a demo shell, whose trips stay tick-locked and timed for ×5 (mission monitor spec, Decision
-    /// 7). A demo shell is one that has a director, which outlives its overlay, so the trip after the
+    /// 7). A demo shell is one that has a <see cref="DemoHost"/>, which outlives its overlay, so the trip after the
     /// last beat is not suddenly paced.
     /// </summary>
-    private int MsPerTick() => _director is not null ? 0 : 1000 / _driver.RunningSpeed;
+    private int MsPerTick() => _demo is not null ? 0 : 1000 / _driver.RunningSpeed;
 
     public override void _UnhandledInput(InputEvent @event) => _actions.Handle(@event);
 
@@ -483,10 +235,7 @@ public sealed partial class ShellRoot : Control
         var snapshot = _driver.Snapshot;
         if (!ReferenceEquals(snapshot, _lastSnapshot))
         {
-            _lastSnapshot = snapshot;
-            _centre.Deliver(snapshot);
-            _inspector.Deliver(snapshot);
-            _console.Deliver(snapshot);
+            DeliverToZones(snapshot);
             _demo?.Deliver(snapshot);
             _launch?.Deliver(snapshot);
         }
@@ -507,11 +256,11 @@ public sealed partial class ShellRoot : Control
     private void OfferLawyerPlate()
     {
         if (_lawyerOffered
-            || _director is not null
+            || _demo is not null
             || RehearsalSession.Active
             || _introPending
             || _centre.Size.X <= 0
-            || KeysHeld()
+            || _actions.Modals.Any
             || _lastSnapshot is not { } snapshot
             || !LawyerRequest.Due(snapshot))
         {
@@ -578,23 +327,15 @@ public sealed partial class ShellRoot : Control
     /// </summary>
     private ShellActions WireActions() => new()
     {
-        FocusRequested = id =>
-        {
-            _layout = _layout with { ActiveFocus = id };
-            _centre.Show(id);
-            _rail.SetActive(id);
-            Persist();
-        },
+        FocusRequested = id => _layout.Focus(id),
         PauseToggled = _driver.TogglePause,
 
-        // Only a presenter's Campaign has a kit, so the keys do nothing anywhere else. Nor while the
-        // settings menu is up: a restart frees the overlay, and the overlay's release of the key
-        // lock would lift the menu's.
+        // Not while the settings menu is up: a jump would replace the world under a menu nobody has closed.
         PresenterRequested = command =>
         {
-            if (_settings is null)
+            if (!_actions.Modals.IsOpen(ModalLayer.Settings))
             {
-                _presenter?.Handle(command);
+                _demo?.Handle(command);
             }
         },
         StepRequested = _driver.Step,
@@ -611,27 +352,8 @@ public sealed partial class ShellRoot : Control
         FocusReleased = () => GetViewport().GuiReleaseFocus(),
         SpeedUpRequested = _driver.SpeedUp,
         SpeedDownRequested = _driver.SpeedDown,
-        InspectorToggled = () =>
-        {
-            // While a view has lent the side zone its panel, the toggle hides and shows that panel
-            // for this visit only: the saved preference belongs to the zone's own panel.
-            if (_lentSideVisible is { } lent)
-            {
-                _lentSideVisible = !lent;
-                ApplyZoneVisibility();
-                return;
-            }
-
-            _layout = _layout with { InspectorCollapsed = !_layout.InspectorCollapsed };
-            ApplyZoneVisibility();
-            Persist();
-        },
-        ConsoleToggled = () =>
-        {
-            _layout = _layout with { ConsoleCollapsed = !_layout.ConsoleCollapsed };
-            ApplyZoneVisibility();
-            Persist();
-        },
+        InspectorToggled = () => _layout.ToggleInspector(),
+        ConsoleToggled = () => _layout.ToggleConsole(),
 
         // The context holds the selection so a panel mounted after the click still renders it.
         // Redelivering the snapshot is what makes the mounted inspector redraw immediately: the
@@ -691,73 +413,32 @@ public sealed partial class ShellRoot : Control
 
         MissionRequested = mission =>
         {
-            if (_console.CurrentId != MissionMonitorId)
-            {
-                _console.Show(MissionMonitorId);
-            }
-
-            _layout = _layout with { ConsolePanel = MissionMonitorId, ConsoleCollapsed = false };
-            ApplyZoneVisibility();
-            Persist();
+            _layout.OpenConsoleOn(MissionMonitorId);
             (_console.Current as MissionMonitorPanel)?.Open(mission);
         },
 
-        // The menu is modal, so the accelerators are suspended for as long as it is up: Space
+        // The menu is modal, so the accelerators are held for as long as it is up: Space
         // must not pause a simulation the player cannot see while they are setting a volume.
         SettingsRequested = () =>
         {
-            if (_settings is not null)
+            if (!_actions.Modals.MayOpen(ModalLayer.Settings))
             {
                 return;
             }
 
-            _actions.Suspended = true;
-            _settings = SettingsOverlay.Open(this);
-            _settings.Closed += () =>
-            {
-                _settings = null;
-
-                // Not simply false: the demo overlay, the intro and the launch screen write this
-                // flag too. If a beat completed under the menu, its briefing is up now and must keep
-                // the keys off.
-                _actions.Suspended = KeysHeld();
-            };
+            var keys = _actions.Modals.Open(ModalLayer.Settings);
+            SettingsOverlay.Open(this).Closed += keys.Dispose;
         },
 
-        SideLent = panel =>
-        {
-            _inspector.Lend(panel);
-            _lentSideVisible = true;
-            ApplyZoneVisibility();
-        },
-        SideReclaimed = () =>
-        {
-            _inspector.Reclaim();
-            _lentSideVisible = null;
-            ApplyZoneVisibility();
-        },
+        SideLent = panel => _layout.Lend(panel),
+        SideReclaimed = () => _layout.Reclaim(),
 
         // Unconditionally, on every selection. The player clicked a node to see its detail, and a
         // rule that only sometimes showed it would be worse than one that always does.
-        InspectRequested = () =>
-        {
-            if (_layout.InspectorPanel != FacilityInspectorId)
-            {
-                _layout = _layout with { InspectorPanel = FacilityInspectorId };
-                _inspector.Show(FacilityInspectorId);
-            }
-
-            if (_layout.InspectorCollapsed)
-            {
-                _layout = _layout with { InspectorCollapsed = false };
-                ApplyZoneVisibility();
-            }
-
-            Persist();
-        },
+        InspectRequested = () => _layout.OpenInspector(),
     };
 
-    private void BuildTree()
+    private void BuildTree(LayoutState opening, bool ownLayout)
     {
         AddChild(BuildBackdrop());
 
@@ -819,33 +500,8 @@ public sealed partial class ShellRoot : Control
 
         column.AddChild(new StatusBar(_driver, _actions, () => _context.Verbose) { Name = "StatusBar" });
 
-        _inspector.PanelChosen += id =>
-        {
-            _layout = _layout with { InspectorPanel = id };
-            _inspector.Show(id);
-            Persist();
-        };
-        _console.PanelChosen += id =>
-        {
-            _layout = _layout with { ConsolePanel = id };
-            _console.Show(id);
-            Persist();
-        };
-        // Dragged fires per mouse-motion frame for the whole duration of a drag; persisting on
-        // every one of those would mean a disk write per frame. Update the in-memory layout live
-        // so the split tracks the pointer, and defer the write to DragEnded, which fires once.
-        _inspectorSplit.Dragged += offset =>
-        {
-            _layout = _layout with { InspectorSplitOffset = (int)offset };
-        };
-        _inspectorSplit.DragEnded += Persist;
-        _consoleSplit.Dragged += offset =>
-        {
-            _layout = _layout with { ConsoleSplitOffset = (int)offset };
-            _draggedWhileRaised = _offsetBeforeRaise is not null;
-        };
-        _consoleSplit.DragEnded += Persist;
-        _consoleSplit.Resized += OnConsoleSplitResized;
+        _layout = new LayoutController(
+            opening, ownLayout, _rail, _centre, _inspector, _console, _side, _inspectorSplit, _consoleSplit);
     }
 
     /// <summary>
@@ -926,7 +582,7 @@ public sealed partial class ShellRoot : Control
     /// </summary>
     private void OpenIntro(GlassPace pace)
     {
-        if (_intro is not null || _settings is not null || RunningIntro is not { } intro)
+        if (!_actions.Modals.MayOpen(ModalLayer.Plate) || RunningIntro is not { } intro)
         {
             return;
         }
@@ -937,24 +593,17 @@ public sealed partial class ShellRoot : Control
         }
 
         _driver.Pause();
-        _actions.Suspended = true;
+        var keys = _actions.Modals.Open(ModalLayer.Plate);
 
         var overlay = new CampaignIntro(intro, _centre, pace, Settings.Current.Graphics.ReduceMotion);
-        overlay.Closed += () =>
-        {
-            _intro = null;
-            _actions.Suspended = KeysHeld();
-        };
-        _intro = overlay;
+        overlay.Closed += keys.Dispose;
         AddChild(overlay);
     }
 
     /// <summary>
     /// Opens the lawyer's plate (<see cref="StoryChats.Lawyer"/>) on the campaign intro's glass over
     /// the centre view, paused and with the keys held, as <see cref="OpenIntro"/> is, and with GO TO
-    /// LAUNCH PAD beside CONTINUE. The plate is held in <see cref="_intro"/>, so it is one more surface
-    /// <see cref="KeysHeld"/> knows and the intro, the launch screen and the plate itself cannot open
-    /// over it.
+    /// LAUNCH PAD beside CONTINUE. It opens over nothing, a briefing included: it is news, and nothing it tells is urgent.
     /// <para>
     /// Closed either way, it first records <see cref="LawyerRequest.Flag"/> when <paramref name="record"/>
     /// (the plate fell due), then gives the keys back, then, if the player chose GO TO LAUNCH PAD, takes
@@ -966,13 +615,13 @@ public sealed partial class ShellRoot : Control
     /// </summary>
     private void OpenLawyerPlate(GlassPace pace, bool record)
     {
-        if (_intro is not null || KeysHeld())
+        if (_actions.Modals.Any)
         {
             return;
         }
 
         _driver.Pause();
-        _actions.Suspended = true;
+        var keys = _actions.Modals.Open(ModalLayer.Plate);
 
         var overlay = new CampaignIntro(
             StoryChats.Lawyer,
@@ -986,19 +635,17 @@ public sealed partial class ShellRoot : Control
         overlay.Commanded += () => commanded = true;
         overlay.Closed += () =>
         {
-            _intro = null;
             if (record && _actions.Execute(new RecordStoryFlag(LawyerRequest.Flag)) is CommandRefused refused)
             {
                 GD.PushWarning($"The lawyer's request was not recorded: {refused.Reason}");
             }
 
-            _actions.Suspended = KeysHeld();
+            keys.Dispose();
             if (commanded)
             {
                 _actions.GoToLaunchPadRequested();
             }
         };
-        _intro = overlay;
         AddChild(overlay);
     }
 
@@ -1013,7 +660,7 @@ public sealed partial class ShellRoot : Control
     /// </summary>
     private void OpenLaunch(ExecutorId pad)
     {
-        if (_settings is not null || _intro is not null || _launch is not null || _lastSnapshot is not { } snapshot)
+        if (!_actions.Modals.MayOpen(ModalLayer.Launch) || _lastSnapshot is not { } snapshot)
         {
             return;
         }
@@ -1026,13 +673,12 @@ public sealed partial class ShellRoot : Control
             return;
         }
 
-        _actions.Suspended = true;
-
+        var keys = _actions.Modals.Open(ModalLayer.Launch);
         var screen = new LaunchHoloscreen(_context, snapshot, pad, _consoleSplit, Settings.Current.Graphics.ReduceMotion);
         screen.Closed += () =>
         {
             _launch = null;
-            _actions.Suspended = KeysHeld();
+            keys.Dispose();
         };
         _launch = screen;
         AddChild(screen);
@@ -1137,38 +783,5 @@ public sealed partial class ShellRoot : Control
         }
 
         return bar;
-    }
-
-    private void ApplyLayout()
-    {
-        _centre.Show(_layout.ActiveFocus);
-        _inspector.Show(_layout.InspectorPanel);
-        _console.Show(_layout.ConsolePanel);
-        _rail.SetActive(_layout.ActiveFocus);
-        // SplitContainer.SplitOffset is obsolete in Godot 4.7; SplitOffsets is the replacement.
-        // Both splits here have exactly two children, so a single-element array is equivalent.
-        _inspectorSplit.SplitOffsets = new[] { _layout.InspectorSplitOffset };
-        _consoleSplit.SplitOffsets = new[] { _layout.ConsoleSplitOffset };
-        ApplyZoneVisibility();
-    }
-
-    private void ApplyZoneVisibility()
-    {
-        _side.Visible = _lentSideVisible ?? !_layout.InspectorCollapsed;
-        _console.Visible = !_layout.ConsoleCollapsed;
-    }
-
-    /// <summary>
-    /// Saves the layout, except in a rehearsal or a presenter's Campaign: both run on the presenter's
-    /// own machine, and one that docked a panel there would change the layout a later game opens with.
-    /// </summary>
-    private void Persist()
-    {
-        if (!_layoutIsOwn)
-        {
-            return;
-        }
-
-        LayoutStore.Save(_layout);
     }
 }

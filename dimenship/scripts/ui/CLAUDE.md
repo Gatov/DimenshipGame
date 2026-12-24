@@ -31,8 +31,16 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `Labels.Refusal` and nowhere else, beside `Labels.Issue`.
   Current bindings: `Space` pause, `.` step, `[` / `]` speed, `Esc` release focus, `Ctrl+I`
   inspector, `` Ctrl+` `` console, `Ctrl+1..9` focus views. `ShellActions.Suspended` holds all of
-  them while a modal surface is up — the flag lives beside the table so a modal never has to carry
-  its own copy of which keys to swallow.
+  them while a modal surface is up, and nothing sets it.
+- **`ShellRoot` wires three classes and is none of them.** It opens the shell, delivers snapshots and holds the command
+  table.
+  - **`ShellActions.Modals`** (`ModalStack`, engine-free and tested) is which modal surfaces are up. A surface asks
+    `MayOpen(layer)`, holds the keys with `Open(layer)` and disposes the hold on closing. It opens over the layers below
+    its own (`ModalLayer`) and never names another surface, so a new one is a layer and its own open method.
+  - **`DemoHost`** (`demo/`) is the director, the overlay, the presenter's keys and the raised console. It is null outside
+    a Campaign, and that is how the shell asks whether it is a demo shell. No other demo type is named in `ShellRoot`.
+  - **`LayoutController`** is which panel each zone shows, what is collapsed or lent, where the splits stand, and the
+    saving of it.
 - **Settings are the second `user://` file**, `user://settings.json`, and follow the layout file's
   conventions exactly: `SettingsState` / `SettingsSerializer` in `Dimenship.Shell` (engine-free and
   unit-tested), `SettingsStore` in the Godot layer, degraded input producing warnings rather than an
@@ -205,9 +213,9 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
 - **A centre view can lend the side zone a panel of its own** (`ShellActions.SideLent` / `SideReclaimed`,
   `Zone.Lend` / `Reclaim`; Robotics is the one that does, issue #93). The lent panel is in no registry, so the
   zone's picker never offers it (it is hidden while lent) and `user://layout.json` never names it. A
-  `Zone.Show` while lent only records the panel to put back, because `ShellRoot.ApplyLayout` shows the centre
+  `Zone.Show` while lent only records the panel to put back, because `LayoutController.Apply` shows the centre
   before the side zone. The side zone opens while lent even when collapsed; `Ctrl+I` then toggles it for that
-  visit only (`ShellRoot._lentSideVisible`), and the player's own collapse is back on reclaim. Nothing about a
+  visit only (`LayoutController`'s), and the player's own collapse is back on reclaim. Nothing about a
   lend is persisted. The view lends in `OnMount` and reclaims in `OnUnmount`, which `Zone.Show` calls on every
   view switch.
 - **Production is ordered and orders are managed in the inspector** (`2026-12-22-facility-queues-design.md`); there is no

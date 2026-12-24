@@ -113,11 +113,13 @@ public sealed class ShellActions
     public IReadOnlyList<PanelId> FocusOrder { get; set; } = Array.Empty<PanelId>();
 
     /// <summary>
-    /// Set while a modal surface owns the keyboard. Suspending here rather than in the shell's
-    /// input override is what keeps the accelerator table in one place: a modal that had to know
-    /// which keys to swallow would be a second copy of that table, and the two would drift.
+    /// The modal surfaces that are up. Here beside the table their keys are held off, so a modal never has to know which
+    /// keys to swallow: that would be a second copy of the table, and the two would drift.
     /// </summary>
-    public bool Suspended { get; set; }
+    public ModalStack Modals { get; } = new();
+
+    /// <summary>Whether a modal surface owns the keyboard. Nothing sets it: it is held while any surface is up.</summary>
+    public bool Suspended => Modals.Any;
 
     /// <summary>
     /// Whether <paramref name="key"/> is one of the presenter kit's keys. The demo overlay asks this
