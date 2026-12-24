@@ -115,7 +115,7 @@ public class RoomCycleTests
     }
 
     [Test]
-    public void AForecast_ThroughTheCycle_ChangesNothing()
+    public void ACallDecidedAndNotMade_ChangesNothing()
     {
         var engine = WithFactoryBeta(new ItemAmount(BasicMetals, 20_000 * Kg));
         var program = Accepted(engine, new AddProgram(FacilityType.Factory, "X",

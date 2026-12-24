@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Dimenship.Core.Simulation;
 using Dimenship.Shell;
+using Dimenship.ShellModel;
 using Godot;
 
 namespace Dimenship.Ui;

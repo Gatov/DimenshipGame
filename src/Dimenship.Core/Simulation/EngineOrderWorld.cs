@@ -40,7 +40,7 @@ internal sealed class EngineOrderWorld(
             var rooms = new List<RoomView>();
             foreach (var facility in state.Vessel.Facilities)
             {
-                if (!IsRoom(facility) || !facility.Built)
+                if (!resolve.IsRoom(facility) || !facility.Built)
                 {
                     continue;
                 }
@@ -67,8 +67,6 @@ internal sealed class EngineOrderWorld(
     /// </summary>
     public static bool IsRoom(FacilityArchetype archetype) =>
         archetype.Commandable && archetype.Type is FacilityType.Factory or FacilityType.MatterReactor;
-
-    private bool IsRoom(FacilityInstance facility) => IsRoom(resolve.Archetype(facility));
 
     /// <inheritdoc />
     /// <remarks>Physically present less what a call or a delivery has set aside and not loaded yet (<see cref="StorageMath.Free"/>).</remarks>
@@ -138,7 +136,10 @@ internal sealed class EngineOrderWorld(
 
     /// <inheritdoc />
     /// <remarks>A built facility that takes no command, configured for a recipe that makes the item: the extractor and its void dust.</remarks>
-    public bool IsMadePassively(ItemId item)
+    public bool IsMadePassively(ItemId item) => PassiveSources(item).Any();
+
+    /// <summary>The facilities <see cref="IsMadePassively"/> speaks of, in declaration order.</summary>
+    public IEnumerable<FacilityInstance> PassiveSources(ItemId item)
     {
         foreach (var facility in state.Vessel.Facilities)
         {
@@ -148,27 +149,30 @@ internal sealed class EngineOrderWorld(
                 && catalog.Schematics.TryGet(configured, out var schematic)
                 && schematic.Output.Item == item)
             {
-                return true;
+                yield return facility;
             }
         }
-
-        return false;
     }
 
     /// <inheritdoc />
-    /// <remarks>Built lines only; the fastest, and the first declared of equals, which is the line a haul takes.</remarks>
-    public long? FastestLine(StorageId from, StorageId to)
+    /// <remarks>The rate of the line a haul takes (<see cref="LineBetween"/>).</remarks>
+    public long? FastestLine(StorageId from, StorageId to) =>
+        LineBetween(from, to) is { } line ? resolve.Throughput(line) : null;
+
+    /// <summary>
+    /// The fastest built line from <paramref name="from"/> to <paramref name="to"/>, and the first
+    /// declared of equals (Decision 3), or null when no built line joins them. The player no longer
+    /// chooses lines.
+    /// </summary>
+    public TransportInstance? LineBetween(StorageId from, StorageId to)
     {
-        long? fastest = null;
+        TransportInstance? fastest = null;
         foreach (var line in state.Vessel.Transports)
         {
-            if (line.Built && line.From == from && line.To == to)
+            if (line.Built && line.From == from && line.To == to
+                && (fastest is null || resolve.Throughput(line) > resolve.Throughput(fastest)))
             {
-                var rate = resolve.Throughput(line);
-                if (fastest is not { } best || rate > best)
-                {
-                    fastest = rate;
-                }
+                fastest = line;
             }
         }
 
@@ -239,7 +243,7 @@ internal sealed class EngineOrderWorld(
 
             foreach (var facility in state.Vessel.Facilities)
             {
-                if (!IsRoom(facility))
+                if (!resolve.IsRoom(facility))
                 {
                     continue;
                 }

@@ -145,22 +145,8 @@ public sealed record ExecutorCondition(
 
         if (executor.Room is { } room)
         {
-            return room.Wait switch
-            {
-                RoomWait.None => (ExecutorStanding.Working, null),
-                RoomWait.NoOrders or RoomWait.NothingNeeded => (ExecutorStanding.Idle, null),
-                RoomWait.RecipeLocked or RoomWait.NoLoadRule or RoomWait.SourceNotNamed or RoomWait.NoOrderedWorkRule =>
-                    (ExecutorStanding.ProgramStuck, null),
-                RoomWait.ChangingOver => (ExecutorStanding.ChangingOver, null),
-                RoomWait.OrdersHeld => (ExecutorStanding.Held, PostponeReason.SafetyLock),
-                RoomWait.StorageFull => (ExecutorStanding.Blocked, PostponeReason.DestinationFull),
-                RoomWait.NoPower => (ExecutorStanding.Throttled, PostponeReason.InsufficientEnergy),
-                RoomWait.MissingMaterial => (ExecutorStanding.Waiting, PostponeReason.InsufficientInputMaterial),
-
-                // A kit on its line, or finished goods on their way out: waiting, for no reason a
-                // postponement names. Missing input was the nearest, and it is a cause the room does not have.
-                _ => (ExecutorStanding.Waiting, null),
-            };
+            var row = RoomWaitTable.Of(room.Wait);
+            return (row.Standing, row.Reason);
         }
 
         switch (executor.Status)

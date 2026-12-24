@@ -60,13 +60,15 @@ internal sealed class SnapshotBuilder
     /// in the state: the engine measures it across a tick, and a builder that could read the
     /// engine's fields to find it could read the rest of its scratch as well. <paramref name="deliveries"/>
     /// is passed in too: what an order sending goods to a slot reads (<c>SimulationEngine.DeliveryReadings</c>)
-    /// is the engine's own call forecast and help predicate over the state, which this builder cannot run. So
-    /// is <paramref name="rooms"/>: what each empty room's program comes to, forecast in the call's order.
+    /// is the engine's own next call, decided and not made, and what help it can expect, which this builder cannot work out. So are
+    /// <paramref name="rooms"/>, what each empty room's program comes to in that call, and <paramref name="help"/>, what
+    /// each room that lacks material can expect (<see cref="RoomHelp.OfRooms"/>).
     /// </summary>
     public WorldSnapshot Build(
         IReadOnlyDictionary<ItemId, long> lastDelta,
-        IReadOnlyDictionary<OrderId, (bool Delivering, bool HelpComing)> deliveries,
-        IReadOnlyDictionary<ExecutorId, RoomReading> rooms)
+        IReadOnlyDictionary<OrderId, (bool Delivering, HelpReading? Help)> deliveries,
+        IReadOnlyDictionary<ExecutorId, RoomReading> rooms,
+        IReadOnlyDictionary<ExecutorId, HelpReading> help)
     {
         // Built from the definition's ordering rather than dictionary ordering, so the lists
         // are stable across runs.
@@ -129,7 +131,7 @@ internal sealed class SnapshotBuilder
                 Hangar = executor.Hangar,
                 Program = executor.Program,
                 Space = SpaceOf(executor),
-                Room = RoomOf(executor, firsts, rooms.GetValueOrDefault(executor.Id)),
+                Room = RoomOf(executor, firsts, rooms.GetValueOrDefault(executor.Id), help.GetValueOrDefault(executor.Id)),
             });
         }
 
@@ -181,7 +183,6 @@ internal sealed class SnapshotBuilder
             {
                 Purpose = task.Purpose,
                 ForOrder = task.ForOrder,
-                GoingHome = task.IsTransfer && _storage.CallGoingHome(task),
             });
         }
 
@@ -291,15 +292,13 @@ internal sealed class SnapshotBuilder
     /// program has come to it: before that it works for every order, and a job shown would say it did not.
     /// Null for anything that is not a room.
     /// <para>
-    /// A reactor is the one exception to "as the tick left them". Reactors are asked at the head of the tick,
-    /// and void dust the extractor lands later in it ends the wait they were given. The sources it named are
-    /// read from storage as it stands now, so the two together said <c>NEEDS 250 kg MATTER MIX · BEING
-    /// MADE</c>, of rock nothing aboard makes, for as long as a game paused there. It reads what its call will
-    /// leave it instead, as a room does after a command (<see cref="RoomReading.OnceCalled"/>).
+    /// A reactor whose source landed after it was asked is the one exception to "as the tick left them": it reads what
+    /// its call will leave it (<see cref="RoomReading.OnceCalled"/>).
     /// </para>
     /// </summary>
     private RoomState? RoomOf(
-        FacilityInstance facility, Dictionary<ExecutorId, RoomList.First> firsts, RoomReading? reading)
+        FacilityInstance facility, Dictionary<ExecutorId, RoomList.First> firsts, RoomReading? reading,
+        HelpReading? help)
     {
         if (!EngineOrderWorld.IsRoom(_resolve.Archetype(facility)))
         {
@@ -307,12 +306,11 @@ internal sealed class SnapshotBuilder
         }
 
         var decision = reading?.Decision;
-        var reactor = _resolve.Archetype(facility).Type == FacilityType.MatterReactor;
         var job = facility.Batch?.Job
             ?? (decision is null ? firsts.GetValueOrDefault(facility.Id).Job?.Id : decision.Ordered?.Id);
         var recipe = (job is { } on ? _state.Tasks.Task(on)?.Produce.Schematic : null) ?? decision?.Recipe?.Id;
         var inHand = _resolve.CurrentOf(facility) is { RunActive: true } or { RunAwaitingDeposit: true } ? 1 : 0;
-        var found = reactor && facility.Wait == RoomWait.MissingMaterial ? reading?.OnceCalled : null;
+        var found = reading?.OnceCalled;
         return new RoomState(
             facility.Program ?? throw new InvalidOperationException($"Room '{facility.Id}' runs no program."),
             found ?? facility.Wait, found is null ? facility.Missing : null,
@@ -321,11 +319,10 @@ internal sealed class SnapshotBuilder
             PendingScrap = facility.PendingScrap,
             Kits = facility.Batch?.Kits ?? 0,
             Made = facility.Batch is { } batch ? batch.Started - inHand : 0,
-            SendingHome = _storage.SendingHome(facility),
             Recipe = recipe,
             Product = recipe is { } made ? _catalog.Schematics.Get(made).Output.Item : decision?.Product,
             Waiting = facility.Waiting,
-            AnsweredBy = reading?.AnsweredBy,
+            Help = help,
             AnyOf = facility.Wait == RoomWait.MissingMaterial && decision is { Unmet: { Count: > 0 } unmet }
                 ? unmet.Select(u => u.Item).ToList()
                 : Array.Empty<ItemId>(),
@@ -336,7 +333,7 @@ internal sealed class SnapshotBuilder
     /// Every order the book keeps, in placing order, with its place in the rank, its jobs, and for one
     /// sending goods to a slot whether they are moving and whether help is coming.
     /// </summary>
-    private IReadOnlyList<OrderReading> Orders(IReadOnlyDictionary<OrderId, (bool Delivering, bool HelpComing)> deliveries)
+    private IReadOnlyList<OrderReading> Orders(IReadOnlyDictionary<OrderId, (bool Delivering, HelpReading? Help)> deliveries)
     {
         var readings = new List<OrderReading>(_state.Orders.All.Count);
         foreach (var order in _state.Orders.All)
@@ -357,7 +354,7 @@ internal sealed class SnapshotBuilder
                 order.Delivered, jobs)
             {
                 Delivering = delivery.Delivering,
-                HelpComing = delivery.HelpComing,
+                Help = delivery.Help,
             });
         }
 

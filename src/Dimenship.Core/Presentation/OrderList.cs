@@ -239,7 +239,7 @@ public static class OrderList
         {
             return order.Delivering || catalog.Item(order.Goal.Item) is { Bot: true }
                 ? ("DELIVERING", Tone.Good)
-                : (WaitText.Undelivered(order, snapshot, catalog), Tone.Attention);
+                : (WaitText.Undelivered(order, catalog), Tone.Attention);
         }
 
         // Before the reactor's, because this one never ends by itself. A job already under way is finished, line or not.

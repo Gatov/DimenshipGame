@@ -193,6 +193,26 @@ public class DeliveryTests
         Assert.That(Space(ranked, FactoryB).Fitted, Is.Zero);
     }
 
+    /// <summary>
+    /// Two orders may send goods to one place in one tick, and the second must count what the first is sending. The whole
+    /// call is decided before any haul is made, so storage alone cannot say so: decided without it, both would send all
+    /// that fits, and one haul would wait at storage for good.
+    /// </summary>
+    [Test]
+    public void TwoOrdersSentToOnePlace_TogetherSendNoMoreThanItHolds()
+    {
+        var engine = WithFactoryBeta(new ItemAmount(Component, 500_000_000));
+        Assert.That(engine.Room(FactoryBBuffer, Component), Is.EqualTo(800_000), "fixture: less than either order");
+        for (var order = 0; order < 2; order++)
+        {
+            Send(engine, Component, 1_000_000, FactoryBBuffer);
+        }
+
+        engine.Advance(1);
+
+        Assert.That(Hauls(engine, HaulPurpose.Delivery).Select(h => h.Transfer.Quantity), Is.EqualTo(new long?[] { 800_000 }));
+    }
+
     [Test]
     public void ASlot_IsNeverSentMoreThanItOwes()
     {

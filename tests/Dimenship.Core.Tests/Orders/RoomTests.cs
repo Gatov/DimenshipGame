@@ -1,6 +1,5 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
-using Dimenship.Core.Presentation;
 using Dimenship.Core.Production;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
@@ -289,7 +288,7 @@ public class RoomTests
         return (engine, refine);
     }
 
-    /// <summary>What Factory Alpha's room read at this tick's call: missing metal, and whether help is coming.</summary>
+    /// <summary>What Factory Alpha's room last read: its wait, what it lacks, and whether help is coming.</summary>
     private static (RoomWait Wait, ItemId? Missing, bool SomebodyIsMakingIt) PressReading(SimulationEngine engine)
     {
         var room = Room(engine, FactoryA);
@@ -395,7 +394,7 @@ public class RoomTests
         Assert.That(engine.Free(ResourceStorage, MatterMix), Is.Zero, "fixture: storage has none to call");
         var beta = Room(engine, ReactorB);
         Assert.That((beta.Wait, beta.Missing?.Item, beta.SomebodyIsMakingIt), Is.EqualTo((RoomWait.MissingMaterial, (ItemId?)MatterMix, true)));
-        Assert.That(WaitText.For(engine.Snapshot, engine.Catalog, ReactorB), Does.EndWith("ON THE WAY"), "and the room's words say so");
+        Assert.That(WaitLine(engine, ReactorB), Does.EndWith("ON THE WAY"), "and the room's words say so");
     }
 
     /// <summary>
@@ -429,7 +428,7 @@ public class RoomTests
 
         var beta = Room(engine, ReactorB);
         Assert.That((beta.Wait, beta.Missing?.Item, beta.SomebodyIsMakingIt), Is.EqualTo((RoomWait.MissingMaterial, (ItemId?)MatterMix, true)));
-        Assert.That(WaitText.For(engine.Snapshot, engine.Catalog, ReactorB), Does.EndWith("ON THE WAY"), "and the room's words say so");
+        Assert.That(WaitLine(engine, ReactorB), Does.EndWith("ON THE WAY"), "and the room's words say so");
     }
 
     /// <summary>
@@ -463,7 +462,7 @@ public class RoomTests
         var alpha = Room(engine, FactoryA);
         Assert.That((alpha.Batch, alpha.Wait, alpha.Missing?.Item, alpha.SomebodyIsMakingIt),
             Is.EqualTo(((Batch?)null, RoomWait.MissingMaterial, (ItemId?)Component, true)), "after the hold, while paused");
-        Assert.That(WaitText.For(engine.Snapshot, engine.Catalog, FactoryA), Does.EndWith("ON THE WAY"), "and the room's words say so");
+        Assert.That(WaitLine(engine, FactoryA), Does.EndWith("ON THE WAY"), "and the room's words say so");
         Assert.That(Hauls(engine, HaulPurpose.Return).Where(h => h.Transfer.Item == Component), Is.Empty,
             "fixture: nothing is sent home until the tick");
 
@@ -473,7 +472,7 @@ public class RoomTests
             "at the next tick's call, before the components are sent home");
         Assert.That(Hauls(engine, HaulPurpose.Return).Where(h => h.Transfer.Item == Component).Sum(h => h.Transfer.Quantity), Is.EqualTo(16_000),
             "fixture: the components were sent home at the end of that tick");
-        Assert.That(WaitText.For(engine.Snapshot, engine.Catalog, FactoryA), Does.EndWith("ON THE WAY"));
+        Assert.That(WaitLine(engine, FactoryA), Does.EndWith("ON THE WAY"));
     }
 
     /// <summary>
@@ -504,7 +503,7 @@ public class RoomTests
         Assert.That(engine.Execute(new CancelOrder(first.Id)), Is.TypeOf<CommandAccepted>());
 
         Assert.That((Room(engine, ReactorA).Batch, beta.SomebodyIsMakingIt), Is.EqualTo(((Batch?)null, true)), "after the cancel, while paused");
-        Assert.That(WaitText.For(engine.Snapshot, engine.Catalog, ReactorB), Does.EndWith("ON THE WAY"));
+        Assert.That(WaitLine(engine, ReactorB), Does.EndWith("ON THE WAY"));
 
         engine.Advance(1);
 
@@ -694,14 +693,70 @@ public class RoomTests
     }
 
     /// <summary>
-    /// Help coming is a reading only: nothing the rooms do reads it. A busy vessel (refining, pressing,
-    /// modules, bulkheads, and a cancel that leaves Scrap to recycle) is played twice, once with every
-    /// room's reading inverted after every tick, and the two worlds stay the same in everything else.
+    /// A room whose program takes no ordered work stands beside its orders until the player acts, and is help all the
+    /// same to a room short of what its own lines make: it takes the part up at the next call. Counted as stuck, it
+    /// had the waiting room told that nobody was making what was about to be made.
     /// </summary>
     [Test]
-    public void TheHelpComingReading_ChangesNothingTheRoomsDo()
+    public void ARoomThatTakesNoOrderedWork_IsStillHelp_ForWhatItsOwnLinesMake()
     {
-        static string Play(bool invert)
+        var engine = FactoriesShortOfComponents();
+        FacilityProgramPlayTests.BetaOnlyMakesNeededParts(engine);
+        Order(engine, Component, 16_000, PressComponents, FactoryB);
+        engine.Advance(1);
+        Assert.That(Room(engine, FactoryB).Wait, Is.EqualTo(RoomWait.NoOrderedWorkRule), "fixture");
+
+        // Read while paused: Factory Beta still says what it said before anything needed its parts.
+        Run(engine, FactoryA, "Modules", SpecPrograms.MakesEach(Module), SpecPrograms.LoadWhatJobNeeds);
+
+        Assert.That(PressReading(engine), Is.EqualTo((RoomWait.MissingMaterial, (ItemId?)Component, true)));
+    }
+
+    /// <summary>
+    /// The rooms are read one after another, so a room read first asks of a later one what it said a tick ago. That is
+    /// why a room's wait is saved: with Factory Beta's last word lost, Factory Alpha is told for a tick that help is
+    /// coming, and a loaded world would read otherwise than the one that was saved.
+    /// </summary>
+    [TestCase(false, "NEEDS 32 COMPONENTS · NOBODY IS MAKING THEM")]
+    [TestCase(true, "NEEDS 32 COMPONENTS · BEING MADE")]
+    public void ARoomAskedFirst_ReadsWhatAStuckRoomSaidLast(bool forgotten, string says)
+    {
+        var engine = FactoriesShortOfComponents();
+        Run(engine, FactoryA, "Modules", SpecPrograms.MakesEach(Module), SpecPrograms.LoadWhatJobNeeds);
+        Run(engine, FactoryB, "Never loads", SpecPrograms.MakesEach(Component), SpecPrograms.NeverLoads);
+        engine.Advance(3);
+        Assert.That(Room(engine, FactoryB).Wait, Is.EqualTo(RoomWait.NoLoadRule), "fixture");
+
+        if (forgotten)
+        {
+            Room(engine, FactoryB).Wait = RoomWait.NoOrders;
+        }
+
+        engine.Advance(1);
+
+        Assert.That(WaitLine(engine, FactoryA), Is.EqualTo(says));
+    }
+
+    /// <summary>
+    /// What a room says is a reading only: nothing the rooms do reads it, though another room's reading may
+    /// (<see cref="ARoomAskedFirst_ReadsWhatAStuckRoomSaidLast"/>). A busy vessel (refining, pressing, modules,
+    /// bulkheads, and a cancel that leaves Scrap to recycle) is played with what every room said altered after every
+    /// tick, and the worlds stay the same in everything else, the counted time included. Its last order that can end does
+    /// by tick 300, and it stops at the counted window's length, because a longer play pushes the busy ticks out of it.
+    /// No room here comes to wait for its goods to leave. The status and block reason are written from the wait and
+    /// are not altered.
+    /// </summary>
+    [Test]
+    public void WhatARoomSays_ChangesNothingTheRoomsDo()
+    {
+        static void Forget(FacilityInstance room)
+        {
+            room.Wait = RoomWait.NoOrders;
+            room.Missing = null;
+            room.SomebodyIsMakingIt = false;
+        }
+
+        static string Play(Action<FacilityInstance> alter)
         {
             var engine = Shipped.StockedEngine();
             Program(engine, FactoryA, Basic, 3);
@@ -709,7 +764,7 @@ public class RoomTests
             Order(engine, Module, 8_000);
             Order(engine, Bulkhead, 2_000);
             Refine(engine, 4, ReactorA);
-            for (var tick = 0; tick < 3_000; tick++)
+            for (var tick = 0; tick < UtilizationWindow.DefaultWindowTicks; tick++)
             {
                 if (tick == 20)
                 {
@@ -718,19 +773,18 @@ public class RoomTests
                 }
 
                 engine.Advance(1);
-                if (invert)
-                {
-                    foreach (var room in engine.State.Vessel.Facilities)
-                    {
-                        room.SomebodyIsMakingIt = !room.SomebodyIsMakingIt;
-                    }
-                }
+                engine.State.Vessel.Facilities.ForEach(alter);
             }
 
-            return System.Text.RegularExpressions.Regex.Replace(WorldSave.Write(engine.Catalog, engine.State), "\"somebodyIsMakingIt\": (true|false)", "");
+            // What the rooms say is all the worlds may differ in, so it is left out of every save.
+            engine.State.Vessel.Facilities.ForEach(Forget);
+            return WorldSave.Write(engine.Catalog, engine.State);
         }
 
-        Assert.That(Play(invert: true), Is.EqualTo(Play(invert: false)));
+        var untouched = Play(_ => { });
+
+        Assert.That(Play(room => room.SomebodyIsMakingIt = !room.SomebodyIsMakingIt), Is.EqualTo(untouched), "help coming inverted");
+        Assert.That(Play(Forget), Is.EqualTo(untouched), "every room's wait forgotten");
     }
 
     [Test]

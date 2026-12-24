@@ -78,7 +78,7 @@ public class SceneArtTests
 
         foreach (var line in ((string?)element.Attribute("d") ?? "").Split('M', StringSplitOptions.RemoveEmptyEntries))
         {
-            var numbers = line.Split([' ', 'L', 'Z'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            var numbers = line.Split(new[] { ' ', 'L', 'Z' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Select(n => double.Parse(n, System.Globalization.CultureInfo.InvariantCulture)).ToList();
             var (across, down) = (numbers.Where((_, i) => i % 2 == 0).ToList(), numbers.Where((_, i) => i % 2 == 1).ToList());
             yield return (across[0], down[0], Math.Max(across.Max() - across.Min(), down.Max() - down.Min()));

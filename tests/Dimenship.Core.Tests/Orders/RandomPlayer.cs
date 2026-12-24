@@ -1838,7 +1838,7 @@ internal sealed class RandomPlayer
             return false;
         }
 
-        return FreeInHold(order.Goal.Item) > 0 && (BareSlotOf(order) is not null || _storage.RoomToSend(to, order.Goal.Item) == 0);
+        return FreeInHold(order.Goal.Item) > 0 && (BareSlotOf(order) is not null || _storage.RoomToSend(to, order.Goal.Item, Array.Empty<ItemAmount>()) == 0);
     }
 
     /// <summary>

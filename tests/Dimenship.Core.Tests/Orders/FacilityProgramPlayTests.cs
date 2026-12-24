@@ -217,7 +217,7 @@ public class FacilityProgramPlayTests
     }
 
     /// <summary>Beta makes parts others need and takes nothing ordered: a factory given over to one thing.</summary>
-    private static void BetaOnlyMakesNeededParts(SimulationEngine engine) =>
+    internal static void BetaOnlyMakesNeededParts(SimulationEngine engine) =>
         Run(engine, FactoryB, "Parts only",
             SpecPrograms.Job(SpecPrograms.If(SpecPrograms.Needed(Component), new RuleStep[] { new SetJob(Component, SpecPrograms.UpToNeed(5)) })),
             SpecPrograms.LoadWhatJobNeeds);
@@ -248,8 +248,8 @@ public class FacilityProgramPlayTests
         Assert.That(engine.Execute(new PlaceOrder(plan)), Is.TypeOf<CommandAccepted>());
         engine.Advance(200);
 
-        Assert.That(WaitText.For(engine.Snapshot, Shipped.Catalog, FactoryB), Is.EqualTo("NO RULE TAKES ORDERED WORK"));
-        Assert.That(WaitText.For(engine.Snapshot, Shipped.Catalog, FactoryA), Does.StartWith("NEEDS").And.EndsWith("NOBODY IS MAKING THEM"), "Beta's ordered parts are nobody's work");
+        Assert.That(WaitLine(engine, FactoryB), Is.EqualTo("NO RULE TAKES ORDERED WORK"));
+        Assert.That(WaitLine(engine, FactoryA), Does.StartWith("NEEDS").And.EndsWith("NOBODY IS MAKING THEM"), "Beta's ordered parts are nobody's work");
         Assert.That(OrderList.For(engine.Snapshot, Shipped.Catalog).Single().Status, Is.EqualTo("WAITING: FACTORY BETA'S PROGRAM TAKES NO ORDERED WORK"));
     }
 

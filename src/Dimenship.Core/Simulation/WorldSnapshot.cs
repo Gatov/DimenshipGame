@@ -261,18 +261,6 @@ public sealed record RoomState(
     public int Kits { get; init; }
 
     /// <summary>
-    /// The goods in the room that it will send home to the main storage at the end of this tick, which
-    /// no return carries yet (<c>StorageMath.SendingHome</c>): a kit or part of one its batch no longer
-    /// wants, after a hold or cancel let the batch go. Empty once the tick has sent them, when the return
-    /// carries them instead. Beside the positional list like <see cref="PendingScrap"/>. Without it a
-    /// room waiting for the item read ON THE WAY from the kernel's word and BEING MADE from the snapshot
-    /// (fix round 3). It is empty after every tick, which has just sent them, and the one shared empty
-    /// list then, so rooms compare equal as records; after a command it can hold goods, and a list
-    /// compares by reference, as <see cref="StorageState"/>'s items do.
-    /// </summary>
-    public IReadOnlyList<ItemAmount> SendingHome { get; init; } = Array.Empty<ItemAmount>();
-
-    /// <summary>
     /// The recipe of <see cref="Job"/>, or with none, the one a reactor's program has come to and cannot
     /// call now. A reactor's job for a need is no order's and is in no list a view has, so without it the
     /// screen could say a reactor works and not what it makes.
@@ -295,10 +283,10 @@ public sealed record RoomState(
     public WaitingJob? Waiting { get; init; }
 
     /// <summary>
-    /// The factory whose program will make what this room lacks once it is done with something else, or null:
-    /// nobody will, or it is being made already.
+    /// The help it can expect for what it lacks, and null unless <see cref="Wait"/> is
+    /// <see cref="RoomWait.MissingMaterial"/> (<see cref="RoomHelp.OfRooms"/>).
     /// </summary>
-    public ExecutorId? AnsweredBy { get; init; }
+    public HelpReading? Help { get; init; }
 }
 
 /// <summary>
@@ -334,12 +322,11 @@ public sealed record OrderReading(
     public bool Delivering { get; init; }
 
     /// <summary>
-    /// For the same order when it is not <see cref="Delivering"/>: whether some of its goods will reach
-    /// storage without the player, by the predicate a room waiting on material is read by
-    /// (<c>SimulationEngine.SomebodyMakes</c>, Decision 6). The kernel answers it so the words never
-    /// work out a second answer. False otherwise.
+    /// For the same order when it is not <see cref="Delivering"/>: the help it can expect, only ever
+    /// <see cref="HelpKind.Nobody"/>, <see cref="HelpKind.OnTheWay"/> or <see cref="HelpKind.BeingMade"/>
+    /// (<see cref="RoomHelp.OfOrder"/>). Null for every other order.
     /// </summary>
-    public bool HelpComing { get; init; }
+    public HelpReading? Help { get; init; }
 }
 
 /// <summary>
@@ -446,14 +433,6 @@ public sealed record TaskInstanceState(
     /// another order's cut short and still on its way there (fix round 1, item 5).
     /// </summary>
     public OrderId? ForOrder { get; init; }
-
-    /// <summary>
-    /// A room's call cut short by a hold or a cancel whose cargo aboard will land in a room that no longer
-    /// wants it and go straight back to storage (<see cref="StorageMath.CallGoingHome"/>). The kernel
-    /// counts it as help coming; a view that could not see it would word that help as nobody making
-    /// the item. Defaulting to false, beside the positional list as <see cref="Purpose"/> is.
-    /// </summary>
-    public bool GoingHome { get; init; }
 }
 
 /// <summary>

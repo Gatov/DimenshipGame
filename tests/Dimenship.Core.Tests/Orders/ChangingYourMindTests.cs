@@ -4,6 +4,7 @@ using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.State.Save;
 using Dimenship.Core.Tests.Content;
+using Dimenship.Core.Tests.Programs;
 using NUnit.Framework;
 using static Dimenship.Core.Tests.Content.DefaultVessel;
 using static Dimenship.Core.Tests.Orders.OrderEngine;
@@ -367,9 +368,7 @@ public class ChangingYourMindTests
     /// put down; its changeover ended; Scrap waiting in it changed; its own storage's stock changed (a kit
     /// landed, goods left for home); or storage gained some of an input of its job or of what it named
     /// missing (goods came home, the extractor made some). Stock leaving storage is not moving on: that is
-    /// the call loading what the reading already counted on. The loop order and the free-stock tally of
-    /// the reading are the call's (shared code walks both, <c>InCallOrder</c>); this test is what fails if
-    /// the tally drifts from what the call sets aside, as the two-rooms world shows.
+    /// the call loading what the reading already counted on.
     /// </summary>
     [TestCaseSource(nameof(PausedWorlds))]
     public void ACommandWhilePaused_ReadsEveryRoomAsTheNextTickWill_UnlessTheTickMovesItOn(string world)
@@ -797,6 +796,39 @@ public class ChangingYourMindTests
         ledger.AdvanceUntil(() => order.State == OrderState.Complete, 1_000, "the order completes");
 
         Assert.That((InHold(engine, Scrap), InHold(engine, BasicMetals)), Is.EqualTo((0L, 720_000L)));
+    }
+
+    /// <summary>
+    /// Factory Alpha has a job and no rule that loads it, and is still changing over for an order the player cancelled.
+    /// Asked for a call it says it has no load rule, so Factory Beta reads that nobody helps, and only after that does the
+    /// changeover cover the word. Read with Alpha changing over before Beta was asked, as a command once read them, Beta said
+    /// its parts were being made until the next tick, for ejecting a little metal that has to do with neither room.
+    /// </summary>
+    [Test]
+    public void ACommandThatTouchesNeitherRoom_LeavesTheirReadingsAsTheTickDid()
+    {
+        var engine = FactoriesShortOfComponents();
+        var bot = Order(engine, ExtractionBot, 1_000, AssembleExtractionBot, FactoryA);
+        engine.Advance(1);
+        Accept(engine, new CancelOrder(bot.Id));
+        var alpha = Room(engine, FactoryA);
+        Assert.That((alpha.Batch, alpha.SwitchOverRemaining > 3), Is.EqualTo(((Batch?)null, true)), "fixture: the job let go mid-changeover");
+        Run(engine, FactoryB, "Modules", SpecPrograms.MakesEach(Module), SpecPrograms.LoadWhatJobNeeds);
+        Run(engine, FactoryA, "Never loads", SpecPrograms.MakesEach(Component), SpecPrograms.NeverLoads);
+        engine.Advance(3);
+        Assert.That(alpha.Wait, Is.EqualTo(RoomWait.ChangingOver), "fixture: the tick ends on the changeover");
+
+        var ticked = WaitLine(engine, FactoryB);
+        Accept(engine, new EjectStock(BasicMetals, 1_000));
+        var paused = WaitLine(engine, FactoryB);
+        engine.Advance(1);
+
+        Assert.That(
+            (ticked, paused, WaitLine(engine, FactoryB)),
+            Is.EqualTo((
+                "NEEDS 32 COMPONENTS · NOBODY IS MAKING THEM",
+                "NEEDS 32 COMPONENTS · NOBODY IS MAKING THEM",
+                "NEEDS 32 COMPONENTS · NOBODY IS MAKING THEM")));
     }
 
     /// <summary>Tops storage up with Matter Mix to exactly full, as a trip landing would.</summary>
