@@ -140,7 +140,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   transport line. The card, the inspector and the status bar's alert count read
   `Presentation/ExecutorCondition`, never `ExecutorStatus.AllQueuedTasksBlocked` directly: that
   status also covers missing input (waiting), short energy (throttled) and holds (held), and
-  only blocked takes the fault colour. A postpone reason is worded by `Conditions.Describe` and
+  only blocked takes the fault colour. A postpone reason is worded by `StandingWords.Describe` and
   nowhere else, and coloured by `Conditions.Colour` wherever it is shown alone (a task row, a log
   line), which reads the same `UtilizationWindow.CategoryOf` standing the card does.
 - **The status bar keeps time and health apart, and shows the kernel's alerts** (UX-04,
@@ -163,6 +163,16 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   already paused stays paused and resumes at ×1, so a jump still lands paused and the player's own PAUSE is unchanged,
   and a concept view's
   `PanelDescriptor.PreviewNote` marks it PREVIEW on the rail with a sentence saying what is kept.
+- **A decision goes in a projection or a shell model, and Godot code draws what it is handed.** Nothing under
+  `dimenship/scripts/` is reached by a unit test, so a rule written there is checked by eye. What a fact means is the
+  kernel's (`src/Dimenship.Core/Presentation`); which rows, words and commands a screen shows is `Dimenship.ShellModel`'s;
+  a view picks fonts, spacing and the palette's colour for a role.
+- **The inspector is a model and a section per subject.** `InspectorModel.For(snapshot, selection)` answers an
+  `InspectorView`: heading, rows (`InspectorRow`: name, value, colour role, fill, icon), the subject, and a slot's one
+  command. `FacilityInspectorPanel` shows the `InspectorSection` of that subject (`panels/inspector/`) and has no branch on
+  what is selected. A new row is a line in the model with a test in `InspectorModelTests`; a new control goes in a section.
+  Rows are reused by position, so nothing in one can be pressed. The graph's card does not read this model: it shows a few of
+  the same projections as icons, and both take their words from `StandingWords`.
 - **The inspector builds an unbuilt slot itself** (U4,
   `docs/superpowers/specs/2026-10-11-playable-inspector-and-move-control-design.md`, on orders). It plans `ConstructionOrder.Request` through `ShellContext.PlanOrder`, renders
   `BuildQuote.For(OrderPlan, ...)` (its `Notes` are `WaitText.Warnings`, its refusal the planner's), and on
@@ -192,7 +202,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   on a change of item from the last hold delivered, since a paused game delivers no snapshot;
   goods called and not loaded stay protected by the kernel, whose refusal the panel shows. The inspector's
   column scrolls vertically, because a room's controls above its storage outgrow the window. **It also prepares a bare slot** (unfinished vessel
-  spec Decision 3; `FacilityInspectorPanel.Space.cs`). A bare
+  spec Decision 3; `InspectorModel.Slot.cs`). A bare
   slot reads STATUS, PURPOSE, HISTORY, PRICE and IN STORAGE, and PREPARE SPACE then CONFIRM PREPARE executes
   `PrepareSpace` and **orders nothing** (Decision 3, amended 2026-12-16: the inspector has no render path that
   sends a command); a preparing slot then shows its order's card (`SpacePreparation.Order`), or ORDER BULKHEADS for
@@ -207,7 +217,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   selection moved the graph's edge. So nothing in the inspector may ask for width: a row's value
   takes the rest of the row and wraps, a row's name keeps its width up to `NameMaxWidth` and is then
   cut with an ellipsis and a tooltip, and the title and the pad's readings wrap. A Launch Pad's
-  standing is `Conditions.Standing(condition, underWay)`: `Preparing launch`, `Craft away` or
+  standing is `StandingWords.Standing(condition, underWay)`: `Preparing launch`, `Craft away` or
   `Unloading` while its craft is under way, where its condition alone read Idle beside a mission
   line reading WORKING; the card and the inspector both read it.
 - **A centre view can lend the side zone a panel of its own** (`ShellActions.SideLent` / `SideReclaimed`,
@@ -247,7 +257,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
 - **`StageIcons` is the one table of which icon a stage is drawn with**, in `Dimenship.ShellModel` so a test can ask that every
   `RoomWait` has a row (`docs/superpowers/specs/2026-12-18-base-graph-icons-design.md`,
   Decision 1): a built facility (a pad with its craft away is `active`; a room by its own `RoomWait`; anything else by its
-  standing), an unbuilt slot's `ConstructionPhase` (null for unplanned), and a room's time share. `Conditions.Standing`
-  takes its icon from it, so the base graph's cards and the inspector cannot draw one stage two ways. The cards show
+  standing), an unbuilt slot's `ConstructionPhase` (null for unplanned), and a room's time share. The cards
+  and the inspector's STATUS both take their icon from it, so the base graph's cards and the inspector cannot draw one stage two ways. The cards show
   these icons without words; **the inspector is where every one appears beside its words** (STATUS, SETUP's output,
   WAIT and the TIME rows), so a player learns them there. `status/alert` is kept out of the table for issue #94.

@@ -1,0 +1,101 @@
+using Dimenship.Core.Orders;
+using Dimenship.Core.Presentation;
+using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
+
+namespace Dimenship.ShellModel.Inspector;
+
+/// <summary>
+/// What the inspector shows for one selection (<see cref="InspectorModel"/>): its heading, its rows and, for a slot
+/// nothing is built in, what there is to press. The panel draws it and decides nothing, so what a selection shows can be
+/// tested without Godot.
+/// </summary>
+/// <param name="Subject">Which section draws it: the controls that go with the rows.</param>
+/// <param name="Title">The heading, upper-cased where it is drawn.</param>
+/// <param name="Rows">The rows above the section's own controls.</param>
+/// <param name="Tail">
+/// The rows under them: a room's LOCAL STORAGE under its time, and the main hold's ELSEWHERE ABOARD under its EJECT.
+/// </param>
+public sealed record InspectorView(
+    InspectorSubject Subject,
+    string Title,
+    string Subtitle,
+    StageIcon? Icon,
+    IReadOnlyList<InspectorRow> Rows,
+    IReadOnlyList<InspectorRow> Tail)
+{
+    /// <summary>What an unbuilt slot offers to press, or null: nothing is owed, or <see cref="Order"/> is under way.</summary>
+    public SlotAction? Action { get; init; }
+
+    /// <summary>The order an unbuilt slot waits on, whose card stands in the place of its <see cref="Action"/>.</summary>
+    public OrderId? Order { get; init; }
+}
+
+/// <summary>What is selected, by the controls it needs. A subject is a section of the panel, and each section is one.</summary>
+public enum InspectorSubject
+{
+    /// <summary>Nothing selected: every unfinished order, in the vessel's one ranking.</summary>
+    Orders,
+
+    /// <summary>A facility's slot with nothing built in it: bare, being prepared, or ready to build in.</summary>
+    Slot,
+
+    /// <summary>A built Launch Pad.</summary>
+    Pad,
+
+    /// <summary>A built facility that runs a program.</summary>
+    Room,
+
+    /// <summary>The vessel's main hold, the one storage that ejects.</summary>
+    MainHold,
+
+    /// <summary>
+    /// Anything that is readings and no controls: a passive source, a line, another storage, the energy pool, and
+    /// something no longer there.
+    /// </summary>
+    Readings,
+}
+
+/// <summary>
+/// One line of the inspector. Its value is a reading, drawn in the fixed-width face, unless <paramref name="IsProse"/>
+/// says it is a sentence.
+/// </summary>
+/// <param name="Fill">How full the bar under the row is, from 0 to 1, or null for a row with no bar.</param>
+/// <param name="IsHeading">A heading over the rows after it. It has no value.</param>
+public readonly record struct InspectorRow(
+    string Name,
+    string Value,
+    RowColour Colour = RowColour.Primary,
+    float? Fill = null,
+    StageIcon? Icon = null,
+    bool IsProse = false,
+    bool IsHeading = false);
+
+/// <summary>
+/// What a row's colour means. The palette's own colour for each is the view's (<c>Conditions.Colour</c>). It is wider than
+/// <see cref="Tone"/>, which ranks how a facility stands: a row also tells an absent value from a present one, and a
+/// reading with a bar from one without.
+/// </summary>
+public enum RowColour
+{
+    Primary,
+    Dim,
+
+    /// <summary>Nothing there: an empty hold, an item at zero.</summary>
+    Faint,
+
+    /// <summary>A reading whose bar takes the accent.</summary>
+    Accent,
+    Good,
+    Warn,
+    Fault,
+}
+
+/// <summary>
+/// The one button of an unbuilt slot. It names what a press sends and sends nothing: exactly one of
+/// <paramref name="Prepare"/> and <paramref name="Request"/> is set.
+/// </summary>
+/// <param name="Confirm">What the second press reads, or null for a button that takes one press.</param>
+/// <param name="Enabled">False for a BUILD the kernel would refuse. The rows say why.</param>
+public sealed record SlotAction(
+    string Text, string? Confirm, bool Enabled, PrepareSpace? Prepare = null, OrderRequest? Request = null);

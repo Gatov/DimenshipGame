@@ -65,7 +65,7 @@ public static class StageIcons
         return For(condition.Standing);
     }
 
-    /// <summary>The icon of the standing alone, which the shell's <c>Conditions.Standing</c> pairs with its words.</summary>
+    /// <summary>The icon of the standing alone.</summary>
     public static StageIcon For(ExecutorStanding standing) => standing switch
     {
         ExecutorStanding.Working => Active,
