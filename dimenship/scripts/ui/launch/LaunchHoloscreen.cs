@@ -804,7 +804,7 @@ public sealed partial class LaunchHoloscreen : Control
         // as the flight plan's hex frames it.
         scene.Ready += () =>
         {
-            scene.Bind(site, new MissionTimeline(Array.Empty<TimelineEvent>(), Array.Empty<TimelineEvent>()), null);
+            scene.Bind(site, new MissionTimeline(Array.Empty<TimelineEvent>()), null);
             var shape = ((int)SiteThumb.X, (int)SiteThumb.Y);
             scene.SetShape(
                 SiteThumb,

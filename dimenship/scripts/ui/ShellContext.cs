@@ -122,6 +122,14 @@ public sealed class ShellContext
     public MakeHereModel? MakeHere { get; set; }
 
     /// <summary>
+    /// What is in the evidence bot's tool socket, by fitting id, null for nothing: what decides whether the bot may be
+    /// ordered (<see cref="CameraFit"/>). Here because Robotics is freed on every view change and the demo
+    /// asks the same question, and never saved: a world is opened with <see cref="CameraFit.OpensWith"/>, and a demo
+    /// jump asks it again of the world it restored.
+    /// </summary>
+    public required string? EvidenceTool { get; set; }
+
+    /// <summary>
     /// The base graph's camera: its zoom step index and its pan offset. Godot state rather than
     /// simulation state, parked here for exactly the reason <see cref="CurrentSelection"/> is —
     /// <see cref="Zone.Show"/> frees and rebuilds the panel on every view change, so a value that has

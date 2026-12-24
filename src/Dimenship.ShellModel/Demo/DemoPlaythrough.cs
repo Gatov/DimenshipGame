@@ -21,7 +21,8 @@ public sealed record BeatEntered(string BeatId, SimulationEngine Engine, DemoDir
 /// nothing else. It is one function so the test that proves the demo can be finished and the tool
 /// that records its checkpoints cannot disagree about what a presenter does.
 /// <para>
-/// Every move is derived from the snapshot and the director, never from a flag the run keeps. A
+/// Every move is derived from the snapshot and the director, never from a flag the run keeps, but for the
+/// evidence bot's tool, which is the shell's and in no save, and is read back from the world as the shell does. A
 /// run resumed from a checkpoint has no memory of what the earlier run pressed, so a flag
 /// ("the pad is built", "the bot was ordered") would be false on resume and press the same order
 /// twice. The snapshot already says whether a pad is built, an order is under way or a trip has
@@ -44,7 +45,7 @@ public static class DemoPlaythrough
     private static readonly StratumId Rift = new("shallow_rift");
     private static readonly StratumId DayBehind = new("native_day_behind");
     private static readonly ItemId ExtractionBot = new("extraction_bot");
-    private static readonly ItemId EvidenceBot = new("evidence_bot");
+    private static readonly ItemId EvidenceBot = ProgramTargets.EvidenceBot;
 
     /// <summary>
     /// The most ticks one run plays: two hours, well past the presenter's path of under one, so a
@@ -106,6 +107,10 @@ public static class DemoPlaythrough
         // Where the run stops: the campaign's end, or the demo's.
         bool Over() => director.Stage == DirectorStage.Finished || (!campaign && PublisherDemo.DemoIsOver(director));
 
+        // The evidence bot's tool, as the shell holds it: what the world opens with, then what the presenter fits.
+        var tool = CameraFit.OpensWith(engine.Snapshot);
+        bool CameraFitted() => CameraFit.Allows(EvidenceBot, tool);
+
         // One director call, and the record of whatever it moved.
         void Step(Action call)
         {
@@ -129,9 +134,9 @@ public static class DemoPlaythrough
             do
             {
                 var before = (director.Index, director.Stage);
-                beforeObserve?.Invoke(director, new DemoState(engine.Snapshot, director.LeadSubmittedAt));
+                beforeObserve?.Invoke(director, new DemoState(engine.Snapshot, director.LeadSubmittedAt, CameraFitted()));
 
-                Step(() => director.Observe(engine.Snapshot));
+                Step(() => director.Observe(engine.Snapshot, CameraFitted()));
                 if (director.Stage == DirectorStage.Briefing)
                 {
                     // The acknowledge records the beat's story flag first, as the overlay's does, so
@@ -266,7 +271,13 @@ public static class DemoPlaythrough
                         Order(RecipeOrder.For(catalog, scenario, ExtractionBot)!.Request);
                         break;
 
-                    case "evidence_bot" when !director.Ticks[0] && !RecipeOrder.UnderWay(snapshot, EvidenceBot):
+                    // The camera first, or Robotics would not take the ASSEMBLE. It costs no tick, and the bot is the second objective.
+                    case "evidence_bot" when !CameraFitted():
+                        tool = CameraFit.Fitting;
+                        Settle();
+                        continue;
+
+                    case "evidence_bot" when !director.Ticks[1] && !RecipeOrder.UnderWay(snapshot, EvidenceBot):
                         Order(RecipeOrder.For(catalog, scenario, EvidenceBot)!.Request);
                         break;
 

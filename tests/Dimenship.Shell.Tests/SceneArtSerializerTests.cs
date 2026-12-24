@@ -168,23 +168,34 @@ public class SceneArtSerializerTests
         Assert.That(result.Warnings, Has.Some.Contains("viewHeight"));
     }
 
-    [Test]
-    public void APatrolSight_IsRead_AndAbsentIsNone()
-    {
-        var art = SceneArtSerializer.Load(Valid.Replace("\"places\": {", "\"patrolSight\": 335, \"places\": {")).Art!;
+    private const string GoodLights = "\"lights\": { \"y\": 78, \"at\": [400, 600] }";
 
-        Assert.That(art.PatrolSight, Is.EqualTo(335));
-        Assert.That(SceneArtSerializer.Load(Valid).Art!.PatrolSight, Is.Null);
+    private static SceneArtLoadResult With(string field) => SceneArtSerializer.Load(Valid.Replace("\"places\": {", field + ", \"places\": {"));
+
+    [Test]
+    public void ACovertScenesFields_AreRead_AndAbsentTheyAreAStandingCraftAndNoLights()
+    {
+        var art = With("\"craft\": \"ghost\", \"focusY\": 160, " + GoodLights).Art!;
+        Assert.That((art.Ghost, art.FocusY), Is.EqualTo((true, (int?)160)));
+        Assert.That(art.Lights!.Y, Is.EqualTo(78));
+        Assert.That(art.Lights.At, Is.EqualTo(new[] { 400, 600 }));
+
+        var plain = SceneArtSerializer.Load(Valid).Art!;
+        Assert.That((plain.Ghost, plain.FocusY, plain.Lights), Is.EqualTo((false, (int?)null, (SceneLights?)null)));
+        Assert.That(With("\"craft\": \"standing\"").Art!.Ghost, Is.False);
     }
 
-    [TestCase("0")]
-    [TestCase("-5")]
-    [TestCase("100000")]
-    public void APatrolSightOutsideTheCanvas_IsWarned(string sight)
+    [TestCase("\"craft\": \"gost\"", "craft")]
+    [TestCase("\"focusY\": -1", "focusY")]
+    [TestCase("\"focusY\": 100000", "focusY")]
+    [TestCase("\"lights\": { \"at\": [400] }", "lights")]
+    [TestCase("\"lights\": { \"y\": 78, \"at\": [] }", "lights")]
+    [TestCase("\"lights\": { \"y\": 78, \"at\": [100000] }", "lights")]
+    public void ABrokenCovertField_IsWarned(string field, string named)
     {
-        var result = SceneArtSerializer.Load(Valid.Replace("\"places\": {", $"\"patrolSight\": {sight}, \"places\": {{"));
+        var result = With(field);
 
         Assert.That(result.Art, Is.Null);
-        Assert.That(result.Warnings, Has.Some.Contains("patrolSight"));
+        Assert.That(result.Warnings, Has.Some.Contains(named));
     }
 }

@@ -84,7 +84,7 @@ public class SharedRockCameraTests
     public void ABotIsKeptInViewBesideTheFirst_OnlyWhileBothCutOneRock()
     {
         var first = new StagePose(
-            new CraftShift(CraftPresence.Present, 0), new Leg("a", "a", 0), TimelineEventKind.Cut, null,
+            new CraftShift(CraftPresence.Present, 0), new Leg("a", "a", 0), TimelineEventKind.Cut,
             new Facing("rock_1", null, 0, false), Further);
 
         Assert.That(Kept(first), Is.EqualTo(new[] { new Leg("rock_1", "rock_1", 0), new Leg("b", "b", 0) }));

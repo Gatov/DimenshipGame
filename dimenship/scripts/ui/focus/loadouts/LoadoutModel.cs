@@ -22,8 +22,9 @@ namespace Dimenship.Ui;
 /// <summary>
 /// What a socket accepts, and therefore what a fitting is. Exactly the GDD §10 MVP list — "tool,
 /// sensor, storage, power/defense, basic investigation module, basic weapon/armor package" — split
-/// into the six kinds a composer needs to keep separate, and no wider. A seventh kind would be
-/// content the design budget has not authorised.
+/// into the kinds a composer needs to keep separate, and no wider. What investigates is a tool and has no
+/// kind of its own: the kind it had was on no frame once the evidence bot's camera became the thing its tool
+/// socket is for (evidence bot spec, Decision 8), and three fittings then fitted nothing.
 /// </summary>
 public enum SocketKind
 {
@@ -32,7 +33,6 @@ public enum SocketKind
     Cargo,
     Power,
     Defense,
-    Investigation,
 }
 
 /// <summary>Where a template stands. Shown as a word, never as a colour alone.</summary>
@@ -177,6 +177,23 @@ public sealed class LoadoutDraft
     /// <summary>True when <see cref="Recipe"/> names an item: the template is fixed and orderable.</summary>
     public bool RecipeBound => Recipe is not null;
 
+    /// <summary>
+    /// The one socket of a recipe-bound template that can still be changed, by its id, or null when none can. The
+    /// evidence bot's is its tool, where the player fits the camera (<see cref="Dimenship.ShellModel.CameraFit"/>);
+    /// its price is the complete bot's, so a change there moves no bill.
+    /// </summary>
+    public string? OpenSocket { get; init; }
+
+    /// <summary>
+    /// Whether what is in <paramref name="socket"/> may be changed. The one question every way to edit a socket asks
+    /// (take, clear, <c>Delete</c>), so a new way has one line to remember. The frame's own lock is <see cref="RecipeBound"/>.
+    /// </summary>
+    public bool CanFit(int socket)
+    {
+        var sockets = LoadoutCatalog.Frame(FrameId).Sockets;
+        return socket >= 0 && socket < sockets.Count && (!RecipeBound || sockets[socket].Id == OpenSocket);
+    }
+
     public LoadoutDraft Clone() => new()
     {
         Name = Name,
@@ -184,6 +201,7 @@ public sealed class LoadoutDraft
         FrameId = FrameId,
         Fitted = new List<string?>(Fitted),
         Recipe = Recipe,
+        OpenSocket = OpenSocket,
     };
 
     /// <summary>

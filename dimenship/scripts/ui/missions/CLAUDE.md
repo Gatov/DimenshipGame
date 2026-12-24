@@ -43,7 +43,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   while the focus is a quarter of the window (`FollowMarginPermille`) inside every edge, and follows
   only when it comes nearer one** (`PointOfInterest.Follow`, per axis, just far enough), easing there
   by `1 - 0.5^(StepMs / 120)` of the gap per frame and snapping on a new trip: a camera that kept the
-  drone centred moved with every step it took. **What it follows is `MissionScene.Interest`, which is the patrol while `StagePose.PatrolInFocus` holds and `Focus` otherwise**, so the corridor's camera eases to the drone as the bot starts to wait or is spotted and eases back; it is the same follow rule and no cut. **While the bot it follows cuts, the same rule is then asked of its
+  drone centred moved with every step it took. **What it follows is `MissionScene.Focus`.** **While the bot it follows cuts, the same rule is then asked of its
   rock, and then of each further bot cutting that same rock** (`StagePose.KeptInView`, which is the one place the order is
   said, through `MissionScene.KeptInView`): a bot stands 30 units off its rock, a quarter of the Rift's window, and a camera minding
   the bot alone could stand with the rock under the header; the bots at one rock stand at most 60 units apart, inside the 62 or so between the margins, so one window holds
@@ -80,7 +80,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   run on the feed's frame time (`MissionScene.Live`, which only a feed is), keep going while paused, hold still under reduce motion,
   and are still on a card. A miner under 12 pixels on screen (`MissionScene.LocatorPx`, a card under
   about 100 square) is a locator, a lit dot in corner brackets, with no marks.
-  Its readings sit on `ShellTheme.Scrim()` strips: a header (pad, site, phase or ALARM or RECORDING, the
+  Its readings sit on `ShellTheme.Scrim()` strips: a header (pad, site, phase or RECORDING, the
   kilograms landed and aboard (`TripHeader.Progress`), and SITE IN then HOME IN as a `Value`, `TripClock.Countdown`), the cargo bar (`MissionProgress`'s landed of
   the hold, the trip's share at a timed site, or `TO SITE`, the way there, while a field is unseen) and a ticker of the latest news whose subject is the pad. A trip with no
   `TripClock` moment (cancelled while preparing) reads `PAD 1 · SHALLOW RIFT · CANCELLED` with no
@@ -121,8 +121,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   aboard nor standing idle at its dock), for `MissionScene.Focus`, the feed's window and a card's crop alike, and with none
   out the first as it stands, or the craft while that one is aboard. It once followed lane 0 only (Ruling TB6-1), and a first
   bot with nothing to do held it on the craft while the second mined out of sight. The cost is that on a narrow feed or a
-  card, which is a calm still, the second miner may be out of frame while the words say `2 BOTS`; the
-  alarm ring belongs to lane 0. `MissionMonitorPanel.FeaturedTrip` is for the demo (its `TripFeatured` port, above). The default
+  card, which is a calm still, the second miner may be out of frame while the words say `2 BOTS`.
+  `MissionMonitorPanel.FeaturedTrip` is for the demo (its `TripFeatured` port, above). The default
   layout opens the console at about 250 pixels at 1536x864 (`ConsoleSplitOffset` 196, measured on
   screen); a saved layout keeps its own, and the demo raises it to 40% of the window while a trip
   plays.
@@ -148,6 +148,27 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `ShellPalette.NebulaHues`, in `NebulaPicture.Hue`'s order. **Draw no specks into a field's artwork**: they read as dust a
   miner cut (`TheRiftsArtwork_DrawsNoSpecks`). The rocks' weights are `TextTitle` and not `TextPrimary` because of the
   brightest clouds.
+- **The evidence trip has a stage of its own** (`CovertStage`, hosted by `MissionScene`, which leaves its craft, station and
+  bot glyphs out at a scene whose sidecar says `craft: "ghost"`). It draws what `CovertActors` reads at the moment and works
+  nothing out; frame time is worth a unit or two of hover drift and the ghost's flicker, and none on a card or under reduce
+  motion. **The disguise is a light and never a fade**: the bot's dome is a light's outline, stroke and halo included
+  (`RigView` sets the halo per piece, since each is rasterised at its own scale), and `CovertStage.Lamp` lights it and every
+  light in the row with one drawing. Its lens is drawn at every moment, the one thing that says which light is ours. In flight
+  the dome is filled with `BgPanel`, so the wall's lines stop at it; only what it carries mirrors as it turns, because a dome
+  mirrored with it shrank to a sliver halfway. **What is past the ripple's line is a clipped container**, whose left edge may
+  not start outside the view: one that did drew nothing on a card. `RigView` is one view per colour, because the projection
+  shader discards what a part was drawn with. `RecordMark`, the viewfinder, stands on the lab's door until the cleaner comes
+  out, on her and her cart while she is there, and then on the stairwell door she wedged, and says the
+  recording's time. The wall clock's hands (`ClockHands`, at the sidecar's `clock`) stand at the same time; the artwork's clock has none. **The artwork draws every door shut**, so an
+  open one is drawn over it (`Doorways`, and `OpenLeaf` in front of her); she goes out of sight by a clip at the door's open leaf, and the viewfinder stops at that door
+  and does not follow her behind the wall (`CleanerErrand.Middle`). `CovertActors.Viewfinder` is that frame, which the stage draws and the camera holds.
+  Once the bot is home the corridor stays as the work left it (`StagePose.CovertDone`), or the wedged door would shut by itself. `GhostCraft` is drawn before the scene, so the wall is over it. The
+  sidecar's `focusY` fixes the window's height on the wall and the camera follows along x only. **While the bot records, the
+  camera holds the bot and what it films together** (`CovertActors.InView`, `PointOfInterest.Hold`), so it pans to the lab's
+  door before the cleaner opens it and goes back west with her; a feed too narrow for both keeps to the bot, and a card is centred
+  on it as ever.
+- **To see the trip without playing to it**: `godot --path dimenship -- --trip-stills DIR [EVERY [FROM TO [HEIGHT]]]` (a window is
+  needed; `TripStills`) saves the feed over a card, in permille of the work, at a height in pixels if one is given.
 - **Any trip that is home can be played again** (`docs/superpowers/specs/2026-12-23-mission-replay-design.md`). A trip's
   line in the log links to it: a launch's and a landing's at either level, and every line of the log's `missions` filter,
   which reads the mission records (`TripLog`) and not the journal, whose 512 events lose a launch in about two hours.
@@ -158,13 +179,3 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   while the game is paused. Featuring a feed closes it, the demo's `FeatureTrip` included, so in the campaign a launch
   takes the space from a replay and in Sandbox it waits as a card. `EventLogPanel.Write` leaves unchanged text alone:
   setting it scrolls the log and drops the link under the pointer.
-- **The corridor draws the drone's sight and a hiding bot** (`MissionScene.Sight`, `Cloak`). The sight is a
-  faint wash with dashed edges and a floor bracket, `SceneArt.PatrolSight` canvas units either side of the
-  patrol (the sidecar's `patrolSight`, 335: the resolver's 20 m at the drawing's scale, which
-  `TheCorridorsPatrolSight_IsTheDronesSight_AtTheDrawingsScale` holds to the corner and the watch), under
-  every actor, `StateWarn` while quiet and `StateFault` while the alarm rings, so a spotted bot is
-  seen caught inside it and the uploaded mission's waits outside it. A scene with no `patrolSight` draws none. The bot
-  has its own projection material (the shader discards a modulate, and the patrol and cleaner share the
-  glyphs'), and while `MissionTimeline.HiddenPermille` says it hides it is drawn at 30% of its strength
-  with a slow shimmer on the feed's frame time, still on a card and under reduce motion. Translucency was
-  chosen over an outline-only or dithered glyph, which would need a second drawing of every bot.

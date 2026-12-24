@@ -25,7 +25,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   and never a silent wait. `PresenterHands` finds controls by their text and presses them with pushed
   motion, press and release, or with keys, so a button a card covers is not reached past the cover.
   **A block is dragged the same way** (`PresenterHands.Drag`, for the lesson's `UNLOAD this`): its motions carry the held
-  button and a `Relative`, because Godot starts a drag on accumulated relative motion and not on position. In `prepare` nothing
+  button and a `Relative`, because Godot starts a drag on accumulated relative motion and not on position. The evidence bot's beat fits the camera
+  through the side panel and presses `← OVERVIEW` before ASSEMBLE, which is hidden while a socket is open. In `prepare` nothing
   presses UNLOAD TO HOLD, since the pad's program does it: the craft is home when the pad's LAUNCH has gone and come back.
   The launch is pressed like any other control: LAUNCH, then **a wait for the holoscreen
   to settle** (`LaunchHoloscreen.Revealing`, the one read-only property it needed, because a click

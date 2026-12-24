@@ -1,4 +1,3 @@
-using Dimenship.Core.Programs;
 using Dimenship.Core.Content;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
@@ -12,274 +11,10 @@ namespace Dimenship.ShellModel.Tests;
 
 public class DemoTimelinesTests
 {
-    private const string Landing = CorridorWatch.Landing, Alcove = CorridorWatch.Alcove, Corner = CorridorWatch.Corner;
-
-    private static MissionSubject Nearest(ContactClass of) => new(MissionSelector.Nearest, of);
-    private static MissionSubject Farthest(ContactClass of) => new(MissionSelector.Farthest, of);
-    private static MissionAction Toward(MissionSubject subject) => new(MissionActionKind.MoveToward, subject);
-    private static MissionAction Target(MissionSubject subject) => new(MissionActionKind.Target, subject);
-    private static MissionCondition Distance(MissionSubject subject, Comparison comparison, int metres) =>
-        new(MissionConditionKind.ContactDistance, subject, comparison, metres);
-    private static MissionRule Rule(MissionCondition? when, params MissionStatement[] then) => new(when, then);
-    private static MissionRule Rule(int priority, MissionCondition? when, params MissionStatement[] then) => new(when, then, priority);
-
-    private static MissionTimeline Of(MissionProgram program) =>
-        DemoTimelines.DayBehind(CorridorWatch.Walk(program));
+    private const string Landing = SceneArtSerializer.Landing;
 
     private static TimelineEvent E(TimelineEventKind kind, string from, string to, int start, int end) =>
         new(kind, from, to, start, end);
-
-    private static MissionAction Do(MissionActionKind kind) => new(kind);
-
-    private static readonly MissionCondition Holding =
-        new(MissionConditionKind.SelfHolds, Comparison: Comparison.GreaterOrEqual, Value: 1, Cargo: CorridorWatch.Recording);
-
-    /// <summary>At cover: the alcove and the corner both are.</summary>
-    private static readonly MissionCondition AtCover = Distance(Nearest(ContactClass.Cover), Comparison.LessThan, 1);
-
-    /// <summary>The fix with its second rule, the one that brings the recording home, replaced or removed.</summary>
-    private static MissionProgram FixWithRuleTwo(MissionRule? rule) => new(
-        new[] { CorridorWatch.Uploaded.Rules[0] }
-            .Concat(rule is null ? Array.Empty<MissionRule>() : new[] { rule })
-            .Append(CorridorWatch.Uploaded.Rules[2])
-            .ToList());
-
-    /// <summary>The fix with no rule to bring the recording home: it stalls holding it.</summary>
-    private static MissionProgram StallsHoldingTheRecording => FixWithRuleTwo(null);
-
-    /// <summary>The fix whose second rule walks the recording back to the alcove rather than returning with it.</summary>
-    private static MissionProgram WalksTheRecordingToTheAlcove =>
-        FixWithRuleTwo(Rule(50, Holding, Toward(Farthest(ContactClass.Cover))));
-
-    /// <summary>The fix whose second rule detours by the alcove before returning: Recorded, by a long tail.</summary>
-    private static MissionProgram DetoursHome => FixWithRuleTwo(Rule(50, Holding, new MissionBranch(
-        new[] { new MissionArm(Distance(Nearest(ContactClass.Objective), Comparison.LessThan, 30), new MissionStatement[] { Toward(Farthest(ContactClass.Cover)) }) },
-        new MissionStatement[] { Do(MissionActionKind.ReturnToCraft) })));
-
-    /// <summary>The preset: straight into reach and recording at once, at the corner before the patrol is.</summary>
-    private static MissionProgram IsSpottedOnOneMove => CorridorWatch.Preset;
-
-    /// <summary>
-    /// To the alcove, then into reach, then darting back to the alcove whenever the drone is in the
-    /// sensor's range and back again, until a dart is made in its sight: a long way to the alarm.
-    /// </summary>
-    private static MissionProgram IsSpottedAfterManyMoves => new(new[]
-    {
-        Rule(20, Distance(Nearest(ContactClass.Cover), Comparison.GreaterThan, 5), Toward(Nearest(ContactClass.Cover))),
-        Rule(10, null, Target(Nearest(ContactClass.Objective))),
-        Rule(30, Distance(Nearest(ContactClass.Hostile), Comparison.LessThan, 30), Toward(Farthest(ContactClass.Cover))),
-    });
-
-    /// <summary>
-    /// Whether the craft has to recall the bot: the walk ran out of rules away from the landing. A
-    /// spotted walk is brought home by its alarm and a returned one by its own rule, so neither is.
-    /// </summary>
-    private static bool NeedsARecall(MissionWalk walk) =>
-        walk.Outcome.Kind == OutcomeKind.Stalled
-        && walk.Steps.Count > 0
-        && walk.Steps[^1].Kind != WalkStepKind.ReturnToCraft
-        && walk.Steps[^1].Waypoint != Landing;
-
-    /// <summary>
-    /// The programs the animation has to cope with: the two the demo plays, four odd shapes, and
-    /// the final review's counter-examples (a recording held with no way home, a recording walked home, a
-    /// long tail after the recording, and an alarm reached too early and too late).
-    /// </summary>
-    private static IEnumerable<(string Name, MissionProgram Program)> Programs()
-    {
-        yield return ("preset", CorridorWatch.Preset);
-        yield return ("fix", CorridorWatch.Uploaded);
-        yield return ("empty", new MissionProgram(Array.Empty<MissionRule>()));
-        yield return ("never reaches the corner", new MissionProgram(new[] { Rule(null, Toward(Nearest(ContactClass.Cover))) }));
-        yield return ("returns empty", new MissionProgram(new[]
-        {
-            Rule(10, null, Toward(Nearest(ContactClass.Cover))),
-            Rule(AtCover, Do(MissionActionKind.ReturnToCraft)),
-        }));
-        yield return ("bounces", new MissionProgram(new[]
-        {
-            Rule(AtCover, Toward(Farthest(ContactClass.Cover))),
-            Rule(null, Toward(Nearest(ContactClass.Cover))),
-        }));
-        yield return ("stalls holding the recording", StallsHoldingTheRecording);
-        yield return ("walks the recording to the alcove", WalksTheRecordingToTheAlcove);
-        yield return ("detours home", DetoursHome);
-        yield return ("is spotted on one move", IsSpottedOnOneMove);
-        yield return ("is spotted after many moves", IsSpottedAfterManyMoves);
-    }
-
-    [Test]
-    public void ThePresetsTrip_TripsTheAlarm_WhileThePatrolIsAtTheCorner()
-    {
-        var bot = Of(CorridorWatch.Preset).Bot;
-
-        Assert.That(bot, Is.EqualTo(new[]
-        {
-            E(TimelineEventKind.Move, Landing, Corner, 0, 396),
-            E(TimelineEventKind.Alarm, Corner, Corner, 396, 546),
-            E(TimelineEventKind.Return, Corner, Landing, 546, 746),
-        }));
-        var alarm = bot.Single(e => e.Kind == TimelineEventKind.Alarm);
-        Assert.That(alarm.Start, Is.GreaterThanOrEqualTo(DemoTimelines.PatrolArrives));
-        Assert.That(alarm.End, Is.LessThanOrEqualTo(DemoTimelines.PatrolLeaves));
-    }
-
-    [Test]
-    public void TheFixesTrip_WaitsThePatrolOut_ThenRecordings()
-    {
-        var bot = Of(CorridorWatch.Uploaded).Bot;
-
-        Assert.That(bot, Is.EqualTo(new[]
-        {
-            E(TimelineEventKind.Move, Landing, Corner, 0, 396),
-            E(TimelineEventKind.Wait, Corner, Corner, 396, 714),
-            E(TimelineEventKind.Record, Corner, Corner, 714, 809),
-            E(TimelineEventKind.Return, Corner, Landing, 809, 1000),
-        }));
-        Assert.That(bot.Single(e => e.Kind == TimelineEventKind.Record).Start,
-            Is.GreaterThanOrEqualTo(DemoTimelines.PatrolLeaves));
-    }
-
-    [Test]
-    public void TheFixesWait_EndsWhereTheHoldLetGo_WithTheDroneOutOfSightOfTheCorner()
-    {
-        var timeline = Of(CorridorWatch.Uploaded);
-        var wait = timeline.Bot.Single(e => e.Kind == TimelineEventKind.Wait);
-
-        // The hold lets go with the drone at 61 m, 25 m from the corner, on its way home from 52 to
-        // 80 over 650 to 850: 650 + 9 x 200 / 28.
-        Assert.That(wait.End, Is.EqualTo(650 + (9 * 200 / 28)));
-
-        // Where the patrol then stands, as a share of its way home, is that far along it.
-        var patrol = timeline.PatrolAt(wait.End)!;
-        Assert.That(patrol.Permille, Is.EqualTo(ShellMath.Permille(wait.End - DemoTimelines.PatrolLeaves, DemoTimelines.PatrolHome - DemoTimelines.PatrolLeaves)));
-        Assert.That(61 - 36, Is.GreaterThan(CorridorWatch.DroneSight), "the bot is out of the drone's sight by then");
-    }
-
-    [Test]
-    public void ThePatrol_IsTheSameForEveryProgram()
-    {
-        var preset = Of(CorridorWatch.Preset).Patrol;
-
-        Assert.That(preset, Is.Not.Empty);
-        foreach (var (name, program) in Programs())
-            Assert.That(Of(program).Patrol, Is.EqualTo(preset), name);
-    }
-
-    [Test]
-    public void EveryDayBehindTrip_EndsWithTheBotAtTheLanding_InsideTheWorkSpan()
-    {
-        foreach (var (name, program) in Programs())
-        {
-            var bot = Of(program).Bot;
-
-            if (bot.Count == 0)
-            {
-                Assert.That(program.Rules, Is.Empty, $"{name}: only a program that never moved has no bot events");
-                continue;
-            }
-
-            Assert.That(bot[^1].To, Is.EqualTo(Landing), name);
-            Assert.That(bot[^1].End, Is.LessThanOrEqualTo(1000), name);
-            for (var i = 0; i < bot.Count; i++)
-            {
-                Assert.That(bot[i].Start, Is.GreaterThanOrEqualTo(0), name);
-                Assert.That(bot[i].Start, Is.LessThan(bot[i].End), $"{name}: event {i} has length");
-                if (i > 0)
-                {
-                    Assert.That(bot[i].Start, Is.GreaterThanOrEqualTo(bot[i - 1].End), $"{name}: event {i} overlaps");
-                    Assert.That(bot[i].From, Is.EqualTo(bot[i - 1].To), $"{name}: event {i} starts where the last ended");
-                }
-            }
-        }
-    }
-
-    /// <summary>
-    /// The animation shows what the bot did and reads as the debrief does: an alarm exactly when
-    /// the walk was spotted, a recording exactly when the walk recorded, and a recording carried home by
-    /// a return only when it was recorded. A walk that stalled away from the landing stands idle
-    /// and is recalled at the very end, so a stall never looks like a homecoming.
-    /// </summary>
-    [Test]
-    public void TheAnimation_NeverContradictsTheDebrief()
-    {
-        foreach (var (name, program) in Programs())
-        {
-            var walk = CorridorWatch.Walk(program);
-            var bot = DemoTimelines.DayBehind(walk).Bot;
-            var kinds = bot.Select(e => e.Kind).ToList();
-            var tookARecording = walk.Steps.Any(s => s.Kind == WalkStepKind.Record);
-
-            Assert.That(kinds.Contains(TimelineEventKind.Alarm), Is.EqualTo(walk.Outcome.Kind == OutcomeKind.Spotted), name);
-            Assert.That(kinds.Contains(TimelineEventKind.Record), Is.EqualTo(tookARecording), name);
-
-            if (walk.Outcome.Kind != OutcomeKind.Recorded && NeedsARecall(walk))
-            {
-                Assert.That(bot[^1].Kind, Is.EqualTo(TimelineEventKind.Return), $"{name}: recalled");
-                Assert.That(bot[^1].Start, Is.EqualTo(800), $"{name}: the recall waits for the end of the work");
-                Assert.That(bot[^1].End, Is.EqualTo(1000), name);
-                Assert.That(bot[^2].End, Is.LessThan(800), $"{name}: the bot stands idle before the recall");
-            }
-        }
-    }
-
-    /// <summary>
-    /// The moments that meet the patrol sit on the patrol, whatever the route before them: a
-    /// recording taken on a recorded trip is taken after the patrol has left the corner, and an alarm
-    /// sounds while the patrol stands at its watch. Scaling a long layout to the span once dragged
-    /// both off the patrol, which is not scaled.
-    /// </summary>
-    [Test]
-    public void TheMomentsThatMeetThePatrol_StayOnIt_HoweverLongTheRoute()
-    {
-        foreach (var (name, program) in Programs())
-        {
-            var walk = CorridorWatch.Walk(program);
-            var bot = DemoTimelines.DayBehind(walk).Bot;
-
-            if (walk.Outcome.Kind == OutcomeKind.Recorded)
-            {
-                foreach (var recording in bot.Where(e => e.Kind == TimelineEventKind.Record))
-                    Assert.That(recording.Start, Is.GreaterThanOrEqualTo(DemoTimelines.PatrolLeaves), $"{name}: recorded in front of the patrol");
-            }
-
-            if (walk.Outcome.Kind == OutcomeKind.Spotted)
-            {
-                var alarm = bot.Single(e => e.Kind == TimelineEventKind.Alarm);
-                Assert.That(alarm.Start, Is.GreaterThanOrEqualTo(DemoTimelines.PatrolArrives), $"{name}: alarmed before the patrol arrived");
-                Assert.That(alarm.Start, Is.LessThan(DemoTimelines.PatrolLeaves), $"{name}: alarmed after the patrol left");
-            }
-        }
-    }
-
-    [Test]
-    public void AWalkThatStallsHoldingTheRecording_StandsAtTheCorner_UntilTheCraftRecallsIt()
-    {
-        Assert.That(Of(StallsHoldingTheRecording).Bot, Is.EqualTo(new[]
-        {
-            E(TimelineEventKind.Move, Landing, Corner, 0, 396),
-            E(TimelineEventKind.Wait, Corner, Corner, 396, 714),
-            E(TimelineEventKind.Record, Corner, Corner, 714, 750),
-            E(TimelineEventKind.Return, Corner, Landing, 800, 1000),
-        }));
-    }
-
-    [Test]
-    public void ABotAtTheCornerBeforeThePatrol_StandsThere_UntilThePatrolArrives_ThenTripsTheAlarm()
-    {
-        // No program reaches the corner that early now that a walk's length is its metres (the
-        // preset arrives at 396), so the walk is written by hand: 18 m, drawn over 198.
-        var early = new MissionWalk(
-            new MissionOutcome(OutcomeKind.Spotted, "", Array.Empty<string>()),
-            new[] { new WalkStep(WalkStepKind.MoveTo, "cellar", 1, 18), new WalkStep(WalkStepKind.Spotted, "cellar", 1, 18) });
-
-        Assert.That(DemoTimelines.DayBehind(early).Bot, Is.EqualTo(new[]
-        {
-            E(TimelineEventKind.Move, Landing, "cellar", 0, 198),
-            E(TimelineEventKind.Alarm, "cellar", "cellar", DemoTimelines.PatrolArrives, 500),
-            E(TimelineEventKind.Return, "cellar", Landing, 500, 700),
-        }));
-    }
 
     /// <summary>The shipped Rift flown by one bot on Nearest Rock, on some seed's field.</summary>
     private static FieldRun RiftWork => Runs.Of(1);
@@ -511,15 +246,13 @@ public class DemoTimelinesTests
 
         Assert.That(rift.Bot[^1].To, Is.EqualTo("dock"));
         Assert.That(rift.LaneAt(0, 1000)!.Value.Where, Is.EqualTo(new Leg("dock", "dock", 0)));
-        Assert.That(rift.Patrol, Is.Empty);
-        Assert.That(rift.PatrolAt(500), Is.Null);
     }
 
     [Test]
-    public void TheRiftsBot_IsTheMiner_AndTheCorridorsTheWalker()
+    public void TheRiftsTrip_IsNotCovert()
     {
-        Assert.That(DemoTimelines.Rift(RiftWork).BotGlyph, Is.EqualTo("miner"));
-        Assert.That(Of(CorridorWatch.Preset).BotGlyph, Is.EqualTo("bot"));
+        Assert.That(DemoTimelines.Rift(RiftWork).Covert, Is.Null);
+        Assert.That(Working(DemoTimelines.Rift(RiftWork), 500).Covert, Is.Null);
     }
 
     [Test]
@@ -551,72 +284,25 @@ public class DemoTimelinesTests
     }
 
     [Test]
-    public void TheCorridorsBot_HasNoFacing()
-    {
-        var pose = StagePose.At(new TripMoment(MissionPhase.Working, 100, 300, 1000), Of(CorridorWatch.Preset));
-
-        Assert.That(pose.BotFacing, Is.Null);
-    }
-
-    [Test]
-    public void ThePose_HasTheBotAboard_UntilTheCraftHasShiftedIn()
-    {
-        var timeline = Of(CorridorWatch.Preset);
-        var post = new Leg("patrol_post", "patrol_post", 0);
-
-        var preparing = StagePose.At(new TripMoment(MissionPhase.Preparing, 400, 40, 1000), timeline);
-        Assert.That(preparing, Is.EqualTo(new StagePose(new CraftShift(CraftPresence.Absent, 0), null, null, post)));
-
-        var outbound = StagePose.At(new TripMoment(MissionPhase.Outbound, 600, 200, 1000), timeline);
-        Assert.That(outbound, Is.EqualTo(new StagePose(new CraftShift(CraftPresence.Awaited, 0), null, null, post)));
-
-        var working = StagePose.At(new TripMoment(MissionPhase.Working, 100, 400, 1000), timeline);
-        Assert.That(working.Craft, Is.EqualTo(new CraftShift(CraftPresence.Present, 0)));
-        Assert.That(working.Bot, Is.EqualTo(new Leg(Landing, Corner, 252)), "a hundred permille into a walk of 396");
-        Assert.That(working.Doing, Is.EqualTo(TimelineEventKind.Move));
-        Assert.That(working.Patrol, Is.EqualTo(post));
-
-        var inbound = StagePose.At(new TripMoment(MissionPhase.Inbound, 150, 800, 1000), timeline);
-        Assert.That(inbound, Is.EqualTo(new StagePose(new CraftShift(CraftPresence.ShiftingOut, 500), null, null, post)));
-
-        foreach (var phase in new[] { MissionPhase.Unloading, MissionPhase.Delivered })
-        {
-            var home = StagePose.At(new TripMoment(phase, 1000, 1000, 1000), timeline);
-            Assert.That(home, Is.EqualTo(new StagePose(new CraftShift(CraftPresence.Absent, 0), null, null, post)), phase.ToString());
-        }
-    }
-
-    [Test]
-    public void ThePose_RaisesTheAlarm_OnlyDuringTheAlarm()
-    {
-        var timeline = Of(CorridorWatch.Preset);
-
-        Assert.That(StagePose.At(new TripMoment(MissionPhase.Working, 475, 0, 1000), timeline).Alarm, Is.True);
-        Assert.That(StagePose.At(new TripMoment(MissionPhase.Working, 300, 0, 1000), timeline).Alarm, Is.False);
-        Assert.That(StagePose.At(new TripMoment(MissionPhase.Working, 600, 0, 1000), timeline).Alarm, Is.False);
-    }
-
-    [Test]
     public void BetweenEvents_TheBotStandsWhereTheLastOneLeftIt()
     {
         var timeline = new MissionTimeline(
             new[]
             {
-                E(TimelineEventKind.Move, Landing, Alcove, 100, 200),
-                E(TimelineEventKind.Record, Alcove, Alcove, 400, 500),
-            },
-            Array.Empty<TimelineEvent>());
+                E(TimelineEventKind.Move, Landing, "away", 100, 200),
+                E(TimelineEventKind.Look, "away", "away", 400, 500),
+            });
 
         Assert.That(timeline.LaneAt(0, 50), Is.EqualTo((new Leg(Landing, Landing, 0), TimelineEventKind.Hold, (Facing?)null)), "before the first");
-        Assert.That(timeline.LaneAt(0, 300), Is.EqualTo((new Leg(Alcove, Alcove, 0), TimelineEventKind.Hold, (Facing?)null)), "in a gap");
-        Assert.That(timeline.LaneAt(0, 900), Is.EqualTo((new Leg(Alcove, Alcove, 0), TimelineEventKind.Hold, (Facing?)null)), "after the last");
-        Assert.That(timeline.LaneAt(0, 450), Is.EqualTo((new Leg(Alcove, Alcove, 500), TimelineEventKind.Record, (Facing?)null)), "inside one");
+        Assert.That(timeline.LaneAt(0, 300), Is.EqualTo((new Leg("away", "away", 0), TimelineEventKind.Hold, (Facing?)null)), "in a gap");
+        Assert.That(timeline.LaneAt(0, 900), Is.EqualTo((new Leg("away", "away", 0), TimelineEventKind.Hold, (Facing?)null)), "after the last");
+        Assert.That(timeline.LaneAt(0, 450), Is.EqualTo((new Leg("away", "away", 500), TimelineEventKind.Look, (Facing?)null)), "inside one");
     }
 
     [Test]
     public void ABotWithNoEvents_IsAboard()
     {
-        var empty = Of(new MissionProgram(Array.Empty<MissionRule>()));
+        var empty = new MissionTimeline(Array.Empty<TimelineEvent>());
 
         Assert.That(empty.Bot, Is.Empty);
         Assert.That(empty.LaneAt(0, 500), Is.Null);
@@ -642,7 +328,6 @@ public class DemoTimelinesTests
 
         Assert.That(unseen.Placed, Is.Null, "a placed rock would be drawn");
         Assert.That(unseen.Lanes.SelectMany(l => l), Is.Empty);
-        Assert.That(unseen.BotGlyph, Is.EqualTo("miner"), "the glyph the crew comes out as");
 
         var seen = DemoTimelines.Rift(Runs.Of(2));
         foreach (var phase in new[] { MissionPhase.Preparing, MissionPhase.Outbound })
@@ -701,7 +386,6 @@ public class DemoTimelinesTests
         var own = new Dictionary<string, (int X, int Y)> { ["dock"] = (1, 2), ["stand_1"] = (3, 4), ["rock_1"] = (5, 6) };
         var timeline = new MissionTimeline(
             new[] { new TimelineEvent(TimelineEventKind.Fly, "dock", "stand_1", 0, 500, "rock_1") },
-            Array.Empty<TimelineEvent>(),
             Placed: own);
         var empty = new Dictionary<string, (int X, int Y)>();
 
@@ -714,7 +398,7 @@ public class DemoTimelinesTests
     public void APlaceInBoth_IsTheTimelinesOwn()
     {
         var sidecar = new Dictionary<string, (int X, int Y)> { ["dock"] = (1, 1), ["landing"] = (2, 2) };
-        var timeline = new MissionTimeline(Array.Empty<TimelineEvent>(), Array.Empty<TimelineEvent>(),
+        var timeline = new MissionTimeline(Array.Empty<TimelineEvent>(),
             Placed: new Dictionary<string, (int X, int Y)> { ["dock"] = (9, 9) });
 
         Assert.That(timeline.PlacesOver(sidecar), Is.EquivalentTo(new Dictionary<string, (int X, int Y)>
@@ -725,161 +409,6 @@ public class DemoTimelinesTests
         Assert.That((timeline with { Placed = null }).PlacesOver(sidecar), Is.SameAs(sidecar));
     }
 
-    [Test]
-    public void TheDayBehind_HasOneLane()
-    {
-        var corridor = Of(CorridorWatch.Preset);
-
-        Assert.That(corridor.Lanes, Has.Count.EqualTo(1));
-        Assert.That(corridor.Lanes[0], Is.SameAs(corridor.Bot));
-    }
-
-    [Test]
-    public void TheDayBehind_IsTheUploadedMissionsTrip()
-    {
-        var trip = DemoTimelines.For(new StratumId("native_day_behind"), null)!;
-
-        Assert.That(trip.Bot, Is.EqualTo(Of(CorridorWatch.Uploaded).Bot));
-    }
-
-    // The cleaner: the witness the recording names, walking the corridor once (demo design, Decision 8).
-
     private static StagePose Working(MissionTimeline timeline, int permille) =>
         StagePose.At(new TripMoment(MissionPhase.Working, permille, 500, 1000), timeline);
-
-    [Test]
-    public void TheCleanerWalksPastTheCorner_WhileTheFixedProgramRecords()
-    {
-        var timeline = Of(CorridorWatch.Uploaded);
-        var record = timeline.Bot.Single(e => e.Kind == TimelineEventKind.Record);
-        var walk = timeline.Cleaner!.Single();
-
-        Assert.That(walk.Kind, Is.EqualTo(TimelineEventKind.Move));
-        Assert.That(walk.Start, Is.LessThanOrEqualTo(record.Start - 40));
-        Assert.That(walk.End, Is.GreaterThanOrEqualTo(record.End + 40));
-        Assert.That((walk.From, walk.To), Is.EqualTo(("cleaner_in", "cleaner_out")));
-    }
-
-    [Test]
-    public void TheBot_IsCamouflaged_OnlyWhileItHoldsAtCover_EasingInAndOut()
-    {
-        var timeline = Of(CorridorWatch.Uploaded);
-        var wait = timeline.Bot.Single(e => e.Kind == TimelineEventKind.Wait);
-        var middle = (wait.Start + wait.End) / 2;
-
-        Assert.That(timeline.HiddenPermille(Working(timeline, middle)), Is.EqualTo(1000));
-        Assert.That(timeline.HiddenPermille(Working(timeline, wait.Start)), Is.EqualTo(0));
-        Assert.That(timeline.HiddenPermille(Working(timeline, wait.Start + 10)), Is.InRange(1, 999));
-        Assert.That(timeline.HiddenPermille(Working(timeline, wait.Start - 50)), Is.EqualTo(0), "walking in");
-        Assert.That(timeline.HiddenPermille(Working(timeline, wait.End + 20)), Is.EqualTo(0), "recording");
-    }
-
-    [Test]
-    public void TheSpottedBot_IsNeverCamouflaged_BecauseItWasRecording()
-    {
-        var timeline = Of(CorridorWatch.Preset);
-
-        for (var p = 0; p < 1000; p += 5)
-            Assert.That(timeline.HiddenPermille(Working(timeline, p)), Is.EqualTo(0), $"at {p}");
-    }
-
-    [Test]
-    public void TheRift_HasNowhereToHide()
-    {
-        Assert.That(DemoTimelines.Rift(RiftWork).Cover, Is.Null);
-    }
-
-    [Test]
-    public void TheCleanersWalk_IsTheSameForEveryProgram()
-    {
-        Assert.That(Of(CorridorWatch.Preset).Cleaner, Is.EqualTo(Of(CorridorWatch.Uploaded).Cleaner));
-    }
-
-    [Test]
-    public void TheCleaner_StandsOnlyWhileSheWalks()
-    {
-        var timeline = Of(CorridorWatch.Uploaded);
-        var walk = timeline.Cleaner!.Single();
-
-        Assert.That(Working(timeline, walk.Start - 1).Cleaner, Is.Null);
-        Assert.That(Working(timeline, (walk.Start + walk.End) / 2).Cleaner, Is.EqualTo(new Leg("cleaner_in", "cleaner_out", 500)));
-        Assert.That(Working(timeline, walk.End).Cleaner, Is.Null);
-        Assert.That(StagePose.At(new TripMoment(MissionPhase.Inbound, 500, 900, 1000), timeline).Cleaner, Is.Null);
-    }
-
-    [Test]
-    public void ATimelineWithNoCleaner_PosesNoCleaner()
-    {
-        var rift = DemoTimelines.Rift(RiftWork);
-        Assert.That(rift.Cleaner, Is.Null);
-        for (var p = 0; p <= 1000; p += 50)
-            Assert.That(Working(rift, p).Cleaner, Is.Null, $"p={p}");
-    }
-
-    [Test]
-    public void TwoPosesDifferingOnlyInTheCleaner_AreNotEqual()
-    {
-        var pose = Working(Of(CorridorWatch.Preset), 700);
-        Assert.That(pose with { Cleaner = new Leg("cleaner_in", "cleaner_out", 10) },
-            Is.Not.EqualTo(pose with { Cleaner = new Leg("cleaner_in", "cleaner_out", 20) }));
-    }
-
-    // The glance: the patrol is the point of interest for a moment when the bot meets it.
-
-    [Test]
-    public void TheSpottedTrip_LooksAtThePatrol_ForTheFirstHalfOfTheAlarm_ThenAtTheBotAgain()
-    {
-        var timeline = Of(CorridorWatch.Preset);
-        var alarm = timeline.Bot.Single(e => e.Kind == TimelineEventKind.Alarm);
-        var half = (alarm.Start + alarm.End) / 2;
-
-        Assert.That(Working(timeline, alarm.Start - 1).PatrolInFocus, Is.False, "walking in");
-        Assert.That(Working(timeline, alarm.Start).PatrolInFocus, Is.True, "the alarm goes up");
-        Assert.That(Working(timeline, half - 1).PatrolInFocus, Is.True, "still the glance");
-        Assert.That(Working(timeline, half).PatrolInFocus, Is.False, "back to the bot");
-        Assert.That(Working(timeline, alarm.End).PatrolInFocus, Is.False, "fleeing");
-    }
-
-    [Test]
-    public void TheFixedTrip_LooksAtThePatrol_AsTheBotStartsToWait_AndNotWhileItRecords()
-    {
-        var timeline = Of(CorridorWatch.Uploaded);
-        var wait = timeline.Bot.Single(e => e.Kind == TimelineEventKind.Wait);
-        var record = timeline.Bot.Single(e => e.Kind == TimelineEventKind.Record);
-
-        Assert.That(Working(timeline, wait.Start).PatrolInFocus, Is.True);
-        Assert.That(Working(timeline, wait.End - 1).PatrolInFocus, Is.False);
-        Assert.That(Working(timeline, record.Start).PatrolInFocus, Is.False);
-        Assert.That(Working(timeline, record.Start).Recording, Is.True);
-        Assert.That(Working(timeline, wait.Start).Recording, Is.False);
-    }
-
-    [Test]
-    public void TheGlance_FindsThePatrolAtItsWatch_OnEveryProgramThatMeetsIt()
-    {
-        // The glance is only worth a pan if the patrol is where the bot met it: at its watch, and
-        // not still on its way there or already gone.
-        foreach (var (name, program) in Programs())
-        {
-            var timeline = Of(program);
-            for (var p = 0; p <= 1000; p++)
-            {
-                var pose = Working(timeline, p);
-                if (pose.PatrolInFocus && pose.Alarm)
-                    Assert.That(pose.Patrol, Is.EqualTo(new Leg("patrol_watch", "patrol_watch", pose.Patrol!.Permille)), $"{name} p={p}");
-            }
-        }
-    }
-
-    [Test]
-    public void ASiteWithNoPatrol_AndABotAboard_NeverGlance()
-    {
-        var rift = DemoTimelines.Rift(RiftWork);
-        for (var p = 0; p <= 1000; p += 25)
-            Assert.That(Working(rift, p).PatrolInFocus, Is.False, $"rift p={p}");
-
-        var corridor = Of(CorridorWatch.Preset);
-        Assert.That(StagePose.At(new TripMoment(MissionPhase.Outbound, 500, 100, 1000), corridor).PatrolInFocus, Is.False);
-        Assert.That(StagePose.At(new TripMoment(MissionPhase.Inbound, 500, 900, 1000), corridor).PatrolInFocus, Is.False);
-    }
 }

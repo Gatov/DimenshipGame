@@ -12,7 +12,7 @@ using Godot;
 namespace Dimenship.Ui;
 
 /// <summary>
-/// One site's scene with the craft, the bot and the patrol standing on it where
+/// One site's scene with the craft and its bots standing on it where
 /// <see cref="StagePose"/> puts them: the stage of a mission animation, lifted out of the demo's
 /// old centre panel so the same drawing can be made in the Missions feed and in a square card
 /// without two copies of how an actor is placed (mission monitor, Task 3). The centre panel itself
@@ -27,8 +27,7 @@ namespace Dimenship.Ui;
 /// <para>
 /// The scene is a <see cref="LaserArt"/> with its own projection material, and the glyphs are drawn through
 /// <see cref="ProjectionGlow"/> materials: one between those that never change, one for each miner, whose tint carries how
-/// strongly it is drawn, one each for the craft's hull and its drive, which fade in on their own as it shifts, and one for
-/// the walking bot. The rocks, the dust, the lasers and the readings are stroked in their own colours, with no
+/// strongly it is drawn, and one each for the craft's hull and its drive, which fade in on their own as it shifts. The rocks, the dust, the lasers and the readings are stroked in their own colours, with no
 /// material, because that shader paints everything one tint a node. Every colour is <see cref="ShellPalette"/>'s.
 /// </para>
 /// <para>
@@ -69,9 +68,6 @@ namespace Dimenship.Ui;
 /// </summary>
 public sealed partial class MissionScene : Control
 {
-    /// <summary>The alarm ring's diameter as a share of a glyph's size, in permille: clear of the bot's legs.</summary>
-    private const int RingPermille = 1500;
-
     /// <summary>
     /// How far ahead of its centre the miner's collector mouth is, as a share of the miner's side in
     /// permille: the cone's open end in <c>miner.svg</c>, which is where the laser leaves and the
@@ -115,15 +111,6 @@ public sealed partial class MissionScene : Control
     /// </summary>
     private const int StationRadius = 78;
 
-    /// <summary>The bot's strength while hidden at cover, and its shimmer's depth and period.</summary>
-    private const int CloakedPermille = 300, CloakShimmerPermille = 80, CloakShimmerMs = 1600;
-
-    /// <summary>
-    /// How far the drone's sight reaches above the patrol's place, and below it to the floor, in
-    /// canvas units: the corridor's walkers stand 22 units above the floor and are 64 tall.
-    /// </summary>
-    private const int SightAbove = 40, SightFloor = 22;
-
     /// <summary>Frame milliseconds for one lap of the station's arc, of the emitters' pulse, and of the drive on station and mid-shift.</summary>
     private const int ArcLapMs = 8000, EmitterLapMs = 3000, DriveLapMs = 40_000, DriveShiftLapMs = 1000;
 
@@ -131,17 +118,10 @@ public sealed partial class MissionScene : Control
     private int _hullShown = -1, _driveShown = -1;
 
     /// <summary>
-    /// The bot's own projection material, so it can be drawn camouflaged at cover without fading the
-    /// patrol and the cleaner that share the glyphs' material, and the strength last set through it.
+    /// The first miner's own projection material, as every further one has: its tint carries how strongly it is drawn,
+    /// which is less for a miner from a bay past the first (<see cref="Deep"/>).
     /// </summary>
     private readonly ShaderMaterial? _botGlow;
-    private int _botShown = -1;
-
-    /// <summary>How hidden the bot is at the presented pose (<see cref="MissionTimeline.HiddenPermille"/>), 0 seen to 1000 hidden.</summary>
-    private int _hidden;
-
-    /// <summary>The drone's sight along the floor, under every actor.</summary>
-    private readonly Sight _sight;
 
     /// <summary>
     /// How long the scene takes to trace on, in frame milliseconds (<see cref="FrameClock"/>): quick
@@ -173,26 +153,19 @@ public sealed partial class MissionScene : Control
     /// trip's clock, as the rocks' turning is, and held still under reduce motion and on a card.
     /// </summary>
     private double _driveAngle;
-    private readonly Actor _patrol;
-
     /// <summary>
-    /// The cleaner, the witness the corridor's recording names (demo design, Decision 8). She stands
-    /// only while she walks (<see cref="StagePose.Cleaner"/>), drawn over the bot because she walks
-    /// in front of it, and is hidden on every timeline without her.
+    /// The covert trip's stage: the ripple, the lights, the evidence bot and the cleaner. A control of its own because none
+    /// of it is a glyph on a leg, which is what everything else here is.
     /// </summary>
-    private readonly Actor _cleaner;
+    private readonly CovertStage _covert;
 
-    /// <summary>
-    /// The viewfinder the bot's Record step draws: lit corner brackets on the corridor in front of the
-    /// bot and a lamp that pulses with the step's progress, so the recording is seen being made. A
-    /// moment's reading and no clock of its own, so a card shows it still.
-    /// </summary>
-    private readonly RecordMark _record;
+    /// <summary>The craft that stays next door, behind the scene's own lines, at a site whose sidecar says so.</summary>
+    private readonly GhostCraft _ghost;
 
-    /// <summary>The bot, renamed on each <see cref="Bind"/> to the glyph its timeline names.</summary>
+    /// <summary>The first lane's miner. A covert trip's bot is <see cref="_covert"/>'s.</summary>
     private Actor _bot;
 
-    /// <summary>The actors in drawing order, patrol under craft under bot under cleaner, then any further lane.</summary>
+    /// <summary>The actors in drawing order, craft under bot, then any further lane.</summary>
     private Actor[] _actors;
 
     /// <summary>The plume, the thruster puffs, the laser and the dust, under the actors.</summary>
@@ -210,12 +183,9 @@ public sealed partial class MissionScene : Control
     /// because a mark is a function of one miner's pose and facing and two miners cutting two rocks
     /// need two beams. Built by <see cref="Bind"/> to the timeline's lane count and never per frame,
     /// so a one-bot trip has none and draws the nodes it drew before crews. The first lane is
-    /// <see cref="_bot"/>, which every trip has, so the corridor's walker and its alarm ring are
-    /// untouched by a crew.
+    /// <see cref="_bot"/>, which every trip has.
     /// </summary>
     private readonly List<CrewLane> _crew = new();
-
-    private readonly AlarmRing _ring;
 
     /// <summary>Stands in for the bot when its glyph would be smaller than <see cref="LocatorPx"/>.</summary>
     private readonly Locator _locator;
@@ -345,6 +315,10 @@ public sealed partial class MissionScene : Control
         _backdrop = new FieldBackdropLayer();
         AddChild(_backdrop);
 
+        // First, so the wall is drawn over it: it is not in the corridor.
+        _ghost = new GhostCraft { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+        AddChild(_ghost);
+
         // Sized by Layout to exactly the rect the actors' fit is worked out against, so a point of
         // the sidecar is the same point of the drawing.
         _scene = new LaserArt { MouseFilter = MouseFilterEnum.Ignore };
@@ -366,34 +340,22 @@ public sealed partial class MissionScene : Control
         _craft = new Actor("craft", Projected(_hullGlow ?? glow), MissionGlyphs.CraftSide);
         _drive = new Actor("craft_drive", Projected(_driveGlow ?? glow), MissionGlyphs.CraftSide);
         _botGlow = ProjectionGlow.Create();
-        _bot = new Actor("bot", Projected(_botGlow ?? glow), MissionGlyphs.WalkerSide);
-        _patrol = new Actor("patrol", Projected(glow), MissionGlyphs.WalkerSide);
-        _cleaner = new Actor("cleaner", Projected(glow), MissionGlyphs.Side("cleaner"));
-        _actors = new[] { _patrol, _craft, _drive, _bot, _cleaner };
+        _bot = new Actor("miner", Projected(_botGlow ?? glow), MissionGlyphs.MinerSide);
+        _actors = new[] { _craft, _drive, _bot };
 
         _station = new Station { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
 
-        // The drone's sight lies on the floor under every actor, so the bot is seen standing in it.
-        _sight = new Sight { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
-        AddChild(_sight);
-
-        // Patrol under craft, the drive on the hull, the station's marks over both, and the bot on top.
-        AddChild(_patrol.Rect);
+        // The drive on the hull, the station's marks over both, and the bot on top.
         AddChild(_craft.Rect);
         AddChild(_drive.Rect);
         AddChild(_station);
         AddChild(_bot.Rect);
-        AddChild(_cleaner.Rect);
 
-        _record = new RecordMark { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
-        AddChild(_record);
+        _covert = new CovertStage { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+        AddChild(_covert);
 
         _cargo = new Marks { MouseFilter = MouseFilterEnum.Ignore, Visible = false, Cargo = true };
         AddChild(_cargo);
-
-        // Last, so the ring draws over the scene's strokes rather than under it.
-        _ring = new AlarmRing { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
-        AddChild(_ring);
 
         _locator = new Locator { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
         AddChild(_locator);
@@ -457,7 +419,7 @@ public sealed partial class MissionScene : Control
     /// put every actor at infinity.
     /// <para>
     /// A window that only moves its corner (the feed's eased camera) slides the scene and stands the
-    /// actors again, and lays nothing out: the scale is the same, so the glyphs and the ring are too.
+    /// actors again, and lays nothing out: the scale is the same, so the glyphs are too.
     /// </para>
     /// </summary>
     public (int X, int Y, int Width, int Height)? Crop
@@ -532,13 +494,24 @@ public sealed partial class MissionScene : Control
     /// scene has none of them (or no scene). A bot aboard the craft has no leg, so the craft is the
     /// focus then, and an empty station frames itself on the dock beside it.
     /// </summary>
-    public (int X, int Y)? Focus
+    /// <remarks>A scene that gives a <see cref="SceneArt.FocusY"/> is framed at that height whatever the bot does, and follows along x alone.</remarks>
+    public (int X, int Y)? Focus => Action is { } at ? (at.X, _art?.FocusY ?? at.Y) : null;
+
+    /// <summary>The stretch a viewer should hold in view along x, wider than <see cref="Focus"/>, or null when the focus is all there is to follow.</summary>
+    public (int From, int To)? InView => _covert.Visible ? _covert.InView : null;
+
+    private (int X, int Y)? Action
     {
         get
         {
             if (_art is null)
             {
                 return null;
+            }
+
+            if (_covert.Visible && _covert.Bot is { } covert)
+            {
+                return ((int)Math.Round(covert.X), (int)Math.Round(covert.Y));
             }
 
             if (_pose?.Followed is { } bot)
@@ -561,18 +534,8 @@ public sealed partial class MissionScene : Control
     }
 
     /// <summary>
-    /// What a following viewer looks at: <see cref="Focus"/>, but the patrol for the moment the pose
-    /// says it is the point of interest (<see cref="StagePose.PatrolInFocus"/>: the start of the step
-    /// in which the bot meets it). The featured feed follows this and a card does not: a card is a
-    /// still cropped square around the bot, and one centred on the patrol would crop the bot out of
-    /// its own trip, where the feed's wide window pans to take the patrol in and still holds the bot.
-    /// </summary>
-    public (int X, int Y)? Interest =>
-        _art is not null && _pose is { PatrolInFocus: true, Patrol: { } patrol } ? At(patrol) : Focus;
-
-    /// <summary>
     /// Where the rest of what a following viewer keeps in view is, in canvas units and in the order it asks for it, beside
-    /// <see cref="Interest"/>: the rock the followed miner cuts and every other miner at that rock
+    /// <see cref="Focus"/>: the rock the followed miner cuts and every other miner at that rock
     /// (<see cref="StagePose.KeptInView"/>). Empty while it cuts none. The list is the scene's own, filled again on each call.
     /// </summary>
     public IReadOnlyList<(int X, int Y)> KeptInView()
@@ -645,6 +608,7 @@ public sealed partial class MissionScene : Control
         // Bound before the layout, because the layout is what gives it a size to find out whether
         // its artwork rasterises at.
         _scene.Bind(_sceneEntry);
+        _covert.Bind(_art!, timeline);
 
         if (Traced)
         {
@@ -694,21 +658,23 @@ public sealed partial class MissionScene : Control
         _run = mission?.Run;
         _fieldSeed = mission?.FieldSeed ?? 0;
 
-        // The glyph is the timeline's (a walker at the corridor, the funnel drone at the rift), and
-        // Layout rasterises it under its own name, which is its cache key, at its own size.
-        _bot = _bot with { Name = timeline.BotGlyph, Canvas = MissionGlyphs.Side(timeline.BotGlyph) };
-        SetCrew(timeline.FurtherLanes?.Count ?? 0, timeline.BotGlyph);
-        _bot = _bot with { SizePermille = Deep(0) ? DeepSizePermille : 1000 };
+        SetCrew(timeline.FurtherLanes?.Count ?? 0);
+        _bot = AtDepth(_bot, _botGlow, Deep(0));
 
         for (var i = 0; i < _crew.Count; i++)
         {
-            var deep = Deep(i + 1);
-            _crew[i] = _crew[i] with { Actor = _crew[i].Actor with { SizePermille = deep ? DeepSizePermille : 1000 } };
-            Tint(_crew[i].Glow, _crew[i].Actor.Rect, deep ? DeepStrengthPermille : 1000, -1);
+            _crew[i] = _crew[i] with { Actor = AtDepth(_crew[i].Actor, _crew[i].Glow, Deep(i + 1)) };
         }
 
         _lanes = new LaneReading[_crew.Count + 1];
-        _actors = new[] { _patrol, _craft, _drive, _bot, _cleaner }.Concat(_crew.Select(c => c.Actor)).ToArray();
+        _actors = new[] { _craft, _drive, _bot }.Concat(_crew.Select(c => c.Actor)).ToArray();
+    }
+
+    /// <summary><paramref name="miner"/> at the size it is drawn at its depth, its strength set through <paramref name="glow"/>.</summary>
+    private static Actor AtDepth(Actor miner, ShaderMaterial? glow, bool deep)
+    {
+        Tint(glow, miner.Rect, deep ? DeepStrengthPermille : 1000, -1);
+        return miner with { SizePermille = deep ? DeepSizePermille : 1000 };
     }
 
     /// <summary>
@@ -718,18 +684,16 @@ public sealed partial class MissionScene : Control
     private bool Deep(int lane) => _run is { } run && lane < run.Bays.Count && run.Bays[lane] > 1;
 
     /// <summary>
-    /// Holds <paramref name="further"/> lanes past the first, each a glyph named
-    /// <paramref name="glyph"/> (every lane shares the timeline's one) with its marks, cargo marks and
+    /// Holds <paramref name="further"/> lanes past the first, each a miner with its marks, cargo marks and
     /// locator. Nodes are added or freed only when the count changes, so binding trip after trip of
     /// one crew builds nothing, and a one-bot trip after a crew's frees what the crew had.
     /// <para>
     /// A further miner is drawn under the first, at its own depth behind it, its marks under every actor and its cargo marks
     /// straight over its own glyph, so a plume never covers a hull and the nearer miner covers all of the farther. Its glyph
-    /// has a projection material of its own, whose tint carries how dim it is. The ring stays over them all: it
-    /// belongs to the first lane alone.
+    /// has a projection material of its own, whose tint carries how dim it is.
     /// </para>
     /// </summary>
-    private void SetCrew(int further, string glyph)
+    private void SetCrew(int further)
     {
         while (_crew.Count > further)
         {
@@ -741,11 +705,6 @@ public sealed partial class MissionScene : Control
             _crew.RemoveAt(_crew.Count - 1);
         }
 
-        for (var i = 0; i < _crew.Count; i++)
-        {
-            _crew[i] = _crew[i] with { Actor = _crew[i].Actor with { Name = glyph, Canvas = MissionGlyphs.Side(glyph) } };
-        }
-
         while (_crew.Count < further)
         {
             var (over, overMarks) = _crew.Count == 0 ? (_bot, _marks) : (_crew[^1].Actor, _crew[^1].Marks);
@@ -755,7 +714,7 @@ public sealed partial class MissionScene : Control
             MoveChild(marks, overMarks.GetIndex());
 
             var glow = ProjectionGlow.Create();
-            var actor = new Actor(glyph, Projected(glow), MissionGlyphs.Side(glyph));
+            var actor = new Actor(_bot.Name, Projected(glow), _bot.Canvas);
             AddChild(actor.Rect);
             MoveChild(actor.Rect, over.Rect.GetIndex());
 
@@ -902,7 +861,7 @@ public sealed partial class MissionScene : Control
     }
 
     /// <summary>
-    /// The pose last presented, so a host can word what the scene shows (the panel's ALARM) from the
+    /// The pose last presented, so a host can word what the scene shows (the feed's RECORDING) from the
     /// pose it is drawing and not from a second walk of the timeline.
     /// </summary>
     public StagePose? Pose => _pose;
@@ -950,15 +909,14 @@ public sealed partial class MissionScene : Control
             actor.Rect.Visible = false;
         }
 
-        _ring.Visible = false;
-        _record.Visible = false;
+        _covert.Visible = false;
+        _ghost.Visible = false;
         _marks.Visible = false;
         _cargo.Visible = false;
         _locator.Visible = false;
         _rocks.Visible = false;
         _readings.Visible = false;
         _station.Visible = false;
-        _sight.Visible = false;
 
         foreach (var lane in _crew)
         {
@@ -1018,8 +976,10 @@ public sealed partial class MissionScene : Control
         }
         _station.Position = Vector2.Zero;
         _station.Size = Size;
-        _sight.Position = Vector2.Zero;
-        _sight.Size = Size;
+        _covert.Position = Vector2.Zero;
+        _covert.Size = Size;
+        _ghost.Position = Vector2.Zero;
+        _ghost.Size = Size;
         _rocks.Position = Vector2.Zero;
         _rocks.Size = Size;
         _readings.Position = Vector2.Zero;
@@ -1041,11 +1001,7 @@ public sealed partial class MissionScene : Control
                 : null;
         }
 
-        // The ring circles the bot, so it is the bot's size and not the craft's.
-        var botPx = StageGeometry.Scale(_bot.Canvas, StageGeometry.Scale(_fit.ScalePermille, _bot.SizePermille));
-        var ring = StageGeometry.Scale(botPx, RingPermille);
-        _ring.Size = new Vector2(ring, ring);
-        _locating = botPx < LocatorPx;
+        _locating = StageGeometry.Scale(_bot.Canvas, StageGeometry.Scale(_fit.ScalePermille, _bot.SizePermille)) < LocatorPx;
 
         Place();
     }
@@ -1165,7 +1121,7 @@ public sealed partial class MissionScene : Control
 
     private static int Ceil(int value, int permille) => (int)(((long)value * permille) + 999) / 1000;
 
-    /// <summary>The glyphs and the ring at the last presented pose.</summary>
+    /// <summary>The glyphs and their marks at the last presented pose.</summary>
     private void Place()
     {
         if (_art is null || _pose is null)
@@ -1188,18 +1144,19 @@ public sealed partial class MissionScene : Control
 
         Fade();
 
+        if (_art.Ghost)
+        {
+            PlaceCovert(_pose);
+            return;
+        }
+
         var station = _pose.Craft.Shown ? new Leg(SceneArtSerializer.Landing, SceneArtSerializer.Landing, 0) : null;
         Put(_craft, station);
         Put(_drive, station);
         Shift(_pose.Craft);
         Put(_bot, _pose.Bot);
-        Put(_patrol, _pose.Patrol);
-        Put(_cleaner, _pose.Cleaner);
-        See(_pose);
-        _hidden = _timeline?.HiddenPermille(_pose) ?? 0;
-        Cloak();
 
-        // Too small to read, the bot gives its place to the locator, and its marks and ring go with
+        // Too small to read, the bot gives its place to the locator, and its marks go with
         // it: a laser from a dot reads as a line from nowhere.
         Locate(_bot, _locator);
 
@@ -1226,42 +1183,22 @@ public sealed partial class MissionScene : Control
         }
 
         Read();
+    }
 
-        _ring.Visible = _pose.Alarm && _bot.Rect.Visible;
-
-        if (_ring.Visible)
+    /// <summary>
+    /// A site the craft does not enter: its ghost behind the wall, and the covert stage in front of it. The station's ring,
+    /// arc and emitters are never drawn here, because they are lit marks on the ground of a place it is not in.
+    /// </summary>
+    private void PlaceCovert(StagePose pose)
+    {
+        _ghost.Show(pose.Craft, _art!.Places[SceneArtSerializer.Landing], _fit);
+        _covert.Visible = true;
+        _covert.Show(pose, (_presented?.PhasePermille ?? 0) + (_presentedSub / 1000d), _fit);
+        _locator.Visible = _covert.Bot is not null && DomeShape.Width * _fit.ScalePermille / 1000 < LocatorPx;
+        _covert.BotShown = !_locator.Visible;
+        if (_locator.Visible && _covert.Bot is { } at)
         {
-            _ring.Position = _bot.Rect.Position + ((_bot.Rect.Size - _ring.Size) / 2);
-        }
-
-        _record.Visible = _pose.Doing == TimelineEventKind.Record && _bot.Rect.Visible && _pose.Bot is not null;
-
-        if (_record.Visible)
-        {
-            var side = _bot.Rect.Size.X;
-
-            if (_pose.Cleaner is not null && _cleaner.Rect.Visible)
-            {
-                // Someone is in the corridor: the frame closes on her and walks with her, so what the
-                // recording caught is seen being caught. Standing east of the bot it framed her for a
-                // third of the step and then an empty corridor, after she had passed the bot.
-                var subject = _cleaner.Rect;
-                var grow = subject.Size * RecordMark.SubjectGrow;
-                _record.Size = subject.Size + (grow * 2f);
-                _record.Position = subject.Position - grow;
-            }
-            else
-            {
-                // Nobody to frame: it stands a bot's width east of the bot, down the corridor it
-                // watches, as tall as the bot and half again as wide.
-                _record.Size = new Vector2(side * 1.5f, side);
-                _record.Position = _bot.Rect.Position + new Vector2(side * 0.9f, 0f);
-            }
-
-            // The lamp pulses three times over the step.
-            _record.LampPermille = (int)(500 + (500 * Math.Cos(Math.PI * 6 * _pose.Bot!.Permille / 1000d)));
-            _record.Worded = side >= RecordMark.WordedSidePx;
-            _record.QueueRedraw();
+            _locator.Position = Stage((float)at.X, (float)at.Y) - (_locator.Size / 2);
         }
     }
 
@@ -1333,61 +1270,16 @@ public sealed partial class MissionScene : Control
     /// </summary>
     private void Alive()
     {
+        _ghost.Idle(_spinMs, _driveAngle);
+        _covert.Idle(_spinMs);
         _drive.Rect.PivotOffset = _drive.Rect.Size / 2;
         _drive.Rect.Rotation = (float)_driveAngle;
-        Cloak();
-
         if (_station.Visible)
         {
             _station.ArcAngle = Mathf.Tau * (_spinMs % ArcLapMs) / ArcLapMs;
             _station.Lap = (_spinMs % EmitterLapMs) * MissionGlyphs.CraftEmitters.Count / (float)EmitterLapMs;
             _station.QueueRedraw();
         }
-    }
-
-    /// <summary>
-    /// The bot drawn camouflaged while it holds at cover (<see cref="_hidden"/>): faded to
-    /// <see cref="CloakedPermille"/> of its strength, the projection seen through it as an adaptive
-    /// skin would let the wall be, with a slow shimmer on the feed's frame time so a viewer reads it
-    /// as a bot hiding and not a bot gone. Translucency was chosen over an outline-only or dithered
-    /// glyph because it needs no second drawing of the bot and reads at a card's size too; a card,
-    /// which does not spin, and reduce motion hold the shimmer still. The resolver's rule is the
-    /// same one (hidden is at cover and still), so the bot the drone does not see is the bot drawn
-    /// hidden, and a bot that records at cover is never drawn so.
-    /// </summary>
-    private void Cloak()
-    {
-        var shimmer = _hidden > 0 && Live && !Settings.Current.Graphics.ReduceMotion
-            ? (int)(CloakShimmerPermille * Math.Sin(Mathf.Tau * (_spinMs % CloakShimmerMs) / CloakShimmerMs))
-            : 0;
-        var strength = 1000 - ((1000 - CloakedPermille) * _hidden / 1000) + (shimmer * _hidden / 1000);
-        _botShown = Tint(_botGlow, _bot.Rect, Math.Clamp(strength, 0, 1000) * (Deep(0) ? DeepStrengthPermille : 1000) / 1000, _botShown);
-    }
-
-    /// <summary>
-    /// Lays the drone's sight under it: <see cref="SceneArt.PatrolSight"/> canvas units either side
-    /// of the patrol, from its sensor down to the floor it stands on, in the waiting colour while the
-    /// corridor is quiet and the fault colour while the alarm rings. Shown only while the patrol
-    /// stands and the scene says how far it sees.
-    /// </summary>
-    private void See(StagePose pose)
-    {
-        _sight.Visible = pose.Patrol is not null && _patrol.Rect.Visible && _art?.PatrolSight is not null;
-        if (!_sight.Visible)
-        {
-            return;
-        }
-
-        var scale = _fit.ScalePermille / 1000f;
-        var patrol = Stage(AtExact(pose.Patrol!));
-        var (x, y) = (patrol.X, patrol.Y);
-        var reach = _art!.PatrolSight!.Value * scale;
-        var top = y - (SightAbove * scale);
-        var floor = y + (SightFloor * scale);
-        _sight.Area = new Rect2(x - reach, top, reach * 2f, floor - top);
-        _sight.Colour = pose.Alarm ? ShellPalette.StateFault : ShellPalette.StateWarn;
-        _sight.Width = Mathf.Max(1f, 1.5f * scale);
-        _sight.QueueRedraw();
     }
 
     /// <summary>
@@ -1419,15 +1311,7 @@ public sealed partial class MissionScene : Control
         }
 
         var tint = new Color(ShellPalette.Projection, ShellPalette.Projection.A * permille / 1000f);
-        if (material is not null)
-        {
-            material.SetShaderParameter("tint", tint);
-        }
-        else
-        {
-            item.SelfModulate = tint;
-        }
-
+        ProjectionGlow.Tint(item, material, tint);
         return permille;
     }
 
@@ -1450,7 +1334,7 @@ public sealed partial class MissionScene : Control
 
     /// <summary>
     /// Stands <paramref name="actor"/> on <paramref name="leg"/>, centred on its point, or hides
-    /// it: an actor with no leg is not on the ground (a bot aboard, a site with no patrol), and one
+    /// it: an actor with no leg is not on the ground (a bot aboard), and one
     /// with no texture has no glyph to draw.
     /// </summary>
     private void Put(Actor actor, Leg? leg)
@@ -1467,8 +1351,8 @@ public sealed partial class MissionScene : Control
     }
 
     /// <summary>
-    /// The angle the bot's glyph is drawn at, or null to draw it upright: a walker, and a bot
-    /// between events, faces nothing. A turn blends from facing <see cref="Facing.TurningFrom"/> to
+    /// The angle the bot's glyph is drawn at, or null to draw it upright: a bot
+    /// between events faces nothing. A turn blends from facing <see cref="Facing.TurningFrom"/> to
     /// facing <see cref="Facing.Toward"/>, the shorter way (<see cref="StageMarks.Turn"/>), each
     /// looked at from the place its leg names (<see cref="Leg.Viewpoint"/>) and never from where
     /// the bot is drawn, which is rounded and made the flip's half turn swing both ways by turns.
@@ -1590,7 +1474,7 @@ public sealed partial class MissionScene : Control
     /// not place and the trip does not place itself, worded as a problem, or null. Checked once here
     /// rather than per frame, because a lookup that failed mid-trip would throw on every frame from the
     /// one where the bot set off for it; and refused as a whole scene rather than by skipping the actor,
-    /// because a bot that vanished on its way to the corner would read as the program's doing.
+    /// because a bot that vanished on its way would read as the program's doing.
     /// </summary>
     private static string? MissingPlace(StratumId site, SceneArt art, MissionTimeline timeline)
     {
@@ -1876,46 +1760,6 @@ public sealed partial class MissionScene : Control
     }
 
     /// <summary>
-    /// The drone's sight: a faint wash over the stretch of corridor it sees, dashed at its two edges,
-    /// and a bracket on the floor between them, so the audience sees the bot caught standing in it on
-    /// a spotted trip and waiting outside it on the uploaded mission. Drawn rather than authored, because it
-    /// moves with the drone and turns the fault colour with the alarm.
-    /// </summary>
-    private sealed partial class Sight : Control
-    {
-        private const float FillAlpha = 0.10f, EdgeAlpha = 0.55f, Dash = 6f;
-
-        public Rect2 Area { get; set; }
-
-        public Color Colour { get; set; } = ShellPalette.StateWarn;
-
-        public float Width { get; set; } = 1f;
-
-        public override void _Draw()
-        {
-            if (Area.Size.X <= 0f)
-            {
-                return;
-            }
-
-            DrawRect(Area, new Color(Colour, FillAlpha));
-
-            var edge = new Color(Colour, EdgeAlpha);
-            var (left, right) = (Area.Position.X, Area.End.X);
-            DrawDashedLine(new Vector2(left, Area.Position.Y), new Vector2(left, Area.End.Y), edge, Width, Dash * Width);
-            DrawDashedLine(new Vector2(right, Area.Position.Y), new Vector2(right, Area.End.Y), edge, Width, Dash * Width);
-
-            // The floor bracket: the stretch the drone sees, with its ends turned up.
-            var floor = Area.End.Y;
-            var tick = Mathf.Min(Area.Size.Y * 0.25f, 8f * Width);
-            DrawPolyline(new[]
-            {
-                new Vector2(left, floor - tick), new Vector2(left, floor), new Vector2(right, floor), new Vector2(right, floor - tick),
-            }, edge, Width, antialiased: true);
-        }
-    }
-
-    /// <summary>
     /// The craft's station: a lit arc turning on its ring while the station waits for the craft or
     /// fades behind it, the ripple of a shift, and the six emitters pulsing one after another round
     /// the hull, all lit at once during a shift (rift mining animation spec, Decisions 7 and 8). Drawn
@@ -2010,86 +1854,6 @@ public sealed partial class MissionScene : Control
             {
                 DrawLine(new Vector2(x, y), new Vector2(x + (dx * Arm), y), c, 1f, antialiased: true);
                 DrawLine(new Vector2(x, y), new Vector2(x, y + (dy * Arm)), c, 1f, antialiased: true);
-            }
-        }
-    }
-
-    /// <summary>
-    /// The Record step's viewfinder: four lit corner brackets around its rect, and over its top left
-    /// corner a lamp at <see cref="LampPermille"/> of full strength beside the word REC. Drawn in the
-    /// projection colour, because it is the bot's own sight and not a fault.
-    /// <para>
-    /// The word and the heavier stroke came from the demo's first review as a publisher would see it:
-    /// two thin brackets beside the bot were the whole of the moment the trip was sent for, and read
-    /// as part of the corridor's drawing. A card's bot is too small for a word
-    /// (<see cref="WordedSidePx"/>), so there it keeps the brackets and the lamp alone.
-    /// </para>
-    /// </summary>
-    private sealed partial class RecordMark : Control
-    {
-        /// <summary>How far past its subject the frame stands on each side, as a share of the subject's size.</summary>
-        public const float SubjectGrow = 0.2f;
-
-        /// <summary>The least a bot may measure on screen, in pixels, for the frame to carry its word.</summary>
-        public const float WordedSidePx = 40f;
-
-        private const float LineWidth = 3f;
-        private const string Word = "REC";
-
-        /// <summary>How bright the lamp is, 0 to 1000, read off the step's progress.</summary>
-        public int LampPermille { get; set; } = 1000;
-
-        /// <summary>Whether the frame says REC beside its lamp: false where the scene is drawn too small to read it.</summary>
-        public bool Worded { get; set; } = true;
-
-        public override void _Draw()
-        {
-            var arm = Mathf.Min(Size.X, Size.Y) / 4f;
-            var w = Size.X;
-            var h = Size.Y;
-            var colour = ShellPalette.Projection;
-
-            DrawPolyline(new[] { new Vector2(0, arm), Vector2.Zero, new Vector2(arm, 0) }, colour, LineWidth, antialiased: true);
-            DrawPolyline(new[] { new Vector2(w - arm, 0), new Vector2(w, 0), new Vector2(w, arm) }, colour, LineWidth, antialiased: true);
-            DrawPolyline(new[] { new Vector2(w, h - arm), new Vector2(w, h), new Vector2(w - arm, h) }, colour, LineWidth, antialiased: true);
-            DrawPolyline(new[] { new Vector2(arm, h), new Vector2(0, h), new Vector2(0, h - arm) }, colour, LineWidth, antialiased: true);
-
-            var lamp = new Color(colour, colour.A * LampPermille / 1000f);
-
-            if (!Worded)
-            {
-                DrawCircle(new Vector2(arm * 0.9f, arm * 0.9f), Mathf.Max(2f, arm / 4f), lamp);
-                return;
-            }
-
-            // The lamp and the word sit on the frame's top edge, outside it, so they never cover
-            // whoever the frame holds.
-            var font = GetThemeDefaultFont();
-            var size = ShellPalette.FontMicro;
-            var radius = size / 3f;
-            var baseline = -ShellPalette.SpaceSm;
-            DrawCircle(new Vector2(radius, baseline - radius), radius, lamp);
-            DrawString(font, new Vector2((radius * 2f) + ShellPalette.SpaceSm, baseline), Word, HorizontalAlignment.Left, -1, size, colour);
-        }
-    }
-
-    /// <summary>
-    /// The ring around a bot that set the alarm off, in the fault colour. Drawn rather than
-    /// authored, because it is a state of the trip and not of the site, and an SVG would arrive
-    /// white and glowing like the rest of the art and read as part of the drawing.
-    /// </summary>
-    private sealed partial class AlarmRing : Control
-    {
-        private const float LineWidth = 2f;
-        private const int Segments = 48;
-
-        public override void _Draw()
-        {
-            var radius = (Mathf.Min(Size.X, Size.Y) / 2f) - LineWidth;
-
-            if (radius > 0f)
-            {
-                DrawArc(Size / 2f, radius, 0f, Mathf.Tau, Segments, ShellPalette.StateFault, LineWidth, antialiased: true);
             }
         }
     }

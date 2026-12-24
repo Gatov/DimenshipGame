@@ -23,7 +23,7 @@ The player is a researcher framed for a murder he did not commit, hiding aboard 
 - **The player.** Seen only at the console in the intro. A figure, not a portrait.
 - **The ship's AI.** A voice and a screen, never a face.
 - **Mara Quell, his lawyer.** She sends requests across the strata and judges the evidence. Drawn today as a figure, because her face is still the owner's to decide.
-- **The machines.** Surveyor and Hauler robot frames, the small Rift miner, the craft that carries them, an archive bot, a patrol, a cleaner (a witness).
+- **The machines.** Surveyor and Hauler robot frames, the small Rift miner, the craft that carries them, an evidence bot that passes for a ceiling light, a cleaner (a witness).
 
 **The places so far.** The vessel's control room; the native world at night (lab, hangar dome, enforcement drones); the void; the Shallow Rift, an asteroid belt the miners work; and a stratum one day behind home, where a bot rewatches the night of the murder from a corridor.
 
@@ -81,7 +81,7 @@ The art appears on three surfaces. Each has its own job and its own level of mot
 | --- | --- | --- | --- | --- |
 | **The console** | The SCADA screen: the vessel as a graph of facility cards joined by transport lines, with panels around it. | All the time. | Flat facility, item, status and control icons; robot frames and fittings in the loadout composer. | Low. Lines pulse with flow; colour changes with state. |
 | **The projector glass** | A transparent teal pane that swings up off a lit emitter bar, with scanlines, a sheen and a glowing rim. | Rarely: the start menu, story plates, mission briefings, the launch screen. | Story drawings (intro, lawyer, evidence), the craft with its cargo bays, site thumbnails, the program card. | High, briefly. The pane rises, drawings trace on, sentences flicker on, then everything holds still. |
-| **The mission scene** | A watch-only, left-to-right view of a mission the simulation is already running, in the console's Missions panel and on cards. | While a mission runs. | A site's scene (the Rift, the corridor stratum), with actors on it: the craft, miners, bots, a patrol, a cleaner, rocks. | Medium. The scene traces on once; the actors move, mine and leave. |
+| **The mission scene** | A watch-only, left-to-right view of a mission the simulation is already running, in the console's Missions panel and on cards. | While a mission runs. | A site's scene (the Rift, the corridor stratum), with actors on it: the craft, miners, the evidence bot, a cleaner, rocks. | Medium. The scene traces on once; the actors move, mine and leave. |
 
 The console is for working; it must stay legible at a glance for hours. The glass is for story and decisions; it can afford drama because it is rare. The mission scene sits between them: it is the one place the game shows activity continuously, and it must stay truthful to what the simulation is doing.
 
@@ -140,10 +140,10 @@ Every asset is a hand-authored SVG. The game tests every shipped file, and a fil
 | --- | --- | --- | --- |
 | Story drawing (intro, lawyer, evidence, launch pad, program card) | 1280 x 720 | 4 | 8 |
 | Robot frame (loadouts) | 1200 x 720, machine about 560 x 480 | 2 outline, 1 detail | 2 |
-| Fitting | 96 x 96 | 2 outline, 1 detail | 17 |
+| Fitting | 96 x 96 | 2 outline, 1 detail | 18 |
 | Mission scene | 1600 x 300, a wide thin strip | 2 | 2 |
 | Craft glyph | 128 x 128 | as drawn | 2 (hull, drive) |
-| Bot, patrol, cleaner glyphs | 64 x 64 | 4 | 3 |
+| Evidence bot and cleaner, in jointed pieces | per piece, in scene units | as drawn | 15 |
 | Miner glyph (silhouette) | 24 x 24 | 1.5 | 1 |
 | Rock (pebble) | 32 x 32 | 2.5 | 5 |
 | Console icon | 40 x 40 | filled | 51 |
@@ -160,10 +160,10 @@ About 90 drawings ship in the build, all under `dimenship/assets/` in the reposi
 | --- | --- | --- |
 | `demo/` | `intro_1` to `intro_4`, `lawyer`, `corridor`, `launch_pad` | The story plates: the control room alarm, enforcement drones at the hangar, the shift, the ring in the void, Mara with her tablet, the evidence clip, the launch pad. |
 | `missions/scenes/` | `shallow_rift`, `native_day_behind` (+ JSON) | Mission sites: the asteroid belt, and the corridor outside the victim's lab. |
-| `missions/glyphs/` | `craft`, `craft_drive`, `miner`, `bot`, `patrol`, `cleaner` | The actors on a mission scene. |
+| `missions/glyphs/` | `craft`, `craft_drive`, `miner`, `evidence_*`, `cleaner_*` (+ JSON) | The actors on a mission scene. The evidence bot and the cleaner are pieces, and a file beside them says how they join. |
 | `missions/rocks/` | `pebble_1` to `pebble_5` | Asteroids a miner works, shrinking as they are cut and ending in dust. |
 | `loadouts/frames/` | `surveyor_frame`, `hauler_frame` (+ JSON) | The two robot chassis, with their ports. |
-| `loadouts/fittings/` | 17, from `mining_laser_mk1` to `forensic_sampler` | Equipment that fits a robot's sockets. |
+| `loadouts/fittings/` | 18, from `mining_laser_mk1` to `forensic_sampler` | Equipment that fits a robot's sockets. |
 | `icons/facility/` | 6 | Factory, extractor, matter reactor, mission dock, power, storage. |
 | `icons/item/` | 12 | Materials and products: metals, void dust, matter mix, bot types and others. |
 | `icons/status/` | 16 | Energy, alert, blocked, idle, queue, temperature and other states. |

@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="52" height="44" viewBox="0 0 52 44" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+  <!-- The tail fin, swept back from the rim. Drawn for a bot flying east, so it trails west. -->
+  <path d="M46 34 L46 14 L8 6 L18 34 Z" fill="#ffffff" fill-opacity="0.25"/>
+</svg>

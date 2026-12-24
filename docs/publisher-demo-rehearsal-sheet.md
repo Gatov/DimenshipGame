@@ -34,7 +34,7 @@ Without `--presenter`, Campaign is the player's game: F5 to F8 do nothing, and i
 
 ## Beat by beat
 
-The **Beat** number is this sheet's and the rehearsal report's. **On screen** is what the glass says, which is what you will be looking at: the directives count 1 to 7 and skip the plates and chats, so from the lawyer on the two numbers differ. The targets add up to 9:15 and are **estimates until this version is rehearsed**.
+The **Beat** number is this sheet's and the rehearsal report's. **On screen** is what the glass says, which is what you will be looking at: the directives count 1 to 7 and skip the plates and chats, so from the lawyer on the two numbers differ. The targets add up to 9:30 and are **estimates until this version is rehearsed**.
 
 | Beat | On screen | Target | What you do | Where F8 saves the wait |
 | --- | --- | --- | --- | --- |
@@ -44,8 +44,8 @@ The **Beat** number is this sheet's and the rehearsal report's. **On screen** is
 | 3 Extraction mission | DIRECTIVE 3 | 1:00 | Enter, Base Graph, Launch Pad 1, LAUNCH. On the launch screen MINING, SHALLOW RIFT, CONFIRM LAUNCH. When home, UNLOAD TO HOLD | After UNLOAD. During the trip only to skip it |
 | 4 Teach the pad to unload itself | DIRECTIVE 4 | 0:45 | Enter. Click Launch Pad 1, press PROGRAM: EMPTY, press + ADD RULE, drag UNLOAD this into the rule, press APPLY. The checklist says how, one step at a time | Nothing to wait for |
 | 5 The lawyer | Chat, Mara | 0:45 | Let the six messages play, then Enter (this opens Investigation, which the launch screen shows locked until now) | Nothing to wait for |
-| 6 Assemble the evidence bot | DIRECTIVE 5 | 0:45 | Enter, Robotics, Evidence Bot, ASSEMBLE, CONFIRM ASSEMBLE | Right after CONFIRM ASSEMBLE. The wait is about 142 seconds at ×5 without F8, most of it the reactor refining 7,500 kg of rock and changing over twice, so press F8 unless you are talking over it |
-| 7 Watch the night again | DIRECTIVE 6 | 1:45 | Enter, Base Graph, Launch Pad 1, LAUNCH. On the launch screen INVESTIGATION, NATIVE STRATA · A DAY BEHIND, CONFIRM LAUNCH; its foot says MISSION IS UPLOADED, and there is nothing to set. The bot holds still in the pillar's shadow while the drone passes, then the header reads RECORDING and the REC frame closes on the cleaner as she walks past | During the trip only to skip it |
+| 6 Assemble the evidence bot | DIRECTIVE 5 | 1:00 | Enter, Robotics, Evidence Bot. The button reads FIT CAMERA: click the Tool socket (Precision Manipulator), High-Res Evidence Camera, FIT, then ← OVERVIEW. ASSEMBLE, CONFIRM ASSEMBLE | Right after CONFIRM ASSEMBLE. The wait is about 142 seconds at ×5 without F8, most of it the reactor refining 7,500 kg of rock and changing over twice, so press F8 unless you are talking over it |
+| 7 Watch the night again | DIRECTIVE 6 | 1:45 | Enter, Base Graph, Launch Pad 1, LAUNCH. On the launch screen INVESTIGATION, NATIVE STRATA · A DAY BEHIND, CONFIRM LAUNCH; its foot says MISSION IS UPLOADED, and there is nothing to set. The bot comes out of a ripple, clamps to the ceiling and lights up as one more light. The header reads RECORDING · DISGUISED, the time runs fast to 02:14, and the REC frame follows the cleaner out of the lab, beneath the bot and to the stairwell door, which she opens, wedges with her mop and pushes her cart through | During the trip only to skip it |
 | 7, the lead | Plate, the corridor | | The recording's plate. Its button reads SUBMIT TO MARA: press Enter | Nothing to wait for |
 | 7, her answer | Chat, Mara | | Two messages, then Enter. The game runs on under it | Nothing to wait for |
 | 8 While Mara checks | DIRECTIVE 7 | 1:00 | Enter. The checklist's faint lines are suggestions; only "Mara's reply arrives" holds the beat. Robotics, Extraction Bot, ASSEMBLE, CONFIRM ASSEMBLE. Then Base Graph, Launch Pad 1, LAUNCH: MINING, SHALLOW RIFT, click bay 2's ADD A BOT, pick Extraction Bot, CONFIRM LAUNCH. When home, the pad unloads the craft itself | After ASSEMBLE, and once the craft is home until her reply comes. During the trip only to skip it |
@@ -69,9 +69,9 @@ A draft, to put into your own words. It is here because the demo leaves you minu
 
 **The lawyer (beat 5).** Say nothing while the messages play. Let "Why should I trust you?" stand for a moment. Then: "She has a clip of me in that corridor, and I have my word. A day at home is a month here, so dawn at home is ten days for me. Long enough to build something and send it."
 
-**While the evidence bot is assembled (beat 6).** "There are strata that run behind home. In the nearest one, that night has not happened yet. So I do not argue about the clip. I send a machine to stand in that corridor and film who really walks it."
+**While the evidence bot is assembled (beat 6).** "There are strata that run behind home. In the nearest one, that night has not happened yet. So I do not argue about the clip. I send a machine to hang in that corridor and film who really walks it." As you fit the camera: "It comes with a gripper. It has nothing to film with until I give it a camera."
 
-**The corridor trip (50 s).** "I send it with a mission uploaded and I watch. It was never going to fight anything: its whole job is not to be seen." When the drone comes: "There. It stops in the pillar's shadow and lets it pass." When the frame closes on the cleaner: "And that is what it was sent for. She is alone. In the clip they have at home, I am walking beside her."
+**The corridor trip (50 s).** "I send it with a mission uploaded and I watch. It was never going to fight anything: its whole job is not to be seen." When it lights up: "There. Count the lights: one of them is mine." When the frame closes on the cleaner: "And that is what it was sent for. She is alone. In the clip they have at home, I am walking beside her."
 
 **The recording and her answer.** "It is not evidence, and Mara says so. In this world every record can be forged, and that is how I was framed. What a person saw cannot be. So the bot does not bring back proof; it brings back who to ask."
 

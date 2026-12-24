@@ -255,7 +255,7 @@ public class IdleTripTests
         CrewPose Idle(string dock) => new(At(dock), TimelineEventKind.Hold, null);
         CrewPose Cuts(string stand, string rock) => new(At(stand), TimelineEventKind.Cut, new Facing(rock, null, 0, false));
         StagePose Pose(CrewPose? first, params CrewPose?[] further) =>
-            new(new CraftShift(CraftPresence.Present, 0), first?.Where, first?.Doing, null, first?.Facing, further.Length == 0 ? null : further);
+            new(new CraftShift(CraftPresence.Present, 0), first?.Where, first?.Doing, first?.Facing, further.Length == 0 ? null : further);
 
         var second = Cuts("stand_2", "rock_2");
         Assert.That(Pose(Cuts("stand_1", "rock_1"), second).Followed, Is.EqualTo(At("stand_1")));

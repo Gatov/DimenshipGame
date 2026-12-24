@@ -40,4 +40,11 @@ public static class ShellMath
         var t = Math.Clamp(x, 0f, 1f);
         return t * t * (3f - (2f * t));
     }
+
+    /// <summary><see cref="Smooth(float)"/> for a frame or a view that moves, which is worked out in doubles: gentler to write than <see cref="HoverFlight.Ease"/>, whose speed an actor's lean is read from.</summary>
+    public static double Smooth(double u)
+    {
+        u = Math.Clamp(u, 0, 1);
+        return u * u * (3 - (2 * u));
+    }
 }

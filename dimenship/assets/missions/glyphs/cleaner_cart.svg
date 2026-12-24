@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="140" viewBox="0 0 128 140" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Her cart, pushed before her: the handle, a shelf of bottles, and the bucket below, in which her mop stands head down (cleaner_mop.svg). Hung by the handle, its floor 102 units below. -->
+  <path d="M112 30 L100 26 L96 32 L96 114 M96 114 L22 114 M22 114 L22 58 M22 58 L96 58"/>
+  <path d="M28 78 L70 78 L64 112 L34 112 Z" fill="#ffffff" fill-opacity="0.22"/>
+  <path d="M78 64 L90 64 L90 112 L78 112 Z" stroke-width="2"/>
+  <path d="M70 58 L70 46 L74 42 L78 46 L78 58 M84 58 L84 48 L92 48 L92 58" stroke-width="2"/>
+</svg>

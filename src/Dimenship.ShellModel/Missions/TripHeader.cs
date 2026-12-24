@@ -5,7 +5,7 @@ namespace Dimenship.ShellModel.Missions;
 /// <summary>
 /// A field trip's progress as words, <c>LANDED 2,400 kg · ABOARD 800 kg</c>, from <see cref="MissionProgress"/>: one wording
 /// for the pad's card and the Missions feed's header, so the two never count a trip differently (seeded rock field spec,
-/// Decision 10). The phase word and the alarm are the caller's.
+/// Decision 10). The phase word is the caller's.
 /// <para>
 /// It counts kilograms and not rocks cut out of a total: a bot takes what it can carry, so a rock may be cut three times
 /// or left half there, and is no longer a unit of the work. What is aboard the bots is said beside what has landed, because

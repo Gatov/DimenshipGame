@@ -59,4 +59,20 @@ public static class ProjectionGlow
             item.SelfModulate = ShellPalette.Projection;
         }
     }
+
+    /// <summary>
+    /// Recolours what <see cref="Apply"/> set up, a fade's alpha included: through the material's tint,
+    /// because the shader writes its colour from it and discards a modulate, or with no shader as the modulate.
+    /// </summary>
+    public static void Tint(CanvasItem item, ShaderMaterial? glow, Color tint)
+    {
+        if (glow is not null)
+        {
+            glow.SetShaderParameter("tint", tint);
+        }
+        else
+        {
+            item.SelfModulate = tint;
+        }
+    }
 }

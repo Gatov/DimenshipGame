@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using Dimenship.ShellModel;
 
 namespace Dimenship.Ui;
 
@@ -9,7 +10,7 @@ namespace Dimenship.Ui;
 /// linkable and saveable, which is a claim a mock for an unspecified subsystem is not entitled to
 /// make.
 /// <para>
-/// The budget is GDD §10's and nothing wider — two frames, and the six socket kinds it names.
+/// The budget is GDD §10's and nothing wider — two frames, and the socket kinds it names.
 /// Every socket kind has two or three fittings: enough that filling a socket is a choice, few enough
 /// that no socket is a menu.
 /// </para>
@@ -37,11 +38,11 @@ public static class LoadoutCatalog
                 new SocketDef("tool", SocketKind.Tool),
                 new SocketDef("sensor", SocketKind.Sensor),
                 new SocketDef("power", SocketKind.Power),
-                new SocketDef("investigation", SocketKind.Investigation),
+                new SocketDef("defense", SocketKind.Defense),
             },
             new StatBlock(Mass: 800, Power: 0, Durability: 400, Cargo: 0, Scan: 0, WorkRate: 0),
             new[] { new ItemCost(Items.RobotFrame, 1000), new ItemCost(Items.Component, 4000) },
-            "Light, four sockets, no armour. The frame an investigation loadout starts from."),
+            "Light, four sockets, and a flat back that lies against a ceiling. The frame an investigation loadout starts from."),
         new FrameDef(
             Hauler,
             "Hauler Frame",
@@ -78,6 +79,19 @@ public static class LoadoutCatalog
             "Little work rate, little draw, and the only tool that sees anything.",
             new ItemCost(Items.BasicMetals, 20000), new ItemCost(Items.Component, 4000),
             new ItemCost(Items.Module, 1000)),
+        Define(CameraFit.Fitting, "High-Res Evidence Camera", SocketKind.Tool,
+            new StatBlock(80, -150, 0, 0, 160, 0),
+            "Films a dark corridor well enough to know a face by. It lifts nothing.",
+            new ItemCost(Items.TechnicalMaterials, 3000), new ItemCost(Items.Component, 3000)),
+        Define("forensic_sampler", "Forensic Sampler", SocketKind.Tool,
+            new StatBlock(110, -160, 0, 0, 200, 0),
+            "Heavier, hungrier, and sees most of what the deep array would.",
+            new ItemCost(Items.TechnicalMaterials, 5000), new ItemCost(Items.Component, 4000),
+            new ItemCost(Items.Module, 1000)),
+        Define("contradiction_logger", "Contradiction Logger", SocketKind.Tool,
+            new StatBlock(50, -90, 0, 0, 80, 0),
+            "The lightest fitting on either frame, and the most component-hungry to build.",
+            new ItemCost(Items.TechnicalMaterials, 2000), new ItemCost(Items.Component, 5000)),
 
         Define("basic_sensor_array", "Basic Sensor Array", SocketKind.Sensor,
             new StatBlock(60, -90, 0, 0, 250, 0),
@@ -130,20 +144,10 @@ public static class LoadoutCatalog
             "Less protection than plating, at a fifth of the mass and a real draw.",
             new ItemCost(Items.TechnicalMaterials, 5000), new ItemCost(Items.Component, 4000),
             new ItemCost(Items.Module, 1000)),
-
-        Define("evidence_collector", "Evidence Collector", SocketKind.Investigation,
-            new StatBlock(80, -120, 0, 0, 120, 0),
-            "The cheap investigation fitting. Sees a little on its own.",
-            new ItemCost(Items.TechnicalMaterials, 3000), new ItemCost(Items.Component, 3000)),
-        Define("forensic_sampler", "Forensic Sampler", SocketKind.Investigation,
-            new StatBlock(110, -160, 0, 0, 200, 0),
-            "Heavier, hungrier, and sees most of what the deep array would.",
-            new ItemCost(Items.TechnicalMaterials, 5000), new ItemCost(Items.Component, 4000),
-            new ItemCost(Items.Module, 1000)),
-        Define("contradiction_logger", "Contradiction Logger", SocketKind.Investigation,
-            new StatBlock(50, -90, 0, 0, 80, 0),
-            "The lightest fitting on either frame, and the most component-hungry to build.",
-            new ItemCost(Items.TechnicalMaterials, 2000), new ItemCost(Items.Component, 5000)),
+        Define("active_camouflage", "Active Camouflage", SocketKind.Defense,
+            new StatBlock(60, -180, 0, 0, 0, 0),
+            "Lights the hull like the lamps it hangs among. It stops nothing, and nothing is thrown at it.",
+            new ItemCost(Items.TechnicalMaterials, 4000), new ItemCost(Items.Component, 3000)),
     };
 
     private static readonly Dictionary<string, FrameDef> FrameIndex =
@@ -191,7 +195,6 @@ public static class LoadoutCatalog
         SocketKind.Cargo => "Cargo",
         SocketKind.Power => "Power",
         SocketKind.Defense => "Defense",
-        SocketKind.Investigation => "Investigation",
         _ => "Socket",
     };
 
@@ -207,7 +210,6 @@ public static class LoadoutCatalog
         SocketKind.Cargo => "capacity",
         SocketKind.Power => "energy",
         SocketKind.Defense => "durability",
-        SocketKind.Investigation => "crew_ai",
         _ => "info",
     };
 

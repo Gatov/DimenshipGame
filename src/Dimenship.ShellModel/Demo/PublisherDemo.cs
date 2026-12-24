@@ -154,14 +154,18 @@ public static class PublisherDemo
             new[]
             {
                 "She won't take my word. But one stratum runs a day behind home, and there that night hasn't happened yet. A machine of mine could be in that corridor at 02:14 and film who really walks it.",
-                "Have the factory make an evidence bot.",
+                "The bot can pass for a ceiling light, but it comes with a gripper and no camera. Fit the camera, then have the factory make it.",
             },
-            new[] { new Objective("An evidence bot is assembled", d => Assembled(d.Snapshot, EvidenceBot)) },
-            "Open Robotics, select Evidence Bot and press ASSEMBLE.",
+            new[]
+            {
+                new Objective("The camera is fitted", d => d.CameraFitted),
+                new Objective("An evidence bot is assembled", d => Assembled(d.Snapshot, EvidenceBot)),
+            },
+            "Open Robotics, select Evidence Bot, click its Tool socket and fit the High-Res Evidence Camera. Then go back with OVERVIEW and press ASSEMBLE.",
             "loadouts/frames/surveyor_frame.svg"),
 
         Directive(6, "watch", "Watch the night again",
-            new[] { "A stratum a day behind home still has the night Varn died to come. Send the evidence bot to watch the corridor outside his lab, and bring the craft home." },
+            new[] { "A stratum a day behind home still has the night Varn died to come. Send the evidence bot to watch the corridor outside his lab, and bring the craft home. The bot will hang there as one more ceiling light from 01:59 to 02:29." },
             new[]
             {
                 new Objective("The evidence bot is in the hangar", d => Stock(d.Snapshot, Hangar, EvidenceBot) >= 1_000),

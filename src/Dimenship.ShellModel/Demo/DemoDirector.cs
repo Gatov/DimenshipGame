@@ -33,7 +33,7 @@ public enum DirectorStage
 /// and the next observation moves on.
 /// </para>
 /// <para>
-/// The director changes nothing and asks nothing of the world beyond the snapshot. It walks the
+/// The director changes nothing and asks nothing of the world beyond what <see cref="Observe"/> is handed. It walks the
 /// beats in order and enters each once, so a beat's place in the list says everything a checkpoint
 /// needs about it.
 /// </para>
@@ -143,16 +143,17 @@ public sealed class DemoDirector
     /// <summary>
     /// Latch every objective of the current beat the state shows done, and advance if the beat is
     /// being tracked and every one that is not suggested is now ticked. True only when this call
-    /// advanced a beat.
+    /// advanced a beat. <paramref name="cameraFitted"/> is <see cref="DemoState.CameraFitted"/>, which the caller reads
+    /// because no snapshot holds it.
     /// </summary>
-    public bool Observe(WorldSnapshot snapshot)
+    public bool Observe(WorldSnapshot snapshot, bool cameraFitted = false)
     {
         if (Stage == DirectorStage.Finished)
             return false;
 
         _snapshot = snapshot;
 
-        var state = new DemoState(snapshot, LeadSubmittedAt);
+        var state = new DemoState(snapshot, LeadSubmittedAt, cameraFitted);
         for (var i = 0; i < _ticks.Length; i++)
         {
             if (!_ticks[i] && Current.Objectives[i].Done(state))
@@ -173,12 +174,12 @@ public sealed class DemoDirector
     /// and the last observation is left alone. Fast-forward asks it once a tick, and a question that
     /// latched would tick a checklist the presenter has not been shown.
     /// </summary>
-    public bool WouldTick(WorldSnapshot snapshot)
+    public bool WouldTick(WorldSnapshot snapshot, bool cameraFitted = false)
     {
         if (Stage != DirectorStage.Tracking)
             return false;
 
-        var state = new DemoState(snapshot, LeadSubmittedAt);
+        var state = new DemoState(snapshot, LeadSubmittedAt, cameraFitted);
         for (var i = 0; i < _ticks.Length; i++)
         {
             if (!_ticks[i] && Current.Objectives[i].Done(state))

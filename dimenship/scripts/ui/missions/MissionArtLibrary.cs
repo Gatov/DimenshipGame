@@ -58,6 +58,7 @@ public static class MissionArtLibrary
     private const float RockCentre = 16f, RockReach = 12.5f;
 
     private static readonly Dictionary<string, RockDrawing?> Rocks = new();
+    private static readonly Dictionary<string, RigArt?> Rigs = new();
 
     /// <summary>The scene of <paramref name="site"/>, loaded on first use.</summary>
     public static SceneArtEntry Scene(StratumId site)
@@ -72,8 +73,8 @@ public static class MissionArtLibrary
     }
 
     /// <summary>
-    /// The SVG source of the glyph called <paramref name="name"/> (<c>craft</c>, <c>bot</c>,
-    /// <c>patrol</c>), or null when there is no such file, which is warned once. A missing glyph
+    /// The SVG source of the glyph called <paramref name="name"/> (<c>craft</c>,
+    /// <c>miner</c>), or null when there is no such file, which is warned once. A missing glyph
     /// costs that actor and not the scene: the craft still lands on a drawing with no bot on it.
     /// </summary>
     public static string? Glyph(string name)
@@ -97,6 +98,32 @@ public static class MissionArtLibrary
         Glyphs[name] = svg;
         return svg;
     }
+
+    /// <summary>
+    /// The actor drawn in jointed pieces called <paramref name="name"/> (<c>cleaner</c>), or null when its file is missing or
+    /// wrong, or a piece has no drawing, each warned once. As with a glyph, that costs the actor and not the scene.
+    /// </summary>
+    public static RigArt? Rig(string name)
+    {
+        if (Rigs.TryGetValue(name, out var rig))
+        {
+            return rig;
+        }
+
+        var path = $"{GlyphsRoot}/{name}.json";
+        var result = RigSerializer.Load(FileAccess.FileExists(path) ? FileAccess.GetFileAsString(path) : null);
+        foreach (var warning in result.Warnings)
+        {
+            GD.PushWarning($"Mission art: {name}.json: {warning}");
+        }
+
+        rig = result.Art is { } art && art.Pieces.All(piece => Piece(piece) is not null) ? art : null;
+        Rigs[name] = rig;
+        return rig;
+    }
+
+    /// <summary>The SVG source of a rig's piece.</summary>
+    public static string? Piece(RigPiece piece) => Glyph(piece.Artwork.Replace(".svg", ""));
 
     /// <summary>
     /// The lines of the pebble called <paramref name="shape"/> (<c>pebble_1</c>, one of
