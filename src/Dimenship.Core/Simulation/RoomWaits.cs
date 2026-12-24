@@ -73,9 +73,12 @@ internal sealed class RoomWaits(WorldState state, Resolver resolve, StorageMath 
     };
 
     /// <summary>
-    /// Why a room that did nothing did nothing. A kit not yet in the room is waiting for delivery, unless its call
-    /// cannot load for want of room in the room while goods there cannot go home for want of room at theirs: then
-    /// nothing is on its way, and the room is stopped by storage being full.
+    /// Why a room that did nothing did nothing. A changeover is why only while a batch waits for it. One a hold or a
+    /// cancel left running stops nothing, since the room is asked every tick and what it calls takes the changeover over
+    /// or gives it up; said over the answer, it hid what the room lacks and passed a stuck room off as help (issue #118).
+    /// A kit not yet in the room is waiting for delivery, unless its call cannot load for want of room in the room while
+    /// goods there cannot go home for want of room at theirs: then nothing is on its way, and the room is stopped by
+    /// storage being full.
     /// <para>
     /// A room with no batch keeps what the call said, which it said before any line loaded. Room in storage it saw for
     /// goods going home can be taken the same tick by a line declared before theirs (the extractor's void dust, into room
@@ -86,7 +89,7 @@ internal sealed class RoomWaits(WorldState state, Resolver resolve, StorageMath 
     /// </summary>
     public RoomSays Stood(FacilityInstance room)
     {
-        if (room.SwitchOverRemaining > 0)
+        if (room is { SwitchOverRemaining: > 0, Batch: not null })
         {
             return new(RoomWait.ChangingOver);
         }

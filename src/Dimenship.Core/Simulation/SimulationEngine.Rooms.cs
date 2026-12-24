@@ -151,9 +151,8 @@ public sealed partial class SimulationEngine
     /// <para>
     /// The rooms are read at the tick's own two moments and in its order: every empty room as the next call asks it
     /// (<see cref="DecideCall"/>, decided and not made), and then every room as having stood. So a room asked later
-    /// reads what the ones before it answered the call, and not a changeover that covers the answer after. A room the
-    /// call would serve keeps what it was told when asked: its call may give up a changeover that still stands in the
-    /// state.
+    /// reads what the ones before it answered the call. A room the call would serve keeps what it was told when asked: its
+    /// call may give up a changeover that still stands in the state.
     /// </para>
     /// <para>
     /// The call is decided once more before that, to drop or take up each room's waiting job as the changed program or
@@ -392,7 +391,8 @@ public sealed partial class SimulationEngine
                 room.SwitchTarget = null;
             }
 
-            return RoomWait.ChangingOver;
+            // With no batch it holds nothing up, and the room reads why it called nothing (RoomWaits.Stood).
+            return room.Batch is null ? null : RoomWait.ChangingOver;
         }
 
         if (room.PendingScrap > 0)

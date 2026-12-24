@@ -716,7 +716,7 @@ internal sealed class RandomPlayer
                     : "nothing its batch called is on its way";
 
             case RoomWait.ChangingOver:
-                return room.SwitchOverRemaining > 0 ? null : "no changeover is under way";
+                return room is { SwitchOverRemaining: > 0, Batch: not null } ? null : "no batch waits for a changeover";
 
             case RoomWait.StorageFull:
                 return current is { RunAwaitingDeposit: true } || GoodsCannotGoHome(room) ? null : "every good leaving it has room at home";
