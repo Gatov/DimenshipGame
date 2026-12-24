@@ -167,9 +167,10 @@ make it.*
 
 *In a stratum a day behind home, my bot watched that night again: Ruta Lind walked the corridor
 at 02:14, alone, and wedged the stairwell door open with her mop. Mara can ask her how she got through.* Drawing:
-`corridor.svg`, the recording itself: the corridor outside Varn's lab in perspective, looking west as the bot saw it from the
-ceiling, where it hung as one more light, with the cleaner walking it alone toward the stairwell door, which stands ajar with her mop wedged in
-it, framed by the viewfinder's brackets.
+`corridor.svg`, the recording itself: the corridor outside Varn's lab in perspective, looking west and a little to the right as
+the bot saw it from the ceiling, where it hung as one more light. Ruta is alone, seen from behind in her cap, work dress and
+apron, and is pushing her cart through the stairwell door. The door stands open, held by her mop: the handle is braced under the
+door's own and the head is out on the floor, clear of her way. It is framed by the viewfinder's brackets.
 
 The plate's button reads *SUBMIT TO MARA* rather than CONTINUE. There is no choice to make: the
 player never sends a guess, and the press confirms what the mission made certain (the owner,
@@ -480,3 +481,6 @@ these are the ones that would change the most if the owner answers differently:
   not in the picture.
 - 2026-12-24: the Rift's field is grown from a seed and nobody waits at a rock, so DIRECTIVE 8's briefing and section 3.6's
   payoff are told again: two miners split a small rock and go home nearly empty. Its steps and what ticks them do not change.
+- 2026-12-24, later: beat 7's drawing is redrawn, because nobody could tell that its cleaner was a woman, or a cleaner. The owner
+  chose the moment out of three: she is already pushing her cart through the door, with the mop standing clear of her feet. No
+  sentence the demo shows changes. The drawing is made from a small 3D scene, kept in `docs/art/corridor-scene/`.
