@@ -131,6 +131,19 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   has them from its bind. The rocks are drawn by the phase (`TripMoment.FieldSeen`) and never by whether there is a run:
   a replay has its run from the launch and would show its rocks before its craft. A card's words are
   `Labels.ShortPhase`, `WORKING · LANDED 700 kg`: the whole reading was cut at 170 pixels.
+- **Behind a field is its own nebula, with stars and drifting dust** (seeded rock field spec, Decision 11;
+  `FieldBackdropLayer`, the first child of `MissionScene`, its nearest dust in `Front` over the actors and under the
+  readings). It shows from the launch, off `MissionState.FieldSeed`, which is the one use of the seed allowed before arrival:
+  its numbers are a stream of their own (`BackdropSequence`), so nothing in it says where a rock is. The nebula and the
+  stars are fixed to the view, and the dust slides by the camera's place times its depth. It has frame time of its own, so a
+  pause, a speed and a scrub leave it alone; reduce motion holds that time and hides streaks and flashes. A card shows
+  nebula and stars, still. The corridor and the launch screen have no field seed and so no layer. **The picture is made
+  on a worker thread and no view is ever told it is ready**: a view holds its `NebulaShelf` print and looks at it each frame, so a view
+  freed or bound again meanwhile cannot be handed another trip's. Only bytes are made there; the texture is made on the
+  main thread. The last four are kept for the process and dropped as the tree's root goes. Colours are
+  `ShellPalette.NebulaHues`, in `NebulaPicture.Hue`'s order. **Draw no specks into a field's artwork**: they read as dust a
+  miner cut (`TheRiftsArtwork_DrawsNoSpecks`). The rocks' weights are `TextTitle` and not `TextPrimary` because of the
+  brightest clouds.
 - **Any trip that is home can be played again** (`docs/superpowers/specs/2026-12-23-mission-replay-design.md`). A trip's
   line in the log links to it: a launch's and a landing's at either level, and every line of the log's `missions` filter,
   which reads the mission records (`TripLog`) and not the journal, whose 512 events lose a launch in about two hours.

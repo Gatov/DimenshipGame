@@ -1,3 +1,4 @@
+using System.Xml.Linq;
 using Dimenship.Core.Content;
 using Dimenship.Shell;
 using Dimenship.ShellModel.Demo;
@@ -47,6 +48,40 @@ public class SceneArtTests
 
         Assert.That(svg.Warnings, Is.Empty);
         Assert.That(svg.Drawing!.Canvas, Is.EqualTo(Scene(scene).Canvas));
+    }
+
+    /// <summary>
+    /// The specks a field shows are its cuts' dust and its backdrop's (<see cref="FieldBackdrop"/>). Drawn into the artwork as
+    /// well, they read as dust no miner cut, and one beside a rock's weight as a digit of it.
+    /// </summary>
+    [Test]
+    public void TheRiftsArtwork_DrawsNoSpecks()
+    {
+        // The elements and not the parsed strokes, in which a dash of the station's ring is as short as a speck.
+        var specks = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "assets", "missions", "scenes", "shallow_rift.svg"))
+            .Descendants()
+            .Where(e => e.Name.LocalName == "circle" && (double)e.Attribute("r")! < 10);
+
+        Assert.That(specks, Is.Empty);
+    }
+
+    /// <summary>
+    /// The background is shown before the craft arrives and the rocks are not, though both come of one seed, so where a star
+    /// or a mote is must say nothing of where a rock is: drawn from the seed as the field is, they would share its first numbers.
+    /// </summary>
+    [Test]
+    public void NoStarOrMote_StandsWhereOneOfTheFieldsOwnDraws_WouldPutIt()
+    {
+        for (ulong seed = 1; seed <= 20; seed++)
+        {
+            var field = new SeededSequence(seed);
+            var drawn = Enumerable.Range(0, 100).Select(_ => field.Next() / (double)ulong.MaxValue).Order().ToArray();
+            var backdrop = FieldBackdrop.Of(seed);
+            var places = backdrop.Stars.SelectMany(s => new[] { s.X, s.Y })
+                .Concat(backdrop.Dust.SelectMany(d => d.Motes).SelectMany(m => new[] { m.X, m.Y }));
+
+            Assert.That(places.Where(place => drawn.Any(d => Math.Abs(d - place) < 1e-7)), Is.Empty, $"seed {seed}");
+        }
     }
 
     [Test]

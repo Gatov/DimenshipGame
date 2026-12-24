@@ -241,6 +241,27 @@ public static class ShellPalette
     public static readonly Color BackdropStarTint = Projection;
 
     /// <summary>
+    /// The nebula behind a rock field, by <c>NebulaPicture.Hue</c>: cold, violet, ember and green, each the two colours
+    /// its clouds are in. Dark enough that a rock's line in <see cref="Projection"/> is brighter than the brightest of them.
+    /// </summary>
+    public static readonly (Color First, Color Second)[] NebulaHues =
+    [
+        (Color.FromHtml("185C78"), Color.FromHtml("264078")),
+        (Color.FromHtml("463080"), Color.FromHtml("1C5078")),
+        (Color.FromHtml("783E22"), Color.FromHtml("4A2656")),
+        (Color.FromHtml("106054"), Color.FromHtml("183C60")),
+    ];
+
+    /// <summary>How strongly that nebula lies over its panel: the Medium of the three the owner was shown.</summary>
+    public const float NebulaStrength = 0.55f;
+
+    /// <summary>
+    /// The dust that drifts behind and before a rock field, in the stars' white: the dust a miner cuts is
+    /// <see cref="Projection"/>, and this is none of the work.
+    /// </summary>
+    public static readonly Color BackdropDust = BackdropStar;
+
+    /// <summary>
     /// How hard a transport line is working, reading grey → green → blue → pale blue → red: idle,
     /// plenty of headroom, working, near capacity, stopped. All but two alias another token and
     /// they are named separately anyway — an edge asking for <see cref="StateOk"/> when it means

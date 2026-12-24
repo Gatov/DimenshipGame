@@ -23,6 +23,10 @@ hot spot, the collector's field, the laser's ramp, and `FirstClear`, which place
 ring of an arrival, the one with a clock). **A `Speck` is a function of its index, its cut and the trip's moment and of nothing
 else**: a particle stepped a frame at a time would drift through a pause and be missing after a scrub. `ThrusterPuffs.At`
 is told whether the bot turns and not its `FlightStage`, which is the kernel's.
+Behind a field (Decision 11) are `NebulaPicture` (the picture's bytes and which of four hues, from the seed), `NebulaShelf` (the last four
+pictures, each made once on a worker; called from one thread, and looked at rather than told) and `FieldBackdrop` (stars, three
+depths of dust, and the streaks and flashes, all functions of frame time). They draw on the seed through `BackdropSequence`,
+which mixes it first: the rocks come of the same seed and are unseen when the background shows.
 Pure logic that the Godot
 layer renders, so it can be tested without booting an engine. It does not reference
 `Dimenship.Core`. `BayLayout.Place` is the rule that stands a craft's bays on the launch holoscreen

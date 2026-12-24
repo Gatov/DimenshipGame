@@ -7,95 +7,10 @@
        The near rocks are not drawn here: the stage draws the trip's own field,
        so that a worked rock can shrink as it is cut and every one of them can turn
        (2026-12-23-seeded-rock-field-design.md, Decision 10). What is drawn here is what
-       never changes: the dust, the far rocks, the station and the lane. The dust
-       keeps clear of every rock actor. The top and bottom 40 units are left to dust: the feed's
+       never changes: the far rocks, the station and the lane. No dust or stars are drawn here: they
+       are the trip's backdrop's (the same document, Decision 11), and specks in the artwork read as
+       dust a miner had cut. The top and bottom 40 units are left empty: the feed's
        header and its bar and ticker sit over them. Place centres must match shallow_rift.json. -->
-  <!-- The dust: specks and short streaks drifting through the belt, clear of the rocks, the station
-       and the flight lane. -->
-  <circle cx="315" cy="243" r="0.5" stroke-width="1"/>
-  <circle cx="347" cy="280" r="0.8" stroke-width="1"/>
-  <circle cx="53" cy="32" r="0.5" stroke-width="1"/>
-  <circle cx="626" cy="268" r="0.8" stroke-width="1"/>
-  <circle cx="1232" cy="24" r="0.8" stroke-width="1"/>
-  <circle cx="841" cy="257" r="0.8" stroke-width="1"/>
-  <circle cx="1429" cy="282" r="0.5" stroke-width="1"/>
-  <circle cx="1105" cy="41" r="0.5" stroke-width="1"/>
-  <circle cx="915" cy="45" r="0.8" stroke-width="1"/>
-  <circle cx="1010" cy="247" r="0.8" stroke-width="1"/>
-  <circle cx="926" cy="65" r="0.8" stroke-width="1"/>
-  <circle cx="781" cy="151" r="0.5" stroke-width="1"/>
-  <circle cx="555" cy="157" r="0.5" stroke-width="1"/>
-  <circle cx="435" cy="258" r="0.5" stroke-width="1"/>
-  <circle cx="964" cy="145" r="0.5" stroke-width="1"/>
-  <circle cx="661" cy="132" r="0.5" stroke-width="1"/>
-  <circle cx="1249" cy="100" r="0.8" stroke-width="1"/>
-  <circle cx="29" cy="153" r="0.8" stroke-width="1"/>
-  <circle cx="1568" cy="207" r="0.5" stroke-width="1"/>
-  <circle cx="424" cy="116" r="0.8" stroke-width="1"/>
-  <circle cx="594" cy="185" r="0.8" stroke-width="1"/>
-  <circle cx="748" cy="59" r="0.8" stroke-width="1"/>
-  <circle cx="839" cy="283" r="0.5" stroke-width="1"/>
-  <circle cx="566" cy="225" r="0.5" stroke-width="1"/>
-  <circle cx="794" cy="285" r="0.5" stroke-width="1"/>
-  <circle cx="181" cy="289" r="0.5" stroke-width="1"/>
-  <circle cx="1216" cy="223" r="0.8" stroke-width="1"/>
-  <circle cx="1515" cy="141" r="0.8" stroke-width="1"/>
-  <circle cx="840" cy="104" r="0.5" stroke-width="1"/>
-  <circle cx="298" cy="69" r="0.5" stroke-width="1"/>
-  <circle cx="790" cy="256" r="0.8" stroke-width="1"/>
-  <circle cx="1535" cy="170" r="0.5" stroke-width="1"/>
-  <circle cx="389" cy="64" r="0.5" stroke-width="1"/>
-  <circle cx="626" cy="175" r="0.5" stroke-width="1"/>
-  <circle cx="302" cy="247" r="0.8" stroke-width="1"/>
-  <circle cx="586" cy="215" r="0.5" stroke-width="1"/>
-  <circle cx="918" cy="260" r="0.5" stroke-width="1"/>
-  <circle cx="1426" cy="156" r="0.5" stroke-width="1"/>
-  <circle cx="867" cy="283" r="0.5" stroke-width="1"/>
-  <circle cx="1556" cy="172" r="0.8" stroke-width="1"/>
-  <circle cx="582" cy="183" r="0.5" stroke-width="1"/>
-  <circle cx="505" cy="139" r="0.8" stroke-width="1"/>
-  <circle cx="949" cy="135" r="0.5" stroke-width="1"/>
-  <circle cx="369" cy="169" r="0.8" stroke-width="1"/>
-  <circle cx="206" cy="38" r="0.5" stroke-width="1"/>
-  <circle cx="1135" cy="229" r="0.5" stroke-width="1"/>
-  <circle cx="642" cy="71" r="0.5" stroke-width="1"/>
-  <circle cx="1012" cy="187" r="0.5" stroke-width="1"/>
-  <circle cx="18" cy="238" r="0.5" stroke-width="1"/>
-  <circle cx="248" cy="198" r="0.5" stroke-width="1"/>
-  <circle cx="1274" cy="266" r="0.5" stroke-width="1"/>
-  <circle cx="1124" cy="87" r="0.8" stroke-width="1"/>
-  <circle cx="943" cy="191" r="0.5" stroke-width="1"/>
-  <circle cx="332" cy="196" r="0.5" stroke-width="1"/>
-  <circle cx="464" cy="282" r="0.5" stroke-width="1"/>
-  <circle cx="1401" cy="211" r="0.5" stroke-width="1"/>
-  <circle cx="1293" cy="97" r="0.8" stroke-width="1"/>
-  <circle cx="1552" cy="51" r="0.5" stroke-width="1"/>
-  <circle cx="841" cy="170" r="0.5" stroke-width="1"/>
-  <circle cx="216" cy="230" r="0.5" stroke-width="1"/>
-  <circle cx="499" cy="44" r="0.5" stroke-width="1"/>
-  <circle cx="389" cy="101" r="0.5" stroke-width="1"/>
-  <circle cx="1050" cy="286" r="0.5" stroke-width="1"/>
-  <circle cx="914" cy="133" r="0.8" stroke-width="1"/>
-  <circle cx="1451" cy="7" r="0.8" stroke-width="1"/>
-  <circle cx="24" cy="248" r="0.5" stroke-width="1"/>
-  <circle cx="1373" cy="261" r="0.8" stroke-width="1"/>
-  <circle cx="1211" cy="107" r="0.5" stroke-width="1"/>
-  <circle cx="335" cy="67" r="0.8" stroke-width="1"/>
-  <circle cx="1305" cy="162" r="0.5" stroke-width="1"/>
-  <circle cx="1160" cy="164" r="0.8" stroke-width="1"/>
-  <circle cx="1576" cy="143" r="0.5" stroke-width="1"/>
-  <circle cx="1408" cy="272" r="0.5" stroke-width="1"/>
-  <circle cx="595" cy="171" r="0.5" stroke-width="1"/>
-  <circle cx="57" cy="210" r="0.5" stroke-width="1"/>
-  <circle cx="340" cy="196" r="0.5" stroke-width="1"/>
-  <circle cx="605" cy="271" r="0.5" stroke-width="1"/>
-  <circle cx="565" cy="190" r="0.5" stroke-width="1"/>
-  <circle cx="1557" cy="256" r="0.5" stroke-width="1"/>
-  <circle cx="1408" cy="256" r="0.5" stroke-width="1"/>
-  <circle cx="1217" cy="78" r="0.8" stroke-width="1"/>
-  <circle cx="1151" cy="216" r="0.8" stroke-width="1"/>
-  <circle cx="668" cy="90" r="0.5" stroke-width="1"/>
-  <path d="M755 251 L762 249 M1534 148 L1541 145 M1457 250 L1465 248 M702 132 L708 131 M1074 291 L1081 288 M743 47 L749 45 M368 277 L374 278 M307 165 L313 164 M732 291 L740 288 M1331 144 L1338 145 M632 139 L636 137 M1033 161 L1039 160 M480 53 L487 54 M653 75 L660 78 M873 211 L881 211 M310 72 L318 70 M1436 107 L1444 107 M698 188 L706 185 M73 30 L79 31 M1363 181 L1370 184 M252 255 L257 253 M641 91 L647 94 M859 255 L866 256 M688 162 L696 161 M1010 211 L1016 209 M816 81 L820 83 M1313 119 L1320 120 M974 63 L982 60 M717 171 L724 169 M1150 245 L1154 247" stroke-width="1"/>
   <!-- Far rocks: small, thin and dashed, far behind the belt, so the strip has depth and the rock
        actors stand forward. They never turn and are never worked. -->
   <path d="M633 66 L631 64 L630 61 L628 57 L630 56 L634 52 L636 49 L641 50 L643 49 L647 52 L650 54 L652 56 L651 59 L649 63 L647 64 L644 67 L639 66 Z M913 247 L912 250 L908 252 L906 252 L902 252 L900 251 L896 248 L896 245 L899 242 L901 240 L904 240 L909 240 L910 241 L914 245 Z M1156 73 L1151 71 L1148 68 L1146 62 L1147 57 L1152 52 L1158 52 L1162 52 L1167 54 L1173 56 L1173 61 L1171 67 L1168 69 L1163 72 Z M1386 249 L1386 247 L1388 244 L1391 243 L1396 243 L1399 243 L1403 245 L1404 247 L1404 249 L1405 252 L1403 254 L1399 258 L1397 257 L1394 258 L1390 256 L1386 254 L1385 253 Z M293 64 L291 62 L291 59 L293 55 L296 53 L298 54 L303 54 L307 55 L308 56 L308 59 L308 61 L308 64 L305 66 L302 66 L297 67 L294 65 Z M1565 155 L1564 152 L1563 147 L1567 146 L1570 142 L1576 142 L1581 143 L1586 145 L1587 147 L1585 152 L1583 155 L1579 158 L1576 158 L1569 158 Z" stroke-width="1" stroke-dasharray="2 3"/>

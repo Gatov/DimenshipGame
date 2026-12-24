@@ -48,7 +48,8 @@ namespace Dimenship.Ui;
 /// <b>Two clocks</b> (seeded rock field spec, Decision 10). What the trip does is drawn from its moment: where the miners
 /// are, what is left of a rock, and every speck of dust, puff and thruster jet, so a pause holds them and a scrub draws
 /// them right in either direction. What only decorates runs on frame time while the scene is <see cref="Live"/>: the
-/// rocks' and the drive's turning, the laser's shimmer, and the scan ring of an arrival (<see cref="FieldReveal"/>).
+/// rocks' and the drive's turning, the laser's shimmer, the scan ring of an arrival (<see cref="FieldReveal"/>), and the
+/// background's dust and stars (<see cref="FieldBackdropLayer"/>).
 /// </para>
 /// <para>
 /// <b>A window of the scene can be shown</b> (<see cref="Crop"/>): the part of the canvas where the
@@ -149,6 +150,9 @@ public sealed partial class MissionScene : Control
 
     /// <summary>Missing places already warned about, by site and place, so each is warned once per process.</summary>
     private static readonly HashSet<(StratumId Site, string Place)> WarnedPlaces = new();
+
+    /// <summary>The nebula, the stars and the dust of the bound trip's field, under the scene, its nearest dust over the actors.</summary>
+    private readonly FieldBackdropLayer _backdrop;
 
     private readonly LaserArt _scene;
     private readonly Actor _craft;
@@ -332,6 +336,9 @@ public sealed partial class MissionScene : Control
         // each texture's own pixels, so sharing it costs nothing, and the actors glow as the drawing does.
         var glow = ProjectionGlow.Create();
 
+        _backdrop = new FieldBackdropLayer();
+        AddChild(_backdrop);
+
         // Sized by Layout to exactly the rect the actors' fit is worked out against, so a point of
         // the sidecar is the same point of the drawing.
         _scene = new LaserArt { MouseFilter = MouseFilterEnum.Ignore };
@@ -384,6 +391,8 @@ public sealed partial class MissionScene : Control
 
         _locator = new Locator { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
         AddChild(_locator);
+
+        AddChild(_backdrop.Front);
 
         _readings = new Readings(_rocks) { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
         AddChild(_readings);
@@ -608,6 +617,11 @@ public sealed partial class MissionScene : Control
         _art = entry.Art;
         _places = timeline.PlacesOver(entry.Art!.Places);
         _sceneEntry = DemoArtLibrary.Load(MissionArtLibrary.ScenePath(entry.Art!.Artwork));
+
+        // From the launch on, when the rocks of the same seed are still unseen (seeded rock field spec, Decision 9). A trip
+        // to a site with no field has no seed and no background, and the launch screen's scene has no trip.
+        _backdrop.Live = Live;
+        _backdrop.Bind(mission?.FieldSeed);
 
         // Restarted here and not in Present: a trace that restarted per frame would never finish.
         // Bound before the layout, because the layout is what gives it a size to find out whether
@@ -919,6 +933,7 @@ public sealed partial class MissionScene : Control
     {
         _art = null;
         _sceneEntry = null;
+        _backdrop.Bind(null);
         HideActors();
 
         Problem = problem;
@@ -985,6 +1000,7 @@ public sealed partial class MissionScene : Control
             _scene.Size = Size;
         }
 
+        LookAtBackdrop();
         _marks.Position = Vector2.Zero;
         _marks.Size = Size;
         _cargo.Position = Vector2.Zero;
@@ -1044,10 +1060,14 @@ public sealed partial class MissionScene : Control
 
         _fit = WindowFit(crop, ((int)Size.X, (int)Size.Y));
         _scene.Position = new Vector2(_fit.OffsetX, _fit.OffsetY);
+        LookAtBackdrop();
         _rocks.Fit = _fit;
         _rocks.QueueRedraw();
         Place();
     }
+
+    /// <summary>The background at the control's size, with the camera where the fit has it: the pixels the scene has been slid by.</summary>
+    private void LookAtBackdrop() => _backdrop.Look(Size, new Vector2(-_fit.OffsetX, -_fit.OffsetY));
 
     /// <summary>
     /// The trip's rocks at the current fit: where each stands, its drawing, and when it goes. A rock whose pebble will not

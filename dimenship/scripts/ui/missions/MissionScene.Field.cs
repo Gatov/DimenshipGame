@@ -275,10 +275,14 @@ public sealed partial class MissionScene
     /// </summary>
     private sealed partial class Readings(RockField field) : Control
     {
-        private const float WeightAlpha = 0.85f, TroughAlpha = 0.9f;
+        /// <summary>
+        /// How strong a weight and a bar's trough are. A weight is in the title's colour and not the body's, which the brightest
+        /// clouds of a field's nebula all but swallow, and held back so that the rock over it is still seen first.
+        /// </summary>
+        private const float WeightAlpha = 0.75f, TroughAlpha = 0.9f;
 
         /// <summary>
-        /// The dark edge about a weight, in pixels. The scene's own specks and lane of dashes run behind the numbers, and one
+        /// The dark edge about a weight, in pixels. The stars, the dust and the lane of dashes run behind the numbers, and one
         /// beside a comma reads as another number.
         /// </summary>
         private const int WeightEdge = 5;
@@ -317,7 +321,7 @@ public sealed partial class MissionScene
                         Face(), foot, rock.Weight, HorizontalAlignment.Left, -1, LetterSize, WeightEdge, new Color(edge, edge.A * rock.Shown));
                     DrawString(
                         Face(), foot, rock.Weight, HorizontalAlignment.Left, -1, LetterSize,
-                        new Color(ShellPalette.TextPrimary, WeightAlpha * rock.Shown));
+                        new Color(ShellPalette.TextTitle, WeightAlpha * rock.Shown));
                 }
             }
 
