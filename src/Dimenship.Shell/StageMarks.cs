@@ -2,10 +2,12 @@ namespace Dimenship.Shell;
 
 /// <summary>
 /// The geometry of what the mission stage draws over its actors while a miner works a rock: which
-/// way the miner faces, where its laser meets the rock, and where each spall dot is on its way into
-/// the collector. Every answer is a function of the scene's places and the moment's permilles and
+/// way the miner faces, where its laser meets the rock, the curves of its collector's field, and where a reading
+/// stands clear of them. Every answer is a function of the scene's places and the moment and
 /// nothing else, so a paused trip draws the same marks every frame and a jump lands on the marks of
-/// the moment it lands on, never on what a frame counter happened to reach.
+/// the moment it lands on, never on what a frame counter happened to reach. Only the laser's and the field's shimmer
+/// (<see cref="BeamShimmer"/>) is handed frame time, which the caller holds still under reduce motion. The dust between
+/// the two is <see cref="CuttingDust"/>.
 /// <para>
 /// Angles are a screen's, with y down: zero faces right and a quarter turn faces down. It lives here
 /// and not beside the timeline in <c>Dimenship.ShellModel</c>, which holds no float on purpose;
@@ -15,17 +17,8 @@ namespace Dimenship.Shell;
 /// </summary>
 public static class StageMarks
 {
-    /// <summary>How many points on the rock's face the spall streams from.</summary>
-    public const int SpallSourceCount = 4;
-
-    /// <summary>How far either side of the stand-off the sources fan, in degrees.</summary>
-    private const double SpallFanDegrees = 60d;
-
-    /// <summary>
-    /// The stagger between one spall dot and the next along its path, in permille. Prime to a
-    /// thousand, so no two of a dozen dots share an offset and the stream never bunches.
-    /// </summary>
-    private const int SpallStagger = 83;
+    /// <summary>How many of the collector's field lines are drawn.</summary>
+    public const int FieldCurveCount = 4;
 
     /// <summary>The angle a glyph at <paramref name="from"/> faces to look at <paramref name="to"/>.</summary>
     public static double Heading((int X, int Y) from, (int X, int Y) to) =>
@@ -47,10 +40,6 @@ public static class StageMarks
         return turningFrom is null ? Look(toward) : Turn(Look(turningFrom), Look(toward), turnPermille);
     }
 
-    /// <summary>The distance between two points, in their units.</summary>
-    public static float Distance((int X, int Y) a, (int X, int Y) b) =>
-        MathF.Sqrt(((float)(b.X - a.X) * (b.X - a.X)) + ((float)(b.Y - a.Y) * (b.Y - a.Y)));
-
     /// <summary>
     /// <paramref name="permille"/> of the turn from facing <paramref name="from"/> to facing
     /// <paramref name="to"/>, the shorter way round. A half turn has no shorter way, and goes
@@ -70,66 +59,76 @@ public static class StageMarks
     }
 
     /// <summary>
-    /// The point <paramref name="distance"/> along the line from <paramref name="from"/> to
-    /// <paramref name="to"/>: the miner's nose from its centre, or a rock's face from the stand-off
-    /// before it. A line of no length has no direction, and answers its start.
+    /// How strong the laser and the field are <paramref name="ticksIntoCut"/> a cut, 0 to 1: they come up over its first
+    /// tick or so, and a cut that opened at full strength would snap on in the frame the miner stopped turning.
     /// </summary>
-    public static (float X, float Y) Toward((int X, int Y) from, (int X, int Y) to, float distance)
-    {
-        var dx = (float)(to.X - from.X);
-        var dy = (float)(to.Y - from.Y);
-        var length = MathF.Sqrt((dx * dx) + (dy * dy));
+    public static float Ram(float ticksIntoCut) => ShellMath.Smooth(ticksIntoCut / 1.2f);
 
-        return length == 0f
-            ? (from.X, from.Y)
-            : (from.X + (dx * distance / length), from.Y + (dy * distance / length));
+    /// <summary>
+    /// Where the laser meets a rock of <paramref name="radius"/>: a point that wanders the face toward
+    /// <paramref name="mouth"/>, a little inside the outline, which is a polygon and dips there. A point at rest would drill
+    /// a hole, where the whole rock is seen to shrink. By the trip's ticks, so a pause holds it, and by
+    /// <paramref name="bay"/>, so that two miners at one rock do not cut in step.
+    /// </summary>
+    public static (float X, float Y) HotSpot((float X, float Y) rock, float radius, (float X, float Y) mouth, float ticksIntoCut, int bay)
+    {
+        var (sin, cos) = MathF.SinCos(Face(rock, mouth) + (0.35f * MathF.Sin((ticksIntoCut * 1.7f) + bay)));
+        return (rock.X + (cos * radius * 0.86f), rock.Y + (sin * radius * 0.86f));
     }
 
     /// <summary>
-    /// <see cref="SpallSourceCount"/> points on a circle of <paramref name="radius"/> about
-    /// <paramref name="rock"/>, fanned evenly across the face that looks at
-    /// <paramref name="stand"/>, which is the face the laser cuts.
+    /// Line <paramref name="index"/> of the static field that draws the dust in, as a quadratic curve from the collector's
+    /// mouth to the rock's face: the end points and the point it bends toward.
     /// </summary>
-    public static IReadOnlyList<(float X, float Y)> SpallSources((int X, int Y) rock, (int X, int Y) stand, float radius)
+    public static ((float X, float Y) From, (float X, float Y) Bend, (float X, float Y) To) FieldCurve(
+        int index, (float X, float Y) rock, float radius, (float X, float Y) mouth)
     {
-        var facing = Heading(rock, stand);
-        var fan = SpallFanDegrees * Math.PI / 180d;
-        var sources = new List<(float X, float Y)>(SpallSourceCount);
+        var face = Face(rock, mouth);
+        var side = (index - ((FieldCurveCount - 1) / 2f)) * 7f;
+        var (sin, cos) = MathF.SinCos(face);
+        var from = (X: mouth.X + (sin * side * 0.8f), Y: mouth.Y - (cos * side * 0.8f));
+        var (toSin, toCos) = MathF.SinCos(face + (side * 0.09f));
+        var to = (X: rock.X + (toCos * radius), Y: rock.Y + (toSin * radius));
+        return (from, (((from.X + to.X) / 2f) - (sin * side * 0.9f), ((from.Y + to.Y) / 2f) + (cos * side * 0.9f)), to);
+    }
 
-        for (var i = 0; i < SpallSourceCount; i++)
+    /// <summary>The laser's strength after <paramref name="frameMs"/> of frame time, 0.5 to 1.</summary>
+    public static float BeamShimmer(long frameMs) => 0.75f + (0.25f * MathF.Sin(frameMs % 100_000 / 35f));
+
+    /// <summary>The strength of field line <paramref name="index"/> after <paramref name="frameMs"/> of frame time: faint, and no two in step.</summary>
+    public static float FieldShimmer(int index, long frameMs) => 0.22f + (0.16f * MathF.Sin((frameMs % 100_000 / 90f) + (index * 2)));
+
+    /// <summary>
+    /// Which of <paramref name="places"/>, best first, a reading is drawn at: the first that lies whole in
+    /// <paramref name="room"/>, which is the feed between its strips, and touches nothing in <paramref name="taken"/>; -1 with
+    /// none. A number cut by an edge or crossed by a miner is another number, so it is left out and not squeezed in.
+    /// </summary>
+    public static int FirstClear(ReadOnlySpan<StageBox> places, ReadOnlySpan<StageBox> taken, StageBox room)
+    {
+        for (var i = 0; i < places.Length; i++)
         {
-            var angle = facing - fan + (2d * fan * i / (SpallSourceCount - 1));
-            sources.Add((rock.X + (radius * (float)Math.Cos(angle)), rock.Y + (radius * (float)Math.Sin(angle))));
+            var clear = room.Holds(places[i]);
+            foreach (var box in taken)
+            {
+                clear &= !places[i].Touches(box);
+            }
+
+            if (clear)
+            {
+                return i;
+            }
         }
 
-        return sources;
+        return -1;
     }
 
-    /// <summary>
-    /// Where spall dot <paramref name="index"/> is at <paramref name="progress"/> permille of the
-    /// collection: on the straight path from <paramref name="source"/> to <paramref name="nose"/>,
-    /// at <c>(index × 83 + progress) mod 1000</c> of the way. A dot that reaches the mouth starts
-    /// again at the rock, so the stream runs for the whole collection and repeats exactly for a
-    /// given moment.
-    /// </summary>
-    public static (float X, float Y) SpallDot((float X, float Y) source, (float X, float Y) nose, int index, int progress)
-    {
-        var along = (((index * SpallStagger) + progress) % 1000 + 1000) % 1000 / 1000f;
-
-        return (source.X + ((nose.X - source.X) * along), source.Y + ((nose.Y - source.Y) * along));
-    }
-
-    /// <summary>
-    /// Whether the laser is drawn at <paramref name="phasePermille"/>: off one step in three, each
-    /// step seven permille of the phase, so it flickers as it cuts. A function of the moment and
-    /// not of the frame, so a paused cut stands still, lit or dark.
-    /// </summary>
-    public static bool BeamOn(int phasePermille) => phasePermille / 7 % 3 != 0;
+    /// <summary>The way a rock's face looks at the miner cutting it, whose mouth is on the line between their centres.</summary>
+    internal static float Face((float X, float Y) rock, (float X, float Y) mouth) => MathF.Atan2(mouth.Y - rock.Y, mouth.X - rock.X);
 
     /// <summary>
     /// How long the miner's flame is at <paramref name="phasePermille"/>, in permille of its full
     /// reach: three lengths in turn, each held five permille of the phase, so it flickers as it
-    /// burns. A function of the moment like <see cref="BeamOn"/>, so a paused burn stands still.
+    /// burns. A function of the moment, so a paused burn stands still.
     /// </summary>
     public static int FlamePermille(int phasePermille) => (phasePermille / 5 % 3) switch
     {
@@ -137,4 +136,15 @@ public static class StageMarks
         1 => 760,
         _ => 880,
     };
+}
+
+/// <summary>A box on the stage, by its top left corner: a reading, or something a reading has to stand clear of.</summary>
+public readonly record struct StageBox(float X, float Y, float Width, float Height)
+{
+    public bool Touches(StageBox other) =>
+        X < other.X + other.Width && other.X < X + Width && Y < other.Y + other.Height && other.Y < Y + Height;
+
+    /// <summary>Whether <paramref name="other"/> lies whole inside this box.</summary>
+    public bool Holds(StageBox other) =>
+        other.X >= X && other.X + other.Width <= X + Width && other.Y >= Y && other.Y + other.Height <= Y + Height;
 }

@@ -1,3 +1,5 @@
+using System.Text.Encodings.Web;
+using System.Text.Json;
 using Dimenship.Core.Content;
 using Dimenship.Core.Content.Json;
 using Dimenship.Core.Programs;
@@ -94,6 +96,55 @@ public sealed class BotProgramTests
         Assert.That(faults.Select(f => f.Path), Does.Contain("rules[0].body[0].if"));
     }
 
+    /// <summary>
+    /// The condition a program needs to fill a bot before it goes home (seeded rock field spec, Decision 7): the same
+    /// words in the file, in the tree and on the screen. What it reads at 1,599 kg and at 800 kg is
+    /// <c>FieldRunTests.ABotIsFull_AtItsCapacityAndNotAKilogramUnder</c>.
+    /// </summary>
+    [Test]
+    public void TheWordsOfAFullBot()
+    {
+        const string written = """[{"name":"Go home","body":[{"if":"cargo_fill","compare":">=","percent":100,"then":[{"return":"craft"},{"exit":"here"}]}]}]""";
+        var full = new CargoFillIs(Comparison.GreaterOrEqual, 100);
+        var options = new JsonSerializerOptions
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        };
+
+        var read = ProgramJson.Read(
+            JsonSerializer.Deserialize<IReadOnlyList<RuleDto>>(written, options), (path, message) => Assert.Fail($"{path}: {message}"))!;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(((Branch)read[0].Body[0]).If, Is.EqualTo(full));
+            Assert.That(JsonSerializer.Serialize(ProgramJson.Write(read), options), Is.EqualTo(written));
+            Assert.That(
+                RuleText.Lines(new FacilityProgram(new ProgramId("user:1"), "Fill", ProgramFor.OfBot(ExtractionBot), read), Shipped.Catalog).Select(l => l.Text),
+                Is.EqualTo(new[] { "GO HOME", "if cargo is >= 100 % full", "  return to craft", "  exit" }));
+            Assert.That(Faults(ProgramFor.OfBot(ExtractionBot), read), Is.Empty);
+        });
+    }
+
+    [Test]
+    public void AFillCondition_IsRefused_PastItsPercents_AndInTheWrongKindOfProgram()
+    {
+        var bot = ProgramFor.OfBot(ExtractionBot);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Asking(bot, new CargoFillIs(Comparison.GreaterOrEqual, 0)), Is.Empty);
+            Assert.That(Asking(bot, new CargoFillIs(Comparison.GreaterOrEqual, -1)), Is.EqualTo(new[] { "rules[0].body[0].percent" }));
+            Assert.That(Asking(bot, new CargoFillIs(Comparison.GreaterOrEqual, 101)), Is.EqualTo(new[] { "rules[0].body[0].percent" }));
+            Assert.That(Asking(bot, new StorageFillIs(Comparison.LessThan, 80)), Is.EqualTo(new[] { "rules[0].body[0].if" }));
+            Assert.That(Asking(FacilityType.MissionDock, new CargoFillIs(Comparison.LessThan, 80)), Is.EqualTo(new[] { "rules[0].body[0].if" }));
+            Assert.That(Asking(FacilityType.Factory, new CargoFillIs(Comparison.LessThan, 80)), Is.EqualTo(new[] { "rules[0].body[0].if" }));
+        });
+
+        static IEnumerable<string> Asking(ProgramFor type, RuleCondition condition) =>
+            Faults(type, new[] { new ProgramRule("Ask", new RuleStep[] { new Branch(condition, new RuleStep[] { new ExitProgram() }, null) }) }).Select(f => f.Path);
+    }
+
     [Test]
     public void ALocksCount_PastEight_IsRefused()
     {
@@ -142,6 +193,8 @@ public sealed class BotProgramTests
         public long Stock(ItemId item) => 0;
 
         public int StoragePercentFull => 0;
+
+        public int CargoPercentFull => 0;
 
         public bool? StockCovers(ItemId item, int batches) => false;
     }

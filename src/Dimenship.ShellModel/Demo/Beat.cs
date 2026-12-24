@@ -4,13 +4,14 @@ using Dimenship.ShellModel.Story;
 namespace Dimenship.ShellModel.Demo;
 
 /// <summary>
-/// What the director shows an objective: the snapshot, and the one thing the kernel cannot say,
-/// when the lead went to Mara. It once carried the program on screen and the trips a debrief had
-/// judged too. An evidence mission is uploaded with the bot now, so nothing the player does outside
-/// the vessel decides a beat.
+/// What the director shows an objective: the snapshot, and the two things the kernel cannot say,
+/// when the lead went to Mara and whether the evidence bot has its camera. It once carried the program
+/// on screen and the trips a debrief had judged too. An evidence mission is uploaded with the bot now, so
+/// nothing else the player does outside the vessel decides a beat.
 /// </summary>
 /// <param name="LeadSubmittedAt">The tick the lead went to Mara (<see cref="Beat.SubmitsLead"/>), or null before it did. Her reply is timed from it.</param>
-public sealed record DemoState(WorldSnapshot Snapshot, long? LeadSubmittedAt = null);
+/// <param name="CameraFitted">Whether the evidence bot's tool socket holds its camera (<see cref="CameraFit"/>). The shell's, because no snapshot knows a fitting.</param>
+public sealed record DemoState(WorldSnapshot Snapshot, long? LeadSubmittedAt = null, bool CameraFitted = false);
 
 /// <summary>
 /// One thing the player is asked to do, and the reading that says it is done. The predicate takes

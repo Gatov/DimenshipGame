@@ -1,85 +1,71 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="300" viewBox="0 0 1600 300" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
   <!-- The corridor outside Varn's lab at night, a day behind home: a long institute corridor seen
-       side-on in a wide, thin strip, cut away so its inside shows. Line art only: colour and glow
-       are the shader's. The craft shifts in and out in place at the corridor's broken west end
-       (landing). The bot walks in to the alcove in the back wall (alcove) and on to the corner of
-       the pillar, whose shadow it records the corridor from (corner). The security drone keeps its
-       dock east of the lab (patrol_post) and sweeps to its watch before the lab door
-       (patrol_watch, the small ring), whose dashed arc is its sightline. The cleaner comes out of
-       the lab door (cleaner_in) and leaves by the stairwell door (cleaner_out). Every walker's
-       place is 22 units above the floor, which is where a bot's and a drone's feet stand; the
-       cleaner walks 4 units nearer, in front of the bot. The top and bottom 40 units hold nothing
-       that matters: the feed's header and its bar and ticker sit over them. Place centres must
-       match native_day_behind.json. -->
-  <!-- The floor: its line along the bottom, from the broken end through the corridor, and the
-       floor slab under it, dashed. -->
-  <path d="M0 224 L92 224 M238 224 L1600 224"/>
-  <path d="M0 230 L92 230 M238 230 L1600 230" stroke-width="1"/>
-  <path d="M250 240 L1600 240 M0 250 L1600 250" stroke-width="1" stroke-dasharray="18 8 4 8"/>
-  <!-- The craft's station (landing): the breach in the west end, its sill sunk below the floor,
-       its centre mark and its corner brackets; the craft holds station in it. -->
-  <path d="M92 224 L92 252 L238 252 L238 224"/>
-  <path d="M100 246 L230 246" stroke-width="1"/>
-  <path d="M143 249 L187 249" stroke-width="1"/>
-  <path d="M80 150 L80 136 L94 136 M236 136 L250 136 L250 150 M80 212 L80 218 M250 212 L250 218" stroke-width="1"/>
-  <!-- The broken west end wall: torn off ragged above the breach, its stub standing at the corridor's end. -->
-  <path d="M262 70 L262 112 L270 120 L258 132 L266 146 L262 158"/>
-  <path d="M262 190 L262 224"/>
-  <path d="M248 166 L256 172 M252 182 L260 178" stroke-width="1"/>
-  <!-- The ceiling, and its night lights: a fitting every two hundred units, each throwing a dim
-       cone, dashed. -->
-  <path d="M262 70 L1600 70"/>
-  <path d="M262 78 L1600 78" stroke-width="1"/>
-  <rect x="380" y="78" width="40" height="6" rx="1" stroke-width="1"/>
-  <rect x="580" y="78" width="40" height="6" rx="1" stroke-width="1"/>
-  <rect x="780" y="78" width="40" height="6" rx="1" stroke-width="1"/>
-  <rect x="980" y="78" width="40" height="6" rx="1" stroke-width="1"/>
-  <rect x="1180" y="78" width="40" height="6" rx="1" stroke-width="1"/>
-  <rect x="1380" y="78" width="40" height="6" rx="1" stroke-width="1"/>
-  <path d="M384 84 L356 150 M416 84 L444 150 M584 84 L556 150 M616 84 L644 150 M784 84 L756 150 M816 84 L844 150 M984 84 L956 150 M1016 84 L1044 150 M1184 84 L1156 150 M1216 84 L1244 150 M1384 84 L1356 150 M1416 84 L1444 150" stroke-width="1" stroke-dasharray="4 10"/>
-  <!-- The back wall's skirting and its rail at hand height. -->
-  <path d="M262 214 L316 214 M388 214 L444 214 M500 214 L1250 214 M1330 214 L1600 214" stroke-width="1"/>
-  <path d="M262 150 L316 150 M388 150 L444 150 M500 150 L620 150 M680 150 L880 150 M910 150 L1250 150 M1330 150 L1600 150" stroke-width="1"/>
-  <!-- The alcove (alcove): a recess in the back wall, its depth drawn in, where the bot waits out
-       of the corridor's line. -->
-  <path d="M316 224 L316 140 L388 140 L388 224"/>
-  <path d="M324 224 L324 148 L380 148 L380 224" stroke-width="1"/>
-  <path d="M316 140 L324 148 M388 140 L380 148" stroke-width="1"/>
-  <!-- The stairwell door (cleaner_out), with its push bar and the exit lamp over it. -->
-  <path d="M444 224 L444 124 L500 124 L500 224"/>
-  <path d="M452 176 L492 176" stroke-width="1"/>
-  <rect x="460" y="108" width="24" height="10" rx="1" stroke-width="1"/>
-  <!-- An office door, shut, its glazing dark. -->
-  <path d="M620 224 L620 128 L680 128 L680 224"/>
-  <rect x="632" y="140" width="36" height="28" rx="1" stroke-width="1"/>
-  <circle cx="672" cy="180" r="2" stroke-width="1"/>
-  <!-- The pillar where the corridor turns (corner): the bot stands in its shadow, west of it, on
-       the floor mark between the brackets. -->
-  <path d="M880 78 L880 224 M910 78 L910 224"/>
-  <path d="M880 96 L910 96 M880 206 L910 206" stroke-width="1"/>
-  <path d="M836 232 L836 236 L844 236 M872 236 L880 236 L880 232" stroke-width="1"/>
-  <!-- A noticeboard between the pillar and the lab, its notices unmarked. -->
+       side-on, intact and ordinary, running off both ends. Line art only: colour and glow are the
+       shader's. Nothing here was built for the player's craft, which stays in the stratum next door
+       (landing) and is seen only through the ripple. The evidence bot clamps to the ceiling at x 700
+       (perch), so NOTHING may hang or be drawn on the ceiling between x 600 and 800: it must read as
+       plain, or the bot has something to stand beside. The cleaner comes out of the lab door
+       (cleaner_in), walks the floor line at y 240 and leaves by the stairwell door (stairwell). Both are
+       drawn shut here, and the stage draws them open over this (DoorLeaf), so their leaf is not to be
+       changed alone.
+       The top and bottom 40 units hold nothing that matters: the feed's strips sit over them. The
+       lights and places must match native_day_behind.json. -->
+  <!-- The wall's foot, the floor she walks on, and the floor's near edge. -->
+  <path d="M0 224 L1600 224"/>
+  <path d="M0 240 L1600 240" stroke-width="1" stroke-dasharray="18 8 4 8"/>
+  <path d="M0 252 L1600 252" stroke-width="1"/>
+  <!-- The ceiling. -->
+  <path d="M0 70 L1600 70" stroke-width="1"/>
+  <path d="M0 78 L1600 78"/>
+  <!-- Its lights: shallow domes, one every two hundred units, and the cone each throws. The bot is
+       drawn as one more of these (DomeShape), so their outline is not to be changed alone. -->
+  <path d="M376 78 L424 78 C424 87 412.5 92 400 92 C387.5 92 376 87 376 78 Z"/>
+  <path d="M576 78 L624 78 C624 87 612.5 92 600 92 C587.5 92 576 87 576 78 Z"/>
+  <path d="M776 78 L824 78 C824 87 812.5 92 800 92 C787.5 92 776 87 776 78 Z"/>
+  <path d="M976 78 L1024 78 C1024 87 1012.5 92 1000 92 C987.5 92 976 87 976 78 Z"/>
+  <path d="M1176 78 L1224 78 C1224 87 1212.5 92 1200 92 C1187.5 92 1176 87 1176 78 Z"/>
+  <path d="M1376 78 L1424 78 C1424 87 1412.5 92 1400 92 C1387.5 92 1376 87 1376 78 Z"/>
+  <path d="M383 94 L356 160 M417 94 L444 160 M583 94 L556 160 M617 94 L644 160 M783 94 L756 160 M817 94 L844 160 M983 94 L956 160 M1017 94 L1044 160 M1183 94 L1156 160 M1217 94 L1244 160 M1383 94 L1356 160 M1417 94 L1444 160" stroke-width="1" stroke-dasharray="4 10"/>
+  <!-- The skirting and the rail at hand height, broken by the doors and the pilaster. -->
+  <path d="M0 214 L442 214 M502 214 L620 214 M680 214 L880 214 M910 214 L1230 214 M1350 214 L1470 214 M1530 214 L1600 214" stroke-width="1"/>
+  <path d="M0 150 L442 150 M502 150 L620 150 M680 150 L880 150 M910 150 L1230 150 M1350 150 L1470 150 M1530 150 L1600 150" stroke-width="1"/>
+  <!-- The doors are all made of one leaf, 60 by 104, with a pane and a handle, moved along x and
+       nothing else. The lab alone has two, the second mirrored so their handles meet. -->
+  <!-- The stairwell door (stairwell), with the exit lamp over it. -->
+  <path d="M442 224 L442 120 L502 120 L502 224"/>
+  <rect x="454" y="134" width="36" height="28" rx="1" stroke-width="1"/>
+  <circle cx="494" cy="176" r="2" stroke-width="1"/>
+  <rect x="452" y="106" width="40" height="8" rx="1" stroke-width="1"/>
+  <!-- A fire extinguisher on its bracket. -->
+  <path d="M546 206 L546 180 C546 174 558 174 558 180 L558 206 Z M552 176 L552 170 L560 170 M549 170 L543 178" stroke-width="1"/>
+  <!-- An office door. -->
+  <path d="M620 224 L620 120 L680 120 L680 224"/>
+  <rect x="632" y="134" width="36" height="28" rx="1" stroke-width="1"/>
+  <circle cx="672" cy="176" r="2" stroke-width="1"/>
+  <!-- A shallow pilaster, flat to the wall: the bot flies in front of it. -->
+  <path d="M880 92 L880 224 M910 92 L910 224" stroke-width="1"/>
+  <path d="M876 78 L876 92 L914 92 L914 78" stroke-width="1"/>
+  <path d="M880 206 L910 206" stroke-width="1"/>
+  <!-- A wall clock (clock), its hours marked at the quarters and no numerals. It has no hands here: the stage draws
+       them at the recording's time, so the night is seen to pass on the wall. -->
+  <circle cx="935" cy="118" r="18"/>
+  <path d="M935 103 L935 106 M950 118 L947 118 M935 133 L935 130 M920 118 L923 118" stroke-width="1"/>
+  <!-- A noticeboard, its notices unmarked. -->
   <rect x="980" y="108" width="90" height="34" rx="2" stroke-width="1"/>
   <path d="M988 116 L1010 116 L1010 134 L988 134 Z M1018 116 L1040 116 L1040 126 L1018 126 Z M1046 120 L1062 120 L1062 136 L1046 136 Z" stroke-width="1"/>
-  <!-- Varn's lab (cleaner_in): the double door with its two lights, the keypad beside it and the
-       plate over it. -->
-  <path d="M1250 224 L1250 110 L1330 110 L1330 224 M1290 110 L1290 224"/>
-  <rect x="1260" y="124" width="22" height="30" rx="1" stroke-width="1"/>
-  <rect x="1298" y="124" width="22" height="30" rx="1" stroke-width="1"/>
-  <path d="M1284 180 L1284 192 M1296 180 L1296 192" stroke-width="1"/>
-  <rect x="1340" y="160" width="12" height="18" rx="2" stroke-width="1"/>
-  <rect x="1262" y="94" width="56" height="10" rx="1" stroke-width="1"/>
-  <!-- The drone's watch before the lab (patrol_watch), marked by the small ring; the dashed arc is
-       its sightline, turned west down the corridor toward the pillar. -->
-  <circle cx="1126" cy="232" r="5" stroke-width="1"/>
-  <path d="M1126 186 A120 70 0 0 0 1006 140 M1126 186 A190 110 0 0 0 936 120" stroke-width="1" stroke-dasharray="6 8"/>
-  <!-- The drone's dock (patrol_post): a cradle in the wall east of the lab, its charging arms and
-       the lamp over it. -->
-  <path d="M1390 224 L1390 150 L1450 150 L1450 224"/>
-  <path d="M1398 170 L1408 160 M1442 170 L1432 160" stroke-width="1"/>
-  <circle cx="1420" cy="140" r="4" stroke-width="1"/>
-  <!-- The corridor running on east beyond the dock, dashed where the dark takes it. -->
-  <path d="M1500 224 L1500 140 M1540 224 L1540 120" stroke-width="1" stroke-dasharray="10 8"/>
-  <!-- Scuffs along the floor. -->
-  <path d="M560 224 L566 232 L580 236 M1080 224 L1088 233 L1100 235 M1370 224 L1366 234" stroke-width="1"/>
+  <!-- A vent, low in the wall. -->
+  <rect x="1130" y="168" width="44" height="28" rx="1" stroke-width="1"/>
+  <path d="M1136 175 L1168 175 M1136 182 L1168 182 M1136 189 L1168 189" stroke-width="1"/>
+  <!-- Varn's lab (cleaner_in), the double door, with the plate over it and the keypad beside it. -->
+  <path d="M1230 224 L1230 120 L1350 120 L1350 224 M1290 120 L1290 224"/>
+  <rect x="1242" y="134" width="36" height="28" rx="1" stroke-width="1"/>
+  <rect x="1302" y="134" width="36" height="28" rx="1" stroke-width="1"/>
+  <circle cx="1282" cy="176" r="2" stroke-width="1"/>
+  <circle cx="1298" cy="176" r="2" stroke-width="1"/>
+  <rect x="1270" y="106" width="40" height="8" rx="1" stroke-width="1"/>
+  <rect x="1357" y="164" width="10" height="18" rx="2" stroke-width="1"/>
+  <!-- Another office door. -->
+  <path d="M1470 224 L1470 120 L1530 120 L1530 224"/>
+  <rect x="1482" y="134" width="36" height="28" rx="1" stroke-width="1"/>
+  <circle cx="1522" cy="176" r="2" stroke-width="1"/>
 </svg>

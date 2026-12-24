@@ -124,7 +124,7 @@ public sealed partial class ExecutorCard : NodeCard
         }
 
         // One reading for the card and the inspector (U3): blocked is output that cannot be put
-        // down, and a facility waiting for input it asked for is amber, not the fault colour.
+        // down, and a facility short of input is amber, not the fault colour.
         // With the catalog, so a room on its program reads its wait in the inspector's own words.
         var condition = ExecutorCondition.For(snapshot, _catalog, _id);
         var mission = executor.Built && executor.Type == FacilityType.MissionDock
@@ -151,7 +151,7 @@ public sealed partial class ExecutorCard : NodeCard
         // still names itself here, in the vocabulary the inspector shares.
         //
         // A built pad with a craft out spends the line on the mission instead, in the words its
-        // inspector controls use: MISSION DOCK · UNCONFIGURED is true of a pad whose craft is at
+        // inspector controls use, as many as fit (Labels.CardLine): MISSION DOCK · UNCONFIGURED is true of a pad whose craft is at
         // the site, and says nothing about the one thing the pad is doing.
         //
         // A built facility set up for a recipe draws it in icons (RecipeRow): the words were cut on
@@ -172,7 +172,7 @@ public sealed partial class ExecutorCard : NodeCard
             _detail.Set(
                 (StageIcon?)null,
                 mission is not null
-                    ? $"{Labels.Site(mission.Site)} · {Labels.Phase(mission, snapshot.Tick)}"
+                    ? Labels.CardLine(mission, snapshot.Tick)
                     : $"{Spaced(executor.Type)} · {Conditions.Setup(condition)}");
         }
         else if (space.State == SpaceState.Preparing)
@@ -249,7 +249,8 @@ public sealed partial class ExecutorCard : NodeCard
     /// wait sentence (<c>NEEDS 800 kg BASIC METALS · NOBODY IS MAKING IT</c>) was cut to an ellipsis at
     /// body size on every card; the icon now says what kind of wait it is, so the words keep only the
     /// reading: what is missing as its item's icon and amount, Scrap a cancel left the same way, and a
-    /// short word where the wait has one (<see cref="StageIcons.ShortWord"/>). A reactor that several sources would serve has none
+    /// short word where the wait has one (<see cref="StageIcons.ShortWord"/>). A room its program leaves standing says what
+    /// to do about it, FIX PROGRAM, because which line is missing is too long for the card. A reactor that several sources would serve has none
     /// either: the first one's icon and amount alone sent the player to mine while the extractor was already
     /// bringing void dust. The whole sentence stays in the tooltip
     /// (<see cref="Conditions.Explain(ExecutorCondition)"/>) and in the inspector.

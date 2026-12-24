@@ -189,4 +189,13 @@ public static class MissionPhases
     /// <summary>Launched and not yet landed: <see cref="MissionPhase.Preparing"/> through <see cref="MissionPhase.Unloading"/>.</summary>
     public static bool IsUnderWay(MissionPhase phase) => phase is MissionPhase.Preparing or MissionPhase.Outbound
         or MissionPhase.Working or MissionPhase.Inbound or MissionPhase.Unloading;
+
+    /// <summary>
+    /// The craft has been at its site: <see cref="MissionPhase.Working"/> and every phase after it that a craft which got
+    /// there comes to. It is when a rock field is seen (seeded rock field spec, Decision 9), asked by the snapshot, which
+    /// withholds the field until then, and by the scene, which draws no rock before it even in a replay whose run is
+    /// known. A cancelled trip never left the pad, so it is never true of one.
+    /// </summary>
+    public static bool HasArrived(MissionPhase phase) => phase is MissionPhase.Working or MissionPhase.Inbound
+        or MissionPhase.Unloading or MissionPhase.Delivered;
 }

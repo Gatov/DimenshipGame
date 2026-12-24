@@ -6,7 +6,7 @@ using NUnit.Framework;
 namespace Dimenship.ShellModel.Tests;
 
 /// <summary>
-/// The featured feed draws a trip every frame, and a permille of the Rift's work is 32 ms at the demo's ×5: a pose read
+/// The featured feed draws a trip every frame, and a permille of the Rift's work is about 45 ms at the demo's ×5: a pose read
 /// only to the permille stood still for a frame in every few. These hold the finer reading to the moment's.
 /// </summary>
 public class SubPermilleTests
@@ -17,15 +17,14 @@ public class SubPermilleTests
             new TimelineEvent(TimelineEventKind.Hold, "a", "a", 0, 100),
             new TimelineEvent(TimelineEventKind.Move, "a", "b", 100, 140),
             new TimelineEvent(TimelineEventKind.Hold, "b", "b", 140, 1000),
-        },
-        Patrol: new[] { new TimelineEvent(TimelineEventKind.Move, "p", "q", 0, 1000) });
+        });
 
     [Test]
     public void ABotBetweenTwoPermilles_StandsBetweenThem()
     {
-        var at = Walk.BotWithFacing(110).Where.Permille;
-        var next = Walk.BotWithFacing(111).Where.Permille;
-        var between = Walk.BotWithFacing(110, 500).Where.Permille;
+        var at = Walk.LaneAt(0, 110)!.Value.Where.Permille;
+        var next = Walk.LaneAt(0, 111)!.Value.Where.Permille;
+        var between = Walk.LaneAt(0, 110, 500)!.Value.Where.Permille;
 
         Assert.That(next - at, Is.EqualTo(25), "a forty-permille move moves 25 of its thousand each permille");
         Assert.That(between, Is.EqualTo(at + 12));
@@ -34,26 +33,17 @@ public class SubPermilleTests
     [Test]
     public void NoSubPermille_IsThePermilleItself()
     {
-        Assert.That(Walk.BotWithFacing(120, 0), Is.EqualTo(Walk.BotWithFacing(120)));
-        Assert.That(Walk.PatrolAt(333, 0), Is.EqualTo(Walk.PatrolAt(333)));
+        Assert.That(Walk.LaneAt(0, 120, 0)!.Value, Is.EqualTo(Walk.LaneAt(0, 120)!.Value));
     }
 
     [Test]
     public void TheSubPermille_NeverCarriesTheMomentIntoTheNextEvent()
     {
         // 139 and nine hundred and ninety-nine thousandths is still the move, a hair short of its end.
-        var (where, doing, _) = Walk.BotWithFacing(139, 999);
+        var (where, doing, _) = Walk.LaneAt(0, 139, 999)!.Value;
 
         Assert.That(doing, Is.EqualTo(TimelineEventKind.Move));
         Assert.That(where.Permille, Is.LessThan(1000));
-    }
-
-    [Test]
-    public void ThePatrol_GlidesBetweenPermilles_Too()
-    {
-        Assert.That(Walk.PatrolAt(500, 0)!.Permille, Is.EqualTo(500));
-        Assert.That(Walk.PatrolAt(500, 999)!.Permille, Is.EqualTo(500), "a thousand-permille walk moves one of its thousand each permille");
-        Assert.That(Walk.PatrolAt(501, 0)!.Permille, Is.EqualTo(501));
     }
 
     [Test]
@@ -72,7 +62,7 @@ public class SubPermilleTests
         mission = vessel.Engine.Snapshot.Missions.Single();
         var tick = vessel.Engine.Snapshot.Tick;
 
-        var length = mission.Work.WorkTicks;
+        var length = mission.Work!.WorkTicks;
         var milliTicks = TripClock.PhaseMilliTicks(mission, site, tick, 400)!.Value;
         var moment = TripClock.Of(mission, site, tick, 400)!;
 

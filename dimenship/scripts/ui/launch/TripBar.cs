@@ -11,7 +11,8 @@ namespace Dimenship.Ui;
 /// its share of the trip, the work in one span (a crew's bots keep no common rounds; each flies its program), and the
 /// phases named under
 /// it in the Missions feed's words. It draws the composer's <see cref="TripEstimate"/>, which is the
-/// kernel's own numbers, so the bar and the trip the craft flies cannot disagree.
+/// kernel's own numbers: a timed site's exactly, and at a rock field the middle of the sample trips, whose work is
+/// captioned <c>TYPICALLY</c> because the field flown has not been seen. Preparation and the two legs are exact at both.
 /// <para>
 /// The legs and the preparation are drawn in the glass's guide colour and the work in the projection
 /// colour: the work is what the trip is for, and the rest is getting there. The short phases share
@@ -21,8 +22,9 @@ namespace Dimenship.Ui;
 /// <para>
 /// <b>A crew is drawn against the one-bot ghost</b> (Decision 3): when the bots aboard save time,
 /// the bar is scaled to the one-bot trip, the crew's trip ends short of it, and the rest of the
-/// one-bot trip runs on as a dashed outline captioned with its length (<c>1 BOT 3:30</c>), so the
-/// saving is a length the player sees and not only a number in the readout.
+/// one-bot trip runs on as a dashed outline captioned with its length (<c>1 BOT 4:21</c>), so the
+/// saving is a length the player sees and not only a number in the readout. At a rock field the ghost's length is the
+/// middle of the sample trips and is captioned <c>ABOUT</c>, or it would read as exact beside the range.
 /// </para>
 /// </summary>
 public sealed partial class TripBar : Control
@@ -65,6 +67,7 @@ public sealed partial class TripBar : Control
         CultureInfo.InvariantCulture,
         $"{ticks / Units.TicksPerMinute}:{ticks % Units.TicksPerMinute:00}");
 
+    /// <summary>Shows <paramref name="estimate"/>, whose work and ghost say so when they are a sample field's middle and not the trip's own.</summary>
     public void Show(TripEstimate estimate)
     {
         if (estimate == _estimate)
@@ -74,9 +77,9 @@ public sealed partial class TripBar : Control
 
         _estimate = estimate;
         _lead.Text = $"PREP {Clock(estimate.Prep)} · OUT {Clock(estimate.Out)}";
-        _work.Text = $"WORK {Clock(estimate.Work)}";
+        _work.Text = estimate.Sampled ? $"WORK TYPICALLY {Clock(estimate.Work)}" : $"WORK {Clock(estimate.Work)}";
         _back.Text = $"BACK {Clock(estimate.Back)}";
-        _ghost.Text = $"1 BOT {Clock(estimate.OneBotTotal)}";
+        _ghost.Text = estimate.Sampled ? $"1 BOT ABOUT {Clock(estimate.OneBotTotal)}" : $"1 BOT {Clock(estimate.OneBotTotal)}";
         _ghost.Visible = estimate.Saving > 0;
         Layout();
         QueueRedraw();

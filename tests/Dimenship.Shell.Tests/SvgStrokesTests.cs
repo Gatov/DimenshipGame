@@ -492,7 +492,16 @@ public class SvgStrokesTests
         Assert.That(result.Drawing!.Strokes, Is.Not.Empty, file);
     }
 
-    private static IEnumerable<string> ShippedGlyphs() => ShippedSvgs().Where(IsGlyph);
+    /// <summary>
+    /// The glyphs that stand whole in a square. A piece of a rig is not one: it is drawn on the canvas its rig's file
+    /// gives it, and <see cref="RigSerializerTests"/> holds it to that. Only a piece a shipped rig names is left out, so a
+    /// drawing no rig knows is still held to the square.
+    /// </summary>
+    private static IEnumerable<string> ShippedGlyphs()
+    {
+        var pieces = RigSerializerTests.ShippedPieces().ToHashSet();
+        return ShippedSvgs().Where(file => IsGlyph(file) && !pieces.Contains(Path.GetFileName(file)));
+    }
 
     /// <summary>
     /// A glyph is rasterised at its own size and stood in a square of its actor's size
@@ -522,7 +531,7 @@ public class SvgStrokesTests
         Assert.That(art, Is.SupersetOf(new[] { "hauler_frame", "surveyor_frame", "shallow_rift", "native_day_behind" }));
 
         var glyphs = ShippedGlyphs().Select(Path.GetFileNameWithoutExtension).ToList();
-        Assert.That(glyphs, Is.SupersetOf(new[] { "bot", "craft", "craft_drive", "patrol", "miner" }));
+        Assert.That(glyphs, Is.SupersetOf(new[] { "craft", "craft_drive", "miner" }));
     }
 
     [Test]

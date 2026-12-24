@@ -138,7 +138,14 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `ExecutorBlocked` alert the derived reading already covers, and each press opens the next item.
   The UX review spec named above
   also fixes the colour vocabulary: `Accent` for selection, `TextPrimary` for routine and held,
-  `StateWarn` for waiting, `StateFault` for output that cannot be put down. The rail and zone
+  `StateWarn` for a wait that may need the player, `StateFault` for output that cannot be put down. **A facility's
+  waits split by whether they end by themselves** (the owner, 2026-12-23): a kit on its line, goods leaving and a
+  changeover read in `TextPrimary`, because a healthy factory spends a third to a
+  half of its time in them and amber that is always on says nothing; a missing material, no power and a program that
+  leaves its room standing (`ExecutorStanding.ProgramStuck`) read in `StateWarn`; nothing to do reads in `TextDim`. Which
+  is which is decided in the kernel's projections as a `Tone`, tested there, and `Conditions.Colour(Tone)` is the one
+  table from a tone to a colour: the card, STATUS, WAIT, the order list, a task row and the log all use it. A view that
+  shows a wait never picks a colour. The rail and zone
   headings no longer use `StateWarn`, nor do a busy conveyor (`FlowHigh`, the accent brightened) or the power readings (DRAW and RESERVE read in `TextPrimary` or the accent, RESERVE in `StateFault` at zero; issue #80); the title bar's `▮ DIMENSHIP` brand is the one amber that is identity and not state. A new Sandbox starts paused and a Campaign (the demo shell) at ×1. **In both, a finished order resets the speed
   to ×1 and never stops the clock** (`SimulationDriver.CheckOrderCompleted`, one rule with no mode flag); a clock
   already paused stays paused and resumes at ×1, so a jump still lands paused and the player's own PAUSE is unchanged,
@@ -157,10 +164,12 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   the line that set the job marked `← LAST CHOICE`, JOB (`COMPONENTS 2 / 5`,
   whoever it is for; the product alone while a reactor has found no source), under it what each run of the room's
   `Recipe` loses (`RecipeLoss.EachRun`: `EACH RUN 250 kg MATTER MIX → 50 kg · 200 kg LOST`, issue #98; hidden with no
-  recipe, and for every factory recipe, which turns kilograms into pieces), WAIT with, under it, a button to what the wait names (`RoomReport.WaitSubject`, captioned by `Labels.WaitSubject`: `INSPECT {storage or facility}` selects it, `SHOW ORDERS` clears the selection to ORDERS, `GO TO LAUNCH PAD` is that command; hidden when the wait names nothing; issue #80), TIME shares (named by
+  recipe, and for every factory recipe, which turns kilograms into pieces), WAIT in the colour of the STATUS row above it (`RoomControls.Refresh` is handed it and chooses none) with, under it, a button to what the wait names (`RoomReport.WaitSubject`, captioned by `Labels.WaitSubject`: `INSPECT {storage or facility}` selects it, `SHOW ORDERS` clears the selection to ORDERS, `GO TO LAUNCH PAD` is that command; hidden when the wait names nothing; issue #80), TIME shares (named by
   `WaitText.Time`, so the share the wait line calls NO POWER is NO POWER too), NEEDED from `RoomReport.Needs` (always
   for a reactor, for a factory only when something is needed of it), and
-  LOCAL STORAGE under them. A program's text is one wrapping label per line, indented by a margin, because one label
+  LOCAL STORAGE under them. **A pad's MISSION line** ends in the feed's own countdown, `SITE IN 0:16` or `HOME IN 1:58`
+  (`TripClock.Countdown`), and its graph card's line is `Labels.CardLine`, which drops the site and what is aboard while
+  the crew works a field so the kilograms landed are never cut. A program's text is one wrapping label per line, indented by a margin, because one label
   of the whole text asked for its longest line's width; **a Launch Pad** shows its program from `PadControls`. A facility that is no room (the extractor) shows its RUN and OUTPUT and
   LOCAL STORAGE, and nothing else. **A storage** lists
   HELD from `Presentation/HeldStock` (who holds it: a room's call, a delivery to a slot), which per item sums to the HELD figure beside

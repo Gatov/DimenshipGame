@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
 using Dimenship.Shell;
 using Dimenship.ShellModel.Demo;
 using Godot;
@@ -99,6 +100,14 @@ public sealed class ShellActions
     /// pad and a pad with its craft away has nothing to launch.
     /// </summary>
     public required Action<ExecutorId> LaunchRequested { get; init; }
+
+    /// <summary>
+    /// A trip's link in the event log was pressed (mission replay spec, Decisions 3 and 8): show that
+    /// trip in the Missions panel, opening the console on it if it shows something else. A trip still
+    /// away is its pad's live feed and one that is home is replayed. An action and not a call on the
+    /// panel, because a log can stand in a zone the Missions panel is not in.
+    /// </summary>
+    public required Action<MissionId> MissionRequested { get; init; }
 
     /// <summary>Focus views selectable by Ctrl+1..Ctrl+N, in registration order.</summary>
     public IReadOnlyList<PanelId> FocusOrder { get; set; } = Array.Empty<PanelId>();

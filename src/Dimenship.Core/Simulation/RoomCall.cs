@@ -372,6 +372,8 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
 
         public int StoragePercentFull => call.PercentFull;
 
+        public int CargoPercentFull => 0;
+
         public bool? StockCovers(ItemId item, int batches) =>
             Job is not { } job ? null
             : InputOf(call.RecipeTaking(job, item), item) is { } input && Stock(item) >= batches * input.Quantity;

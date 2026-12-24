@@ -48,7 +48,7 @@ public class TripClockTests
         Assert.That(launched.DepartedAtTick, Is.EqualTo(vessel.Engine.Snapshot.Tick));
         Assert.That(launched.Phase, Is.EqualTo(MissionPhase.Preparing));
 
-        var length = TripClock.TripLength(site, launched.Work);
+        var length = TripClock.TripLength(site, launched.Work!);
         for (var i = 0; i < 1_000; i++)
         {
             var snapshot = vessel.Engine.Snapshot;
@@ -78,7 +78,7 @@ public class TripClockTests
         for (var i = 1; i < moments.Count; i++)
         {
             var (before, after) = (moments[i - 1], moments[i]);
-            Assert.That(after.Moment.TripPermille, Is.GreaterThanOrEqualTo(before.Moment.TripPermille), $"tick {after.Tick} sub {after.Sub}");
+            Assert.That(after.Moment.TripPermille, Is.GreaterThanOrEqualTo(before.Moment.TripPermille!.Value), $"tick {after.Tick} sub {after.Sub}");
             if (after.Moment.Phase == before.Moment.Phase)
                 Assert.That(after.Moment.PhasePermille, Is.GreaterThanOrEqualTo(before.Moment.PhasePermille), $"tick {after.Tick} sub {after.Sub}");
         }
@@ -96,6 +96,81 @@ public class TripClockTests
 
         var lastBeforeWorking = moments.Last(m => m.Moment.Phase == MissionPhase.Outbound && m.Sub == 999);
         Assert.That(lastBeforeWorking.Moment.PhasePermille, Is.GreaterThanOrEqualTo(990));
+    }
+
+    /// <summary>
+    /// The craft has seen nothing until it is there, so until then the clock counts to the site and says nothing of the
+    /// whole trip (seeded rock field spec, Decision 9). From arrival it is the exact time home, to the tick it lands.
+    /// </summary>
+    [Test]
+    public void BeforeArrival_TheCountdownIsToTheSite_AndAfterItHome()
+    {
+        var vessel = new Vessel();
+        Missions.LaunchFromDockA(vessel);
+        var engine = vessel.Engine;
+        var rift = Site("shallow_rift");
+        var departed = TheTrip(vessel).DepartedAtTick;
+        const long wayOut = 30;
+
+        MissionState lastOut = TheTrip(vessel);
+        for (var tick = 0L; tick < wayOut; tick++)
+        {
+            lastOut = TheTrip(vessel);
+            var moment = TripClock.Of(lastOut, rift, departed + tick, 0)!;
+            Assert.That(TripClock.Countdown(lastOut, rift, engine.Snapshot.Tick), Is.EqualTo(new TripCountdown(Home: false, wayOut - tick)));
+            Assert.That(moment.TripPermille, Is.Null, $"tick {tick}: a share of the trip would tell its length");
+            Assert.That(moment.OutPermille, Is.EqualTo(tick * 1000 / wayOut));
+            Assert.That(moment.BarPermille, Is.EqualTo(moment.OutPermille));
+            Assert.That(moment.FieldSeen, Is.False);
+            engine.Advance(1);
+        }
+
+        Assert.That(TripClock.Countdown(lastOut, rift, departed + wayOut), Is.EqualTo(new TripCountdown(Home: false, 0)), "it runs out as the craft arrives");
+        Assert.That(TheTrip(vessel).Phase, Is.EqualTo(MissionPhase.Working));
+        var length = TripClock.TripLength(rift, TheTrip(vessel).Work!);
+
+        for (var tick = wayOut; tick < length; tick++)
+        {
+            var moment = TripClock.Of(TheTrip(vessel), rift, engine.Snapshot.Tick, 0)!;
+            Assert.That(TripClock.Countdown(TheTrip(vessel), rift, engine.Snapshot.Tick), Is.EqualTo(new TripCountdown(Home: true, length - tick)));
+            Assert.That(moment.TripPermille, Is.EqualTo(tick * 1000 / length));
+            Assert.That((moment.OutPermille, moment.BarPermille), Is.EqualTo((1000, moment.TripPermille!.Value)));
+            Assert.That(moment.FieldSeen, Is.True);
+            engine.Advance(1);
+        }
+
+        Assert.That(TheTrip(vessel).Phase, Is.EqualTo(MissionPhase.Delivered), "home on the tick it said");
+        Assert.That(TripClock.Countdown(TheTrip(vessel), rift, engine.Snapshot.Tick), Is.Null, "and nothing left to count");
+    }
+
+    /// <summary>A timed site is known from the launch, so its trip is measured whole from the launch.</summary>
+    [Test]
+    public void ATimedTrip_CountsHome_FromTheLaunch()
+    {
+        var vessel = new Vessel();
+        vessel.LaunchToTheDayBehind();
+        var site = Site("native_day_behind");
+        var length = TripClock.TripLength(site, TheTrip(vessel).Work!);
+
+        foreach (var (tick, mission, moment, _) in Fly(vessel, 0).Where(m => !Landed(m.Mission)))
+        {
+            Assert.That(TripClock.Countdown(mission, site, tick), Is.EqualTo(new TripCountdown(Home: true, length - (tick - mission.DepartedAtTick))));
+            Assert.That(moment.TripPermille, Is.Not.Null);
+        }
+    }
+
+    [Test]
+    public void ACancelledFieldTrip_CountsDownToNothing_AndHasNoMoment()
+    {
+        var vessel = new Vessel();
+        Missions.LaunchFromDockA(vessel);
+        vessel.Engine.Advance(4);
+        Assert.That(vessel.Engine.Execute(new CancelExpedition(TheTrip(vessel).Id)), Is.InstanceOf<CommandAccepted>());
+
+        var cancelled = TheTrip(vessel);
+        Assert.That(TripClock.Countdown(cancelled, Site("shallow_rift"), vessel.Engine.Snapshot.Tick), Is.Null);
+        Assert.That(TripClock.Of(cancelled, Site("shallow_rift"), vessel.Engine.Snapshot.Tick, 0), Is.Null);
+        Assert.That(MissionMonitorModel.ReportOf(cancelled), Is.Empty);
     }
 
     [Test]
@@ -129,8 +204,8 @@ public class TripClockTests
     {
         var vessel = new Vessel();
         var template = new MissionState(new MissionId(3), DayBehind, new ExecutorId("dock_a"), MissionKind.Investigation,
-            MissionPhase.Working, 0, 100, Array.Empty<ItemAmount>(), new StorageId("dock_a_hold"),
-            SiteWork.Of(Site("native_day_behind"), null, 1));
+            MissionPhase.Working, 0, 100, Array.Empty<ItemAmount>(), new[] { 1 }, new StorageId("dock_a_hold"),
+            SiteWork.Of(Site("native_day_behind"), null));
         var rift = new StratumId("shallow_rift");
         var snapshot = vessel.Engine.Snapshot with
         {
@@ -149,32 +224,54 @@ public class TripClockTests
     }
 
     [Test]
-    public void EveryShippedTrip_PlaysInThirtyFiveToFiftyFiveSeconds_AtTheDemoSpeed()
+    public void EveryTimedTrip_PlaysInThirtyFiveToFiftyFiveSeconds_AtTheDemoSpeed()
     {
-        foreach (var site in Vessel.Catalog.Strata)
-        {
-            var seconds = (double)TripClock.TripLength(site, WorkAt(site)) / MissionPace.DemoSpeed;
-            Assert.That(seconds, Is.InRange(35, 55), $"{site.Id}");
-        }
+        var timed = Vessel.Catalog.Strata.Where(s => s.Field is null).ToList();
+        Assert.That(timed, Is.Not.Empty);
+
+        foreach (var site in timed)
+            Assert.That(Seconds(site, SiteWork.Of(site, null)), Is.InRange(35, 55), $"{site.Id}");
+    }
+
+    /// <summary>
+    /// A field's trip is as long as its rocks and its programs make it, so it is the middle one that is held to the window
+    /// and not each: a lone bot sent to a poor field plays for longer, and that is the player's to mend.
+    /// </summary>
+    [TestCase(1)]
+    [TestCase(2)]
+    public void TheTypicalTrip_PlaysInThirtyFiveToFiftyFiveSeconds(int bots)
+    {
+        var seconds = Enumerable.Range(1, 200).Select(seed => RiftSeconds(Runs.Of(bots, seed: (ulong)seed))).Order().ToList();
+
+        Assert.That(seconds[100], Is.InRange(35, 55));
+    }
+
+    /// <summary>
+    /// The two trips the demo flies, on the fields every new game meets first and second: one bot, then two on Nearest Rock
+    /// or on the program the lesson after the demo ends with. The numbers are the plan's model's.
+    /// </summary>
+    [Test]
+    public void TheDemosOwnTrips_PlayInThirtyFiveToFiftyFiveSeconds()
+    {
+        var random = new Vessel().Engine.State.Random;
+        var (first, second) = (random.Next(RngDomain.Mission), random.Next(RngDomain.Mission));
+        var trips = new[] { Runs.Of(1, seed: first), Runs.Of(2, seed: second), Runs.Of(2, Runs.FreeFirst, second) };
+
+        Assert.That(trips.Select(run => TripClock.TripLength(Site("shallow_rift"), Work(run))), Is.EqualTo(new long[] { 267, 217, 192 }));
+        Assert.That(trips.Select(RiftSeconds), Is.All.InRange(35, 55));
     }
 
     [Test]
     public void TheTripLength_OfAField_IsTheRunsWork()
     {
-        var rift = Site("shallow_rift");
+        var run = Runs.Of(1);
 
-        Assert.That(TripClock.TripLength(rift, WorkAt(rift)), Is.EqualTo(210), "one bot on Nearest Rock works 160");
+        Assert.That(TripClock.TripLength(Site("shallow_rift"), Work(run)), Is.EqualTo(SimulationEngine.LaunchPreparationTicks + (2 * 20) + run.WorkTicks));
     }
 
-    [Test]
-    public void TwoBotsToTheRift_OnNearestRock_Work103Ticks_AndTheTripIs153()
-    {
-        var rift = Site("shallow_rift");
+    private static double RiftSeconds(FieldRun run) => Seconds(Site("shallow_rift"), Work(run));
 
-        Assert.That(TripClock.TripLength(rift, WorkAt(rift, bots: 2)), Is.EqualTo(153), "they crowd the nearest rocks");
-    }
+    private static double Seconds(StratumDefinition site, SiteWork work) => (double)TripClock.TripLength(site, work) / MissionPace.DemoSpeed;
 
-    /// <summary>What a trip to <paramref name="site"/> works: the Rift's run on Nearest Rock, or a timed site's ticks.</summary>
-    private static SiteWork WorkAt(StratumDefinition site, int bots = 1) =>
-        SiteWork.Of(site, site.Field is null ? null : Runs.Of(bots), bots);
+    private static SiteWork Work(FieldRun run) => SiteWork.Of(Site("shallow_rift"), run);
 }

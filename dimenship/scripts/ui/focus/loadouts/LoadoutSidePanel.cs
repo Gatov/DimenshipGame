@@ -43,7 +43,7 @@ namespace Dimenship.Ui;
 /// frames and candidates are listed greyed (<see cref="PickerRow.Muted"/>) and can be highlighted and
 /// read, but not taken: the caption says
 /// FACTORY RECIPE · LOCKED and the button is disabled, because the recipe fixes its build and
-/// ASSEMBLE builds that recipe.
+/// ASSEMBLE builds that recipe. The evidence bot's tool is the exception, where the player fits its camera.
 /// </para>
 /// </summary>
 public sealed partial class LoadoutSidePanel : PanelBase
@@ -106,7 +106,12 @@ public sealed partial class LoadoutSidePanel : PanelBase
     /// <summary>A fitting was taken: its id, or null for <c>CLEAR SOCKET</c>.</summary>
     public Action<string?>? FittingChosen { get; set; }
 
-    private bool Locked => _template?.RecipeBound == true;
+    /// <summary>
+    /// Whether what is listed is for reading only: a recipe-bound bot's frames, and every socket of it but the open one
+    /// (<see cref="LoadoutDraft.CanFit"/>).
+    /// </summary>
+    private bool Locked => _template is { } template
+        && (_socketDef is null ? template.RecipeBound : !template.CanFit(_socketIndex));
 
     public override void _Ready()
     {
@@ -254,7 +259,7 @@ public sealed partial class LoadoutSidePanel : PanelBase
     }
 
     /// <summary>
-    /// <c>KEEPS TOOL · SENSOR · POWER — DROPS INVESTIGATION</c>: the socket ids whose fittings a swap
+    /// <c>KEEPS TOOL · SENSOR · POWER — DROPS CARGO</c>: the socket ids whose fittings a swap
     /// carries, then the ids of fitted sockets it loses, upper-cased with the rest of the line (<see cref="LoadoutDraft.CarryOver"/>'s rule,
     /// read out rather than discovered).
     /// </summary>
@@ -295,7 +300,7 @@ public sealed partial class LoadoutSidePanel : PanelBase
         _column.AddChild(available);
         _list = rows;
 
-        if (template.RecipeBound)
+        if (Locked)
         {
             rows.AddChild(Wrapped(LockedCaption, ShellTheme.Caption));
         }
@@ -343,7 +348,7 @@ public sealed partial class LoadoutSidePanel : PanelBase
         _column.AddChild(available);
         _list = rows;
 
-        if (template.RecipeBound)
+        if (Locked)
         {
             rows.AddChild(Wrapped(LockedCaption, ShellTheme.Caption));
         }
@@ -624,7 +629,16 @@ public sealed partial class LoadoutSidePanel : PanelBase
         if (fitting is not null)
         {
             Part(body, "THE FITTING ITSELF", fitting.Delta);
-            Cost(body, fitting.Cost);
+            // A bill the factory never charges would stand beside the button that fits it.
+            if (template.RecipeBound && !Locked)
+            {
+                body.AddChild(Wrapped("THE BOT'S COST DOES NOT CHANGE", ShellTheme.Micro));
+            }
+            else
+            {
+                Cost(body, fitting.Cost);
+            }
+
             body.AddChild(Wrapped(fitting.Note, ShellTheme.Prose));
         }
     }

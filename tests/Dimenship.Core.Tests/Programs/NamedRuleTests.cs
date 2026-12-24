@@ -41,6 +41,8 @@ public class NamedRuleTests
 
         public int StoragePercentFull => 0;
 
+        public int CargoPercentFull => 0;
+
         public bool? StockCovers(ItemId item, int batches) => Covers;
     }
 

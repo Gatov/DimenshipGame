@@ -172,24 +172,36 @@ public static class Labels
     };
 
     /// <summary>
-    /// A mission's phase word, followed while its crew works a rock field by the rocks cut and the cargo landed
-    /// (<c>WORKING · 2/4 ROCKS · 4,000/8,000</c>). The count is read off the same working permille the Missions
+    /// A mission's phase word, followed while its crew works a rock field by the cargo landed and aboard
+    /// (<c>WORKING · LANDED 2,400 kg · ABOARD 800 kg</c>). It is read off the same moment of the work the Missions
     /// feed's scene reads (<see cref="TripClock"/>, then <see cref="MissionProgress"/>), so a pad's
-    /// card and the feed never count a craft's rocks differently.
+    /// card and the feed never weigh a craft's cargo differently.
     /// </summary>
-    public static string Phase(MissionState mission, long tick)
-    {
-        var word = Phase(mission.Phase);
-        if (mission.Phase != MissionPhase.Working
-            || ShellContent.Catalog.Stratum(mission.Site) is not { } site
-            || TripClock.Of(mission, site, tick, 0) is not { } moment
-            || MissionProgress.Of(mission, moment.PhasePermille) is not { } progress)
-        {
-            return word;
-        }
+    public static string Phase(MissionState mission, long tick) =>
+        AtWork(mission, tick) is { } progress ? $"{Phase(mission.Phase)} · {TripHeader.Progress(progress)}" : Phase(mission.Phase);
 
-        return $"{word} · {TripHeader.Progress(progress)}";
-    }
+    /// <summary>
+    /// <see cref="Phase(MissionState, long)"/> for a card, whose line is too narrow for all of it: <c>WORKING · LANDED 2,400
+    /// kg</c>. What is aboard is left to the inspector and the feed.
+    /// </summary>
+    public static string ShortPhase(MissionState mission, long tick) =>
+        AtWork(mission, tick) is { } progress ? $"{Phase(mission.Phase)} · {TripHeader.Landed(progress)}" : Phase(mission.Phase);
+
+    /// <summary>
+    /// A mission on the pad's graph card: the site and the phase, and while the crew works a rock field
+    /// <see cref="ShortPhase"/> alone. With the site and the whole reading the line was cut in the middle of the kilograms,
+    /// <c>LANDED 5…</c>, the one figure on it that moves.
+    /// </summary>
+    public static string CardLine(MissionState mission, long tick) =>
+        AtWork(mission, tick) is null ? $"{Site(mission.Site)} · {Phase(mission.Phase)}" : ShortPhase(mission, tick);
+
+    /// <summary>The cargo of a craft whose crew is working a rock field at <paramref name="tick"/>, and null for any other.</summary>
+    private static RunProgress? AtWork(MissionState mission, long tick) =>
+        mission.Phase == MissionPhase.Working
+        && ShellContent.Catalog.Stratum(mission.Site) is { } site
+        && TripClock.Of(mission, site, tick, 0) is { } moment
+            ? MissionProgress.Of(mission, moment.PhasePermille, TripClock.PhaseSubPermille(mission, site, tick, 0))
+            : null;
 
     /// <summary>
     /// A site's label, upper-cased, falling back to its id: the policy <see cref="Item"/> applies

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="28" height="56" viewBox="0 0 28 56" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+  <!-- The antenna on the back, a mast with one cross arm. -->
+  <path d="M14 50 L14 10" stroke-width="4"/>
+  <path d="M6 18 L22 18" stroke-width="4"/>
+  <circle cx="14" cy="8" r="3" stroke-width="4"/>
+</svg>

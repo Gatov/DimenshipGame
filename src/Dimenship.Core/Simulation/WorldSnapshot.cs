@@ -586,9 +586,21 @@ public sealed record NeedReading(ItemId Item, long Needed, long Coming, int Orde
 /// <para>
 /// <paramref name="Work"/> is what the trip does at its site (<see cref="SiteWork"/>): the work's
 /// length and what lands. <paramref name="Run"/> is the whole run at a rock field, each bot's legs and the report
-/// (<see cref="SiteRun"/>), and null elsewhere. Both are on the snapshot, and not left for the shell to work out,
+/// (<see cref="FieldRun"/>), and null elsewhere. Both are on the snapshot, and not left for the shell to work out,
 /// because the shell cannot see a pad's archetype and must not work the numbers a second way; neither is saved,
-/// because the catalog and the mission's copied programs answer them.
+/// because the catalog, the mission's seed and its copied programs answer them.
+/// </para>
+/// <para>
+/// <b>Both are null at a rock field until the craft arrives</b> (<see cref="MissionPhases.HasArrived"/>; seeded rock field
+/// spec, Decision 9), and stay null for a trip cancelled before it left. The kernel knows the whole trip at the launch and
+/// the player must not: a field shown while the craft prepares could be cancelled and drawn again until a rich one came.
+/// So a null <paramref name="Work"/> means a trip whose length nobody has seen, never one with nothing to do. A timed
+/// site is known from the launch, and its work is always here.
+/// </para>
+/// <para>
+/// <paramref name="Bays"/> is the bay each bot flew from, going up, one per bot (<see cref="Mission.Bays"/>). The launch
+/// chose them, so they are here from the launch on: read off the run, a bot sent alone from bay 2 stood in bay 1 until
+/// the craft arrived.
 /// </para>
 /// <para>
 /// <paramref name="Crew"/> is the program each bot flies, in bay order, as it was when the craft launched: the
@@ -596,6 +608,13 @@ public sealed record NeedReading(ItemId Item, long Needed, long Coming, int Orde
 /// (<c>PAD 1 · BAY 2</c>), and the campaign's lesson asks what the copy did: an id alone let a trip flown before the
 /// player added a locks filter pass for one flown after it, since both name the same program. Empty for a trip whose
 /// bots run none.
+/// </para>
+/// <para>
+/// <paramref name="FieldSeed"/> is what the trip's rock field was grown from (<see cref="Mission.FieldSeed"/>), null at a
+/// site that is none. The rocks are the run's; the scene draws from this what the kernel has no word for, such as the shape
+/// of each rock, so a trip replayed looks like the trip flown. <b>It is here from the launch, and until the craft arrives
+/// nothing but the scene's background may read it</b>: the background says nothing about the rocks. A surface must never
+/// grow a field from it, which would show the player what <paramref name="Run"/> is withheld to hide.
 /// </para>
 /// </summary>
 public sealed record MissionState(
@@ -607,10 +626,12 @@ public sealed record MissionState(
     long DepartedAtTick,
     long? PhaseEndsAtTick,
     IReadOnlyList<ItemAmount> Manifest,
+    IReadOnlyList<int> Bays,
     StorageId Destination,
-    SiteWork Work,
-    SiteRun? Run = null,
-    IReadOnlyList<FacilityProgram>? Crew = null);
+    SiteWork? Work,
+    FieldRun? Run = null,
+    IReadOnlyList<FacilityProgram>? Crew = null,
+    ulong? FieldSeed = null);
 
 /// <summary>
 /// A live alert as the shell sees it, in the order raised. <paramref name="RelatedSubjectId"/> is

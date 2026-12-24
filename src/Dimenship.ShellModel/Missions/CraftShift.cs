@@ -1,3 +1,5 @@
+using Dimenship.Core.Content;
+using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 
 namespace Dimenship.ShellModel.Missions;
@@ -55,6 +57,27 @@ public readonly record struct CraftShift(CraftPresence Presence, int Permille)
 
     /// <summary>The craft at <paramref name="moment"/> with no real-time reading: the shift takes <see cref="FallbackPermille"/> of the transit.</summary>
     public static CraftShift Of(TripMoment moment) => At(moment, transitTicks: 0, phaseMilliTicks: null, msPerTick: 0);
+
+    /// <summary>
+    /// The craft of <paramref name="mission"/> at <paramref name="tick"/> and <paramref name="subTickPermille"/> of the
+    /// next, whose <paramref name="moment"/> that is: a feed's, a tick lasting <paramref name="msPerTick"/>.
+    /// <para>
+    /// <b>A craft whose work is over is on its way home</b>, though the kernel shows it working until the tick is out: only
+    /// a work of no length ends inside a tick (<c>AdvanceExpeditions</c>), and the flight home is counted from that end.
+    /// Held at its station until the phase changed, the craft was by then a tick into its shift, which at ×1 is nearly all
+    /// of it, and it was gone in one frame.
+    /// </para>
+    /// </summary>
+    public static CraftShift At(
+        TripMoment moment, MissionState mission, StratumDefinition site, long tick, int subTickPermille, int msPerTick)
+    {
+        ArgumentNullException.ThrowIfNull(mission);
+        ArgumentNullException.ThrowIfNull(site);
+        var over = mission is { Phase: MissionPhase.Working, PhaseEndsAtTick: { } end } ? ((tick - end) * 1000) + subTickPermille : 0;
+        return over > 0
+            ? At(moment with { Phase = MissionPhase.Inbound, PhasePermille = Share(over, site.TransitTicks * 1000) }, site.TransitTicks, over, msPerTick)
+            : At(moment, site.TransitTicks, TripClock.PhaseMilliTicks(mission, site, tick, subTickPermille), msPerTick);
+    }
 
     /// <summary>
     /// The craft at <paramref name="moment"/>, a transit of <paramref name="transitTicks"/> being

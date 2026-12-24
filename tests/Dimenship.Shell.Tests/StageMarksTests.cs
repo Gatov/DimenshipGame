@@ -49,64 +49,71 @@ public class StageMarksTests
         Assert.That(Math.Sin(quarter), Is.EqualTo(Math.Sin(from - (Math.PI / 2))).Within(1e-9));
     }
 
-    [Test]
-    public void Toward_IsThePointAtADistanceAlongTheLine()
-    {
-        var (x, y) = StageMarks.Toward((0, 0), (30, 40), 25f);
+    private static readonly (float X, float Y) Rock = (400f, 150f), Mouth = (380f, 150f);
 
-        Assert.That(x, Is.EqualTo(15f).Within(1e-4));
-        Assert.That(y, Is.EqualTo(20f).Within(1e-4));
+    private static float FromRock((float X, float Y) at) =>
+        MathF.Sqrt(((at.X - Rock.X) * (at.X - Rock.X)) + ((at.Y - Rock.Y) * (at.Y - Rock.Y)));
+
+    [Test]
+    public void TheHotSpot_WandersTheFaceTheMinerCuts_JustInsideTheOutline()
+    {
+        var spots = Enumerable.Range(0, 200).Select(i => StageMarks.HotSpot(Rock, 14f, Mouth, i / 10f, bay: 1)).ToList();
+
+        Assert.That(spots.Select(FromRock), Is.All.InRange(11f, 14f));
+        Assert.That(spots.Select(s => s.X), Is.All.LessThan(Rock.X), "always on the miner's side");
+        Assert.That(spots.Max(s => s.Y) - spots.Min(s => s.Y), Is.GreaterThan(4f), "and never at rest on one point");
+        Assert.That(StageMarks.HotSpot(Rock, 14f, Mouth, 7.3f, 0), Is.EqualTo(StageMarks.HotSpot(Rock, 14f, Mouth, 7.3f, 0)));
     }
 
     [Test]
-    public void Toward_ThePlaceItself_StaysPut()
+    public void TheFieldCurves_RunFromTheMouthToTheRocksFace()
     {
-        Assert.That(StageMarks.Toward((7, 9), (7, 9), 25f), Is.EqualTo((7f, 9f)));
-    }
-
-    [Test]
-    public void SpallSources_FanAcrossTheRocksFaceTowardTheStandOff()
-    {
-        var sources = StageMarks.SpallSources((0, 0), (100, 0), 40f);
-
-        Assert.That(sources, Has.Count.EqualTo(StageMarks.SpallSourceCount));
-        foreach (var (x, y) in sources)
+        for (var i = 0; i < StageMarks.FieldCurveCount; i++)
         {
-            Assert.That(Math.Sqrt((x * x) + (y * y)), Is.EqualTo(40d).Within(1e-3));
-            Assert.That(x, Is.GreaterThan(0f), "every source is on the face toward the stand-off");
+            var (from, _, to) = StageMarks.FieldCurve(i, Rock, 14f, Mouth);
+            Assert.That(MathF.Abs(from.X - Mouth.X), Is.LessThan(2f));
+            Assert.That(FromRock(to), Is.EqualTo(14f).Within(1e-3));
         }
     }
 
     [Test]
-    public void SpallDot_RunsFromItsSourceToTheNose_ByItsStaggeredOffset()
+    public void TheLaser_IsLitOverTheCutsFirstTick()
     {
-        (float, float) source = (0f, 0f), nose = (100f, 0f);
-
-        Assert.That(StageMarks.SpallDot(source, nose, 0, 0).X, Is.EqualTo(0f).Within(1e-4));
-        Assert.That(StageMarks.SpallDot(source, nose, 0, 500).X, Is.EqualTo(50f).Within(1e-4));
-        Assert.That(StageMarks.SpallDot(source, nose, 2, 0).X, Is.EqualTo(16.6f).Within(1e-4));
-        Assert.That(StageMarks.SpallDot(source, nose, 2, 900).X, Is.EqualTo(6.6f).Within(1e-4), "it wraps back to the rock");
+        Assert.That(StageMarks.Ram(0f), Is.Zero);
+        Assert.That(StageMarks.Ram(0.6f), Is.EqualTo(0.5f).Within(1e-3));
+        Assert.That(StageMarks.Ram(5f), Is.EqualTo(1f));
     }
+
+    private static readonly StageBox Under = new(0, 20, 30, 10), Over = new(0, -30, 30, 10), Room = new(-100, -100, 200, 200);
 
     [Test]
-    public void SpallDot_IsAFunctionOfTheMomentOnly()
-    {
-        (float, float) source = (3f, 4f), nose = (90f, -20f);
+    public void AReading_StandsAtItsFirstPlace_WhileNothingIsInItsWay() =>
+        Assert.That(StageMarks.FirstClear([Under, Over], [new StageBox(100, 20, 10, 10)], Room), Is.Zero);
 
-        Assert.That(StageMarks.SpallDot(source, nose, 5, 377), Is.EqualTo(StageMarks.SpallDot(source, nose, 5, 377)));
-    }
+    /// <summary>Two miners stand a bot's width apart at a rock, so the place under it is often another miner's.</summary>
+    [Test]
+    public void AReading_GivesWayToWhatStandsThere() =>
+        Assert.That(StageMarks.FirstClear([Under, Over], [new StageBox(10, 25, 10, 10)], Room), Is.EqualTo(1));
 
-    [TestCase(0, false)]
-    [TestCase(6, false)]
-    [TestCase(7, true)]
-    [TestCase(20, true)]
-    [TestCase(21, false)]
-    [TestCase(27, false)]
-    [TestCase(28, true)]
-    public void BeamOn_IsOffOneStepInThree(int permille, bool on)
+    /// <summary>
+    /// The strips are the top and the bottom of the room, and the feed's edges its sides: a weight cut at the edge, "4,059 k",
+    /// is a wrong number and not a short one.
+    /// </summary>
+    [Test]
+    public void AReading_IsNeverPutPastAnEdge() => Assert.Multiple(() =>
     {
-        Assert.That(StageMarks.BeamOn(permille), Is.EqualTo(on));
-    }
+        Assert.That(StageMarks.FirstClear([Under, Over], [], new StageBox(-100, -100, 200, 125)), Is.EqualTo(1), "the bottom");
+        Assert.That(StageMarks.FirstClear([Over, Under], [], new StageBox(-100, -25, 200, 125)), Is.EqualTo(1), "the top");
+        Assert.That(StageMarks.FirstClear([Under, new StageBox(-40, 0, 30, 10)], [], new StageBox(-100, -100, 125, 200)), Is.EqualTo(1), "the right");
+        Assert.That(StageMarks.FirstClear([Under, new StageBox(40, 0, 30, 10)], [], new StageBox(5, -100, 95, 200)), Is.EqualTo(1), "the left");
+    });
+
+    [Test]
+    public void AReadingWithNoClearPlace_HasNone() => Assert.Multiple(() =>
+    {
+        Assert.That(StageMarks.FirstClear([Under, Over], [Under, Over], Room), Is.EqualTo(-1));
+        Assert.That(StageMarks.FirstClear([Under, Over], [], new StageBox(-100, -25, 200, 50)), Is.EqualTo(-1));
+    });
 
     private static double Deg(double degrees) => degrees * Math.PI / 180d;
 

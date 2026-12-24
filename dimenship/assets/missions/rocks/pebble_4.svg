@@ -1,10 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-  <!-- pebble_4: a sharp, faceted shard. One of the Rift's rocks, drawn as a stage actor so it can be cut apart,
-       collected away and turned (2026-12-14-rift-mining-animation-design.md, Decisions 4 to 6):
-       an outline and two facet edges, and nothing finer (a crater read as an eye at this size), because a rock is drawn 6 to 28
-       scene units across and detail below that is a smudge. A sidecar names it by file name and
-       gives its size; the stage rasterises it at that size and turns it about the centre (16, 16).
-       Line art only, inside the traceable subset: colour and glow are the shader's. -->
+  <!-- pebble_4: a sharp, faceted shard. One of the five a trip's rocks are drawn as
+       (2026-12-23-seeded-rock-field-design.md, Decision 10; drawn first for the scene's own rocks of
+       2026-12-14-rift-mining-animation-design.md): an outline, which is the first path, and two facet edges, and
+       nothing finer (a crater read as an eye at this size), because a whole rock is drawn 14 to 29 scene units
+       across and shrinks as it is cut, and detail below that is a smudge. The trip's seed picks the pebble and what
+       is left of the rock its size (RockLook); the stage strokes it as lines and turns it about the centre (16, 16).
+       Line art only, inside the traceable subset: the colour is the stage's. -->
   <path d="M4 20 L9 8 L16 3 L22 9 L28 13 L25 23 L17 29 L9 26 Z"/>
   <path d="M16 3 L15 17 L25 23 M15 17 L9 26" stroke-width="1.5"/>
   <path d="M28 13 L20 15" stroke-width="1.5"/>

@@ -167,7 +167,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   Words that were cut to an ellipsis at the resting zoom became icons. A card's headline (`NodeCard.Status` with a
   `StageIcon`) draws a stage icon in the reading's colour, from `StageIcons`, then an item icon where the reading is an
   amount: a room missing material reads `[queue] [item] 800 kg`, Scrap a cancel left `[outgoing] [scrap] {amount}`,
-  waiting for a delivery `DELIVERY`, goods leaving `LEAVING`, anything else the standing's own short words. The wait
+  waiting for a delivery `DELIVERY`, goods leaving `LEAVING` (both in ordinary text, not amber: they end by themselves),
+  a program that leaves its room standing `FIX PROGRAM` or `RECIPE LOCKED` in amber, anything else the standing's own short words. The wait
   sentence stays in the tooltip (`Conditions.Explain`) and the inspector. A facility set up for a recipe draws it as a
   `RecipeRow` (`[inputs] → [output]`, and `» [next recipe]` during a changeover; `»` because the IBM Plex faces
   certainly carry it), rebuilt only when the recipes change; one set up for nothing, a pad at rest included, keeps its

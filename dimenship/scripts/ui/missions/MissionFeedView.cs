@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Globalization;
 using Dimenship.Core.Content;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
@@ -29,13 +28,11 @@ namespace Dimenship.Ui;
 /// direction): a camera that kept the drone centred moved with every step it took. It eases toward
 /// where it follows to, closing 1 - 0.5^(step / <see cref="EaseHalfLifeMs"/>) of the gap per frame
 /// of <see cref="FrameClock"/> time, so a focus passing from the bot to the craft is a pan and never
-/// a cut. <b>What it follows is <see cref="MissionScene.Interest"/></b>: the bot, but the patrol for
-/// the first half of the step in which the bot meets it, so the drone that spots the bot is on
-/// screen when the alarm goes up (before, it stood at the window's edge or past it).
+/// a cut.
 /// </para>
 /// <para>
-/// <b>The readings are thin and never beside the picture.</b> A header (pad, site, phase word, rocks cut,
-/// and the time until the craft is home), a cargo bar and a ticker of the pad's latest event take at
+/// <b>The readings are thin and never beside the picture.</b> A header (pad, site, phase word, what has landed
+/// and is aboard, and the time until the craft is at its field and then until it is home), a cargo bar and a ticker of the pad's latest event take at
 /// most <see cref="OverlayPermille"/> of the view's height between them. When the view is too short
 /// for both, the bottom strip goes first and then the header, rather than covering more of the scene:
 /// statistics are welcome, pictures first (the owner's direction, made a number).
@@ -66,7 +63,7 @@ public sealed partial class MissionFeedView : Control
     private const int BarHeight = 4;
 
     /// <summary>What the header and the bar show, so their words are built only when it changes and not on every new moment.</summary>
-    private readonly record struct Shown(MissionPhase Phase, int? Rocks, bool Alarm, bool Recording, long Remaining, long Bar);
+    private readonly record struct Shown(MissionPhase Phase, long? Carried, CovertPose? Covert, TripCountdown? Left, long Bar);
 
     private readonly ContentCatalog _catalog;
     private readonly MissionScene _scene;
@@ -86,7 +83,7 @@ public sealed partial class MissionFeedView : Control
     /// </summary>
     private readonly PanelContainer _report;
 
-    private readonly VBoxContainer _reportLines;
+    private readonly GridContainer _reportLines;
     private IReadOnlyList<string> _reportShown = Array.Empty<string>();
 
     /// <summary>The most of the view's height the strips may cover with the report beside them, in permille.</summary>
@@ -116,11 +113,8 @@ public sealed partial class MissionFeedView : Control
     /// </summary>
     private bool _snap;
 
-    /// <summary>The kernel's moment the readings were last worked out for, and the moment the scene last drew (paced, outside a demo).</summary>
-    private TripMoment? _shown;
-
-    /// <summary>The drawn moment, wear and shift last handed to the scene.</summary>
-    private (TripMoment Moment, RockWear Wear, CraftShift Craft, int Sub)? _shownScene;
+    /// <summary>The moment, and the whole tick of its phase, that <see cref="Readings"/> were last worked out for.</summary>
+    private (TripMoment Moment, long? PhaseTick)? _shown;
 
     /// <summary>What the header and the bar last showed; null after a bind or an ending, so the next reading writes them.</summary>
     private Shown? _readings;
@@ -131,9 +125,6 @@ public sealed partial class MissionFeedView : Control
     /// <summary>The latest event the ticker last worded, so an unchanged one is not worded again.</summary>
     private SimEvent? _lastEvent;
 
-    /// <summary>The bound trip's timeline: the run's lanes at a rock field, the corridor's walk at the Day Behind.</summary>
-    private MissionTimeline? _timeline;
-
     public MissionFeedView(ContentCatalog catalog)
     {
         _catalog = catalog;
@@ -141,7 +132,7 @@ public sealed partial class MissionFeedView : Control
         MouseFilter = MouseFilterEnum.Ignore;
         Resized += Relayout;
 
-        _scene = new MissionScene { Traced = true, Spinning = true };
+        _scene = new MissionScene { Traced = true, Live = true };
         _scene.ProblemFound += FallBack;
         AddChild(_scene);
 
@@ -188,7 +179,8 @@ public sealed partial class MissionFeedView : Control
         bottom.AddChild(_ticker);
 
         _report = ShellTheme.ScrimStrip();
-        _reportLines = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        _reportLines = new GridContainer { MouseFilter = MouseFilterEnum.Ignore };
+        _reportLines.AddThemeConstantOverride("h_separation", ShellPalette.SpaceMd);
         _report.AddChild(_reportLines);
         _report.Visible = false;
 
@@ -211,6 +203,7 @@ public sealed partial class MissionFeedView : Control
         {
             var label = ShellTheme.Text(line, ShellTheme.Micro);
             label.ClipText = true;
+            label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             label.MouseFilter = MouseFilterEnum.Ignore;
             _reportLines.AddChild(label);
         }
@@ -222,7 +215,8 @@ public sealed partial class MissionFeedView : Control
     /// Shows <paramref name="mission"/> from the pad <paramref name="padWord"/> names, with
     /// <paramref name="latest"/>, the latest news naming that pad, on the ticker in
     /// <paramref name="sentence"/>'s words. Called per snapshot; a mission it has not shown before is
-    /// bound afresh, which snaps the camera and traces the scene on.
+    /// bound afresh, which snaps the camera and traces the scene on. The one it is showing is not bound again when its
+    /// craft arrives and its run is known: the scene takes the field where it stands (<see cref="MissionScene.Reveal"/>).
     /// </summary>
     public void Show(string padWord, MissionState mission, SimEvent? latest, string? sentence)
     {
@@ -231,6 +225,10 @@ public sealed partial class MissionFeedView : Control
         if (_mission?.Id != mission.Id)
         {
             Bind(mission);
+        }
+        else if (_hasScene)
+        {
+            _scene.Reveal(mission);
         }
 
         _mission = mission;
@@ -242,6 +240,12 @@ public sealed partial class MissionFeedView : Control
             EventLogPanel.ShowNews(_ticker, latest, sentence);
         }
     }
+
+    /// <summary>
+    /// Makes the next <see cref="Show"/> bind afresh, even of the mission already bound: a trip played
+    /// again from its launch is a new showing, and one mission id cannot say so.
+    /// </summary>
+    public void Forget() => _mission = null;
 
     /// <summary>
     /// Draws the trip at <paramref name="tick"/> and <paramref name="subTickPermille"/> of the next
@@ -269,27 +273,21 @@ public sealed partial class MissionFeedView : Control
         }
         else
         {
-            // The drawn moment and the rocks' wear come from one reading of the trip's time, so the
-            // drone and the rock it mines are never drawn at two moments; the craft's shift is read
-            // from the same clock, so it lasts its real time whatever the transit's length.
-            var milliTicks = TripClock.PhaseMilliTicks(_mission, _site, tick, subTickPermille);
-            // A field's trip is drawn on the kernel's clock, as the run flies it (mining bot programs spec, Decision 9).
-            (TripMoment Moment, RockWear Wear) paced = (moment, _timeline is null ? RockWear.Untouched : RockWear.At(moment, _mission.Run));
-            var drawn = (paced.Moment, paced.Wear, Craft: CraftShift.At(moment, _site.TransitTicks, milliTicks, msPerTick),
-                Sub: TripClock.PhaseSubPermille(_mission, _site, tick, subTickPermille));
-
-            if (_hasScene && drawn != _shownScene)
+            // A field's trip is drawn on the kernel's clock, as the run flies it (mining bot programs spec, Decision 9). The
+            // craft's shift is read from the same clock, so it lasts its real time whatever the transit's length.
+            var sub = TripClock.PhaseSubPermille(_mission, _site, tick, subTickPermille);
+            if (_hasScene)
             {
-                _shownScene = drawn;
-                _scene.Present(drawn.Moment, drawn.Wear, drawn.Craft, drawn.Sub);
+                _scene.Present(moment, CraftShift.At(moment, _mission, _site, tick, subTickPermille, msPerTick), sub);
             }
 
-            // The readings follow the kernel's moment and not the drawn one: the rocks cut are the same
-            // in both, and the rest of what they say is the kernel's.
-            if (moment != _shown)
+            // And again as each whole tick of the phase is reached, which is when a load lands or is cut: a permille of the
+            // work is part of a tick, and the header would trail the rocks until the next one.
+            var shown = (moment, TripClock.PhaseMilliTicks(_mission, _site, tick, subTickPermille) / 1000);
+            if (shown != _shown || (_hasScene && _scene.Pose?.Covert != _readings?.Covert))
             {
-                _shown = moment;
-                Readings(_mission, _site, moment);
+                _shown = shown;
+                Readings(_mission, _site, moment, tick, sub);
             }
         }
 
@@ -300,7 +298,6 @@ public sealed partial class MissionFeedView : Control
     {
         _site = _catalog.Stratum(mission.Site);
         _shown = null;
-        _shownScene = null;
         _ended = null;
         _camera = null;
         _snap = true;
@@ -314,7 +311,6 @@ public sealed partial class MissionFeedView : Control
         _lastEvent = null;
 
         var timeline = _site is null ? null : DemoTimelines.For(_site.Id, mission.Run);
-        _timeline = timeline;
 
         // Shown before the scene is bound, because a scene that cannot load says so while it binds
         // and the fallback it asks for must be the last word, not one this would then undo.
@@ -325,7 +321,7 @@ public sealed partial class MissionFeedView : Control
 
         if (_site is not null && timeline is not null)
         {
-            _scene.Bind(_site, timeline, mission.Run);
+            _scene.Bind(_site, timeline, mission);
         }
 
         // A scene bound into a view already sized frames itself now, before its first frame draws.
@@ -347,24 +343,24 @@ public sealed partial class MissionFeedView : Control
 
     /// <summary>
     /// The header, the bar and the ticker's caption for one moment. The phase word is the pad's own
-    /// (<see cref="Labels.Phase(MissionPhase)"/>), but ALARM while the pose has the alarm going, so a
-    /// presenter reads the alarm in the header as the ring goes up on the scene, and RECORDING while
-    /// the bot records, which before read WORKING over the one step the trip was sent for; the rocks and cargo are
-    /// <see cref="MissionProgress"/>' reading of the same working permille the miners fly by, so the header never counts a
-    /// rock the scene has not cut.
+    /// (<see cref="Labels.Phase(MissionPhase)"/>), but RECORDING while
+    /// the bot records, with whether it is disguised and what its recorder's clock reads: the half hour it films in half a
+    /// minute is told by those numerals, and that it is hiding is told in words and never by its colour alone. The rocks and cargo are
+    /// minute is told by those numerals, and that it is hiding is told in words and never by its colour alone. What has landed and
+    /// what is aboard are <see cref="MissionProgress"/>' reading of the same moment of the work the miners fly by, so the
+    /// header never counts a load the scene has not put down.
     /// </summary>
-    private void Readings(MissionState mission, StratumDefinition site, TripMoment moment)
+    private void Readings(MissionState mission, StratumDefinition site, TripMoment moment, long tick, int phaseSubPermille)
     {
-        var alarm = _hasScene && _scene.Pose is { Alarm: true };
-        var recording = _hasScene && _scene.Pose is { Recording: true };
-        var progress = MissionProgress.Of(mission with { Phase = moment.Phase }, moment.PhasePermille);
-        var length = TripClock.TripLength(site, mission.Work);
-        var remaining = length - (moment.TripPermille * length / 1000);
+        var covert = _hasScene ? _scene.Pose?.Covert : null;
+        var progress = MissionProgress.Of(mission, moment.PhasePermille, phaseSubPermille);
+        var left = TripClock.Countdown(mission, site, tick);
 
         // The cargo landed in the craft of the hold, where the site is a rock field;
-        // a timed site (the corridor) carries no amount, so its one bar is the trip's progress.
+        // a timed site (the corridor) carries no amount, so its one bar is the trip's progress. A field not yet seen has no
+        // cargo to measure either, and its bar is the way there.
         var cargo = progress is not null && progress.Hold > 0;
-        var key = new Shown(moment.Phase, progress?.RocksCut, alarm, recording, remaining, cargo ? progress!.Landed : moment.TripPermille);
+        var key = new Shown(moment.Phase, progress?.Carried, covert, left, cargo ? progress!.Landed : moment.BarPermille);
         if (key == _readings)
         {
             return;
@@ -372,7 +368,7 @@ public sealed partial class MissionFeedView : Control
 
         _readings = key;
 
-        var title = Title(site.Id, alarm ? "ALARM" : recording ? "RECORDING" : Labels.Phase(moment.Phase));
+        var title = Title(site.Id, Word(moment.Phase, covert));
         if (moment.Phase == MissionPhase.Working && progress is not null)
         {
             title += $" · {TripHeader.Progress(progress)}";
@@ -380,27 +376,34 @@ public sealed partial class MissionFeedView : Control
 
         Set(_title, title);
 
-        var landed = moment.Phase is MissionPhase.Unloading or MissionPhase.Delivered;
-        Set(_homeCaption, landed ? "LANDED" : "HOME IN");
-        Set(_home, landed ? "" : Clock(remaining));
+        Set(_homeCaption, left is { } counting ? TripHeader.Caption(counting) : "LANDED");
+        Set(_home, left is { } until ? TripBar.Clock(until.Ticks) : "");
 
         if (cargo)
         {
             Set(_barCaption, "CARGO");
             // A site with an amount names its item; one that did not would read as a bare number,
             // Labels' guard for an id it does not know, rather than as a unit the item lacks.
-            var item = mission.Work.Item ?? default;
+            var item = mission.Work?.Item ?? default;
             var shown = $"{Labels.ShortQuantity(item, progress!.Landed)}/{Labels.ShortQuantity(item, progress.Hold)}";
             Set(_barValue, shown);
             _bar.Value = ShellMath.Permille(progress.Landed, progress.Hold);
         }
         else
         {
-            Set(_barCaption, "TRIP");
-            Set(_barValue, Units.FormatPermille(moment.TripPermille));
-            _bar.Value = moment.TripPermille;
+            Set(_barCaption, moment.TripPermille is null ? "TO SITE" : "TRIP");
+            Set(_barValue, Units.FormatPermille(moment.BarPermille));
+            _bar.Value = moment.BarPermille;
         }
     }
+
+    /// <summary>The header's word for a moment: the phase, or what a covert bot is doing.</summary>
+    private static string Word(MissionPhase phase, CovertPose? covert) => covert switch
+    {
+        { Recording: true, Disguised: true } => $"RECORDING · DISGUISED · {covert.Timecode}",
+        { Recording: true } => $"RECORDING · {covert.Timecode}",
+        _ => Labels.Phase(phase),
+    };
 
     /// <summary>
     /// The readings of a trip that ended without landing: its phase word in the header (CANCELLED,
@@ -431,7 +434,7 @@ public sealed partial class MissionFeedView : Control
         _readings = null;
     }
 
-    /// <summary>The header's words: the pad, the site and <paramref name="word"/> (a phase, or ALARM).</summary>
+    /// <summary>The header's words: the pad, the site and <paramref name="word"/> (<see cref="Word"/>).</summary>
     private string Title(StratumId site, string word) => $"{_padWord} · {Labels.Site(site)} · {word}";
 
     /// <summary>
@@ -468,12 +471,16 @@ public sealed partial class MissionFeedView : Control
         {
             // Where the camera follows to from where it stands, which is where it stands while the
             // focus is far enough from every edge: the target centred on the focus is only a snap's.
-            // The patrol for a moment when the bot meets it, else the bot (MissionScene.Interest):
-            // the camera pans far enough to take the patrol in and, the bot still being well inside
-            // the window, stands there when the interest passes back.
-            var focus = _scene.Interest ?? (canvas.Width / 2, canvas.Height / 2);
+            var focus = _scene.Focus ?? (canvas.Width / 2, canvas.Height / 2);
             var current = ((int)Math.Round(at.X), (int)Math.Round(at.Y), target.Width, target.Height);
-            target = PointOfInterest.Follow(canvas, current, focus, FollowMarginPermille);
+            target = _scene.InView is { } span
+                ? PointOfInterest.Hold(canvas, current, focus, span, FollowMarginPermille)
+                : PointOfInterest.Follow(canvas, current, focus, FollowMarginPermille);
+
+            // And then to the rock the bot cuts and each bot cutting it beside the one followed, by the same rule. All of them
+            // stand within 60 units of one another, less than the 62 or so between the margins of the Rift's window, so the
+            // last one asked for never pushes another out and the camera has one place to stand.
+            target = PointOfInterest.Follow(canvas, target, _scene.KeptInView(), FollowMarginPermille);
 
             var share = 1d - Math.Pow(0.5d, stepMs / (double)EaseHalfLifeMs);
             x = at.X + ((target.X - at.X) * share);
@@ -523,10 +530,37 @@ public sealed partial class MissionFeedView : Control
         _footer.Size = new Vector2(Size.X, footer);
 
         // The report stands on the footer, and only where the strips still leave most of the scene in sight.
-        var report = _report.GetCombinedMinimumSize().Y;
-        _report.Visible = _reportShown.Count > 0 && _footer.Visible && header + footer + report <= Size.Y * ReportPermille / 1000f;
+        var room = (Size.Y * ReportPermille / 1000f) - header - footer;
+        var report = ReportHeight(room);
+        _report.Visible = _reportShown.Count > 0 && _footer.Visible && report <= room;
         _report.Position = new Vector2(0, Size.Y - footer - report);
         _report.Size = new Vector2(Size.X, report);
+
+        _scene.Covered = (
+            _header.Visible ? header : 0f,
+            (_footer.Visible ? footer : 0f) + (_report.Visible ? report : 0f));
+    }
+
+    /// <summary>
+    /// The report's height, its lines in as few columns side by side as bring it within <paramref name="room"/> and never
+    /// more than hold the longest line whole. Two bots on Nearest Rock leave two to eight lines, and at the console's
+    /// usual height a single column of more than three was over the limit, so the longest reports were not shown at all.
+    /// </summary>
+    private float ReportHeight(float room)
+    {
+        var widest = _reportLines.GetChildren().OfType<Label>()
+            .Select(line => line.GetThemeFont("font").GetStringSize(line.Text, HorizontalAlignment.Left, -1, line.GetThemeFontSize("font_size")).X)
+            .DefaultIfEmpty(0f)
+            .Max();
+        var most = Math.Max(1, (int)(Size.X / (widest + (2 * ShellPalette.SpaceMd))));
+
+        _reportLines.Columns = 1;
+        while (_report.GetCombinedMinimumSize().Y > room && _reportLines.Columns < most)
+        {
+            _reportLines.Columns++;
+        }
+
+        return _report.GetCombinedMinimumSize().Y;
     }
 
     private static void Set(Label label, string text)
@@ -569,9 +603,4 @@ public sealed partial class MissionFeedView : Control
         label.VerticalAlignment = VerticalAlignment.Center;
         return label;
     }
-
-    /// <summary>Simulated time as <c>mm:ss</c>. A trip is minutes long, so it never needs the hour.</summary>
-    private static string Clock(long ticks) => string.Create(
-        CultureInfo.InvariantCulture,
-        $"{ticks / Units.TicksPerMinute:00}:{ticks % Units.TicksPerMinute:00}");
 }

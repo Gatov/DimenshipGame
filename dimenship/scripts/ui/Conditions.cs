@@ -36,28 +36,33 @@ public static class Conditions
     };
 
     /// <summary>
+    /// The colour of a tone, and the one place that chooses it: a facility's standing, its WAIT line, an order's status, a
+    /// task row and a log line all take theirs from here. What a reading asks of the player is decided
+    /// with its words, in the projection (<see cref="Tone"/>), and never by a view.
+    /// </summary>
+    public static Color Colour(Tone tone) => tone switch
+    {
+        Tone.Good => ShellPalette.StateOk,
+        Tone.Attention => ShellPalette.StateWarn,
+        Tone.Fault => ShellPalette.StateFault,
+        Tone.Quiet => ShellPalette.TextDim,
+        _ => ShellPalette.TextPrimary,
+    };
+
+    /// <summary>
     /// The colour a postponement with this reason takes wherever it is shown alone, on a task row
-    /// or a log line: the colour <see cref="Standing"/> gives a facility in the standing that reason
-    /// puts it in, read through <see cref="UtilizationWindow.CategoryOf"/> as
-    /// <see cref="ExecutorCondition"/> reads it (UX-06). Every surface once chose its own, and the
+    /// or a log line: the colour <see cref="Standing(ExecutorCondition)"/> gives a facility in the standing that reason
+    /// puts it in (UX-06). Every surface once chose its own, and the
     /// log and the inspector's task rows chose red, so a task one tick short of ore read as a fault
     /// beside a card that correctly said waiting. No reason is ordinary text: there is nothing to
     /// colour.
     /// </summary>
-    public static Color Colour(PostponeReason? reason) =>
-        reason is null
-            ? ShellPalette.TextPrimary
-            : Category(reason) switch
-            {
-                UtilizationCategory.StorageFull => ShellPalette.StateFault,
-                UtilizationCategory.MissingMaterial or UtilizationCategory.Throttled => ShellPalette.StateWarn,
-                _ => ShellPalette.TextPrimary,
-            };
+    public static Color Colour(PostponeReason? reason) => Colour(Tones.Of(reason));
 
     /// <summary>
     /// The word for a postponement shown as a state, on an unbuilt slot's construction line: BLOCKED
     /// only for output that cannot be put down, HELD for an order on hold, and WAITING for anything
-    /// else, by the same <see cref="UtilizationWindow.CategoryOf"/> reading as <see cref="Colour"/>.
+    /// else, by the same <see cref="UtilizationWindow.CategoryOf"/> reading as <see cref="Tones.Of"/>.
     /// The line once said BLOCKED for every postponement, so a Launch Pad whose unit was simply not
     /// made yet read BLOCKED — MISSING INPUT, and a playtester took it for a mistake of theirs.
     /// </summary>
@@ -69,7 +74,7 @@ public static class Conditions
     };
 
     /// <summary>The standing a postponement with this reason puts work in, read once for
-    /// <see cref="Colour"/>, <see cref="Verb"/> and <see cref="Explain(ConstructionProgress)"/>.</summary>
+    /// <see cref="Verb"/> and <see cref="Explain(ConstructionProgress)"/>.</summary>
     private static UtilizationCategory Category(PostponeReason? reason) =>
         UtilizationWindow.CategoryOf(ExecutorStatus.AllQueuedTasksBlocked, reason);
 
@@ -100,6 +105,8 @@ public static class Conditions
             "Held: its order is on hold. Release the order in its queue to carry on.",
         ExecutorStanding.Blocked =>
             "Blocked: it has finished output it cannot put down. Make room where the output goes.",
+        ExecutorStanding.ProgramStuck when condition.Cause is { } cause =>
+            $"Stopped by its program: {cause.ToLowerInvariant()}. It does not carry on by itself: open its program and change it.",
         _ => string.Empty,
     };
 
@@ -127,10 +134,12 @@ public static class Conditions
     };
 
     /// <summary>
-    /// A production facility's standing (U3) as a word, a colour and a status glyph. Only
+    /// A production facility's standing (U3) as a word, the colour of its <see cref="ExecutorCondition.Tone"/> and a status glyph. Only
     /// <see cref="ExecutorStanding.Blocked"/> takes the fault colour: a factory waiting for input
     /// it has asked for is not broken, and painting it the colour of one that is teaches the player
-    /// to stop reading the colour.
+    /// to stop reading the colour. The waiting colour follows the same rule: it is for what may need the
+    /// player (a missing material, no power, a program that leaves its room standing), and a step of the
+    /// work that ends by itself reads as ordinary text.
     /// </summary>
     /// <para>
     /// A room on its program carries its wait in the player's words (<see cref="ExecutorCondition.Cause"/>,
@@ -140,26 +149,24 @@ public static class Conditions
     /// </para>
     public static (string Text, Color Color, StageIcon Icon) Standing(ExecutorCondition condition)
     {
-        var (text, color) = condition.Standing switch
+        var text = condition.Standing switch
         {
-            ExecutorStanding.Waiting when condition.Cause is { } cause => (cause, ShellPalette.StateWarn),
-            ExecutorStanding.Throttled when condition.Cause is { } cause => (cause, ShellPalette.StateWarn),
-            ExecutorStanding.Held when condition.Cause is { } cause => (cause, ShellPalette.TextPrimary),
-            ExecutorStanding.Blocked when condition.Cause is { } cause => (cause, ShellPalette.StateFault),
-            ExecutorStanding.Working => ("Production", ShellPalette.StateOk),
-            ExecutorStanding.ChangingOver =>
-                ($"Changeover · {condition.ChangeoverTicksRemaining}T", ShellPalette.StateWarn),
-            ExecutorStanding.Waiting => ($"Waiting — {Describe(condition.Reason)}", ShellPalette.StateWarn),
-            ExecutorStanding.Throttled => ($"Throttled — {Describe(condition.Reason)}", ShellPalette.StateWarn),
-            ExecutorStanding.Held => ($"Held — {Describe(condition.Reason)}", ShellPalette.TextPrimary),
-            ExecutorStanding.Blocked => ($"Blocked — {Describe(condition.Reason)}", ShellPalette.StateFault),
-            ExecutorStanding.Unbuilt => ("Not built", ShellPalette.TextDim),
-            _ => ("Idle", ShellPalette.TextDim),
+            ExecutorStanding.Working => "Production",
+            ExecutorStanding.ChangingOver => $"Changeover · {condition.ChangeoverTicksRemaining}T",
+            ExecutorStanding.Unbuilt => "Not built",
+            ExecutorStanding.Idle => "Idle",
+            _ when condition.Cause is { } cause => cause,
+            ExecutorStanding.Waiting => $"Waiting — {Describe(condition.Reason)}",
+            ExecutorStanding.Throttled => $"Throttled — {Describe(condition.Reason)}",
+            ExecutorStanding.Held => $"Held — {Describe(condition.Reason)}",
+            ExecutorStanding.Blocked => $"Blocked — {Describe(condition.Reason)}",
+            ExecutorStanding.ProgramStuck => "Stopped by its program",
+            _ => "Idle",
         };
 
         // The icon from the one table (StageIcons), not chosen here beside the words: the card and the
         // inspector draw it too, and a second choice here is how a held facility once drew the idle glyph.
-        return (text, color, StageIcons.For(condition.Standing));
+        return (text, Colour(condition.Tone), StageIcons.For(condition.Standing));
     }
 
     /// <summary>
@@ -178,7 +185,7 @@ public static class Conditions
                 MissionPhase.Preparing => "Preparing launch",
                 MissionPhase.Unloading => "Unloading",
                 _ => "Craft away",
-            }, ShellPalette.StateOk, new StageIcon("status", "active"));
+            }, Colour(Tone.Good), new StageIcon("status", "active"));
 
     /// <summary>
     /// The setup line: what the facility is set up for, and while a changeover runs, what it is

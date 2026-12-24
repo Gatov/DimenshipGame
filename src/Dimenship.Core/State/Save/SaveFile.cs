@@ -622,7 +622,11 @@ public sealed record MissionDto
 
     public string? Destination { get; init; }
 
-    public ulong? RngStream { get; init; }
+    /// <summary>
+    /// What a rock field trip's field is grown from (version 13). Absent at a site that is no field, and the drift check
+    /// refuses either without the other, since only the catalog says which a site is.
+    /// </summary>
+    public ulong? FieldSeed { get; init; }
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]

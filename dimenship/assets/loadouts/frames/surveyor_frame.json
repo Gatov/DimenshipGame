@@ -4,9 +4,9 @@
   "artwork": "surveyor_frame.svg",
   "canvas": { "width": 1200, "height": 720 },
   "sockets": [
-    { "id": "tool", "anchor": { "x": 330, "y": 160 }, "box": { "x": 170, "y": 160 } },
-    { "id": "sensor", "anchor": { "x": 648, "y": 222 }, "box": { "x": 1030, "y": 160 } },
-    { "id": "power", "anchor": { "x": 575, "y": 399 }, "box": { "x": 170, "y": 480 } },
-    { "id": "investigation", "anchor": { "x": 792, "y": 390 }, "box": { "x": 1030, "y": 480 } }
+    { "id": "tool", "anchor": { "x": 790, "y": 362 }, "box": { "x": 1030, "y": 480 } },
+    { "id": "sensor", "anchor": { "x": 600, "y": 196 }, "box": { "x": 1030, "y": 160 } },
+    { "id": "power", "anchor": { "x": 600, "y": 378 }, "box": { "x": 170, "y": 580 } },
+    { "id": "defense", "anchor": { "x": 400, "y": 340 }, "box": { "x": 170, "y": 160 } }
   ]
 }

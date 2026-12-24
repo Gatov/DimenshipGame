@@ -98,6 +98,7 @@ public sealed partial class LaunchHoloscreen : Control
 
     private Label _kicker = null!;
     private Label _clock = null!;
+    private Label _tripCaption = null!;
     private Label _headline = null!;
     private VBoxContainer _kindList = null!;
     private Label _siteCaption = null!;
@@ -480,7 +481,9 @@ public sealed partial class LaunchHoloscreen : Control
         total.AddThemeConstantOverride("separation", 0);
         row.AddChild(total);
 
-        total.AddChild(ShellTheme.Text("TRIP AT ×1", ShellTheme.Caption));
+        // TYPICAL TRIP over a field's range, TRIP AT ×1 over a timed site's exact length.
+        _tripCaption = ShellTheme.Text("", ShellTheme.Caption);
+        total.AddChild(_tripCaption);
 
         // The trip, and beside it what the crew saves against the one-bot ghost: "2:10 −1:20".
         var reading = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Begin };
@@ -631,14 +634,23 @@ public sealed partial class LaunchHoloscreen : Control
             _picker!.Refresh(Choices());
         }
 
-        _tripTotal.Text = TripBar.Clock(estimate.Total);
+        // A field's trip has no length to give before the craft has seen the field, so it is given the range the crew
+        // makes over the sample fields; what is one number beside it (the saving, the ×5 reading, the bar) is of the
+        // middle one, and says TYPICALLY or ABOUT where it could be read as a promise.
+        var field = estimate.Sampled;
+        var usually = field ? "TYPICALLY " : "";
+        _tripCaption.Text = field ? "TYPICAL TRIP" : "TRIP AT ×1";
+        _tripTotal.Text = field
+            ? $"{TripBar.Clock(estimate.Typical.Shortest)} TO {TripBar.Clock(estimate.Typical.Longest)}"
+            : TripBar.Clock(estimate.Total);
         _tripSaving.Visible = estimate.Saving > 0;
-        _tripSaving.Text = $"\u2212{TripBar.Clock(Math.Max(0, estimate.Saving))}";
+        var saving = $"\u2212{TripBar.Clock(Math.Max(0, estimate.Saving))}";
+        _tripSaving.Text = field ? $"ABOUT {saving}" : saving;
         // The mission's line is the one place this screen says what the bot will do, so it is lit, where the line it
         // stands in for is only a reminder.
         _note.Text = _composer.MissionNote ?? Note(_composer.Crew);
         _note.ThemeTypeVariation = _composer.MissionNote is null ? ShellTheme.Note : ShellTheme.Tag;
-        _tripFast.Text = $"{TripBar.Clock(estimate.Total / MissionPace.DemoSpeed)} AT ×{MissionPace.DemoSpeed}";
+        _tripFast.Text = $"{usually}{TripBar.Clock(estimate.Total / MissionPace.DemoSpeed)} AT ×{MissionPace.DemoSpeed}";
         _tripLine.Text = TripLine(site, estimate);
         _tripBar.Show(estimate);
 
@@ -648,7 +660,7 @@ public sealed partial class LaunchHoloscreen : Control
         _confirm.Modulate = ready ? Colors.White : ShellPalette.UnbuiltModulate;
     }
 
-    /// <summary>"2 BOTS · 1:43 AMONG THE ROCKS · HAUL 8,000 KG MATTER MIX", or a timed site's time on site.</summary>
+    /// <summary>"2 BOTS · TYPICALLY 2:12 AMONG THE ROCKS · HAUL 8,000 KG MATTER MIX", or a timed site's time on site.</summary>
     private string TripLine(StratumDefinition site, TripEstimate estimate)
     {
         var bots = _bays.Count(bay => bay.Bot is not null);
@@ -671,7 +683,7 @@ public sealed partial class LaunchHoloscreen : Control
 
         var haul = string.Concat(SiteWork.MostYields(site, _composer.Dock)
             .Select(y => $" · HAUL {Labels.ShortQuantity(y.Item, y.Quantity)} {Labels.Item(y.Item)}"));
-        return $"{crew} · {TripBar.Clock(estimate.Work)} AMONG THE ROCKS{haul}";
+        return $"{crew} · TYPICALLY {TripBar.Clock(estimate.Work)} AMONG THE ROCKS{haul}";
     }
 
     /// <summary>
@@ -792,7 +804,7 @@ public sealed partial class LaunchHoloscreen : Control
         // as the flight plan's hex frames it.
         scene.Ready += () =>
         {
-            scene.Bind(site, new MissionTimeline(Array.Empty<TimelineEvent>(), Array.Empty<TimelineEvent>()), null);
+            scene.Bind(site, new MissionTimeline(Array.Empty<TimelineEvent>()), null);
             var shape = ((int)SiteThumb.X, (int)SiteThumb.Y);
             scene.SetShape(
                 SiteThumb,
@@ -881,7 +893,7 @@ public sealed partial class LaunchHoloscreen : Control
         if (site.Field is { } field)
         {
             var most = SiteWork.MostYields(site, _composer.Dock).FirstOrDefault();
-            return $"{Labels.ShortQuantity(most.Item, most.Quantity)} {Labels.Item(most.Item)}\n{field.Rocks.Count} ROCKS";
+            return $"{Labels.ShortQuantity(most.Item, most.Quantity)} {Labels.Item(most.Item)}\n{field.Fewest} TO {field.Most} ROCKS";
         }
 
         return site.Yields.Count == 0

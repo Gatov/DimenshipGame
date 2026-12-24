@@ -14,6 +14,12 @@ namespace Dimenship.Ui;
 public sealed record SceneArtEntry(SceneArt? Art, IReadOnlyList<string> Warnings);
 
 /// <summary>
+/// One pebble's lines, about its own centre and at a radius of about 1, for the stage to stroke at whatever size and angle
+/// a rock has: its closed outline, whose first point is repeated last, and the edges of its facets.
+/// </summary>
+public sealed record RockDrawing(Vector2[] Outline, Vector2[][] Facets);
+
+/// <summary>
 /// Loads each site's scene (the placement sidecar, and a check that its artwork exists) from
 /// <c>res://assets/missions/scenes/</c>, named by site id, and the actors' glyphs from
 /// <c>res://assets/missions/glyphs/</c>, named by what they draw.
@@ -48,7 +54,11 @@ public static class MissionArtLibrary
 
     private static readonly Dictionary<StratumId, SceneArtEntry> Scenes = new();
     private static readonly Dictionary<string, string?> Glyphs = new();
-    private static readonly Dictionary<string, string?> Rocks = new();
+    /// <summary>The centre of the 32-unit square a pebble is drawn on, and how far its outline reaches from it, about.</summary>
+    private const float RockCentre = 16f, RockReach = 12.5f;
+
+    private static readonly Dictionary<string, RockDrawing?> Rocks = new();
+    private static readonly Dictionary<string, RigArt?> Rigs = new();
 
     /// <summary>The scene of <paramref name="site"/>, loaded on first use.</summary>
     public static SceneArtEntry Scene(StratumId site)
@@ -63,8 +73,8 @@ public static class MissionArtLibrary
     }
 
     /// <summary>
-    /// The SVG source of the glyph called <paramref name="name"/> (<c>craft</c>, <c>bot</c>,
-    /// <c>patrol</c>), or null when there is no such file, which is warned once. A missing glyph
+    /// The SVG source of the glyph called <paramref name="name"/> (<c>craft</c>,
+    /// <c>miner</c>), or null when there is no such file, which is warned once. A missing glyph
     /// costs that actor and not the scene: the craft still lands on a drawing with no bot on it.
     /// </summary>
     public static string? Glyph(string name)
@@ -90,21 +100,68 @@ public static class MissionArtLibrary
     }
 
     /// <summary>
-    /// The SVG source of the pebble called <paramref name="shape"/> (<c>pebble_1</c>), or null when
-    /// there is no such file. A scene naming a missing pebble is refused when it loads, so this is
-    /// read only for pebbles that are there.
+    /// The actor drawn in jointed pieces called <paramref name="name"/> (<c>cleaner</c>), or null when its file is missing or
+    /// wrong, or a piece has no drawing, each warned once. As with a glyph, that costs the actor and not the scene.
     /// </summary>
-    public static string? Rock(string shape)
+    public static RigArt? Rig(string name)
     {
-        if (!Rocks.TryGetValue(shape, out var svg))
+        if (Rigs.TryGetValue(name, out var rig))
         {
-            var path = $"{RocksRoot}/{shape}.svg";
-            svg = FileAccess.FileExists(path) ? FileAccess.GetFileAsString(path) : null;
-            Rocks[shape] = svg;
+            return rig;
         }
 
-        return svg;
+        var path = $"{GlyphsRoot}/{name}.json";
+        var result = RigSerializer.Load(FileAccess.FileExists(path) ? FileAccess.GetFileAsString(path) : null);
+        foreach (var warning in result.Warnings)
+        {
+            GD.PushWarning($"Mission art: {name}.json: {warning}");
+        }
+
+        rig = result.Art is { } art && art.Pieces.All(piece => Piece(piece) is not null) ? art : null;
+        Rigs[name] = rig;
+        return rig;
     }
+
+    /// <summary>The SVG source of a rig's piece.</summary>
+    public static string? Piece(RigPiece piece) => Glyph(piece.Artwork.Replace(".svg", ""));
+
+    /// <summary>
+    /// The lines of the pebble called <paramref name="shape"/> (<c>pebble_1</c>, one of
+    /// <see cref="RockLook.Shape"/>'s), or null when there is no such file or none that can be traced, which is warned once.
+    /// Its first path is its outline and every other an edge of a facet, as the files are drawn.
+    /// </summary>
+    public static RockDrawing? Rock(string shape)
+    {
+        if (!Rocks.TryGetValue(shape, out var rock))
+        {
+            var path = $"{RocksRoot}/{shape}.svg";
+
+            if (FileAccess.FileExists(path))
+            {
+                var traced = SvgStrokes.Parse(FileAccess.GetFileAsString(path));
+
+                if (traced.Drawing is { Strokes.Count: > 0 } drawing)
+                {
+                    rock = new RockDrawing(Centred(drawing.Strokes[0]), drawing.Strokes.Skip(1).Select(Centred).ToArray());
+                }
+                else
+                {
+                    GD.PushWarning($"Mission art: rock '{shape}.svg' cannot be traced: {string.Join("; ", traced.Warnings)}.");
+                }
+            }
+            else
+            {
+                GD.PushWarning($"Mission art: rock '{shape}.svg' is missing.");
+            }
+
+            Rocks[shape] = rock;
+        }
+
+        return rock;
+    }
+
+    private static Vector2[] Centred(SvgStroke stroke) =>
+        stroke.Points.Select(point => new Vector2(point.X - RockCentre, point.Y - RockCentre) / RockReach).ToArray();
 
     private static SceneArtEntry Load(StratumId site)
     {
@@ -136,16 +193,6 @@ public static class MissionArtLibrary
                 if (!FileAccess.FileExists(artwork))
                 {
                     warnings.Add($"artwork '{parsed.Artwork}' is missing");
-                }
-
-                // A rock with no pebble would leave a miner cutting empty space, and nothing on
-                // screen would say why, so it refuses the scene as a missing artwork does.
-                foreach (var shape in parsed.Rocks.Select(rock => rock.Shape).Distinct())
-                {
-                    if (!FileAccess.FileExists($"{RocksRoot}/{shape}.svg"))
-                    {
-                        warnings.Add($"rock shape '{shape}' is missing");
-                    }
                 }
 
                 art = parsed;

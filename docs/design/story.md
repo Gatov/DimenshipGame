@@ -160,14 +160,15 @@ drawing still follows the story. The mission animation does not show the door: t
 *She won't take my word. But one stratum runs a day behind home, and there that night hasn't happened yet. A machine of mine
 could be in that corridor at 02:14 and film who really walks it.*
 
-*Have the factory make an evidence bot.*
+*The bot can pass for a ceiling light, but it comes with a gripper and no camera. Fit the camera, then have the factory
+make it.*
 
 ### Beat 7 — the lead (one sentence; the button reads SUBMIT TO MARA)
 
 *In a stratum a day behind home, my bot watched that night again: Ruta Lind walked the corridor
 at 02:14, alone, and wedged the stairwell door open with her mop. Mara can ask her how she got through.* Drawing:
-`corridor.svg`, the recording itself: the corridor outside Varn's lab in perspective, as the bot saw it from the
-pillar's shadow, with the cleaner walking it alone toward the stairwell door, which stands ajar with her mop wedged in
+`corridor.svg`, the recording itself: the corridor outside Varn's lab in perspective, looking west as the bot saw it from the
+ceiling, where it hung as one more light, with the cleaner walking it alone toward the stairwell door, which stands ajar with her mop wedged in
 it, framed by the viewfinder's brackets.
 
 The plate's button reads *SUBMIT TO MARA* rather than CONTINUE. There is no choice to make: the
@@ -323,8 +324,8 @@ mission (#95), are done.** It extends the demo past Mara's reply.
 
    **Teach the miners to share the field**
 
-   *The second miner sat at the first rock while the first one cut it. They both go for the nearest rock. One should look
-   for a rock nobody has taken.*
+   *Both miners go for the nearest rock. When it is a small one they split it, and each flies home nearly empty. One should
+   look for a rock nobody has taken.*
 
    | Step | Hint under it |
    |---|---|
@@ -336,8 +337,8 @@ mission (#95), are done.** It extends the demo past Mara's reply.
    and the stages that pick one, and a sort by locks before distance sends the second miner to a free rock. A where that
    skips a taken rock does as well on the Rift and also ticks the step.
 
-   The payoff is the trip's report: the first two-bot trip says BOT 2 WAITED 16 S AT ROCK 1: BOT 1 WAS CUTTING IT, and the
-   next one has no wait and lands sooner.
+   The payoff is the trip's report: the two-bot trip flown while Mara checks says BOTS 1 AND 2 SPLIT ROCK 1: 500 AND 200 KG,
+   and the same field flown with the player's program has no such line and lands sooner.
 2. **The ship's AI is upgraded.** She is introduced as a small hologram somewhere on the screen. Section 3.2 drafts her as
    Lyra.
 3. **The upgrade opens Recon and Scavenging.** **Recon** enters a *faster* stratum, where more time has passed, and searches
@@ -469,3 +470,13 @@ these are the ones that would change the most if the owner answers differently:
   the demo shows changes.
 - 2026-12-22, later still: section 4 gains question 11, how the demo's minutes stand for home's hours, measured on the
   recorded checkpoints, with three ways and none chosen, left to the story's writer.
+- 2026-12-23: the evidence bot hides on the ceiling, as one more of the corridor's lights, and not in the pillar's shadow (the
+  owner, on issue #95). Beat 7's drawing is the recording seen from there; `corridor.svg` is redrawn with the bot. No
+  sentence the demo shows changed with it: the two briefings' new words are in
+  `docs/superpowers/specs/2026-12-17-evidence-drone-design.md`, Decision 9, and arrive with the demo's change.
+- 2026-12-23, later: they have arrived. Beat 6 asks for the camera, and the watch's briefing ends *The bot will hang there as
+  one more ceiling light from 01:59 to 02:29.* The mission animation now shows beat 7's door: she opens it, wedges it with her mop
+  and pushes her cart through. Beat 7's drawing looks west from the bot's place, so Varn's lab is behind it and
+  not in the picture.
+- 2026-12-24: the Rift's field is grown from a seed and nobody waits at a rock, so DIRECTIVE 8's briefing and section 3.6's
+  payoff are told again: two miners split a small rock and go home nearly empty. Its steps and what ticks them do not change.

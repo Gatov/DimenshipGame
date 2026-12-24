@@ -660,8 +660,7 @@ public class ContentLoaderTests
     /// <summary>One stratum <c>shelf</c> of the given kind and requirements; null omits the field, so a test can drop or break either.</summary>
     private static string Site(
         string? kind, string? requires, long? transit = 5, long? work = 10, string extra = "",
-        string yields = """[ { "item": "alloy", "quantity": 500 } ]""", long? botLimit = 1,
-        string? field = null) => $$"""
+        string yields = """[ { "item": "alloy", "quantity": 500 } ]""", long? botLimit = 1) => $$"""
         {
           "strata": [
             {
@@ -672,7 +671,6 @@ public class ContentLoaderTests
               "yields": {{yields}},
               {{(transit is null ? "" : $"\"transitTicks\": {transit},")}}
               {{(work is null ? "" : $"\"workTicks\": {work},")}}
-              {{(field is null ? "" : "\"field\": " + field + ",")}}
               {{(botLimit is null ? "" : $"\"botLimit\": {botLimit},")}}
               {{extra}}
               "energyCost": 0,
@@ -775,108 +773,6 @@ public class ContentLoaderTests
         Assert.That(result.Errors.Any(e => e.File == ContentTree.Strata && e.Path == "strata[0].workTicks"), Is.True,
             string.Join("\n", Messages(result)));
     }
-
-    /// <summary>One rock of 500 at 60 m, the default site's whole yield of alloy.</summary>
-    private const string OneRock = """{ "kind": "rock", "rocks": [ { "distance": 60, "load": 500 } ], "cutTicks": 16, "unloadTicks": 2, "workLimit": 600 }""";
-
-    /// <summary>The tree with alloy a bot at 10 m a tick, so a field site may be crewed by it and yield ore.</summary>
-    private static MemoryContentFileSystem WithFastAlloyBot(string speed = ", \"speed\": 10000") => ContentTree.Valid()
-        .Edit(ContentTree.Items, "\"holdCapacity\": 500000, \"bot\": false", $"\"holdCapacity\": 500000, \"bot\": true{speed}, \"targets\": [ \"rock\" ]");
-
-    /// <summary>One whole alloy bot, the crew a field site in this tree asks for.</summary>
-    private const string AlloyCrew = """[ { "item": "alloy", "quantity": 1000 } ]""";
-
-    private static string CrewedField(string field) => Site("mining", """[ { "item": "alloy", "quantity": 1000 } ]""", work: null,
-        yields: """[ { "item": "ore", "quantity": 500 } ]""", field: field, botLimit: 2);
-
-    [Test]
-    public void AFieldSite_LoadsItsRocks_InMillimetres_AndItsBotsSpeed()
-    {
-        var result = WithFastAlloyBot().Write(ContentTree.Strata, CrewedField(OneRock)).Load();
-
-        Assert.That(Messages(result), Is.Empty);
-        var site = result.Catalog!.Stratum(new StratumId("shelf"))!;
-        Assert.That(site.Field!.Rocks, Is.EqualTo(new[] { new Rock(60000, 500) }));
-        Assert.That((site.Field.CutTicks, site.Field.UnloadTicks, site.Field.WorkLimit), Is.EqualTo((16L, 2L, 600L)));
-        Assert.That(site.WorkTicks, Is.Null);
-        Assert.That(result.Catalog.Item(new ItemId("alloy"))!.Speed, Is.EqualTo(10000));
-    }
-
-    [Test]
-    public void AFieldSite_WithMoreThanEightRocks_IsRefused()
-    {
-        var rocks = string.Join(", ", Enumerable.Range(1, 9).Select(i => $$"""{ "distance": {{i * 10}}, "load": 100 }"""));
-        var result = WithFastAlloyBot()
-            .Write(ContentTree.Strata, Site("mining", AlloyCrew, work: null, yields: """[ { "item": "ore", "quantity": 900 } ]""",
-                field: $$"""{ "kind": "rock", "rocks": [ {{rocks}} ], "cutTicks": 16, "unloadTicks": 2, "workLimit": 600 }"""))
-            .Load();
-
-        AssertError(result, "strata[0].field.rocks");
-    }
-
-    [Test]
-    public void AFieldSite_WhoseYieldIsNotItsRocksTotal_IsRefused()
-    {
-        var result = WithFastAlloyBot()
-            .Write(ContentTree.Strata, Site("mining", AlloyCrew, work: null, yields: """[ { "item": "ore", "quantity": 400 } ]""", field: OneRock))
-            .Load();
-
-        AssertError(result, "strata[0].yields");
-    }
-
-    [Test]
-    public void AFieldSite_WhoseRocksAreNotNearestFirst_IsRefused()
-    {
-        var result = WithFastAlloyBot()
-            .Write(ContentTree.Strata, Site("mining", AlloyCrew, work: null, yields: """[ { "item": "ore", "quantity": 200 } ]""",
-                field: """{ "kind": "rock", "rocks": [ { "distance": 60, "load": 100 }, { "distance": 50, "load": 100 } ], "cutTicks": 16, "unloadTicks": 2, "workLimit": 600 }"""))
-            .Load();
-
-        AssertError(result, "strata[0].field.rocks[1].distance");
-    }
-
-    [Test]
-    public void AFieldSite_WhoseBotHasNoSpeed_IsRefused()
-    {
-        var result = WithFastAlloyBot(speed: "").Write(ContentTree.Strata, CrewedField(OneRock)).Load();
-
-        AssertError(result, "strata[0].requires[0]");
-    }
-
-    [Test]
-    public void ASite_AuthoringFieldAndWorkTicks_IsRefused()
-    {
-        var result = WithFastAlloyBot()
-            .Write(ContentTree.Strata, Site("mining", AlloyCrew, work: 10, yields: """[ { "item": "ore", "quantity": 500 } ]""", field: OneRock))
-            .Load();
-
-        AssertError(result, "strata[0].field");
-    }
-
-    /// <summary>A field is flown by bots: a field site that asks for none would launch an empty craft that lands nothing.</summary>
-    [Test]
-    public void AFieldSite_CrewedByNoBot_IsRefused()
-    {
-        var result = WithFastAlloyBot()
-            .Write(ContentTree.Strata, Site("mining", NoCrew, work: null, yields: """[ { "item": "ore", "quantity": 500 } ]""", field: OneRock))
-            .Load();
-
-        AssertError(result, "strata[0].requires");
-    }
-
-    /// <summary>A rock is measured in millimetres, so one too far to measure is refused, not wrapped round.</summary>
-    [Test]
-    public void AFieldSite_WithARockTooFarToMeasure_IsRefused()
-    {
-        var result = WithFastAlloyBot()
-            .Write(ContentTree.Strata, CrewedField("""{ "kind": "rock", "rocks": [ { "distance": 9000000000000000000, "load": 500 } ], "cutTicks": 16, "unloadTicks": 2, "workLimit": 600 }"""))
-            .Load();
-
-        AssertError(result, "strata[0].field.rocks[0].distance");
-    }
-
-    private static void AssertError(ContentLoadResult result, string path) =>
-        Assert.That(result.Errors.Any(e => e.File == ContentTree.Strata && e.Path == path), Is.True, string.Join("\n", Messages(result)));
 
     [Test]
     public void ASiteWithNeitherWorkTicksNorField_IsRejected_NamingBoth()

@@ -2,6 +2,9 @@
 
 Date: 2026-12-20
 Status: Approved by the owner, 2026-12-20. Built, 2026-12-21 (plan `docs/superpowers/plans/2026-12-20-mining-bot-programs.md`).
+Changed 2026-12-23 by `2026-12-23-seeded-rock-field-design.md`: a field is no longer eight fixed rocks on one axis but grown
+from a seed for each trip, bots cut what they can carry and share rocks instead of waiting for one another, and flights have
+real thrust. It replaces Decisions 1, 3 and 4 here and the waiting lines of Decision 6. The rest stands.
 Ticket: #96 (facility programs, stage 2). Follows `2026-12-18-facility-programs-design.md` ("the facility
 programs spec"), whose language, editor and save rules this document extends to bots, and
 `2026-12-12-space-mining-bot-design.md` ("the mining bot spec"), whose sorties it replaces at the Rift.

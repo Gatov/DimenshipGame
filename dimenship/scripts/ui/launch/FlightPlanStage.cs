@@ -221,7 +221,7 @@ public sealed partial class FlightPlanStage : Control
             _siteName.Text = site.Label.ToUpperInvariant();
 
             // The site's scene with nobody on it: a preview of where the craft goes, not a trip.
-            _scene.Bind(site, new MissionTimeline(Array.Empty<TimelineEvent>(), Array.Empty<TimelineEvent>()), null);
+            _scene.Bind(site, new MissionTimeline(Array.Empty<TimelineEvent>()), null);
             relayout = true;
         }
 
@@ -236,8 +236,8 @@ public sealed partial class FlightPlanStage : Control
             _estimate = estimate;
             _out.Text = $"OUT {TripBar.Clock(estimate.Out)}";
             _back.Text = $"BACK {TripBar.Clock(estimate.Back)}";
-            _work.Text = site.Field is not null
-                ? $"WORK {TripBar.Clock(estimate.Work)}"
+            _work.Text = estimate.Sampled
+                ? $"WORK TYPICALLY {TripBar.Clock(estimate.Work)}"
                 : $"ON SITE {TripBar.Clock(estimate.Work)}";
             relayout = true;
         }
@@ -463,11 +463,15 @@ public sealed partial class FlightPlanStage : Control
         _hex.Size = new Vector2(2 * hexRadius, hexHeight);
         _hex.QueueRedraw();
 
-        // The window of the scene in the hex's shape, about the middle of the drawing, where both
-        // shipped scenes have their work: the rift's rocks, the corridor's corner.
+        // The window of the scene in the hex's shape. A field's rocks are not in its artwork (they are the trip's, unseen
+        // until the craft arrives), so the middle of that drawing is nearly empty: the window is about the scene's dock,
+        // which its sidecar places, with the station it belongs to on one side and the near field on the other. With
+        // nobody on the scene that dock is its focus. A timed site's work is at the middle of its drawing, as the
+        // corridor's corner is.
         var shape = ((int)_hex.Size.X, (int)_hex.Size.Y);
         (int X, int Y, int Width, int Height)? crop = _scene.Canvas is { } canvas && shape.Item1 > 0 && shape.Item2 > 0
-            ? PointOfInterest.Frame(canvas, (canvas.Width / 2, canvas.Height / 2), shape)
+            ? PointOfInterest.Frame(
+                canvas, (_site?.Field is null ? null : _scene.Focus) ?? (canvas.Width / 2, canvas.Height / 2), shape)
             : null;
         _scene.Position = Vector2.Zero;
         _scene.SetShape(_hex.Size, crop);

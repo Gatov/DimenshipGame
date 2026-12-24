@@ -17,7 +17,7 @@ namespace Dimenship.Ui;
 /// events card is the count of events since the log was last featured and the latest line.
 /// <para>
 /// <b>A card is calm.</b> Its still is presented only when the feed's standing (the mission, its
-/// phase, its rocks cut and its attention) differs from the one it last drew, and never per frame:
+/// phase, what it has landed and its attention) differs from the one it last drew, and never per frame:
 /// three thumbnails moving at full rate in the corner of the eye are three distractions with nothing
 /// to say, and the proposal's rule is that stable things look stable. The still is drawn by the same
 /// <see cref="MissionScene"/> the featured feed draws with, at the card's size and with
@@ -65,7 +65,7 @@ public sealed partial class MissionCard : PanelContainer
     /// of it: the mark follows the attention on its own, and the attention changes neither the words
     /// nor the scene.
     /// </summary>
-    private (MissionId Mission, MissionPhase Phase, int Rocks)? _standing;
+    private (MissionId Mission, MissionPhase Phase, long Landed)? _standing;
 
     /// <summary>The latest event the events card last worded, so an unchanged one is not worded again.</summary>
     private SimEvent? _lastEvent;
@@ -188,15 +188,16 @@ public sealed partial class MissionCard : PanelContainer
 
         var site = _catalog.Stratum(mission.Site);
         var moment = site is null ? null : TripClock.Of(mission, site, tick, 0);
-        var rocks = moment is null ? 0 : MissionProgress.Of(mission with { Phase = moment.Phase }, moment.PhasePermille)?.RocksCut ?? 0;
+        var sub = site is null ? 0 : TripClock.PhaseSubPermille(mission, site, tick, 0);
+        var landed = moment is null ? 0 : MissionProgress.Of(mission, moment.PhasePermille, sub)?.Landed ?? 0;
 
         _mark.Attention = feed.Attention;
         if (_bar is not null)
         {
-            _bar.Value = moment?.TripPermille ?? 0;
+            _bar.Value = moment?.BarPermille ?? 0;
         }
 
-        var standing = (mission.Id, mission.Phase, rocks);
+        var standing = (mission.Id, mission.Phase, landed);
         if (standing == _standing)
         {
             return;
@@ -204,16 +205,20 @@ public sealed partial class MissionCard : PanelContainer
 
         var rebind = _standing?.Mission != mission.Id;
         _standing = standing;
-        _word.Text = Labels.Phase(mission, tick);
+        _word.Text = Labels.ShortPhase(mission, tick);
 
         if (rebind)
         {
             Bind(mission, site);
         }
+        else if (_hasScene)
+        {
+            _scene!.Reveal(mission);
+        }
 
         if (_hasScene && moment is not null)
         {
-            _scene!.Present(moment);
+            _scene!.Present(moment, CraftShift.Of(moment), sub);
             Recrop();
         }
     }
@@ -251,7 +256,7 @@ public sealed partial class MissionCard : PanelContainer
 
         if (_hasScene)
         {
-            _scene!.Bind(site!, timeline!, mission.Run);
+            _scene!.Bind(site!, timeline!, mission);
         }
 
         ApplySceneVisibility();

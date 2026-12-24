@@ -4,6 +4,7 @@ using Dimenship.Core.Presentation;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.ShellModel.Missions;
 using Godot;
 
 namespace Dimenship.Ui;
@@ -162,19 +163,18 @@ public sealed partial class PadControls : VBoxContainer
     }
 
     /// <summary>
-    /// The mission under way in one line: the site, the phase and, for a timed phase, the time
-    /// left in m:ss. A tick is a simulated second. Unloading ends on room rather than on a tick,
+    /// The mission under way in one line: the site, the phase and the time until the craft is home, or at a field it has
+    /// not reached until it is there, in m:ss (<see cref="TripClock.Countdown"/>, the Missions feed's own count: it once
+    /// gave the phase's time left here beside the trip's there, two clocks for one craft). A tick is a simulated second.
+    /// Unloading ends on room rather than on a tick,
     /// so it has no end to count down to and shows none, rather than a clock that never moves.
     /// </summary>
-    private static string UnderWay(MissionState mission, long tick)
+    private string UnderWay(MissionState mission, long tick)
     {
         var text = $"{Labels.Site(mission.Site)} · {Labels.Phase(mission, tick)}";
-        if (mission.PhaseEndsAtTick is not { } ends)
-        {
-            return text;
-        }
-
-        return $"{text} · {TripBar.Clock(Math.Max(0, ends - tick))} LEFT";
+        return _context.Catalog.Stratum(mission.Site) is { } site && TripClock.Countdown(mission, site, tick) is { } left
+            ? $"{text} · {TripHeader.Caption(left)} {TripBar.Clock(left.Ticks)}"
+            : text;
     }
 
     private void Issue(Command command) =>
@@ -214,7 +214,8 @@ public sealed partial class PadControls : VBoxContainer
     private static Label Reading(Control row)
     {
         // The rest of the row, right-aligned, wrapping rather than widening the inspector: a trip's
-        // line (NATIVE STRATA · A DAY BEHIND · WORKING · 0:38 LEFT) is the longest reading it shows, and it
+        // line is the longest reading it shows, a field trip's with what has landed, what is aboard and HOME IN
+        // (SHALLOW RIFT · WORKING · LANDED 6,400 kg · ABOARD 1,600 kg · HOME IN 1:38), and unwrapped it
         // pushed the panel wider for as long as a craft was away.
         var reading = ShellTheme.Text(string.Empty, ShellTheme.Value);
         reading.AutowrapMode = TextServer.AutowrapMode.WordSmart;

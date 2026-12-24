@@ -58,7 +58,9 @@ Bots visually advance through the mission from left to right. As mission events 
 - stop, fall back, or retreat;
 - reach extraction and leave the scene.
 
-These positions are presentation positions only. The game does not simulate tactical coordinates, pathfinding, cover geometry, or player-directed movement. The visualization translates mission state into a readable staged scene.
+These positions are presentation positions only, with one exception below. The game does not simulate tactical coordinates, pathfinding, cover geometry, or player-directed movement. The visualization translates mission state into a readable staged scene.
+
+**A rock field is the exception** (2026-12-23, `docs/superpowers/specs/2026-12-23-seeded-rock-field-design.md`). Its rocks and bots have real places in metres, which the simulation flies the trip by, and the Rift's scene draws them at one scale: a bot is where the simulation has it at every tick, and a rock shrinks as it is cut. The field is not seen, and the length of the trip not said, until the craft arrives. The monitor still only watches.
 
 A simple logical sequence is enough:
 
@@ -192,7 +194,8 @@ The SCADA screen remains the calm diagnostic view. The Mission Monitor becomes t
 
 ## 9. Later Enhancement
 
-- Post-MVP: mission replay/reconstruction and richer visual variety can be considered later if players actually use and enjoy the Mission Monitor.
+- Mission replay is built: any trip that is home can be played again from its line in the event log (`docs/superpowers/specs/2026-12-23-mission-replay-design.md`). Analysing a replay is issue #115.
+- Post-MVP: richer visual variety can be considered later if players actually use and enjoy the Mission Monitor.
 
 ## 10. Recommendation
 

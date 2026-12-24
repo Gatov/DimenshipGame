@@ -23,6 +23,7 @@ public class StageIconsTests
         Assert.That(StageIcons.ShortWord(unknown), Is.Null);
     }
 
+    [TestCase(RoomWait.RecipeLocked)]
     [TestCase(RoomWait.NoLoadRule)]
     [TestCase(RoomWait.SourceNotNamed)]
     [TestCase(RoomWait.NoOrderedWorkRule)]

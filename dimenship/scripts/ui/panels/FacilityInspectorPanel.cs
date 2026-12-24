@@ -488,7 +488,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
             Row(
                 "CHANGEOVER",
                 $"{elapsed} / {condition.ChangeoverTicksTotal} ticks",
-                ShellPalette.StateWarn,
+                color,
                 ShellMath.Fill(elapsed, condition.ChangeoverTicksTotal),
                 new IconRef("status", "time"));
         }
@@ -525,7 +525,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
                 _shown.Add(_makeControls);
             }
 
-            _roomControls.Refresh(snapshot, executor.Id, report);
+            _roomControls.Refresh(snapshot, executor.Id, report, color);
             Split();
             Heading("LOCAL STORAGE", new IconRef("facility", "storage"));
             Contents(snapshot, executor.LocalStorage);

@@ -40,29 +40,11 @@ is entered once, so a beat's index is all a checkpoint needs to name it. **The p
 (`PublisherDemo.DemoEnds`, `DemoBeatCount` twelve, `DemoIsOver`): the overlay's glance reads finished there, so the
 rehearsal's autopilot stops, the checkpoints are the twelve, and `DemoPlaythrough.Run` stops there unless asked for the
 campaign (`campaign: true`), which edits the bot's target on `ProgramScreen` and launches two through the composer. `DemoState` is
-the snapshot and the tick the lead went to Mara (`LeadSubmittedAt`), which the kernel cannot say. **Every
-evidence trip flies the uploaded mission**, `CorridorWatch.Uploaded`: the bot hides while the drone passes,
-records the cleaner and comes home, every time, in a demo, a campaign and Sandbox alike. No screen asks for a
-program for that bot, and the demo's program, debrief and fix beats went with it. `MissionProgram` is a neutral
-record of a mission program (rules of conditions and actions or branches, with an `Other` kind for any block with
-no meaning at a site), and `CorridorWatch.Resolve` reads it. Both are stand-ins that issue #95 replaces with one
-authored trip; until then the animation is laid out from them, and their tests run programs the player never
-sees. It is a pure function of
-the program with no clock and no random source, answering Recorded, Spotted or Stalled with a rule
-trace. It speaks the **general vocabulary** (`2026-12-15-general-mission-vocabulary-design.md`):
-conditions read a subject (a selector over a class) or the bot's cargo against a comparison and a
-number, and verbs are TARGET, MOVE TOWARD, HOLD POSITION and RETURN TO CRAFT. To honour them it holds a little authored truth and no site simulation: the corridor in whole
-metres (landing 0, alcove 10 and corner 36 as COVER, lab door 58 as OBJECTIVE, the drone's watch 52 and
-dock 80), the sensor's 30 m, the drone's 20 m sight and the recorder's 25 m reach. It reads the rules
-at moments: quiet ones, one per metre of the drone's one **sweep** (which finds the bot at the first
-place it stops at or past 30 m, the stand-in's one authored piece of timing), and the **pass**, once
-after it, when the cleaner gives the recorder something to record. Verbs claim the bot's target or
-movement channel by priority, list order breaking a tie; with movement free the Evidence Collector
-works the target (walks into reach, then records an objective). The drone sees a bot within 20 m
-that is not hidden (at cover and still). A walk ends when a quiet moment changes nothing, and takes
-at most `MaxMoves` (12) moves. `CorridorWatch.Walk` is that walk
-with the bot's steps recorded (`MissionWalk`), and `Resolve` is its outcome, so the outcome and the
-animation read one walk. An objective latches, so a
+the snapshot and the two things the kernel cannot say: the tick the lead went to Mara (`LeadSubmittedAt`) and whether the
+evidence bot has its camera (`CameraFitted`, from `CameraFit`, handed to `Observe` and `WouldTick` by the caller). **Every
+evidence trip is the one authored trip**, `DemoTimelines.DayBehind`: the bot hides as a ceiling light, records the cleaner and
+comes home, every time, in a demo, a campaign and Sandbox alike. No screen asks for a program for that bot, and there is no
+outcome to resolve; the mission programs, the corridor's walk and the patrol that once laid the trip out are gone. An objective latches, so a
 checklist never un-ticks work the player did, and **an objective must also last once it holds, as a
 rule for any new beat**: F8 stops on the tick one first holds, and a running clock may advance once
 more before the shell hands the director a snapshot, so a condition true for a single tick is one the
@@ -94,90 +76,83 @@ checkpoint a jump lands on: the beat on screen names it).
 Plan 7's rehearsal rules are in `Demo/Rehearsal/`: `DemoGlance` (what the overlay shows this frame,
 read and never acted on), `RehearsalLog` (fed one glance per frame of frame time, with whether the
 presenter is waiting on the game), `RehearsalReport` (the log judged against `RehearsalTargets.D1`, the
-specs' ten beat-time rows summing to 9:15, estimates until a rehearsal, under `RehearsalLimits.Spec`: under ten minutes, no still
+specs' ten beat-time rows summing to 9:30, estimates until a rehearsal, under `RehearsalLimits.Spec`: under ten minutes, no still
 screen over 3 s, and a briefing from its third appearance revealed in `GlassMotion.Total(GlassPace.Later,
 hasArt: true)` plus 200 ms), `PresenterPace.Calm` (the autopilot's pauses; `Video`, slower, for a recording, by `--rehearse-pace video`) and `RehearsalArguments` (the
 switch's parse). A report is Markdown in the invariant culture, and carries the exit code.
 Plan 5's mission animation rules live here as well, in `Missions/` and `Demo/`. `TripClock.Of` turns
 a mission, its site and a tick (plus the driver's sub-tick share, in permille) into a `TripMoment`:
-how far through its phase and through the whole trip, both permille, from the kernel's stored phase
-end and the site's authored lengths, and never from a clock of its own. A rock field's trip is drawn on that clock too, as its run flies it (mining bot programs spec, Decision 9); `PacedSortie`, which once drew a sortie in real seconds whatever the trip's length, went with the sorties. `TripOnScreen.Pick` is the
+how far through its phase, through the whole trip and through the way out, all permille, from the kernel's stored phase
+end and the site's authored lengths, and never from a clock of its own. **A field is unseen until the craft arrives**
+(seeded rock field spec, Decision 9): until then the snapshot's `Work` and `Run` are null, so `TripPermille` is null, a bar
+shows `BarPermille` (the way to the site, `OutPermille`), and `TripClock.Countdown` counts to the site (`TripCountdown`,
+`Home` false; `TripHeader.Caption` words it `SITE IN`, then `HOME IN`), where a timed trip counts home from its launch.
+`TripMoment.FieldSeen` is when a scene may draw rocks, asked of the phase, since a replay has its run from the start. A rock field's trip is drawn on that clock too, as its run flies it (mining bot programs spec, Decision 9); `PacedSortie`, which once drew a sortie in real seconds whatever the trip's length, went with the sorties. `TripOnScreen.Pick` is the
 newest trip under way at a site with a scene, and `MissionPace.DemoSpeed` (×5) the speed the demo's
-trips are timed for. A `MissionTimeline` is a bot's and a patrol's `TimelineEvent`s over the work
-span in permille, and `StagePose.At` where the craft, the bot and the patrol stand at a moment.
-`DemoTimelines.For` is the demo's two: the Rift's mining trip, and the corridor's bot laid
-out from `CorridorWatch.Walk` beside one authored patrol that is the same for every program
-(D2). **The corridor has a third walker, the cleaner** (`MissionTimeline.Cleaner`, a defaulted list,
-and `StagePose.Cleaner`, which joins the hand-written equality): one walk from Varn's lab door
-(`cleaner_in`) to the stairwell (`cleaner_out`) over `DemoTimelines.CleanerEnters` to `CleanerLeaves`
-(670 to 850 permille), spanning the uploaded mission's recording with 40 to spare either side, the same
-for every program, and standing only while she walks (`CleanerAt` is null outside it); the stage draws
-her over the bot, and the bot's Record step draws a viewfinder (`MissionScene.RecordMark`: heavy corner brackets with a pulsing lamp and the word REC, closed on the cleaner and walking with her while she is in the corridor, and standing east of the bot when nobody is; a bot under 40 pixels, a card's, keeps the brackets and lamp alone). `StagePose.Recording` is that step, which the feed's header words `RECORDING`, and **`StagePose.PatrolInFocus` is the camera's glance at the patrol**: true for the first half (`PatrolGlancePermille`, 500) of a step in which the bot waits the patrol out or is caught by it, so the feed shows what the bot is waiting for and then comes back to the bot. Before it the patrol's watch stood at the feed's right edge or past it, and the alarm rang over a drone nobody could see. The bot's alarm, when it has one, sounds while the patrol is at its watch, and otherwise its first
-hold ends **where the resolver let it go, on the patrol's way home** (`WalkStep.DroneReleasedAt`, the drone's
-metres as the hold released during the sweep, mapped onto the patrol's move from `PatrolLeaves` 650 to
-`PatrolHome` 850: the uploaded mission's < 25 m rule lets go at 61 m, so 714), never before the patrol leaves. It once ended
-as the patrol turned to go, 16 m from the corner and inside its 20 m sight, and the recording
-read as the risk a spotted bot is caught taking. **A bot holding still at a place the timeline's
-`Cover` names is drawn camouflaged** (`MissionTimeline.HiddenPermille`: a `Wait` at cover, easing in and out
-over `CloakRampPermille` 80 of the hold; the corridor's cover is the resolver's own COVER places), which is
-the resolver's hidden rule, so a recording bot is never drawn hidden. The steps around that anchor are compressed to fit and never the
-anchor moved (a walk's natural move length is 11 permille per metre walked, read from the metres
-each `WalkStep` carries, so the preset's walk into
-reach still reaches the corner at 396), because the patrol
-is not scaled; a bot that stalls away from the landing stands idle and is recalled at `[800,1000]`,
-so a stall holding the recording never reads as a homecoming.
-The Rift's trip is the kernel's run (`MissionState.Run`, a `SiteRun`) and nothing authored per trip:
+trips are timed for. A `MissionTimeline` is the bots' `TimelineEvent`s over the work
+span in permille, and `StagePose.At` where the craft and the bots stand at a moment.
+`DemoTimelines.For` is the demo's two: the Rift's mining trip, and `DayBehind`, the corridor's
+(`2026-12-17-evidence-drone-design.md`). **A trip that must not be seen carries a `CovertTrip`** (`MissionTimeline.Covert`,
+null for every other): when the bot is disguised, when it records, what the recording's clock reads, when the ripple stands
+open, where the eye looks and who walks through. `CovertTrip.At` answers the moment as a `CovertPose` on `StagePose.Covert`,
+which joins the hand-written equality; its timecode is a whole second, so a pose changes when the numerals do and the feed's
+header (`RECORDING · DISGUISED · 02:14:07`) follows. The project holds no float, so `CovertTrip.FlightOf` and `WalkOn` only
+stand the events on the scene's places and `Dimenship.Shell`'s `CovertActors` works out the rest. **The spot on the ceiling is
+the sidecar's**: move `perch` and `under` to one x and nothing else changes; `CorridorTripTests` holds the
+trip's promises (a light's size and height, clear of every light, disguised before she appears and until she has gone, one
+second a second while she is there, never through a shut ripple) against the shipped sidecar.
+The Rift's trip is the kernel's run (`MissionState.Run`, a `FieldRun`) and nothing authored per trip:
 `DemoTimelines.Rift(run)` lays **one lane per bot of the run** from its legs (`MissionTimeline.Lanes`: `Bot` first,
-then `FurtherLanes`, null for one bot so a one-bot timeline is the record it was), each leg at `tick × 1000 / WorkTicks`
-of the work, so the pad card, the header and the drones read one clock. A `Fly` home is `stand_from` → the lane's dock
-facing `landing`, any other `Fly` is `stand_from` → `stand_to` facing `rock_to`; a `Wait` away from the craft is a
-`Hold` at `stand_k` facing `rock_k`, which `MissionTimeline.FacingIn` turns the miner to; a `Cut` is a `Cut` and then
-a `Collect`, split at its midpoint; an `Unload` is at the dock; a `Docked` leg and a zero-length one draw nothing.
-A lane docks at its bot's bay (`SiteRun.Bays`): bay 1 at `dock`, bay `n` at `dock_n`. Rock `k` is `rock_k`, cut from `stand_k`, and the Rift places one
-for each of the most rocks a field may have (`SiteWork.MaxRocks`, eight). `DemoTimelines.For(site, run)` is null for
-the Rift with no run. `RockWear` is the worked rocks' stage at a moment, whole, split, shards or gone, read from the
-run in thousandths of a tick (`RockWear.Of(run, permille)`: whole until its cut starts, split in the cut's first half,
-shards in its second, gone after), never going back; `RockWear.At(moment, run)` reads it while the crew works, every
-rock the run cut gone from the trip home on, and nothing touched before the work. `RockWear.Worked` maps `rock_k` to
-`k` across every lane.
+then `FurtherLanes`, null for one bot so a one-bot timeline is the record it was). **Its events are in the work's own
+ticks** (`MissionTimeline.WorkTicks`; null means permille, as the corridor's are, and 0 is a work of no length), and `Into` reads the clock's
+permille and thousandths back into the very milli-tick they were made from, so a miner is drawn where the kernel has it:
+`ABotIsDrawn_WhereTheKernelHasIt` holds the two together at every half tick of twenty fields. `WorkAt(moment, sub)` is the
+same reading for what a rock has left, and `MissionProgress.MilliTick` the one rounding both it and the header use. A `Fly` home faces `landing` and any other faces its rock; a `Hover` is a
+`Hold` facing the rock; a `Cut` is one `Cut`; an `Unload` is at the dock; a `Docked` leg draws nothing.
+**The trip places its own rocks and stands** (`MissionTimeline.Placed`, over the sidecar's through `PlacesOver`; seeded rock
+field spec, Decision 10): rock `k` of the field is `rock_k` (`RockPlace`), a place a bot stands at is `stand_k_i`, and all are at 3
+units to 2 metres from `RiftDock`, which `TheRiftsDocks_AreWhereItsFieldIsCountedFrom` holds to the sidecar.
+A lane docks at its bot's bay (`FieldRun.Bays`): bay 1 at `dock`, bay `n` at `dock_n`. `DemoTimelines.For(site, run)` for
+the Rift with no run is the craft's flight alone, with no miner, lane or rock (`RiftUnseen`), and never null, which reads
+`NO SCENE FOR`. A rock's size is no timeline's: the scene asks the run what is left of it (`FieldRun.Left`).
 `CraftShift` is the craft's presence at its station (absent, awaited,
 shifting in, present, shifting out, departed): a shift lasts `ShiftMs` (1.2 s) of real time read from
 the kernel's clock, or 300 permille of the transit with no real-time reading, which at ×5 is the same
-1.2 s. `StagePose.Craft` carries it, and
-`MissionTimeline.BotGlyph` is `"miner"` there and `"bot"` at the corridor, one glyph for every lane.
-`MissionTimeline.LaneAt` says where a lane stands, and a further lane is **aboard (null) outside its
+1.2 s. **A phase may have no length**: a crew that finds nothing to cut works 0 ticks, and the kernel still shows one tick
+of `Working`. `TripClock` reads such a phase as finished (permille 1000), `MissionReplay` passes it over, and `CraftShift.At`
+has the craft leaving from the moment the work ended; divide by a phase's length nowhere else (`IdleTripTests`).
+`StagePose.Craft` carries it, and
+every lane's bot is a miner; the corridor's is a rig, the stage's own.
+`MissionTimeline.LaneAt` says where a lane stands. A lane with no events is a bot that never leaves, and is aboard, the first
+included; `StagePose.Followed` is the one a camera follows, the first that is out. A further lane is **aboard (null) outside its
 first and last event** unless its last runs to the end of the work, because standing such a miner at its
 dock would draw it idling outside the craft for work it never did. `StagePose.Crew` is one
 `CrewPose` per lane, the first from `Bot`, `Doing` and `BotFacing` so they cannot disagree, and
 `StagePose` compares its `FurtherCrew` by sequence in a hand-written `Equals` that a new member must join,
 or the same moment is two poses whenever a crew flies. The Rift scene places **`dock_2` starboard of
-`dock`, a miner's side (24 units) below it** (Ruling TB3-1, re-placed for the 24-unit miner): a dock
-mirrored to port sent lane 1's every flight through the craft's hull, and above `dock` a leg to `stand_3`
-or `stand_7` crosses `rock_1`; `NoLegFromADock_CrossesAnotherRock` holds both docks to every stand-off.
-Only two docks are placed, which the shipped limits need; a crew of three would fail
-`EveryPlaceATimelineNames_IsPlacedInItsScene` until the scene places `dock_3`. A `Fly` is a flip and
-burn (`FlightProfile`): turn from what the last event faced over the first 60 permille, burn
-toward the target, flip between 470 and 530, burn to stop, and turn to face what it came for from
-940, eased by `Distance` and never a straight lerp. **A turn takes its own time** (`FlightProfile.Windows`): with the work's length on the
-timeline (`MissionTimeline.WorkTicks`, which `DemoTimelines.Rift` sets) each turn is `TurnMilliTicks` (two ticks, 0.4 s at ×5)
-of its flight, never under the old 60-permille share and never over `MostTurnPermille` (250), the flip centred on the
-midpoint; a timeline without it keeps the shares. As shares, a hop between rocks turned in 70 ms at ×5, two frames. Each place is looked at from the place
+`dock`, a miner's side (24 units, 16 m) below it** (Ruling TB3-1, re-placed for the 24-unit miner): a dock
+mirrored to port sent lane 1's every flight through the craft's hull. A leg may cross a rock and two bots may cross each
+other: each bay flies at its own depth (seeded rock field spec, Decision 5). A `Fly` is a flip and
+burn (`FlightProfile`), on the kernel's own stages and distance (`Flight.StageAt`, `Flight.Travelled`) and no numbers of
+its own: turn from what the last event faced, burn
+toward the target, flip at the midpoint, burn to stop, and turn to face what it came for, over the ticks the bot turns
+on a flight (`TimelineEvent.TurnTicks`). Each place is looked at from the place
 `Leg.Viewpoint` names (a leg's end from its other end), never from the bot's rounded position,
-which made the flip swing both ways by turns; `MinerFacingTests` samples every permille of the
-shipped trip for a jump. `MissionTimeline.Places` includes the places the bot only faces.
+which made the flip swing both ways by turns; `MinerFacingTests` samples every hundredth of a tick over several
+trips for a jump. `MissionTimeline.Places` includes the places the bot only faces.
 `StagePose.BotFacing` names the place the drone faces (and the one it is turning from) and never
 an angle, because ShellModel holds no float; `Dimenship.Shell`'s `StageMarks` turns it into one,
-a half turn always counter-clockwise, and works out the laser's end and the spall dots from the
-moment alone. `TripHeader.Progress` words a field trip's progress (`MissionProgress.Of(mission, permille)`, a
-`RunProgress`) for the pad's card and the Missions feed's header alike: `2/4 ROCKS · 4,000/8,000`, the rocks cut of
-the rocks the run cuts and the kilograms landed of the most the trip could land (`SiteRun.Hold`, the craft's hold at the
-Rift), `ROCK` when there is one; the feed's cargo bar shows
-what has landed. `MissionMonitorModel.ReportOf(mission)` is the run's report, one line a `RunNote`
-(`BOT 2 WAITED 16 S AT ROCK 1: BOT 1 WAS CUTTING IT`, `THE HOLD IS FULL`), and only once the trip is `Delivered`.
+a half turn always counter-clockwise, and works out the laser's end and the collector's field from the
+moment alone (the dust is `CuttingDust`). `SinceArrival` is `WorkAt` running on through the flight home, which a gone rock's
+puff thins by, and `FieldRun.GoneAt` the tick it went at. `TripHeader.Progress` words a field trip's progress (`MissionProgress.Of(mission, permille)`, a
+`RunProgress`) for the pad's card and the Missions feed's header alike: `LANDED 2,400 kg · ABOARD 800 kg`, what is in the craft
+and what its bots carry; the feed's cargo bar shows
+what has landed of the most the trip could land (`FieldRun.Hold`, the craft's hold at the Rift). `MissionMonitorModel.ReportOf(mission)` is the run's report, one line a `RunNote`
+(`BOTS 1 AND 2 SPLIT ROCK 3: 350 KG EACH`, `BOT 2 FOUND ROCK 4 GONE: BOT 1 HAD CUT IT`, `THE HOLD IS FULL`), and only once the trip is `Delivered`.
 The craft does not fly; it moves by dimensional shift, so it appears at its station (`landing`) and
 leaves it in place, and no scene has an approach corridor or an `approach` place any more. Its glyph
-is a hexagonal hull with no nose or tail, never rotated, on a 128-unit canvas (`MissionGlyphs.CraftSide`,
-twice a walker's), split into the hull (`craft.svg`) and the drive (`craft_drive.svg`) so the drive can
+is a hexagonal hull with no nose or tail, never rotated, on a 128-unit canvas (`MissionGlyphs.CraftSide`),
+split into the hull (`craft.svg`) and the drive (`craft_drive.svg`) so the drive can
 turn. The Rift's miner is a 24-unit silhouette, a lit body under a full-strength edge, about a fifth of
 the craft. The miner's `dock` is outside the craft's open starboard cradle.
 `Launch/` holds the launch holoscreen's rules (launch holoscreen spec, Decisions 3 to 9, as built through
@@ -192,17 +167,21 @@ issues, carrying `Crew`, the bays that hold a bot. **Each bay flies a program** 
 `LaunchBay.Program` starts on the bot's launch default and `ChooseProgram(bay, id)` takes one of `ProgramsFor(bay)`,
 the bot type's programs; a choice is forgotten when its bay is emptied or takes another bot, and with the kind or
 site. The command names the bays that hold a bot (`Bays`), so a bot left alone in bay 2 flies from bay 2 and the report,
-RUN BY and the scene's dock all say bay 2. At a field the estimate is the run the bays would fly, the kernel's own `SiteRun.Of` over each bot aboard on its
-bay's program, so it equals the trip flown, and the command carries each bay's program in bay order (`Programs`); a
+RUN BY and the scene's dock all say bay 2. At a field the estimate is the range the bays would make over twenty fixed sample fields (`TripSamples.Fly`, seeds 1
+to 20, the kernel's own `FieldRun.Of` over each bot aboard on its bay's program; the 3rd, 11th and 18th length, seeded
+rock field spec, Decision 9): the trip's own field is drawn at the launch, so its length is not known before and is not
+promised. `Estimate.Typical` is the range, and `Work`, `Total`, `OneBotTotal`, `Saving` and `SAVES NO TIME` read the
+middles. **A crew is flown once** (`_flown`, keyed by site, each bay's bot and number, and its program's text, never a
+snapshot's object), because the screen reads the estimate on every snapshot; a kept range is the same object, which is how the tests tell. The command carries each bay's program in bay order (`Programs`); a
 timed site's bots run none. `OneBotTotal` is the same trip flown by one bot on the first bay's program, so `Saving` is
-what the crew buys (57 ticks for two on Nearest Rock at the Rift, which the screen draws as the ghost of the one-bot
-trip and as `2:33 −0:57`, U+2212). The estimate keeps no rounds: a run's bots keep no common step. **It adds no launch rule of its own**: `Command` is formed
+what the crew buys (79 ticks for two on Nearest Rock between the middles, which the screen draws as the ghost of the one-bot
+trip and as `3:02 −1:19`, U+2212). The estimate keeps no rounds: a run's bots keep no common step. **It adds no launch rule of its own**: `Command` is formed
 whenever a bay holds the site's bot, and a refusal is the kernel's, worded by the kernel, because a
 composer that re-derived the launch's checks would one day hide a launch the kernel takes or offer
 one it refuses. It is **built afresh on each opening and never parked or saved**, because the bays' bots
 are derived, so a rebuilt composer shows what a kept one would and a parked
 one would be a second copy of the hangar that could go stale. **The screen opens with the crew last
-sent** (Decision 9): the bots in the manifest of the latest mission of the chosen kind, from any pad and
+sent** (Decision 9): one bot a bay (`MissionState.Bays`, which a trip called back keeps and its work never shows) of the latest mission of the chosen kind, from any pad and
 in any phase (a trip called back while preparing still says what the player meant to send), clipped to the
 hangar's free bots and both limits, and one the first time. The count is read off the snapshot's missions
 and stored nowhere, because a count kept in the composer is lost on every opening and one kept in the world
@@ -213,8 +192,8 @@ bays in bay order, so a bot that leaves empties the last bay that held one. It k
 bay apart, per bay: one the player emptied with LEAVE EMPTY stays empty until they fill it, and one
 empty because no bot was free (or its bot left) fills again on a later refresh, so a screen open while
 ASSEMBLE finishes needs no hand to put the new bot in; choosing another kind or site forgets every
-choice, which were about the old one. A bot whose run is no shorter than the run without it (a third bot on
-Spread Out at the Rift: 88 ticks of work against 86) is noted `SAVES NO TIME`, counted by bots aboard and not by
+choice, which were about the old one. A bot whose middle trip is no shorter than the one without it (one on
+a program that goes for no rock the field has) is noted `SAVES NO TIME`, counted by bots aboard and not by
 bay number, so emptying bay 1 does not make bay 2's bot a second one. `LaunchPadChoice.For` is the pad `GO TO LAUNCH PAD` lands on: the first
 built pad with no craft under way, else the first built pad, else the first pad, among the pads whose
 space is ready (`MissionMonitorModel.ReadyPads`, which the Missions feeds read too), so a bare pad is
@@ -274,4 +253,11 @@ type some program is for (the Extraction Bot, `Bot` set and `Runs` its launch de
 null, only to say its mission is uploaded: `Missions/EvidenceMission`); and the programs of a type with who runs
 each, unbuilt slots included, since the kernel refuses to delete a program for those too, and for a bot program
 `LAUNCH DEFAULT` and `PAD 1 · BAY 2` for each bay of a trip under way flying it (`MissionState.Crew`, numbered by the
-run's `Bays`).
+mission's own `Bays`, which are known before the run is).
+
+**`MissionReplay`** (`Missions/`, `2026-12-23-mission-replay-design.md`) plays a delivered mission again: whole milli-ticks
+from the launch, and `Mission`, the record as the snapshot carried it at that moment, which `TripClock` reads like a live
+one. Nothing is recorded: `MissionState.Run` already holds the run the kernel works out from the saved crew and programs, so
+**a replay is worked out with today's catalog**, and a retuned site replays an old trip differently (#115). A rock
+field is grown again from the seed the mission saved (`Mission.FieldSeed`), so the rocks of a replay are the trip's. The open replay is
+`MissionMonitorModel.Replay`: while there is one, nothing featured counts as seen.

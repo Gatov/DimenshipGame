@@ -129,6 +129,7 @@ public static class RuleText
         StockIs stock => $"storage has {Name(stock.Item, catalog)} {Symbol(stock.Compare)} {Amount(stock.Item, stock.Amount, catalog)}",
         StockCovers covers => $"storage has {Name(covers.Item, catalog)} for {Number(covers.Batches)} {(covers.Batches == 1 ? "batch" : "batches")}",
         StorageFillIs fill => $"storage is {Symbol(fill.Compare)} {Number(fill.Percent)} % full",
+        CargoFillIs cargo => $"cargo is {Symbol(cargo.Compare)} {Number(cargo.Percent)} % full",
         _ => throw new ArgumentOutOfRangeException(nameof(condition), condition, "A condition with no words."),
     };
 

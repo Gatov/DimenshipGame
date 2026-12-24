@@ -13,39 +13,31 @@ namespace Dimenship.Shell;
 /// (<see cref="PointOfInterest.Frame"/>). The Rift sets it so a small miner is seen close
 /// (<c>2026-12-14-rift-mining-animation-design.md</c>, Decision 2); the corridor does not.
 /// </param>
-/// <param name="Rocks">The scene's rocks the stage draws as actors, in the file's order, which is the order their spin is drawn from.</param>
-/// <param name="PatrolSight">
-/// How far the patrol sees, in canvas units along the floor either side of it, or null for a scene
-/// whose patrol draws no sight. The corridor sets it, so the audience sees the zone the bot is
-/// caught in when it records in its sight and waits out otherwise. It is placement and not a rule: the
-/// drone's sight in metres is the resolver's (<c>CorridorWatch.DroneSight</c>), and this is that
-/// distance as the drawing shows it, which a test holds to the places either side of it.
+/// <param name="Ghost">
+/// Whether the craft stays in the stratum next door and is only seen through (<c>craft: "ghost"</c>), in place of standing
+/// at its station. The scene's to say, because it is about the place: nothing the player owns may stand in the corridor.
 /// </param>
+/// <param name="FocusY">
+/// The height a viewer's window is centred on, or null to follow the action's own. The corridor sets it: its bot works at
+/// the very top, and a window centred on it would show the ceiling and lose the floor the cleaner walks on.
+/// </param>
+/// <param name="Lights">The ceiling lights drawn in the artwork, for the stage to light and for the bot to pass for one, or null.</param>
 public sealed record SceneArt(
     string Scene,
     string Artwork,
     (int Width, int Height) Canvas,
     IReadOnlyDictionary<string, (int X, int Y)> Places,
     int? ViewHeight = null,
-    IReadOnlyList<SceneRock>? Rocks = null,
-    int? PatrolSight = null)
-{
-    /// <summary>The scene's rocks, none if the file lists none.</summary>
-    public IReadOnlyList<SceneRock> Rocks { get; init; } = Rocks ?? Array.Empty<SceneRock>();
-}
+    bool Ghost = false,
+    int? FocusY = null,
+    SceneLights? Lights = null);
 
 /// <summary>
-/// One rock the stage draws as an actor rather than as part of the scene's artwork, so it can be
-/// cut apart, collected away and turned (rift mining animation spec, Decision 4). It stands on
-/// <see cref="Place"/>, is drawn as the pebble <see cref="Shape"/> names
-/// (<c>assets/missions/rocks/{shape}.svg</c>) and is <see cref="Size"/> scene units across, whose
-/// half is the radius the laser stops at and the spall streams from.
+/// The scene's ceiling lights: domes (<see cref="DomeShape"/>) hung from the line at <see cref="Y"/>, one at each x of
+/// <see cref="At"/>. The artwork draws them and the stage lights them. Their size is not the scene's to say: the bot passes
+/// for one, so a light of another size here would be one it could not copy.
 /// </summary>
-public sealed record SceneRock(string Place, string Shape, int Size)
-{
-    /// <summary>The rock's radius in scene units: the laser ends here, and the spall starts here.</summary>
-    public int Radius => Size / 2;
-}
+public sealed record SceneLights(int Y, IReadOnlyList<int> At);
 
 /// <summary>Outcome of reading one scene placement file. <see cref="Art"/> is null exactly when there are warnings.</summary>
 public sealed record SceneArtLoadResult(SceneArt? Art, IReadOnlyList<string> Warnings);
@@ -76,6 +68,8 @@ public static class SceneArtSerializer
     /// <summary>The place every scene's craft shifts in and holds station at, and every bot starts and ends at.</summary>
     public const string Landing = "landing";
 
+    private const string Standing = "standing", Ghost = "ghost";
+
     private sealed record Dto(
         string? Notes,
         string? Scene,
@@ -83,10 +77,11 @@ public static class SceneArtSerializer
         ArtSidecar.SizeDto? Canvas,
         Dictionary<string, ArtSidecar.PointDto?>? Places,
         int? ViewHeight,
-        List<RockDto?>? Rocks,
-        int? PatrolSight);
+        string? Craft,
+        int? FocusY,
+        LightsDto? Lights);
 
-    private sealed record RockDto(string? Place, string? Shape, int? Size);
+    private sealed record LightsDto(int? Y, List<int>? At);
 
     public static SceneArtLoadResult Load(string? json)
     {
@@ -101,32 +96,51 @@ public static class SceneArtSerializer
         var canvas = ArtSidecar.ReadCanvas(dto.Canvas, warnings);
         var places = ReadPlaces(dto.Places, canvas, warnings);
         var viewHeight = ReadViewHeight(dto.ViewHeight, canvas, warnings);
-        var rocks = ReadRocks(dto.Rocks, places, warnings);
-        var sight = ReadPatrolSight(dto.PatrolSight, canvas, warnings);
+        var focusY = ReadFocusY(dto.FocusY, canvas, warnings);
+        var lights = ReadLights(dto.Lights, canvas, warnings);
+        if (dto.Craft is not (null or Standing or Ghost))
+        {
+            warnings.Add($"craft '{dto.Craft}' is neither '{Standing}' nor '{Ghost}'");
+        }
 
         return warnings.Count > 0 || scene is null || artwork is null || canvas is null
             ? new SceneArtLoadResult(null, warnings)
-            : new SceneArtLoadResult(new SceneArt(scene, artwork, canvas.Value, places, viewHeight, rocks, sight), warnings);
+            : new SceneArtLoadResult(new SceneArt(scene, artwork, canvas.Value, places, viewHeight, dto.Craft == Ghost, focusY, lights), warnings);
     }
 
-    /// <summary>
-    /// The optional patrol sight: absent draws none, and anything present must be positive and no
-    /// wider than the canvas, the same rule as <see cref="ReadViewHeight"/> and for its reason.
-    /// </summary>
-    private static int? ReadPatrolSight(int? sight, (int Width, int Height)? canvas, List<string> warnings)
+    /// <summary>The optional height a window is centred on, which must be on the canvas for <see cref="ReadViewHeight"/>'s reason.</summary>
+    private static int? ReadFocusY(int? focusY, (int Width, int Height)? canvas, List<string> warnings)
     {
-        if (sight is not { } units)
+        if (focusY is { } y && (y < 0 || (canvas is { } c && y > c.Height)))
+        {
+            warnings.Add($"focusY {y} lies outside the canvas");
+            return null;
+        }
+
+        return focusY;
+    }
+
+    /// <summary>The optional lights. A light half off the canvas is refused, because the bot would copy it.</summary>
+    private static SceneLights? ReadLights(LightsDto? dto, (int Width, int Height)? canvas, List<string> warnings)
+    {
+        if (dto is null)
         {
             return null;
         }
 
-        if (units <= 0 || (canvas is { } c && units > c.Width))
+        if (dto is not { Y: { } y, At: { Count: > 0 } at })
         {
-            warnings.Add($"patrolSight {units} is not between 1 and the canvas's width");
+            warnings.Add("lights must give y and at");
             return null;
         }
 
-        return units;
+        if (canvas is { } c && (y < 0 || y + DomeShape.Depth > c.Height || at.Any(x => x < 0 || x > c.Width)))
+        {
+            warnings.Add($"lights hang outside the {c.Width}x{c.Height} canvas");
+            return null;
+        }
+
+        return new SceneLights(y, at);
     }
 
     /// <summary>
@@ -148,63 +162,6 @@ public static class SceneArtSerializer
         }
 
         return height;
-    }
-
-    /// <summary>
-    /// The optional rocks, in the file's order. Every problem is named and none is skipped, because
-    /// a rock dropped quietly is a miner flying to empty space.
-    /// </summary>
-    private static IReadOnlyList<SceneRock> ReadRocks(
-        List<RockDto?>? dtos, IReadOnlyDictionary<string, (int X, int Y)> places, List<string> warnings)
-    {
-        var rocks = new List<SceneRock>();
-
-        if (dtos is null)
-        {
-            return rocks;
-        }
-
-        var stood = new HashSet<string>();
-
-        for (var i = 0; i < dtos.Count; i++)
-        {
-            if (dtos[i] is not { } dto)
-            {
-                warnings.Add($"rock {i} is null");
-                continue;
-            }
-
-            var place = dto.Place;
-            var shape = dto.Shape;
-
-            if (place is null || !places.ContainsKey(place))
-            {
-                warnings.Add($"rock {i} stands on '{place}', which the scene does not place");
-                continue;
-            }
-
-            if (!stood.Add(place))
-            {
-                warnings.Add($"rock {i} stands on '{place}', where another rock already stands");
-                continue;
-            }
-
-            if (shape is null || !ArtSidecar.IdPattern.IsMatch(shape))
-            {
-                warnings.Add($"rock {i} ('{place}') names no valid shape");
-                continue;
-            }
-
-            if (dto.Size is not > 0)
-            {
-                warnings.Add($"rock {i} ('{place}') has no positive size");
-                continue;
-            }
-
-            rocks.Add(new SceneRock(place, shape, dto.Size.Value));
-        }
-
-        return rocks;
     }
 
     /// <summary>
@@ -236,7 +193,7 @@ public static class SceneArtSerializer
                 continue;
             }
 
-            if (canvas is { } c && (point.X < 0 || point.Y < 0 || point.X > c.Width || point.Y > c.Height))
+            if (canvas is { } c && !ArtSidecar.On(point, c))
             {
                 warnings.Add($"place '{id}' ({point.X}, {point.Y}) lies outside the {c.Width}x{c.Height} canvas");
                 continue;

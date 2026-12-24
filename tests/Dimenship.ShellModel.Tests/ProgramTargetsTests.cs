@@ -47,9 +47,15 @@ public class ProgramTargetsTests
         Assert.That(vessel.Engine.Execute(new LaunchExpedition(new ExecutorId("dock_a"), Runs.RiftId, 1, null, new[] { 2 })),
             Is.InstanceOf<CommandAccepted>());
 
-        var rows = ProgramTargets.Programs(vessel.Engine.Snapshot, Dimenship.Core.Programs.ProgramFor.OfBot(Runs.Miner));
+        // On the way out the run is withheld, and the bay is the launch's own to say; at the site the run says the same.
+        foreach (var (ticks, phase) in new[] { (0L, MissionPhase.Preparing), (15L, MissionPhase.Outbound), (15L, MissionPhase.Working) })
+        {
+            vessel.Engine.Advance(ticks);
+            Assert.That(vessel.Engine.Snapshot.Missions.Single().Phase, Is.EqualTo(phase), "fixture");
+            var rows = ProgramTargets.Programs(vessel.Engine.Snapshot, Dimenship.Core.Programs.ProgramFor.OfBot(Runs.Miner));
 
-        Assert.That(rows.Single().RunBy, Is.EqualTo(new[] { "LAUNCH DEFAULT", "PAD 1 · BAY 2" }));
+            Assert.That(rows.Single().RunBy, Is.EqualTo(new[] { "LAUNCH DEFAULT", "PAD 1 · BAY 2" }), $"{phase}");
+        }
     }
 
     [Test]

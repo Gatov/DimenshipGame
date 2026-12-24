@@ -442,11 +442,19 @@ public sealed partial class LaserArt : Control
                 continue;
             }
 
-            var line = new Color(ShellPalette.Projection, ShellPalette.Projection.A * ring.Alpha);
-            var halo = new Color(ShellPalette.ProjectionHalo, ShellPalette.ProjectionHalo.A * ring.Alpha);
-            DrawArc(centre, radius, 0f, Mathf.Tau, RippleSegments, halo, width * HaloWidths, antialiased: true);
-            DrawArc(centre, radius, 0f, Mathf.Tau, RippleSegments, line, width, antialiased: true);
+            GlowArc(this, centre, radius, 0f, Mathf.Tau, RippleSegments, width, ring.Alpha);
         }
+    }
+
+    /// <summary>
+    /// Draws an arc on <paramref name="on"/> as the projection's lines are drawn: <paramref name="width"/> pixels wide over
+    /// its glow, <see cref="HaloWidths"/> as wide, both at <paramref name="alpha"/> of their strength.
+    /// </summary>
+    internal static void GlowArc(CanvasItem on, Vector2 centre, float radius, float from, float to, int segments, float width, float alpha)
+    {
+        var (light, halo) = (ShellPalette.Projection, ShellPalette.ProjectionHalo);
+        on.DrawArc(centre, radius, from, to, segments, new Color(halo, halo.A * alpha), width * HaloWidths, antialiased: true);
+        on.DrawArc(centre, radius, from, to, segments, new Color(light, light.A * alpha), width, antialiased: true);
     }
 
     /// <summary>A half's texture rect, drawn behind this control as the whole raster is, with its own material.</summary>

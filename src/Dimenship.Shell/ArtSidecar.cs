@@ -108,6 +108,10 @@ internal static class ArtSidecar
         return (x, y);
     }
 
+    /// <summary>Whether a point lies on a canvas, its edges included.</summary>
+    public static bool On((int X, int Y) point, (int Width, int Height) canvas) =>
+        point.X >= 0 && point.Y >= 0 && point.X <= canvas.Width && point.Y <= canvas.Height;
+
     private static int? Positive(int? value, string name, List<string> warnings)
     {
         if (value is not { } number)

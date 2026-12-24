@@ -36,8 +36,10 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   tick (`DemoDirector.LeadSubmittedAt`, in `DirectorMemory` and the checkpoint file). DIRECTIVE 7
   (`prepare`) has three **suggested** objectives (`Objective.Suggested`: they tick like any other, the
   checklist draws them faint and worded `Suggested · `, and the director advances when every *required*
-  one holds) and one required, `PublisherDemo.ReplyArrived`, `ReplyLagTicks` (460: the playthrough's gap plus `PresenterTicks`, measured on the
+  one holds) and one required, `PublisherDemo.ReplyArrived`, `ReplyLagTicks` (550: the playthrough's gap plus `PresenterTicks`, measured on the
   playthrough) after the press. The crew line counts only a Rift trip of two bots launched after the lead.
+  **The evidence bot's beat asks for its camera first** (`DemoPorts.CameraFitted`), and the overlay asks each frame whether that
+  has changed, because fitting it changes no snapshot and a paused vessel would leave the line unticked.
   F8 runs to her reply when nothing else is under way (`DemoDirector.ReplyPending`, `FastForward`'s
   `storyPending`), and the demo ends on her reply. Between the press and the wait she answers at once, in the
   `answer` chat, which is what `PresenterTicks` (100) grew by. **A demo trip
@@ -70,10 +72,9 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   so the shell delivers the tick the driver has just advanced to before any view reads `TickPhase`;
   in tree order the shell delivered first, and on every frame a tick landed the trip and the belt
   cargo were drawn most of a tick back. The overlay never holds the accelerators during a trip. The
-  bot's corridor moves are **derived from one walk** (`CorridorWatch.Walk` of the uploaded mission);
-  only the patrol, the cleaner and the Rift's work are authored. **The scene is traced on as a trip opens** (Plan 6), over `SceneTraceMs` (300 ms, halved with every trace on 2026-12-22)
+  corridor's trip is authored whole and always the same (`DemoTimelines.DayBehind`). **The scene is traced on as a trip opens** (Plan 6), over `SceneTraceMs` (300 ms, halved with every trace on 2026-12-22)
   of the frame's own delta and not of ticks, so a paused trip still shows its scene drawn in; the
-  craft, bot and patrol stay hidden until it is whole. A scene that will not load costs the art and
+  craft and its bots stay hidden until it is whole. A scene that will not load costs the art and
   not the trip: the feed names the problem over its readings, which go on following ticks. The recipe
   presets, ASSEMBLE and the uploaded mission live in every
   campaign (D11); only the director, beats and story texts are demo-only. The Launch Pad's controls are not part of the demo:

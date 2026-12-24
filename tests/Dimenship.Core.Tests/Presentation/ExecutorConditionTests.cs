@@ -108,6 +108,65 @@ public class ExecutorConditionTests
         Assert.That(condition.Reason, Is.EqualTo(PostponeReason.SafetyLock));
     }
 
+    /// <summary>The reactor's condition with <paramref name="wait"/> written into the snapshot as its reading.</summary>
+    private static ExecutorCondition Reading(RoomWait wait)
+    {
+        var engine = Reactors(alloyRoom: 1_000, ore: 0);
+        engine.Advance(1);
+        var snapshot = engine.Snapshot with
+        {
+            Executors = engine.Snapshot.Executors
+                .Select(e => e.Id == Reactor ? e with { Room = e.Room! with { Wait = wait } } : e)
+                .ToList(),
+        };
+        return ExecutorCondition.For(snapshot, Reactor);
+    }
+
+    [TestCase(RoomWait.NoLoadRule)]
+    [TestCase(RoomWait.SourceNotNamed)]
+    [TestCase(RoomWait.NoOrderedWorkRule)]
+    [TestCase(RoomWait.RecipeLocked)]
+    public void ARoomItsProgramLeavesStanding_IsNotReadAsIdle(RoomWait wait)
+    {
+        // It read Idle, as a room with nothing to do does, and no delivery or order would ever start it again.
+        Assert.That(Reading(wait).Standing, Is.EqualTo(ExecutorStanding.ProgramStuck));
+    }
+
+    [TestCase(RoomWait.NoOrders)]
+    [TestCase(RoomWait.NothingNeeded)]
+    public void ARoomWithNothingToDo_IsIdle(RoomWait wait)
+    {
+        Assert.That(Reading(wait).Standing, Is.EqualTo(ExecutorStanding.Idle));
+    }
+
+    [TestCase(RoomWait.None, Tone.Good)]
+    [TestCase(RoomWait.NoOrders, Tone.Quiet)]
+    [TestCase(RoomWait.NothingNeeded, Tone.Quiet)]
+    [TestCase(RoomWait.OrdersHeld, Tone.Routine)]
+    [TestCase(RoomWait.WaitingForDelivery, Tone.Routine)]
+    [TestCase(RoomWait.GoodsLeaving, Tone.Routine)]
+    [TestCase(RoomWait.ChangingOver, Tone.Routine)]
+    [TestCase(RoomWait.MissingMaterial, Tone.Attention)]
+    [TestCase(RoomWait.NoPower, Tone.Attention)]
+    [TestCase(RoomWait.NoOrderedWorkRule, Tone.Attention)]
+    [TestCase(RoomWait.RecipeLocked, Tone.Attention)]
+    [TestCase(RoomWait.StorageFull, Tone.Fault)]
+    public void AWait_AsksForThePlayer_OnlyWhenItDoesNotEndByItself(RoomWait wait, Tone tone)
+    {
+        // A healthy factory goes through a delivery, a changeover and goods leaving on every batch.
+        Assert.That(Reading(wait).Tone, Is.EqualTo(tone));
+    }
+
+    [TestCase(null, Tone.Routine)]
+    [TestCase(PostponeReason.SafetyLock, Tone.Routine)]
+    [TestCase(PostponeReason.InsufficientInputMaterial, Tone.Attention)]
+    [TestCase(PostponeReason.InsufficientEnergy, Tone.Attention)]
+    [TestCase(PostponeReason.DestinationFull, Tone.Fault)]
+    public void APostponement_HasTheToneOfAFacilityItStops(PostponeReason? reason, Tone tone)
+    {
+        Assert.That(Tones.Of(reason), Is.EqualTo(tone));
+    }
+
     [Test]
     public void AChangeover_NamesWhatItLoads_AndCountsDown_ThenWorks()
     {

@@ -13,7 +13,7 @@ public class CraftShiftTests
     private const int AtOne = 1000, AtFive = 200, AtThirty = 33;
 
     private static CraftShift Paced(MissionPhase phase, long milliTicks, int msPerTick) =>
-        CraftShift.At(new TripMoment(phase, (int)(milliTicks / Transit), 0), Transit, milliTicks, msPerTick);
+        CraftShift.At(new TripMoment(phase, (int)(milliTicks / Transit), 0, 1000), Transit, milliTicks, msPerTick);
 
     [TestCase(AtOne)]
     [TestCase(AtFive)]
@@ -107,7 +107,7 @@ public class CraftShiftTests
     {
         for (var p = 0; p <= 1000; p += 10)
         {
-            var shift = CraftShift.At(new TripMoment(MissionPhase.Working, p, 0), Transit, p * 160L, msPerTick);
+            var shift = CraftShift.At(new TripMoment(MissionPhase.Working, p, 0, 1000), Transit, p * 160L, msPerTick);
             Assert.That(shift, Is.EqualTo(new CraftShift(CraftPresence.Present, 0)), $"p={p}");
             Assert.That(shift.Shown, Is.True);
         }
@@ -118,7 +118,7 @@ public class CraftShiftTests
     [TestCase(MissionPhase.Delivered)]
     public void BeforeTheLaunchAndAfterTheLanding_TheStationIsDark(MissionPhase phase)
     {
-        var shift = CraftShift.Of(new TripMoment(phase, 500, 500));
+        var shift = CraftShift.Of(new TripMoment(phase, 500, 500, 1000));
 
         Assert.That(shift.Presence, Is.EqualTo(CraftPresence.Absent));
         Assert.That(shift.Shown, Is.False);

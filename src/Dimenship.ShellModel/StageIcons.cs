@@ -73,7 +73,7 @@ public static class StageIcons
         ExecutorStanding.Waiting => Queue,
         ExecutorStanding.Throttled => Energy,
         ExecutorStanding.Held => Paused,
-        ExecutorStanding.Blocked => Blocked,
+        ExecutorStanding.Blocked or ExecutorStanding.ProgramStuck => Blocked,
         _ => Idle,
     };
 
@@ -139,11 +139,11 @@ public static class StageIcons
             [RoomWait.NoPower] = (Energy, null),
             [RoomWait.GoodsLeaving] = (Outgoing, "LEAVING"),
             [RoomWait.NothingNeeded] = (Idle, null),
-            [RoomWait.RecipeLocked] = (Idle, null),
 
             // Only the player can end these, by changing the program, so none may look like a room at rest.
-            [RoomWait.NoLoadRule] = (Blocked, null),
-            [RoomWait.SourceNotNamed] = (Blocked, null),
-            [RoomWait.NoOrderedWorkRule] = (Blocked, null),
+            [RoomWait.RecipeLocked] = (Blocked, "RECIPE LOCKED"),
+            [RoomWait.NoLoadRule] = (Blocked, "FIX PROGRAM"),
+            [RoomWait.SourceNotNamed] = (Blocked, "FIX PROGRAM"),
+            [RoomWait.NoOrderedWorkRule] = (Blocked, "FIX PROGRAM"),
         };
 }

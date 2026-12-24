@@ -187,7 +187,12 @@ public partial class Autopilot : Node
                 return Assemble("Extraction Bot");
 
             case "evidence_bot":
-                return Assemble("Evidence Bot");
+                // The camera first: ASSEMBLE is disabled without it, and the overview that holds ASSEMBLE is hidden while a socket is open.
+                return Assemble("Evidence Bot",
+                    ClickLabel("click the Tool socket", "Precision Manipulator"),
+                    ClickLabel("click the High-Res Evidence Camera", "High-Res Evidence Camera"),
+                    Press("press FIT HIGH-RES EVIDENCE CAMERA", "FIT HIGH-RES"),
+                    Press("press ← OVERVIEW", "← OVERVIEW"));
 
             case "rift":
                 return
@@ -349,10 +354,11 @@ public partial class Autopilot : Node
     /// ASSEMBLE as a presenter presses it, then the wait: F8, or at a pace that watches its waits, ×5 with the Base Graph
     /// open, because Robotics stands still while the bot is made and the graph shows the reactor and the factory at work.
     /// </summary>
-    private List<PresenterMove> Assemble(string bot) =>
+    private List<PresenterMove> Assemble(string bot, params PresenterMove[] beforeAssemble) =>
     [
         Press("open Robotics", "Robotics"),
         ClickLabel($"click {bot}", bot),
+        .. beforeAssemble,
         Press("press ASSEMBLE", "ASSEMBLE"),
         Press("press CONFIRM ASSEMBLE", "CONFIRM ASSEMBLE"),
         FastForward(),

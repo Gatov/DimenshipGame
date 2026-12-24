@@ -1,0 +1,23 @@
+{
+  "notes": "The evidence bot, drawn at four artwork units to a scene unit: a flattened hemisphere 48 x 14 scene units, which is the size of one of the corridor's lights (DomeShape). Parts are in drawing order. Everything but the dome has a folded joint inside it: in the disguise the kit is put away there and only the dome shows, with the cone a light throws. Drawn for a bot flying east, and mirrored for one flying west. The part ids are what CovertStage poses, so a redrawn bot keeps them.",
+  "rig": "evidence_bot",
+  "scalePermille": 250,
+  "pieces": [
+    { "id": "dome", "artwork": "evidence_dome.svg", "canvas": { "width": 208, "height": 72 }, "pivot": { "x": 104, "y": 36 } },
+    { "id": "cone", "artwork": "evidence_cone.svg", "canvas": { "width": 368, "height": 316 }, "pivot": { "x": 184, "y": 8 } },
+    { "id": "thruster", "artwork": "evidence_thruster.svg", "canvas": { "width": 44, "height": 52 }, "pivot": { "x": 22, "y": 8 } },
+    { "id": "fin", "artwork": "evidence_fin.svg", "canvas": { "width": 52, "height": 44 }, "pivot": { "x": 46, "y": 34 } },
+    { "id": "antenna", "artwork": "evidence_antenna.svg", "canvas": { "width": 28, "height": 56 }, "pivot": { "x": 14, "y": 50 } },
+    { "id": "clamp", "artwork": "evidence_clamp.svg", "canvas": { "width": 36, "height": 32 }, "pivot": { "x": 18, "y": 7 } }
+  ],
+  "parts": [
+    { "id": "cone", "piece": "cone", "parent": "dome", "at": { "x": 104, "y": 36 } },
+    { "id": "clamp_fore", "piece": "clamp", "parent": "dome", "at": { "x": 144, "y": 8 } },
+    { "id": "clamp_aft", "piece": "clamp", "parent": "dome", "at": { "x": 64, "y": 8 } },
+    { "id": "antenna", "piece": "antenna", "parent": "dome", "at": { "x": 88, "y": 8 }, "folded": { "x": 88, "y": 54 } },
+    { "id": "fin", "piece": "fin", "parent": "dome", "at": { "x": 18, "y": 24 }, "folded": { "x": 74, "y": 40 } },
+    { "id": "thruster_fore", "piece": "thruster", "parent": "dome", "at": { "x": 176, "y": 44 }, "folded": { "x": 134, "y": 14 } },
+    { "id": "thruster_aft", "piece": "thruster", "parent": "dome", "at": { "x": 32, "y": 44 }, "folded": { "x": 74, "y": 14 } },
+    { "id": "dome", "piece": "dome" }
+  ]
+}

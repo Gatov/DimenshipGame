@@ -6,9 +6,10 @@ using Dimenship.Core.State;
 namespace Dimenship.Core.Tests.Simulation;
 
 /// <summary>
-/// A small vessel with the shipped Shallow Rift's field (mining bot programs spec, Decision 1): one built pad with an
-/// 8,000 kg craft hold and two bays, a hangar of Extraction Bots, and a site of eight 2,000 kg rocks 20 ticks away. The
-/// bot is named <c>extraction_bot</c>, so the test builder's Nearest Rock is its launch program, as shipped.
+/// A small vessel with the shipped Shallow Rift's fields and the shipped bot's numbers (seeded rock field spec, Decisions
+/// 2 and 3): one built pad with an 8,000 kg craft hold and two bays, a hangar of Extraction Bots, and a site 20 ticks away.
+/// The bot is named <c>extraction_bot</c>, so the test builder's Nearest Rock is its launch program, as shipped, and the
+/// world starts on the default seed, so its launches meet the fields the shipped vessel's do.
 /// </summary>
 internal static class FieldVessel
 {
@@ -20,18 +21,43 @@ internal static class FieldVessel
     public static readonly StratumId Rift = new("rift");
     public const long Transit = 20;
 
-    private static readonly long[] Distances = { 60, 85, 125, 160, 205, 215, 265, 300 };
+    /// <summary>What the Extraction Bot can do: 1,600 kg carried, 200 kg cut a tick, 10 m a tick every tick, 4 ticks of turning.</summary>
+    public static readonly BotMining Mining = new(1_600_000, 200_000, 10_000, 4);
+
+    /// <summary>The Rift's rules. <c>ShippedExpeditionTests</c> holds the shipped content to these.</summary>
+    public static readonly FieldRules Field = new(
+        new TargetKindId("rock"),
+        new long[] { 530_000, 700_000, 920_000, 1_210_000, 1_600_000, 2_110_000, 2_780_000, 3_660_000, 4_800_000 },
+        LeastTotal: 16_000_000,
+        Fewest: 6,
+        Most: 16,
+        Near: 40_000,
+        Far: 300_000,
+        Side: 55_000,
+        Gap: 34_000,
+        Stand: 20_000,
+        UnloadTicks: 2,
+        WorkLimit: 600);
+
+    /// <summary>
+    /// The work of the default seed's first field: one bot on Nearest Rock, two on it, and two on <see cref="SpreadOut"/>.
+    /// From the plan's model of the rules, as the trips of <c>FieldRunTests</c> are.
+    /// </summary>
+    public const long FirstWork = 217;
+
+    public const long FirstWorkOfTwo = 142;
+
+    public const long FirstWorkSpreadOut = 126;
 
     public static WorldBuilder Builder(long bots = 2_000) =>
         new WorldBuilder()
-            .Item(Miner, holdCapacity: 1_000_000, bot: true, speed: 10_000, targets: new[] { new TargetKindId("rock") })
+            .Item(Miner, holdCapacity: 1_000_000, bot: true, mining: Mining, targets: new[] { new TargetKindId("rock") })
             .Item(MatterMix, holdCapacity: 100_000_000)
             .Storage(WorldBuilder.Hold)
             .Storage(PadHold)
             .Storage(Hangar, StorageArchetype.FullHold, new ItemAmount(Miner, bots))
             .Producer(Pad, FacilityType.MissionDock, null, storage: PadHold, craftHold: 8_000_000, hangar: Hangar, craftBays: 2)
-            .Stratum(Rift, MissionKind.Mining, new[] { new ItemAmount(Miner, 1_000) }, new ItemAmount(MatterMix, 16_000_000),
-                Transit, new RockField(new TargetKindId("rock"), Distances.Select(d => new Rock(d * 1000, 2_000_000)).ToList(), 16, 2, 600), botLimit: 2);
+            .Stratum(Rift, MissionKind.Mining, new[] { new ItemAmount(Miner, 1_000) }, MatterMix, Transit, Field, botLimit: 2);
 
     /// <summary>The trip from launch to landing: preparation, the flight out, the work and the flight home.</summary>
     public static long Trip(long work) => SimulationEngine.LaunchPreparationTicks + 2 * Transit + work;
@@ -49,6 +75,9 @@ internal static class FieldVessel
                 new RuleStep[] { new SetTarget(new TargetKindId("rock"), new TargetStage[] { new WhereNumber("locks", Comparison.LessThan, 1), new SortBy("distance", SortOrder.Low) }) }, null),
         }),
     };
+
+    /// <summary>A rock straight out from the craft, which a flight reaches without a turn to either side.</summary>
+    public static FieldRock RockAt(long metres, long kilograms) => new(new FieldPoint(metres * 1000, 0), kilograms * 1000);
 
     /// <summary>Adds a program for the miner and answers its id.</summary>
     public static ProgramId Write(SimulationEngine engine, string name, IReadOnlyList<ProgramRule> rules)

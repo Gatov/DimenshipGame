@@ -74,10 +74,13 @@ internal static class RoomWaitTable
         [RoomWait.GoodsLeaving] = new(
             UtilizationCategory.WaitingForDelivery, false, "FINISHED GOODS ARE LEAVING", ExecutorStanding.Waiting),
         [RoomWait.NothingNeeded] = new(UtilizationCategory.Idle, false, "NOTHING NEEDED", ExecutorStanding.Idle),
-        [RoomWait.RecipeLocked] = new(UtilizationCategory.Idle, true, "ITS RECIPE IS NOT UNLOCKED YET", ExecutorStanding.Idle),
-        [RoomWait.NoLoadRule] = new(UtilizationCategory.Idle, true, "NO RULE LOADS THIS JOB", ExecutorStanding.Idle),
-        [RoomWait.SourceNotNamed] = new(UtilizationCategory.Idle, true, "NAME A SOURCE TO LOAD", ExecutorStanding.Idle),
-        [RoomWait.NoOrderedWorkRule] = new(UtilizationCategory.Idle, false, "NO RULE TAKES ORDERED WORK", ExecutorStanding.Idle),
+
+        // Their time counts as idle, and their standing does not: a card that read idle showed a room only the player can
+        // start again as one with nothing to do.
+        [RoomWait.RecipeLocked] = new(UtilizationCategory.Idle, true, "ITS RECIPE IS NOT UNLOCKED YET", ExecutorStanding.ProgramStuck),
+        [RoomWait.NoLoadRule] = new(UtilizationCategory.Idle, true, "NO RULE LOADS THIS JOB", ExecutorStanding.ProgramStuck),
+        [RoomWait.SourceNotNamed] = new(UtilizationCategory.Idle, true, "NAME A SOURCE TO LOAD", ExecutorStanding.ProgramStuck),
+        [RoomWait.NoOrderedWorkRule] = new(UtilizationCategory.Idle, false, "NO RULE TAKES ORDERED WORK", ExecutorStanding.ProgramStuck),
     };
 
     /// <summary>A wait's row. Throws for a wait with none: any answer made up here would be a cause nothing reported.</summary>

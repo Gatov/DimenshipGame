@@ -34,7 +34,7 @@ public class PublisherDemoTests
         Assert.That(beats.Where(b => b.Kind == BeatKind.Directive).Select(b => b.Kicker),
             Is.EqualTo(new[] { "DIRECTIVE 1", "DIRECTIVE 2", "DIRECTIVE 3", "DIRECTIVE 4", "DIRECTIVE 5", "DIRECTIVE 6", "DIRECTIVE 7", "DIRECTIVE 8" }));
         Assert.That(beats.Where(b => b.Kind != BeatKind.Directive).Select(b => b.Kicker), Is.All.Empty);
-        Assert.That(beats.Select(b => b.Objectives.Count), Is.EqualTo(new[] { 0, 1, 1, 4, 2, 0, 1, 3, 0, 0, 4, 0, 3 }));
+        Assert.That(beats.Select(b => b.Objectives.Count), Is.EqualTo(new[] { 0, 1, 1, 4, 2, 0, 2, 3, 0, 0, 4, 0, 3 }));
         Assert.That(PublisherDemo.DemoBeatCount, Is.EqualTo(12));
     }
 
@@ -49,7 +49,7 @@ public class PublisherDemoTests
         Assert.That(PublisherDemo.Beats.Single(b => b.Id == "evidence_bot").Body, Is.EqualTo(new[]
         {
             "She won't take my word. But one stratum runs a day behind home, and there that night hasn't happened yet. A machine of mine could be in that corridor at 02:14 and film who really walks it.",
-            "Have the factory make an evidence bot.",
+            "The bot can pass for a ceiling light, but it comes with a gripper and no camera. Fit the camera, then have the factory make it.",
         }));
     }
 
@@ -118,7 +118,7 @@ public class PublisherDemoTests
         Assert.That((lesson.Kicker, lesson.Title), Is.EqualTo(("DIRECTIVE 8", "Teach the miners to share the field")));
         Assert.That(lesson.Body, Is.EqualTo(new[]
         {
-            "The second miner sat at the first rock while the first one cut it. They both go for the nearest rock. One should look for a rock nobody has taken.",
+            "Both miners go for the nearest rock. When it is a small one they split it, and each flies home nearly empty. One should look for a rock nobody has taken.",
         }));
         Assert.That(lesson.Objectives.Select(o => (o.Text, o.Hint)), Is.EqualTo(new (string, string?)[]
         {
@@ -226,8 +226,8 @@ public class PublisherDemoTests
 
         var crews = engine.Snapshot.Missions.Where(m => m.Site.Value == "shallow_rift" && m.Run is { Bots.Count: 2 }).ToList();
         Assert.That(crews, Has.Count.EqualTo(2));
-        Assert.That(crews[0].Run!.Report.Select(n => n.Kind), Does.Contain(RunNoteKind.Waited), "while Mara checked, bot 2 waited at the first rock");
-        Assert.That(crews[1].Run!.Report.Select(n => n.Kind), Does.Not.Contain(RunNoteKind.Waited));
+        Assert.That(crews[0].Run!.Report.Select(n => n.Kind), Does.Contain(RunNoteKind.Split), "while Mara checked, both went for one rock and split it");
+        Assert.That(crews[1].Run!.Report.Select(n => n.Kind), Does.Not.Contain(RunNoteKind.Split));
         Assert.That(crews[1].Run!.WorkTicks, Is.LessThan(crews[0].Run!.WorkTicks));
     }
 
@@ -307,8 +307,8 @@ public class PublisherDemoTests
         var rift = Vessel.Catalog.Strata.Single(s => s.Id.Value == "shallow_rift");
         MissionState Trip(long id, long departed, int bots, MissionPhase phase) =>
             new(new MissionId(id), rift.Id, new ExecutorId("dock_a"), MissionKind.Mining, phase, departed, null,
-                new[] { new ItemAmount(new ItemId("extraction_bot"), bots * 1_000L) }, new StorageId("dock_a_hold"),
-                SiteWork.Of(rift, Runs.Of(bots), bots), Runs.Of(bots));
+                new[] { new ItemAmount(new ItemId("extraction_bot"), bots * 1_000L) }, Enumerable.Range(1, bots).ToList(), new StorageId("dock_a_hold"),
+                SiteWork.Of(rift, Runs.Of(bots)), Runs.Of(bots));
         const long lead = 900;
         DemoState With(params MissionState[] missions) =>
             new(vessel.Engine.Snapshot with { Tick = 2_000, Missions = missions }, lead);
@@ -344,8 +344,10 @@ public class PublisherDemoTests
 
         Assert.That(Beat("extraction_bot").Objectives.Single().Text, Is.EqualTo("An extraction bot is assembled"));
         Assert.That(Beat("extraction_bot").Hint, Is.EqualTo("Open Robotics, select Extraction Bot and press ASSEMBLE."));
-        Assert.That(Beat("evidence_bot").Objectives.Single().Text, Is.EqualTo("An evidence bot is assembled"));
-        Assert.That(Beat("evidence_bot").Hint, Is.EqualTo("Open Robotics, select Evidence Bot and press ASSEMBLE."));
+        Assert.That(Beat("evidence_bot").Objectives.Select(o => o.Text), Is.EqualTo(new[] { "The camera is fitted", "An evidence bot is assembled" }));
+        Assert.That(Beat("evidence_bot").Hint, Is.EqualTo(
+            "Open Robotics, select Evidence Bot, click its Tool socket and fit the High-Res Evidence Camera. Then go back with OVERVIEW and press ASSEMBLE."));
+        Assert.That(Beat("watch").Body.Single(), Does.EndWith("The bot will hang there as one more ceiling light from 01:59 to 02:29."));
 
         Assert.That(Beat("watch").Objectives.Select(o => o.Text), Is.EqualTo(new[]
         {
@@ -354,6 +356,32 @@ public class PublisherDemoTests
         Assert.That(Beat("watch").Title, Is.EqualTo("Watch the night again"));
         Assert.That(Beat("watch").Hint, Is.EqualTo(
             "Select Launch Pad 1 and press LAUNCH. On the screen choose INVESTIGATION and NATIVE STRATA \u00b7 A DAY BEHIND, then CONFIRM LAUNCH."));
+    }
+
+    /// <summary>
+    /// The bot's beat waits for both: a bot from an earlier trip does not stand in for the camera, and the camera alone
+    /// ticks its line and holds the beat. The fast-forward's question has the same answer as the director's.
+    /// </summary>
+    [Test]
+    public void TheEvidenceBotsBeat_HoldsUntilTheCameraIsIn_AndTheBotIsMade()
+    {
+        var vessel = new Vessel();
+        var director = PublisherDemo.CreateDirector();
+        director.Restore(new DirectorMemory(PublisherDemo.Beats.ToList().FindIndex(b => b.Id == "evidence_bot"), null));
+        director.Acknowledge();
+
+        Assert.That(director.Observe(vessel.Engine.Snapshot, cameraFitted: false), Is.False);
+        Assert.That(director.Ticks, Is.EqualTo(new[] { false, false }));
+        Assert.That(director.WouldTick(vessel.Engine.Snapshot, cameraFitted: false), Is.False);
+        Assert.That(director.WouldTick(vessel.Engine.Snapshot, cameraFitted: true), Is.True);
+
+        Assert.That(director.Observe(vessel.Engine.Snapshot, cameraFitted: true), Is.False, "the bot is still to make");
+        Assert.That(director.Ticks, Is.EqualTo(new[] { true, false }));
+
+        vessel.PutInHangar(new ItemId("evidence_bot"));
+        vessel.Tick();
+        Assert.That(director.Observe(vessel.Engine.Snapshot, cameraFitted: true), Is.True);
+        Assert.That(director.Current.Id, Is.EqualTo("watch"));
     }
 
     /// <summary>
@@ -500,7 +528,7 @@ public class PublisherDemoTests
         {
         }
 
-        var objective = PublisherDemo.Beats.Single(b => b.Id == beatId).Objectives.Single();
+        var objective = PublisherDemo.Beats.Single(b => b.Id == beatId).Objectives.Last();
         bool Done() => objective.Done(new DemoState(engine.Snapshot));
 
         Assert.That(engine.Execute(new PlaceOrder(engine.PlanOrder(RecipeOrder.For(Vessel.Catalog, Vessel.Scenario, new ItemId(bot))!.Request))),

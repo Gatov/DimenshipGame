@@ -1,3 +1,4 @@
+using System.Xml.Linq;
 using Dimenship.Core.Content;
 using Dimenship.Shell;
 using Dimenship.ShellModel.Demo;
@@ -15,7 +16,7 @@ public class SceneArtTests
     private static string SidecarOf(string scene) =>
         File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "scenes", scene + ".json"));
 
-    private static SceneArt Scene(string scene) => SceneArtSerializer.Load(SidecarOf(scene)).Art!;
+    internal static SceneArt Scene(string scene) => SceneArtSerializer.Load(SidecarOf(scene)).Art!;
 
     [TestCase("shallow_rift")]
     [TestCase("native_day_behind")]
@@ -49,26 +50,73 @@ public class SceneArtTests
         Assert.That(svg.Drawing!.Canvas, Is.EqualTo(Scene(scene).Canvas));
     }
 
+    /// <summary>
+    /// The specks a field shows are its cuts' dust and its backdrop's (<see cref="FieldBackdrop"/>). Drawn into the artwork as
+    /// well, they read as dust no miner cut, and one beside a rock's weight as a digit of it.
+    /// </summary>
     [Test]
-    public void EveryPlaceATimelineNames_IsPlacedInItsScene()
+    public void TheRiftsArtwork_DrawsNoSpecks()
+    {
+        // The elements and not the parsed strokes, in which a dash of the station's ring is as short as a speck. The ring's
+        // own ticks are as short as well, and are known by where they stand.
+        var landing = Scene("shallow_rift").Places["landing"];
+        var marks = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "assets", "missions", "scenes", "shallow_rift.svg"))
+            .Descendants()
+            .Where(e => e.Attribute("stroke-dasharray") is null)
+            .SelectMany(MarksOf);
+
+        Assert.That(marks.Where(m => m.Size < 10 && Math.Abs(m.X - landing.X) + Math.Abs(m.Y - landing.Y) > 100), Is.Empty);
+    }
+
+    /// <summary>Each circle and each separate line of a path: where it begins (a circle, its centre) and how large it is.</summary>
+    private static IEnumerable<(double X, double Y, double Size)> MarksOf(XElement element)
+    {
+        if (element.Name.LocalName == "circle")
+        {
+            yield return ((double)element.Attribute("cx")!, (double)element.Attribute("cy")!, 2 * (double)element.Attribute("r")!);
+        }
+
+        foreach (var line in ((string?)element.Attribute("d") ?? "").Split('M', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var numbers = line.Split([' ', 'L', 'Z'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(n => double.Parse(n, System.Globalization.CultureInfo.InvariantCulture)).ToList();
+            var (across, down) = (numbers.Where((_, i) => i % 2 == 0).ToList(), numbers.Where((_, i) => i % 2 == 1).ToList());
+            yield return (across[0], down[0], Math.Max(across.Max() - across.Min(), down.Max() - down.Min()));
+        }
+    }
+
+    /// <summary>
+    /// The background is shown before the craft arrives and the rocks are not, though both come of one seed, so where a star
+    /// or a mote is must say nothing of where a rock is: drawn from the seed as the field is, they would share its first numbers.
+    /// </summary>
+    [Test]
+    public void NoStarOrMote_StandsWhereOneOfTheFieldsOwnDraws_WouldPutIt()
+    {
+        for (ulong seed = 1; seed <= 20; seed++)
+        {
+            var field = new SeededSequence(seed);
+            var drawn = Enumerable.Range(0, 100).Select(_ => field.Next() / (double)ulong.MaxValue).Order().ToArray();
+            var backdrop = FieldBackdrop.Of(seed);
+            var places = backdrop.Stars.SelectMany(s => new[] { s.X, s.Y })
+                .Concat(backdrop.Dust.SelectMany(d => d.Motes).SelectMany(m => new[] { m.X, m.Y }));
+
+            Assert.That(places.Where(place => drawn.Any(d => Math.Abs(d - place) < 1e-7)), Is.Empty, $"seed {seed}");
+        }
+    }
+
+    [Test]
+    public void EveryPlaceATimelineNames_IsPlaced_ByItsSceneOrItself()
     {
         var cases = new (string Scene, string Trip, MissionTimeline Timeline)[]
         {
-            ("shallow_rift", "rift", DemoTimelines.Rift(WorkAt("shallow_rift"))),
-            ("shallow_rift", "rift, two bots", DemoTimelines.Rift(WorkAt("shallow_rift", bots: 2))),
-            ("native_day_behind", "preset", DemoTimelines.DayBehind(CorridorWatch.Walk(CorridorWatch.Preset))),
-            ("native_day_behind", "uploaded", DemoTimelines.DayBehind(CorridorWatch.Walk(CorridorWatch.Uploaded))),
+            ("shallow_rift", "rift", DemoTimelines.Rift(Runs.Of(1))),
+            ("shallow_rift", "rift, two bots", DemoTimelines.Rift(Runs.Of(2))),
+            ("native_day_behind", "evidence", DemoTimelines.DayBehind),
         };
 
         foreach (var (scene, trip, timeline) in cases)
         {
-            var places = Scene(scene).Places;
-            var named = timeline.Places.Append(SceneArtSerializer.Landing);
-
-            foreach (var place in named)
-            {
-                Assert.That(places.ContainsKey(place), Is.True, $"{trip}: {scene} does not place '{place}'");
-            }
+            Assert.That(timeline.MissingFrom(Scene(scene).Places), Is.Empty, $"{trip}: neither it nor {scene} places them");
         }
     }
 
@@ -92,101 +140,45 @@ public class SceneArtTests
     }
 
     /// <summary>
-    /// The corridor draws the drone's sight as far along the floor as the resolver lets it see: its
-    /// <see cref="CorridorWatch.DroneSight"/> metres at the drawing's own scale, which is read from
-    /// the corner and the drone's watch, 16 m apart. A zone drawn short would show the fixed trip's
-    /// bot recording outside it while the first trip's is spotted outside it too.
+    /// The rocks are counted from dock 1 and drawn beside a craft the sidecar places: moved in the sidecar alone, the docks
+    /// would leave every miner setting out from where the craft is not.
     /// </summary>
     [Test]
-    public void TheCorridorsPatrolSight_IsTheDronesSight_AtTheDrawingsScale()
+    public void TheRiftsDocks_AreWhereItsFieldIsCountedFrom()
     {
-        var corridor = Scene("native_day_behind");
-        var metres = CorridorWatch.DroneWatch - CorridorWatch.Places.Single(p => p.Id == CorridorWatch.Corner).Metres;
-        var units = corridor.Places["patrol_watch"].X - corridor.Places[CorridorWatch.Corner].X;
+        var sidecar = Scene("shallow_rift").Places;
+        var trip = DemoTimelines.Rift(Runs.Of(2)).Placed!;
 
-        Assert.That(corridor.PatrolSight, Is.EqualTo(CorridorWatch.DroneSight * units / metres).Within(2));
-        Assert.That(Scene("shallow_rift").PatrolSight, Is.Null, "the Rift has no patrol");
+        Assert.That(sidecar["dock"], Is.EqualTo(trip["dock"]));
+        Assert.That(sidecar["dock_2"], Is.EqualTo(trip["dock_2"]));
+        Assert.That(sidecar.Keys, Is.EquivalentTo(new[] { "landing", "dock", "dock_2" }), "a rock's place is its trip's");
     }
 
-    /// <summary>The Rift's run, flown by <paramref name="bots"/> on Spread Out, which reaches the farthest rocks.</summary>
-    private static SiteRun WorkAt(string site, int bots = 1) =>
-        site == "shallow_rift" ? Runs.Of(bots, spread: bots > 1) : throw new ArgumentException(site);
-
-    /// <summary>
-    /// The Rift's field is drawn one rock a place (rift mining animation spec, Decision 3; mining bot programs spec,
-    /// Decision 9): it must place a rock and a stand-off for every rock a field may have, each a rock actor, so a rock
-    /// cut is collected away and no bot flies back to where it was.
-    /// </summary>
+    /// <summary>Every field the rules can grow is inside the drawing, whatever its seed.</summary>
     [Test]
-    public void TheRift_PlacesAWorkedRock_ForEverySortieASiteMayHave()
+    public void TheRiftsField_IsInsideItsScene()
     {
-        var rift = Scene("shallow_rift");
-        var actors = rift.Rocks.Select(r => r.Place).ToHashSet();
+        var field = Runs.Rift.Field!;
+        var (width, height) = Scene("shallow_rift").Canvas;
+        var most = RockLook.Radius(field.Sizes[^1]);
 
-        Assert.That(DemoTimelines.RiftRocks, Is.EqualTo(SiteWork.MaxRocks));
-        for (var k = 1; k <= DemoTimelines.RiftRocks; k++)
+        for (ulong seed = 1; seed <= 50; seed++)
         {
-            Assert.That(rift.Places.ContainsKey($"stand_{k}"), Is.True, $"stand_{k}");
-            Assert.That(actors, Does.Contain($"rock_{k}"), $"rock_{k} is a rock actor");
-        }
-    }
-
-    [Test]
-    public void TheFieldsRockK_IsCutAtRockK()
-    {
-        var run = Runs.Of(2, spread: true);
-        var rift = DemoTimelines.Rift(run);
-        var cuts = rift.Lanes.SelectMany(l => l).Where(e => e.Kind == TimelineEventKind.Cut).OrderBy(e => e.Start).Select(e => e.Face).ToList();
-
-        Assert.That(cuts, Is.EquivalentTo(run.CutOrder.Select(k => $"rock_{k}")));
-    }
-
-    /// <summary>
-    /// The Rift is framed 200 units tall, and the feed's strips cover about 20 units at the window's
-    /// top and bottom, so the miner's work keeps between y 75 and y 225 (Decision 2).
-    /// </summary>
-    [Test]
-    public void TheRiftsWork_KeepsClearOfTheFeedsStrips()
-    {
-        var rift = Scene("shallow_rift");
-
-        Assert.That(rift.ViewHeight, Is.EqualTo(200));
-        foreach (var (id, (_, y)) in rift.Places.Where(p => p.Key.StartsWith("rock_") || p.Key.StartsWith("stand_")))
-        {
-            Assert.That(y, Is.InRange(75, 225), id);
-        }
-    }
-
-    /// <summary>
-    /// A straight leg from either dock to a stand-off crosses no rock but its own (Decision 3), worked
-    /// or field: a miner flying through a rock reads as a scene with no depth. The second dock is held
-    /// to every stand-off and not only the ones a two-bot Rift trip flies to, because a longer site
-    /// would send its miner to the rest.
-    /// </summary>
-    [Test]
-    public void NoLegFromADock_CrossesAnotherRock([Values("dock", "dock_2")] string from)
-    {
-        var rift = Scene("shallow_rift");
-        var dock = rift.Places[from];
-
-        for (var k = 1; k <= DemoTimelines.RiftRocks; k++)
-        {
-            var stand = rift.Places[$"stand_{k}"];
-            foreach (var rock in rift.Rocks.Where(r => r.Place != $"rock_{k}"))
+            foreach (var (place, (x, y)) in DemoTimelines.Rift(Runs.Of(1, seed: seed)).Placed!.Where(p => p.Key.StartsWith("rock_")))
             {
-                var centre = rift.Places[rock.Place];
-                Assert.That(DistanceToSegment(centre, dock, stand), Is.GreaterThan(rock.Radius),
-                    $"the leg from {from} to stand_{k} crosses {rock.Place}");
+                Assert.That(x, Is.InRange(230 + 60, width - most), $"seed {seed} {place}");
+                Assert.That(y, Is.InRange(most, height - most), $"seed {seed} {place}");
             }
         }
     }
 
-    private static double DistanceToSegment((int X, int Y) p, (int X, int Y) a, (int X, int Y) b)
+    [Test]
+    public void EveryPebbleARockMayBeDrawnAs_IsThere()
     {
-        double dx = b.X - a.X, dy = b.Y - a.Y;
-        var t = Math.Clamp(((p.X - a.X) * dx + (p.Y - a.Y) * dy) / ((dx * dx) + (dy * dy)), 0d, 1d);
-        var (x, y) = (a.X + (t * dx), a.Y + (t * dy));
-        return Math.Sqrt(((p.X - x) * (p.X - x)) + ((p.Y - y) * (p.Y - y)));
+        for (var index = 0; index < RockLook.ShapeCount; index++)
+        {
+            var file = Path.Combine(AppContext.BaseDirectory, "assets", "missions", "rocks", RockLook.Shape(index) + ".svg");
+            Assert.That(File.Exists(file), Is.True, file);
+        }
     }
 }
-

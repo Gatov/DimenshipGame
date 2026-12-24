@@ -94,14 +94,14 @@ public static class ProgramTargets
         var pads = snapshot.Executors.Where(e => e.Type == FacilityType.MissionDock).Select(e => e.Id).ToList();
         foreach (var mission in snapshot.Missions.Where(m => MissionPhases.IsUnderWay(m.Phase)))
         {
-            // A bay by the number the launch screen gave it, which the run keeps: one bot sent from bay 2 is BAY 2.
+            // A bay by the number the launch screen gave it: one bot sent from bay 2 is BAY 2. The mission's own and not the
+            // run's, which is withheld until the craft arrives.
             var crew = mission.Crew ?? Array.Empty<FacilityProgram>();
             for (var i = 0; i < crew.Count; i++)
             {
                 if (crew[i].Id == program)
                 {
-                    var bay = mission.Run is { } run && i < run.Bays.Count ? run.Bays[i] : i + 1;
-                    names.Add($"PAD {pads.IndexOf(mission.Dock) + 1} · BAY {bay}");
+                    names.Add($"PAD {pads.IndexOf(mission.Dock) + 1} · BAY {mission.Bays[i]}");
                 }
             }
         }

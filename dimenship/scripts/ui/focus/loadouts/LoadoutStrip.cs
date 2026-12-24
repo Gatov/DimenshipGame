@@ -25,6 +25,12 @@ public enum AssembleState
     /// would only refuse. Read off the draft, never re-derived here.
     /// </summary>
     HangarFull,
+
+    /// <summary>
+    /// The evidence bot still has its gripper (<see cref="Dimenship.ShellModel.CameraFit"/>): the button reads FIT CAMERA and takes no
+    /// press, over the line saying why. The verdict chip reads COMPLETE all the while, so nothing else on the screen says it.
+    /// </summary>
+    NeedsCamera,
 }
 
 /// <summary>
@@ -61,6 +67,8 @@ public enum AssembleState
 /// </summary>
 public sealed partial class LoadoutStrip : PanelContainer
 {
+    private const string NothingToFilmWith = "It has nothing to film with.";
+
     private readonly VesselStock _stock;
 
     private BudgetBar _bar = null!;
@@ -184,11 +192,12 @@ public sealed partial class LoadoutStrip : PanelContainer
                 {
                     AssembleState.HangarFull => "HANGAR FULL",
                     AssembleState.Queuing => "QUEUING",
+                    AssembleState.NeedsCamera => "FIT CAMERA",
                     _ => "ASSEMBLE",
                 },
                 "CONFIRM ASSEMBLE",
                 state == AssembleState.Armed,
-                disabled: state is AssembleState.HangarFull or AssembleState.Queuing);
+                disabled: state is AssembleState.HangarFull or AssembleState.Queuing or AssembleState.NeedsCamera);
         }
 
         if (progress != _assemblingProgress)
@@ -198,12 +207,19 @@ public sealed partial class LoadoutStrip : PanelContainer
             _assembling.Text = progress?.Words ?? string.Empty;
         }
 
-        var shown = state is AssembleState.Ready or AssembleState.Armed ? refusal : null;
+        var shown = state switch
+        {
+            AssembleState.Ready or AssembleState.Armed => refusal,
+            AssembleState.NeedsCamera => NothingToFilmWith,
+            _ => null,
+        };
 
         if (shown != _assembleRefusalText)
         {
             _assembleRefusalText = shown;
             SetTrimmed(_assembleRefusal, shown ?? string.Empty);
+            _assembleRefusal.AddThemeColorOverride(
+                "font_color", state == AssembleState.NeedsCamera ? ShellPalette.StateWarn : ShellPalette.StateFault);
             _assembleRefusal.Visible = shown is not null;
         }
     }

@@ -11,13 +11,23 @@ cards is the shorter `WideHeight`; in grid space, origin at column 0 row 0, with
 or over the first row, which is why a route from `GraphRouting` may hold negative coordinates),
 `GraphSelection`, `FlowBands`, `SelectionHalo` (how bright a selected card's halo is, from the time since it was selected: full at the moment, falling to a steady share over `PulseMs`, so a selection pulses once and then stays lit; `PulseMs` 600 and `SteadyPermille` 600, tuned on screen), `FrameArtSerializer`, `SceneArtSerializer` (a mission scene's canvas
 and named places, with `ScenePoint.Lerp` between two of them, an optional `viewHeight` the feed's
-camera frames no taller than, and the `rocks` the stage draws as actors), `StageGeometry`, `BayLayout` and
+camera frames no taller than; a trip's rocks are the trip's own and a sidecar that lists any is refused), `StageGeometry`, `BayLayout` and
 `ShellMath` (a meter's share of its track, worked out once). The Rift's animation
 (`docs/superpowers/specs/2026-12-14-rift-mining-animation-design.md`) adds `MissionGlyphs` (each
-glyph's square: craft and its drive 128, the miner 24, a walker 64, and the craft's six emitter
+glyph's square: craft and its drive 128, the miner 24, and the craft's six emitter
 centres), `RockSpin` (a rock's slow turn, 30 to 90 s a lap, a hash of its index over frame time) and
-`RockPieces` (a worked rock's halves parting across the cut and its shards flying into the miner's
-mouth). Pure logic that the Godot
+`RockLook` (seeded rock field spec, Decision 10: the radius a rock is drawn at for what is left of it, `7 × ∛(kg / 533)`
+scene units, and the pebble and spin it takes from its field's seed and its number, so a replay's rocks are the trip's). The field's look (the same Decision) is maths here and drawing in `MissionScene`:
+`CuttingDust` (the specks of a cut and the puff of a gone rock), `ThrusterPuffs` (the gas of a turn), `StageMarks` (the
+hot spot, the collector's field, the laser's ramp, and `FirstClear`, which places a reading) and `FieldReveal` (the scan
+ring of an arrival, the one with a clock). **A `Speck` is a function of its index, its cut and the trip's moment and of nothing
+else**: a particle stepped a frame at a time would drift through a pause and be missing after a scrub. `ThrusterPuffs.At`
+is told whether the bot turns and not its `FlightStage`, which is the kernel's.
+Behind a field (Decision 11) are `NebulaPicture` (the picture's bytes and which of four hues, from the seed), `NebulaShelf` (the last four
+pictures, each made once on a worker; called from one thread, and looked at rather than told) and `FieldBackdrop` (stars, three
+depths of dust, and the streaks and flashes, all functions of frame time). They draw on the seed through `BackdropSequence`,
+which mixes it first: the rocks come of the same seed and are unseen when the background shows.
+Pure logic that the Godot
 layer renders, so it can be tested without booting an engine. It does not reference
 `Dimenship.Core`. `BayLayout.Place` is the rule that stands a craft's bays on the launch holoscreen
 (launch holoscreen spec Decision 6, Ruling TB5-1): bays 1 and 2 keep the boxes the craft's sidecar authors,
@@ -64,3 +74,18 @@ capped, one not and one reading the wall, so a hitch could spend the uncapped tr
 `--fixed-fps` or `--write-movie` run, which renders slower than real time on a fixed step, saw a
 fade finish in a frame or two of the video because the wall had moved on while the frames had not.
 A recording therefore draws what a live run draws.
+
+**The evidence trip's actors are posed here** (`docs/superpowers/specs/2026-12-17-evidence-drone-design.md`).
+`HoverFlight` (the bot's place, lean, clamps and thrust), `HoverEye` (where its lens looks) and `CleanerGait` (her legs, by
+two-bone reach, with the standing foot still) are functions of the authored legs and the moment and of nothing remembered, so
+a paused feed, a jump and a still card agree; only `HoverFlight.Drift` takes frame time, and it is worth at most a unit and a
+half. `RigSerializer` reads an actor drawn in jointed pieces (`assets/missions/glyphs/{rig}.json`) on `SceneArtSerializer`'s
+contract, and `RigPose.Place` stands its parts: they are listed in **drawing** order, which is not parent order, and a part
+with a `folded` joint is put away there. `DomeShape` is a ceiling light's outline and so the bot's, written once, because the
+disguise is one shape or nothing; a test holds the bot's drawing to it. The cleaner's thigh and shin in the drawing are the
+lengths `CleanerGait` walks on, which a test holds too: a redrawn leg of another length would slide.
+**What she does at the stairwell door is `CleanerErrand`'s**, timed by the trip's `DoorErrand`: the cart left and taken up, the
+mop lifted out of it, the door opened, the mop planted under the leaf, both her arms and her turns, which go through a front view
+(`ErrandPose.Widths`) so she never narrows to nothing. `CleanerErrand.Angles` turns the pose into the rig's angles, and a test holds the hand it draws to the hand the others measure. It is posed so a test can measure her hand on
+the handle and on the mop, because the lead's words are that she wedged the door and a trip that did not show it said she had
+not. `CleanerGait`'s hips rise over the standing leg; the cart hangs from the fixed `HipHeight`. `DoorLeaf` is the corridor's one door leaf swung on its hinge, and matches the drawing's shut one.

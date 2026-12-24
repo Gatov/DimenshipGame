@@ -1,7 +1,9 @@
 using System;
+using System.Linq;
 using Dimenship.Core.Orders;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.ShellModel.Missions;
 using Godot;
 
 namespace Dimenship.Ui;
@@ -13,7 +15,7 @@ namespace Dimenship.Ui;
 public sealed partial class SimulationDriver : Node
 {
     /// <summary>Index 0 is paused. The remaining entries are the selectable multipliers.</summary>
-    public static readonly int[] Speeds = { 0, 1, 5, 30 };
+    public static readonly int[] Speeds = MissionPace.RunningSpeeds.Prepend(0).ToArray();
 
     /// <summary>
     /// Not readonly, because a demo checkpoint replaces the world whole (<see cref="Load"/>): the

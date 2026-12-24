@@ -1,0 +1,210 @@
+using Dimenship.Core.Simulation;
+
+namespace Dimenship.Core.Content;
+
+/// <summary>
+/// A place in a rock field, in millimetres. The craft's first dock is (0, 0) and <see cref="X"/> runs away from the
+/// craft, so every place a bot flies to has a positive X.
+/// </summary>
+public readonly record struct FieldPoint(long X, long Y)
+{
+    /// <summary>
+    /// The straight distance to another place, rounded down. In integers, because a root taken in floating point need
+    /// not come out the same on two machines, and a flight one millimetre longer can end a tick later.
+    /// </summary>
+    public long DistanceTo(FieldPoint other)
+    {
+        var x = X - other.X;
+        var y = Y - other.Y;
+        return Root(x * x + y * y);
+    }
+
+    /// <summary>The floor of the square root, found a bit at a time from the highest.</summary>
+    internal static long Root(long square)
+    {
+        long root = 0;
+        var bit = 1L << 62;
+        while (bit > square)
+        {
+            bit >>= 2;
+        }
+
+        while (bit != 0)
+        {
+            if (square >= root + bit)
+            {
+                square -= root + bit;
+                root = (root >> 1) + bit;
+            }
+            else
+            {
+                root >>= 1;
+            }
+
+            bit >>= 2;
+        }
+
+        return root;
+    }
+}
+
+/// <summary>One rock of a grown field: where it lies, and the load it gives in milli-units.</summary>
+public sealed record FieldRock(FieldPoint At, long Load)
+{
+    /// <summary>What a program asks a rock's load by: the word of the kind in <c>targets.json</c>.</summary>
+    internal const string LoadProperty = "load";
+
+    /// <summary>
+    /// The properties a rock carries for a picker to ask, beside the engine's own. The loader holds a field's kind to
+    /// declaring nothing else, or a program could ask a rock for something it has no value for.
+    /// </summary>
+    public static readonly IReadOnlyList<string> Carried = new[] { LoadProperty };
+}
+
+/// <summary>
+/// What a site says about its rock fields (seeded rock field spec, Decision 2). The site authors these rules and not the
+/// rocks, so each trip finds another field, and a trip is told from any other by its seed alone.
+/// <para>
+/// Loads are in milli-units, distances in millimetres. <see cref="Sizes"/> is at least two loads, rising: a rock's load
+/// falls between two neighbours of the list, every pair as likely as another, so a list spaced by equal ratios makes
+/// small rocks as common as big ones without a logarithm in the kernel. <see cref="LeastTotal"/> is what every field
+/// holds at the least, in <see cref="Fewest"/> to <see cref="Most"/> rocks. Rocks lie from <see cref="Near"/> to
+/// <see cref="Far"/> out and <see cref="Side"/> to either side, their centres <see cref="Gap"/> apart where that can be
+/// had. <see cref="Stand"/> is how far from a rock's centre a bot works, and <see cref="UnloadTicks"/> how long a bot takes
+/// to put its load into the craft. <see cref="WorkLimit"/> is when the craft recalls a crew whose programs never bring it
+/// home, so a trip always ends. <see cref="Kind"/> is the kind of target the rocks are (target picker spec, Decision 2): a
+/// program whose target names another kind finds none of them.
+/// </para>
+/// </summary>
+public sealed record FieldRules(
+    TargetKindId Kind,
+    IReadOnlyList<long> Sizes,
+    long LeastTotal,
+    int Fewest,
+    int Most,
+    long Near,
+    long Far,
+    long Side,
+    long Gap,
+    long Stand,
+    long UnloadTicks,
+    long WorkLimit)
+{
+    /// <summary>
+    /// The longest any distance of a field may be, in millimetres. A flight's sums multiply a distance by the square of its
+    /// time (<see cref="Flight"/>), and in a field this wide or less they stay inside a <c>long</c> for any thrust, so a
+    /// typo in content is refused at the load and never wraps round into a rock beside the craft.
+    /// </summary>
+    public const long LongestDistance = 500_000;
+
+    /// <summary>The largest load a rock may have, in milli-units: a thousand tonnes, past which a field's total could wrap.</summary>
+    public const long LargestLoad = 1_000_000_000;
+
+    /// <summary>
+    /// The most rocks a field may have. Every one is measured against every other as it is placed, and by every bot that
+    /// chooses, so a number typed with a nought too many would hang the launch and not fail it.
+    /// </summary>
+    public const int MostRocks = 64;
+
+    /// <summary>
+    /// The longest an unloading or a flight's turning may be, in ticks: an hour. A trip is worked out whole at its launch,
+    /// a tick at a time, so a length of a day would stop the game for seconds.
+    /// </summary>
+    public const long LongestTicks = 3_600;
+
+    /// <summary>
+    /// The longest work limit, in ticks. A moment of a trip is drawn from a permille and its thousandths, which give back
+    /// the very milli-tick only for a work of 1,000 ticks or fewer (<c>MissionProgress.MilliTick</c>); past that a header
+    /// could count a load a tick off the bot drawn putting it down. A cut under way ends at the limit; 900 leaves a
+    /// hundred ticks for what runs past it, a flight already begun, the flight home and the unloading, more than the
+    /// shipped thrust needs. It also bounds the launch's working out, in which
+    /// a bot that finds nothing to do asks its program again on every tick.
+    /// </summary>
+    public const long LongestWork = 900;
+
+    /// <summary>
+    /// The least a bot may stand from a rock's centre, in millimetres. Nearer, the eight places round a rock run together
+    /// (<see cref="FieldRun.PlacesAtARock"/>), and a full crew at one rock has a bot with no place of its own.
+    /// </summary>
+    public const long LeastStand = 1_000;
+
+    /// <summary>
+    /// How many places are tried for a rock before the best of them is taken. A bound, because an area too crowded for
+    /// its gap would otherwise be searched for ever.
+    /// </summary>
+    private const int PlaceTries = 64;
+
+    /// <summary>
+    /// The field of a seed, its rocks nearest the dock first. The order of the draws (every load, then a place for each
+    /// load in turn) is part of the save format: a trip saves its seed and not its rocks, so a change here moves every
+    /// saved trip.
+    /// </summary>
+    public IReadOnlyList<FieldRock> Grow(ulong seed)
+    {
+        var sequence = new SeededSequence(seed);
+        var loads = DrawLoads(sequence);
+        var rocks = new List<FieldRock>(loads.Count);
+        foreach (var load in loads)
+        {
+            rocks.Add(new FieldRock(DrawPlace(sequence, rocks), load));
+        }
+
+        // OrderBy is stable, so rocks at one distance stay in the order drawn.
+        var dock = new FieldPoint(0, 0);
+        return rocks.OrderBy(r => r.At.DistanceTo(dock)).ToArray();
+    }
+
+    private List<long> DrawLoads(SeededSequence sequence)
+    {
+        var loads = new List<long>();
+        long total = 0;
+        while (total < LeastTotal || loads.Count < Fewest)
+        {
+            var pair = (int)sequence.Below(Sizes.Count - 1);
+
+            // A load is drawn in whole kilograms, which is what the screens show.
+            var low = Sizes[pair] / Units.MilliPerUnit;
+            var high = Sizes[pair + 1] / Units.MilliPerUnit;
+            var load = (low + sequence.Below(high - low + 1)) * Units.MilliPerUnit;
+
+            // Raised where the rocks still allowed after this one, each of the largest size, would fall short of the
+            // least total: without it a run of small draws leaves a field that cannot fill the hold.
+            load = Math.Max(load, LeastTotal - total - (Most - loads.Count - 1) * Sizes[^1]);
+
+            loads.Add(load);
+            total += load;
+        }
+
+        return loads;
+    }
+
+    /// <summary>
+    /// The first place tried that keeps the gap from every rock placed, or, where none of them does, the one furthest
+    /// from its nearest neighbour, the earlier of equals.
+    /// </summary>
+    private FieldPoint DrawPlace(SeededSequence sequence, List<FieldRock> placed)
+    {
+        var best = default(FieldPoint);
+        long widest = -1;
+        for (var attempt = 0; attempt < PlaceTries; attempt++)
+        {
+            var x = Near + sequence.Below(Far - Near + 1);
+            var y = -Side + sequence.Below(2 * Side + 1);
+            var at = new FieldPoint(x, y);
+
+            var gap = placed.Count == 0 ? long.MaxValue : placed.Min(r => r.At.DistanceTo(at));
+            if (gap >= Gap)
+            {
+                return at;
+            }
+
+            if (gap > widest)
+            {
+                widest = gap;
+                best = at;
+            }
+        }
+
+        return best;
+    }
+}

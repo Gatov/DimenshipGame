@@ -1,17 +1,24 @@
 {
-  "notes": "Placement for the corridor outside Varn's lab at night, a day behind home (native_day_behind.svg), seen side-on in a wide, thin strip. Coordinates are SVG user units in the artwork's own 1600x300 viewBox, and each must match the drawing. The top and bottom 40 units hold no place, because the feed's header and its bar and ticker sit over them. landing is the centre of the craft's station in the breach at the west end, where the craft shifts in and out (it has no approach: it moves by dimensional shift). The bot's and the drone's places stand 22 units above the floor, which is where their feet stand, west to east: alcove the recess in the back wall, corner the floor mark in the pillar's shadow west of it, patrol_watch the small ring before the lab door at the centre of the dashed sightline, lab_door before the lab's double door, where a bot sent to the objective stands, and patrol_post the drone's dock east of the lab, so the drone sweeps west from its dock to look down the corridor toward the pillar. The cleaner's two places stand 18 units above the nearer dashed floor line (y 240), so her feet are 16 units nearer than the bot's and she walks in front of a bot she passes: cleaner_in the lab's double door, cleaner_out the stairwell door. At 4 units nearer, her feet on the bot's own floor line, the 2026-12-22 rehearsal's video read her as walking through the bot at the pillar. Placement only: which places a trip visits, and when, is the timeline's (DemoTimelines). Every scene must place landing. patrolSight is the drone's 20 m of sight (CorridorWatch.DroneSight) as drawn: corner to patrol_watch is 268 units for 16 m, so 20 m is 335; the stage draws it as a zone along the floor either side of the drone.",
+  "notes": "Placement for the corridor outside Varn's lab at night, a day behind home (native_day_behind.svg), seen side-on in a wide, thin strip. Coordinates are SVG user units in the artwork's own 1600x300 viewBox, and each must match the drawing. craft is ghost: the craft stays in the stratum next door, centred on landing, and is seen through the wall and never stands in the corridor. ripple is where the way in opens, at the height the bot flies; behind is the bot's start and end, wholly west of the ripple's line, so it is never seen there. The bot's places are the middle of its body: hover where it stops to look about, under beneath its spot, perch clamped to the ceiling, whose y is the lights' line and half a light's depth. To move the bot's spot, move perch and under to one x that overlaps no light; nothing else knows it. The cleaner's places are her feet on the near floor line, y 240: cleaner_in the middle of the lab's double door, cleaner_cart where she leaves her cart, clear of the stairwell door's swing, cleaner_handle within reach of its handle, cleaner_wedge where she plants the mop, cleaner_out through the door and wholly past its west jamb, which hides her (its hinge is the timeline's DoorErrand); clock is the middle of the wall clock, whose hands the stage draws at the recording's time; every door is made of the same leaf. lights are the drawing's own domes, which the stage lights and the disguised bot copies. focusY centres every window on the wall, because the bot works at the very top and a window centred on it would lose the floor. Placement only: which places a trip visits, and when, is the timeline's (DemoTimelines). Every scene must place landing.",
   "scene": "native_day_behind",
   "artwork": "native_day_behind.svg",
   "canvas": { "width": 1600, "height": 300 },
-  "patrolSight": 335,
+  "viewHeight": 240,
+  "focusY": 160,
+  "craft": "ghost",
+  "lights": { "y": 78, "at": [400, 600, 800, 1000, 1200, 1400] },
   "places": {
-    "landing": { "x": 165, "y": 194 },
-    "alcove": { "x": 352, "y": 202 },
-    "corner": { "x": 858, "y": 202 },
-    "lab_door": { "x": 1290, "y": 202 },
-    "patrol_post": { "x": 1420, "y": 202 },
-    "patrol_watch": { "x": 1126, "y": 202 },
-    "cleaner_in": { "x": 1290, "y": 222 },
-    "cleaner_out": { "x": 472, "y": 222 }
+    "landing": { "x": 165, "y": 150 },
+    "ripple": { "x": 262, "y": 130 },
+    "behind": { "x": 200, "y": 130 },
+    "hover": { "x": 450, "y": 130 },
+    "under": { "x": 700, "y": 130 },
+    "perch": { "x": 700, "y": 85 },
+    "cleaner_in": { "x": 1290, "y": 240 },
+    "cleaner_cart": { "x": 572, "y": 240 },
+    "cleaner_handle": { "x": 517, "y": 240 },
+    "cleaner_wedge": { "x": 494, "y": 240 },
+    "cleaner_out": { "x": 424, "y": 228 },
+    "clock": { "x": 935, "y": 118 }
   }
 }

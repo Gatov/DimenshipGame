@@ -23,7 +23,7 @@ internal sealed class Resolver(ContentCatalog catalog, WorldState state)
     private readonly Dictionary<ExecutorId, FacilityInstance> _facilitiesById =
         state.Vessel.Facilities.ToDictionary(f => f.Id);
 
-    private readonly Dictionary<MissionId, SiteRun> _runs = new();
+    private readonly Dictionary<MissionId, FieldRun> _runs = new();
 
     /// <summary>Whether a facility runs a program over orders and needs (<see cref="EngineOrderWorld.IsRoom"/>), built or not.</summary>
     public bool IsRoom(FacilityInstance facility) => EngineOrderWorld.IsRoom(Archetype(facility));
@@ -40,16 +40,16 @@ internal sealed class Resolver(ContentCatalog catalog, WorldState state)
     /// either as drift before this is read.
     /// </summary>
     public SiteWork WorkOf(Mission mission) =>
-        catalog.Stratum(mission.Target) is { } site ? SiteWork.Of(site, RunOf(mission), CrewOf(mission)) : SiteWork.None;
+        catalog.Stratum(mission.Target) is { } site ? SiteWork.Of(site, RunOf(mission)) : SiteWork.None;
 
     /// <summary>
-    /// The run of <paramref name="mission"/>'s crew at its rock field (<see cref="SiteRun"/>): each bay's bot, from the
-    /// manifest, flying the program the mission copied at its launch. Null at a site that is no field, or that the
-    /// catalog has lost. Kept once worked out, keyed by mission, because the snapshot reads it every tick and nothing
-    /// it is made of can change once the craft has left: the site and the pad are the catalog's and the programs are
-    /// the mission's own copies. The cache is an index rebuilt from state, never saved.
+    /// The run of <paramref name="mission"/>'s crew at its rock field (<see cref="FieldRun"/>): each bay's bot, from the
+    /// manifest, flying the program the mission copied at its launch on the field its seed grows. Null at a site that is
+    /// no field, or that the catalog has lost. Kept once worked out, keyed by mission, because the snapshot reads it every
+    /// tick and nothing it is made of can change once the craft has left: the site and the pad are the catalog's, and the
+    /// seed and the programs the mission's own. The cache is an index rebuilt from state, never saved.
     /// </summary>
-    public SiteRun? RunOf(Mission mission)
+    public FieldRun? RunOf(Mission mission)
     {
         if (_runs.TryGetValue(mission.Id, out var known))
         {
@@ -65,28 +65,11 @@ internal sealed class Resolver(ContentCatalog catalog, WorldState state)
         var crew = bot is { } miner
             ? mission.Crew.Select((p, i) => new CrewMember(miner, p, i < mission.Bays.Count ? mission.Bays[i] : 0)).ToList()
             : new List<CrewMember>();
-        var run = SiteRun.Of(site, PadArchetypeOf(mission), crew, catalog);
+        var seed = mission.FieldSeed
+            ?? throw new InvalidOperationException($"Mission {mission.Id} went to a rock field with no seed to grow it from.");
+        var run = FieldRun.Of(site, PadArchetypeOf(mission), crew, catalog, seed);
         _runs[mission.Id] = run;
         return run;
-    }
-
-    /// <summary>
-    /// How many bots <paramref name="mission"/> carries: the whole bots in its manifest, and one
-    /// when it carries none (a site that requires no bot). The manifest is the one record of the
-    /// crew; a count saved beside it would be a second copy a load could find disagreeing.
-    /// </summary>
-    private int CrewOf(Mission mission)
-    {
-        long bots = 0;
-        foreach (var amount in mission.Manifest)
-        {
-            if (catalog.Item(amount.Item) is { Bot: true })
-            {
-                bots += amount.Quantity;
-            }
-        }
-
-        return bots == 0 ? 1 : (int)(bots / Units.MilliPerUnit);
     }
 
     /// <summary>

@@ -154,16 +154,16 @@ public static class ProgramCheck
     };
 
     /// <summary>
-    /// Whether a program for this can ask a condition: a bot's facts in a bot's program only, a launch pad's storage only,
-    /// and a room anything but a bot's facts. What asks about the job is allowed anywhere in a room's: above every
+    /// Whether a program for this can ask a condition: a bot's facts and cargo in a bot's program only, a launch pad's
+    /// storage only, and a room anything but a bot's. What asks about the job is allowed anywhere in a room's: above every
     /// <c>job =</c> it reads false, which the text makes plain (named rules spec, Decision 5).
     /// </summary>
     public static bool Fits(RuleCondition condition, ProgramFor type)
     {
-        var botFact = condition is FactHolds { Fact: Fact.HasNoTarget or Fact.CarriesCargo or Fact.AtCraft };
-        return type.IsBot ? botFact
+        var bots = condition is FactHolds { Fact: Fact.HasNoTarget or Fact.CarriesCargo or Fact.AtCraft } or CargoFillIs;
+        return type.IsBot ? bots
             : type.Facility == FacilityType.MissionDock ? condition is StockIs or StorageFillIs
-            : !botFact;
+            : !bots;
     }
 
     /// <summary>The longest name of a rule, which the canvas's heading has room for.</summary>
@@ -459,9 +459,20 @@ public static class ProgramCheck
                     Input(covers.Item, at);
                     Batches(covers.Batches, at);
                     break;
-                case StorageFillIs { Percent: < 0 or > MostPercent } fill:
-                    Refuse(at, "percent", $"A percent is 0 to {MostPercent}, not {fill.Percent}.");
+                case StorageFillIs fill:
+                    Percent(fill.Percent, at);
                     break;
+                case CargoFillIs cargo:
+                    Percent(cargo.Percent, at);
+                    break;
+            }
+        }
+
+        private void Percent(int percent, string at)
+        {
+            if (percent is < 0 or > MostPercent)
+            {
+                Refuse(at, "percent", $"A percent is 0 to {MostPercent}, not {percent}.");
             }
         }
 

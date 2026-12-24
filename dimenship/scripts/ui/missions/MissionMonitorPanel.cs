@@ -28,7 +28,11 @@ namespace Dimenship.Ui;
 /// model's for the same reason. The panel holds only what it draws, so a world replaced under it (a
 /// demo jump) is met by mounting it afresh (<c>ShellRoot.ClearParkedSession</c>) and not by this
 /// panel telling one world from another.
-/// It runs in any campaign: a launch shows its trip here whether or not a demo is running (Decision 10).
+/// A trip opened from the log is played again over all of that (<see cref="MissionReplayView"/>), until
+/// it is closed or a feed is featured.
+/// </para>
+/// <para>
+/// The panel runs in any campaign: a launch shows its trip here whether or not a demo is running (Decision 10).
 /// </para>
 /// </summary>
 public sealed partial class MissionMonitorPanel : PanelBase
@@ -45,6 +49,7 @@ public sealed partial class MissionMonitorPanel : PanelBase
     private MarginContainer _main = null!;
     private MissionFeedView _feed = null!;
     private EventLogPanel _log = null!;
+    private MissionReplayView _replay = null!;
     private Control _gallery = null!;
 
     private WorldSnapshot? _last;
@@ -71,9 +76,19 @@ public sealed partial class MissionMonitorPanel : PanelBase
     public void Feature(ExecutorId pad)
     {
         Model.Select(pad);
-        if (_last is not null)
+        Redraw();
+    }
+
+    /// <summary>
+    /// Shows one trip, asked for from the log (<see cref="ShellActions.MissionRequested"/>), live or
+    /// again as <see cref="MissionMonitorModel.Open"/> decides. One the world does not have is left alone.
+    /// </summary>
+    public void Open(MissionId id)
+    {
+        if (_last?.Missions.FirstOrDefault(m => m.Id == id) is { } mission)
         {
-            Refresh(_last);
+            Model.Open(mission, _context.Catalog);
+            Redraw();
         }
     }
 
@@ -109,6 +124,14 @@ public sealed partial class MissionMonitorPanel : PanelBase
         _log = new EventLogPanel(embedded: true);
         _main.AddChild(_log);
         _log.OnMount(context);
+
+        _replay = new MissionReplayView(context.Catalog) { Visible = false };
+        _replay.Closed += () =>
+        {
+            Model.CloseReplay();
+            Redraw();
+        };
+        _main.AddChild(_replay);
     }
 
     public override void OnUnmount() => _log.OnUnmount();
@@ -140,10 +163,7 @@ public sealed partial class MissionMonitorPanel : PanelBase
             && MissionMonitorModel.ReadyPads(_pads, snapshot).Contains(new ExecutorId(picked.Id)))
         {
             Model.Select(new ExecutorId(picked.Id));
-            if (_last is not null)
-            {
-                Refresh(_last);
-            }
+            Redraw();
         }
     }
 
@@ -161,6 +181,15 @@ public sealed partial class MissionMonitorPanel : PanelBase
         }
     }
 
+    /// <summary>Draws the last snapshot again after an input, because a paused vessel sends no new one.</summary>
+    private void Redraw()
+    {
+        if (_last is not null)
+        {
+            Refresh(_last);
+        }
+    }
+
     private void Refresh(WorldSnapshot snapshot)
     {
         var model = Model;
@@ -171,13 +200,23 @@ public sealed partial class MissionMonitorPanel : PanelBase
         // not keeps the main space from going blank.
         var mainKey = featured?.Key ?? FeedKey.Events;
 
-        var cardKeys = feeds.Where(feed => feed.Key != mainKey).Select(feed => feed.Key).ToList();
+        // Under a replay nothing is featured on screen, so every feed is a card, the log's included:
+        // a click on one is a way out of the replay.
+        var replay = model.Replay;
+        var cardKeys = feeds.Where(feed => replay is not null || feed.Key != mainKey).Select(feed => feed.Key).ToList();
         if (!cardKeys.SequenceEqual(_cards.Select(card => card.Key)))
         {
             Rebuild(cardKeys);
         }
 
-        if (mainKey.Pad is { } pad && featured?.Mission is { } mission)
+        _replay.Visible = replay is not null;
+        if (replay is not null)
+        {
+            _feed.Visible = false;
+            _log.Visible = false;
+            _replay.Show(PadWord(replay.Mission.Dock), replay);
+        }
+        else if (mainKey.Pad is { } pad && featured?.Mission is { } mission)
         {
             _log.Visible = false;
             _feed.Visible = true;
@@ -294,10 +333,7 @@ public sealed partial class MissionMonitorPanel : PanelBase
             _context.Actions.InspectRequested();
         }
 
-        if (_last is not null)
-        {
-            Refresh(_last);
-        }
+        Redraw();
     }
 
     /// <summary>

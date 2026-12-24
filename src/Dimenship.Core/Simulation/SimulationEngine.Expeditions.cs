@@ -13,8 +13,8 @@ namespace Dimenship.Core.Simulation;
 /// launch holoscreen spec Decision 7). This is the near side of a mission and all of it the
 /// kernel owns. The far side, what happens at the site, is authored outside the kernel on purpose
 /// (spec D6): the demo's site plays an animation the player cannot change, and the game design
-/// review's P6 makes a mission a pure function of the site and what was sent, so nothing that
-/// happens there can change the cargo.
+/// review's P6 makes a mission a pure function of the site, what was sent and, at a rock field, the seed the
+/// launch drew, so nothing that happens there can change the cargo.
 /// <para>
 /// The return splits because a pad's hold accepts no bot (spec Decision 2): the hangar is the one
 /// place a launch crews from. Each part's room is held at its own destination from the launch on
@@ -24,8 +24,9 @@ namespace Dimenship.Core.Simulation;
 /// <para>
 /// Everything here is ordinary storage and the existing <see cref="Mission"/> ledger, which save
 /// version 4 already carried. No robot is created: a bot is an item until robots are designed, so
-/// <see cref="Mission.Group"/> stays empty, and a mission draws no random number, so
-/// <see cref="Mission.RngStream"/> stays 0.
+/// <see cref="Mission.Group"/> stays empty. A launch to a rock field draws one number and keeps it on the mission
+/// (<see cref="Mission.FieldSeed"/>), from which the trip's field is grown; nothing after the launch is left to chance,
+/// and a launch to a timed site draws nothing.
 /// </para>
 /// </summary>
 public sealed partial class SimulationEngine
@@ -59,6 +60,11 @@ public sealed partial class SimulationEngine
     /// total. The manifest is the crew's one record; the work (<c>Resolver.WorkOf</c>), the room held
     /// for the return and a cancel all read it, so none keeps a second count.
     /// </para>
+    /// <para>
+    /// The field's seed is drawn after every check, with the other writes: a refused launch that had drawn would change
+    /// the next trip's field while the player was told nothing happened. A cancelled launch has used its number, and
+    /// putting it back would hand the player the same field again for the price of a cancel.
+    /// </para>
     /// </summary>
     internal MissionId Launch(
         ExecutorId dock, StratumId site, int bots = 1, IReadOnlyList<ProgramId>? programs = null, IReadOnlyList<int>? bays = null)
@@ -83,6 +89,7 @@ public sealed partial class SimulationEngine
             DepartedAtTick = now,
             ArrivesAtTick = now + LaunchPreparationTicks,
             Destination = pad.LocalStorage,
+            FieldSeed = stratum.Field is null ? null : State.Random.Next(RngDomain.Mission),
         };
         mission.Manifest.AddRange(crew);
         mission.Crew.AddRange(flown);
@@ -203,13 +210,6 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>
-    /// The program each bay flies, in bay order (mining bot programs spec, Decision 7), checked before anything changes.
-    /// At a rock field crewed by a bot: none named gives every bay its type's launch program, and names given must be one
-    /// per bot, each an existing program for that bot. A site that is no field takes none, because nothing there reads
-    /// them. The programs are the records as they stand now, and immutable, so the mission's copy is the program
-    /// launched whatever is done to it after.
-    /// </summary>
-    /// <summary>
     /// The bay each bot flies from: those named, one per bot, going up, each one the craft can send a bot from here
     /// (<see cref="SiteWork.MostBots"/>), or 1 up to the crew when none are named. Checked before anything is written.
     /// </summary>
@@ -241,6 +241,13 @@ public sealed partial class SimulationEngine
         return named.ToList();
     }
 
+    /// <summary>
+    /// The program each bay flies, in bay order (mining bot programs spec, Decision 7), checked before anything changes.
+    /// At a rock field crewed by a bot: none named gives every bay its type's launch program, and names given must be one
+    /// per bot, each an existing program for that bot. A site that is no field takes none, because nothing there reads
+    /// them. The programs are the records as they stand now, and immutable, so the mission's copy is the program
+    /// launched whatever is done to it after.
+    /// </summary>
     private IReadOnlyList<FacilityProgram> RequirePrograms(StratumDefinition site, int bots, IReadOnlyList<ProgramId>? named)
     {
         var bot = site.Requires.Select(r => Catalog.Item(r.Item)).FirstOrDefault(i => i is { Bot: true });
@@ -344,8 +351,10 @@ public sealed partial class SimulationEngine
     /// <see cref="MissionPhase.Inbound"/> for the transit home, and that becomes
     /// <see cref="MissionPhase.Unloading"/>, which tries to land the same tick.
     /// <para>
-    /// One timed step per mission per tick: every length is at least one tick, so a phase never
-    /// ends on the tick it began. The site is read only at a transition, to find the next phase's
+    /// One timed step per mission per tick, so every timed phase is shown for a tick at least. The work of a crew that finds
+    /// nothing to cut has no length and ends on the tick it began: the craft is shown <see cref="MissionPhase.Working"/>
+    /// for that tick, steps on at the next, and is home no later for it, since the leg home is counted from the stored end.
+    /// Whatever reads a share of a phase has to allow for one of no length. The site is read only at a transition, to find the next phase's
     /// length; the stored end tick is the one truth about the phase the craft is in, so a content
     /// edit reaches a mission in flight at its next phase rather than moving the end of this one.
     /// A site the catalog has lost cannot reach here, because a load reports it as drift. No

@@ -156,7 +156,7 @@ public static class FrameArtSerializer
                 continue;
             }
 
-            if (canvas is { } c && (a.X < 0 || a.Y < 0 || a.X > c.W || a.Y > c.H))
+            if (canvas is { } c && !ArtSidecar.On(a, c))
             {
                 warnings.Add($"socket '{dto.Id}' anchor ({a.X}, {a.Y}) lies outside the {c.W}x{c.H} canvas");
                 continue;

@@ -1,5 +1,6 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Presentation;
+using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Tests.Simulation;
@@ -8,21 +9,23 @@ using NUnit.Framework;
 namespace Dimenship.Core.Tests.Presentation;
 
 /// <summary>
-/// How far a field trip has got, read off the run and the moment (mining bot programs spec, Decision 9): the rocks cut
-/// and what has landed. A rock counts once its cut has ended and a load once its unload has, so the header and the
-/// animation, which read the same permille, change on the same frame.
+/// How far a field trip has got, read off the run and the moment (seeded rock field spec, Decision 10): what is landed and
+/// what is aboard the bots, measured against the most the trip could land. The header and the animation read the same
+/// permille, so they agree on the tick.
 /// </summary>
 public class MissionProgressTests
 {
     private static readonly ContentCatalog Catalog = FieldVessel.Builder().Catalog();
 
-    private static readonly SiteRun OneBot = SiteRun.Of(
+    private static readonly FieldRun OneBot = Run(Catalog.Program(new ProgramId("nearest_rock"))!);
+
+    private static FieldRun Run(FacilityProgram program) => FieldRun.Of(
         Catalog.Stratum(FieldVessel.Rift)!, Catalog.Facility(new FacilityArchetypeId("pad_kind")),
-        new[] { new CrewMember(FieldVessel.Miner, Catalog.Program(new ProgramId("nearest_rock"))!) }, Catalog);
+        new[] { new CrewMember(FieldVessel.Miner, program) }, Catalog, seed: 7);
 
     private static MissionState Mission(MissionPhase phase) => new(
         new MissionId(1), FieldVessel.Rift, FieldVessel.Pad, MissionKind.Mining, phase, 0, null,
-        new[] { new ItemAmount(FieldVessel.Miner, 1_000) }, FieldVessel.PadHold,
+        new[] { new ItemAmount(FieldVessel.Miner, 1_000) }, new[] { 1 }, FieldVessel.PadHold,
         new SiteWork(OneBot.WorkTicks, OneBot.Item, OneBot.Landed), OneBot);
 
     /// <summary>The least permille of the work at which tick <paramref name="tick"/> of it has been reached.</summary>
@@ -30,32 +33,51 @@ public class MissionProgressTests
 
     [TestCase(MissionPhase.Preparing)]
     [TestCase(MissionPhase.Outbound)]
-    public void BeforeTheWork_NothingIsCut(MissionPhase phase)
+    [TestCase(MissionPhase.Cancelled)]
+    public void BeforeTheWork_NothingIsAboard(MissionPhase phase)
     {
-        Assert.That(MissionProgress.Of(Mission(phase), 0), Is.EqualTo(new RunProgress(0, 4, 0, 8_000_000)));
+        Assert.That(MissionProgress.Of(Mission(phase), 0), Is.EqualTo(new RunProgress(0, 0, 8_000_000)));
     }
 
+    /// <summary>The first load of the trip: aboard as it is cut, a tick at a time, and landed the tick its unload ends.</summary>
     [Test]
-    public void AtTheStartOfTheWork_NothingIsCut()
+    public void ALoad_IsAboardAsItIsCut_AndLandsAsItsUnloadEnds()
     {
-        Assert.That(MissionProgress.Of(Mission(MissionPhase.Working), 0), Is.EqualTo(new RunProgress(0, 4, 0, 8_000_000)));
+        var cut = OneBot.Bots[0].First(l => l.Kind == LegKind.Cut);
+        var unload = OneBot.Bots[0].First(l => l.Kind == LegKind.Unload);
+        RunProgress At(int permille) => MissionProgress.Of(Mission(MissionPhase.Working), permille)!;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(At(0), Is.EqualTo(new RunProgress(0, 0, 8_000_000)));
+            Assert.That(At(Permille(cut.Start)), Is.EqualTo(new RunProgress(0, 0, 8_000_000)));
+            Assert.That(At(Permille(cut.Start + 2)), Is.EqualTo(new RunProgress(0, 400_000, 8_000_000)));
+            Assert.That(At(Permille(cut.End)), Is.EqualTo(new RunProgress(0, 1_600_000, 8_000_000)));
+            Assert.That(At(Permille(unload.End) - 1), Is.EqualTo(new RunProgress(0, 1_600_000, 8_000_000)));
+            Assert.That(At(Permille(unload.End)), Is.EqualTo(new RunProgress(1_600_000, 0, 8_000_000)));
+        });
     }
 
+    /// <summary>
+    /// The work is 211 ticks, so a thousand permille fall inside ticks: a cut is drawn growing through one, and the header
+    /// must not count grams no bot holds.
+    /// </summary>
     [Test]
-    public void ARock_CountsOnceItsCutEnds_AndItsLoadOnceItsUnloadEnds()
+    public void EveryReading_IsInWholeKilograms()
     {
-        Assert.That(OneBot.WorkTicks, Is.EqualTo(160));
-        Assert.That(MissionProgress.Of(Mission(MissionPhase.Working), Permille(22) - 1)!.RocksCut, Is.EqualTo(0));
-        Assert.That(MissionProgress.Of(Mission(MissionPhase.Working), Permille(22)), Is.EqualTo(new RunProgress(1, 4, 0, 8_000_000)));
-        Assert.That(MissionProgress.Of(Mission(MissionPhase.Working), Permille(30) - 1)!.Landed, Is.EqualTo(0));
-        Assert.That(MissionProgress.Of(Mission(MissionPhase.Working), Permille(30))!.Landed, Is.EqualTo(2_000_000));
+        for (var permille = 0; permille <= 1000; permille++)
+        {
+            var progress = MissionProgress.Of(Mission(MissionPhase.Working), permille)!;
+            Assert.That((progress.Landed % 1000, progress.Carried % 1000), Is.EqualTo((0L, 0L)), $"at {permille}");
+        }
     }
 
     [TestCase(MissionPhase.Inbound)]
+    [TestCase(MissionPhase.Unloading)]
     [TestCase(MissionPhase.Delivered)]
-    public void AfterTheWork_EverythingIsCutAndLanded(MissionPhase phase)
+    public void AfterTheWork_EverythingIsLanded(MissionPhase phase)
     {
-        Assert.That(MissionProgress.Of(Mission(phase), 0), Is.EqualTo(new RunProgress(4, 4, 8_000_000, 8_000_000)));
+        Assert.That(MissionProgress.Of(Mission(phase), 0), Is.EqualTo(new RunProgress(8_000_000, 0, 8_000_000)));
     }
 
     /// <summary>
@@ -69,10 +91,8 @@ public class MissionProgressTests
         {
             Rules = new[] { Catalog.Program(new ProgramId("nearest_rock"))!.Rules[0] },
         };
-        var idle = SiteRun.Of(Catalog.Stratum(FieldVessel.Rift)!, Catalog.Facility(new FacilityArchetypeId("pad_kind")),
-            new[] { new CrewMember(FieldVessel.Miner, returnOnly) }, Catalog);
 
-        Assert.That(MissionProgress.Of(Mission(MissionPhase.Delivered) with { Run = idle }, 0), Is.EqualTo(new RunProgress(0, 0, 0, 8_000_000)));
+        Assert.That(MissionProgress.Of(Mission(MissionPhase.Delivered) with { Run = Run(returnOnly) }, 0), Is.EqualTo(new RunProgress(0, 0, 8_000_000)));
     }
 
     [Test]

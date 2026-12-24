@@ -52,7 +52,9 @@ public sealed record SaveLoadResult(WorldState? State, IReadOnlyList<SaveError> 
 public static class WorldSave
 {
     /// <summary>
-    /// The format's version. Version 12 is the one in which a program is named rules run in order, with <c>exit</c>
+    /// The format's version. Version 13 is the one in which a rock field is grown from a seed its mission saves (seeded rock
+    /// field spec): a version 12 trip was flown among eight fixed rocks and names no seed, and its field could only be made
+    /// up. Version 12 was the one in which a program is named rules run in order, with <c>exit</c>
     /// (named rules spec): a version 11 program's rules have kinds (<c>"rule": "job"</c>), which no rule has now, and it is
     /// refused rather than translated. Version 11 was the one in which a bot's target is a kind and the stages that pick one
     /// (target picker spec): a version 10 crew or player program says <c>nearest rock with locks</c>, which no step
@@ -65,7 +67,7 @@ public static class WorldSave
     /// the reactors now make for the same orders, while no released build wrote a player save and the
     /// demo's checkpoints are re-recorded by a tool. A newer save is refused too.
     /// </summary>
-    public const int CurrentVersion = 12;
+    public const int CurrentVersion = 13;
 
     public static string Write(ContentCatalog catalog, WorldState state) =>
         JsonSerializer.Serialize(
@@ -402,7 +404,7 @@ public static class WorldSave
                 Crew = m.Crew.Select(ProgramDto).ToList(),
                 Bays = m.Bays.ToList(),
                 Destination = m.Destination.Value,
-                RngStream = m.RngStream,
+                FieldSeed = m.FieldSeed,
             }).ToList(),
         },
         Alerts = new AlertsDto
@@ -1301,7 +1303,7 @@ public static class WorldSave
                 DepartedAtTick = read.Value(m.DepartedAtTick, $"{at}.departedAtTick"),
                 ArrivesAtTick = read.Value(m.ArrivesAtTick, $"{at}.arrivesAtTick"),
                 Destination = new StorageId(read.Text(m.Destination, $"{at}.destination")),
-                RngStream = read.Value(m.RngStream, $"{at}.rngStream"),
+                FieldSeed = m.FieldSeed,
             };
 
             foreach (var robot in read.List(m.Group, $"{at}.group"))
@@ -2059,6 +2061,15 @@ public static class WorldSave
                     errors.Add(new SaveError(
                         $"{at}.manifest[{j}].item", $"no item '{mission.Manifest[j].Item}' in the catalog loaded."));
                 }
+            }
+
+            // A field trip with no seed has no field to fly, and any made up here would not be the one it left for. A seed at
+            // a timed site is a trip launched under other rules.
+            if (catalog.Stratum(mission.Target) is { } site && (site.Field is null) != (mission.FieldSeed is null))
+            {
+                errors.Add(new SaveError($"{at}.fieldSeed", mission.FieldSeed is null
+                    ? $"is required: {site.Label} is a rock field, grown from the seed its launch drew."
+                    : $"is {mission.FieldSeed}, but {site.Label} is no rock field and grows none."));
             }
 
             // Each bay's copy must still be a program the language can run, for the bot the mission carries; the

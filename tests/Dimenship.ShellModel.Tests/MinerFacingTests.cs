@@ -7,41 +7,45 @@ using NUnit.Framework;
 namespace Dimenship.ShellModel.Tests;
 
 /// <summary>
-/// The miner's heading on the shipped Rift, worked out by the call the mission scene makes
+/// The miner's heading on a trip to the shipped Rift, worked out by the call the mission scene makes
 /// (<see cref="StageMarks.FacingAngle"/> over <see cref="Leg.Viewpoint"/>). The final review found the panel measuring both from the bot's
 /// rounded position, which put the flip's two headings a hair either side of a half turn, so the
-/// drone swung one way on one frame and the other way on the next. These sample every permille of
-/// every event, which the trip's own permille is far too coarse to do.
+/// drone swung one way on one frame and the other way on the next. These sample every hundredth of a tick of
+/// every event, on several fields.
 /// </summary>
 public class MinerFacingTests
 {
-    /// <summary>Wider than any step a smooth turn takes in one permille, narrower than any snap.</summary>
-    private const double MaxStep = 0.2;
+    /// <summary>Thousandths of a tick between two samples.</summary>
+    private const int Step = 10;
 
-    private static readonly IReadOnlyDictionary<string, (int X, int Y)> Places = SceneArtSerializer.Load(
-        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "scenes", "shallow_rift.json"))).Art!.Places;
+    /// <summary>Wider than any step a smooth turn takes in one <see cref="Step"/>, narrower than any snap.</summary>
+    private const double MaxStep = 0.05;
 
-    private static MissionTimeline Rift(int bots = 1) => DemoTimelines.Rift(Runs.Of(bots));
+    private static readonly IReadOnlyDictionary<string, (int X, int Y)> Sidecar = SceneArtTests.Scene("shallow_rift").Places;
 
-    private static double Angle(Leg leg, Facing facing) =>
-        StageMarks.FacingAngle(Places, leg.Viewpoint, facing.Toward, facing.TurningFrom, facing.TurnPermille);
+    /// <summary>One bot's trips and two bots' over a few fields.</summary>
+    private static IEnumerable<(string Name, MissionTimeline Trip)> Trips() =>
+        from seed in Enumerable.Range(1, 10)
+        from bots in new[] { 1, 2 }
+        select ($"seed {seed}, {bots} bots", DemoTimelines.Rift(Runs.Of(bots, seed: (ulong)seed)));
+
+    private static double Angle(IReadOnlyDictionary<string, (int X, int Y)> places, Leg leg, Facing facing) =>
+        StageMarks.FacingAngle(places, leg.Viewpoint, facing.Toward, facing.TurningFrom, facing.TurnPermille);
 
     private static double Apart(double a, double b) => Math.Abs(Math.IEEERemainder(a - b, 2d * Math.PI));
 
-    /// <summary>Every event's angle at every permille through it, in order.</summary>
-    private static IEnumerable<(TimelineEvent Event, int Progress, double Angle)> Samples() => Samples(Rift().Bot);
-
-    /// <summary>Every event of <paramref name="lane"/>, its angle at every permille through it, in order.</summary>
-    private static IEnumerable<(TimelineEvent Event, int Progress, double Angle)> Samples(IReadOnlyList<TimelineEvent> lane)
+    /// <summary>Every event of <paramref name="lane"/>, its angle at every <see cref="Step"/> through it, in order.</summary>
+    private static IEnumerable<(TimelineEvent Event, long Into, double Angle)> Samples(
+        IReadOnlyDictionary<string, (int X, int Y)> places, IReadOnlyList<TimelineEvent> lane)
     {
         TimelineEvent? before = null;
         foreach (var e in lane)
         {
-            for (var p = 0; p < 1000; p++)
+            for (var into = 0L; into < (e.End - e.Start) * 1000L; into += Step)
             {
-                var facing = MissionTimeline.FacingIn(e, p, before);
-                Assert.That(facing, Is.Not.Null, $"{e.Kind} {e.From}->{e.To} faces nothing at {p}");
-                yield return (e, p, Angle(MissionTimeline.LegIn(e, p), facing!));
+                var facing = MissionTimeline.FacingIn(e, into, before);
+                Assert.That(facing, Is.Not.Null, $"{e.Kind} {e.From}->{e.To} faces nothing at {into}");
+                yield return (e, into, Angle(places, MissionTimeline.LegIn(e, into), facing!));
             }
 
             before = e;
@@ -49,45 +53,25 @@ public class MinerFacingTests
     }
 
     [Test]
-    public void TheMinersHeading_NeverJumps_ThroughTheShippedRiftTrip()
+    public void EveryLanesHeading_NeverJumps_ThroughATripToTheRift()
     {
-        (TimelineEvent Event, int Progress, double Angle)? last = null;
-        foreach (var sample in Samples())
+        foreach (var (name, trip) in Trips())
         {
-            if (last is { } l)
+            var places = trip.PlacesOver(Sidecar);
+            foreach (var lane in trip.Lanes)
             {
-                Assert.That(Apart(sample.Angle, l.Angle), Is.LessThanOrEqualTo(MaxStep),
-                    $"{l.Event.Kind} {l.Event.From}->{l.Event.To} at {l.Progress}, then " +
-                    $"{sample.Event.Kind} {sample.Event.From}->{sample.Event.To} at {sample.Progress}");
-            }
-
-            last = sample;
-        }
-    }
-
-    /// <summary>
-    /// A crew of two on the shipped Rift: the second lane leaves from and unloads at the second dock,
-    /// below the first on the craft's starboard side, and turns about it as the first does about the first.
-    /// </summary>
-    [Test]
-    public void EveryLanesHeading_NeverJumps_ThroughATwoBotRiftTrip()
-    {
-        var rift = Rift(bots: 2);
-        Assert.That(rift.Lanes, Has.Count.EqualTo(2));
-
-        for (var b = 0; b < rift.Lanes.Count; b++)
-        {
-            (TimelineEvent Event, int Progress, double Angle)? last = null;
-            foreach (var sample in Samples(rift.Lanes[b]))
-            {
-                if (last is { } l)
+                (TimelineEvent Event, long Into, double Angle)? last = null;
+                foreach (var sample in Samples(places, lane))
                 {
-                    Assert.That(Apart(sample.Angle, l.Angle), Is.LessThanOrEqualTo(MaxStep),
-                        $"lane {b}: {l.Event.Kind} {l.Event.From}->{l.Event.To} at {l.Progress}, then " +
-                        $"{sample.Event.Kind} {sample.Event.From}->{sample.Event.To} at {sample.Progress}");
-                }
+                    if (last is { } l)
+                    {
+                        Assert.That(Apart(sample.Angle, l.Angle), Is.LessThanOrEqualTo(MaxStep),
+                            $"{name}: {l.Event.Kind} {l.Event.From}->{l.Event.To} at {l.Into}, then " +
+                            $"{sample.Event.Kind} {sample.Event.From}->{sample.Event.To} at {sample.Into}");
+                    }
 
-                last = sample;
+                    last = sample;
+                }
             }
         }
     }
@@ -95,19 +79,19 @@ public class MinerFacingTests
     [Test]
     public void EveryFlip_SwingsCounterClockwise_AllTheWayRound()
     {
-        foreach (var fly in Rift(bots: 2).Lanes.SelectMany(lane => lane).Concat(Rift().Bot).Where(e => e.Kind == TimelineEventKind.Fly))
+        foreach (var (name, trip) in Trips())
         {
-            var start = Angle(MissionTimeline.LegIn(fly, FlightProfile.FlipStart), MissionTimeline.FacingIn(fly, FlightProfile.FlipStart, null)!);
-            var previous = start;
-            for (var p = FlightProfile.FlipStart; p < FlightProfile.FlipEnd; p++)
+            var places = trip.PlacesOver(Sidecar);
+            foreach (var fly in trip.Lanes.SelectMany(lane => lane).Where(e => e.Kind == TimelineEventKind.Fly))
             {
-                var angle = Angle(MissionTimeline.LegIn(fly, p), MissionTimeline.FacingIn(fly, p, null)!);
-                Assert.That(angle, Is.LessThanOrEqualTo(previous + 1e-9), $"{fly.From}->{fly.To} turns back at {p}");
-                previous = angle;
-            }
+                var flip = Enumerable.Range(0, (fly.End - fly.Start) * 1000)
+                    .Where(into => Flight.StageAt(fly.End - fly.Start, fly.TurnTicks, into).Stage == FlightStage.Flip)
+                    .Select(into => Angle(places, MissionTimeline.LegIn(fly, into), MissionTimeline.FacingIn(fly, into, null)!))
+                    .ToList();
 
-            var end = Angle(MissionTimeline.LegIn(fly, FlightProfile.FlipEnd), MissionTimeline.FacingIn(fly, FlightProfile.FlipEnd, null)!);
-            Assert.That(Apart(end, start), Is.EqualTo(Math.PI).Within(1e-6), $"{fly.From}->{fly.To} does not turn end over end");
+                Assert.That(flip.Zip(flip.Skip(1), (a, b) => b - a), Is.All.LessThanOrEqualTo(1e-9), $"{name}: {fly.From}->{fly.To} turns back");
+                Assert.That(flip[0] - flip[^1], Is.EqualTo(Math.PI).Within(0.01), $"{name}: {fly.From}->{fly.To} does not turn end over end");
+            }
         }
     }
 
@@ -115,8 +99,7 @@ public class MinerFacingTests
     public void ATimelinesPlaces_IncludeThePlacesItsBotFaces()
     {
         var timeline = new MissionTimeline(
-            new[] { new TimelineEvent(TimelineEventKind.Fly, "dock", "stand_1", 0, 1000, Face: "rock_1") },
-            Array.Empty<TimelineEvent>());
+            new[] { new TimelineEvent(TimelineEventKind.Fly, "dock", "stand_1", 0, 1000, Face: "rock_1") });
 
         Assert.That(timeline.Places, Does.Contain("rock_1"));
     }

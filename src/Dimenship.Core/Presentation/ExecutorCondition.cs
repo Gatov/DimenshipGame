@@ -30,6 +30,14 @@ public enum ExecutorStanding
 
     /// <summary>Output it cannot put down. The only standing that is a fault.</summary>
     Blocked,
+
+    /// <summary>
+    /// A room its own program leaves standing: it came to a job it has no line to load, to a source it does not name,
+    /// to a locked recipe, or it takes none of the work orders have for it. Nothing that lands or finishes ends it,
+    /// only the player does. It read <see cref="Idle"/>, so the graph showed a room that would never
+    /// move again as one with nothing to do. Never <see cref="Blocked"/>, which is output it cannot put down.
+    /// </summary>
+    ProgramStuck,
 }
 
 /// <summary>
@@ -73,12 +81,29 @@ public sealed record ExecutorCondition(
     /// <summary>
     /// A room's wait in the player's words (<see cref="WaitText.For(WorldSnapshot, Content.ContentCatalog, ExecutorId)"/>),
     /// when its standing was read from that wait and is one the player must read a cause for (waiting,
-    /// held, throttled or blocked); null otherwise, and always null from the catalog-free
+    /// held, throttled, blocked or stuck on its program); null otherwise, and always null from the catalog-free
     /// <see cref="For(WorldSnapshot, ExecutorId)"/>. The card and the inspector show this and not
     /// <see cref="Reason"/>, because no postponement reason says a kit is on its line or finished goods
     /// are leaving, and the nearest one, missing input, is a cause the room does not have.
     /// </summary>
     public string? Cause { get; init; }
+
+    /// <summary>
+    /// What this asks of the player, which every surface showing the facility colours by. A kit on its line, finished goods
+    /// on their way out and a changeover are <see cref="Tone.Routine"/>, for they end with no one doing anything. They
+    /// were drawn as warnings, and since a healthy factory spends a third to a half of its time in them, the
+    /// warning colour was on screen most of the time and stopped meaning that anything needed the player. A room short of
+    /// material is not one of these even while somebody makes it: its reason says what it lacks.
+    /// </summary>
+    public Tone Tone => Standing switch
+    {
+        ExecutorStanding.Unbuilt or ExecutorStanding.Idle => Tone.Quiet,
+        ExecutorStanding.Working => Tone.Good,
+        ExecutorStanding.ProgramStuck => Tone.Attention,
+
+        // Every other standing is its reason's, and one with none (a kit on its line, a changeover) passes by itself.
+        _ => Tones.Of(Reason),
+    };
 
     /// <summary>
     /// <see cref="For(WorldSnapshot, ExecutorId)"/> with a room's <see cref="Cause"/> worded, which needs the

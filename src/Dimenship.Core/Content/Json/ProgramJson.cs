@@ -123,6 +123,7 @@ public static class ProgramJson
     private const string Stock = "stock";
     private const string StockFor = "stock_for";
     private const string StorageFill = "storage_fill";
+    private const string CargoFill = "cargo_fill";
     private const string Product = "product";
     private const string OrderedWork = "ordered_work";
     private const string JobNeeds = "job_needs";
@@ -181,6 +182,7 @@ public static class ProgramJson
         StockIs stock => new RuleStepDto { If = Stock, Item = stock.Item.Value, Compare = Name(Compares, stock.Compare), Amount = stock.Amount },
         StockCovers covers => new RuleStepDto { If = StockFor, Item = covers.Item.Value, Batches = covers.Batches },
         StorageFillIs fill => new RuleStepDto { If = StorageFill, Compare = Name(Compares, fill.Compare), Percent = fill.Percent },
+        CargoFillIs cargo => new RuleStepDto { If = CargoFill, Compare = Name(Compares, cargo.Compare), Percent = cargo.Percent },
         _ => throw new ArgumentOutOfRangeException(nameof(condition), condition, "A condition with no written form."),
     };
 
@@ -284,9 +286,11 @@ public static class ProgramJson
                 case StockFor:
                     Only(dto, at, dto.If, "item", "batches");
                     return Item(dto, at) is { } from && Whole(dto.Batches, $"{at}.batches") is { } batches ? new StockCovers(from, batches) : null;
-                case StorageFill:
+                case StorageFill or CargoFill:
                     Only(dto, at, dto.If, "compare", "percent");
-                    return Compare(dto, at) is { } full && Whole(dto.Percent, $"{at}.percent") is { } percent ? new StorageFillIs(full, percent) : null;
+                    return Compare(dto, at) is { } full && Whole(dto.Percent, $"{at}.percent") is { } percent
+                        ? dto.If == StorageFill ? new StorageFillIs(full, percent) : new CargoFillIs(full, percent)
+                        : null;
                 default:
                     foreach (var (name, fact) in Facts)
                     {
@@ -297,7 +301,7 @@ public static class ProgramJson
                         }
                     }
 
-                    Refuse($"{at}.if", $"'{dto.If}' is no condition; it is one of {List(Facts.Select(f => f.Name).Concat(new[] { Need, Stock, StockFor, StorageFill }))}.");
+                    Refuse($"{at}.if", $"'{dto.If}' is no condition; it is one of {List(Facts.Select(f => f.Name).Concat(new[] { Need, Stock, StockFor, StorageFill, CargoFill }))}.");
                     return null;
             }
         }

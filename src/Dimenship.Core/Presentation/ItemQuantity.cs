@@ -58,13 +58,20 @@ public static class ItemQuantity
             fraction = -fraction;
         }
 
-        var digits = whole.ToString("N0", CultureInfo.InvariantCulture);
-        if (!wholeOnly && fraction != 0)
-        {
-            digits += "." + fraction.ToString("000", CultureInfo.InvariantCulture).TrimEnd('0');
-        }
-
+        var digits = Digits(whole, wholeOnly ? 0 : fraction);
         var sign = negative ? "-" : string.Empty;
         return unit == ItemUnit.Kilogram ? $"{sign}{digits} kg" : $"{sign}×{digits}";
+    }
+
+    /// <summary>
+    /// The digits of a quantity that is not negative, for a line that says its unit once for several of them (a trip's
+    /// report, <see cref="RunNote"/>).
+    /// </summary>
+    internal static string Digits(long milliUnits) => Digits(milliUnits / Units.MilliPerUnit, milliUnits % Units.MilliPerUnit);
+
+    private static string Digits(long whole, long fraction)
+    {
+        var digits = whole.ToString("N0", CultureInfo.InvariantCulture);
+        return fraction == 0 ? digits : $"{digits}.{fraction.ToString("000", CultureInfo.InvariantCulture).TrimEnd('0')}";
     }
 }

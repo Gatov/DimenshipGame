@@ -210,16 +210,7 @@ internal sealed class SnapshotBuilder
             _state.Journal.TotalEmitted,
             InProcess(),
             alerts,
-            _state.Missions.Missions
-                .Select(m => new MissionState(
-                    m.Id, m.Target, m.Dock, m.Kind, m.Phase, m.DepartedAtTick,
-                    m.Phase is MissionPhase.Preparing or MissionPhase.Outbound or MissionPhase.Working
-                        or MissionPhase.Inbound
-                        ? m.ArrivesAtTick
-                        : null,
-                    m.Manifest.ToList(), m.Destination, _resolve.WorkOf(m), _resolve.RunOf(m),
-                    m.Crew.ToList()))
-                .ToList(),
+            _state.Missions.Missions.Select(Reading).ToList(),
             _state.StoryLocks,
             _state.StoryFlags.ToList())
         {
@@ -232,6 +223,27 @@ internal sealed class SnapshotBuilder
             Scrap = _catalog.Scrap,
             Needs = _needs.All(),
         };
+    }
+
+    /// <summary>
+    /// One mission as the shell sees it. <b>A rock field's work and run are left out until the craft is there</b> (seeded
+    /// rock field spec, Decision 9), and for good on a trip called back before it left: a launch can be cancelled while it
+    /// prepares, so anything told of the field then, its length included, could be cancelled and drawn again until a rich
+    /// one came. They are withheld here and not hidden by each view, because the view that forgot would give the field
+    /// away. A timed site is known before anyone goes there, so its work is always told.
+    /// </summary>
+    private MissionState Reading(Mission mission)
+    {
+        var seen = _catalog.Stratum(mission.Target)?.Field is null || MissionPhases.HasArrived(mission.Phase);
+        return new MissionState(
+            mission.Id, mission.Target, mission.Dock, mission.Kind, mission.Phase, mission.DepartedAtTick,
+            mission.Phase is MissionPhase.Preparing or MissionPhase.Outbound or MissionPhase.Working
+                or MissionPhase.Inbound
+                ? mission.ArrivesAtTick
+                : null,
+            mission.Manifest.ToList(), mission.Bays.ToList(), mission.Destination,
+            seen ? _resolve.WorkOf(mission) : null, seen ? _resolve.RunOf(mission) : null,
+            mission.Crew.ToList(), mission.FieldSeed);
     }
 
     /// <summary>

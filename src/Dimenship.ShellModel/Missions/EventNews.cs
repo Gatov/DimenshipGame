@@ -86,14 +86,34 @@ public static class EventNews
         snapshot.LabelOf(new ExecutorId(id));
 
     /// <summary>The site of the mission an expedition event names, with its article: "the Shallow Rift".</summary>
-    private static string Site(SimEvent e, WorldSnapshot snapshot, ContentCatalog catalog)
+    private static string Site(SimEvent e, WorldSnapshot snapshot, ContentCatalog catalog) =>
+        MissionOf(e, snapshot) is { } mission ? SiteOf(mission, catalog) : NoSite;
+
+    /// <summary>
+    /// The mission an expedition event names, or null for an event that names none. Looked for from the
+    /// newest: every trip of the campaign is listed, and the recent events name the last few of them.
+    /// </summary>
+    internal static MissionState? MissionOf(SimEvent e, WorldSnapshot snapshot)
     {
-        var mission = e.Data.TryGetValue("mission", out var id)
-            ? snapshot.Missions.FirstOrDefault(m => m.Id.Value == id)
-            : null;
-        var label = mission is null ? null : catalog.Stratum(mission.Site)?.Label;
-        return label is null ? "a site" : $"the {label}";
+        if (e.Data.TryGetValue("mission", out var id))
+        {
+            for (var i = snapshot.Missions.Count - 1; i >= 0; i--)
+            {
+                if (snapshot.Missions[i].Id.Value == id)
+                {
+                    return snapshot.Missions[i];
+                }
+            }
+        }
+
+        return null;
     }
+
+    /// <summary>A mission's site with its article, shared with <see cref="TripLog"/> so the log names a site one way.</summary>
+    internal static string SiteOf(MissionState mission, ContentCatalog catalog) =>
+        catalog.Stratum(mission.Site)?.Label is { } label ? $"the {label}" : NoSite;
+
+    private const string NoSite = "a site";
 
     private static string Amount(long milliUnits, string item, ContentCatalog catalog) =>
         catalog.Item(new ItemId(item)) is { } definition

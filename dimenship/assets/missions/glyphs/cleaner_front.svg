@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="72" height="190" viewBox="0 0 72 190" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+  <!-- The cleaner whole and from the front, standing, 83 units from hips to sole: what is seen of her as she turns round. Turned about her hips. -->
+  <path d="M25 14 C25 3 47 3 47 14 M22 15 C28 18 44 18 50 15"/>
+  <path d="M26 16 L26 21 C27 31 45 31 46 21 L46 16" fill="#ffffff" fill-opacity="0.22"/>
+  <path d="M28 35 C32 32 40 32 44 35 L52 40 L52 98 L20 98 L20 40 Z" fill="#ffffff" fill-opacity="0.22"/>
+  <path d="M26 62 L46 62 M28 80 L44 80 M30 36 L30 62 M42 36 L42 62" stroke-width="2"/>
+  <path d="M19 42 L13 72 L15 100 M53 42 L59 72 L57 100" stroke-width="6"/>
+  <path d="M23 98 L34 98 L33 170 L24 170 Z M38 98 L49 98 L48 170 L39 170 Z" fill="#ffffff" fill-opacity="0.22"/>
+  <path d="M24 170 L33 170 L34 179 L20 179 C20 175 22 173 24 170 Z M39 170 L48 170 C50 173 52 175 52 179 L38 179 Z" fill="#ffffff" fill-opacity="0.22"/>
+</svg>

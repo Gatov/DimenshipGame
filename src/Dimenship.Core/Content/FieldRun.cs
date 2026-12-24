@@ -1,0 +1,341 @@
+using Dimenship.Core.Programs;
+using Dimenship.Core.Simulation;
+
+namespace Dimenship.Core.Content;
+
+/// <summary>
+/// One bot of a crew, the program it flies (mining bot programs spec, Decision 7) and the bay it flies from, counted from
+/// 1. A bay of 0 is the next in order, so a crew named with no bays fills bays 1, 2 and so on.
+/// </summary>
+public sealed record CrewMember(ItemId Bot, FacilityProgram Program, int Bay = 0);
+
+/// <summary>What a bot is doing over one leg of a field trip.</summary>
+public enum LegKind
+{
+    /// <summary>At the craft, with nothing in hand.</summary>
+    Docked,
+
+    /// <summary>Flying from one place to another.</summary>
+    Fly,
+
+    /// <summary>Away from the craft, with nothing in hand.</summary>
+    Hover,
+
+    /// <summary>Cutting a rock.</summary>
+    Cut,
+
+    /// <summary>At the craft, putting its load into the hold.</summary>
+    Unload,
+}
+
+/// <summary>
+/// One leg of one bot's trip: <see cref="Kind"/> from tick <see cref="Start"/> to <see cref="End"/> (exclusive), from one
+/// place to another, the two equal for a leg that goes nowhere. <see cref="Rock"/> is the rock flown to or stood at, from
+/// 1, and 0 at the craft or on the way to it. <see cref="CargoBefore"/> and <see cref="CargoAfter"/> are what the bot
+/// carries as the leg starts and as it ends. A bot's legs tile the work from tick 0 with no gap, so the animation can
+/// play any moment of it.
+/// </summary>
+public sealed record BotLeg(
+    LegKind Kind, long Start, long End, int Rock, FieldPoint From, FieldPoint To, long CargoBefore, long CargoAfter);
+
+/// <summary>
+/// A rock field trip worked out whole, before the craft leaves (seeded rock field spec, Decisions 3 to 8): every bot's
+/// legs, what lands, and the report. It is a function of the site's rules, the field, the hold, the crew and the catalog
+/// and of nothing else: no clock, no random number, nothing cached. So the kernel, the launch screen and the animation
+/// read one answer, a save need store only the seed and the crew's programs, and the same launch is the same trip.
+/// <see cref="FieldTrip"/> has the rules by which it is flown.
+/// <para>
+/// Beside the legs it answers for any moment in milli-ticks: where a bot is, what it carries, what is left of a rock and
+/// what has landed. The answers are worked out from the legs and not recorded a tick at a time, which they can be because
+/// a cut takes the bot's full rate on every tick but its last. They move evenly inside a tick and meet the kernel's own
+/// numbers at every whole one, and a moment before or after the work is its start or its end. The screen asks these and
+/// keeps no sums of its own, so it cannot show a load the kernel does not have.
+/// </para>
+/// <para>
+/// <see cref="Hold"/> is the most the trip could land, the field's total or the craft's hold, whichever is less: a
+/// reading of its progress measures against that, so a short trip reads short of the hold and not full of what it
+/// happened to land. <see cref="Bays"/> is the bay each of <see cref="Bots"/> flew from, going up: a craft whose bay 1
+/// was left empty sends its one bot from bay 2, and the report and the scene say bay 2. <see cref="Item"/> is what the
+/// rocks give.
+/// </para>
+/// <para>
+/// Two runs are equal when everything they say is: the lists are compared by what they hold, so a test, a snapshot or a
+/// cache can compare whole runs, as a record of lists would not.
+/// </para>
+/// </summary>
+public sealed class FieldRun : IEquatable<FieldRun>
+{
+    /// <summary>
+    /// The places round a rock a bot may cut from (Decision 5), and so the most bots of a crew: with more, there is a
+    /// rock at which one of them has nowhere to stand.
+    /// </summary>
+    public const int PlacesAtARock = 8;
+
+    /// <summary>How far apart two bots are kept, which is a bot's width: at a rock, and from dock to dock.</summary>
+    internal const long BotWidth = 16_000;
+
+    private const long MilliTick = 1000;
+
+    /// <summary>What each bot can do, which its legs are read with.</summary>
+    private readonly IReadOnlyList<BotMining> _mining;
+
+    internal FieldRun(
+        long workTicks, ItemId item, long landed, long hold, IReadOnlyList<FieldRock> rocks, IReadOnlyList<BotMining> mining,
+        IReadOnlyList<IReadOnlyList<BotLeg>> bots, IReadOnlyList<int> bays, IReadOnlyList<RunNote> report)
+    {
+        WorkTicks = workTicks;
+        Item = item;
+        Landed = landed;
+        Hold = hold;
+        Rocks = rocks;
+        _mining = mining;
+        Bots = bots;
+        Bays = bays;
+        Report = report;
+    }
+
+    public long WorkTicks { get; }
+
+    public ItemId Item { get; }
+
+    public long Landed { get; }
+
+    public long Hold { get; }
+
+    public IReadOnlyList<FieldRock> Rocks { get; }
+
+    /// <summary>Each bot's legs, in bay order. A bot of a trip that ended as it began has none.</summary>
+    public IReadOnlyList<IReadOnlyList<BotLeg>> Bots { get; }
+
+    public IReadOnlyList<int> Bays { get; }
+
+    public IReadOnlyList<RunNote> Report { get; }
+
+    /// <summary>
+    /// The most a trip to a field site can land: what every field of the site holds at the least, or the craft's hold if
+    /// that is less. What a launch keeps room for in the pad's hold, whatever the crew's programs will do. The least total
+    /// and not the field's own, because the launch screen says it before there is a field, and room kept by the field
+    /// flown would tell the player how rich it is.
+    /// </summary>
+    public static long MostLanded(StratumDefinition site, FacilityArchetype? dock)
+    {
+        ArgumentNullException.ThrowIfNull(site);
+        var field = site.Field ?? throw new ArgumentException($"'{site.Id}' is not a rock field.", nameof(site));
+        return dock?.CraftHold is { } hold ? Math.Min(field.LeastTotal, hold) : field.LeastTotal;
+    }
+
+    /// <summary>
+    /// The trip <paramref name="crew"/>, in bay order, flies at <paramref name="site"/> on the field of
+    /// <paramref name="seed"/>. It lands at most <see cref="MostLanded"/>, which is the room the launch kept, so a craft
+    /// with no hold authored never brings back more than was made room for.
+    /// </summary>
+    public static FieldRun Of(
+        StratumDefinition site, FacilityArchetype? dock, IReadOnlyList<CrewMember> crew, ContentCatalog catalog, ulong seed)
+    {
+        ArgumentNullException.ThrowIfNull(site);
+        var most = MostLanded(site, dock);
+        var item = site.Yields.Count == 1
+            ? site.Yields[0].Item
+            : throw new ArgumentException($"'{site.Id}' yields {site.Yields.Count} items; a field yields one.", nameof(site));
+        return Of(site.Field!, site.Field!.Grow(seed), item, most, crew, catalog);
+    }
+
+    /// <summary>
+    /// The trip <paramref name="crew"/>, in bay order, flies on <paramref name="rocks"/> for a craft that holds
+    /// <paramref name="hold"/>. A crew of nobody works no time and has nothing to report: a line about a hold left short
+    /// would blame programs nobody flew.
+    /// </summary>
+    public static FieldRun Of(
+        FieldRules rules, IReadOnlyList<FieldRock> rocks, ItemId item, long hold, IReadOnlyList<CrewMember> crew, ContentCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(rocks);
+        ArgumentNullException.ThrowIfNull(crew);
+        ArgumentNullException.ThrowIfNull(catalog);
+        if (crew.Count > PlacesAtARock)
+        {
+            throw new ArgumentException($"{crew.Count} bots cannot all stand at a rock; it has {PlacesAtARock} places.", nameof(crew));
+        }
+
+        var bays = crew.Select((member, i) => member.Bay > 0 ? member.Bay : i + 1).ToList();
+        if (bays.Zip(bays.Skip(1)).Any(pair => pair.Second <= pair.First))
+        {
+            throw new ArgumentException($"A crew's bays go up in bay order; these are {string.Join(", ", bays)}.", nameof(crew));
+        }
+
+        var mining = crew.Select(member => catalog.Item(member.Bot)?.Mining
+            ?? throw new ArgumentException($"'{member.Bot}' does not mine; a bot that works a field needs to.", nameof(crew))).ToList();
+        if (crew.Count == 0)
+        {
+            return new FieldRun(
+                0, item, 0, Math.Min(rocks.Sum(r => r.Load), hold), rocks, mining, Array.Empty<IReadOnlyList<BotLeg>>(), bays,
+                Array.Empty<RunNote>());
+        }
+
+        return new FieldTrip(rules, rocks, hold, crew, bays, mining).Fly(item);
+    }
+
+    /// <summary>The leg a bot is on. <paramref name="bot"/> is its place in <see cref="Bots"/>, from 0, and not its bay.</summary>
+    public BotLeg LegAt(int bot, long milliTick)
+    {
+        var legs = Bots[bot];
+        if (legs.Count == 0)
+        {
+            var dock = Dock(Bays[bot]);
+            return new BotLeg(LegKind.Docked, 0, 0, 0, dock, dock, 0, 0);
+        }
+
+        // By index, here and in the answers below: the scene asks them for every bot and rock on every frame, and an
+        // enumerator over an interface's list is an allocation each time.
+        for (var i = 0; i < legs.Count; i++)
+        {
+            if (milliTick < legs[i].End * MilliTick)
+            {
+                return legs[i];
+            }
+        }
+
+        return legs[^1];
+    }
+
+    /// <summary>Where a bot is: along its flight as <see cref="Flight"/> has it, or where it stands.</summary>
+    public FieldPoint Place(int bot, long milliTick)
+    {
+        var leg = LegAt(bot, milliTick);
+        return leg.Kind == LegKind.Fly
+            ? Flight.Place(leg.From, leg.To, leg.End - leg.Start, _mining[bot].TurnTicks, milliTick - leg.Start * MilliTick)
+            : leg.To;
+    }
+
+    /// <summary>
+    /// The ticks a bot spends turning on each of its flights. For the drawing, which asks <see cref="Flight"/> for the
+    /// stages of the flights in <see cref="Bots"/> and could not without the number this run was flown with.
+    /// </summary>
+    public long TurnTicks(int bot) => _mining[bot].TurnTicks;
+
+    /// <summary>The most a bot carries, in milli-units, which its cargo is measured against.</summary>
+    public long Carries(int bot) => _mining[bot].Carries;
+
+    /// <summary>What a bot carries, in milli-units.</summary>
+    public long Carried(int bot, long milliTick)
+    {
+        var leg = LegAt(bot, milliTick);
+        return leg.CargoBefore + Taken(bot, leg, milliTick) - Unloaded(leg, milliTick);
+    }
+
+    /// <summary>What is left of a rock, in milli-units. <paramref name="rock"/> is its number, from 1.</summary>
+    public long Left(int rock, long milliTick)
+    {
+        var left = Rocks[rock - 1].Load;
+        for (var bot = 0; bot < Bots.Count; bot++)
+        {
+            var legs = Bots[bot];
+            for (var i = 0; i < legs.Count; i++)
+            {
+                left -= legs[i].Rock == rock ? Taken(bot, legs[i], milliTick) : 0;
+            }
+        }
+
+        return left;
+    }
+
+    /// <summary>
+    /// The tick the last of a rock is cut at, or null for one the trip leaves something of. Every cut of
+    /// a rock under way ends with the tick that empties it and none begins after, so it is the last cut's end and needs no
+    /// searching for. For the puff a rock leaves as it goes, which is drawn by the time since.
+    /// </summary>
+    public long? GoneAt(int rock)
+    {
+        long last = 0;
+        for (var bot = 0; bot < Bots.Count; bot++)
+        {
+            var legs = Bots[bot];
+            for (var i = 0; i < legs.Count; i++)
+            {
+                last = legs[i].Kind == LegKind.Cut && legs[i].Rock == rock ? Math.Max(last, legs[i].End) : last;
+            }
+        }
+
+        return Left(rock, last * MilliTick) == 0 ? last : null;
+    }
+
+    /// <summary>What has been put into the hold, in milli-units.</summary>
+    public long LandedAt(long milliTick)
+    {
+        long landed = 0;
+        for (var bot = 0; bot < Bots.Count; bot++)
+        {
+            var legs = Bots[bot];
+            for (var i = 0; i < legs.Count; i++)
+            {
+                landed += Unloaded(legs[i], milliTick);
+            }
+        }
+
+        return landed;
+    }
+
+    public bool Equals(FieldRun? other) =>
+        other is not null
+        && WorkTicks == other.WorkTicks
+        && Item == other.Item
+        && Landed == other.Landed
+        && Hold == other.Hold
+        && Rocks.SequenceEqual(other.Rocks)
+        && _mining.SequenceEqual(other._mining)
+        && Bots.Count == other.Bots.Count
+        && Bots.Zip(other.Bots).All(pair => pair.First.SequenceEqual(pair.Second))
+        && Bays.SequenceEqual(other.Bays)
+        && Report.SequenceEqual(other.Report);
+
+    public override bool Equals(object? obj) => Equals(obj as FieldRun);
+
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(WorkTicks);
+        hash.Add(Item);
+        hash.Add(Landed);
+        hash.Add(Hold);
+        foreach (var rock in Rocks)
+        {
+            hash.Add(rock);
+        }
+
+        foreach (var bay in Bays)
+        {
+            hash.Add(bay);
+        }
+
+        return hash.ToHashCode();
+    }
+
+    /// <summary>Where the bot of a bay docks: its own place, so that two bots home at once do not stand in one another.</summary>
+    internal static FieldPoint Dock(int bay) => new(0, BotWidth * (bay - 1));
+
+    /// <summary>
+    /// What a cut has taken by a moment: the full rate for each tick gone by, and of the tick under way its share so far.
+    /// The last tick's take is whatever the others leave of the whole. 0 for a leg of another kind.
+    /// </summary>
+    private long Taken(int bot, BotLeg leg, long milliTick)
+    {
+        if (leg.Kind != LegKind.Cut)
+        {
+            return 0;
+        }
+
+        var into = Math.Clamp(milliTick - leg.Start * MilliTick, 0, (leg.End - leg.Start) * MilliTick);
+        var rate = _mining[bot].CutsPerTick;
+        var all = leg.CargoAfter - leg.CargoBefore;
+        var whole = Math.Min(all, rate * (into / MilliTick));
+        return whole + Math.Min(rate, all - whole) * (into % MilliTick) / MilliTick;
+    }
+
+    /// <summary>
+    /// What an unload has put down by a moment. The kernel lands a load whole on the unload's last tick, so that is the
+    /// tick over which it leaves the bot. 0 for a leg of another kind.
+    /// </summary>
+    private static long Unloaded(BotLeg leg, long milliTick) => leg.Kind != LegKind.Unload
+        ? 0
+        : leg.CargoBefore * Math.Clamp(milliTick - (leg.End - 1) * MilliTick, 0, MilliTick) / MilliTick;
+}
