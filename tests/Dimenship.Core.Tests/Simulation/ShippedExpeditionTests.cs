@@ -143,7 +143,7 @@ public class ShippedExpeditionTests
         ShippedPads.Build(engine, DefaultVessel.DockA);
         for (var made = 1; made <= bots; made++)
         {
-            var order = RecipeOrder.For(engine.Catalog, Shipped.DefaultVessel, DefaultVessel.ExtractionBot)!.Request;
+            var order = RecipeOrder.For(engine.Catalog, engine.Snapshot, DefaultVessel.ExtractionBot)!.Request;
             Assert.That(engine.Execute(new PlaceOrder(engine.PlanOrder(order))), Is.InstanceOf<CommandAccepted>());
             var want = made * 1_000L;
             ShippedPads.AdvanceUntil(engine, () => engine.Free(DefaultVessel.Hangar, DefaultVessel.ExtractionBot) == want);

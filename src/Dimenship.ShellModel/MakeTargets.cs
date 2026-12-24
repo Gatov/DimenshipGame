@@ -20,9 +20,11 @@ public sealed record MakeTarget(SchematicId Recipe, ItemId Item, string Label, l
 public static class MakeTargets
 {
     /// <summary>
-    /// The unlocked recipes of <paramref name="kind"/>, in unlock declaration order, which is the order the
-    /// planner itself prefers a producer in. <paramref name="label"/> is the shell's item wording, passed in
-    /// because it lives with the rest of the shell's words.
+    /// The recipes of <paramref name="kind"/> unlocked in the world, in catalog order, which is the order the planner
+    /// itself prefers a producer in. The world's (<see cref="WorldSnapshot.UnlockedRecipes"/>) and not the
+    /// scenario's opening set, or a recipe unlocked during play would be offered by the Programs view and not here.
+    /// <paramref name="label"/> is the shell's item wording, passed in because it lives with the rest of the shell's
+    /// words.
     /// <para>
     /// <b>Bots and construction units are left out</b>, read from content and not from a list of ids: Robotics'
     /// ASSEMBLE is the one way to a bot, and a slot's BUILD the one way to its unit. A unit made for stock here
@@ -35,16 +37,13 @@ public static class MakeTargets
     /// player has to see which one they are choosing.
     /// </para>
     /// </summary>
-    public static IReadOnlyList<MakeTarget> For(ContentCatalog catalog, Scenario scenario, FacilityType kind, Func<ItemId, string> label)
+    public static IReadOnlyList<MakeTarget> For(ContentCatalog catalog, WorldSnapshot snapshot, FacilityType kind, Func<ItemId, string> label)
     {
         ArgumentNullException.ThrowIfNull(catalog);
-        ArgumentNullException.ThrowIfNull(scenario);
+        ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(label);
 
-        var unlocked = scenario.UnlockedSchematics
-            .Select(id => catalog.Schematics.TryGet(id, out var schematic) ? schematic : null)
-            .OfType<SchematicDefinition>()
-            .ToList();
+        var unlocked = catalog.Schematics.All.Where(r => snapshot.UnlockedRecipes.Contains(r.Id)).ToList();
 
         return unlocked
             .Where(r => r.RequiredFacilityType == kind

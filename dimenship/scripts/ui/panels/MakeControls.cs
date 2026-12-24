@@ -85,7 +85,7 @@ public sealed partial class MakeControls : VBoxContainer
 
     /// <summary>Of the context alone: the model outlives these controls, and a delegate that held them would keep a freed panel.</summary>
     private static MakeHereModel NewModel(ShellContext context) => new(
-        kind => MakeTargets.For(context.Catalog, context.Scenario, kind, Labels.Item),
+        (snapshot, kind) => MakeTargets.For(context.Catalog, snapshot, kind, Labels.Item),
         context.PlanOrder,
         plan => context.Actions.Execute(new PlaceOrder(plan)));
 
@@ -102,7 +102,7 @@ public sealed partial class MakeControls : VBoxContainer
     public bool Refresh(WorldSnapshot snapshot, ExecutorState executor)
     {
         _snapshot = snapshot;
-        if (_model.Show(executor.Id, executor.Type))
+        if (_model.Show(snapshot, executor.Id, executor.Type))
         {
             // A selection made without the pointer on the graph (the status bar's) leaves the box its focus, and a
             // box being typed in is not written: it showed the last facility's 48 beside a reactor. What was typed

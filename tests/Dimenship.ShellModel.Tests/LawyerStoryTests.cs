@@ -122,8 +122,7 @@ public class LawyerStoryTests
         var reloaded = SavedAndLoaded(loaded);
 
         Assert.That(LawyerRequest.Due(reloaded.Snapshot), Is.False, "the flag is saved with the world");
-        var composer = new LaunchComposer(Vessel.Catalog, Vessel.Campaign, DockA);
-        composer.Refresh(reloaded.Snapshot);
+        var composer = new LaunchComposer(Vessel.Catalog, reloaded.Snapshot, DockA);
         Assert.That(composer.KindLock(MissionKind.Investigation), Is.Null);
     }
 

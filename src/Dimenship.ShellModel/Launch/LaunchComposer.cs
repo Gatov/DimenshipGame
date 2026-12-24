@@ -72,11 +72,9 @@ public readonly record struct TripEstimate(long Prep, long Out, long Work, long 
 /// and <see cref="SiteLock"/> say why, and <see cref="ChooseKind"/> and <see cref="ChooseSite"/> will not
 /// take it. Locked or not is <see cref="StoryLock.ClosedBy"/> over the latest snapshot's
 /// <see cref="WorldSnapshot.StoryLocks"/> and <see cref="WorldSnapshot.StoryFlags"/>, the very test the
-/// kernel's launch makes, so the screen cannot offer a site the kernel refuses as closed. Before the
-/// first <see cref="Refresh"/> there is no snapshot and nothing reads as locked; the opening kind and
-/// site are then the first in declaration order, and the first refresh that finds the chosen one
-/// locked moves to the first open kind and its first open site. Flags are only ever added, so a
-/// later refresh can open a site and never close one.
+/// kernel's launch makes, so the screen cannot offer a site the kernel refuses as closed. The screen
+/// opens on the first kind in declaration order that is not locked, and its first open site. Flags are
+/// only ever added, so a refresh can open a site and never close the one chosen.
 /// </para>
 /// <para>
 /// Each bay keeps two kinds of empty apart (ruling P10, per bay). A bay the player emptied with
@@ -118,20 +116,24 @@ public sealed class LaunchComposer
     /// estimate and the bays on every snapshot, and twenty runs for each of them would be flown again on every tick.
     /// </summary>
     private readonly Dictionary<string, TripRange> _flown = new();
-    private WorldSnapshot? _snapshot;
+    private WorldSnapshot _snapshot;
 
-    public LaunchComposer(ContentCatalog catalog, Scenario scenario, ExecutorId pad)
+    /// <param name="catalog">The rulebook, for the sites, the bots and the pad's craft.</param>
+    /// <param name="snapshot">The vessel as the screen opens over it, its bays already filled from the hangar.</param>
+    /// <param name="pad">The Launch Pad to launch from.</param>
+    public LaunchComposer(ContentCatalog catalog, WorldSnapshot snapshot, ExecutorId pad)
     {
         _catalog = catalog;
+        _snapshot = snapshot;
 
-        var pads = MissionMonitorModel.PadsOf(catalog, scenario);
+        var pads = MissionMonitorModel.PadsOf(snapshot);
         var index = pads.ToList().IndexOf(pad);
         if (index < 0)
         {
-            throw new ArgumentException($"{pad} is not a Launch Pad of this scenario.", nameof(pad));
+            throw new ArgumentException($"{pad} is not a Launch Pad of this vessel.", nameof(pad));
         }
 
-        var facility = scenario.Facilities.Single(f => f.Id == pad);
+        var facility = snapshot.Executor(pad)!;
         Pad = pad;
         Hangar = facility.Hangar
                  ?? throw new ArgumentException($"{pad} names no hangar.", nameof(pad));
@@ -151,8 +153,10 @@ public sealed class LaunchComposer
             throw new ArgumentException("The catalog has no site to launch to.", nameof(catalog));
         }
 
-        Kind = Kinds[0];
-        Site = Sites[0];
+        // With nothing open anywhere it opens on the first kind and site, and the kernel's refusal says why.
+        Kind = Kinds.FirstOrDefault(k => KindLock(k) is null, Kinds[0]);
+        Site = FirstOpenSite(Kind);
+        Settle();
     }
 
     /// <summary>
@@ -321,10 +325,7 @@ public sealed class LaunchComposer
             return Array.Empty<ProgramRow>();
         }
 
-        return _snapshot is not null
-            ? ProgramTargets.Programs(_snapshot, ProgramFor.OfBot(bot))
-            : _catalog.Programs.Where(p => p.For == ProgramFor.OfBot(bot))
-                .Select(p => new ProgramRow(p.Id, p.Label, true, Array.Empty<string>())).ToList();
+        return ProgramTargets.Programs(_snapshot, ProgramFor.OfBot(bot));
     }
 
     /// <summary>
@@ -449,23 +450,7 @@ public sealed class LaunchComposer
     public void Refresh(WorldSnapshot snapshot)
     {
         _snapshot = snapshot;
-        if (ClosedBy(Site) is null)
-        {
-            Settle();
-            return;
-        }
-
-        // The choice made before this snapshot (the opening one, or one taken before the first
-        // refresh) turns out to be held back by the story: move to the first open kind and site.
-        // With nothing open anywhere the choice stays, and the kernel's refusal says why.
-        var open = Kinds.FirstOrDefault(k => KindLock(k) is null, Kind);
-        if (KindLock(open) is null)
-        {
-            Kind = open;
-            Site = FirstOpenSite(open);
-        }
-
-        Reselect();
+        Settle();
     }
 
     private void Settle()
@@ -500,7 +485,7 @@ public sealed class LaunchComposer
     /// </summary>
     private int Remembered()
     {
-        var last = _snapshot?.Missions
+        var last = _snapshot.Missions
             .Where(m => m.Kind == Kind)
             .OrderByDescending(m => m.DepartedAtTick)
             .ThenByDescending(m => m.Id.Value)
@@ -579,20 +564,12 @@ public sealed class LaunchComposer
             return null;
         }
 
-        return _programs[i] is { } chosen && ProgramById(chosen) is { } program ? program : LaunchProgram(bot);
+        return _programs[i] is { } chosen && _snapshot.Program(chosen) is { } program ? program : LaunchProgram(bot);
     }
 
-    private FacilityProgram? ProgramById(ProgramId id) =>
-        _snapshot is not null ? _snapshot.Program(id) : _catalog.Program(id);
-
-    /// <summary>
-    /// The program a bot of this type launches on: <see cref="WorldSnapshot.LaunchPrograms"/>, or the first the catalog
-    /// ships before the first refresh.
-    /// </summary>
+    /// <summary>The program a bot of this type launches on, or null for a bot no program is for.</summary>
     private FacilityProgram? LaunchProgram(ItemId bot) =>
-        _snapshot is not null && _snapshot.LaunchPrograms.TryGetValue(bot, out var id)
-            ? _snapshot.Program(id)
-            : _catalog.FirstProgramFor(ProgramFor.OfBot(bot));
+        _snapshot.LaunchPrograms.TryGetValue(bot, out var id) ? _snapshot.Program(id) : null;
 
     /// <summary>A new kind or site forgets every LEAVE EMPTY and every fill, which were choices about the old one.</summary>
     private void Reselect()
@@ -600,10 +577,7 @@ public sealed class LaunchComposer
         Array.Fill(_choices, BayChoice.Auto);
         Array.Fill(_aboard, null);
         Array.Fill(_programs, null);
-        if (_snapshot is not null)
-        {
-            Settle();
-        }
+        Settle();
     }
 
     private IEnumerable<StratumDefinition> SitesOf(MissionKind kind) => _catalog.Strata.Where(s => s.Kind == kind);
@@ -614,10 +588,10 @@ public sealed class LaunchComposer
 
     /// <summary>
     /// The flag <paramref name="site"/> waits for, or null when it is open: <see cref="StoryLock.ClosedBy"/>
-    /// over the latest snapshot, the kernel's own launch test, and null before the first refresh.
+    /// over the latest snapshot, the kernel's own launch test.
     /// </summary>
     private string? ClosedBy(StratumDefinition site) =>
-        _snapshot is null ? null : StoryLock.ClosedBy(site, _snapshot.StoryLocks, _snapshot.StoryFlags);
+        StoryLock.ClosedBy(site, _snapshot.StoryLocks, _snapshot.StoryFlags);
 
     /// <summary>The bot the chosen site takes, or null when it takes none.</summary>
     private ItemId? SiteBot =>
@@ -625,7 +599,7 @@ public sealed class LaunchComposer
 
     private int FreeOf(ItemId bot)
     {
-        var stock = _snapshot?.Storage(Hangar)?.Items.FirstOrDefault(i => i.Id == bot);
+        var stock = _snapshot.Storage(Hangar)?.Items.FirstOrDefault(i => i.Id == bot);
         return stock is null ? 0 : (int)((stock.Amount - stock.Held) / Units.MilliPerUnit);
     }
 }

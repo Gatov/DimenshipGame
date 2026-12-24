@@ -77,7 +77,7 @@ public class DemoCheckpointsTests
             director.Restore(checkpoint.Director);
             var engine = new SimulationEngine(Vessel.Catalog, load.State!);
 
-            DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Campaign, director);
+            DemoPlaythrough.Run(engine, Vessel.Catalog, director);
 
             Assert.That(PublisherDemo.DemoIsOver(director), Is.True, $"{recorded.Stem} stuck on {director.Current.Id}");
         }

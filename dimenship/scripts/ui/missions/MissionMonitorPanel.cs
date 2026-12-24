@@ -116,7 +116,6 @@ public sealed partial class MissionMonitorPanel : PanelBase
     public override void OnMount(ShellContext context)
     {
         _context = context;
-        _pads = MissionMonitorModel.PadsOf(context.Catalog, context.Scenario);
 
         _feed = new MissionFeedView(context.Catalog) { Visible = false };
         _main.AddChild(_feed);
@@ -142,6 +141,12 @@ public sealed partial class MissionMonitorPanel : PanelBase
     /// </summary>
     public override void OnSnapshot(WorldSnapshot snapshot)
     {
+        // At the first snapshot, which the zone hands the panel as it mounts it: a vessel's pads never change.
+        if (_last is null)
+        {
+            _pads = MissionMonitorModel.PadsOf(snapshot);
+        }
+
         _last = snapshot;
         Model.Observe(snapshot);
         Refresh(snapshot);
@@ -337,7 +342,7 @@ public sealed partial class MissionMonitorPanel : PanelBase
     }
 
     /// <summary>
-    /// A pad's short name, <c>PAD 1</c>, by its place among the scenario's pads: the order the feeds
+    /// A pad's short name, <c>PAD 1</c>, by its place among the vessel's pads: the order the feeds
     /// keep for good, so a pad's card and its header say the same number.
     /// </summary>
     private string PadWord(ExecutorId pad)

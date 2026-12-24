@@ -17,7 +17,7 @@ public class FastForwardTests
 
     /// <summary>ASSEMBLE's order for one extraction bot, as the Loadouts mock places it.</summary>
     private static Command AssembleABot(SimulationEngine engine) =>
-        new PlaceOrder(engine.PlanOrder(RecipeOrder.For(Vessel.Catalog, Vessel.Scenario, ExtractionBot)!.Request));
+        new PlaceOrder(engine.PlanOrder(RecipeOrder.For(Vessel.Catalog, engine.Snapshot, ExtractionBot)!.Request));
 
     private static bool AnOrderActive(WorldSnapshot snapshot) => snapshot.Orders.Any(o => o.State == OrderState.Active);
 
@@ -31,7 +31,7 @@ public class FastForwardTests
         var engine = new Vessel(opening ?? Vessel.Scenario).Engine;
         try
         {
-            DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Scenario, PublisherDemo.CreateDirector(),
+            DemoPlaythrough.Run(engine, Vessel.Catalog, PublisherDemo.CreateDirector(),
                 beforeObserve: (_, state) =>
                 {
                     if (state.Snapshot.Missions.Any(m => m.Site == Rift && m.Phase == MissionPhase.Preparing))
@@ -94,7 +94,7 @@ public class FastForwardTests
         var director = PublisherDemo.CreateDirector();
         try
         {
-            DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Scenario, director,
+            DemoPlaythrough.Run(engine, Vessel.Catalog, director,
                 beforeObserve: (_, state) =>
                 {
                     if (state.Snapshot.Missions.Any(m => m.Site == Rift && m.Phase == MissionPhase.Delivered))

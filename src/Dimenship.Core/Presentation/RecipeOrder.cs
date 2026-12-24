@@ -38,35 +38,34 @@ public sealed record RecipeOrder(SchematicDefinition Recipe, OrderRequest Reques
 {
     /// <summary>
     /// The order for <paramref name="item"/>: one run's output, delivered to the hangar of the
-    /// scenario's first mission dock in declaration order when the item is a bot, and to the main
+    /// vessel's first mission dock in declaration order when the item is a bot, and to the main
     /// hold (no destination) otherwise. Null when no schematic makes it, or more than one does.
     /// <para>
-    /// The scenario and not the snapshot, because the hangar is authored on the dock and a pad
-    /// not yet built still names it: ASSEMBLE on a new campaign, before any pad stands, has the
-    /// same place to put the bot. A bot on a vessel with no dock, or a dock with no hangar, is
-    /// ordered to the main hold, where the kernel refuses it and says why.
+    /// A pad not yet built still names its hangar (<see cref="ExecutorState.Hangar"/>), so ASSEMBLE on
+    /// a new campaign, before any pad stands, has the same place to put the bot. A bot on a vessel
+    /// with no dock, or a dock with no hangar, is ordered to the main hold, where the kernel refuses
+    /// it and says why.
     /// </para>
     /// </summary>
-    public static RecipeOrder? For(ContentCatalog catalog, Scenario scenario, ItemId item)
+    public static RecipeOrder? For(ContentCatalog catalog, WorldSnapshot snapshot, ItemId item)
     {
         if (catalog.Schematics.ForOutput(item) is not [var recipe])
         {
             return null;
         }
 
-        return new RecipeOrder(recipe, new OrderRequest(recipe.Output, Destination(catalog, scenario, item)));
+        return new RecipeOrder(recipe, new OrderRequest(recipe.Output, Destination(catalog, snapshot, item)));
     }
 
     /// <summary>
     /// Where an order for <paramref name="item"/> delivers when nobody chose: the hangar of the
-    /// scenario's first mission dock in declaration order for a bot, and null, the main hold, for
+    /// vessel's first mission dock in declaration order for a bot, and null, the main hold, for
     /// anything else. A bot ordered to the hold is refused by it (Ruling
     /// F-2).
     /// </summary>
-    private static StorageId? Destination(ContentCatalog catalog, Scenario scenario, ItemId item) =>
+    private static StorageId? Destination(ContentCatalog catalog, WorldSnapshot snapshot, ItemId item) =>
         catalog.Item(item) is { Bot: true }
-            ? scenario.Facilities
-                .FirstOrDefault(f => catalog.Facility(f.Archetype)?.Type == FacilityType.MissionDock)?.Hangar
+            ? snapshot.Executors.FirstOrDefault(e => e.Type == FacilityType.MissionDock)?.Hangar
             : null;
 
     /// <summary>

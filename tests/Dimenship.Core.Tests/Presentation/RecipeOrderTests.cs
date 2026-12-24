@@ -17,9 +17,12 @@ namespace Dimenship.Core.Tests.Presentation;
 public class RecipeOrderTests
 {
     [Test]
-    public void ABotsOrder_DeliversToTheHangar()
+    public void ABotsOrder_DeliversToTheHangar_BeforeAnyPadIsBuilt()
     {
-        var order = RecipeOrder.For(Shipped.Catalog, Shipped.DefaultVessel, DefaultVessel.ExtractionBot);
+        var opening = Shipped.Engine().Snapshot;
+        Assert.That(opening.Executors.Where(e => e.Type == FacilityType.MissionDock).Select(e => e.Built), Is.EqualTo(new[] { false, false }), "fixture");
+
+        var order = RecipeOrder.For(Shipped.Catalog, opening, DefaultVessel.ExtractionBot);
 
         Assert.That(order, Is.Not.Null);
         Assert.That(order!.Recipe.Id, Is.EqualTo(DefaultVessel.AssembleExtractionBot));
@@ -44,7 +47,7 @@ public class RecipeOrderTests
             .Schematic(new SchematicId("make_gadget"), new ItemAmount(gadget, 1_000),
                 FacilityType.Factory, inputs: new ItemAmount(ore, 1_000));
 
-        var order = RecipeOrder.For(builder.Catalog(), builder.Scenario(), gadget);
+        var order = RecipeOrder.For(builder.Catalog(), builder.Engine().Snapshot, gadget);
 
         Assert.That(order, Is.Not.Null);
         Assert.That(order!.Request.Destination, Is.Null, "no destination is the main hold");
@@ -53,7 +56,7 @@ public class RecipeOrderTests
     [Test]
     public void For_TheEvidenceBot_Costs65KgOfBasicMetals_And35KgOfTechnicalMaterials()
     {
-        var order = RecipeOrder.For(Shipped.Catalog, Shipped.DefaultVessel, DefaultVessel.EvidenceBot);
+        var order = RecipeOrder.For(Shipped.Catalog, Shipped.Engine().Snapshot, DefaultVessel.EvidenceBot);
 
         Assert.That(order, Is.Not.Null);
         Assert.That(order!.Recipe.Inputs, Is.EqualTo(new[]
@@ -66,7 +69,7 @@ public class RecipeOrderTests
     [Test]
     public void For_AnItemNothingMakes_IsNull()
     {
-        Assert.That(RecipeOrder.For(Shipped.Catalog, Shipped.DefaultVessel, DefaultVessel.MatterMix), Is.Null);
+        Assert.That(RecipeOrder.For(Shipped.Catalog, Shipped.Engine().Snapshot, DefaultVessel.MatterMix), Is.Null);
     }
 
     [Test]
@@ -82,7 +85,7 @@ public class RecipeOrderTests
             .Schematic(new SchematicId("make_gadget_quickly"), new ItemAmount(gadget, 1_000),
                 FacilityType.Factory, inputs: new ItemAmount(ore, 2_000));
 
-        Assert.That(RecipeOrder.For(builder.Catalog(), builder.Scenario(), gadget), Is.Null, "one cost shown and another spent");
+        Assert.That(RecipeOrder.For(builder.Catalog(), builder.Engine().Snapshot, gadget), Is.Null, "one cost shown and another spent");
     }
 
     [Test]
@@ -92,7 +95,7 @@ public class RecipeOrderTests
         var bot = DefaultVessel.ExtractionBot;
 
         Assert.That(RecipeOrder.UnderWay(engine.Snapshot, bot), Is.False, "before any order");
-        var plan = engine.PlanOrder(RecipeOrder.For(Shipped.Catalog, Shipped.DefaultVessel, bot)!.Request);
+        var plan = engine.PlanOrder(RecipeOrder.For(Shipped.Catalog, engine.Snapshot, bot)!.Request);
         Assert.That(engine.Execute(new PlaceOrder(plan)), Is.InstanceOf<CommandAccepted>());
 
         Assert.That(RecipeOrder.UnderWay(engine.Snapshot, bot), Is.True, "on the snapshot the order returns");
@@ -117,7 +120,7 @@ public class RecipeOrderTests
 
         Assert.That(RecipeOrder.Progress(engine.Snapshot, bot), Is.Null, "before any order");
 
-        engine.Execute(new PlaceOrder(engine.PlanOrder(RecipeOrder.For(Shipped.Catalog, Shipped.DefaultVessel, bot)!.Request)));
+        engine.Execute(new PlaceOrder(engine.PlanOrder(RecipeOrder.For(Shipped.Catalog, engine.Snapshot, bot)!.Request)));
         var progress = RecipeOrder.Progress(engine.Snapshot, bot);
 
         Assert.That(progress, Is.Not.Null);
@@ -148,7 +151,7 @@ public class RecipeOrderTests
         // there is not ASSEMBLE's, and counting it would read ASSEMBLING over nothing assembled.
         var bot = DefaultVessel.ExtractionBot;
         var engine = Shipped.Engine();
-        var placed = engine.Execute(new PlaceOrder(engine.PlanOrder(RecipeOrder.For(Shipped.Catalog, Shipped.DefaultVessel, bot)!.Request)));
+        var placed = engine.Execute(new PlaceOrder(engine.PlanOrder(RecipeOrder.For(Shipped.Catalog, engine.Snapshot, bot)!.Request)));
         Assert.That(placed, Is.InstanceOf<CommandAccepted>());
         var snapshot = engine.Snapshot;
         var elsewhere = snapshot with
@@ -171,7 +174,7 @@ public class RecipeOrderTests
         var bot = DefaultVessel.ExtractionBot;
         engine.State.Vessel.Storages.Single(s => s.Id == DefaultVessel.Hangar).Stock.Add(new StoredItem(bot, 6_000));
 
-        var plan = engine.PlanOrder(RecipeOrder.For(Shipped.Catalog, Shipped.DefaultVessel, bot)!.Request);
+        var plan = engine.PlanOrder(RecipeOrder.For(Shipped.Catalog, engine.Snapshot, bot)!.Request);
         var result = engine.Execute(new PlaceOrder(plan));
 
         Assert.That(plan.Refusal, Is.EqualTo(OrderPlanner.NoHangarPlace));
@@ -195,7 +198,7 @@ public class RecipeOrderTests
         var engine = Shipped.Engine();
         var frame = DefaultVessel.RobotFrame;
         OrderId Order() => ((CommandAccepted)engine.Execute(new PlaceOrder(
-            engine.PlanOrder(RecipeOrder.For(Shipped.Catalog, Shipped.DefaultVessel, frame)!.Request)))).Order!.Value;
+            engine.PlanOrder(RecipeOrder.For(Shipped.Catalog, engine.Snapshot, frame)!.Request)))).Order!.Value;
         var first = Order();
         for (var i = 0; i < 3_000 && RecipeOrder.Progress(engine.Snapshot, frame)!.Value.Done == 0; i++)
         {

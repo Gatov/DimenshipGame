@@ -669,8 +669,8 @@ public sealed partial class ShellRoot : Control
         // first, because a card pulses only on a change and the player was just pointed here.
         GoToLaunchPadRequested = () =>
         {
-            var pads = MissionMonitorModel.PadsOf(_context.Catalog, _context.Scenario);
-            if (_lastSnapshot is null || LaunchPadChoice.For(_lastSnapshot, pads) is not { } pad)
+            if (_lastSnapshot is not { } snapshot
+                || LaunchPadChoice.For(snapshot, MissionMonitorModel.PadsOf(snapshot)) is not { } pad)
             {
                 return;
             }
@@ -1033,7 +1033,7 @@ public sealed partial class ShellRoot : Control
 
         _actions.Suspended = true;
 
-        var screen = new LaunchHoloscreen(_context, pad, _consoleSplit, Settings.Current.Graphics.ReduceMotion);
+        var screen = new LaunchHoloscreen(_context, snapshot, pad, _consoleSplit, Settings.Current.Graphics.ReduceMotion);
         screen.Closed += () =>
         {
             _launch = null;

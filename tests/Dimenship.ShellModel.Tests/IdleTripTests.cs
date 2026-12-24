@@ -191,8 +191,7 @@ public class IdleTripTests
     public void TheLaunchScreensEstimate_OfACrewThatFindsNothing_IsTheWayThereAndBack(string program, int bots)
     {
         var vessel = WithIdle(program, bots);
-        var composer = new LaunchComposer(Vessel.Catalog, Vessel.Scenario, DockA);
-        composer.Refresh(vessel.Engine.Snapshot);
+        var composer = new LaunchComposer(Vessel.Catalog, vessel.Engine.Snapshot, DockA);
         if (bots == 2)
             Assert.That(composer.Fill(2, Runs.Miner), Is.True);
 

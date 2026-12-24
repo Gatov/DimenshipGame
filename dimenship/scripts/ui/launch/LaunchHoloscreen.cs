@@ -136,10 +136,11 @@ public sealed partial class LaunchHoloscreen : Control
     private bool _closed;
 
     /// <param name="context">The shell's surface: the command door the launch goes through.</param>
+    /// <param name="snapshot">The vessel as the screen opens over it; each later one arrives through <see cref="Deliver"/>.</param>
     /// <param name="pad">The Launch Pad the screen launches from, which its title names.</param>
     /// <param name="frame">The control to centre on and fit inside.</param>
     /// <param name="whole">Opens with the reveal already over: the player turned decorative motion down.</param>
-    public LaunchHoloscreen(ShellContext context, ExecutorId pad, Control frame, bool whole)
+    public LaunchHoloscreen(ShellContext context, WorldSnapshot snapshot, ExecutorId pad, Control frame, bool whole)
     {
         _context = context;
         _pad = pad;
@@ -147,7 +148,7 @@ public sealed partial class LaunchHoloscreen : Control
         _whole = whole;
         Name = "LaunchHoloscreen";
 
-        _composer = new LaunchComposer(context.Catalog, context.Scenario, pad);
+        _composer = new LaunchComposer(context.Catalog, snapshot, pad);
     }
 
     /// <summary>The screen has gone: CANCEL, Esc, a launch or the caller. The caller gives the keyboard back.</summary>

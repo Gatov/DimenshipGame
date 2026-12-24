@@ -35,7 +35,7 @@ internal static class ShippedPads
     /// </summary>
     public static long AssembleBot(SimulationEngine engine, ItemId bot)
     {
-        var order = RecipeOrder.For(engine.Catalog, Shipped.DefaultVessel, bot)!.Request;
+        var order = RecipeOrder.For(engine.Catalog, engine.Snapshot, bot)!.Request;
         Assert.That(engine.Execute(new PlaceOrder(engine.PlanOrder(order))), Is.InstanceOf<CommandAccepted>());
         return AdvanceUntil(engine, () => engine.Free(DefaultVessel.Hangar, bot) == 1_000);
     }

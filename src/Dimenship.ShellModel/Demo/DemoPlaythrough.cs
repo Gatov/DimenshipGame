@@ -89,7 +89,6 @@ public static class DemoPlaythrough
     public static IReadOnlyList<string> Run(
         SimulationEngine engine,
         ContentCatalog catalog,
-        Scenario scenario,
         DemoDirector director,
         Action<BeatEntered>? entered = null,
         Action<DemoDirector, DemoState>? beforeObserve = null,
@@ -187,8 +186,7 @@ public static class DemoPlaythrough
         // launched one.
         void Launch(StratumDefinition site, int bots = 1)
         {
-            var composer = new LaunchComposer(catalog, scenario, Pad);
-            composer.Refresh(engine.Snapshot);
+            var composer = new LaunchComposer(catalog, engine.Snapshot, Pad);
             // The screen refuses a locked kind or site (a story lock, step C), and a playthrough that
             // ignored the answer would launch whatever the composer was left on: on a scenario whose
             // locks the demo's path never opens, the wrong trip, silently. It fails by name instead.
@@ -268,7 +266,7 @@ public static class DemoPlaythrough
                         break;
 
                     case "extraction_bot" when !director.Ticks[0] && !RecipeOrder.UnderWay(snapshot, ExtractionBot):
-                        Order(RecipeOrder.For(catalog, scenario, ExtractionBot)!.Request);
+                        Order(RecipeOrder.For(catalog, snapshot, ExtractionBot)!.Request);
                         break;
 
                     // The camera first, or Robotics would not take the ASSEMBLE. It costs no tick, and the bot is the second objective.
@@ -278,7 +276,7 @@ public static class DemoPlaythrough
                         continue;
 
                     case "evidence_bot" when !director.Ticks[1] && !RecipeOrder.UnderWay(snapshot, EvidenceBot):
-                        Order(RecipeOrder.For(catalog, scenario, EvidenceBot)!.Request);
+                        Order(RecipeOrder.For(catalog, snapshot, EvidenceBot)!.Request);
                         break;
 
                     case "rift" when !snapshot.Missions.Any(m => m.Site == Rift):
@@ -303,7 +301,7 @@ public static class DemoPlaythrough
                     case "prepare" when takeSuggestions && CrewTrip(snapshot) is null
                                         && PublisherDemo.BotsAboard(snapshot, ExtractionBot) < 2_000:
                         if (!RecipeOrder.UnderWay(snapshot, ExtractionBot))
-                            Order(RecipeOrder.For(catalog, scenario, ExtractionBot)!.Request);
+                            Order(RecipeOrder.For(catalog, snapshot, ExtractionBot)!.Request);
                         break;
 
                     case "prepare" when takeSuggestions && CrewTrip(snapshot) is null:

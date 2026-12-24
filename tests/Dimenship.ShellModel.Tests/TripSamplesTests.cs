@@ -50,8 +50,7 @@ public class TripSamplesTests
         vessel.Commission(new ExecutorId("dock_a"));
         vessel.PutInHangar(Runs.Miner);
         vessel.Engine.Advance(1);
-        var composer = new LaunchComposer(Vessel.Catalog, Vessel.Scenario, new ExecutorId("dock_a"));
-        composer.Refresh(vessel.Engine.Snapshot);
+        var composer = new LaunchComposer(Vessel.Catalog, vessel.Engine.Snapshot, new ExecutorId("dock_a"));
         var before = WorldSave.Write(Vessel.Catalog, vessel.Engine.State);
 
         _ = composer.Bays;
