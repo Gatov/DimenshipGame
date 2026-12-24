@@ -323,8 +323,8 @@ mission (#95), are done.** It extends the demo past Mara's reply.
 
    **Teach the miners to share the field**
 
-   *The second miner sat at the first rock while the first one cut it. They both go for the nearest rock. One should look
-   for a rock nobody has taken.*
+   *Both miners go for the nearest rock. When it is a small one they split it, and each has to fly on nearly empty. One
+   should look for a rock nobody has taken.*
 
    | Step | Hint under it |
    |---|---|
@@ -336,8 +336,8 @@ mission (#95), are done.** It extends the demo past Mara's reply.
    and the stages that pick one, and a sort by locks before distance sends the second miner to a free rock. A where that
    skips a taken rock does as well on the Rift and also ticks the step.
 
-   The payoff is the trip's report: the first two-bot trip says BOT 2 WAITED 16 S AT ROCK 1: BOT 1 WAS CUTTING IT, and the
-   next one has no wait and lands sooner.
+   The payoff is the trip's report: the two-bot trip flown while Mara checks says BOTS 1 AND 2 SPLIT ROCK 1: 500 AND 200 KG,
+   and the same field flown with the player's program has no such line and lands sooner.
 2. **The ship's AI is upgraded.** She is introduced as a small hologram somewhere on the screen. Section 3.2 drafts her as
    Lyra.
 3. **The upgrade opens Recon and Scavenging.** **Recon** enters a *faster* stratum, where more time has passed, and searches
@@ -469,3 +469,5 @@ these are the ones that would change the most if the owner answers differently:
   the demo shows changes.
 - 2026-12-22, later still: section 4 gains question 11, how the demo's minutes stand for home's hours, measured on the
   recorded checkpoints, with three ways and none chosen, left to the story's writer.
+- 2026-12-24: the Rift's field is grown from a seed and nobody waits at a rock, so DIRECTIVE 8's briefing and section 3.6's
+  payoff are told again: two miners split a small rock and go home nearly empty. Its steps and what ticks them do not change.

@@ -118,7 +118,7 @@ public class PublisherDemoTests
         Assert.That((lesson.Kicker, lesson.Title), Is.EqualTo(("DIRECTIVE 8", "Teach the miners to share the field")));
         Assert.That(lesson.Body, Is.EqualTo(new[]
         {
-            "The second miner sat at the first rock while the first one cut it. They both go for the nearest rock. One should look for a rock nobody has taken.",
+            "Both miners go for the nearest rock. When it is a small one they split it, and each has to fly on nearly empty. One should look for a rock nobody has taken.",
         }));
         Assert.That(lesson.Objectives.Select(o => (o.Text, o.Hint)), Is.EqualTo(new (string, string?)[]
         {

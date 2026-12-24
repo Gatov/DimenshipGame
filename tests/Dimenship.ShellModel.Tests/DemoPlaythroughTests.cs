@@ -1,3 +1,4 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -77,6 +78,26 @@ public class DemoPlaythroughTests
         Assert.That(home, Is.Not.Null, "the two-bot trip never came home");
         Assert.That(home + PublisherDemo.PresenterTicks, Is.LessThanOrEqualTo(director.LeadSubmittedAt!.Value + PublisherDemo.ReplyLagTicks - 20),
             "a presenter who reads the wait's briefing and presses ASSEMBLE at the Calm pace must still bring the crew home first");
+    }
+
+    /// <summary>
+    /// The lesson after the demo says two miners split a small rock and that a free rock mends it. Flown on the field the
+    /// play-through's crew trip met: Nearest Rock reports a split, and the program the lesson's hints lead to reports none.
+    /// Without this a change to the content or the default seed could leave DIRECTIVE 8 naming a fault nobody sees.
+    /// </summary>
+    [Test]
+    public void TheLessonPaysOff()
+    {
+        var engine = new Vessel(Vessel.Campaign).Engine;
+        DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Campaign, PublisherDemo.CreateDirector());
+        var seed = engine.State.Missions.Missions.Single(m => m.Target == Runs.RiftId && m.Bays.Count == 2).FieldSeed!.Value;
+
+        var nearest = Runs.Of(2, Runs.NearestRock, seed);
+        var taught = Runs.Of(2, Runs.FreeFirst, seed);
+
+        Assert.That(PublisherDemo.PrefersFreeRocks(Runs.FreeFirst), Is.True, "the program the lesson's middle step ticks");
+        Assert.That(nearest.Report.Where(n => n.Kind == RunNoteKind.Split), Is.Not.Empty);
+        Assert.That(taught.Report.Where(n => n.Kind == RunNoteKind.Split), Is.Empty);
     }
 
     /// <summary>
