@@ -442,6 +442,18 @@ public sealed record StagePose(CraftShift Craft, Leg? Bot, TimelineEventKind? Do
     }
 
     /// <summary>
+    /// The bot of <paramref name="lane"/>, 1 or more, while it cuts the rock the first bot is cutting, or null. A viewer that
+    /// follows the first keeps such a one in view as well, because two bots at one rock are one thing to watch. Read from
+    /// <see cref="FurtherCrew"/> and not from <see cref="Crew"/>, which makes a list, since a camera asks every frame.
+    /// </summary>
+    public CrewPose? CutsBeside(int lane) =>
+        Doing == TimelineEventKind.Cut && BotFacing is { } first
+        && FurtherCrew is { } further && lane >= 1 && lane <= further.Count
+        && further[lane - 1] is { Doing: TimelineEventKind.Cut, Facing: { } facing } other && facing.Toward == first.Toward
+            ? other
+            : null;
+
+    /// <summary>
     /// Equal when every member is, the further crew compared pose by pose. A member added to the
     /// record must be added here too, or two poses differing only in it would compare equal.
     /// </summary>

@@ -74,15 +74,17 @@ public class FieldBackdropTests
         }
     }
 
-    [TestCase(0, true)]
-    [TestCase(1_099, true)]
-    [TestCase(1_100, false)]
-    [TestCase(12_999, false)]
-    [TestCase(13_000, true)]
-    [TestCase(14_099, true)]
-    [TestCase(14_100, false)]
-    [TestCase(26_000, true)]
-    public void AStreak_ComesEvery13Seconds_For1100Ms(long ms, bool seen) =>
+    [TestCase(0, false)]
+    [TestCase(6_999, false)]
+    [TestCase(7_000, true)]
+    [TestCase(8_099, true)]
+    [TestCase(8_100, false)]
+    [TestCase(19_999, false)]
+    [TestCase(20_000, true)]
+    [TestCase(21_099, true)]
+    [TestCase(21_100, false)]
+    [TestCase(33_000, true)]
+    public void AStreak_ComesEvery13Seconds_For1100Ms_FirstAt7(long ms, bool seen) =>
         Assert.That(Backdrop.Streak(ms), seen ? Is.Not.Null : Is.Null);
 
     [TestCase(0, false)]
@@ -99,11 +101,11 @@ public class FieldBackdropTests
     [Test]
     public void OneStreakOrFlash_IsUnlikeTheNext_AndHoldsItsPlaceWhileItLasts()
     {
-        Assert.That(Backdrop.Streak(500)!.Value.X, Is.EqualTo(Backdrop.Streak(100)!.Value.X));
-        Assert.That(Backdrop.Streak(13_500)!.Value.X, Is.Not.EqualTo(Backdrop.Streak(500)!.Value.X));
+        Assert.That(Backdrop.Streak(7_500)!.Value.X, Is.EqualTo(Backdrop.Streak(7_100)!.Value.X));
+        Assert.That(Backdrop.Streak(20_500)!.Value.X, Is.Not.EqualTo(Backdrop.Streak(7_500)!.Value.X));
         Assert.That(Backdrop.Flash(14_000)!.Value.X, Is.EqualTo(Backdrop.Flash(13_100)!.Value.X));
         Assert.That(Backdrop.Flash(32_500)!.Value.X, Is.Not.EqualTo(Backdrop.Flash(13_500)!.Value.X));
-        Assert.That(FieldBackdrop.Of(8).Streak(500)!.Value.X, Is.Not.EqualTo(Backdrop.Streak(500)!.Value.X));
+        Assert.That(FieldBackdrop.Of(8).Streak(7_500)!.Value.X, Is.Not.EqualTo(Backdrop.Streak(7_500)!.Value.X));
     }
 
     /// <summary>The difference of two wrapped places, the shorter way round.</summary>

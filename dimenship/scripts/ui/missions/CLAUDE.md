@@ -45,7 +45,9 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   by `1 - 0.5^(StepMs / 120)` of the gap per frame and snapping on a new trip: a camera that kept the
   drone centred moved with every step it took. **What it follows is `MissionScene.Interest`, which is the patrol while `StagePose.PatrolInFocus` holds and `Focus` otherwise**, so the corridor's camera eases to the drone as the bot starts to wait or is spotted and eases back; it is the same follow rule and no cut. **While the first bot cuts, the same rule is then asked of its
   rock** (`MissionScene.Worked`): a bot stands 30 units off its rock, a quarter of the Rift's window, and a camera minding
-  the bot alone could stand with the rock under the header. A card is still `Frame` around `Focus`, centred, because it is a still.
+  the bot alone could stand with the rock under the header. **And then of each further bot cutting that same rock**
+  (`MissionScene.WorkedBeside`): they stand at most 60 units apart, inside the 62 or so between the margins, so one window holds
+  them all and never swings (`SharedRockCameraTests`). A card is still `Frame` around `Focus`, centred, because it is a still.
   On a resize the window takes the new shape in the same frame and keeps its corner. The scene is
   traced on as the trip is bound, and its rock actors fade in over the trace's last 150 ms. **The Rift is drawn as mining**
   (`docs/superpowers/specs/2026-12-14-rift-mining-animation-design.md`, its rocks replaced by

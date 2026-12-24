@@ -40,6 +40,14 @@ public sealed partial class FieldBackdropLayer : Control
     /// <summary>How far past its own radius a dot's soft edge goes, in pixels, so one smaller than a pixel does not blink as it moves.</summary>
     private const float SoftEdge = 0.6f;
 
+    /// <summary>
+    /// <see cref="ShellPalette.NebulaHues"/> in plain bytes, which is all the worker reads. Turned into them here, as the first
+    /// layer is made on the main thread, so that no Godot type is touched off it. It must stay above <see cref="Nebulas"/>:
+    /// statics are set in the order they stand.
+    /// </summary>
+    private static readonly ((byte R, byte G, byte B) First, (byte R, byte G, byte B) Second)[] Hues =
+        Array.ConvertAll(ShellPalette.NebulaHues, hue => (Bytes(hue.First), Bytes(hue.Second)));
+
     /// <summary>The nebulas made lately, for every feed and card of the process.</summary>
     private static readonly NebulaShelf<ImageTexture> Nebulas = new(Render, Develop);
 
@@ -272,11 +280,11 @@ public sealed partial class FieldBackdropLayer : Control
         on.DrawTextureRect(_dot, new Rect2(at - reach, reach * 2f), false, new Color(colour, colour.A * alpha * covered));
     }
 
-    /// <summary>The worker's half: bytes and nothing of the engine's (the palette's colours are plain numbers).</summary>
+    /// <summary>The worker's half: bytes and nothing of the engine's.</summary>
     private static byte[] Render(ulong seed)
     {
-        var (first, second) = ShellPalette.NebulaHues[NebulaPicture.Hue(seed)];
-        return NebulaPicture.Render(seed, Bytes(first), Bytes(second));
+        var (first, second) = Hues[NebulaPicture.Hue(seed)];
+        return NebulaPicture.Render(seed, first, second);
     }
 
     private static (byte R, byte G, byte B) Bytes(Color colour) => ((byte)colour.R8, (byte)colour.G8, (byte)colour.B8);

@@ -54,7 +54,7 @@ public readonly record struct FieldFlash(float X, float Y, float Radius, float A
 /// <summary>
 /// What stands and drifts before the nebula of a trip's field (seeded rock field spec, Decision 11): stars fixed with it,
 /// three depths of dust, and now and then a streak or a flash. The numbers are the approved mockup's
-/// (<c>docs/art/rock-field/mockup.html</c>).
+/// (<c>docs/art/rock-field/mockup.html</c>), but for when the first streak comes.
 /// <para>
 /// All of it comes of the trip's seed, so a replay flies through the sky the trip did, and it is shown from the launch, when
 /// the rocks of the same seed must not be. Its numbers are therefore a stream of their own (<see cref="BackdropSequence"/>): read
@@ -71,8 +71,9 @@ public sealed class FieldBackdrop
 
     private const float TwinkleShare = 0.15f;
 
-    /// <summary>How often a streak and a flash come and how long each lasts, in frame milliseconds, and how long before the first flash.</summary>
-    private const int StreakEveryMs = 13_000, StreakMs = 1_100, FlashEveryMs = 19_000, FlashMs = 1_800, FirstFlashMs = 13_000;
+    /// <summary>How often a streak and a flash come and how long each lasts, in frame milliseconds, and how long before the first
+    /// of each. A streak at once would cross every time a trip or a replay is opened, and read as part of the opening.</summary>
+    private const int StreakEveryMs = 13_000, StreakMs = 1_100, FirstStreakMs = 7_000, FlashEveryMs = 19_000, FlashMs = 1_800, FirstFlashMs = 13_000;
 
     private readonly int _events;
 
@@ -114,14 +115,15 @@ public sealed class FieldBackdrop
     /// <summary>The streak crossing at <paramref name="ms"/> of frame time, or null between two.</summary>
     public FieldStreak? Streak(long ms)
     {
-        var (nth, into) = ((int)(ms / StreakEveryMs), ms % StreakEveryMs);
+        var since = ms - FirstStreakMs;
 
-        if (into >= StreakMs)
+        if (since < 0 || since % StreakEveryMs >= StreakMs)
         {
             return null;
         }
 
-        var along = into / (float)StreakMs;
+        var nth = (int)(since / StreakEveryMs);
+        var along = since % StreakEveryMs / (float)StreakMs;
         return new FieldStreak(
             Speck.Scatter(nth, _events, 1), Speck.Scatter(nth, _events, 2) * 0.6f, Speck.Scatter(nth, _events, 3) < 0.5f ? -1f : 1f,
             along, MathF.Sin(along * MathF.PI) * 0.55f);

@@ -57,12 +57,32 @@ public class SceneArtTests
     [Test]
     public void TheRiftsArtwork_DrawsNoSpecks()
     {
-        // The elements and not the parsed strokes, in which a dash of the station's ring is as short as a speck.
-        var specks = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "assets", "missions", "scenes", "shallow_rift.svg"))
+        // The elements and not the parsed strokes, in which a dash of the station's ring is as short as a speck. The ring's
+        // own ticks are as short as well, and are known by where they stand.
+        var landing = Scene("shallow_rift").Places["landing"];
+        var marks = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "assets", "missions", "scenes", "shallow_rift.svg"))
             .Descendants()
-            .Where(e => e.Name.LocalName == "circle" && (double)e.Attribute("r")! < 10);
+            .Where(e => e.Attribute("stroke-dasharray") is null)
+            .SelectMany(MarksOf);
 
-        Assert.That(specks, Is.Empty);
+        Assert.That(marks.Where(m => m.Size < 10 && Math.Abs(m.X - landing.X) + Math.Abs(m.Y - landing.Y) > 100), Is.Empty);
+    }
+
+    /// <summary>Each circle and each separate line of a path: where it begins (a circle, its centre) and how large it is.</summary>
+    private static IEnumerable<(double X, double Y, double Size)> MarksOf(XElement element)
+    {
+        if (element.Name.LocalName == "circle")
+        {
+            yield return ((double)element.Attribute("cx")!, (double)element.Attribute("cy")!, 2 * (double)element.Attribute("r")!);
+        }
+
+        foreach (var line in ((string?)element.Attribute("d") ?? "").Split('M', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var numbers = line.Split([' ', 'L', 'Z'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(n => double.Parse(n, System.Globalization.CultureInfo.InvariantCulture)).ToList();
+            var (across, down) = (numbers.Where((_, i) => i % 2 == 0).ToList(), numbers.Where((_, i) => i % 2 == 1).ToList());
+            yield return (across[0], down[0], Math.Max(across.Max() - across.Min(), down.Max() - down.Min()));
+        }
     }
 
     /// <summary>

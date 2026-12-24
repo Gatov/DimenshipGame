@@ -572,6 +572,17 @@ public sealed partial class MissionScene : Control
     public (int X, int Y)? Worked =>
         _art is not null && _pose is { Doing: TimelineEventKind.Cut, BotFacing: { } facing } ? _places[facing.Toward] : null;
 
+    /// <summary>How many miners the trip has past the first, each asked after by <see cref="WorkedBeside"/>.</summary>
+    public int FurtherMiners => _crew.Count;
+
+    /// <summary>
+    /// Where the miner of <paramref name="lane"/>, 1 or more, is in canvas units while it cuts <see cref="Worked"/> too
+    /// (<see cref="StagePose.CutsBeside"/>), or null. Two miners may stand on opposite sides of a rock, so a camera that
+    /// minded the first and the rock could leave the second half under a strip.
+    /// </summary>
+    public (int X, int Y)? WorkedBeside(int lane) =>
+        _art is not null && _pose?.CutsBeside(lane) is { } other ? At(other.Where) : null;
+
     /// <summary>
     /// Lays the scene out for one trip to <paramref name="site"/>, acted out by
     /// <paramref name="timeline"/>. Called once per trip and never per frame, because only here

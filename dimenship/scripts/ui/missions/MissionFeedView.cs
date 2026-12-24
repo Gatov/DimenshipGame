@@ -491,6 +491,17 @@ public sealed partial class MissionFeedView : Control
                 target = PointOfInterest.Follow(canvas, target, rock, FollowMarginPermille);
             }
 
+            // And to each bot cutting that rock beside the first. All of them stand within 60 units of one another, less than
+            // the 62 or so between the margins of the Rift's window, so the last one asked for never pushes another out and the
+            // camera has one place to stand (SharedRockCameraTests).
+            for (var lane = 1; lane <= _scene.FurtherMiners; lane++)
+            {
+                if (_scene.WorkedBeside(lane) is { } beside)
+                {
+                    target = PointOfInterest.Follow(canvas, target, beside, FollowMarginPermille);
+                }
+            }
+
             var share = 1d - Math.Pow(0.5d, stepMs / (double)EaseHalfLifeMs);
             x = at.X + ((target.X - at.X) * share);
             y = at.Y + ((target.Y - at.Y) * share);

@@ -9,6 +9,8 @@ namespace Dimenship.Shell;
 /// Everything here is called from one thread. <b>Nothing is ever told that a picture is ready</b>: a view holds the
 /// <see cref="Print"/> it asked for and looks at it while it waits. A worker that called back would find views that had been
 /// freed or bound to another trip since; a view that looks holds the print of its own trip and no other.
+/// The price is that a render which fails after the last view holding its print is gone fails in silence, since nobody is left
+/// to look.
 /// </para>
 /// </summary>
 public sealed class NebulaShelf<T>(Func<ulong, byte[]> render, Func<byte[], T> develop)
