@@ -205,7 +205,7 @@ public class TripClockTests
         var vessel = new Vessel();
         var template = new MissionState(new MissionId(3), DayBehind, new ExecutorId("dock_a"), MissionKind.Investigation,
             MissionPhase.Working, 0, 100, Array.Empty<ItemAmount>(), new[] { 1 }, new StorageId("dock_a_hold"),
-            SiteWork.Of(Site("native_day_behind"), null, 1));
+            SiteWork.Of(Site("native_day_behind"), null));
         var rift = new StratumId("shallow_rift");
         var snapshot = vessel.Engine.Snapshot with
         {
@@ -230,7 +230,7 @@ public class TripClockTests
         Assert.That(timed, Is.Not.Empty);
 
         foreach (var site in timed)
-            Assert.That(Seconds(site, SiteWork.Of(site, null, 1)), Is.InRange(35, 55), $"{site.Id}");
+            Assert.That(Seconds(site, SiteWork.Of(site, null)), Is.InRange(35, 55), $"{site.Id}");
     }
 
     /// <summary>
@@ -273,5 +273,5 @@ public class TripClockTests
 
     private static double Seconds(StratumDefinition site, SiteWork work) => (double)TripClock.TripLength(site, work) / MissionPace.DemoSpeed;
 
-    private static SiteWork Work(FieldRun run) => SiteWork.Of(Site("shallow_rift"), run, run.Bots.Count);
+    private static SiteWork Work(FieldRun run) => SiteWork.Of(Site("shallow_rift"), run);
 }

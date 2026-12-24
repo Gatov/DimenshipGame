@@ -44,9 +44,9 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   only when it comes nearer one** (`PointOfInterest.Follow`, per axis, just far enough), easing there
   by `1 - 0.5^(StepMs / 120)` of the gap per frame and snapping on a new trip: a camera that kept the
   drone centred moved with every step it took. **What it follows is `MissionScene.Interest`, which is the patrol while `StagePose.PatrolInFocus` holds and `Focus` otherwise**, so the corridor's camera eases to the drone as the bot starts to wait or is spotted and eases back; it is the same follow rule and no cut. **While the bot it follows cuts, the same rule is then asked of its
-  rock** (`MissionScene.Worked`): a bot stands 30 units off its rock, a quarter of the Rift's window, and a camera minding
-  the bot alone could stand with the rock under the header. **And then of each further bot cutting that same rock**
-  (`MissionScene.WorkedBeside`): they stand at most 60 units apart, inside the 62 or so between the margins, so one window holds
+  rock, and then of each further bot cutting that same rock** (`StagePose.KeptInView`, which is the one place the order is
+  said, through `MissionScene.KeptInView`): a bot stands 30 units off its rock, a quarter of the Rift's window, and a camera minding
+  the bot alone could stand with the rock under the header; the bots at one rock stand at most 60 units apart, inside the 62 or so between the margins, so one window holds
   them all and never swings (`SharedRockCameraTests`). A card is still `Frame` around `Focus`, centred, because it is a still.
   On a resize the window takes the new shape in the same frame and keeps its corner. The scene is
   traced on as the trip is bound, and its rock actors fade in over the trace's last 150 ms. **The Rift is drawn as mining**
@@ -60,7 +60,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `MissionTimeline.SinceArrival`, which goes on past the work. **The rocks are stroked as lines** (`RockField`, over
   `MissionArtLibrary.Rock`'s traced pebble) and not drawn from textures through the projection shader: a texture's lines
   shrank with the rock, the shader's one tint a node could not bring rocks up one by one, and rasterising a field held up
-  the frame the craft arrived in. The rocks and the readings are in `MissionScene.Field.cs`, the rest of the scene in
+  the frame the craft arrived in. A rock outside the control is not stroked. **A speck, a mote and a star are a soft texture
+  (`SoftDots`) and never `DrawCircle`**: an antialiased circle is a polygon and a draw of its own. The rocks and the readings are in `MissionScene.Field.cs`, the rest of the scene in
   `MissionScene.cs`. **A bot collects the dust it cuts before the cut is over**: a speck flies 2 to 4 ticks, or what is left
   of the cut if that is less (`CuttingDust.At` takes the cut's length), because most cuts last 1 to 4 ticks and what is
   still flying when the laser goes out vanishes with it. The laser wanders the outline the rock

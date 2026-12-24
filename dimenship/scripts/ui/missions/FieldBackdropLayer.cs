@@ -19,10 +19,7 @@ namespace Dimenship.Ui;
 /// while the worker is busy, has nothing left that could be handed the wrong picture. Until then the stars stand on the
 /// panel's own ground, and the nebula comes up behind them over <see cref="FadeMs"/>.
 /// </para>
-/// <para>
-/// Each star and mote is a small soft texture and not a circle: the engine makes a polygon of each antialiased circle and
-/// draws it on its own, three hundred a frame, where one texture drawn three hundred times goes to the GPU as one.
-/// </para>
+/// <para>Each star and mote is a small soft texture and not a circle (<see cref="SoftDots"/>).</para>
 /// </summary>
 public sealed partial class FieldBackdropLayer : Control
 {
@@ -33,9 +30,6 @@ public sealed partial class FieldBackdropLayer : Control
     private static readonly Vector2 StreakRun = new(260f, 70f), StreakTail = new(95f, 26f);
 
     private const float StreakWidth = 1.2f;
-
-    /// <summary>The pictures' sizes in pixels: a star's or a mote's, and a flash's, which is drawn far larger.</summary>
-    private const int DotSide = 16, GlowSide = 64;
 
     /// <summary>How far past its own radius a dot's soft edge goes, in pixels, so one smaller than a pixel does not blink as it moves.</summary>
     private const float SoftEdge = 0.6f;
@@ -55,8 +49,6 @@ public sealed partial class FieldBackdropLayer : Control
     private static bool _clearsAtExit;
 
     private readonly Sheet _sky, _drift;
-    private readonly ImageTexture _dot = Radial(DotSide, away => Mathf.SmoothStep(1f, 0.35f, away));
-    private readonly ImageTexture _glow = Radial(GlowSide, away => 1f - away);
 
     private FieldBackdrop? _backdrop;
     private NebulaShelf<ImageTexture>.Print? _print;
@@ -133,6 +125,7 @@ public sealed partial class FieldBackdropLayer : Control
             // The textures outlive every view and must not outlive the engine that holds them.
             _clearsAtExit = true;
             GetTree().Root.TreeExiting += Nebulas.Clear;
+            GetTree().Root.TreeExiting += SoftDots.Clear;
         }
     }
 
@@ -260,7 +253,7 @@ public sealed partial class FieldBackdropLayer : Control
         if (backdrop.Flash(_ms) is { } flash)
         {
             var reach = Vector2.One * flash.Radius;
-            on.DrawTextureRect(_glow, new Rect2((new Vector2(flash.X, flash.Y) * Size) - reach, reach * 2f), false, new Color(light, flash.Alpha));
+            on.DrawTextureRect(SoftDots.Glow, new Rect2((new Vector2(flash.X, flash.Y) * Size) - reach, reach * 2f), false, new Color(light, flash.Alpha));
         }
 
         if (backdrop.Streak(_ms) is { } streak)
@@ -277,7 +270,7 @@ public sealed partial class FieldBackdropLayer : Control
     {
         var reach = Vector2.One * (radius + SoftEdge);
         var covered = Mathf.Min(1f, Mathf.Pi * radius * radius);
-        on.DrawTextureRect(_dot, new Rect2(at - reach, reach * 2f), false, new Color(colour, colour.A * alpha * covered));
+        on.DrawTextureRect(SoftDots.Mote, new Rect2(at - reach, reach * 2f), false, new Color(colour, colour.A * alpha * covered));
     }
 
     /// <summary>The worker's half: bytes and nothing of the engine's.</summary>
@@ -293,22 +286,7 @@ public sealed partial class FieldBackdropLayer : Control
     private static ImageTexture Develop(byte[] picture) =>
         Texture(NebulaPicture.Width, NebulaPicture.Height, Image.Format.Rgb8, picture);
 
-    /// <summary>A white disc whose strength is <paramref name="strength"/> of the way out from its middle, 0 to 1.</summary>
-    private static ImageTexture Radial(int side, Func<float, float> strength)
-    {
-        var pixels = new byte[side * side * 4];
-
-        for (var i = 0; i < side * side; i++)
-        {
-            var from = new Vector2((i % side) + 0.5f, (i / side) + 0.5f) - (Vector2.One * side / 2f);
-            pixels[i * 4] = pixels[(i * 4) + 1] = pixels[(i * 4) + 2] = 255;
-            pixels[(i * 4) + 3] = (byte)(255f * strength(Mathf.Min(1f, from.Length() * 2f / side)));
-        }
-
-        return Texture(side, side, Image.Format.Rgba8, pixels);
-    }
-
-    private static ImageTexture Texture(int width, int height, Image.Format format, byte[] pixels)
+    internal static ImageTexture Texture(int width, int height, Image.Format format, byte[] pixels)
     {
         using var image = Image.CreateFromData(width, height, false, format, pixels);
 
@@ -332,5 +310,53 @@ public sealed partial class FieldBackdropLayer : Control
         }
 
         public override void _Draw() => _draw(this);
+    }
+}
+
+/// <summary>
+/// The soft white discs that stars, motes, specks of dust and flashes are drawn with, tinted as each is drawn.
+/// <para>
+/// A texture and not a circle, because the engine makes a polygon of each antialiased circle and draws it on its own, about
+/// 25 microseconds a dot, where one texture drawn three hundred times goes to the GPU as one.
+/// </para>
+/// <para>
+/// Made at the first use, once for the process and not once a view, and let go as the tree's root leaves
+/// (<see cref="Clear"/>), because a texture must not outlive the engine that holds it.
+/// </para>
+/// </summary>
+internal static class SoftDots
+{
+    /// <summary>How far past its own radius a speck's rectangle goes, in pixels, which puts the middle of its edge on that radius, about.</summary>
+    public const float SpeckEdge = 0.5f;
+
+    /// <summary>The pictures' sizes in pixels: a dot's, and a flash's, which is drawn far larger.</summary>
+    private const int DotSide = 16, GlowSide = 64;
+
+    private static ImageTexture? _mote, _speck, _glow;
+
+    /// <summary>A star's or a mote's: soft from a third of the way out.</summary>
+    public static ImageTexture Mote => _mote ??= Radial(DotSide, away => Mathf.SmoothStep(1f, 0.35f, away));
+
+    /// <summary>A speck of dust's or gas's, crisper: it is something in the scene and not behind it.</summary>
+    public static ImageTexture Speck => _speck ??= Radial(DotSide, away => Mathf.SmoothStep(1f, 0.6f, away));
+
+    /// <summary>A flash's.</summary>
+    public static ImageTexture Glow => _glow ??= Radial(GlowSide, away => 1f - away);
+
+    public static void Clear() => _mote = _speck = _glow = null;
+
+    /// <summary>A white disc whose strength is <paramref name="strength"/> of the way out from its middle, 0 to 1.</summary>
+    private static ImageTexture Radial(int side, Func<float, float> strength)
+    {
+        var pixels = new byte[side * side * 4];
+
+        for (var i = 0; i < side * side; i++)
+        {
+            var from = new Vector2((i % side) + 0.5f, (i / side) + 0.5f) - (Vector2.One * side / 2f);
+            pixels[i * 4] = pixels[(i * 4) + 1] = pixels[(i * 4) + 2] = 255;
+            pixels[(i * 4) + 3] = (byte)(255f * strength(Mathf.Min(1f, from.Length() * 2f / side)));
+        }
+
+        return FieldBackdropLayer.Texture(side, side, Image.Format.Rgba8, pixels);
     }
 }

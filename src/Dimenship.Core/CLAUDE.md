@@ -393,7 +393,7 @@ rather than reusing it, and `WorldSave.cs` maps between them.
     it: no target line, `RETURN TO CRAFT KEPT IT AT THE CRAFT`, or a target no rock answered (only when a pick that cycle
     found nothing and nothing else decided it); a bot with no rock to answer its TARGET waits
     `AT ROCK k` or `AT THE CRAFT`, and is reported; and any tick a loaded bot has nothing in hand is `HELD
-    CARGO`). A run compares by value, its lists by what they hold. `SiteWork.Of(site, run, bots)` is the work and amount for any site (a timed site answers its
+    CARGO`). A run compares by value, its lists by what they hold. `SiteWork.Of(site, run)` is the work and amount for any site (a timed site answers its
     `workTicks`; 0 when no bot leaves, and the craft is then `Working` for the one tick), `SiteWork.MostYields(site, dock)` the most a trip could land, which the launch's room check holds
     back. A mission keeps its crew's programs as copies
     (`Mission.Crew`) and `Resolver.RunOf` caches the run per mission; `WorkOf` and `YieldsOf` read it, so the engine,

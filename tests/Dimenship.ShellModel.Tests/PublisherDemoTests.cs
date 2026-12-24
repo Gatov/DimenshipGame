@@ -308,7 +308,7 @@ public class PublisherDemoTests
         MissionState Trip(long id, long departed, int bots, MissionPhase phase) =>
             new(new MissionId(id), rift.Id, new ExecutorId("dock_a"), MissionKind.Mining, phase, departed, null,
                 new[] { new ItemAmount(new ItemId("extraction_bot"), bots * 1_000L) }, Enumerable.Range(1, bots).ToList(), new StorageId("dock_a_hold"),
-                SiteWork.Of(rift, Runs.Of(bots), bots), Runs.Of(bots));
+                SiteWork.Of(rift, Runs.Of(bots)), Runs.Of(bots));
         const long lead = 900;
         DemoState With(params MissionState[] missions) =>
             new(vessel.Engine.Snapshot with { Tick = 2_000, Missions = missions }, lead);

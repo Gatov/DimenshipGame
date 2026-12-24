@@ -197,7 +197,7 @@ public class IdleTripTests
             Assert.That(composer.Fill(2, Runs.Miner), Is.True);
 
         Assert.That(composer.Command!.Bots, Is.EqualTo(bots), "fixture");
-        Assert.That(composer.Estimate, Is.EqualTo(new TripEstimate(10, 20, 0, 20, Home, new TripRange(Home, Home, Home))));
+        Assert.That(composer.Estimate, Is.EqualTo(new TripEstimate(10, 20, 0, 20, Home, new TripRange(Home, Home, Home), Sampled: true)));
         Assert.That((composer.Estimate.Total, composer.Estimate.Saving), Is.EqualTo(((long)Home, 0L)));
     }
 
@@ -229,10 +229,20 @@ public class IdleTripTests
             Assert.That((pose.Bot, pose.Doing, pose.BotFacing), Is.EqualTo(((Leg?)null, (TimelineEventKind?)null, (Facing?)null)), $"tick {tick}");
             Assert.That(pose.Crew[0], Is.Null, $"tick {tick}");
             Assert.That(pose.Followed, Is.EqualTo(pose.Crew[1]!.Where), $"tick {tick}");
-            Assert.That(pose.FollowedCut, Is.EqualTo(
-                pose.Crew[1]!.Doing == TimelineEventKind.Cut ? pose.Crew[1]!.Facing!.Toward : null), $"tick {tick}");
-            Assert.That(pose.CutsBeside(1), Is.Null, $"tick {tick}: it is the one followed and stands beside nobody");
+            Assert.That(Kept(pose), Is.EqualTo(
+                pose.Crew[1]!.Doing == TimelineEventKind.Cut ? new[] { At(pose.Crew[1]!.Facing!.Toward) } : Array.Empty<Leg>()),
+                $"tick {tick}: its rock, and nobody beside it");
         }
+    }
+
+    private static Leg At(string place) => new(place, place, 0);
+
+    /// <summary>What the camera keeps in view beside the one it follows.</summary>
+    private static List<Leg> Kept(StagePose pose)
+    {
+        var kept = new List<Leg> { At("left from the last frame") };
+        pose.KeptInView(kept);
+        return kept;
     }
 
     /// <summary>
@@ -242,7 +252,6 @@ public class IdleTripTests
     [Test]
     public void TheFirstMinerThatIsOut_IsTheOneFollowed()
     {
-        Leg At(string place) => new(place, place, 0);
         CrewPose Idle(string dock) => new(At(dock), TimelineEventKind.Hold, null);
         CrewPose Cuts(string stand, string rock) => new(At(stand), TimelineEventKind.Cut, new Facing(rock, null, 0, false));
         StagePose Pose(CrewPose? first, params CrewPose?[] further) =>
@@ -250,21 +259,21 @@ public class IdleTripTests
 
         var second = Cuts("stand_2", "rock_2");
         Assert.That(Pose(Cuts("stand_1", "rock_1"), second).Followed, Is.EqualTo(At("stand_1")));
-        Assert.That(Pose(Cuts("stand_1", "rock_1"), second).FollowedCut, Is.EqualTo("rock_1"));
+        Assert.That(Kept(Pose(Cuts("stand_1", "rock_1"), second)), Is.EqualTo(new[] { At("rock_1") }), "the other is at another rock");
         Assert.That(Pose(new CrewPose(At("dock"), TimelineEventKind.Unload, new Facing("landing", null, 0, false)), second).Followed, Is.EqualTo(At("dock")));
         Assert.That(Pose(new CrewPose(At("stand_1"), TimelineEventKind.Hold, new Facing("rock_1", null, 0, false)), second).Followed,
             Is.EqualTo(At("stand_1")), "hovering at a rock is out");
         Assert.That(Pose(Idle("dock"), second).Followed, Is.EqualTo(At("stand_2")));
-        Assert.That(Pose(Idle("dock"), second).FollowedCut, Is.EqualTo("rock_2"));
+        Assert.That(Kept(Pose(Idle("dock"), second)), Is.EqualTo(new[] { At("rock_2") }));
         Assert.That(Pose(null, null, second).Followed, Is.EqualTo(At("stand_2")));
 
         var third = Cuts("stand_3", "rock_2");
-        Assert.That(Pose(null, second, third).CutsBeside(2), Is.EqualTo(third), "beside the one followed, whichever lane it is");
-        Assert.That(Pose(null, second, third).CutsBeside(1), Is.Null);
+        Assert.That(Kept(Pose(null, second, third)), Is.EqualTo(new[] { At("rock_2"), At("stand_3") }),
+            "beside the one followed, whichever lane it is, and not that one itself");
 
         Assert.That(Pose(Idle("dock"), Idle("dock_2")).Followed, Is.EqualTo(At("dock")), "nobody is out: the first, as it stands");
         Assert.That(Pose(Idle("dock")).Followed, Is.EqualTo(At("dock")));
         Assert.That(Pose(null, new CrewPose?[] { null }).Followed, Is.Null, "nobody is out and the first is aboard: the craft's to be looked at");
-        Assert.That(Pose(null, new CrewPose?[] { null }).FollowedCut, Is.Null);
+        Assert.That(Kept(Pose(null, new CrewPose?[] { null })), Is.Empty);
     }
 }

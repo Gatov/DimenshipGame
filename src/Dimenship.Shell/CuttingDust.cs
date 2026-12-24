@@ -88,7 +88,7 @@ public static class CuttingDust
 
         var along = Math.Clamp((ticksIntoCut - born) / flight, 0f, 1f);
         var spread = Speck.Scatter(index, nth, 3) - 0.5f;
-        var face = MathF.Atan2(mouth.Y - rock.Y, mouth.X - rock.X);
+        var face = StageMarks.Face(rock, mouth);
         var (fromSin, fromCos) = MathF.SinCos(face + (spread * 1.9f));
         var (fromX, fromY) = (rock.X + (fromCos * radius * 0.9f), rock.Y + (fromSin * radius * 0.9f));
 

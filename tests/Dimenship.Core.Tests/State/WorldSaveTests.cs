@@ -448,7 +448,7 @@ public class WorldSaveTests
 
         Assert.That(loaded.State.Clock.Tick, Is.EqualTo(original.State.Clock.Tick), "on the same tick");
         Assert.That(loaded.State.Clock.Tick, Is.EqualTo(192), "two bots, not one");
-        Assert.That(loaded.Snapshot.Missions.Single().Work!.Bots, Is.EqualTo(2), "the crew is read back off the manifest");
+        Assert.That(loaded.Snapshot.Missions.Single().Run!.Bots, Has.Count.EqualTo(2), "the crew is read back off the manifest");
         Assert.That(loaded.Snapshot.Missions.Single().Work!.WorkTicks, Is.EqualTo(142), "two bots on Nearest Rock");
         Assert.That(loaded.Available(DefaultVessel.Hangar, DefaultVessel.ExtractionBot), Is.EqualTo(2_000),
             "both bots are home in the hangar");

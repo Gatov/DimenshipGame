@@ -1,5 +1,4 @@
-using System.Globalization;
-using Dimenship.Core.Simulation;
+using Dimenship.Core.Presentation;
 
 namespace Dimenship.Core.Content;
 
@@ -32,8 +31,8 @@ public readonly record struct BotShare(int Bay, long Amount);
 /// any other note. A split's <see cref="Bay"/> is the first of its bays, which is where it stands in the report.
 /// </summary>
 public sealed record RunNote(
-    RunNoteKind Kind, int Bay, int Rock, int OtherBay, long Ticks, long Amount, IReadOnlyList<int>? Untargeted = null,
-    IReadOnlyList<BotShare>? Shares = null)
+    RunNoteKind Kind, int Bay = 0, int Rock = 0, int OtherBay = 0, long Ticks = 0, long Amount = 0,
+    IReadOnlyList<int>? Untargeted = null, IReadOnlyList<BotShare>? Shares = null)
 {
     /// <summary>
     /// The line as the Missions panel shows it: <c>BOTS 1 AND 2 SPLIT ROCK 3: 350 KG EACH</c>. A field's rocks are
@@ -47,8 +46,8 @@ public sealed record RunNote(
             RunNoteKind.NeverLeft => $"BOT {note.Bay} NEVER LEFT: NO RULE GAVE IT A TARGET",
             RunNoteKind.HeldCargo => $"BOT {note.Bay} HELD CARGO {note.Ticks} S: NO RULE RETURNS IT",
             RunNoteKind.Short => note.Untargeted is { Count: > 0 } rocks
-                ? $"{Number(note.Amount)} KG SHORT: NO BOT TARGETED {RocksWords(rocks)}"
-                : $"{Number(note.Amount)} KG SHORT",
+                ? $"{ItemQuantity.Digits(note.Amount)} KG SHORT: NO BOT TARGETED {RocksWords(rocks)}"
+                : $"{ItemQuantity.Digits(note.Amount)} KG SHORT",
             RunNoteKind.HoldFull => "THE HOLD IS FULL",
             RunNoteKind.WorkLimit => "RECALLED AT THE WORK LIMIT",
             RunNoteKind.KeptAtCraft => $"BOT {note.Bay} NEVER LEFT: RETURN TO CRAFT KEPT IT AT THE CRAFT",
@@ -70,21 +69,12 @@ public sealed record RunNote(
 
     public override int GetHashCode() => HashCode.Combine(Kind, Bay, Rock, OtherBay, Ticks, Amount);
 
-    /// <summary>Kilograms, without the word: a list of shares says it once, at its end.</summary>
-    private static string Number(long milliUnits)
-    {
-        var whole = milliUnits / Units.MilliPerUnit;
-        var fraction = milliUnits % Units.MilliPerUnit;
-        var digits = whole.ToString("N0", CultureInfo.InvariantCulture);
-        return fraction == 0 ? digits : $"{digits}.{fraction.ToString("000", CultureInfo.InvariantCulture).TrimEnd('0')}";
-    }
-
     private static string SplitWords(int rock, IReadOnlyList<BotShare> shares)
     {
         var bots = List(shares.Select(s => $"{s.Bay}").ToList());
         var amounts = shares.Select(s => s.Amount).Distinct().Count() == 1
-            ? $"{Number(shares[0].Amount)} KG EACH"
-            : $"{List(shares.Select(s => Number(s.Amount)).ToList())} KG";
+            ? $"{ItemQuantity.Digits(shares[0].Amount)} KG EACH"
+            : $"{List(shares.Select(s => ItemQuantity.Digits(s.Amount)).ToList())} KG";
         return $"BOTS {bots} SPLIT ROCK {rock}: {amounts}";
     }
 

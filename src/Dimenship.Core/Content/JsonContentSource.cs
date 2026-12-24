@@ -1237,12 +1237,7 @@ public sealed class JsonContentSource : IContentSource
     private static long? Distance(long? value, string path, string at, List<ContentError> errors)
     {
         var distance = Positive(value, path, at, errors);
-        if (distance > FieldRules.LongestDistance)
-        {
-            errors.Add(new ContentError(path, at, $"is {distance} mm; a field's distances are at most {FieldRules.LongestDistance} mm."));
-            return null;
-        }
-
+        AtMost(distance, FieldRules.LongestDistance, "mm; a field's distances are at most", path, at, errors);
         return distance;
     }
 

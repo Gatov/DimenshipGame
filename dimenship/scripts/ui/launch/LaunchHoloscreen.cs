@@ -637,7 +637,7 @@ public sealed partial class LaunchHoloscreen : Control
         // A field's trip has no length to give before the craft has seen the field, so it is given the range the crew
         // makes over the sample fields; what is one number beside it (the saving, the ×5 reading, the bar) is of the
         // middle one, and says TYPICALLY or ABOUT where it could be read as a promise.
-        var field = site.Field is not null;
+        var field = estimate.Sampled;
         var usually = field ? "TYPICALLY " : "";
         _tripCaption.Text = field ? "TYPICAL TRIP" : "TRIP AT ×1";
         _tripTotal.Text = field
@@ -652,7 +652,7 @@ public sealed partial class LaunchHoloscreen : Control
         _note.ThemeTypeVariation = _composer.MissionNote is null ? ShellTheme.Note : ShellTheme.Tag;
         _tripFast.Text = $"{usually}{TripBar.Clock(estimate.Total / MissionPace.DemoSpeed)} AT ×{MissionPace.DemoSpeed}";
         _tripLine.Text = TripLine(site, estimate);
-        _tripBar.Show(estimate, field);
+        _tripBar.Show(estimate);
 
         var ready = _composer.Command is not null;
         _confirm.Disabled = !ready;

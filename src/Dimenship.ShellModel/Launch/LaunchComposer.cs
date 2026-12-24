@@ -32,8 +32,10 @@ public sealed record HangarBot(ItemId Item, int Free, bool Taken, string? Note);
 /// <see cref="Total"/>, <see cref="OneBotTotal"/> and <see cref="Saving"/> are the middles of their ranges.
 /// <see cref="OneBotTotal"/> is the same trip flown by one bot on the first bay's program, the ghost a bigger crew is
 /// measured against, so <see cref="Saving"/> is what the crew in the bays buys and is 0 for one bot.
+/// <see cref="Sampled"/> is true at a rock field, where a view has to word every number of the work as usual and not as
+/// promised; the range cannot say so itself, because a crew with nothing to cut makes one length of every field.
 /// </summary>
-public readonly record struct TripEstimate(long Prep, long Out, long Work, long Back, long OneBotTotal, TripRange Typical)
+public readonly record struct TripEstimate(long Prep, long Out, long Work, long Back, long OneBotTotal, TripRange Typical, bool Sampled)
 {
     /// <summary>Launch to landing, which is <see cref="TripClock.TripLength"/> of the middle sample.</summary>
     public long Total => Prep + Out + Work + Back;
@@ -264,18 +266,11 @@ public sealed class LaunchComposer
         {
             var crew = Flown();
             var typical = Typical(crew);
-            var legs = SimulationEngine.LaunchPreparationTicks + (2 * Site.TransitTicks);
             return new TripEstimate(
-                SimulationEngine.LaunchPreparationTicks, Site.TransitTicks, typical.Middle - legs, Site.TransitTicks,
-                Typical(crew.Take(1).ToList()).Middle, typical);
+                SimulationEngine.LaunchPreparationTicks, Site.TransitTicks, typical.Middle - TripClock.TripLength(Site, SiteWork.None),
+                Site.TransitTicks, Typical(crew.Take(1).ToList()).Middle, typical, Sampled: Site.Field is not null);
         }
     }
-
-    /// <summary>
-    /// How many sample fields this composer has flown, which only a change of site, of a bay's bot or of the text of a
-    /// bay's program may raise. Read by the tests, which could not otherwise tell a kept range from one flown again.
-    /// </summary>
-    public int SamplesFlown { get; private set; }
 
     /// <summary>
     /// That the bot aboard carries its mission, at an investigation, where the player might look for a program to
@@ -568,10 +563,6 @@ public sealed class LaunchComposer
         {
             range = TripSamples.Fly(Site, Dock, crew, _catalog);
             _flown[key] = range;
-            if (Site.Field is not null && crew.Count > 0)
-            {
-                SamplesFlown += TripSamples.Count;
-            }
         }
 
         return range;

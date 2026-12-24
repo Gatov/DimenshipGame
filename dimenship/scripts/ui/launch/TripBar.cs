@@ -40,7 +40,6 @@ public sealed partial class TripBar : Control
     private readonly Label _ghost;
 
     private TripEstimate _estimate;
-    private bool _typical;
 
     public TripBar()
     {
@@ -68,20 +67,19 @@ public sealed partial class TripBar : Control
         CultureInfo.InvariantCulture,
         $"{ticks / Units.TicksPerMinute}:{ticks % Units.TicksPerMinute:00}");
 
-    /// <param name="typical">The work and the ghost are a sample field's middle and not the trip's own, and say so.</param>
-    public void Show(TripEstimate estimate, bool typical)
+    /// <summary>Shows <paramref name="estimate"/>, whose work and ghost say so when they are a sample field's middle and not the trip's own.</summary>
+    public void Show(TripEstimate estimate)
     {
-        if (estimate == _estimate && typical == _typical)
+        if (estimate == _estimate)
         {
             return;
         }
 
         _estimate = estimate;
-        _typical = typical;
         _lead.Text = $"PREP {Clock(estimate.Prep)} · OUT {Clock(estimate.Out)}";
-        _work.Text = typical ? $"WORK TYPICALLY {Clock(estimate.Work)}" : $"WORK {Clock(estimate.Work)}";
+        _work.Text = estimate.Sampled ? $"WORK TYPICALLY {Clock(estimate.Work)}" : $"WORK {Clock(estimate.Work)}";
         _back.Text = $"BACK {Clock(estimate.Back)}";
-        _ghost.Text = typical ? $"1 BOT ABOUT {Clock(estimate.OneBotTotal)}" : $"1 BOT {Clock(estimate.OneBotTotal)}";
+        _ghost.Text = estimate.Sampled ? $"1 BOT ABOUT {Clock(estimate.OneBotTotal)}" : $"1 BOT {Clock(estimate.OneBotTotal)}";
         _ghost.Visible = estimate.Saving > 0;
         Layout();
         QueueRedraw();

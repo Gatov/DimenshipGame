@@ -256,23 +256,6 @@ public sealed record MissionTimeline(
         return WithFacing(events, moment);
     }
 
-    /// <summary>Where the bot is at <paramref name="permille"/> of the Working phase, and what it is doing.</summary>
-    public (Leg Where, TimelineEventKind Doing) BotAt(int permille)
-    {
-        var (where, doing, _) = BotWithFacing(permille);
-        return (where, doing);
-    }
-
-    /// <summary>
-    /// <see cref="BotAt"/>, and which way the bot faces: non-null only while it flies, cuts
-    /// or unloads, which are the events that name a <see cref="TimelineEvent.Face"/>.
-    /// <paramref name="subPermille"/> is how far the moment is between <paramref name="permille"/> and the next
-    /// (<see cref="TripClock.PhaseSubPermille"/>), 0 for the permille itself; see <see cref="Resolve"/>. Only of a bot that
-    /// leaves the craft: one that may not is asked for by <see cref="LaneAt"/>.
-    /// </summary>
-    public (Leg Where, TimelineEventKind Doing, Facing? Facing) BotWithFacing(int permille, int subPermille = 0) =>
-        LaneAt(0, permille, subPermille) ?? throw new InvalidOperationException("The bot never leaves the craft, so it stands nowhere.");
-
     /// <summary>Where a lane with events stands at <paramref name="moment"/> (<see cref="Into"/>), doing what, facing which way.</summary>
     private static (Leg Where, TimelineEventKind Doing, Facing? Facing) WithFacing(IReadOnlyList<TimelineEvent> events, long moment)
     {
@@ -439,22 +422,30 @@ public sealed record StagePose(CraftShift Craft, Leg? Bot, TimelineEventKind? Do
     }
 
     /// <summary>
+    /// Lane <paramref name="lane"/>'s bot, where nothing at all is a bot aboard. Read from <see cref="FurtherCrew"/> and not
+    /// from <see cref="Crew"/>, which makes a list, since a camera asks every frame.
+    /// </summary>
+    private (Leg? Where, TimelineEventKind? Doing, Facing? Facing) Lane(int lane) =>
+        lane == 0 ? (Bot, Doing, BotFacing)
+        : FurtherCrew![lane - 1] is { } member ? (member.Where, member.Doing, member.Facing)
+        : default;
+
+    /// <summary>
     /// The lane a viewer follows: the first whose bot is out, and the first of all when none is. A camera that kept to the
-    /// first lane whatever its bot did stood on one with nothing to do while the other mined out of sight. Read from
-    /// <see cref="FurtherCrew"/> and not from <see cref="Crew"/>, which makes a list, since a camera asks every frame; so
-    /// are the three below.
+    /// first lane whatever its bot did stood on one with nothing to do while the other mined out of sight.
+    /// <para>
+    /// A bot is out at work when it is not aboard and not standing idle at its dock, which is the one hold of a crew's that
+    /// faces nothing (a hover faces its rock).
+    /// </para>
     /// </summary>
     private int FollowedLane
     {
         get
         {
-            if (FurtherCrew is not { } further || IsOut(Bot, Doing, BotFacing))
-                return 0;
-
-            for (var i = 0; i < further.Count; i++)
+            for (var lane = 0; lane <= (FurtherCrew?.Count ?? 0); lane++)
             {
-                if (further[i] is { } member && IsOut(member.Where, member.Doing, member.Facing))
-                    return i + 1;
+                if (Lane(lane) is { Where: not null } bot && !(bot.Doing == TimelineEventKind.Hold && bot.Facing is null))
+                    return lane;
             }
 
             return 0;
@@ -462,40 +453,38 @@ public sealed record StagePose(CraftShift Craft, Leg? Bot, TimelineEventKind? Do
     }
 
     /// <summary>
-    /// Whether a bot is out at work: not aboard, and not standing idle at its dock, which is the one hold of a crew's that
-    /// faces nothing (a hover faces its rock).
-    /// </summary>
-    private static bool IsOut(Leg? where, TimelineEventKind? doing, Facing? facing) =>
-        where is not null && !(doing == TimelineEventKind.Hold && facing is null);
-
-    /// <summary>
     /// Where the bot a viewer follows is: the first that is out, or with none out the first bot where it stands, null while
     /// it is aboard. With one bot it is <see cref="Bot"/>.
     /// </summary>
-    public Leg? Followed => FollowedLane is > 0 and var lane ? FurtherCrew![lane - 1]!.Where : Bot;
-
-    /// <summary>The place of the rock the bot of <see cref="Followed"/> is cutting, or null while it cuts none.</summary>
-    public string? FollowedCut
-    {
-        get
-        {
-            var (doing, facing) = FollowedLane is > 0 and var lane
-                ? (FurtherCrew![lane - 1]!.Doing, FurtherCrew[lane - 1]!.Facing)
-                : (Doing, BotFacing);
-            return doing == TimelineEventKind.Cut ? facing?.Toward : null;
-        }
-    }
+    public Leg? Followed => Lane(FollowedLane).Where;
 
     /// <summary>
-    /// The bot of <paramref name="lane"/>, 1 or more, while it cuts the rock the followed bot is cutting
-    /// (<see cref="FollowedCut"/>), or null; null for the followed bot itself. A viewer that
-    /// follows the one keeps such a one in view as well, because two bots at one rock are one thing to watch.
+    /// Fills <paramref name="beside"/> with what a following viewer keeps in view beside <see cref="Followed"/>, in the
+    /// order it asks for them: the rock that bot is cutting, then every other bot cutting the same one. Nothing while it
+    /// cuts none.
     /// </summary>
-    public CrewPose? CutsBeside(int lane) =>
-        FurtherCrew is { } further && lane >= 1 && lane <= further.Count && lane != FollowedLane
-        && further[lane - 1] is { Doing: TimelineEventKind.Cut, Facing: { } facing } other && facing.Toward == FollowedCut
-            ? other
-            : null;
+    /// <remarks>
+    /// The rock, because a miner works 20 metres off it, a quarter of the Rift's window, and a camera that minded the miner
+    /// alone could stand with the rock under the header; the others, because two bots at one rock are one thing to watch
+    /// and may stand on opposite sides of it. Into the caller's own list, since a camera asks every frame.
+    /// </remarks>
+    public void KeptInView(List<Leg> beside)
+    {
+        ArgumentNullException.ThrowIfNull(beside);
+        beside.Clear();
+        var followed = FollowedLane;
+        if (CutBy(followed) is not { } rock)
+            return;
+
+        beside.Add(new Leg(rock, rock, 0));
+        for (var lane = 0; lane <= (FurtherCrew?.Count ?? 0); lane++)
+        {
+            if (lane != followed && CutBy(lane) == rock)
+                beside.Add(Lane(lane).Where!);
+        }
+
+        string? CutBy(int lane) => Lane(lane) is { Doing: TimelineEventKind.Cut, Facing: { } facing } ? facing.Toward : null;
+    }
 
     /// <summary>
     /// Equal when every member is, the further crew compared pose by pose. A member added to the

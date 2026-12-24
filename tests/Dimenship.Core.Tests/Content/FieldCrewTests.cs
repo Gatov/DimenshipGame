@@ -21,7 +21,7 @@ public class FieldCrewTests
     private static readonly IReadOnlyList<FieldRock> SeedSeven = FieldVessel.Field.Grow(7);
 
     /// <summary>Two rocks, fewer than a crew of three.</summary>
-    private static readonly IReadOnlyList<FieldRock> TwoRocks = new[] { At(60, 4_800), At(100, 4_800) };
+    private static readonly IReadOnlyList<FieldRock> TwoRocks = new[] { FieldVessel.RockAt(60, 4_800), FieldVessel.RockAt(100, 4_800) };
 
     private static readonly SortBy NearestFirst = new("distance", SortOrder.Low);
 
@@ -33,8 +33,6 @@ public class FieldCrewTests
     private static FacilityProgram FreeFirst => Sorted(new SortBy("locks", SortOrder.Low), NearestFirst);
 
     private static StratumDefinition Rift => Catalog.Stratum(FieldVessel.Rift)!;
-
-    private static FieldRock At(long metres, long kilograms) => new(new FieldPoint(metres * 1000, 0), kilograms * 1000);
 
     private static FacilityArchetype Dock(long? hold) => new(
         new FacilityArchetypeId("pad"), "Pad", FacilityType.MissionDock, 0, 0, 0, 0, true, null, "", hold, 2);
@@ -179,7 +177,7 @@ public class FieldCrewTests
     {
         var follow = Sorted(new WhereNumber("locks", Comparison.GreaterThan, 0), NearestFirst);
 
-        var run = Run(new[] { At(60, 400), At(120, 4_800) }, Nearest, follow);
+        var run = Run(new[] { FieldVessel.RockAt(60, 400), FieldVessel.RockAt(120, 4_800) }, Nearest, follow);
 
         var gone = run.Bots[1].Single(l => l.Kind == LegKind.Hover);
         Assert.That((gone.Rock, gone.End), Is.EqualTo((1, run.Bots[0].First(l => l.Kind == LegKind.Unload).End)));

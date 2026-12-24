@@ -184,33 +184,24 @@ public static class DemoTimelines
             }
         }
 
-        void Add(TimelineEventKind kind, string from, string to, long start, long end, string face)
-        {
-            if (end > start)
-                lane.Add(new TimelineEvent(kind, from, to, (int)start, (int)end, face, kind == TimelineEventKind.Fly ? turnTicks : 0));
-        }
-
         // A leg names the rock it ends at and not the one it leaves, so where the bot stands is carried from leg to leg.
         var at = dock;
         foreach (var leg in run.Bots[bot])
         {
             var to = leg.Rock == 0 ? dock : Stand(leg.Rock, leg.To);
             var face = leg.Rock == 0 ? Landing : RockPlace(leg.Rock);
-            switch (leg.Kind)
+            TimelineEventKind? kind = leg.Kind switch
             {
-                case LegKind.Fly:
-                    Add(TimelineEventKind.Fly, at, to, leg.Start, leg.End, face);
-                    break;
-                case LegKind.Hover:
-                    Add(TimelineEventKind.Hold, to, to, leg.Start, leg.End, face);
-                    break;
-                case LegKind.Cut:
-                    Add(TimelineEventKind.Cut, to, to, leg.Start, leg.End, face);
-                    break;
-                case LegKind.Unload:
-                    Add(TimelineEventKind.Unload, to, to, leg.Start, leg.End, face);
-                    break;
-            }
+                LegKind.Fly => TimelineEventKind.Fly,
+                LegKind.Hover => TimelineEventKind.Hold,
+                LegKind.Cut => TimelineEventKind.Cut,
+                LegKind.Unload => TimelineEventKind.Unload,
+                _ => null,
+            };
+
+            // Docked, it is aboard, which a lane says by having no event. Every leg but a flight ends where it began.
+            if (kind is { } doing)
+                lane.Add(new TimelineEvent(doing, at, to, (int)leg.Start, (int)leg.End, face, doing == TimelineEventKind.Fly ? turnTicks : 0));
 
             at = to;
         }

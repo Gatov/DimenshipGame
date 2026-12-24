@@ -16,11 +16,19 @@ public class SharedRockCameraTests
     /// <summary>The feed's own margin and the most its strips cover (<c>MissionFeedView</c>), in permille; the strips are two of a height.</summary>
     private const int Margin = 250, Overlay = 200;
 
+    private static readonly CrewPose?[] Further =
+    {
+        new(new Leg("b", "b", 0), TimelineEventKind.Cut, new Facing("rock_1", null, 0, false)),
+        new(new Leg("c", "c", 0), TimelineEventKind.Cut, new Facing("rock_2", null, 0, false)),
+        new(new Leg("d", "d", 0), TimelineEventKind.Fly, new Facing("rock_1", null, 0, false)),
+        null,
+    };
+
     [TestCase(1000, 216)]
     [TestCase(180, 180)]
     public void BothBotsAtOneRock_AreClearOfTheStrips_AndTheWindowStandsStill(int width, int height)
     {
-        var scene = SceneArtSerializer.Load(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "scenes", "shallow_rift.json"))).Art!;
+        var scene = SceneArtTests.Scene("shallow_rift");
         var shared = 0;
 
         for (ulong seed = 1; seed <= 200; seed++)
@@ -35,14 +43,17 @@ public class SharedRockCameraTests
                 var pose = StagePose.At(
                     new TripMoment(MissionPhase.Working, permille, 500, 1000), timeline, new CraftShift(CraftPresence.Present, 0), sub);
 
-                if (pose.CutsBeside(1) is not { } other)
+                // The rock, and the other bot at it.
+                var kept = Kept(pose);
+                if (kept.Count < 2)
                 {
                     continue;
                 }
 
                 shared++;
                 (int X, int Y) At(Leg leg) => ScenePoint.Lerp(places[leg.From], places[leg.To], leg.Permille);
-                var (bot, rock, beside) = (At(pose.Bot!), places[pose.BotFacing!.Toward], At(other.Where));
+                var bot = At(pose.Followed!);
+                var beside = kept.Select(At).ToList();
 
                 foreach (var corner in new[] { (0, 0), (0, 175), (900, 0), (900, 175), (300, 90) })
                 {
@@ -53,7 +64,7 @@ public class SharedRockCameraTests
 
                     var strip = h * Overlay / 2000;
                     var half = MissionGlyphs.MinerSide / 2;
-                    foreach (var at in new[] { bot, beside })
+                    foreach (var at in new[] { bot, beside[1] })
                     {
                         Assert.That(at.Y - half, Is.GreaterThanOrEqualTo(window.Y + strip), $"seed {seed} tick {tick}: under the header");
                         Assert.That(at.Y + half, Is.LessThanOrEqualTo(window.Y + h - strip), $"seed {seed} tick {tick}: under the footer");
@@ -61,7 +72,7 @@ public class SharedRockCameraTests
                     }
 
                     (int X, int Y, int Width, int Height) Follow((int X, int Y, int Width, int Height) from) =>
-                        new[] { bot, rock, beside }.Aggregate(from, (at, point) => PointOfInterest.Follow(scene.Canvas, at, point, Margin));
+                        PointOfInterest.Follow(scene.Canvas, PointOfInterest.Follow(scene.Canvas, from, bot, Margin), beside, Margin);
                 }
             }
         }
@@ -70,22 +81,21 @@ public class SharedRockCameraTests
     }
 
     [Test]
-    public void ABot_CutsBesideTheFirst_OnlyWhileBothCutOneRock()
+    public void ABotIsKeptInViewBesideTheFirst_OnlyWhileBothCutOneRock()
     {
-        var where = new Leg("a", "a", 0);
         var first = new StagePose(
-            new CraftShift(CraftPresence.Present, 0), where, TimelineEventKind.Cut, null, new Facing("rock_1", null, 0, false),
-            new CrewPose?[]
-            {
-                new(where, TimelineEventKind.Cut, new Facing("rock_1", null, 0, false)),
-                new(where, TimelineEventKind.Cut, new Facing("rock_2", null, 0, false)),
-                new(where, TimelineEventKind.Fly, new Facing("rock_1", null, 0, false)),
-                null,
-            });
+            new CraftShift(CraftPresence.Present, 0), new Leg("a", "a", 0), TimelineEventKind.Cut, null,
+            new Facing("rock_1", null, 0, false), Further);
 
-        Assert.That(first.CutsBeside(1), Is.SameAs(first.FurtherCrew![0]));
-        Assert.That(new[] { 2, 3, 4, 5 }.Select(first.CutsBeside), Is.All.Null);
-        Assert.That((first with { Doing = TimelineEventKind.Fly }).CutsBeside(1), Is.Null, "the first flies");
-        Assert.That((first with { FurtherCrew = null }).CutsBeside(1), Is.Null, "a bot alone");
+        Assert.That(Kept(first), Is.EqualTo(new[] { new Leg("rock_1", "rock_1", 0), new Leg("b", "b", 0) }));
+        Assert.That(Kept(first with { Doing = TimelineEventKind.Fly }), Is.Empty, "the first flies");
+        Assert.That(Kept(first with { FurtherCrew = null }), Is.EqualTo(new[] { new Leg("rock_1", "rock_1", 0) }), "a bot alone");
+    }
+
+    private static List<Leg> Kept(StagePose pose)
+    {
+        var kept = new List<Leg>();
+        pose.KeptInView(kept);
+        return kept;
     }
 }

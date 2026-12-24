@@ -31,20 +31,27 @@ public sealed class FieldReveal
     private bool _arrived;
     private long _ms;
 
+    /// <summary>Milli-ticks from the arrival to the last moment drawn, 0 for any before it.</summary>
+    private long _sinceArrival;
+
     /// <summary>How far the reveal has got: 0 while the field is unseen, 1000 once every rock is there.</summary>
     public int Permille => _arrived ? (int)(_ms * 1000 / DurationMs) : 0;
 
     /// <summary>
-    /// Whether a moment <paramref name="to"/> milli-ticks past the arrival follows from the last one drawn, at
-    /// <paramref name="from"/> (0 for any before the arrival), and is not a jump, which is to be bound (<see cref="Bind"/>).
+    /// Takes the moment about to be drawn, <paramref name="sinceArrival"/> milli-ticks past the arrival (0 for any before
+    /// it). One nobody watched the trip come to starts afresh, with all of the field or none of it: one that
+    /// <paramref name="follows"/> no other, as a still and the first of a trip do, and one past the arrival that is a jump
+    /// from the last.
     /// </summary>
-    public static bool IsWatched(long from, long to) => Math.Abs(to - from) <= WatchedMilliTicks;
-
-    /// <summary>Starts from a moment nobody watched the trip come to: all of the field, or none of it.</summary>
-    public void Bind(bool arrived)
+    public void Present(bool arrived, long sinceArrival, bool follows)
     {
-        _arrived = arrived;
-        _ms = arrived ? DurationMs : 0;
+        if (!follows || (arrived && Math.Abs(sinceArrival - _sinceArrival) > WatchedMilliTicks))
+        {
+            _arrived = arrived;
+            _ms = arrived ? DurationMs : 0;
+        }
+
+        _sinceArrival = sinceArrival;
     }
 
     /// <summary>

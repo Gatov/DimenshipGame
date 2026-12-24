@@ -21,8 +21,8 @@ namespace Dimenship.Ui;
 /// It draws and decides nothing, as the panel it came from did. Where an actor stands is the
 /// pose's, which is the timeline's; when a moment is drawn is the caller's, who computes the
 /// <see cref="TripMoment"/> (<see cref="TripClock"/>) and hands it to <see cref="Present"/>. A scene
-/// that read the tick itself would be a second clock, and the feed's paced moment would then not be
-/// the one its scene drew.
+/// that read the tick itself would be a second clock, and a replay, whose time is not the vessel's, could
+/// not be drawn on it.
 /// </para>
 /// <para>
 /// The scene is a <see cref="LaserArt"/> with its own projection material, and the glyphs are drawn through
@@ -228,6 +228,11 @@ public sealed partial class MissionScene : Control
 
     /// <summary>How far the bound trip's field has come into sight, which is all of it unless its arrival is being watched.</summary>
     private readonly FieldReveal _reveal = new();
+
+    /// <summary>What <see cref="KeptInView"/> fills on each call, kept so that a camera asking every frame makes no list.</summary>
+    private readonly List<Leg> _kept = new();
+
+    private readonly List<(int X, int Y)> _keptAt = new();
 
     /// <summary>The rocks' fade last set, by the trace and by the reveal, in permille, so an unchanged one is not set again.</summary>
     private (int Traced, int Revealed) _rockShown = (-1, -1);
@@ -566,23 +571,24 @@ public sealed partial class MissionScene : Control
         _art is not null && _pose is { PatrolInFocus: true, Patrol: { } patrol } ? At(patrol) : Focus;
 
     /// <summary>
-    /// The rock the followed miner is cutting, in canvas units, or null while it cuts none. A following viewer keeps it in view
-    /// beside <see cref="Interest"/>: a miner works 20 metres off its rock, a quarter of the Rift's window, so a camera
-    /// that minded the miner alone could stand with the rock it cuts under the header.
+    /// Where the rest of what a following viewer keeps in view is, in canvas units and in the order it asks for it, beside
+    /// <see cref="Interest"/>: the rock the followed miner cuts and every other miner at that rock
+    /// (<see cref="StagePose.KeptInView"/>). Empty while it cuts none. The list is the scene's own, filled again on each call.
     /// </summary>
-    public (int X, int Y)? Worked =>
-        _art is not null && _pose?.FollowedCut is { } rock ? _places[rock] : null;
+    public IReadOnlyList<(int X, int Y)> KeptInView()
+    {
+        _keptAt.Clear();
+        if (_art is not null && _pose is not null)
+        {
+            _pose.KeptInView(_kept);
+            foreach (var leg in _kept)
+            {
+                _keptAt.Add(At(leg));
+            }
+        }
 
-    /// <summary>How many miners the trip has past the first, each asked after by <see cref="WorkedBeside"/>.</summary>
-    public int FurtherMiners => _crew.Count;
-
-    /// <summary>
-    /// Where the miner of <paramref name="lane"/>, 1 or more, is in canvas units while it cuts <see cref="Worked"/> too
-    /// (<see cref="StagePose.CutsBeside"/>), or null. Two miners may stand on opposite sides of a rock, so a camera that
-    /// minded the one it follows and the rock could leave the other half under a strip.
-    /// </summary>
-    public (int X, int Y)? WorkedBeside(int lane) =>
-        _art is not null && _pose?.CutsBeside(lane) is { } other ? At(other.Where) : null;
+        return _keptAt;
+    }
 
     /// <summary>
     /// Lays the scene out for one trip to <paramref name="site"/>, acted out by
@@ -862,23 +868,11 @@ public sealed partial class MissionScene : Control
     /// cheap enough for it: the glyph textures are rasterised on <see cref="Bind"/> and resize
     /// only, and a moment already drawn is not drawn again.
     /// <para>
-    /// The moment is the caller's: the demo hands the kernel's, and the feed can hand a paced one,
-    /// which is the whole reason the scene does not work it out from a tick.
+    /// The craft stands at <paramref name="craft"/>, which a feed reads from real time and not from the moment
+    /// (<see cref="CraftShift.At(TripMoment, long, long?, int)"/>), so that a shift lasts 1.2 real seconds whatever the transit's length.
     /// </para>
     /// </summary>
-    public void Present(TripMoment moment)
-    {
-        if (_timeline is not null)
-        {
-            Present(moment, CraftShift.Of(moment));
-        }
-    }
-
-    /// <summary>
-    /// Draws <paramref name="moment"/> with the craft at <paramref name="craft"/>: the feed's, whose shift is read from real time and not from the moment it draws
-    /// (<see cref="CraftShift.At"/>), which is what lets a shift last 1.2 real seconds whatever the transit's length.
-    /// </summary>
-    public void Present(TripMoment moment, CraftShift craft, int phaseSubPermille = 0)
+    public void Present(TripMoment moment, CraftShift craft, int phaseSubPermille)
     {
         if (_timeline is null
             || (moment == _presented && phaseSubPermille == _presentedSub && _pose?.Craft == craft))
@@ -891,10 +885,7 @@ public sealed partial class MissionScene : Control
 
         // A still, a scene just bound and a moment that was jumped to come to a field that was found already; only a trip
         // watched up to its arrival has one to scan, and only for as long as it is watched.
-        if (!Live || _presented is null || (moment.FieldSeen && !FieldReveal.IsWatched(_sinceArrival, since)))
-        {
-            _reveal.Bind(moment.FieldSeen);
-        }
+        _reveal.Present(moment.FieldSeen, since, follows: Live && _presented is not null);
 
         if (since != _sinceArrival)
         {
@@ -1582,11 +1573,17 @@ public sealed partial class MissionScene : Control
     }
 
     /// <summary>A point in scene units, in control pixels: the fit's scale and offset, unrounded.</summary>
-    private Vector2 Stage(Vector2 point) => Stage(point.X, point.Y);
+    private Vector2 Stage(Vector2 point) => Stage(_fit, point);
 
     /// <summary>A point in scene units, in control pixels: the fit's scale and offset, unrounded.</summary>
-    private Vector2 Stage(float x, float y) =>
-        new(_fit.OffsetX + (x * _fit.ScalePermille / 1000f), _fit.OffsetY + (y * _fit.ScalePermille / 1000f));
+    private Vector2 Stage(float x, float y) => Stage(new Vector2(x, y));
+
+    /// <summary>
+    /// A point in scene units as <paramref name="fit"/> lands it, unrounded: the one sum the miners, the readings and the
+    /// rocks (<see cref="RockField"/>) are all placed by, or a rock would stand a hair off the miner cutting it.
+    /// </summary>
+    private static Vector2 Stage(StageFit fit, Vector2 point) =>
+        new(fit.OffsetX + (point.X * fit.ScalePermille / 1000f), fit.OffsetY + (point.Y * fit.ScalePermille / 1000f));
 
     /// <summary>
     /// The first place <paramref name="timeline"/> sends an actor that <paramref name="art"/> does
@@ -1840,8 +1837,7 @@ public sealed partial class MissionScene : Control
                 var radius = MouthArc * unit;
                 var centre = Point(NoseReachPermille - MouthArc, 0, unit);
                 var sweep = Mathf.DegToRad(MouthSweepDegrees);
-                DrawArc(centre, radius, Heading - sweep, Heading + sweep, 12, halo, width * LaserArt.HaloWidths, antialiased: true);
-                DrawArc(centre, radius, Heading - sweep, Heading + sweep, 12, light, width, antialiased: true);
+                LaserArt.GlowArc(this, centre, radius, Heading - sweep, Heading + sweep, 12, width, Strength);
             }
 
             if (Load)
@@ -1870,9 +1866,14 @@ public sealed partial class MissionScene : Control
     /// <summary>
     /// Draws one speck of dust or gas on <paramref name="layer"/> at <paramref name="at"/>, at <paramref name="scale"/> pixels
     /// a scene unit. Never under half a pixel in radius: thinner, it falls between two pixels and flickers as it moves.
+    /// A texture and not a circle, for the reason the background's motes are (<see cref="SoftDots"/>): two miners cutting
+    /// have some seventy specks in the air.
     /// </summary>
-    private static void DrawSpeck(CanvasItem layer, in Speck speck, Vector2 at, float scale, Color colour) =>
-        layer.DrawCircle(at, Mathf.Max(0.5f, speck.Radius * scale), new Color(colour, colour.A * speck.Alpha), antialiased: true);
+    private static void DrawSpeck(CanvasItem layer, in Speck speck, Vector2 at, float scale, Color colour)
+    {
+        var reach = Vector2.One * (Mathf.Max(0.5f, speck.Radius * scale) + SoftDots.SpeckEdge);
+        layer.DrawTextureRect(SoftDots.Speck, new Rect2(at - reach, reach * 2f), false, new Color(colour, colour.A * speck.Alpha));
+    }
 
     /// <summary>
     /// The drone's sight: a faint wash over the stretch of corridor it sees, dashed at its two edges,
@@ -1957,14 +1958,12 @@ public sealed partial class MissionScene : Control
 
             if (ArcAlpha > 0f && Radius > 0f)
             {
-                DrawArc(Centre, Radius, ArcAngle, ArcAngle + ArcSweep, 24, new Color(halo, halo.A * ArcAlpha), Width * LaserArt.HaloWidths, antialiased: true);
-                DrawArc(Centre, Radius, ArcAngle, ArcAngle + ArcSweep, 24, new Color(c, c.A * ArcAlpha), Width, antialiased: true);
+                LaserArt.GlowArc(this, Centre, Radius, ArcAngle, ArcAngle + ArcSweep, 24, Width, ArcAlpha);
             }
 
             if (Ripple is { } ripple && ripple.Radius > 0f)
             {
-                DrawArc(Centre, ripple.Radius, 0f, Mathf.Tau, 64, new Color(halo, halo.A * ripple.Alpha), Width * LaserArt.HaloWidths, antialiased: true);
-                DrawArc(Centre, ripple.Radius, 0f, Mathf.Tau, 64, new Color(c, c.A * ripple.Alpha), Width, antialiased: true);
+                LaserArt.GlowArc(this, Centre, ripple.Radius, 0f, Mathf.Tau, 64, Width, ripple.Alpha);
             }
 
             if (EmitterAlpha <= 0f || EmitterRadius <= 0f)

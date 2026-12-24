@@ -33,7 +33,7 @@ internal sealed class Resolver(ContentCatalog catalog, WorldState state)
     /// either as drift before this is read.
     /// </summary>
     public SiteWork WorkOf(Mission mission) =>
-        catalog.Stratum(mission.Target) is { } site ? SiteWork.Of(site, RunOf(mission), CrewOf(mission)) : SiteWork.None;
+        catalog.Stratum(mission.Target) is { } site ? SiteWork.Of(site, RunOf(mission)) : SiteWork.None;
 
     /// <summary>
     /// The run of <paramref name="mission"/>'s crew at its rock field (<see cref="FieldRun"/>): each bay's bot, from the
@@ -63,25 +63,6 @@ internal sealed class Resolver(ContentCatalog catalog, WorldState state)
         var run = FieldRun.Of(site, PadArchetypeOf(mission), crew, catalog, seed);
         _runs[mission.Id] = run;
         return run;
-    }
-
-    /// <summary>
-    /// How many bots <paramref name="mission"/> carries: the whole bots in its manifest, and one
-    /// when it carries none (a site that requires no bot). The manifest is the one record of the
-    /// crew; a count saved beside it would be a second copy a load could find disagreeing.
-    /// </summary>
-    private int CrewOf(Mission mission)
-    {
-        long bots = 0;
-        foreach (var amount in mission.Manifest)
-        {
-            if (catalog.Item(amount.Item) is { Bot: true })
-            {
-                bots += amount.Quantity;
-            }
-        }
-
-        return bots == 0 ? 1 : (int)(bots / Units.MilliPerUnit);
     }
 
     /// <summary>

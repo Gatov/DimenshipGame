@@ -33,7 +33,7 @@ public static class MissionProgress
     /// header would count a load a tick after its bot was drawn putting it down.
     /// </summary>
     public static long MilliTick(long workTicks, int permille, int subPermille) =>
-        (((((long)permille * 1000) + Math.Clamp(subPermille, 0, 999)) * workTicks) + 999) / 1000;
+        IntMath.CeilDiv((((long)permille * 1000) + Math.Clamp(subPermille, 0, 999)) * workTicks, 1000);
 
     /// <summary>
     /// The progress of <paramref name="mission"/> at <paramref name="workingPermille"/> of its work, and

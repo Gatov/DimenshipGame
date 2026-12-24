@@ -115,15 +115,11 @@ public sealed class FieldBackdrop
     /// <summary>The streak crossing at <paramref name="ms"/> of frame time, or null between two.</summary>
     public FieldStreak? Streak(long ms)
     {
-        var since = ms - FirstStreakMs;
-
-        if (since < 0 || since % StreakEveryMs >= StreakMs)
+        if (Passing(ms, FirstStreakMs, StreakEveryMs, StreakMs) is not var (nth, along))
         {
             return null;
         }
 
-        var nth = (int)(since / StreakEveryMs);
-        var along = since % StreakEveryMs / (float)StreakMs;
         return new FieldStreak(
             Speck.Scatter(nth, _events, 1), Speck.Scatter(nth, _events, 2) * 0.6f, Speck.Scatter(nth, _events, 3) < 0.5f ? -1f : 1f,
             along, MathF.Sin(along * MathF.PI) * 0.55f);
@@ -132,18 +128,24 @@ public sealed class FieldBackdrop
     /// <summary>The flash fading at <paramref name="ms"/> of frame time, or null between two.</summary>
     public FieldFlash? Flash(long ms)
     {
-        var since = ms - FirstFlashMs;
-
-        if (since < 0 || since % FlashEveryMs >= FlashMs)
+        if (Passing(ms, FirstFlashMs, FlashEveryMs, FlashMs) is not var (nth, along))
         {
             return null;
         }
 
-        var nth = (int)(since / FlashEveryMs);
-        var along = since % FlashEveryMs / (float)FlashMs;
         return new FieldFlash(
             Speck.Scatter(nth, _events, 5), Speck.Scatter(nth, _events, 6),
             10f + (70f * MathF.Sqrt(along)), 0.3f * (1f - along) * (1f - along));
+    }
+
+    /// <summary>
+    /// Which of the rare things that come every <paramref name="every"/> milliseconds from <paramref name="first"/> on is
+    /// under way at <paramref name="ms"/>, and how far through its <paramref name="lasts"/> it is, 0 to 1; null between two.
+    /// </summary>
+    private static (int Nth, float Along)? Passing(long ms, long first, long every, long lasts)
+    {
+        var since = ms - first;
+        return since < 0 || since % every >= lasts ? null : ((int)(since / every), since % every / (float)lasts);
     }
 
     private static FieldDust Layer(ref BackdropSequence next, int count, float depth, bool inFront, float radius, float alpha, float drift)
@@ -171,14 +173,18 @@ internal struct BackdropSequence(ulong seed, ulong stream)
     /// <summary>The nebula's stream, and that of the stars, the dust and the rare things.</summary>
     public const ulong Nebula = 0x4E4542554C41, Scattered = 0x5354415253;
 
+    /// <summary>SplitMix64's step from one state to the next.</summary>
+    internal const ulong Step = 0x9E3779B97F4A7C15;
+
     private ulong _state = Mix(Mix(seed) ^ stream);
 
-    public ulong Next() => Mix(_state += 0x9E3779B97F4A7C15);
+    public ulong Next() => Mix(_state += Step);
 
     /// <summary>The next number as one from 0 up to 1.</summary>
     public float Share() => (Next() >> 40) / (float)(1 << 24);
 
-    private static ulong Mix(ulong z)
+    /// <summary>SplitMix64's finaliser: numbers that are neighbours going in share nothing coming out.</summary>
+    internal static ulong Mix(ulong z)
     {
         z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9;
         z = (z ^ (z >> 27)) * 0x94D049BB133111EB;

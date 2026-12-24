@@ -76,6 +76,9 @@ internal static class FieldVessel
         }),
     };
 
+    /// <summary>A rock straight out from the craft, which a flight reaches without a turn to either side.</summary>
+    public static FieldRock RockAt(long metres, long kilograms) => new(new FieldPoint(metres * 1000, 0), kilograms * 1000);
+
     /// <summary>Adds a program for the miner and answers its id.</summary>
     public static ProgramId Write(SimulationEngine engine, string name, IReadOnlyList<ProgramRule> rules)
     {

@@ -32,14 +32,8 @@ public static class RockLook
     /// (<see cref="RockSpin"/>) and takes its shape from. A function of the seed and the number alone, so a replay's rocks
     /// are the trip's, and two trips' first rocks are not twins.
     /// </summary>
-    public static int Index(ulong fieldSeed, int rock)
-    {
-        // SplitMix64's finaliser, so that neighbouring rocks and neighbouring seeds share nothing.
-        var z = fieldSeed + ((ulong)rock * 0x9E3779B97F4A7C15);
-        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9;
-        z = (z ^ (z >> 27)) * 0x94D049BB133111EB;
-        return (int)((z ^ (z >> 31)) & int.MaxValue);
-    }
+    public static int Index(ulong fieldSeed, int rock) =>
+        (int)(BackdropSequence.Mix(fieldSeed + ((ulong)rock * BackdropSequence.Step)) & int.MaxValue);
 
     /// <summary>The pebble a rock of this <see cref="Index"/> is drawn as.</summary>
     public static string Shape(int index) => $"pebble_{(index % ShapeCount) + 1}";

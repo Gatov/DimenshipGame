@@ -199,7 +199,7 @@ to 20, the kernel's own `FieldRun.Of` over each bot aboard on its bay's program;
 rock field spec, Decision 9): the trip's own field is drawn at the launch, so its length is not known before and is not
 promised. `Estimate.Typical` is the range, and `Work`, `Total`, `OneBotTotal`, `Saving` and `SAVES NO TIME` read the
 middles. **A crew is flown once** (`_flown`, keyed by site, each bay's bot and number, and its program's text, never a
-snapshot's object), because the screen reads the estimate on every snapshot; `SamplesFlown` counts for the test. The command carries each bay's program in bay order (`Programs`); a
+snapshot's object), because the screen reads the estimate on every snapshot; a kept range is the same object, which is how the tests tell. The command carries each bay's program in bay order (`Programs`); a
 timed site's bots run none. `OneBotTotal` is the same trip flown by one bot on the first bay's program, so `Saving` is
 what the crew buys (79 ticks for two on Nearest Rock between the middles, which the screen draws as the ghost of the one-bot
 trip and as `3:02 −1:19`, U+2212). The estimate keeps no rounds: a run's bots keep no common step. **It adds no launch rule of its own**: `Command` is formed

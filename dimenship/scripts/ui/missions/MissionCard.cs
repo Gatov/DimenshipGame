@@ -189,7 +189,7 @@ public sealed partial class MissionCard : PanelContainer
         var site = _catalog.Stratum(mission.Site);
         var moment = site is null ? null : TripClock.Of(mission, site, tick, 0);
         var sub = site is null ? 0 : TripClock.PhaseSubPermille(mission, site, tick, 0);
-        var landed = moment is null ? 0 : MissionProgress.Of(mission with { Phase = moment.Phase }, moment.PhasePermille, sub)?.Landed ?? 0;
+        var landed = moment is null ? 0 : MissionProgress.Of(mission, moment.PhasePermille, sub)?.Landed ?? 0;
 
         _mark.Attention = feed.Attention;
         if (_bar is not null)

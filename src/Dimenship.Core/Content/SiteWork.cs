@@ -18,22 +18,21 @@ namespace Dimenship.Core.Content;
 /// Every member is a scalar, so two works compare by value, which the snapshot's equality relies on.
 /// </para>
 /// </summary>
-public sealed record SiteWork(long WorkTicks, ItemId? Item, long Amount, int Bots = 1)
+public sealed record SiteWork(long WorkTicks, ItemId? Item, long Amount)
 {
     /// <summary>No work at all: what a mission whose site the catalog has lost does there.</summary>
     public static SiteWork None { get; } = new(0, null, 0);
 
     /// <summary>
     /// The work of a trip to <paramref name="site"/>: its <paramref name="run"/> where it is a rock field, its authored
-    /// ticks otherwise. A crew below one is a crew of one, because a craft that launched flies with someone.
+    /// ticks otherwise.
     /// </summary>
-    public static SiteWork Of(StratumDefinition site, FieldRun? run, int bots)
+    public static SiteWork Of(StratumDefinition site, FieldRun? run)
     {
         ArgumentNullException.ThrowIfNull(site);
-        var crew = Math.Max(1, bots);
         return run is null
-            ? new SiteWork(site.WorkTicks ?? 0, null, 0, crew)
-            : new SiteWork(run.WorkTicks, run.Item, run.Landed, crew);
+            ? new SiteWork(site.WorkTicks ?? 0, null, 0)
+            : new SiteWork(run.WorkTicks, run.Item, run.Landed);
     }
 
     /// <summary>

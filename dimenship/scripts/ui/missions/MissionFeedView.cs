@@ -115,14 +115,8 @@ public sealed partial class MissionFeedView : Control
     /// </summary>
     private bool _snap;
 
-    /// <summary>The kernel's moment the readings were last worked out for, and the moment the scene last drew (paced, outside a demo).</summary>
-    private TripMoment? _shown;
-
-    /// <summary>The whole tick of the phase <see cref="Readings"/> last read, beside <see cref="_shown"/>.</summary>
-    private long? _shownPhaseTick;
-
-    /// <summary>The drawn moment, wear and shift last handed to the scene.</summary>
-    private (TripMoment Moment, CraftShift Craft, int Sub)? _shownScene;
+    /// <summary>The moment, and the whole tick of its phase, that <see cref="Readings"/> were last worked out for.</summary>
+    private (TripMoment Moment, long? PhaseTick)? _shown;
 
     /// <summary>What the header and the bar last showed; null after a bind or an ending, so the next reading writes them.</summary>
     private Shown? _readings;
@@ -283,24 +277,19 @@ public sealed partial class MissionFeedView : Control
         {
             // A field's trip is drawn on the kernel's clock, as the run flies it (mining bot programs spec, Decision 9). The
             // craft's shift is read from the same clock, so it lasts its real time whatever the transit's length.
-            var milliTicks = TripClock.PhaseMilliTicks(_mission, _site, tick, subTickPermille);
-            var drawn = (Moment: moment, Craft: CraftShift.At(moment, _mission, _site, tick, subTickPermille, msPerTick),
-                Sub: TripClock.PhaseSubPermille(_mission, _site, tick, subTickPermille));
-
-            if (_hasScene && drawn != _shownScene)
+            var sub = TripClock.PhaseSubPermille(_mission, _site, tick, subTickPermille);
+            if (_hasScene)
             {
-                _shownScene = drawn;
-                _scene.Present(drawn.Moment, drawn.Craft, drawn.Sub);
+                _scene.Present(moment, CraftShift.At(moment, _mission, _site, tick, subTickPermille, msPerTick), sub);
             }
 
             // And again as each whole tick of the phase is reached, which is when a load lands or is cut: a permille of the
             // work is part of a tick, and the header would trail the rocks until the next one.
-            var phaseTick = milliTicks / 1000;
-            if (moment != _shown || phaseTick != _shownPhaseTick)
+            var shown = (moment, TripClock.PhaseMilliTicks(_mission, _site, tick, subTickPermille) / 1000);
+            if (shown != _shown)
             {
-                _shown = moment;
-                _shownPhaseTick = phaseTick;
-                Readings(_mission, _site, moment, tick, drawn.Sub);
+                _shown = shown;
+                Readings(_mission, _site, moment, tick, sub);
             }
         }
 
@@ -311,7 +300,6 @@ public sealed partial class MissionFeedView : Control
     {
         _site = _catalog.Stratum(mission.Site);
         _shown = null;
-        _shownScene = null;
         _ended = null;
         _camera = null;
         _snap = true;
@@ -367,7 +355,7 @@ public sealed partial class MissionFeedView : Control
     {
         var alarm = _hasScene && _scene.Pose is { Alarm: true };
         var recording = _hasScene && _scene.Pose is { Recording: true };
-        var progress = MissionProgress.Of(mission with { Phase = moment.Phase }, moment.PhasePermille, phaseSubPermille);
+        var progress = MissionProgress.Of(mission, moment.PhasePermille, phaseSubPermille);
         var left = TripClock.Countdown(mission, site, tick);
 
         // The cargo landed in the craft of the hold, where the site is a rock field;
@@ -484,23 +472,10 @@ public sealed partial class MissionFeedView : Control
             var current = ((int)Math.Round(at.X), (int)Math.Round(at.Y), target.Width, target.Height);
             target = PointOfInterest.Follow(canvas, current, focus, FollowMarginPermille);
 
-            // And then to the rock the bot cuts, by the same rule. A bot stands a quarter of the Rift's window off its rock,
-            // so a camera following the bot alone could stand with the rock under the header, or out of sight.
-            if (_scene.Worked is { } rock)
-            {
-                target = PointOfInterest.Follow(canvas, target, rock, FollowMarginPermille);
-            }
-
-            // And to each bot cutting that rock beside the one followed. All of them stand within 60 units of one another, less than
-            // the 62 or so between the margins of the Rift's window, so the last one asked for never pushes another out and the
-            // camera has one place to stand (SharedRockCameraTests).
-            for (var lane = 1; lane <= _scene.FurtherMiners; lane++)
-            {
-                if (_scene.WorkedBeside(lane) is { } beside)
-                {
-                    target = PointOfInterest.Follow(canvas, target, beside, FollowMarginPermille);
-                }
-            }
+            // And then to the rock the bot cuts and each bot cutting it beside the one followed, by the same rule. All of them
+            // stand within 60 units of one another, less than the 62 or so between the margins of the Rift's window, so the
+            // last one asked for never pushes another out and the camera has one place to stand.
+            target = PointOfInterest.Follow(canvas, target, _scene.KeptInView(), FollowMarginPermille);
 
             var share = 1d - Math.Pow(0.5d, stepMs / (double)EaseHalfLifeMs);
             x = at.X + ((target.X - at.X) * share);

@@ -30,8 +30,6 @@ internal sealed class FieldTrip
     private readonly FieldRules _rules;
     private readonly IReadOnlyList<FieldRock> _rocks;
     private readonly long _hold;
-    private readonly IReadOnlyList<int> _bays;
-    private readonly IReadOnlyList<BotMining> _mining;
     private readonly Bot[] _bots;
 
     // By rock number, from 1; the place at 0 is not used.
@@ -53,8 +51,6 @@ internal sealed class FieldTrip
         _rules = rules;
         _rocks = rocks;
         _hold = hold;
-        _bays = bays;
-        _mining = mining;
         _bots = crew.Select((member, i) => new Bot(bays[i], member.Program, mining[i])).ToArray();
         _left = rocks.Select(r => r.Load).Prepend(0).ToArray();
         _lastCutBy = new int[_left.Length];
@@ -67,14 +63,6 @@ internal sealed class FieldTrip
         HoldFull,
         Cleared,
         WorkLimit,
-    }
-
-    /// <summary>Why a bot with no target stood still, the last time it did before the recall: what a bot that never left says.</summary>
-    private enum Stay
-    {
-        NoTargetRule,
-        ReturnRule,
-        NoMatch,
     }
 
     public FieldRun Fly(ItemId item)
@@ -157,7 +145,7 @@ internal sealed class FieldTrip
         {
             // No target: no TARGET action was reached, or the one reached found no rock to answer it. The second is a
             // wait the report names wherever the bot is; the first matters only to a bot that never leaves.
-            bot.Stayed = cycle.ReachedTarget ? Stay.NoMatch : Stay.NoTargetRule;
+            bot.Stayed = cycle.ReachedTarget ? RunNoteKind.NeverMatched : RunNoteKind.NeverLeft;
             if (cycle.ReachedTarget)
             {
                 NoMatch(bot, tick);
@@ -190,7 +178,7 @@ internal sealed class FieldTrip
         {
             if (_recall == Recall.None)
             {
-                bot.Stayed = Stay.ReturnRule;
+                bot.Stayed = RunNoteKind.KeptAtCraft;
             }
 
             Idle(bot, tick);
@@ -365,14 +353,14 @@ internal sealed class FieldTrip
         if (cutting > 1 && roomLeft)
         {
             var shares = _bots.Where(Shares).Select(b => new BotShare(b.Bay, b.Cargo - b.CargoBefore)).ToList();
-            _notes.Add((tick + 1, new RunNote(RunNoteKind.Split, shares[0].Bay, rock, 0, 0, 0, Shares: shares)));
+            _notes.Add((tick + 1, new RunNote(RunNoteKind.Split, shares[0].Bay, rock, Shares: shares)));
         }
 
         bool Shares(Bot bot) => bot.HasCut && bot.At == rock;
     }
 
     private void NoteFoundGone(Bot bot, long tick) =>
-        _notes.Add((tick, new RunNote(RunNoteKind.FoundGone, bot.Bay, bot.At, _lastCutBy[bot.At], 0, 0)));
+        _notes.Add((tick, new RunNote(RunNoteKind.FoundGone, bot.Bay, bot.At, _lastCutBy[bot.At])));
 
     /// <summary>
     /// The flights and unloads whose last tick this was. After the cuts have ended, so that a bot arriving on the tick its
@@ -423,7 +411,7 @@ internal sealed class FieldTrip
     {
         if (bot.HeldTicks > 0)
         {
-            _notes.Add((bot.HeldSince, new RunNote(RunNoteKind.HeldCargo, bot.Bay, bot.HeldAt, 0, bot.HeldTicks, 0)));
+            _notes.Add((bot.HeldSince, new RunNote(RunNoteKind.HeldCargo, bot.Bay, bot.HeldAt, Ticks: bot.HeldTicks)));
         }
 
         bot.HeldTicks = 0;
@@ -447,7 +435,7 @@ internal sealed class FieldTrip
     {
         if (bot.NoMatchStart is { } start && tick > start)
         {
-            _notes.Add((start, new RunNote(RunNoteKind.NoRockMatched, bot.Bay, bot.NoMatchAt, 0, tick - start, 0)));
+            _notes.Add((start, new RunNote(RunNoteKind.NoRockMatched, bot.Bay, bot.NoMatchAt, Ticks: tick - start)));
         }
 
         bot.NoMatchStart = null;
@@ -463,34 +451,30 @@ internal sealed class FieldTrip
             {
                 // A bot that never left says why once, by the rule that kept it, and not again as a wait at the craft.
                 _notes.RemoveAll(n => n.Note.Kind == RunNoteKind.NoRockMatched && n.Note.Bay == bot.Bay);
-                var kind = bot.Stayed switch
-                {
-                    Stay.ReturnRule => RunNoteKind.KeptAtCraft,
-                    Stay.NoMatch => RunNoteKind.NeverMatched,
-                    _ => RunNoteKind.NeverLeft,
-                };
-                _notes.Add((0, new RunNote(kind, bot.Bay, 0, 0, 0, 0)));
+                _notes.Add((0, new RunNote(bot.Stayed, bot.Bay)));
             }
         }
 
         var report = _notes.OrderBy(n => n.Tick).ThenBy(n => n.Note.Bay).Select(n => n.Note).ToList();
         if (_recall == Recall.WorkLimit)
         {
-            report.Add(new RunNote(RunNoteKind.WorkLimit, 0, 0, 0, 0, 0));
+            report.Add(new RunNote(RunNoteKind.WorkLimit));
         }
 
         var most = Math.Min(_rocks.Sum(r => r.Load), _hold);
         if (_recall == Recall.HoldFull)
         {
-            report.Add(new RunNote(RunNoteKind.HoldFull, 0, 0, 0, 0, 0));
+            report.Add(new RunNote(RunNoteKind.HoldFull));
         }
         else if (_landed < most)
         {
             var untargeted = Enumerable.Range(1, _rocks.Count).Where(k => !_targeted[k]).ToList();
-            report.Add(new RunNote(RunNoteKind.Short, 0, 0, 0, 0, most - _landed, untargeted));
+            report.Add(new RunNote(RunNoteKind.Short, Amount: most - _landed, Untargeted: untargeted));
         }
 
-        return new FieldRun(workTicks, item, _landed, most, _rocks, _mining, _bots.Select(b => b.Legs).ToList(), _bays, report);
+        return new FieldRun(
+            workTicks, item, _landed, most, _rocks, _bots.Select(b => b.Mining).ToList(), _bots.Select(b => b.Legs).ToList(),
+            _bots.Select(b => b.Bay).ToList(), report);
     }
 
     /// <summary>One bot's state over a trip, and the legs it has flown.</summary>
@@ -535,7 +519,11 @@ internal sealed class FieldTrip
 
         public bool EverLeft { get; set; }
 
-        public Stay Stayed { get; set; }
+        /// <summary>
+        /// Why it stood still with no target, the last time it did before the recall: what the report says of a bot that
+        /// never left.
+        /// </summary>
+        public RunNoteKind Stayed { get; set; } = RunNoteKind.NeverLeft;
 
         /// <summary>The ticks it has stood loaded since it last set off for home, from when, and where first.</summary>
         public long HeldTicks { get; set; }

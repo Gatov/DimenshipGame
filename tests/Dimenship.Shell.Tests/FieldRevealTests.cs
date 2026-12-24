@@ -8,7 +8,7 @@ public class FieldRevealTests
     private static FieldReveal Bound(bool arrived)
     {
         var reveal = new FieldReveal();
-        reveal.Bind(arrived);
+        reveal.Present(arrived, 0, follows: false);
         return reveal;
     }
 
@@ -45,17 +45,25 @@ public class FieldRevealTests
     [Test]
     public void AJump_WatchesNoArrival_AndEndsTheRingOfOne()
     {
-        Assert.That(FieldReveal.IsWatched(0, 0), Is.True, "the arrival itself");
-        Assert.That(FieldReveal.IsWatched(0, 3_000), Is.True, "the longest frame there is, at x30");
-        Assert.That(FieldReveal.IsWatched(0, 40_000), Is.False, "a scrub into the work");
-        Assert.That(FieldReveal.IsWatched(4_000, 7_000), Is.True, "the ring's second goes on");
-        Assert.That(FieldReveal.IsWatched(4_000, 44_000), Is.False, "a scrub on from the ring");
-        Assert.That(FieldReveal.IsWatched(44_000, 1_000), Is.False, "and one back into where it was");
+        Assert.That(After(0, 0), Is.EqualTo(400), "the arrival itself");
+        Assert.That(After(0, 3_000), Is.EqualTo(400), "the longest frame there is, at x30");
+        Assert.That(After(0, 40_000), Is.EqualTo(1000), "a scrub into the work");
+        Assert.That(After(4_000, 7_000), Is.EqualTo(400), "the ring's second goes on");
+        Assert.That(After(4_000, 44_000), Is.EqualTo(1000), "a scrub on from the ring");
+        Assert.That(After(44_000, 1_000), Is.EqualTo(1000), "and one back into where it was");
+        Assert.That(After(0, 0, follows: false), Is.EqualTo(1000), "a still, which follows nothing");
 
-        var reveal = Bound(arrived: false);
-        reveal.Step(arrived: true, 400, still: false);
-        reveal.Bind(arrived: true);
-        Assert.That((reveal.Permille, reveal.RingAlpha), Is.EqualTo((1000, 0f)));
+        // How far the ring has got with 400 ms of it shown at one moment and the next one then presented.
+        static int After(long from, long to, bool follows = true)
+        {
+            var reveal = Bound(arrived: false);
+            reveal.Present(arrived: from > 0, from, follows: true);
+            reveal.Step(arrived: false, 0, still: false);
+            reveal.Step(arrived: true, 400, still: false);
+            reveal.Present(arrived: true, to, follows);
+            Assert.That(reveal.RingAlpha, reveal.Permille == 1000 ? Is.Zero : Is.GreaterThan(0f));
+            return reveal.Permille;
+        }
     }
 
     [Test]

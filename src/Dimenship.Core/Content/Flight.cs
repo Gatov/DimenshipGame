@@ -1,3 +1,5 @@
+using Dimenship.Core.Simulation;
+
 namespace Dimenship.Core.Content;
 
 /// <summary>What a bot in flight is doing, in the order it does them.</summary>
@@ -38,7 +40,7 @@ public static class Flight
     /// </summary>
     public static long Ticks(long distance, long thrust, long turnTicks)
     {
-        var square = (4 * distance + thrust - 1) / thrust;
+        var square = IntMath.CeilDiv(4 * distance, thrust);
         var time = FieldPoint.Root(square);
         if (time * time < square)
         {

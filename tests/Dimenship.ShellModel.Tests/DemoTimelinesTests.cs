@@ -409,7 +409,7 @@ public class DemoTimelinesTests
         var rift = DemoTimelines.Rift(run);
         var mission = new MissionState(
             new MissionId(1), Runs.RiftId, new ExecutorId("dock_a"), MissionKind.Mining, MissionPhase.Working, 0, null,
-            new[] { new ItemAmount(Runs.Miner, 2_000) }, new[] { 1, 2 }, new StorageId("dock_a_hold"), SiteWork.Of(Runs.Rift, run, 2), run);
+            new[] { new ItemAmount(Runs.Miner, 2_000) }, new[] { 1, 2 }, new StorageId("dock_a_hold"), SiteWork.Of(Runs.Rift, run), run);
 
         for (var tick = 0L; tick < run.WorkTicks; tick++)
         {
@@ -510,7 +510,7 @@ public class DemoTimelinesTests
         var rift = DemoTimelines.Rift(RiftWork);
 
         Assert.That(rift.Bot[^1].To, Is.EqualTo("dock"));
-        Assert.That(rift.BotAt(1000).Where, Is.EqualTo(new Leg("dock", "dock", 0)));
+        Assert.That(rift.LaneAt(0, 1000)!.Value.Where, Is.EqualTo(new Leg("dock", "dock", 0)));
         Assert.That(rift.Patrol, Is.Empty);
         Assert.That(rift.PatrolAt(500), Is.Null);
     }
@@ -531,7 +531,7 @@ public class DemoTimelinesTests
         (Leg Where, TimelineEventKind Doing, Facing? Facing) At(long milliTick)
         {
             var (permille, sub) = Runs.MomentAt(RiftWork, milliTick);
-            return rift.BotWithFacing(permille, sub);
+            return rift.LaneAt(0, permille, sub)!.Value;
         }
 
         Assert.That(At(2_000).Where.Permille, Is.EqualTo(FlightProfile.Distance(first, 2_000)));
@@ -607,10 +607,10 @@ public class DemoTimelinesTests
             },
             Array.Empty<TimelineEvent>());
 
-        Assert.That(timeline.BotAt(50), Is.EqualTo((new Leg(Landing, Landing, 0), TimelineEventKind.Hold)), "before the first");
-        Assert.That(timeline.BotAt(300), Is.EqualTo((new Leg(Alcove, Alcove, 0), TimelineEventKind.Hold)), "in a gap");
-        Assert.That(timeline.BotAt(900), Is.EqualTo((new Leg(Alcove, Alcove, 0), TimelineEventKind.Hold)), "after the last");
-        Assert.That(timeline.BotAt(450), Is.EqualTo((new Leg(Alcove, Alcove, 500), TimelineEventKind.Record)), "inside one");
+        Assert.That(timeline.LaneAt(0, 50), Is.EqualTo((new Leg(Landing, Landing, 0), TimelineEventKind.Hold, (Facing?)null)), "before the first");
+        Assert.That(timeline.LaneAt(0, 300), Is.EqualTo((new Leg(Alcove, Alcove, 0), TimelineEventKind.Hold, (Facing?)null)), "in a gap");
+        Assert.That(timeline.LaneAt(0, 900), Is.EqualTo((new Leg(Alcove, Alcove, 0), TimelineEventKind.Hold, (Facing?)null)), "after the last");
+        Assert.That(timeline.LaneAt(0, 450), Is.EqualTo((new Leg(Alcove, Alcove, 500), TimelineEventKind.Record, (Facing?)null)), "inside one");
     }
 
     [Test]
@@ -732,7 +732,6 @@ public class DemoTimelinesTests
 
         Assert.That(corridor.Lanes, Has.Count.EqualTo(1));
         Assert.That(corridor.Lanes[0], Is.SameAs(corridor.Bot));
-        Assert.That(corridor.LaneAt(0, 900), Is.EqualTo(corridor.BotWithFacing(900)), "lane 0 stands where the bot stands");
     }
 
     [Test]

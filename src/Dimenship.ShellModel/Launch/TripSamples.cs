@@ -1,5 +1,5 @@
 using Dimenship.Core.Content;
-using Dimenship.Core.Simulation;
+using Dimenship.ShellModel.Missions;
 
 namespace Dimenship.ShellModel.Launch;
 
@@ -40,10 +40,9 @@ public static class TripSamples
         ArgumentNullException.ThrowIfNull(site);
         ArgumentNullException.ThrowIfNull(crew);
         ArgumentNullException.ThrowIfNull(catalog);
-        var legs = SimulationEngine.LaunchPreparationTicks + (2 * site.TransitTicks);
         if (site.Field is null)
         {
-            var length = legs + SiteWork.Of(site, null, crew.Count).WorkTicks;
+            var length = TripClock.TripLength(site, SiteWork.Of(site, null));
             return new TripRange(length, length, length);
         }
 
@@ -51,7 +50,7 @@ public static class TripSamples
         for (var i = 0; i < Count; i++)
         {
             var run = FieldRun.Of(site, dock, crew, catalog, (ulong)(i + 1));
-            lengths[i] = legs + SiteWork.Of(site, run, crew.Count).WorkTicks;
+            lengths[i] = TripClock.TripLength(site, SiteWork.Of(site, run));
         }
 
         Array.Sort(lengths);

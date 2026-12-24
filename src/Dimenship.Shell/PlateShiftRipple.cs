@@ -36,8 +36,8 @@ public static class PlateShiftRipple
     public static Fold LayerAt(int permille)
     {
         var t = Math.Clamp(permille, 0, 1000) / 1000f;
-        var fold = Smooth((t - FoldFrom) / FoldSpan);
-        var fade = Smooth((t - FadeFrom) / FadeSpan);
+        var fold = ShellMath.Smooth((t - FoldFrom) / FoldSpan);
+        var fade = ShellMath.Smooth((t - FadeFrom) / FadeSpan);
         return new Fold(1f - (0.95f * fold), 1f - (0.3f * fold), t >= 1f ? 0f : 1f - fade);
     }
 
@@ -77,11 +77,5 @@ public static class PlateShiftRipple
         }
 
         return rings;
-    }
-
-    private static float Smooth(float x)
-    {
-        var c = Math.Clamp(x, 0f, 1f);
-        return c * c * (3f - (2f * c));
     }
 }

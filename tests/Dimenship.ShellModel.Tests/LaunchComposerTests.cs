@@ -471,14 +471,14 @@ public class LaunchComposerTests
     {
         var composer = Composer(DockA);
 
-        Assert.That(composer.Estimate, Is.EqualTo(new TripEstimate(10, 20, 211, 20, 261, new TripRange(236, 261, 317))));
+        Assert.That(composer.Estimate, Is.EqualTo(new TripEstimate(10, 20, 211, 20, 261, new TripRange(236, 261, 317), Sampled: true)));
         Assert.That(composer.Estimate.Total, Is.EqualTo(261));
 
         composer.ChooseKind(MissionKind.Investigation);
 
-        Assert.That(composer.Estimate, Is.EqualTo(new TripEstimate(10, 20, 200, 20, 250, new TripRange(250, 250, 250))));
+        Assert.That(composer.Estimate, Is.EqualTo(new TripEstimate(10, 20, 200, 20, 250, new TripRange(250, 250, 250), Sampled: false)));
         Assert.That(composer.Estimate.Total, Is.EqualTo(250));
-        Assert.That(composer.Estimate.Total, Is.EqualTo(TripClock.TripLength(composer.Site, SiteWork.Of(composer.Site, null, 1))));
+        Assert.That(composer.Estimate.Total, Is.EqualTo(TripClock.TripLength(composer.Site, SiteWork.Of(composer.Site, null))));
     }
 
     [Test]
@@ -739,41 +739,40 @@ public class LaunchComposerTests
         var composer = new LaunchComposer(catalog, Vessel.Scenario, DockA);
 
         // What the screen reads on every snapshot.
-        int Draw()
+        TripRange Draw()
         {
             composer.Refresh(engine.Snapshot);
-            _ = composer.Estimate;
             _ = composer.Bays;
-            return composer.SamplesFlown;
+            return composer.Estimate.Typical;
         }
 
+        // A range that was kept is the very object; one flown again is another, even with the same numbers in it.
         var flown = Draw();
-        Assert.That(flown, Is.EqualTo(TripSamples.Count), "one bot: one crew over the samples");
         for (var i = 0; i < 100; i++)
         {
             engine.Advance(1);
-            Assert.That(Draw(), Is.EqualTo(flown), "only the tick moved");
+            Assert.That(Draw(), Is.SameAs(flown), "only the tick moved");
         }
 
-        int Rises(string why)
+        TripRange FlownAgain(string why)
         {
             var now = Draw();
-            Assert.That(now, Is.GreaterThan(flown), why);
+            Assert.That(now, Is.Not.SameAs(flown), why);
             return now;
         }
 
         Assert.That(composer.Fill(2, ExtractionBot), Is.True);
-        flown = Rises("another bay");
+        flown = FlownAgain("another bay");
         Assert.That(composer.ChooseProgram(2, spread), Is.True);
-        flown = Rises("another program");
+        flown = FlownAgain("another program");
         Assert.That(composer.ChooseSite(elsewhere), Is.True);
-        flown = Rises("another site");
+        flown = FlownAgain("another site");
 
         Assert.That(composer.ChooseProgram(1, spread), Is.True);
         flown = Draw();
         var edited = engine.Execute(new ChangeProgram(spread, new[] { Runs.SpreadOut.Rules[1] }));
         Assert.That(edited, Is.InstanceOf<CommandAccepted>(), (edited as CommandRefused)?.Reason);
-        Rises("the same program, another text");
+        FlownAgain("the same program, another text");
     }
 
     [Test]

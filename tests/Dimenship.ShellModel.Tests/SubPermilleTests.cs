@@ -23,9 +23,9 @@ public class SubPermilleTests
     [Test]
     public void ABotBetweenTwoPermilles_StandsBetweenThem()
     {
-        var at = Walk.BotWithFacing(110).Where.Permille;
-        var next = Walk.BotWithFacing(111).Where.Permille;
-        var between = Walk.BotWithFacing(110, 500).Where.Permille;
+        var at = Walk.LaneAt(0, 110)!.Value.Where.Permille;
+        var next = Walk.LaneAt(0, 111)!.Value.Where.Permille;
+        var between = Walk.LaneAt(0, 110, 500)!.Value.Where.Permille;
 
         Assert.That(next - at, Is.EqualTo(25), "a forty-permille move moves 25 of its thousand each permille");
         Assert.That(between, Is.EqualTo(at + 12));
@@ -34,7 +34,7 @@ public class SubPermilleTests
     [Test]
     public void NoSubPermille_IsThePermilleItself()
     {
-        Assert.That(Walk.BotWithFacing(120, 0), Is.EqualTo(Walk.BotWithFacing(120)));
+        Assert.That(Walk.LaneAt(0, 120, 0)!.Value, Is.EqualTo(Walk.LaneAt(0, 120)!.Value));
         Assert.That(Walk.PatrolAt(333, 0), Is.EqualTo(Walk.PatrolAt(333)));
     }
 
@@ -42,7 +42,7 @@ public class SubPermilleTests
     public void TheSubPermille_NeverCarriesTheMomentIntoTheNextEvent()
     {
         // 139 and nine hundred and ninety-nine thousandths is still the move, a hair short of its end.
-        var (where, doing, _) = Walk.BotWithFacing(139, 999);
+        var (where, doing, _) = Walk.LaneAt(0, 139, 999)!.Value;
 
         Assert.That(doing, Is.EqualTo(TimelineEventKind.Move));
         Assert.That(where.Permille, Is.LessThan(1000));

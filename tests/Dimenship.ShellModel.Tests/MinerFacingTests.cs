@@ -21,8 +21,7 @@ public class MinerFacingTests
     /// <summary>Wider than any step a smooth turn takes in one <see cref="Step"/>, narrower than any snap.</summary>
     private const double MaxStep = 0.05;
 
-    private static readonly IReadOnlyDictionary<string, (int X, int Y)> Sidecar = SceneArtSerializer.Load(
-        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "scenes", "shallow_rift.json"))).Art!.Places;
+    private static readonly IReadOnlyDictionary<string, (int X, int Y)> Sidecar = SceneArtTests.Scene("shallow_rift").Places;
 
     /// <summary>One bot's trips and two bots' over a few fields.</summary>
     private static IEnumerable<(string Name, MissionTimeline Trip)> Trips() =>

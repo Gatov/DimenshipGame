@@ -1,3 +1,5 @@
+using Dimenship.Core.Simulation;
+
 namespace Dimenship.Core.Content;
 
 /// <summary>
@@ -88,9 +90,6 @@ public sealed record FieldRules(
     long UnloadTicks,
     long WorkLimit)
 {
-    /// <summary>A load is drawn in whole kilograms, which is what the screens show.</summary>
-    private const long Kilogram = 1000;
-
     /// <summary>
     /// The longest any distance of a field may be, in millimetres. A flight's sums multiply a distance by the square of its
     /// time (<see cref="Flight"/>), and in a field this wide or less they stay inside a <c>long</c> for any thrust, so a
@@ -162,9 +161,11 @@ public sealed record FieldRules(
         while (total < LeastTotal || loads.Count < Fewest)
         {
             var pair = (int)sequence.Below(Sizes.Count - 1);
-            var low = Sizes[pair] / Kilogram;
-            var high = Sizes[pair + 1] / Kilogram;
-            var load = (low + sequence.Below(high - low + 1)) * Kilogram;
+
+            // A load is drawn in whole kilograms, which is what the screens show.
+            var low = Sizes[pair] / Units.MilliPerUnit;
+            var high = Sizes[pair + 1] / Units.MilliPerUnit;
+            var load = (low + sequence.Below(high - low + 1)) * Units.MilliPerUnit;
 
             // Raised where the rocks still allowed after this one, each of the largest size, would fall short of the
             // least total: without it a run of small draws leaves a field that cannot fill the hold.

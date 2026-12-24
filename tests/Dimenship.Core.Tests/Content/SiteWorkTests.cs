@@ -25,10 +25,9 @@ public class SiteWorkTests
         TransitTicks: 20, WorkTicks: 200, EnergyCost: 0, HazardPermille: 0, BotLimit: 1);
 
     [Test]
-    public void ATimedSite_KeepsItsWorkTicks_ForAnyCrew_AndLandsItsYields()
+    public void ATimedSite_KeepsItsWorkTicks_AndLandsItsYields()
     {
-        Assert.That(SiteWork.Of(Archive(), null, 1), Is.EqualTo(new SiteWork(200, null, 0)));
-        Assert.That(SiteWork.Of(Archive(), null, 2).WorkTicks, Is.EqualTo(200));
+        Assert.That(SiteWork.Of(Archive(), null), Is.EqualTo(new SiteWork(200, null, 0)));
         Assert.That(SiteWork.MostYields(Archive(), Dock(1)), Is.EqualTo(Archive().Yields));
     }
 
@@ -38,7 +37,7 @@ public class SiteWorkTests
         var run = FieldRun.Of(Rift, Dock(2),
             new[] { new CrewMember(FieldVessel.Miner, Field.Program(new ProgramId("nearest_rock"))!) }, Field, seed: 7);
 
-        Assert.That(SiteWork.Of(Rift, run, 1), Is.EqualTo(new SiteWork(211, MatterMix, 8_000_000)));
+        Assert.That(SiteWork.Of(Rift, run), Is.EqualTo(new SiteWork(211, MatterMix, 8_000_000)));
     }
 
     [Test]

@@ -236,7 +236,7 @@ public sealed partial class FlightPlanStage : Control
             _estimate = estimate;
             _out.Text = $"OUT {TripBar.Clock(estimate.Out)}";
             _back.Text = $"BACK {TripBar.Clock(estimate.Back)}";
-            _work.Text = site.Field is not null
+            _work.Text = estimate.Sampled
                 ? $"WORK TYPICALLY {TripBar.Clock(estimate.Work)}"
                 : $"ON SITE {TripBar.Clock(estimate.Work)}";
             relayout = true;

@@ -30,4 +30,14 @@ public static class ShellMath
     /// tuned to zero skips it rather than stalls on it.
     /// </summary>
     public static int Permille(long into, long of) => of <= 0 ? 1000 : (int)(into * 1000 / of);
+
+    /// <summary>
+    /// <paramref name="x"/>, held to 0 to 1, eased at both ends (smoothstep): what comes up and goes by it neither starts
+    /// nor stops with a jerk.
+    /// </summary>
+    public static float Smooth(float x)
+    {
+        var t = Math.Clamp(x, 0f, 1f);
+        return t * t * (3f - (2f * t));
+    }
 }

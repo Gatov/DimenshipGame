@@ -190,20 +190,25 @@ public sealed partial class MissionScene
         public override void _Draw()
         {
             var scale = Fit.ScalePermille / 1000f;
+            var view = new Rect2(Vector2.Zero, Size);
 
             if (Ring is { } ring)
             {
-                var (light, halo) = (ShellPalette.Projection, ShellPalette.ProjectionHalo);
-                var width = Mathf.Max(1f, RingWidth * scale);
-                DrawArc(OnStage(Craft), ring.Radius * scale, 0f, Mathf.Tau, 128, new Color(halo, halo.A * ring.Alpha), width * LaserArt.HaloWidths, antialiased: true);
-                DrawArc(OnStage(Craft), ring.Radius * scale, 0f, Mathf.Tau, 128, new Color(light, light.A * ring.Alpha), width, antialiased: true);
+                LaserArt.GlowArc(
+                    this, Stage(Fit, Craft), ring.Radius * scale, 0f, Mathf.Tau, 128, Mathf.Max(1f, RingWidth * scale), ring.Alpha);
             }
 
             foreach (var rock in Rocks)
             {
                 if (rock.Radius > 0f)
                 {
-                    DrawRock(rock, scale);
+                    // Half as far again as its outline goes, about, and its glow. The strokes are the cost of a field, and a
+                    // window as tall as a feed's leaves some of its rocks out.
+                    var reach = Vector2.One * ((rock.Radius * scale * 1.5f) + (OutlineWidth * scale * LaserArt.HaloWidths));
+                    if (view.Intersects(new Rect2(Stage(Fit, rock.At) - reach, reach * 2f)))
+                    {
+                        DrawRock(rock, scale);
+                    }
                 }
                 else if (Dusty && rock.Gone is { } gone)
                 {
@@ -215,7 +220,7 @@ public sealed partial class MissionScene
         private void DrawRock(Rock rock, float scale)
         {
             var (sin, cos) = MathF.SinCos((float)RockSpin.Angle(rock.Index, SpinMs));
-            var turned = new Transform2D(new Vector2(cos, sin), new Vector2(-sin, cos), OnStage(rock.At)).ScaledLocal(Vector2.One * rock.Radius * scale);
+            var turned = new Transform2D(new Vector2(cos, sin), new Vector2(-sin, cos), Stage(Fit, rock.At)).ScaledLocal(Vector2.One * rock.Radius * scale);
             var outline = rock.Drawing.Outline;
             Span<Vector2> points = stackalloc Vector2[outline.Length];
             Put(outline, turned, points);
@@ -252,7 +257,7 @@ public sealed partial class MissionScene
             {
                 if (CuttingDust.Puff(i, ticks, rock.Number, (rock.At.X, rock.At.Y), rock.Whole) is { } speck)
                 {
-                    DrawSpeck(this, speck, OnStage(new Vector2(speck.X, speck.Y)), scale, ShellPalette.Projection);
+                    DrawSpeck(this, speck, Stage(Fit, new Vector2(speck.X, speck.Y)), scale, ShellPalette.Projection);
                 }
             }
         }
@@ -264,8 +269,6 @@ public sealed partial class MissionScene
                 points[i] = turned * line[i];
             }
         }
-
-        private Vector2 OnStage(Vector2 at) => new Vector2(Fit.OffsetX, Fit.OffsetY) + (at * Fit.ScalePermille / 1000f);
     }
 
     /// <summary>

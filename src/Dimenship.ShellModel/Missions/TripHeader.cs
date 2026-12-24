@@ -1,6 +1,4 @@
-using System.Globalization;
 using Dimenship.Core.Presentation;
-using Dimenship.Core.Simulation;
 
 namespace Dimenship.ShellModel.Missions;
 
@@ -20,7 +18,7 @@ public static class TripHeader
     public static string Progress(RunProgress progress)
     {
         ArgumentNullException.ThrowIfNull(progress);
-        return $"{Landed(progress)} · ABOARD {Grouped(progress.Carried)} kg";
+        return $"{Landed(progress)} · ABOARD {ItemQuantity.Kilograms(progress.Carried)}";
     }
 
     /// <summary>
@@ -30,19 +28,9 @@ public static class TripHeader
     public static string Landed(RunProgress progress)
     {
         ArgumentNullException.ThrowIfNull(progress);
-        return $"LANDED {Grouped(progress.Landed)} kg";
+        return $"LANDED {ItemQuantity.Kilograms(progress.Landed)}";
     }
 
     /// <summary>The words before a countdown's time: <c>SITE IN</c> 0:24 on the way to an unseen field, <c>HOME IN</c> 3:20 after.</summary>
     public static string Caption(TripCountdown countdown) => countdown.Home ? "HOME IN" : "SITE IN";
-
-    /// <summary><c>4,000</c> for 4,000,000 milli-units, <c>1.5</c> for 1,500: the whole part grouped, the fraction compact.</summary>
-    private static string Grouped(long milliUnits)
-    {
-        var compact = Units.FormatCompact(milliUnits);
-        var point = compact.IndexOf('.');
-        var whole = point < 0 ? compact : compact[..point];
-        var grouped = long.Parse(whole, CultureInfo.InvariantCulture).ToString("N0", CultureInfo.InvariantCulture);
-        return point < 0 ? grouped : grouped + compact[point..];
-    }
 }

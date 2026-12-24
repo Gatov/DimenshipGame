@@ -54,10 +54,9 @@ public class TripSamplesTests
         composer.Refresh(vessel.Engine.Snapshot);
         var before = WorldSave.Write(Vessel.Catalog, vessel.Engine.State);
 
-        _ = composer.Estimate;
         _ = composer.Bays;
 
-        Assert.That(composer.SamplesFlown, Is.GreaterThan(0), "fixture: samples were flown");
+        Assert.That(composer.Estimate.Typical.Longest, Is.GreaterThan(composer.Estimate.Typical.Shortest), "fixture: samples were flown");
         Assert.That(WorldSave.Write(Vessel.Catalog, vessel.Engine.State), Is.EqualTo(before));
     }
 }

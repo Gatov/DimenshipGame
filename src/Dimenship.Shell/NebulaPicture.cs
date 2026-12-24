@@ -83,7 +83,7 @@ public static class NebulaPicture
     private static float Noise(float x, float y, int salt)
     {
         var (left, top) = (MathF.Floor(x), MathF.Floor(y));
-        var (across, down) = (Smooth(x - left), Smooth(y - top));
+        var (across, down) = (ShellMath.Smooth(x - left), ShellMath.Smooth(y - top));
         var (i, j) = ((int)left, (int)top);
         var above = Blend(Speck.Scatter(i, j, salt), Speck.Scatter(i + 1, j, salt), across);
         var below = Blend(Speck.Scatter(i, j + 1, salt), Speck.Scatter(i + 1, j + 1, salt), across);
@@ -91,6 +91,4 @@ public static class NebulaPicture
     }
 
     private static float Blend(float from, float to, float t) => from + ((to - from) * t);
-
-    private static float Smooth(float t) => t * t * (3f - (2f * t));
 }

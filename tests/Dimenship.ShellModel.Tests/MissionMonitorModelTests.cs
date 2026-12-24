@@ -438,7 +438,7 @@ public class MissionMonitorModelTests
     private static MissionState RiftTrip(MissionPhase phase, int bots) =>
         new(new MissionId(1), Runs.RiftId, DockA, MissionKind.Mining, phase, 0, null,
             new[] { new ItemAmount(Runs.Miner, bots * 1_000L) }, Enumerable.Range(1, bots).ToList(), new StorageId("dock_a_hold"),
-            Dimenship.Core.Content.SiteWork.Of(Runs.Rift, Runs.Of(bots), bots), Runs.Of(bots));
+            Dimenship.Core.Content.SiteWork.Of(Runs.Rift, Runs.Of(bots)), Runs.Of(bots));
 
     [TestCase(MissionPhase.Preparing)]
     [TestCase(MissionPhase.Outbound)]

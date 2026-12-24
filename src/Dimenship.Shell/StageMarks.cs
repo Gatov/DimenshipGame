@@ -62,11 +62,7 @@ public static class StageMarks
     /// How strong the laser and the field are <paramref name="ticksIntoCut"/> a cut, 0 to 1: they come up over its first
     /// tick or so, and a cut that opened at full strength would snap on in the frame the miner stopped turning.
     /// </summary>
-    public static float Ram(float ticksIntoCut)
-    {
-        var t = Math.Clamp(ticksIntoCut / 1.2f, 0f, 1f);
-        return t * t * (3f - (2f * t));
-    }
+    public static float Ram(float ticksIntoCut) => ShellMath.Smooth(ticksIntoCut / 1.2f);
 
     /// <summary>
     /// Where the laser meets a rock of <paramref name="radius"/>: a point that wanders the face toward
@@ -127,7 +123,7 @@ public static class StageMarks
     }
 
     /// <summary>The way a rock's face looks at the miner cutting it, whose mouth is on the line between their centres.</summary>
-    private static float Face((float X, float Y) rock, (float X, float Y) mouth) => MathF.Atan2(mouth.Y - rock.Y, mouth.X - rock.X);
+    internal static float Face((float X, float Y) rock, (float X, float Y) mouth) => MathF.Atan2(mouth.Y - rock.Y, mouth.X - rock.X);
 
     /// <summary>
     /// How long the miner's flame is at <paramref name="phasePermille"/>, in permille of its full
