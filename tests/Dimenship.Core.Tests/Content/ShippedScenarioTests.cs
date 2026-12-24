@@ -76,7 +76,7 @@ public class ShippedScenarioTests
             new[] { new ItemAmount(DefaultVessel.Hydrogen, 1_500_000) }));
         Assert.That(engine.InHold(DefaultVessel.BasicMetals), Is.Zero, "fixture: no metal left");
 
-        var miner = engine.PlanOrder(RecipeOrder.For(catalog, Shipped.DefaultVessel, DefaultVessel.ExtractionBot)!.Request);
+        var miner = engine.PlanOrder(RecipeOrder.For(catalog, engine.Snapshot, DefaultVessel.ExtractionBot)!.Request);
 
         Assert.That(miner.Jobs.Select(j => j.Schematic), Is.EqualTo(new[] { new SchematicId("assemble_extraction_bot") }));
         Assert.That(miner.Raws.Single(r => r.Item == DefaultVessel.MatterMix).Source, Is.EqualTo(RawSource.MineOrWait));

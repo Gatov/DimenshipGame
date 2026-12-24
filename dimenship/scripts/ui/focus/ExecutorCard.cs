@@ -133,7 +133,8 @@ public sealed partial class ExecutorCard : NodeCard
 
         // No caption: the standing is the card's headline and says what it is on its own. The stage
         // icon says the rest, so the words are only what an icon cannot (Headline).
-        var (text, color, _) = Conditions.Standing(condition, mission);
+        var (text, tone) = StandingWords.Standing(condition, mission);
+        var color = Conditions.Colour(tone);
         var (words, item) = Headline(executor.Room, mission, text, snapshot.Scrap);
         Status(string.Empty, words, color, StageIcons.For(condition, mission, executor.Room), item);
 
@@ -173,7 +174,7 @@ public sealed partial class ExecutorCard : NodeCard
                 (StageIcon?)null,
                 mission is not null
                     ? Labels.CardLine(mission, snapshot.Tick)
-                    : $"{Spaced(executor.Type)} · {Conditions.Setup(condition)}");
+                    : $"{Spaced(executor.Type)} · {StandingWords.Setup(condition, new CatalogWords(_catalog))}");
         }
         else if (space.State == SpaceState.Preparing)
         {
@@ -198,11 +199,11 @@ public sealed partial class ExecutorCard : NodeCard
         _detail.SetTint(verdictColour);
 
         TooltipText = progress is null
-            ? Conditions.Explain(condition)
+            ? StandingWords.Explain(condition)
             : space.State == SpaceState.Preparing && snapshot.PreparationMaterial is { } material
                 ? $"Its space is being prepared. {Labels.Plural(material)} are fitted as they arrive, and it can be built once the last is in."
                 : quote?.Refusal is { } refusal ? $"Not built. BUILD is refused now: {refusal}"
-                : Conditions.Explain(progress);
+                : StandingWords.Explain(progress);
 
         // A room takes ordered work by its program and from no queue, so a count of queued tasks read 0 over a
         // room working through four orders. None is no reading: 0 ORDERED over a reactor making what four
@@ -253,7 +254,7 @@ public sealed partial class ExecutorCard : NodeCard
     /// to do about it, FIX PROGRAM, because which line is missing is too long for the card. A reactor that several sources would serve has none
     /// either: the first one's icon and amount alone sent the player to mine while the extractor was already
     /// bringing void dust. The whole sentence stays in the tooltip
-    /// (<see cref="Conditions.Explain(ExecutorCondition)"/>) and in the inspector.
+    /// (<see cref="StandingWords.Explain(ExecutorCondition)"/>) and in the inspector.
     /// <para>
     /// Whether anyone is making what is missing is not shown here: that reading is private to
     /// <c>WaitText</c>, and issue #94 makes it public and gives it a mark of its own.
@@ -334,7 +335,7 @@ public sealed partial class ExecutorCard : NodeCard
         ConstructionPhase.ProducingUnit => "PRODUCING",
         ConstructionPhase.InTransit => "IN TRANSIT",
         ConstructionPhase.Blocked =>
-            $"{Conditions.Verb(progress.BlockedReason)} — {Conditions.Describe(progress.BlockedReason)}",
+            $"{StandingWords.Verb(progress.BlockedReason)} — {StandingWords.Describe(progress.BlockedReason)}",
         ConstructionPhase.Complete => "COMMISSIONING",
         ConstructionPhase.Waiting =>
             OrderList.For(snapshot, _catalog).FirstOrDefault(row => row.Id == progress.Order)?.Status ?? "WAITING",

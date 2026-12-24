@@ -59,7 +59,7 @@ public class CameraFitTests
     public void NothingButAssemble_OrdersAnEvidenceBot()
     {
         Assert.That(
-            Enum.GetValues<FacilityType>().SelectMany(kind => MakeTargets.For(Vessel.Catalog, Vessel.Scenario, kind, item => item.Value)).Select(t => t.Item),
+            Enum.GetValues<FacilityType>().SelectMany(kind => MakeTargets.For(Vessel.Catalog, new Vessel().Engine.Snapshot, kind, item => item.Value)).Select(t => t.Item),
             Has.None.EqualTo(Bot), "MAKE HERE");
 
         var makes = new ProgramRule("Make one", new RuleStep[] { new SetJob(Bot, new JobSize(SizeKind.Batches, 1)) });

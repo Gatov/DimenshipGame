@@ -28,8 +28,7 @@ public sealed record BayFace(string? Name, string? Subline, string? Art, bool Op
 /// sockets' do, and a collision is reported in one line by <see cref="StageGeometry.Problems"/> and
 /// <b>never moved</b>, because an automatic layout would be a second, unauthored answer to where a box
 /// belongs. A sidecar that will not load, or gives a bay no anchor, costs the drawing and not the
-/// launch: the boxes stand in a plain column under a line naming the problem, as
-/// <see cref="LoadoutStage"/> falls back.
+/// launch: the boxes stand in a plain column under a line naming the problem.
 /// </para>
 /// <para>
 /// What is drawn is the craft's own glyph, the one the Missions feed stands on a scene, and the site's

@@ -8,7 +8,7 @@ namespace Dimenship.Ui;
 /// enabled is drawn dim and takes no focus, and a press on it does nothing.
 /// <para>
 /// Its own type, out of <see cref="FittingPicker"/>, so the launch bay's popover and Robotics' side
-/// panel (<see cref="LoadoutSidePanel"/>) list their candidates in one row and not two that drift.
+/// panel list their candidates in one row and not two that drift.
 /// A wrapping row's name wraps as its subline does, because the side zone is a fixed width and
 /// nothing in it may ask for more; there is no tooltip repeating the name, which said nothing the
 /// row did not already show.

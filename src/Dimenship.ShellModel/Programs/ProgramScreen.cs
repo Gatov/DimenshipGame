@@ -3,6 +3,7 @@ using Dimenship.Core.Presentation;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Shell;
 
 namespace Dimenship.ShellModel.Programs;
 
@@ -18,8 +19,10 @@ namespace Dimenship.ShellModel.Programs;
 /// not go with it. It belongs to one campaign: a program's id means nothing in another.
 /// </para>
 /// </summary>
-public sealed class ProgramScreen
+public sealed class ProgramScreen : IParked
 {
+    public static ParkedLifetime Lifetime => ParkedLifetime.World;
+
     private readonly Func<Command, CommandResult> _execute;
     private readonly Dictionary<ProgramId, ProgramEditor> _drafts = new();
     private readonly Dictionary<ProgramFor, ProgramEditor> _new = new();

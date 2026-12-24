@@ -27,7 +27,7 @@ namespace Dimenship.Ui;
 /// audience cannot see as the game moving.
 /// </param>
 /// <param name="RaiseConsole">
-/// True raises the console to <see cref="ShellRoot.RaisedConsolePermille"/> of the window, so the
+/// True raises the console to <see cref="DemoHost.RaisedConsolePermille"/> of the window, so the
 /// audience sees the trip's scene large; false puts back the height it replaced (mission monitor
 /// spec, Decision 9). Saved nowhere, as nothing in a demo shell is, and a second call with the same
 /// value changes nothing, so the overlay need not count its own calls.
@@ -39,13 +39,6 @@ namespace Dimenship.Ui;
 /// before: the monitor's own rule keeps a launch a card while the player has chosen the log, and
 /// the demo must not depend on which card the presenter last pressed. Nothing happens while the
 /// console shows another panel, because a panel not mounted has nothing to feature.
-/// </param>
-/// <param name="KeysHeldElsewhere">
-/// Whether something other than this overlay holds the shell's accelerators: the settings menu, the
-/// campaign intro or the launch holoscreen. The overlay's release writes it rather than false, because
-/// <see cref="ShellActions.Suspended"/> is one flag with several writers, and a briefing acknowledged
-/// while the holoscreen is open over it would otherwise hand Space back to a vessel the player cannot
-/// see. It leaves the overlay's own hold out, or the overlay's release would always find itself.
 /// </param>
 /// <param name="MakeWay">
 /// Closes what the shell has open that a briefing or plate would otherwise come up under: the launch
@@ -64,7 +57,7 @@ namespace Dimenship.Ui;
 /// corner of every other view while the side column is hidden, and there it would cover the block the lesson asks for.
 /// </param>
 /// <param name="CameraFitted">
-/// Whether the evidence bot's tool socket holds its camera (<see cref="ShellContext.EvidenceTool"/>), which the beat that
+/// Whether the evidence bot's tool socket holds its camera (<see cref="EvidenceSocket"/>), which the beat that
 /// makes the bot asks for. A reading and not a snapshot's, because a fitting is the shell's and no world knows it.
 /// </param>
 public sealed record DemoPorts(
@@ -72,7 +65,6 @@ public sealed record DemoPorts(
     Func<bool> TripFeatured,
     Action<bool> RaiseConsole,
     Action<ExecutorId> FeatureTrip,
-    Func<bool> KeysHeldElsewhere,
     Action MakeWay,
     Action<string> RecordStoryFlag,
     Func<bool> ProgramsShown,

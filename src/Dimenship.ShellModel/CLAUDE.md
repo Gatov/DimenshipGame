@@ -14,8 +14,8 @@ whatever storage holds. The plan is made again from the request on every `Refres
 the same as the one shown (jobs, runs, rooms, shortages, uses, raws, overfill and refusal; estimates ignored) it shows
 the fresh plan, sets `Replanned` and places nothing; a kernel refusal is kept in `Refused` until the ask changes. An
 order placed starts `Queuing` (`QueuingHold`, two real seconds, summed from frames), in which nothing is placed whatever
-is asked; another facility ends it. ASSEMBLE holds a `QueuingHold` of its own. `MakeTargets.For` offers a kind's unlocked
-recipes **without bots and construction units**, by what content says they are, and names the source of a good a reactor
+is asked; another facility ends it. ASSEMBLE holds a `QueuingHold` of its own. `MakeTargets.For` offers a kind's recipes
+unlocked in the snapshot, in catalog order, **without bots and construction units**, by what content says they are, and names the source of a good a reactor
 can make from more than one thing (`Basic Metals from Matter Mix`, `from Void Dust`, `from Scrap`), because a stock order
 keeps its source to the end and is the player's to choose. `OrderMoves.Past` is where UP and DOWN go: the neighbour's place
 in the list shown, which may skip orders of other facilities. The demo's playthrough places orders (`PlaceOrder` of
@@ -215,10 +215,9 @@ never decides when a story beat happens**; it remembers that one did, and `Due` 
 site of the kind is open, else the reason for the flag its first site waits for, `SiteLock(site)` the same
 for one site, and both read `StoryLock.ClosedBy` over the snapshot, never a site's `Unlock`. `ChooseKind`
 and `ChooseSite` return `bool` (false, and no change, for a locked choice; they still throw for a kind or
-site that does not exist). A `Refresh` that finds the chosen site closed moves the choice to the first open
-kind and its first open site, so a composer built before its first snapshot, which opens on the
-first kind, lands somewhere that can launch once it reads the locks; when nothing is open anywhere
-the choice stays and the kernel's refusal speaks. Flags only accumulate, so a later refresh can only open.
+site that does not exist). It is built over a snapshot and opens on the first open kind and its first open site; when
+nothing is open anywhere it opens on the first of each and the kernel's refusal speaks. Flags only accumulate, so a
+`Refresh` can only open.
 `Programs/` holds the Programs screen's rules (facility programs spec, Decisions 8 and 9). **`ProgramEditor`** is one
 draft: it holds the kernel's immutable `ProgramRule`s and no form of its own, so undo is the list of earlier ones
 (`MostUndos` 64), places are `ProgramPath`s, and `Faults` is `ProgramCheck`'s own. `Insert` and `Move` answer false and

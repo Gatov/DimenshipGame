@@ -6,12 +6,6 @@ using Godot;
 namespace Dimenship.Ui;
 
 /// <summary>
-/// One frame's art as loaded: its placement and SVG source when both are good, or the warnings
-/// saying why not. <see cref="Art"/> and <see cref="Svg"/> are null exactly when there are warnings.
-/// </summary>
-public sealed record FrameArtEntry(FrameArt? Art, string? Svg, IReadOnlyList<string> Warnings);
-
-/// <summary>
 /// Loads each frame's placement sidecar and SVG from <c>res://assets/loadouts/frames/</c>, named by
 /// frame id, and rasterises the SVG at the size the stage draws it.
 /// <para>

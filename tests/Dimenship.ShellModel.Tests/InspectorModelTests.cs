@@ -1,0 +1,192 @@
+using Dimenship.Core.Content;
+using Dimenship.Core.Orders;
+using Dimenship.Core.Presentation;
+using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
+using Dimenship.Shell;
+using Dimenship.ShellModel.Inspector;
+using NUnit.Framework;
+
+namespace Dimenship.ShellModel.Tests;
+
+/// <summary>What the inspector shows for a selection, on the shipped vessel.</summary>
+public class InspectorModelTests
+{
+    private static InspectorView Show(Vessel vessel, GraphNodeKind kind, string id, bool verbose = false) =>
+        new InspectorModel(Vessel.Catalog, Vessel.Scenario, vessel.Engine.PlanOrder)
+            .For(vessel.Engine.Snapshot, new GraphSelection(kind, id), verbose);
+
+    private static InspectorView Facility(Vessel vessel, string id, bool verbose = false) =>
+        Show(vessel, GraphNodeKind.Executor, id, verbose);
+
+    private static IEnumerable<string> Names(IEnumerable<InspectorRow> rows) => rows.Select(r => r.Name);
+
+    private static InspectorRow Row(InspectorView view, string name) => view.Rows.Concat(view.Tail).First(r => r.Name == name);
+
+    [Test]
+    public void NothingSelected_IsTheOrderList()
+    {
+        var view = new InspectorModel(Vessel.Catalog, Vessel.Scenario, new Vessel().Engine.PlanOrder).For(new Vessel().Engine.Snapshot, null);
+
+        Assert.That(view.Subject, Is.EqualTo(InspectorSubject.Orders));
+        Assert.That(view.Rows, Is.Empty);
+    }
+
+    [Test]
+    public void ABareSlot_ShowsItsHistoryAndPrice_AndOffersToPrepareIt()
+    {
+        var view = Facility(new Vessel(), "reactor_b");
+
+        Assert.That(view.Subject, Is.EqualTo(InspectorSubject.Slot));
+        Assert.That(Names(view.Rows), Is.EqualTo(new[] { "STATUS", "PURPOSE", "HISTORY", "PRICE", "IN STORAGE" }));
+        Assert.That(Row(view, "STATUS").Value, Is.EqualTo("BARE HULL"));
+        Assert.That(Row(view, "HISTORY"), Is.EqualTo(new InspectorRow("HISTORY", "Shielding never installed.", IsProse: true)));
+        Assert.That(Row(view, "PRICE").Value, Is.EqualTo("×6 BULKHEADS"));
+        Assert.That(Row(view, "IN STORAGE").Colour, Is.EqualTo(RowColour.Faint), "none is there");
+        Assert.That(view.Action, Is.EqualTo(new SlotAction(
+            "PREPARE SPACE · ×6 BULKHEADS", "CONFIRM PREPARE", true, Prepare: new PrepareSpace(new ExecutorId("reactor_b")))));
+        Assert.That(view.Order, Is.Null);
+    }
+
+    [Test]
+    public void ASpaceBeingPrepared_OffersWhatItStillOwes_ThenShowsThatOrder()
+    {
+        var vessel = new Vessel();
+        Assert.That(vessel.Engine.Execute(new PrepareSpace(new ExecutorId("reactor_b"))), Is.InstanceOf<CommandAccepted>());
+
+        var owed = Facility(vessel, "reactor_b");
+        Assert.That(Row(owed, "FITTED"), Has.Property("Value").EqualTo("0 / 6").And.Property("Fill").EqualTo(0f));
+        Assert.That(owed.Action, Has.Property("Text").EqualTo("ORDER BULKHEADS").And.Property("Confirm").Null);
+
+        var placed = vessel.Engine.Execute(new PlaceOrder(vessel.Engine.PlanOrder(owed.Action!.Request!)));
+        Assert.That(placed, Is.InstanceOf<CommandAccepted>(), (placed as CommandRefused)?.Reason);
+
+        var ordered = Facility(vessel, "reactor_b");
+        Assert.That(ordered.Action, Is.Null);
+        Assert.That(ordered.Order, Is.EqualTo(vessel.Engine.Snapshot.Orders.Single().Id));
+    }
+
+    [Test]
+    public void AnUnbuiltSlot_QuotesItsBuild_UntilItIsOrdered()
+    {
+        var vessel = new Vessel();
+
+        var quoted = Facility(vessel, "dock_a");
+        Assert.That(Names(quoted.Rows).Take(5), Is.EqualTo(new[] { "STATUS", "PURPOSE", "REQUIRES", "MADE AT", "COST" }));
+        Assert.That(Names(quoted.Rows).Last(), Is.EqualTo("EST"));
+        Assert.That(Row(quoted, "STATUS"), Has.Property("Value").EqualTo("UNBUILT").And.Property("Colour").EqualTo(RowColour.Dim));
+        Assert.That(quoted.Action, Has.Property("Text").EqualTo("BUILD").And.Property("Enabled").True);
+
+        var placed = vessel.Engine.Execute(new PlaceOrder(vessel.Engine.PlanOrder(quoted.Action!.Request!)));
+        Assert.That(placed, Is.InstanceOf<CommandAccepted>(), (placed as CommandRefused)?.Reason);
+
+        var ordered = Facility(vessel, "dock_a");
+        Assert.That(Names(ordered.Rows), Is.EqualTo(new[] { "STATUS", "PURPOSE", "REQUIRES" }));
+        Assert.That(ordered.Action, Is.Null);
+        Assert.That(ordered.Order, Is.EqualTo(vessel.Engine.Snapshot.Orders.Single().Id));
+    }
+
+    [Test]
+    public void ASchematicsId_IsShownOnlyAtTheVerboseLevel()
+    {
+        var vessel = new Vessel();
+
+        Assert.That(Row(Facility(vessel, "dock_a"), "REQUIRES").Value, Does.Not.Contain("_"));
+        Assert.That(Row(Facility(vessel, "dock_a", verbose: true), "REQUIRES").Value, Does.Contain("ASSEMBLE_DOCK_UNIT"));
+    }
+
+    [Test]
+    public void ARoomWaitingOnMaterial_SaysWhatItWaitsFor_AsItsWaitLineDoes()
+    {
+        var vessel = new Vessel();
+        var room = new ExecutorId("factory_a");
+        // More than the hold's metals and rock can make, so the factory runs out with the order still open.
+        var plan = vessel.Engine.PlanOrder(new OrderRequest(new ItemAmount(new ItemId("bulkhead"), 40_000)));
+        Assert.That(vessel.Engine.Execute(new PlaceOrder(plan)), Is.InstanceOf<CommandAccepted>());
+        for (var i = 0; i < 20_000 && ExecutorCondition.For(vessel.Engine.Snapshot, Vessel.Catalog, room) is not { Standing: ExecutorStanding.Waiting, Tone: Tone.Attention }; i++)
+            vessel.Tick();
+
+        var view = Facility(vessel, "factory_a");
+
+        Assert.That(view.Subject, Is.EqualTo(InspectorSubject.Room));
+        Assert.That(Names(view.Rows).Take(4), Is.EqualTo(new[] { "STATUS", "SETUP", "POWER", "RUN" }));
+        Assert.That(Row(view, "STATUS"), Has.Property("Colour").EqualTo(RowColour.Warn)
+            .And.Property("Value").EqualTo(RoomReport.For(vessel.Engine.Snapshot, Vessel.Catalog, room)!.Wait));
+        Assert.That(view.Tail[0], Has.Property("Name").EqualTo("LOCAL STORAGE").And.Property("IsHeading").True, "its storage is under its controls");
+    }
+
+    [Test]
+    public void APadWithItsCraftAway_SaysSo_AndListsOnlyWhatItsHoldHas()
+    {
+        var vessel = new Vessel();
+        vessel.LaunchToTheDayBehind();
+        while (PadMissions.For(vessel.Engine.Snapshot, new ExecutorId("dock_a")).UnderWay is { Phase: MissionPhase.Preparing })
+            vessel.Tick();
+
+        var view = Facility(vessel, "dock_a");
+
+        Assert.That(view.Subject, Is.EqualTo(InspectorSubject.Pad));
+        Assert.That(view.Rows.Select(r => (r.Name, r.Value)).Where(r => r.Name != "POWER"), Is.EqualTo(new[]
+        {
+            ("STATUS", "Craft away"), ("PAD HOLD", string.Empty), ("—", "EMPTY"),
+        }));
+        Assert.That(Row(view, "STATUS").Colour, Is.EqualTo(RowColour.Good));
+    }
+
+    [Test]
+    public void TheMainHold_ListsItsContents_AndUnderEjectWhatIsElsewhereAboard()
+    {
+        var vessel = new Vessel();
+        vessel.Tick();
+
+        var view = Show(vessel, GraphNodeKind.Storage, "resource_storage");
+
+        Assert.That(view.Subject, Is.EqualTo(InspectorSubject.MainHold));
+        Assert.That(Names(view.Rows).Take(2), Is.EqualTo(new[] { "FILL", "CONTENTS" }));
+        Assert.That(Row(view, "BASIC METALS").Value, Does.StartWith("6,200 kg / "));
+        Assert.That(view.Tail[0].Name, Is.EqualTo("ELSEWHERE ABOARD"));
+        Assert.That(view.Tail.Single(r => r.Name == "VOID DUST").Value, Is.EqualTo("IN RUNS 20 kg"), "the extractor's first run");
+        Assert.That(Show(vessel, GraphNodeKind.Storage, "extractor_buffer").Subject, Is.EqualTo(InspectorSubject.Readings), "only the main hold ejects");
+    }
+
+    [Test]
+    public void ALine_ShowsItsBeltAndItsQueue_AndAnEmptyBeltNamesNoCargo()
+    {
+        var vessel = new Vessel();
+        var idle = vessel.Engine.Snapshot.Transports.First(t => t.Cargo.Count == 0);
+
+        var view = Show(vessel, GraphNodeKind.Transport, idle.Id.Value);
+
+        Assert.That(view.Subject, Is.EqualTo(InspectorSubject.Readings));
+        Assert.That(Names(view.Rows).Take(8), Is.EqualTo(new[]
+        {
+            "STATUS", "ROUTE", "CARRYING", "IN FLIGHT", "POWER", "LOADED", "DELIVERED", "QUEUE",
+        }));
+        Assert.That(Row(view, "CARRYING"), Has.Property("Value").EqualTo("NOTHING").And.Property("Icon").Null);
+
+        while (vessel.Engine.Snapshot.Transports.All(t => t.Cargo.Count == 0))
+            vessel.Tick();
+        var busy = vessel.Engine.Snapshot.Transports.First(t => t.Cargo.Count == 1);
+        var cargo = busy.Cargo[0];
+        Assert.That(Row(Show(vessel, GraphNodeKind.Transport, busy.Id.Value), "CARRYING").Icon, Is.EqualTo(new StageIcon("item", cargo.Id.Value)));
+    }
+
+    [Test]
+    public void APassiveSource_IsReadingsAlone()
+    {
+        var view = Facility(new Vessel(), "extractor_01");
+
+        Assert.That(view.Subject, Is.EqualTo(InspectorSubject.Readings));
+        Assert.That(Names(view.Rows), Does.Contain("LOCAL STORAGE"));
+        Assert.That(view.Tail, Is.Empty);
+    }
+
+    [Test]
+    public void SomethingNoLongerThere_IsNotMistakenForNothingSelected()
+    {
+        var view = Facility(new Vessel(), "no_such_room");
+
+        Assert.That(view.Subject, Is.EqualTo(InspectorSubject.Readings));
+        Assert.That(Row(view, "STATUS").Value, Is.EqualTo("NO LONGER PRESENT"));
+    }
+}

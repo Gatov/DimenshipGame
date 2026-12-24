@@ -24,7 +24,7 @@ public class DemoPlaythroughTests
         var engine = new Vessel(Vessel.Campaign).Engine;
         var director = PublisherDemo.CreateDirector();
 
-        var transitions = DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Campaign, director,
+        var transitions = DemoPlaythrough.Run(engine, Vessel.Catalog, director,
             e => entered.Add((e.Director.Index, e.BeatId)));
 
         Assert.That(PublisherDemo.DemoIsOver(director), Is.True, $"stuck on {director.Current.Id}");
@@ -45,7 +45,7 @@ public class DemoPlaythroughTests
     {
         var engine = new Vessel(Vessel.Campaign).Engine;
 
-        var transitions = DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Campaign, PublisherDemo.CreateDirector());
+        var transitions = DemoPlaythrough.Run(engine, Vessel.Catalog, PublisherDemo.CreateDirector());
 
         Assert.That(engine.Snapshot.Missions.Where(m => m.Site.Value == "native_day_behind").Select(m => m.Phase),
             Is.EqualTo(new[] { MissionPhase.Delivered }));
@@ -65,7 +65,7 @@ public class DemoPlaythroughTests
         var director = PublisherDemo.CreateDirector();
         long? home = null;
 
-        var transitions = DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Campaign, director,
+        var transitions = DemoPlaythrough.Run(engine, Vessel.Catalog, director,
             beforeObserve: (_, state) =>
             {
                 home ??= PublisherDemo.FullLoadTrips(state.Snapshot).Any(m => m.Phase == MissionPhase.Delivered)
@@ -122,7 +122,7 @@ public class DemoPlaythroughTests
     private static IReadOnlyList<MissionState> CrewsOfTheDemo()
     {
         var engine = new Vessel(Vessel.Campaign).Engine;
-        DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Campaign, PublisherDemo.CreateDirector());
+        DemoPlaythrough.Run(engine, Vessel.Catalog, PublisherDemo.CreateDirector());
         return engine.Snapshot.Missions.Where(m => m.Site == Runs.RiftId && m.Bays.Count == 2).ToList();
     }
 
@@ -132,7 +132,7 @@ public class DemoPlaythroughTests
     {
         var director = PublisherDemo.CreateDirector();
 
-        var transitions = DemoPlaythrough.Run(new Vessel(Vessel.Campaign).Engine, Vessel.Catalog, Vessel.Campaign, director);
+        var transitions = DemoPlaythrough.Run(new Vessel(Vessel.Campaign).Engine, Vessel.Catalog, director);
 
         Assert.That(transitions, Does.Contain($"tick {director.LeadSubmittedAt!.Value + PublisherDemo.ReplyLagTicks}: tune_miners -> reply"));
     }
@@ -146,11 +146,10 @@ public class DemoPlaythroughTests
         var engine = new Vessel(Vessel.Campaign).Engine;
         var locked = new Dictionary<string, bool>();
 
-        DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Campaign, PublisherDemo.CreateDirector(),
+        DemoPlaythrough.Run(engine, Vessel.Catalog, PublisherDemo.CreateDirector(),
             e =>
             {
-                var composer = new LaunchComposer(Vessel.Catalog, Vessel.Campaign, new ExecutorId("dock_a"));
-                composer.Refresh(e.Engine.Snapshot);
+                var composer = new LaunchComposer(Vessel.Catalog, e.Engine.Snapshot, new ExecutorId("dock_a"));
                 locked.TryAdd(e.BeatId, composer.KindLock(MissionKind.Investigation) is not null);
             });
 
@@ -168,7 +167,7 @@ public class DemoPlaythroughTests
         var engine = new Vessel().Engine;
         var director = PublisherDemo.CreateDirector();
 
-        DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Scenario, director);
+        DemoPlaythrough.Run(engine, Vessel.Catalog, director);
 
         Assert.That(PublisherDemo.DemoIsOver(director), Is.True);
         Assert.That(engine.Snapshot.StoryFlags, Is.EqualTo(new[] { LawyerRequest.Flag }));
@@ -186,7 +185,7 @@ public class DemoPlaythroughTests
         var engine = new Vessel(Vessel.Campaign).Engine;
         var open = new List<(string Beat, bool Extraction, bool Evidence)>();
 
-        DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Campaign, PublisherDemo.CreateDirector(),
+        DemoPlaythrough.Run(engine, Vessel.Catalog, PublisherDemo.CreateDirector(),
             e =>
             {
                 if (e.BeatId is "rift" or "watch")
@@ -208,7 +207,7 @@ public class DemoPlaythroughTests
     {
         var engine = new Vessel(Vessel.Campaign).Engine;
 
-        DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Campaign, PublisherDemo.CreateDirector());
+        DemoPlaythrough.Run(engine, Vessel.Catalog, PublisherDemo.CreateDirector());
 
         long Made(string bot) =>
             engine.Snapshot.Storages.Sum(s => s.Items.Where(i => i.Id.Value == bot).Sum(i => i.Amount))
@@ -224,7 +223,7 @@ public class DemoPlaythroughTests
     public void AfterTheLesson_TheCrewsCargoGoesToTheHold_ByItself()
     {
         var engine = new Vessel(Vessel.Campaign).Engine;
-        DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Campaign, PublisherDemo.CreateDirector());
+        DemoPlaythrough.Run(engine, Vessel.Catalog, PublisherDemo.CreateDirector());
 
         Assert.That(engine.Snapshot.Missions.Where(m => m.Site.Value == "shallow_rift").Select(m => m.Phase),
             Is.EqualTo(new[] { MissionPhase.Delivered, MissionPhase.Delivered, MissionPhase.Delivered }));

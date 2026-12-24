@@ -2,6 +2,7 @@ using Dimenship.Core.Programs;
 using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.ShellModel.Missions;
 
 namespace Dimenship.ShellModel.Programs;
 
@@ -91,7 +92,7 @@ public static class ProgramTargets
             names.Add(LaunchDefault);
         }
 
-        var pads = snapshot.Executors.Where(e => e.Type == FacilityType.MissionDock).Select(e => e.Id).ToList();
+        var pads = MissionMonitorModel.PadsOf(snapshot).ToList();
         foreach (var mission in snapshot.Missions.Where(m => MissionPhases.IsUnderWay(m.Phase)))
         {
             // A bay by the number the launch screen gave it: one bot sent from bay 2 is BAY 2. The mission's own and not the

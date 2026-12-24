@@ -5,22 +5,19 @@ using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.ShellModel;
 using Dimenship.ShellModel.Missions;
 
 namespace Dimenship.Ui;
 
 /// <summary>
-/// Small, shared catalog-label lookups. Falling back to the raw id when the catalog has no label
-/// for it, then upper-casing the result, is a real policy decision — it lived as two byte-for-byte
-/// identical private copies, in the Operations view of the time and
-/// <see cref="FacilityInspectorPanel"/>, before this. Only <c>ItemLabel</c> is consolidated here:
-/// each panel's own <c>StorageLabel</c> / <c>FactoryLabel</c> / <c>TransportLabel</c> closes over
-/// its own <c>_lastSnapshot</c> field and has exactly one call site, and the two archetype-lookup
-/// call sites elsewhere resolve a facility to its archetype in genuinely different shapes — neither
-/// is this kind of drift-prone duplication, so neither is folded in here.
+/// How the views write what the catalog names. An item, an amount, a recipe and a kind of facility are
+/// <see cref="CatalogWords"/>', over the process's catalog; the rest are words only a view shows.
 /// </summary>
 public static class Labels
 {
+    private static CatalogWords Words => new(ShellContent.Catalog);
+
     /// <summary>
     /// The command that takes the player to the Launch Pad to use (<see cref="ShellActions.GoToLaunchPadRequested"/>).
     /// Its words are fixed here because the campaign's lawyer plate carries them as a button, and
@@ -46,37 +43,17 @@ public static class Labels
         _ => string.Empty,
     };
 
+    /// <inheritdoc cref="CatalogWords.Item"/>
     public static string Item(ItemId id) =>
-        (ShellContent.Catalog.Item(id)?.Label ?? id.Value).ToUpperInvariant();
+        Words.Item(id);
 
-    /// <summary>
-    /// An item's catalog label made plural, in the catalog's own case (<c>Bulkheads</c>), for a
-    /// sentence. An <c>S</c> is added as the status bar's counts add one (<c>2 PLANS WAITING</c>),
-    /// unless the label already ends in one (<c>Basic Metals</c>). Only for a countable item, such as
-    /// the bulkheads a space is fitted with: a mass noun reads as the bare label (<c>15 VOID DUST</c>)
-    /// and never comes here. One rule, so the card's tooltip and the inspector's PRICE and button
-    /// never name the material two ways, and a scenario whose material is not a bulkhead needs no
-    /// change in either.
-    /// </summary>
-    public static string Plural(ItemId id)
-    {
-        var label = ShellContent.Catalog.Item(id)?.Label ?? id.Value;
-        return label.EndsWith('s') || label.EndsWith('S') ? label : $"{label}s";
-    }
+    /// <inheritdoc cref="CatalogWords.Plural"/>
+    public static string Plural(ItemId id) =>
+        Words.Plural(id);
 
-    /// <summary>
-    /// An item's quantity in that item's own unit, with every digit it needs: <c>8,000 kg</c> of a
-    /// weighed material, <c>×2</c> of a counted one (<see cref="ItemQuantity.Format"/>). This is the
-    /// one way the shell writes how much of an item there is: <c>Units.Format</c> knows no unit, so a
-    /// bot and a tonne of ore both read <c>1.000</c> through it, which is the confusion the kilogram
-    /// economy ends. An id the catalog lacks falls back to the bare number
-    /// (<see cref="Units.FormatCompact"/>) rather than to a unit it cannot know: the snapshot names
-    /// only catalog items, so the fallback is a guard, and a guessed unit would be a wrong one.
-    /// </summary>
+    /// <inheritdoc cref="CatalogWords.Quantity"/>
     public static string Quantity(ItemId item, long milliUnits) =>
-        ShellContent.Catalog.Item(item) is { } definition
-            ? ItemQuantity.Format(definition, milliUnits)
-            : Units.FormatCompact(milliUnits);
+        Words.Quantity(item, milliUnits);
 
     /// <summary>
     /// <see cref="Quantity"/> without the fraction once there is a whole unit to read
@@ -98,23 +75,17 @@ public static class Labels
     public static string UnitSuffix(ItemId item) =>
         ShellContent.Catalog.Item(item) is { Unit: ItemUnit.Kilogram } ? "kg" : string.Empty;
 
-    /// <summary>
-    /// A count of a countable item and its upper-cased label, singular at exactly one and plural
-    /// otherwise: <c>×6 BULKHEADS</c>, <c>×1 BULKHEAD</c>, <c>×2.5 BULKHEADS</c>. The number is
-    /// <see cref="Quantity"/>'s, so a counted item wears its <c>×</c> here as it does everywhere else
-    /// and a part-unit keeps its digits rather than being rounded to a count the hold does not hold.
-    /// </summary>
+    /// <inheritdoc cref="CatalogWords.Pieces"/>
     public static string Pieces(long milliUnits, ItemId id) =>
-        $"{Quantity(id, milliUnits)} {(milliUnits == Units.MilliPerUnit ? Item(id) : Plural(id).ToUpperInvariant())}";
+        Words.Pieces(milliUnits, id);
 
-    /// <summary>An amount and its item, upper-cased, the item singular whatever the amount: <c>80 kg BASIC METALS</c>.</summary>
-    public static string Amount(ItemId id, long milliUnits) => $"{Quantity(id, milliUnits)} {Item(id)}";
+    /// <inheritdoc cref="CatalogWords.Amount"/>
+    public static string Amount(ItemId id, long milliUnits) =>
+        Words.Amount(id, milliUnits);
 
-    /// <summary>
-    /// What an order would wait for, on MAKE's lines and on BUILD's: a wait and not a lack, because it never blocks
-    /// placing.
-    /// </summary>
-    public static string WaitsFor(ItemId id, long milliUnits) => $"WILL WAIT FOR {Amount(id, milliUnits)}";
+    /// <inheritdoc cref="CatalogWords.WaitsFor"/>
+    public static string WaitsFor(ItemId id, long milliUnits) =>
+        Words.WaitsFor(id, milliUnits);
 
     /// <summary>
     /// Where an input the hold lacks will come from, named by the inputs of the schematic the
@@ -127,19 +98,9 @@ public static class Labels
     public static string MadeFrom(IReadOnlyList<ItemId> inputs) =>
         inputs.Count == 0 ? "MADE" : $"FROM {string.Join(" + ", inputs.Select(Item))}";
 
-    /// <summary>
-    /// A facility's kind in the player's words, for the inspector's subtitle. The enum's own name
-    /// read <c>MISSIONDOCK</c> under a card the whole game calls a Launch Pad; a kind added to the
-    /// enum and not here falls back to that name rather than to nothing.
-    /// </summary>
-    public static string FacilityKind(FacilityType type) => type switch
-    {
-        FacilityType.Extractor => "EXTRACTOR",
-        FacilityType.MatterReactor => "MATTER REACTOR",
-        FacilityType.Factory => "FACTORY",
-        FacilityType.MissionDock => "LAUNCH PAD",
-        _ => type.ToString().ToUpperInvariant(),
-    };
+    /// <inheritdoc cref="CatalogWords.FacilityKind"/>
+    public static string FacilityKind(FacilityType type) =>
+        CatalogWords.FacilityKind(type);
 
     /// <summary>
     /// A command the kernel refused, in its own sentence. One copy, shared by every control that sends a
@@ -211,15 +172,9 @@ public static class Labels
     public static string Site(StratumId id) =>
         (ShellContent.Catalog.Stratum(id)?.Label ?? id.Value).ToUpperInvariant();
 
-    /// <summary>
-    /// A recipe in the player's words, upper-cased: <c>BASIC METALS FROM MATTER MIX</c>. The kernel's own
-    /// rule (<see cref="RecipeWords"/>), which its refusals use too, so an order's job lines and a
-    /// refusal naming the same recipe read alike. An id the catalog lacks falls back to the id.
-    /// </summary>
+    /// <inheritdoc cref="CatalogWords.Recipe"/>
     public static string Recipe(SchematicId id) =>
-        ShellContent.Catalog.Schematics.TryGet(id, out var schematic)
-            ? RecipeWords.Of(schematic, Item)
-            : id.Value.ToUpperInvariant();
+        Words.Recipe(id);
 
     /// <summary>
     /// What an order or a job is of, upper-cased and plural for a counted item (<c>COMPONENTS</c>) and the bare

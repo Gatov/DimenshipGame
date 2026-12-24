@@ -290,7 +290,7 @@ internal interface IExecutorInstance
 /// A production facility this vessel has, or has a slot for.
 /// <para>
 /// Work rate, standing draw, switch-over ticks and buffer size are the archetype's and are read
-/// through it at the point of use. The permille fields are how an upgrade moves them: effective
+/// through it at the point of use. The permille field is how an upgrade moves one: effective
 /// work rate is <c>archetype.WorkRatePerTick * WorkRatePermille / 1000</c>, so an upgrade moves one
 /// number and no schematic is touched.
 /// </para>
@@ -333,13 +333,6 @@ public sealed class FacilityInstance : IExecutorInstance
     /// <summary>1000 = the archetype's rate. Upgrades move this; nothing does yet.</summary>
     public long WorkRatePermille { get; set; } = 1000;
 
-    /// <summary>1000 = the schematic's energy. Upgrades move this; nothing does yet.</summary>
-    public long EnergyEfficiencyPermille { get; set; } = 1000;
-
-    /// <summary>1000 = undamaged. Degraded, damaged and in-maintenance are this field read at
-    /// different values, rather than three flags that can disagree.</summary>
-    public long IntegrityPermille { get; set; } = 1000;
-
     /// <summary>The schematic the facility is set up for. Retained while idle.</summary>
     public SchematicId? Configured { get; set; }
 
@@ -351,9 +344,6 @@ public sealed class FacilityInstance : IExecutorInstance
     public List<TaskId> Queue { get; } = new();
 
     public TaskId? Current { get; set; }
-
-    /// <summary>Installed controllers, in evaluation order. Nothing installs one yet.</summary>
-    public List<ProgramInstanceId> Programs { get; } = new();
 
     public ExecutorStatus Status { get; set; } = ExecutorStatus.NoTasksQueued;
 
@@ -591,45 +581,6 @@ public sealed class EnergyLedger
 }
 
 /// <summary>
-/// The vessel's compute budget, which has the same shape as energy: a capacity, a draw, and a
-/// refusal that lands on a task as a postponement.
-/// <para>
-/// Two ledgers rather than one dictionary keyed by resource kind. There are two, the engine charges
-/// them at different points in a tick, and a dictionary would buy generality nothing has asked for
-/// while making the charging order — which is what determinism rests on — implicit.
-/// </para>
-/// <para>Declared and seeded at zero; charging it is separate work.</para>
-/// </summary>
-public sealed class ComputeLedger
-{
-    public long Capacity { get; set; }
-
-    public long DrawLastTick { get; set; }
-
-    public int CapHits { get; set; }
-
-    public int StarvedTicks { get; set; }
-}
-
-/// <summary>
-/// Material withheld from consumers by an installed program. State, because it changes what the
-/// next tick produces rather than what the next frame shows.
-/// <para>
-/// Owned by a <see cref="ProgramInstanceId"/> and not a <see cref="ProgramId"/>: two installations
-/// of one program each hold their own, and keying by the definition would make them
-/// indistinguishable at exactly the moment the engine needs to tell them apart.
-/// </para>
-/// </summary>
-public sealed record Reservation(
-    StorageId Storage, ItemId Item, long Quantity, ProgramInstanceId Owner);
-
-/// <summary>Reservations, in declaration order. Nothing holds one yet.</summary>
-public sealed class ReservationLedger
-{
-    public List<Reservation> Held { get; } = new();
-}
-
-/// <summary>
 /// The vessel: what it is made of, what is in it, and what it is spending. Declaration order is
 /// significant throughout — it is the order executors claim power and are stepped in, and the order
 /// every projection is built in, and it is what makes the simulation deterministic.
@@ -662,10 +613,6 @@ public sealed class VesselState
     public List<PowerSinkId> Sinks { get; } = new();
 
     public required EnergyLedger Energy { get; init; }
-
-    public required ComputeLedger Compute { get; init; }
-
-    public required ReservationLedger Reservations { get; init; }
 
     /// <summary>
     /// The preparation of bare slots, or null on a vessel that has none. Null rather than an empty

@@ -18,7 +18,7 @@ namespace Dimenship.Ui;
 /// the order takes, MAKE HERE, and the queue the press adds to. Production was ordered on a tab of its own, from
 /// where neither the vessel nor the facility's own work could be seen.
 /// <para>
-/// Every rule is <see cref="MakeHereModel"/>'s, which the shell keeps on <see cref="ShellContext.MakeHere"/>. Built
+/// Every rule is <see cref="MakeHereModel"/>'s, which is parked, since the inspector is freed when the side panel changes. Built
 /// once, when the inspector mounts, and refreshed per snapshot, as <see cref="RoomControls"/> is.
 /// </para>
 /// </summary>
@@ -45,7 +45,7 @@ public sealed partial class MakeControls : VBoxContainer
     {
         _catalog = context.Catalog;
         // Kept for as long as the panel is: a demo jump drops the model and mounts the panel afresh.
-        _model = context.MakeHere ??= NewModel(context);
+        _model = context.Parked.Get(() => NewModel(context));
         AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
 
         var item = RoomControls.Row(this, "MAKE");
@@ -85,7 +85,7 @@ public sealed partial class MakeControls : VBoxContainer
 
     /// <summary>Of the context alone: the model outlives these controls, and a delegate that held them would keep a freed panel.</summary>
     private static MakeHereModel NewModel(ShellContext context) => new(
-        kind => MakeTargets.For(context.Catalog, context.Scenario, kind, Labels.Item),
+        (snapshot, kind) => MakeTargets.For(context.Catalog, snapshot, kind, Labels.Item),
         context.PlanOrder,
         plan => context.Actions.Execute(new PlaceOrder(plan)));
 
@@ -102,7 +102,7 @@ public sealed partial class MakeControls : VBoxContainer
     public bool Refresh(WorldSnapshot snapshot, ExecutorState executor)
     {
         _snapshot = snapshot;
-        if (_model.Show(executor.Id, executor.Type))
+        if (_model.Show(snapshot, executor.Id, executor.Type))
         {
             // A selection made without the pointer on the graph (the status bar's) leaves the box its focus, and a
             // box being typed in is not written: it showed the last facility's 48 beside a reactor. What was typed

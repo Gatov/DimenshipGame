@@ -11,7 +11,7 @@ public class MissionMonitorModelTests
     private static readonly ExecutorId DockB = new("dock_b");
 
     private static MissionMonitorModel NewModel() =>
-        new(MissionMonitorModel.PadsOf(Vessel.Catalog, Vessel.Scenario));
+        new(MissionMonitorModel.PadsOf(new Vessel().Engine.Snapshot));
 
     /// <summary>Ticks until every craft is home, watched the way a mounted panel watches: one observation per tick.</summary>
     private static void AdvanceUntilAllHome(Vessel vessel, MissionMonitorModel model)
@@ -124,7 +124,7 @@ public class MissionMonitorModelTests
     [Test]
     public void PadsOf_TheShippedVessel_IsDockAThenDockB()
     {
-        Assert.That(MissionMonitorModel.PadsOf(Vessel.Catalog, Vessel.Scenario), Is.EqualTo(new[] { DockA, DockB }));
+        Assert.That(MissionMonitorModel.PadsOf(new Vessel().Engine.Snapshot), Is.EqualTo(new[] { DockA, DockB }));
     }
 
     [Test]
@@ -332,7 +332,7 @@ public class MissionMonitorModelTests
     public void APadWithNoSpace_HasNoFeed_UntilItsSpaceIsReady()
     {
         var vessel = new Vessel();
-        var pads = MissionMonitorModel.PadsOf(Vessel.Catalog, Vessel.Scenario);
+        var pads = MissionMonitorModel.PadsOf(new Vessel().Engine.Snapshot);
         var model = new MissionMonitorModel(pads);
         Assert.That(MissionMonitorModel.ReadyPads(pads, vessel.Engine.Snapshot), Is.EqualTo(new[] { DockA }),
             "Launch Pad 2 is bare hull");

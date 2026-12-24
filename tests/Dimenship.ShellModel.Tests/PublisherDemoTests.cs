@@ -264,7 +264,7 @@ public class PublisherDemoTests
         var director = PublisherDemo.CreateDirector();
         var first = new long?[3];
 
-        var transitions = DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Campaign, director, campaign: true,
+        var transitions = DemoPlaythrough.Run(engine, Vessel.Catalog, director, campaign: true,
             beforeObserve: (d, state) =>
             {
                 if (d.Current.Id != "share_field")
@@ -525,7 +525,7 @@ public class PublisherDemoTests
             }
         }
 
-        var transitions = DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Scenario, director, beforeObserve: Observing);
+        var transitions = DemoPlaythrough.Run(engine, Vessel.Catalog, director, beforeObserve: Observing);
         foreach (var line in transitions)
             TestContext.Out.WriteLine(line);
 
@@ -571,7 +571,7 @@ public class PublisherDemoTests
         var director = PublisherDemo.CreateDirector();
         try
         {
-            DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Scenario, director,
+            DemoPlaythrough.Run(engine, Vessel.Catalog, director,
                 beforeObserve: (d, _) =>
                 {
                     if (d.Current.Id == beatId && d.Stage == DirectorStage.Tracking)
@@ -585,7 +585,7 @@ public class PublisherDemoTests
         var objective = PublisherDemo.Beats.Single(b => b.Id == beatId).Objectives.Last();
         bool Done() => objective.Done(new DemoState(engine.Snapshot));
 
-        Assert.That(engine.Execute(new PlaceOrder(engine.PlanOrder(RecipeOrder.For(Vessel.Catalog, Vessel.Scenario, new ItemId(bot))!.Request))),
+        Assert.That(engine.Execute(new PlaceOrder(engine.PlanOrder(RecipeOrder.For(Vessel.Catalog, engine.Snapshot, new ItemId(bot))!.Request))),
             Is.Not.InstanceOf<CommandRefused>());
         var start = engine.Snapshot.Tick;
         while (!Done())

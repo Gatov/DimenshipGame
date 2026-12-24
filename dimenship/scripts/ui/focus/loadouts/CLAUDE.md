@@ -4,6 +4,19 @@ Loaded when working under `dimenship/scripts/ui/focus/loadouts/`.
 
 These notes were moved out of the root `CLAUDE.md` to keep it small; a reference to another section ("the Gotchas", "the content pipeline", "the Godot shell", "above", "below") points to the nested file the root's *Where the detailed notes live* table names for it.
 
+- **The mock is frozen** (the owner, 2026-12-24, #109; the glass console spec, Decision 17). Nothing new is built on it
+  or in it until robots are designed, and **shared code never changes for its sake**: a change to the theme, a control or
+  `PanelBase` is made for the screens that are real, and what it breaks here is fixed here, down to giving the mock a
+  copy of its own of what the live screen outgrew.
+  - **Nothing outside this folder names a type in it but `ShellRoot`'s registration of `LoadoutsFocus`.** A screen that
+    wants something from here takes it out first, as the launch holoscreen's pictures of bots were (`BotPicture`).
+  - What the mock may use, and nothing else shared: the **theme** (`ShellTheme`, `ShellPalette`, `Labels`, `IconSlot`,
+    `BoxSection`, `ConfirmRow`); **`PanelBase`** with its `ShellContext` and the side zone's loan (`ShellActions.SideLent` /
+    `SideReclaimed`); the **order path** (`RecipeOrder`, `AssemblyProgress`, `RecipeSupply`, `PlanOrder` / `PlaceOrder`,
+    `ConfirmGate`, `QueuingHold`, `CameraFit` with its parked `EvidenceSocket`); and the **drawing** it already shared with
+    the launch holoscreen, which owns it: `FittingBox`, `PickerRow`, `LeaderLayer`, `LineArtThumb` and `FrameArtEntry` in
+    `ui/launch/`, `ProjectionGlow` in `ui/`, `SvgRaster` in `ui/missions/`, and `Dimenship.Shell`'s `FrameArtSerializer`,
+    `StageGeometry` and `FrameClock`.
 - `LoadoutsFocus` and everything under `scripts/ui/focus/loadouts/` is the second labelled
   **concept mock**, on the same terms: it composes loadout templates, nothing persists, and no
   robot, socket storage or refit task exists anywhere in the kernel. Nothing builds a template
@@ -24,7 +37,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   Evidence Camera is in its tool socket the button reads FIT CAMERA over *It has nothing to film with.* The rule is
   `ShellModel`'s `CameraFit`, asked here alone because ASSEMBLE is the one way to a bot. The socket is open because its
   template names it (`LoadoutDraft.OpenSocket`), and every way to change a socket asks `LoadoutDraft.CanFit`. What is fitted is
-  kept on `ShellContext.EvidenceTool` for the session, never saved, and set by `CameraFit.OpensWith` as a world opens and after
+  kept on the parked `EvidenceSocket` while the world is played, never saved, and set by `CameraFit.OpensWith` as a world opens and after
   a demo jump: the camera if the world has an evidence bot anywhere. There is no Investigation socket: what investigates is a
   tool. **Orders under way stop nothing** (`2026-12-22-facility-queues-design.md`,
   Decision 8): their progress is a line above the button (`AssemblyProgress.Words`: `ASSEMBLING · STEP 1 OF 2`,
@@ -87,5 +100,5 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   (`RefreshReadouts` checks `IsInstanceValid(_strip)`), so the saved layout never names it and leaving
   Robotics puts back the player's panel. Taking a choice is deferred (`Later`), because it rebuilds
   the rows and a row removed inside its own input handler would misreport its hover. The rows are
-  `PickerRow`, the launch bay picker's, so the two lists cannot drift; `FittingPicker` is now the bay
-  picker only. `LoadoutStage` lays out nothing at 0x0, where every box overlapped and warned.
+  `PickerRow`, the launch bay picker's, so the two lists cannot drift; `FittingPicker` is the bay
+  picker only, in `ui/launch/`. `LoadoutStage` lays out nothing at 0x0, where every box overlapped and warned.

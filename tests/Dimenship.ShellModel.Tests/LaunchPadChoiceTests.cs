@@ -12,7 +12,7 @@ public class LaunchPadChoiceTests
     private static readonly ExecutorId DockA = new("dock_a");
     private static readonly ExecutorId DockB = new("dock_b");
 
-    private static IReadOnlyList<ExecutorId> Pads => MissionMonitorModel.PadsOf(Vessel.Catalog, Vessel.Scenario);
+    private static IReadOnlyList<ExecutorId> Pads => MissionMonitorModel.PadsOf(new Vessel().Engine.Snapshot);
 
     private static ExecutorId? Choice(Vessel vessel) => LaunchPadChoice.For(vessel.Engine.Snapshot, Pads);
 

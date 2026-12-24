@@ -2,6 +2,7 @@ using Dimenship.Core.Content;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Shell;
 
 namespace Dimenship.ShellModel.Missions;
 
@@ -74,8 +75,10 @@ public sealed record MonitorFeed(FeedKey Key, MissionState? Mission, FeedAttenti
 /// for the rest of the session. Leaving a trip still under way for the log stays a choice.
 /// </para>
 /// </summary>
-public sealed class MissionMonitorModel
+public sealed class MissionMonitorModel : IParked
 {
+    public static ParkedLifetime Lifetime => ParkedLifetime.World;
+
     private readonly IReadOnlyList<ExecutorId> _pads;
     private readonly Dictionary<ExecutorId, PadReading> _readings = new();
     private readonly HashSet<MissionId> _knownUnderWay = new();
@@ -146,22 +149,14 @@ public sealed class MissionMonitorModel
     }
 
     /// <summary>
-    /// The scenario's Launch Pads: every facility whose archetype is a
-    /// <see cref="FacilityType.MissionDock"/>, as the engine tells a pad, in declaration order, which
-    /// is the order their feeds keep for good.
+    /// The vessel's Launch Pads, built or not, in declaration order, which is the order their feeds keep for good and
+    /// the one place a pad's number (<c>PAD 1</c>) comes from. An unbuilt pad and one with no space yet count, or
+    /// Launch Pad 2 would change its number on the day it is built.
     /// </summary>
-    public static IReadOnlyList<ExecutorId> PadsOf(ContentCatalog catalog, Scenario scenario)
+    public static IReadOnlyList<ExecutorId> PadsOf(WorldSnapshot snapshot)
     {
-        var pads = new List<ExecutorId>();
-        foreach (var facility in scenario.Facilities)
-        {
-            if (catalog.Facility(facility.Archetype)?.Type == FacilityType.MissionDock)
-            {
-                pads.Add(facility.Id);
-            }
-        }
-
-        return pads;
+        ArgumentNullException.ThrowIfNull(snapshot);
+        return snapshot.Executors.Where(e => e.Type == FacilityType.MissionDock).Select(e => e.Id).ToList();
     }
 
     /// <summary>
@@ -172,7 +167,7 @@ public sealed class MissionMonitorModel
     /// at a plate the graph draws as nothing. A pad the snapshot does not carry is left out with them.
     /// On every vessel but the unfinished one each space is ready and this is <paramref name="pads"/>.
     /// <para>
-    /// The pads' numbering (<c>PAD 1</c>, <c>PAD 2</c>) stays their place in the scenario's list and
+    /// The pads' numbering (<c>PAD 1</c>, <c>PAD 2</c>) stays their place in <see cref="PadsOf"/> and
     /// never this one's, so Launch Pad 2 keeps its number on the day its space is ready.
     /// </para>
     /// </summary>

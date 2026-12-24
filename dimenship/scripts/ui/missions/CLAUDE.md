@@ -11,7 +11,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   show whose space is ready (`MissionMonitorModel.ReadyPads`; a bare pad has none, and selecting it
   features nothing), in the pads' declaration order (named `PAD 1`, `PAD 2` by that order), and one for events,
   always last. What is featured, whether the player chose it, which landings were seen and how many
-  events are unseen are `ShellModel`'s `MissionMonitorModel`, parked on `ShellContext.MissionMonitor` (a demo jump clears
+  events are unseen are `ShellModel`'s `MissionMonitorModel`, parked for the world's lifetime (a demo jump clears
   it). The model features a new launch on its own only over an events feed the player did not
   choose, and a launch it keeps as a card is marked News until featured. Leaving a pad's feed for
   EVENTS after its trip has landed is not a choice, so the next launch takes the main space again;
@@ -35,7 +35,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   the extractor's runs through a quiet demo. A sentence names labels (`Launch Pad 1's craft is home from the
   Shallow Rift`; on the pad's own feed, `Home from the Shallow Rift`) and carries no tick. `LatestNews`
   is kept on the model because the snapshot's recent events are a window routine work scrolls a landing
-  out of. **The log has two levels, and info is the default** (`ShellContext.Verbose`, session-lifetime, off on every new shell): at info it lists news alone, each line its time and `EventNews.Sentence` in `Tag`'s colour, and its VERBOSE toggle beside the filters brings back every event in the kernel's own terms with the dropped count. The same flag is the shell's one switch for a developer's readings: the status bar's `tick N` and `STRATUM N-2 (fixed)` and the schematic id after an unbuilt slot's REQUIRES show only at verbose. A schematic has no player-facing label in content, so the shell words it from what it makes (`Labels.Makes`, `Labels.Recipe` over `RecipeWords`) at either level. `event_log` stays
+  out of. **The log has two levels, and info is the default** (`LogLevel`, parked for the session, off on every new shell): at info it lists news alone, each line its time and `EventNews.Sentence` in `Tag`'s colour, and its VERBOSE toggle beside the filters brings back every event in the kernel's own terms with the dropped count. The same flag is the shell's one switch for a developer's readings: the status bar's `tick N` and `STRATUM N-2 (fixed)` and the schematic id after an unbuilt slot's REQUIRES show only at verbose. A schematic has no player-facing label in content, so the shell words it from what it makes (`Labels.Makes`, `Labels.Recipe` over `RecipeWords`) at either level. `event_log` stays
   registered, so a saved layout that chose it keeps it. **The featured feed (`MissionFeedView`) fills
   its view and is never letterboxed**: the scene's window is `PointOfInterest.Frame` of the view's
   own shape around `MissionScene.Focus` as a trip is bound, never taller than the scene's `viewHeight`

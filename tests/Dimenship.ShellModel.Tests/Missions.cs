@@ -28,7 +28,7 @@ internal static class Missions
         var director = PublisherDemo.CreateDirector();
         try
         {
-            DemoPlaythrough.Run(vessel.Engine, Vessel.Catalog, Vessel.Scenario, director,
+            DemoPlaythrough.Run(vessel.Engine, Vessel.Catalog, director,
                 beforeObserve: (d, _) =>
                 {
                     if (d.Current.Id == "rift" && d.Stage == DirectorStage.Tracking)

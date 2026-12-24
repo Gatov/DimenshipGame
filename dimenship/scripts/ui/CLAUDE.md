@@ -13,6 +13,10 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   No view names the default vessel: three once did where they meant the scenario being played. What stands in a slot is
   the world's to say, `ExecutorState.Archetype`; where it is drawn is the scenario's. One entry of a snapshot is found
   with `Executor(id)`, `Storage(id)`, `Transport(id)` or `Order(id)`, each null for an id it does not carry.
+- **A view that must remember something across a view change parks it** (`ShellContext.Parked`, a `ParkedState` keyed by
+  type), because `Zone.Show` frees the view. A parked kind is an `IParked` beside the view that parks it and has to state
+  its lifetime: the **world's**, which `ShellContext.BeginWorld` drops when another world is put in play, or the
+  **session's**. Never add a property to `ShellContext` for it: a world's ids kept past their world name other things.
 - **Panel ids are persisted in `user://layout.json`** and must not be renamed casually. Two carry
   historical names on purpose: the centre view is `"overview"` although it draws the base graph, and the
   programming view is `"doctrine"` although it is titled Programs. (`"processes"` was the Operations view, gone since
@@ -27,8 +31,16 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `Labels.Refusal` and nowhere else, beside `Labels.Issue`.
   Current bindings: `Space` pause, `.` step, `[` / `]` speed, `Esc` release focus, `Ctrl+I`
   inspector, `` Ctrl+` `` console, `Ctrl+1..9` focus views. `ShellActions.Suspended` holds all of
-  them while a modal surface is up — the flag lives beside the table so a modal never has to carry
-  its own copy of which keys to swallow.
+  them while a modal surface is up, and nothing sets it.
+- **`ShellRoot` wires three classes and is none of them.** It opens the shell, delivers snapshots and holds the command
+  table.
+  - **`ShellActions.Modals`** (`ModalStack`, engine-free and tested) is which modal surfaces are up. A surface asks
+    `MayOpen(layer)`, holds the keys with `Open(layer)` and disposes the hold on closing. It opens over the layers below
+    its own (`ModalLayer`) and never names another surface, so a new one is a layer and its own open method.
+  - **`DemoHost`** (`demo/`) is the director, the overlay, the presenter's keys and the raised console. It is null outside
+    a Campaign, and that is how the shell asks whether it is a demo shell. No other demo type is named in `ShellRoot`.
+  - **`LayoutController`** is which panel each zone shows, what is collapsed or lent, where the splits stand, and the
+    saving of it.
 - **Settings are the second `user://` file**, `user://settings.json`, and follow the layout file's
   conventions exactly: `SettingsState` / `SettingsSerializer` in `Dimenship.Shell` (engine-free and
   unit-tested), `SettingsStore` in the Godot layer, degraded input producing warnings rather than an
@@ -117,7 +129,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   beside *Advance 1 hour*; the plate's button is the one above). The demo's directives still keep their
   ACKNOWLEDGE and carry no such button (spec Decision 3), because the command would change the
   rehearsal's route. It picks the pad by `LaunchPadChoice.For`, parks the node in
-  `ShellContext.PendingGraphFrame`, switches to the base graph, selects the pad **after** the focus
+  a `PendingGraphFrame`, switches to the base graph, selects the pad **after** the focus
   change, so the mounted graph has built its cards and the halo pulses (a selection made before would
   draw settled, as a restored one does), clearing the selection first if the pad is already selected,
   because a card pulses only on a change, and opens the inspector. The graph centres the card one frame
@@ -128,7 +140,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   transport line. The card, the inspector and the status bar's alert count read
   `Presentation/ExecutorCondition`, never `ExecutorStatus.AllQueuedTasksBlocked` directly: that
   status also covers missing input (waiting), short energy (throttled) and holds (held), and
-  only blocked takes the fault colour. A postpone reason is worded by `Conditions.Describe` and
+  only blocked takes the fault colour. A postpone reason is worded by `StandingWords.Describe` and
   nowhere else, and coloured by `Conditions.Colour` wherever it is shown alone (a task row, a log
   line), which reads the same `UtilizationWindow.CategoryOf` standing the card does.
 - **The status bar keeps time and health apart, and shows the kernel's alerts** (UX-04,
@@ -151,6 +163,16 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   already paused stays paused and resumes at ×1, so a jump still lands paused and the player's own PAUSE is unchanged,
   and a concept view's
   `PanelDescriptor.PreviewNote` marks it PREVIEW on the rail with a sentence saying what is kept.
+- **A decision goes in a projection or a shell model, and Godot code draws what it is handed.** Nothing under
+  `dimenship/scripts/` is reached by a unit test, so a rule written there is checked by eye. What a fact means is the
+  kernel's (`src/Dimenship.Core/Presentation`); which rows, words and commands a screen shows is `Dimenship.ShellModel`'s;
+  a view picks fonts, spacing and the palette's colour for a role.
+- **The inspector is a model and a section per subject.** `InspectorModel.For(snapshot, selection)` answers an
+  `InspectorView`: heading, rows (`InspectorRow`: name, value, colour role, fill, icon), the subject, and a slot's one
+  command. `FacilityInspectorPanel` shows the `InspectorSection` of that subject (`panels/inspector/`) and has no branch on
+  what is selected. A new row is a line in the model with a test in `InspectorModelTests`; a new control goes in a section.
+  Rows are reused by position, so nothing in one can be pressed. The graph's card does not read this model: it shows a few of
+  the same projections as icons, and both take their words from `StandingWords`.
 - **The inspector builds an unbuilt slot itself** (U4,
   `docs/superpowers/specs/2026-10-11-playable-inspector-and-move-control-design.md`, on orders). It plans `ConstructionOrder.Request` through `ShellContext.PlanOrder`, renders
   `BuildQuote.For(OrderPlan, ...)` (its `Notes` are `WaitText.Warnings`, its refusal the planner's), and on
@@ -159,7 +181,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   selection disarms it. **A room** (a built facility with a `Room`) shows STATUS from
   `ExecutorCondition.For(snapshot, catalog, id)` (whose `Cause` is `WaitText.For`, so the card and the
   inspector read one sentence), then `RoomControls` over `RoomReport`: a `ProgramButton` (`PROGRAM: F.A`, on the
-  facility's card too; it parks the facility on `ShellContext.PendingProgramTarget` through
+  facility's card too; it parks the facility as a `PendingProgram` through
   `ShellActions.ProgramRequested` and opens Programs on it, the one place a program is chosen), the program's text with
   the line that set the job marked `← LAST CHOICE`, JOB (`COMPONENTS 2 / 5`,
   whoever it is for; the product alone while a reactor has found no source), under it what each run of the room's
@@ -180,7 +202,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   on a change of item from the last hold delivered, since a paused game delivers no snapshot;
   goods called and not loaded stay protected by the kernel, whose refusal the panel shows. The inspector's
   column scrolls vertically, because a room's controls above its storage outgrow the window. **It also prepares a bare slot** (unfinished vessel
-  spec Decision 3; `FacilityInspectorPanel.Space.cs`). A bare
+  spec Decision 3; `InspectorModel.Slot.cs`). A bare
   slot reads STATUS, PURPOSE, HISTORY, PRICE and IN STORAGE, and PREPARE SPACE then CONFIRM PREPARE executes
   `PrepareSpace` and **orders nothing** (Decision 3, amended 2026-12-16: the inspector has no render path that
   sends a command); a preparing slot then shows its order's card (`SpacePreparation.Order`), or ORDER BULKHEADS for
@@ -195,19 +217,19 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   selection moved the graph's edge. So nothing in the inspector may ask for width: a row's value
   takes the rest of the row and wraps, a row's name keeps its width up to `NameMaxWidth` and is then
   cut with an ellipsis and a tooltip, and the title and the pad's readings wrap. A Launch Pad's
-  standing is `Conditions.Standing(condition, underWay)`: `Preparing launch`, `Craft away` or
+  standing is `StandingWords.Standing(condition, underWay)`: `Preparing launch`, `Craft away` or
   `Unloading` while its craft is under way, where its condition alone read Idle beside a mission
   line reading WORKING; the card and the inspector both read it.
 - **A centre view can lend the side zone a panel of its own** (`ShellActions.SideLent` / `SideReclaimed`,
   `Zone.Lend` / `Reclaim`; Robotics is the one that does, issue #93). The lent panel is in no registry, so the
   zone's picker never offers it (it is hidden while lent) and `user://layout.json` never names it. A
-  `Zone.Show` while lent only records the panel to put back, because `ShellRoot.ApplyLayout` shows the centre
+  `Zone.Show` while lent only records the panel to put back, because `LayoutController.Apply` shows the centre
   before the side zone. The side zone opens while lent even when collapsed; `Ctrl+I` then toggles it for that
-  visit only (`ShellRoot._lentSideVisible`), and the player's own collapse is back on reclaim. Nothing about a
+  visit only (`LayoutController`'s), and the player's own collapse is back on reclaim. Nothing about a
   lend is persisted. The view lends in `OnMount` and reclaims in `OnUnmount`, which `Zone.Show` calls on every
   view switch.
 - **Production is ordered and orders are managed in the inspector** (`2026-12-22-facility-queues-design.md`); there is no
-  Operations view. **MAKE** (`MakeControls`, over `MakeHereModel` on `ShellContext.MakeHere`, which a demo jump drops):
+  Operations view. **MAKE** (`MakeControls`, over a parked `MakeHereModel`, which a demo jump drops):
   a factory or reactor shows a picker, QTY in whole runs, what the plan takes (`WaitText.Raw`, uses, shortages, what its runs lose (`RecipeLoss.Total`, `1,000 kg LOST`), `ALSO MAKES …
   · FACTORY BETA` for a job in another room, warnings, refusal), MAKE HERE, and under it **QUEUE**, the orders with work left
   there. It stands above `RoomControls`. An order placed turns the button to QUEUING, disabled, for two real seconds
@@ -223,7 +245,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   disarms on BACK, on closing the card, on UP, DOWN or HOLD, on a change of selection and when its answer changes. There is no
   priority, amend, move or reassign control: the player cancels and orders again.
 - **The base graph's camera**
-  is kept on `ShellContext.GraphZoom` / `GraphPan` for a trip to another view and back, since
+  is parked as a `GraphView` for a trip to another view and back, since
   `Zone.Show` frees the panel on every view change — and `BaseGraphFocus.OnMount` restores the pair
   **and then calls `ApplyTransform()` again**, which is easy to leave out and is the only thing that
   writes the canvas's `Position` and `Scale`; `_Ready` has already run by then, with the resting
@@ -235,7 +257,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
 - **`StageIcons` is the one table of which icon a stage is drawn with**, in `Dimenship.ShellModel` so a test can ask that every
   `RoomWait` has a row (`docs/superpowers/specs/2026-12-18-base-graph-icons-design.md`,
   Decision 1): a built facility (a pad with its craft away is `active`; a room by its own `RoomWait`; anything else by its
-  standing), an unbuilt slot's `ConstructionPhase` (null for unplanned), and a room's time share. `Conditions.Standing`
-  takes its icon from it, so the base graph's cards and the inspector cannot draw one stage two ways. The cards show
+  standing), an unbuilt slot's `ConstructionPhase` (null for unplanned), and a room's time share. The cards
+  and the inspector's STATUS both take their icon from it, so the base graph's cards and the inspector cannot draw one stage two ways. The cards show
   these icons without words; **the inspector is where every one appears beside its words** (STATUS, SETUP's output,
   WAIT and the TIME rows), so a player learns them there. `status/alert` is kept out of the table for issue #94.

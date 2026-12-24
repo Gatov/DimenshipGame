@@ -218,8 +218,6 @@ public sealed class Mission
 
     public required ExecutorId Dock { get; init; }
 
-    public List<RobotId> Group { get; } = new();
-
     public required long DepartedAtTick { get; init; }
 
     /// <summary>
@@ -365,7 +363,6 @@ public sealed class JournalLedger
 /// <summary>
 /// The programs the player wrote (facility programs spec, Decision 8), and the counter that mints ids here. They
 /// are state and not content: an edit changes what every facility running one does, in this campaign alone.
-/// Installed copies with parameters of their own (<see cref="ProgramInstanceId"/>) are declared, not filled.
 /// </summary>
 public sealed class ProgramLedger
 {
@@ -375,8 +372,6 @@ public sealed class ProgramLedger
 
     /// <summary>The player's programs, in the order written.</summary>
     public IReadOnlyList<FacilityProgram> Written => _written;
-
-    public ProgramInstanceId Mint() => new(++NextInstanceId);
 
     /// <summary>
     /// An id for a program about to be written. From the one counter, so a deleted program's id is never given
@@ -401,77 +396,3 @@ public sealed class ProgramLedger
 
     internal void Forget(ProgramId id) => _written.RemoveAll(p => p.Id == id);
 }
-
-/// <summary>
-/// One socket on a robot, and the storage that holds whatever is fitted into it.
-/// <para>
-/// The pair rather than the storage alone, because the socket is what content names and the
-/// storage is only where its contents live: a frame declares the socket, and the socket's category
-/// is what accepts a drill and refuses a thruster.
-/// </para>
-/// </summary>
-public sealed record RobotSocket(Content.SocketId Socket, StorageId Storage);
-
-/// <summary>
-/// A robot: a frame, the sockets that frame declares, and what condition it is in. The domain is
-/// declared, not designed — no catalog names a frame or a fitting yet — but the shape of the
-/// loadout is fixed here, because it is the one part that is expensive to change later.
-/// <para>
-/// <b>Sockets, rather than a list of what is installed.</b> A flat list of fitted ids cannot
-/// express an empty socket; it can only express a shorter list, and a robot mid-refit would come
-/// back off a save reading as a smaller machine. The empty socket is the whole of the refit
-/// downtime argument — between removing the old core and installing the new one the socket is
-/// genuinely empty, so the machine genuinely runs at its unequipped rating, and nobody has to
-/// model "60% upgraded". There is one entry per socket the frame declares, from the moment the
-/// robot is built, whether or not anything is in it.
-/// </para>
-/// <para>
-/// What is fitted is not here at all: a socket is a storage of capacity one, so the fitting is an
-/// item in that storage. That is what makes installing and removing ordinary
-/// <see cref="Transfer"/> tasks rather than a refit state machine, and it is why a robot away on a
-/// mission cannot be reconfigured — its sockets are simply unreachable by transport.
-/// </para>
-/// </summary>
-public sealed class Robot
-{
-    public required RobotId Id { get; init; }
-
-    public required Content.RobotFrameId Frame { get; init; }
-
-    public string? NameOverride { get; set; }
-
-    /// <summary>
-    /// The frame's sockets and the storage behind each, in the frame's declaration order. Every
-    /// socket the frame declares appears; an empty one is an entry whose storage holds nothing.
-    /// </summary>
-    public List<RobotSocket> Sockets { get; } = new();
-
-    public long IntegrityPermille { get; set; } = 1000;
-
-    public RobotGroupId? Group { get; set; }
-
-    public MissionId? OnMission { get; set; }
-}
-
-/// <inheritdoc cref="Robot"/>
-public sealed class RobotLedger
-{
-    public long NextRobotId { get; set; }
-
-    public List<Robot> Robots { get; } = new();
-
-    public RobotId Mint() => new(++NextRobotId);
-}
-
-/// <summary>
-/// The case graph's seat in the save. Declared and empty: the domain is deferred by the spec, and
-/// two things about it are worth recording before anything fills it.
-/// <para>
-/// The Case Board is explicitly a <b>different graph</b> from the vessel schematic, and must not
-/// reuse <c>BaseGraphLayout</c>, <c>NodePlacement</c> or the base graph's projection — sharing them
-/// would be the exact confusion the GDD warns against. And readiness is <b>derived</b> from the
-/// case graph, so it is snapshot-only and never state: a readiness evaluator that stored its
-/// conclusions would be a second source of truth.
-/// </para>
-/// </summary>
-public sealed class CaseLedger;

@@ -24,7 +24,7 @@ public sealed record RockDrawing(Vector2[] Outline, Vector2[][] Facets);
 /// <c>res://assets/missions/scenes/</c>, named by site id, and the actors' glyphs from
 /// <c>res://assets/missions/glyphs/</c>, named by what they draw.
 /// <para>
-/// The Godot half of the scene's validation, as <see cref="FrameArtLibrary"/> is for a frame:
+/// The Godot half of the scene's validation:
 /// <see cref="SceneArtSerializer"/> checks what the file can get wrong on its own, and this adds
 /// what needs the file system and the site, whether the artwork exists and whether the sidecar is
 /// the site's. Any warning means no scene; the Missions feed names the problem over its readings,

@@ -31,12 +31,12 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   zoom steps, zoom in anchored on the cursor, zoom out never below the largest step at which the
   whole scheme fits, each step out blending the pan from the cursor's anchor towards the scheme
   centred by one over the steps left, and a step out at that floor re-centring. `F` is
-  `GraphCamera.Fit`, and it is also the session's first view (`ShellContext.GraphFramed`), because
+  `GraphCamera.Fit`, and it is also the session's first view (`GraphView.Framed`, parked), because
   the resting step left both Launch Pads under the event log on a 1080p window. `GraphCamera.Centre`
   pans a card to the middle of the view and **keeps the step**, because a command that points at a card
   has no business changing how much of the scheme the player chose to see. `BaseGraphFocus`
   only holds the step and pan and applies them. **A fitted camera stays fitted**
-  (`ShellContext.GraphFitted`): while the camera is the fit and the player has not zoomed, panned or
+  (`GraphView.Fitted`): while the camera is the fit and the player has not zoomed, panned or
   pointed it at a card since, a change of the view's size fits again, so the console rising for a demo
   trip, the inspector opening and a window resize keep the whole vessel in view, and a camera the
   player moved is kept. Before it, the raised console hid both Launch Pads for the length of a trip.
@@ -169,7 +169,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   amount: a room missing material reads `[queue] [item] 800 kg`, Scrap a cancel left `[outgoing] [scrap] {amount}`,
   waiting for a delivery `DELIVERY`, goods leaving `LEAVING` (both in ordinary text, not amber: they end by themselves),
   a program that leaves its room standing `FIX PROGRAM` or `RECIPE LOCKED` in amber, anything else the standing's own short words. The wait
-  sentence stays in the tooltip (`Conditions.Explain`) and the inspector. A facility set up for a recipe draws it as a
+  sentence stays in the tooltip (`StandingWords.Explain`) and the inspector. A facility set up for a recipe draws it as a
   `RecipeRow` (`[inputs] → [output]`, and `» [next recipe]` during a changeover; `»` because the IBM Plex faces
   certainly carry it), rebuilt only when the recipes change; one set up for nothing, a pad at rest included, keeps its
   words. An unbuilt slot's phase line is the phase icon and its word; an unordered slot's verdict is words, with the item's icon for SHORT, MINING ONLY and MINE OR WAIT. A storage

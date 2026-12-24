@@ -1,5 +1,6 @@
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Shell;
 using Dimenship.ShellModel.Programs;
 
 namespace Dimenship.ShellModel;
@@ -49,4 +50,17 @@ public static class CameraFit
             || snapshot.Transports.Any(t => t.Cargo.Any(c => c.Id == Bot && c.Amount > 0));
         return known ? Fitting : Gripper;
     }
+}
+
+/// <summary>
+/// What is in the evidence bot's tool socket, by fitting id, null for nothing: what <see cref="CameraFit.Allows"/> is
+/// asked with. Parked because Robotics is freed on every view change and the demo asks the same question. It is parked as
+/// a world opens and not when first read, because <see cref="CameraFit.OpensWith"/> is about the world as it opened: read
+/// after a bot was ordered, it would say the camera had been fitted.
+/// </summary>
+public sealed class EvidenceSocket(string? tool) : IParked
+{
+    public static ParkedLifetime Lifetime => ParkedLifetime.World;
+
+    public string? Tool { get; } = tool;
 }

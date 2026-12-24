@@ -3,7 +3,7 @@ using Godot;
 namespace Dimenship.Ui;
 
 /// <summary>
-/// Builds the material the loadout stage draws frame art through: <c>projection.gdshader</c> with
+/// Builds the material line art is drawn through as projected light: <c>projection.gdshader</c> with
 /// its tint set from <see cref="ShellPalette.Projection"/>. Optional in the way
 /// <see cref="ShellBackdrop"/>'s frost is: a missing shader returns null, and the caller falls
 /// back to a plain palette modulate rather than failing — the art still reads, only without its

@@ -1,5 +1,5 @@
 {
-  "saveVersion": 13,
+  "saveVersion": 14,
   "contentVersion": "0.3.0",
   "savedAtTick": 548,
   "state": {
@@ -147,15 +147,12 @@
             "fitted": 0
           },
           "workRatePermille": 1000,
-          "energyEfficiencyPermille": 1000,
-          "integrityPermille": 1000,
           "configured": "extract_hydrogen",
           "switchOverRemaining": 0,
           "queue": [
             1
           ],
           "current": 1,
-          "programs": [],
           "status": "RunningTask",
           "powerDrawLastTick": 211,
           "utilization": {
@@ -676,12 +673,9 @@
             "fitted": 0
           },
           "workRatePermille": 1000,
-          "energyEfficiencyPermille": 1000,
-          "integrityPermille": 1000,
           "configured": "separate_basic",
           "switchOverRemaining": 0,
           "queue": [],
-          "programs": [],
           "status": "NoTasksQueued",
           "powerDrawLastTick": 150,
           "utilization": {
@@ -1204,12 +1198,9 @@
             "supplyLine": "reactor_b_feed"
           },
           "workRatePermille": 1000,
-          "energyEfficiencyPermille": 1000,
-          "integrityPermille": 1000,
           "configured": "separate_technical",
           "switchOverRemaining": 0,
           "queue": [],
-          "programs": [],
           "status": "NoTasksQueued",
           "powerDrawLastTick": 0,
           "utilization": {
@@ -1731,12 +1722,9 @@
             "fitted": 0
           },
           "workRatePermille": 1000,
-          "energyEfficiencyPermille": 1000,
-          "integrityPermille": 1000,
           "configured": "assemble_extraction_bot",
           "switchOverRemaining": 0,
           "queue": [],
-          "programs": [],
           "status": "NoTasksQueued",
           "powerDrawLastTick": 150,
           "utilization": {
@@ -2259,12 +2247,9 @@
             "supplyLine": "factory_b_feed_components"
           },
           "workRatePermille": 1000,
-          "energyEfficiencyPermille": 1000,
-          "integrityPermille": 1000,
           "configured": "assemble_modules",
           "switchOverRemaining": 0,
           "queue": [],
-          "programs": [],
           "status": "NoTasksQueued",
           "powerDrawLastTick": 0,
           "utilization": {
@@ -2787,12 +2772,9 @@
             "supplyLine": "factory_c_feed_modules"
           },
           "workRatePermille": 1000,
-          "energyEfficiencyPermille": 1000,
-          "integrityPermille": 1000,
           "configured": "assemble_frames",
           "switchOverRemaining": 0,
           "queue": [],
-          "programs": [],
           "status": "NoTasksQueued",
           "powerDrawLastTick": 0,
           "utilization": {
@@ -3315,11 +3297,8 @@
             "fitted": 0
           },
           "workRatePermille": 1000,
-          "energyEfficiencyPermille": 1000,
-          "integrityPermille": 1000,
           "switchOverRemaining": 0,
           "queue": [],
-          "programs": [],
           "status": "NoTasksQueued",
           "powerDrawLastTick": 100,
           "utilization": {
@@ -3843,11 +3822,8 @@
             "supplyLine": "dock_b_supply"
           },
           "workRatePermille": 1000,
-          "energyEfficiencyPermille": 1000,
-          "integrityPermille": 1000,
           "switchOverRemaining": 0,
           "queue": [],
-          "programs": [],
           "status": "NoTasksQueued",
           "powerDrawLastTick": 0,
           "utilization": {
@@ -4743,13 +4719,6 @@
         "capHits": 0,
         "starvedTicks": 0
       },
-      "compute": {
-        "capacity": 0,
-        "drawLastTick": 0,
-        "capHits": 0,
-        "starvedTicks": 0
-      },
-      "reservations": [],
       "preparation": {
         "material": "bulkhead",
         "prices": [
@@ -5132,7 +5101,6 @@
           "kind": "Mining",
           "phase": "Delivered",
           "dock": "dock_a",
-          "group": [],
           "departedAtTick": 265,
           "arrivesAtTick": 532,
           "manifest": [
@@ -5641,10 +5609,6 @@
       }
     ],
     "launchPrograms": [],
-    "robots": {
-      "nextRobotId": 0,
-      "robots": []
-    },
     "storyLocks": true,
     "storyFlags": []
   }

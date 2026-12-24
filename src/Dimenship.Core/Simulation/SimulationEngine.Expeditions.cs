@@ -23,8 +23,7 @@ namespace Dimenship.Core.Simulation;
 /// </para>
 /// <para>
 /// Everything here is ordinary storage and the existing <see cref="Mission"/> ledger, which save
-/// version 4 already carried. No robot is created: a bot is an item until robots are designed, so
-/// <see cref="Mission.Group"/> stays empty. A launch to a rock field draws one number and keeps it on the mission
+/// version 4 already carried. No robot is created: a bot is an item until robots are designed. A launch to a rock field draws one number and keeps it on the mission
 /// (<see cref="Mission.FieldSeed"/>), from which the trip's field is grown; nothing after the launch is left to chance,
 /// and a launch to a timed site draws nothing.
 /// </para>

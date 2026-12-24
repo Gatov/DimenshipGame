@@ -44,7 +44,7 @@ scripts/GodotContentFileSystem.cs   The one place in the repo that must name a G
 scripts/ui/                  Shell chrome: ShellRoot, Zone, Rail, StatusBar, ShellActions, panels
 scripts/ui/focus/            Centre views — BaseGraphFocus, cards, GraphCanvas, IconSlot
 scripts/ui/focus/programs/   The programming view: the facilities' programs, and the Evidence Bot's uploaded mission
-scripts/ui/focus/loadouts/   The loadout composer (a concept mock — see below)
+scripts/ui/focus/loadouts/   The loadout composer (a concept mock, frozen: nothing new is built on it, and nothing outside names it)
 scripts/ui/demo/              The publisher demo's glass: DemoOverlay, BriefingPanel, StoryPlate, GlassSlab
                              (the rising pane), ProjectorGlass (the glass and its emitter, drawn), PlateFrame (a plate's drawings and sentences, which the
                              campaign intro draws with too), LaserArt (a drawing traced as a laser), DemoArtLibrary
@@ -53,7 +53,8 @@ scripts/ui/demo/              The publisher demo's glass: DemoOverlay, BriefingP
 scripts/ui/intro/            CampaignIntro: a scenario's intro, and the lawyer's plate, each a story plate on the demo's rising glass
 scripts/ui/launch/           The launch holoscreen: LaunchHoloscreen (a pad's LAUNCH, on the projector glass),
                              FlightPlanStage (the craft, its bays and the route to the site), CraftBayArt (the craft's
-                             drawing and where its bays sit) and TripBar (the trip's phases, to scale)
+                             drawing and where its bays sit), BotPicture (a bot's frame and drawing), TripBar (the trip's phases, to
+                             scale), and the box, picker, leader lines and thumbnail it draws with
 scripts/ui/missions/         The mission animation and the Mission Monitor: MissionScene (a site's scene with its actors,
                              drawn whole or as a window), MissionMonitorPanel (the console's Missions panel), MissionFeedView (its featured feed), MissionReplayView (a past trip, played again),
                              MissionCard (a feed as a square card), FieldBackdropLayer (a field's nebula, stars and dust), MissionArtLibrary (a site's scene and the glyphs)
@@ -99,6 +100,9 @@ Each `tests/*/CLAUDE.md` imports the notes of the project it tests.
 one beside the code if none exists, and add it to the table above). Only a rule that binds every
 project belongs here.
 
+A bullet in any of these files is **the invariant and a pointer** to the spec or the code that explains it. One that needs
+more than a few sentences is a section of a spec. *Orders and rooms* in `src/Dimenship.Core/CLAUDE.md` is the worked example.
+
 ## The rules that are enforced, not just agreed
 
 `tests/Dimenship.Core.Tests/Content/CoreAssemblyTests.cs` asserts two invariants by reflection.
@@ -122,7 +126,7 @@ only), `EveryValueTheSnapshotShows_ComesFromTheCatalogAndTheState`, and
   remainder (R7). The reflection guard reads signatures, so a cast inside a method body is the
   reviewer's to catch. Quantities are **milli-units** (`3600000` = 3,600 units), work is
   in milli-work, energy in the same milli-watt units as capacity and draw.
-- **Ratios are permille**: `WorkRatePermille`, `CapacityPermille`, `IntegrityPermille`, all `1000` =
+- **Ratios are permille**: `WorkRatePermille`, `CapacityPermille`, `ThroughputPermille`, all `1000` =
   100%. Divide by `1000` (or `StorageArchetype.FullHold`) at the point of use.
 - **One tick is one simulated second.** Scale through `Units.TicksPerMinute` / `TicksPerHour`; never
   hand-roll a `60`.
@@ -172,7 +176,7 @@ The full contract is in `src/Dimenship.Core/CLAUDE.md`; these are the rules any 
 - **A tick advances expeditions, then the rooms' calls, then transport, then commissioning, then production, then sending home**, and
   `SimulationEngine.Tick` is the one place that order is written.
 - **`(catalog, state)` is sufficient**: advancing 500 ticks, saving, loading and advancing 500 more
-  equals advancing 1,000, byte for byte. Saves are version 13; versions 1 to 12 are refused and nothing upgrades them.
+  equals advancing 1,000, byte for byte. Saves are version 14; versions 1 to 13 are refused and nothing upgrades them.
 - **Anything outside the kernel changes the world through `SimulationEngine.Execute(Command)`**
   (the shell through `ShellActions.Execute`). Every command validates before it mutates, so a
   refusal changes nothing.
@@ -284,6 +288,10 @@ Notes:
   `EnergyState`. New public types are expected to carry the same kind of comment: what the thing is,
   what alternative was rejected, and what goes wrong if the rule is broken. Match the register of
   the surrounding file; do not add thin comments that restate the signature.
+- **A comment states the rule as it is and the failure it prevents, not the story of how it was found.** The seed, the
+  fix round, the task and what the code used to do go in the commit message, and in a dated review when they matter.
+  A spec's decision number stays, since it points at a document that explains it. This applies to what a change touches:
+  do not sweep old comments, which would change thousands of lines for no behaviour and bury the next year of `git blame`.
 - Where something is deliberately absent (programs for bots, the robot domain, mission systems), say
   so in the doc comment rather than leaving a gap.
 

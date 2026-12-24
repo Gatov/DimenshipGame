@@ -10,12 +10,12 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   keeps the demo's names (`DemoSession`, `DemoOverlay`, `PublisherDemo`) rather than churn them.
   Campaign is first on the start screen and takes focus. It calls `DemoSession.Request()`, a static
   flag because `ChangeSceneToFile` frees the start screen before the shell exists, and `ShellRoot`
-  calls `TakeRequest()`, which reads and clears it, so a spent request can never make a later Free
+  calls `DemoHost.TakeRequest()`, which reads and clears it, so a spent request can never make a later Free
   play run the beats over a player's own vessel. **What is the presenter's and not the story's
   sits behind `DemoSession.Presenting`**, set for the life of the process by the `--presenter` user
   switch, or by `--rehearse`, whose autopilot presses F8: the presenter kit (F5 to F8) exists only
   then, and **a presenter's Campaign neither reads nor saves `user://layout.json`**, as a rehearsal
-  does not, and opens on `ShellRoot`'s Defaults. A player's Campaign reads and saves the player's
+  does not, and opens on `LayoutController.Defaults`. A player's Campaign reads and saves the player's
   layout as Sandbox does, with its focus set to the base graph and its console to the Missions panel, open (a saved layout that
   chose the Event Log left a launch with no card and no animation, since a trip is drawn only in Missions), which the first hint names, because
   a Campaign that read the file alone opened on whatever view was last showing (a playtest found
@@ -53,7 +53,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   overlay calls **`FeatureTrip`** with the trip's pad, which features that pad's feed on the mounted
   Missions panel as selecting the pad does (`MissionMonitorPanel.Feature`), so the demo never relies
   on the monitor's own rule for a launch; **`RaiseConsole(true)`**, which sets the console split so
-  the console is `ShellRoot.RaisedConsolePermille` (40%) of the window; and **`RunTrip`**, which sets
+  the console is `DemoHost.RaisedConsolePermille` (40%) of the window; and **`RunTrip`**, which sets
   ×5 and unpauses. All three once per trip, so a pause, speed or card the presenter picks during the
   trip is kept. It calls `RaiseConsole(false)` when that mission is no longer under way (landed, or
   cancelled while preparing), when the overlay goes after the last beat, and on a jump (the old
@@ -68,7 +68,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   reads, so the rehearsal's still-screen rule credits a trip only while the audience can see it.
   **The tracker shows the open step's hint under it** (`ObjectiveChecklist(hints: true)`, the model's `Beat.HintedObjective`); the briefing's checklist does not, since its HINT button gives the beat's.
   **The tracker stands at the foot of the side column, under the inspector, in a slot that holds exactly its height** (`DemoOverlay.PlaceTracker` sets the slot's minimum while the tracker shows and zero otherwise; `ShellRoot._trackerSlot`), beside the raised console and not under it, so "The craft is home" ticks in sight and the tracker covers nothing. It stood in the centre view's top-right corner, which is empty on the base graph but is Robotics' header and the first blocks of the Programs palette. With the inspector collapsed there is no slot on screen and it falls back to that corner, or on the Programs screen to the foot of that side (`DemoPorts.ProgramsShown`, read each frame because a paused vessel sends no snapshot), so it never stands on the block the pad's lesson asks for. The base graph fits again as the console rises and falls, while the
-  camera is still the fit (`ShellContext.GraphFitted`), so the Launch Pads stay in view through the
+  camera is still the fit (`GraphView.Fitted`), so the Launch Pads stay in view through the
   trip; a camera the presenter moved is kept, and the pad's inspector stays up beside it. **The driver runs first in every frame** (`ProcessPriority = -1`),
   so the shell delivers the tick the driver has just advanced to before any view reads `TickPhase`;
   in tree order the shell delivered first, and on every frame a tick landed the trip and the belt
@@ -199,7 +199,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   the beat on screen, F6 and F7 step from it, and a beat with no checkpoint is a logged warning that
   changes nothing.
   `PresenterKit` reads and checks both files before anything moves and hands the whole checked pair
-  to `ShellRoot`'s restart; a refusal is a logged error and changes nothing. A jump **rebuilds the
+  to `DemoHost`'s restart; a refusal is a logged error and changes nothing. A jump **rebuilds the
   driver's engine, the director and the overlay**, never edits them, and **lands paused on the base
   graph**, with the console's and the side panel mounted afresh, so no panel needs a rule for a jump.
   Fast-forward runs the wait to its end and no further: it stops when a craft under way is

@@ -375,7 +375,7 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
                 throw new InvalidOperationException($"Mining site '{site.Id}' requires no bot or yields nothing.");
             }
 
-            var order = RecipeOrder.For(catalog, scenario, miner.Item)
+            var order = RecipeOrder.For(catalog, context.Snapshot, miner.Item)
                 ?? throw new InvalidOperationException($"No one recipe makes '{miner.Item}'.");
             var hangar = pad.Hangar
                 ?? throw new InvalidOperationException($"Dock '{pad.Id}' names no hangar.");

@@ -148,7 +148,7 @@ public class ShippedBalanceTests
 
     private static void Order(SimulationEngine engine, ItemId bot)
     {
-        var order = RecipeOrder.For(engine.Catalog, Shipped.DefaultVessel, bot)!.Request;
+        var order = RecipeOrder.For(engine.Catalog, engine.Snapshot, bot)!.Request;
         var result = engine.Execute(new PlaceOrder(engine.PlanOrder(order)));
         Assert.That(result, Is.InstanceOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
     }

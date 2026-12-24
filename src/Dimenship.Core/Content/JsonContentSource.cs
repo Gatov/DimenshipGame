@@ -23,7 +23,7 @@ namespace Dimenship.Core.Content;
 /// and an exception is the right shape for a programmer error.
 /// </para>
 /// </summary>
-public sealed class JsonContentSource : IContentSource
+public sealed partial class JsonContentSource : IContentSource
 {
     public const string ManifestPath = "manifest.json";
 
@@ -1289,7 +1289,7 @@ public sealed class JsonContentSource : IContentSource
 
             // With its campaign fields applied before anything is based on it, so a scenario based on it
             // opens as it does unless it says otherwise.
-            linked[i] = LinkScenario(catalog, file, path, errors) is { } own
+            linked[i] = new VesselLink(catalog, file, path, errors).Link() is { } own
                 ? WithCampaign(catalog, own, file, path, errors)
                 : null;
             if (linked[i] is { } scenario)
@@ -1323,7 +1323,7 @@ public sealed class JsonContentSource : IContentSource
     /// allowed beside <c>basedOn</c>. A file that leaves it out keeps the base's.
     /// <para>
     /// Applied to the linked record, after the vessel's own rules have passed, rather than inside
-    /// <see cref="LinkScenario"/>: a based scenario has no storages or routes of its own to check
+    /// <see cref="VesselLink"/>: a based scenario has no storages or routes of its own to check
     /// against, and two copies of these rules, one per kind of scenario, would drift.
     /// </para>
     /// </summary>
@@ -1385,6 +1385,30 @@ public sealed class JsonContentSource : IContentSource
             }
         }
 
+        var (slots, buffers) = BareSlots(catalog, scenario, dto, path, errors);
+        var prices = StartPrices(dto, path, errors);
+        var left = LinesLeftUnbuilt(scenario, dto, path, errors);
+
+        if (material is { } accepted)
+        {
+            foreach (var buffer in buffers)
+            {
+                if (!acceptance.Accepts(buffer, accepted))
+                {
+                    errors.Add(new ContentError(path, "unfinished.material", acceptance.Refusal(accepted, buffer)));
+                }
+            }
+        }
+
+        CheckBareTransfers(scenario, material, buffers, baseId, path, errors);
+
+        return errors.Count > before ? null : new ScenarioUnfinished(material!.Value, prices, left, slots);
+    }
+
+    /// <summary>The slots that open as bare hull, and the storage each is fed through.</summary>
+    private static (List<BareSlot> Slots, List<StorageId> Buffers) BareSlots(
+        ContentCatalog catalog, Scenario scenario, UnfinishedDto dto, string path, List<ContentError> errors)
+    {
         var slots = new List<BareSlot>();
         var buffers = new List<StorageId>();
         var seen = new HashSet<ExecutorId>();
@@ -1459,6 +1483,12 @@ public sealed class JsonContentSource : IContentSource
             }
         }
 
+        return (slots, buffers);
+    }
+
+    /// <summary>What each start costs, by how many went before it.</summary>
+    private static List<long> StartPrices(UnfinishedDto dto, string path, List<ContentError> errors)
+    {
         var prices = new List<long>();
         if (dto.Prices is null)
         {
@@ -1502,6 +1532,13 @@ public sealed class JsonContentSource : IContentSource
             }
         }
 
+        return prices;
+    }
+
+    /// <summary>The lines that preparing a slot does not build.</summary>
+    private static List<ExecutorId> LinesLeftUnbuilt(
+        Scenario scenario, UnfinishedDto dto, string path, List<ContentError> errors)
+    {
         var left = new List<ExecutorId>();
         if (dto.LinesLeftUnbuilt is null)
         {
@@ -1530,17 +1567,13 @@ public sealed class JsonContentSource : IContentSource
             }
         }
 
-        if (material is { } accepted)
-        {
-            foreach (var buffer in buffers)
-            {
-                if (!acceptance.Accepts(buffer, accepted))
-                {
-                    errors.Add(new ContentError(path, "unfinished.material", acceptance.Refusal(accepted, buffer)));
-                }
-            }
-        }
+        return left;
+    }
 
+    /// <summary>No opening transfer rides a line that touches a bare slot.</summary>
+    private static void CheckBareTransfers(
+        Scenario scenario, ItemId? material, List<StorageId> buffers, string? baseId, string path, List<ContentError> errors)
+    {
         for (var j = 0; j < scenario.InitialTransfers.Count; j++)
         {
             var transfer = scenario.InitialTransfers[j];
@@ -1560,8 +1593,6 @@ public sealed class JsonContentSource : IContentSource
                 $"{whose}'{route.Id}' touches '{bare}', which opens as bare hull, so the line opens unbuilt and the " +
                 $"transfer would never run{bypass}."));
         }
-
-        return errors.Count > before ? null : new ScenarioUnfinished(material!.Value, prices, left, slots);
     }
 
     /// <summary>
@@ -1727,587 +1758,6 @@ public sealed class JsonContentSource : IContentSource
         }
 
         return valid ? text : null;
-    }
-
-    private static Scenario? LinkScenario(
-        ContentCatalog catalog, ScenarioFile file, string path, List<ContentError> errors)
-    {
-        var before = errors.Count;
-        var intro = LinkIntro(file.Intro, path, errors);
-
-        var id = Id(file.Id, path, "id", new HashSet<string>(), errors);
-        var label = Required(file.Label, path, "label", errors);
-        var capacity = Positive(file.EnergyCapacity, path, "energyCapacity", errors);
-
-        var storages = new List<ScenarioStorage>();
-        var storageIds = new HashSet<StorageId>();
-        var storageArchetypes = new Dictionary<StorageId, StorageArchetype>();
-        var seenStorages = new HashSet<string>();
-
-        for (var i = 0; i < (file.Storages?.Count ?? 0); i++)
-        {
-            var dto = file.Storages![i];
-            var at = $"storages[{i}]";
-            var storageId = Id(dto.Id, path, at, seenStorages, errors);
-            var archetypeId = Required(dto.Archetype, path, $"{at}.archetype", errors);
-            var archetype = archetypeId is null
-                ? null
-                : catalog.Storage(new StorageArchetypeId(archetypeId));
-
-            if (archetypeId is not null && archetype is null)
-            {
-                errors.Add(new ContentError(
-                    path, $"{at}.archetype", $"no storage archetype '{archetypeId}'."));
-            }
-
-            var initial = new List<ItemAmount>();
-            for (var j = 0; j < (dto.Initial?.Count ?? 0); j++)
-            {
-                var stock = Amount(dto.Initial![j], path, $"{at}.initial[{j}]", null, errors);
-                if (stock is not { } value)
-                {
-                    continue;
-                }
-
-                var item = catalog.Item(value.Item);
-                if (item is null)
-                {
-                    errors.Add(new ContentError(
-                        path, $"{at}.initial[{j}].item", $"no item '{value.Item}'."));
-                }
-                else if (archetype is not null)
-                {
-                    // The same arithmetic the engine uses, met where a content author can act on it.
-                    var room = item.HoldCapacity * archetype.CapacityPermille
-                        / StorageArchetype.FullHold;
-                    if (value.Quantity > room)
-                    {
-                        errors.Add(new ContentError(
-                            path,
-                            $"{at}.initial[{j}]",
-                            $"starts with {value.Quantity} {value.Item} but holds at most {room}."));
-                    }
-                }
-
-                initial.Add(value);
-            }
-
-            if (storageId is null || archetype is null)
-            {
-                continue;
-            }
-
-            var placed = Placement(dto.Placement, path, $"{at}.placement", errors);
-            var storage = new ScenarioStorage(
-                new StorageId(storageId), archetype.Id, dto.NameOverride, initial, placed);
-
-            storages.Add(storage);
-            storageIds.Add(storage.Id);
-            storageArchetypes[storage.Id] = archetype;
-        }
-
-        var facilities = new List<ScenarioFacility>();
-        var facilityArchetypes = new Dictionary<ExecutorId, FacilityArchetype>();
-        var buffers = new HashSet<StorageId>();
-        var seenExecutors = new HashSet<string>();
-        var hangars = new List<(string At, StorageId Storage)>();
-
-        for (var i = 0; i < (file.Facilities?.Count ?? 0); i++)
-        {
-            var dto = file.Facilities![i];
-            var at = $"facilities[{i}]";
-            var facilityId = Id(dto.Id, path, at, seenExecutors, errors);
-            var archetypeId = Required(dto.Archetype, path, $"{at}.archetype", errors);
-            var archetype = archetypeId is null
-                ? null
-                : catalog.Facility(new FacilityArchetypeId(archetypeId));
-
-            if (archetypeId is not null && archetype is null)
-            {
-                errors.Add(new ContentError(
-                    path, $"{at}.archetype", $"no facility archetype '{archetypeId}'."));
-            }
-
-            var local = Required(dto.LocalStorage, path, $"{at}.localStorage", errors);
-            if (local is not null && !storageIds.Contains(new StorageId(local)))
-            {
-                errors.Add(new ContentError(
-                    path, $"{at}.localStorage", $"no storage '{local}' in this scenario."));
-                local = null;
-            }
-
-            // A mission dock draws its bots from a hangar and no other facility has one. Required
-            // of a dock, so a pad with nobody to send is met here and not at its first launch.
-            StorageId? hangar = null;
-            if (archetype is { Type: FacilityType.MissionDock })
-            {
-                var named = Required(dto.Hangar, path, $"{at}.hangar", errors);
-                if (named is not null && !storageIds.Contains(new StorageId(named)))
-                {
-                    errors.Add(new ContentError(
-                        path, $"{at}.hangar", $"no storage '{named}' in this scenario."));
-                }
-                else if (named is not null)
-                {
-                    hangar = new StorageId(named);
-                    hangars.Add((at, hangar.Value));
-                }
-            }
-            else if (dto.Hangar is not null && archetype is not null)
-            {
-                errors.Add(new ContentError(
-                    path, $"{at}.hangar", "only a mission_dock has a hangar."));
-            }
-
-            SchematicId? initialSchematic = null;
-            if (dto.InitialSchematic is { } schematicId)
-            {
-                if (!catalog.Schematics.TryGet(new SchematicId(schematicId), out var schematic))
-                {
-                    errors.Add(new ContentError(
-                        path, $"{at}.initialSchematic", $"no schematic '{schematicId}'."));
-                }
-                else
-                {
-                    if (archetype is not null && schematic.RequiredFacilityType != archetype.Type)
-                    {
-                        errors.Add(new ContentError(
-                            path,
-                            $"{at}.initialSchematic",
-                            $"'{schematicId}' needs a {schematic.RequiredFacilityType} and " +
-                            $"'{archetype.Id}' is a {archetype.Type}."));
-                    }
-
-                    initialSchematic = schematic.Id;
-                }
-            }
-
-            var built = Flag(dto.BuiltAtStart, path, $"{at}.builtAtStart", errors);
-            var placed = Placement(dto.Placement, path, $"{at}.placement", errors);
-            if (dto.Placement is null)
-            {
-                errors.Add(new ContentError(
-                    path, $"{at}.placement", "a facility has a card, so it needs a cell."));
-            }
-
-            if (facilityId is null || archetype is null || local is null || built is null
-                || placed is null)
-            {
-                continue;
-            }
-
-            var facility = new ScenarioFacility(
-                new ExecutorId(facilityId), archetype.Id, dto.NameOverride, new StorageId(local),
-                initialSchematic, built.Value, placed)
-            {
-                Hangar = hangar,
-            };
-
-            facilities.Add(facility);
-            facilityArchetypes[facility.Id] = archetype;
-            buffers.Add(facility.LocalStorage);
-        }
-
-        // The hangar is a storage of its own, placed, and nothing a facility works. One that is a
-        // facility's local storage would be a buffer with a crew in it.
-        foreach (var (at, storage) in hangars)
-        {
-            if (buffers.Contains(storage))
-            {
-                errors.Add(new ContentError(
-                    path, $"{at}.hangar",
-                    $"'{storage}' is a facility's local storage, and a hangar is a storage of its own."));
-            }
-        }
-
-        // A storage with no cell of its own must be drawn inside some facility's card. One that is
-        // neither placed nor claimed would be dropped from the graph silently, which is the failure
-        // BaseGraphNodes returns nothing for rather than guessing at.
-        foreach (var storage in storages)
-        {
-            if (storage.Placement is null && !buffers.Contains(storage.Id))
-            {
-                errors.Add(new ContentError(
-                    path,
-                    $"storages[{storages.IndexOf(storage)}].placement",
-                    $"'{storage.Id}' has no cell and is no facility's local storage, so nothing " +
-                    "would draw it."));
-            }
-        }
-
-        var power = Placement(file.Power, path, "power", errors);
-        if (file.Power is null)
-        {
-            errors.Add(new ContentError(
-                path, "power", "the power core has a card, so it needs a cell."));
-        }
-
-        var cells = new Dictionary<(int Column, int Row), string>();
-        if (power is not null)
-        {
-            Occupy(cells, power, "power", path, errors);
-        }
-
-        foreach (var facility in facilities)
-        {
-            Occupy(cells, facility.Placement, facility.Id.Value, path, errors);
-        }
-
-        foreach (var storage in storages)
-        {
-            if (storage.Placement is { } placement)
-            {
-                Occupy(cells, placement, storage.Id.Value, path, errors);
-            }
-        }
-
-        var routes = new List<ScenarioRoute>();
-        for (var i = 0; i < (file.Routes?.Count ?? 0); i++)
-        {
-            var dto = file.Routes![i];
-            var at = $"routes[{i}]";
-            var routeId = Id(dto.Id, path, at, seenExecutors, errors);
-            var archetypeId = Required(dto.Archetype, path, $"{at}.archetype", errors);
-            var archetype = archetypeId is null
-                ? null
-                : catalog.Transport(new TransportArchetypeId(archetypeId));
-
-            if (archetypeId is not null && archetype is null)
-            {
-                errors.Add(new ContentError(
-                    path, $"{at}.archetype", $"no transport archetype '{archetypeId}'."));
-            }
-
-            var from = Endpoint(dto.From, path, $"{at}.from", storageIds, errors);
-            var to = Endpoint(dto.To, path, $"{at}.to", storageIds, errors);
-            if (from is not null && from == to)
-            {
-                errors.Add(new ContentError(
-                    path, at, $"runs from '{from}' to itself, which would move nothing."));
-            }
-
-            var built = Flag(dto.BuiltAtStart, path, $"{at}.builtAtStart", errors);
-
-            // Absent is one tick, the shortest a belt can be. Zero is not a shorter belt, it is a
-            // line with nowhere to put anything, so it is rejected the way a line that moves
-            // nothing per tick is.
-            var length = dto.LengthTicks ?? 1;
-            if (length < 1)
-            {
-                errors.Add(new ContentError(
-                    path, $"{at}.lengthTicks", $"is {length}; a line has to be at least one tick long."));
-                continue;
-            }
-
-            if (routeId is null || archetype is null || from is null || to is null || built is null)
-            {
-                continue;
-            }
-
-            routes.Add(new ScenarioRoute(
-                new ExecutorId(routeId), archetype.Id, dto.NameOverride, from.Value, to.Value,
-                length, built.Value));
-
-            if (Card(from.Value, storages, facilities) is { } one &&
-                Card(to.Value, storages, facilities) is { } other &&
-                Misses(one, other) is var (narrow, wide))
-            {
-                errors.Add(new ContentError(
-                    path,
-                    at,
-                    $"'{routeId}' joins '{narrow.Owner}' at column {narrow.Cell.Column} to " +
-                    $"'{wide.Owner}', which spans columns {wide.Cell.Column} to " +
-                    $"{wide.Cell.Column + wide.Cell.Span - 1}."));
-            }
-        }
-
-        // A docking clamp is drawn from a dock's card to its hangar's, so it is held to the same
-        // rule as a line: the pad added without lengthening the hangar is refused here, not drawn
-        // with its clamp running sideways under its neighbours.
-        foreach (var facility in facilities)
-        {
-            if (facility.Hangar is { } dock &&
-                Card(dock, storages, facilities) is { } hangarCard &&
-                Misses((facility.Id.Value, facility.Placement), hangarCard) is var (narrow, wide))
-            {
-                errors.Add(new ContentError(
-                    path,
-                    $"{hangars.First(h => h.Storage == dock).At}.hangar",
-                    $"'{narrow.Owner}' at column {narrow.Cell.Column} docks to '{wide.Owner}', " +
-                    $"which spans columns {wide.Cell.Column} to {wide.Cell.Column + wide.Cell.Span - 1}."));
-            }
-        }
-
-        var sinks = new List<PowerSinkId>();
-        var standing = 0L;
-        for (var i = 0; i < (file.Sinks?.Count ?? 0); i++)
-        {
-            var sinkId = new PowerSinkId(file.Sinks![i]);
-            PowerSinkDefinition? sink = null;
-            foreach (var candidate in catalog.Sinks)
-            {
-                if (candidate.Id == sinkId)
-                {
-                    sink = candidate;
-                    break;
-                }
-            }
-
-            if (sink is null)
-            {
-                errors.Add(new ContentError(path, $"sinks[{i}]", $"no power sink '{sinkId}'."));
-                continue;
-            }
-
-            sinks.Add(sinkId);
-            standing += sink.PowerDraw;
-        }
-
-        // Two sums, because a scenario authors two vessels: the one it opens with and the one it
-        // can reach. Unbuilt slots draw nothing until they are commissioned, so the opening sum
-        // skips them; the authored sum counts every slot and line the campaign will ever be able to
-        // build. A campaign that authors more than it can ever power is a content mistake an author
-        // can fix here, not a brownout a player discovers hours in with no way back.
-        var authored = standing;
-
-        foreach (var facility in facilities)
-        {
-            var draw = facilityArchetypes[facility.Id].StandingPowerDraw;
-            authored += draw;
-            if (facility.BuiltAtStart)
-            {
-                standing += draw;
-            }
-        }
-
-        foreach (var route in routes)
-        {
-            var draw = catalog.Transport(route.Archetype)!.StandingPowerDraw;
-            authored += draw;
-            if (route.BuiltAtStart)
-            {
-                standing += draw;
-            }
-        }
-
-        if (capacity is { } limit)
-        {
-            if (standing > limit)
-            {
-                errors.Add(new ContentError(
-                    path,
-                    "energyCapacity",
-                    $"standing draw is {standing} against a capacity of {limit}. Sinks and idle " +
-                    "executors must fit within capacity."));
-            }
-            else if (authored > limit)
-            {
-                // Reported only when the opening draw fits, so an author reads one error about the
-                // vessel they wrote rather than two about the same overdraw.
-                errors.Add(new ContentError(
-                    path,
-                    "energyCapacity",
-                    $"standing draw is {standing} at the opening but {authored} with every " +
-                    $"authored facility and route built, against a capacity of {limit}. A campaign " +
-                    "may not author more than it can power."));
-            }
-        }
-
-        var unlocked = new List<SchematicId>();
-        for (var i = 0; i < (file.UnlockedSchematics?.Count ?? 0); i++)
-        {
-            var schematicId = new SchematicId(file.UnlockedSchematics![i]);
-            if (!catalog.Schematics.TryGet(schematicId, out _))
-            {
-                errors.Add(new ContentError(
-                    path, $"unlockedSchematics[{i}]", $"no schematic '{schematicId}'."));
-                continue;
-            }
-
-            unlocked.Add(schematicId);
-        }
-
-        var transfers = new List<ScenarioTransfer>();
-        for (var i = 0; i < (file.InitialTransfers?.Count ?? 0); i++)
-        {
-            var dto = file.InitialTransfers![i];
-            var at = $"initialTransfers[{i}]";
-            var itemId = Required(dto.Item, path, $"{at}.item", errors);
-            var executorId = Required(dto.Executor, path, $"{at}.executor", errors);
-            var from = Endpoint(dto.From, path, $"{at}.from", storageIds, errors);
-            var to = Endpoint(dto.To, path, $"{at}.to", storageIds, errors);
-
-            if (dto.Quantity is { } quantity && quantity <= 0)
-            {
-                errors.Add(new ContentError(
-                    path,
-                    $"{at}.quantity",
-                    "a transfer must move at least one unit. Omit it for a standing order."));
-            }
-
-            if (itemId is not null && catalog.Item(new ItemId(itemId)) is null)
-            {
-                errors.Add(new ContentError(path, $"{at}.item", $"no item '{itemId}'."));
-                itemId = null;
-            }
-
-            ScenarioRoute? route = null;
-            if (executorId is not null)
-            {
-                foreach (var candidate in routes)
-                {
-                    if (candidate.Id.Value == executorId)
-                    {
-                        route = candidate;
-                        break;
-                    }
-                }
-
-                if (route is null)
-                {
-                    errors.Add(new ContentError(
-                        path, $"{at}.executor", $"no transport line '{executorId}' in this scenario."));
-                }
-                else if (!route.BuiltAtStart)
-                {
-                    errors.Add(new ContentError(
-                        path,
-                        $"{at}.executor",
-                        $"'{executorId}' is unbuilt. A scenario may not queue a transfer on a " +
-                        "line that has not been built."));
-                }
-                else if (from is not null && to is not null
-                    && (route.From != from || route.To != to))
-                {
-                    // A line runs a fixed route, so a transfer it could never make would sit in a
-                    // queue no line aboard can serve — which reads as a stalled vessel rather than
-                    // as the authoring mistake it is.
-                    errors.Add(new ContentError(
-                        path,
-                        at,
-                        $"'{executorId}' runs '{route.From}' to '{route.To}', not '{from}' to '{to}'."));
-                }
-            }
-
-            if (itemId is null || executorId is null || from is null || to is null || route is null)
-            {
-                continue;
-            }
-
-            transfers.Add(new ScenarioTransfer(
-                new ItemId(itemId), dto.Quantity, from.Value, to.Value, new ExecutorId(executorId)));
-        }
-
-        var hold = Required(file.Hold, path, "hold", errors);
-        if (hold is not null && !storageIds.Contains(new StorageId(hold)))
-        {
-            errors.Add(new ContentError(
-                path,
-                "hold",
-                $"'{hold}' is not one of this scenario's storages. The hold is the storage every " +
-                "plan routes material through, so it has to be one this vessel has."));
-            hold = null;
-        }
-
-        if (hold is not null)
-        {
-            var holdId = new StorageId(hold);
-            foreach (var (at, storage) in hangars)
-            {
-                if (storage == holdId)
-                {
-                    errors.Add(new ContentError(
-                        path, $"{at}.hangar",
-                        $"'{storage}' is the hold, and a hangar is a storage of its own: the hold takes no bot."));
-                }
-            }
-
-            for (var i = 0; i < facilities.Count; i++)
-            {
-                var facility = facilities[i];
-                var archetype = facilityArchetypes[facility.Id];
-                if (!archetype.Commandable)
-                {
-                    continue;
-                }
-
-                var local = facility.LocalStorage;
-                var hasFeed = false;
-                var hasReturn = false;
-                foreach (var route in routes)
-                {
-                    if (!route.BuiltAtStart)
-                    {
-                        continue;
-                    }
-
-                    if (route.From == holdId && route.To == local)
-                    {
-                        hasFeed = true;
-                    }
-
-                    if (route.From == local && route.To == holdId)
-                    {
-                        hasReturn = true;
-                    }
-                }
-
-                if (!hasFeed || !hasReturn)
-                {
-                    // Without both legs the planner reports "no line" at runtime for work that was
-                    // authored as reachable. Catching it here makes that a content error.
-                    var missing = !hasFeed && !hasReturn
-                        ? $"a built route from '{hold}' to '{local}' and a built route back"
-                        : !hasFeed
-                            ? $"a built route from '{hold}' to '{local}'"
-                            : $"a built route from '{local}' to '{hold}'";
-                    errors.Add(new ContentError(
-                        path,
-                        $"facilities[{i}]",
-                        $"'{facility.Id}' is commandable and needs {missing}."));
-                }
-            }
-        }
-
-        // A scenario may not open with a bot somewhere that will never accept it, or anything else
-        // in a hangar, or queue one there (launch holoscreen Decision 2). Checked by the same
-        // derived rule the engine enforces, so a hangar stocked with ore is met here.
-        var acceptance = ItemAcceptance.For(
-            catalog, facilities.Select(f => (f.LocalStorage, facilityArchetypes[f.Id].Type, f.Hangar)));
-        for (var i = 0; i < storages.Count; i++)
-        {
-            foreach (var stock in storages[i].Initial)
-            {
-                if (!acceptance.Accepts(storages[i].Id, stock.Item))
-                {
-                    errors.Add(new ContentError(
-                        path, $"storages[{i}].initial", acceptance.Refusal(stock.Item, storages[i].Id)));
-                }
-            }
-        }
-
-        for (var i = 0; i < transfers.Count; i++)
-        {
-            if (!acceptance.Accepts(transfers[i].To, transfers[i].Item))
-            {
-                errors.Add(new ContentError(
-                    path, $"initialTransfers[{i}]", acceptance.Refusal(transfers[i].Item, transfers[i].To)));
-            }
-        }
-
-        if (errors.Count > before || id is null || label is null || capacity is null || hold is null
-            || power is null)
-        {
-            return null;
-        }
-
-        return new Scenario(
-            id, label, capacity.Value, new StorageId(hold), storages, facilities, routes, power,
-            sinks, unlocked, transfers)
-        {
-            Intro = intro,
-            StoryLocks = file.StoryLocks ?? false,
-        };
     }
 
     private static void Occupy(

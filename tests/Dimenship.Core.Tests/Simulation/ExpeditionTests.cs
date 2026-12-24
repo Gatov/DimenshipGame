@@ -168,7 +168,6 @@ public class ExpeditionTests
         Assert.That(mission.DepartedAtTick, Is.EqualTo(tick));
         Assert.That(mission.Manifest, Is.EqualTo(new[] { new ItemAmount(Bot, 1_000) }));
         Assert.That(mission.Destination, Is.EqualTo(PadHold));
-        Assert.That(mission.Group, Is.Empty);
         Assert.That(mission.FieldSeed, Is.Null, "a timed site grows no field");
         Assert.That(
             engine.Snapshot.RecentEvents.Count(e =>

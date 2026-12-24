@@ -169,7 +169,7 @@ public sealed partial class LoadoutsFocus : PanelBase
         // The templates are made afresh with the view, and the fit is the session's.
         if (_templates.Find(t => t.Recipe == CameraFit.Bot.Value) is { } evidence)
         {
-            evidence.Fitted[ToolSocket(evidence)] = context.EvidenceTool;
+            evidence.Fitted[ToolSocket(evidence)] = context.Parked.Find<EvidenceSocket>()?.Tool;
             _baseline = Current?.Clone();
         }
 
@@ -520,13 +520,13 @@ public sealed partial class LoadoutsFocus : PanelBase
 
     /// <summary>
     /// Hands the evidence bot's tool to the session after every change of it, undo and redo included, which is where
-    /// the next Robotics and the demo read it (<see cref="ShellContext.EvidenceTool"/>).
+    /// the next Robotics and the demo read it (<see cref="EvidenceSocket"/>).
     /// </summary>
     private void KeepTool()
     {
         if (_context is { } context && Current is { OpenSocket: not null } template)
         {
-            context.EvidenceTool = template.Fitted[ToolSocket(template)];
+            context.Parked.Park(new EvidenceSocket(template.Fitted[ToolSocket(template)]));
         }
     }
 
@@ -690,11 +690,11 @@ public sealed partial class LoadoutsFocus : PanelBase
 
     /// <summary>
     /// The order that makes the selected bot, or null for a template only composed and for a recipe no one schematic
-    /// answers. Null before the view is mounted too, and the mount draws the readouts again.
+    /// answers. Null before the first snapshot too, which draws the readouts again.
     /// </summary>
     private RecipeOrder? CurrentOrder =>
-        _context is { } context && Current is { Recipe: { } recipe }
-            ? RecipeOrder.For(context.Catalog, context.Scenario, new ItemId(recipe))
+        _context is { } context && _snapshot is { } snapshot && Current is { Recipe: { } recipe }
+            ? RecipeOrder.For(context.Catalog, snapshot, new ItemId(recipe))
             : null;
 
     /// <summary>

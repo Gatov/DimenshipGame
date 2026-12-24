@@ -10,7 +10,7 @@ using Godot;
 namespace Dimenship.Ui;
 
 /// <summary>
-/// The vessel's log, filterable by category, at one of two levels (<see cref="ShellContext.Verbose"/>).
+/// The vessel's log, filterable by category, at one of two levels (<see cref="LogLevel"/>).
 /// <para>
 /// <b>Info, the default, is news in words</b>: a landing, a facility built, an order done or
 /// short, an alert, a frozen belt (<see cref="EventNews.IsNews"/>), each as the sentence the Missions
@@ -90,7 +90,7 @@ public sealed partial class EventLogPanel : PanelBase
     }
 
     /// <summary>
-    /// Keeps the context, whose <see cref="ShellContext.Verbose"/> is the level, and shows it on the
+    /// Keeps the context, on which the level is parked (<see cref="LogLevel"/>), and shows it on the
     /// button. A mount follows <c>_Ready</c>, so the button exists.
     /// </summary>
     public override void OnMount(ShellContext context)
@@ -143,7 +143,7 @@ public sealed partial class EventLogPanel : PanelBase
         {
             if (_context is not null)
             {
-                _context.Verbose = pressed;
+                _context.Parked.Get<LogLevel>().Verbose = pressed;
             }
 
             // Rebuilt at once for the reason a filter press is: a paused vessel sends no snapshot.
@@ -455,4 +455,17 @@ public sealed partial class EventLogPanel : PanelBase
             _filterButtons[i].Disabled = Filters[i] == _filter;
         }
     }
+}
+
+/// <summary>
+/// Whether the shell shows its developer's readings: the event log's every event in the kernel's own terms, the status
+/// bar's tick and stratum, and the schematic id beside an unbuilt slot's requirement. Off is <b>info</b>, the default:
+/// news alone, in words. One level for the whole shell, so the log and the bar under it cannot differ. Parked because the
+/// log is freed on each console switch, and not a setting: a campaign opens at info whoever last looked at the log.
+/// </summary>
+public sealed class LogLevel : IParked
+{
+    public static ParkedLifetime Lifetime => ParkedLifetime.Session;
+
+    public bool Verbose { get; set; }
 }

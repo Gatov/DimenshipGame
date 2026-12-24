@@ -54,19 +54,6 @@ public readonly record struct RuleId(string Value)
     public override string ToString() => Value;
 }
 
-/// <summary>Identifier for a robot. The robot domain is declared, not designed.</summary>
-public readonly record struct RobotId(long Value)
-{
-    public override string ToString() =>
-        Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
-}
-
-/// <inheritdoc cref="RobotId"/>
-public readonly record struct RobotGroupId(string Value)
-{
-    public override string ToString() => Value;
-}
-
 /// <summary>How fast real time buys ticks. It scales nothing else.</summary>
 public enum TimeFlow
 {
