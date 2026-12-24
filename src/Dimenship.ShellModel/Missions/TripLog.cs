@@ -61,14 +61,14 @@ public static class TripLog
     }
 
     /// <summary>
-    /// The trip an event's line opens: a launch's or a landing's, and null for every other event. A launch's line follows its trip, so it reads WATCH while the
-    /// craft is away and REPLAY once it is home.
+    /// The trip an event's line opens: a landing's, and null for every other event. A launch's line opened its trip too, so
+    /// the log offered every trip's replay twice. A trip still away is watched from its row in <see cref="Of"/>.
     /// </summary>
     public static (MissionId Id, TripLink Link)? LinkOf(SimEvent e, WorldSnapshot snapshot, ContentCatalog catalog)
     {
         ArgumentNullException.ThrowIfNull(e);
         ArgumentNullException.ThrowIfNull(snapshot);
-        return e.Code is EventCode.ExpeditionLaunched or EventCode.ExpeditionReturned
+        return e.Code == EventCode.ExpeditionReturned
             && EventNews.MissionOf(e, snapshot) is { } mission
             ? (mission.Id, LinkOf(mission, catalog))
             : null;

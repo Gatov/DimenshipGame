@@ -263,3 +263,8 @@ one. Nothing is recorded: `MissionState.Run` already holds the run the kernel wo
 **a replay is worked out with today's catalog**, and a retuned site replays an old trip differently (#115). A rock
 field is grown again from the seed the mission saved (`Mission.FieldSeed`), so the rocks of a replay are the trip's. The open replay is
 `MissionMonitorModel.Replay`: while there is one, nothing featured counts as seen.
+
+**`MissionLog`** (`Missions/`) is what happened on one trip, in order: the craft's steps and every bot's legs, each at the
+vessel's tick, for debugging and analysis (#115). It is worked out from the mission's record like a replay, so it is not
+saved, and a trip still away lists only what has happened. No screen shows it yet. The event log says a trip once, as it
+ends (`EventNews.IsNews`); what happens on the way belongs here and not there.

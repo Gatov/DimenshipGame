@@ -88,7 +88,7 @@ public class MissionMonitorModelTests
 
         Missions.LaunchFromDockA(vessel);
         model.Observe(vessel.Engine.Snapshot);
-        Assert.That(model.LatestNews?.Code, Is.EqualTo(EventCode.ExpeditionLaunched));
+        Assert.That(model.LatestNews?.Code, Is.Not.Null.And.Not.EqualTo(EventCode.ExpeditionLaunched), "a launch is not the log's news");
 
         AdvanceUntilAllHome(vessel, model);
         Assert.That(model.LatestNews?.Code, Is.EqualTo(EventCode.ExpeditionReturned));
@@ -540,14 +540,28 @@ public class MissionMonitorModelTests
         Assert.That(model.Featured, Is.EqualTo(FeedKey.Events));
         Assert.That(model.FeaturedUnderWay, Is.False);
         Assert.That(AttentionOf(model, DockB), Is.EqualTo(FeedAttention.News));
-        Assert.That(model.UnseenEvents, Is.Positive, "the log is not on screen either");
 
         model.CloseReplay();
 
         Assert.That(model.Replay, Is.Null);
         Assert.That(model.Featured, Is.EqualTo(FeedKey.Events));
-        Assert.That(model.UnseenEvents, Is.Zero);
         Assert.That(AttentionOf(model, DockB), Is.EqualTo(FeedAttention.News), "the launch still asks for a look");
+    }
+
+    [Test]
+    public void NewsBehindAReplay_IsUnseenUntilTheReplayClosesOnTheLog()
+    {
+        var (vessel, model, home) = AfterATrip();
+        OpenReplay(model, home);
+        Missions.LaunchFromDockB(vessel);
+        AdvanceUntilAllHome(vessel, model);
+
+        Assert.That(model.Featured, Is.EqualTo(FeedKey.Events));
+        Assert.That(model.UnseenEvents, Is.Positive, "the log is what CLOSE goes back to, and is not on screen");
+
+        model.CloseReplay();
+
+        Assert.That(model.UnseenEvents, Is.Zero);
     }
 
     [Test]

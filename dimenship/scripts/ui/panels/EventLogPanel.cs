@@ -12,7 +12,7 @@ namespace Dimenship.Ui;
 /// <summary>
 /// The vessel's log, filterable by category, at one of two levels (<see cref="ShellContext.Verbose"/>).
 /// <para>
-/// <b>Info, the default, is news in words</b>: a launch, a landing, a facility built, an order done or
+/// <b>Info, the default, is news in words</b>: a landing, a facility built, an order done or
 /// short, an alert, a frozen belt (<see cref="EventNews.IsNews"/>), each as the sentence the Missions
 /// card and ticker already show, with its time. <b>Verbose is the structured telemetry</b>: every
 /// event in the kernel's own terms (<c>RUN FACTORY_A task=0.005 run=0.001</c>), honest about what it
@@ -21,8 +21,8 @@ namespace Dimenship.Ui;
 /// VERBOSE button beside the filters brings it back, and nothing is lost by the default.
 /// </para>
 /// <para>
-/// <b>A trip's line carries a link to the trip</b> (mission replay spec): a launch's and a landing's at
-/// either level, and every line of the <c>missions</c> filter, which lists the campaign's trips from
+/// <b>A trip has one line, as it ends, and a landing's carries a link to the trip</b> (mission replay spec) at
+/// either level. The launch is a line at the verbose level only, and has no link. Every line of the <c>missions</c> filter has one too, which lists the campaign's trips from
 /// the mission records (<see cref="TripLog"/>) and not from the events, because the events are a
 /// window and a trip worth another look is often older than it.
 /// </para>

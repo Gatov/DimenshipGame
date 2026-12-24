@@ -50,26 +50,21 @@ public class TripLogTests
 
         Assert.That(row.Sentence, Is.EqualTo("Launch Pad 1 to the Shallow Rift, cancelled"));
         Assert.That(row.Link, Is.EqualTo(TripLink.None));
-        Assert.That(TripLog.LinkOf(Latest(vessel.Engine.Snapshot, EventCode.ExpeditionLaunched), vessel.Engine.Snapshot, Vessel.Catalog),
-            Is.EqualTo((id, TripLink.None)), "the launch's own line has nothing to open either");
     }
 
     [Test]
-    public void ALaunchAndItsLanding_OpenTheSameTrip_AndNoOtherEventOpensOne()
+    public void ATripsLanding_OpensIt_AndNoOtherEventDoes_ItsLaunchIncluded()
     {
         var vessel = new Vessel();
         Missions.LaunchFromDockA(vessel);
         var id = vessel.Engine.Snapshot.Missions.Single().Id;
-        var launched = Latest(vessel.Engine.Snapshot, EventCode.ExpeditionLaunched);
-        Assert.That(TripLog.LinkOf(launched, vessel.Engine.Snapshot, Vessel.Catalog), Is.EqualTo((id, TripLink.Watch)));
 
         Missions.AdvanceUntilAllHome(vessel.Engine);
         var snapshot = vessel.Engine.Snapshot;
 
-        Assert.That(TripLog.LinkOf(launched, snapshot, Vessel.Catalog), Is.EqualTo((id, TripLink.Replay)));
         Assert.That(TripLog.LinkOf(Latest(snapshot, EventCode.ExpeditionReturned), snapshot, Vessel.Catalog), Is.EqualTo((id, TripLink.Replay)));
         Assert.That(snapshot.RecentEvents
-            .Where(e => e.Code is not (EventCode.ExpeditionLaunched or EventCode.ExpeditionReturned))
+            .Where(e => e.Code != EventCode.ExpeditionReturned)
             .Select(e => TripLog.LinkOf(e, snapshot, Vessel.Catalog)), Is.All.Null);
     }
 

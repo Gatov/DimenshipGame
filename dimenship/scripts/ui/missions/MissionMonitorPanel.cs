@@ -354,12 +354,12 @@ public sealed partial class MissionMonitorPanel : PanelBase
         return pad.Value.ToUpperInvariant();
     }
 
-    /// <summary>The latest news the kernel emitted with this pad as its subject: a launch, a cancel, a landing, the pad being built.</summary>
+    /// <summary>The latest event with this pad as its subject that its ticker says (<see cref="EventNews.IsPadNews"/>): a launch, a cancel, a landing, the pad being built.</summary>
     private static SimEvent? LatestNaming(WorldSnapshot snapshot, ExecutorId pad)
     {
         for (var i = snapshot.RecentEvents.Count - 1; i >= 0; i--)
         {
-            if (snapshot.RecentEvents[i].Subject == pad.Value && EventNews.IsNews(snapshot.RecentEvents[i]))
+            if (snapshot.RecentEvents[i].Subject == pad.Value && EventNews.IsPadNews(snapshot.RecentEvents[i]))
             {
                 return snapshot.RecentEvents[i];
             }

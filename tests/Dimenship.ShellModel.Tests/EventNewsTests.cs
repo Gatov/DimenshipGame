@@ -22,14 +22,15 @@ public class EventNewsTests
     }
 
     [Test]
-    public void ALaunch_IsNews_AndNamesThePadAndTheSite_OrTheSiteAloneOnThePadsOwnFeed()
+    public void ALaunch_IsNewsToItsPadAlone_AndNamesThePadAndTheSite_OrTheSiteAloneOnThePadsOwnFeed()
     {
         var vessel = new Vessel();
         Missions.LaunchFromDockA(vessel);
         var launched = Last(vessel, EventCode.ExpeditionLaunched);
         var snapshot = vessel.Engine.Snapshot;
 
-        Assert.That(EventNews.IsNews(launched), Is.True);
+        Assert.That(EventNews.IsNews(launched), Is.False, "the log says a trip once, as it ends");
+        Assert.That(EventNews.IsPadNews(launched), Is.True);
         Assert.That(EventNews.Sentence(launched, snapshot, Vessel.Catalog), Is.EqualTo("Launch Pad 1 launched to the Shallow Rift"));
         Assert.That(EventNews.Sentence(launched, snapshot, Vessel.Catalog, about: DockA), Is.EqualTo("Launched to the Shallow Rift"));
     }

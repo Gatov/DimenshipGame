@@ -11,11 +11,13 @@ namespace Dimenship.ShellModel.Missions;
 /// pad feed's ticker, the two places the console shows a single event to someone who did not ask for
 /// the log.
 /// <para>
-/// News is what happened that the player did not just do and would want to know: a craft launched,
+/// News is what happened that the player did not just do and would want to know: a craft
 /// landed or called back, a facility built, a slot's space made ready, an order done, the story
 /// moving on, a belt frozen with cargo it cannot put down. Routine work is not: a run, a haul, a
 /// switch-over, a wait for input. An old plan short or left waiting was news too until the plans went
-/// (room programs plan, Task 12). The card once counted and showed every
+/// (room programs plan, Task 12). <b>A trip is news once, as it ends</b>: its launch was news too, and once the craft was
+/// home the log had two lines a trip that opened the same replay. What happened on the way is <see cref="MissionLog"/>'s.
+/// A pad's own ticker still says the launch (<see cref="IsPadNews"/>). The card once counted and showed every
 /// event, so a quiet vessel read <c>76 NEW</c> over <c>RUN EXTRACTOR_01 task=0.001</c>, which is
 /// the log's own line, in the log's own terms, with an id printed as a quantity. The log itself is
 /// unchanged and still shows everything, because it is where an engineer goes to read the run.
@@ -31,7 +33,7 @@ public static class EventNews
     /// <summary>Whether <paramref name="e"/> is news (see the class remarks).</summary>
     public static bool IsNews(SimEvent e) => e.Code switch
     {
-        EventCode.ExpeditionLaunched or EventCode.ExpeditionReturned or EventCode.ExpeditionCancelled => true,
+        EventCode.ExpeditionReturned or EventCode.ExpeditionCancelled => true,
         EventCode.FacilityBuilt or EventCode.OrderCompleted => true,
 
         // A space made ready is hours of bulkheads finished and a slot that can be built in from now
@@ -46,13 +48,19 @@ public static class EventNews
     };
 
     /// <summary>
-    /// <paramref name="e"/> in words, or null when it is not news. With <paramref name="about"/> the
+    /// Whether the ticker of a pad's own feed says <paramref name="e"/>: the news, and the launch, which is not news to
+    /// the log. Without it the ticker would say the last craft is home through the whole of the next trip.
+    /// </summary>
+    public static bool IsPadNews(SimEvent e) => e.Code == EventCode.ExpeditionLaunched || IsNews(e);
+
+    /// <summary>
+    /// <paramref name="e"/> in words, or null when neither the log nor a pad's ticker says it. With <paramref name="about"/> the
     /// pad whose own feed shows the line, the pad is not named again: its header already says which
     /// pad it is.
     /// </summary>
     public static string? Sentence(SimEvent e, WorldSnapshot snapshot, ContentCatalog catalog, ExecutorId? about = null)
     {
-        if (!IsNews(e))
+        if (!IsPadNews(e))
         {
             return null;
         }

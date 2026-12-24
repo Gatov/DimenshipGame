@@ -44,6 +44,9 @@ Analysis and debugging are issue #115 and are not designed here.
    the log's 200 lines cuts it. It reads the same at info and verbose. Mixing old trips into the main log was rejected:
    they would stand among hours whose other news is gone.
 2. **In the other filters, a launch's and a landing's line carry the same link** while they last.
+   *Changed 2026-12-24 at the owner's word: a trip has one line there, as it ends, and only a landing's has the link. The
+   launch is a line at the verbose level only, with no link. What happened on the trip is a list of its own, `MissionLog`,
+   worked out from the mission's record like the replay and not saved. Where it is shown is not decided (#115).*
 3. **The link says what the trip is now.** `REPLAY` on a trip that is home, `WATCH` on one still away, which features its
    pad's live feed. A cancelled or lost trip has none: a cancelled craft never left. A site with no scene has none.
 4. **A replay plays in the Missions panel's main space**, headed `REPLAY`, with PLAY or PAUSE, its speed (×1, ×5, ×30, the

@@ -28,12 +28,12 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   it shows `MissionMonitorModel.UnseenEvents` (the count since the log was last featured, kept on the
   model so a console panel switch does not restart it) and `LatestNews`, worded by `EventNews.Sentence`
   and coloured by `EventLogPanel.Tag`, the log's own table. **The card and a pad feed's ticker show news
-  in words, never the log's line**: `EventNews.IsNews` is a launch, landing or cancel, a facility built, a space made ready (`SpaceReady`; starting one is not news),
+  in words, never the log's line**: `EventNews.IsNews` is a landing or cancel (a trip is news once, as it ends; the launch is `IsPadNews`, for its own pad's ticker only), a facility built, a space made ready (`SpaceReady`; starting one is not news),
   an order done, the story moving on and a frozen belt, and nothing routine (runs,
   hauls, jobs, waits), and the count is of news only. They once showed the log's own
   line, `T+00:06:43 LAUNC DOCK_A mission=0.001`, under a count of every event, which read `76 NEW` over
-  the extractor's runs through a quiet demo. A sentence names labels (`Launch Pad 1 launched to the
-  Shallow Rift`; on the pad's own feed, `Launched to the Shallow Rift`) and carries no tick. `LatestNews`
+  the extractor's runs through a quiet demo. A sentence names labels (`Launch Pad 1's craft is home from the
+  Shallow Rift`; on the pad's own feed, `Home from the Shallow Rift`) and carries no tick. `LatestNews`
   is kept on the model because the snapshot's recent events are a window routine work scrolls a landing
   out of. **The log has two levels, and info is the default** (`ShellContext.Verbose`, session-lifetime, off on every new shell): at info it lists news alone, each line its time and `EventNews.Sentence` in `Tag`'s colour, and its VERBOSE toggle beside the filters brings back every event in the kernel's own terms with the dropped count. The same flag is the shell's one switch for a developer's readings: the status bar's `tick N` and `STRATUM N-2 (fixed)` and the schematic id after an unbuilt slot's REQUIRES show only at verbose. A schematic has no player-facing label in content, so the shell words it from what it makes (`Labels.Makes`, `Labels.Recipe` over `RecipeWords`) at either level. `event_log` stays
   registered, so a saved layout that chose it keeps it. **The featured feed (`MissionFeedView`) fills
@@ -174,7 +174,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
 - **To see the trip without playing to it**: `godot --path dimenship -- --trip-stills DIR [EVERY [FROM TO [HEIGHT]]]` (a window is
   needed; `TripStills`) saves the feed over a card, in permille of the work, at a height in pixels if one is given.
 - **Any trip that is home can be played again** (`docs/superpowers/specs/2026-12-23-mission-replay-design.md`). A trip's
-  line in the log links to it: a launch's and a landing's at either level, and every line of the log's `missions` filter,
+  line in the log links to it: its landing's at either level (one link a trip; the launch is a line at verbose only, with none), and every line of the log's `missions` filter,
   which reads the mission records (`TripLog`) and not the journal, whose 512 events lose a launch in about two hours.
   The link is `REPLAY`, or `WATCH` for a trip still away, and goes through `ShellActions.MissionRequested`, which opens the
   console on this panel first when it shows something else. `MissionReplayView` stands in the main space over whatever is
