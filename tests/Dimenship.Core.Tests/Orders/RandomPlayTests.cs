@@ -1,7 +1,10 @@
 using System.Collections.Concurrent;
+using Dimenship.Core.Production;
+using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Tests.Content;
+using Dimenship.Core.Tests.Programs;
 using NUnit.Framework;
 
 namespace Dimenship.Core.Tests.Orders;
@@ -48,10 +51,14 @@ public class RandomPlayTests
     /// seven that failed the 2,000-seed run on 198231e (Task 12, fix round 3): 836, 1352 and 1667 (Stocked),
     /// 872, 1197 and 1582 (Unfinished), each a room told for one tick that nobody was making what a hold or
     /// cancel had left in a room to go home. The seventh, 151 (Stocked), is below 500, in every set that
-    /// plays the first five hundred, and in <see cref="FailedBelow500"/>.
+    /// plays the first five hundred, and in <see cref="FailedBelow500"/>. And 693 (Stocked), a reactor told that
+    /// only mining brings what its pad's program began to unload that same tick (issue #117), and 1966 (Stocked), a
+    /// batch the check called one too many when a room asked later had stopped waiting for it (issue #119). And 1105
+    /// (Unfinished), a reactor whose cancelled job's changeover covered that it lacked rock (issue #118). And
+    /// the twenty-six that never finished their orders because the player did not use the answers there are (issue #116).
     /// </summary>
     public const string FailedAbove500 =
-        "502,526,543,584,605,722,730,816,836,872,911,924,984,1054,1060,1197,1273,1330,1352,1382,1488,1582,1598,1661,1667,1680,1731,1741,1793,1914,1944";
+        "502,526,543,565,584,605,606,678,693,722,730,741,816,822,835,836,872,911,924,966,984,1054,1060,1090,1105,1158,1174,1197,1273,1283,1306,1312,1330,1346,1352,1382,1466,1488,1517,1582,1589,1598,1661,1667,1680,1731,1741,1749,1773,1786,1793,1804,1849,1860,1884,1914,1944,1956,1966,1972";
 
     /// <summary>
     /// The seeds of 500 and below that failed after Task 8's gate was set, so a run of the first thirty
@@ -269,6 +276,78 @@ public class RandomPlayChecksTests
 
         reactor.Batch.Kits = 99;
         Assert.That(RandomPlayer.CheckBatches(engine), Does.Contain("which no line of its program asks for"));
+    }
+
+    /// <summary>
+    /// A room answers the need there is when it is asked, and a room asked after it can end that need in the same tick
+    /// (issue #119). Alpha's ordered work takes half the Components, Beta makes more for the two bulkheads Gamma waits to
+    /// load for, and Gamma then loads for one and waits no more. The check knew the need before the tick and after it, and
+    /// both are nothing.
+    /// </summary>
+    [Test]
+    public void TheBatchCheck_Passes_ABatchForWhatARoomAskedLaterWasStillWaitingFor()
+    {
+        var engine = LastPartsOfThree();
+
+        Assert.That(RandomPlayer.CheckBatchesOfATick(engine), Is.Null);
+
+        var kits = new[] { DefaultVessel.FactoryA, DefaultVessel.FactoryB, DefaultVessel.FactoryC }
+            .Select(f => OrderEngine.Room(engine, f).Batch?.Kits);
+        Assert.That(kits, Is.EqualTo(new int?[] { 1, 1, 1 }), "fixture: Beta made for Gamma's need, and Gamma then loaded for one");
+        Assert.That(OrderEngine.Room(engine, DefaultVessel.FactoryC).Waiting, Is.Null, "fixture");
+    }
+
+    /// <summary>And the need as it was when the room was asked is still a limit: a second batch passes it.</summary>
+    [Test]
+    public void TheBatchCheck_SaysSo_WhenABatchIsLargerThanWhatARoomAskedLaterWasWaitingFor()
+    {
+        var engine = LastPartsOfThree();
+
+        Assert.That(RandomPlayer.CheckBatchesOfATick(engine, () => OrderEngine.Room(engine, DefaultVessel.FactoryB).Batch!.Kits += 1),
+            Is.EqualTo("factory_b called 2 batches of component for a need of 4000"));
+    }
+
+    /// <summary>The tick before that one: eight Components, four of them for Alpha's order, and Gamma waiting for eight.</summary>
+    private static SimulationEngine LastPartsOfThree()
+    {
+        var engine = OrderEngine.WithFactoryBeta(
+            new ItemAmount(DefaultVessel.BasicMetals, 20_000_000), new ItemAmount(DefaultVessel.Component, 4_000));
+        OrderEngine.Room(engine, DefaultVessel.FactoryC).Built = true;
+        OrderEngine.Order(engine, OrderEngine.Bulkhead, 1_000, OrderEngine.AssembleBulkheads, DefaultVessel.FactoryA);
+        var hold = engine.State.Vessel.Storages.Single(s => s.Id == DefaultVessel.ResourceStorage).Stock;
+        hold.RemoveAll(s => s.Item == DefaultVessel.Component);
+        OrderEngine.Run(engine, DefaultVessel.FactoryC, "Bulkheads",
+            SpecPrograms.Job(new SetJob(OrderEngine.Bulkhead, SpecPrograms.Batches(2))), SpecPrograms.LoadWhatJobNeeds);
+        OrderEngine.Run(engine, DefaultVessel.FactoryB, "Nothing");
+        engine.Advance(1);
+        Assert.That(OrderEngine.Room(engine, DefaultVessel.FactoryC).Waiting,
+            Is.EqualTo(new WaitingJob(OrderEngine.AssembleBulkheads, 2)), "fixture");
+        OrderEngine.Run(engine, DefaultVessel.FactoryB, "Parts only",
+            SpecPrograms.Job(new SetJob(DefaultVessel.Component, SpecPrograms.UpToNeed(5))), SpecPrograms.LoadWhatJobNeeds);
+        hold.Add(new StoredItem(DefaultVessel.Component, 8_000));
+        return engine;
+    }
+
+    /// <summary>
+    /// The player breaks a ring of two though a third factory stands idle with a line for Components. It took that line
+    /// for help and waited for good, and an order planned parts are no need that any program's line answers (issue #116).
+    /// </summary>
+    [Test]
+    public void ThePlayer_BreaksARingOfTwoFactories_BesideAThirdThatStandsIdle()
+    {
+        var engine = OrderEngine.WithFactoryBeta(
+            new ItemAmount(DefaultVessel.BasicMetals, 20_000_000), new ItemAmount(DefaultVessel.Component, 8_000));
+        OrderEngine.Room(engine, DefaultVessel.FactoryC).Built = true;
+        OrderEngine.Order(engine, OrderEngine.Bulkhead, 1_000, OrderEngine.AssembleBulkheads, DefaultVessel.FactoryA);
+        OrderEngine.Order(engine, OrderEngine.Bulkhead, 1_000, OrderEngine.AssembleBulkheads, DefaultVessel.FactoryB);
+        engine.State.Vessel.Storages.Single(s => s.Id == DefaultVessel.ResourceStorage).Stock.RemoveAll(s => s.Item == DefaultVessel.Component);
+        OrderEngine.Order(engine, DefaultVessel.Component, 16_000, DefaultVessel.PressComponents, DefaultVessel.FactoryA);
+        OrderEngine.Order(engine, DefaultVessel.Component, 16_000, DefaultVessel.PressComponents, DefaultVessel.FactoryB);
+        engine.Advance(2);
+        Assert.That(OrderEngine.WaitLine(engine, DefaultVessel.FactoryA), Does.EndWith("ARE WAITING ON EACH OTHER"), "fixture");
+        Assert.That(OrderEngine.Room(engine, DefaultVessel.FactoryC).Wait, Is.EqualTo(RoomWait.NoOrders), "fixture: idle, on a program with a line for Components");
+
+        Assert.That(RandomPlayer.FinishOrders(engine), Is.Null);
     }
 
     /// <summary>And a job waiting to load left beside a batch.</summary>

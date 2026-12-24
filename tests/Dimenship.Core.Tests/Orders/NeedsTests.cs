@@ -1,3 +1,5 @@
+using Dimenship.Core.Content;
+using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Tests.Content;
@@ -20,7 +22,8 @@ public class NeedsTests
     private static CallTally Promised(ItemId item, long quantity)
     {
         var tally = new CallTally();
-        CallTally.Add(tally.Promised, item, quantity);
+        var recipe = Shipped.Catalog.Schematics.ForOutput(item).First() with { Output = new ItemAmount(item, quantity) };
+        tally.Call(Room(WithHold(), ReactorA), new RoomDecision(item, recipe, 1, null, null, Array.Empty<ItemAmount>(), CallRefusal.None));
         return tally;
     }
 
@@ -41,6 +44,49 @@ public class NeedsTests
         Assert.That(StillToMake(engine), Is.EqualTo(2_860_000));
         Assert.That(Over(engine).StillToMake(BasicMetals, null, Promised(BasicMetals, 2_860_000)), Is.Zero, "what another reactor has promised");
         Assert.That(engine.Snapshot.Needs, Is.EqualTo(new[] { new NeedReading(BasicMetals, 2_860_000, 0, 2, 0) }));
+    }
+
+    /// <summary>
+    /// An order has spoken for all that goes home from a room on its batch, so parts in such a room answer nobody else.
+    /// A call is decided before any batch is made, and has to say so of a room it is about to give one.
+    /// </summary>
+    [Test]
+    public void PartsGoingHome_AnswerNobodyElse_OnceTheCallGivesTheirRoomToAnOrder()
+    {
+        var engine = WithFactoryBeta(new ItemAmount(BasicMetals, 500_000));
+        var job = Job(engine, Order(engine, Component, 16_000, PressComponents, FactoryA));
+        engine.State.Vessel.Storages.Single(s => s.Id == FactoryABuffer).Stock.Add(new StoredItem(Component, 10_000));
+        Room(engine, FactoryB).Waiting = new WaitingJob(AssembleModules, 2);
+        var needs = Over(engine);
+        var tally = new CallTally();
+        Assert.That(needs.StillToMake(Component, null, tally), Is.EqualTo(22_000), "fixture: 32 wanted, 10 going home");
+
+        tally.Call(Room(engine, FactoryA), Calls(job));
+
+        var decided = needs.StillToMake(Component, null, tally);
+        PressComponentsInAlpha(engine, job);
+        Assert.That((decided, needs.StillToMake(Component, null)), Is.EqualTo((32_000L, 32_000L)), "decided, and made");
+    }
+
+    /// <summary>Two runs of 80 kg are ordered and 100 kg is there. A kit takes its metal and its run's asking together, decided or made.</summary>
+    [Test]
+    public void AKitDecidedForAnOrder_LeavesItNeedingWhatItNeeded()
+    {
+        var engine = WithHold(new ItemAmount(BasicMetals, 100_000));
+        var job = Job(engine, Order(engine, Component, 32_000, PressComponents, FactoryA));
+        var tally = new CallTally();
+        Assert.That(StillToMake(engine), Is.EqualTo(60_000));
+
+        tally.Call(Room(engine, FactoryA), Calls(job));
+
+        Assert.That(Over(engine).StillToMake(BasicMetals, null, tally), Is.EqualTo(60_000));
+    }
+
+    /// <summary>A call of one batch for an ordered job.</summary>
+    private static RoomDecision Calls(TaskInstance job)
+    {
+        var recipe = Shipped.Catalog.Schematics.Get(job.Produce.Schematic);
+        return new RoomDecision(recipe.Output.Item, recipe, 1, job, null, Array.Empty<ItemAmount>(), CallRefusal.None);
     }
 
     [Test]

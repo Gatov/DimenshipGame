@@ -1,5 +1,6 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
+using Dimenship.Core.Presentation;
 using Dimenship.Core.Production;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
@@ -119,6 +120,10 @@ internal static class OrderEngine
     public static FacilityInstance Room(SimulationEngine engine, ExecutorId room) =>
         engine.State.Vessel.Facilities.Single(f => f.Id == room);
 
+    /// <summary>What the screen says a room is waiting for, as the player reads it now.</summary>
+    public static string WaitLine(SimulationEngine engine, ExecutorId room) =>
+        WaitText.For(engine.Snapshot, engine.Catalog, room);
+
     public static TaskInstance Job(SimulationEngine engine, Order order, int index = 0) =>
         engine.State.Tasks.Task(order.Jobs[index])!;
 
@@ -145,6 +150,11 @@ internal static class OrderEngine
         state.Vessel.Facilities.Single(f => f.Id == DefaultVessel.FactoryB).Built = true;
         return new SimulationEngine(Shipped.Catalog, state);
     }
+
+    /// <summary>Both factories built, with metals to spare and no component aboard: a module waits for nothing else.</summary>
+    public static SimulationEngine FactoriesShortOfComponents() =>
+        WithFactoryBeta(
+            new ItemAmount(DefaultVessel.BasicMetals, 5_000_000), new ItemAmount(DefaultVessel.TechnicalMaterials, 500_000));
 
     public static long InHold(SimulationEngine engine, ItemId item) =>
         engine.Available(engine.State.Vessel.Hold, item);

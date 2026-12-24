@@ -193,6 +193,26 @@ public class DeliveryTests
         Assert.That(Space(ranked, FactoryB).Fitted, Is.Zero);
     }
 
+    /// <summary>
+    /// Two orders may send goods to one place in one tick, and the second must count what the first is sending. The whole
+    /// call is decided before any haul is made, so storage alone cannot say so: decided without it, both would send all
+    /// that fits, and one haul would wait at storage for good.
+    /// </summary>
+    [Test]
+    public void TwoOrdersSentToOnePlace_TogetherSendNoMoreThanItHolds()
+    {
+        var engine = WithFactoryBeta(new ItemAmount(Component, 500_000_000));
+        Assert.That(engine.Room(FactoryBBuffer, Component), Is.EqualTo(800_000), "fixture: less than either order");
+        for (var order = 0; order < 2; order++)
+        {
+            Send(engine, Component, 1_000_000, FactoryBBuffer);
+        }
+
+        engine.Advance(1);
+
+        Assert.That(Hauls(engine, HaulPurpose.Delivery).Select(h => h.Transfer.Quantity), Is.EqualTo(new long?[] { 800_000 }));
+    }
+
     [Test]
     public void ASlot_IsNeverSentMoreThanItOwes()
     {
@@ -510,6 +530,52 @@ public class DeliveryTests
 
         Assert.That(Refused(engine, new UnloadPad(DockA)), Is.EqualTo("'Launch Pad 1' has no built line home to storage."));
         Assert.That(WorldSave.Write(engine.Catalog, engine.State), Is.EqualTo(written));
+    }
+
+    /// <summary>
+    /// The pads' programs run after the rooms have been asked, so a reactor was told for one tick that only mining
+    /// brings the rock its own pad had just begun to unload (issue #117).
+    /// </summary>
+    [Test]
+    public void AReactor_ReadsOnTheWay_TheTickAPadsProgramStartsToUnload()
+    {
+        var engine = PadHolding();
+        Run(engine, DockA, "Unload", new ProgramRule("Unload", new RuleStep[] { new UnloadThis() }));
+        Order(engine, BasicMetals, 100_000, SeparateBasic, ReactorA);
+        engine.Advance(1);
+        Assert.That(WaitLine(engine, ReactorA), Does.EndWith("MINING ONLY"), "fixture: no rock aboard");
+        engine.State.Vessel.Storages.Single(s => s.Id == DockAHold).Stock.Add(new StoredItem(MatterMix, 8_000_000));
+
+        engine.Advance(1);
+
+        Assert.That(Hauls(engine, HaulPurpose.Unload), Has.Count.EqualTo(1), "fixture: the program unloads it this tick");
+        Assert.That(WaitLine(engine, ReactorA), Does.EndWith("ON THE WAY"));
+    }
+
+    /// <summary>
+    /// A pad's cargo is on its way once its program will unload it at the next tick, and not merely for being there. Read
+    /// off the unloading alone, a program set while paused left the reactor saying MINING ONLY until time ran.
+    /// </summary>
+    [Test]
+    public void AReactor_ReadsOnTheWay_AsSoonAsAPausedPadIsGivenAProgramThatUnloads()
+    {
+        var engine = PadHolding(new ItemAmount(MatterMix, 8_000_000));
+        Order(engine, BasicMetals, 100_000, SeparateBasic, ReactorA);
+        Run(engine, DockA, "When full", new ProgramRule("Unload", new RuleStep[]
+        {
+            new Branch(new StorageFillIs(Comparison.GreaterThan, 80), new RuleStep[] { new UnloadThis() }, null),
+        }));
+        engine.Advance(1);
+        Assert.That(WaitLine(engine, ReactorA), Does.EndWith("MINING ONLY"), "the program does not unload it");
+
+        Run(engine, DockA, "Unload", new ProgramRule("Unload", new RuleStep[] { new UnloadThis() }));
+
+        Assert.That(Hauls(engine, HaulPurpose.Unload), Is.Empty, "fixture: nothing is unloading while paused");
+        Assert.That(WaitLine(engine, ReactorA), Does.EndWith("ON THE WAY"));
+
+        engine.Advance(1);
+
+        Assert.That(WaitLine(engine, ReactorA), Does.EndWith("ON THE WAY"), "the tick reads it alike");
     }
 
     /// <summary>

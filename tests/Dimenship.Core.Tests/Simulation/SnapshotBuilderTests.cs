@@ -17,8 +17,10 @@ public class SnapshotBuilderTests
 {
     private static readonly IReadOnlyDictionary<ExecutorId, RoomReading> NoRooms = new Dictionary<ExecutorId, RoomReading>();
 
-    private static readonly IReadOnlyDictionary<OrderId, (bool Delivering, bool HelpComing)> NoDeliveries =
-        new Dictionary<OrderId, (bool, bool)>();
+    private static readonly IReadOnlyDictionary<ExecutorId, HelpReading> NoHelp = new Dictionary<ExecutorId, HelpReading>();
+
+    private static readonly IReadOnlyDictionary<OrderId, (bool Delivering, HelpReading? Help)> NoDeliveries =
+        new Dictionary<OrderId, (bool, HelpReading?)>();
 
     private static readonly ItemId Ore = WorldBuilder.Ore;
     private static readonly StorageId Hold = WorldBuilder.Hold;
@@ -41,9 +43,9 @@ public class SnapshotBuilderTests
         var world = Collaborators.Over(Vessel());
         var builder = world.Snapshots();
 
-        var before = builder.Build(new Dictionary<ItemId, long> { [Ore] = 7 }, NoDeliveries, NoRooms);
+        var before = builder.Build(new Dictionary<ItemId, long> { [Ore] = 7 }, NoDeliveries, NoRooms, NoHelp);
         world.Storage.Deposit(Annex, Ore, 50);
-        var after = builder.Build(new Dictionary<ItemId, long> { [Ore] = 0 }, NoDeliveries, NoRooms);
+        var after = builder.Build(new Dictionary<ItemId, long> { [Ore] = 0 }, NoDeliveries, NoRooms, NoHelp);
 
         Assert.That(before.Resources.Single().Amount, Is.EqualTo(100));
         Assert.That(before.Resources.Single().NetRatePerTick, Is.EqualTo(7));
@@ -79,7 +81,7 @@ public class SnapshotBuilderTests
     [Test]
     public void AnItemsCapacity_IsSummedOverEveryStorage_ThroughEachStoragesArchetype()
     {
-        var snapshot = Collaborators.Over(Vessel()).Snapshots().Build(new Dictionary<ItemId, long> { [Ore] = 0 }, NoDeliveries, NoRooms);
+        var snapshot = Collaborators.Over(Vessel()).Snapshots().Build(new Dictionary<ItemId, long> { [Ore] = 0 }, NoDeliveries, NoRooms, NoHelp);
 
         Assert.That(snapshot.Resources.Single().Capacity, Is.EqualTo(1_500));
     }

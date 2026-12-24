@@ -21,7 +21,9 @@ keeps its source to the end and is the player's to choose. `OrderMoves.Past` is 
 in the list shown, which may skip orders of other facilities. The demo's playthrough places orders (`PlaceOrder` of
 `PlanOrder`, and `UnloadPad`), `FastForward` waits out an active, unheld order and leaves a room's own hauls
 (`HaulPurpose` Call, Return, Delivery) out of the standing work it ignores (an order is the only way to
-make work), and `EventNews` words `OrderCompleted`. `ConfirmGate` is the two-press arm-then-confirm of inspector BUILD, PREPARE SPACE and
+make work), and `EventNews` words `OrderCompleted`. `StageIcons` names the icon of a
+facility's stage, and of a room's wait with the card's short word (`DELIVERY`, `LEAVING`): a new `RoomWait` needs a row in it and one in
+Core's `RoomWaitTable`. `ConfirmGate` is the two-press arm-then-confirm of inspector BUILD, PREPARE SPACE and
 Loadouts' ASSEMBLE. `SubjectGate<T>` is the same two presses armed **for a subject**: the hold's
 EJECT arms for its item and amount, an order's CANCEL for its order and whether it would make Scrap, and `See` disarms
 on any other subject, whoever changed it (the player, a refresh clamping the amount, a run starting), so a confirming

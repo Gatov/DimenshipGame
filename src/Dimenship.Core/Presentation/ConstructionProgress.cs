@@ -143,15 +143,11 @@ public sealed record ConstructionProgress(ConstructionPhase Phase, PostponeReaso
             .Where(e => e.Room?.Job is { } job && order.Jobs.Any(j => j.Id == job && j.Made < j.Runs))
             .ToList();
         var rooms = working.Select(e => e.Room!).ToList();
-        var blocked = rooms.Select(r => r switch
-            {
-                { Wait: RoomWait.MissingMaterial, SomebodyIsMakingIt: false } => PostponeReason.InsufficientInputMaterial,
-                { Wait: RoomWait.StorageFull } => PostponeReason.DestinationFull,
-                { Wait: RoomWait.NoPower } => PostponeReason.InsufficientEnergy,
-                _ => (PostponeReason?)null,
-            })
-            .Where(r => r is not null)
-            .Select(r => r!.Value)
+        var blocked = rooms
+            .Where(r => r is { Wait: RoomWait.MissingMaterial, SomebodyIsMakingIt: false }
+                || RoomWaitTable.Of(r.Wait).Standing is ExecutorStanding.Blocked or ExecutorStanding.Throttled)
+            .Select(r => RoomWaitTable.Of(r.Wait).Reason)
+            .OfType<PostponeReason>()
             .ToList();
         if (blocked.Count > 0)
         {

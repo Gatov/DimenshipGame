@@ -34,6 +34,8 @@ public sealed partial class SimulationEngine
     private readonly EngineOrderWorld _orders;
     private readonly Needs _needs;
     private readonly RoomCall _calls;
+    private readonly RoomHelp _help;
+    private readonly RoomWaits _waits;
     private readonly SnapshotBuilder _snapshots;
 
     private bool _starvedThisTick;
@@ -80,9 +82,11 @@ public sealed partial class SimulationEngine
         _orders = new EngineOrderWorld(catalog, state, _resolve, _storage, Acceptance);
         _needs = new Needs(catalog, state, _storage);
         _calls = new RoomCall(catalog, state, _storage, _orders, _needs);
+        _help = new RoomHelp(catalog, state, _resolve, _storage, _orders, _calls);
+        _waits = new RoomWaits(state, _resolve, _storage, _orders, _help);
         _snapshots = new SnapshotBuilder(catalog, state, _resolve, _storage, _needs);
 
-        Snapshot = BuildSnapshot();
+        Snapshot = BuildSnapshot(DecideCall());
     }
 
     /// <summary>
@@ -123,7 +127,7 @@ public sealed partial class SimulationEngine
             Tick();
         }
 
-        Snapshot = BuildSnapshot();
+        Snapshot = BuildSnapshot(DecideCall());
     }
 
     private void Tick()
@@ -215,11 +219,11 @@ public sealed partial class SimulationEngine
         foreach (var executor in producers)
         {
             // Counted after the step, from what the step decided, so the window and the snapshot
-            // read the same cause and cannot name two for one tick: a room from the wait its step
-            // named, anything else from its status.
+            // read the same cause and cannot name two for one tick: a room from the wait read
+            // after its step, anything else from its status.
             if (IsRoom(executor))
             {
-                StepRoom(executor);
+                Read(executor, StepRoom(executor) is { } did ? new RoomSays(did) : _waits.Stood(executor));
                 executor.Utilization.Record(UtilizationWindow.CategoryOf(executor.Wait));
                 continue;
             }
@@ -299,7 +303,12 @@ public sealed partial class SimulationEngine
     /// <inheritdoc cref="StorageMath.FillPermille"/>
     public long FillPermille(StorageId storage) => _storage.FillPermille(storage);
 
-    private WorldSnapshot BuildSnapshot() => _snapshots.Build(_lastDelta, DeliveryReadings(), RoomReadings());
+    /// <summary>The world as it stands, with <paramref name="call"/> the next call as decided over it.</summary>
+    private WorldSnapshot BuildSnapshot(IReadOnlyList<CallStep> call)
+    {
+        var rooms = RoomReadings(call);
+        return _snapshots.Build(_lastDelta, DeliveryReadings(call), rooms, _help.OfRooms(rooms));
+    }
 
     /// <summary>
     /// Whether the player may plan with a schematic: the world's unlock set, which changes during play

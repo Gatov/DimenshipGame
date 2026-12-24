@@ -21,6 +21,11 @@ change planned; the player's answer is given with each. The room programs' rando
 - **Two orders can count on the same factory parts**, and one then waits for parts nobody is making. The plan
   says so before approval; cancel the order that waits and order it again. Raw materials no longer do this
   (2026-12-18): a reactor makes what every order together needs.
+- **Two factories can each say the other is making a part neither makes** (#114). A room is told `BEING MADE` when
+  another factory's program has a line for the part, and not asked whether that factory waits for the same part. It
+  takes two factories on programs the player wrote, each with a line for the part and a later line that overwrites it
+  (`KnownStallTests.TwoFactoriesPromisingEachOtherTheSameParts_BothReadBeingMade_AndNobodyMakesAny`). Give one
+  factory a program that makes the part and nothing else. #114 will change what the two say, and nothing they do.
 - **A stock order for metal keeps the source it was placed with** (found by the review of 2026-12-18). Ordered
   with no Matter Mix aboard it is planned on hydrogen, and stays on hydrogen after a trip lands rock. Cancel it and
   order again. **Closed 2026-12-18** (the owner): the composer offers each source by name and the order keeps the one
@@ -33,8 +38,12 @@ change planned; the player's answer is given with each. The room programs' rando
   (`REACTORS ARE MAKING BASIC METALS FIRST`). Hold the orders that take metal, or, since 2026-12-19, give the
   reactor a program of your own with the two lines swapped
   (`KnownStallTests.AReactorThatAsksForMetalFirst_KeepsTechnicalMaterialsWaiting_UntilItsProgramAsksForThemFirst`).
-  Random play meets it on Unfinished seed 8, whose open orders take 455,320 kg of metal, nearly all storage holds:
-  it never finishes, since its player does not know this answer. A long run of random play will report that seed.
+  Random play meets it in eleven of its 4,000 sessions (Unfinished seed 8 is one). In each the open orders take more
+  metal than storage can hold, 400 to 560 t, so the need never ends. Its player reads the sentence and gives the reactor
+  such a program, and all eleven finish (2026-12-24, #116).
+- **A program that keeps a stock takes material from the orders beside it.** One that keeps five Bulkheads in storage
+  makes them again each time some are ejected, from the metal another factory's order waits for (Stocked seed 1849). It
+  is the player's program doing what it says. Eject something no program makes again, or change the program.
 - **An order for Scrap that nothing makes waits** (finding 5). Only a cancel makes Scrap. The plan says
   `NOTHING ABOARD MAKES SCRAP`; cancel the order.
 - **An order to a bare slot waits until its space is prepared** (finding 6). The order list says
@@ -60,7 +69,8 @@ change planned; the player's answer is given with each. The room programs' rando
   a press by hand miss. To be hardened if the owner's play sees it.
 - **An order may name an already built room as its delivery place, and its goods then go straight home.**
   The kernel does not refuse one at placing (the owner's to decide). No screen can place one: the composer and
-  the inspector send goods to storage or to an unbuilt slot.
+  the inspector send goods to storage or to an unbuilt slot. Were one placed, the call would also read what its
+  delivery makes the room send home a tick late, since `CallTally` does not count it.
 - **The content version is still 0.3.0 though the content changed** with the room programs (the owner's to
   decide). A save names its content by that version, so a save from before reads as the same content.
 - **An armed CANCEL disarms in the tick between two runs.** The armed CANCEL says what the second press costs,
@@ -74,9 +84,8 @@ change planned; the player's answer is given with each. The room programs' rando
 - **Formulas written twice, which can drift apart.** Each is right today and is checked by tests, but each lives
   in two places with nothing making them one: a job's runs left (`RoomList.RunsLeft`, and the save's batch check
   and the projections that count runs), the gate on what a room sends home (`StorageMath.SendingHome` and the
-  rooms' own step), what fits in a room (`StorageMath.RoomToSend` and the call's own reading), and whether help is
-  coming, which the kernel answers (`SomebodyMakes`) and `WaitText` re-derives to choose between ON THE WAY and
-  BEING MADE. A change to one without the other would make a screen say something the kernel does not do.
+  rooms' own step), and what fits in a room (`StorageMath.RoomToSend` and the call's own reading). A change to one
+  without the other would make a screen say something the kernel does not do.
 
 ## Before the room programs
 

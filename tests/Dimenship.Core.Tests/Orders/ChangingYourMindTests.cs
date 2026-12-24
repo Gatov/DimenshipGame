@@ -4,6 +4,7 @@ using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.State.Save;
 using Dimenship.Core.Tests.Content;
+using Dimenship.Core.Tests.Programs;
 using NUnit.Framework;
 using static Dimenship.Core.Tests.Content.DefaultVessel;
 using static Dimenship.Core.Tests.Orders.OrderEngine;
@@ -144,7 +145,8 @@ public class ChangingYourMindTests
         RunUntilComplete(engine, order.Id, 300);
 
         Assert.That(room.Configured, Is.EqualTo(SeparateTechnical));
-        Assert.That(engine.Snapshot.Executors.Single(e => e.Id == ReactorA).Utilization.SwitchingOver, Is.EqualTo(60));
+        Assert.That(engine.Snapshot.Executors.Single(e => e.Id == ReactorA).Utilization.SwitchingOver, Is.EqualTo(50),
+            "ten ticks before the hold and forty after it; the ten between, with nothing waiting for the changeover, read as held");
     }
 
     [Test]
@@ -367,9 +369,7 @@ public class ChangingYourMindTests
     /// put down; its changeover ended; Scrap waiting in it changed; its own storage's stock changed (a kit
     /// landed, goods left for home); or storage gained some of an input of its job or of what it named
     /// missing (goods came home, the extractor made some). Stock leaving storage is not moving on: that is
-    /// the call loading what the reading already counted on. The loop order and the free-stock tally of
-    /// the reading are the call's (shared code walks both, <c>InCallOrder</c>); this test is what fails if
-    /// the tally drifts from what the call sets aside, as the two-rooms world shows.
+    /// the call loading what the reading already counted on.
     /// </summary>
     [TestCaseSource(nameof(PausedWorlds))]
     public void ACommandWhilePaused_ReadsEveryRoomAsTheNextTickWill_UnlessTheTickMovesItOn(string world)
@@ -797,6 +797,81 @@ public class ChangingYourMindTests
         ledger.AdvanceUntil(() => order.State == OrderState.Complete, 1_000, "the order completes");
 
         Assert.That((InHold(engine, Scrap), InHold(engine, BasicMetals)), Is.EqualTo((0L, 720_000L)));
+    }
+
+    /// <summary>
+    /// Factory Alpha has a job and no rule that loads it, and is still changing over for an order the player cancelled, so
+    /// Factory Beta reads that nobody helps. Read with Alpha changing over before Beta was asked, as a command once read
+    /// them, Beta said its parts were being made until the next tick, for ejecting a little metal that has to do with
+    /// neither room.
+    /// </summary>
+    [Test]
+    public void ACommandThatTouchesNeitherRoom_LeavesTheirReadingsAsTheTickDid()
+    {
+        var engine = FactoriesShortOfComponents();
+        var bot = Order(engine, ExtractionBot, 1_000, AssembleExtractionBot, FactoryA);
+        engine.Advance(1);
+        Accept(engine, new CancelOrder(bot.Id));
+        var alpha = Room(engine, FactoryA);
+        Assert.That((alpha.Batch, alpha.SwitchOverRemaining > 3), Is.EqualTo(((Batch?)null, true)), "fixture: the job let go mid-changeover");
+        Run(engine, FactoryB, "Modules", SpecPrograms.MakesEach(Module), SpecPrograms.LoadWhatJobNeeds);
+        Run(engine, FactoryA, "Never loads", SpecPrograms.MakesEach(Component), SpecPrograms.NeverLoads);
+        engine.Advance(3);
+        Assert.That((alpha.Wait, alpha.SwitchOverRemaining > 0), Is.EqualTo((RoomWait.NoLoadRule, true)), "fixture: the changeover is still running");
+
+        var ticked = WaitLine(engine, FactoryB);
+        Accept(engine, new EjectStock(BasicMetals, 1_000));
+        var paused = WaitLine(engine, FactoryB);
+        engine.Advance(1);
+
+        Assert.That(
+            (ticked, paused, WaitLine(engine, FactoryB)),
+            Is.EqualTo((
+                "NEEDS 32 COMPONENTS · NOBODY IS MAKING THEM",
+                "NEEDS 32 COMPONENTS · NOBODY IS MAKING THEM",
+                "NEEDS 32 COMPONENTS · NOBODY IS MAKING THEM")));
+    }
+
+    /// <summary>
+    /// A changeover no batch is waiting for holds nothing up: the room is asked every tick, and what it calls takes the
+    /// changeover over or gives it up. Said in place of the answer, it hid from the player what the room lacks, and from a
+    /// room asked earlier that this one is stuck: Alpha, asked before Beta, read that its parts were being made for as
+    /// long as the changeover ran (issue #118).
+    /// </summary>
+    [Test]
+    public void AChangeoverOfACancelledJob_DoesNotCoverWhyTheRoomStands_NorPassForHelp()
+    {
+        var engine = FactoriesShortOfComponents();
+        var beta = Room(engine, FactoryB);
+        beta.Configured = AssembleModules;
+        var parts = Order(engine, Component, 16_000, PressComponents, FactoryB);
+        engine.Advance(1);
+        Accept(engine, new CancelOrder(parts.Id));
+        Run(engine, FactoryA, "Modules", SpecPrograms.MakesEach(Module), SpecPrograms.LoadWhatJobNeeds);
+        Run(engine, FactoryB, "Never loads", SpecPrograms.MakesEach(Component), SpecPrograms.NeverLoads);
+
+        engine.Advance(3);
+
+        Assert.That((beta.Batch, beta.SwitchOverRemaining > 0), Is.EqualTo(((Batch?)null, true)), "fixture: the changeover is still running");
+        Assert.That(beta.Wait, Is.EqualTo(RoomWait.NoLoadRule));
+        Assert.That(WaitLine(engine, FactoryA), Is.EqualTo("NEEDS 32 COMPONENTS · NOBODY IS MAKING THEM"));
+    }
+
+    /// <summary>The same of a reactor, whose lack the factory waiting for it is told of.</summary>
+    [Test]
+    public void AReactorShortOfRock_SaysSo_WhileACancelledJobsChangeoverRunsOut()
+    {
+        var engine = WithHold(new ItemAmount(BasicMetals, 1_000_000), new ItemAmount(Hydrogen, 1_500_000), new ItemAmount(Component, 100_000));
+        var metals = Order(engine, BasicMetals, 20_000, new SchematicId("synthesize_basic"), ReactorA);
+        engine.Advance(1);
+        Accept(engine, new CancelOrder(metals.Id));
+        Order(engine, Module, 1_000, room: FactoryA, recipe: AssembleModules);
+
+        engine.Advance(3);
+
+        Assert.That(Room(engine, ReactorA).SwitchOverRemaining, Is.Positive, "fixture: the changeover is still running");
+        Assert.That(WaitLine(engine, ReactorA), Does.EndWith("MATTER MIX: MINING ONLY"));
+        Assert.That(WaitLine(engine, FactoryA), Does.Contain("MATTER MIX"), "the factory is told what the reactor lacks");
     }
 
     /// <summary>Tops storage up with Matter Mix to exactly full, as a trip landing would.</summary>

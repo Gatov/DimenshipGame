@@ -17,9 +17,11 @@ internal static class RoomFit
     /// occupancy will read once all of it is there (<see cref="StorageMath.Fits"/> with cargo aboard).
     /// A kit count whose inputs alone pass an item's capacity is refused before it is multiplied out,
     /// because ordered work can be any number of runs, and the product would overflow the sum long
-    /// before it reached a room's real size.
+    /// before it reached a room's real size. <paramref name="bound"/> is what a call being decided would send
+    /// there too (<see cref="CallTally.BoundFor"/>).
     /// </summary>
-    public static bool Fits(StorageMath storages, FacilityInstance room, SchematicDefinition schematic, int kits)
+    public static bool Fits(
+        StorageMath storages, FacilityInstance room, SchematicDefinition schematic, int kits, IReadOnlyList<ItemAmount> bound)
     {
         if (kits <= 0)
         {
@@ -39,7 +41,7 @@ internal static class RoomFit
         }
 
         amounts.Add(schematic.Output);
-        amounts.AddRange(storages.StillToLoadInto(buffer));
+        amounts.AddRange(storages.StillToLoadInto(buffer, bound));
         return storages.Fits(buffer, amounts, countAboard: true);
     }
 
@@ -47,13 +49,14 @@ internal static class RoomFit
     /// The most kits, up to <paramref name="most"/>, that fit (<see cref="Fits"/>): a search over a
     /// sum that only grows with the kits, so the answer is exact without trying every count.
     /// </summary>
-    public static int MostThatFit(StorageMath storages, FacilityInstance room, SchematicDefinition schematic, int most)
+    public static int MostThatFit(
+        StorageMath storages, FacilityInstance room, SchematicDefinition schematic, int most, IReadOnlyList<ItemAmount> bound)
     {
         int low = 0, high = Math.Max(0, most);
         while (low < high)
         {
             var middle = low + (high - low + 1) / 2;
-            if (Fits(storages, room, schematic, middle))
+            if (Fits(storages, room, schematic, middle, bound))
             {
                 low = middle;
             }

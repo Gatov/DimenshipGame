@@ -2,10 +2,10 @@ using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 
-namespace Dimenship.Ui;
+namespace Dimenship.ShellModel;
 
 /// <summary>
-/// An icon by its domain and name under <c>res://assets/icons</c>, the pair <see cref="IconSlot.SetIcon"/>
+/// An icon by its domain and name under <c>res://assets/icons</c>, the pair the shell's <c>IconSlot.SetIcon</c>
 /// takes. A pair rather than a bare name because a stage's icon is not always a status glyph: a held
 /// order draws the pause control, and a missing material its item.
 /// </summary>
@@ -21,8 +21,11 @@ public readonly record struct StageIcon(string Domain, string Name);
 /// nothing will bring the material it is missing, and a stage drawn with it here would blunt that mark.
 /// </para>
 /// <para>
-/// Every switch ends in a default arm rather than a throw. A member appended to a kernel enum later
-/// draws a quiet icon until it is placed here, where a throw would take a whole screen down mid-render.
+/// Nothing here throws. A member appended to a kernel enum later draws a quiet icon until it is placed,
+/// where a throw would take a whole screen down mid-render.
+/// </para>
+/// <para>
+/// It names icons and never draws one, so it lives here and not in the Godot project, where nothing could test it.
 /// </para>
 /// </summary>
 public static class StageIcons
@@ -62,7 +65,7 @@ public static class StageIcons
         return For(condition.Standing);
     }
 
-    /// <summary>The icon of the standing alone, which <see cref="Conditions.Standing(ExecutorCondition)"/> pairs with its words.</summary>
+    /// <summary>The icon of the standing alone, which the shell's <c>Conditions.Standing</c> pairs with its words.</summary>
     public static StageIcon For(ExecutorStanding standing) => standing switch
     {
         ExecutorStanding.Working => Active,
@@ -109,18 +112,38 @@ public static class StageIcons
     };
 
     /// <summary>A room's wait alone, which the inspector's WAIT row draws beside the same words the card's tooltip carries.</summary>
-    public static StageIcon For(RoomWait wait) => wait switch
-    {
-        RoomWait.None => Active,
-        RoomWait.OrdersHeld => Paused,
-        RoomWait.WaitingForDelivery => Incoming,
-        RoomWait.ChangingOver => Time,
-        RoomWait.MissingMaterial => Queue,
-        RoomWait.StorageFull => Capacity,
-        RoomWait.NoPower => Energy,
-        RoomWait.GoodsLeaving => Outgoing,
-        // Only the player can end these, by changing the program, so none may look like a room at rest.
-        RoomWait.NoLoadRule or RoomWait.SourceNotNamed or RoomWait.NoOrderedWorkRule or RoomWait.RecipeLocked => Blocked,
-        _ => Idle,
-    };
+    public static StageIcon For(RoomWait wait) => OfWait.TryGetValue(wait, out var row) ? row.Icon : Idle;
+
+    /// <summary>
+    /// The one short word a card's headline has for a wait, or null when it has none and shows an amount or the
+    /// standing's own words. A card has no room for the wait's sentence, which stays in its tooltip and the inspector.
+    /// </summary>
+    public static string? ShortWord(RoomWait wait) => OfWait.TryGetValue(wait, out var row) ? row.Short : null;
+
+    /// <summary>
+    /// Whether a wait has a row of its own. <see cref="For(RoomWait)"/> draws one without as a room at rest rather than
+    /// throw in a render, so a wait left out would look like nothing to see to; a test asks this of every wait instead.
+    /// </summary>
+    public static bool HasRow(RoomWait wait) => OfWait.ContainsKey(wait);
+
+    private static readonly IReadOnlyDictionary<RoomWait, (StageIcon Icon, string? Short)> OfWait =
+        new Dictionary<RoomWait, (StageIcon, string?)>
+        {
+            [RoomWait.None] = (Active, null),
+            [RoomWait.NoOrders] = (Idle, null),
+            [RoomWait.OrdersHeld] = (Paused, null),
+            [RoomWait.WaitingForDelivery] = (Incoming, "DELIVERY"),
+            [RoomWait.ChangingOver] = (Time, null),
+            [RoomWait.MissingMaterial] = (Queue, null),
+            [RoomWait.StorageFull] = (Capacity, null),
+            [RoomWait.NoPower] = (Energy, null),
+            [RoomWait.GoodsLeaving] = (Outgoing, "LEAVING"),
+            [RoomWait.NothingNeeded] = (Idle, null),
+
+            // Only the player can end these, by changing the program, so none may look like a room at rest.
+            [RoomWait.RecipeLocked] = (Blocked, "RECIPE LOCKED"),
+            [RoomWait.NoLoadRule] = (Blocked, "FIX PROGRAM"),
+            [RoomWait.SourceNotNamed] = (Blocked, "FIX PROGRAM"),
+            [RoomWait.NoOrderedWorkRule] = (Blocked, "FIX PROGRAM"),
+        };
 }

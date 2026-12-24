@@ -22,25 +22,8 @@ namespace Dimenship.Core.Simulation;
 /// </summary>
 public sealed partial class SimulationEngine
 {
-    /// <summary>
-    /// The fastest built line from <paramref name="from"/> to <paramref name="to"/>, and the first
-    /// declared of equals (Decision 3), or null when no built line joins them. The player no longer
-    /// chooses lines.
-    /// </summary>
-    private TransportInstance? HaulLine(StorageId from, StorageId to)
-    {
-        TransportInstance? fastest = null;
-        foreach (var line in State.Vessel.Transports)
-        {
-            if (line.Built && line.From == from && line.To == to
-                && (fastest is null || Throughput(line) > Throughput(fastest)))
-            {
-                fastest = line;
-            }
-        }
-
-        return fastest;
-    }
+    /// <summary>The line a haul takes (<see cref="EngineOrderWorld.LineBetween"/>), or null when no built one joins the two.</summary>
+    private TransportInstance? HaulLine(StorageId from, StorageId to) => _orders.LineBetween(from, to);
 
     /// <summary>
     /// Makes one haul and queues it on its line, after every haul already there: kits travel one after
@@ -140,44 +123,43 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>
-    /// An order's delivery, the last part of its turn in the call phase, after its rooms have called
-    /// (Decision 7): goods for a slot leave storage as they become free and as they fit, in rank order,
-    /// so the higher-ranked order is sent the last bulkhead. At most one haul a tick: what is free in
-    /// storage (a call or another delivery has not set it aside), up to what the order has still to
-    /// send, and up to what the destination will take beside everything already on its way there
-    /// (<see cref="StorageMath.RoomToSend"/>), on the fastest built line. What it carries is set aside
-    /// at once, as a call's is.
-    /// <para>
-    /// A held order sends nothing. A bot's order sends nothing either: a bot goes from its factory to
-    /// the hangar as the room's return. A delivery that cannot leave, for want of room or of a built
-    /// line, simply waits, and is tried again next tick; the goods stay in storage, where any room may
-    /// still call them, because no order owns stock (Decision 6).
-    /// </para>
+    /// Where an order sends its goods from storage itself, or null for one that sends nothing: a held order, a
+    /// storage order, and a bot's, since a bot goes from its factory to the hangar as the room's return.
     /// </summary>
-    private void Deliver(Order order)
-    {
-        if (DeliveryToSend(order, null, out var to, out var line) is > 0 and var send)
-        {
-            Haul(line!, HaulPurpose.Delivery, new ItemAmount(order.Goal.Item, send), State.Vessel.Hold, to, null, order.Id);
-        }
-    }
+    private StorageId? SendsTo(Order order) =>
+        order.Held || _orders.HangarFor(order.Goal.Item) is not null ? null : DeliversTo(order);
+
+    /// <summary>Makes the haul <see cref="DeliveryToSend"/> decided. What it carries is set aside at once, as a call's is.</summary>
+    private void Deliver(Order order, TransportInstance line, long quantity) =>
+        Haul(line, HaulPurpose.Delivery, new ItemAmount(order.Goal.Item, quantity), line.From, line.To, null, order.Id);
 
     /// <summary>
-    /// What <see cref="Deliver"/> would send for an order now, changing nothing: 0 for a held order, a
-    /// bot's, a storage order, or one with no built line; otherwise the least of what it still has to
-    /// send, the free stock (less <paramref name="spoken"/>, what the call's order has already given out
-    /// before it, which <see cref="ReadRooms"/> counts) and the room at its destination.
+    /// One order's delivery in a call: the free stock left for it (<paramref name="Free"/>), what it would send now
+    /// (<paramref name="Quantity"/>, 0 for nothing) and by which line, null while no built one goes there.
     /// </summary>
-    private long DeliveryToSend(Order order, IReadOnlyDictionary<ItemId, long>? spoken, out StorageId to, out TransportInstance? line)
+    private sealed record OrderSends(Order Order, long Free, long Quantity, TransportInstance? Line) : CallStep;
+
+    /// <summary>
+    /// An order's delivery, the last part of its turn in the call phase, after its rooms have called
+    /// (Decision 7), or null for an order that sends nothing itself (<see cref="SendsTo"/>). Goods for a
+    /// slot leave storage as they become free and as they fit, in rank order, so the higher-ranked order is
+    /// sent the last bulkhead. At most one haul a tick: what is free in storage (a call or another delivery
+    /// has not set it aside), up to what the order has still to send, and up to what the destination will
+    /// take beside everything already on its way there (<see cref="StorageMath.RoomToSend"/>), on the fastest
+    /// built line; stock and room both beside what <paramref name="tally"/> says goes before it.
+    /// <para>
+    /// A delivery that cannot leave, for want of room or of a built line, simply waits, and is tried again
+    /// next tick; the goods stay in storage, where any room may still call them, because no order owns stock
+    /// (Decision 6).
+    /// </para>
+    /// </summary>
+    private OrderSends? DeliveryToSend(Order order, CallTally tally)
     {
-        to = default;
-        line = null;
-        if (order.Held || _orders.HangarFor(order.Goal.Item) is not null || DeliversTo(order) is not { } destination)
+        if (SendsTo(order) is not { } destination)
         {
-            return 0;
+            return null;
         }
 
-        to = destination;
         var item = order.Goal.Item;
         var toSend = order.Goal.Quantity - order.Delivered;
         foreach (var task in State.Tasks.All)
@@ -191,33 +173,33 @@ public sealed partial class SimulationEngine
             }
         }
 
-        line = HaulLine(State.Vessel.Hold, destination);
-        var send = Math.Min(toSend, Math.Min(FreeBeside(item, spoken), _storage.RoomToSend(destination, item)));
-        return line is null ? 0 : Math.Max(0, send);
+        var line = HaulLine(State.Vessel.Hold, destination);
+        var free = _orders.Free(item) - tally.Taken(item);
+        var send = Math.Min(toSend, Math.Min(free, _storage.RoomToSend(destination, item, tally.BoundFor(destination))));
+        return new OrderSends(order, free, line is null ? 0 : Math.Max(0, send), line);
     }
 
     /// <summary>
     /// What each order sending goods to a slot reads once its jobs are made and its goal has not all
     /// arrived (final fix wave, item 1), keyed by order, for the snapshot (<see cref="OrderReading.Delivering"/>,
-    /// <see cref="OrderReading.HelpComing"/>). Delivering is a delivery of it unfinished, or free stock of
-    /// its goods standing in the hold for it by the call's own order (<see cref="ForecastCall"/>: what is
+    /// <see cref="OrderReading.Help"/>). Delivering is a delivery of it unfinished, or free stock of
+    /// its goods standing in the hold for it by the call's own order (<see cref="DecideCall"/>: what is
     /// free once the rooms and deliveries ranked before it have taken theirs), which its next delivery
-    /// sends. Otherwise its goods are not in storage for it, and help coming is the rooms' own predicate
-    /// (<see cref="SomebodyMakes"/>), with no room passed over.
+    /// sends. Otherwise its goods are not in storage for it, and the help it can expect is read as a room's
+    /// is (<see cref="RoomHelp.OfOrder"/>), with no room passed over.
     /// <para>
     /// The order list read DELIVERING, and the slot IN TRANSIT, for every such order, so two slot orders
     /// planned on one stock, a higher delivery taking it, or the goods ejected left one reading DELIVERING
-    /// for ever while <see cref="Deliver"/> quietly sent nothing. The kernel answers and the projection only
+    /// for ever while <see cref="DeliveryToSend"/> quietly sent nothing. The kernel answers and the projection only
     /// words it, so the words cannot work out a second answer. A reading only: nothing is repaired, and
     /// the order still waits. A held order is passed over (it reads HELD), and so is a bot's, which goes to
     /// its hangar as its room's return and never waits in storage. Computed when a snapshot is built, from
     /// the state alone, so it is never saved and reads the same after a tick and after a command.
     /// </para>
     /// </summary>
-    private IReadOnlyDictionary<OrderId, (bool Delivering, bool HelpComing)> DeliveryReadings()
+    private IReadOnlyDictionary<OrderId, (bool Delivering, HelpReading? Help)> DeliveryReadings(IReadOnlyList<CallStep> call)
     {
-        var readings = new Dictionary<OrderId, (bool, bool)>();
-        List<Order>? unsent = null;
+        var readings = new Dictionary<OrderId, (bool, HelpReading?)>();
         foreach (var order in State.Orders.Ranked)
         {
             if (!AwaitsDelivery(order))
@@ -227,31 +209,12 @@ public sealed partial class SimulationEngine
 
             if (State.Tasks.All.Any(t => !t.IsFinished && t.Purpose == HaulPurpose.Delivery && t.ForOrder == order.Id))
             {
-                readings[order.Id] = (true, false);
+                readings[order.Id] = (true, null);
                 continue;
             }
 
-            (unsent ??= new List<Order>()).Add(order);
-        }
-
-        if (unsent is null)
-        {
-            return readings;
-        }
-
-        var forIt = new Dictionary<OrderId, long>();
-        ForecastCall(RoomList.Of(State), room: null, (order, spoken) =>
-        {
-            if (unsent.Contains(order))
-            {
-                forIt[order.Id] = FreeBeside(order.Goal.Item, spoken);
-            }
-        });
-
-        foreach (var order in unsent)
-        {
-            var inStorage = forIt.GetValueOrDefault(order.Id) > 0;
-            readings[order.Id] = (inStorage, !inStorage && SomebodyMakes(null, order.Goal.Item));
+            var inStorage = call.OfType<OrderSends>().Any(s => s.Order == order && s.Free > 0);
+            readings[order.Id] = (inStorage, inStorage ? null : _help.OfOrder(order.Goal.Item));
         }
 
         return readings;
@@ -263,8 +226,7 @@ public sealed partial class SimulationEngine
     /// </summary>
     private bool AwaitsDelivery(Order order)
     {
-        if (order.Held || order.Delivered >= order.Goal.Quantity
-            || _orders.HangarFor(order.Goal.Item) is not null || DeliversTo(order) is null)
+        if (order.Delivered >= order.Goal.Quantity || SendsTo(order) is null)
         {
             return false;
         }
@@ -299,7 +261,7 @@ public sealed partial class SimulationEngine
             throw new ArgumentException($"No facility '{pad}' aboard.");
         }
 
-        if (WhyNotUnload(facility) is { } refusal)
+        if (_calls.WhyNotUnload(facility) is { } refusal)
         {
             throw new ArgumentException(refusal);
         }
@@ -308,39 +270,10 @@ public sealed partial class SimulationEngine
         Snapshot = AfterCommand();
     }
 
-    /// <summary>
-    /// Why a pad cannot be unloaded now, or null when it can. The player's press is refused in these words and a
-    /// pad's program acts only on null, so a rule can never do what the press could not.
-    /// </summary>
-    private string? WhyNotUnload(FacilityInstance pad)
-    {
-        var name = WorldState.NameOf(Catalog, pad);
-        if (Archetype(pad).Type != FacilityType.MissionDock)
-        {
-            return $"'{name}' is not a launch pad.";
-        }
-
-        if (!pad.Built)
-        {
-            return $"'{name}' is not built yet.";
-        }
-
-        if (State.Tasks.All.Any(t => !t.IsFinished && t.Purpose == HaulPurpose.Unload && t.Transfer.From == pad.LocalStorage))
-        {
-            return $"'{name}' is being unloaded already.";
-        }
-
-        return CargoOf(pad).Count == 0 ? $"'{name}' has nothing in its hold to unload."
-            : HaulLine(pad.LocalStorage, State.Vessel.Hold) is null ? $"'{name}' has no built line home to storage."
-            : null;
-    }
-
-    private IReadOnlyList<ItemAmount> CargoOf(FacilityInstance pad) => _storage.FreeStock(pad.LocalStorage);
-
     private void Unload(FacilityInstance pad)
     {
         var line = HaulLine(pad.LocalStorage, State.Vessel.Hold)!;
-        foreach (var stored in CargoOf(pad))
+        foreach (var stored in _calls.CargoOf(pad))
         {
             Haul(line, HaulPurpose.Unload, stored, pad.LocalStorage, State.Vessel.Hold, null, null);
         }

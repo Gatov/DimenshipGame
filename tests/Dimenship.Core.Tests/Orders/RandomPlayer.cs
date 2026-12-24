@@ -67,7 +67,8 @@ internal sealed record RandomPlayResult(
 /// (never for what a reactor makes: that comes by itself); eject something while something waits on full storage, as a person would choose
 /// (the raw materials, then Scrap, then goods no order counts on, then any good, never what a waiting
 /// room needs); unload a pad with cargo. Where the design's remedies are not enough it uses a named one
-/// a player would have to find (a finding of the measurements review): <c>cycle</c> and <c>prepare</c>; an order it could not order again is <c>dropped</c>. Nothing is given up
+/// a player would have to find (a finding of the measurements review): <c>cycle</c>, <c>prepare</c> and <c>program</c>
+/// (a reactor told to make Technical Materials first, when the screen says metal comes before them); an order it could not order again is <c>dropped</c>. Nothing is given up
 /// on: an order that still cannot finish is a failure. Every order must finish within <see cref="FinishLimit"/> ticks; one that
 /// makes no progress anywhere for <see cref="StallTicks"/> ticks is a stall and is reported at once.
 /// </para>
@@ -95,7 +96,10 @@ internal sealed class RandomPlayer
     /// <summary>More of what reactors make than they make from the extractor's void dust in about fifteen thousand ticks.</summary>
     private const long PassiveBacklogLimit = 1_000_000;
 
-    /// <summary>How long rooms wait on each other before the player breaks the wait: ten game minutes.</summary>
+    /// <summary>
+    /// How long rooms wait on each other before the player breaks the wait, and how long one is told the reactors
+    /// make something else first before the player changes a program: ten game minutes.
+    /// </summary>
     private const int CycleTicks = 600;
 
     /// <summary>How long a slot order's goods may wait unsent for a bare slot before the player prepares its space.</summary>
@@ -114,6 +118,7 @@ internal sealed class RandomPlayer
     private readonly Dictionary<string, HashSet<OrderId>> _remedyOrders = new();
     private readonly HashSet<ItemId> _passive = new();
     private readonly Dictionary<ExecutorId, int> _cycleFor = new();
+    private readonly Dictionary<ExecutorId, int> _behindFor = new();
     private readonly Dictionary<OrderId, int> _unsendableFor = new();
 
     /// <summary>What each order was placed as, so an order cancelled and placed again keeps its recipe and rooms.</summary>
@@ -129,6 +134,9 @@ internal sealed class RandomPlayer
     /// ids: a reactor's job for a need is forgotten in the tick its last run is made.
     /// </summary>
     private List<(TaskInstance Task, int Made)> _jobsBefore = new();
+
+    /// <summary>The rooms with no batch before the tick and the job each was waiting to load for, in the order the call asks them.</summary>
+    private List<(ExecutorId Room, WaitingJob? Waiting)> _askedBefore = new();
     private SimulationEngine _engine;
     private MaterialLedger _ledger;
     private StorageMath _storage;
@@ -208,6 +216,20 @@ internal sealed class RandomPlayer
         return player.NoBatchPassesItsSize(new Dictionary<(ExecutorId Room, ItemId Item), long>());
     }
 
+    /// <summary>The batch check run on the next tick of a world a test built, with <paramref name="meddle"/> done between the two.</summary>
+    internal static string? CheckBatchesOfATick(SimulationEngine engine, Action? meddle = null)
+    {
+        var player = new RandomPlayer(engine);
+        player._askedBefore = player.RoomsAsked();
+        var asked = player.NeedsNow();
+        engine.Advance(1);
+        meddle?.Invoke();
+        return player.NoBatchPassesItsSize(asked);
+    }
+
+    /// <summary>The finishing part on a world a test built: what it would fail a session with, or null once every order has finished.</summary>
+    internal static string? FinishOrders(SimulationEngine engine) => new RandomPlayer(engine).Finish();
+
     private ContentCatalog Catalog => _engine.Catalog;
 
     private WorldState State => _engine.State;
@@ -286,6 +308,7 @@ internal sealed class RandomPlayer
     private string? Tick()
     {
         _jobsBefore = JobsNow();
+        _askedBefore = RoomsAsked();
         var hauls = HaulsNow();
         var asked = NeedsNow();
         return _ledger.StepAndCheck() ?? NoStorageIsOverFull() ?? EveryIdleRoomNamesATrueCause() ?? NothingSaidMissingArrives(hauls)
@@ -308,10 +331,53 @@ internal sealed class RandomPlayer
     }
 
     /// <summary>
+    /// Reactors and then factories; of each, those with ordered work by their orders' rank and then the rest, equals in
+    /// declaration order.
+    /// </summary>
+    private List<(ExecutorId Room, WaitingJob? Waiting)> RoomsAsked()
+    {
+        var orders = State.Orders.Ranked.Where(o => !o.Held).ToList();
+        return State.Vessel.Facilities
+            .Where(f => f.Built && IsRoom(f) && f.Batch is null)
+            .OrderBy(f => Catalog.Facility(f.Archetype)!.Type == FacilityType.Factory)
+            .ThenBy(f => orders.FindIndex(o => o.Jobs.Any(j => State.Tasks.Task(j) is { IsFinished: false } job && job.ExecutorId == f.Id)) is >= 0 and var rank
+                ? rank
+                : int.MaxValue)
+            .Select(f => (f.Id, f.Waiting))
+            .ToList();
+    }
+
+    /// <summary>
+    /// What the rooms asked after this one did to the need of an item in the tick, which it could not know: the jobs
+    /// they no longer wait to load, less the ones they wait for now and what they loaded. A load for an order of what
+    /// reactors make leaves the need as it was, taking from storage what the order no longer asks for.
+    /// </summary>
+    private long EndedByRoomsAskedAfter(ExecutorId room, ItemId item)
+    {
+        long Takes(SchematicId recipe, int batches) =>
+            batches * Catalog.Schematics.Get(recipe).Inputs.Where(i => i.Item == item).Sum(i => i.Quantity);
+
+        var ended = 0L;
+        foreach (var (id, waited) in _askedBefore.SkipWhile(a => a.Room != room).Skip(1))
+        {
+            var later = State.Vessel.Facilities.Single(f => f.Id == id);
+            ended += waited is null ? 0 : Takes(waited.Recipe, waited.Batches);
+            ended -= later.Waiting is { } waits ? Takes(waits.Recipe, waits.Batches) : 0;
+            if (later.Batch is { } batch && !(MadeByReactors(item) && State.Orders.Owning(batch.Job) is not null))
+            {
+                ended -= Takes(State.Tasks.Task(batch.Job)!.Produce.Schematic, batch.Kits);
+            }
+        }
+
+        return ended;
+    }
+
+    /// <summary>
     /// A batch called this tick is no more than its line says: <c>n</c> batches, and for <c>min(need, n)</c> never
-    /// more than the need takes, rounded up to a batch. The need is the larger of what it was before the tick and
-    /// what it would be after it without this batch, since rooms asked earlier in the tick may ask for more. And a
-    /// job waiting to load is never beside a batch.
+    /// more than the need takes, rounded up to a batch. The need is the largest of three: what it was before the tick;
+    /// what it would be after it without this batch, since rooms asked earlier in the tick may ask for more; and that
+    /// again as it was when this room was asked, since one asked later may load for part of what it waited for and wait
+    /// no more (issue #119). And a job waiting to load is never beside a batch.
     /// </summary>
     private string? NoBatchPassesItsSize(Dictionary<(ExecutorId Room, ItemId Item), long> before)
     {
@@ -339,7 +405,9 @@ internal sealed class RandomPlayer
                 return $"{room.Id} called {batch.Kits} batches of {output.Item}, which no line of its program asks for";
             }
 
-            var need = Math.Max(before.GetValueOrDefault((room.Id, output.Item)), StillToMake(output.Item, room.Id) + batch.Kits * output.Quantity);
+            var need = Math.Max(
+                before.GetValueOrDefault((room.Id, output.Item)),
+                StillToMake(output.Item, room.Id) + batch.Kits * output.Quantity + Math.Max(0, EndedByRoomsAskedAfter(room.Id, output.Item)));
             if (lines.All(l => l.Size.Kind == SizeKind.UpToNeed) && (batch.Kits - 1) * output.Quantity >= need)
             {
                 return $"{room.Id} called {batch.Kits} batches of {output.Item} for a need of {need}";
@@ -656,7 +724,7 @@ internal sealed class RandomPlayer
                     : "nothing its batch called is on its way";
 
             case RoomWait.ChangingOver:
-                return room.SwitchOverRemaining > 0 ? null : "no changeover is under way";
+                return room is { SwitchOverRemaining: > 0, Batch: not null } ? null : "no batch waits for a changeover";
 
             case RoomWait.StorageFull:
                 return current is { RunAwaitingDeposit: true } || GoodsCannotGoHome(room) ? null : "every good leaving it has room at home";
@@ -977,40 +1045,41 @@ internal sealed class RandomPlayer
     }
 
     /// <summary>
-    /// Whether a built passive source makes the item, a job of an order not held, in another room, has runs
-    /// of it left, a room has a batch of it no order owns, or another room's program makes it and that room waits on
-    /// nothing the player must bring, open or write. A factory's line answers only a job a program chose.
+    /// Whether somebody makes what a room lacks: a built passive source, another room with it in work
+    /// (<see cref="HasInWork"/>), or another room's program that would come to it (<see cref="AnswersTheNeed"/>) and that
+    /// waits on nothing the player must bring.
     /// </summary>
     private bool SomebodyMakes(ExecutorId? waiting, ItemId item)
     {
-        if (MadePassively(item))
-        {
-            return true;
-        }
-
-        foreach (var order in State.Orders.Ranked.Where(o => !o.Held))
-        {
-            foreach (var id in order.Jobs)
-            {
-                if (State.Tasks.Task(id) is { IsFinished: false } job
-                    && job.ExecutorId != waiting
-                    && State.Vessel.Facilities.Any(f => f.Id == job.ExecutorId && TakesOrders(f))
-                    && (job.Produce.Runs ?? 0) > job.CompletedRuns
-                    && Catalog.Schematics.Get(job.Produce.Schematic).Output.Item == item)
-                {
-                    return true;
-                }
-            }
-        }
-
-        var chose = State.Vessel.Facilities.Any(f => f.Id == waiting && f.Waiting is not null);
-        return State.Vessel.Facilities.Any(f => f.Batch is { } batch && State.Orders.Owning(batch.Job) is null
-                && Catalog.Schematics.Get(State.Tasks.Task(batch.Job)!.Produce.Schematic).Output.Item == item)
-            || State.Vessel.Facilities.Any(f => waiting is not null && f.Built && IsRoom(f) && f.Id != waiting && (IsReactor(f) || chose)
-                && f.Wait is not (RoomWait.RecipeLocked or RoomWait.NoLoadRule or RoomWait.SourceNotNamed)
-                && (f.Wait != RoomWait.MissingMaterial || f.SomebodyIsMakingIt)
-                && RecipesOf(f).Any(r => r.Output.Item == item && State.Progress.UnlockedSchematics.Contains(r.Id)));
+        var asking = State.Vessel.Facilities.FirstOrDefault(f => f.Id == waiting);
+        return MadePassively(item) || State.Vessel.Facilities.Where(f => f.Built && IsRoom(f)).Any(f => HasInWork(f, asking, item)
+            || (AnswersTheNeed(f, asking, item) && (f.Wait != RoomWait.MissingMaterial || f.SomebodyIsMakingIt)));
     }
+
+    /// <summary>
+    /// Whether a room has runs left of a job making the item, of an order not held that its program takes, or a batch of
+    /// it no order owns. A job behind the asking room's own first job is no help to it.
+    /// </summary>
+    private bool HasInWork(FacilityInstance maker, FacilityInstance? asking, ItemId item)
+    {
+        bool Makes(TaskInstance job) => Catalog.Schematics.Get(job.Produce.Schematic).Output.Item == item;
+
+        return (maker.Batch is { } batch && State.Orders.Owning(batch.Job) is null && Makes(State.Tasks.Task(batch.Job)!))
+            || (maker != asking && TakesOrders(maker) && State.Orders.Ranked.Where(o => !o.Held).SelectMany(o => o.Jobs)
+                .Any(id => State.Tasks.Task(id) is { IsFinished: false } job && job.ExecutorId == maker.Id
+                    && (job.Produce.Runs ?? 0) > job.CompletedRuns && Makes(job)));
+    }
+
+    /// <summary>
+    /// Whether a room's program has a line making the item that what <paramref name="asking"/> lacks would set going. A
+    /// factory's line answers only a job a program chose: what an order planned is no need (facility programs spec,
+    /// Decision 5), and an idle factory with a line for it stands idle on.
+    /// </summary>
+    private bool AnswersTheNeed(FacilityInstance maker, FacilityInstance? asking, ItemId item) =>
+        asking is not null && maker != asking
+        && (IsReactor(maker) || asking.Waiting is not null)
+        && maker.Wait is not (RoomWait.RecipeLocked or RoomWait.NoLoadRule or RoomWait.SourceNotNamed)
+        && RecipesOf(maker).Any(r => r.Output.Item == item && State.Progress.UnlockedSchematics.Contains(r.Id));
 
     private bool MadePassively(ItemId item)
     {
@@ -1214,6 +1283,24 @@ internal sealed class RandomPlayer
     }
 
     /// <summary>
+    /// Technical Materials before metal: the known answer to a reactor that never comes to them, because the open orders
+    /// take more metal than storage can hold (<c>docs/known-issues.md</c>).
+    /// </summary>
+    private static readonly IReadOnlyList<ProgramRule> TechnicalFirst = new[]
+    {
+        SpecPrograms.Job(SpecPrograms.If(new FactHolds(Fact.HasNoJob), new RuleStep[]
+        {
+            SpecPrograms.If(SpecPrograms.Needed(DefaultVessel.TechnicalMaterials), new RuleStep[] { new SetJob(DefaultVessel.TechnicalMaterials, SpecPrograms.UpToNeed(10)) },
+                new RuleStep[]
+                {
+                    SpecPrograms.If(SpecPrograms.Needed(DefaultVessel.BasicMetals), new RuleStep[] { new SetJob(DefaultVessel.BasicMetals, SpecPrograms.UpToNeed(10)) },
+                        new RuleStep[] { SpecPrograms.If(new FactHolds(Fact.HasOrderedWork), new RuleStep[] { new TakeOrderedWork(SpecPrograms.Batches(10)) }) }),
+                }),
+        })),
+        SpecPrograms.BasicReactor.Rules[1],
+    };
+
+    /// <summary>
     /// Four programs a player might write: bulkheads kept in storage, Components before ordered work, Technical
     /// Materials before metal, and a pad that unloads while storage has room.
     /// </summary>
@@ -1239,19 +1326,7 @@ internal sealed class RandomPlayer
             })),
             SpecPrograms.LoadWhatJobNeeds,
         }),
-        (FacilityType.MatterReactor, new[]
-        {
-            SpecPrograms.Job(SpecPrograms.If(new FactHolds(Fact.HasNoJob), new RuleStep[]
-            {
-                SpecPrograms.If(SpecPrograms.Needed(DefaultVessel.TechnicalMaterials), new RuleStep[] { new SetJob(DefaultVessel.TechnicalMaterials, SpecPrograms.UpToNeed(10)) },
-                    new RuleStep[]
-                    {
-                        SpecPrograms.If(SpecPrograms.Needed(DefaultVessel.BasicMetals), new RuleStep[] { new SetJob(DefaultVessel.BasicMetals, SpecPrograms.UpToNeed(10)) },
-                            new RuleStep[] { SpecPrograms.If(new FactHolds(Fact.HasOrderedWork), new RuleStep[] { new TakeOrderedWork(SpecPrograms.Batches(10)) }) }),
-                    }),
-            })),
-            SpecPrograms.BasicReactor.Rules[1],
-        }),
+        (FacilityType.MatterReactor, TechnicalFirst),
         (FacilityType.MissionDock, SpecPrograms.UnloadBelow80.Rules),
     };
 
@@ -1605,6 +1680,41 @@ internal sealed class RandomPlayer
             break;
         }
 
+        // A room told the reactors are making something else first. While the open orders take more metal than
+        // storage can hold the need for it never ends, and a program that asks for metal first never comes to
+        // Technical Materials. The player reads that on the screen and nothing else here, so a session that
+        // finishes by it also shows that the sentence is enough to get out by.
+        foreach (var room in State.Vessel.Facilities.Where(f => f.Built && IsRoom(f)))
+        {
+            if (room.Wait != RoomWait.MissingMaterial || room.Missing?.Item != DefaultVessel.TechnicalMaterials)
+            {
+                _behindFor.Remove(room.Id);
+                continue;
+            }
+
+            // Not started again when it is told something else for a moment: a lone reactor between two batches of
+            // metal is making nothing.
+            if (_engine.Snapshot.Executor(room.Id)?.Room?.Help is not { Kind: HelpKind.Behind, Facilities: var named })
+            {
+                continue;
+            }
+
+            var ticks = _behindFor.GetValueOrDefault(room.Id) + 1;
+            _behindFor[room.Id] = ticks;
+            if (ticks < CycleTicks)
+            {
+                continue;
+            }
+
+            _behindFor.Clear();
+            if ((fault = MakeTechnicalFirst(named[0], room.Id)) is not null)
+            {
+                return fault;
+            }
+
+            break;
+        }
+
         // Reactors waiting on the extractor for more than it gathers in a long while: the player mines, as
         // the plan's warning said to, and they turn to the mined material by themselves.
         foreach (var room in State.Vessel.Facilities.Where(f => f.Built && IsReactor(f) && f.Wait == RoomWait.MissingMaterial))
@@ -1696,6 +1806,25 @@ internal sealed class RandomPlayer
         return null;
     }
 
+    /// <summary>Gives a reactor <see cref="TechnicalFirst"/>, written the first time.</summary>
+    private string? MakeTechnicalFirst(ExecutorId reactor, ExecutorId waiting)
+    {
+        const string name = "Technical first";
+        _actions.Add($"t{State.Clock.Tick} remedy: {waiting} waits for Technical Materials and is told {reactor} makes something else first");
+        if (State.Programs.Written.All(p => p.Label != name)
+            && (!Do(new AddProgram(FacilityType.MatterReactor, name, TechnicalFirst), out var fault) || fault is not null))
+        {
+            return fault;
+        }
+
+        if (Do(new SetRoomProgram(reactor, State.Programs.Written.Single(p => p.Label == name).Id), out fault))
+        {
+            Count("program");
+        }
+
+        return fault;
+    }
+
     /// <summary>
     /// Whether an order has no job left and waits for stock it is short of, and how much: for a storage
     /// order its goal less the free stock, for a slot's its undelivered goal when nothing of it is free. A
@@ -1768,54 +1897,30 @@ internal sealed class RandomPlayer
     }
 
     /// <summary>
-    /// The rooms that will move without the player: every room not waiting for material, one whose
-    /// missing material a passive source makes or the player mines (supplying it is a remedy), and, until nothing changes, one whose missing material a
-    /// job of an order not held makes in another room that will move. A room on <c>MissingMaterial</c>
-    /// outside the set waits on rooms that wait on it, or on rooms that do.
+    /// The rooms that will move without the player: every room not waiting for material, one whose missing material a
+    /// passive source makes or the player mines (supplying it is a remedy), and, until nothing changes, one whose missing
+    /// material another room that will move has in work or would come to. Those are the two <see cref="SomebodyMakes"/>
+    /// asks by: counting every line of every program here, the player took an idle third factory for help and never broke
+    /// a ring of two (issue #116). A room on <c>MissingMaterial</c> outside the set waits on rooms that wait on it, or on
+    /// rooms that do.
     /// </summary>
     private HashSet<ExecutorId> RoomsThatWillMove()
     {
         var rooms = State.Vessel.Facilities.Where(f => f.Built && IsRoom(f)).ToList();
         var moving = rooms.Where(r => r.Wait != RoomWait.MissingMaterial || r.Missing is null
                 || MadePassively(r.Missing.Value.Item) || IsMined(r.Missing.Value.Item))
-            .Select(r => r.Id).ToHashSet();
-        var makers = new List<(ExecutorId Room, ItemId Item)>();
-        foreach (var order in State.Orders.Ranked)
-        {
-            if (order.Held)
-            {
-                continue;
-            }
-
-            foreach (var id in order.Jobs)
-            {
-                if (State.Tasks.Task(id) is { IsFinished: false } job && RoomList.RunsLeft(job) > 0 && job.ExecutorId is { } at)
-                {
-                    makers.Add((at, Catalog.Schematics.Get(job.Produce.Schematic).Output.Item));
-                }
-            }
-        }
-
-        foreach (var room in rooms)
-        {
-            makers.AddRange(RecipesOf(room).Select(r => (room.Id, r.Output.Item)));
-        }
-
+            .ToHashSet();
         for (var changed = true; changed;)
         {
             changed = false;
-            foreach (var room in rooms)
+            foreach (var room in rooms.Where(r => !moving.Contains(r)))
             {
-                if (!moving.Contains(room.Id) && room.Missing is { } missing
-                    && makers.Any(m => m.Item == missing.Item && m.Room != room.Id && moving.Contains(m.Room)))
-                {
-                    moving.Add(room.Id);
-                    changed = true;
-                }
+                var item = room.Missing!.Value.Item;
+                changed |= moving.Any(m => HasInWork(m, room, item) || AnswersTheNeed(m, room, item)) && moving.Add(room);
             }
         }
 
-        return moving;
+        return moving.Select(r => r.Id).ToHashSet();
     }
 
     /// <summary>The bare slot a slot order sends to, if its slot is bare.</summary>
@@ -1838,7 +1943,7 @@ internal sealed class RandomPlayer
             return false;
         }
 
-        return FreeInHold(order.Goal.Item) > 0 && (BareSlotOf(order) is not null || _storage.RoomToSend(to, order.Goal.Item) == 0);
+        return FreeInHold(order.Goal.Item) > 0 && (BareSlotOf(order) is not null || _storage.RoomToSend(to, order.Goal.Item, Array.Empty<ItemAmount>()) == 0);
     }
 
     /// <summary>
@@ -1857,7 +1962,9 @@ internal sealed class RandomPlayer
     /// <summary>
     /// Ejects a portion of something in storage, chosen as a person would: the raw materials first (Matter
     /// Mix, then void dust, then metal), which a trip or the extractor brings back; then Scrap; then a good no
-    /// unfinished order counts on (its goal, or an input of a job it still has to run); then any good.
+    /// unfinished order counts on (its goal, or an input of a job it still has to run) and no program keeps in storage;
+    /// then any good. What a program keeps it makes again: thrown out first, a written program's bulkheads took the metal
+    /// the last order waited for, over and over, beside ten units nobody wanted (Stocked seed 1849, issue #116).
     /// Never what a waiting room is missing: ejecting the void dust a reactor waits on, as the extractor
     /// brings it, went round for ever (Unfinished seed 10). A counted good goes five pieces at a time.
     /// </summary>
@@ -1880,6 +1987,12 @@ internal sealed class RandomPlayer
                     }
                 }
             }
+        }
+
+        foreach (var room in State.Vessel.Facilities.Where(f => f.Built && IsRoom(f)))
+        {
+            countedOn.UnionWith(ProgramPath.All(ProgramOf(room).Rules).Select(s => s.Step).OfType<SetJob>()
+                .Where(j => j.Size.Kind != SizeKind.UpToNeed).Select(j => j.Product));
         }
 
         var goods = Catalog.Items.Where(i => !i.Bot).Select(i => i.Id).ToList();
