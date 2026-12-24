@@ -436,6 +436,17 @@ The first two rows are sorted by what the rooms lack at the end, and look like t
 
 **The last two rows were not traced.** In 1105 (tick 58) and 1478 (tick 715) the only reactor is running out a changeover of a cancelled order. By the code the factory is right and the simulated player's check is not (#118). In 1966 (tick 52,987) Factory Beta calls one batch for a need of -549, and which side is wrong is not known (#119).
 
+**All of it is fixed since (2026-12-24).** The rows above are kept as they were found.
+
+- **The 37 that never finish** (#116) were the simulated player's fault, and nothing under `src/` changed for them. In 26
+  it took an idle third factory for help and never broke a ring of two. In eleven the open orders take more metal than
+  storage can hold, and it did not give a reactor a program that makes Technical Materials first, which is the known
+  answer. One of those, 1849, then ejected bulkheads that its own program made again.
+- **The Matter Mix row** (#117) was the kernel's: cargo a pad's program is about to unload now counts as coming.
+- **1105 and 1478** (#118) were the kernel's too, against what is said above: a changeover left by a cancel covered what
+  the reactor lacked.
+- **1966** (#119) was the check's: it did not know the need as it stood when the room was asked.
+
 ## Left out
 
 - Two rooms promising each other the same part is #114. Task 2 pins it.

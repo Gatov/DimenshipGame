@@ -38,8 +38,12 @@ change planned; the player's answer is given with each. The room programs' rando
   (`REACTORS ARE MAKING BASIC METALS FIRST`). Hold the orders that take metal, or, since 2026-12-19, give the
   reactor a program of your own with the two lines swapped
   (`KnownStallTests.AReactorThatAsksForMetalFirst_KeepsTechnicalMaterialsWaiting_UntilItsProgramAsksForThemFirst`).
-  Random play meets it on Unfinished seed 8, whose open orders take 455,320 kg of metal, nearly all storage holds:
-  it never finishes, since its player does not know this answer. A long run of random play will report that seed.
+  Random play meets it in eleven of its 4,000 sessions (Unfinished seed 8 is one). In each the open orders take more
+  metal than storage can hold, 400 to 560 t, so the need never ends. Its player reads the sentence and gives the reactor
+  such a program, and all eleven finish (2026-12-24, #116).
+- **A program that keeps a stock takes material from the orders beside it.** One that keeps five Bulkheads in storage
+  makes them again each time some are ejected, from the metal another factory's order waits for (Stocked seed 1849). It
+  is the player's program doing what it says. Eject something no program makes again, or change the program.
 - **An order for Scrap that nothing makes waits** (finding 5). Only a cancel makes Scrap. The plan says
   `NOTHING ABOARD MAKES SCRAP`; cancel the order.
 - **An order to a bare slot waits until its space is prepared** (finding 6). The order list says
