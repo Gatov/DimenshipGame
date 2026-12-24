@@ -12,7 +12,7 @@ namespace Dimenship.Ui;
 /// that program, which is the one the vessel runs (<see cref="FacilityEditor"/>). The Evidence Bot is in the list and has
 /// no editor: its mission is uploaded (<see cref="UploadedMission"/>), and no key does anything there.
 /// <para>
-/// What is picked and every edit not applied is <see cref="ShellContext.ProgramScreen"/>'s and not this view's: the
+/// What is picked and every edit not applied is the parked <see cref="ProgramScreen"/>'s and not this view's: the
 /// zone frees the view on every change, and a half-written program went with it.
 /// </para>
 /// <para>
@@ -60,10 +60,9 @@ public sealed partial class ProgramsFocus : PanelBase
     public override void OnMount(ShellContext context)
     {
         _context = context;
-        _screen = context.ProgramScreen ??= new ProgramScreen(context.Catalog, context.Actions.Execute);
+        _screen = context.Parked.Get(() => new ProgramScreen(context.Catalog, context.Actions.Execute));
 
-        _wanted = context.PendingProgramTarget;
-        context.PendingProgramTarget = null;
+        _wanted = context.Parked.Take<PendingProgram>()?.Facility;
         _list = new TargetList
         {
             Picked = facility => Press(() => _screen.Pick(facility)),
@@ -191,4 +190,13 @@ public sealed partial class ProgramsFocus : PanelBase
             editor = null;
         }
     }
+}
+
+/// <summary>
+/// The facility <see cref="ProgramsFocus"/> should open on, parked by <see cref="ShellActions.ProgramRequested"/> and read
+/// once, because the view that reads it does not exist yet when the button is pressed.
+/// </summary>
+public sealed record PendingProgram(ExecutorId Facility) : IParked
+{
+    public static ParkedLifetime Lifetime => ParkedLifetime.World;
 }

@@ -2,6 +2,7 @@ using Dimenship.Core.Content;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Shell;
 
 namespace Dimenship.ShellModel.Missions;
 
@@ -74,8 +75,10 @@ public sealed record MonitorFeed(FeedKey Key, MissionState? Mission, FeedAttenti
 /// for the rest of the session. Leaving a trip still under way for the log stays a choice.
 /// </para>
 /// </summary>
-public sealed class MissionMonitorModel
+public sealed class MissionMonitorModel : IParked
 {
+    public static ParkedLifetime Lifetime => ParkedLifetime.World;
+
     private readonly IReadOnlyList<ExecutorId> _pads;
     private readonly Dictionary<ExecutorId, PadReading> _readings = new();
     private readonly HashSet<MissionId> _knownUnderWay = new();

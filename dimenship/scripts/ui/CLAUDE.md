@@ -13,6 +13,10 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   No view names the default vessel: three once did where they meant the scenario being played. What stands in a slot is
   the world's to say, `ExecutorState.Archetype`; where it is drawn is the scenario's. One entry of a snapshot is found
   with `Executor(id)`, `Storage(id)`, `Transport(id)` or `Order(id)`, each null for an id it does not carry.
+- **A view that must remember something across a view change parks it** (`ShellContext.Parked`, a `ParkedState` keyed by
+  type), because `Zone.Show` frees the view. A parked kind is an `IParked` beside the view that parks it and has to state
+  its lifetime: the **world's**, which `ShellContext.BeginWorld` drops when another world is put in play, or the
+  **session's**. Never add a property to `ShellContext` for it: a world's ids kept past their world name other things.
 - **Panel ids are persisted in `user://layout.json`** and must not be renamed casually. Two carry
   historical names on purpose: the centre view is `"overview"` although it draws the base graph, and the
   programming view is `"doctrine"` although it is titled Programs. (`"processes"` was the Operations view, gone since
@@ -117,7 +121,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   beside *Advance 1 hour*; the plate's button is the one above). The demo's directives still keep their
   ACKNOWLEDGE and carry no such button (spec Decision 3), because the command would change the
   rehearsal's route. It picks the pad by `LaunchPadChoice.For`, parks the node in
-  `ShellContext.PendingGraphFrame`, switches to the base graph, selects the pad **after** the focus
+  a `PendingGraphFrame`, switches to the base graph, selects the pad **after** the focus
   change, so the mounted graph has built its cards and the halo pulses (a selection made before would
   draw settled, as a restored one does), clearing the selection first if the pad is already selected,
   because a card pulses only on a change, and opens the inspector. The graph centres the card one frame
@@ -159,7 +163,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   selection disarms it. **A room** (a built facility with a `Room`) shows STATUS from
   `ExecutorCondition.For(snapshot, catalog, id)` (whose `Cause` is `WaitText.For`, so the card and the
   inspector read one sentence), then `RoomControls` over `RoomReport`: a `ProgramButton` (`PROGRAM: F.A`, on the
-  facility's card too; it parks the facility on `ShellContext.PendingProgramTarget` through
+  facility's card too; it parks the facility as a `PendingProgram` through
   `ShellActions.ProgramRequested` and opens Programs on it, the one place a program is chosen), the program's text with
   the line that set the job marked `← LAST CHOICE`, JOB (`COMPONENTS 2 / 5`,
   whoever it is for; the product alone while a reactor has found no source), under it what each run of the room's
@@ -207,7 +211,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   lend is persisted. The view lends in `OnMount` and reclaims in `OnUnmount`, which `Zone.Show` calls on every
   view switch.
 - **Production is ordered and orders are managed in the inspector** (`2026-12-22-facility-queues-design.md`); there is no
-  Operations view. **MAKE** (`MakeControls`, over `MakeHereModel` on `ShellContext.MakeHere`, which a demo jump drops):
+  Operations view. **MAKE** (`MakeControls`, over a parked `MakeHereModel`, which a demo jump drops):
   a factory or reactor shows a picker, QTY in whole runs, what the plan takes (`WaitText.Raw`, uses, shortages, what its runs lose (`RecipeLoss.Total`, `1,000 kg LOST`), `ALSO MAKES …
   · FACTORY BETA` for a job in another room, warnings, refusal), MAKE HERE, and under it **QUEUE**, the orders with work left
   there. It stands above `RoomControls`. An order placed turns the button to QUEUING, disabled, for two real seconds
@@ -223,7 +227,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   disarms on BACK, on closing the card, on UP, DOWN or HOLD, on a change of selection and when its answer changes. There is no
   priority, amend, move or reassign control: the player cancels and orders again.
 - **The base graph's camera**
-  is kept on `ShellContext.GraphZoom` / `GraphPan` for a trip to another view and back, since
+  is parked as a `GraphView` for a trip to another view and back, since
   `Zone.Show` frees the panel on every view change — and `BaseGraphFocus.OnMount` restores the pair
   **and then calls `ApplyTransform()` again**, which is easy to leave out and is the only thing that
   writes the canvas's `Position` and `Scale`; `_Ready` has already run by then, with the resting

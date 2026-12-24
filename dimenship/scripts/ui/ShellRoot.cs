@@ -179,8 +179,8 @@ public sealed partial class ShellRoot : Control
             TickPhase = () => _driver.TickPhase,
             TickPhasePermille = TickPhasePermille,
             MsPerTick = MsPerTick,
-            EvidenceTool = CameraFit.OpensWith(_driver.Snapshot),
         };
+        _context.BeginWorld(_driver.Snapshot);
 
         RegisterPanels();
 
@@ -308,9 +308,8 @@ public sealed partial class ShellRoot : Control
     }
 
     /// <summary>
-    /// What the shell parked for views that no longer describe the world: what MAKE was last asked,
-    /// the selection (and the inspector that showed it), the targets a view was about to consume and
-    /// the Mission Monitor's model.
+    /// Drops what the views parked about the last world (<see cref="ShellContext.BeginWorld"/>) and the selection, with the
+    /// inspector that showed it.
     /// <para>
     /// The console's and the side panel are then mounted afresh, which frees the one showing and builds it again
     /// over the zone's last snapshot, the new world's. The Missions panel drew the old world's trips,
@@ -322,11 +321,7 @@ public sealed partial class ShellRoot : Control
     /// </summary>
     private void ClearParkedSession()
     {
-        _context.PendingProgramTarget = null;
-        _context.ProgramScreen = null;
-        _context.MissionMonitor = null;
-        _context.MakeHere = null;
-        _context.EvidenceTool = CameraFit.OpensWith(_driver.Snapshot);
+        _context.BeginWorld(_driver.Snapshot);
         _actions.SelectionChanged(null);
         foreach (var zone in new[] { _console, _inspector })
         {
@@ -358,7 +353,7 @@ public sealed partial class ShellRoot : Control
         ProgramsShown: () => _centre.CurrentId == DoctrineId,
         CameraFitted: CameraFitted);
 
-    private bool CameraFitted() => CameraFit.Allows(CameraFit.Bot, _context.EvidenceTool);
+    private bool CameraFitted() => CameraFit.Allows(CameraFit.Bot, _context.Parked.Find<EvidenceSocket>()?.Tool);
 
     /// <summary>
     /// Whether any modal surface holds the shell's accelerators: the settings menu, the campaign
@@ -608,7 +603,7 @@ public sealed partial class ShellRoot : Control
         // repeating its layout persistence and rail highlighting here.
         ProgramRequested = facility =>
         {
-            _context.PendingProgramTarget = facility;
+            _context.Parked.Park(new PendingProgram(facility));
             _actions.FocusRequested(DoctrineId);
         },
         // Buttons stay focusable so Tab traversal works, which means a focused Button consumes
@@ -676,7 +671,7 @@ public sealed partial class ShellRoot : Control
             }
 
             var selection = new GraphSelection(GraphNodeKind.Executor, pad.Value);
-            _context.PendingGraphFrame = selection;
+            _context.Parked.Park(new PendingGraphFrame(selection));
 
             if (_layout.ActiveFocus != OverviewId)
             {

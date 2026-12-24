@@ -64,7 +64,7 @@ namespace Dimenship.Ui;
 /// corner of every other view while the side column is hidden, and there it would cover the block the lesson asks for.
 /// </param>
 /// <param name="CameraFitted">
-/// Whether the evidence bot's tool socket holds its camera (<see cref="ShellContext.EvidenceTool"/>), which the beat that
+/// Whether the evidence bot's tool socket holds its camera (<see cref="EvidenceSocket"/>), which the beat that
 /// makes the bot asks for. A reading and not a snapshot's, because a fitting is the shell's and no world knows it.
 /// </param>
 public sealed record DemoPorts(

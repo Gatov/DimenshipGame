@@ -18,7 +18,7 @@ namespace Dimenship.Ui;
 /// the order takes, MAKE HERE, and the queue the press adds to. Production was ordered on a tab of its own, from
 /// where neither the vessel nor the facility's own work could be seen.
 /// <para>
-/// Every rule is <see cref="MakeHereModel"/>'s, which the shell keeps on <see cref="ShellContext.MakeHere"/>. Built
+/// Every rule is <see cref="MakeHereModel"/>'s, which is parked, since the inspector is freed when the side panel changes. Built
 /// once, when the inspector mounts, and refreshed per snapshot, as <see cref="RoomControls"/> is.
 /// </para>
 /// </summary>
@@ -45,7 +45,7 @@ public sealed partial class MakeControls : VBoxContainer
     {
         _catalog = context.Catalog;
         // Kept for as long as the panel is: a demo jump drops the model and mounts the panel afresh.
-        _model = context.MakeHere ??= NewModel(context);
+        _model = context.Parked.Get(() => NewModel(context));
         AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
 
         var item = RoomControls.Row(this, "MAKE");

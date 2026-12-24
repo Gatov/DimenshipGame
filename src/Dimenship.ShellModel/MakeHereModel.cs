@@ -1,6 +1,7 @@
 using Dimenship.Core.Orders;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Shell;
 
 namespace Dimenship.ShellModel;
 
@@ -24,8 +25,10 @@ namespace Dimenship.ShellModel;
 /// place it.
 /// </para>
 /// </summary>
-public sealed class MakeHereModel
+public sealed class MakeHereModel : IParked
 {
+    public static ParkedLifetime Lifetime => ParkedLifetime.World;
+
     private readonly Func<WorldSnapshot, FacilityType, IReadOnlyList<MakeTarget>> _targets;
     private readonly Func<OrderRequest, OrderPlan> _planner;
     private readonly Func<OrderPlan, CommandResult> _placer;

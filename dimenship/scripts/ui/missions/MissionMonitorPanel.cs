@@ -23,7 +23,7 @@ namespace Dimenship.Ui;
 /// </para>
 /// <para>
 /// What is featured, whether the player chose it, and which landings were seen are the
-/// <see cref="MissionMonitorModel"/>'s, parked on <see cref="ShellContext.MissionMonitor"/> because
+/// <see cref="MissionMonitorModel"/>'s, parked (<see cref="ParkedState"/>) because
 /// <see cref="Zone.Show"/> frees this panel on every switch; the events card's unseen count is the
 /// model's for the same reason. The panel holds only what it draws, so a world replaced under it (a
 /// demo jump) is met by mounting it afresh (<c>ShellRoot.ClearParkedSession</c>) and not by this
@@ -63,9 +63,9 @@ public sealed partial class MissionMonitorPanel : PanelBase
     /// (<see cref="MissionMonitorModel.FeaturedUnderWay"/>): the demo reads it to raise the console
     /// while a trip is on screen (Decision 9), and a landed trip featured for its result does not count.
     /// </summary>
-    public bool FeaturedTrip => _context.MissionMonitor?.FeaturedUnderWay == true;
+    public bool FeaturedTrip => _context.Parked.Find<MissionMonitorModel>()?.FeaturedUnderWay == true;
 
-    private MissionMonitorModel Model => _context.MissionMonitor ??= new MissionMonitorModel(_pads);
+    private MissionMonitorModel Model => _context.Parked.Get(() => new MissionMonitorModel(_pads));
 
     /// <summary>
     /// The demo features the trip it raises the console for (spec Decision 9) through

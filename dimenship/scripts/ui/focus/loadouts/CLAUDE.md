@@ -24,7 +24,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   Evidence Camera is in its tool socket the button reads FIT CAMERA over *It has nothing to film with.* The rule is
   `ShellModel`'s `CameraFit`, asked here alone because ASSEMBLE is the one way to a bot. The socket is open because its
   template names it (`LoadoutDraft.OpenSocket`), and every way to change a socket asks `LoadoutDraft.CanFit`. What is fitted is
-  kept on `ShellContext.EvidenceTool` for the session, never saved, and set by `CameraFit.OpensWith` as a world opens and after
+  kept on the parked `EvidenceSocket` while the world is played, never saved, and set by `CameraFit.OpensWith` as a world opens and after
   a demo jump: the camera if the world has an evidence bot anywhere. There is no Investigation socket: what investigates is a
   tool. **Orders under way stop nothing** (`2026-12-22-facility-queues-design.md`,
   Decision 8): their progress is a line above the button (`AssemblyProgress.Words`: `ASSEMBLING · STEP 1 OF 2`,

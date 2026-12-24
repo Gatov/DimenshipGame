@@ -5,15 +5,13 @@ using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Shell;
 using Dimenship.ShellModel;
-using Dimenship.ShellModel.Programs;
-using Dimenship.ShellModel.Missions;
-using Godot;
 
 namespace Dimenship.Ui;
 
 /// <summary>
-/// The whole surface a panel is allowed to touch. Deliberately tiny: a panel that needs more
-/// than this is reaching for state it should have been handed in its snapshot.
+/// The whole surface a panel is allowed to touch: the actions, the rulebook and scenario, the selection, the planner, the
+/// clock's readings and what the views have parked. A panel that needs more than this is reaching for state it should have
+/// been handed in its snapshot.
 /// </summary>
 public sealed class ShellContext
 {
@@ -104,106 +102,22 @@ public sealed class ShellContext
     public required Func<int> MsPerTick { get; init; }
 
     /// <summary>
-    /// The Mission Monitor's rules and memory (<see cref="MissionMonitorModel"/>): which feed is
-    /// featured, whether the player chose it, and which landed missions have been seen. Parked here
-    /// because <see cref="Zone.Show"/> frees the panel on every switch, and a monitor that forgot
-    /// what it featured would reopen on the events feed and call every landing news again. Created
-    /// by the panel on first mount and never saved (mission monitor spec, Decision 6); a demo jump
-    /// clears it with the rest of the parked session, because its mission ids belong to the world it
-    /// observed.
+    /// What the views have left behind, since <see cref="Zone.Show"/> frees a view when another takes its zone. Each kind
+    /// states whether it speaks of the world or is the player's own, and lives beside the view that parks it. Nothing
+    /// here is saved, and a property added to this class instead would outlive the world it speaks of.
     /// </summary>
-    public MissionMonitorModel? MissionMonitor { get; set; }
+    public ParkedState Parked { get; } = new();
+
+    /// <summary>Whether the shell shows its developer's readings (<see cref="LogLevel"/>).</summary>
+    public bool Verbose => Parked.Get<LogLevel>().Verbose;
 
     /// <summary>
-    /// What each kind of facility was last asked to make, and the two seconds of QUEUING after a press
-    /// (<see cref="MakeHereModel"/>). Here because the inspector is freed when the side panel changes, never saved,
-    /// and dropped by a demo jump, whose world has other orders. Null until the inspector has been opened.
+    /// A world is in play: what was parked about the last one is dropped, and what one opens with is parked. Called as the
+    /// shell opens and whenever the world is replaced under it.
     /// </summary>
-    public MakeHereModel? MakeHere { get; set; }
-
-    /// <summary>
-    /// What is in the evidence bot's tool socket, by fitting id, null for nothing: what decides whether the bot may be
-    /// ordered (<see cref="CameraFit"/>). Here because Robotics is freed on every view change and the demo
-    /// asks the same question, and never saved: a world is opened with <see cref="CameraFit.OpensWith"/>, and a demo
-    /// jump asks it again of the world it restored.
-    /// </summary>
-    public required string? EvidenceTool { get; set; }
-
-    /// <summary>
-    /// The base graph's camera: its zoom step index and its pan offset. Godot state rather than
-    /// simulation state, parked here for exactly the reason <see cref="CurrentSelection"/> is —
-    /// <see cref="Zone.Show"/> frees and rebuilds the panel on every view change, so a value that has
-    /// to survive a trip to another view and back cannot live in the panel's own fields. The default
-    /// is <c>BaseGraphFocus</c>'s own resting step, so a session that never touches the wheel opens
-    /// exactly where it always did.
-    /// <para>
-    /// Session-lifetime and deliberately not written to <c>user://layout.json</c>: that file is a
-    /// seven-field record every existing player already has, and growing it would change a file on
-    /// disk to promise something further than "coming back from another view keeps your place" —
-    /// which is the whole of what was asked. See the design spec's Decision 10.
-    /// </para>
-    /// </summary>
-    public int GraphZoom { get; set; } = BaseGraphFocus.RestingZoom;
-
-    /// <summary>The pan half of the camera. See <see cref="GraphZoom"/>.</summary>
-    public Vector2 GraphPan { get; set; }
-
-    /// <summary>
-    /// Whether the base graph has framed the whole vessel yet this session. The first time it has
-    /// both a size and a layout it fits, as F does, and never again on its own: after that the
-    /// camera is the player's, kept across views by <see cref="GraphZoom"/> and
-    /// <see cref="GraphPan"/>. Opening at the resting zoom instead left the bottom row, both
-    /// Launch Pads, under the event log on a 1080p window, so the demo's first directive asked
-    /// the presenter to build a slot nobody could see.
-    /// </summary>
-    public bool GraphFramed { get; set; }
-
-    /// <summary>
-    /// Whether the base graph's camera is the fit (F, or the session's first view) and the player
-    /// has not zoomed, panned or pointed it at a card since. While it is, a change of the view's size
-    /// fits again, so the console rising for a demo trip, the inspector opening and a window resize
-    /// keep the whole vessel in view; once the player moves the camera it is theirs and a resize
-    /// keeps it. Before it, the console rising for a trip hid the Launch Pads under it, because the
-    /// graph kept a camera fitted to a taller view. Kept here with <see cref="GraphZoom"/>, because
-    /// a view change frees the graph and a fit forgotten on remount would stop following the view.
-    /// </summary>
-    public bool GraphFitted { get; set; }
-
-    /// <summary>
-    /// A node the base graph should centre when it can, parked by <see cref="ShellActions.GoToLaunchPadRequested"/>
-    /// and consumed (read once, then cleared) by <see cref="BaseGraphFocus"/> as soon as its layout
-    /// and viewport are both measured. Parked rather than applied because the command may switch to
-    /// the base graph in the same breath, and a freshly mounted graph has neither yet: the same
-    /// reason <see cref="CurrentSelection"/> is parked. The camera keeps its step.
-    /// </summary>
-    public GraphSelection? PendingGraphFrame { get; set; }
-
-    /// <summary>
-    /// The Programs screen kept across a view change: whose program is picked, which is shown, and every edit not
-    /// applied. Here for the reason the camera above is, never saved, and dropped with the world it speaks of, so a new
-    /// campaign starts with none rather than inheriting ids from another. Null until Programs has been opened.
-    /// </summary>
-    public ProgramScreen? ProgramScreen { get; set; }
-
-    /// <summary>
-    /// The facility <see cref="ProgramsFocus"/> should open on, parked by <see cref="ShellActions.ProgramRequested"/>
-    /// and consumed (read once, then cleared) because the view that reads it does not exist yet when the button is
-    /// pressed.
-    /// </summary>
-    public ExecutorId? PendingProgramTarget { get; set; }
-
-    /// <summary>
-    /// Whether the shell shows its developer's readings: the event log's every event in the kernel's
-    /// own terms (<c>RUN FACTORY_A task=0.005</c>), the status bar's tick and stratum, and the
-    /// schematic id beside an unbuilt slot's requirement. False is the <b>info</b> level and the
-    /// default: the log then shows news alone, in words (<c>EventNews</c>), which is what a player
-    /// and an audience read. True is <b>verbose</b>, set by the log's own VERBOSE button.
-    /// <para>
-    /// One flag for the whole shell and not one per surface, so the level cannot read verbose in the
-    /// log and info on the bar under it. It is here for the reason every parked value is: the log is
-    /// freed on each console switch and would forget it. Session-lifetime and not a setting: it is an
-    /// engineer's switch, and a campaign should open at info whoever last looked at the log.
-    /// </para>
-    /// </summary>
-    public bool Verbose { get; set; }
+    public void BeginWorld(WorldSnapshot snapshot)
+    {
+        Parked.DropWorld();
+        Parked.Park(new EvidenceSocket(CameraFit.OpensWith(snapshot)));
+    }
 }

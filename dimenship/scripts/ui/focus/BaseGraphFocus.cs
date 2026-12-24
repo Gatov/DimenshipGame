@@ -19,10 +19,8 @@ namespace Dimenship.Ui;
 /// </summary>
 public sealed partial class BaseGraphFocus : PanelBase
 {
-    /// <summary>100% zoom, the resting default — <c>internal</c> rather than <c>private</c> so
-    /// <see cref="ShellContext.GraphZoom"/>'s own default can reference this one value instead of
-    /// repeating the literal <c>2</c>, which is exactly the kind of drift <see cref="ShellContext"/>'s
-    /// doc comment on that property already claims does not happen.</summary>
+    /// <summary>100% zoom, the resting default, and where <see cref="GraphView.Zoom"/> starts: one value, so the two
+    /// cannot differ.</summary>
     internal const int RestingZoom = GraphCamera.RestingStep;
 
     /// <summary>How near a click must land to count as hitting an edge, in unzoomed pixels.</summary>
@@ -67,7 +65,7 @@ public sealed partial class BaseGraphFocus : PanelBase
     private int _zoom = RestingZoom;
     private Vector2 _pan;
 
-    /// <summary>The camera is the fit, so a resize fits again. See <see cref="ShellContext.GraphFitted"/>.</summary>
+    /// <summary>The camera is the fit, so a resize fits again. See <see cref="GraphView.Fitted"/>.</summary>
     private bool _fitted;
 
     private bool _dragging;
@@ -114,9 +112,10 @@ public sealed partial class BaseGraphFocus : PanelBase
         // Clamped rather than trusted, for the reason every reading off a shared surface is: the
         // step is an index into GraphCamera.Steps, and a value from outside that range would not misdraw —
         // it would throw on the next read of Magnification.
-        _zoom = Mathf.Clamp(context.GraphZoom, 0, GraphCamera.Steps.Count - 1);
-        _pan = context.GraphPan;
-        _fitted = context.GraphFitted;
+        var view = context.Parked.Get<GraphView>();
+        _zoom = Mathf.Clamp(view.Zoom, 0, GraphCamera.Steps.Count - 1);
+        _pan = view.Pan;
+        _fitted = view.Fitted;
         _canvas.BindTickPhase(context.TickPhase);
 
         // Not optional, and the easiest line in this file to leave out. Zone.Show adds the panel to
@@ -227,7 +226,7 @@ public sealed partial class BaseGraphFocus : PanelBase
     }
 
     /// <summary>
-    /// Asks for <see cref="ShellContext.PendingGraphFrame"/> to be applied, one frame from now. Not
+    /// Asks for the parked <see cref="PendingGraphFrame"/> to be applied, one frame from now. Not
     /// at once, from any of the places that can supply what it waits for (a mount, a snapshot, a
     /// resize, a selection): the command that parks it also opens the inspector, which narrows this
     /// viewport on the layout pass that follows, and a resize signal can arrive mid-pass with the
@@ -238,7 +237,7 @@ public sealed partial class BaseGraphFocus : PanelBase
     /// </summary>
     private void RequestPendingFrame()
     {
-        if (_frameRequested || _context?.PendingGraphFrame is null)
+        if (_frameRequested || _context?.Parked.Find<PendingGraphFrame>() is null)
         {
             return;
         }
@@ -723,22 +722,22 @@ public sealed partial class BaseGraphFocus : PanelBase
     /// The session's first view of the vessel: the whole of it, as <see cref="Fit"/> gives it. Needs
     /// a measured viewport and a built layout, which arrive in either order (the viewport's first
     /// resize, the first snapshot), so both call this and only the second does anything. Once done
-    /// it is recorded on the context, and a later mount restores the player's own camera instead.
+    /// it is recorded on the parked view, and a later mount restores the player's own camera instead.
     /// </summary>
     private void FrameOnce()
     {
-        if (_context is not { GraphFramed: false } context
+        if (_context?.Parked.Get<GraphView>() is not { Framed: false } view
             || _content.X <= 0 || _content.Y <= 0 || _viewport.Size.X <= 0 || _viewport.Size.Y <= 0)
         {
             return;
         }
 
-        context.GraphFramed = true;
+        view.Framed = true;
         Fit();
     }
 
     /// <summary>
-    /// Centres the card <see cref="ShellContext.PendingGraphFrame"/> names, once, keeping the zoom
+    /// Centres the card the parked <see cref="PendingGraphFrame"/> names, once, keeping the zoom
     /// step. It waits for what it needs, a built layout and a measured viewport, which arrive in
     /// either order, so every place that can supply the second one asks through
     /// <see cref="RequestPendingFrame"/> and only the application that finds both does anything;
@@ -746,13 +745,12 @@ public sealed partial class BaseGraphFocus : PanelBase
     /// </summary>
     private void ApplyPendingFrame()
     {
-        if (_context is not { PendingGraphFrame: { } target } context
-            || !_built || _viewport.Size.X <= 0 || _viewport.Size.Y <= 0)
+        if (!_built || _viewport.Size.X <= 0 || _viewport.Size.Y <= 0
+            || _context?.Parked.Take<PendingGraphFrame>() is not { Target: var target })
         {
             return;
         }
 
-        context.PendingGraphFrame = null;
         var card = _cards.FirstOrDefault(c => c.Selection == target);
         if (card is null)
         {
@@ -769,7 +767,7 @@ public sealed partial class BaseGraphFocus : PanelBase
     /// <summary>
     /// Takes a camera <see cref="GraphCamera"/> worked out, and shows it. Only <see cref="Fit"/>
     /// passes <paramref name="fitted"/>: every other camera is one the player chose, by the wheel or
-    /// by a command that points at a card, and a resize keeps it (<see cref="ShellContext.GraphFitted"/>).
+    /// by a command that points at a card, and a resize keeps it (<see cref="GraphView.Fitted"/>).
     /// </summary>
     private void Look(GraphCamera.View view, bool fitted = false)
     {
@@ -794,9 +792,10 @@ public sealed partial class BaseGraphFocus : PanelBase
         // Null on the call _Ready makes, which happens before the panel is mounted.
         if (_context is not null)
         {
-            _context.GraphZoom = _zoom;
-            _context.GraphPan = _pan;
-            _context.GraphFitted = _fitted;
+            var view = _context.Parked.Get<GraphView>();
+            view.Zoom = _zoom;
+            view.Pan = _pan;
+            view.Fitted = _fitted;
         }
     }
 
@@ -886,4 +885,44 @@ public sealed partial class BaseGraphFocus : PanelBase
         _canvas.SetSelected(
             _selection is { Kind: GraphNodeKind.Transport } line ? line.Id : null);
     }
+}
+
+/// <summary>
+/// The base graph's camera, kept across a trip to another view, which frees the graph. It is the player's and not the
+/// world's, so a demo jump keeps it. Deliberately not written to <c>user://layout.json</c>: that would change a file every
+/// player already has to promise more than "coming back from another view keeps your place" (vessel construction
+/// interface spec, Decision 10).
+/// </summary>
+public sealed class GraphView : IParked
+{
+    public static ParkedLifetime Lifetime => ParkedLifetime.Session;
+
+    /// <summary>The index of the zoom step.</summary>
+    public int Zoom { get; set; } = BaseGraphFocus.RestingZoom;
+
+    public Vector2 Pan { get; set; }
+
+    /// <summary>
+    /// Whether the graph has framed the whole vessel yet this session. The first time it has both a size and a layout it
+    /// fits, as F does, and never again on its own: after that the camera is the player's. Opened at the resting zoom
+    /// instead, a 1080p window hides the bottom row, both Launch Pads, under the event log.
+    /// </summary>
+    public bool Framed { get; set; }
+
+    /// <summary>
+    /// Whether the camera is the fit and the player has not zoomed, panned or pointed it at a card since. While it is, a
+    /// change of the view's size fits again, so the console rising for a trip keeps the Launch Pads in view; once the
+    /// player moves the camera, a resize keeps it.
+    /// </summary>
+    public bool Fitted { get; set; }
+}
+
+/// <summary>
+/// A node the base graph should centre when it can, parked by <see cref="ShellActions.GoToLaunchPadRequested"/> and read
+/// once, as soon as the graph's layout and viewport are both measured. The command may switch to the base graph in the
+/// same breath, and a freshly mounted graph has neither yet. The camera keeps its step.
+/// </summary>
+public sealed record PendingGraphFrame(GraphSelection Target) : IParked
+{
+    public static ParkedLifetime Lifetime => ParkedLifetime.World;
 }

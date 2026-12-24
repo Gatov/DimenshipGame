@@ -22,8 +22,8 @@ and tested in `src/Dimenship.ShellModel/Programs/` (`ProgramScreen`, `ProgramEdi
   the bot's name and `EvidenceMission.Uploaded`, the sentence the launch screen shows too. Delete, Ctrl+Z and Ctrl+Y do
   nothing there. The preview editor it replaced, with its blocks and its Corridor Watch program, is gone; the kernel
   never knew it.
-- **Everything picked and every draft is `ShellContext.ProgramScreen`'s**, because `Zone.Show` frees the view on every
-  switch. `ShellRoot.ClearParkedSession` drops it with the world it speaks of.
+- **Everything picked and every draft is the parked `ProgramScreen`'s**, because `Zone.Show` frees the view on every
+  switch. It is parked for the world's lifetime, so it goes with the world it speaks of.
 - **The facility canvas holds no program.** Each control and drop is one change through `ProgramScreen.Edit`, found by
   `ProgramPath`, and the canvas draws the rules that come back. It draws again only when the rules are others than the
   ones on screen, and not for a number, whose box already shows it: drawing again would take the box from under the

@@ -79,7 +79,7 @@ public static class LoadoutLibrary
     /// The investigation bot: the shipped <c>evidence_bot</c> on the Surveyor frame. Every socket
     /// filled and +210 in the budget, so its verdict is <c>COMPLETE</c> with the gripper it arrives with too, and
     /// ASSEMBLE has to say what is missing. The view puts the session's fit in its tool socket
-    /// (<see cref="ShellContext.EvidenceTool"/>).
+    /// (<see cref="EvidenceSocket"/>).
     /// </summary>
     private static LoadoutDraft EvidenceBot() => new()
     {
