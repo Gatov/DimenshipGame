@@ -72,11 +72,11 @@ public static class StageMarks
     /// Where the laser meets a rock of <paramref name="radius"/>: a point that wanders the face toward
     /// <paramref name="mouth"/>, a little inside the outline, which is a polygon and dips there. A point at rest would drill
     /// a hole, where the whole rock is seen to shrink. By the trip's ticks, so a pause holds it, and by
-    /// <paramref name="lane"/>, so that two miners at one rock do not cut in step.
+    /// <paramref name="bay"/>, so that two miners at one rock do not cut in step.
     /// </summary>
-    public static (float X, float Y) HotSpot((float X, float Y) rock, float radius, (float X, float Y) mouth, float ticksIntoCut, int lane)
+    public static (float X, float Y) HotSpot((float X, float Y) rock, float radius, (float X, float Y) mouth, float ticksIntoCut, int bay)
     {
-        var (sin, cos) = MathF.SinCos(Face(rock, mouth) + (0.35f * MathF.Sin((ticksIntoCut * 1.7f) + lane)));
+        var (sin, cos) = MathF.SinCos(Face(rock, mouth) + (0.35f * MathF.Sin((ticksIntoCut * 1.7f) + bay)));
         return (rock.X + (cos * radius * 0.86f), rock.Y + (sin * radius * 0.86f));
     }
 
@@ -103,22 +103,15 @@ public static class StageMarks
     public static float FieldShimmer(int index, long frameMs) => 0.22f + (0.16f * MathF.Sin((frameMs % 100_000 / 90f) + (index * 2)));
 
     /// <summary>
-    /// Which of <paramref name="places"/>, best first, a reading is drawn at: the first that lies between
-    /// <paramref name="top"/> and <paramref name="bottom"/>, which are the edges of the feed's strips, and touches nothing
-    /// in <paramref name="taken"/>. With none clear it is the first in sight, because a number over a miner still reads; with
-    /// none in sight it is -1, because one under a strip does not.
+    /// Which of <paramref name="places"/>, best first, a reading is drawn at: the first that lies whole in
+    /// <paramref name="room"/>, which is the feed between its strips, and touches nothing in <paramref name="taken"/>; -1 with
+    /// none. A number cut by an edge or crossed by a miner is another number, so it is left out and not squeezed in.
     /// </summary>
-    public static int FirstClear(ReadOnlySpan<StageBox> places, ReadOnlySpan<StageBox> taken, float top, float bottom)
+    public static int FirstClear(ReadOnlySpan<StageBox> places, ReadOnlySpan<StageBox> taken, StageBox room)
     {
-        var inSight = -1;
         for (var i = 0; i < places.Length; i++)
         {
-            if (places[i].Y < top || places[i].Y + places[i].Height > bottom)
-            {
-                continue;
-            }
-
-            var clear = true;
+            var clear = room.Holds(places[i]);
             foreach (var box in taken)
             {
                 clear &= !places[i].Touches(box);
@@ -128,11 +121,9 @@ public static class StageMarks
             {
                 return i;
             }
-
-            inSight = inSight < 0 ? i : inSight;
         }
 
-        return inSight;
+        return -1;
     }
 
     /// <summary>The way a rock's face looks at the miner cutting it, whose mouth is on the line between their centres.</summary>
@@ -156,4 +147,8 @@ public readonly record struct StageBox(float X, float Y, float Width, float Heig
 {
     public bool Touches(StageBox other) =>
         X < other.X + other.Width && other.X < X + Width && Y < other.Y + other.Height && other.Y < Y + Height;
+
+    /// <summary>Whether <paramref name="other"/> lies whole inside this box.</summary>
+    public bool Holds(StageBox other) =>
+        other.X >= X && other.X + other.Width <= X + Width && other.Y >= Y && other.Y + other.Height <= Y + Height;
 }

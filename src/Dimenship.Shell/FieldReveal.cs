@@ -6,7 +6,8 @@ namespace Dimenship.Shell;
 /// <para>
 /// <b>Only an arrival that is watched plays it.</b> A feed opened in the middle of a trip, or a replay scrubbed into one,
 /// is shown a field the craft found long ago, and a ring there would report something that did not happen. So this holds
-/// whether the craft had arrived, beside its own milliseconds, and is bound afresh wherever the moment jumped.
+/// whether the craft had arrived, beside its own milliseconds, and is bound afresh wherever the moment jumped, a jump on
+/// from the ring's own second included.
 /// </para>
 /// <para>
 /// It runs on frame time (<see cref="FrameClock.StepMs"/>) and not on the trip's, unlike the dust: on the trip's a player
@@ -22,7 +23,7 @@ public sealed class FieldReveal
     private const float Fade = 60f;
 
     /// <summary>
-    /// How far into the work a moment may be and still be the arrival, in milli-ticks: more than the longest step a frame
+    /// How far a moment may be from the last one drawn and still follow from it, in milli-ticks: more than the longest step a frame
     /// takes (<see cref="FrameClock.MaxStepMs"/> at ×30 is three ticks), and less than a scrub is likely to land on.
     /// </summary>
     private const long WatchedMilliTicks = 5_000;
@@ -34,10 +35,10 @@ public sealed class FieldReveal
     public int Permille => _arrived ? (int)(_ms * 1000 / DurationMs) : 0;
 
     /// <summary>
-    /// Whether a moment <paramref name="workMilliTicks"/> into the work, come to from one before the arrival, is the
-    /// arrival seen as it happened and not a jump past it, which is to be bound (<see cref="Bind"/>).
+    /// Whether a moment <paramref name="to"/> milli-ticks past the arrival follows from the last one drawn, at
+    /// <paramref name="from"/> (0 for any before the arrival), and is not a jump, which is to be bound (<see cref="Bind"/>).
     /// </summary>
-    public static bool IsWatched(long workMilliTicks) => workMilliTicks <= WatchedMilliTicks;
+    public static bool IsWatched(long from, long to) => Math.Abs(to - from) <= WatchedMilliTicks;
 
     /// <summary>Starts from a moment nobody watched the trip come to: all of the field, or none of it.</summary>
     public void Bind(bool arrived)

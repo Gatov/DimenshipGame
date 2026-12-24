@@ -20,7 +20,7 @@ centres), `RockSpin` (a rock's slow turn, 30 to 90 s a lap, a hash of its index 
 scene units, and the pebble and spin it takes from its field's seed and its number, so a replay's rocks are the trip's). The field's look (the same Decision) is maths here and drawing in `MissionScene`:
 `CuttingDust` (the specks of a cut and the puff of a gone rock), `ThrusterPuffs` (the gas of a turn), `StageMarks` (the
 hot spot, the collector's field, the laser's ramp, and `FirstClear`, which places a reading) and `FieldReveal` (the scan
-ring of an arrival, the one with a clock). **A `Speck` is a function of its index and the trip's moment and of nothing
+ring of an arrival, the one with a clock). **A `Speck` is a function of its index, its cut and the trip's moment and of nothing
 else**: a particle stepped a frame at a time would drift through a pause and be missing after a scrub. `ThrusterPuffs.At`
 is told whether the bot turns and not its `FlightStage`, which is the kernel's.
 Pure logic that the Godot

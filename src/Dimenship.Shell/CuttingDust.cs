@@ -26,7 +26,8 @@ public readonly record struct Speck(float X, float Y, float Radius, float Alpha)
 /// <summary>
 /// The dust of a miner's cut (seeded rock field spec, Decision 10): specks that break off the rock's face and curve along
 /// the collector's field into its mouth, a few of them lost, and the puff a rock leaves as the last of it goes. The numbers
-/// are the approved mockup's (<c>docs/art/rock-field/mockup.html</c>).
+/// are the approved mockup's (<c>docs/art/rock-field/mockup.html</c>), but for the lives: the mockup's 4 to 8 ticks are
+/// longer than most cuts of the game, so next to no dust got to the mouth, and a miner collects the dust it cuts.
 /// <para>
 /// <b>Each speck is a function of the moment and of nothing else.</b> Particles that were stepped a frame at a time would
 /// go on drifting through a pause, and a trip scrubbed backwards would have no dust to show until new ones had been let
@@ -42,20 +43,28 @@ public static class CuttingDust
     /// <summary>How many specks a rock leaves as it goes, and how many ticks they take to thin away.</summary>
     public const int PuffCount = 18, PuffTicks = 14;
 
-    /// <summary>The least and the most ticks a speck is in flight.</summary>
-    public const float ShortestLife = 4f, LongestLife = 8f;
+    /// <summary>The least and the most ticks a speck is in flight, unless the end of its cut hurries it.</summary>
+    public const float ShortestLife = 2f, LongestLife = 4f;
+
+    /// <summary>
+    /// The least ticks a hurried speck is in flight. One with less of the cut before it does not break off, so the stream
+    /// thins out as a cut ends, where specks let go in its last moments would only blink.
+    /// </summary>
+    public const float LeastFlight = 0.6f;
 
     /// <summary>The share of specks the field does not catch.</summary>
     private const float Lost = 0.14f;
 
     /// <summary>
-    /// Speck <paramref name="index"/> of the cut that miner <paramref name="bot"/> began <paramref name="ticksIntoCut"/> ago,
-    /// at a rock of <paramref name="radius"/> about <paramref name="rock"/>, on its way to <paramref name="mouth"/>; null
-    /// for one that has not broken off yet. The specks follow one another without end, each index one at a time.
+    /// Speck <paramref name="index"/> of the cut of <paramref name="cutTicks"/> that miner <paramref name="bot"/> began
+    /// <paramref name="ticksIntoCut"/> ago, at a rock of <paramref name="radius"/> about <paramref name="rock"/>, on its way to
+    /// <paramref name="mouth"/>; null for one that is not in flight. The specks of an index follow one another, one at a time,
+    /// through the cut, and the last of them is hurried to be at the mouth as the laser goes out: what was still on its way
+    /// then would vanish with it.
     /// </summary>
-    public static Speck? At(int index, int bot, float ticksIntoCut, (float X, float Y) rock, float radius, (float X, float Y) mouth)
+    public static Speck? At(int index, int bot, float ticksIntoCut, float cutTicks, (float X, float Y) rock, float radius, (float X, float Y) mouth)
     {
-        if (ticksIntoCut <= 0f)
+        if (ticksIntoCut <= 0f || ticksIntoCut >= cutTicks)
         {
             return null;
         }
@@ -70,7 +79,14 @@ public static class CuttingDust
             return null;
         }
 
-        var along = lives - nth;
+        var born = (nth - offset) * life;
+        var flight = Math.Min(life, cutTicks - born);
+        if (flight < LeastFlight)
+        {
+            return null;
+        }
+
+        var along = Math.Clamp((ticksIntoCut - born) / flight, 0f, 1f);
         var spread = Speck.Scatter(index, nth, 3) - 0.5f;
         var face = MathF.Atan2(mouth.Y - rock.Y, mouth.X - rock.X);
         var (fromSin, fromCos) = MathF.SinCos(face + (spread * 1.9f));

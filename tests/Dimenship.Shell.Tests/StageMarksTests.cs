@@ -57,7 +57,7 @@ public class StageMarksTests
     [Test]
     public void TheHotSpot_WandersTheFaceTheMinerCuts_JustInsideTheOutline()
     {
-        var spots = Enumerable.Range(0, 200).Select(i => StageMarks.HotSpot(Rock, 14f, Mouth, i / 10f, lane: 0)).ToList();
+        var spots = Enumerable.Range(0, 200).Select(i => StageMarks.HotSpot(Rock, 14f, Mouth, i / 10f, bay: 1)).ToList();
 
         Assert.That(spots.Select(FromRock), Is.All.InRange(11f, 14f));
         Assert.That(spots.Select(s => s.X), Is.All.LessThan(Rock.X), "always on the miner's side");
@@ -84,27 +84,36 @@ public class StageMarksTests
         Assert.That(StageMarks.Ram(5f), Is.EqualTo(1f));
     }
 
-    private static readonly StageBox Under = new(0, 20, 30, 10), Over = new(0, -30, 30, 10);
+    private static readonly StageBox Under = new(0, 20, 30, 10), Over = new(0, -30, 30, 10), Room = new(-100, -100, 200, 200);
 
     [Test]
     public void AReading_StandsAtItsFirstPlace_WhileNothingIsInItsWay() =>
-        Assert.That(StageMarks.FirstClear([Under, Over], [new StageBox(100, 20, 10, 10)], -100, 100), Is.Zero);
+        Assert.That(StageMarks.FirstClear([Under, Over], [new StageBox(100, 20, 10, 10)], Room), Is.Zero);
 
     /// <summary>Two miners stand a bot's width apart at a rock, so the place under it is often another miner's.</summary>
     [Test]
     public void AReading_GivesWayToWhatStandsThere() =>
-        Assert.That(StageMarks.FirstClear([Under, Over], [new StageBox(10, 25, 10, 10)], -100, 100), Is.EqualTo(1));
+        Assert.That(StageMarks.FirstClear([Under, Over], [new StageBox(10, 25, 10, 10)], Room), Is.EqualTo(1));
 
+    /// <summary>
+    /// The strips are the top and the bottom of the room, and the feed's edges its sides: a weight cut at the edge, "4,059 k",
+    /// is a wrong number and not a short one.
+    /// </summary>
     [Test]
-    public void AReading_IsNeverPutUnderAStrip() => Assert.Multiple(() =>
+    public void AReading_IsNeverPutPastAnEdge() => Assert.Multiple(() =>
     {
-        Assert.That(StageMarks.FirstClear([Under, Over], [], -100, 25), Is.EqualTo(1));
-        Assert.That(StageMarks.FirstClear([Under, Over], [], -25, 25), Is.EqualTo(-1), "with no place in sight there is none");
+        Assert.That(StageMarks.FirstClear([Under, Over], [], new StageBox(-100, -100, 200, 125)), Is.EqualTo(1), "the bottom");
+        Assert.That(StageMarks.FirstClear([Over, Under], [], new StageBox(-100, -25, 200, 125)), Is.EqualTo(1), "the top");
+        Assert.That(StageMarks.FirstClear([Under, new StageBox(-40, 0, 30, 10)], [], new StageBox(-100, -100, 125, 200)), Is.EqualTo(1), "the right");
+        Assert.That(StageMarks.FirstClear([Under, new StageBox(40, 0, 30, 10)], [], new StageBox(5, -100, 95, 200)), Is.EqualTo(1), "the left");
     });
 
     [Test]
-    public void AReadingWithNoClearPlace_KeepsTheFirstInSight() =>
-        Assert.That(StageMarks.FirstClear([Under, Over], [Under, Over], -100, 25), Is.EqualTo(1));
+    public void AReadingWithNoClearPlace_HasNone() => Assert.Multiple(() =>
+    {
+        Assert.That(StageMarks.FirstClear([Under, Over], [Under, Over], Room), Is.EqualTo(-1));
+        Assert.That(StageMarks.FirstClear([Under, Over], [], new StageBox(-100, -25, 200, 50)), Is.EqualTo(-1));
+    });
 
     private static double Deg(double degrees) => degrees * Math.PI / 180d;
 

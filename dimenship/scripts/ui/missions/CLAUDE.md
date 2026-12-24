@@ -58,13 +58,17 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `MissionTimeline.SinceArrival`, which goes on past the work. **The rocks are stroked as lines** (`RockField`, over
   `MissionArtLibrary.Rock`'s traced pebble) and not drawn from textures through the projection shader: a texture's lines
   shrank with the rock, the shader's one tint a node could not bring rocks up one by one, and rasterising a field held up
-  the frame the craft arrived in. The laser wanders the outline the rock
+  the frame the craft arrived in. The rocks and the readings are in `MissionScene.Field.cs`, the rest of the scene in
+  `MissionScene.cs`. **A bot collects the dust it cuts before the cut is over**: a speck flies 2 to 4 ticks, or what is left
+  of the cut if that is less (`CuttingDust.At` takes the cut's length), because most cuts last 1 to 4 ticks and what is
+  still flying when the laser goes out vanishes with it. The laser wanders the outline the rock
   has at that moment and the dust streams from it; the collector's mouth glows
   while it cuts, a load rides lit in the cone while the bot flies with anything aboard, and unloading ends with a pulse into
   the craft (those three draw in a marks layer over the actors, the flame, laser and dust under them).
   **The feed reads out each rock's kilograms and each bot's cargo** (`Readings`, `MissionScene.Read`), over every actor: each
-  takes the first of its places clear of the bots at rest, the cuts and the feed's strips (`MissionScene.Covered`,
-  `StageMarks.FirstClear`), because two bots at one rock stand a bot's width apart, and all are left off when the letters
+  takes the first of its places clear of the bots at rest, the cuts, the feed's strips (`MissionScene.Covered`) and its
+  sides (`StageMarks.FirstClear`), because two bots at one rock stand a bot's width apart. A rock with no clear place shows
+  no weight, since one cut at an edge is a wrong number; a bar then takes the first in sight. All are left off when the letters
   would be under 9 pixels. A card has no dust, puffs, field, readings or ring.
   The craft shifts in at its station under a contracting ripple, the drive fading in before the hull,
   and out the same way reversed; a lit arc turns on the station's ring while it waits or fades behind
@@ -123,7 +127,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   with every later snapshot: at arrival the scene takes the field, the lanes and the places **where it stands**, with no
   new trace, no camera cut and no reading cleared, and does nothing at any other time. An arrival that is watched is scanned:
   a ring spreads from the craft over a second of frame time and each rock fades in as it passes (`FieldReveal`), a paused
-  game included. A trip bound after its arrival, a replay scrubbed past it, reduce motion and a card show the rocks at once. A trip first shown after arrival
+  game included. A moment more than 5 ticks from the last one drawn is a jump and ends the ring. A trip bound after its arrival, a replay scrubbed past it, reduce motion and a card show the rocks at once. A trip first shown after arrival
   has them from its bind. The rocks are drawn by the phase (`TripMoment.FieldSeen`) and never by whether there is a run:
   a replay has its run from the launch and would show its rocks before its craft. A card's words are
   `Labels.ShortPhase`, `WORKING · LANDED 700 kg`: the whole reading was cut at 170 pixels.

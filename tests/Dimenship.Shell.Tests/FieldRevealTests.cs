@@ -37,18 +37,25 @@ public class FieldRevealTests
         Assert.That(reveal.Permille, Is.EqualTo(1000));
     }
 
-    /// <summary>A scrub that lands in the work is no arrival: the scene binds again there, which it knows by how far into the work it landed.</summary>
+    /// <summary>
+    /// A moment is watched while it follows from the last one drawn. A scrub past the arrival is no arrival, and nor is one far
+    /// ahead while the ring is out, or a console hidden in that second and opened again much later: the ring would go on
+    /// over a field found long ago.
+    /// </summary>
     [Test]
-    public void AScrubPastTheArrival_WatchesNone()
+    public void AJump_WatchesNoArrival_AndEndsTheRingOfOne()
     {
-        Assert.That(FieldReveal.IsWatched(0), Is.True, "the arrival itself");
-        Assert.That(FieldReveal.IsWatched(3_000), Is.True, "the longest frame there is, at x30");
-        Assert.That(FieldReveal.IsWatched(40_000), Is.False);
+        Assert.That(FieldReveal.IsWatched(0, 0), Is.True, "the arrival itself");
+        Assert.That(FieldReveal.IsWatched(0, 3_000), Is.True, "the longest frame there is, at x30");
+        Assert.That(FieldReveal.IsWatched(0, 40_000), Is.False, "a scrub into the work");
+        Assert.That(FieldReveal.IsWatched(4_000, 7_000), Is.True, "the ring's second goes on");
+        Assert.That(FieldReveal.IsWatched(4_000, 44_000), Is.False, "a scrub on from the ring");
+        Assert.That(FieldReveal.IsWatched(44_000, 1_000), Is.False, "and one back into where it was");
 
         var reveal = Bound(arrived: false);
-        reveal.Step(arrived: false, 16, still: false);
+        reveal.Step(arrived: true, 400, still: false);
         reveal.Bind(arrived: true);
-        Assert.That(reveal.Permille, Is.EqualTo(1000));
+        Assert.That((reveal.Permille, reveal.RingAlpha), Is.EqualTo((1000, 0f)));
     }
 
     [Test]
