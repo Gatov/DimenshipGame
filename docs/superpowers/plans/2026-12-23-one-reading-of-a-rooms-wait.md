@@ -1,6 +1,6 @@
 # A Room's Wait Is Read in One Place: Implementation Plan
 
-Status: Draft (Tasks 1 to 6 built 2026-12-23; the 2,000 seeds of Task 7 still to be read)
+Status: Built 2026-12-24. The 2,000-seed random play does not pass: 51 of its 4,000 sessions fail, and all 51 failed before this work too (*The 500-seed set*, below)
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -401,7 +401,7 @@ Where each hand-built test went. The kinds are in `RoomHelpTests`, and every sen
 ### Task 7: The long checks
 
 - [x] **Step 1:** `tools/replay-diff.sh <master before Task 1>`, with no switches. Run on cf2dfd0 against 425d1a5: 20 identical, 0 differ.
-- [ ] **Step 2:** The kernel's Slow tests, 2,000 seeds on both vessels, `NothingSaidMissingArrives` included. This is hours, so run it on a machine that stays up, not in a cloud session that may be reclaimed.
+- [x] **Step 2:** The kernel's Slow tests, 2,000 seeds on both vessels, `NothingSaidMissingArrives` included. Run on cf2dfd0, a hundred seeds at a time, and ended 2026-12-24: 1,957 of 2,000 sessions pass on Stocked and 1,992 on Unfinished. The 51 that fail are sorted below.
 - [ ] **Step 3:** Set this plan to Built and the spec to Built, with what ran and what did not. Close #103. The ten seeds that failed before this work (*The 500-seed set*, below) do not keep it open: they are left to #116 (the owner, 2026-12-23). A seed that fails and is not one of them is played on 425d1a5 first.
 
 ## The 500-seed set
@@ -418,9 +418,21 @@ Run it once each for Tasks 3 and 4 and once for Task 5 with the comparison on. T
 
 Run on Task 4's code (8f23384), it fails on exactly those ten. On Stocked its finishing ticks and its counts of every remedy are those of Task 3's run. The Unfinished half of Task 3's run was stopped before it finished, as this one covers its code.
 
-**Above 500 more seeds fail, and they are as old.** The 2,000-seed run of Task 7 has played seeds 1 to 900 on both vessels so far (2026-12-24). Besides the ten it fails on Stocked 565, 606, 678, 693, 741, 822 and 835. All seven were played on 425d1a5, before Task 1, and fail there with the same reports, line for line. Their end states are the two stalls of #116: 565, 606 and 678 are factories waiting on each other, 741, 822 and 835 a factory waiting for Technical Materials while the reactors make Basic Metals. Neither was traced further.
+**Above 500, 41 more sessions fail, and they are as old.** The 2,000-seed run of Task 7 fails on the ten above and on these. Each was played on 425d1a5, before Task 1, and fails there with the same report, line for line:
 
-693 is another fault, and `NothingSaidMissingArrives` caught it. At tick 4124 a launch pad's program starts to unload Matter Mix, and Reactor Beta still reads `NEEDS 245 kg MATTER MIX: MINING ONLY` for that one tick; at 4125 it reads `ON THE WAY`. The rooms are read before the pads' programs run in the same tick. #116 does not cover it.
+| What the session reports | Stocked | Unfinished |
+| :--- | :--- | :--- |
+| Orders never finish, and two factories wait for Components or Robot Modules while the reactors have nothing to do | 565, 606, 678, 966, 1090, 1158, 1174, 1283, 1306, 1312, 1346, 1466, 1773, 1786, 1804, 1860, 1884, 1956, 1972 | none |
+| Orders never finish, and a factory waits for Technical Materials | 741, 822, 835, 1849 | 966, 1517, 1589, 1749 |
+| A reactor says nobody is making Matter Mix, and 500 kg of it then arrives (`NothingSaidMissingArrives`) | 693, 910, 1177, 1301, 1363, 1390, 1460, 1530, 1690, 1969 | 1390 |
+| A factory says nobody is making its Technical Materials, and the simulated player finds help coming, for 3 ticks | none | 1105, 1478 |
+| A factory calls a batch of Components for a need already covered | 1966 | none |
+
+The first two rows are sorted by what the rooms lack at the end, and look like the two stalls of #116. None of them was traced further. #116 does not cover the other three.
+
+**A reactor says nobody is making Matter Mix as it arrives.** Only 693 was traced. At tick 4124 a launch pad's program starts to unload Matter Mix, and Reactor Beta still reads `NEEDS 245 kg MATTER MIX: MINING ONLY` for that one tick; at 4125 it reads `ON THE WAY`. The rooms are read before the pads' programs run in the same tick.
+
+**The last two rows were not traced.** In 1105 (tick 58) and 1478 (tick 715) the only reactor is changing over. In 1966 (tick 52,987) Factory Beta calls one batch for a need of -549. Whether the kernel or the simulated player's check is wrong is not known for either.
 
 ## Left out
 

@@ -1,7 +1,7 @@
 # A Room's Wait Is Read in One Place: Design
 
 Date: 2026-12-23
-Status: Approved by the owner, 2026-12-23. Issue #103. Not built; the plan is `docs/superpowers/plans/2026-12-23-one-reading-of-a-rooms-wait.md`.
+Status: Approved by the owner, 2026-12-23. Issue #103. Built 2026-12-24 by `docs/superpowers/plans/2026-12-23-one-reading-of-a-rooms-wait.md`.
 Refactors what `2026-12-16-room-programs-design.md` (Decisions 2, 6 and 10), `2026-12-18-reactor-program-design.md`
 (Decision 6) and `2026-12-18-facility-programs-design.md` (Decision 10) built. It changes none of their rules.
 
@@ -264,7 +264,9 @@ a kernel test over a world, and the sentence is a words test over a given `HelpR
 - For a wait, `WaitText` reads no executor but the waiting room and the ones the kernel's reading names. A plan's
   warnings still read the passive sources, which are no part of a wait.
 - `tools/replay-diff.sh master` reports no difference, with no switches.
-- The 2,000-seed random play passes on both vessels, `NothingSaidMissingArrives` included.
+- The 2,000-seed random play passes on both vessels, `NothingSaidMissingArrives` included. **Not met:** 51 of the 4,000
+  sessions fail, 11 of them on `NothingSaidMissingArrives`. All 51 fail on the code from before this work too, with the
+  same reports. The plan lists them (*The 500-seed set*).
 - The comparison in step 4 has run over the 500-seed set, and every difference is accounted for.
 
 ## Left to the builder
