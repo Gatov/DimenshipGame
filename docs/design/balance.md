@@ -210,8 +210,8 @@ ticks; divide by 5 for seconds at the demo's ×5.
   of rock and changing over twice. A presenter skips the wait with F8, as today.
 - At 60, the second miner and the two-bot trip finish 102 ticks before Mara replies. At 120, the trip
   is still out when she does. Those are this measurement's, taken before the seeded field and on a shorter wait: today
-  the play-through's two-bot trip is home 136 ticks before her reply (lead at tick 1221, home at 1635, reply 550 after
-  the lead).
+  the play-through's first two-bot trip is home at tick 1635 and its second, on the program that leaves small rocks, at
+  1799, 282 ticks before her reply (lead at tick 1221, reply 860 after it).
 - A second pad, once its rock is in the hold, takes 1,059 ticks, nearly all of it refining. One
   reactor is the bottleneck by then, which is the reason to build a second.
 

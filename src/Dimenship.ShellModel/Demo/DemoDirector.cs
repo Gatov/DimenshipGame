@@ -93,12 +93,14 @@ public sealed class DemoDirector
     public long? LeadSubmittedAt { get; private set; }
 
     /// <summary>
-    /// Whether the beat is waiting on Mara: tracking, the lead submitted, and some objective that is
-    /// not <see cref="Objective.Suggested"/> still unticked. Fast-forward reads it as something under
-    /// way, because in the wait for her reply nothing else may be, and F8 must still run to it.
+    /// Whether the beat is waiting on Mara: tracking, the lead submitted, and an <see cref="Objective.Awaited"/>
+    /// objective still unticked. Fast-forward reads it as something under way, because in the wait for her reply nothing
+    /// else may be, and F8 must still run to it. Only that objective, and not any one still open: a step that waits on the
+    /// player has nothing to run to.
     /// </summary>
     public bool ReplyPending =>
-        Stage == DirectorStage.Tracking && LeadSubmittedAt is not null && RequiredOpen();
+        Stage == DirectorStage.Tracking && LeadSubmittedAt is not null
+        && _ticks.Where((ticked, i) => !ticked && Current.Objectives[i].Awaited).Any();
 
     /// <summary>Whether an objective of the current beat that is not suggested is still unticked.</summary>
     private bool RequiredOpen()

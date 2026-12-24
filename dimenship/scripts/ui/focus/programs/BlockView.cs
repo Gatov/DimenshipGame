@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 namespace Dimenship.Ui;
@@ -121,6 +122,7 @@ public sealed partial class BlockView : PanelContainer
         foreach (var slot in _slots)
         {
             row.AddChild(slot);
+            TakeDropsFrom(slot);
         }
 
         // A block with no slots has nothing else to say which block it is, so its sentence is its
@@ -211,6 +213,31 @@ public sealed partial class BlockView : PanelContainer
         // the payload has no reason to satisfy.
         return Drag();
     }
+
+    /// <summary>
+    /// Hands this block whatever is dropped on a control inside it. A list or a number box stops the mouse, and the engine
+    /// asks nothing behind one that does, so a WHERE let go on the lists in the middle of SORT BY fell to nobody and the
+    /// drop did nothing. Letting the mouse through instead would have every press on a list select the block and take the
+    /// focus from what is being typed.
+    /// </summary>
+    private void TakeDropsFrom(Control inside)
+    {
+        if (inside.MouseFilter == MouseFilterEnum.Stop)
+        {
+            inside.SetDragForwarding(
+                default,
+                Callable.From((Vector2 at, Variant data) => _CanDropData(Here(inside, at), data)),
+                Callable.From((Vector2 at, Variant data) => _DropData(Here(inside, at), data)));
+        }
+
+        // The internal children too: a number box's text is one, and it is what lies under the pointer.
+        foreach (var child in inside.GetChildren(includeInternal: true).OfType<Control>())
+        {
+            TakeDropsFrom(child);
+        }
+    }
+
+    private Vector2 Here(Control inside, Vector2 at) => GetGlobalTransform().AffineInverse() * (inside.GetGlobalTransform() * at);
 
     public override bool _CanDropData(Vector2 atPosition, Variant data)
     {

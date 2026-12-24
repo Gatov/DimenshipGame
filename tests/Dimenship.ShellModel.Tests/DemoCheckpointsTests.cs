@@ -31,7 +31,7 @@ public class DemoCheckpointsTests
         Assert.That(Recorded().Select(c => c.Stem), Is.EqualTo(new[]
         {
             "00-intro", "01-build_pad", "02-extraction_bot", "03-rift", "04-automate_pad", "05-lawyer", "06-evidence_bot",
-            "07-watch", "08-lead", "09-answer", "10-prepare", "11-reply",
+            "07-watch", "08-lead", "09-answer", "10-prepare", "11-tune_miners", "12-reply",
         }));
     }
 
@@ -48,8 +48,9 @@ public class DemoCheckpointsTests
 
         Assert.That(submitted["09-answer"], Is.Not.Null);
         Assert.That(submitted["10-prepare"], Is.EqualTo(submitted["09-answer"]));
-        Assert.That(submitted["11-reply"], Is.EqualTo(submitted["09-answer"]));
-        Assert.That(submitted.Where(s => s.Key is not ("09-answer" or "10-prepare" or "11-reply")).Select(s => s.Value), Is.All.Null);
+        Assert.That(submitted["11-tune_miners"], Is.EqualTo(submitted["09-answer"]));
+        Assert.That(submitted["12-reply"], Is.EqualTo(submitted["09-answer"]));
+        Assert.That(submitted.Where(s => s.Key is not ("09-answer" or "10-prepare" or "11-tune_miners" or "12-reply")).Select(s => s.Value), Is.All.Null);
     }
 
     [Test]

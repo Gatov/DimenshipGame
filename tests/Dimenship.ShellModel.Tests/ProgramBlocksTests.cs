@@ -39,7 +39,7 @@ public class ProgramBlocksTests
             Assert.That(ProgramCheck.Faults(type, rules, Vessel.Catalog.Items, Vessel.Catalog.Schematics.All, Vessel.Catalog.TargetKinds), Is.Empty, $"{type}: {block.Keyword} {block.Words}");
         }
 
-        Assert.That(Types.Select(t => ProgramBlocks.For(t, snapshot, Vessel.Catalog).Count), Is.EqualTo(new[] { 13, 13, 4, 9 }));
+        Assert.That(Types.Select(t => ProgramBlocks.For(t, snapshot, Vessel.Catalog).Count), Is.EqualTo(new[] { 13, 13, 5, 9 }));
     }
 
     [Test]
@@ -123,6 +123,17 @@ public class ProgramBlocksTests
                 .Select(b => b.Words);
             Assert.That(never, Is.Empty, $"{type}: less than nothing is never true, and a rule dropped as offered would never run");
         }
+    }
+
+    [Test]
+    public void APadsProgram_IsOfferedItsOwnCargoFirst()
+    {
+        var blocks = ProgramBlocks.For(FacilityType.MissionDock, new Vessel().Engine.Snapshot, Vessel.Catalog);
+
+        Assert.That(blocks.Select(b => $"{b.Keyword} {b.Words}"), Is.EqualTo(new[]
+        {
+            "IF this carries cargo", "IF storage has [item]", "IF storage is [n] % full", "UNLOAD this", "EXIT ",
+        }));
     }
 
     [Test]

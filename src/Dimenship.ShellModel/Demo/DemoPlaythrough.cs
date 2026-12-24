@@ -42,6 +42,7 @@ public sealed record BeatEntered(string BeatId, SimulationEngine Engine, DemoDir
 public static class DemoPlaythrough
 {
     private static readonly ExecutorId Pad = new("dock_a");
+    private static readonly StorageId PadHold = new("dock_a_hold");
     private static readonly StratumId Rift = new("shallow_rift");
     private static readonly StratumId DayBehind = new("native_day_behind");
     private static readonly ItemId ExtractionBot = new("extraction_bot");
@@ -71,18 +72,17 @@ public static class DemoPlaythrough
     /// from tick zero, so a resumed run gets the same budget as a fresh one.
     /// </para>
     /// <para>
-    /// While Mara checks (<c>prepare</c>) the run takes the beat's suggestions as the hint words them:
-    /// ASSEMBLE a second extraction bot and launch both to the Shallow Rift with the second in bay 2. The
-    /// pad unloads the craft itself, by the program of <c>automate_pad</c>. <paramref name="takeSuggestions"/> false skips them, which is
-    /// how a test shows the beat waits on her reply and nothing else.
+    /// While Mara checks (<c>prepare</c>) the run does as the hint words it: ASSEMBLE a second extraction bot and launch
+    /// both to the Shallow Rift with the second in bay 2. The pad unloads the craft itself, by the program of
+    /// <c>automate_pad</c>. Then <c>tune_miners</c>: the Extraction Bot's program edited on the Programs screen's own model,
+    /// its target given <c>where load &gt;= 1600 kg</c> and applied, and the same two bots launched on it.
     /// </para>
     /// <para>
     /// The publisher's demo ends at Mara's reply (<see cref="PublisherDemo.DemoEnds"/>), so the run stops as the director
     /// leaves it, the next beat on its briefing and never entered, and the last line is <c>reply -&gt; share_field</c>:
-    /// the checkpoints are the demo's twelve and no more. <paramref name="campaign"/> true plays on to the campaign's
-    /// end, through <c>share_field</c>: the Extraction Bot's program edited on the Programs screen's own model, the
-    /// target given <c>sort by locks low first</c> above its sort by distance and applied, then two bots launched on it
-    /// through the launch screen.
+    /// the checkpoints are the demo's thirteen and no more. <paramref name="campaign"/> true plays on to the campaign's
+    /// end, through <c>share_field</c>: the same program's target given <c>sort by locks low first</c> above its sort by
+    /// distance and applied, then two bots launched on it through the launch screen.
     /// </para>
     /// </summary>
     /// <exception cref="InvalidOperationException">A command the presenter would press was refused; the message is the kernel's reason.</exception>
@@ -93,7 +93,6 @@ public static class DemoPlaythrough
         DemoDirector director,
         Action<BeatEntered>? entered = null,
         Action<DemoDirector, DemoState>? beforeObserve = null,
-        bool takeSuggestions = true,
         bool campaign = false)
     {
         var rift = catalog.Stratum(Rift) ?? throw new ArgumentException($"The catalog has no site '{Rift}'.", nameof(catalog));
@@ -206,46 +205,50 @@ public static class DemoPlaythrough
                 Press(launch);
         }
 
-        // The lesson, the way its hints tell it and on the Programs screen's own model, as Launch goes through
-        // the launch screen's: a step the screen would not take stops the run instead of passing by another path.
+        // A lesson on the Programs screen's own model, as Launch goes through the launch screen's: what to pick, the
+        // edits its hints ask for, then APPLY. A step the screen would not take stops the run instead of passing by
+        // another path.
+        void Teach(Action<ProgramScreen> pick, params (string Step, Action<ProgramEditor> Edit)[] edits)
+        {
+            var screen = new ProgramScreen(catalog, engine.Execute);
+            void Do(string step, bool done)
+            {
+                if (!done)
+                    throw new InvalidOperationException($"On '{director.Current.Id}' at tick {engine.Snapshot.Tick}, the Programs screen would not {step}: {screen.Refused?.Reason ?? "it changed nothing"}");
+                screen.See(engine.Snapshot);
+            }
+
+            screen.See(engine.Snapshot);
+            pick(screen);
+            foreach (var (step, edit) in edits)
+                Do(step, screen.Edit(edit));
+            Do("apply the program", screen.Apply());
+            Settle();
+        }
+
         void AutomatePad()
         {
-            var screen = new ProgramScreen(catalog, engine.Execute);
-            void Do(string step, bool done)
-            {
-                if (!done)
-                    throw new InvalidOperationException($"On '{director.Current.Id}' at tick {engine.Snapshot.Tick}, the Programs screen would not {step}: {screen.Refused?.Reason ?? "it changed nothing"}");
-                screen.See(engine.Snapshot);
-            }
-
-            screen.See(engine.Snapshot);
-            screen.Pick(Pad);
-            if (screen.Draft is not { Rules.Count: > 0 })
-                Do("add a rule", screen.Edit(e => e.AddRule()));
-            Do("take UNLOAD this", screen.Edit(e => e.Insert(ProgramPath.List(ProgramPath.Rule(0), ProgramPath.Body), 0, new UnloadThis())));
-            Do("apply the program", screen.Apply());
-            Settle();
+            var body = ProgramPath.List(ProgramPath.Rule(0), ProgramPath.Body);
+            Teach(screen => screen.Pick(Pad),
+                ("add a rule", e => e.AddRule()),
+                ("take IF this carries cargo", e => e.Insert(body, 0, new Branch(new FactHolds(Fact.CarriesCargo), Array.Empty<RuleStep>(), null))),
+                ("take UNLOAD this", e => e.Insert(ProgramPath.List(ProgramPath.At(body, 0), ProgramPath.Then), 0, new UnloadThis())));
         }
 
-        // The campaign's lesson, by its hints and on the screen's own model: the Extraction Bot picked under BOTS, its
-        // target given the locks filter, which copies the built-in and launches with the copy, then APPLY.
-        void ShareTheField()
+        // The Extraction Bot picked under BOTS and its target given a stage above SORT BY distance. The first edit copies
+        // the built-in and launches with the copy; the second lesson's is an edit of that copy.
+        void TeachMiners(string step, TargetStage stage) => Teach(screen => screen.PickBot(ExtractionBot), (step, e =>
         {
-            var screen = new ProgramScreen(catalog, engine.Execute);
-            void Do(string step, bool done)
-            {
-                if (!done)
-                    throw new InvalidOperationException($"On '{director.Current.Id}' at tick {engine.Snapshot.Tick}, the Programs screen would not {step}: {screen.Refused?.Reason ?? "it changed nothing"}");
-                screen.See(engine.Snapshot);
-            }
+            var (path, target) = ProgramPath.All(e.Rules).First(s => s.Step is SetTarget);
+            var above = ((SetTarget)target).Stages.TakeWhile(s => s is not SortBy).Count();
+            e.Insert(ProgramPath.List(path, ProgramPath.Stages), above, stage);
+        }));
 
-            screen.See(engine.Snapshot);
-            screen.PickBot(ExtractionBot);
-            var stages = ProgramPath.List(ProgramPath.All(screen.Draft!.Rules).First(s => s.Step is SetTarget).Path, ProgramPath.Stages);
-            Do("sort the target by locks first", screen.Edit(e => e.Insert(stages, 0, new SortBy("locks", SortOrder.Low))));
-            Do("apply the program", screen.Apply());
-            Settle();
-        }
+        // The pad is free for a crew: nothing of its own is under way, and its program has emptied its hold, which a launch
+        // needs for what the next trip brings.
+        bool PadIdle(WorldSnapshot snapshot) =>
+            !snapshot.Missions.Any(m => m.Dock == Pad && MissionPhases.IsUnderWay(m.Phase))
+            && snapshot.Storage(PadHold)?.Items.All(i => i.Amount == 0) != false;
 
         // While Mara checks: the crew's Rift trip, by the objective's own rule.
         MissionState? CrewTrip(WorldSnapshot snapshot) =>
@@ -300,23 +303,30 @@ public static class DemoPlaythrough
 
                     // While Mara checks: a second extraction bot, then both to the Rift. Nothing unloads them
                     // here: the pad's own program does, which is what the lesson was for.
-                    case "prepare" when takeSuggestions && CrewTrip(snapshot) is null
+                    case "prepare" when CrewTrip(snapshot) is null
                                         && PublisherDemo.BotsAboard(snapshot, ExtractionBot) < 2_000:
                         if (!RecipeOrder.UnderWay(snapshot, ExtractionBot))
                             Order(RecipeOrder.For(catalog, scenario, ExtractionBot)!.Request);
                         break;
 
-                    case "prepare" when takeSuggestions && CrewTrip(snapshot) is null:
+                    case "prepare" when CrewTrip(snapshot) is null:
+                        Launch(rift, bots: 2);
+                        break;
+
+                    case "tune_miners" when !director.Ticks[1]:
+                        TeachMiners("leave rocks under a bot's load", new WhereNumber("load", Comparison.GreaterOrEqual, PublisherDemo.BotLoad));
+                        break;
+
+                    // The same two bots, once the pad has unloaded what they brought and nothing else is under way from it.
+                    case "tune_miners" when !PublisherDemo.FullLoadTrips(snapshot).Any() && PadIdle(snapshot):
                         Launch(rift, bots: 2);
                         break;
 
                     case "share_field" when !director.Ticks[1]:
-                        ShareTheField();
+                        TeachMiners("sort the target by locks first", new SortBy("locks", SortOrder.Low));
                         break;
 
-                    // Both bots home from the trip while Mara checked, and nothing else under way from the pad.
-                    case "share_field" when !PublisherDemo.SharedFieldTrips(snapshot).Any()
-                                            && !snapshot.Missions.Any(m => m.Dock == Pad && MissionPhases.IsUnderWay(m.Phase)):
+                    case "share_field" when !PublisherDemo.SharedFieldTrips(snapshot).Any() && PadIdle(snapshot):
                         Launch(rift, bots: 2);
                         break;
                 }

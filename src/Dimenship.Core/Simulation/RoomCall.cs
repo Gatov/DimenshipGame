@@ -163,6 +163,8 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
         return readings.Unloading;
     }
 
+    private bool CarriesCargo(FacilityInstance pad) => storages.FreeStock(pad.LocalStorage).Count > 0;
+
     /// <summary>
     /// Whether the room's program has a line that sets a job making this item and one that loads for it, by a
     /// recipe the campaign has unlocked: whether it will be any help to a room short of it, whatever it is doing
@@ -289,6 +291,7 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
             Fact.HasOrderedWork => ordered is not null,
             Fact.JobNeedsMaterial => Job is not null,
             Fact.JobIsOrderedWork => Job?.Ordered is not null,
+            Fact.CarriesCargo => call.CarriesCargo(room),
             _ => throw new ArgumentOutOfRangeException(nameof(fact), fact, "A fact no room answers."),
         };
 

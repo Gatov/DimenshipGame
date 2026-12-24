@@ -29,14 +29,16 @@ press never acts on a sentence the player did not read. `StoryArt.PathOf` turns 
 demo's art library loads (`intro_1` is `demo/intro_1.svg`), one rule for both so a scenario's
 campaign intro and the demo draw one picture per sentence. `Demo/` holds the director (publisher demo spec D5): `Beat` and `Objective` are data,
 `DemoDirector` walks a beat list and ticks objectives off a `DemoState` (Briefing, then Tracking,
-then Finished), and `PublisherDemo.Beats` is the demo's twelve beats (`2026-12-19-demo-wins-mara-over-design.md`, and
+then Finished), and `PublisherDemo.Beats` is the demo's thirteen beats (`2026-12-19-demo-wins-mara-over-design.md`, and
 `automate_pad`, the first program a player writes, from `2026-12-20-first-program-lesson-design.md`: ticked by the program the
-pad runs in the snapshot, and played by `DemoPlaythrough` through `ProgramScreen`, so a step the screen refuses fails the run),
-and after them the campaign's `share_field`, DIRECTIVE 8 (mining bot programs spec, Decision 10: the Extraction Bot
+pad runs in the snapshot, and played by `DemoPlaythrough` through `ProgramScreen`, so a step the screen refuses fails the run; and
+`tune_miners`, DIRECTIVE 8, from `2026-12-24-demo-teaches-the-miners-design.md`: the bots' target leaves rocks under a bot's
+load, `PublisherDemo.LeavesSmallRocks`, and the same crew of two flies home in 2:29 where it took 3:37),
+and after them the campaign's `share_field`, DIRECTIVE 9 (mining bot programs spec, Decision 10: the Extraction Bot
 launches with a program of the player's whose target skips a taken rock, and two bots fly it), in a straight line: each
 is entered once, so a beat's index is all a checkpoint needs to name it. **The publisher's demo ends at the reply**
-(`PublisherDemo.DemoEnds`, `DemoBeatCount` twelve, `DemoIsOver`): the overlay's glance reads finished there, so the
-rehearsal's autopilot stops, the checkpoints are the twelve, and `DemoPlaythrough.Run` stops there unless asked for the
+(`PublisherDemo.DemoEnds`, `DemoBeatCount` thirteen, `DemoIsOver`): the overlay's glance reads finished there, so the
+rehearsal's autopilot stops, the checkpoints are the thirteen, and `DemoPlaythrough.Run` stops there unless asked for the
 campaign (`campaign: true`), which edits the bot's target on `ProgramScreen` and launches two through the composer. `DemoState` is
 the snapshot and the two things the kernel cannot say: the tick the lead went to Mara (`LeadSubmittedAt`) and whether the
 evidence bot has its camera (`CameraFitted`, from `CameraFit`, handed to `Observe` and `WouldTick` by the caller). **Every
@@ -74,7 +76,7 @@ checkpoint a jump lands on: the beat on screen names it).
 Plan 7's rehearsal rules are in `Demo/Rehearsal/`: `DemoGlance` (what the overlay shows this frame,
 read and never acted on), `RehearsalLog` (fed one glance per frame of frame time, with whether the
 presenter is waiting on the game), `RehearsalReport` (the log judged against `RehearsalTargets.D1`, the
-specs' ten beat-time rows summing to 9:30, estimates until a rehearsal, under `RehearsalLimits.Spec`: under ten minutes, no still
+specs' eleven beat-time rows summing to 10:00, set from a rehearsal, under `RehearsalLimits.Spec`: under ten minutes, no still
 screen over 3 s, and a briefing from its third appearance revealed in `GlassMotion.Total(GlassPace.Later,
 hasArt: true)` plus 200 ms), `PresenterPace.Calm` (the autopilot's pauses; `Video`, slower, for a recording, by `--rehearse-pace video`) and `RehearsalArguments` (the
 switch's parse). A report is Markdown in the invariant culture, and carries the exit code.
@@ -234,7 +236,9 @@ units, a tag by = and != over its values; a where switched to a tag becomes `= f
 editor puts a stage only in a target's stages and nothing else there, keeps every where above every sort and at most
 six (`CanInsert`, `CanMove`), and `SetKind` changes a target's kind in one edit, dropping the stages the new kind cannot
 answer. The campaign's lesson step is `PublisherDemo.PrefersFreeRocks`: a first sort on locks low first, or a where on
-locks that keeps only free rocks. each block carrying the step it drops, and the controls on a step (`Slots`, changed by `With`, both by
+locks that keeps only free rocks; the demo's is `LeavesSmallRocks`, a where on load that refuses less than a bot carries.
+A pad's blocks begin with `if this carries cargo`, its own hold's answer (`Fact.CarriesCargo`), since `storage has` reads Resource
+Storage and not the pad. Each block carrying the step it drops, and the controls on a step (`Slots`, changed by `With`, both by
 the one order `Uses` writes), offering products and sources of unlocked recipes only (`WorldSnapshot.UnlockedRecipes`)
 but always what the program already names. **`ProgramScreen`** is the screen's state, kept by the shell across a view change:
 the facility or bot type picked (`PickBot(bot)`: a bot with programs is `Bot`, and RUN, worded LAUNCH DEFAULT, sends

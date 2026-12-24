@@ -462,6 +462,30 @@ public class MissionMonitorModelTests
         }));
     }
 
+    /// <summary>The trip's length beside the last one's with as many bots (demo teaches the miners spec, Decision 4).</summary>
+    [Test]
+    public void ALandedTrip_IsComparedWithTheLastOneWithAsManyBots()
+    {
+        MissionState Trip(long id, long departed, int bots, ulong seed, MissionPhase phase = MissionPhase.Delivered) =>
+            RiftTrip(phase, bots) with
+            {
+                Id = new MissionId(id), DepartedAtTick = departed, Run = Runs.Of(bots, seed: seed),
+                Work = Dimenship.Core.Content.SiteWork.Of(Runs.Rift, Runs.Of(bots, seed: seed)),
+            };
+        string Length(MissionState trip) => TripClock.Text(TripClock.TripLength(Runs.Rift, trip.Work!));
+        var older = Trip(1, 100, 2, 3);
+        var last = Trip(2, 500, 2, 4);
+        var alone = Trip(3, 900, 1, 5);
+        var away = Trip(4, 1_000, 2, 6, MissionPhase.Working);
+        var home = Trip(5, 1_300, 2, 7);
+        var missions = new[] { older, last, alone, away, home };
+
+        Assert.That(MissionMonitorModel.Compared(home, Runs.Rift, missions), Is.EqualTo($"HOME IN {Length(home)}. LAST TRIP WITH 2 BOTS: {Length(last)}"));
+        Assert.That(MissionMonitorModel.Compared(older, Runs.Rift, missions), Is.Null, "the first with two bots");
+        Assert.That(MissionMonitorModel.Compared(alone, Runs.Rift, missions), Is.Null, "the only one with one bot");
+        Assert.That(MissionMonitorModel.Compared(home with { Phase = MissionPhase.Inbound }, Runs.Rift, missions), Is.Null, "not home yet");
+    }
+
     [Test]
     public void ATripWithNoRun_HasNoReport()
     {

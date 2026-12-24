@@ -11,7 +11,7 @@ namespace Dimenship.ShellModel.Demo;
 /// <remarks>
 /// <see cref="TickedMask"/> is the beat's checklist, bit <c>i</c> set once objective <c>i</c> has ticked: an integer and not
 /// a list so two glances of one frame compare equal, which the log's still-screen count relies on. A wait run at ×5 needs it,
-/// where F8 did not: the suggestions of <c>prepare</c> run in one beat, and a LAUNCH pressed before its second bot was whole
+/// where F8 did not: the steps of <c>prepare</c> run in one beat, and a LAUNCH pressed before its second bot was whole
 /// found no bot to put in bay 2.
 /// </remarks>
 public sealed record DemoGlance(string BeatId, bool Finished, bool Briefing, bool Plate, bool Revealing, bool TripShown, int TickedMask = 0)

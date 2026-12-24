@@ -1,11 +1,11 @@
 {
   "saveVersion": 13,
   "contentVersion": "0.3.0",
-  "savedAtTick": 1771,
+  "savedAtTick": 1635,
   "state": {
     "scenarioId": "campaign",
     "clock": {
-      "tick": 1771,
+      "tick": 1635,
       "autoPauseOnCriticalAlert": false
     },
     "randomStreams": [
@@ -23,7 +23,7 @@
           "stock": [
             {
               "item": "matter_mix",
-              "amount": 8000000
+              "amount": 0
             },
             {
               "item": "basic_metals",
@@ -31,7 +31,7 @@
             },
             {
               "item": "hydrogen",
-              "amount": 571600
+              "amount": 525200
             },
             {
               "item": "mission_dock_construction_unit",
@@ -65,7 +65,7 @@
           "stock": [
             {
               "item": "hydrogen",
-              "amount": 7600
+              "amount": 14000
             }
           ]
         },
@@ -144,7 +144,7 @@
             },
             {
               "item": "matter_mix",
-              "amount": 0
+              "amount": 7500000
             }
           ]
         },
@@ -177,12 +177,12 @@
           "current": 1,
           "programs": [],
           "status": "RunningTask",
-          "powerDrawLastTick": 210,
+          "powerDrawLastTick": 211,
           "utilization": {
             "windowTicks": 600,
             "bucketTicks": 10,
-            "head": 57,
-            "measured": 591,
+            "head": 43,
+            "measured": 595,
             "working": [
               10,
               10,
@@ -227,6 +227,7 @@
               10,
               10,
               10,
+              5,
               10,
               10,
               10,
@@ -241,7 +242,6 @@
               10,
               10,
               10,
-              1,
               10,
               10
             ],
@@ -707,8 +707,8 @@
           "utilization": {
             "windowTicks": 600,
             "bucketTicks": 10,
-            "head": 57,
-            "measured": 591,
+            "head": 43,
+            "measured": 595,
             "working": [
               0,
               0,
@@ -815,6 +815,7 @@
               10,
               10,
               10,
+              5,
               10,
               10,
               10,
@@ -829,7 +830,6 @@
               10,
               10,
               10,
-              1,
               10,
               10
             ],
@@ -1762,8 +1762,8 @@
           "utilization": {
             "windowTicks": 600,
             "bucketTicks": 10,
-            "head": 57,
-            "measured": 591,
+            "head": 43,
+            "measured": 595,
             "working": [
               0,
               0,
@@ -1870,6 +1870,7 @@
               10,
               10,
               10,
+              5,
               10,
               10,
               10,
@@ -1884,7 +1885,6 @@
               10,
               10,
               10,
-              1,
               10,
               10
             ],
@@ -3345,8 +3345,8 @@
           "utilization": {
             "windowTicks": 600,
             "bucketTicks": 10,
-            "head": 42,
-            "measured": 595,
+            "head": 28,
+            "measured": 599,
             "working": [
               0,
               0,
@@ -3438,6 +3438,7 @@
               10,
               10,
               10,
+              9,
               10,
               10,
               10,
@@ -3452,7 +3453,6 @@
               10,
               10,
               10,
-              5,
               10,
               10,
               10,
@@ -4691,13 +4691,23 @@
           "to": "resource_storage",
           "built": true,
           "throughputPermille": 1000,
-          "queue": [],
+          "queue": [
+            100
+          ],
+          "current": 100,
           "lengthTicks": 3,
-          "belt": [],
-          "loadedLastTick": 0,
+          "belt": [
+            {
+              "position": 2,
+              "task": 100,
+              "item": "matter_mix",
+              "quantity": 500000
+            }
+          ],
+          "loadedLastTick": 500000,
           "deliveredLastTick": 0,
           "powerDrawLastTick": 200,
-          "status": "NoTasksQueued"
+          "status": "RunningTask"
         },
         {
           "id": "dock_b_supply",
@@ -4738,7 +4748,7 @@
       ],
       "energy": {
         "capacity": 10000,
-        "drawLastTick": 6110,
+        "drawLastTick": 6111,
         "capHits": 0,
         "starvedTicks": 0
       },
@@ -4775,11 +4785,11 @@
             "schematic": "extract_hydrogen"
           },
           "state": "Running",
-          "completedRuns": 29,
+          "completedRuns": 27,
           "runActive": true,
           "runAwaitingDeposit": false,
-          "workDoneThisRun": 3100,
-          "energyChargedThisRun": 1885,
+          "workDoneThisRun": 1500,
+          "energyChargedThisRun": 912,
           "movedQuantity": 0,
           "loadedQuantity": 0,
           "enqueuedAtTick": 0,
@@ -5005,22 +5015,6 @@
             {
               "tick": 1621,
               "outcome": "Started"
-            },
-            {
-              "tick": 1680,
-              "outcome": "RunCompleted"
-            },
-            {
-              "tick": 1681,
-              "outcome": "Started"
-            },
-            {
-              "tick": 1740,
-              "outcome": "RunCompleted"
-            },
-            {
-              "tick": 1741,
-              "outcome": "Started"
             }
           ]
         },
@@ -5039,8 +5033,8 @@
           "runAwaitingDeposit": false,
           "workDoneThisRun": 0,
           "energyChargedThisRun": 0,
-          "movedQuantity": 571600,
-          "loadedQuantity": 572400,
+          "movedQuantity": 525200,
+          "loadedQuantity": 526000,
           "enqueuedAtTick": 0,
           "firstStartedAtTick": 61,
           "purpose": "None",
@@ -5287,24 +5281,6 @@
             {
               "tick": 1621,
               "outcome": "Started"
-            },
-            {
-              "tick": 1671,
-              "outcome": "Postponed",
-              "reason": "InsufficientSourceMaterial"
-            },
-            {
-              "tick": 1681,
-              "outcome": "Started"
-            },
-            {
-              "tick": 1731,
-              "outcome": "Postponed",
-              "reason": "InsufficientSourceMaterial"
-            },
-            {
-              "tick": 1741,
-              "outcome": "Started"
             }
           ]
         },
@@ -5445,6 +5421,34 @@
             {
               "tick": 1410,
               "outcome": "Completed"
+            }
+          ]
+        },
+        {
+          "id": 100,
+          "executor": "dock_a_return",
+          "action": {
+            "kind": "transfer",
+            "item": "matter_mix",
+            "quantity": 8000000,
+            "from": "dock_a_hold",
+            "to": "resource_storage"
+          },
+          "state": "Running",
+          "completedRuns": 0,
+          "runActive": false,
+          "runAwaitingDeposit": false,
+          "workDoneThisRun": 0,
+          "energyChargedThisRun": 0,
+          "movedQuantity": 0,
+          "loadedQuantity": 500000,
+          "enqueuedAtTick": 1635,
+          "firstStartedAtTick": 1635,
+          "purpose": "Unload",
+          "history": [
+            {
+              "tick": 1635,
+              "outcome": "Started"
             }
           ]
         }
@@ -5734,7 +5738,7 @@
       "alerts": []
     },
     "journal": {
-      "totalEmitted": 137,
+      "totalEmitted": 129,
       "events": [
         {
           "tick": 1,
@@ -6897,78 +6901,6 @@
           "data": {
             "mission": 3
           }
-        },
-        {
-          "tick": 1671,
-          "category": "Logistics",
-          "code": "PostponeInsufficientSource",
-          "subject": "extractor_out",
-          "data": {}
-        },
-        {
-          "tick": 1680,
-          "category": "Production",
-          "code": "RunCompleted",
-          "subject": "extractor_01",
-          "data": {
-            "done": 28,
-            "task": 1
-          }
-        },
-        {
-          "tick": 1681,
-          "category": "Logistics",
-          "code": "TransferStarted",
-          "subject": "extractor_out",
-          "data": {
-            "task": 2
-          }
-        },
-        {
-          "tick": 1681,
-          "category": "Production",
-          "code": "RunStarted",
-          "subject": "extractor_01",
-          "data": {
-            "run": 29,
-            "task": 1
-          }
-        },
-        {
-          "tick": 1731,
-          "category": "Logistics",
-          "code": "PostponeInsufficientSource",
-          "subject": "extractor_out",
-          "data": {}
-        },
-        {
-          "tick": 1740,
-          "category": "Production",
-          "code": "RunCompleted",
-          "subject": "extractor_01",
-          "data": {
-            "done": 29,
-            "task": 1
-          }
-        },
-        {
-          "tick": 1741,
-          "category": "Logistics",
-          "code": "TransferStarted",
-          "subject": "extractor_out",
-          "data": {
-            "task": 2
-          }
-        },
-        {
-          "tick": 1741,
-          "category": "Production",
-          "code": "RunStarted",
-          "subject": "extractor_01",
-          "data": {
-            "run": 30,
-            "task": 1
-          }
         }
       ]
     },
@@ -6983,7 +6915,12 @@
             "name": "RULE 1",
             "body": [
               {
-                "unload": "this"
+                "if": "carries_cargo",
+                "then": [
+                  {
+                    "unload": "this"
+                  }
+                ]
               }
             ]
           }

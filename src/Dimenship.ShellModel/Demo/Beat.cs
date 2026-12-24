@@ -21,10 +21,14 @@ public sealed record DemoState(WorldSnapshot Snapshot, long? LeadSubmittedAt = n
 /// progress is worse than none.
 /// <para>
 /// A <paramref name="Suggested"/> objective ticks like any other and never holds the beat back: the
-/// director moves on when every objective that is not suggested is ticked. It is how the wait for
-/// Mara's reply offers work worth doing without making her timing wait on it (the 2026-12-14 demo
-/// design, Decision 6). A beat that waited on a suggestion would turn the wait into a checklist,
-/// and the point that the lawyer keeps her own time would be lost.
+/// director moves on when every objective that is not suggested is ticked. It was how the wait for
+/// Mara's reply offered work worth doing (the 2026-12-14 demo design, Decision 6), until that work became the miners'
+/// lesson, which has to be done to be learnt. No beat has one now.
+/// </para>
+/// <para>
+/// An <paramref name="Awaited"/> objective comes on the story's own clock and not from anything the player does: Mara's
+/// reply. Fast-forward runs toward it with nothing under way aboard (<see cref="DemoDirector.ReplyPending"/>), which it
+/// must not do for a step that waits on the player, since that press would run an hour past them.
 /// </para>
 /// <para>
 /// <paramref name="Hint"/> says how the step is done, and stands under it while the player works
@@ -32,7 +36,7 @@ public sealed record DemoState(WorldSnapshot Snapshot, long? LeadSubmittedAt = n
 /// with it, so a player asked to write a program would have lost the words before the screen they speak of was open.
 /// </para>
 /// </summary>
-public sealed record Objective(string Text, Func<DemoState, bool> Done, bool Suggested = false, string? Hint = null);
+public sealed record Objective(string Text, Func<DemoState, bool> Done, bool Suggested = false, string? Hint = null, bool Awaited = false);
 
 /// <summary>
 /// How a beat is spent. A <see cref="Plate"/> is read and acknowledged, with nothing to do, and a <see cref="Chat"/> is

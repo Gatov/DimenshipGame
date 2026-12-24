@@ -294,6 +294,17 @@ internal sealed class StorageMath
         Math.Max(0, Available(storage, item) - SetAside(storage, item));
 
     /// <summary>
+    /// Everything free at a storage, an item a line, in the order it stands there. For a pad's hold it is the cargo an
+    /// unload sends, and so what <c>this carries cargo</c> asks of a pad: one list, so the question cannot say yes to a pad
+    /// the UNLOAD button finds empty.
+    /// </summary>
+    public IReadOnlyList<ItemAmount> FreeStock(StorageId storage) =>
+        _storages[storage].Stock
+            .Select(s => new ItemAmount(s.Item, Free(storage, s.Item)))
+            .Where(a => a.Quantity > 0)
+            .ToList();
+
+    /// <summary>
     /// How much of the preparation material a space being prepared still needs sent, in milli-units:
     /// its price, less what is fitted, the free stock in its buffer, what every unfinished transfer of
     /// the material into the buffer has still to deliver (an order's deliveries among them), and what

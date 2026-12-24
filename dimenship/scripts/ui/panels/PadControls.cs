@@ -173,7 +173,7 @@ public sealed partial class PadControls : VBoxContainer
     {
         var text = $"{Labels.Site(mission.Site)} · {Labels.Phase(mission, tick)}";
         return _context.Catalog.Stratum(mission.Site) is { } site && TripClock.Countdown(mission, site, tick) is { } left
-            ? $"{text} · {TripHeader.Caption(left)} {TripBar.Clock(left.Ticks)}"
+            ? $"{text} · {TripHeader.Caption(left)} {TripClock.Text(left.Ticks)}"
             : text;
     }
 

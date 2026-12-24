@@ -47,6 +47,8 @@ and tested in `src/Dimenship.ShellModel/Programs/` (`ProgramScreen`, `ProgramEdi
   by the next change), and Escape keeps it silently. One `+ ADD RULE` adds `RULE n` at the end (`ProgramEditor.AddRule`).
   Any block of the type lands in any rule; the `EXIT` block draws as an action with no controls, and nothing lands
   below it (`CanInsert` / `CanMove`).
+- **A drop on a list or a number in a block is the block's** (`BlockView.TakeDropsFrom`, by `SetDragForwarding`): those
+  controls stop the mouse, so without it a stage let go on the middle of SORT BY landed nowhere.
 - A filled list's landing strip is drawn only while something is dragged; an empty one always says it is empty.
 - **A list left empty is unfinished, not wrong** (`ProgramFault.IsEmptyList`): its block is outlined in `StateWarn` and the line beside APPLY reads in it, as NOT APPLIED does, while a fault written wrong is `StateFault` and is named first. APPLY waits for both. A rule outlined in red the moment + ADD RULE made it read as a mistake on the presenter's path.
 - **APPLY is enabled while a number is being typed** (`SlotControl`'s `typing`), because the box gives its number when

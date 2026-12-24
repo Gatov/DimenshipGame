@@ -34,15 +34,16 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   button is `Beat.CloseText` (SUBMIT TO MARA, which `StoryPlate` shows in place of CONTINUE; a lead is
   confirmed and never chosen), and acknowledging a `Beat.SubmitsLead` beat makes the director remember the
   tick (`DemoDirector.LeadSubmittedAt`, in `DirectorMemory` and the checkpoint file). DIRECTIVE 7
-  (`prepare`) has three **suggested** objectives (`Objective.Suggested`: they tick like any other, the
-  checklist draws them faint and worded `Suggested · `, and the director advances when every *required*
-  one holds) and one required, `PublisherDemo.ReplyArrived`, `ReplyLagTicks` (550: the playthrough's gap plus `PresenterTicks`, measured on the
-  playthrough) after the press. The crew line counts only a Rift trip of two bots launched after the lead.
+  (`prepare`) is the second bot and the crew's trip, and DIRECTIVE 8 (`tune_miners`) is their program, the same crew's
+  second trip and `PublisherDemo.ReplyArrived`, `ReplyLagTicks` (860: the playthrough's gap plus `PresenterTicks`, measured on the
+  playthrough) after the press. That line is the one **awaited** objective (`Objective.Awaited`): it is the clock's and not the
+  player's. No beat has a **suggested** objective now (`Objective.Suggested`, which the checklist draws faint and worded
+  `Suggested · `, and which never holds a beat). The crew line counts only a Rift trip of two bots launched after the lead.
   **The evidence bot's beat asks for its camera first** (`DemoPorts.CameraFitted`), and the overlay asks each frame whether that
   has changed, because fitting it changes no snapshot and a paused vessel would leave the line unticked.
-  F8 runs to her reply when nothing else is under way (`DemoDirector.ReplyPending`, `FastForward`'s
+  F8 runs to her reply from DIRECTIVE 8 when nothing else is under way (`DemoDirector.ReplyPending`, `FastForward`'s
   `storyPending`), and the demo ends on her reply. Between the press and the wait she answers at once, in the
-  `answer` chat, which is what `PresenterTicks` (100) grew by. **A demo trip
+  `answer` chat, which `PresenterTicks` (250) counts with the briefings and the program's edit. **A demo trip
   plays in the console's Missions panel, as every launch in any campaign does** (mission monitor
   spec, Decisions 9 and 10); the demo's own centre panel (`MissionAnimation`) is gone, because two
   renderings of one trip would drift and the meeting would show a view the game does not have.

@@ -335,11 +335,7 @@ public sealed partial class SimulationEngine
             : null;
     }
 
-    private List<ItemAmount> CargoOf(FacilityInstance pad) =>
-        State.Vessel.Storages.First(s => s.Id == pad.LocalStorage).Stock
-            .Select(s => new ItemAmount(s.Item, _storage.Free(pad.LocalStorage, s.Item)))
-            .Where(a => a.Quantity > 0)
-            .ToList();
+    private IReadOnlyList<ItemAmount> CargoOf(FacilityInstance pad) => _storage.FreeStock(pad.LocalStorage);
 
     private void Unload(FacilityInstance pad)
     {

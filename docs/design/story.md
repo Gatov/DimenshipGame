@@ -123,11 +123,20 @@ weigh nothing, and the machinery aboard can finish the work.*
 
 *First the essentials: a Launch Pad, because nothing leaves without one.*
 
+### Beat 3 — Send it to the Shallow Rift (the briefing)
+
+*Launch the bot to the Shallow Rift and bring the Matter Mix into the hold.*
+
+*No picture reaches me from out there, only the bots' logs. The monitor redraws the trip from them.*
+
+The second paragraph says why a trip is a drawing and not a film (World Rules §4.3).
+
 ### Beat 4 — Teach the pad to unload itself (the briefing)
 
 *Do I have to do this every time? Maybe I should automate it. The pad can run a program.*
 
-It comes straight after the player has first unloaded the craft by hand (the owner, 2026-12-20).
+It comes straight after the player has first unloaded the craft by hand (the owner, 2026-12-20). The program asks before it acts:
+*if this carries cargo*, *unload this* (the owner, 2026-12-24).
 
 ### Beat 5 — the lawyer (a chat that plays by itself)
 
@@ -185,10 +194,23 @@ player never sends a guess, and the press confirms what the mission made certain
 
 Meant at about 02:30, home time, once the craft is home.
 
-A directive then asks the player to build up while she checks (more bots, a crew at the Rift), and ends *The pad unloads itself now.* Her reply comes on her own
-clock, whatever the player has done.
+A directive then asks the player to build up while she checks (a second bot, a crew at the Rift), and ends *The pad unloads itself now.*
 
-### Beat 9 — Mara's reply (a chat; the demo ends on it)
+### Beat 9 — Teach the miners to leave small rocks (the briefing)
+
+*Two miners should have been quicker than that. They go for the nearest rock, however small, and fly home half empty. A bot
+carries 1,600 kg: teach them to leave any rock that holds less.*
+
+| Step | Hint under it |
+|---|---|
+| The Extraction Bot launches with a program of yours | On Programs, pick Extraction Bot under BOTS and change a block: that makes your copy. |
+| It leaves rocks too small to fill a bot | Drag WHERE into the target above SORT BY, set it to load >= 1600 kg, then press APPLY. |
+| Two miners fly it and come home | LAUNCH with two bots. The bays start on your program. |
+
+The trip's report then compares: HOME IN 2:29. LAST TRIP WITH 2 BOTS: 3:37. Mara's reply comes on her own clock, and the glass
+waits for the craft.
+
+### Beat 10 — Mara's reply (a chat; the demo ends on it)
 
 | Who | Words |
 |---|---|
@@ -320,13 +342,13 @@ and the owner's to write.
 mission (#95), are done.** It extends the demo past Mara's reply.
 
 1. **Better mining bots.** The player makes the extraction bots work better; #96 gives them programs. This first step is
-   built (`docs/superpowers/specs/2026-12-20-mining-bot-programs-design.md`, Decision 10): DIRECTIVE 8, straight after
+   built (`docs/superpowers/specs/2026-12-20-mining-bot-programs-design.md`, Decision 10): DIRECTIVE 9, straight after
    Mara's reply, where the publisher's demo stops. Its briefing:
 
    **Teach the miners to share the field**
 
-   *Both miners go for the nearest rock. When it is a small one they split it, and each flies home nearly empty. One should
-   look for a rock nobody has taken.*
+   *The miners leave the small rocks now, but both still go for the same one. When it runs out under them they split what is
+   left, and each flies home part empty. One should look for a rock nobody has taken.*
 
    | Step | Hint under it |
    |---|---|
@@ -338,8 +360,8 @@ mission (#95), are done.** It extends the demo past Mara's reply.
    and the stages that pick one, and a sort by locks before distance sends the second miner to a free rock. A where that
    skips a taken rock does as well on the Rift and also ticks the step.
 
-   The payoff is the trip's report: the two-bot trip flown while Mara checks says BOTS 1 AND 2 SPLIT ROCK 1: 500 AND 200 KG,
-   and the same field flown with the player's program has no such line and lands sooner.
+   The payoff is the trip's report: the trip flown while Mara checked, on the program that leaves small rocks, says BOTS 1 AND 2
+   SPLIT ROCK 2: 982 AND 800 KG, and the same field flown with this lesson's program has no such line.
 2. **The ship's AI is upgraded.** She is introduced as a small hologram somewhere on the screen. Section 3.2 drafts her as
    Lyra.
 3. **The upgrade opens Recon and Scavenging.** **Recon** enters a *faster* stratum, where more time has passed, and searches
@@ -484,3 +506,7 @@ these are the ones that would change the most if the owner answers differently:
 - 2026-12-24, later: beat 7's drawing is redrawn, because nobody could tell that its cleaner was a woman, or a cleaner. The owner
   chose the moment out of three: she is already pushing her cart through the door, with the mop standing clear of her feet. No
   sentence the demo shows changes. The drawing is made from a small 3D scene, kept in `docs/art/corridor-scene/`.
+- 2026-12-24, later still: the demo gains beat 9, in which the player teaches the miners to leave small rocks and the next trip is
+  quicker, so Mara's reply is beat 10. The first mining briefing says why a trip is a drawing. The campaign's lesson after the
+  reply is DIRECTIVE 9, and its briefing starts from miners that already leave the small rocks
+  (`docs/superpowers/specs/2026-12-24-demo-teaches-the-miners-design.md`).

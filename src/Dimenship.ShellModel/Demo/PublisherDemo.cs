@@ -28,8 +28,14 @@ namespace Dimenship.ShellModel.Demo;
 /// </para>
 /// <para>
 /// <c>automate_pad</c> teaches the first program a player writes (<c>2026-12-20-first-program-lesson-design.md</c>). It
-/// stands straight after the first UNLOAD TO HOLD, because the shortest program there is does that press, and a player
-/// who has just made it wants to be rid of it. The wait for Mara then shows it working: its trip unloads by itself.
+/// stands straight after the first UNLOAD TO HOLD, because the shortest useful program there is does that press, and a player
+/// who has just made it wants to be rid of it. It asks <c>if this carries cargo</c> first, so the first program a player
+/// writes already looks before it acts. The wait for Mara then shows it working: its trips unload by themselves.
+/// </para>
+/// <para>
+/// <c>tune_miners</c> teaches the second (<c>2026-12-24-demo-teaches-the-miners-design.md</c>, Decision 3): the crew that has
+/// just flown on the shipped program flies again on one that leaves the rocks too small to fill a bot, and the trip's
+/// report puts the two times side by side. The same crew both times, so the gain can only be the program's.
 /// </para>
 /// <para>
 /// The path is a straight line. <c>watch</c> sends the evidence bot out with its uploaded mission, the
@@ -42,17 +48,17 @@ namespace Dimenship.ShellModel.Demo;
 /// its button, SUBMIT TO MARA, is a confirmation and never a choice: a lead is never a guess. The
 /// director remembers the tick it was pressed. <c>answer</c> is what she says to it at once, that it is
 /// no evidence but she can ask, and <c>prepare</c> asks the player to build up while
-/// she checks, with three suggested objectives it does not wait for and one it does, her reply,
-/// which arrives <see cref="ReplyLagTicks"/> later whatever the player has done. In <c>reply</c>
+/// she checks, and <c>tune_miners</c> spends the rest of the wait and holds her reply,
+/// which arrives <see cref="ReplyLagTicks"/> after the lead whatever the player has done. In <c>reply</c>
 /// she takes the case, and the demo ends on it, because being believed is what the demo was for.
 /// </para>
 /// <para>
-/// The campaign goes on past it. <c>share_field</c>, DIRECTIVE 8, is the first step of the month before the first hearing
-/// (<c>docs/design/story.md</c> section 3.6, item 1; mining bot programs spec, Decision 10): the player has just watched bay 2
-/// wait at the first rock, and writes the Extraction Bot a program that prefers a rock nobody has taken. The publisher's
+/// The campaign goes on past it. <c>share_field</c>, DIRECTIVE 9, is the first step of the month before the first hearing
+/// (<c>docs/design/story.md</c> section 3.6, item 1; mining bot programs spec, Decision 10): the player's miners leave the
+/// small rocks and still split a large one, and the lesson adds a preference for a rock nobody has taken. The publisher's
 /// demo does not reach it: <see cref="DemoEnds"/> is the reply, and the checkpoints, the playthrough's demo run and the
 /// rehearsal's autopilot all stop there (<see cref="DemoIsOver"/>). It follows the reply straight away, as every beat
-/// follows the one before, so it opens whether or not the two-bot trip was flown; the wait is tuned so that it was.
+/// follows the one before.
 /// </para>
 /// </summary>
 public static class PublisherDemo
@@ -71,11 +77,13 @@ public static class PublisherDemo
     private const string OwnProgramHint = "Press PROGRAM: EMPTY on the pad, then + ADD RULE.";
     // The second says where a rule comes from too: the first step ticks on any program of the player's, and one copied
     // by CLONE, or whose rule was taken out again, has none to drag into.
-    private const string UnloadHint = "Drag the UNLOAD this block into the rule (+ ADD RULE makes one), then press APPLY.";
+    private const string UnloadHint = "Drag IF this carries cargo into the rule (+ ADD RULE makes one), drag UNLOAD this into the IF, then press APPLY.";
 
-    // The campaign's lesson after the reply (mining bot programs spec, Decision 10), its three hints shown as the pad
-    // lesson's are: each under its step, and all of them behind HINT.
+    // The miners' two lessons, the demo's (demo teaches the miners spec, Decision 3) and the campaign's after the reply
+    // (mining bot programs spec, Decision 10), which share their first hint and their last. Shown as the pad lesson's
+    // are: each under its step, and all of a lesson's behind HINT.
     private const string OwnMinerHint = "On Programs, pick Extraction Bot under BOTS and change a block: that makes your copy.";
+    private const string LoadHint = "Drag WHERE into the target above SORT BY, set it to load >= 1600 kg, then press APPLY.";
     private const string LocksHint = "Drag SORT BY into the target above distance, set it to locks, low first, then press APPLY.";
     private const string TwoMinersHint = "LAUNCH with two bots. The bays start on your program.";
 
@@ -127,7 +135,11 @@ public static class PublisherDemo
             "loadouts/frames/hauler_frame.svg"),
 
         Directive(3, "rift", "Send it to the Shallow Rift",
-            new[] { "Launch the bot to the Shallow Rift and bring the Matter Mix into the hold." },
+            new[]
+            {
+                "Launch the bot to the Shallow Rift and bring the Matter Mix into the hold.",
+                "No picture reaches me from out there, only the bots' logs. The monitor redraws the trip from them.",
+            },
             new[]
             {
                 new Objective("The bot is in the hangar", d => Stock(d.Snapshot, Hangar, ExtractionBot) >= 1_000),
@@ -143,7 +155,7 @@ public static class PublisherDemo
             new[]
             {
                 new Objective("Launch Pad 1 runs a program of yours", d => WrittenProgram(d.Snapshot, Dock) is not null, Hint: OwnProgramHint),
-                new Objective("The program unloads the pad", d => UnloadsItself(d.Snapshot, Dock), Hint: UnloadHint),
+                new Objective("It unloads the pad when there is cargo", d => UnloadsItself(d.Snapshot, Dock), Hint: UnloadHint),
             },
             $"{OwnProgramHint} {UnloadHint}",
             "demo/launch_pad.svg"),
@@ -186,19 +198,30 @@ public static class PublisherDemo
             new[] { "Mara is putting the lead to the cleaner, at home. Her answer takes time there, and far more of it here. Build up while you wait: mine, and assemble bots. The pad unloads itself now." },
             new[]
             {
-                new Objective("A second extraction bot is assembled", d => SecondBotAssembled(d.Snapshot), Suggested: true),
-                new Objective("Two bots sent to the Shallow Rift", d => CrewTrips(d.Snapshot, d.LeadSubmittedAt).Any(), Suggested: true),
-                new Objective("The craft is home", d => CrewTrips(d.Snapshot, d.LeadSubmittedAt).Any(m => m.Phase == MissionPhase.Delivered), Suggested: true),
-                new Objective("Mara's reply arrives", ReplyArrived),
+                new Objective("A second extraction bot is assembled", d => SecondBotAssembled(d.Snapshot)),
+                new Objective("Two bots sent to the Shallow Rift", d => CrewTrips(d.Snapshot, d.LeadSubmittedAt).Any()),
+                new Objective("The craft is home", d => CrewTrips(d.Snapshot, d.LeadSubmittedAt).Any(m => m.Phase == MissionPhase.Delivered)),
             },
             "Robotics: ASSEMBLE an Extraction Bot. Then LAUNCH on Launch Pad 1: MINING, the Shallow Rift, put a bot in bay 2, CONFIRM LAUNCH.",
             "demo/launch_pad.svg"),
 
+        Directive(8, "tune_miners", "Teach the miners to leave small rocks",
+            new[] { "Two miners should have been quicker than that. They go for the nearest rock, however small, and fly home half empty. A bot carries 1,600 kg: teach them to leave any rock that holds less." },
+            new[]
+            {
+                new Objective("The Extraction Bot launches with a program of yours", d => OwnMinerProgram(d.Snapshot) is not null, Hint: OwnMinerHint),
+                new Objective("It leaves rocks too small to fill a bot", d => OwnMinerProgram(d.Snapshot) is { } program && LeavesSmallRocks(program), Hint: LoadHint),
+                new Objective("Two miners fly it and come home", d => FullLoadTrips(d.Snapshot).Any(m => m.Phase == MissionPhase.Delivered), Hint: TwoMinersHint),
+                new Objective("Mara's reply arrives", ReplyArrived, Awaited: true),
+            },
+            $"{OwnMinerHint} {LoadHint} {TwoMinersHint}",
+            "missions/scenes/shallow_rift.svg"),
+
         Chat("reply", StoryChats.Reply),
 
         // The campaign goes on past the demo's end (DemoEnds): the month before the first hearing, Story section 3.6, item 1.
-        Directive(8, "share_field", "Teach the miners to share the field",
-            new[] { "Both miners go for the nearest rock. When it is a small one they split it, and each flies home nearly empty. One should look for a rock nobody has taken." },
+        Directive(9, "share_field", "Teach the miners to share the field",
+            new[] { "The miners leave the small rocks now, but both still go for the same one. When it runs out under them they split what is left, and each flies home part empty. One should look for a rock nobody has taken." },
             new[]
             {
                 new Objective("The Extraction Bot launches with a program of yours", d => OwnMinerProgram(d.Snapshot) is not null, Hint: OwnMinerHint),
@@ -212,33 +235,32 @@ public static class PublisherDemo
     /// <summary>
     /// How long Mara takes to answer, in ticks from the press of SUBMIT TO MARA (demo design,
     /// Decision 6). Her clock and not the player's: the reply comes whatever the vessel has done, and
-    /// it is tuned so a presenter who follows the suggestions brings the two-bot trip home a little
-    /// before it. A constant and not a site's or a scenario's, because the wait exists only in the demo;
-    /// the campaign's lag is the evidence spec's, not yet built.
+    /// it is tuned so a presenter who follows the hints brings the taught crew's trip home a little
+    /// before it, and the two times on its report are read before the glass rises. A constant and not a site's or a
+    /// scenario's, because the wait exists only in the demo; the campaign's lag is the evidence spec's, not yet built.
     /// <para>
-    /// Measured on the playthrough (<see cref="DemoPlaythrough"/>), which takes every suggestion: the lead
-    /// goes in at tick 1221 and the two-bot trip is home at 1635, 414 ticks on (a second bot assembled,
-    /// then the 217-tick crew trip, two bots on Nearest Rock in the second field of a new game). A presenter adds
-    /// <see cref="PresenterTicks"/> (100) before ASSEMBLE, so 414 plus 100 plus 30 to spare, rounded up to ten, is 550,
-    /// which is 110 seconds at the demo's ×5. It was 480 while the Rift had one field of eight rocks. A
-    /// presenter who talks longer over the briefing gets her reply sooner against
-    /// the trip, which the spec allows: the plate rises over the trip and the trip goes on. A content
-    /// change that moves the gap moves this by hand, and
-    /// <c>ThePlaythrough_BringsTheCrewTripHome_BeforeMarasReply</c> fails until it does.
+    /// Measured on the playthrough (<see cref="DemoPlaythrough"/>): the lead goes in at tick 1221, the first two-bot trip is
+    /// home at 1635 (a second bot assembled, then 217 ticks on Nearest Rock) and the taught crew's at 1799 (the pad's hold
+    /// emptied, then 149 ticks), 578 on. A presenter adds <see cref="PresenterTicks"/> (250), so 578 plus 250 plus 30 to
+    /// spare, rounded up to ten, is 860, which is 172 seconds at the demo's ×5 and nearly all of it fast-forwarded. A
+    /// presenter who talks longer gets her reply during the trip: its line ticks, and the glass waits for the craft, since
+    /// the trip is a step of the same beat. A content change that moves the gap moves this by hand, and
+    /// <c>ThePlaythrough_BringsTheTaughtCrewHome_BeforeMarasReply</c> fails until it does.
     /// </para>
     /// </summary>
-    public const long ReplyLagTicks = 550;
+    public const long ReplyLagTicks = 860;
 
     /// <summary>
-    /// The ticks a presenter spends between SUBMIT TO MARA and the fast-forwarded ASSEMBLE, which the
-    /// playthrough does not. First her answer, <see cref="StoryChats.Answer"/>, which takes 3 s to play and
+    /// The ticks a presenter spends between SUBMIT TO MARA and the taught crew's landing that the playthrough does not: 100
+    /// before the fast-forwarded ASSEMBLE, and 150 on the miners' lesson, which is its briefing, the edit and the launch
+    /// screen at <c>PresenterPace.Calm</c>, about 30 s. Of the first 100, first her answer, <see cref="StoryChats.Answer"/>, which takes 3 s to play and
     /// is then read for 5; then the wait's briefing rising and being read, then Robotics, the bot,
     /// ASSEMBLE and CONFIRM ASSEMBLE, about 10 s more at <c>PresenterPace.Calm</c>. The overlay does not
     /// pause the clock, which is still at the demo's ×5 from the corridor trip, so the 18 s are 90
     /// ticks, and ten are spare. The final review found the first tuning had left a presenter's own time out, so
     /// the rehearsal's crew landed a few seconds after Mara's reply.
     /// </summary>
-    public const long PresenterTicks = 100;
+    public const long PresenterTicks = 250;
 
     /// <summary>
     /// Whether Mara has answered: <see cref="ReplyLagTicks"/> have passed since the lead was submitted.
@@ -283,15 +305,40 @@ public static class PublisherDemo
                     && RuleRunner.Compares(0, locks.Compare, locks.Amount)
                     && !Enumerable.Range(1, ProgramCheck.MostLocks).Any(n => RuleRunner.Compares(n, locks.Compare, locks.Amount)))));
 
+    /// <summary>What an Extraction Bot carries, in milli-kg: the load the miners' lesson speaks of. A test holds it to the catalog's.</summary>
+    public const long BotLoad = 1_600_000;
+
+    /// <summary>The heaviest rock a field grows, three loads. A target that passes even this one over would find nothing to cut.</summary>
+    public const long LargestRock = 3 * BotLoad;
+
     /// <summary>
-    /// The trips the lesson asks for: two Extraction Bots to the Shallow Rift, both on the program the bot launches with
-    /// now, which the lesson's second step has made one that shares the field. A trip flown before that program was
-    /// written cannot name it, and one flown on it before the player sorted by locks flew a copy without it, so
-    /// each bay's copy must prefer free rocks too: no earlier trip counts.
+    /// Whether a program's TARGET leaves every rock too small to fill a bot (demo teaches the miners spec, Decision 3): a
+    /// <c>target</c> anywhere in it with a where on <c>load</c> that lets the largest rock through and none under a bot's
+    /// load. Tried at the two ends and not read as <c>&gt;= 1600</c>, so a player who asks for more than the hint does, or
+    /// says it with another comparison, is not told they are wrong.
     /// </summary>
-    internal static IEnumerable<MissionState> SharedFieldTrips(WorldSnapshot snapshot) =>
-        OwnMinerProgram(snapshot) is { } program && PrefersFreeRocks(program)
-            ? snapshot.Missions.Where(m => m.Site.Value == ShallowRift && m.Crew is { Count: 2 } crew && crew.All(c => c.Id == program.Id && PrefersFreeRocks(c)))
+    public static bool LeavesSmallRocks(FacilityProgram program) =>
+        ProgramPath.Any(program.Rules, step => step is SetTarget target
+            && target.Stages.Any(stage => stage is WhereNumber { Property: "load" } load
+                && RuleRunner.Compares(LargestRock, load.Compare, load.Amount)
+                && !RuleRunner.Compares(BotLoad - 1, load.Compare, load.Amount)
+                && !RuleRunner.Compares(1, load.Compare, load.Amount)));
+
+    /// <summary>The trips the demo's miners' lesson asks for: two bots, both on a program that leaves small rocks.</summary>
+    public static IEnumerable<MissionState> FullLoadTrips(WorldSnapshot snapshot) => TripsOn(snapshot, LeavesSmallRocks);
+
+    /// <summary>The trips the campaign's lesson asks for: two bots, both on a program that shares the field.</summary>
+    internal static IEnumerable<MissionState> SharedFieldTrips(WorldSnapshot snapshot) => TripsOn(snapshot, PrefersFreeRocks);
+
+    /// <summary>
+    /// Two Extraction Bots to the Shallow Rift, both on the program the bot launches with now, which a lesson's second step
+    /// has made one it has <paramref name="taught"/>. A trip flown before that program was written cannot name it, and one
+    /// flown on it before the player's edit flew a copy without it, so each bay's copy must have the lesson in it too: no
+    /// earlier trip counts.
+    /// </summary>
+    private static IEnumerable<MissionState> TripsOn(WorldSnapshot snapshot, Func<FacilityProgram, bool> taught) =>
+        OwnMinerProgram(snapshot) is { } program && taught(program)
+            ? snapshot.Missions.Where(m => m.Site.Value == ShallowRift && m.Crew is { Count: 2 } crew && crew.All(c => c.Id == program.Id && taught(c)))
             : Enumerable.Empty<MissionState>();
 
     /// <summary>The trips to the corridor, wherever each has got to. The demo flies one.</summary>
@@ -311,11 +358,17 @@ public static class PublisherDemo
             : null;
 
     /// <summary>
-    /// Whether a pad runs a program of the player's with <c>unload this</c> anywhere in it. Under an <c>if</c> counts too:
-    /// the hint shows the shortest program, and a lesson that refused a more careful one would teach that it was wrong.
+    /// Whether a pad runs a program of the player's with an <c>unload this</c> under an <c>if this carries cargo</c> (demo
+    /// teaches the miners spec, Decision 1). At any depth, with whatever else is asked round it: a lesson that refused a more
+    /// careful program would teach that it was wrong. An unload that asks nothing works too, and does not tick: asking first
+    /// is what the lesson teaches.
     /// </summary>
     internal static bool UnloadsItself(WorldSnapshot snapshot, string pad) =>
-        WrittenProgram(snapshot, pad) is { } program && ProgramPath.Any(program.Rules, step => step is UnloadThis);
+        WrittenProgram(snapshot, pad) is { } program
+        && ProgramPath.Any(program.Rules, step => step is Branch { If: FactHolds { Fact: Fact.CarriesCargo } } asks && Unloads(asks.Then));
+
+    /// <summary>Whether <c>unload this</c> stands anywhere under these steps.</summary>
+    private static bool Unloads(IReadOnlyList<RuleStep> steps) => ProgramPath.Any(new[] { new ProgramRule(string.Empty, steps) }, step => step is UnloadThis);
 
     /// <summary>What one storage holds of an item, present or held for a plan; none listed reads as none.</summary>
     private static long Stock(WorldSnapshot snapshot, string storage, string item) =>

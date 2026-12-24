@@ -118,6 +118,34 @@ public sealed class MissionMonitorModel
     }
 
     /// <summary>
+    /// A landed trip's length beside the last trip's with as many bots to the same site (demo teaches the miners spec,
+    /// Decision 4): <c>HOME IN 2:29. LAST TRIP WITH 2 BOTS: 3:37</c>. Null until the craft is home, for a trip with no
+    /// field run, and when no such trip came before it.
+    /// <para>
+    /// It says both numbers and passes no verdict: two trips fly two fields, so a better program can still meet a worse
+    /// one, and a line that called it slower would blame the player's edit for the rocks. The same number of bots, since
+    /// against a smaller crew the second bot would be what was measured.
+    /// </para>
+    /// </summary>
+    public static string? Compared(MissionState mission, StratumDefinition site, IReadOnlyList<MissionState> missions)
+    {
+        ArgumentNullException.ThrowIfNull(mission);
+        ArgumentNullException.ThrowIfNull(missions);
+        if (mission is not { Phase: MissionPhase.Delivered, Run: not null, Work: { } work })
+        {
+            return null;
+        }
+
+        var last = missions
+            .Where(m => m.Phase == MissionPhase.Delivered && m.Site == mission.Site && m.Bays.Count == mission.Bays.Count
+                && m.DepartedAtTick < mission.DepartedAtTick && m.Work is not null)
+            .MaxBy(m => m.DepartedAtTick);
+        var bots = mission.Bays.Count == 1 ? "1 BOT" : $"{mission.Bays.Count} BOTS";
+        return last is null ? null
+            : $"HOME IN {TripClock.Text(TripClock.TripLength(site, work))}. LAST TRIP WITH {bots}: {TripClock.Text(TripClock.TripLength(site, last.Work!))}";
+    }
+
+    /// <summary>
     /// The scenario's Launch Pads: every facility whose archetype is a
     /// <see cref="FacilityType.MissionDock"/>, as the engine tells a pad, in declaration order, which
     /// is the order their feeds keep for good.

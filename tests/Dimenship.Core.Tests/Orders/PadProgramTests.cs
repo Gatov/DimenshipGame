@@ -64,6 +64,22 @@ public class PadProgramTests
         Assert.That(InHold(engine, MatterMix), Is.EqualTo(159_000 * Kg));
     }
 
+    /// <summary>
+    /// The question the campaign's first lesson asks (demo teaches the miners spec, Decision 1), and it is the pad's own
+    /// hold it reads: storage is empty of the ore here, so <c>if storage has Matter Mix</c> would leave the cargo standing.
+    /// </summary>
+    [Test]
+    public void APadAsksWhetherItCarriesCargo_AndReadsItsOwnHold()
+    {
+        var engine = PadHolding(onPad: 1_000 * Kg, inStorage: 0);
+        Run(engine, DockA, "Unload cargo", new ProgramRule("Unload", new RuleStep[]
+        {
+            new Branch(new FactHolds(Fact.CarriesCargo), new RuleStep[] { new UnloadThis() }, null),
+        }));
+
+        new MaterialLedger(engine).AdvanceUntil(() => InHold(engine, MatterMix) == 1_000 * Kg, 100, "the cargo is in storage");
+    }
+
     [Test]
     public void APadAlreadyUnloading_GetsNoSecondHaul()
     {

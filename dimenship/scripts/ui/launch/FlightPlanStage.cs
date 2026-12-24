@@ -234,11 +234,11 @@ public sealed partial class FlightPlanStage : Control
         if (estimate != _estimate)
         {
             _estimate = estimate;
-            _out.Text = $"OUT {TripBar.Clock(estimate.Out)}";
-            _back.Text = $"BACK {TripBar.Clock(estimate.Back)}";
+            _out.Text = $"OUT {TripClock.Text(estimate.Out)}";
+            _back.Text = $"BACK {TripClock.Text(estimate.Back)}";
             _work.Text = estimate.Sampled
-                ? $"WORK TYPICALLY {TripBar.Clock(estimate.Work)}"
-                : $"ON SITE {TripBar.Clock(estimate.Work)}";
+                ? $"WORK TYPICALLY {TripClock.Text(estimate.Work)}"
+                : $"ON SITE {TripClock.Text(estimate.Work)}";
             relayout = true;
         }
 

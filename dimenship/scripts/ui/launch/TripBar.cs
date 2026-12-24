@@ -1,6 +1,6 @@
-using System.Globalization;
 using Dimenship.Core.Simulation;
 using Dimenship.ShellModel.Launch;
+using Dimenship.ShellModel.Missions;
 using Godot;
 
 namespace Dimenship.Ui;
@@ -62,11 +62,6 @@ public sealed partial class TripBar : Control
     public override void _Ready() =>
         CustomMinimumSize = new Vector2(0, BarHeight + ShellPalette.SpaceXs + _lead.GetCombinedMinimumSize().Y);
 
-    /// <summary>Trip time as <c>m:ss</c>: a trip is minutes long, and the player reads it as a duration, not a clock.</summary>
-    public static string Clock(long ticks) => string.Create(
-        CultureInfo.InvariantCulture,
-        $"{ticks / Units.TicksPerMinute}:{ticks % Units.TicksPerMinute:00}");
-
     /// <summary>Shows <paramref name="estimate"/>, whose work and ghost say so when they are a sample field's middle and not the trip's own.</summary>
     public void Show(TripEstimate estimate)
     {
@@ -76,10 +71,10 @@ public sealed partial class TripBar : Control
         }
 
         _estimate = estimate;
-        _lead.Text = $"PREP {Clock(estimate.Prep)} · OUT {Clock(estimate.Out)}";
-        _work.Text = estimate.Sampled ? $"WORK TYPICALLY {Clock(estimate.Work)}" : $"WORK {Clock(estimate.Work)}";
-        _back.Text = $"BACK {Clock(estimate.Back)}";
-        _ghost.Text = estimate.Sampled ? $"1 BOT ABOUT {Clock(estimate.OneBotTotal)}" : $"1 BOT {Clock(estimate.OneBotTotal)}";
+        _lead.Text = $"PREP {TripClock.Text(estimate.Prep)} · OUT {TripClock.Text(estimate.Out)}";
+        _work.Text = estimate.Sampled ? $"WORK TYPICALLY {TripClock.Text(estimate.Work)}" : $"WORK {TripClock.Text(estimate.Work)}";
+        _back.Text = $"BACK {TripClock.Text(estimate.Back)}";
+        _ghost.Text = estimate.Sampled ? $"1 BOT ABOUT {TripClock.Text(estimate.OneBotTotal)}" : $"1 BOT {TripClock.Text(estimate.OneBotTotal)}";
         _ghost.Visible = estimate.Saving > 0;
         Layout();
         QueueRedraw();

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -135,6 +136,14 @@ public static class TripClock
         mission.Phase is MissionPhase.Preparing or MissionPhase.Outbound or MissionPhase.Working or MissionPhase.Inbound
             ? (int)(Through(mission, site, tick, subTickPermille) % 1000)
             : 0;
+
+    /// <summary>
+    /// Trip time as <c>m:ss</c>: a trip is minutes long, and the player reads it as a duration and not a clock. Here and not
+    /// in a view, because the launch screen, the feed and the trip's report all write it and must write it the same.
+    /// </summary>
+    public static string Text(long ticks) => string.Create(
+        CultureInfo.InvariantCulture,
+        $"{ticks / Units.TicksPerMinute}:{ticks % Units.TicksPerMinute:00}");
 
     /// <summary>
     /// Ticks from the launch to the landing: preparation, out, work and home. The work is the

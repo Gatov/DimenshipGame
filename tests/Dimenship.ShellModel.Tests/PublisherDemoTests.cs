@@ -17,25 +17,25 @@ namespace Dimenship.ShellModel.Tests;
 public class PublisherDemoTests
 {
     [Test]
-    public void TheDemo_HasItsTwelveBeats_InOrder_AndTheCampaignsLessonAfterThem()
+    public void TheDemo_HasItsThirteenBeats_InOrder_AndTheCampaignsLessonAfterThem()
     {
         var beats = PublisherDemo.Beats;
 
         Assert.That(beats.Select(b => b.Id), Is.EqualTo(new[]
         {
-            "intro", "build_pad", "extraction_bot", "rift", "automate_pad", "lawyer", "evidence_bot", "watch", "lead", "answer", "prepare", "reply",
+            "intro", "build_pad", "extraction_bot", "rift", "automate_pad", "lawyer", "evidence_bot", "watch", "lead", "answer", "prepare", "tune_miners", "reply",
             "share_field",
         }));
         Assert.That(beats.Select(b => b.Kind), Is.EqualTo(new[]
         {
             BeatKind.Plate, BeatKind.Directive, BeatKind.Directive, BeatKind.Directive, BeatKind.Directive, BeatKind.Chat,
-            BeatKind.Directive, BeatKind.Directive, BeatKind.Plate, BeatKind.Chat, BeatKind.Directive, BeatKind.Chat, BeatKind.Directive,
+            BeatKind.Directive, BeatKind.Directive, BeatKind.Plate, BeatKind.Chat, BeatKind.Directive, BeatKind.Directive, BeatKind.Chat, BeatKind.Directive,
         }));
         Assert.That(beats.Where(b => b.Kind == BeatKind.Directive).Select(b => b.Kicker),
-            Is.EqualTo(new[] { "DIRECTIVE 1", "DIRECTIVE 2", "DIRECTIVE 3", "DIRECTIVE 4", "DIRECTIVE 5", "DIRECTIVE 6", "DIRECTIVE 7", "DIRECTIVE 8" }));
+            Is.EqualTo(new[] { "DIRECTIVE 1", "DIRECTIVE 2", "DIRECTIVE 3", "DIRECTIVE 4", "DIRECTIVE 5", "DIRECTIVE 6", "DIRECTIVE 7", "DIRECTIVE 8", "DIRECTIVE 9" }));
         Assert.That(beats.Where(b => b.Kind != BeatKind.Directive).Select(b => b.Kicker), Is.All.Empty);
-        Assert.That(beats.Select(b => b.Objectives.Count), Is.EqualTo(new[] { 0, 1, 1, 4, 2, 0, 2, 3, 0, 0, 4, 0, 3 }));
-        Assert.That(PublisherDemo.DemoBeatCount, Is.EqualTo(12));
+        Assert.That(beats.Select(b => b.Objectives.Count), Is.EqualTo(new[] { 0, 1, 1, 4, 2, 0, 2, 3, 0, 0, 3, 4, 0, 3 }));
+        Assert.That(PublisherDemo.DemoBeatCount, Is.EqualTo(13));
     }
 
     [Test]
@@ -92,7 +92,7 @@ public class PublisherDemoTests
     }
 
     /// <summary>
-    /// The publisher's demo stops at Mara's reply, and the campaign goes on to DIRECTIVE 8 (mining bot programs spec,
+    /// The publisher's demo stops at Mara's reply, and the campaign goes on to DIRECTIVE 9 (mining bot programs spec,
     /// Decision 10): the overlay's glance reads the demo as over the moment the reply is closed, which is what the
     /// autopilot stops on, and the rehearsal report's last target is the reply.
     /// </summary>
@@ -111,14 +111,68 @@ public class PublisherDemoTests
     }
 
     [Test]
+    public void TheMinersLesson_IsTheStorysWords_AndHoldsMarasReply()
+    {
+        var lesson = PublisherDemo.Beats.Single(b => b.Id == "tune_miners");
+
+        Assert.That((lesson.Kicker, lesson.Title), Is.EqualTo(("DIRECTIVE 8", "Teach the miners to leave small rocks")));
+        Assert.That(lesson.Body, Is.EqualTo(new[]
+        {
+            "Two miners should have been quicker than that. They go for the nearest rock, however small, and fly home half empty. A bot carries 1,600 kg: teach them to leave any rock that holds less.",
+        }));
+        Assert.That(lesson.Objectives.Select(o => (o.Text, o.Hint, o.Awaited)), Is.EqualTo(new (string, string?, bool)[]
+        {
+            ("The Extraction Bot launches with a program of yours", "On Programs, pick Extraction Bot under BOTS and change a block: that makes your copy.", false),
+            ("It leaves rocks too small to fill a bot", "Drag WHERE into the target above SORT BY, set it to load >= 1600 kg, then press APPLY.", false),
+            ("Two miners fly it and come home", "LAUNCH with two bots. The bays start on your program.", false),
+            ("Mara's reply arrives", null, true),
+        }));
+
+        var document = File.ReadAllText(Path.Combine(TestContext.CurrentContext.TestDirectory, "story.md"));
+        var story = string.Join(' ', document.Replace("*", "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        Assert.That(
+            lesson.Body.Concat(lesson.Objectives.Select(o => o.Text)).Concat(lesson.Objectives.Select(o => o.Hint).OfType<string>()).Where(words => !story.Contains(words)),
+            Is.EqualTo(new[] { "Mara's reply arrives" }), "her line is the clock's and no step of the lesson");
+    }
+
+    /// <summary>The load the lesson speaks of is the catalog's, and so is the heaviest rock it must let through.</summary>
+    [Test]
+    public void TheMinersLesson_SpeaksOfTheLoadABotCarries()
+    {
+        Assert.That(PublisherDemo.BotLoad, Is.EqualTo(Vessel.Catalog.Item(Runs.Miner)!.Mining!.Carries));
+        Assert.That(PublisherDemo.LargestRock, Is.EqualTo(Runs.Rift.Field!.Sizes.Max()));
+    }
+
+    /// <summary>
+    /// The lesson's middle step: a target that leaves every rock under a load, however it is said, and never one that
+    /// leaves them all, which would send two bots out to find nothing.
+    /// </summary>
+    [Test]
+    public void LeavesSmallRocks_IsAWhereOnLoadThatRefusesLessThanABotsLoad_AndLetsTheLargestThrough()
+    {
+        var distance = new SortBy("distance", SortOrder.Low);
+        FacilityProgram Load(Comparison compare, long kg) => Targeting(new WhereNumber("load", compare, kg * 1_000), distance);
+
+        Assert.That(PublisherDemo.LeavesSmallRocks(Load(Comparison.GreaterOrEqual, 1_600)), Is.True);
+        Assert.That(PublisherDemo.LeavesSmallRocks(Load(Comparison.GreaterThan, 1_600)), Is.True);
+        Assert.That(PublisherDemo.LeavesSmallRocks(Load(Comparison.GreaterOrEqual, 2_000)), Is.True, "pickier than asked");
+        Assert.That(PublisherDemo.LeavesSmallRocks(Load(Comparison.GreaterOrEqual, 0)), Is.False, "as the property comes");
+        Assert.That(PublisherDemo.LeavesSmallRocks(Load(Comparison.GreaterOrEqual, 1_000)), Is.False);
+        Assert.That(PublisherDemo.LeavesSmallRocks(Load(Comparison.LessThan, 1_600)), Is.False);
+        Assert.That(PublisherDemo.LeavesSmallRocks(Load(Comparison.GreaterOrEqual, 16_000)), Is.False, "no rock is that large");
+        Assert.That(PublisherDemo.LeavesSmallRocks(Targeting(new SortBy("load", SortOrder.High), distance)), Is.False, "largest first still cuts small ones");
+        Assert.That(PublisherDemo.LeavesSmallRocks(Vessel.Catalog.Program(new ProgramId("nearest_rock"))!), Is.False);
+    }
+
+    [Test]
     public void TheShareFieldLesson_IsTheStorysWords()
     {
         var lesson = PublisherDemo.Beats.Single(b => b.Id == "share_field");
 
-        Assert.That((lesson.Kicker, lesson.Title), Is.EqualTo(("DIRECTIVE 8", "Teach the miners to share the field")));
+        Assert.That((lesson.Kicker, lesson.Title), Is.EqualTo(("DIRECTIVE 9", "Teach the miners to share the field")));
         Assert.That(lesson.Body, Is.EqualTo(new[]
         {
-            "Both miners go for the nearest rock. When it is a small one they split it, and each flies home nearly empty. One should look for a rock nobody has taken.",
+            "The miners leave the small rocks now, but both still go for the same one. When it runs out under them they split what is left, and each flies home part empty. One should look for a rock nobody has taken.",
         }));
         Assert.That(lesson.Objectives.Select(o => (o.Text, o.Hint)), Is.EqualTo(new (string, string?)[]
         {
@@ -198,8 +252,9 @@ public class PublisherDemoTests
     }
 
     /// <summary>
-    /// Played to the campaign's end, the lesson ticks its steps in order, and the trip it asks for has no bot waiting
-    /// at a rock, where the trip while Mara checked had one.
+    /// Played to the campaign's end, the lesson ticks its steps in order, and the trip it asks for splits no rock, where the
+    /// trip that left the small ones split one. Not that it lands sooner: the two fly two fields, and a preference for a
+    /// free rock is worth a few seconds, less than one field differs from the next.
     /// </summary>
     [Test]
     [Category("Slow")]
@@ -225,10 +280,9 @@ public class PublisherDemoTests
         Assert.That(first[1], Is.LessThan(first[2]), "the trip lands after the program is written");
 
         var crews = engine.Snapshot.Missions.Where(m => m.Site.Value == "shallow_rift" && m.Run is { Bots.Count: 2 }).ToList();
-        Assert.That(crews, Has.Count.EqualTo(2));
-        Assert.That(crews[0].Run!.Report.Select(n => n.Kind), Does.Contain(RunNoteKind.Split), "while Mara checked, both went for one rock and split it");
-        Assert.That(crews[1].Run!.Report.Select(n => n.Kind), Does.Not.Contain(RunNoteKind.Split));
-        Assert.That(crews[1].Run!.WorkTicks, Is.LessThan(crews[0].Run!.WorkTicks));
+        Assert.That(crews, Has.Count.EqualTo(3));
+        Assert.That(crews[1].Run!.Report.Select(n => n.Kind), Does.Contain(RunNoteKind.Split), "leaving small rocks, both still went for one and split it");
+        Assert.That(crews[2].Run!.Report.Select(n => n.Kind), Does.Not.Contain(RunNoteKind.Split));
     }
 
     /// <summary>
@@ -262,20 +316,18 @@ public class PublisherDemoTests
     }
 
     [Test]
-    public void TheWait_OnlyWaitsForMara()
+    public void TheWaitsWork_IsASecondBot_AndACrewsTripHome()
     {
         var prepare = PublisherDemo.Beats.Single(b => b.Id == "prepare");
 
         Assert.That(prepare.Kicker, Is.EqualTo("DIRECTIVE 7"));
         Assert.That(prepare.Art, Is.EqualTo(new[] { "demo/launch_pad.svg" }));
-        Assert.That(prepare.Objectives.Select(o => (o.Text, o.Suggested)), Is.EqualTo(new[]
+        Assert.That(prepare.Objectives.Select(o => o.Text), Is.EqualTo(new[]
         {
-            ("A second extraction bot is assembled", true),
-            ("Two bots sent to the Shallow Rift", true),
-            ("The craft is home", true),
-            ("Mara's reply arrives", false),
+            "A second extraction bot is assembled", "Two bots sent to the Shallow Rift", "The craft is home",
         }));
-        Assert.That(PublisherDemo.Beats.Where(b => b.Id != "prepare").SelectMany(b => b.Objectives).Where(o => o.Suggested), Is.Empty);
+        Assert.That(PublisherDemo.Beats.SelectMany(b => b.Objectives).Where(o => o.Suggested), Is.Empty);
+        Assert.That(PublisherDemo.Beats.SelectMany(b => b.Objectives).Where(o => o.Awaited).Select(o => o.Text), Is.EqualTo(new[] { "Mara's reply arrives" }));
     }
 
     [Test]
@@ -405,7 +457,11 @@ public class PublisherDemoTests
     {
         var rift = PublisherDemo.Beats.Single(b => b.Id == "rift");
 
-        Assert.That(rift.Body, Is.EqualTo(new[] { "Launch the bot to the Shallow Rift and bring the Matter Mix into the hold." }));
+        Assert.That(rift.Body, Is.EqualTo(new[]
+        {
+            "Launch the bot to the Shallow Rift and bring the Matter Mix into the hold.",
+            "No picture reaches me from out there, only the bots' logs. The monitor redraws the trip from them.",
+        }));
         Assert.That(rift.Objectives.Select(o => o.Text), Is.EqualTo(new[]
         {
             "The bot is in the hangar", "Launched to the Shallow Rift", "The craft is home", "The Matter Mix is in the hold",
@@ -485,15 +541,13 @@ public class PublisherDemoTests
         Assert.That(engine.Snapshot.Tick, Is.LessThanOrEqualTo(Units.TicksPerHour * 2));
         Assert.That(leftAt.Keys, Is.EqualTo(PublisherDemo.Beats.Take(PublisherDemo.DemoBeatCount).Select(b => b.Id)));
 
-        // A directive is left on the tick its last required objective first showed done, never before
-        // and never later; on the presenter's path every suggested one has shown done too.
+        // A directive is left on the tick its last objective first showed done, never before and never later.
         foreach (var beat in PublisherDemo.Beats.Take(PublisherDemo.DemoBeatCount).Where(b => b.Objectives.Count > 0))
         {
             for (var i = 0; i < beat.Objectives.Count; i++)
                 Assert.That(firstDone.ContainsKey((beat.Id, i)), Is.True, $"{beat.Id} objective {i}: {beat.Objectives[i].Text}");
 
-            var lastTicked = beat.Objectives.Select((o, i) => (o, i)).Where(x => !x.o.Suggested)
-                .Select(x => firstDone[(beat.Id, x.i)]).Max();
+            var lastTicked = beat.Objectives.Select((_, i) => firstDone[(beat.Id, i)]).Max();
             Assert.That(leftAt[beat.Id], Is.EqualTo(lastTicked), beat.Id);
         }
 
@@ -555,6 +609,11 @@ public class PublisherDemoTests
 
     private static ProgramRule UnloadRule(params RuleStep[] body) => new("Unload", body);
 
+    /// <summary>The lesson's program: <c>if this carries cargo</c>, <c>unload this</c>.</summary>
+    private static Branch UnloadCargo => If(new FactHolds(Fact.CarriesCargo), new UnloadThis());
+
+    private static Branch If(RuleCondition asks, params RuleStep[] then) => new(asks, then, null);
+
     private static ProgramId Written(Vessel vessel, FacilityType type, params ProgramRule[] rules) =>
         ((CommandAccepted)vessel.Engine.Execute(new AddProgram(type, "Mine", rules))).Program!.Value;
 
@@ -571,16 +630,21 @@ public class PublisherDemoTests
         vessel.Tick();
         var snapshot = vessel.Engine.Snapshot;
         var starts = snapshot.Program(snapshot.Executors.Single(e => e.Id == LessonPad).Program!.Value)!;
-        var block = ProgramBlocks.For(FacilityType.MissionDock, snapshot, Vessel.Catalog).Single(b => b.Step is UnloadThis);
+        var blocks = ProgramBlocks.For(FacilityType.MissionDock, snapshot, Vessel.Catalog);
+        var block = blocks.Single(b => b.Step is UnloadThis);
+        var asks = blocks.Single(b => b.Step is Branch { If: FactHolds { Fact: Fact.CarriesCargo } });
         const string addRule = "+ ADD RULE";
         var lesson = PublisherDemo.Beats.Single(b => b.Id == "automate_pad");
 
         Assert.That(lesson.Objectives[0].Hint, Does.Contain($"PROGRAM: {starts.Label.ToUpperInvariant()}").And.Contain(addRule));
-        Assert.That(lesson.Objectives[1].Hint, Does.Contain($"{block.Keyword} {block.Words}").And.Contain(addRule));
+        Assert.That(lesson.Objectives[1].Hint, Does.Contain($"{block.Keyword} {block.Words}").And.Contain($"{asks.Keyword} {asks.Words}").And.Contain(addRule));
         Assert.That(lesson.Hint, Is.EqualTo($"{lesson.Objectives[0].Hint} {lesson.Objectives[1].Hint}"));
     }
 
-    /// <summary>The way the hints tell it: the copy ticks the first step, and the applied unload the second.</summary>
+    /// <summary>
+    /// The way the hints tell it: the copy ticks the first step, and the applied unload under its question the second. An
+    /// unload that asks nothing does not, though it works: asking first is the lesson.
+    /// </summary>
     [Test]
     public void TheLesson_TicksAsThePadsProgramIsWritten()
     {
@@ -594,22 +658,28 @@ public class PublisherDemoTests
         Assert.That(LessonTicks(vessel), Is.EqualTo(new[] { true, false }));
 
         vessel.Engine.Execute(new ChangeProgram(copy, new[] { UnloadRule(new UnloadThis()) }));
+        Assert.That(LessonTicks(vessel), Is.EqualTo(new[] { true, false }), "it asks nothing");
+
+        vessel.Engine.Execute(new ChangeProgram(copy, new[] { UnloadRule(UnloadCargo) }));
         Assert.That(LessonTicks(vessel), Is.EqualTo(new[] { true, true }));
     }
 
     /// <summary>The hint's way is not the only right one. A program the pad does not run unloads nothing.</summary>
     [Test]
-    public void TheLesson_TakesAnyProgramThatUnloadsThePad_AndNoneItDoesNotRun()
+    public void TheLesson_TakesAnyProgramThatAsksForCargo_AndNoneThePadDoesNotRun()
     {
         var vessel = new Vessel();
         vessel.Commission(LessonPad);
         vessel.Tick();
-        var inIf = Written(vessel, FacilityType.MissionDock,
-            UnloadRule(new Branch(new StorageFillIs(Comparison.LessThan, 80), new RuleStep[] { new UnloadThis() }, null)));
+        var room = new StorageFillIs(Comparison.LessThan, 80);
+        var inIf = Written(vessel, FacilityType.MissionDock, UnloadRule(If(room, UnloadCargo)));
         Assert.That(LessonTicks(vessel), Is.EqualTo(new[] { false, false }), "written, and not on the pad");
 
         vessel.Engine.Execute(new SetRoomProgram(LessonPad, inIf));
-        Assert.That(LessonTicks(vessel), Is.EqualTo(new[] { true, true }), "inside an if");
+        Assert.That(LessonTicks(vessel), Is.EqualTo(new[] { true, true }), "with more asked round it");
+
+        vessel.Engine.Execute(new ChangeProgram(inIf, new[] { UnloadRule(If(room, new UnloadThis())) }));
+        Assert.That(LessonTicks(vessel), Is.EqualTo(new[] { true, false }), "it asks of storage and not of its cargo");
     }
 
     [Test]
@@ -620,7 +690,7 @@ public class PublisherDemoTests
         vessel.Commission(LessonPad);
         vessel.Commission(other);
         vessel.Tick();
-        vessel.Engine.Execute(new SetRoomProgram(other, Written(vessel, FacilityType.MissionDock, UnloadRule(new UnloadThis()))));
+        vessel.Engine.Execute(new SetRoomProgram(other, Written(vessel, FacilityType.MissionDock, UnloadRule(UnloadCargo))));
         var factory = vessel.Engine.Snapshot.Executors.First(e => e is { Built: true, Type: FacilityType.Factory });
         vessel.Engine.Execute(new CloneProgram(factory.Program!.Value, factory.Id));
 
@@ -634,7 +704,7 @@ public class PublisherDemoTests
         var vessel = new Vessel();
         vessel.Commission(LessonPad);
         vessel.Tick();
-        vessel.Engine.Execute(new SetRoomProgram(LessonPad, Written(vessel, FacilityType.MissionDock, UnloadRule(new UnloadThis()))));
+        vessel.Engine.Execute(new SetRoomProgram(LessonPad, Written(vessel, FacilityType.MissionDock, UnloadRule(UnloadCargo))));
         var director = PublisherDemo.CreateDirector();
         director.Restore(new DirectorMemory(4));
 

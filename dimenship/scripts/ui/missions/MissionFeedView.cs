@@ -71,6 +71,18 @@ public sealed partial class MissionFeedView : Control
 
     private readonly PanelContainer _header;
     private readonly Label _title;
+
+    /// <summary>
+    /// What the picture is (demo teaches the miners spec, Decision 5; World Rules §4.3): no picture crosses from a site, so
+    /// the scene is drawn from what the bots' logs say, and the feed says so for as long as it draws one. Beside the title
+    /// and in the quiet role, because it explains the drawing and is no news of the trip.
+    /// </summary>
+    public const string Source = "RECONSTRUCTED FROM BOT LOGS";
+
+    /// <summary>The narrowest view, in pixels, whose header has room for <see cref="Source"/> without cutting the title short.</summary>
+    private const int SourceWidth = 640;
+
+    private readonly Label _source;
     private readonly Label _homeCaption;
     private readonly Label _home;
 
@@ -151,6 +163,10 @@ public sealed partial class MissionFeedView : Control
         _title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         top.AddChild(_title);
 
+        _source = ShellTheme.Text(Source, ShellTheme.Micro);
+        _source.VerticalAlignment = VerticalAlignment.Center;
+        top.AddChild(_source);
+
         _homeCaption = ShellTheme.Text("", ShellTheme.Caption);
         _homeCaption.VerticalAlignment = VerticalAlignment.Center;
         top.AddChild(_homeCaption);
@@ -217,8 +233,10 @@ public sealed partial class MissionFeedView : Control
     /// <paramref name="sentence"/>'s words. Called per snapshot; a mission it has not shown before is
     /// bound afresh, which snaps the camera and traces the scene on. The one it is showing is not bound again when its
     /// craft arrives and its run is known: the scene takes the field where it stands (<see cref="MissionScene.Reveal"/>).
+    /// <paramref name="comparison"/> is <see cref="MissionMonitorModel.Compared"/>'s line, which stands first in a landed
+    /// trip's report; a replay has none, since the pad's later trips are not what it was flown against.
     /// </summary>
-    public void Show(string padWord, MissionState mission, SimEvent? latest, string? sentence)
+    public void Show(string padWord, MissionState mission, SimEvent? latest, string? sentence, string? comparison = null)
     {
         _padWord = padWord;
 
@@ -232,7 +250,8 @@ public sealed partial class MissionFeedView : Control
         }
 
         _mission = mission;
-        ShowReport(MissionMonitorModel.ReportOf(mission));
+        var report = MissionMonitorModel.ReportOf(mission);
+        ShowReport(comparison is null ? report : report.Prepend(comparison).ToList());
 
         if (!ReferenceEquals(latest, _lastEvent))
         {
@@ -316,6 +335,7 @@ public sealed partial class MissionFeedView : Control
         // and the fallback it asks for must be the last word, not one this would then undo.
         _hasScene = timeline is not null;
         _scene.Visible = _hasScene;
+        _source.Visible = _hasScene && Size.X >= SourceWidth;
         _problem.Visible = !_hasScene;
         _problem.Text = _hasScene ? "" : $"NO SCENE FOR {Labels.Site(mission.Site)}";
 
@@ -337,6 +357,7 @@ public sealed partial class MissionFeedView : Control
     {
         _hasScene = false;
         _scene.Visible = false;
+        _source.Visible = false;
         _problem.Visible = true;
         _problem.Text = $"SCENE UNAVAILABLE — {_scene.Problem}";
     }
@@ -377,7 +398,7 @@ public sealed partial class MissionFeedView : Control
         Set(_title, title);
 
         Set(_homeCaption, left is { } counting ? TripHeader.Caption(counting) : "LANDED");
-        Set(_home, left is { } until ? TripBar.Clock(until.Ticks) : "");
+        Set(_home, left is { } until ? TripClock.Text(until.Ticks) : "");
 
         if (cargo)
         {
@@ -521,6 +542,7 @@ public sealed partial class MissionFeedView : Control
         var header = _header.GetCombinedMinimumSize().Y;
         var footer = _footer.GetCombinedMinimumSize().Y;
 
+        _source.Visible = _hasScene && Size.X >= SourceWidth;
         _header.Visible = header <= allowed;
         _footer.Visible = header + footer <= allowed;
 

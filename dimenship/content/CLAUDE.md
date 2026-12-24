@@ -119,7 +119,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   one kind of facility (`factory`, `matter_reactor` or `mission_dock`) or one type of bot, named by its item id
   (`extraction_bot`), and **the first for a kind is what that kind starts on** (a bot's is its launch default until
   the player sets another). A bot's actions are `target` and `return` (`craft`), and its conditions `no_target`,
-  `carries_cargo`, `at_craft` and `cargo_fill` (`compare` and `percent`, of what the bot can carry), and no other. A program is `rules`, which may be empty for any kind; a rule is a
+  `carries_cargo`, `at_craft` and `cargo_fill` (`compare` and `percent`, of what the bot can carry), and no other. A pad's
+  are `stock`, `storage_fill` (both Resource Storage, as for every facility) and `carries_cargo`, which asks its own hold. A program is `rules`, which may be empty for any kind; a rule is a
   `name` (1 to 24 plain characters, unique in any case) and a `body` of steps, with no kind: what a rule may hold is
   the program's type's (`unload` for a pad alone), and the rules run top to bottom, a later action overwriting an
   earlier one (`2026-12-21-named-rules-design.md`). A rule written with `"rule"` is refused at that field. A step is exactly one verb: `if` (a condition, `then` and optionally `else`), `exit` (`here`; nothing may follow it
@@ -137,7 +138,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   target's `stages` (optional, none when absent, always written) are each exactly one of `where` (a property, `compare`,
   and an `amount` in milli-units for kg and m or a plain count, or a `tag`) and `sort` (a property and `order`, `low` or
   `high`); the old `"target": "nearest"` and `locks` are refused. The program that prefers a free rock is not shipped:
-  the campaign's DIRECTIVE 8 has the player write it. The evidence bot's mission is pre-coded
+  the campaign's DIRECTIVE 9 has the player write it. The evidence bot's mission is pre-coded
   (`DemoTimelines.DayBehind` in the shell model) and none of these. A scenario authors no tasks: `initialTasks` is refused
   as an unknown field, and only `initialTransfers` (standing hauls) remain.
 - Each JSON file carries a `notes` field explaining its own conventions — read it before editing.

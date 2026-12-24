@@ -30,26 +30,25 @@ public sealed record RehearsalTarget(int Number, string Name, IReadOnlyList<stri
 public static class RehearsalTargets
 {
     /// <summary>
-    /// The ten rows, summing to 9:30: the 8:30 of the demo that wins Mara over
-    /// (<c>docs/superpowers/specs/2026-12-19-demo-wins-mara-over-design.md</c>, Decision 8), 0:45 for the
-    /// first program (<c>2026-12-20-first-program-lesson-design.md</c>, Decision 5) and 0:15 for fitting the evidence
-    /// bot's camera (<c>2026-12-17-evidence-drone-design.md</c>, Decision 9). The times are
-    /// estimates until a rehearsal replaces them. A short beat that belongs to its neighbour shares its
+    /// The eleven rows, summing to 10:00 (<c>docs/superpowers/specs/2026-12-24-demo-teaches-the-miners-design.md</c>,
+    /// Decision 6). They were set from a rehearsal: the two mining trips ran over 1:00 and have 1:15, the pad, the
+    /// lawyer and the evidence bot ran well under and have 0:30, and the miners' lesson is new at 1:15. A short beat that belongs to its neighbour shares its
     /// row, because a row of its own would hold a target too small to judge; every beat is in exactly
     /// one row (<c>D1_CountsEveryBeatOnce</c>).
     /// </summary>
     public static IReadOnlyList<RehearsalTarget> D1 { get; } = new[]
     {
         new RehearsalTarget(0, "Intro", new[] { "intro" }, 45_000),
-        new RehearsalTarget(1, "Build the first Launch Pad", new[] { "build_pad" }, 60_000),
+        new RehearsalTarget(1, "Build the first Launch Pad", new[] { "build_pad" }, 30_000),
         new RehearsalTarget(2, "Assemble the extraction bot", new[] { "extraction_bot" }, 45_000),
-        new RehearsalTarget(3, "Extraction mission", new[] { "rift" }, 60_000),
+        new RehearsalTarget(3, "Extraction mission", new[] { "rift" }, 75_000),
         new RehearsalTarget(4, "Teach the pad to unload itself", new[] { "automate_pad" }, 45_000),
-        new RehearsalTarget(5, "The lawyer", new[] { "lawyer" }, 45_000),
-        new RehearsalTarget(6, "Assemble the evidence bot", new[] { "evidence_bot" }, 60_000),
+        new RehearsalTarget(5, "The lawyer", new[] { "lawyer" }, 30_000),
+        new RehearsalTarget(6, "Assemble the evidence bot", new[] { "evidence_bot" }, 30_000),
         new RehearsalTarget(7, "Watch the night again", new[] { "watch", "lead", "answer" }, 105_000),
-        new RehearsalTarget(8, "While Mara checks", new[] { "prepare" }, 60_000),
-        new RehearsalTarget(9, "Mara's reply", new[] { "reply" }, 45_000),
+        new RehearsalTarget(8, "While Mara checks", new[] { "prepare" }, 75_000),
+        new RehearsalTarget(9, "Teach the miners", new[] { "tune_miners" }, 75_000),
+        new RehearsalTarget(10, "Mara's reply", new[] { "reply" }, 45_000),
     };
 }
 

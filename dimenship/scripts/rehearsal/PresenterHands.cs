@@ -71,8 +71,10 @@ public sealed class PresenterHands
     /// they went, because the engine starts a drag once the <i>relative</i> motion under a held button adds up to its
     /// threshold, and a motion that gave only its position would move the pointer and never pick anything up. The last
     /// motion goes nowhere: it is the one that finds what lies under the pointer now that the block is in hand.
+    /// <paramref name="down"/> is how far down <paramref name="to"/> it is let go, since a block takes a drop above or below
+    /// itself by which half it lands on.
     /// </summary>
-    public async Task Drag(Control from, Control to)
+    public async Task Drag(Control from, Control to, float down = 0.5f)
     {
         await ScrollTo(to);
         await ScrollTo(from);
@@ -86,10 +88,17 @@ public sealed class PresenterHands
         await Move(viewport, start + pull, pull, MouseButtonMask.Left);
 
         // Read after the pull and not before: the place a block lands may be drawn again once something is in hand.
-        var end = Centre(to);
+        var end = to.GetGlobalTransformWithCanvas() * new Vector2(to.Size.X / 2, to.Size.Y * down);
+
+        // The computer's own cursor goes there too, for this moment, and then back where it was. With something in hand the
+        // engine takes the control under the pointer from the event and the place on it from that cursor, so a WHERE let go
+        // on the upper half of SORT BY read as one let go far below it, where a WHERE may not stand.
+        var cursor = viewport.GetMousePosition();
+        viewport.WarpMouse(end);
         await Move(viewport, end, end - start - pull, MouseButtonMask.Left);
         await Move(viewport, end, Vector2.Zero, MouseButtonMask.Left);
         await LeftButton(viewport, end, pressed: false);
+        viewport.WarpMouse(cursor);
     }
 
     /// <summary>How far a drag is pulled before it sets off, past the engine's own threshold of 10.</summary>
@@ -145,6 +154,28 @@ public sealed class PresenterHands
     }
 
     /// <summary>
+    /// Types <paramref name="text"/> into whatever has the focus, a key at a time, over what is there: a number box selects
+    /// nothing when it is clicked, so what it holds is selected first, as a presenter's Ctrl+A does.
+    /// </summary>
+    public async Task TypeOver(string text)
+    {
+        foreach (var pressed in new[] { true, false })
+        {
+            Input.ParseInputEvent(new InputEventKey { Keycode = Godot.Key.A, PhysicalKeycode = Godot.Key.A, CtrlPressed = true, Pressed = pressed });
+            await NextFrame();
+        }
+
+        foreach (var letter in text)
+        {
+            foreach (var pressed in new[] { true, false })
+            {
+                Input.ParseInputEvent(new InputEventKey { Keycode = (Godot.Key)char.ToUpperInvariant(letter), Unicode = letter, Pressed = pressed });
+                await NextFrame();
+            }
+        }
+    }
+
+    /// <summary>
     /// Polls <paramref name="find"/> once a frame until it answers something or <paramref name="timeoutMs"/>
     /// of frame time has passed. The shell builds a view a frame or two after the button that opens
     /// it, and a lookup made at once would call a control missing that is merely not there yet.
@@ -180,7 +211,7 @@ public sealed class PresenterHands
     /// found by the engine's own walk: one native call where a managed recursion marshalled a child
     /// array per node on every poll frame.
     /// </summary>
-    private IEnumerable<T> All<T>(string engineClass) where T : Node =>
+    public IEnumerable<T> All<T>(string engineClass) where T : Node =>
         _host.GetTree().Root.FindChildren("*", engineClass, true, false).OfType<T>();
 
     /// <summary>One frame, awaited.</summary>

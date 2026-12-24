@@ -1,9 +1,11 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Presentation;
+using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Launch;
+using Dimenship.ShellModel.Missions;
 using Dimenship.ShellModel.Story;
 using NUnit.Framework;
 
@@ -31,7 +33,7 @@ public class DemoPlaythroughTests
         Assert.That(transitions, Has.Count.EqualTo(PublisherDemo.DemoBeatCount));
         Assert.That(transitions[0], Is.EqualTo("tick 0: intro -> build_pad"));
         Assert.That(transitions[^1], Does.EndWith("reply -> share_field"));
-        Assert.That(director.Stage, Is.EqualTo(DirectorStage.Briefing), "the demo leaves DIRECTIVE 8 on its briefing, unplayed");
+        Assert.That(director.Stage, Is.EqualTo(DirectorStage.Briefing), "the demo leaves DIRECTIVE 9 on its briefing, unplayed");
     }
 
     /// <summary>
@@ -51,14 +53,13 @@ public class DemoPlaythroughTests
     }
 
     /// <summary>
-    /// The wait is tuned so a presenter who takes every suggestion brings the two-bot trip home a
-    /// little before Mara answers (demo design, Decision 6): the reply then lands on a vessel that is
-    /// ready, and the trip is never cut short under a rising plate. The playthrough presses ASSEMBLE on
-    /// the tick the lead goes in; a presenter first reads the wait's briefing with the clock running at
-    /// the demo's speed, which <see cref="PublisherDemo.PresenterTicks"/> stands for.
+    /// The wait is tuned so a presenter who follows the hints brings the taught crew home a little before Mara answers (demo
+    /// design, Decision 6), so its report can be read before the glass rises. The playthrough presses each button on the
+    /// tick it can; a presenter reads two briefings and edits a program with the clock running at the demo's speed, which
+    /// <see cref="PublisherDemo.PresenterTicks"/> stands for.
     /// </summary>
     [Test]
-    public void ThePlaythrough_BringsTheCrewTripHome_BeforeMarasReply()
+    public void ThePlaythrough_BringsTheTaughtCrewHome_BeforeMarasReply()
     {
         var engine = new Vessel(Vessel.Campaign).Engine;
         var director = PublisherDemo.CreateDirector();
@@ -67,56 +68,73 @@ public class DemoPlaythroughTests
         var transitions = DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Campaign, director,
             beforeObserve: (_, state) =>
             {
-                home ??= state.Snapshot.Missions.Any(m => m.Site.Value == "shallow_rift" && m.Phase == MissionPhase.Delivered
-                    && m.Manifest.Sum(a => a.Quantity) == 2_000)
+                home ??= PublisherDemo.FullLoadTrips(state.Snapshot).Any(m => m.Phase == MissionPhase.Delivered)
                     ? state.Snapshot.Tick
                     : null;
             });
 
         Assert.That(PublisherDemo.DemoIsOver(director), Is.True, $"stuck on {director.Current.Id}");
         Assert.That(transitions[^1], Does.EndWith("reply -> share_field"));
-        Assert.That(home, Is.Not.Null, "the two-bot trip never came home");
+        Assert.That(home, Is.Not.Null, "the taught crew never came home");
         Assert.That(home + PublisherDemo.PresenterTicks, Is.LessThanOrEqualTo(director.LeadSubmittedAt!.Value + PublisherDemo.ReplyLagTicks - 20),
-            "a presenter who reads the wait's briefing and presses ASSEMBLE at the Calm pace must still bring the crew home first");
+            "a presenter at the Calm pace must still bring the crew home first");
     }
 
     /// <summary>
-    /// The lesson after the demo says two miners split a small rock and that a free rock mends it. Flown on the field the
-    /// play-through's crew trip met: Nearest Rock reports a split, the one the story quotes among them, and the program the
-    /// lesson's hints lead to reports none and lands sooner. Without this a change to the content or the default seed could leave DIRECTIVE 8 naming a fault nobody sees.
+    /// The demo's high point for programs (demo teaches the miners spec, Decision 3): the same two bots, sent again on the
+    /// program the hints lead to, are home more than a minute sooner, and the trip's report says both times. The two fields
+    /// never change, so a change to the content or the default seed that spoils the comparison fails here and not in front
+    /// of a publisher.
     /// </summary>
     [Test]
-    public void TheLessonPaysOff()
+    public void TheMinersLesson_PaysOffOnTheNextTrip_AndTheReportSaysSo()
+    {
+        var crews = CrewsOfTheDemo();
+
+        Assert.That(crews.Select(m => TripClock.TripLength(Runs.Rift, m.Work!)), Is.EqualTo(new[] { 217L, 149L }));
+        Assert.That(MissionMonitorModel.Compared(crews[1], Runs.Rift, crews), Is.EqualTo("HOME IN 2:29. LAST TRIP WITH 2 BOTS: 3:37"), "the story quotes it");
+        Assert.That(
+            Runs.Of(2, Runs.NearestRock, crews[1].FieldSeed!.Value).WorkTicks, Is.GreaterThan(crews[1].Run!.WorkTicks),
+            "the program's doing and not the field's: the shipped one is slower on the same rocks");
+    }
+
+    /// <summary>
+    /// The lesson after the demo says two miners still split a rock and that a free rock mends it. Flown on the field the
+    /// demo's last crew met: their program reports the split the story quotes, and the same with the lesson's sort above
+    /// it reports none. Without this DIRECTIVE 9 could be left naming a fault nobody sees.
+    /// </summary>
+    [Test]
+    public void TheCampaignsLesson_PaysOff()
+    {
+        var last = CrewsOfTheDemo()[1];
+        var program = last.Crew![0];
+        var target = ProgramPath.All(program.Rules).Single(s => s.Step is SetTarget);
+        var stages = ((SetTarget)target.Step).Stages.Prepend(new SortBy("locks", SortOrder.Low)).ToList();
+        var taught = program with { Rules = ProgramPath.WithStep(program.Rules, target.Path, (SetTarget)target.Step with { Stages = stages }) };
+
+        Assert.That(PublisherDemo.PrefersFreeRocks(program), Is.False);
+        Assert.That(PublisherDemo.PrefersFreeRocks(taught), Is.True, "the program the lesson's middle step ticks");
+        Assert.That(last.Run!.Report.Select(RunNote.Text), Does.Contain("BOTS 1 AND 2 SPLIT ROCK 2: 982 AND 800 KG"), "story section 3.6 quotes it");
+        Assert.That(Runs.Of(2, taught, last.FieldSeed!.Value).Report.Where(n => n.Kind == RunNoteKind.Split), Is.Empty);
+    }
+
+    /// <summary>The demo's two trips with two bots, in the order they flew: on Nearest Rock, then on the lesson's program.</summary>
+    private static IReadOnlyList<MissionState> CrewsOfTheDemo()
     {
         var engine = new Vessel(Vessel.Campaign).Engine;
         DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Campaign, PublisherDemo.CreateDirector());
-        var seed = engine.State.Missions.Missions.Single(m => m.Target == Runs.RiftId && m.Bays.Count == 2).FieldSeed!.Value;
-
-        var nearest = Runs.Of(2, Runs.NearestRock, seed);
-        var taught = Runs.Of(2, Runs.FreeFirst, seed);
-
-        Assert.That(PublisherDemo.PrefersFreeRocks(Runs.FreeFirst), Is.True, "the program the lesson's middle step ticks");
-        Assert.That(nearest.Report.Where(n => n.Kind == RunNoteKind.Split), Is.Not.Empty);
-        Assert.That(nearest.Report.Select(RunNote.Text), Does.Contain("BOTS 1 AND 2 SPLIT ROCK 1: 500 AND 200 KG"), "story section 3.6 quotes it");
-        Assert.That(taught.Report.Where(n => n.Kind == RunNoteKind.Split), Is.Empty);
-        Assert.That(taught.WorkTicks, Is.LessThan(nearest.WorkTicks), "story section 3.6: it lands sooner");
+        return engine.Snapshot.Missions.Where(m => m.Site == Runs.RiftId && m.Bays.Count == 2).ToList();
     }
 
-    /// <summary>
-    /// The suggestions are suggestions: a presenter who takes none still reaches Mara's reply, on her
-    /// clock and no other.
-    /// </summary>
+    /// <summary>Mara keeps her own time: the demo reaches her reply on the tick it comes, whatever was done sooner.</summary>
     [Test]
-    public void ThePlaythrough_WithNoSuggestionsTaken_StillEndsOnTheReply()
+    public void ThePlaythrough_ReachesTheReply_OnMarasClock()
     {
-        var engine = new Vessel(Vessel.Campaign).Engine;
         var director = PublisherDemo.CreateDirector();
 
-        var transitions = DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Campaign, director, takeSuggestions: false);
+        var transitions = DemoPlaythrough.Run(new Vessel(Vessel.Campaign).Engine, Vessel.Catalog, Vessel.Campaign, director);
 
-        Assert.That(PublisherDemo.DemoIsOver(director), Is.True, $"stuck on {director.Current.Id}");
-        Assert.That(transitions, Does.Contain($"tick {director.LeadSubmittedAt!.Value + PublisherDemo.ReplyLagTicks}: prepare -> reply"));
-        Assert.That(engine.Snapshot.Missions.Count(m => m.Site.Value == "shallow_rift"), Is.EqualTo(1));
+        Assert.That(transitions, Does.Contain($"tick {director.LeadSubmittedAt!.Value + PublisherDemo.ReplyLagTicks}: tune_miners -> reply"));
     }
 
     [Test]
@@ -201,7 +219,7 @@ public class DemoPlaythroughTests
         Assert.That(Made("evidence_bot"), Is.EqualTo(1_000));
     }
 
-    /// <summary>What the lesson is for: the second Rift trip's cargo goes home with nobody pressing UNLOAD.</summary>
+    /// <summary>What the lesson is for: the later Rift trips' cargo goes home with nobody pressing UNLOAD.</summary>
     [Test]
     public void AfterTheLesson_TheCrewsCargoGoesToTheHold_ByItself()
     {
@@ -209,7 +227,7 @@ public class DemoPlaythroughTests
         DemoPlaythrough.Run(engine, Vessel.Catalog, Vessel.Campaign, PublisherDemo.CreateDirector());
 
         Assert.That(engine.Snapshot.Missions.Where(m => m.Site.Value == "shallow_rift").Select(m => m.Phase),
-            Is.EqualTo(new[] { MissionPhase.Delivered, MissionPhase.Delivered }));
+            Is.EqualTo(new[] { MissionPhase.Delivered, MissionPhase.Delivered, MissionPhase.Delivered }));
         Assert.That(engine.Snapshot.Storages.Single(s => s.Id.Value == "dock_a_hold").Items.Where(i => i.Id.Value == "matter_mix").Sum(i => i.Amount), Is.Zero);
     }
 }

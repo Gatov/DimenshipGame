@@ -222,7 +222,8 @@ public sealed partial class MissionMonitorPanel : PanelBase
             _feed.Visible = true;
             var news = LatestNaming(snapshot, pad);
             _feed.Show(PadWord(pad), mission, news,
-                news is null ? null : EventNews.Sentence(news, snapshot, _context.Catalog, about: pad));
+                news is null ? null : EventNews.Sentence(news, snapshot, _context.Catalog, about: pad),
+                _context.Catalog.Stratum(mission.Site) is { } site ? MissionMonitorModel.Compared(mission, site, snapshot.Missions) : null);
         }
         else
         {

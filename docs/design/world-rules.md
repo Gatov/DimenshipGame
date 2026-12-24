@@ -243,6 +243,9 @@ moved" Draft (2026-12-22, from the review: the pull is anchored to the pad, so a
   *Draft.*
 - **Messages cross.** He writes to Mara at home and she answers. *Settled (the demo's chats).* How they cross, and
   whether that costs anything, is Open. Story §3.2 says her messages reach him *stretched thin across the strata*.
+- **A machine's log crosses while it is away; a picture does not.** What a bot does arrives as lines of its log, and the mission
+  monitor redraws the trip from them, which is why a trip is a drawing. A recording is too much to send, so it comes home with
+  the craft. *Settled (the owner, 2026-12-24, for the reconstruction; that a recording must be carried home is Draft).*
 - **Other people's crews and wrecks** are out in the strata (Story §3.4, act 2): a crew that shifted out and never came
   back, a beacon still repeating a distress call in a stratum where only minutes have passed. *Draft.* A rescued crew
   would have to ride a craft, which question 8 bears on.
@@ -368,6 +371,7 @@ For the team. A writer can skip this section.
 | A craft always returns; crew and cargo can be lost | GDD §5.12 | Bots cannot be lost in the game yet |
 | A trip is counted in ship seconds (one tick is one ship second) | `TripClock.TripLength`; `strata.json` `transitTicks`, `workTicks` | |
 | The Shallow Rift is 6 to 16 rocks 40 to 300 m out, new each trip, and holds more than one hold | `strata.json`, `shallow_rift`: the rules a field is grown by (`FieldRules`) | |
+| A trip on screen is redrawn from the bots' logs | `MissionFeedView`: RECONSTRUCTED FROM BOT LOGS | The log and the drawing both read the trip's own run |
 | How many bots a trip carries | `facilities.json` `craftBays`, `strata.json` `botLimit` | |
 | The time rate (1:30) | — | Words only: no code reads it |
 | A lag's trust, sampling, agreement | — | Not built (evidence design, Decision 4) |
@@ -382,6 +386,8 @@ For the team. A writer can skip this section.
 
 ## 11. Revision notes
 
+- 2026-12-24: §4.3 and §10: a machine's log crosses while it is away and a recording comes home with the craft
+  (`docs/superpowers/specs/2026-12-24-demo-teaches-the-miners-design.md`, Decision 5).
 - 2026-12-23: §2.6, the summary table and §10: a mining site's rocks are new for every trip, and "No dice" says what is
   settled and when (`docs/superpowers/specs/2026-12-23-seeded-rock-field-design.md`, Decision 13).
 - v0.1 (2026-12-22): started at the owner's request, to gather the rules the story and the game share. Moved here from

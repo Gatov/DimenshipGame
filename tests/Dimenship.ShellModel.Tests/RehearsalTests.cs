@@ -31,21 +31,22 @@ public class RehearsalTests
     }
 
     [Test]
-    public void D1_HasTenRows_SummingToNineThirty()
+    public void D1_HasElevenRows_SummingToTenMinutes()
     {
-        Assert.That(RehearsalTargets.D1.Select(t => t.Number), Is.EqualTo(Enumerable.Range(0, 10)));
+        Assert.That(RehearsalTargets.D1.Select(t => t.Number), Is.EqualTo(Enumerable.Range(0, 11)));
         Assert.That(RehearsalTargets.D1.Select(t => t.Name), Is.EqualTo(new[]
         {
             "Intro", "Build the first Launch Pad", "Assemble the extraction bot", "Extraction mission",
-            "Teach the pad to unload itself", "The lawyer", "Assemble the evidence bot", "Watch the night again", "While Mara checks", "Mara's reply",
+            "Teach the pad to unload itself", "The lawyer", "Assemble the evidence bot", "Watch the night again", "While Mara checks",
+            "Teach the miners", "Mara's reply",
         }));
         Assert.That(RehearsalTargets.D1.Select(t => t.TargetMs),
-            Is.EqualTo(new long[] { 45_000, 60_000, 45_000, 60_000, 45_000, 45_000, 60_000, 105_000, 60_000, 45_000 }));
-        Assert.That(RehearsalTargets.D1.Sum(t => t.TargetMs), Is.EqualTo(570_000));
+            Is.EqualTo(new long[] { 45_000, 30_000, 45_000, 75_000, 45_000, 30_000, 30_000, 105_000, 75_000, 75_000, 45_000 }));
+        Assert.That(RehearsalTargets.D1.Sum(t => t.TargetMs), Is.EqualTo(600_000));
         Assert.That(RehearsalTargets.D1.Select(t => t.BeatIds), Is.EqualTo(new[]
         {
             new[] { "intro" }, new[] { "build_pad" }, new[] { "extraction_bot" }, new[] { "rift" }, new[] { "automate_pad" }, new[] { "lawyer" },
-            new[] { "evidence_bot" }, new[] { "watch", "lead", "answer" }, new[] { "prepare" }, new[] { "reply" },
+            new[] { "evidence_bot" }, new[] { "watch", "lead", "answer" }, new[] { "prepare" }, new[] { "tune_miners" }, new[] { "reply" },
         }));
     }
 
@@ -164,9 +165,9 @@ public class RehearsalTests
     [Test]
     public void ABeatOverItsTarget_IsAFinding_InTheSpecsWords()
     {
-        var report = Judge(Finished(("lawyer", 46_000)));
+        var report = Judge(Finished(("lawyer", 31_000)));
 
-        Assert.That(report.Findings, Is.EqualTo(new[] { "Beat 5 (The lawyer) ran 0:46 against a target of 0:45" }));
+        Assert.That(report.Findings, Is.EqualTo(new[] { "Beat 5 (The lawyer) ran 0:31 against a target of 0:30" }));
         Assert.That(report.ExitCode, Is.EqualTo(1));
         Assert.That(report.ToMarkdown("1920x1080", PresenterPace.Calm), Does.Contain("Result: FINDINGS (1)\n"));
     }
@@ -185,11 +186,11 @@ public class RehearsalTests
     {
         var log = new RehearsalLog();
         log.Observe(0, Beat("lawyer", revealing: true), false);
-        log.Observe(46_000, Beat("lawyer", finished: true), false);
+        log.Observe(31_000, Beat("lawyer", finished: true), false);
         var report = Judge(log);
 
         Assert.That(report.Findings, Has.Member(
-            "Beat 5 (The lawyer) spent 0:46 waiting on the game, more than its target of 0:45"));
+            "Beat 5 (The lawyer) spent 0:31 waiting on the game, more than its target of 0:30"));
     }
 
     [Test]
@@ -248,10 +249,10 @@ public class RehearsalTests
     [Test]
     public void ABeatOneMillisecondOverItsTarget_PrintsARunOverTheTarget_NeverEqualToIt()
     {
-        var report = Judge(Finished(("lawyer", 45_001)));
+        var report = Judge(Finished(("lawyer", 30_001)));
 
-        Assert.That(report.Findings, Is.EqualTo(new[] { "Beat 5 (The lawyer) ran 0:46 against a target of 0:45" }));
-        Assert.That(report.ToMarkdown("1920x1080", PresenterPace.Calm), Does.Contain("| 5 | The lawyer | 0:45 | 0:45 | 0:00 |\n"));
+        Assert.That(report.Findings, Is.EqualTo(new[] { "Beat 5 (The lawyer) ran 0:31 against a target of 0:30" }));
+        Assert.That(report.ToMarkdown("1920x1080", PresenterPace.Calm), Does.Contain("| 5 | The lawyer | 0:30 | 0:30 | 0:00 |\n"));
     }
 
     [Test]
@@ -260,12 +261,12 @@ public class RehearsalTests
         var log = new RehearsalLog();
         log.Observe(0, Beat("intro"), false);
         log.Observe(299_999, Beat("lawyer", revealing: true), false);
-        log.Observe(345_000, Beat("rift"), false);
+        log.Observe(330_000, Beat("rift"), false);
         log.Observe(600_001, Beat("rift", finished: true), false);
         var findings = Judge(log).Findings;
 
         Assert.That(findings, Has.Member("Total 10:01 is over 10:00"));
-        Assert.That(findings, Has.Member("Beat 5 (The lawyer) spent 0:46 waiting on the game, more than its target of 0:45"));
+        Assert.That(findings, Has.Member("Beat 5 (The lawyer) spent 0:31 waiting on the game, more than its target of 0:30"));
     }
 
     [Test]
@@ -366,7 +367,7 @@ public class RehearsalTests
         Assert.That(markdown, Does.Contain("Window: 1920x1080 · Presenter pace: briefing 6.0 s, plate 5.0 s\n"));
         Assert.That(markdown, Does.Contain("| # | Beat | Target | Run | Waiting |\n"));
         Assert.That(markdown, Does.Contain("| 0 | Intro | 0:45 | 0:02 | 0:01 |\n"));
-        Assert.That(markdown, Does.Contain("| | Total | 9:30 | 0:02 | |\n"));
+        Assert.That(markdown, Does.Contain("| | Total | 10:00 | 0:02 | |\n"));
         Assert.That(markdown, Does.Contain("## Findings\n- none\n"));
         Assert.That(markdown, Does.Contain("## Briefings\n1. 1.0 s\n"));
         Assert.That(markdown, Does.EndWith("\n"));

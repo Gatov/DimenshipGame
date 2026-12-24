@@ -284,9 +284,12 @@ public class DemoDirectorTests
     }
 
     [Test]
-    public void TheReplyIsPending_OnlyWhileTrackingAfterTheLead_WithARequiredObjectiveOpen()
+    public void TheReplyIsPending_OnlyWhileTrackingAfterTheLead_WithTheAwaitedObjectiveOpen()
     {
-        var director = new DemoDirector(new[] { SubmitsTheLead(), Tracked("wait", new Objective("reply", d => d.Snapshot.Tick >= 600)) });
+        var director = new DemoDirector(new[]
+        {
+            SubmitsTheLead(), Tracked("wait", new Objective("reply", d => d.Snapshot.Tick >= 600, Awaited: true), new Objective("the player's", _ => false)),
+        });
         director.Observe(At(400));
         Assert.That(director.ReplyPending, Is.False, "before the lead");
 
@@ -298,7 +301,7 @@ public class DemoDirectorTests
         Assert.That(director.ReplyPending, Is.True);
 
         director.Observe(At(600));
-        Assert.That(director.ReplyPending, Is.False, "the reply has come");
+        Assert.That(director.ReplyPending, Is.False, "the reply has come, and the player's own step is nothing to run to");
     }
 
     /// <summary>A hint for a step further on would send the player past the one they are on.</summary>

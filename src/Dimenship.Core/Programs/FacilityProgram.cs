@@ -169,7 +169,7 @@ public enum Fact
     /// <summary>A bot has no rock as its target.</summary>
     HasNoTarget,
 
-    /// <summary>A bot holds a cut rock's load.</summary>
+    /// <summary>A bot holds a cut rock's load, or a launch pad's own hold has something free to unload.</summary>
     CarriesCargo,
 
     /// <summary>A bot is docked at its craft.</summary>

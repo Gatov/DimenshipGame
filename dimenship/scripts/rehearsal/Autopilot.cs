@@ -198,6 +198,7 @@ public partial class Autopilot : Node
                 return
                 [
                     .. Launch("MINING", "SHALLOW RIFT"),
+                    .. VisitTheEvents(),
                     .. LandAndUnload(),
                     FastForward(),
                 ];
@@ -209,15 +210,16 @@ public partial class Autopilot : Node
                     .. SelectPad(),
                     Press("press PROGRAM: EMPTY", "PROGRAM: EMPTY"),
                     Press("press + ADD RULE", "+ ADD RULE"),
-                    new("drag UNLOAD this into the rule", DragUnloadIntoTheRule),
+                    new("drag IF this carries cargo into the rule", () => DragIntoTheGap("this carries cargo")),
+                    new("drag UNLOAD this into the IF", () => DragIntoTheGap("this")),
                     Press("press APPLY", "APPLY"),
                 ];
 
             case "watch":
                 return Launch("INVESTIGATION", "NATIVE STRATA · A DAY BEHIND");
 
-            // While Mara checks: the hint's suggestions, as a presenter takes them, then the wait for
-            // her reply, fast-forwarded. A crew of two at the Rift is the demo's one look at bays.
+            // While Mara checks: a crew of two at the Rift, on the program the bots came with. The beat ends as the
+            // craft lands, so the wait for it is the loop's own.
             case "prepare":
                 return
                 [
@@ -226,7 +228,23 @@ public partial class Autopilot : Node
                     .. Launch("MINING", "SHALLOW RIFT",
                         ClickLabel("click bay 2's ADD A BOT", "ADD A BOT"),
                         new("pick Extraction Bot for bay 2", () => PickInBayPicker("Extraction Bot"))),
+                ];
+
+            // The miners' lesson as its hints tell it, then the same crew on it: the launch screen opens with the crew last
+            // sent, so nothing is picked. Its typical trip and the report's two times are what the lesson bought, so each
+            // is left up to be read. Then the wait for Mara's reply, fast-forwarded.
+            case "tune_miners":
+                return
+                [
+                    Press("open Programs", "Programs"),
+                    ClickWhen("click Extraction Bot under BOTS", () => Hands.All<Control>("PanelContainer").OfType<ListRow>().FirstOrDefault(row => Says(row, "Extraction Bot"))),
+                    new("drag WHERE above SORT BY", DragWhereAboveSortBy),
+                    new("set WHERE to load", () => PickInBlock("WHERE", "load")),
+                    new("type 1600 kg", () => TypeInBlock("WHERE", "1600")),
+                    Press("press APPLY", "APPLY"),
+                    .. Launch("MINING", "SHALLOW RIFT", new PresenterMove("read the typical trip", ReadAndGoOn)),
                     new("wait for the craft to land (the pad unloads it)", WaitForTheCraft),
+                    new("read the report's two times", ReadAndGoOn),
                     new("fast-forward (F8) to Mara's reply", FastForwardOutOf),
                 ];
 
@@ -261,29 +279,134 @@ public partial class Autopilot : Node
     }
 
     /// <summary>
-    /// The lesson's one drag: the palette's <c>UNLOAD this</c> onto the new rule's empty body. The block is found by its
-    /// words among the palette's entries alone, since <c>this</c> is also what the block says once it is in the rule.
+    /// The first mining trip's look at the console's other feed (demo teaches the miners spec, Decision 6): once the trip
+    /// has been watched a while, the EVENTS card, the log for a moment, and the pad's card back to the trip. Back by hand
+    /// because leaving a trip under way is a choice the monitor keeps: nothing would feature it again but its landing.
     /// </summary>
-    private async Task<string?> DragUnloadIntoTheRule()
-    {
-        PaletteEntry? Block() =>
-            GetTree().Root.FindChildren("*", "PanelContainer", true, false).OfType<PaletteEntry>()
-                .FirstOrDefault(entry => entry.IsVisibleInTree()
-                    && entry.FindChildren("*", "Label", true, false).OfType<Label>().Any(label => label.Text == "this"));
+    private List<PresenterMove> VisitTheEvents() =>
+    [
+        new("watch the trip", () => Pause(WatchTripMs)),
+        ClickWhen("click the EVENTS card", () => Card(events: true)),
+        new("read the event log", ReadAndGoOn),
+        ClickWhen("click the mission's card", () => Card(events: false)),
+    ];
 
-        if (await Hands.Until(Block, PresenterHands.UiWaitMs) is not { } block)
+    /// <summary>How long the first trip is watched before the log is opened, and how long a reading is left up.</summary>
+    private const int WatchTripMs = 6_000;
+
+    private const int ReadMs = 4_000;
+
+    private MissionCard? Card(bool events) =>
+        Hands.All<Control>("PanelContainer").OfType<MissionCard>().FirstOrDefault(card => card.IsVisibleInTree() && card.Key.IsEvents == events);
+
+    private Task<string?> ReadAndGoOn() => Pause(ReadMs);
+
+    private async Task<string?> Pause(int ms)
+    {
+        await Hands.Pause(ms);
+        return null;
+    }
+
+    /// <summary>Whether a visible row, block or entry has a label of exactly these words.</summary>
+    private static bool Says(Control control, string words) =>
+        control.IsVisibleInTree()
+        && control.FindChildren("*", "Label", true, false).OfType<Label>().Any(label => string.Equals(label.Text, words, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>A palette's block. Among the palette's entries alone, since <c>this</c> is also what the block says once it is in the rule.</summary>
+    private PaletteEntry? InPalette(string words) =>
+        Hands.All<Control>("PanelContainer").OfType<PaletteEntry>().FirstOrDefault(entry => Says(entry, words));
+
+    /// <summary>A block standing in the program, by the word on its cap.</summary>
+    private BlockView? InProgram(string cap) =>
+        Hands.All<Control>("PanelContainer").OfType<BlockView>().FirstOrDefault(block => Says(block, cap));
+
+    /// <summary>
+    /// Drags the palette's block of these words into the program's one empty list. An <c>if</c> fills the rule and opens a
+    /// gap of its own, so what shows the drop landed is the gap that was there being gone, and not there being none.
+    /// </summary>
+    private async Task<string?> DragIntoTheGap(string words)
+    {
+        if (await Hands.Until(() => InPalette(words), PresenterHands.UiWaitMs) is not { } block)
         {
-            return "no UNLOAD this among the blocks";
+            return $"no \"{words}\" among the blocks";
         }
 
         if (await Hands.Until(() => Hands.Label("DROP A BLOCK HERE"), PresenterHands.UiWaitMs) is not { } place)
         {
-            return "no empty rule to drop it into";
+            return "nothing empty to drop it into";
         }
 
         await Hands.Drag(block, place);
         await Hands.Pause(_pace.ActionMs);
-        return Hands.Label("DROP A BLOCK HERE") is null ? null : "the rule is still empty";
+        return IsInstanceValid(place) && place.IsVisibleInTree() ? "the block did not land" : null;
+    }
+
+    /// <summary>The miners' lesson's drag: WHERE let go on the upper half of the target's SORT BY, which puts it above.</summary>
+    private async Task<string?> DragWhereAboveSortBy()
+    {
+        if (await Hands.Until(() => InPalette("WHERE"), PresenterHands.UiWaitMs) is not { } block)
+        {
+            return "no WHERE among the blocks";
+        }
+
+        if (await Hands.Until(() => InProgram("SORT BY"), PresenterHands.UiWaitMs) is not { } sort)
+        {
+            return "no SORT BY in the program";
+        }
+
+        await Hands.Drag(block, sort, down: 0.25f);
+        await Hands.Pause(_pace.ActionMs);
+        return InProgram("WHERE") is null ? "the WHERE did not land" : null;
+    }
+
+    /// <summary>
+    /// Picks <paramref name="option"/> in the first list of a block: a click opens it, the arrows go to the option and
+    /// Enter takes it, which is the one way to an item of a menu that is a window of its own.
+    /// </summary>
+    private async Task<string?> PickInBlock(string cap, string option)
+    {
+        if (await Hands.Until(() => InProgram(cap)?.FindChildren("*", "OptionButton", true, false).OfType<OptionButton>().FirstOrDefault(), PresenterHands.UiWaitMs) is not { } list)
+        {
+            return $"no list on the {cap} block";
+        }
+
+        var wanted = Enumerable.Range(0, list.ItemCount).FirstOrDefault(i => list.GetItemText(i) == option, -1);
+        if (wanted < 0)
+        {
+            return $"the {cap} block's list has no \"{option}\"";
+        }
+
+        await Hands.Click(list);
+        var menu = list.GetPopup();
+        if (!await Hands.Until(() => menu.Visible, PresenterHands.UiWaitMs))
+        {
+            return $"the {cap} block's list did not open";
+        }
+
+        await Hands.Pause(_pace.ActionMs);
+        for (var press = 0; press <= list.ItemCount && menu.GetFocusedItem() != wanted; press++)
+        {
+            await Hands.Key(Key.Down);
+        }
+
+        await KeyAndPause(Key.Enter);
+        return InProgram(cap)?.FindChildren("*", "OptionButton", true, false).OfType<OptionButton>().FirstOrDefault() is { } now
+            && now.GetItemText(now.Selected) == option ? null : $"the {cap} block does not say \"{option}\"";
+    }
+
+    /// <summary>Types a number over the one in a block, and Enter, which is what gives it.</summary>
+    private async Task<string?> TypeInBlock(string cap, string number)
+    {
+        if (await Hands.Until(() => InProgram(cap)?.FindChildren("*", "SpinBox", true, false).OfType<SpinBox>().FirstOrDefault(), PresenterHands.UiWaitMs) is not { } box)
+        {
+            return $"no number on the {cap} block";
+        }
+
+        await Hands.Click(box.GetLineEdit());
+        await Hands.TypeOver(number);
+        await KeyAndPause(Key.Enter);
+        return InProgram(cap)?.FindChildren("*", "SpinBox", true, false).OfType<SpinBox>().FirstOrDefault() is { } now
+            && now.Value.ToString("0", CultureInfo.InvariantCulture) == number ? null : $"the {cap} block does not say {number}";
     }
 
     /// <summary>
@@ -368,7 +491,7 @@ public partial class Autopilot : Node
     /// <summary>
     /// Waits on the game until the objective of <paramref name="beatId"/> whose words start with
     /// <paramref name="startsWith"/> has ticked, read off the glance's checklist. A wait the hands cannot see on screen,
-    /// and the only one the autopilot reads off the checklist, because a suggestion's work and the next suggestion's
+    /// and the only one the autopilot reads off the checklist, because the second bot's work and the launch's
     /// press share one beat.
     /// </summary>
     private Task<string?> WaitForObjective(string beatId, string startsWith) => OnTheGame<string?>(async () =>

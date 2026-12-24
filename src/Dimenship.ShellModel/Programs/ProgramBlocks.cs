@@ -132,6 +132,12 @@ public static class ProgramBlocks
         var takes = Inputs(type, snapshot, catalog);
         var stored = Stored(catalog);
 
+        if (type == FacilityType.MissionDock)
+        {
+            // The pad's first question, and the first lesson's (demo teaches the miners spec, Decision 1).
+            Ask("this carries cargo", new FactHolds(Fact.CarriesCargo));
+        }
+
         Ask("this has no job", new FactHolds(Fact.HasNoJob));
         Ask("this has ordered work", new FactHolds(Fact.HasOrderedWork));
         if (makes.Count > 0)

@@ -641,16 +641,16 @@ public sealed partial class LaunchHoloscreen : Control
         var usually = field ? "TYPICALLY " : "";
         _tripCaption.Text = field ? "TYPICAL TRIP" : "TRIP AT ×1";
         _tripTotal.Text = field
-            ? $"{TripBar.Clock(estimate.Typical.Shortest)} TO {TripBar.Clock(estimate.Typical.Longest)}"
-            : TripBar.Clock(estimate.Total);
+            ? $"{TripClock.Text(estimate.Typical.Shortest)} TO {TripClock.Text(estimate.Typical.Longest)}"
+            : TripClock.Text(estimate.Total);
         _tripSaving.Visible = estimate.Saving > 0;
-        var saving = $"\u2212{TripBar.Clock(Math.Max(0, estimate.Saving))}";
+        var saving = $"\u2212{TripClock.Text(Math.Max(0, estimate.Saving))}";
         _tripSaving.Text = field ? $"ABOUT {saving}" : saving;
         // The mission's line is the one place this screen says what the bot will do, so it is lit, where the line it
         // stands in for is only a reminder.
         _note.Text = _composer.MissionNote ?? Note(_composer.Crew);
         _note.ThemeTypeVariation = _composer.MissionNote is null ? ShellTheme.Note : ShellTheme.Tag;
-        _tripFast.Text = $"{usually}{TripBar.Clock(estimate.Total / MissionPace.DemoSpeed)} AT ×{MissionPace.DemoSpeed}";
+        _tripFast.Text = $"{usually}{TripClock.Text(estimate.Total / MissionPace.DemoSpeed)} AT ×{MissionPace.DemoSpeed}";
         _tripLine.Text = TripLine(site, estimate);
         _tripBar.Show(estimate);
 
@@ -678,12 +678,12 @@ public sealed partial class LaunchHoloscreen : Control
         };
         if (site.Field is null)
         {
-            return $"{crew} · {TripBar.Clock(estimate.Work)} ON SITE · NOTHING TO HAUL";
+            return $"{crew} · {TripClock.Text(estimate.Work)} ON SITE · NOTHING TO HAUL";
         }
 
         var haul = string.Concat(SiteWork.MostYields(site, _composer.Dock)
             .Select(y => $" · HAUL {Labels.ShortQuantity(y.Item, y.Quantity)} {Labels.Item(y.Item)}"));
-        return $"{crew} · TYPICALLY {TripBar.Clock(estimate.Work)} AMONG THE ROCKS{haul}";
+        return $"{crew} · TYPICALLY {TripClock.Text(estimate.Work)} AMONG THE ROCKS{haul}";
     }
 
     /// <summary>
@@ -897,8 +897,8 @@ public sealed partial class LaunchHoloscreen : Control
         }
 
         return site.Yields.Count == 0
-            ? $"EVIDENCE\n{TripBar.Clock(site.WorkTicks ?? 0)} ON SITE"
-            : $"{TripBar.Clock(site.WorkTicks ?? 0)} ON SITE";
+            ? $"EVIDENCE\n{TripClock.Text(site.WorkTicks ?? 0)} ON SITE"
+            : $"{TripClock.Text(site.WorkTicks ?? 0)} ON SITE";
     }
 
     private void RebuildStock()

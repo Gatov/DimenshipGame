@@ -107,7 +107,11 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   featured feed shows the run's report in a scrim strip standing on its footer
   (`MissionMonitorModel.ReportOf`: `BOTS 1 AND 2 SPLIT ROCK 3: 350 KG EACH`, `THE HOLD IS FULL`), its lines side by side in as few columns as fit (a
   two-bot trip on Nearest Rock leaves two to eight), while the
-  header, report and footer together fit 45% of the view's height, and until the pad's next trip. There is no beat queue: the departure and landing are the kernel's own
+  header, report and footer together fit 45% of the view's height, and until the pad's next trip. Its first line sets the trip
+  beside the last to the same site with as many bots (`MissionMonitorModel.Compared`: `HOME IN 2:29. LAST TRIP WITH 2 BOTS: 3:37`),
+  and is absent on a first trip. **The feed is a reconstruction and says so**: `RECONSTRUCTED FROM BOT LOGS` stands in the
+  header of a view at least 640 wide, because only logs cross between strata while a craft is out and a recording comes home
+  with the bot (`docs/design/world-rules.md` §4.3), which is why the scene is a drawing and no video. There is no beat queue: the departure and landing are the kernel's own
   moments, and a pass the clock has left is never drawn, so none can play stale. A card is a still of
   the kernel's moment and is never paced.
   **`MissionScene` draws a miner per lane** (spec Decision 6): `SetCrew` builds a `CrewLane` (a glyph with a projection material of its own, a marks

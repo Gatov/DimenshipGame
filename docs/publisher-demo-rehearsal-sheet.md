@@ -6,7 +6,7 @@ Run the console build, `Dimenship.console.exe`, never `Dimenship.exe`, which pri
 
 In PowerShell, from the build folder:
 
-1. `.\Dimenship.console.exe --headless -- --verify-checkpoints` prints twelve `ok` lines.
+1. `.\Dimenship.console.exe --headless -- --verify-checkpoints` prints thirteen `ok` lines.
 2. `.\Dimenship.console.exe -- --rehearse --rehearse-out C:\rehearsal` plays the demo by itself. Read `C:\rehearsal\report.md`: exit 0 is clean, 1 has findings, 2 did not finish.
 3. After step 2, which makes `C:\rehearsal`: `.\Dimenship.console.exe --write-movie C:\rehearsal\dimenship-demo.avi --fixed-fps 30 -- --rehearse --rehearse-out C:\rehearsal\movie` records the fallback video on this GPU. It needs about 1 GB free, and writes its own report to `C:\rehearsal\movie`, so step 2's stays.
 
@@ -34,26 +34,27 @@ Without `--presenter`, Campaign is the player's game: F5 to F8 do nothing, and i
 
 ## Beat by beat
 
-The **Beat** number is this sheet's and the rehearsal report's. **On screen** is what the glass says, which is what you will be looking at: the directives count 1 to 7 and skip the plates and chats, so from the lawyer on the two numbers differ. The targets add up to 9:30 and are **estimates until this version is rehearsed**.
+The **Beat** number is this sheet's and the rehearsal report's. **On screen** is what the glass says, which is what you will be looking at: the directives count 1 to 8 and skip the plates and chats, so from the lawyer on the two numbers differ. The targets add up to 10:00 and come from the autopilot's rehearsals.
 
 | Beat | On screen | Target | What you do | Where F8 saves the wait |
 | --- | --- | --- | --- | --- |
 | 0 Intro | Plate, four drawings | 0:45 | Let the plate play its four drawings and sentences, then press Enter once | Nothing to wait for |
-| 1 Build the first Launch Pad | DIRECTIVE 1 | 1:00 | Enter, Base Graph, click the dark Launch Pad 1 slot, BUILD, CONFIRM BUILD | Right after CONFIRM BUILD |
+| 1 Build the first Launch Pad | DIRECTIVE 1 | 0:30 | Enter, Base Graph, click the dark Launch Pad 1 slot, BUILD, CONFIRM BUILD | Right after CONFIRM BUILD |
 | 2 Assemble the extraction bot | DIRECTIVE 2 | 0:45 | Enter, Robotics, Extraction Bot, ASSEMBLE, CONFIRM ASSEMBLE | Right after CONFIRM ASSEMBLE |
-| 3 Extraction mission | DIRECTIVE 3 | 1:00 | Enter, Base Graph, Launch Pad 1, LAUNCH. On the launch screen MINING, SHALLOW RIFT, CONFIRM LAUNCH. When home, UNLOAD TO HOLD | After UNLOAD. During the trip only to skip it |
-| 4 Teach the pad to unload itself | DIRECTIVE 4 | 0:45 | Enter. Click Launch Pad 1, press PROGRAM: EMPTY, press + ADD RULE, drag UNLOAD this into the rule, press APPLY. The checklist says how, one step at a time | Nothing to wait for |
-| 5 The lawyer | Chat, Mara | 0:45 | Let the six messages play, then Enter (this opens Investigation, which the launch screen shows locked until now) | Nothing to wait for |
-| 6 Assemble the evidence bot | DIRECTIVE 5 | 1:00 | Enter, Robotics, Evidence Bot. The button reads FIT CAMERA: click the Tool socket (Precision Manipulator), High-Res Evidence Camera, FIT, then ← OVERVIEW. ASSEMBLE, CONFIRM ASSEMBLE | Right after CONFIRM ASSEMBLE. The wait is about 142 seconds at ×5 without F8, most of it the reactor refining 7,500 kg of rock and changing over twice, so press F8 unless you are talking over it |
+| 3 Extraction mission | DIRECTIVE 3 | 1:15 | Enter, Base Graph, Launch Pad 1, LAUNCH. On the launch screen MINING, SHALLOW RIFT, CONFIRM LAUNCH. While the bot is out, click the EVENTS card in the console, read a line or two, and click the trip's card to come back. When home, UNLOAD TO HOLD | After UNLOAD. During the trip only to skip it |
+| 4 Teach the pad to unload itself | DIRECTIVE 4 | 0:45 | Enter. Click Launch Pad 1, press PROGRAM: EMPTY, press + ADD RULE, drag IF this carries cargo into the rule, drag UNLOAD this into the IF, press APPLY. The checklist says how, one step at a time | Nothing to wait for |
+| 5 The lawyer | Chat, Mara | 0:30 | Let the six messages play, then Enter (this opens Investigation, which the launch screen shows locked until now) | Nothing to wait for |
+| 6 Assemble the evidence bot | DIRECTIVE 5 | 0:30 | Enter, Robotics, Evidence Bot. The button reads FIT CAMERA: click the Tool socket (Precision Manipulator), High-Res Evidence Camera, FIT, then ← OVERVIEW. ASSEMBLE, CONFIRM ASSEMBLE | Right after CONFIRM ASSEMBLE. The wait is about 142 seconds at ×5 without F8, most of it the reactor refining 7,500 kg of rock and changing over twice, so press F8 unless you are talking over it |
 | 7 Watch the night again | DIRECTIVE 6 | 1:45 | Enter, Base Graph, Launch Pad 1, LAUNCH. On the launch screen INVESTIGATION, NATIVE STRATA · A DAY BEHIND, CONFIRM LAUNCH; its foot says MISSION IS UPLOADED, and there is nothing to set. The bot comes out of a ripple, clamps to the ceiling and lights up as one more light. The header reads RECORDING · DISGUISED, the time runs fast to 02:14, and the REC frame follows the cleaner out of the lab, beneath the bot and to the stairwell door, which she opens, wedges with her mop and pushes her cart through | During the trip only to skip it |
 | 7, the lead | Plate, the corridor | | The recording's plate. Its button reads SUBMIT TO MARA: press Enter | Nothing to wait for |
 | 7, her answer | Chat, Mara | | Two messages, then Enter. The game runs on under it | Nothing to wait for |
-| 8 While Mara checks | DIRECTIVE 7 | 1:00 | Enter. The checklist's faint lines are suggestions; only "Mara's reply arrives" holds the beat. Robotics, Extraction Bot, ASSEMBLE, CONFIRM ASSEMBLE. Then Base Graph, Launch Pad 1, LAUNCH: MINING, SHALLOW RIFT, click bay 2's ADD A BOT, pick Extraction Bot, CONFIRM LAUNCH. When home, the pad unloads the craft itself | After ASSEMBLE, and once the craft is home until her reply comes. During the trip only to skip it |
-| 9 Mara's reply | Chat, Mara | 0:45 | Let the three messages play, then Enter. The demo ends here | Nothing to wait for |
+| 8 While Mara checks | DIRECTIVE 7 | 1:15 | Enter. Robotics, Extraction Bot, ASSEMBLE, CONFIRM ASSEMBLE. Then Base Graph, Launch Pad 1, LAUNCH: MINING, SHALLOW RIFT, click bay 2's ADD A BOT, pick Extraction Bot, CONFIRM LAUNCH. When home, the pad unloads the craft itself | After ASSEMBLE. During the trip only to skip it |
+| 9 Teach the miners | DIRECTIVE 8 | 1:15 | Enter. Programs, Extraction Bot under BOTS. Drag WHERE onto the upper half of SORT BY, set it to load, type 1600, Enter, APPLY. Then Base Graph, Launch Pad 1, LAUNCH: MINING, SHALLOW RIFT, both bots are already in, and the typical trip reads shorter than before. CONFIRM LAUNCH. When home, point at the report's first line: HOME IN 2:29. LAST TRIP WITH 2 BOTS: 3:37 | Once the craft is home and the line is read, until her reply comes. During the trip only to skip it |
+| 10 Mara's reply | Chat, Mara | 0:45 | Let the three messages play, then Enter. The demo ends here | Nothing to wait for |
 
-Campaign continues with DIRECTIVE 8; the demo does not. After her reply the glass rises once more with *Teach the miners to share the field*: that is the campaign going on, and the place to stop presenting.
+Campaign continues with DIRECTIVE 9; the demo does not. After her reply the glass rises once more with *Teach the miners to share the field*: that is the campaign going on, and the place to stop presenting.
 
-Three trips fly, two to the Rift (53 s with one bot, 43 s with two, which go for the same rocks and split them) and one to the corridor (50 s) at the demo's speed, and they are your time to talk. Mara replies on her own clock, 110 seconds of game time at the demo's speed after SUBMIT TO MARA, whatever you have done, so taking no suggestion only means waiting (or F8). If you take them, the crew is home a few seconds before she replies.
+Four trips fly, three to the Rift (53 s with one bot, 43 s with two, which go for the same rocks and split them, and 30 s with the same two once they leave the small rocks) and one to the corridor (50 s) at the demo's speed, and they are your time to talk. Mara replies on her own clock, 172 seconds of game time at the demo's speed after SUBMIT TO MARA, whatever you have done. The glass waits for both her reply and the miners' second trip, so a slow lesson costs nothing.
 
 The checklist for the directive you are on stands at the foot of the right-hand column, under the inspector, and ticks itself. The log in the console shows news in words; its VERBOSE button brings back every event in the kernel's terms, with the tick count on the status bar, if someone asks to see the simulation's own record.
 
@@ -63,9 +64,9 @@ A draft, to put into your own words. It is here because the demo leaves you minu
 
 **While the pad builds and the first bot is assembled (beats 1 and 2).** "He left with the ship half built, because at home every section needed cranes and weeks. Here it weighs nothing, and the machines aboard can finish it. Nothing here is scripted. BUILD placed an order; the factory is making the pad's unit from metal in the hold, and a line is carrying it across. The whole vessel runs like that: reactors, factories, storage, the lines between them. I supervise it; I do not place each piece."
 
-**The first Rift trip (53 s).** "This is the loop the whole game stands on. I make a machine, I send it somewhere I cannot go, and what it brings back pays for the next machine. I cannot steer it once it leaves. The flights you are watching are the simulation's, not an animation played over it: the trip is as long as the work takes." Then the honest line, once, early: "Robotics says PREVIEW. It is where the game is going, and it is further behind than the vessel. The art and the music are placeholders."
+**The first Rift trip (53 s).** "This is the loop the whole game stands on. I make a machine, I send it somewhere I cannot go, and what it brings back pays for the next machine. I cannot steer it once it leaves. The flights you are watching are the simulation's, not an animation played over it: the trip is as long as the work takes. And it is not a camera. No picture comes back from out there, only the bots' logs, and the monitor redraws the trip from them." When you open EVENTS: "These are the logs." Then the honest line, once, early: "Robotics says PREVIEW. It is where the game is going, and it is further behind than the vessel. The art and the music are placeholders."
 
-**The pad's program (beat 4).** "I have just done that by hand, and I do not want to do it again. So I tell the pad: unload this. That is a program, one line of it, and the reactors and the factories run theirs the same way. What you read there is what runs."
+**The pad's program (beat 4).** "I have just done that by hand, and I do not want to do it again. So I tell the pad: if you carry cargo, unload it. That is a program, two lines of it, and the reactors and the factories run theirs the same way. What you read there is what runs."
 
 **The lawyer (beat 5).** Say nothing while the messages play. Let "Why should I trust you?" stand for a moment. Then: "She has a clip of me in that corridor, and I have my word. A day at home is a month here, so dawn at home is ten days for me. Long enough to build something and send it."
 
@@ -75,7 +76,9 @@ A draft, to put into your own words. It is here because the demo leaves you minu
 
 **The recording and her answer.** "It is not evidence, and Mara says so. In this world every record can be forged, and that is how I was framed. What a person saw cannot be. So the bot does not bring back proof; it brings back who to ask."
 
-**While Mara checks, and the two-bot trip (43 s).** "This is the rest of the game in small. Her answer takes an hour at home and more than a day here, and that time is mine: more bots, a crew of two brings the same load home in less time, a second pad, more sites."
+**While Mara checks, and the two-bot trip (43 s).** "This is the rest of the game in small. Her answer takes an hour at home and more than a day here, and that time is mine: more bots, a crew of two brings the same load home in less time."
+
+**The miners' program (beat 9).** "Two bots, and it still took three and a half minutes. Look at why: they go for the nearest rock, even one that does not fill them. So I tell them: leave anything under 1,600 kilos. Nothing else changes: the same two bots, the same place." On the report: "Two and a half minutes. That is my doing, and it stays done for every trip after this one."
 
 **Mara's reply.** Let it play. The cleaner has a name, she is a witness, and Mara takes the case. The hearing is one day away, which is a month on the ship. End on her last message, not on yours.
 

@@ -10,7 +10,7 @@ namespace Dimenship.Ui;
 /// copies so the two cannot word or mark one objective differently while the player looks from
 /// one to the other.
 /// <para>
-/// A suggested objective (<see cref="Objective.Suggested"/>, the wait's three) is worded
+/// A suggested objective (<see cref="Objective.Suggested"/>; no beat has one now) is worded
 /// <c>Suggested · </c> and drawn faint, ticked or not, so a presenter reads at a glance which line
 /// the beat waits for: the one in full strength. The mark is the same ○ and ✓ as any other's.
 /// </para>

@@ -6053,7 +6053,12 @@
             "name": "RULE 1",
             "body": [
               {
-                "unload": "this"
+                "if": "carries_cargo",
+                "then": [
+                  {
+                    "unload": "this"
+                  }
+                ]
               }
             ]
           }
