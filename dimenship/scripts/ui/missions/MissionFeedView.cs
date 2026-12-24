@@ -284,7 +284,7 @@ public sealed partial class MissionFeedView : Control
             // A field's trip is drawn on the kernel's clock, as the run flies it (mining bot programs spec, Decision 9). The
             // craft's shift is read from the same clock, so it lasts its real time whatever the transit's length.
             var milliTicks = TripClock.PhaseMilliTicks(_mission, _site, tick, subTickPermille);
-            var drawn = (Moment: moment, Craft: CraftShift.At(moment, _site.TransitTicks, milliTicks, msPerTick),
+            var drawn = (Moment: moment, Craft: CraftShift.At(moment, _mission, _site, tick, subTickPermille, msPerTick),
                 Sub: TripClock.PhaseSubPermille(_mission, _site, tick, subTickPermille));
 
             if (_hasScene && drawn != _shownScene)
@@ -491,7 +491,7 @@ public sealed partial class MissionFeedView : Control
                 target = PointOfInterest.Follow(canvas, target, rock, FollowMarginPermille);
             }
 
-            // And to each bot cutting that rock beside the first. All of them stand within 60 units of one another, less than
+            // And to each bot cutting that rock beside the one followed. All of them stand within 60 units of one another, less than
             // the 62 or so between the margins of the Rift's window, so the last one asked for never pushes another out and the
             // camera has one place to stand (SharedRockCameraTests).
             for (var lane = 1; lane <= _scene.FurtherMiners; lane++)

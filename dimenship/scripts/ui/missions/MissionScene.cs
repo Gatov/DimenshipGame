@@ -522,8 +522,8 @@ public sealed partial class MissionScene : Control
     public (int Width, int Height)? Canvas => _art?.Canvas;
 
     /// <summary>
-    /// Where the action is, in canvas units, for a viewer to frame: the bot if it is on the scene,
-    /// else the craft at its station, else the place <c>dock</c>, else <c>landing</c>; null if the
+    /// Where the action is, in canvas units, for a viewer to frame: the first bot that is out
+    /// (<see cref="StagePose.Followed"/>), or the first where it stands if none is, else the craft at its station, else the place <c>dock</c>, else <c>landing</c>; null if the
     /// scene has none of them (or no scene). A bot aboard the craft has no leg, so the craft is the
     /// focus then, and an empty station frames itself on the dock beside it.
     /// </summary>
@@ -536,7 +536,7 @@ public sealed partial class MissionScene : Control
                 return null;
             }
 
-            if (_pose?.Bot is { } bot)
+            if (_pose?.Followed is { } bot)
             {
                 return At(bot);
             }
@@ -566,12 +566,12 @@ public sealed partial class MissionScene : Control
         _art is not null && _pose is { PatrolInFocus: true, Patrol: { } patrol } ? At(patrol) : Focus;
 
     /// <summary>
-    /// The rock the first miner is cutting, in canvas units, or null while it cuts none. A following viewer keeps it in view
+    /// The rock the followed miner is cutting, in canvas units, or null while it cuts none. A following viewer keeps it in view
     /// beside <see cref="Interest"/>: a miner works 20 metres off its rock, a quarter of the Rift's window, so a camera
     /// that minded the miner alone could stand with the rock it cuts under the header.
     /// </summary>
     public (int X, int Y)? Worked =>
-        _art is not null && _pose is { Doing: TimelineEventKind.Cut, BotFacing: { } facing } ? _places[facing.Toward] : null;
+        _art is not null && _pose?.FollowedCut is { } rock ? _places[rock] : null;
 
     /// <summary>How many miners the trip has past the first, each asked after by <see cref="WorkedBeside"/>.</summary>
     public int FurtherMiners => _crew.Count;
@@ -579,7 +579,7 @@ public sealed partial class MissionScene : Control
     /// <summary>
     /// Where the miner of <paramref name="lane"/>, 1 or more, is in canvas units while it cuts <see cref="Worked"/> too
     /// (<see cref="StagePose.CutsBeside"/>), or null. Two miners may stand on opposite sides of a rock, so a camera that
-    /// minded the first and the rock could leave the second half under a strip.
+    /// minded the one it follows and the rock could leave the other half under a strip.
     /// </summary>
     public (int X, int Y)? WorkedBeside(int lane) =>
         _art is not null && _pose?.CutsBeside(lane) is { } other ? At(other.Where) : null;

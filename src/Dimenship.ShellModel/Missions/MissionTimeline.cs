@@ -65,8 +65,8 @@ public sealed record Leg(string From, string To, int Permille)
 /// </summary>
 /// <remarks>
 /// The lists compare by reference, as every record holding a list does here; compare them by
-/// sequence. An empty bot list is a bot that never left the landing, which is what a program that
-/// does nothing at the site looks like, and the bot then stands at the landing for the whole span.
+/// sequence. An empty bot list is a bot that never left the craft, which is what a program that
+/// does nothing at the site looks like, and the bot is then aboard for the whole span.
 /// <see cref="BotGlyph"/> names the glyph the stage stands the bot as: the corridor's walker is
 /// <c>bot</c> and the Rift's space miner <c>miner</c>, so a site's look is the timeline's to say.
 /// <para>
@@ -89,9 +89,10 @@ public sealed record Leg(string From, string To, int Permille)
 /// reference, as the lists do. Null, not empty, for a trip with none, so such a timeline is the record it was.
 /// </para>
 /// <para>
-/// <see cref="WorkTicks"/> says what every event's times are counted in: ticks of a work that long, or, when it is 0,
+/// <see cref="WorkTicks"/> says what every event's times are counted in: ticks of a work that long, or, when it is null,
 /// permille of a work of any length. The reads below take a moment in permille and thousandths of one either way, since
-/// that is what a <see cref="TripMoment"/> has.
+/// that is what a <see cref="TripMoment"/> has. Null and not 0, which is the length of a trip nobody left the craft on:
+/// read as permille, the moment its craft arrived was a thousand ticks into its work.
 /// </para>
 /// </remarks>
 public sealed record MissionTimeline(
@@ -101,7 +102,7 @@ public sealed record MissionTimeline(
     IReadOnlyList<IReadOnlyList<TimelineEvent>>? FurtherLanes = null,
     IReadOnlyList<TimelineEvent>? Cleaner = null,
     IReadOnlyCollection<string>? Cover = null,
-    long WorkTicks = 0,
+    long? WorkTicks = null,
     IReadOnlyDictionary<string, (int X, int Y)>? Placed = null)
 {
     /// <summary>
@@ -131,19 +132,16 @@ public sealed record MissionTimeline(
         return Math.Clamp(Math.Min(p, 1000 - p) * 1000 / CloakRampPermille, 0, 1000);
     }
 
-    /// <summary>Where a bot with no events stands: every scene places the craft's landing.</summary>
-    private const string Landing = SceneArtSerializer.Landing;
-
     /// <summary>Where the Working phase ends in the events' own count, which a lane flying to the end reaches.</summary>
-    private long WorkEnd => WorkTicks > 0 ? WorkTicks : 1000;
+    private long WorkEnd => WorkTicks ?? 1000;
 
     /// <summary>
     /// A moment of the Working phase in thousandths of the events' own count: milli-ticks where they are in ticks, by the
     /// kernel's own reading of a moment (<see cref="MissionProgress.MilliTick"/>), which the header counts by too. A
     /// rounding of its own here once had the header a tick behind the rocks.
     /// </summary>
-    private long Into(int permille, int subPermille) => WorkTicks > 0
-        ? MissionProgress.MilliTick(WorkTicks, permille, subPermille)
+    private long Into(int permille, int subPermille) => WorkTicks is { } ticks
+        ? MissionProgress.MilliTick(ticks, permille, subPermille)
         : ((long)permille * 1000) + Math.Clamp(subPermille, 0, 999);
 
     /// <summary>
@@ -232,9 +230,11 @@ public sealed record MissionTimeline(
     /// phase, what it is doing and which way it faces; null while that bot is aboard.
     /// </summary>
     /// <remarks>
-    /// Lane 0 is <see cref="BotWithFacing"/> exactly and is never aboard during the work, because it
-    /// is the bot every trip has: the corridor's walker stands where its walk ended, and a timeline
-    /// with no events stands it at the landing. A further lane exists only for a crew member: it is aboard before
+    /// A lane with no events is a bot that never leaves, and is aboard throughout, the first as any other: stood at the
+    /// landing instead, an idle first miner was drawn outside the craft for the whole of a work it took no part in.
+    /// Lane 0 is otherwise never aboard during the work, because it
+    /// is the bot every trip has: the corridor's walker stands where its walk ended.
+    /// A further lane exists only for a crew member: it is aboard before
     /// its first event and after its last, unless its last runs to the end of the work, when it
     /// stands at its dock as the first lane does. A run's legs tile its work, so a bot is aboard only while the run has
     /// it docked, as one that the full hold sent home early is. Standing such a bot at its dock instead would draw a
@@ -242,14 +242,14 @@ public sealed record MissionTimeline(
     /// </remarks>
     public (Leg Where, TimelineEventKind Doing, Facing? Facing)? LaneAt(int lane, int permille, int subPermille = 0)
     {
+        var moment = Into(permille, subPermille);
         if (lane == 0)
-            return BotWithFacing(permille, subPermille);
+            return Bot.Count == 0 ? null : WithFacing(Bot, moment);
 
         if (FurtherLanes is null || lane < 0 || lane > FurtherLanes.Count)
             throw new ArgumentOutOfRangeException(nameof(lane), lane, $"The timeline has {Lanes.Count} lane(s).");
 
         var events = FurtherLanes[lane - 1];
-        var moment = Into(permille, subPermille);
         if (events.Count == 0 || moment < events[0].Start * 1000L || (moment >= events[^1].End * 1000L && events[^1].End < WorkEnd))
             return null;
 
@@ -267,15 +267,11 @@ public sealed record MissionTimeline(
     /// <see cref="BotAt"/>, and which way the bot faces: non-null only while it flies, cuts
     /// or unloads, which are the events that name a <see cref="TimelineEvent.Face"/>.
     /// <paramref name="subPermille"/> is how far the moment is between <paramref name="permille"/> and the next
-    /// (<see cref="TripClock.PhaseSubPermille"/>), 0 for the permille itself; see <see cref="Resolve"/>.
+    /// (<see cref="TripClock.PhaseSubPermille"/>), 0 for the permille itself; see <see cref="Resolve"/>. Only of a bot that
+    /// leaves the craft: one that may not is asked for by <see cref="LaneAt"/>.
     /// </summary>
-    public (Leg Where, TimelineEventKind Doing, Facing? Facing) BotWithFacing(int permille, int subPermille = 0)
-    {
-        if (Bot.Count == 0)
-            return (new Leg(Landing, Landing, 0), TimelineEventKind.Hold, null);
-
-        return WithFacing(Bot, Into(permille, subPermille));
-    }
+    public (Leg Where, TimelineEventKind Doing, Facing? Facing) BotWithFacing(int permille, int subPermille = 0) =>
+        LaneAt(0, permille, subPermille) ?? throw new InvalidOperationException("The bot never leaves the craft, so it stands nowhere.");
 
     /// <summary>Where a lane with events stands at <paramref name="moment"/> (<see cref="Into"/>), doing what, facing which way.</summary>
     private static (Leg Where, TimelineEventKind Doing, Facing? Facing) WithFacing(IReadOnlyList<TimelineEvent> events, long moment)
@@ -374,7 +370,8 @@ public sealed record CrewPose(Leg Where, TimelineEventKind Doing, Facing? Facing
 /// </summary>
 /// <remarks>
 /// The bot is null while it is aboard: until the craft has shifted in and after it has shifted out,
-/// no bot stands on the ground, and drawing one anyway would put it in two places. The patrol keeps
+/// no bot stands on the ground, and drawing one anyway would put it in two places; and all through the work for a bot
+/// that never leaves. The patrol keeps
 /// its place through the phases outside the work, at the start of its list before and at the end
 /// after, so it never pops in at the landing. <see cref="BotFacing"/> is set only while the bot
 /// flies, cuts or unloads (see <see cref="FlightProfile"/>); a walker, and a bot standing
@@ -442,14 +439,61 @@ public sealed record StagePose(CraftShift Craft, Leg? Bot, TimelineEventKind? Do
     }
 
     /// <summary>
-    /// The bot of <paramref name="lane"/>, 1 or more, while it cuts the rock the first bot is cutting, or null. A viewer that
-    /// follows the first keeps such a one in view as well, because two bots at one rock are one thing to watch. Read from
-    /// <see cref="FurtherCrew"/> and not from <see cref="Crew"/>, which makes a list, since a camera asks every frame.
+    /// The lane a viewer follows: the first whose bot is out, and the first of all when none is. A camera that kept to the
+    /// first lane whatever its bot did stood on one with nothing to do while the other mined out of sight. Read from
+    /// <see cref="FurtherCrew"/> and not from <see cref="Crew"/>, which makes a list, since a camera asks every frame; so
+    /// are the three below.
+    /// </summary>
+    private int FollowedLane
+    {
+        get
+        {
+            if (FurtherCrew is not { } further || IsOut(Bot, Doing, BotFacing))
+                return 0;
+
+            for (var i = 0; i < further.Count; i++)
+            {
+                if (further[i] is { } member && IsOut(member.Where, member.Doing, member.Facing))
+                    return i + 1;
+            }
+
+            return 0;
+        }
+    }
+
+    /// <summary>
+    /// Whether a bot is out at work: not aboard, and not standing idle at its dock, which is the one hold of a crew's that
+    /// faces nothing (a hover faces its rock).
+    /// </summary>
+    private static bool IsOut(Leg? where, TimelineEventKind? doing, Facing? facing) =>
+        where is not null && !(doing == TimelineEventKind.Hold && facing is null);
+
+    /// <summary>
+    /// Where the bot a viewer follows is: the first that is out, or with none out the first bot where it stands, null while
+    /// it is aboard. With one bot it is <see cref="Bot"/>.
+    /// </summary>
+    public Leg? Followed => FollowedLane is > 0 and var lane ? FurtherCrew![lane - 1]!.Where : Bot;
+
+    /// <summary>The place of the rock the bot of <see cref="Followed"/> is cutting, or null while it cuts none.</summary>
+    public string? FollowedCut
+    {
+        get
+        {
+            var (doing, facing) = FollowedLane is > 0 and var lane
+                ? (FurtherCrew![lane - 1]!.Doing, FurtherCrew[lane - 1]!.Facing)
+                : (Doing, BotFacing);
+            return doing == TimelineEventKind.Cut ? facing?.Toward : null;
+        }
+    }
+
+    /// <summary>
+    /// The bot of <paramref name="lane"/>, 1 or more, while it cuts the rock the followed bot is cutting
+    /// (<see cref="FollowedCut"/>), or null; null for the followed bot itself. A viewer that
+    /// follows the one keeps such a one in view as well, because two bots at one rock are one thing to watch.
     /// </summary>
     public CrewPose? CutsBeside(int lane) =>
-        Doing == TimelineEventKind.Cut && BotFacing is { } first
-        && FurtherCrew is { } further && lane >= 1 && lane <= further.Count
-        && further[lane - 1] is { Doing: TimelineEventKind.Cut, Facing: { } facing } other && facing.Toward == first.Toward
+        FurtherCrew is { } further && lane >= 1 && lane <= further.Count && lane != FollowedLane
+        && further[lane - 1] is { Doing: TimelineEventKind.Cut, Facing: { } facing } other && facing.Toward == FollowedCut
             ? other
             : null;
 
@@ -493,12 +537,12 @@ public sealed record StagePose(CraftShift Craft, Leg? Bot, TimelineEventKind? Do
     /// which the feed reads in real time (<see cref="CraftShift.At"/>). A cancelled or lost trip has
     /// no moment (see <see cref="TripClock"/>), so asking for one is a bug in the caller, not a pose
     /// to invent.
-    /// </summary>
     /// <para>
     /// <paramref name="phaseSubPermille"/> is how far the moment is between its phase permille and the next
     /// (<see cref="TripClock.PhaseSubPermille"/>): the featured feed's, which is drawn every frame. A card is a still
     /// and the demo tick-locked, so they leave it 0 and their poses are the moment's alone.
     /// </para>
+    /// </summary>
     public static StagePose At(TripMoment moment, MissionTimeline timeline, CraftShift craft, int phaseSubPermille = 0)
     {
         switch (moment.Phase)
@@ -508,8 +552,8 @@ public sealed record StagePose(CraftShift Craft, Leg? Bot, TimelineEventKind? Do
                 return new StagePose(craft, null, null, timeline.PatrolAt(0), FurtherCrew: Further(timeline, null));
             case MissionPhase.Working:
                 var sub = moment.PhasePermille >= 1000 ? 0 : phaseSubPermille;
-                var (where, doing, facing) = timeline.BotWithFacing(moment.PhasePermille, sub);
-                return new StagePose(craft, where, doing, timeline.PatrolAt(moment.PhasePermille, sub), facing,
+                var bot = timeline.LaneAt(0, moment.PhasePermille, sub);
+                return new StagePose(craft, bot?.Where, bot?.Doing, timeline.PatrolAt(moment.PhasePermille, sub), bot?.Facing,
                     Further(timeline, moment.PhasePermille, sub), timeline.CleanerAt(moment.PhasePermille, sub));
             case MissionPhase.Inbound:
             case MissionPhase.Unloading:

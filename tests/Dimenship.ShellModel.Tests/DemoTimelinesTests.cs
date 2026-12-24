@@ -614,12 +614,13 @@ public class DemoTimelinesTests
     }
 
     [Test]
-    public void ABotWithNoEvents_StandsAtTheLanding()
+    public void ABotWithNoEvents_IsAboard()
     {
         var empty = Of(new MissionProgram(Array.Empty<MissionRule>()));
 
         Assert.That(empty.Bot, Is.Empty);
-        Assert.That(empty.BotAt(500), Is.EqualTo((new Leg("landing", "landing", 0), TimelineEventKind.Hold)));
+        Assert.That(empty.LaneAt(0, 500), Is.Null);
+        Assert.That(Working(empty, 500).Crew, Is.EqualTo(new CrewPose?[] { null }));
     }
 
     [Test]

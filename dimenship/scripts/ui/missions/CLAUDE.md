@@ -43,7 +43,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   while the focus is a quarter of the window (`FollowMarginPermille`) inside every edge, and follows
   only when it comes nearer one** (`PointOfInterest.Follow`, per axis, just far enough), easing there
   by `1 - 0.5^(StepMs / 120)` of the gap per frame and snapping on a new trip: a camera that kept the
-  drone centred moved with every step it took. **What it follows is `MissionScene.Interest`, which is the patrol while `StagePose.PatrolInFocus` holds and `Focus` otherwise**, so the corridor's camera eases to the drone as the bot starts to wait or is spotted and eases back; it is the same follow rule and no cut. **While the first bot cuts, the same rule is then asked of its
+  drone centred moved with every step it took. **What it follows is `MissionScene.Interest`, which is the patrol while `StagePose.PatrolInFocus` holds and `Focus` otherwise**, so the corridor's camera eases to the drone as the bot starts to wait or is spotted and eases back; it is the same follow rule and no cut. **While the bot it follows cuts, the same rule is then asked of its
   rock** (`MissionScene.Worked`): a bot stands 30 units off its rock, a quarter of the Rift's window, and a camera minding
   the bot alone could stand with the rock under the header. **And then of each further bot cutting that same rock**
   (`MissionScene.WorkedBeside`): they stand at most 60 units apart, inside the 62 or so between the margins, so one window holds
@@ -116,9 +116,10 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   straight over their own glyph, so a plume never covers a hull and the nearer bot covers all of the farther. A bot from
   any bay past the first is drawn at 82% size and 72% strength, by its bay and not its lane, because each bay flies at its own depth, and each miner's laser, plume, load and locator
   follow its own pose, facing and rock; a load rides home to `dock` or any `dock_{n}`. With one lane no node is added and the
-  calls are step A's. **The camera follows lane 0 only** (Ruling TB6-1): `MissionScene.Focus`, the feed's
-  window and a card's crop are unchanged, because the spec asks for a miner per bot and not a reframed
-  camera, and the wide feed shows both rocks at the shipped sizes. The cost is that on a narrow feed or a
+  calls are step A's. **The camera follows the first miner that is out** (`StagePose.Followed`: the first lane that is neither
+  aboard nor standing idle at its dock), for `MissionScene.Focus`, the feed's window and a card's crop alike, and with none
+  out the first as it stands, or the craft while that one is aboard. It once followed lane 0 only (Ruling TB6-1), and a first
+  bot with nothing to do held it on the craft while the second mined out of sight. The cost is that on a narrow feed or a
   card, which is a calm still, the second miner may be out of frame while the words say `2 BOTS`; the
   alarm ring belongs to lane 0. `MissionMonitorPanel.FeaturedTrip` is for the demo (its `TripFeatured` port, above). The default
   layout opens the console at about 250 pixels at 1536x864 (`ConsoleSplitOffset` 196, measured on

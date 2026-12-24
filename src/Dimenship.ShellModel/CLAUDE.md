@@ -131,7 +131,7 @@ so a stall holding the recording never reads as a homecoming.
 The Rift's trip is the kernel's run (`MissionState.Run`, a `FieldRun`) and nothing authored per trip:
 `DemoTimelines.Rift(run)` lays **one lane per bot of the run** from its legs (`MissionTimeline.Lanes`: `Bot` first,
 then `FurtherLanes`, null for one bot so a one-bot timeline is the record it was). **Its events are in the work's own
-ticks** (`MissionTimeline.WorkTicks` above 0; 0 means permille, as the corridor's are), and `Into` reads the clock's
+ticks** (`MissionTimeline.WorkTicks`; null means permille, as the corridor's are, and 0 is a work of no length), and `Into` reads the clock's
 permille and thousandths back into the very milli-tick they were made from, so a miner is drawn where the kernel has it:
 `ABotIsDrawn_WhereTheKernelHasIt` holds the two together at every half tick of twenty fields. `WorkAt(moment, sub)` is the
 same reading for what a rock has left, and `MissionProgress.MilliTick` the one rounding both it and the header use. A `Fly` home faces `landing` and any other faces its rock; a `Hover` is a
@@ -145,9 +145,13 @@ the Rift with no run is the craft's flight alone, with no miner, lane or rock (`
 `CraftShift` is the craft's presence at its station (absent, awaited,
 shifting in, present, shifting out, departed): a shift lasts `ShiftMs` (1.2 s) of real time read from
 the kernel's clock, or 300 permille of the transit with no real-time reading, which at ×5 is the same
-1.2 s. `StagePose.Craft` carries it, and
+1.2 s. **A phase may have no length**: a crew that finds nothing to cut works 0 ticks, and the kernel still shows one tick
+of `Working`. `TripClock` reads such a phase as finished (permille 1000), `MissionReplay` passes it over, and `CraftShift.At`
+has the craft leaving from the moment the work ended; divide by a phase's length nowhere else (`IdleTripTests`).
+`StagePose.Craft` carries it, and
 `MissionTimeline.BotGlyph` is `"miner"` there and `"bot"` at the corridor, one glyph for every lane.
-`MissionTimeline.LaneAt` says where a lane stands, and a further lane is **aboard (null) outside its
+`MissionTimeline.LaneAt` says where a lane stands. A lane with no events is a bot that never leaves, and is aboard, the first
+included; `StagePose.Followed` is the one a camera follows, the first that is out. A further lane is **aboard (null) outside its
 first and last event** unless its last runs to the end of the work, because standing such a miner at its
 dock would draw it idling outside the craft for work it never did. `StagePose.Crew` is one
 `CrewPose` per lane, the first from `Bot`, `Doing` and `BotFacing` so they cannot disagree, and
