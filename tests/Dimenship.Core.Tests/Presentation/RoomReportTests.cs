@@ -29,7 +29,7 @@ public class RoomReportTests
 
         Assert.That(report.Program, Is.EqualTo("Basic"));
         Assert.That(report.ProgramLines.Select(l => l.Text), Is.EqualTo(Lines(OrderEngine.Basic)));
-        Assert.That(report.ProgramLines[report.CurrentLine!.Value].Text.Trim(), Is.EqualTo("job = next ordered work, 1"));
+        Assert.That(report.ProgramLines[report.CurrentLine!.Value].Text.Trim(), Is.EqualTo("job = next queued work, 1"));
         Assert.That(report.Wait, Is.EqualTo("WAITING FOR DELIVERY"));
         Assert.That(
             Queue(engine).Select(o => (o.Id, o.Place, Job: o.Jobs.Single(), o.Held))
@@ -188,8 +188,8 @@ public class RoomReportTests
             new RoomNeedRow(DefaultVessel.BasicMetals, 800_000, 500_000, 1, 0, null),
             new RoomNeedRow(DefaultVessel.TechnicalMaterials, 35_000, 0, 1, 0, DefaultVessel.BasicMetals),
         }));
-        Assert.That(report.CurrentLine, Is.EqualTo(3));
-        Assert.That(report.ProgramLines[3].Text.Trim(), Is.EqualTo("job = Basic Metals, min(need, 10)"));
+        Assert.That(report.CurrentLine, Is.EqualTo(5));
+        Assert.That(report.ProgramLines[5].Text.Trim(), Is.EqualTo("job = Basic Metals, min(need, 10)"));
         Assert.That(Ordered(engine, DefaultVessel.ReactorA), Is.Zero, "no order's job is the reactor's");
     }
 
@@ -203,7 +203,7 @@ public class RoomReportTests
         var report = RoomReport.For(engine.Snapshot, Shipped.Catalog, DefaultVessel.ReactorA)!;
 
         Assert.That(report.CurrentLine, Is.Not.Null);
-        Assert.That(report.ProgramLines[report.CurrentLine!.Value].Text.Trim(), Is.EqualTo("job = next ordered work, 10"));
+        Assert.That(report.ProgramLines[report.CurrentLine!.Value].Text.Trim(), Is.EqualTo("job = next queued work, 10"));
         Assert.That(Ordered(engine, DefaultVessel.ReactorA), Is.EqualTo(1));
     }
 
@@ -212,6 +212,7 @@ public class RoomReportTests
     public void AFactory_ShowsWhatFacilitiesNeedOfIt()
     {
         var engine = OrderEngine.WithFactoryBeta(new ItemAmount(DefaultVessel.Component, 1_000));
+        OrderEngine.MakesNeededComponents(engine, DefaultVessel.FactoryA);
         FacilityProgramPlayTests.BetaStocksBulkheads(engine, below: 10_000);
         engine.Advance(1);
 
@@ -277,14 +278,16 @@ public class RoomReportTests
         Assert.That(RoomReport.For(Shipped.Engine().Snapshot, Shipped.Catalog, DefaultVessel.FactoryA)!.Job, Is.Null);
     }
 
+    /// <summary>A reactor takes its queue before any need, but not in the middle of a batch.</summary>
     [Test]
     public void AStockOrderBehindNeeds_SaysWhoHasTheReactor()
     {
         var engine = OrderEngine.WithHold(
             new ItemAmount(DefaultVessel.Component, 4_000),
             new ItemAmount(DefaultVessel.MatterMix, 20_000_000));
-        var stock = OrderEngine.Order(engine, DefaultVessel.BasicMetals, 100_000);
         var bulkhead = OrderEngine.Order(engine, OrderEngine.Bulkhead, 1_000);
+        engine.Advance(1);
+        var stock = OrderEngine.Order(engine, DefaultVessel.BasicMetals, 100_000);
         string Status() => OrderList.For(engine.Snapshot, Shipped.Catalog).Single(o => o.Id == stock.Id).Status;
         engine.Advance(1);
 

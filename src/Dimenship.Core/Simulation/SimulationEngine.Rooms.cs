@@ -41,7 +41,7 @@ public sealed partial class SimulationEngine
     /// <summary>One turn in a call as decided: a room asked, or an order's delivery (<see cref="OrderSends"/>).</summary>
     private abstract record CallStep;
 
-    /// <summary>An empty room and what its program came to; <paramref name="First"/> is the ordered work it had.</summary>
+    /// <summary>An empty room and what its program came to; <paramref name="First"/> is the queued work it had.</summary>
     private sealed record RoomAsked(FacilityInstance Room, RoomDecision Decision, RoomList.First First) : CallStep;
 
     /// <summary>
@@ -209,7 +209,7 @@ public sealed partial class SimulationEngine
     /// would send is what the call does.
     /// <para>
     /// Reactors first, because no factory makes anything a reactor loads and what a factory says it waits for then reads
-    /// what they are doing now; then factories. Within each, those with ordered work by their orders' rank, so of two
+    /// what they are doing now; then factories. Within each, those with queued work by their orders' rank, so of two
     /// wanting the last kit the higher-ranked order's gets all of it, and then the rest; equals go in declaration order.
     /// </para>
     /// </summary>

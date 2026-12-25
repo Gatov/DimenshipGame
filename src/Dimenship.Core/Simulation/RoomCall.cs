@@ -35,7 +35,7 @@ internal enum CallRefusal
 /// (<see cref="ProgramTask"/>): the room's whole list from now on, so one whose line was not reached is gone.
 /// <paramref name="Unmet"/> is what one load from each source the load lines looked for would take, in the order
 /// they looked, when none was found: any one would do. <paramref name="Missing"/> is the first input storage is
-/// short of, and by how much, for what is asked of the others: one batch of ordered work, or all of a job the
+/// short of, and by how much, for what is asked of the others: one batch of queued work, or all of a job the
 /// program chose. Null when nothing is short.
 /// </para>
 /// </summary>
@@ -332,7 +332,7 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
     }
 
     /// <summary>
-    /// The recipe that makes the job's product from this item, or null. Ordered work has its recipe already, and
+    /// The recipe that makes the job's product from this item, or null. Queued work has its recipe already, and
     /// no line of a program changes it (Decision 4). One made only by request counts: the player's line asked.
     /// </summary>
     private SchematicDefinition? RecipeTaking(Chosen job, ItemId item) =>

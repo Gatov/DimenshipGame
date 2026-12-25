@@ -233,7 +233,7 @@ public enum RoomWait
 /// <summary>
 /// A room as the shell reads it (room programs spec, Decisions 2, 4, 6 and 10): its program,
 /// why it waits, what it is short of and whether anything is making that, and the job it is on.
-/// <paramref name="Job"/> is the batch's job while it has one, else the ordered work its program has come to;
+/// <paramref name="Job"/> is the batch's job while it has one, else the queued work its program has come to;
 /// <paramref name="Missing"/> is null unless <paramref name="Wait"/> is
 /// <see cref="RoomWait.MissingMaterial"/>.
 /// </summary>

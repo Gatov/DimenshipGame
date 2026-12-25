@@ -11,7 +11,7 @@ scheduling ticket reports against. It references `Dimenship.Core` only.
   item, quantity, destination?, assemble?, assign?)`. It is parsed and linked like content: unknown fields
   and fractional numbers are refused (a demand's `priority` among them), and errors are collected rather
   than stopping at the first. It may also set, before tick 0, every room's `program` (where it is for the room's kind)
-  and a `batch` (1 to 99), which is how much ordered work a factory takes at a time: a batch size is a number in a
+  and a `batch` (1 to 99), which is how much queued work a factory takes at a time: a batch size is a number in a
   program, so each factory runs a written copy of its own with that number in it (`Replay.SetRooms`). That is the vessel measured, like `stock`, so it is no intervention, and the report says so in a line.
 - **A demand is an order**: `SimulationEngine.PlanOrder`, then
   `Execute(PlaceOrder)`, which is the shell's ORDER path. A construction demand (`assemble`) with no

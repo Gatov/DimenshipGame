@@ -139,7 +139,7 @@ public static class ProgramBlocks
         }
 
         Ask("this has no job", new FactHolds(Fact.HasNoJob));
-        Ask("this has ordered work", new FactHolds(Fact.HasOrderedWork));
+        Ask("this has queued work", new FactHolds(Fact.HasOrderedWork));
         if (makes.Count > 0)
         {
             Ask("need [item]", new NeedIs(makes[0], Comparison.GreaterThan, 0));
@@ -147,7 +147,7 @@ public static class ProgramBlocks
 
         Ask("job needs material", new FactHolds(Fact.JobNeedsMaterial));
         Ask("job lacks material", new FactHolds(Fact.JobLacksMaterial));
-        Ask("job is ordered work", new FactHolds(Fact.JobIsOrderedWork));
+        Ask("job is queued work", new FactHolds(Fact.JobIsOrderedWork));
         if (takes.Count > 0)
         {
             Ask("storage has [item] for [n] batches", new StockCovers(takes[0], 1));
@@ -164,7 +164,7 @@ public static class ProgramBlocks
             Do("= [product], [size]", new SetJob(makes[0], new JobSize(SizeKind.UpToNeed, 1)));
         }
 
-        Do("= next ordered work, [size]", new TakeOrderedWork(new JobSize(SizeKind.Batches, 1)));
+        Do("= next queued work, [size]", new TakeOrderedWork(new JobSize(SizeKind.Batches, 1)));
         Do("what job needs", new LoadJob(null));
         if (takes.Count > 0)
         {
@@ -276,7 +276,7 @@ public static class ProgramBlocks
             (SetJob job, SlotUse.Item) => Item("=", ",", job.Product, Products(type, snapshot, catalog)),
             (SetJob job, SlotUse.Size) => Size("", job.Size, SizeKind.UpToNeed),
             (SetJob job, _) => Batches("", job.Size.Kind == SizeKind.UpToNeed ? ")" : "", job.Size.Batches),
-            (TakeOrderedWork work, SlotUse.Size) => Size("= next ordered work,", work.Size, SizeKind.All),
+            (TakeOrderedWork work, SlotUse.Size) => Size("= next queued work,", work.Size, SizeKind.All),
             (TakeOrderedWork work, _) => Batches("", "", work.Size.Batches),
             (LoadJob { Item: { } item }, _) => Item("", "for job", item, Inputs(type, snapshot, catalog)),
             _ => throw new InvalidOperationException($"No control picks the {use} of {step}."),

@@ -253,7 +253,7 @@ public static class Replay
     /// The script's <see cref="ReplayScript.Program"/> and <see cref="ReplayScript.Batch"/>, set in declaration
     /// order before the first demand on every room, built or not, so a slot built later runs them too: the program
     /// on the rooms of the kind it is for, and the batch by writing, once for each program factories run, a copy
-    /// that takes that much ordered work at a time. The parser has already checked both, so a refusal here is the
+    /// that takes that much queued work at a time. The parser has already checked both, so a refusal here is the
     /// harness's bug, and reporting it as a refusal would hide it.
     /// </summary>
     private static void SetRooms(SimulationEngine engine, ReplayScript script, ContentCatalog catalog)
@@ -293,7 +293,7 @@ public static class Replay
         _ => throw new InvalidOperationException("A command was neither accepted nor refused."),
     };
 
-    /// <summary>The steps with every <c>job = next ordered work</c> taking <paramref name="batches"/> at a time.</summary>
+    /// <summary>The steps with every <c>job = next queued work</c> taking <paramref name="batches"/> at a time.</summary>
     private static IReadOnlyList<RuleStep> TakingOrdered(IReadOnlyList<RuleStep> steps, int batches) =>
         steps.Select(step => step switch
         {

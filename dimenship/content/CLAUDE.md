@@ -126,7 +126,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   earlier one (`2026-12-21-named-rules-design.md`). A rule written with `"rule"` is refused at that field. A step is exactly one verb: `if` (a condition, `then` and optionally `else`), `exit` (`here`; nothing may follow it
   in its list, nor any rule a rule holding it directly),
   `job` (`product` with an `item`, or `ordered_work`; `size` is `batches` or `up_to_need` with `batches`, or `all`,
-  ordered work's alone), `load` (`job_needs`, or `item` naming one) or `unload` (`this`). The conditions are `no_job`,
+  queued work's alone), `load` (`job_needs`, or `item` naming one) or `unload` (`this`). The conditions are `no_job`,
   `ordered_work`, `job_needs_material`, `job_is_ordered_work`, `need` and `stock` (an `item`, `compare` and `amount` in
   milli-units), `stock_for` (an `item` and `batches`) and `storage_fill` (`compare` and `percent`). Any other word, one
   a program of that type has no meaning for, and a product or source the kind has no recipe for are collected errors

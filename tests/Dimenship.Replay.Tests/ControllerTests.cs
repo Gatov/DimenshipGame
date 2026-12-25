@@ -253,21 +253,6 @@ public class ControllerTests
         Assert.That(result.Demands.Where(d => d.ReadyAtTick is null).Select(d => d.Demand.Id), Is.Empty);
     }
 
-    [Test]
-    [Ignore("Plays the old rules until Task 9 of docs/superpowers/plans/2026-12-25-tasks-book-their-material.md")]
-    public void AStockOrder_WaitsBehindEveryNeed_WhileAPolicyKeepsOrdering()
-    {
-        // Reactor program spec, Decision 5: a reactor makes ordered stock only when nothing is needed.
-        // Replenishment orders modules and bulkheads again at every reading, so metal is always needed
-        // and the upgrade's Technical Materials, ordered for storage at tick 0, are never reached.
-        // Everything else the script asks for is delivered.
-        var result = Run(Shipped("e1-b-urgent.json"), Policies.Create("replenishment"));
-
-        Assert.That(
-            result.Demands.Where(d => d.ReadyAtTick is null).Select(d => d.Demand.Id),
-            Is.EqualTo(new[] { "upgrade_technical" }));
-    }
-
     [TestCase("e1-b-urgent.json", "queue-order", "upgrade_modules")]
     [TestCase("e1-c-held-out.json", "replenishment", "robot_frame#2")]
     [Ignore("Plays the old rules until Task 9 of docs/superpowers/plans/2026-12-25-tasks-book-their-material.md")]

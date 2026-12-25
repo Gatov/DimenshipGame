@@ -80,7 +80,7 @@ public class ProgramBlocksTests
         RuleStep job = new SetJob(new("component"), new JobSize(SizeKind.Batches, 5));
         Assert.That(RuleText.Words(ProgramBlocks.With(job, 2, null, 5000), Vessel.Catalog), Is.EqualTo("job = Components, 99"));
         var ordered = ProgramBlocks.With(new TakeOrderedWork(new JobSize(SizeKind.All, 0)), 0, nameof(SizeKind.Batches), 0);
-        Assert.That(RuleText.Words(ordered, Vessel.Catalog), Is.EqualTo("job = next ordered work, 1"));
+        Assert.That(RuleText.Words(ordered, Vessel.Catalog), Is.EqualTo("job = next queued work, 1"));
     }
 
     [Test]

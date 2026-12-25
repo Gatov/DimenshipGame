@@ -331,7 +331,7 @@ internal sealed class RandomPlayer
     }
 
     /// <summary>
-    /// Reactors and then factories; of each, those with ordered work by their orders' rank and then the rest, equals in
+    /// Reactors and then factories; of each, those with queued work by their orders' rank and then the rest, equals in
     /// declaration order.
     /// </summary>
     private List<(ExecutorId Room, IReadOnlyList<ProgramTask> Standing)> RoomsAsked()
@@ -687,7 +687,7 @@ internal sealed class RandomPlayer
 
             case RoomWait.NoOrderedWorkRule:
                 return JobOf(room) is null && firsts.GetValueOrDefault(room.Id).Job is not null && !TakesOrders(room)
-                    ? null : "it has no ordered work, or a line for it, or another job";
+                    ? null : "it has no queued work, or a line for it, or another job";
 
             case RoomWait.NoLoadRule:
                 return CycleOf(room) is { Job: not null, Load: null, Unmet.Count: 0 } ? null : "it has no job, or a rule loads it";
@@ -1302,7 +1302,7 @@ internal sealed class RandomPlayer
     };
 
     /// <summary>
-    /// Four programs a player might write: bulkheads kept in storage, Components before ordered work, Technical
+    /// Four programs a player might write: bulkheads kept in storage, Components before queued work, Technical
     /// Materials before metal, and a pad that unloads while storage has room.
     /// </summary>
     private static readonly (FacilityType For, IReadOnlyList<ProgramRule> Rules)[] Written =

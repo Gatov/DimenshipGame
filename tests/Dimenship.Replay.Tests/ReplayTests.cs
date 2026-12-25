@@ -104,7 +104,7 @@ public class ReplayTests
             """));
 
         Assert.That(result.Interventions, Is.EqualTo(1), "the demand alone");
-        Assert.That(ReplayReport.Format(result), Does.Contain("- Every room: program full_load where it runs, ordered work 5 at a time in a factory"));
+        Assert.That(ReplayReport.Format(result), Does.Contain("- Every room: program full_load where it runs, queued work 5 at a time in a factory"));
     }
 
     [Test]

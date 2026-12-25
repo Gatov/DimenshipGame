@@ -269,18 +269,21 @@ internal sealed class WorldBuilder
     /// <summary>
     /// The shipped programs: every facility starts on the first of its kind, so a built world needs them as a
     /// loaded one does. The factory's and the pad's are the design's own (<see cref="SpecPrograms"/>). The
-    /// reactor's names items, and a built world has its own, so it is the same program over them: for each item a
-    /// reactor makes, in declaration order, what is needed of it, then ordered work, loaded from the first of its
+    /// reactor's names items, and a built world has its own, so it is the same program over them: queued work, then for each
+    /// item a reactor makes, in declaration order, what is needed of it, loaded from the first of its
     /// recipes' inputs that storage covers.
     /// <c>FacilityProgramTests.TheTestBuilder_CarriesTheShippedPrograms</c> holds them to the file.
     /// </summary>
     private IReadOnlyList<FacilityProgram> Programs()
     {
         var recipes = _schematics.Where(s => s.RequiredFacilityType == FacilityType.MatterReactor && !s.ByRequestOnly).ToList();
-        var job = recipes.Select(r => r.Output.Item).Distinct().Reverse().Aggregate(
-            SpecPrograms.If(new FactHolds(Fact.HasOrderedWork), new RuleStep[] { new TakeOrderedWork(SpecPrograms.Batches(10)) }),
+        var needs = recipes.Select(r => r.Output.Item).Distinct().Reverse().Aggregate(
+            (Branch?)null,
             (after, item) => SpecPrograms.If(
-                SpecPrograms.Needed(item), new RuleStep[] { new SetJob(item, SpecPrograms.UpToNeed(10)) }, new RuleStep[] { after }));
+                SpecPrograms.Needed(item), new RuleStep[] { new SetJob(item, SpecPrograms.UpToNeed(10)) }, after is null ? null : new RuleStep[] { after }));
+        var job = SpecPrograms.If(
+            new FactHolds(Fact.HasOrderedWork), new RuleStep[] { new TakeOrderedWork(SpecPrograms.Batches(10)) },
+            needs is null ? null : new RuleStep[] { needs });
         Branch? source = null;
         foreach (var item in recipes.Where(r => r.Inputs.Count > 0).Select(r => r.Inputs[0].Item).Distinct().Reverse())
         {

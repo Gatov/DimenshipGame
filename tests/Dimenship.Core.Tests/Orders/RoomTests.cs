@@ -688,7 +688,7 @@ public class RoomTests
     }
 
     /// <summary>
-    /// A room whose program takes no ordered work stands beside its orders until the player acts, and is help all the
+    /// A room whose program takes no queued work stands beside its orders until the player acts, and is help all the
     /// same to a room short of what its own lines make: it takes the part up at the next call. Counted as stuck, it
     /// had the waiting room told that nobody was making what was about to be made.
     /// </summary>

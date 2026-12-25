@@ -22,7 +22,7 @@ public sealed record RoomView(
     SchematicId? LastRecipe,
     long SwitchOverTicks)
 {
-    /// <summary>Whether its program has a line that takes ordered work (<see cref="Programs.FacilityProgram.TakesOrderedWork"/>).</summary>
+    /// <summary>Whether its program has a line that takes queued work (<see cref="Programs.FacilityProgram.TakesOrderedWork"/>).</summary>
     public bool TakesOrderedWork { get; init; } = true;
 }
 

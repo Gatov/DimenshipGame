@@ -139,7 +139,7 @@ public sealed partial class RoomControls : VBoxContainer
             : report.Time.Select(t => ((StageIcon?)StageIcons.For(t.Category), Labels.Time(t.Category), $"{t.Percent}%", false)).ToArray());
 
         // A reactor always shows its needs, since they are what its program asks first; a factory's are rare, and
-        // a standing NOTHING beside its ordered work would read as if that were all it looks at.
+        // a standing NOTHING beside its queued work would read as if that were all it looks at.
         var reactor = executor.Type == FacilityType.MatterReactor;
         _needsHead.Visible = _needs.Visible = reactor || report.Needs.Count > 0;
         Lines(_needs, report.Needs.Count == 0 ? new[] { ((StageIcon?)null, "NOTHING", string.Empty, false) }

@@ -96,7 +96,7 @@ public sealed record RoomReport(
     }
 
     /// <summary>
-    /// The job of the facility's batch; with none, the one it could not load for, which for ordered work is as many
+    /// The job of the facility's batch; with none, the one it could not load for, which for queued work is as many
     /// batches as its program's line would take of the runs left.
     /// </summary>
     private static RoomJobNow? JobNow(WorldSnapshot snapshot, FacilityProgram? program, RoomState state)

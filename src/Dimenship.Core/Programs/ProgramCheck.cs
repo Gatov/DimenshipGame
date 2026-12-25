@@ -330,7 +330,7 @@ public static class ProgramCheck
                     Size(job.Size, SizeKind.UpToNeed, at, "A product's size is a number or min(need, n).");
                     break;
                 case TakeOrderedWork work:
-                    Size(work.Size, SizeKind.All, at, "The size of ordered work is a number or all.");
+                    Size(work.Size, SizeKind.All, at, "The size of queued work is a number or all.");
                     break;
                 case LoadJob { Item: { } item }:
                     Input(item, at);

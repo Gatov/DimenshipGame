@@ -111,7 +111,7 @@ public sealed record ScriptedCommand(
 /// </para>
 /// <para>
 /// <see cref="Program"/> is what every room of its kind, built or not, runs from the first tick, and
-/// <see cref="Batch"/> how much ordered work every factory takes at a time: a batch size is part of a program
+/// <see cref="Batch"/> how much queued work every factory takes at a time: a batch size is part of a program
 /// now, so each factory runs a written copy of its own with that number in it. Null leaves the vessel's own
 /// (Basic, one batch at a time). They are the vessel
 /// the script measures, like its stock, so they are set before the first demand and are not
@@ -690,7 +690,7 @@ public sealed record ReplayScript(
         /// <summary>The program every room runs from the first tick.</summary>
         public string? Program { get; init; }
 
-        /// <summary>How much ordered work every factory takes at a time from the first tick.</summary>
+        /// <summary>How much queued work every factory takes at a time from the first tick.</summary>
         public int? Batch { get; init; }
 
         /// <summary>Whether every slot opens with its space ready, so it can be built in at once.</summary>

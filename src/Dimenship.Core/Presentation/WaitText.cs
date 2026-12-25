@@ -143,7 +143,7 @@ public static class WaitText
         snapshot.Hold is { } hold ? WaitSubject.OfStorage(hold) : null;
 
     /// <summary>
-    /// <c>FACTORY BETA'S PROGRAM TAKES NO ORDERED WORK</c>, or null when it takes some: the order list's reason for an
+    /// <c>FACTORY BETA'S PROGRAM TAKES NO QUEUED WORK</c>, or null when it takes some: the order list's reason for an
     /// order waiting on it, and the plan's warning before one is placed there.
     /// </summary>
     public static string? TakesNoOrderedWork(WorldSnapshot snapshot, ExecutorId room)
@@ -151,7 +151,7 @@ public static class WaitText
         ArgumentNullException.ThrowIfNull(snapshot);
         return snapshot.Executor(room) is { Program: { } runs } facility
             && snapshot.Program(runs) is { TakesOrderedWork: false }
-                ? $"{facility.Label.ToUpperInvariant()}'S PROGRAM TAKES NO ORDERED WORK"
+                ? $"{facility.Label.ToUpperInvariant()}'S PROGRAM TAKES NO QUEUED WORK"
                 : null;
     }
 

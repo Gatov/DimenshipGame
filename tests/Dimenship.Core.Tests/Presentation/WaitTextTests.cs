@@ -5,6 +5,7 @@ using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Tests.Content;
 using Dimenship.Core.Tests.Orders;
+using Dimenship.Core.Tests.Programs;
 using NUnit.Framework;
 
 namespace Dimenship.Core.Tests.Presentation;
@@ -33,7 +34,7 @@ public class WaitTextTests
     [TestCase(RoomWait.NoOrders, "NOTHING TO DO")]
     [TestCase(RoomWait.NothingNeeded, "NOTHING NEEDED")]
     [TestCase(RoomWait.NoLoadRule, "NO RULE LOADS THIS JOB")]
-    [TestCase(RoomWait.NoOrderedWorkRule, "NO RULE TAKES ORDERED WORK")]
+    [TestCase(RoomWait.NoOrderedWorkRule, "NO RULE TAKES QUEUED WORK")]
     [TestCase(RoomWait.SourceNotNamed, "NAME A SOURCE TO LOAD")]
     [TestCase(RoomWait.NoPower, "NO POWER")]
     [TestCase(RoomWait.GoodsLeaving, "FINISHED GOODS ARE LEAVING")]
@@ -296,6 +297,7 @@ public class WaitTextTests
     public void AFactoryShortOfParts_AnotherFactoryIsPressing_SaysTheyAreBeingMade()
     {
         var engine = OrderEngine.WithFactoryBeta(new ItemAmount(DefaultVessel.BasicMetals, 20_000 * Kg));
+        OrderEngine.MakesNeededComponents(engine, DefaultVessel.FactoryA);
         FacilityProgramPlayTests.BetaStocksBulkheads(engine, below: 10_000);
 
         Assert.That(After1(engine, DefaultVessel.FactoryB), Is.EqualTo("NEEDS 8 COMPONENTS · BEING MADE"));
@@ -307,6 +309,7 @@ public class WaitTextTests
     {
         var engine = OrderEngine.WithFactoryBeta(
             new ItemAmount(DefaultVessel.BasicMetals, 20_000 * Kg), new ItemAmount(DefaultVessel.TechnicalMaterials, 35 * Kg));
+        OrderEngine.MakesTheQueueThenComponents(engine, DefaultVessel.FactoryA, SpecPrograms.Batches(1));
         OrderEngine.Order(engine, DefaultVessel.EvidenceBot, 1_000, new SchematicId("assemble_evidence_bot"), DefaultVessel.FactoryA);
         engine.Advance(1);
         FacilityProgramPlayTests.BetaStocksBulkheads(engine, below: 10_000);
@@ -430,6 +433,7 @@ public class WaitTextTests
     {
         var engine = OrderEngine.WithFactoryBeta(
             new ItemAmount(DefaultVessel.BasicMetals, 20_000 * Kg), new ItemAmount(DefaultVessel.TechnicalMaterials, 35 * Kg));
+        OrderEngine.MakesTheQueueThenComponents(engine, DefaultVessel.FactoryA, SpecPrograms.Batches(1));
         OrderEngine.Order(engine, DefaultVessel.EvidenceBot, 1_000, new SchematicId("assemble_evidence_bot"), DefaultVessel.FactoryA);
         engine.Advance(1);
         FacilityProgramPlayTests.BetaStocksBulkheads(engine, below: 10_000);

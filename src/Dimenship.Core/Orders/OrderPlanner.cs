@@ -31,7 +31,7 @@ namespace Dimenship.Core.Orders;
 /// the longest any one line needs to carry the whole job in or home; a tie goes to the first room
 /// declared. A room no built line reaches from storage,
 /// or with no line home (a bot's home is its hangar), is not offered, and neither is one of another
-/// type. One whose program has no line for ordered work is chosen only when every other is the same, because
+/// type. One whose program has no line for queued work is chosen only when every other is the same, because
 /// the job would wait there for ever; the plan then warns of it (<c>WaitText.Warnings</c>). The player's own pick is
 /// checked the same way and refused, not corrected, except that a program is theirs to change after.
 /// </para>

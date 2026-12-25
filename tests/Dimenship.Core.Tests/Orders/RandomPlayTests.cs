@@ -281,7 +281,7 @@ public class RandomPlayChecksTests
 
     /// <summary>
     /// A room answers the need there is when it is asked, and a room asked after it can end that need in the same tick
-    /// (issue #119). Alpha's ordered work takes half the Components, Beta makes more for the two bulkheads Gamma waits to
+    /// (issue #119). Alpha's queued work takes half the Components, Beta makes more for the two bulkheads Gamma waits to
     /// load for, and Gamma then loads for one and waits no more. The check knew the need before the tick and after it, and
     /// both are nothing.
     /// </summary>

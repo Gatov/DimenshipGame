@@ -205,7 +205,7 @@ public sealed partial class ExecutorCard : NodeCard
                 : quote?.Refusal is { } refusal ? $"Not built. BUILD is refused now: {refusal}"
                 : StandingWords.Explain(progress);
 
-        // A room takes ordered work by its program and from no queue, so a count of queued tasks read 0 over a
+        // A room takes queued work by its program and from no queue, so a count of queued tasks read 0 over a
         // room working through four orders. None is no reading: 0 ORDERED over a reactor making what four
         // orders need, or a factory on a job its own program chose, would say the opposite of what it does.
         var tasks = executor.Room is null ? Standing(executor)

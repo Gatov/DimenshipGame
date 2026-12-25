@@ -4,6 +4,7 @@ using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Tests.Content;
+using Dimenship.Core.Tests.Programs;
 using NUnit.Framework;
 using static Dimenship.Core.Tests.Content.DefaultVessel;
 
@@ -146,6 +147,8 @@ public class RoomHelpTests
     {
         Lacks(FactoryA, Component);
         Room(FactoryA).Standing.Add(new ProgramTask(AssembleModules, 1));
+        _state.Programs.Write(new FacilityProgram(new("user:1"), "Answers needs", FacilityType.Factory, SpecPrograms.AnswersNeeds));
+        Room(FactoryB).Program = new ProgramId("user:1");
         Makes(FactoryB, AssembleFrames);
 
         Assert.That(Help(FactoryA), Is.EqualTo(Says(HelpKind.WillMake, FactoryB)));

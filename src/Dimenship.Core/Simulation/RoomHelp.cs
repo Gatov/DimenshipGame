@@ -29,7 +29,7 @@ internal sealed class RoomHelp(
     /// turns false by itself. A held order's jobs are passed over, so it is making nothing until it is
     /// released. A job in the waiting room itself is passed over too: it sits behind the job that waits,
     /// and a room never skips its first job, so it cannot run first and would read as help that never
-    /// comes. So is a job in a room whose program takes no ordered work, which would never begin it.
+    /// comes. So is a job in a room whose program takes no queued work, which would never begin it.
     /// <para>
     /// A job in another room is counted even when that room could be stuck behind something of its
     /// own, and goods on their way are counted even when storage is full and they cannot land yet
@@ -267,7 +267,7 @@ internal sealed class RoomHelp(
 
     /// <summary>
     /// Whether an order not held has a job of the item left in a room, and the room's program will take it up. A program
-    /// that takes no ordered work would never begin it.
+    /// that takes no queued work would never begin it.
     /// </summary>
     private bool HasOrderedWorkFor(FacilityInstance room, ItemId item)
     {

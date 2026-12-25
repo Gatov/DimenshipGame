@@ -34,9 +34,6 @@ public class ProgramEditorTests
         Assert.That(editor.Insert(Body, 0, If(NoJob)), Is.True);
         Assert.That(editor.Insert($"{Body}[0].then", 0, If(new FactHolds(Fact.HasOrderedWork))), Is.True);
         Assert.That(editor.Insert($"{Body}[0].then[0].then", 0, new TakeOrderedWork(new JobSize(SizeKind.Batches, 1))), Is.True);
-        editor.AddElseIf($"{Body}[0].then[0]");
-        editor.SetCondition($"{Body}[0].then[0].else[0]", new NeedIs(Component, Comparison.GreaterThan, 0));
-        Assert.That(editor.Insert($"{Body}[0].then[0].else[0].then", 0, new SetJob(Component, new JobSize(SizeKind.UpToNeed, 5))), Is.True);
         Assert.That(editor.Insert(Load, 0, If(new FactHolds(Fact.JobNeedsMaterial))), Is.True);
         Assert.That(editor.Move($"{Load}[1]", $"{Load}[0].then", 0), Is.True);
         return editor;
@@ -136,20 +133,21 @@ public class ProgramEditorTests
         {
             "CHOOSE A JOB",
             "if this has no job",
-            "  if need Basic Metals > 0",
-            "    job = Basic Metals, min(need, 10)",
-            "  else if this has ordered work",
-            "    job = next ordered work, 10",
+            "  if this has queued work",
+            "    job = next queued work, 10",
+            "  else if need Technical Materials > 0",
+            "    job = Technical Materials, min(need, 10)",
         }));
 
         editor.Remove($"{Body}[0].then[0].else");
-        Assert.That(Text(editor), Has.None.Contains("ordered work, 10"), "and an else can be taken out whole");
+        Assert.That(Text(editor), Has.None.Contains("Technical Materials"), "and an else can be taken out whole");
     }
 
     [Test]
     public void ElseAndElseIf_AreAddedAtTheEndOfTheChoices()
     {
         var editor = ProgramEditor.For(Shipped("basic"));
+        editor.AddElseIf($"{Body}[0].then[0]");
         editor.AddElse($"{Body}[0].then[0]");
         editor.AddElseIf($"{Body}[0].then[0]");
         editor.AddElse($"{Body}[0].then[0]");
@@ -230,13 +228,12 @@ public class ProgramEditorTests
     public void AnElseIfMovedUp_ChangesPlacesWithTheChoiceAboveIt()
     {
         var editor = ProgramEditor.For(Shipped("basic_reactor"));
-        var metals = new ItemId("basic_metals");
         const string first = "rules[0].body[0].then[0]";
         var before = Text(editor);
 
         Assert.That(editor.MoveChoiceUp($"{first}.else[0]"), Is.True);
-        Assert.That(((Branch)ProgramPath.Step(editor.Rules, first)!).If, Is.EqualTo(new NeedIs(new ItemId("technical_materials"), Comparison.GreaterThan, 0)));
-        Assert.That(((Branch)ProgramPath.Step(editor.Rules, $"{first}.else[0]")!).If, Is.EqualTo(new NeedIs(metals, Comparison.GreaterThan, 0)));
+        Assert.That(((Branch)ProgramPath.Step(editor.Rules, first)!).If, Is.EqualTo(new NeedIs(new ItemId("basic_metals"), Comparison.GreaterThan, 0)));
+        Assert.That(((Branch)ProgramPath.Step(editor.Rules, $"{first}.else[0]")!).If, Is.EqualTo(new FactHolds(Fact.HasOrderedWork)));
         Assert.That(Text(editor), Has.Length.EqualTo(before.Length).And.EquivalentTo(before.Select(Swapped)), "each with what it does, and the third choice where it was");
         Assert.That(editor.Faults(Vessel.Catalog), Is.Empty);
 
@@ -244,8 +241,8 @@ public class ProgramEditorTests
 
         // The first line of a chain is written "if" whichever question it asks.
         static string Swapped(string line) =>
-            line.Contains("need Basic Metals") && line.TrimStart().StartsWith("if", StringComparison.Ordinal) ? line.Replace("if need Basic Metals", "if need Technical Materials")
-            : line.Contains("else if need Technical Materials") ? line.Replace("Technical Materials", "Basic Metals") : line;
+            line == "  if this has queued work" ? "  if need Basic Metals > 0"
+            : line == "  else if need Basic Metals > 0" ? "  else if this has queued work" : line;
     }
 
     [Test]

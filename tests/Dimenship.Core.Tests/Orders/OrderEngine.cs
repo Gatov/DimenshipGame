@@ -79,7 +79,7 @@ internal static class OrderEngine
         Assert.That(result, Is.TypeOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
     }
 
-    /// <summary>Writes a copy of Basic whose ordered work goes <paramref name="batches"/> at a time, and runs it in the room.</summary>
+    /// <summary>Writes a copy of Basic whose queued work goes <paramref name="batches"/> at a time, and runs it in the room.</summary>
     public static ProgramId OrderedBatch(SimulationEngine engine, ExecutorId room, int batches)
     {
         var rules = SpecPrograms.FactoryRules(SpecPrograms.Batches(batches));
@@ -180,6 +180,20 @@ internal static class OrderEngine
             Program(engine, factory, program);
         }
     }
+
+    /// <summary>
+    /// Sets a factory on a program that makes what is queued, so much at a time, and with nothing queued the Components others
+    /// need. The starting programs make what is queued and nothing else (tasks book their material spec, Decision 4).
+    /// </summary>
+    public static ProgramId MakesTheQueueThenComponents(SimulationEngine engine, ExecutorId factory, JobSize queued) =>
+        Run(engine, factory, "Queue then parts",
+            SpecPrograms.Job(SpecPrograms.If(new FactHolds(Fact.HasNoJob), new RuleStep[]
+            {
+                SpecPrograms.If(new FactHolds(Fact.HasOrderedWork),
+                    new RuleStep[] { new TakeOrderedWork(queued) },
+                    new RuleStep[] { SpecPrograms.MakesNeeded(DefaultVessel.Component, 5) }),
+            })),
+            SpecPrograms.LoadWhatJobNeeds);
 
     /// <summary>Sets a factory on a program that makes the Components others need and takes nothing queued: a factory given over to one thing.</summary>
     public static void MakesNeededComponents(SimulationEngine engine, ExecutorId factory) =>

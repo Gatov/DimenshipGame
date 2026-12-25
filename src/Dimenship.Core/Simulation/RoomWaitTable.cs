@@ -11,7 +11,7 @@ namespace Dimenship.Core.Simulation;
 /// <param name="Category">The share of time one tick of it is counted under.</param>
 /// <param name="StopsHelp">
 /// Whether a room in this wait will make nothing for anyone until the player acts, so that it is no help to a room
-/// waiting for its goods. Narrower than "only the player can end it": a room that takes no ordered work still takes
+/// waiting for its goods. Narrower than "only the player can end it": a room that takes no queued work still takes
 /// up a part its own lines make, and one whose orders are held may too. Marking either would tell a waiting room that
 /// nobody is making what is about to be made. Missing material stops help only while nobody brings it, which the wait
 /// alone does not say, so the engine asks that beside this.
@@ -80,7 +80,7 @@ internal static class RoomWaitTable
         [RoomWait.RecipeLocked] = new(UtilizationCategory.Idle, true, "ITS RECIPE IS NOT UNLOCKED YET", ExecutorStanding.ProgramStuck),
         [RoomWait.NoLoadRule] = new(UtilizationCategory.Idle, true, "NO RULE LOADS THIS JOB", ExecutorStanding.ProgramStuck),
         [RoomWait.SourceNotNamed] = new(UtilizationCategory.Idle, true, "NAME A SOURCE TO LOAD", ExecutorStanding.ProgramStuck),
-        [RoomWait.NoOrderedWorkRule] = new(UtilizationCategory.Idle, false, "NO RULE TAKES ORDERED WORK", ExecutorStanding.ProgramStuck),
+        [RoomWait.NoOrderedWorkRule] = new(UtilizationCategory.Idle, false, "NO RULE TAKES QUEUED WORK", ExecutorStanding.ProgramStuck),
     };
 
     /// <summary>A wait's row. Throws for a wait with none: any answer made up here would be a cause nothing reported.</summary>
