@@ -355,6 +355,64 @@ public class RoboticsScreenTests
         Assert.That((_screen.Press(), _screen.Press(), Engine.Snapshot.Orders.Count), Is.EqualTo((false, false, 1)));
     }
 
+    /// <summary>BACK, and the screen closing: only the first press is taken back.</summary>
+    [Test]
+    public void Back_TakesTheFirstPressBack_AndLeavesThePlanTheDraftAndTheSocket()
+    {
+        Open(Runs.MinerBuild);
+        _screen.NewBot();
+        _screen.AutoFit(Runs.Mining);
+        var draft = _screen.Draft;
+        _screen.Pick(First);
+        Fit("thruster", Compact);
+        _screen.Press();
+        Assert.That(Card.Strip.Button!.Armed, Is.True, "fixture");
+
+        _screen.Back();
+
+        Assert.That((Card.Strip.Headline, Box("thruster").Content, Box("thruster").Picked, _screen.Draft),
+            Is.EqualTo(("PLANNED REFIT · 1 CHANGE", "Compact Thruster", true, draft)));
+        Assert.That(Card.Strip.Button!.Armed, Is.False);
+        Assert.That((_screen.Press(), Engine.Snapshot.Orders.Count), Is.EqualTo((false, 0)), "it arms again");
+    }
+
+    /// <summary>
+    /// A closed screen is handed no snapshot, so it never sees that its bot left and came home. The view's <c>Back</c> as it
+    /// closes is all that keeps one press from sending the bot off then.
+    /// </summary>
+    [Test]
+    public void AScreenClosedWithItsButtonArmed_OpensAtRest_ThoughItsBotFlewMeanwhile()
+    {
+        Open(Runs.MinerBuild);
+        Fit("thruster", Compact);
+        _screen.Press();
+        _screen.Back();
+
+        Launches.Send(Engine, DockA, Runs.RiftId);
+        Missions.AdvanceUntilAllHome(Engine);
+        for (var tick = 0; Bot(First).Hangar is null; tick++)
+        {
+            Assert.That(tick, Is.LessThan(5_000), "fixture: never home");
+            Engine.Advance(1);
+        }
+
+        See();
+        Assert.That((Card.Strip.Headline, Card.Strip.Button!.Armed), Is.EqualTo(("PLANNED REFIT · 1 CHANGE", false)));
+        Assert.That((_screen.Press(), Engine.Snapshot.Orders.Count), Is.EqualTo((false, 0)));
+    }
+
+    /// <summary>A refusal is not the button's, so closing the screen does not take it back.</summary>
+    [Test]
+    public void Back_LeavesTheLastRefusal()
+    {
+        Open(Runs.MinerBuild, Runs.MinerBuild);
+        _screen.Rename(Bot(Second).Name);
+
+        _screen.Back();
+
+        Assert.That(_screen.Refused, Is.Not.Null);
+    }
+
     /// <summary>The two seconds after an order hold whatever is on the card, so a double press never arms the next one.</summary>
     [Test]
     public void WhileAnOrderIsQueuing_NothingElseIsPlaced_UntilItsTimeIsUp()

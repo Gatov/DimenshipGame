@@ -316,6 +316,19 @@ public sealed class RoboticsScreen : IParked
         return true;
     }
 
+    /// <summary>
+    /// Takes the button's first press back and nothing else: the plan, the draft, the socket picked and the last refusal stay.
+    /// <para>
+    /// The view calls it from BACK, and as it closes. The screen outlives its view and is handed no snapshot while closed, so
+    /// <see cref="See"/> cannot tell that the bot left and came home meanwhile, and the next single press would send it off.
+    /// </para>
+    /// </summary>
+    public void Back()
+    {
+        _gate.Disarm();
+        Redraw();
+    }
+
     /// <summary>Names the bot on the card. False, with <see cref="Refused"/>, when the kernel will not; a draft has no name to give.</summary>
     public bool Rename(string name)
     {
