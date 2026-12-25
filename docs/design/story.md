@@ -169,8 +169,7 @@ drawing still follows the story. The mission animation does not show the door: t
 *She won't take my word. But one stratum runs a day behind home, and there that night hasn't happened yet. A machine of mine
 could be in that corridor at 02:14 and film who really walks it.*
 
-*The bot can pass for a ceiling light, but it comes with a gripper and no camera. Fit the camera, then have the factory
-make it.*
+*The bot can pass for a ceiling light, but it comes with no camera. Fit the camera, then have the factory make it.*
 
 ### Beat 7 — the lead (one sentence; the button reads SUBMIT TO MARA)
 
@@ -510,3 +509,5 @@ these are the ones that would change the most if the owner answers differently:
   quicker, so Mara's reply is beat 10. The first mining briefing says why a trip is a drawing. The campaign's lesson after the
   reply is DIRECTIVE 9, and its briefing starts from miners that already leave the small rocks
   (`docs/superpowers/specs/2026-12-24-demo-teaches-the-miners-design.md`).
+- 2026-12-25: beat 6's briefing loses the gripper. A bot is built from a bare frame now, so it comes with nothing in its tool
+  socket (`docs/superpowers/specs/2026-12-25-bot-equipment-and-robotics-design.md`, Decision 12).

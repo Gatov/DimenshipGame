@@ -156,6 +156,14 @@ public static class FittingWords
     public static string Reading(FigureChange figure) => figure.Changes ? $"{figure.Now} → {figure.With}" : figure.Now;
 }
 
+/// <summary>The words on the card's own controls, here because the demo's hints name them and its rehearsal presses them.</summary>
+public static class CardWords
+{
+    public const string AutoFit = "AUTO FIT";
+    public const string Frame = "FRAME";
+    public const string CopyOf = "COPY OF";
+}
+
 /// <summary>One program the bot on the card could keep.</summary>
 public sealed record ProgramChoice(ProgramId Id, string Name, bool Kept);
 

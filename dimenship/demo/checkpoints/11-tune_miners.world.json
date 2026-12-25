@@ -5486,7 +5486,8 @@
                     "socket": "defense"
                   }
                 ]
-              }
+              },
+              "program": "nearest_rock"
             }
           },
           "state": "Complete",

@@ -146,7 +146,7 @@ public sealed class DemoDirector
     /// Latch every objective of the current beat the state shows done, and advance if the beat is
     /// being tracked and every one that is not suggested is now ticked. True only when this call
     /// advanced a beat. <paramref name="cameraFitted"/> is <see cref="DemoState.CameraFitted"/>, which the caller reads
-    /// because no snapshot holds it.
+    /// because no snapshot holds the draft it may be in.
     /// </summary>
     public bool Observe(WorldSnapshot snapshot, bool cameraFitted = false)
     {

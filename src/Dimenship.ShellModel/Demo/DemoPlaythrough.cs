@@ -7,6 +7,7 @@ using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.ShellModel.Launch;
 using Dimenship.ShellModel.Programs;
+using Dimenship.ShellModel.Robotics;
 
 namespace Dimenship.ShellModel.Demo;
 
@@ -22,18 +23,20 @@ public sealed record BeatEntered(string BeatId, SimulationEngine Engine, DemoDir
 /// nothing else. It is one function so the test that proves the demo can be finished and the tool
 /// that records its checkpoints cannot disagree about what a presenter does.
 /// <para>
-/// Every move is derived from the snapshot and the director, never from a flag the run keeps, but for the
-/// evidence bot's tool, which is the shell's and in no save, and is read back from the world as the shell does. A
-/// run resumed from a checkpoint has no memory of what the earlier run pressed, so a flag
+/// Every move is derived from the snapshot and the director, never from a flag the run keeps, but for the draft on the
+/// Robotics screen, which is in no save and is begun and ordered within one tick. A run resumed
+/// from a checkpoint has no memory of what the earlier run pressed, so a flag
 /// ("the pad is built", "the bot was ordered") would be false on resume and press the same order
 /// twice. The snapshot already says whether a pad is built, an order is under way or a trip has
-/// flown, a bot is free in the hangar, and the kernel's own projections (<see cref="PadCargo"/>,
+/// flown, which bots there are and what each is for, and the kernel's own projections (<see cref="PadCargo"/>,
 /// <see cref="BotOrder"/>, <see cref="ConstructionProgress"/>) net orders already placed.
 /// </para>
 /// <para>
-/// <b>It places orders</b> (room programs plan, Task 10): BUILD, ASSEMBLE and UNLOAD are a
-/// <c>PlaceOrder</c> of the engine's plan for the same request and an <c>UnloadPad</c>, where they were
-/// an <c>OrderGoal</c> and a transfer per item. No beat's text, aim or trip changed. The rooms run the
+/// <b>It places orders</b> (room programs plan, Task 10): BUILD and ASSEMBLE are a
+/// <c>PlaceOrder</c> of the engine's plan for the same request and UNLOAD an <c>UnloadPad</c>, where they were
+/// an <c>OrderGoal</c> and a transfer per item. <b>A launch, a program and a bot go through their screens' own models</b>, and a
+/// press a model does not take stops the run by the press's name, so the demo cannot be finished here by a path no player
+/// has. No beat's text, aim or trip changed. The rooms run the
 /// shipped default program, a batch of one, so the evidence bot's 28 runs of Technical Materials are
 /// called, made and sent home one at a time, and that beat takes 709 ticks where the plan's streamed legs
 /// took 406; the build is quicker (146 ticks, from 205) and the first bot a little slower (128, from
@@ -75,7 +78,7 @@ public static class DemoPlaythrough
     /// from tick zero, so a resumed run gets the same budget as a fresh one.
     /// </para>
     /// <para>
-    /// While Mara checks (<c>prepare</c>) the run does as the hint words it: ASSEMBLE a second extraction bot and launch
+    /// While Mara checks (<c>prepare</c>) the run does as the hint words it: ASSEMBLE a copy of the extraction bot and launch
     /// both to the Shallow Rift with the second in bay 2. The pad unloads the craft itself, by the program of
     /// <c>automate_pad</c>. Then <c>tune_miners</c>: the miners' program edited on the Programs screen's own model,
     /// its target given <c>where load &gt;= 1600 kg</c> and applied, and the same two bots launched on it.
@@ -87,6 +90,9 @@ public static class DemoPlaythrough
     /// end, through <c>share_field</c>: the same program's target given <c>sort by locks low first</c> above its sort by
     /// distance and applied, then two bots launched on it through the launch screen.
     /// </para>
+    /// <para>
+    /// <paramref name="pressed"/> is called with the beat's id and each press the Robotics and the Programs screens took, in order.
+    /// </para>
     /// </summary>
     /// <exception cref="InvalidOperationException">A command the presenter would press was refused; the message is the kernel's reason.</exception>
     public static IReadOnlyList<string> Run(
@@ -95,7 +101,8 @@ public static class DemoPlaythrough
         DemoDirector director,
         Action<BeatEntered>? entered = null,
         Action<DemoDirector, DemoState>? beforeObserve = null,
-        bool campaign = false)
+        bool campaign = false,
+        Action<string, string>? pressed = null)
     {
         var rift = catalog.Stratum(Rift) ?? throw new ArgumentException($"The catalog has no site '{Rift}'.", nameof(catalog));
         var corridor = catalog.Stratum(DayBehind) ?? throw new ArgumentException($"The catalog has no site '{DayBehind}'.", nameof(catalog));
@@ -108,12 +115,12 @@ public static class DemoPlaythrough
         // Where the run stops: the campaign's end, or the demo's.
         bool Over() => director.Stage == DirectorStage.Finished || (!campaign && PublisherDemo.DemoIsOver(director));
 
-        // The evidence bot's tool, as the shell holds it: what the world opens with, then what the presenter fits.
-        var tool = CameraFit.OpensWith(engine.Snapshot);
-        bool CameraFitted() => CameraFit.Allows(Surveyor, tool);
+        // The bot on the Robotics screen, which the shell reads off the screen it has parked.
+        BotDesign? draft = null;
+        bool CameraFitted() => PublisherDemo.CameraFitted(catalog, engine.Snapshot, draft);
 
-        // What the presenter builds: a purpose's basic set on a frame, on whatever program new bots of the purpose start on.
-        BotDesign Basic(PurposeId purpose, ItemId frame) => new(catalog.Purpose(purpose)!.BasicSet(frame)!, null);
+        InvalidOperationException NotTaken(string screen, string step, string? why) =>
+            new($"On '{director.Current.Id}' at tick {engine.Snapshot.Tick}, the {screen} screen would not {step}: {why ?? "it changed nothing"}");
 
         // One director call, and the record of whatever it moved.
         void Step(Action call)
@@ -164,7 +171,7 @@ public static class DemoPlaythrough
             Settle();
         }
 
-        // ASSEMBLE, BUILD and MAKE HERE, as the room programs place them (Task 10): the
+        // BUILD and MAKE HERE, as the room programs place them (Task 10): the
         // request planned against storage as it stands, and the plan placed as a new order. A plan the
         // planner refused is placed anyway, so the kernel's refusal names the beat and the tick.
         void Order(OrderRequest request) => Press(new PlaceOrder(engine.PlanOrder(request)));
@@ -218,7 +225,8 @@ public static class DemoPlaythrough
             void Do(string step, bool done)
             {
                 if (!done)
-                    throw new InvalidOperationException($"On '{director.Current.Id}' at tick {engine.Snapshot.Tick}, the Programs screen would not {step}: {screen.Refused?.Reason ?? "it changed nothing"}");
+                    throw NotTaken("Programs", step, screen.Refused?.Reason);
+                pressed?.Invoke(director.Current.Id, step);
                 screen.See(engine.Snapshot);
             }
 
@@ -229,6 +237,51 @@ public static class DemoPlaythrough
             Do("apply the program", screen.Apply());
             Settle();
         }
+
+        // A new bot on the Robotics screen's own model: NEW BOT, what its hint asks for, and the button's two presses. The
+        // director looks after each, as it does in the shell, where a draft ticks the camera's line before anything is ordered.
+        void Assemble(params (string Step, Func<RoboticsScreen, bool> Press)[] presses)
+        {
+            var screen = new RoboticsScreen(catalog, engine.Execute, engine.PlanOrder);
+            screen.See(engine.Snapshot);
+            foreach (var (step, press) in presses
+                .Prepend(("take NEW BOT", s => { s.NewBot(); return s.Card is { IsDraft: true }; }))
+                .Append(("take ASSEMBLE", s => !s.Press() && s.Card?.Strip.Button is { Armed: true }))
+                .Append(("take CONFIRM ASSEMBLE", s => s.Press())))
+            {
+                if (!press(screen))
+                {
+                    var strip = screen.Card?.Strip;
+                    throw NotTaken("Robotics", step, strip?.Refusal ?? (strip?.Button is { Enabled: false } off ? off.Text : null));
+                }
+
+                pressed?.Invoke(director.Current.Id, step);
+                draft = screen.Draft;
+                screen.See(engine.Snapshot);
+                Settle();
+            }
+        }
+
+        static (string, Func<RoboticsScreen, bool>) OnFrame(string step, ItemId frame) =>
+            (step, s => { s.UseFrame(frame); return s.Draft?.Build.Frame == frame; });
+
+        void AssembleMiner() => Assemble(
+            OnFrame("take HAULER", Hauler),
+            ("take AUTO FIT, Mining rocks", s => s.AutoFit(Mining)));
+
+        // The camera alone, by hand: a Surveyor runs one off its own power.
+        void AssembleEvidenceBot() => Assemble(
+            OnFrame("take SURVEYOR", Surveyor),
+            ("open the TOOL box", s => { s.PickSocket("tool"); return s.Choices.Count > 0; }),
+            ("fit the High-Res Evidence Camera", s => s.Take(new FittingId("high_res_evidence_camera"))));
+
+        void AssembleSecondMiner() => Assemble(("take COPY OF the first miner", s =>
+        {
+            if (engine.Snapshot.Bots.FirstOrDefault(b => b.Purpose == Mining) is not { } first)
+                return false;
+            s.CopyOf(first.Id);
+            return s.Draft?.Build == first.Build;
+        }));
 
         void AutomatePad()
         {
@@ -275,17 +328,11 @@ public static class DemoPlaythrough
                         break;
 
                     case "extraction_bot" when !director.Ticks[0] && !BotOrder.UnderWay(snapshot, catalog, Mining):
-                        Order(BotOrder.New(snapshot, Basic(Mining, Hauler)));
+                        AssembleMiner();
                         break;
 
-                    // The camera first, or Robotics would not take the ASSEMBLE. It costs no tick, and the bot is the second objective.
-                    case "evidence_bot" when !CameraFitted():
-                        tool = CameraFit.Fitting;
-                        Settle();
-                        continue;
-
                     case "evidence_bot" when !director.Ticks[1] && !BotOrder.UnderWay(snapshot, catalog, Evidence):
-                        Order(BotOrder.New(snapshot, Basic(Evidence, Surveyor)));
+                        AssembleEvidenceBot();
                         break;
 
                     case "rift" when !snapshot.Missions.Any(m => m.Site == Rift):
@@ -308,9 +355,9 @@ public static class DemoPlaythrough
                     // While Mara checks: a second extraction bot, then both to the Rift. Nothing unloads them
                     // here: the pad's own program does, which is what the lesson was for.
                     case "prepare" when CrewTrip(snapshot) is null
-                                        && PublisherDemo.BotsAboard(snapshot, Hauler) < 2_000:
+                                        && PublisherDemo.Miners(snapshot) < 2:
                         if (!BotOrder.UnderWay(snapshot, catalog, Mining))
-                            Order(BotOrder.New(snapshot, Basic(Mining, Hauler)));
+                            AssembleSecondMiner();
                         break;
 
                     case "prepare" when CrewTrip(snapshot) is null:

@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Dimenship.Core.Content;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Programs;
@@ -6,6 +7,7 @@ using Dimenship.Core.State;
 using Dimenship.Core.Tests.Simulation;
 using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Programs;
+using Dimenship.ShellModel.Robotics;
 using Dimenship.ShellModel.Story;
 using NUnit.Framework;
 
@@ -50,7 +52,7 @@ public class PublisherDemoTests
         Assert.That(PublisherDemo.Beats.Single(b => b.Id == "evidence_bot").Body, Is.EqualTo(new[]
         {
             "She won't take my word. But one stratum runs a day behind home, and there that night hasn't happened yet. A machine of mine could be in that corridor at 02:14 and film who really walks it.",
-            "The bot can pass for a ceiling light, but it comes with a gripper and no camera. Fit the camera, then have the factory make it.",
+            "The bot can pass for a ceiling light, but it comes with no camera. Fit the camera, then have the factory make it.",
         }));
     }
 
@@ -490,10 +492,13 @@ public class PublisherDemoTests
         Beat Beat(string id) => PublisherDemo.Beats.Single(b => b.Id == id);
 
         Assert.That(Beat("extraction_bot").Objectives.Single().Text, Is.EqualTo("An extraction bot is assembled"));
-        Assert.That(Beat("extraction_bot").Hint, Is.EqualTo("Open Robotics, select Extraction Bot and press ASSEMBLE."));
+        Assert.That(Beat("extraction_bot").Hint, Is.EqualTo(
+            "Open Robotics and press NEW BOT, then HAULER. Press AUTO FIT and choose Mining rocks, then press ASSEMBLE and CONFIRM ASSEMBLE."));
         Assert.That(Beat("evidence_bot").Objectives.Select(o => o.Text), Is.EqualTo(new[] { "The camera is fitted", "An evidence bot is assembled" }));
         Assert.That(Beat("evidence_bot").Hint, Is.EqualTo(
-            "Open Robotics, select Evidence Bot, click its Tool socket and fit the High-Res Evidence Camera. Then go back with OVERVIEW and press ASSEMBLE."));
+            "Open Robotics and press NEW BOT, then SURVEYOR. Press the TOOL box and fit the High-Res Evidence Camera, then press ASSEMBLE and CONFIRM ASSEMBLE."));
+        Assert.That(Beat("prepare").Hint, Is.EqualTo(
+            "Open Robotics and press NEW BOT. Beside COPY OF, press your miner's name, then press ASSEMBLE and CONFIRM ASSEMBLE. Then LAUNCH on Launch Pad 1: MINING, the Shallow Rift, put a bot in bay 2, CONFIRM LAUNCH."));
         Assert.That(Beat("watch").Body.Single(), Does.EndWith("The bot will hang there as one more ceiling light from 01:59 to 02:29."));
 
         Assert.That(Beat("watch").Objectives.Select(o => o.Text), Is.EqualTo(new[]
@@ -529,6 +534,170 @@ public class PublisherDemoTests
         vessel.Tick();
         Assert.That(director.Observe(vessel.Engine.Snapshot, cameraFitted: true), Is.True);
         Assert.That(director.Current.Id, Is.EqualTo("watch"));
+    }
+
+    private static readonly ItemId HaulerFrame = new("hauler");
+    private static readonly ItemId SurveyorFrame = new("surveyor");
+    private static readonly FittingId Camera = new("high_res_evidence_camera");
+
+    /// <summary>A vessel with the material for a few bots and somewhere to send them, and its Robotics screen.</summary>
+    private static (Vessel Vessel, RoboticsScreen Robotics) AtRobotics()
+    {
+        var vessel = new Vessel();
+        vessel.Commission(new ExecutorId("dock_a"));
+        vessel.Put(vessel.Engine.State.Vessel.Hold, new ItemId("basic_metals"), 2_000_000);
+        vessel.Put(vessel.Engine.State.Vessel.Hold, new ItemId("technical_materials"), 200_000);
+        vessel.Tick();
+        var robotics = new RoboticsScreen(Vessel.Catalog, vessel.Engine.Execute, vessel.Engine.PlanOrder);
+        robotics.See(vessel.Engine.Snapshot);
+        return (vessel, robotics);
+    }
+
+    /// <summary>The bot's beat as it stands, read as the shell reads it.</summary>
+    private static bool[] TheEvidenceBeat(Vessel vessel, RoboticsScreen robotics)
+    {
+        var snapshot = vessel.Engine.Snapshot;
+        var state = new DemoState(snapshot, CameraFitted: PublisherDemo.CameraFitted(Vessel.Catalog, snapshot, robotics.Draft));
+        return PublisherDemo.Beats.Single(b => b.Id == "evidence_bot").Objectives.Select(o => o.Done(state)).ToArray();
+    }
+
+    /// <summary>ASSEMBLE and CONFIRM ASSEMBLE, which leave an order and no draft.</summary>
+    private static void OrderTheDraft(RoboticsScreen robotics)
+    {
+        Assert.That(robotics.Press(), Is.False, "the first press arms");
+        Assert.That(robotics.Press(), Is.True, robotics.Card?.Strip.Refusal);
+        Assert.That(robotics.Draft, Is.Null);
+    }
+
+    /// <summary>
+    /// The draft is the screen's and is gone with the second press, so its order and then its bot have to go on saying what it
+    /// said. Asked on every tick between, since each hands over to the next at a different moment.
+    /// </summary>
+    [Test]
+    public void TheCameraObjective_ReadsTheDraft_ThenTheOrder_ThenTheBot()
+    {
+        var (vessel, robotics) = AtRobotics();
+        robotics.NewBot();
+        robotics.UseFrame(SurveyorFrame);
+        Assert.That(TheEvidenceBeat(vessel, robotics), Is.EqualTo(new[] { false, false }), "nothing in the tool socket");
+
+        robotics.PickSocket("tool");
+        Assert.That(robotics.Take(Camera), Is.True);
+        Assert.That(TheEvidenceBeat(vessel, robotics), Is.EqualTo(new[] { true, false }), "fitted, and not ordered");
+
+        OrderTheDraft(robotics);
+        var ticks = 0;
+        for (; vessel.Engine.Snapshot.Bots.Count == 0; ticks++)
+        {
+            Assert.That(ticks, Is.LessThan(FastForward.Cap), "the bot was never made");
+            Assert.That(TheEvidenceBeat(vessel, robotics), Is.EqualTo(new[] { true, false }), $"{ticks} ticks after the order");
+            vessel.Tick();
+        }
+
+        Assert.That(ticks, Is.GreaterThan(1), "fixture: it took a while to make");
+        for (var after = 0; after < 100; after++, vessel.Tick())
+            Assert.That(TheEvidenceBeat(vessel, robotics), Is.EqualTo(new[] { true, true }), $"{after} ticks after it came");
+    }
+
+    /// <summary>Nothing blocks ASSEMBLE for want of a camera (Call 8). The beat goes on asking for one.</summary>
+    [Test]
+    public void ASurveyorWithNoCamera_CanBeAssembled_AndTheObjectiveStaysOpen()
+    {
+        var (vessel, robotics) = AtRobotics();
+        robotics.NewBot();
+        robotics.UseFrame(SurveyorFrame);
+        OrderTheDraft(robotics);
+
+        for (var ticks = 0; vessel.Engine.Snapshot.Bots.Count == 0; ticks++)
+        {
+            Assert.That(ticks, Is.LessThan(FastForward.Cap), "the bot was never made");
+            vessel.Tick();
+            Assert.That(TheEvidenceBeat(vessel, robotics), Is.EqualTo(new[] { false, false }));
+        }
+
+        Assert.That(vessel.Engine.Snapshot.Bots.Single().Build, Is.EqualTo(Vessel.Bare(SurveyorFrame)));
+    }
+
+    /// <summary>
+    /// Either frame can be built for either work, so a miner on a Surveyor is a miner to every beat, and a camera on a Hauler
+    /// makes no extraction bot.
+    /// </summary>
+    [Test]
+    public void TheObjectives_CountBotsByPurpose_WhateverTheirFrame()
+    {
+        bool Done(string beat, int objective, WorldSnapshot snapshot) =>
+            PublisherDemo.Beats.Single(b => b.Id == beat).Objectives[objective].Done(new DemoState(snapshot, 0));
+
+        var vessel = new Vessel();
+        vessel.Commission(new ExecutorId("dock_a"));
+        vessel.PutInHangar(Runs.Set(Runs.Evidence, HaulerFrame));
+        vessel.Tick();
+        var filming = vessel.Engine.Snapshot;
+        Assert.That(new[] { Done("evidence_bot", 1, filming), Done("watch", 0, filming) }, Is.All.True, "a Hauler with the camera");
+        Assert.That(new[] { Done("extraction_bot", 0, filming), Done("rift", 0, filming) }, Is.All.False);
+
+        vessel.PutInHangar(Runs.Set(Runs.Mining, SurveyorFrame));
+        vessel.Tick();
+        var one = vessel.Engine.Snapshot;
+        Assert.That(new[] { Done("extraction_bot", 0, one), Done("rift", 0, one) }, Is.All.True, "a Surveyor with the laser");
+        Assert.That(Done("prepare", 0, one), Is.False, "the other Hauler is no second miner");
+
+        vessel.PutInHangar(Runs.Set(Runs.Mining, SurveyorFrame));
+        vessel.Tick();
+        Assert.That(Done("prepare", 0, vessel.Engine.Snapshot), Is.True);
+
+        var miners = vessel.Engine.Snapshot.Bots.Where(b => b.Purpose == Runs.Mining).Select(b => b.Id).ToList();
+        Assert.That(
+            vessel.Engine.Execute(new LaunchExpedition(new ExecutorId("dock_a"), Runs.RiftId, miners)),
+            Is.InstanceOf<CommandAccepted>());
+        vessel.Tick();
+        Assert.That(Done("prepare", 1, vessel.Engine.Snapshot), Is.True, "a crew of two Surveyors");
+        Assert.That(Done("prepare", 0, vessel.Engine.Snapshot), Is.True, "and both are still the vessel's");
+        Assert.That(Done("rift", 0, vessel.Engine.Snapshot), Is.False, "but neither is in the hangar");
+    }
+
+    /// <summary>
+    /// What a hint names must be on a screen, or it sends the player to look for a control that is gone. What a model words is
+    /// read off the model, step by step where a hint walks Robotics, and what only a view words is listed. With all of it taken
+    /// out of a hint, no name is left: no word with a capital that does not begin a sentence.
+    /// </summary>
+    [Test]
+    public void EveryHint_NamesOnlyWhatTheScreensShow()
+    {
+        var (vessel, robotics) = AtRobotics();
+        vessel.PutInHangar(Runs.Miner);
+        vessel.Tick();
+        robotics.See(vessel.Engine.Snapshot);
+        var shown = new List<string> { RoboticsScreen.NewBotName, CardWords.AutoFit, CardWords.CopyOf };
+        robotics.NewBot();
+        shown.AddRange(robotics.Card!.Frames.Select(f => f.Label));
+        shown.AddRange(robotics.AutoFits.Select(p => p.Label));
+        shown.AddRange(robotics.Card!.Boxes.Select(b => $"{b.Kind} box"));
+        shown.AddRange(new[] { robotics.Card!.Strip.Button!.Text, robotics.Card!.Strip.Button!.Confirm });
+        robotics.PickSocket("tool");
+        shown.AddRange(robotics.Choices.Select(c => c.Label));
+        Assert.That(robotics.Card!.Copies, Is.Not.Empty, "a miner's name stands beside COPY OF");
+
+        shown.AddRange(Vessel.Catalog.Strata.SelectMany(s => new[] { s.Label, s.Label.ToUpperInvariant(), s.Kind.ToString().ToUpperInvariant() }));
+        shown.AddRange(vessel.Engine.Snapshot.Executors.Select(e => e.Label));
+        shown.AddRange(new[] { ProgramFor.OfPurpose(Runs.Mining), FacilityType.MissionDock }
+            .SelectMany(type => ProgramBlocks.For(type, vessel.Engine.Snapshot, Vessel.Catalog)).Select(b => b.Keyword));
+        shown.AddRange(new[] { "SORT BY", "WHERE" });
+
+        // Worded by the views alone: the rail's titles, the pad's and a slot's commands, the launch screen's button and the
+        // Programs screen's list and buttons.
+        shown.AddRange(new[] { "Robotics", "Programs", "BUILD", "LAUNCH", "CONFIRM LAUNCH", "UNLOAD TO HOLD", "PROGRAM: EMPTY", "BOTS", "+ ADD RULE", "APPLY" });
+
+        foreach (var beat in PublisherDemo.Beats)
+        {
+            foreach (var hint in beat.Objectives.Select(o => o.Hint).Append(beat.Hint).OfType<string>())
+            {
+                var rest = shown.Distinct().OrderByDescending(name => name.Length).Aggregate(hint, (text, name) => text.Replace(name, "\u00b7"));
+                Assert.That(
+                    Regex.Matches(rest, @"(?<!^|[.:] )\b[A-Z][\w-]*").Select(m => m.Value), Is.Empty,
+                    $"{beat.Id} names what no screen shows: {hint}");
+            }
+        }
     }
 
     /// <summary>

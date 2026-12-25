@@ -5,12 +5,12 @@ namespace Dimenship.ShellModel.Demo;
 
 /// <summary>
 /// What the director shows an objective: the snapshot, and the two things the kernel cannot say,
-/// when the lead went to Mara and whether the evidence bot has its camera. It once carried the program
-/// on screen and the trips a debrief had judged too. An evidence mission is uploaded with the bot now, so
+/// when the lead went to Mara and whether the evidence bot has its camera, which may be only on the Robotics screen yet.
+/// It once carried the program on screen and the trips a debrief had judged too. An evidence mission is uploaded with the bot now, so
 /// nothing else the player does outside the vessel decides a beat.
 /// </summary>
 /// <param name="LeadSubmittedAt">The tick the lead went to Mara (<see cref="Beat.SubmitsLead"/>), or null before it did. Her reply is timed from it.</param>
-/// <param name="CameraFitted">Whether the evidence bot's tool socket holds its camera (<see cref="CameraFit"/>). The shell's, because no snapshot knows a fitting.</param>
+/// <param name="CameraFitted">Whether an evidence bot has its camera, drawn, ordered or made (<see cref="PublisherDemo.CameraFitted"/>). The caller's to read, because no snapshot knows the draft.</param>
 public sealed record DemoState(WorldSnapshot Snapshot, long? LeadSubmittedAt = null, bool CameraFitted = false);
 
 /// <summary>

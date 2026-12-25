@@ -1,5 +1,6 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Presentation;
+using Dimenship.Core.Production;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -65,10 +66,8 @@ public static class PublisherDemo
 {
     private const string Dock = "dock_a";
     private const string DockHold = "dock_a_hold";
-    private const string Hangar = "hangar";
-    private const string Hauler = "hauler";
-    private const string Surveyor = "surveyor";
     private static readonly PurposeId Mining = new("mining");
+    private static readonly PurposeId Evidence = new("evidence");
     private const string ShallowRift = "shallow_rift";
     private const string NativeDayBehind = "native_day_behind";
     private const string MatterMix = "matter_mix";
@@ -131,8 +130,8 @@ public static class PublisherDemo
 
         Directive(2, "extraction_bot", "Assemble an extraction bot",
             new[] { "A mining trip needs a bot to do the mining. Have the factory make an extraction bot." },
-            new[] { new Objective("An extraction bot is assembled", d => Assembled(d.Snapshot, Hauler)) },
-            "Open Robotics, select Extraction Bot and press ASSEMBLE.",
+            new[] { new Objective("An extraction bot is assembled", d => Assembled(d.Snapshot, Mining)) },
+            "Open Robotics and press NEW BOT, then HAULER. Press AUTO FIT and choose Mining rocks, then press ASSEMBLE and CONFIRM ASSEMBLE.",
             "loadouts/frames/hauler_frame.svg"),
 
         Directive(3, "rift", "Send it to the Shallow Rift",
@@ -143,7 +142,7 @@ public static class PublisherDemo
             },
             new[]
             {
-                new Objective("The bot is in the hangar", d => Stock(d.Snapshot, Hangar, Hauler) >= 1_000),
+                new Objective("The bot is in the hangar", d => InHangar(d.Snapshot, Mining)),
                 new Objective("Launched to the Shallow Rift", d => d.Snapshot.Missions.Any(m => m.Site.Value == ShallowRift)),
                 new Objective("The craft is home", d => RiftDelivered(d.Snapshot)),
                 new Objective("The Matter Mix is in the hold", d => RiftDelivered(d.Snapshot) && Stock(d.Snapshot, DockHold, MatterMix) == 0),
@@ -167,21 +166,21 @@ public static class PublisherDemo
             new[]
             {
                 "She won't take my word. But one stratum runs a day behind home, and there that night hasn't happened yet. A machine of mine could be in that corridor at 02:14 and film who really walks it.",
-                "The bot can pass for a ceiling light, but it comes with a gripper and no camera. Fit the camera, then have the factory make it.",
+                "The bot can pass for a ceiling light, but it comes with no camera. Fit the camera, then have the factory make it.",
             },
             new[]
             {
                 new Objective("The camera is fitted", d => d.CameraFitted),
-                new Objective("An evidence bot is assembled", d => Assembled(d.Snapshot, Surveyor)),
+                new Objective("An evidence bot is assembled", d => Assembled(d.Snapshot, Evidence)),
             },
-            "Open Robotics, select Evidence Bot, click its Tool socket and fit the High-Res Evidence Camera. Then go back with OVERVIEW and press ASSEMBLE.",
+            "Open Robotics and press NEW BOT, then SURVEYOR. Press the TOOL box and fit the High-Res Evidence Camera, then press ASSEMBLE and CONFIRM ASSEMBLE.",
             "loadouts/frames/surveyor_frame.svg"),
 
         Directive(6, "watch", "Watch the night again",
             new[] { "A stratum a day behind home still has the night Varn died to come. Send the evidence bot to watch the corridor outside his lab, and bring the craft home. The bot will hang there as one more ceiling light from 01:59 to 02:29." },
             new[]
             {
-                new Objective("The evidence bot is in the hangar", d => Stock(d.Snapshot, Hangar, Surveyor) >= 1_000),
+                new Objective("The evidence bot is in the hangar", d => InHangar(d.Snapshot, Evidence)),
                 new Objective("Launched to the Native Strata · a day behind", d => CorridorTrips(d.Snapshot).Any()),
                 new Objective("The craft is home", d => CorridorTrips(d.Snapshot).Any(m => m.Phase == MissionPhase.Delivered)),
             },
@@ -199,11 +198,11 @@ public static class PublisherDemo
             new[] { "Mara is putting the lead to the cleaner, at home. Her answer takes time there, and far more of it here. Build up while you wait: mine, and assemble bots. The pad unloads itself now." },
             new[]
             {
-                new Objective("A second extraction bot is assembled", d => SecondBotAssembled(d.Snapshot)),
+                new Objective("A second extraction bot is assembled", d => Miners(d.Snapshot) >= 2),
                 new Objective("Two bots sent to the Shallow Rift", d => CrewTrips(d.Snapshot, d.LeadSubmittedAt).Any()),
                 new Objective("The craft is home", d => CrewTrips(d.Snapshot, d.LeadSubmittedAt).Any(m => m.Phase == MissionPhase.Delivered)),
             },
-            "Robotics: ASSEMBLE an Extraction Bot. Then LAUNCH on Launch Pad 1: MINING, the Shallow Rift, put a bot in bay 2, CONFIRM LAUNCH.",
+            "Open Robotics and press NEW BOT. Beside COPY OF, press your miner's name, then press ASSEMBLE and CONFIRM ASSEMBLE. Then LAUNCH on Launch Pad 1: MINING, the Shallow Rift, put a bot in bay 2, CONFIRM LAUNCH.",
             "demo/launch_pad.svg"),
 
         Directive(8, "tune_miners", "Teach the miners to leave small rocks",
@@ -255,8 +254,8 @@ public static class PublisherDemo
     /// The ticks a presenter spends between SUBMIT TO MARA and the taught crew's landing that the playthrough does not: 100
     /// before the fast-forwarded ASSEMBLE, and 150 on the miners' lesson, which is its briefing, the edit and the launch
     /// screen at <c>PresenterPace.Calm</c>, about 30 s. Of the first 100, first her answer, <see cref="StoryChats.Answer"/>, which takes 3 s to play and
-    /// is then read for 5; then the wait's briefing rising and being read, then Robotics, the bot,
-    /// ASSEMBLE and CONFIRM ASSEMBLE, about 10 s more at <c>PresenterPace.Calm</c>. The overlay does not
+    /// is then read for 5; then the wait's briefing rising and being read, then Robotics, NEW BOT,
+    /// the copy, ASSEMBLE and CONFIRM ASSEMBLE, about 10 s more at <c>PresenterPace.Calm</c>, not measured since the copy added a press. The overlay does not
     /// pause the clock, which is still at the demo's ×5 from the corridor trip, so the 18 s are 90
     /// ticks, and ten are spare. The final review found the first tuning had left a presenter's own time out, so
     /// the rehearsal's crew landed a few seconds after Mara's reply.
@@ -270,6 +269,24 @@ public static class PublisherDemo
     /// </summary>
     public static bool ReplyArrived(DemoState state) =>
         state.LeadSubmittedAt is { } submitted && state.Snapshot.Tick >= submitted + ReplyLagTicks;
+
+    /// <summary>
+    /// Whether an evidence bot has its camera (bot equipment spec, Decision 12): in the draft on the Robotics screen, in a bot
+    /// ordered, or in one the vessel has. All three, because the second press of ASSEMBLE takes the draft away and the bot
+    /// joins the roster only once it is home, and a line that lost its tick between them would tell the player to fit it again.
+    /// <para>
+    /// A function of its own and not the objective's, because the <paramref name="draft"/> is the screen's and no snapshot has
+    /// it. By the tool's purpose, as every line that asks for a bot is, so a camera on either frame will do.
+    /// </para>
+    /// </summary>
+    public static bool CameraFitted(ContentCatalog catalog, WorldSnapshot snapshot, BotDesign? draft)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        ArgumentNullException.ThrowIfNull(snapshot);
+        return (draft is not null && BotReading.Of(catalog, draft.Build).Purpose == Evidence)
+            || BotOrder.UnderWay(snapshot, catalog, Evidence)
+            || Assembled(snapshot, Evidence);
+    }
 
     private static Beat Plate(string id, string[] body, params string[] art) =>
         new(id, BeatKind.Plate, "", "", body, Array.Empty<Objective>(), null, art);
@@ -390,73 +407,29 @@ public static class PublisherDemo
         snapshot.Storage(new StorageId(storage))?.Items.FirstOrDefault(i => i.Id.Value == item)?.Amount ?? 0;
 
     /// <summary>
-    /// A bot is aboard when some storage holds a whole one or a craft carries one. Anywhere, not
-    /// only in the hangar: the beat is about making it, and the next beat is about sending it.
+    /// A bot for <paramref name="purpose"/> is assembled once the roster has one, wherever it is by then. A bot joins the roster
+    /// when it is whole in its hangar, so one still in the factory or on the line does not count: the next beat would open on a
+    /// bot the hangar cannot launch. And it lasts, since a bot away keeps its place. Fast-forward stops on the tick a line first
+    /// holds, and a clock still running can pass that tick before the director is shown it.
     /// </summary>
-    private static bool Aboard(WorldSnapshot snapshot, string bot) =>
-        snapshot.Storages.Any(s => s.Items.Any(i => i.Id.Value == bot && i.Amount >= 1_000))
-        || snapshot.Missions.Any(m => m.Manifest.Any(a => a.Item.Value == bot));
+    private static bool Assembled(WorldSnapshot snapshot, PurposeId purpose) => snapshot.Bots.Any(b => b.Purpose == purpose);
 
-    /// <summary>
-    /// A bot is assembled when one is aboard and no order for it is still under way
-    /// (<see cref="RecipeOrder.UnderWay"/>), which is to say when ASSEMBLE's plan has carried it to
-    /// the hangar and let it go. Aboard alone ticked while the bot still sat in the factory's buffer
-    /// or on the line to the hold, held for the plan that made it. The next beat then opened on a
-    /// bot the hold could not count as free stock, so the next order planned a second bot behind the
-    /// first; F8 stopped where the first order finished, with the bot part-way onto the pad, and
-    /// LAUNCH was refused; and the second order finished mid-flight, which pauses the driver and
-    /// stood the trip still under the presenter.
-    /// <para>
-    /// It also lasts, which Aboard alone did not: the finished bot was whole in the buffer for one
-    /// tick, and the next put half a unit of it on the line. F8 stops on the tick an objective first
-    /// holds, and a running clock can advance once more before the shell hands the director a
-    /// snapshot, so the director missed that tick and the beat stood still until the whole bot
-    /// reached the hold. A bot the finished order has let go stays where it is until the presenter
-    /// moves it.
-    /// </para>
-    /// <para>
-    /// The demo places orders now (room programs plan, Task 10), and the rule reads them unchanged:
-    /// a bot's order is under way until the room's return has landed it in the hangar, which is when
-    /// the kernel counts it delivered and completes the order.
-    /// </para>
-    /// </summary>
-    private static bool Assembled(WorldSnapshot snapshot, string bot) =>
-        Aboard(snapshot, bot) && !RecipeOrder.UnderWay(snapshot, new ItemId(bot));
+    private static bool InHangar(WorldSnapshot snapshot, PurposeId purpose) =>
+        snapshot.Bots.Any(b => b.Purpose == purpose && b.Hangar is not null);
 
-    /// <summary>
-    /// Two whole extraction bots aboard with no order for one under way: <see cref="Assembled"/>'s
-    /// rule for a second bot, counting the first wherever it is (<see cref="BotsAboard"/>), because
-    /// the presenter may have sent it mining again before making the second.
-    /// </summary>
-    private static bool SecondBotAssembled(WorldSnapshot snapshot)
-    {
-        var bot = new ItemId(Hauler);
-        return BotsAboard(snapshot, bot) >= 2_000 && !RecipeOrder.UnderWay(snapshot, bot);
-    }
-
-    /// <summary>
-    /// How much of a bot the vessel has, in milli-units: in its storages and in the manifest of every
-    /// craft away. It lasts, since a bot sent is still counted in its craft and one landed is back in
-    /// the hangar. A craft unloading is not counted, the one phase of <see cref="MissionPhases.IsUnderWay"/>
-    /// left out: its bots land in the hangar in the tick it lands, and counting both would read one bot
-    /// as two. The playthrough counts with it too, so it and the objective cannot disagree.
-    /// </summary>
-    internal static long BotsAboard(WorldSnapshot snapshot, ItemId bot) =>
-        snapshot.Storages.Sum(s => s.Items.Where(i => i.Id == bot).Sum(i => i.Amount))
-        + snapshot.Missions.Where(m => MissionPhases.IsUnderWay(m.Phase) && m.Phase != MissionPhase.Unloading)
-            .Sum(m => m.Manifest.Where(a => a.Item == bot).Sum(a => a.Quantity));
+    /// <summary>How many miners the vessel has, those away with them. The playthrough counts with it too, so it and the objective cannot disagree.</summary>
+    internal static int Miners(WorldSnapshot snapshot) => snapshot.Bots.Count(b => b.Purpose == Mining);
 
     /// <summary>
     /// The Rift trips a crew of two or more flew after the lead went to Mara. The launch time is what
     /// keeps the rift beat's one-bot trip, still on the ledger and delivered, from ticking a line about
-    /// a crew; the manifest is what keeps a later one-bot trip from doing so. The playthrough reads its
-    /// crew trip here as well.
+    /// a crew; the bays are what keep a later one-bot trip from doing so. Whoever flew was a miner, because the Rift takes no
+    /// other bot. The playthrough reads its crew trip here as well.
     /// </summary>
     internal static IEnumerable<MissionState> CrewTrips(WorldSnapshot snapshot, long? leadSubmittedAt) =>
         leadSubmittedAt is not { } submitted
             ? Enumerable.Empty<MissionState>()
-            : snapshot.Missions.Where(m => m.Site.Value == ShallowRift && m.DepartedAtTick >= submitted
-                && m.Manifest.Where(a => a.Item.Value == Hauler).Sum(a => a.Quantity) >= 2_000);
+            : snapshot.Missions.Where(m => m.Site.Value == ShallowRift && m.DepartedAtTick >= submitted && m.Bays.Count >= 2);
 
     private static bool RiftDelivered(WorldSnapshot snapshot) =>
         snapshot.Missions.Any(m => m.Site.Value == ShallowRift && m.Phase == MissionPhase.Delivered);

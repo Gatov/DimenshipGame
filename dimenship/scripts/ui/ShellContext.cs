@@ -4,7 +4,6 @@ using Dimenship.Core.Orders;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Shell;
-using Dimenship.ShellModel;
 
 namespace Dimenship.Ui;
 
@@ -116,14 +115,4 @@ public sealed class ShellContext
 
     /// <summary>Whether the shell shows its developer's readings (<see cref="LogLevel"/>).</summary>
     public bool Verbose => Parked.Get<LogLevel>().Verbose;
-
-    /// <summary>
-    /// A world is in play: what was parked about the last one is dropped, and what one opens with is parked. Called as the
-    /// shell opens and whenever the world is replaced under it.
-    /// </summary>
-    public void BeginWorld(WorldSnapshot snapshot)
-    {
-        Parked.DropWorld();
-        Parked.Park(new EvidenceSocket(CameraFit.OpensWith(snapshot)));
-    }
 }

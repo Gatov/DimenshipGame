@@ -214,7 +214,7 @@ public sealed partial class BotCardView : VBoxContainer
         _where = ShellTheme.Text(string.Empty, ShellTheme.Caption);
         _where.VerticalAlignment = VerticalAlignment.Center;
         row.AddChild(_where);
-        _autoFit = Menu("AUTO FIT", () => _purposes, (popup, purpose, id) => popup.AddItem(purpose.Label, id), purpose => AutoFitted(purpose.Id));
+        _autoFit = Menu(CardWords.AutoFit, () => _purposes, (popup, purpose, id) => popup.AddItem(purpose.Label, id), purpose => AutoFitted(purpose.Id));
         row.AddChild(_autoFit);
         _discard = Small("DISCARD", () => Discarded());
         row.AddChild(_discard);
@@ -224,9 +224,9 @@ public sealed partial class BotCardView : VBoxContainer
         _kind = ShellTheme.Text(string.Empty, ShellTheme.Caption);
         _column.AddChild(_kind);
 
-        _frames = new ChoiceButtons("FRAME", marks: true) { Chosen = i => FramePicked(_card!.Frames[i].Frame) };
+        _frames = new ChoiceButtons(CardWords.Frame, marks: true) { Chosen = i => FramePicked(_card!.Frames[i].Frame) };
         _column.AddChild(_frames);
-        _copies = new ChoiceButtons("COPY OF", marks: false) { Chosen = i => Copied(_card!.Copies[i].Bot) };
+        _copies = new ChoiceButtons(CardWords.CopyOf, marks: false) { Chosen = i => Copied(_card!.Copies[i].Bot) };
         _column.AddChild(_copies);
     }
 
