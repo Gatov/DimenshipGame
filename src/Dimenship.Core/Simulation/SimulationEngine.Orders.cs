@@ -82,7 +82,7 @@ public sealed partial class SimulationEngine
         }
         else if (request.Design is { } design)
         {
-            RequireBuildable(design, request.Goal, plan.Job);
+            RequireBuildable(design, request, plan.Job);
         }
         else if (Acceptance.IsBot(request.Goal.Item))
         {
@@ -171,11 +171,16 @@ public sealed partial class SimulationEngine
     /// Checks a design's order against the world as it is now: what planning refuses is refused again, since what a running
     /// game can change under a plan is the hangar, and a plan is a record anybody may write.
     /// </summary>
-    private void RequireBuildable(BotDesign design, ItemAmount goal, PlannedJob? job)
+    private void RequireBuildable(BotDesign design, OrderRequest request, PlannedJob? job)
     {
-        if (job is null || job.Runs != 1 || goal != new ItemAmount(design.Build.Frame, Units.MilliPerUnit))
+        if (job is null || job.Runs != 1 || request.Goal != new ItemAmount(design.Build.Frame, Units.MilliPerUnit))
         {
             throw new ArgumentException(OrderPlanner.OneBotOnly);
+        }
+
+        if (OrderPlanner.SentElsewhere(_orders, request))
+        {
+            throw new ArgumentException(OrderPlanner.ToHangarOnly);
         }
 
         if (_orders.FaultOf(design.Build) is { } fault)

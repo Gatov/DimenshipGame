@@ -2304,6 +2304,40 @@ public class WorldSaveTests
         Assert.That((error.Path, error.Message), Is.EqualTo(("bots.homebound[0].hangar", $"names '{other}', and a factory sends its bots to '{FieldVessel.Hangar}'.")));
     }
 
+    /// <summary>
+    /// A factory fetches a refit's bot from the one hangar it sends bots home to, so a bot waiting in another would never be
+    /// loaded, and could not be launched meanwhile.
+    /// </summary>
+    [Test]
+    public void ARefitWaitingForABotInAnotherHangar_IsReportedAsDrift()
+    {
+        var (works, other) = (new StorageId("works"), new StorageId("other_hangar"));
+        var builder = FieldVessel.Builder(bots: 1_000)
+            .Storage(works)
+            .Producer(new ExecutorId("factory"), FacilityType.Factory, null, storage: works)
+            .Transport(new ExecutorId("feed"), WorldBuilder.Hold, works, 1_000)
+            .Transport(new ExecutorId("out"), works, FieldVessel.Hangar, 1_000)
+            .Transport(new ExecutorId("in"), FieldVessel.Hangar, works, 1_000)
+            .Storage(new StorageId("other_pad_hold"))
+            .Storage(other)
+            .Producer(new ExecutorId("other_pad"), FacilityType.MissionDock, null, storage: new StorageId("other_pad_hold"), craftHold: 1_000, hangar: other);
+        var engine = builder.Engine();
+        var bot = engine.State.Bots.Bots.Single();
+        var placed = engine.Execute(new PlaceOrder(engine.PlanOrder(BotOrder.Refit(engine.Snapshot, bot.Id, bot.Build.With("tool", null)))));
+        Assert.That(placed, Is.TypeOf<CommandAccepted>(), (placed as CommandRefused)?.Reason);
+        SaveLoadResult Load() => WorldSave.Read(WorldSave.Write(engine.Catalog, engine.State), engine.Catalog, new[] { builder.Scenario() });
+        Assert.That(Load().Errors, Is.Empty, "fixture");
+
+        var (from, to) = (engine.State.Vessel.Storages.Single(s => s.Id == FieldVessel.Hangar).Stock, engine.State.Vessel.Storages.Single(s => s.Id == other).Stock);
+        to.AddRange(from);
+        from.Clear();
+        bot.Hangar = other;
+
+        var error = Load().Errors.Single();
+        Assert.That((error.Path, error.Message), Is.EqualTo(("tasks.tasks[0].action.bot",
+            $"is loaded by no factory and names bot {bot.Id}, which is in '{other}', and a factory takes its bots from '{FieldVessel.Hangar}'.")));
+    }
+
     /// <summary>A bot away is never refitted, so a trip under way that left with other parts than its bot has is one no play flew.</summary>
     [Test]
     public void AMissionUnderWay_WhoseBuildIsNotItsBots_IsReportedAsDrift() =>

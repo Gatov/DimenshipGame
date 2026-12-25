@@ -379,6 +379,101 @@ public class RefitTests
         Assert.That(engine.State.Orders.Ranked, Has.Count.EqualTo(1));
     }
 
+    /// <summary>
+    /// No unit of a bot ever lands anywhere but in its hangar, so an order that waited for one elsewhere would stay for good.
+    /// Storage is the one other place it may name, which is where an order that names none goes.
+    /// </summary>
+    [Test]
+    public void ARefitSentAnywhereButTheHangar_IsRefused_InPlanningAndInPlacing()
+    {
+        const string reason = "A bot can be sent to the hangar only.";
+        var engine = Vessel();
+        var bot = Put(engine, Miner);
+        var plan = PlanRefit(engine, bot.Id, Quick);
+        foreach (var elsewhere in new[]
+        {
+            plan.Request with { Destination = DockAHold }, plan.Request with { AssemblyTarget = DockA },
+            plan.Request with { Destination = ResourceStorage, AssemblyTarget = DockA },
+        })
+        {
+            Assert.That(engine.PlanOrder(elsewhere).Refusal, Is.EqualTo(reason));
+            AssertRefusal(engine.Execute(new PlaceOrder(plan with { Request = elsewhere })), reason);
+        }
+
+        Accept(engine, new PlaceOrder(engine.PlanOrder(plan.Request with { Destination = ResourceStorage })));
+        Until(engine, () => engine.State.Orders.Ranked.Count == 0);
+        Assert.That((bot.Hangar, bot.Build), Is.EqualTo(((StorageId?)Hangar, Quick)));
+    }
+
+    /// <summary>
+    /// What comes out leaves as heavy as what it was made of, and a part made of pieces is not as many kilograms as it has
+    /// pieces. No shipped fitting costs any, so this one does.
+    /// </summary>
+    [Test]
+    public void APartMadeOfPieces_LeavesAsScrap_ByWhatThePiecesWeigh()
+    {
+        var pieces = new ItemAmount(Component, 3_000);
+        var catalog = Shipped.Catalog with
+        {
+            Fittings = Shipped.Catalog.Fittings.Select(f => f.Id.Value == "standard_thruster" ? f with { Cost = new[] { pieces } } : f).ToList(),
+        };
+        var engine = new SimulationEngine(catalog, Vessel(metal: 0).State);
+        var bot = Put(engine, Miner);
+        var order = Refitted(engine, bot, Miner.With("thruster", null));
+
+        Until(engine, () => order.IsFinished && engine.State.Vessel.Facilities.All(f => f.PendingScrap == 0)
+            && engine.State.Tasks.All.All(t => t.IsFinished || t.Purpose != HaulPurpose.Return));
+
+        Assert.That(catalog.Item(Component)!.WeightOf(pieces.Quantity), Is.EqualTo(15_000), "fixture: a Component weighs 5 kg");
+        Assert.That(InHold(engine, catalog.Scrap!.Value), Is.EqualTo(15_000));
+    }
+
+    /// <summary>
+    /// The bot of a refit takes its place in the factory with the material, though it is no input. Not counted, a load would be
+    /// called that leaves no room for the bot put down again.
+    /// </summary>
+    [Test]
+    public void AFactoryWithRoomForOneMoreBot_HasNoRoomForARefit()
+    {
+        var engine = Vessel();
+        var bot = Put(engine, Miner);
+        var recipe = JobRecipe.Of(engine.Catalog, new Refit(bot.Id, Miner, Miner.With("tool", null)));
+        var room = Room(engine, FactoryA);
+        var storages = Collaborators.Over(engine.Catalog, engine.State).Storage;
+        bool Fits(ItemId? frame) => RoomFit.Fits(storages, room, recipe, 1, Array.Empty<ItemAmount>(), frame);
+
+        var stock = engine.State.Vessel.Storages.Single(s => s.Id == room.LocalStorage).Stock;
+        var places = storages.CapacityOf(room.LocalStorage, Hauler);
+        stock.Add(new StoredItem(Hauler, places - 1_000));
+        Assert.That((Fits(null), Fits(Hauler)), Is.EqualTo((true, false)), "one place");
+
+        stock[^1] = new StoredItem(Hauler, places - 2_000);
+        Assert.That(Fits(Hauler), Is.True, "two places");
+    }
+
+    /// <summary>
+    /// A room asked later in the same tick finds the bot on its way into the first one's factory, and storage no poorer for it,
+    /// since the bot comes out of the hangar.
+    /// </summary>
+    [Test]
+    public void ARefitCalledFor_BindsItsBotToTheFactory_AndTakesNoneFromStorage()
+    {
+        var engine = Vessel();
+        var bot = Put(engine, Miner);
+        var order = Refitted(engine, bot, Quick, FactoryA);
+        var (room, job) = (Room(engine, FactoryA), Job(engine, order));
+        var tally = new CallTally();
+
+        tally.Call(room, new RoomDecision(
+            Hauler, JobRecipe.Of(engine.Catalog, job.Job), 1, job, Array.Empty<ProgramTask>(), Array.Empty<ItemAmount>(), CallRefusal.None));
+
+        Assert.That(tally.BoundFor(room.LocalStorage), Is.EquivalentTo(new[]
+        {
+            new ItemAmount(BasicMetals, 70_000), new ItemAmount(TechnicalMaterials, 8_000), new ItemAmount(Hauler, 1_000),
+        }));
+        Assert.That((tally.Taken(BasicMetals), tally.Taken(Hauler)), Is.EqualTo((70_000L, 0L)));
+    }
+
     private static TransportInstance Line(SimulationEngine engine, ExecutorId id) => engine.State.Vessel.Transports.Single(t => t.Id == id);
 
     /// <summary>The plan is refused in these words, and placing a plan somebody wrote without the refusal is refused in them too.</summary>

@@ -689,8 +689,9 @@ public sealed record BotState(
     public ExecutorId? Factory { get; init; }
 
     /// <summary>
-    /// The refit it waits for in its hangar or is away for, or null (<see cref="WorldState.RefitOf"/>). While it is set and the
-    /// bot is in a hangar, no launch takes the bot.
+    /// The unfinished order for the refit it waits for in its hangar or is away for, or null (<see cref="WorldState.RefitOf"/>).
+    /// While it is set and the bot is in a hangar, no launch takes the bot. Null does not say the bot is home: its order can
+    /// finish a few ticks before it lands, so where it is, is <see cref="Factory"/>'s to say.
     /// </summary>
     public OrderId? RefitOrder { get; init; }
 }

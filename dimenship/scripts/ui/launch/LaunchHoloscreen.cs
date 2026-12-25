@@ -981,7 +981,7 @@ public sealed partial class LaunchHoloscreen : Control
     }
 
     /// <summary>
-    /// The reason a bot cannot go (NO TOOL, SHORT OF POWER, or NOT FOR MINING when its tool is for other work), or the bay that
+    /// The reason a bot cannot go (WAITING FOR REFIT, NO TOOL, SHORT OF POWER, or NOT FOR MINING when its tool is for other work), or the bay that
     /// holds it (IN BAY 1), whose box says what it lacks, or what would keep it aboard, or nothing.
     /// </summary>
     private string? StockStatus(HangarBot bot) =>

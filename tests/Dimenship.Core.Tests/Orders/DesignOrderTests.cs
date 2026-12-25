@@ -138,6 +138,24 @@ public class DesignOrderTests
     }
 
     /// <summary>Whether a bot can do its work is the player's business until a launch, so nothing here stops one that cannot.</summary>
+    /// <summary>The bot lands in the hangar and nowhere else, so an order that sent it on would wait for it for good.</summary>
+    [Test]
+    public void ADesignSentAnywhereButTheHangar_IsRefused_InPlanningAndInPlacing()
+    {
+        const string reason = "A bot can be sent to the hangar only.";
+        var engine = Vessel();
+        var plan = engine.PlanOrder(BotOrder.New(engine.Snapshot, Design("mining", Hauler)));
+        Assert.That(plan.Refusal, Is.Null, "fixture");
+        foreach (var elsewhere in new[] { plan.Request with { Destination = DockAHold }, plan.Request with { AssemblyTarget = DockA } })
+        {
+            Assert.That(engine.PlanOrder(elsewhere).Refusal, Is.EqualTo(reason));
+            var placed = engine.Execute(new PlaceOrder(plan with { Request = elsewhere }));
+            Assert.That((placed as CommandRefused)?.Reason, Is.EqualTo(reason));
+        }
+
+        Assert.That(engine.State.Orders.All, Is.Empty);
+    }
+
     [Test]
     public void ADesignThatCannotWork_IsAccepted()
     {

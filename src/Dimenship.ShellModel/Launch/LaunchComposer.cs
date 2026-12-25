@@ -24,8 +24,9 @@ public sealed record LaunchBay(int Number, bool Open, BotId? Bot, string? Note, 
 /// in one of this launch's bays. A bot that is away is not in the hangar and has no row.
 /// <para>
 /// <paramref name="Lack"/> is why it cannot do the chosen site's work (<see cref="BotLackText"/>), or null. It is null too
-/// for a bot whose tool is for other work, since that and not its thruster is why it stays behind.
-/// <paramref name="Refused"/> says a launch there would turn it away, for its tool (<see cref="LaunchComposer.NotFor"/>
+/// for a bot whose tool is for other work, since that and not its thruster is why it stays behind. For one whose refit is
+/// ordered it is <see cref="LaunchComposer.WaitingForRefit"/>, whatever the site, since no launch takes it.
+/// <paramref name="Refused"/> says a launch there would turn it away, for its refit, for its tool (<see cref="LaunchComposer.NotFor"/>
 /// speaks for one of other work) or its lack, so a view greys it: one that compared frames would grey a bot that can go. A bot
 /// with a lack and not refused goes to its field and stays aboard (bot equipment spec, Decision 6).
 /// </para>
@@ -106,6 +107,12 @@ public sealed class LaunchComposer
 
     /// <summary>The first bay's note at a site that takes no bot, where the launch still goes.</summary>
     public const string NoBotNeeded = "NO BOT NEEDED";
+
+    /// <summary>
+    /// Why a bot whose refit is ordered stays behind. It is still in the hangar, so the rail lists it, and with no reason on it
+    /// it would read as free while no bay takes it.
+    /// </summary>
+    public const string WaitingForRefit = "WAITING FOR REFIT";
 
     /// <summary>
     /// A filled bay's note when the trip with its bot is no shorter, on the middle sample, than the trip without it, as
@@ -282,7 +289,7 @@ public sealed class LaunchComposer
 
     private HangarBot Row(BotState bot) => new(
         bot.Id, bot.Name, bot.Kind, bot.Program, _aboard.Contains(bot.Id),
-        LackOf(bot), Refused: !SiteTakes(bot));
+        bot.RefitOrder is null ? LackOf(bot) : WaitingForRefit, Refused: bot.RefitOrder is not null || !SiteTakes(bot));
 
     /// <summary>Why a bot cannot do the chosen site's work, in words, or null: nothing is wrong, or its tool is for other work.</summary>
     private string? LackOf(BotState bot)

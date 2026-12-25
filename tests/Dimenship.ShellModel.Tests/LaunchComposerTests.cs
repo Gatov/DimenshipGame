@@ -441,12 +441,7 @@ public class LaunchComposerTests
         var composer = Composer(DockA, vessel);
         Assert.That(composer.Bays[0].Bot, Is.EqualTo(First), "fixture");
 
-        // Nothing of the kind is aboard, so no factory can load the job and the bot waits in the hangar.
-        var smaller = Runs.MinerBuild.With("power", null).With("thruster", new FittingId("compact_thruster"));
-        var metal = vessel.Engine.State.Vessel.Storages.Single(s => s.Id == vessel.Engine.State.Vessel.Hold).Stock;
-        metal.RemoveAll(s => s.Item == new ItemId("basic_metals"));
-        var placed = vessel.Engine.Execute(new PlaceOrder(vessel.Engine.PlanOrder(BotOrder.Refit(vessel.Engine.Snapshot, First, smaller))));
-        Assert.That(placed, Is.InstanceOf<CommandAccepted>(), (placed as CommandRefused)?.Reason);
+        OrderARefitOfTheFirst(vessel);
         composer.Refresh(vessel.Engine.Snapshot);
 
         Assert.That(vessel.Engine.Snapshot.Bots[0].Hangar, Is.EqualTo(Vessel.Hangar), "fixture: it is still there");
@@ -454,6 +449,40 @@ public class LaunchComposerTests
         Assert.That(composer.BotsFor(1).Select(b => b.Id), Is.EqualTo(new[] { Second }));
         Assert.That(composer.Fill(1, First), Is.False);
         Assert.That(composer.Command, Is.EqualTo(RiftLaunch(Second)));
+    }
+
+    /// <summary>
+    /// The hangar's rail lists every bot there, so it says what no bay's picker does. The refit comes before anything of the
+    /// site's: a bot of other work with a refit ordered would be refused for the refit too.
+    /// </summary>
+    [Test]
+    public void TheStock_SaysABotIsWaitingForItsRefit_WhateverTheSite()
+    {
+        var vessel = VesselWith(Hauler, Hauler);
+        OrderARefitOfTheFirst(vessel);
+        var composer = Composer(DockA, vessel);
+
+        Assert.That(composer.Stock.Select(b => (b.Id, b.Lack, b.Refused)),
+            Is.EqualTo(new[] { (First, (string?)"WAITING FOR REFIT", true), (Second, null, false) }));
+
+        composer.ChooseKind(MissionKind.Investigation);
+        Assert.That(composer.Stock.Select(b => (b.Id, b.Lack, b.Refused)),
+            Is.EqualTo(new[] { (First, (string?)"WAITING FOR REFIT", true), (Second, null, true) }));
+
+        vessel.Engine.Execute(new CancelOrder(vessel.Engine.Snapshot.Bots[0].RefitOrder!.Value));
+        composer.Refresh(vessel.Engine.Snapshot);
+        composer.ChooseKind(MissionKind.Mining);
+        Assert.That(composer.Stock.Select(b => (b.Lack, b.Refused)), Is.All.EqualTo(((string?)null, false)));
+    }
+
+    /// <summary>Orders a refit with nothing of its material aboard, so that no factory can load it and the bot stays in the hangar.</summary>
+    private static void OrderARefitOfTheFirst(Vessel vessel)
+    {
+        var smaller = Runs.MinerBuild.With("power", null).With("thruster", new FittingId("compact_thruster"));
+        var metal = vessel.Engine.State.Vessel.Storages.Single(s => s.Id == vessel.Engine.State.Vessel.Hold).Stock;
+        metal.RemoveAll(s => s.Item == new ItemId("basic_metals"));
+        var placed = vessel.Engine.Execute(new PlaceOrder(vessel.Engine.PlanOrder(BotOrder.Refit(vessel.Engine.Snapshot, First, smaller))));
+        Assert.That(placed, Is.InstanceOf<CommandAccepted>(), (placed as CommandRefused)?.Reason);
     }
 
     [Test]

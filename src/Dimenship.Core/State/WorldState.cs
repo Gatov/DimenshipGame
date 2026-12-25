@@ -114,12 +114,17 @@ public sealed class WorldState
     public BotRoster Bots { get; } = new();
 
     /// <summary>
-    /// The refit a bot waits for in its hangar, or is away for, or null. Read off the unfinished orders and kept nowhere, so a
-    /// cancel frees the bot with nothing to undo.
+    /// The unfinished order for a refit that a bot waits for in its hangar, or is away for, or null. Read off the unfinished
+    /// orders and kept nowhere, so a cancel frees the bot with nothing to undo.
     /// <para>
     /// A bot that is home again after its job is done is free, though its order may have a tick or two to go: units of a frame
     /// are alike, so another one landing first brings this bot home while the order still waits for its own. It may be sent to
     /// a second refit meanwhile, so the newest of its jobs is the one that speaks for it, whatever the orders' rank.
+    /// </para>
+    /// <para>
+    /// It is null as well for a few ticks for a bot still at its factory, when its own unit landed first and brought another bot
+    /// of its frame home: the order is finished, and the bot waits for that other one's unit. So null is not home, and whoever
+    /// asks where a bot is reads <see cref="Bot.Factory"/>.
     /// </para>
     /// </summary>
     public Order? RefitOf(Bot bot)

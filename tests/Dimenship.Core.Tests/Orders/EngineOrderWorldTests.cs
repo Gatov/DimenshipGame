@@ -110,6 +110,28 @@ public class EngineOrderWorldTests
         });
     }
 
+    /// <summary>
+    /// A bot that will mine once its refit is done is a miner on its way, as one still to be made is: metal ordered meanwhile
+    /// would else be planned the long way round. Called off, it is a bot that cannot mine again.
+    /// </summary>
+    [Test]
+    public void CanMine_IsTrue_WhileARefitWillMakeAMinerOfABot()
+    {
+        var builder = MiningVessel().Transport(new ExecutorId("hangar_factory"), Hangar, FactoryBuffer, throughputPerTick: 1_000);
+        var engine = builder.Engine();
+        var mines = WorldBuilder.MinerBuild(Miner);
+        var bot = Roster.Put(engine.State, engine.Catalog, Hangar, mines.With("thruster", null));
+        bool CanMineNow() => Collaborators.Over(engine.Catalog, engine.State).Orders().CanMine;
+        Assert.That(CanMineNow(), Is.False, "fixture: it cannot fly");
+
+        var placed = engine.Execute(new PlaceOrder(engine.PlanOrder(BotOrder.Refit(engine.Snapshot, bot.Id, mines))));
+        Assert.That(placed, Is.TypeOf<CommandAccepted>(), (placed as CommandRefused)?.Reason);
+        Assert.That(CanMineNow(), Is.True);
+
+        engine.Execute(new CancelOrder(engine.State.Orders.All.Single().Id));
+        Assert.That(CanMineNow(), Is.False);
+    }
+
     [Test]
     public void CanMine_IsTrue_WithAMinerAwayOnATripUnderWay_AndFalseOnceTheTripIsOver()
     {

@@ -69,6 +69,9 @@ public static class OrderPlanner
     /// </summary>
     public const string NoWayThereAndBack = "No factory can be reached from the hangar and send a bot back.";
 
+    /// <summary>What a bot's order is refused with when it sends the bot anywhere but home (<see cref="SentElsewhere"/>).</summary>
+    public const string ToHangarOnly = "A bot can be sent to the hangar only.";
+
     /// <summary>
     /// What an order for something a reactor makes is refused with when it sends it anywhere but storage
     /// (reactor program spec, Decision 5): what reactors make belongs to every order, and no slot takes it.
@@ -83,6 +86,15 @@ public static class OrderPlanner
     }
 
     /// <summary>
+    /// Whether a request for a bot, new or refitted, sends it anywhere but where every bot goes: its hangar, or storage, which
+    /// is where an order that names no place goes and reads for a bot as its hangar. A factory sends its bots to that hangar
+    /// whatever the order says, so an order naming another place would count no arrival and stay unfinished for good.
+    /// </summary>
+    internal static bool SentElsewhere(IOrderWorld world, OrderRequest request) =>
+        request.AssemblyTarget is not null
+        || (request.Destination is { } to && to != world.Storage && to != world.HangarFor(request.Goal.Item));
+
+    /// <summary>
     /// Why a bot may not be refitted so, whichever factory does it, in the player's words, or null when it may. Planning and
     /// placing ask this one question, since a plan is a record anybody may write and the bot may have left under it.
     /// </summary>
@@ -94,6 +106,7 @@ public static class OrderPlanner
         }
 
         return request.Goal != new ItemAmount(refit.To.Frame, Units.MilliPerUnit) ? OneRefitOnly
+            : SentElsewhere(world, request) ? ToHangarOnly
             : bot.Hangar is null ? $"{bot.Name} is not in the hangar."
             : bot.RefitOrdered ? $"{bot.Name} already has a refit ordered."
             : bot.Build.Frame != refit.To.Frame ? FrameIsFixed
@@ -203,6 +216,11 @@ public static class OrderPlanner
             if (request.Goal != new ItemAmount(design.Build.Frame, Units.MilliPerUnit))
             {
                 return Refused(OneBotOnly);
+            }
+
+            if (SentElsewhere(world, request))
+            {
+                return Refused(ToHangarOnly);
             }
 
             if (world.FaultOf(design.Build) is { } fault)
