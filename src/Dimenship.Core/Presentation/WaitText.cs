@@ -38,8 +38,8 @@ public static class WaitText
 
         return room.Wait switch
         {
-            RoomWait.RecipeLocked when room.Recipe is { } recipe && catalog.Schematics.TryGet(recipe, out var locked) =>
-                $"{RecipeWords.Of(locked, item => catalog.Item(item)?.Label ?? item.Value).ToUpperInvariant()} IS NOT UNLOCKED YET",
+            RoomWait.RecipeLocked when room.Recipe is { } recipe =>
+                $"{JobRecipe.Label(catalog, recipe).ToUpperInvariant()} IS NOT UNLOCKED YET",
             _ => RoomWaitTable.Of(room.Wait).Words,
         };
     }

@@ -26,13 +26,8 @@ public sealed partial class Rail : HBoxContainer
         foreach (var descriptor in _registry.OfKind(ZoneKind.Focus).OrderBy(d => d.Title))
         {
             var id = descriptor.Id;
-            // A preview says so on the rail itself, before it is opened (UX-08). The title stays
-            // the descriptor's own, because FocusOrder sorts by it and the accelerators follow.
-            var button = new Button
-            {
-                Text = descriptor.PreviewNote is null ? descriptor.Title : $"{descriptor.Title} · PREVIEW",
-                TooltipText = descriptor.PreviewNote ?? string.Empty,
-            };
+            // The descriptor's own title, because FocusOrder sorts by it and the accelerators follow.
+            var button = new Button { Text = descriptor.Title };
             button.Pressed += () => _actions.FocusRequested.Invoke(id);
             _focusButtons[id] = button;
             AddChild(button);

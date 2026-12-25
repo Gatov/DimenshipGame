@@ -25,7 +25,7 @@ public class TripSamplesTests
     };
 
     private static TripRange Fly(int bots, FacilityProgram program) => TripSamples.Fly(
-        Runs.Rift, Runs.Dock, Enumerable.Repeat(new CrewMember(Runs.Miner, program), bots).ToList(), Vessel.Catalog);
+        Runs.Rift, Runs.Dock, Enumerable.Repeat(new CrewMember(Runs.MinerBuild, program), bots).ToList(), Vessel.Catalog);
 
     [Test]
     public void TheRiftsTypicalTrip()

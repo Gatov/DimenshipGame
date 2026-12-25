@@ -71,15 +71,17 @@ public class LaunchProgramTests
 
 
     [Test]
-    public void SetNewBotProgram_IsRefused_ForTheEvidenceBot_AndForAnItemThatIsNoBot()
+    public void SetNewBotProgram_IsRefused_ForAPurposeWithNoPrograms_AnUnknownOne_AndAProgramForAFacility()
     {
         var engine = Shipped.Engine();
 
-        Assert.That(engine.Execute(new SetNewBotProgram(DefaultVessel.EvidenceBot, new ProgramId("nearest_rock"))),
-            Is.InstanceOf<CommandRefused>());
-        Assert.That(engine.Execute(new SetNewBotProgram(DefaultVessel.MatterMix, new ProgramId("nearest_rock"))),
-            Is.InstanceOf<CommandRefused>());
-        Assert.That(engine.Snapshot.NewBotPrograms.Keys, Is.EqualTo(new[] { DefaultVessel.ExtractionBot }));
+        string? Refusal(string purpose, string program) =>
+            (engine.Execute(new SetNewBotProgram(new PurposeId(purpose), new ProgramId(program))) as CommandRefused)?.Reason;
+
+        Assert.That(Refusal("evidence", "nearest_rock"), Is.EqualTo("No program is for story missions."));
+        Assert.That(Refusal("hauler", "nearest_rock"), Is.EqualTo("There is no purpose 'hauler'."), "a frame is no purpose");
+        Assert.That(Refusal("mining", "basic"), Is.EqualTo("'Basic' is no program for mining rocks."));
+        Assert.That(engine.Snapshot.NewBotPrograms.Keys, Is.EqualTo(new[] { Mining }));
     }
 
 
@@ -163,11 +165,25 @@ public class LaunchProgramTests
         var builder = Builder();
         var catalog = builder.Catalog();
         var engine = builder.Engine();
-        engine.Execute(new SetNewBotProgram(Miner, Write(engine, "Spread Out", SpreadOut)));
+        engine.Execute(new SetNewBotProgram(Mining, Write(engine, "Spread Out", SpreadOut)));
         var written = WorldSave.Write(catalog, engine.State).Replace("\"program\": \"user:1\"", "\"program\": \"user:7\"");
 
         var result = WorldSave.Read(written, catalog, new[] { builder.Scenario() });
 
         Assert.That(result.Errors.Select(e => e.Path), Does.Contain("newBotPrograms[0].program"));
+    }
+
+    [Test]
+    public void ANewBotProgram_ForAPurposeTheCatalogLost_IsDrift()
+    {
+        var builder = Builder();
+        var catalog = builder.Catalog();
+        var engine = builder.Engine();
+        engine.Execute(new SetNewBotProgram(Mining, Write(engine, "Spread Out", SpreadOut)));
+        var written = WorldSave.Write(catalog, engine.State).Replace("\"purpose\": \"mining\"", "\"purpose\": \"hauler\"");
+
+        var result = WorldSave.Read(written, catalog, new[] { builder.Scenario() });
+
+        Assert.That(result.Errors.Select(e => e.Path), Is.EqualTo(new[] { "newBotPrograms[0].purpose" }));
     }
 }

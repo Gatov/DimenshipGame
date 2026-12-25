@@ -14,9 +14,11 @@
   <rect x="520" y="352" width="66" height="50" rx="4"/>
   <circle cx="553" cy="377" r="10"/>
   <circle cx="553" cy="377" r="4" stroke-width="1"/>
-  <!-- Main ion engine aft: housing, flanges, and the gridded face. -->
+  <!-- Main ion engine aft: housing, flanges, its port (thruster), and the gridded face. -->
   <rect x="340" y="326" width="74" height="88" rx="6"/>
   <path d="M356 326 V414 M398 326 V414" stroke-width="1"/>
+  <circle cx="377" cy="370" r="10"/>
+  <circle cx="377" cy="370" r="4" stroke-width="1"/>
   <ellipse cx="340" cy="370" rx="14" ry="44"/>
   <ellipse cx="340" cy="370" rx="9" ry="32" stroke-width="1"/>
   <ellipse cx="340" cy="370" rx="5" ry="18" stroke-width="1"/>
@@ -50,10 +52,6 @@
   <ellipse cx="855" cy="370" rx="16" ry="106" stroke-width="1.5"/>
   <ellipse cx="920" cy="370" rx="24" ry="144"/>
   <ellipse cx="920" cy="370" rx="18" ry="134" stroke-width="1"/>
-  <!-- Collector boss (cargo). -->
-  <path d="M830 278 V262"/>
-  <circle cx="830" cy="252" r="10"/>
-  <circle cx="830" cy="252" r="4" stroke-width="1"/>
   <!-- The mining laser on the collector's axis: barrel, cooling rings, emitter head (tool). -->
   <rect x="730" y="361" width="140" height="18" rx="3"/>
   <path d="M760 356 V384 M790 356 V384 M820 356 V384" stroke-width="1"/>

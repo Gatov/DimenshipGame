@@ -36,7 +36,7 @@ box and a gap over, at their heights, so they sit above and below the hull clear
 the starboard cradle at mid-height, each joined to the sidecar's anchor for that bay; past four every bay
 is a slot in a strip under the craft with no box and no leader. The plan's first reading, a column
 further to port, was rejected because a leader from it ran through bay 1's or bay 2's box. **Nothing is
-moved**: a collision is a `StageGeometry.Problems` entry, as a loadout frame's is, and a bay the sidecar
+moved**: a collision is a `StageGeometry.Problems` entry, as a bot frame's is, and a bay the sidecar
 gives no anchor is `StageProblemKind.NoAnchor` (appended) naming it rather than a box with a leader to
 nowhere. It is in drawing units and holds no float, so the second column stands exactly a box and a gap
 from the first at any scale, and a craft with more bays needs a sidecar edit and no new screen. The

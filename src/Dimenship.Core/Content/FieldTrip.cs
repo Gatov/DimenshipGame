@@ -19,6 +19,10 @@ namespace Dimenship.Core.Content;
 /// stays for either to come back to. No tick takes more than the hold has room for beside everything landed and carried,
 /// so what is cut always fits, and a trip ends whatever the programs say: from the recall on none of them is run.
 /// </para>
+/// <para>
+/// A bot that cannot work a field stands at its dock and decides nothing. It is kept in the crew, and not left out and put
+/// back after, so that its bay, its place and its one leg are any docked bot's and nothing that reads a run asks which it is.
+/// </para>
 /// </summary>
 internal sealed class FieldTrip
 {
@@ -46,12 +50,12 @@ internal sealed class FieldTrip
 
     public FieldTrip(
         FieldRules rules, IReadOnlyList<FieldRock> rocks, long hold, IReadOnlyList<CrewMember> crew, IReadOnlyList<int> bays,
-        IReadOnlyList<BotMining> mining)
+        IReadOnlyList<BotReading> readings)
     {
         _rules = rules;
         _rocks = rocks;
         _hold = hold;
-        _bots = crew.Select((member, i) => new Bot(bays[i], member.Program, mining[i])).ToArray();
+        _bots = crew.Select((member, i) => new Bot(bays[i], member.Program, readings[i])).ToArray();
         _left = rocks.Select(r => r.Load).Prepend(0).ToArray();
         _lastCutBy = new int[_left.Length];
         _targeted = new bool[_left.Length];
@@ -104,6 +108,12 @@ internal sealed class FieldTrip
 
     private void Decide(Bot bot, long tick)
     {
+        if (bot.Lack != BotLack.None)
+        {
+            Idle(bot, tick);
+            return;
+        }
+
         if (bot.Target is { } held && _left[held] == 0)
         {
             bot.Target = null;
@@ -132,7 +142,7 @@ internal sealed class FieldTrip
             {
                 Fly(bot, tick, rock, PlaceAt(rock, bot));
             }
-            else if (bot.Cargo < bot.Mining.Carries)
+            else if (bot.Cargo < bot.Reading.Hold)
             {
                 bot.Begin(LegKind.Cut, tick, rock, bot.Place);
             }
@@ -188,7 +198,7 @@ internal sealed class FieldTrip
     private static void Fly(Bot bot, long tick, int rock, FieldPoint to)
     {
         bot.EverLeft = true;
-        bot.Begin(LegKind.Fly, tick, rock, to, Flight.Ticks(bot.Place.DistanceTo(to), bot.Mining.Thrust, bot.Mining.TurnTicks));
+        bot.Begin(LegKind.Fly, tick, rock, to, Flight.Ticks(bot.Place.DistanceTo(to), bot.Reading.Acceleration, bot.Reading.TurnTicks));
     }
 
     /// <summary>
@@ -289,8 +299,8 @@ internal sealed class FieldTrip
         {
             if (bot.Doing == LegKind.Cut)
             {
-                var room = Math.Min(bot.Mining.Carries - bot.Cargo, _hold - _spokenFor);
-                var taken = Math.Min(Math.Min(bot.Mining.CutsPerTick, room), _left[bot.At]);
+                var room = Math.Min(bot.Reading.Hold - bot.Cargo, _hold - _spokenFor);
+                var taken = Math.Min(Math.Min(bot.Reading.CutsPerTick, room), _left[bot.At]);
                 bot.Cargo += taken;
                 _left[bot.At] -= taken;
                 _spokenFor += taken;
@@ -308,7 +318,7 @@ internal sealed class FieldTrip
 
         foreach (var bot in _bots)
         {
-            if (bot.Doing == LegKind.Cut && (bot.Cargo >= bot.Mining.Carries || _left[bot.At] == 0 || _spokenFor >= _hold))
+            if (bot.Doing == LegKind.Cut && (bot.Cargo >= bot.Reading.Hold || _left[bot.At] == 0 || _spokenFor >= _hold))
             {
                 EndCut(bot, tick + 1);
             }
@@ -346,7 +356,7 @@ internal sealed class FieldTrip
             if (Shares(bot))
             {
                 cutting++;
-                roomLeft |= bot.Cargo < bot.Mining.Carries;
+                roomLeft |= bot.Cargo < bot.Reading.Hold;
             }
         }
 
@@ -451,7 +461,9 @@ internal sealed class FieldTrip
             {
                 // A bot that never left says why once, by the rule that kept it, and not again as a wait at the craft.
                 _notes.RemoveAll(n => n.Note.Kind == RunNoteKind.NoRockMatched && n.Note.Bay == bot.Bay);
-                _notes.Add((0, new RunNote(bot.Stayed, bot.Bay)));
+                _notes.Add((0, bot.Lack == BotLack.None
+                    ? new RunNote(bot.Stayed, bot.Bay)
+                    : new RunNote(RunNoteKind.StayedAboard, bot.Bay, Lack: bot.Lack, Reading: bot.Reading)));
             }
         }
 
@@ -473,12 +485,12 @@ internal sealed class FieldTrip
         }
 
         return new FieldRun(
-            workTicks, item, _landed, most, _rocks, _bots.Select(b => b.Mining).ToList(), _bots.Select(b => b.Legs).ToList(),
+            workTicks, item, _landed, most, _rocks, _bots.Select(b => b.Reading).ToList(), _bots.Select(b => b.Legs).ToList(),
             _bots.Select(b => b.Bay).ToList(), report);
     }
 
     /// <summary>One bot's state over a trip, and the legs it has flown.</summary>
-    private sealed class Bot(int bay, FacilityProgram program, BotMining mining)
+    private sealed class Bot(int bay, FacilityProgram program, BotReading reading)
     {
         private readonly List<BotLeg> _legs = new();
 
@@ -489,7 +501,11 @@ internal sealed class FieldTrip
 
         public FacilityProgram Program { get; } = program;
 
-        public BotMining Mining { get; } = mining;
+        /// <summary>What it can do, by the build it flew with.</summary>
+        public BotReading Reading { get; } = reading;
+
+        /// <summary>What keeps it from working the field, so that it stays aboard, or none.</summary>
+        public BotLack Lack { get; } = reading.Lack(atField: true);
 
         public IReadOnlyList<BotLeg> Legs => _legs;
 
@@ -592,7 +608,7 @@ internal sealed class FieldTrip
 
         public int StoragePercentFull => 0;
 
-        public int CargoPercentFull => (int)(bot.Cargo * 100 / bot.Mining.Carries);
+        public int CargoPercentFull => (int)(bot.Cargo * 100 / bot.Reading.Hold);
 
         public void Do(RuleStep action)
         {

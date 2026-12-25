@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Godot;
 
@@ -75,6 +76,13 @@ public sealed partial class RecipeRow : HBoxContainer
 
     private void Recipe(SchematicId id)
     {
+        // What a bot takes is its own order's to say, so a factory set up for a frame shows the frame alone.
+        if (JobRecipe.FrameOf(id) is { } frame)
+        {
+            Item(frame);
+            return;
+        }
+
         if (!_catalog.Schematics.TryGet(id, out var schematic))
         {
             // A recipe the catalog lost is save drift the loader reports; its id is still better than

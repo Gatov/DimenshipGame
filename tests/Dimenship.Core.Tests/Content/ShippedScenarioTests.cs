@@ -1,6 +1,7 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
+using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using NUnit.Framework;
@@ -31,7 +32,7 @@ public class ShippedScenarioTests
     }
 
     [Test]
-    public void TheVessel_OpensWithFourBareSlots_AndEightLines()
+    public void TheVessel_OpensWithFourBareSlots_AndNineLines()
     {
         // docs/superpowers/specs/2026-12-15-unfinished-vessel-design.md, Decision 6 and "What the numbers come to".
         var catalog = Shipped.Catalog;
@@ -59,9 +60,29 @@ public class ShippedScenarioTests
             + state.Vessel.Facilities.Where(f => f.Built).Sum(f => catalog.Facility(f.Archetype)!.StandingPowerDraw)
             + state.Vessel.Transports.Where(t => t.Built).Sum(t => catalog.Transport(t.Archetype)!.StandingPowerDraw);
         // The spec opened at 6,350 with Reactor Alpha's two treatment lines built; they went with the
-        // hardening of blanks (room programs spec, Decision 8), and their 400 with them.
-        Assert.That(standing, Is.EqualTo(5_950), "the standing draw the vessel opens at");
-        Assert.That(state.Vessel.Transports.Count(t => t.Built), Is.EqualTo(8));
+        // hardening of blanks (room programs spec, Decision 8), and their 400 with them. The line from the hangar to
+        // Factory Alpha, by which a bot goes to its refit, draws 100 (bot equipment spec, Decision 9).
+        Assert.That(standing, Is.EqualTo(6_050), "the standing draw the vessel opens at");
+        Assert.That(state.Vessel.Transports.Count(t => t.Built), Is.EqualTo(9));
+    }
+
+    /// <summary>
+    /// Every slot finished and every line laid, the vessel's standing draw is within what it can supply. The loader holds only
+    /// what is built at the start to it, so lines unbuilt in content could take a finished vessel past its capacity, where
+    /// no facility works.
+    /// </summary>
+    [Test]
+    public void TheVesselBuiltOut_DrawsNoMoreThanItCanSupply()
+    {
+        var catalog = Shipped.Catalog;
+        var vessel = Shipped.DefaultVessel;
+
+        var standing =
+            vessel.Sinks.Sum(id => catalog.Sinks.Single(s => s.Id == id).PowerDraw)
+            + vessel.Facilities.Sum(f => catalog.Facility(f.Archetype)!.StandingPowerDraw)
+            + vessel.Routes.Sum(r => catalog.Transport(r.Archetype)!.StandingPowerDraw);
+
+        Assert.That(standing, Is.LessThanOrEqualTo(vessel.EnergyCapacity));
     }
 
     [Test]
@@ -76,9 +97,9 @@ public class ShippedScenarioTests
             new[] { new ItemAmount(DefaultVessel.Hydrogen, 1_500_000) }));
         Assert.That(engine.InHold(DefaultVessel.BasicMetals), Is.Zero, "fixture: no metal left");
 
-        var miner = engine.PlanOrder(RecipeOrder.For(catalog, engine.Snapshot, DefaultVessel.ExtractionBot)!.Request);
+        var miner = engine.PlanOrder(BotOrder.New(engine.Snapshot, new BotDesign(Shipped.BasicSet(DefaultVessel.Hauler), null)));
 
-        Assert.That(miner.Job!.Schematic, Is.EqualTo(new SchematicId("assemble_extraction_bot")));
+        Assert.That(miner.Job!.Schematic, Is.EqualTo(JobRecipe.SetupOf(DefaultVessel.Hauler)));
         Assert.That(miner.Takes, Is.EqualTo(new[] { new Ingredient(DefaultVessel.BasicMetals, 300_000, 0, true) }));
         Assert.That(miner.Refusal, Is.Null);
 
@@ -88,7 +109,7 @@ public class ShippedScenarioTests
         for (var tick = 0L; tick < bound && !MinerInTheHangar(engine); tick++)
         {
             engine.Advance(1);
-            made.UnionWith(engine.State.Tasks.All.Where(t => t.ExecutorId == DefaultVessel.ReactorA && t.IsProduce).Select(t => t.Produce.Schematic));
+            made.UnionWith(engine.State.Tasks.All.Where(t => t.ExecutorId == DefaultVessel.ReactorA && t.IsJob).Select(t => JobRecipe.SetupOf(t.Job)));
         }
 
         Assert.That(MinerInTheHangar(engine), Is.True, $"no miner reached the hangar within {bound} ticks");
@@ -97,7 +118,7 @@ public class ShippedScenarioTests
 
     private static bool MinerInTheHangar(SimulationEngine engine) =>
         engine.Snapshot.Storages.Single(s => s.Id == DefaultVessel.Hangar).Items
-            .Any(i => i.Id == DefaultVessel.ExtractionBot && i.Amount >= SimulationEngine.WholeConstructionUnit);
+            .Any(i => i.Id == DefaultVessel.Hauler && i.Amount >= SimulationEngine.WholeConstructionUnit);
 
     private static void Accept(SimulationEngine engine, Command command)
     {

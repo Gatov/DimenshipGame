@@ -73,6 +73,12 @@ public sealed record Scenario(
     public ScenarioUnfinished? Unfinished { get; init; }
 
     /// <summary>
+    /// The bots this campaign opens with, one entry each, in the order they are named (bot equipment spec, Decision 8). An
+    /// init property with a default for the reason <see cref="StoryLocks"/> is: most scenarios have none.
+    /// </summary>
+    public IReadOnlyList<ScenarioBot> Bots { get; init; } = Array.Empty<ScenarioBot>();
+
+    /// <summary>
     /// A copy of this scenario whose main hold (<see cref="Hold"/>) opens with <paramref name="stock"/>
     /// in place of whatever it opened with, and every other storage as it was, for a caller that
     /// holds a linked scenario and wants a different hold: a replay script whose scheduling question
@@ -105,6 +111,12 @@ public sealed record Scenario(
     /// </summary>
     public Scenario WithReadyHull() => this with { Unfinished = null };
 }
+
+/// <summary>
+/// One bot standing in a hangar as a campaign opens, and what is fitted to it. Its unit is counted into the hangar's stock by
+/// the seeder and is never written there too, since stock alone does not say what the bot was built to be.
+/// </summary>
+public sealed record ScenarioBot(StorageId Hangar, BotBuild Build);
 
 /// <summary>
 /// A campaign's unfinished vessel: the material preparation is paid in, the price list indexed by
@@ -150,8 +162,8 @@ public sealed record ScenarioIntro(string Kicker, string Title, IReadOnlyList<In
 /// One paragraph of an intro and the picture beside it.
 /// <para>
 /// <see cref="Art"/> is a name, not a path: the shell finds the drawing by convention among the
-/// story's line art (<c>Dimenship.ShellModel.StoryArt.PathOf</c>), the way the loadout composer
-/// finds a fitting's image, and leaves the drawing out with a warning when there is none. The loader
+/// story's line art (<c>Dimenship.ShellModel.StoryArt.PathOf</c>), the way a fitting's image is found
+/// (<c>Dimenship.ShellModel.Robotics.BotArt</c>), and leaves the drawing out with a warning when there is none. The loader
 /// cannot check it, because the art is outside the content tree, and content that named a path would
 /// be naming the shell's folders.
 /// </para>

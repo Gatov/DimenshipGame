@@ -1,9 +1,9 @@
 using System;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
-using Dimenship.ShellModel;
 using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Missions;
+using Dimenship.ShellModel.Robotics;
 using Godot;
 
 namespace Dimenship.Ui;
@@ -201,7 +201,9 @@ public sealed class DemoHost
         ProgramsShown: () => _centre.CurrentId == ShellRoot.DoctrineId,
         CameraFitted: CameraFitted);
 
-    private bool CameraFitted() => CameraFit.Allows(CameraFit.Bot, _context.Parked.Find<EvidenceSocket>()?.Tool);
+    /// <summary>The draft is read off the Robotics screen's parked model, which has it whether or not the screen is up.</summary>
+    private bool CameraFitted() =>
+        PublisherDemo.CameraFitted(_context.Catalog, _driver.Snapshot, _context.Parked.Find<RoboticsScreen>()?.Draft);
 
     /// <summary>
     /// Raises the console to <see cref="RaisedConsolePermille"/> of the window, or puts back the

@@ -8,6 +8,11 @@ Status: Draft
 > craft's upgrade; and an expedition can lose its robots, with whatever is fitted to them, so
 > "nothing in the design destroys a facility or a robot" below now holds for facilities only.
 
+> **Note, 2026-12-25.** For bots, `docs/superpowers/specs/2026-12-25-bot-equipment-and-robotics-design.md` is built and wins where it
+> differs. A bot's refit is one order in one factory that the bot travels to, a socket is a place in the bot's build and not a storage, and
+> what is taken out becomes Scrap, not a recipe run in reverse. This draft still speaks for salvage and for the upgrades of
+> facilities, neither of which is built.
+
 ## Goal
 
 Describe how a component is replaced on a robot, and how a facility is built or upgraded, **without

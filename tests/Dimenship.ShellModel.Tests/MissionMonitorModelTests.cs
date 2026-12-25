@@ -339,7 +339,7 @@ public class MissionMonitorModelTests
             "Launch Pad 2 is bare hull");
 
         vessel.Commission(DockA);
-        vessel.PutInHangar(new ItemId("extraction_bot"));
+        vessel.PutInHangar(new ItemId("hauler"));
         var launch = vessel.Engine.Execute(Launches.Of(vessel.Engine, DockA, Missions.Rift));
         Assert.That(launch, Is.InstanceOf<CommandAccepted>(), (launch as CommandRefused)?.Reason);
         var away = vessel.Engine.Snapshot;

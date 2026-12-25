@@ -169,8 +169,7 @@ drawing still follows the story. The mission animation does not show the door: t
 *She won't take my word. But one stratum runs a day behind home, and there that night hasn't happened yet. A machine of mine
 could be in that corridor at 02:14 and film who really walks it.*
 
-*The bot can pass for a ceiling light, but it comes with a gripper and no camera. Fit the camera, then have the factory
-make it.*
+*The bot can pass for a ceiling light, but it comes with no camera. Fit the camera, then have the factory make it.*
 
 ### Beat 7 — the lead (one sentence; the button reads SUBMIT TO MARA)
 
@@ -203,7 +202,7 @@ carries 1,600 kg: teach them to leave any rock that holds less.*
 
 | Step | Hint under it |
 |---|---|
-| Every miner keeps a program of yours | On Programs, pick Extraction Bot under BOTS and change a block: that makes your copy, and the miners in the hangar keep it. |
+| Every miner keeps a program of yours | On Programs, pick Mining rocks under BOTS and change a block: that makes your copy, and the miners in the hangar keep it. |
 | It leaves rocks too small to fill a bot | Drag WHERE into the target above SORT BY, set it to load >= 1600 kg, then press APPLY. |
 | Two miners fly it and come home | LAUNCH with two bots. Each flies the program it keeps. |
 
@@ -352,7 +351,7 @@ mission (#95), are done.** It extends the demo past Mara's reply.
 
    | Step | Hint under it |
    |---|---|
-   | Every miner keeps a program of yours | On Programs, pick Extraction Bot under BOTS and change a block: that makes your copy, and the miners in the hangar keep it. |
+   | Every miner keeps a program of yours | On Programs, pick Mining rocks under BOTS and change a block: that makes your copy, and the miners in the hangar keep it. |
    | It prefers a rock nobody has taken | Drag SORT BY into the target above distance, set it to locks, low first, then press APPLY. |
    | Two miners fly it | LAUNCH with two bots. Each flies the program it keeps. |
 
@@ -510,3 +509,5 @@ these are the ones that would change the most if the owner answers differently:
   quicker, so Mara's reply is beat 10. The first mining briefing says why a trip is a drawing. The campaign's lesson after the
   reply is DIRECTIVE 9, and its briefing starts from miners that already leave the small rocks
   (`docs/superpowers/specs/2026-12-24-demo-teaches-the-miners-design.md`).
+- 2026-12-25: beat 6's briefing loses the gripper. A bot is built from a bare frame now, so it comes with nothing in its tool
+  socket (`docs/superpowers/specs/2026-12-25-bot-equipment-and-robotics-design.md`, Decision 12).

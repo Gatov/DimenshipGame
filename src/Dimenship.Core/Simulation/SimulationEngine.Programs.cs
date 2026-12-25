@@ -106,45 +106,44 @@ public sealed partial class SimulationEngine
 
         // A trip away flies its own copy, so it never holds a program back.
         State.Programs.Forget(id);
-        foreach (var bot in State.NewBotPrograms.Where(p => p.Value == id).Select(p => p.Key).ToList())
+        foreach (var purpose in State.NewBotPrograms.Where(p => p.Value == id).Select(p => p.Key).ToList())
         {
-            State.NewBotPrograms.Remove(bot);
+            State.NewBotPrograms.Remove(purpose);
         }
 
         Snapshot = AfterCommand();
     }
 
     /// <summary>
-    /// Sets what a new bot of the kind <paramref name="bot"/> starts on (<see cref="Simulation.SetNewBotProgram"/>).
-    /// Refused for an item that is no bot, a bot no program is for, and a program for anything else; a refusal changes
+    /// Sets what a new bot whose tool is for <paramref name="purpose"/> starts on (<see cref="Simulation.SetNewBotProgram"/>).
+    /// Refused for a purpose the catalog lacks, one no program is for, and a program for anything else; a refusal changes
     /// nothing. Setting the shipped default is held like any other choice.
     /// </summary>
-    internal void SetNewBotProgram(ItemId bot, ProgramId id)
+    internal void SetNewBotProgram(PurposeId purpose, ProgramId id)
     {
-        var item = Catalog.Item(bot) ?? throw new ArgumentException($"No item '{bot}' in the catalog.");
-        if (!item.Bot)
+        if (Catalog.Purpose(purpose) is not { } work)
         {
-            throw new ArgumentException($"{item.Label} is no bot; only a bot flies a program.");
+            throw new ArgumentException($"There is no purpose '{purpose}'.");
         }
 
-        if (State.AllPrograms(Catalog).All(p => p.For != ProgramFor.OfBot(bot)))
+        if (State.AllPrograms(Catalog).All(p => p.For != ProgramFor.OfPurpose(purpose)))
         {
-            throw new ArgumentException($"{item.Label} runs no program.");
+            throw new ArgumentException($"No program is for {work.Label.ToLowerInvariant()}.");
         }
 
         var program = RequireProgram(id);
-        if (program.For != ProgramFor.OfBot(bot))
+        if (program.For != ProgramFor.OfPurpose(purpose))
         {
-            throw new ArgumentException(NotFor(program, item));
+            throw new ArgumentException(NotFor(program, purpose));
         }
 
-        State.NewBotPrograms[bot] = id;
+        State.NewBotPrograms[purpose] = id;
         Snapshot = AfterCommand();
     }
 
-    /// <summary><c>'Basic' is no program for an Extraction Bot.</c></summary>
-    internal static string NotFor(FacilityProgram program, ItemDefinition bot) =>
-        $"'{program.Label}' is no program for {("aeiouAEIOU".Contains(bot.Label[0]) ? "an" : "a")} {bot.Label}.";
+    /// <summary><c>'Basic' is no program for mining rocks.</c></summary>
+    private string NotFor(FacilityProgram program, PurposeId purpose) =>
+        $"'{program.Label}' is no program for {Catalog.Purpose(purpose)!.Label.ToLowerInvariant()}.";
 
     private FacilityProgram RequireProgram(ProgramId id) =>
         State.ProgramOf(Catalog, id) ?? throw new ArgumentException($"There is no program '{id}'.");
@@ -168,7 +167,7 @@ public sealed partial class SimulationEngine
 
     private void RequireRules(ProgramFor type, IReadOnlyList<ProgramRule> rules)
     {
-        if (ProgramCheck.Faults(type, rules, Catalog.Items, Catalog.Schematics.All, Catalog.TargetKinds).FirstOrDefault() is { } fault)
+        if (ProgramCheck.Faults(type, rules, Catalog.Items, Catalog.Schematics.All, Catalog.TargetKinds, Catalog.Purposes).FirstOrDefault() is { } fault)
         {
             throw new ArgumentException($"{fault.Path}: {fault.Message}");
         }

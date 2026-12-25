@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Dimenship.Ui;
 using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Missions;
+using Dimenship.ShellModel.Robotics;
 using Godot;
 
 namespace Dimenship.Rehearsal;
@@ -45,8 +46,8 @@ public partial class Autopilot : Node
 {
     /// <summary>
     /// A wait for the game to answer a move gives up after this much frame time: longer when the pace watches its
-    /// waits at ×5 (<see cref="PresenterPace.WatchesWaits"/>), since the Evidence Bot's, which F8 skips, is about
-    /// 142 s at that speed.
+    /// waits at ×5 (<see cref="PresenterPace.WatchesWaits"/>), since it sees the evidence bot's assembly
+    /// through, which F8 skips.
     /// </summary>
     private long WaitTimeoutMs => _pace.WatchesWaits ? 360_000 : 120_000;
 
@@ -184,15 +185,17 @@ public partial class Autopilot : Node
                 ];
 
             case "extraction_bot":
-                return Assemble("Extraction Bot");
+                return Assemble(
+                    ClickWhen("press HAULER", () => Choice(CardWords.Frame, "HAULER")),
+                    new("press AUTO FIT and choose Mining rocks", () => AutoFit("Mining rocks")));
 
             case "evidence_bot":
-                // The camera first: ASSEMBLE is disabled without it, and the overview that holds ASSEMBLE is hidden while a socket is open.
-                return Assemble("Evidence Bot",
-                    ClickLabel("click the Tool socket", "Precision Manipulator"),
-                    ClickLabel("click the High-Res Evidence Camera", "High-Res Evidence Camera"),
-                    Press("press FIT HIGH-RES EVIDENCE CAMERA", "FIT HIGH-RES"),
-                    Press("press ← OVERVIEW", "← OVERVIEW"));
+                // The camera before ASSEMBLE, which would make the bot without it. A click on its row only highlights it.
+                return Assemble(
+                    ClickWhen("press SURVEYOR", () => Choice(CardWords.Frame, "SURVEYOR")),
+                    ClickWhen("press the TOOL box", () => SocketOnStage("TOOL")),
+                    ClickWhen("click the High-Res Evidence Camera", () => Hands.All<Control>("PanelContainer").OfType<PickerRow>().FirstOrDefault(row => Says(row, "High-Res Evidence Camera"))),
+                    Press("press FIT HIGH-RES EVIDENCE CAMERA", "FIT HIGH-RES"));
 
             case "rift":
                 return
@@ -223,11 +226,12 @@ public partial class Autopilot : Node
             case "prepare":
                 return
                 [
-                    .. Assemble("Extraction Bot"),
+                    // The miner is the first bot the demo made, so its name is the first beside COPY OF.
+                    .. Assemble(ClickWhen("press the first miner's name beside COPY OF", () => Choice(CardWords.CopyOf))),
                     new("wait for the second bot to be whole", () => WaitForObjective("prepare", "A second extraction bot")),
                     .. Launch("MINING", "SHALLOW RIFT",
                         ClickLabel("click bay 2's ADD A BOT", "ADD A BOT"),
-                        new("pick the second Extraction Bot for bay 2", () => PickInBayPicker("Extraction Bot"))),
+                        new("pick the second Hauler for bay 2", () => PickInBayPicker("Hauler"))),
                 ];
 
             // The miners' lesson as its hints tell it, then the same crew on it: the launch screen opens with the crew last
@@ -237,7 +241,7 @@ public partial class Autopilot : Node
                 return
                 [
                     Press("open Programs", "Programs"),
-                    ClickWhen("click Extraction Bot under BOTS", () => Hands.All<Control>("PanelContainer").OfType<ListRow>().FirstOrDefault(row => Says(row, "Extraction Bot"))),
+                    ClickWhen("click Mining rocks under BOTS", () => Hands.All<Control>("PanelContainer").OfType<ListRow>().FirstOrDefault(row => Says(row, "Mining rocks"))),
                     new("drag WHERE above SORT BY", DragWhereAboveSortBy),
                     new("set WHERE to load", () => PickInBlock("WHERE", "load")),
                     new("type 1600 kg", () => TypeInBlock("WHERE", "1600")),
@@ -255,7 +259,7 @@ public partial class Autopilot : Node
 
     /// <summary>
     /// Presses the first row of the kind <paramref name="kind"/> in the launch screen's open bay picker, whose rows read
-    /// <c>HM-K8 · EXTRACTION BOT</c>. Looked for inside the picker and nowhere else, because the same words stand on the
+    /// <c>HM-K8 · HAULER</c>. Looked for inside the picker and nowhere else, because the same words stand on the
     /// hangar's card and the inspector, and a click on one of those would choose nothing.
     /// </summary>
     private async Task<string?> PickInBayPicker(string kind)
@@ -360,9 +364,35 @@ public partial class Autopilot : Node
     }
 
     /// <summary>
-    /// Picks <paramref name="option"/> in the first list of a block: a click opens it, the arrows go to the option and
-    /// Enter takes it, which is the one way to an item of a menu that is a window of its own.
+    /// Clicks <paramref name="opener"/>, then picks <paramref name="option"/> in the menu it opens: the arrows go to the option and
+    /// Enter takes it, which is the one way to an item of a menu that is a window of its own. The option is looked for once the
+    /// menu is open, because some are filled as they open.
     /// </summary>
+    private async Task<string?> PickInMenu(Control opener, PopupMenu menu, string whose, string option)
+    {
+        await Hands.Click(opener);
+        if (!await Hands.Until(() => menu.Visible, PresenterHands.UiWaitMs))
+        {
+            return $"{whose} did not open";
+        }
+
+        var wanted = Enumerable.Range(0, menu.ItemCount).FirstOrDefault(i => menu.GetItemText(i) == option, -1);
+        if (wanted < 0)
+        {
+            return $"{whose} has no \"{option}\"";
+        }
+
+        await Hands.Pause(_pace.ActionMs);
+        for (var press = 0; press <= menu.ItemCount && menu.GetFocusedItem() != wanted; press++)
+        {
+            await Hands.Key(Key.Down);
+        }
+
+        await KeyAndPause(Key.Enter);
+        return null;
+    }
+
+    /// <summary>Picks <paramref name="option"/> in the first list of a block.</summary>
     private async Task<string?> PickInBlock(string cap, string option)
     {
         if (await Hands.Until(() => InProgram(cap)?.FindChildren("*", "OptionButton", true, false).OfType<OptionButton>().FirstOrDefault(), PresenterHands.UiWaitMs) is not { } list)
@@ -370,26 +400,11 @@ public partial class Autopilot : Node
             return $"no list on the {cap} block";
         }
 
-        var wanted = Enumerable.Range(0, list.ItemCount).FirstOrDefault(i => list.GetItemText(i) == option, -1);
-        if (wanted < 0)
+        if (await PickInMenu(list, list.GetPopup(), $"the {cap} block's list", option) is { } stopped)
         {
-            return $"the {cap} block's list has no \"{option}\"";
+            return stopped;
         }
 
-        await Hands.Click(list);
-        var menu = list.GetPopup();
-        if (!await Hands.Until(() => menu.Visible, PresenterHands.UiWaitMs))
-        {
-            return $"the {cap} block's list did not open";
-        }
-
-        await Hands.Pause(_pace.ActionMs);
-        for (var press = 0; press <= list.ItemCount && menu.GetFocusedItem() != wanted; press++)
-        {
-            await Hands.Key(Key.Down);
-        }
-
-        await KeyAndPause(Key.Enter);
         return InProgram(cap)?.FindChildren("*", "OptionButton", true, false).OfType<OptionButton>().FirstOrDefault() is { } now
             && now.GetItemText(now.Selected) == option ? null : $"the {cap} block does not say \"{option}\"";
     }
@@ -474,14 +489,46 @@ public partial class Autopilot : Node
     ];
 
     /// <summary>
-    /// ASSEMBLE as a presenter presses it, then the wait: F8, or at a pace that watches its waits, ×5 with the Base Graph
-    /// open, because Robotics stands still while the bot is made and the graph shows the reactor and the factory at work.
+    /// The first choice in the bot card's row captioned <paramref name="caption"/> whose words start with <paramref name="startsWith"/>.
+    /// In that row alone, because what a choice says, a frame's name or a bot's, can stand on a button elsewhere.
     /// </summary>
-    private List<PresenterMove> Assemble(string bot, params PresenterMove[] beforeAssemble) =>
+    private Button? Choice(string caption, string startsWith = "") =>
+        Hands.All<Control>("HBoxContainer").OfType<ChoiceButtons>().Where(row => Says(row, caption))
+            .SelectMany(row => row.FindChildren("*", "Button", true, false).OfType<Button>())
+            .FirstOrDefault(button => !button.Disabled && button.IsVisibleInTree() && button.Text.StartsWith(startsWith, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>A socket's box on the bot's drawing, by its kind, which a mark can follow on the same line.</summary>
+    private FittingBox? SocketOnStage(string kind) =>
+        Hands.All<Control>("PanelContainer").OfType<FittingBox>().FirstOrDefault(box =>
+            box.IsVisibleInTree()
+            && box.FindChildren("*", "Label", true, false).OfType<Label>().Any(label => label.Text.StartsWith(kind, StringComparison.OrdinalIgnoreCase)));
+
+    /// <summary>AUTO FIT for a purpose, and the tool box filled by it, which is how a purpose taken shows.</summary>
+    private async Task<string?> AutoFit(string purpose)
+    {
+        if (await Hands.Until(() => Hands.Button(CardWords.AutoFit) as MenuButton, PresenterHands.UiWaitMs) is not { } button)
+        {
+            return NotOnScreen;
+        }
+
+        if (await PickInMenu(button, button.GetPopup(), CardWords.AutoFit, purpose) is { } stopped)
+        {
+            return stopped;
+        }
+
+        return SocketOnStage("TOOL") is { } tool && !Says(tool, "EMPTY") ? null : $"{CardWords.AutoFit} left the tool socket empty";
+    }
+
+    /// <summary>
+    /// A new bot as a presenter builds one: NEW BOT, then <paramref name="design"/>, ASSEMBLE and its confirming press, then
+    /// the wait: F8, or at a pace that watches its waits, ×5 with the Base Graph open, because Robotics
+    /// stands still while the bot is made and the graph shows the reactor and the factory at work.
+    /// </summary>
+    private List<PresenterMove> Assemble(params PresenterMove[] design) =>
     [
         Press("open Robotics", "Robotics"),
-        ClickLabel($"click {bot}", bot),
-        .. beforeAssemble,
+        Press("press NEW BOT", RoboticsScreen.NewBotName),
+        .. design,
         Press("press ASSEMBLE", "ASSEMBLE"),
         Press("press CONFIRM ASSEMBLE", "CONFIRM ASSEMBLE"),
         FastForward(),
@@ -690,7 +737,7 @@ public partial class Autopilot : Node
     /// <summary>
     /// At a pace that watches its waits, presses ×5 whenever the autopilot is waiting on the game and the clock runs
     /// at anything else. The driver drops to ×1 when an order finishes (<c>SimulationDriver.CheckOrderCompleted</c>),
-    /// and the Evidence Bot's wait is several orders long, so one press at its start would leave most of it at ×1.
+    /// and the evidence bot's wait is several orders long, so one press at its start would leave most of it at ×1.
     /// Never while the autopilot reads or acts, which a presenter does at whatever speed the clock has.
     /// </summary>
     private async Task HoldDemoSpeed()

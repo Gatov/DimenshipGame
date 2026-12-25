@@ -290,9 +290,11 @@ public sealed record RoomState(
 }
 
 /// <summary>
-/// One job of an order as the shell reads it: its recipe, its room, its runs and the runs made.
+/// One job of an order as the shell reads it: what its room is set up for to do it, its room, its runs and the runs made.
+/// <paramref name="Work"/> is the job itself, which a reader of what it takes or makes needs (<see cref="JobRecipe.Of"/>):
+/// <paramref name="Schematic"/> alone does not say, since two bots of one frame share a setup.
 /// </summary>
-public sealed record JobState(TaskId Id, SchematicId Schematic, ExecutorId Room, int Runs, int Made);
+public sealed record JobState(TaskId Id, SchematicId Schematic, ExecutorId Room, int Runs, int Made, TaskAction Work);
 
 /// <summary>
 /// One order as the shell reads it (room programs spec, Decisions 1, 2 and 7). <paramref name="Place"/>
@@ -327,6 +329,13 @@ public sealed record OrderReading(
     /// (<see cref="RoomHelp.OfOrder"/>). Null for every other order.
     /// </summary>
     public HelpReading? Help { get; init; }
+
+    /// <summary>
+    /// The bot of an unfinished refit that has left the hangar for it, or null, as for every other order
+    /// (<see cref="WorldState.BotAwayFor"/>). While it is set a hold and a cancel are refused, so a view that offered either
+    /// would offer a press that does nothing.
+    /// </summary>
+    public BotId? BotAway { get; init; }
 }
 
 /// <summary>
@@ -497,10 +506,10 @@ public sealed record WorldSnapshot(
     public IReadOnlyList<FacilityProgram> Programs { get; init; } = Array.Empty<FacilityProgram>();
 
     /// <summary>
-    /// The program a new bot of each kind starts on (bots are individuals spec, Decision 3): the one the player set, or its
-    /// first shipped one. Only kinds some program is for are listed, so the Evidence Bot is not.
+    /// The program a new bot of each purpose starts on (bot equipment spec, Decision 4): the one the player set, or the
+    /// purpose's first shipped one, in the catalog's order. Only purposes some program is for are listed, so evidence is not.
     /// </summary>
-    public IReadOnlyDictionary<ItemId, ProgramId> NewBotPrograms { get; init; } = new Dictionary<ItemId, ProgramId>();
+    public IReadOnlyDictionary<PurposeId, ProgramId> NewBotPrograms { get; init; } = new Dictionary<PurposeId, ProgramId>();
 
     /// <summary>Every bot the vessel has, home and away, in the order they were enrolled, which is the order a screen lists them in.</summary>
     public IReadOnlyList<BotState> Bots { get; init; } = Array.Empty<BotState>();
@@ -654,17 +663,38 @@ public sealed record MissionState(
 {
     /// <summary>
     /// Which bots fly, in bay order beside <see cref="Bays"/>, and who flew once the trip is over
-    /// (<see cref="Mission.Bots"/>). Known from the launch, and empty at a site that asks for no bot.
+    /// (<see cref="Mission.Bots"/>). Known from the launch, and empty at a site that takes no bot.
     /// </summary>
     public IReadOnlyList<BotId> Bots { get; init; } = Array.Empty<BotId>();
+
+    /// <summary>
+    /// What each of <see cref="Bots"/> carried as it left (<see cref="Mission.Builds"/>). Whoever shows what a bot of this
+    /// trip was reads it here and never off <see cref="WorldSnapshot.Bots"/>, which says what the bot is now.
+    /// </summary>
+    public IReadOnlyList<BotBuild> Builds { get; init; } = Array.Empty<BotBuild>();
 }
 
 /// <summary>
 /// One bot as the shell sees it (<see cref="Bot"/>). A screen shows its <paramref name="Name"/> as it is, capitals and all,
-/// since the player may have typed it.
+/// since the player may have typed it. <paramref name="Purpose"/> is what its tool is for, read off the build, or null with no
+/// tool: whoever asks what the bot can be sent to or given asks this and never its <see cref="Kind"/>.
 /// </summary>
 public sealed record BotState(
-    BotId Id, ItemId Kind, long Serial, string Name, ProgramId? Program, StorageId? Hangar, MissionId? Mission);
+    BotId Id, BotBuild Build, long Serial, string Name, ProgramId? Program, StorageId? Hangar, MissionId? Mission, PurposeId? Purpose)
+{
+    /// <summary>What it is as stock (<see cref="Bot.Kind"/>).</summary>
+    public ItemId Kind => Build.Frame;
+
+    /// <summary>The factory it is being refitted at, the way there and back with it, or null (<see cref="Bot.Factory"/>).</summary>
+    public ExecutorId? Factory { get; init; }
+
+    /// <summary>
+    /// The unfinished order for the refit it waits for in its hangar or is away for, or null (<see cref="WorldState.RefitOf"/>).
+    /// While it is set and the bot is in a hangar, no launch takes the bot. Null does not say the bot is home: its order can
+    /// finish a few ticks before it lands, so where it is, is <see cref="Factory"/>'s to say.
+    /// </summary>
+    public OrderId? RefitOrder { get; init; }
+}
 
 /// <summary>
 /// A live alert as the shell sees it, in the order raised. <paramref name="RelatedSubjectId"/> is

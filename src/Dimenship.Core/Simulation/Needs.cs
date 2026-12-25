@@ -92,7 +92,7 @@ internal sealed class Needs
             }
 
             if (room.Batch is { } batch && _state.Tasks.Task(batch.Job) is { } job
-                && _catalog.Schematics.Get(job.Produce.Schematic) is { } making
+                && JobRecipe.Of(_catalog, job.Job) is { } making
                 && making.Output.Item == item)
             {
                 var inHand = room.Current == job.Id && (job.RunActive || job.RunAwaitingDeposit) ? 1 : 0;

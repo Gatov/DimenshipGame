@@ -139,15 +139,16 @@ public static class EventNews
 
     /// <summary>
     /// An order done, by its goal read off the snapshot's orders: the event carries the order's id and no
-    /// item, because an event's data is numbers only. An order the book has since let go of reads plainly.
+    /// item, because an event's data is numbers only. An order the book has since let go of reads plainly. A refit is told
+    /// by its bot, since its goal is one unit of the frame and would read as a new bot made.
     /// </summary>
     private static string Done(SimEvent e, WorldSnapshot snapshot, ContentCatalog catalog)
     {
         var order = e.Data.TryGetValue("order", out var id)
             ? snapshot.Order(new OrderId(id))
             : null;
-        return order is null
-            ? "An order is done"
+        return order is null ? "An order is done"
+            : BotOrder.Refitted(snapshot, order.Id) is { } bot ? $"{bot.Name} was refitted"
             : $"Order done: {Amount(order.Goal.Quantity, order.Goal.Item.Value, catalog)}";
     }
 }

@@ -366,7 +366,7 @@ public sealed partial class DemoOverlay : Control
             return;
         }
 
-        // Fitting the camera changes no snapshot, so while the vessel is paused nothing would be delivered and the
+        // Fitting the camera to a draft changes no snapshot, so while the vessel is paused nothing would be delivered and the
         // checklist would stand unticked over a camera the player has just fitted.
         if (_snapshot is not null && _cameraFitted != _ports.CameraFitted())
         {

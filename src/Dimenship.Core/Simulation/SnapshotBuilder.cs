@@ -124,10 +124,10 @@ internal sealed class SnapshotBuilder
                 executor.BlockReason,
                 Reading(executor.Utilization),
                 _resolve.CurrentOf(executor) is { RunActive: true } running
-                    ? _catalog.Schematics.Get(running.Produce.Schematic).Output
+                    ? JobRecipe.Of(_catalog, running.Job).Output
                     : null,
-                executor.SwitchTarget is { } target && executor.SwitchOverRemaining > 0
-                    ? _state.Tasks.Task(target)?.Produce.Schematic
+                executor.SwitchTarget is { } target && executor.SwitchOverRemaining > 0 && _state.Tasks.Task(target) is { } loading
+                    ? JobRecipe.SetupOf(loading.Job)
                     : null,
                 _resolve.SwitchOverTicks(executor))
             {
@@ -258,28 +258,33 @@ internal sealed class SnapshotBuilder
             mission.Crew.ToList(), mission.FieldSeed)
         {
             Bots = mission.Bots.ToList(),
+            Builds = mission.Builds.ToList(),
         };
     }
 
     private BotState Reading(Bot bot) => new(
-        bot.Id, bot.Kind, bot.Serial, bot.Name, bot.Program, bot.Hangar, bot.Mission);
+        bot.Id, bot.Build, bot.Serial, bot.Name, bot.Program, bot.Hangar, bot.Mission, BotReading.Of(_catalog, bot.Build).Purpose)
+    {
+        Factory = bot.Factory,
+        RefitOrder = _state.RefitOf(bot)?.Id,
+    };
 
     /// <summary>
-    /// The program a new bot of each kind with any program starts on, resolved (<see cref="WorldState.NewBotProgramOf"/>),
-    /// in the catalog's item order.
+    /// The program a new bot of each purpose with any program starts on, resolved (<see cref="WorldState.NewBotProgramOf"/>),
+    /// in the catalog's order.
     /// </summary>
-    private IReadOnlyDictionary<ItemId, ProgramId> NewBotPrograms()
+    private IReadOnlyDictionary<PurposeId, ProgramId> NewBotPrograms()
     {
-        var launch = new Dictionary<ItemId, ProgramId>();
-        foreach (var item in _catalog.Items)
+        var starts = new Dictionary<PurposeId, ProgramId>();
+        foreach (var purpose in _catalog.Purposes)
         {
-            if (item.Bot && _state.NewBotProgramOf(_catalog, item.Id) is { } id)
+            if (_state.NewBotProgramOf(_catalog, purpose.Id) is { } id)
             {
-                launch[item.Id] = id;
+                starts[purpose.Id] = id;
             }
         }
 
-        return launch;
+        return starts;
     }
 
     /// <summary>
@@ -335,7 +340,7 @@ internal sealed class SnapshotBuilder
         var decision = reading?.Decision;
         var job = facility.Batch?.Job
             ?? (decision is null ? firsts.GetValueOrDefault(facility.Id).Job?.Id : decision.Ordered?.Id);
-        var recipe = (job is { } on ? _state.Tasks.Task(on)?.Produce.Schematic : null) ?? decision?.Recipe?.Id;
+        var recipe = job is { } on && _state.Tasks.Task(on) is { } task ? JobRecipe.Of(_catalog, task.Job) : decision?.Recipe;
         var inHand = _resolve.CurrentOf(facility) is { RunActive: true } or { RunAwaitingDeposit: true } ? 1 : 0;
         var found = reading?.OnceCalled;
         return new RoomState(
@@ -346,8 +351,8 @@ internal sealed class SnapshotBuilder
             PendingScrap = facility.PendingScrap,
             Kits = facility.Batch?.Kits ?? 0,
             Made = facility.Batch is { } batch ? batch.Started - inHand : 0,
-            Recipe = recipe,
-            Product = recipe is { } made ? _catalog.Schematics.Get(made).Output.Item : decision?.Product,
+            Recipe = recipe?.Id,
+            Product = recipe?.Output.Item ?? decision?.Product,
             Standing = facility.Standing.Count == 0 ? Array.Empty<ProgramTask>() : facility.Standing.ToList(),
             Help = help,
             AnyOf = facility.Wait == RoomWait.MissingMaterial && decision is { Unmet: { Count: > 0 } unmet }
@@ -370,7 +375,7 @@ internal sealed class SnapshotBuilder
             {
                 if (_state.Tasks.Task(id) is { } job)
                 {
-                    jobs.Add(new JobState(id, job.Produce.Schematic, job.ExecutorId, job.Produce.Runs ?? 0, job.CompletedRuns));
+                    jobs.Add(new JobState(id, JobRecipe.SetupOf(job.Job), job.ExecutorId, job.Runs ?? 0, job.CompletedRuns, job.Job));
                 }
             }
 
@@ -382,6 +387,7 @@ internal sealed class SnapshotBuilder
             {
                 Delivering = delivery.Delivering,
                 Help = delivery.Help,
+                BotAway = _state.BotAwayFor(order)?.Id,
             });
         }
 
@@ -452,14 +458,19 @@ internal sealed class SnapshotBuilder
         var inRuns = new Dictionary<ItemId, long>();
         foreach (var task in _state.Tasks.All)
         {
-            if (!task.IsProduce || !task.RunActive)
+            if (!task.IsJob || !task.RunActive)
             {
                 continue;
             }
 
-            foreach (var input in _catalog.Schematics.Get(task.Produce.Schematic).Inputs)
+            foreach (var input in JobRecipe.Of(_catalog, task.Job).Inputs)
             {
                 inRuns[input.Item] = inRuns.GetValueOrDefault(input.Item) + input.Quantity;
+            }
+
+            if (JobRecipe.Bot(task.Job) is { } bot)
+            {
+                inRuns[bot] = inRuns.GetValueOrDefault(bot) + Units.MilliPerUnit;
             }
         }
 
@@ -497,7 +508,7 @@ internal sealed class SnapshotBuilder
             return 0;
         }
 
-        var effort = _catalog.Schematics.Get(task.Produce.Schematic).EffortPerRun.Value;
+        var effort = JobRecipe.Of(_catalog, task.Job).EffortPerRun.Value;
         var left = effort - task.WorkDoneThisRun;
         if (left <= 0)
         {
@@ -521,7 +532,7 @@ internal sealed class SnapshotBuilder
             return 0;
         }
 
-        var effort = _catalog.Schematics.Get(task.Produce.Schematic).EffortPerRun.Value;
+        var effort = JobRecipe.Of(_catalog, task.Job).EffortPerRun.Value;
         var rate = _resolve.WorkRate(executor);
 
         return IntMath.CeilDiv(effort, rate);

@@ -15,10 +15,8 @@ public class FieldSiteLoaderTests
 {
     private const string Field = "strata[0].field";
 
-    /// <summary>The tree with alloy a mining bot and a field site it works.</summary>
-    private static MemoryContentFileSystem Valid() => ContentTree.Valid()
-        .Edit(ContentTree.Items, "\"holdCapacity\": 500000, \"bot\": false", $"\"holdCapacity\": 500000, \"bot\": true, \"letters\": \"A\", {ContentTree.Mining}, \"targets\": [ \"rock\" ]")
-        .Write(ContentTree.Strata, ContentTree.FieldSite);
+    /// <summary>The tree with bots that mine and a field site they work.</summary>
+    private static MemoryContentFileSystem Valid() => ContentTree.WithMiners().Write(ContentTree.Strata, ContentTree.FieldSite);
 
     private static MemoryContentFileSystem Broken(string find, string replace) => Valid().Edit(ContentTree.Strata, find, replace);
 
@@ -31,15 +29,8 @@ public class FieldSiteLoaderTests
     private static void AssertOnlyError(ContentLoadResult result, string path) =>
         Assert.That(result.Errors.Select(e => (e.File, e.Path)), Is.EqualTo(new[] { (ContentTree.Strata, path) }), Messages(result));
 
-    /// <summary>
-    /// The same of an item, whose fault costs the tree the item: what names it, its schematic and the site it crews, is
-    /// said to be missing it too, in other files.
-    /// </summary>
-    private static void AssertOnlyItemError(ContentLoadResult result, string path) =>
-        Assert.That(result.Errors.Where(e => e.File == ContentTree.Items).Select(e => e.Path), Is.EqualTo(new[] { path }), Messages(result));
-
     [Test]
-    public void AFieldSite_LoadsItsRules_AndItsBotsNumbers()
+    public void AFieldSite_LoadsItsRules()
     {
         var result = WithCraftHold(Valid(), 3999).Load();
 
@@ -51,7 +42,7 @@ public class FieldSiteLoaderTests
             new TargetKindId("rock"), Array.Empty<long>(), LeastTotal: 4000, Fewest: 2, Most: 3, Near: 40_000, Far: 75_000,
             Side: 20_000, Gap: 34_000, Stand: 20_000, UnloadTicks: 2, WorkLimit: 600)));
         Assert.That(site.WorkTicks, Is.Null);
-        Assert.That(result.Catalog.Item(new ItemId("alloy"))!.Mining, Is.EqualTo(new BotMining(2000, 500, 10_000, 4)));
+        Assert.That((site.Purpose, site.BotLimit), Is.EqualTo(((PurposeId?)new PurposeId("mining"), 2)));
     }
 
     [TestCase("\"sizes\": [ 1000, 2000, 3000 ], ", "sizes")]
@@ -132,7 +123,7 @@ public class FieldSiteLoaderTests
     public void ADistanceTooLongToFly_IsRefused(string far) =>
         AssertOnlyError(Broken("\"far\": 75000", $"\"far\": {far}").Load(), $"{Field}.far");
 
-    /// <summary>The longest flight the loader allows, at the least thrust: its sums still hold, so it goes forward and arrives.</summary>
+    /// <summary>The longest flight the loader allows, at the least acceleration: its sums still hold, so it goes forward and arrives.</summary>
     [Test]
     public void TheLongestFlightAllowed_NeverRunsBackward()
     {
@@ -151,7 +142,7 @@ public class FieldSiteLoaderTests
     }
 
     /// <summary>
-    /// The largest field the loader takes, worked by the largest crew at the least thrust and at the most, by a program that
+    /// The largest field the loader takes, worked by the largest crew at the least acceleration and at the most, by a program that
     /// goes home, by one that never does, and by one whose full bots look for a rock there is none of, and so weigh every
     /// rock again on every tick to the limit, which is the most work a trip can be. None throws or wraps: what the rocks lose
     /// is what lands, and every trip ends.
@@ -176,12 +167,12 @@ public class FieldSiteLoaderTests
                 _ => new[] { new ProgramRule("Find", new RuleStep[] { new Branch(new FactHolds(Fact.CarriesCargo), new RuleStep[] { never }, nearest.Rules[1].Body) }) },
             },
         };
-        var bot = new ItemId("extraction_bot");
-        var catalog = new WorldBuilder().Item(bot, bot: true, mining: new BotMining(load, load, thrust, wait)).Catalog();
+        var bot = new ItemId("hauler");
+        var catalog = new WorldBuilder().Miner(bot, load, load, thrust, wait).Catalog();
         var rocks = rules.Grow(1);
 
         var run = FieldRun.Of(
-            rules, rocks, new ItemId("matter_mix"), rules.LeastTotal, Enumerable.Repeat(new CrewMember(bot, flown), FieldRun.PlacesAtARock).ToList(), catalog);
+            rules, rocks, new ItemId("matter_mix"), rules.LeastTotal, Enumerable.Repeat(new CrewMember(WorldBuilder.MinerBuild(bot), flown), FieldRun.PlacesAtARock).ToList(), catalog);
 
         var left = Enumerable.Range(1, rocks.Count).Sum(rock => run.Left(rock, run.WorkTicks * 1000));
         Assert.That(rocks.Sum(r => r.Load), Is.EqualTo(rules.LeastTotal));
@@ -205,40 +196,38 @@ public class FieldSiteLoaderTests
         AssertOnlyError(Broken("\"quantity\": 4000", "\"quantity\": 4001").Load(), "strata[0].yields");
 
     [Test]
-    public void AFieldSite_WhoseBotDoesNotMine_IsRefused() =>
-        AssertOnlyError(Valid().Edit(ContentTree.Items, $"{ContentTree.Mining}, ", "").Load(), "strata[0].requires[0]");
+    public void AFieldSite_WhosePurposeTargetsNoRock_IsRefused() =>
+        AssertOnlyError(
+            Valid().Edit(ContentTree.Purposes, "\"targets\": [ \"rock\" ]", "\"targets\": []").Load(), "strata[0].purpose");
 
     /// <summary>A field is worked by bots: a field site that asks for none would launch an empty craft that lands nothing.</summary>
     [Test]
     public void AFieldSite_CrewedByNoBot_IsRefused() => AssertOnlyError(
-        Broken("[ { \"item\": \"alloy\", \"quantity\": 1000 } ]", "[]").Load(), "strata[0].requires");
+        Broken("\"purpose\": \"mining\"", "\"purpose\": \"\"").Load(), "strata[0].purpose");
+
+    [Test]
+    public void ASite_ForAnUnknownPurpose_IsRefused() => AssertOnlyError(
+        Broken("\"purpose\": \"mining\"", "\"purpose\": \"knitting\"").Load(), "strata[0].purpose");
+
+    /// <summary>A site says what it takes even when that is nobody, so a line left out is not read as a site no bot goes to.</summary>
+    [Test]
+    public void ASite_NotSayingItsPurpose_IsRefused() => AssertOnlyError(
+        Broken("\"purpose\": \"mining\",", "").Load(), "strata[0].purpose");
 
     [Test]
     public void ASite_AuthoringFieldAndWorkTicks_IsRefused() =>
         AssertOnlyError(Broken("\"transitTicks\": 5,", "\"transitTicks\": 5, \"workTicks\": 10,").Load(), Field);
 
-    [TestCase("\"carries\": 2000", "\"carries\": 0", "carries")]
-    [TestCase("\"cutsPerTick\": 500", "\"cutsPerTick\": 0", "cutsPerTick")]
-    [TestCase("\"thrust\": 10000", "\"thrust\": 0", "thrust")]
-    [TestCase("\"turnTicks\": 4", "\"turnTicks\": -1", "turnTicks")]
-    [TestCase("\"thrust\": 10000", "\"thrust\": 500001", "thrust")]
-    [TestCase("\"turnTicks\": 4", "\"turnTicks\": 3601", "turnTicks")]
-    [TestCase("\"carries\": 2000, ", "", "carries")]
-    [TestCase("\"cutsPerTick\": 500, ", "", "cutsPerTick")]
-    [TestCase("\"thrust\": 10000, ", "", "thrust")]
-    [TestCase(", \"turnTicks\": 4", "", "turnTicks")]
-    public void ABotsNumbers_AreRequired_AndWithinTheirBounds(string find, string replace, string field)
+    /// <summary>What a bot can do is worked out from its frame and fittings, so an item that says it as well could disagree with them.</summary>
+    [Test]
+    public void ABotsNumbers_OnItsItem_AreRefused()
     {
-        var result = Valid().Edit(ContentTree.Items, find, replace).Load();
+        var result = Valid().Edit(
+            ContentTree.Items, "\"bot\": true,",
+            "\"bot\": true, \"mining\": { \"carries\": 2000, \"cutsPerTick\": 500, \"thrust\": 10000, \"turnTicks\": 4 },").Load();
 
-        AssertOnlyItemError(result, $"items[1].mining.{field}");
+        Assert.That(result.Succeeded, Is.False);
+        Assert.That(result.Errors.Select(e => e.File), Is.EqualTo(new[] { ContentTree.Items }), Messages(result));
+        Assert.That(Messages(result), Does.Contain("mining"));
     }
-
-    [Test]
-    public void ABotThatNeedsNoTurns_Loads() =>
-        Assert.That(Messages(Valid().Edit(ContentTree.Items, "\"turnTicks\": 4", "\"turnTicks\": 0").Load()), Is.Empty);
-
-    [Test]
-    public void Mining_OnAnItemThatIsNoBot_IsRefused() =>
-        AssertOnlyItemError(Valid().Edit(ContentTree.Items, "\"bot\": true, \"letters\": \"A\"", "\"bot\": false").Edit(ContentTree.Items, ", \"targets\": [ \"rock\" ]", "").Load(), "items[1].mining");
 }

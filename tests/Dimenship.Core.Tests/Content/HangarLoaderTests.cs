@@ -128,7 +128,7 @@ public class HangarLoaderTests
 
         var hangar = vessel.Storages.Single(s => s.Id == DefaultVessel.Hangar);
         var archetype = Shipped.Catalog.Storage(hangar.Archetype)!;
-        var bot = Shipped.Catalog.Item(DefaultVessel.ExtractionBot)!;
+        var bot = Shipped.Catalog.Item(DefaultVessel.Hauler)!;
         Assert.That(bot.HoldCapacity * archetype.CapacityPermille / 1000, Is.EqualTo(6000));
         Assert.That(hangar.Placement, Is.Not.Null, "the hangar belongs to no card, so it needs its own cell");
     }
@@ -145,5 +145,22 @@ public class HangarLoaderTests
             Is.EqualTo(new[] { DefaultVessel.FactoryABuffer, DefaultVessel.FactoryBBuffer, DefaultVessel.FactoryCBuffer }));
         Assert.That(lines.Select(r => r.To), Has.All.EqualTo(DefaultVessel.Hangar));
         Assert.That(lines.Select(r => r.BuiltAtStart), Is.EqualTo(new[] { true, false, false }));
+    }
+
+    /// <summary>A bot goes to its refit by the line back, so a factory that can build a bot and not be sent one would refuse every refit.</summary>
+    [Test]
+    public void EachShippedHangarLine_HasALineBack_AsLong_AndBuiltWhenItIs()
+    {
+        foreach (var (home, back) in new[]
+        {
+            (DefaultVessel.FactoryAHangar, DefaultVessel.HangarFactoryA),
+            (DefaultVessel.FactoryBHangar, DefaultVessel.HangarFactoryB),
+            (DefaultVessel.FactoryCHangar, DefaultVessel.HangarFactoryC),
+        })
+        {
+            var (there, here) = (Shipped.DefaultVessel.Routes.Single(r => r.Id == home), Shipped.DefaultVessel.Routes.Single(r => r.Id == back));
+            Assert.That((here.From, here.To, here.LengthTicks, here.BuiltAtStart, here.Archetype),
+                Is.EqualTo((there.To, there.From, there.LengthTicks, there.BuiltAtStart, there.Archetype)), back.Value);
+        }
     }
 }

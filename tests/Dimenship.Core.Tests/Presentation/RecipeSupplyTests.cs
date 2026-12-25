@@ -11,7 +11,7 @@ namespace Dimenship.Core.Tests.Presentation;
 
 /// <summary>
 /// Where each input of an ASSEMBLE order comes from, read off the plan the order would place
-/// (<see cref="RecipeSupply"/>). The Loadouts cost box once compared the recipe's inputs with the
+/// (<see cref="RecipeSupply"/>). A cost box once compared the recipe's inputs with the
 /// raw hold and read SHORT on three demo screens whose order then succeeded, because the missing metal
 /// was made from rock or void dust. Plans are written by hand but for the shipped vessel's, because the reading asks
 /// nothing but the plan.
@@ -56,8 +56,8 @@ public class RecipeSupplyTests
     /// <summary>The order plan ASSEMBLE would place for <paramref name="bot"/> on the shipped vessel, read for its supply.</summary>
     private static IReadOnlyList<InputSupply> ShippedSupply(SimulationEngine engine, ItemId bot)
     {
-        var order = RecipeOrder.For(engine.Catalog, engine.Snapshot, bot)!;
-        return RecipeSupply.Of(engine.PlanOrder(order.Request), order.Recipe);
+        var design = new BotDesign(Shipped.BasicSet(bot), null);
+        return RecipeSupply.Of(engine.PlanOrder(BotOrder.New(engine.Snapshot, design)), JobRecipe.Of(engine.Catalog, new Assemble(design)));
     }
 
     [Test]
@@ -67,7 +67,7 @@ public class RecipeSupplyTests
         var engine = Shipped.Engine();
         ShippedPads.Build(engine, DefaultVessel.DockA);
 
-        var metal = Line(ShippedSupply(engine, DefaultVessel.ExtractionBot), DefaultVessel.BasicMetals);
+        var metal = Line(ShippedSupply(engine, DefaultVessel.Hauler), DefaultVessel.BasicMetals);
 
         Assert.That(metal.Source, Is.EqualTo(InputSource.Made), "200 kg held, and the opening rock makes the rest");
     }
@@ -92,6 +92,6 @@ public class RecipeSupplyTests
 
         Assert.That(Metal(), Is.EqualTo(InputSource.Made), "the extractor brings void dust, and the order finishes by itself");
 
-        InputSource Metal() => Line(ShippedSupply(engine, DefaultVessel.ExtractionBot), DefaultVessel.BasicMetals).Source;
+        InputSource Metal() => Line(ShippedSupply(engine, DefaultVessel.Hauler), DefaultVessel.BasicMetals).Source;
     }
 }

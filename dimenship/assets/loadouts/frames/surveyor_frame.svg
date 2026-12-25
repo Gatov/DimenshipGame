@@ -18,6 +18,8 @@
   <path d="M392 430 L380 470 H438 L428 452"/>
   <path d="M388 470 L394 500 H424 L430 470"/>
   <path d="M398 508 L409 556 L420 508" stroke-width="1"/>
+  <circle cx="409" cy="452" r="10"/>
+  <circle cx="409" cy="452" r="4" stroke-width="1"/>
   <path d="M808 430 L820 470 H762 L772 452"/>
   <path d="M812 470 L806 500 H776 L770 470"/>
   <path d="M802 508 L791 556 L780 508" stroke-width="1"/>
@@ -28,6 +30,6 @@
   <rect x="556" y="350" width="88" height="56" rx="6"/>
   <circle cx="600" cy="378" r="10"/>
   <circle cx="600" cy="378" r="4" stroke-width="1"/>
-  <circle cx="400" cy="340" r="10"/>
-  <circle cx="400" cy="340" r="4" stroke-width="1"/>
+  <circle cx="600" cy="428" r="10"/>
+  <circle cx="600" cy="428" r="4" stroke-width="1"/>
 </svg>

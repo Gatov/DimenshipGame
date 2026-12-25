@@ -420,7 +420,7 @@ public class ChangingYourMindTests
             var current = room.Current is { } id ? engine.State.Tasks.Task(id) : null;
             var job = reading.Job is { } j ? engine.State.Tasks.Task(j) : null;
             var inputs = (job is null ? Array.Empty<ItemId>()
-                    : engine.Catalog.Schematics.Get(job.Produce.Schematic).Inputs.Select(i => i.Item))
+                    : JobRecipe.Of(engine.Catalog, job.Job).Inputs.Select(i => i.Item))
                 .Concat(reading.Missing is { } missing ? new[] { missing.Item } : Array.Empty<ItemId>())
                 .Distinct()
                 .ToList();
@@ -587,7 +587,7 @@ public class ChangingYourMindTests
     public void CancellingAMinerRun_LeavesExactly300KilogramsOfScrap()
     {
         var engine = WithHold(new ItemAmount(BasicMetals, 1_000_000));
-        var order = Order(engine, ExtractionBot, 1_000);
+        var order = Order(engine, Design("mining", Hauler));
         var job = Job(engine, order);
         while (!job.RunActive && engine.State.Clock.Tick < 200)
         {
@@ -599,7 +599,7 @@ public class ChangingYourMindTests
         Assert.That(Room(engine, FactoryA).PendingScrap, Is.EqualTo(300_000));
         var ledger = new MaterialLedger(engine);
         ledger.AdvanceUntil(() => Settled(engine), 200, "the scrap goes to storage");
-        Assert.That((InHold(engine, Scrap), InHold(engine, BasicMetals), engine.Available(Hangar, ExtractionBot)),
+        Assert.That((InHold(engine, Scrap), InHold(engine, BasicMetals), engine.Available(Hangar, Hauler)),
             Is.EqualTo((300_000L, 700_000L, 0L)));
     }
 
@@ -633,25 +633,23 @@ public class ChangingYourMindTests
     [Test]
     public void AFinishedBot_GoesToTheHangar_AfterACancel()
     {
-        // Batch 2: the second run starts the tick after the first bot is made, while that bot is still
-        // on its way to the hangar.
+        // The bot is made and still on its way to the hangar, so its order is not yet complete.
         var engine = WithHold(new ItemAmount(BasicMetals, 1_000_000));
-        Program(engine, FactoryA, Basic, 2);
-        var order = Order(engine, ExtractionBot, 2_000);
+        var order = Order(engine, Design("mining", Hauler));
         var job = Job(engine, order);
         var ledger = new MaterialLedger(engine);
-        ledger.AdvanceUntil(() => job.CompletedRuns == 1 && job.RunActive, 500, "the second run starts");
-        Assert.That(engine.Available(Hangar, ExtractionBot), Is.Zero, "fixture: the first bot is not home yet");
+        ledger.AdvanceUntil(() => job.CompletedRuns == 1, 500, "the bot is made");
+        Assert.That(engine.Available(Hangar, Hauler), Is.Zero, "fixture: it is not home yet");
 
         Accept(engine, new CancelOrder(order.Id));
 
-        Assert.That(engine.PlanOrder(new OrderRequest(new ItemAmount(ExtractionBot, 6_000))).Refusal, Is.EqualTo(OrderPlanner.NoHangarPlace),
+        Assert.That(HangarPlaces(engine), Is.EqualTo(5),
             "the finished bot still takes its place");
         ledger.Rebase();
-        ledger.AdvanceUntil(() => Settled(engine), 300, "the bot and the scrap go home");
+        ledger.AdvanceUntil(() => Settled(engine), 300, "the bot goes home");
 
-        Assert.That((engine.Available(Hangar, ExtractionBot), InHold(engine, Scrap), InHold(engine, BasicMetals)),
-            Is.EqualTo((1_000L, 300_000L, 400_000L)));
+        Assert.That((engine.Available(Hangar, Hauler), InHold(engine, Scrap), InHold(engine, BasicMetals)),
+            Is.EqualTo((1_000L, 0L, 700_000L)));
         Assert.That(order.Delivered, Is.EqualTo(1_000), "the bot that arrived is counted");
     }
 
@@ -791,7 +789,7 @@ public class ChangingYourMindTests
     {
         var engine = WithHold(new ItemAmount(Scrap, 800_000));
         var order = Order(engine, BasicMetals, 720_000, RecycleScrap, ReactorA);
-        Assert.That(Job(engine, order).Produce.Runs, Is.EqualTo(10), "fixture: 72 kg a run");
+        Assert.That(Job(engine, order).Runs, Is.EqualTo(10), "fixture: 72 kg a run");
         var ledger = new MaterialLedger(engine);
 
         ledger.AdvanceUntil(() => order.State == OrderState.Complete, 1_000, "the order completes");
@@ -809,7 +807,7 @@ public class ChangingYourMindTests
     public void ACommandThatTouchesNeitherRoom_LeavesTheirReadingsAsTheTickDid()
     {
         var engine = FactoriesShortOfComponents();
-        var bot = Order(engine, ExtractionBot, 1_000, AssembleExtractionBot, FactoryA);
+        var bot = Order(engine, Design("mining", Hauler), FactoryA);
         engine.Advance(1);
         Accept(engine, new CancelOrder(bot.Id));
         var alpha = Room(engine, FactoryA);

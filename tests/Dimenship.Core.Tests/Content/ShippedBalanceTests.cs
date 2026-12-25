@@ -1,5 +1,6 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Presentation;
+using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Tests.Simulation;
@@ -31,7 +32,7 @@ public class ShippedBalanceTests
         var engine = Shipped.Engine();
 
         ShippedPads.Build(engine, DefaultVessel.DockA);
-        ShippedPads.AssembleBot(engine, DefaultVessel.ExtractionBot);
+        ShippedPads.AssembleBot(engine, DefaultVessel.Hauler);
         engine.Advance(1);
 
         Assert.That(engine.Available(DefaultVessel.ResourceStorage, DefaultVessel.BasicMetals), Is.Zero,
@@ -39,8 +40,8 @@ public class ShippedBalanceTests
         Assert.That(engine.Available(DefaultVessel.ResourceStorage, DefaultVessel.MatterMix), Is.EqualTo(1_000_000),
             "and leave 1,000 kg of rock, which a second miner can use after the first trip");
 
-        Order(engine, DefaultVessel.EvidenceBot);
-        Assert.That(Finishes(engine, DefaultVessel.EvidenceBot, 1_000, NotInAnHour), Is.False,
+        Order(engine, DefaultVessel.Surveyor);
+        Assert.That(Finishes(engine, DefaultVessel.Surveyor, 1_000, NotInAnHour), Is.False,
             "an evidence bot needs a trip: its Technical Materials are 7,000 kg of rock");
     }
 
@@ -49,16 +50,16 @@ public class ShippedBalanceTests
     {
         var engine = Shipped.Engine();
         ShippedPads.Build(engine, DefaultVessel.DockA);
-        ShippedPads.AssembleBot(engine, DefaultVessel.ExtractionBot);
+        ShippedPads.AssembleBot(engine, DefaultVessel.Hauler);
 
         FlyToTheRiftAndUnload(engine);
 
-        Order(engine, DefaultVessel.EvidenceBot);
-        Assert.That(Finishes(engine, DefaultVessel.EvidenceBot, 1_000, NotInAnHour), Is.True,
+        Order(engine, DefaultVessel.Surveyor);
+        Assert.That(Finishes(engine, DefaultVessel.Surveyor, 1_000, NotInAnHour), Is.True,
             "one trip's 8,000 kg and the 1,000 kg left over pay for the evidence bot's 7,500");
 
-        Order(engine, DefaultVessel.EvidenceBot);
-        Assert.That(Finishes(engine, DefaultVessel.EvidenceBot, 2_000, NotInAnHour), Is.False,
+        Order(engine, DefaultVessel.Surveyor);
+        Assert.That(Finishes(engine, DefaultVessel.Surveyor, 2_000, NotInAnHour), Is.False,
             "and the 1,500 kg left do not pay for a second");
     }
 
@@ -93,8 +94,8 @@ public class ShippedBalanceTests
         engine.Advance(1);
         var ordered = engine.State.Clock.Tick;
 
-        Order(engine, DefaultVessel.ExtractionBot);
-        Assert.That(Finishes(engine, DefaultVessel.ExtractionBot, 1_000, 2 * Units.TicksPerHour), Is.True,
+        Order(engine, DefaultVessel.Hauler);
+        Assert.That(Finishes(engine, DefaultVessel.Hauler, 1_000, 2 * Units.TicksPerHour), Is.True,
             "a vessel with no metal, no rock and no miner still gets one, from void dust");
         var took = engine.State.Clock.Tick - ordered;
 
@@ -132,7 +133,8 @@ public class ShippedBalanceTests
             Assert.That(archetype.BufferPermille, Is.EqualTo(buffer.CapacityPermille),
                 $"{facility.Id}: the buffer's size is written twice and the two agree");
 
-            foreach (var schematic in catalog.Schematics.All.Where(s => s.RequiredFacilityType == archetype.Type))
+            var bots = catalog.Purposes.SelectMany(p => p.BasicSets).Select(set => JobRecipe.Of(catalog, new Assemble(new BotDesign(set, null))));
+            foreach (var schematic in catalog.Schematics.All.Concat(bots).Where(s => s.RequiredFacilityType == archetype.Type))
             {
                 var permille = schematic.Inputs.Append(schematic.Output).Sum(a => PermilleOfAHold(catalog, a));
                 Assert.That(permille, Is.LessThanOrEqualTo(buffer.CapacityPermille),
@@ -149,7 +151,7 @@ public class ShippedBalanceTests
 
     private static void Order(SimulationEngine engine, ItemId bot)
     {
-        var order = RecipeOrder.For(engine.Catalog, engine.Snapshot, bot)!.Request;
+        var order = BotOrder.New(engine.Snapshot, new BotDesign(Shipped.BasicSet(bot), null));
         var result = engine.Execute(new PlaceOrder(engine.PlanOrder(order)));
         Assert.That(result, Is.InstanceOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
     }

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <!-- The Surveyor Frame seen small, as a silhouette beside the miner's on the Robotics roster: the flattened hemisphere with
+       its flat side up, the two thrusters under its rim, and the antenna. One outline, lit at about a third with its edge at
+       full strength, as miner.svg is and for its reason. Colour and glow are the shader's. Drawn about the centre (12, 12) on
+       the miner's 24-unit square. -->
+  <path d="M2.25 8.625 L21.75 8.625 C21.75 12 20.25 14.25 18.375 15.75 L18.75 19.5 L15.75 19.5 L15.375 17.25 C13.125 17.8 10.875 17.8 8.625 17.25 L8.25 19.5 L5.25 19.5 L5.625 15.75 C3.75 14.25 2.25 12 2.25 8.625 Z" fill="#ffffff" fill-opacity="0.35"/>
+  <path d="M12 8.625 V4.5"/>
+</svg>

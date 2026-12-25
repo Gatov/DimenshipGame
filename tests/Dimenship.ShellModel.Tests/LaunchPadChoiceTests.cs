@@ -21,7 +21,7 @@ public class LaunchPadChoiceTests
     private static void SendFrom(Vessel vessel, ExecutorId pad)
     {
         vessel.Commission(pad);
-        vessel.PutInHangar(new ItemId("evidence_bot"));
+        vessel.PutInHangar(new ItemId("surveyor"));
         var result = vessel.Engine.Execute(Launches.Of(vessel.Engine, pad, new StratumId("native_day_behind")));
         Assert.That(result, Is.Not.InstanceOf<CommandRefused>(), (result as CommandRefused)?.Reason);
     }

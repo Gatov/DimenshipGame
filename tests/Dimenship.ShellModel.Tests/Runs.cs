@@ -12,16 +12,24 @@ namespace Dimenship.ShellModel.Tests;
 internal static class Runs
 {
     public static readonly StratumId RiftId = new("shallow_rift");
-    public static readonly ItemId Miner = new("extraction_bot");
+    public static readonly ItemId Miner = new("hauler");
+    public static readonly PurposeId Mining = new("mining");
+    public static readonly PurposeId Evidence = new("evidence");
+
+    /// <summary>What a new miner is fitted with: the mining purpose's basic set for its frame.</summary>
+    public static BotBuild MinerBuild { get; } = Set(Mining, Miner);
+
+    /// <summary>A purpose's basic set on a frame: either frame may be fitted for either purpose.</summary>
+    public static BotBuild Set(PurposeId purpose, ItemId frame) => Vessel.Catalog.Purpose(purpose)!.BasicSets.Single(s => s.Frame == frame);
 
     public static StratumDefinition Rift => Vessel.Catalog.Stratum(RiftId)!;
 
     public static FacilityArchetype Dock => Vessel.Catalog.Facility(new FacilityArchetypeId("mission_dock"))!;
 
-    public static FacilityProgram NearestRock => Vessel.Catalog.FirstProgramFor(ProgramFor.OfBot(Miner))!;
+    public static FacilityProgram NearestRock => Vessel.Catalog.FirstProgramFor(ProgramFor.OfPurpose(Mining))!;
 
     /// <summary>Nearest Rock, but past a rock another bot has targeted.</summary>
-    public static FacilityProgram SpreadOut { get; } = new(new ProgramId("user:1"), "Spread Out", ProgramFor.OfBot(Miner), new[]
+    public static FacilityProgram SpreadOut { get; } = new(new ProgramId("user:1"), "Spread Out", ProgramFor.OfPurpose(Mining), new[]
     {
         new ProgramRule("Go home", new RuleStep[]
         {
@@ -56,7 +64,7 @@ internal static class Runs
 
     /// <summary>The Rift flown by <paramref name="bots"/> bots on <paramref name="program"/>.</summary>
     public static FieldRun Of(int bots, FacilityProgram program, ulong seed = AnySeed) =>
-        FieldRun.Of(Rift, Dock, Enumerable.Repeat(new CrewMember(Miner, program), bots).ToList(), Vessel.Catalog, seed);
+        FieldRun.Of(Rift, Dock, Enumerable.Repeat(new CrewMember(MinerBuild, program), bots).ToList(), Vessel.Catalog, seed);
 
     /// <summary>
     /// A moment of <paramref name="run"/>'s work as the panel has it, from the clock's own two readings

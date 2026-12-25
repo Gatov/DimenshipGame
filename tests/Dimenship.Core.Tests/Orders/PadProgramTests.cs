@@ -40,7 +40,7 @@ public class PadProgramTests
     public void ALandedCraftsYield_ReachesStorage_WithNoCommand()
     {
         var engine = PadHolding(onPad: 0, inStorage: 1_000 * Kg);
-        Roster.Put(engine.State, Shipped.Catalog, Hangar, ExtractionBot, 1);
+        Roster.Put(engine.State, Shipped.Catalog, Hangar, Hauler, 1);
         UnloadsBelow80(engine);
         Assert.That(engine.Execute(Launches.Of(engine, DockA, ShallowRift)), Is.TypeOf<CommandAccepted>());
 

@@ -259,6 +259,14 @@ public sealed class Mission
     public List<BotId> Bots { get; } = new();
 
     /// <summary>
+    /// What each bot carried as it left, one a bot and parallel to <see cref="Bots"/> (bot equipment spec, Decision 7). A
+    /// trip under way, its report and its replay are worked out again whenever they are read, and from this alone: read off
+    /// the roster, a refit would change what a past trip is said to have done. Which bot flew is the roster's to answer, and
+    /// what it could do is this one's. A site that is no field has it too, though nothing there reads it.
+    /// </summary>
+    public List<BotBuild> Builds { get; } = new();
+
+    /// <summary>
     /// The pad's hold, where the yield lands. The bots land in the pad's hangar instead, found from
     /// the dock and not stored here, because the dock already saves its hangar.
     /// </summary>
@@ -303,10 +311,32 @@ public sealed class Bot
 {
     public required BotId Id { get; init; }
 
-    /// <summary>What it is: the bot item it was assembled as, which is still what storage and a manifest hold.</summary>
-    public required ItemId Kind { get; init; }
+    /// <summary>
+    /// Its frame and what is in each of its sockets (bot equipment spec, Decision 2). The frame is the bot's for good, and a
+    /// build on another is refused loudly here: its unit is stock of its frame, so the hangar would hold a bot nobody is named
+    /// for beside one with no stock. What it can do is <see cref="BotReading.Of"/>'s to say.
+    /// </summary>
+    public required BotBuild Build
+    {
+        get => _build!;
+        set => _build = _build is null || _build.Frame == value.Frame
+            ? value
+            : throw new InvalidOperationException($"Bot {Id} is a '{_build.Frame}' and cannot be made a '{value.Frame}'.");
+    }
 
-    /// <summary>Which of its kind it is, counted from 1 in the order they were enrolled and never used twice.</summary>
+    private BotBuild? _build;
+
+    /// <summary>What it is as stock: the frame's item, which is what storage and a manifest hold.</summary>
+    public ItemId Kind => Build.Frame;
+
+    /// <summary>
+    /// The letters it was named by: its frame's, and its first tool's purpose's if it had a tool (bot equipment spec, Decision
+    /// 5). Kept, because a bot fitted with another tool since no longer says what they were, and its <see cref="Serial"/> is
+    /// counted among the bots of these letters.
+    /// </summary>
+    public required string Letters { get; init; }
+
+    /// <summary>Which of its <see cref="Letters"/> it is, counted from 1 in the order they were enrolled and never used twice.</summary>
     public required long Serial { get; init; }
 
     /// <summary>
@@ -318,17 +348,39 @@ public sealed class Bot
     public required string Name { get; set; }
 
     /// <summary>
-    /// The program it keeps: a reference, not a copy, so bots may share one and an edit reaches them all. Null for a kind
-    /// no program is for, such as the Evidence Bot.
+    /// The program it keeps: a reference, not a copy, so bots may share one and an edit reaches them all. Null for a bot
+    /// whose tool no program is for, such as one with a camera, and for a bot with no tool.
     /// </summary>
     public ProgramId? Program { get; set; }
 
-    /// <summary>The hangar it stands in, or null while it is away. Exactly one of this and <see cref="Mission"/> is set.</summary>
+    /// <summary>
+    /// The hangar it stands in, or null while it is away. Exactly one of this, <see cref="Mission"/> and <see cref="Factory"/>
+    /// is set.
+    /// </summary>
     public StorageId? Hangar { get; set; }
 
-    /// <summary>The trip under way it is on, from the launch to the landing, or null while it is home.</summary>
+    /// <summary>The trip under way it is on, from the launch to the landing, or null while it is on none.</summary>
     public MissionId? Mission { get; set; }
+
+    /// <summary>
+    /// The factory it is being refitted at (bot equipment spec, Decision 9), from the tick the factory loads the job until the
+    /// bot stands whole in its hangar again, the way there and the way back with it. Null at any other time: a bot whose refit
+    /// is ordered and not loaded is still in its hangar.
+    /// </summary>
+    public ExecutorId? Factory { get; set; }
 }
+
+/// <summary>
+/// One unit of a bot's frame on its way to <paramref name="Hangar"/>, and who it will be there: a new bot, made to
+/// <paramref name="Design"/>, or <paramref name="Bot"/>, one of the roster's coming home from a factory. Exactly one of the
+/// two is set.
+/// <para>
+/// A line carries a frame in halves and as stock, which says nothing of what was fitted, so this is written the tick the
+/// unit is put down in its factory. The oldest entry of a frame is met by the first whole unit of it: two of one frame
+/// are the same stock, and which of them a factory made is not a thing the hangar could tell.
+/// </para>
+/// </summary>
+public sealed record Homebound(StorageId Hangar, ItemId Frame, BotDesign? Design, BotId? Bot);
 
 /// <summary>
 /// Every bot the vessel has, in the order they were enrolled, and the counters that mint their ids and serials.
@@ -336,7 +388,7 @@ public sealed class Bot
 /// The material stays in storage: a whole bot in a hangar is 1,000 milli-units of its item, as it was before bots had
 /// names, and this says who each of them is. The two hold one fact twice on purpose, because a hangar's volume, a line's
 /// cargo and an order's goal are all counted in items; <b>the bots here whose hangar is a storage are the whole bots of
-/// that storage's stock</b>, after every tick and every command, and a save that breaks it is refused.
+/// that storage's stock not set aside for a call</b> (<see cref="WorldState.FreeWholeUnitsOf"/>), after every tick and every command, and a save that breaks it is refused.
 /// </para>
 /// </summary>
 public sealed class BotRoster
@@ -345,27 +397,39 @@ public sealed class BotRoster
     public long NextBotId { get; set; }
 
     /// <summary>
-    /// The last serial given out in each kind. Kept, not counted from the roster, so a bot that is gone leaves neither its
-    /// serial nor its name to the next one built, whose trips would then read as the old one's.
+    /// The last serial given out for each pair of letters, <c>HM</c>, or a frame's alone, <c>H</c>. Kept, not counted from
+    /// the roster, so a bot that is gone leaves neither its serial nor its name to the next one built, whose trips would then
+    /// read as the old one's.
     /// </summary>
-    public Dictionary<ItemId, long> NextSerial { get; } = new();
+    public Dictionary<string, long> NextSerial { get; } = new(StringComparer.Ordinal);
 
     public List<Bot> Bots { get; } = new();
+
+    /// <summary>
+    /// The bots made or refitted and not yet standing whole in their hangar, in the order their runs were finished
+    /// (<see cref="State.Homebound"/>). Kept here and not read off the orders, because a unit once made comes home
+    /// whatever becomes of its order.
+    /// </summary>
+    public List<Homebound> Homebound { get; } = new();
 
     /// <summary>The bot called this, in any capitals, or null. <paramref name="except"/> is not asked, so a bot may keep its own name.</summary>
     public Bot? Named(string name, BotId? except = null) => Bots.Find(b => b.Id != except && BotDesignation.Same(b.Name, name));
 
     /// <summary>
-    /// Names the next bot of a kind and puts it on the roster, standing in <paramref name="hangar"/>. The kind is a bot of the
-    /// catalog, which the loader holds to its letters.
+    /// Names the next bot of these letters and puts it on the roster with its <paramref name="build"/>, standing in
+    /// <paramref name="hangar"/>: the frame's letter, and the letter of what its tool is for, or null with no tool. The letters
+    /// and the program are the caller's to find (<see cref="WorldState.Enrol"/>), since they are the catalog's to say.
     /// </summary>
-    public Bot Enrol(ItemDefinition kind, StorageId hangar, ProgramId? program)
+    internal Bot Enrol(BotBuild build, char frame, char? purpose, StorageId hangar, ProgramId? program)
     {
-        var serial = NextSerial.GetValueOrDefault(kind.Id) + 1;
-        NextSerial[kind.Id] = serial;
-        var letters = kind.Letters!;
-        var name = BotDesignation.For(letters[0], letters.Length > 1 ? letters[1] : null, serial, candidate => Named(candidate) is not null);
-        var bot = new Bot { Id = new BotId(++NextBotId), Kind = kind.Id, Serial = serial, Name = name, Program = program, Hangar = hangar };
+        var letters = $"{frame}{purpose}";
+        var serial = NextSerial.GetValueOrDefault(letters) + 1;
+        NextSerial[letters] = serial;
+        var name = BotDesignation.For(frame, purpose, serial, candidate => Named(candidate) is not null);
+        var bot = new Bot
+        {
+            Id = new BotId(++NextBotId), Build = build, Letters = letters, Serial = serial, Name = name, Program = program, Hangar = hangar,
+        };
         Bots.Add(bot);
         return bot;
     }

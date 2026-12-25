@@ -1,7 +1,7 @@
 {
   "id": "default_vessel",
   "label": "Sandbox",
-  "notes": "The vessel the shell starts on, built to the GDD's production layer: one global Resource Storage as the hub, Matter Reactors and Factories joined to it both ways, and Mission Docks joined to storage and to nothing else. It is drawn as two hubs with the facilities standing against them: the reactors and the extractor in a row over Resource Storage, which spans the vessel's five columns, and the factories and the Launch Pads in a row between it and the Hangar, which spans the same five, so every line to a hub is a short straight stub. A new facility takes the next column of its row, and both spans are lengthened in the same edit: the loader refuses a card standing against a spanning one outside its span. The opening build is deliberately thin: Extractor, Reactor Alpha, Factory Alpha, Resource Storage and the Power Core. Reactor Beta, Factory Beta, Factory Gamma and both Launch Pads ship unbuilt and commission the same way the pads already did — one construction unit delivered into local storage. Factory interconnects are authored unbuilt — the hold-star is what carries intermediates until the player builds those links. The vessel opens quiet: no standing production or haul except the extractor's out-line. The vessel starts with enough for one Launch Pad and one miner, and everything after that comes home from mining trips. One Hangar sits under the factories and the two Launch Pads, which both name it, and each factory has a Hangar Line to it (Beta's and Gamma's unbuilt with their factories). The three lines draw 100 each standing, which keeps the vessel built out at 9000 of its 10000 (9800 until the four treatment lines went with the hardening of blanks): the loader refuses one that draws more than it can supply. Two things here are deliberately inert: a Matter Reactor separates and draws power but makes none, and a Mission Dock has no schematic at all. Route lengths are authored travel distance and the schematic is a diagram, not a map drawn to scale: they were the Manhattan distance between two cards on a six-row layout, and neither the four-row layout that replaced it nor the hub layout that replaced that changed one, rather than move the economy, the demo's checkpoints and every replay hash for a change of drawing. The star legs run 2 or 3, the two factory interconnects run 1. Length is also the capacity - a line holds one tick of its throughput per tick of length - which is why no capacity is authored anywhere and why lengthening a leg is not free. Four slots open as bare hull (docs/superpowers/specs/2026-12-15-unfinished-vessel-design.md): the ship left unfinished, so each is prepared with bulkheads delivered down its supply line before anything can be built in it. A line touching a bare slot opens unbuilt whatever its builtAtStart says, and preparing the slot builds it; the factory interconnects stay unbuilt. Prices are milli-units of the material, indexed by how many spaces have been started, whichever they were. A bulkhead is about 820 kg of metal (800 kg of Basic Metals and four components, made in one factory run), so 6, 10, 16 and 24 bulkheads are about 3, 5, 8 and 12 Shallow Rift trips (docs/design/balance.md, Preparing a slot). An edit to them reaches new games only: a game in progress keeps the prices it began with. The four history lines are drafts for the owner to change. A scenario based on this one opens with the same bare slots and stock unless it gives its own.",
+  "notes": "The vessel the shell starts on, built to the GDD's production layer: one global Resource Storage as the hub, Matter Reactors and Factories joined to it both ways, and Mission Docks joined to storage and to nothing else. It is drawn as two hubs with the facilities standing against them: the reactors and the extractor in a row over Resource Storage, which spans the vessel's five columns, and the factories and the Launch Pads in a row between it and the Hangar, which spans the same five, so every line to a hub is a short straight stub. A new facility takes the next column of its row, and both spans are lengthened in the same edit: the loader refuses a card standing against a spanning one outside its span. The opening build is deliberately thin: Extractor, Reactor Alpha, Factory Alpha, Resource Storage and the Power Core. Reactor Beta, Factory Beta, Factory Gamma and both Launch Pads ship unbuilt and commission the same way the pads already did — one construction unit delivered into local storage. Factory interconnects are authored unbuilt — the hold-star is what carries intermediates until the player builds those links. The vessel opens quiet: no standing production or haul except the extractor's out-line. The vessel starts with enough for one Launch Pad and one miner, and everything after that comes home from mining trips. One Hangar sits under the factories and the two Launch Pads, which both name it, and each factory has two Hangar Lines (Beta's and Gamma's unbuilt with their factories): one takes a finished bot to the Hangar, and one brings a bot from it to be refitted. The six lines draw 100 each standing, which keeps the vessel built out at 9300 of its 10000: the loader refuses one that draws more than it can supply. Two things here are deliberately inert: a Matter Reactor separates and draws power but makes none, and a Mission Dock has no schematic at all. Route lengths are authored travel distance and the schematic is a diagram, not a map drawn to scale: they were the Manhattan distance between two cards on a six-row layout, and neither the four-row layout that replaced it nor the hub layout that replaced that changed one, rather than move the economy, the demo's checkpoints and every replay hash for a change of drawing. The star legs run 2 or 3, the two factory interconnects run 1. Length is also the capacity - a line holds one tick of its throughput per tick of length - which is why no capacity is authored anywhere and why lengthening a leg is not free. Four slots open as bare hull (docs/superpowers/specs/2026-12-15-unfinished-vessel-design.md): the ship left unfinished, so each is prepared with bulkheads delivered down its supply line before anything can be built in it. A line touching a bare slot opens unbuilt whatever its builtAtStart says, and preparing the slot builds it; the factory interconnects stay unbuilt. Prices are milli-units of the material, indexed by how many spaces have been started, whichever they were. A bulkhead is about 820 kg of metal (800 kg of Basic Metals and four components, made in one factory run), so 6, 10, 16 and 24 bulkheads are about 3, 5, 8 and 12 Shallow Rift trips (docs/design/balance.md, Preparing a slot). An edit to them reaches new games only: a game in progress keeps the prices it began with. The four history lines are drafts for the owner to change. A scenario based on this one opens with the same bare slots and stock unless it gives its own.",
 
   "energyCapacity": 10000,
 
@@ -309,6 +309,16 @@
       "notes": "Bots to the hangar. Six ticks, from where the cards stood when the line was authored (Factory Alpha two columns and four rows from the Hangar); route lengths are authored distance and not redrawn with the layout (see the scenario's notes)."
     },
     {
+      "id": "hangar_factory_a",
+      "archetype": "hangar_link",
+      "nameOverride": "Factory Alpha Refit Line",
+      "from": "hangar",
+      "to": "factory_a_buffer",
+      "lengthTicks": 6,
+      "builtAtStart": true,
+      "notes": "The way back: a bot goes to its refit by it and comes home by factory_a_hangar, so it is as long and the two are drawn as one line with a head at each end."
+    },
+    {
       "id": "factory_b_hangar",
       "archetype": "hangar_link",
       "nameOverride": "Factory Beta Hangar Line",
@@ -319,6 +329,16 @@
       "notes": "Unbuilt with its factory, as factory_link_ab is: one tick shorter than Factory Alpha's line, as Beta stood one row nearer the Hangar when the lines were authored."
     },
     {
+      "id": "hangar_factory_b",
+      "archetype": "hangar_link",
+      "nameOverride": "Factory Beta Refit Line",
+      "from": "hangar",
+      "to": "factory_b_buffer",
+      "lengthTicks": 5,
+      "builtAtStart": false,
+      "notes": "Unbuilt with its factory and as long as factory_b_hangar, its way home."
+    },
+    {
       "id": "factory_c_hangar",
       "archetype": "hangar_link",
       "nameOverride": "Factory Gamma Hangar Line",
@@ -327,6 +347,16 @@
       "lengthTicks": 4,
       "builtAtStart": false,
       "notes": "One tick shorter again, as Gamma stood one row nearer still. All three factories now stand directly over the Hangar, and the three lengths are kept as authored."
+    },
+    {
+      "id": "hangar_factory_c",
+      "archetype": "hangar_link",
+      "nameOverride": "Factory Gamma Refit Line",
+      "from": "hangar",
+      "to": "factory_c_buffer",
+      "lengthTicks": 4,
+      "builtAtStart": false,
+      "notes": "Unbuilt with its factory and as long as factory_c_hangar, its way home."
     },
 
     {
@@ -382,8 +412,6 @@
     "assemble_dock_unit",
     "assemble_reactor_unit",
     "assemble_factory_unit",
-    "assemble_extraction_bot",
-    "assemble_evidence_bot",
     "assemble_bulkheads",
     "recycle_scrap"
   ],

@@ -13,21 +13,21 @@ namespace Dimenship.Core.Tests.Simulation;
 internal static class Launches
 {
     /// <summary>
-    /// The launch of <paramref name="count"/> bots of the site's kind. Where fewer are free it names bots the vessel does not
+    /// The launch of <paramref name="count"/> bots whose tool does the site's work. Where fewer are free it names bots the vessel does not
     /// have, so a test of a launch refused before its bots are looked at needs none aboard. A site that takes no bot is sent none.
     /// </summary>
     public static LaunchExpedition Of(
         SimulationEngine engine, ExecutorId dock, StratumId site, int count = 1, IReadOnlyList<int>? bays = null)
     {
         var stratum = engine.Catalog.Stratum(site);
-        if (stratum is { Requires.Count: 0 })
+        if (stratum is { Purpose: null })
         {
             return new LaunchExpedition(dock, site, Array.Empty<BotId>(), bays);
         }
 
         var hangar = engine.State.Vessel.Facilities.FirstOrDefault(f => f.Id == dock)?.Hangar;
         var free = engine.State.Bots.Bots
-            .Where(b => b.Hangar is not null && b.Hangar == hangar && b.Kind == stratum?.Requires[0].Item)
+            .Where(b => b.Hangar is not null && b.Hangar == hangar && BotReading.Of(engine.Catalog, b.Build).Purpose == stratum?.Purpose)
             .Select(b => b.Id)
             .Take(count)
             .ToList();

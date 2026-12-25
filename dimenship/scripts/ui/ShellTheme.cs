@@ -474,7 +474,7 @@ public static class ShellTheme
     /// It also takes the recessed <see cref="ShellPalette.BgSlot"/> fill in place of the raised
     /// <see cref="ShellPalette.BgCard"/>, so built and unbuilt differ in depth before they differ in
     /// anything else. The <c>built</c> default is what keeps every caller that only cares about
-    /// selection — the loadout composer's three — compiling and behaving as it did.
+    /// selection compiling and behaving as it did.
     /// </para>
     /// </summary>
     public static StyleBoxFlat Card(bool selected, bool built = true)
@@ -632,8 +632,7 @@ public static class ShellTheme
     }
 
     /// <summary>
-    /// A popover's chrome: the launch holoscreen's bay picker (the loadout composer's fitting picker and
-    /// frame chooser were popovers too, until Robotics listed both in its side panel). An opaque panel
+    /// A popover's chrome: the launch holoscreen's bay picker. An opaque panel
     /// fill rather than glass, because a popover sits over the glowing frame art and a translucent
     /// one would put line art behind its text. The accent border ties it to the box it opened from,
     /// which is selected in the same colour.
@@ -650,7 +649,7 @@ public static class ShellTheme
     /// objective tracker in the corner. A <see cref="Pane"/> in every respect but its border, which
     /// is <see cref="ShellPalette.ProjectionGuide"/> instead of the hairline
     /// <see cref="ShellPalette.Border"/>. The publisher demo spec (section 3) draws the briefing in
-    /// the projection colours the loadout console already uses; with the pane's own hairline it
+    /// the projection colours a bot's frame is drawn in; with the pane's own hairline it
     /// would read as one more docked panel that happened to open, and a directive the player is
     /// meant to stop and read has to look like it came from somewhere else.
     /// <para>

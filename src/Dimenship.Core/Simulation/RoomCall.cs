@@ -102,6 +102,12 @@ internal sealed class CallTally
             {
                 Send(room.LocalStorage, input.Item, (long)batches * input.Quantity);
             }
+
+            // It comes out of the hangar and not out of the hold, so it takes nothing another room could be handed.
+            if (decision.Ordered is { } ordered && JobRecipe.Bot(ordered.Job) is { } bot)
+            {
+                Bind(room.LocalStorage, bot, batches * Units.MilliPerUnit);
+            }
         }
     }
 
@@ -109,6 +115,11 @@ internal sealed class CallTally
     public void Send(StorageId to, ItemId item, long quantity)
     {
         _taken[item] = Taken(item) + quantity;
+        Bind(to, item, quantity);
+    }
+
+    private void Bind(StorageId to, ItemId item, long quantity)
+    {
         if (!_bound.TryGetValue(to, out var bound))
         {
             _bound[to] = bound = new List<ItemAmount>();
@@ -185,7 +196,8 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
 
         var reached = orders.FastestLine(state.Vessel.Hold, room.LocalStorage) is not null;
         var called = reached
-            ? RoomFit.MostThatFit(storages, room, recipe, (int)batches, tally.BoundFor(room.LocalStorage))
+            ? RoomFit.MostThatFit(storages, room, recipe, (int)batches, tally.BoundFor(room.LocalStorage),
+                job.Ordered is { } ordered ? JobRecipe.Bot(ordered.Job) : null)
             : 0;
         return called == 0
             ? Refuse(CallRefusal.CannotCall, FirstShort(recipe))
@@ -314,7 +326,7 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
                     return null;
                 }
 
-                var asked = catalog.Schematics.Get(ordered.Produce.Schematic);
+                var asked = JobRecipe.Of(catalog, ordered.Job);
                 return new Chosen(asked.Output.Item, take.Size, 0, ordered, asked, room);
             case SetJob set:
                 var need = set.Size.Kind == SizeKind.UpToNeed ? readings.Need(set.Product) : 0;

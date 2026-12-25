@@ -30,7 +30,7 @@ public class ReactorTests
     }
 
     private static SchematicId? BatchRecipe(SimulationEngine engine, ExecutorId reactor) =>
-        Room(engine, reactor).Batch is { } batch ? engine.State.Tasks.Task(batch.Job)!.Produce.Schematic : null;
+        Room(engine, reactor).Batch is { } batch ? JobRecipe.SetupOf(engine.State.Tasks.Task(batch.Job)!.Job) : null;
 
     /// <summary>Advances until <paramref name="done"/>, writing down each batch Reactor Alpha calls: its recipe and its kits.</summary>
     private static List<(string Recipe, int Kits)> Called(SimulationEngine engine, Func<bool> done, long limit, string what)
@@ -127,7 +127,7 @@ public class ReactorTests
     public void TechnicalMaterials_WaitForMetal_ThenAreMade()
     {
         var engine = WithHold(new ItemAmount(MatterMix, 20_000 * Kg));
-        var order = Order(engine, EvidenceBot, 1_000);
+        var order = Order(engine, Design("evidence", Surveyor));
 
         var called = Called(engine, () => order.State == OrderState.Complete, 3_000, "the bot is in its hangar");
 
@@ -251,7 +251,7 @@ public class ReactorTests
     public void AReactorThatIsStuck_IsNoHelpToAFactory()
     {
         var engine = WithHold(new ItemAmount(BasicMetals, 1_000 * Kg), new ItemAmount(Hydrogen, 5_000 * Kg));
-        Order(engine, EvidenceBot, 1_000);
+        Order(engine, Design("evidence", Surveyor));
         engine.Advance(1);
 
         Assert.That(Says(engine, ReactorA), Is.EqualTo((RoomWait.MissingMaterial, (ItemAmount?)new ItemAmount(MatterMix, 250 * Kg), false)));
@@ -312,7 +312,7 @@ public class ReactorTests
         }
         else
         {
-            job.Replace(new TaskScript(job.Produce with { Runs = 17 }));
+            job.Replace(new TaskScript((Produce)job.Job with { Runs = 17 }));
         }
 
         var read = WorldSave.Read(WorldSave.Write(Shipped.Catalog, engine.State), Shipped.Catalog, Shipped.ReadyScenarios);

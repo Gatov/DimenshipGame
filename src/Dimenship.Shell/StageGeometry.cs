@@ -25,7 +25,7 @@ public enum StageProblemKind
 public sealed record StageProblem(StageProblemKind Kind, int First, int Second);
 
 /// <summary>
-/// Where the loadout composer's frame art, fitting boxes, leader lines and popovers sit. Artwork
+/// Where a stage's frame art, fitting boxes, leader lines and popovers sit. Artwork
 /// coordinates in, stage pixels out — the stage-side counterpart of <see cref="GraphGeometry"/>, in
 /// its idiom: integer tuples throughout, scale as permille, so every case is exactly testable
 /// without an editor.
@@ -41,6 +41,16 @@ public static class StageGeometry
 {
     /// <summary>How far a leader runs straight out of its box before turning toward its anchor.</summary>
     public const int LeaderStub = 16;
+
+    /// <summary>
+    /// A fitting box's size with no subline, in pixels, as it is drawn. Here and not with the view that draws it, so a test can
+    /// hold a drawing's sidecar to the boxes that will stand round it. A control is never smaller than its content, so a
+    /// height too small for it makes no smaller box: it puts the lowest one's edge outside the stage, which cuts it.
+    /// </summary>
+    public const int BoxWidth = 184;
+
+    /// <inheritdoc cref="BoxWidth"/>
+    public const int BoxHeight = 118;
 
     /// <summary>The space between a box and a popover opened beside it.</summary>
     public const int PopoverGap = 12;

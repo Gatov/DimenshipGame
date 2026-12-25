@@ -1,4 +1,6 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
 
 namespace Dimenship.Core.Production;
 
@@ -14,6 +16,22 @@ public abstract record TaskAction;
 /// <see cref="Dimenship.Core.Production"/> where nothing else claims the word.
 /// </summary>
 public sealed record Produce(SchematicId Schematic, int? Runs) : TaskAction;
+
+/// <summary>
+/// What a new bot is to be (bot equipment spec, Decision 8): its frame and fittings, and the program it starts on, or null for
+/// the one set for new bots of its purpose. Ids alone, and no cost: what it takes is worked out each time (<see cref="JobRecipe"/>).
+/// </summary>
+public sealed record BotDesign(BotBuild Build, ProgramId? Program);
+
+/// <summary>Build one new bot from a design, in one run. Never of several: two bots are two orders, each with a design of its own.</summary>
+public sealed record Assemble(BotDesign Design) : TaskAction;
+
+/// <summary>
+/// Change one bot's fittings in one visit to a factory (bot equipment spec, Decision 9). <paramref name="From"/> is what it has
+/// as the order is placed, kept so that what comes out is known without asking the bot, whose build changes when the job is done.
+/// The frame is one in both: the frame of a bot that exists never changes.
+/// </summary>
+public sealed record Refit(BotId Bot, BotBuild From, BotBuild To) : TaskAction;
 
 /// <summary>
 /// Move an item between two storages, or haul indefinitely when <paramref name="Quantity"/> is

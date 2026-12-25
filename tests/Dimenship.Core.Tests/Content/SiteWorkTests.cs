@@ -21,7 +21,7 @@ public class SiteWorkTests
 
     private static StratumDefinition Archive() => new(
         new StratumId("archive"), "Archive", MissionKind.Investigation,
-        Array.Empty<ItemAmount>(), new[] { new ItemAmount(MatterMix, 500) },
+        Purpose: null, new[] { new ItemAmount(MatterMix, 500) },
         TransitTicks: 20, WorkTicks: 200, EnergyCost: 0, HazardPermille: 0, BotLimit: 1);
 
     [Test]
@@ -35,7 +35,7 @@ public class SiteWorkTests
     public void AFieldSite_IsItsRun()
     {
         var run = FieldRun.Of(Rift, Dock(2),
-            new[] { new CrewMember(FieldVessel.Miner, Field.Program(new ProgramId("nearest_rock"))!) }, Field, seed: 7);
+            new[] { new CrewMember(FieldVessel.MinerBuild, Field.Program(new ProgramId("nearest_rock"))!) }, Field, seed: 7);
 
         Assert.That(SiteWork.Of(Rift, run), Is.EqualTo(new SiteWork(211, MatterMix, 8_000_000)));
     }

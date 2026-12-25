@@ -1,0 +1,188 @@
+using Dimenship.Core.Content;
+using Dimenship.Core.Simulation;
+using NUnit.Framework;
+
+namespace Dimenship.Core.Tests.Content;
+
+/// <summary>
+/// What a bot can do, worked out from its build (bot equipment spec, Decision 3), and what may be fitted at all (<see
+/// cref="BotBuilds.Fault"/>). The parts are the test's own, so a retune of the shipped ones moves nothing here.
+/// </summary>
+public class BotReadingTests
+{
+    private static readonly ItemId Hauler = new("hauler");
+    private static readonly PurposeId Mining = new("mining");
+    private static readonly FittingId Laser = new("laser");
+    private static readonly FittingId Thruster = new("thruster");
+    private static readonly FittingId WeakThruster = new("weak_thruster");
+    private static readonly FittingId Core = new("core");
+    private static readonly FittingId BigCore = new("big_core");
+    private static readonly FittingId FillingCore = new("filling_core");
+
+    private static readonly ContentCatalog Catalog = new WorldBuilder()
+        .Item(Hauler, bot: true, label: "Hauler", frame: WorldBuilder.Frame('H', volume: 2_400_000, mass: 1_400_000, power: 50_000))
+        .Purpose(new PurposeDefinition(Mining, "Mining rocks", 'M', Array.Empty<TargetKindId>(), Array.Empty<BotBuild>()))
+        .Fitting(WorldBuilder.Tool(Laser, Mining, cutsPerTick: 200_000, volume: 200_000, mass: 180_000, power: -220_000) with { Label = "Mining Laser Mk1" })
+        .Fitting(WorldBuilder.Thruster(Thruster, force: 20_000_000, turnTicks: 4, volume: 400_000, mass: 270_000, power: -210_000))
+        .Fitting(WorldBuilder.Thruster(WeakThruster, force: 1_000, turnTicks: 4, volume: 400_000, mass: 270_000, power: -210_000))
+        .Fitting(WorldBuilder.Core(Core, power: 600_000, volume: 200_000, mass: 160_000))
+        .Fitting(WorldBuilder.Core(BigCore, power: 600_000, volume: 2_000_000, mass: 160_000))
+        .Fitting(WorldBuilder.Core(FillingCore, power: 600_000, volume: 1_800_000, mass: 160_000))
+        .Catalog();
+
+    private static BotBuild Build(FittingId? tool = null, FittingId? thruster = null, FittingId? power = null) =>
+        BotBuilds.Empty(Catalog, Hauler).With("tool", tool).With("thruster", thruster).With("power", power);
+
+    private static BotReading Of(FittingId? tool = null, FittingId? thruster = null, FittingId? power = null) =>
+        BotReading.Of(Catalog, Build(tool, thruster, power));
+
+    [Test]
+    public void TheHold_IsTheFramesVolume_LessEveryFittings()
+    {
+        var reading = Of(Laser, Thruster, Core);
+
+        Assert.That(reading.Volume, Is.EqualTo(2_400_000));
+        Assert.That(reading.Used, Is.EqualTo(800_000));
+        Assert.That(reading.Hold, Is.EqualTo(1_600_000));
+        Assert.That(Of().Hold, Is.EqualTo(2_400_000), "an empty frame is all hold");
+    }
+
+    [Test]
+    public void Acceleration_IsTheForceOverTheMass_RoundedDown_AndTheLoadIsNotCounted()
+    {
+        var reading = Of(Laser, Thruster, Core);
+
+        // 20,000,000 × 1000 over 2,010,000 is 9,950.2; the 1,600 kg it can carry would make it 5,540.
+        Assert.That(reading.Mass, Is.EqualTo(2_010_000));
+        Assert.That(reading.Acceleration, Is.EqualTo(9_950));
+        Assert.That(reading.TurnTicks, Is.EqualTo(4));
+    }
+
+    [Test]
+    public void Power_IsTheBaselineAndTheCores_LessWhatTheRestDraws()
+    {
+        Assert.That(Of(Laser, Thruster, Core).Power, Is.EqualTo(50_000 + 600_000 - 220_000 - 210_000));
+        Assert.That(Of().Power, Is.EqualTo(50_000));
+    }
+
+    [Test]
+    public void TheToolsPurposeAndCut_AreTheBots_AndNoToolIsNeither()
+    {
+        Assert.That(Of(Laser).Purpose, Is.EqualTo(Mining));
+        Assert.That(Of(Laser).CutsPerTick, Is.EqualTo(200_000));
+        Assert.That(Of(thruster: Thruster).Purpose, Is.Null);
+        Assert.That(Of(thruster: Thruster).CutsPerTick, Is.Zero);
+    }
+
+    [Test]
+    public void WhatABotLacks_IsReadInOrder_NoTool_Power_ThenFlightAndHoldAtAFieldAlone()
+    {
+        Assert.That(Of(thruster: Thruster).Lack(atField: true), Is.EqualTo(BotLack.NoTool), "short of power too, and the tool is said first");
+        Assert.That(Of(Laser).Lack(atField: true), Is.EqualTo(BotLack.ShortOfPower), "it cannot fly either");
+        Assert.That(Of(Laser, power: Core).Lack(atField: true), Is.EqualTo(BotLack.CannotFly));
+        Assert.That(Of(Laser, power: Core).Lack(atField: false), Is.EqualTo(BotLack.None), "a timed site needs no flight");
+        Assert.That(Of(Laser, Thruster, Core).Lack(atField: true), Is.EqualTo(BotLack.None));
+
+        // Every fitting it needs, and they fill the frame to the last kilogram.
+        Assert.That(BotBuilds.Fault(Catalog, Build(Laser, Thruster, FillingCore)), Is.Null, "a full frame may be built");
+        var full = Of(Laser, Thruster, FillingCore);
+        Assert.That((full.Used, full.Hold), Is.EqualTo((2_400_000L, 0L)));
+        Assert.That(full.Lack(atField: true), Is.EqualTo(BotLack.NoHold));
+        Assert.That(full.Lack(atField: false), Is.EqualTo(BotLack.None));
+        Assert.That((full with { Acceleration = 0 }).Lack(atField: true), Is.EqualTo(BotLack.CannotFly), "flight is said before the hold");
+    }
+
+    [Test]
+    public void ExactlyEnoughPower_IsNotShort() =>
+        Assert.That((Of(Laser) with { Power = 0 }).Lack(atField: false), Is.EqualTo(BotLack.None));
+
+    [Test]
+    public void AThrusterTooWeakToMoveTheMass_CannotFly()
+    {
+        var reading = Of(Laser, WeakThruster, Core);
+
+        Assert.That(reading.HasThruster, Is.True);
+        Assert.That(reading.Acceleration, Is.Zero);
+        Assert.That(reading.Lack(atField: true), Is.EqualTo(BotLack.CannotFly));
+        Assert.That(Of(Laser, power: Core).HasThruster, Is.False);
+    }
+
+    [Test]
+    public void FittingsLargerThanTheFrame_AreAFault_GivingBothNumbers() =>
+        Assert.That(
+            BotBuilds.Fault(Catalog, Build(Laser, Thruster, BigCore)),
+            Is.EqualTo("A Hauler has 2,400 kg of space, and these fittings take 2,600 kg."));
+
+    [Test]
+    public void FittingsAsLargeAsTheFrame_AreNoFault() =>
+        Assert.That(BotBuilds.Fault(Catalog, Build(thruster: Thruster, power: BigCore)), Is.Null);
+
+    [Test]
+    public void AFittingInASocketOfAnotherKind_IsAFault() =>
+        Assert.That(
+            BotBuilds.Fault(Catalog, Build(thruster: Laser)),
+            Is.EqualTo("Mining Laser Mk1 does not go in a thruster socket."));
+
+    [Test]
+    public void ABuildWithNoTool_IsNoFault()
+    {
+        Assert.That(BotBuilds.Fault(Catalog, Build(thruster: Thruster)), Is.Null);
+        Assert.That(BotBuilds.Fault(Catalog, Build()), Is.Null);
+    }
+
+    /// <summary>A build lists every socket its frame declares, in the frame's order: anything else was not made by the game.</summary>
+    [Test]
+    public void ABuildThatIsNotItsFrames_IsAFault()
+    {
+        var build = Build(Laser);
+
+        Assert.That(BotBuilds.Fault(Catalog, build with { Frame = new ItemId("barge") }), Does.Contain("barge"));
+        Assert.That(BotBuilds.Fault(Catalog, build with { Sockets = build.Sockets.Skip(1).ToList() }), Is.Not.Null, "a socket missing");
+        Assert.That(BotBuilds.Fault(Catalog, build with { Sockets = build.Sockets.Reverse().ToList() }), Is.Not.Null, "another order");
+        Assert.That(BotBuilds.Fault(Catalog, build with { Sockets = build.Sockets.Append(new("spare", null)).ToList() }), Is.Not.Null, "one too many");
+        Assert.That(BotBuilds.Fault(Catalog, Build(new FittingId("lost"))), Does.Contain("lost"));
+    }
+
+    [Test]
+    public void AnEmptyBuild_HasEverySocketOfItsFrame_InItsOrder()
+    {
+        var build = BotBuilds.Empty(Catalog, Hauler);
+
+        Assert.That(build.Sockets.Select(s => s.Socket), Is.EqualTo(new[] { "tool", "thruster", "power", "sensor", "defense" }));
+        Assert.That(build.Sockets.Select(s => s.Fitting), Is.All.Null);
+    }
+
+    [Test]
+    public void WithAFitting_ChangesOneSocketAlone_AndASocketTheBuildLacksIsRefused()
+    {
+        var before = Build(Laser);
+        var after = before.With("power", Core);
+
+        Assert.That(after.Sockets.Select(s => s.Fitting), Is.EqualTo(new FittingId?[] { Laser, null, Core, null, null }));
+        Assert.That(before.Sockets[2].Fitting, Is.Null, "the build it was made from is unchanged");
+        Assert.That(() => before.With("cargo", Core), Throws.ArgumentException);
+    }
+
+    [Test]
+    public void TwoBuilds_WithTheSameParts_AreEqual()
+    {
+        Assert.That(Build(Laser, Thruster), Is.EqualTo(Build(Laser, Thruster)));
+        Assert.That(Build(Laser, Thruster).GetHashCode(), Is.EqualTo(Build(Laser, Thruster).GetHashCode()));
+        Assert.That(Build(Laser, Thruster), Is.Not.EqualTo(Build(Laser)));
+        Assert.That(Build(Laser), Is.Not.EqualTo(Build(Laser) with { Frame = new ItemId("barge") }));
+    }
+
+    /// <summary>With no site chosen the catalog's own say whether the work wants flight, or a camera bot would read as broken.</summary>
+    [Test]
+    public void WhatABotLacksAtItsWork_AsksForAThruster_OnlyWhereAFieldTakesItsPurpose()
+    {
+        var field = Shipped.Catalog.Strata.Single(s => s.Field is not null) with { Purpose = Mining };
+        var noThruster = Of(Laser, power: Core);
+
+        Assert.That(noThruster.LackAtItsWork(Catalog with { Strata = new[] { field } }), Is.EqualTo(BotLack.CannotFly));
+        Assert.That(noThruster.LackAtItsWork(Catalog with { Strata = new[] { field with { Field = null } } }), Is.EqualTo(BotLack.None), "a timed site");
+        Assert.That(noThruster.LackAtItsWork(Catalog with { Strata = new[] { field with { Purpose = new PurposeId("evidence") } } }),
+            Is.EqualTo(BotLack.None), "a field for other work");
+        Assert.That(Of(power: Core).LackAtItsWork(Catalog with { Strata = new[] { field } }), Is.EqualTo(BotLack.NoTool));
+    }
+}

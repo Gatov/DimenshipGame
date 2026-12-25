@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Production;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -572,6 +573,93 @@ public class ReplayTests
         }));
     }
 
+    /// <summary>
+    /// A demand for a bot names a frame and a purpose, and is ordered as ASSEMBLE orders it: the purpose's basic set on that
+    /// frame, sent to the hangar.
+    /// </summary>
+    [Test]
+    public void AScript_OrdersABotByFrameAndPurpose()
+    {
+        var script = Script("""
+            {
+              "scenario": "default_vessel",
+              "endTick": 600,
+              "stock": [ { "item": "basic_metals", "quantity": 1000000 } ],
+              "demands": [ { "id": "miner", "tick": 5, "bot": { "frame": "hauler", "purpose": "mining" } } ]
+            }
+            """);
+
+        var asked = script.Demands.Single();
+        Assert.That(asked.Goal, Is.EqualTo(new ItemAmount(new ItemId("hauler"), 1_000)));
+        Assert.That(asked.Design, Is.EqualTo(
+            new BotDesign(Catalog.Purpose(new PurposeId("mining"))!.BasicSet(new ItemId("hauler"))!, null)));
+
+        var made = Run(script).Demands.Single();
+        Assert.That((made.Refusal, made.PlacedAtTick, made.Delivered), Is.EqualTo(((string?)null, (long?)5, 1_000L)));
+
+        var early = Run(script with { EndTick = 10 });
+        Assert.That(early.Unfinished.Select(u => u.Work), Has.Some.Contains("hauler to hangar"), "it is on its way to the hangar and to no storage");
+    }
+
+    /// <summary>A purpose need not have a set for every frame, and what the script asks for could then not be built.</summary>
+    [Test]
+    public void AScript_NamingAFrameWithNoSetForThePurpose_IsRefusedAtItsPath()
+    {
+        var hauler = new ItemId("hauler");
+        var catalog = Catalog with
+        {
+            Purposes = Catalog.Purposes
+                .Select(p => p.Id == new PurposeId("evidence") ? p with { BasicSets = p.BasicSets.Where(s => s.Frame != hauler).ToList() } : p)
+                .ToList(),
+        };
+
+        var result = ReplayScript.Parse(OneBot("""{ "frame": "hauler", "purpose": "evidence" }"""), catalog, Content.Scenarios);
+
+        Assert.That(result.Script, Is.Null);
+        Assert.That(result.Errors, Is.EqualTo(new[] { "demands[0].bot.frame: 'evidence' has no basic set for 'hauler'." }));
+    }
+
+    [TestCase("""{ "purpose": "mining" }""", "demands[0].bot.frame: missing.")]
+    [TestCase("""{ "frame": "hauler" }""", "demands[0].bot.purpose: missing.")]
+    [TestCase("""{ "frame": "component", "purpose": "mining" }""", "demands[0].bot.frame: no frame 'component' in the catalog.")]
+    [TestCase("""{ "frame": "hauler", "purpose": "salvage" }""", "demands[0].bot.purpose: no purpose 'salvage' in the catalog.")]
+    public void ABotAScriptCannotName_IsReportedByPath(string bot, string error) =>
+        Assert.That(Parse(OneBot(bot)).Errors, Is.EqualTo(new[] { error }));
+
+    /// <summary>A bot is one, it goes to the hangar, and its frame says what it is, so none of these could be obeyed.</summary>
+    [Test]
+    public void ABotsDemand_TakesNoOtherWordOnWhatIsMade_OrWhereItGoes()
+    {
+        var result = Parse("""
+            {
+              "scenario": "default_vessel",
+              "endTick": 10,
+              "demands": [ {
+                "id": "miner", "tick": 0, "bot": { "frame": "hauler", "purpose": "mining" },
+                "item": "hauler", "quantity": 1000, "destination": "hangar", "assemble": "dock_a",
+                "assign": [ { "schematic": "press_components", "facility": "factory_a" } ]
+              } ]
+            }
+            """);
+
+        Assert.That(result.Errors, Is.EqualTo(new[] { "item", "quantity", "destination", "assemble", "assign" }
+            .Select(field => $"demands[0].{field}: a demand for a bot takes no {field}.")));
+    }
+
+    /// <summary>Replenishment keeps goods in the main storage, where no bot is kept: it would order the bot again for good.</summary>
+    [Test]
+    public void Replenishment_DoesNotStockABotAScriptOrdered()
+    {
+        var script = Script(OneBot("""{ "frame": "hauler", "purpose": "mining" }"""));
+
+        var result = Replay.Run(Catalog, Content.Scenarios.Single(s => s.Id == script.Scenario), script, Policies.Create("replenishment"));
+
+        Assert.That(result.ControllerOrders, Is.Empty);
+    }
+
+    private static string OneBot(string bot) =>
+        $$"""{ "scenario": "default_vessel", "endTick": 200, "demands": [ { "id": "bot", "tick": 0, "bot": {{bot}} } ] }""";
+
     [Test]
     public void AnAssignmentToAnUnbuiltFacility_IsRefusedByPlanning_AndCountsForNothing()
     {
@@ -644,7 +732,7 @@ public class ReplayTests
     [TestCase("""{ "item": "hydrogen" }""", "stock[0].quantity", "positive")]
     [TestCase("""{ "item": "hydrogen", "quantity": 0 }""", "stock[0].quantity", "positive")]
     [TestCase("""{ "item": "hydrogen", "quantity": -5 }""", "stock[0].quantity", "positive")]
-    [TestCase("""{ "item": "extraction_bot", "quantity": 1000 }""", "stock[0].item", "extraction_bot")]
+    [TestCase("""{ "item": "hauler", "quantity": 1000 }""", "stock[0].item", "hauler")]
     [TestCase("""{ "item": "hydrogen", "quantity": 99999999000 }""", "stock[0]", "holds at most")]
     public void ABadStockEntry_IsReportedByPath(string entry, string path, string reason)
     {

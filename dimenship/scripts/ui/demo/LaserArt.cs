@@ -17,7 +17,7 @@ namespace Dimenship.Ui;
 /// projected texture every other piece of line art in the shell is
 /// (<see cref="SvgRaster"/> through <see cref="ProjectionGlow"/>), and the vectors crossfade out
 /// over <see cref="CrossfadeMs"/>. Leaving the vectors up instead would make a finished trace a
-/// second rendering of the art, near but never quite the projection the loadout stage and the
+/// second rendering of the art, near but never quite the projection Robotics' stage and the
 /// mission scenes draw, and the same lawyer would look different on the plate and in a briefing.
 /// </para>
 /// <para>

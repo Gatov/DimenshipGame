@@ -61,20 +61,20 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
 - `catalog/strata.json` is no longer empty: it ships the publisher demo's two sites, the Shallow
   Rift (mining) and the Native Strata a day behind (`native_day_behind`, investigation: a stratum where
   home's night of the murder is still to come). A site may carry an optional `unlock`, a
-  flag id of the catalog id pattern, which the day-behind site sets to `lawyer_request`: see the story lock below. A site's `kind`, `requires` and
+  flag id of the catalog id pattern, which the day-behind site sets to `lawyer_request`: see the story lock below. A site's `kind`, `purpose` and
   `transitTicks` are required (`travelTicks` is gone, and the loader refuses it), and so is
   **exactly one of** `workTicks` (a timed site, the day behind) and `field` (a rock field, the Rift:
   the rules a trip's rocks are grown by and never the rocks, `FieldRules`, seeded rock field spec, Decision 2). A field's
   `kind` is the kind of target its rocks are (required, a kind in `targets.json` that declares no property but `load`, and
-  one the site's bot lists in its `targets`); with it go the sizes a rock may have, the least the field holds in all, the
+  one the site's `purpose` lists in its `targets`); with it go the sizes a rock may have, the least the field holds in all, the
   fewest and most rocks, how near, how far and how far to either side they lie, the least gap between two, how far off a
   bot stands, `unloadTicks` and `workLimit`. **The loader refuses rules it cannot always grow a field by, and numbers a trip
   could not be worked out with**, so no launch can fail for its seed or stop the game: whole kilograms throughout, a rock at
-  most 1,000,000 kg, at most 64 rocks, distances and thrust at most 500,000 mm, a stand of 1,000 mm or more, an unloading and a
+  most 1,000,000 kg, at most 64 rocks, distances at most 500,000 mm, a stand of 1,000 mm or more, an unloading and a
   flight's turning at most 3,600 ticks and the work limit at most 900, past which the drawn moment is no longer exact
-  (`FieldRules`' constants). `requires` may be an empty array but never omitted, except at a field, which is worked by one bot and
-  refuses an empty one. A field has exactly one yield, which names its item, and the bot that crews it authors `mining` in
-  `items.json`: what it carries, what it cuts a tick, the ticks it turns on a flight and its thrust. The Rift's fields hold
+  (`FieldRules`' constants). `purpose` is the work the site takes bots for: a purpose's id, or `""` for a site that takes no bot, never omitted, and refused empty
+  at a field, which bots work. A field has exactly one yield, which names its item, and what its bots carry, cut and fly at
+  is worked out from their fittings (`BotReading`). The Rift's fields hold
   at least 16,000 kg, twice the craft hold, so a trip ends when the hold is full
   and never by running out of rocks. A `mission_dock` archetype requires a positive `craftHold` (the most its
   craft brings back, and where a field trip stops) and no other archetype may carry one. **A `mission_dock` likewise requires a positive `craftBays`** (launch holoscreen spec step B: how
@@ -82,21 +82,30 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   elsewhere, and **every site requires a positive `botLimit`**, the most bots the site takes. Both are
   required and never defaulted, so a site cannot quietly take a crew no one chose; the shipped dock
   authors `craftBays: 2`, the Shallow Rift `botLimit: 2` and the Native Strata a day behind `botLimit: 1`. A
-  launch's count is `1..min(botLimit, craftBays)`, and exactly 1 at a site that requires no bot. Nothing
-  else about them is stored: the crew is read off a mission's manifest.
+  launch's count is `1..min(botLimit, craftBays)`, and a site that takes no bot names none.
 - **The kinds of thing a bot can target are content** (`catalog/targets.json`, target picker spec, Decision 2). Each
   kind has an id, a label and `properties`, each a `number` with a `unit` (`kg` or `m`, milli-units, or `count`) or a
   `tag` with its `values` and no unit. `distance` and `locks` are the engine's for every kind and a kind declaring either
-  is refused. A bot's item lists the kinds its programs may target in `targets`, refused on anything but a bot and for
-  an unknown kind. Only `rock` ships, with its `load`.
+  is refused. A purpose lists the kinds its programs may target in its `targets`; an unknown kind is refused. Only `rock` ships, with its `load`.
+- **Frames, fittings and purposes are content** (bot equipment spec, `2026-12-25-bot-equipment-and-robotics-design.md`,
+  Decisions 1 and 3; the loader's half is `JsonContentSource.Bots.cs`). A bot's item requires a `frame`, refused on anything else:
+  its letter, volume, mass, power, cost, work, energy and `sockets`, each a `name` and a `kind`, at most one tool and one thruster.
+  `catalog/fittings.json` holds what goes in them: `tool` is authored exactly on a tool and `thruster` exactly on a thruster, and
+  no fitting is an item. `catalog/purposes.json` holds the work a tool is for: its letter, its `targets` (required, may be empty)
+  and at least one basic set, at most one a frame, held to `BotBuilds.Fault` as a player's build is. A cost is in items that weigh
+  something and are no bot, and a catalog with fittings needs a Scrap item. Caps are `BotPartLimits`' and
+  `FieldRules.LongestTicks`, so no sum of a reading wraps. **A tool whose purpose has targets cuts at least 1**, or its bot would stand at a rock to the work
+  limit, and **no thruster may fly a frame, bare but for itself, past `FieldRules.LongestDistance`** a tick squared, which is as far as `Flight`'s sums hold. A catalog with no bots leaves both files' lists empty. **What a
+  bot can do is read from these and nowhere else**: an item's `mining`, `letters` and `targets` are refused as unknown fields, and so is a schematic that makes or takes a bot. Shipped: two frames
+  (`hauler`, `surveyor`), three thrusters, three power fittings, a laser and a camera; nothing fits a `sensor` or a `defense` socket yet.
 - **The hangar and the bot tier are content** (launch holoscreen spec, Decisions 1 and 2). `storages.json`
   ships a `hangar` archetype (`capacityPermille` 30: six bots, the arithmetic is in its notes), the
   default vessel a placed `hangar` node under the Launch Pads and between them (one for the vessel, not
-  one per pad, built from the start) and three `hangar_link` lines, one from each factory's buffer. Every
+  one per pad, built from the start) and six `hangar_link` lines, one each way between it and each factory's buffer, since a refit
+  takes its bot there and back. Every
   mission dock's scenario facility names it with `hangar`, and the loader requires one on every dock.
-  `items.json` requires `bot` on every item, and a bot is none of the other tiers. A bot requires `letters`,
-  one or two capitals and no other kind's, its frame's and then its tool's, which begin the name a new one is given (`HM-K8`);
-  anything else is refused them. The name is then the bot's own and saved, so editing them renames no bot of a campaign under way. Every other item a recipe uses
+  `items.json` requires `bot` on every item, and a bot is none of the other tiers. The letter of its frame and of its tool's purpose
+  begin the name a new one is given (`HM-K8`); the name is then the bot's own and saved, so editing them renames no bot of a campaign under way. Every other item a recipe uses
   is stored in the hold; there is no `workpiece` field, and the loader refuses one as an unknown field.
   **`items.json` likewise requires `unit` on every item**, exactly `"kg"` (a weighed material: matter mix, void dust,
   basic metals, technical materials and scrap) or `"count"` (everything else, the bots and construction units
@@ -112,14 +121,14 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   metal behind the player's back). **There is no `ejectable` field**, and the loader refuses one as an unknown
   field: the player may eject any item in storage (room programs spec, Decision 5), so content marks none. A
   bulkhead is one factory run of 800 kg of Basic Metals and four Components.
-  A site's `requires` is **at most one entry, one whole bot** (`CheckCrew`), which is one bay's worth: a launch
-  multiplies it by the crew, withdrawing it from a hangar that holds bots only and landing it back there,
-  and two entries or part of a bot would be a bay the launch cannot fill. `hangar_link`'s `standingPowerDraw` is 100 and the vessel's energy
+  `hangar_link`'s `standingPowerDraw` is 100 and the vessel's energy
   capacity stays 10,000: the power budget is the owner's balance knob, and a new line does not move it.
+- **A scenario may open with bots** (`bots`; bot equipment spec, Decision 1): each names its `hangar`, its `frame`, and either a `purpose`, whose basic set it takes, or
+  its own `fittings`, never both. A bot in a storage's `initial` is refused, since stock says nothing of what is fitted, and so is anything else in a hangar's.
 - `catalog/programs.json` holds the **programs** (`2026-12-18-facility-programs-design.md`), read into
   `ContentCatalog.Programs` in file order as `FacilityProgram` trees (`src/Dimenship.Core/Programs/`). Each is `for`
-  one kind of facility (`factory`, `matter_reactor` or `mission_dock`) or one type of bot, named by its item id
-  (`extraction_bot`), and **the first for a kind is what that kind starts on** (for a bot's kind, what a new bot starts on until
+  one kind of facility (`factory`, `matter_reactor` or `mission_dock`) or the purpose of a bot's tool, by its id
+  (`mining`), and **the first for a kind is what that kind starts on** (for a purpose, what a new bot of it starts on until
   the player sets another). A bot's actions are `target` and `return` (`craft`), and its conditions `no_target`,
   `carries_cargo`, `at_craft` and `cargo_fill` (`compare` and `percent`, of what the bot can carry), and no other. A pad's
   are `stock`, `storage_fill` (both Resource Storage, as for every facility) and `carries_cargo`, which asks its own hold. A program is `rules`, which may be empty for any kind; a rule is a
@@ -139,7 +148,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   Shipped: `basic`, `full_load`, `basic_reactor` (each `Choose a job` and `Load for it`; the factories' two make only what is
   queued and the reactor's takes its queue before any need, `2026-12-25-tasks-book-their-material-design.md`, Decision 4; no
   shipped program makes a factory's parts, and adding one is the owner's to decide), `empty` and `nearest_rock`
-  (the Extraction Bot's: `Go home`, `if carries cargo / return to craft / exit`, and `Find`, `if no target / target = rock` with `stages` `[ { "sort": "distance", "order": "low" } ]`). A
+  (mining's: `Go home`, `if carries cargo / return to craft / exit`, and `Find`, `if no target / target = rock` with `stages` `[ { "sort": "distance", "order": "low" } ]`). A
   target's `stages` (optional, none when absent, always written) are each exactly one of `where` (a property, `compare`,
   and an `amount` in milli-units for kg and m or a plain count, or a `tag`) and `sort` (a property and `order`, `low` or
   `high`); the old `"target": "nearest"` and `locks` are refused. The program that prefers a free rock is not shipped:
@@ -175,7 +184,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   the day behind, 50 s at `MissionPace.DemoSpeed`, and at the Rift as many as the trip's field and programs make it.
   `EveryTimedTrip_PlaysInThirtyFiveToFiftyFiveSeconds_AtTheDemoSpeed` holds a timed site to 35 to
   55 s, `TheTypicalTrip_…` the middle of 200 fields (260 ticks with one bot, 188 with two; 257 and 185 over 2,000) and `TheDemosOwnTrips_…` the
-  fields a new game meets first and second (267, then 217 with two), so a retune of `strata.json` or of the bot's `mining`
+  fields a new game meets first and second (267, then 217 with two), so a retune of `strata.json` or of the mining set's fittings
   changes them, and the checkpoints are then re-recorded. `DemoSpeed` must stay one of `SimulationDriver.Speeds`, which ShellModel cannot see.
   A timeline is laid out in permille of the work span, never in seconds, so a retune stretches the
   animation with the trip and the craft still lands as it ends.

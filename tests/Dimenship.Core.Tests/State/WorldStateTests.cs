@@ -27,9 +27,11 @@ public class WorldStateTests
         // instance means a change in content never reaches an existing save — and the copy is
         // authoritative from that moment on, which is the whole failure.
         //
-        // Ids are the exception, and the only one: they are how state refers to content at all.
+        // Ids are the exception: they are how state refers to content at all. A bot's build is the other, by name: which
+        // fitting is in which socket is what this world did with its bot, and the type lives with the content only because
+        // a basic set is written in it too. ABuild_HoldsIdsAndNamesOnly keeps it from ever carrying a definition in.
         var content = typeof(ContentCatalog).Assembly.GetTypes()
-            .Where(t => t.Namespace == "Dimenship.Core.Content" && !IsId(t))
+            .Where(t => t.Namespace == "Dimenship.Core.Content" && !IsId(t) && !BuildTypes.Contains(t))
             .ToHashSet();
 
         var offenders = new List<string>();
@@ -53,6 +55,26 @@ public class WorldStateTests
         }
 
         Assert.That(offenders, Is.Empty);
+    }
+
+    private static readonly Type[] BuildTypes = { typeof(BotBuild), typeof(SocketFitting) };
+
+    /// <summary>What lets a build through the guard above: it says which parts, by id and socket name, and nothing a part is.</summary>
+    [Test]
+    public void ABuild_HoldsIdsAndNamesOnly()
+    {
+        var held = BuildTypes
+            .SelectMany(t => t.GetProperties(BindingFlags.Public | BindingFlags.Instance))
+            .Select(p => (Name: $"{p.DeclaringType!.Name}.{p.Name}", p.PropertyType))
+            .ToList();
+
+        Assert.That(held, Is.EquivalentTo(new[]
+        {
+            ("BotBuild.Frame", typeof(ItemId)),
+            ("BotBuild.Sockets", typeof(IReadOnlyList<SocketFitting>)),
+            ("SocketFitting.Socket", typeof(string)),
+            ("SocketFitting.Fitting", typeof(FittingId?)),
+        }));
     }
 
     [Test]

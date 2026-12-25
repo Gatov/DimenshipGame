@@ -712,7 +712,7 @@ public class TransportTests
     /// </summary>
     private static WorldBuilder PadVessel(long oreCapacity, long lengthTicks = 1) =>
         new WorldBuilder()
-            .Item(Bot, holdCapacity: 1_000_000, bot: true)
+            .Worker(Bot)
             .Item(Ore, holdCapacity: oreCapacity)
             .Item(Slag, holdCapacity: 1_000)
             .Storage(Hold)
@@ -720,7 +720,7 @@ public class TransportTests
             .Storage(Hangar, StorageArchetype.FullHold, new ItemAmount(Bot, 1_000))
             .Storage(SlagHeap, StorageArchetype.FullHold, new ItemAmount(Slag, 1_000))
             .Producer(Pad, FacilityType.MissionDock, null, storage: PadHold, hangar: Hangar)
-            .Stratum(Rift, MissionKind.Mining, new[] { new ItemAmount(Bot, 1_000) },
+            .Stratum(Rift, MissionKind.Mining, WorldBuilder.Work,
                 new[] { new ItemAmount(Ore, 500) }, transitTicks: 10, workTicks: 30)
             .Transport(PadIn, SlagHeap, PadHold, throughputPerTick: 1_000, lengthTicks: lengthTicks);
 

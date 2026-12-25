@@ -9,7 +9,7 @@ public class StoryLockTests
 {
     private static StratumDefinition Site(string? unlock) => new(
         new StratumId("archive"), "Archive", MissionKind.Investigation,
-        Requires: Array.Empty<ItemAmount>(), Yields: Array.Empty<ItemAmount>(),
+        Purpose: null, Yields: Array.Empty<ItemAmount>(),
         TransitTicks: 20, WorkTicks: 200, EnergyCost: 0, HazardPermille: 0, BotLimit: 1)
     {
         Unlock = unlock,

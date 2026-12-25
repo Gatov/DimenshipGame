@@ -178,7 +178,7 @@ public class DemoTimelinesTests
     [Test]
     public void Rift_LeavesFromEachBotsBay()
     {
-        var run = FieldRun.Of(Runs.Rift, Runs.Dock, new[] { new CrewMember(Runs.Miner, Runs.NearestRock, Bay: 2) }, Vessel.Catalog, Runs.AnySeed);
+        var run = FieldRun.Of(Runs.Rift, Runs.Dock, new[] { new CrewMember(Runs.MinerBuild, Runs.NearestRock, Bay: 2) }, Vessel.Catalog, Runs.AnySeed);
 
         Assert.That(DemoTimelines.Rift(run).Lanes[0][0].From, Is.EqualTo("dock_2"));
     }

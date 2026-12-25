@@ -1,5 +1,6 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
+using Dimenship.Core.Production;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -30,9 +31,10 @@ public sealed record RoomNeedRow(ItemId Item, long Needed, long Coming, int Orde
 /// One task in a facility's queue (tasks book their material spec, Decision 7). <paramref name="Order"/> is null for one its
 /// program made, which <paramref name="ByProgram"/> marks: the player cannot move or cancel it, so it has no buttons.
 /// <paramref name="InHand"/> is the task the facility's batch is for, and <paramref name="Lacks"/> the first input it asks for
-/// and has not been handed.
+/// and has not been handed. <paramref name="Work"/> is the job itself, for what it takes and makes (<see cref="JobRecipe.Of"/>).
 /// </summary>
-public sealed record QueueRow(OrderId? Order, SchematicId Recipe, int Runs, int Made, bool ByProgram, bool InHand, ItemAmount? Lacks);
+public sealed record QueueRow(
+    OrderId? Order, SchematicId Recipe, int Runs, int Made, bool ByProgram, bool InHand, ItemAmount? Lacks, TaskAction Work);
 
 /// <summary>
 /// A room as its inspector shows it (room programs spec, "What the player sees" and Decisions 2, 10
@@ -126,15 +128,15 @@ public sealed record RoomReport(
             .SelectMany(o => o.Jobs
                 .Where(j => j.Room == room && j.Made < j.Runs)
                 .Select(j => new QueueRow(
-                    o.Id, j.Schematic, j.Runs, j.Made, ByProgram: false, InHand: state.Kits > 0 && state.Job == j.Id, Lacks(j.Schematic, o.Id))))
+                    o.Id, j.Schematic, j.Runs, j.Made, ByProgram: false, InHand: state.Kits > 0 && state.Job == j.Id, Lacks(j.Schematic, o.Id), j.Work)))
             .ToList();
 
         var made = state.Standing
-            .Select(t => new QueueRow(null, t.Recipe, t.Batches, 0, ByProgram: true, InHand: false, Lacks(t.Recipe, null)))
+            .Select(t => new QueueRow(null, t.Recipe, t.Batches, 0, ByProgram: true, InHand: false, Lacks(t.Recipe, null), new Produce(t.Recipe, t.Batches)))
             .ToList();
         if (state is { Kits: > 0, Recipe: { } running, Job: { } job } && snapshot.Owning(job) is null)
         {
-            made.Insert(0, new QueueRow(null, running, state.Kits, state.Made, ByProgram: true, InHand: true, null));
+            made.Insert(0, new QueueRow(null, running, state.Kits, state.Made, ByProgram: true, InHand: true, null, new Produce(running, state.Kits)));
         }
 
         // The tasks that something listed takes go in first, since each may be what another is for: Components for Modules
@@ -152,8 +154,8 @@ public sealed record RoomReport(
 
         int TakenAt(QueueRow maker)
         {
-            var product = catalog.Schematics.Get(maker.Recipe).Output.Item;
-            return rows.FindIndex(r => catalog.Schematics.Get(r.Recipe).Inputs.Any(i => i.Item == product));
+            var product = JobRecipe.Of(catalog, maker.Work).Output.Item;
+            return rows.FindIndex(r => JobRecipe.Of(catalog, r.Work).Inputs.Any(i => i.Item == product));
         }
     }
 

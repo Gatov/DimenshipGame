@@ -9,7 +9,7 @@ public sealed record FrameArtSocket(string Id, (int X, int Y) Anchor, (int X, in
 
 /// <summary>
 /// A frame's illustration and where each of its sockets sits on it. Placement only: which fitting
-/// fits which socket is the loadout catalog's, so no edit to this file can change what is legal.
+/// fits which socket is the catalog's, so no edit to this file can change what is legal.
 /// </summary>
 /// <param name="Canvas">The artwork's <c>viewBox</c> size. The frame is drawn in its middle and the
 /// margins are where the boxes go.</param>
@@ -23,9 +23,9 @@ public sealed record FrameArt(
 public sealed record FrameArtLoadResult(FrameArt? Art, IReadOnlyList<string> Warnings);
 
 /// <summary>
-/// Reads a frame art placement file (<c>assets/loadouts/frames/{frame}.json</c>) on the settings
+/// Reads a frame art placement file (<c>assets/loadouts/frames/{frame}_frame.json</c>) on the settings
 /// file's contract: every degraded input produces warnings rather than an exception, because a
-/// broken placement is a presentation problem and the composer must keep working without its art.
+/// broken placement is a presentation problem and a bot can be fitted without its picture.
 /// <para>
 /// Unlike <see cref="SettingsSerializer"/>, a problem here yields <b>no</b> result rather than a
 /// defaulted one. A half-placed frame reads as a layout, and the player would take it for the
@@ -38,7 +38,7 @@ public sealed record FrameArtLoadResult(FrameArt? Art, IReadOnlyList<string> War
 /// integers so a fractional one fails parsing rather than being rounded somewhere nobody sees.
 /// </para>
 /// <para>
-/// This assembly cannot see the loadout catalog, so validation is split along that line:
+/// This assembly cannot see the catalog, so validation is split along that line:
 /// <see cref="Load"/> checks what a file can get wrong on its own, and <see cref="Check"/> compares
 /// it with a frame's socket ids, which the Godot layer supplies.
 /// </para>

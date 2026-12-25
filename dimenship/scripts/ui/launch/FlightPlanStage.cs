@@ -17,7 +17,7 @@ public sealed record BayFace(string? Name, string? Subline, string? Art, bool Op
 /// <summary>
 /// The centre of the launch holoscreen, the flight plan of direction C (launch holoscreen spec,
 /// Decisions 3 and 6; mockups <c>C-flight-plan.png</c> and <c>C4-flight-plan-4bays.png</c>): the
-/// craft, its bays as boxes on leader lines as the loadout console's sockets are, a dotted route out
+/// craft, its bays as boxes on leader lines as a frame's sockets are in Robotics, a dotted route out
 /// and back, and the site in a hex window inside a ring of one segment for the work, split into a lane per bot
 /// aboard: a run's bots keep no common rounds, so the ring no longer cuts the work into them.
 /// <para>

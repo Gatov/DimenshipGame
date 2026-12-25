@@ -34,7 +34,7 @@ public class MakesItsPartsTests
                     if (Room(engine, room).Batch is { } batch && !ReferenceEquals(batch, last.GetValueOrDefault(room)))
                     {
                         last[room] = batch;
-                        called.Add((room, engine.State.Tasks.Task(batch.Job)!.Produce.Schematic, batch.Kits));
+                        called.Add((room, JobRecipe.SetupOf(engine.State.Tasks.Task(batch.Job)!.Job), batch.Kits));
                     }
                 }
 
@@ -91,7 +91,7 @@ public class MakesItsPartsTests
 
         engine.Advance(1);
 
-        Assert.That(engine.State.Tasks.Task(Room(engine, FactoryA).Batch!.Job)!.Produce.Schematic, Is.EqualTo(AssembleFrames));
+        Assert.That(JobRecipe.SetupOf(engine.State.Tasks.Task(Room(engine, FactoryA).Batch!.Job)!.Job), Is.EqualTo(AssembleFrames));
         Assert.That(Room(engine, FactoryA).Standing, Is.Empty);
     }
 

@@ -22,8 +22,8 @@ public sealed record InputSupply(ItemAmount Input, InputSource Source);
 
 /// <summary>
 /// Where each input of an order's recipe comes from, read off the order plan (tasks book their material spec,
-/// Decision 8), projected and thrown away as <see cref="BuildQuote"/> is. The Loadouts mock's cost
-/// readouts ask it for a recipe-bound bot.
+/// Decision 8), projected and thrown away as <see cref="BuildQuote"/> is. The Robotics screen's
+/// strip asks it.
 /// <para>
 /// The alternative it replaced compared each input with the raw hold, and read SHORT in warning colours over an order
 /// whose metal a reactor then made. A second copy of that reading in the view would be one more place for the two to

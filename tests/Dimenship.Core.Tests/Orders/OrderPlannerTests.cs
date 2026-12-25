@@ -1,6 +1,9 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
+using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
 using Dimenship.Core.Tests.Content;
 using NUnit.Framework;
 using static Dimenship.Core.Tests.Content.DefaultVessel;
@@ -286,6 +289,10 @@ public class OrderPlannerTests
         });
     }
 
+    /// <summary>The order for a miner on a Hauler, which takes 300 kg of Basic Metals.</summary>
+    private static OrderRequest AMiner(BotBuild? build = null) =>
+        new(new(Hauler, 1_000), Hangar, Design: new BotDesign(build ?? Shipped.BasicSet(Hauler), null));
+
     [Test]
     public void ABot_GoesOnlyToAFactoryWithAHangarLine()
     {
@@ -293,26 +300,107 @@ public class OrderPlannerTests
             new FakeOrderWorld().With(BasicMetals, 300_000)
                 .Factory(FactoryA)
                 .Factory(FactoryB, listed: 500, hangarLine: 500),
-            new(new(ExtractionBot, 1_000)));
+            AMiner());
         var withoutLine = OrderPlanner.Plan(
             new FakeOrderWorld().With(BasicMetals, 300_000).Factory(FactoryA),
-            new(new(ExtractionBot, 1_000)));
+            AMiner());
 
         Assert.That(withLine.Job!.Room, Is.EqualTo(FactoryB));
         Assert.That(withLine.Refusal, Is.Null);
-        Assert.That(withoutLine.Refusal, Is.EqualTo("No room can run Extraction Bot from Basic Metals."));
+        Assert.That(withoutLine.Refusal, Is.EqualTo("No room can build a bot."));
     }
 
     [Test]
     public void ABot_WithNoPlaceInTheHangar_IsRefused()
     {
-        var two = OrderPlanner.Plan(
-            World().With(BasicMetals, 600_000).HangarPlaces(1_000), new(new(ExtractionBot, 2_000)));
-        var one = OrderPlanner.Plan(
-            World().With(BasicMetals, 600_000).HangarPlaces(1_000), new(new(ExtractionBot, 1_000)));
+        var none = OrderPlanner.Plan(World().With(BasicMetals, 600_000).HangarPlaces(0), AMiner());
+        var one = OrderPlanner.Plan(World().With(BasicMetals, 600_000).HangarPlaces(1), AMiner());
 
-        Assert.That(two.Refusal, Is.EqualTo("The hangar has no place for another bot."));
+        Assert.That(none.Refusal, Is.EqualTo("The hangar has no place for another bot."));
         Assert.That(one.Refusal, Is.Null);
+    }
+
+    [Test]
+    public void ABot_IsOneRunOfWhatItsPartsTake()
+    {
+        var plan = OrderPlanner.Plan(World().With(BasicMetals, 200_000), AMiner());
+
+        Assert.That(JobOf(plan), Is.EqualTo(("frame:hauler", 1)));
+        Assert.That(plan.Work, Is.EqualTo(new Assemble(new BotDesign(Shipped.BasicSet(Hauler), null))));
+        Assert.That(plan.Takes, Is.EqualTo(new[] { new Ingredient(BasicMetals, 300_000, 200_000, false) }));
+        Assert.That(plan.Refusal, Is.Null, "metal nobody makes is no refusal");
+    }
+
+    private static readonly BotId Seven = new(7);
+
+    /// <summary>The order that takes the laser out of bot 7, which stands in the hangar.</summary>
+    private static readonly OrderRequest ARefit =
+        new(new(Hauler, 1_000), Hangar, Refit: new BotRefit(Seven, Shipped.BasicSet(Hauler).With("tool", null)));
+
+    private static readonly BotView Home = new("HM-K8", Shipped.BasicSet(Hauler), Hangar, RefitOrdered: false);
+
+    /// <summary>
+    /// Factory Alpha is free and can only build bots, Beta is busy and has a line each way, Gamma can be sent one and not send
+    /// it back.
+    /// </summary>
+    [Test]
+    public void ARefit_GoesOnlyToAFactoryWithALineEachWay()
+    {
+        var world = new FakeOrderWorld().Bot(Seven, Home)
+            .Factory(FactoryA, hangarLine: 500)
+            .Factory(FactoryB, listed: 500, hangarLine: 500).HangarFeeds(FactoryB)
+            .Factory(FactoryC).HangarFeeds(FactoryC);
+
+        var plan = OrderPlanner.Plan(world, ARefit);
+
+        Assert.That((plan.Job!.Room, plan.Refusal, plan.From), Is.EqualTo((FactoryB, (string?)null, Home.Build)));
+        Assert.That(plan.Work, Is.EqualTo(new Refit(Seven, Home.Build, ARefit.Refit!.To)));
+    }
+
+    /// <summary>A refit that only takes a part out carries no material, so the bot's own way there is what one factory is slower by.</summary>
+    [Test]
+    public void ARefit_GoesToTheFactoryThatWouldFinishItFirst_CountingTheBotsWayThere()
+    {
+        var plan = OrderPlanner.Plan(
+            new FakeOrderWorld().Bot(Seven, Home)
+                .Factory(FactoryA, hangarLine: 500).HangarFeeds(FactoryA, rate: 10)
+                .Factory(FactoryB, hangarLine: 500).HangarFeeds(FactoryB),
+            ARefit);
+
+        Assert.That(plan.Job!.Room, Is.EqualTo(FactoryB));
+    }
+
+    [Test]
+    public void ABotAlreadyAboard_CoversNoneOfAnOrderForAnother()
+    {
+        // One aboard is somebody else, so nothing of the goal is taken from stock.
+        var plan = OrderPlanner.Plan(World().With(Hauler, 1_000).With(BasicMetals, 300_000), AMiner());
+
+        Assert.That(plan.Job!.Runs, Is.EqualTo(1));
+        Assert.That(plan.Takes.Select(t => t.Item), Is.EqualTo(new[] { BasicMetals }));
+    }
+
+    [Test]
+    public void ABotNobodyDesigned_IsRefused_AndSoIsADesignForAnythingButItsOwnOneUnit()
+    {
+        string? Refusal(OrderRequest request) => OrderPlanner.Plan(World().With(BasicMetals, 900_000), request).Refusal;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Refusal(new(new(Hauler, 1_000))), Is.EqualTo("A bot is built from a design."));
+            Assert.That(Refusal(AMiner() with { Goal = new(Hauler, 2_000) }), Is.EqualTo("An order for a design builds one bot."));
+            Assert.That(Refusal(AMiner() with { Goal = new(Surveyor, 1_000) }), Is.EqualTo("An order for a design builds one bot."));
+        });
+    }
+
+    [Test]
+    public void ABotWhoseFittingsDoNotFit_IsRefused_AndOneThatCannotWorkIsPlanned()
+    {
+        var wrong = Shipped.BasicSet(Hauler).With("tool", new FittingId("standard_thruster"));
+        var bare = BotBuilds.Empty(Shipped.Catalog, Hauler);
+
+        Assert.That(OrderPlanner.Plan(World(), AMiner(wrong)).Refusal, Is.EqualTo(BotBuilds.Fault(Shipped.Catalog, wrong)));
+        Assert.That(OrderPlanner.Plan(World(), AMiner(bare)).Refusal, Is.Null);
     }
 
     [Test]

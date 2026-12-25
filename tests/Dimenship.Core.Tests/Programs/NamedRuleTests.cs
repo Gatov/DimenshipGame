@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Dimenship.Core.Content;
 using Dimenship.Core.Content.Json;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -54,7 +55,7 @@ public class NamedRuleTests
     private static ProgramRule Rule(string name, params RuleStep[] body) => new(name, body);
 
     private static IReadOnlyList<ProgramFault> Faults(ProgramFor type, params ProgramRule[] rules) =>
-        ProgramCheck.Faults(type, rules, Shipped.Catalog.Items, Shipped.Catalog.Schematics.All, Shipped.Catalog.TargetKinds);
+        ProgramCheck.Faults(type, rules, Shipped.Catalog.Items, Shipped.Catalog.Schematics.All, Shipped.Catalog.TargetKinds, Shipped.Catalog.Purposes);
 
     [Test]
     public void Run_DoesEveryActionReached_InOrder()
@@ -131,7 +132,7 @@ public class NamedRuleTests
     [Test]
     public void AJobInABotsProgram_IsRefused() =>
         Assert.That(
-            Faults(ProgramFor.OfBot(DefaultVessel.ExtractionBot), Rule("A", Components)).Select(f => (f.Path, f.Message)),
+            Faults(ProgramFor.OfPurpose(new PurposeId("mining")), Rule("A", Components)).Select(f => (f.Path, f.Message)),
             Is.EqualTo(new[] { ("rules[0].body[0]", "There is no JOB line for a bot.") }));
 
     [Test]

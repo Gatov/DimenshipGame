@@ -59,7 +59,7 @@ public sealed class ControllerContext
 
     /// <summary>
     /// The rulebook the run is played under. A policy finds what it needs here by rule (the first
-    /// mining site, the bot it requires, the recipe that makes it) rather than naming shipped ids,
+    /// mining site, what the bots it takes are for, the recipe that makes one) rather than naming shipped ids,
     /// so a renamed item or a second site changes what it reads, not whether it compiles.
     /// </summary>
     public ContentCatalog Catalog { get; }
@@ -119,14 +119,19 @@ public sealed class ControllerContext
     /// <paramref name="recipe"/> asks for the goal's recipe by name, as the player may
     /// (<see cref="OrderRequest.Recipe"/>); null lets planning choose.
     /// </para>
+    /// <para>
+    /// <paramref name="design"/> asks for a new bot, as ASSEMBLE does (<see cref="OrderRequest.Design"/>); the goal is then the
+    /// one <see cref="BotOrder.New"/> gives.
+    /// </para>
     /// </summary>
     public OrderId? Order(
         ItemAmount goal,
         StorageId? destination = null,
         IReadOnlyList<ScriptedAssignment>? assign = null,
         ExecutorId? assemble = null,
-        SchematicId? recipe = null) =>
-        _run.Order(goal, destination, assign, assemble, recipe);
+        SchematicId? recipe = null,
+        BotDesign? design = null) =>
+        _run.Order(goal, destination, assign, assemble, recipe, design);
 }
 
 /// <summary>
@@ -176,7 +181,8 @@ public sealed class SimpleReplenishment : IController
         for (; _seen < context.Orders.Count; _seen++)
         {
             var plan = context.Orders[_seen];
-            if (plan.ByController || plan.Assemble is not null)
+            // A bot is never in the main storage, so its target would stay short and another be asked for at every reading.
+            if (plan.ByController || plan.Assemble is not null || context.Catalog.Item(plan.Goal.Item) is { Bot: true })
             {
                 continue;
             }

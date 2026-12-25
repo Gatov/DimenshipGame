@@ -40,6 +40,8 @@ internal sealed class WorldBuilder
     private readonly List<TransportArchetype> _transportArchetypes = new();
     private readonly List<PowerSinkDefinition> _sinks = new();
     private readonly List<StratumDefinition> _strata = new();
+    private readonly List<FittingDefinition> _fittings = new();
+    private readonly List<PurposeDefinition> _purposes = new();
 
     /// <summary>The kinds of target, <c>rock</c> with its <c>load</c> as shipped, so a field test needs no kinds of its own.</summary>
     private readonly List<TargetKind> _targetKinds = new()
@@ -85,7 +87,7 @@ internal sealed class WorldBuilder
 
     public WorldBuilder Item(
         ItemId id, long holdCapacity = 1_000_000, bool bot = false, ItemUnit? unit = null,
-        IReadOnlyList<TargetKindId>? targets = null, BotMining? mining = null)
+        FrameDefinition? frame = null, string? label = null)
     {
         // Kilograms, as the shipped materials are, except what is counted: a bot, and an item some
         // facility names as its construction unit (settled in Catalog(), since the facility is added
@@ -96,9 +98,107 @@ internal sealed class WorldBuilder
             _unitsChosen.Add(id);
         }
 
+        // Every bot has a frame, as the loader requires, so a test that says nothing of one still has a bot that can be fitted.
         _items.Add(new ItemDefinition(
-            id, id.Value, holdCapacity, unit ?? (bot ? ItemUnit.Count : ItemUnit.Kilogram), bot, Targets: targets, Mining: mining,
-            Letters: bot ? char.ToUpperInvariant(id.Value[0]).ToString() : null));
+            id, label ?? id.Value, holdCapacity, unit ?? (bot ? ItemUnit.Count : ItemUnit.Kilogram), bot,
+            Frame: bot ? frame ?? Frame(char.ToUpperInvariant(id.Value[0])) : null));
+        return this;
+    }
+
+    /// <summary>What a bot of <see cref="Worker"/>'s is for where a test does not care: no program is for it, and it targets nothing.</summary>
+    public static readonly PurposeId Work = new("work");
+
+    /// <summary>
+    /// A bot a timed site can take: one with a tool for <paramref name="purpose"/>, which is declared with the basic set that
+    /// makes it so. A site takes bots by what their tool is for, so a test of a launch needs a bot that has one.
+    /// </summary>
+    public WorldBuilder Worker(ItemId id, long holdCapacity = 1_000_000, PurposeId? purpose = null)
+    {
+        var work = purpose ?? Work;
+        var tool = new FittingId($"{id.Value}_tool");
+        Item(id, holdCapacity, bot: true);
+        Fitting(Tool(tool, work));
+        return Purpose(new PurposeDefinition(
+            work, work.Value, char.ToUpperInvariant(work.Value[0]), Array.Empty<TargetKindId>(),
+            new[] { BotBuilds.Empty(id, _items[^1].Frame!).With("tool", tool) }));
+    }
+
+    /// <summary>
+    /// A bot that works a rock field and can do exactly these numbers, with the fittings that make it so and a basic set of the
+    /// one <c>mining</c> purpose, so that one enrolled is fitted (<see cref="MinerBuild"/>). A trip's numbers are worked out
+    /// from parts, and a test that wants a round one should not have to author the sum.
+    /// </summary>
+    public WorldBuilder Miner(
+        ItemId id, long carries, long cutsPerTick, long acceleration, long turnTicks, long holdCapacity = 1_000_000)
+    {
+        // Two fittings of a kilogram each in the space the load leaves, and three kilograms in all for the force to move.
+        var rock = new[] { new TargetKindId("rock") };
+        Item(id, holdCapacity, bot: true,
+            frame: Frame(char.ToUpperInvariant(id.Value[0]), volume: carries + 2_000, mass: 1_000));
+        var purpose = new PurposeId("mining");
+        Fitting(Tool(LaserOf(id), purpose, cutsPerTick));
+        Fitting(Thruster(ThrusterOf(id), force: acceleration * 3, turnTicks));
+
+        var at = _purposes.FindIndex(p => p.Id == purpose);
+        if (at < 0)
+        {
+            return Purpose(new PurposeDefinition(purpose, "Mining", 'M', rock, new[] { MinerBuild(id) }));
+        }
+
+        _purposes[at] = _purposes[at] with { BasicSets = _purposes[at].BasicSets.Append(MinerBuild(id)).ToList() };
+        return this;
+    }
+
+    /// <summary>What a bot of <see cref="Miner"/>'s is fitted with.</summary>
+    public static BotBuild MinerBuild(ItemId id) => BotBuilds.Empty(id, Frame('A')).With("tool", LaserOf(id)).With("thruster", ThrusterOf(id));
+
+    private static FittingId LaserOf(ItemId id) => new($"{id.Value}_laser");
+
+    private static FittingId ThrusterOf(ItemId id) => new($"{id.Value}_thruster");
+
+    /// <summary>
+    /// A frame with the shipped frames' five sockets, which costs nothing unless a test says otherwise. Volume and mass are
+    /// the Hauler's, so shipped-sized fittings go in it.
+    /// </summary>
+    public static FrameDefinition Frame(
+        char letter, long volume = 2_400_000, long mass = 1_400_000, long power = 0, long work = 100, long energy = 0,
+        params ItemAmount[] cost) =>
+        new(letter, volume, mass, power, cost, new WorkAmount(work), new EnergyAmount(energy), new[]
+        {
+            new SocketDefinition("tool", SocketKind.Tool),
+            new SocketDefinition("thruster", SocketKind.Thruster),
+            new SocketDefinition("power", SocketKind.Power),
+            new SocketDefinition("sensor", SocketKind.Sensor),
+            new SocketDefinition("defense", SocketKind.Defense),
+        });
+
+    /// <summary>A tool that draws nothing and costs nothing unless a test says otherwise.</summary>
+    public static FittingDefinition Tool(
+        FittingId id, PurposeId purpose, long cutsPerTick = 0, long volume = 1000, long mass = 1000, long power = 0,
+        params ItemAmount[] cost) =>
+        Fitted(id, SocketKind.Tool, volume, mass, power, cost) with { Tool = new ToolPart(purpose, cutsPerTick) };
+
+    public static FittingDefinition Thruster(
+        FittingId id, long force, long turnTicks = 1, long volume = 1000, long mass = 1000, long power = 0,
+        params ItemAmount[] cost) =>
+        Fitted(id, SocketKind.Thruster, volume, mass, power, cost) with { Thruster = new ThrusterPart(force, turnTicks) };
+
+    public static FittingDefinition Core(
+        FittingId id, long power, long volume = 1000, long mass = 1000, params ItemAmount[] cost) =>
+        Fitted(id, SocketKind.Power, volume, mass, power, cost);
+
+    private static FittingDefinition Fitted(FittingId id, SocketKind kind, long volume, long mass, long power, ItemAmount[] cost) =>
+        new(id, id.Value, kind, volume, mass, power, cost, new WorkAmount(100), new EnergyAmount(0), null, null);
+
+    public WorldBuilder Fitting(FittingDefinition fitting)
+    {
+        _fittings.Add(fitting);
+        return this;
+    }
+
+    public WorldBuilder Purpose(PurposeDefinition purpose)
+    {
+        _purposes.Add(purpose);
         return this;
     }
 
@@ -221,24 +321,25 @@ internal sealed class WorldBuilder
     /// <summary>
     /// A site an expedition can go to. Energy and hazard are zero: the kernel reads neither
     /// (<see cref="StratumDefinition"/> says why), so a test that set them would be asserting nothing.
-    /// The bot limit is one unless a test says otherwise, as step A's one-bot launch was.
+    /// It takes bots of <paramref name="purpose"/>, or none where that is null. The bot limit is one unless a test says
+    /// otherwise, as step A's one-bot launch was.
     /// </summary>
     public WorldBuilder Stratum(
-        StratumId id, MissionKind kind, IReadOnlyList<ItemAmount> requires,
+        StratumId id, MissionKind kind, PurposeId? purpose,
         IReadOnlyList<ItemAmount> yields, long transitTicks, long workTicks, int botLimit = 1, string? unlock = null)
     {
         _strata.Add(new StratumDefinition(
-            id, id.Value, kind, requires, yields, transitTicks, workTicks, 0, 0, botLimit, Unlock: unlock));
+            id, id.Value, kind, purpose, yields, transitTicks, workTicks, 0, 0, botLimit, Unlock: unlock));
         return this;
     }
 
     /// <summary>A rock field site (seeded rock field spec, Decision 2): its yield is the least a field of it holds.</summary>
     public WorldBuilder Stratum(
-        StratumId id, MissionKind kind, IReadOnlyList<ItemAmount> requires,
+        StratumId id, MissionKind kind, PurposeId? purpose,
         ItemId yield, long transitTicks, FieldRules field, int botLimit = 1)
     {
         _strata.Add(new StratumDefinition(
-            id, id.Value, kind, requires, new[] { new ItemAmount(yield, field.LeastTotal) }, transitTicks, null, 0, 0, botLimit, Field: field));
+            id, id.Value, kind, purpose, new[] { new ItemAmount(yield, field.LeastTotal) }, transitTicks, null, 0, 0, botLimit, Field: field));
         return this;
     }
 
@@ -265,6 +366,8 @@ internal sealed class WorldBuilder
             Programs())
         {
             TargetKinds = _targetKinds,
+            Fittings = _fittings,
+            Purposes = _purposes,
         };
 
     /// <summary>
@@ -320,7 +423,8 @@ internal sealed class WorldBuilder
             "Test Vessel",
             _energyCapacity,
             _storages.Count > 0 ? _storages[0].Id : Hold,
-            _storages,
+            _storages.Select(s => s with { Initial = s.Initial.Select(i => i with { Quantity = i.Quantity - WholeBots(s, i) * 1_000 })
+                .Where(i => i.Quantity > 0).ToList() }).ToList(),
             _facilities,
             _routes,
             new NodePlacement(-1, 0, "P"),
@@ -330,7 +434,17 @@ internal sealed class WorldBuilder
         {
             StoryLocks = _storyLocks,
             Unfinished = _unfinished,
+            Bots = _storages.SelectMany(s => s.Initial.SelectMany(i =>
+                Enumerable.Repeat(i.Item, (int)WholeBots(s, i)).Select(kind => new ScenarioBot(s.Id, Simulation.Roster.Usual(Catalog(), kind))))).ToList(),
         };
+
+    /// <summary>
+    /// The whole bots a storage opens with where it is a hangar, which a scenario names one by one: a test gives the hangar
+    /// two bots as stock, and it is their builds that are filled in here (<see cref="Simulation.Roster.Usual"/>). The part of a bot
+    /// over whole ones stays stock, a unit half put down.
+    /// </summary>
+    private long WholeBots(ScenarioStorage storage, ItemAmount held) =>
+        _facilities.Any(f => f.Hangar == storage.Id) && _items.Any(i => i.Bot && i.Id == held.Item) ? held.Quantity / 1_000 : 0;
 
     /// <summary>
     /// The world as the seeder opens it, and nothing written onto it afterwards: a built passive
@@ -338,7 +452,27 @@ internal sealed class WorldBuilder
     /// line carries the hauls the scenario authors. Writing other work onto a queue was how the old
     /// executor's tests chose among tasks, and it went with that executor (ruling R31, Task 12 fix round 1).
     /// </summary>
-    public WorldState State() => ScenarioSeeder.Seed(Catalog(), Scenario());
+    /// <remarks>
+    /// Bots standing elsewhere than a hangar, which no scenario can open with, are units a run has just made: each is given
+    /// the design it would have come with, or its landing would find nobody to be.
+    /// </remarks>
+    public WorldState State()
+    {
+        var catalog = Catalog();
+        var state = ScenarioSeeder.Seed(catalog, Scenario());
+        var hangar = _facilities.Select(f => f.Hangar).FirstOrDefault(h => h is not null);
+        foreach (var made in state.Vessel.Storages.SelectMany(s => s.Stock).Where(s => hangar is not null && catalog.Item(s.Item) is { Bot: true })
+            .GroupBy(s => s.Item))
+        {
+            var home = state.Bots.Bots.Count(b => b.Kind == made.Key);
+            for (var i = 0; i < made.Sum(s => s.Amount) / 1_000 - home; i++)
+            {
+                state.Bots.Homebound.Add(new Homebound(hangar!.Value, made.Key, new BotDesign(Simulation.Roster.Usual(catalog, made.Key), null), null));
+            }
+        }
+
+        return state;
+    }
 
     public SimulationEngine Engine() => new(Catalog(), State());
 

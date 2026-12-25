@@ -6,13 +6,13 @@ namespace Dimenship.Ui;
 /// <summary>
 /// A line-art drawing shown small, cropped to its strokes: a bot's frame art as the launch
 /// holoscreen's thumbnail of that bot (launch holoscreen spec, Decision 3). The frame drawings are
-/// laid out on a wide canvas with margins for the loadout console's boxes, so the whole canvas at a
+/// laid out on a wide canvas with margins for the Robotics screen's boxes, so the whole canvas at a
 /// thumbnail's size is a speck in a frame of empty space; the strokes' own bounds are what is
 /// fitted instead, read once from <see cref="DemoArtLibrary"/>, which already parses every line art
 /// for the laser trace.
 /// <para>
 /// The drawing is rasterised from its source by <see cref="SvgRaster"/> and drawn through
-/// <see cref="ProjectionGlow"/>, as the loadout stage draws the same frame large, so a bot reads as
+/// <see cref="ProjectionGlow"/>, as Robotics' stage draws the same frame large, so a bot reads as
 /// one drawing in both places. It cannot go through <see cref="IconSlot"/>: the frame SVGs import as
 /// Keep File, because the stage reads their source, and a Keep File has no texture to load.
 /// <see cref="Create"/> is the one place that tells the two kinds of art apart, so a box or a
@@ -21,7 +21,10 @@ namespace Dimenship.Ui;
 /// </summary>
 public sealed partial class LineArtThumb : Control
 {
-    private const string AssetsRoot = "res://assets/";
+    /// <summary>What a path relative to the assets, such as <see cref="Dimenship.ShellModel.Robotics.BotArt"/>'s, is loaded under.</summary>
+    public const string AssetsRoot = "res://assets/";
+
+    private const string GlyphsRoot = AssetsRoot + "missions/glyphs/";
 
     private readonly string _path;
     private readonly Vector2 _box;
@@ -97,6 +100,12 @@ public sealed partial class LineArtThumb : Control
 
     public override void _Ready()
     {
+        if (_path.StartsWith(GlyphsRoot, System.StringComparison.Ordinal))
+        {
+            Glyph();
+            return;
+        }
+
         var entry = DemoArtLibrary.Load(_path[AssetsRoot.Length..]);
         if (entry.Svg is not { } svg || entry.Drawing is not { Strokes.Count: > 0 } drawing)
         {
@@ -120,6 +129,23 @@ public sealed partial class LineArtThumb : Control
         // The raster is rounded up to SvgRaster's step, so the region is read off its real scale.
         var k = _texture.GetWidth() / (float)drawing.Canvas.Width;
         _region = new Rect2(left * k, top * k, width * k, height * k);
+        QueueRedraw();
+    }
+
+    /// <summary>
+    /// A mission glyph fills the square it is drawn on, so it is shown whole. It has a lit body, which puts it outside the
+    /// strokes <see cref="DemoArtLibrary"/> reads: asked for its bounds there it has none, and nothing would be drawn.
+    /// </summary>
+    private void Glyph()
+    {
+        if (MissionArtLibrary.Glyph(_path[GlyphsRoot.Length..^".svg".Length]) is not { } svg
+            || SvgRaster.Rasterise($"thumb:{_path}", svg, 1000) is not { } own)
+        {
+            return;
+        }
+
+        _texture = SvgRaster.Rasterise($"thumb:{_path}", svg, (int)(1000 * Mathf.Min(_box.X / own.GetWidth(), _box.Y / own.GetHeight())));
+        _region = _texture is null ? default : new Rect2(Vector2.Zero, _texture.GetSize());
         QueueRedraw();
     }
 

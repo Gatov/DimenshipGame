@@ -1,3 +1,4 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -25,16 +26,23 @@ public class ProgramTargetsTests
             Is.EquivalentTo(snapshot.Executors.Where(e => e.Program is not null).Select(e => e.Id)), "every facility with a program, and no extractor");
         Assert.That(groups[0].Targets.Select(t => t.Built), Does.Contain(true).And.Contain(false));
         Assert.That(groups[0].Targets[0].Runs, Is.EqualTo(new ProgramId("basic")));
-        Assert.That(groups[3].Targets.Last(), Is.EqualTo(new ProgramTarget(null, "Evidence Bot", null, true, new ItemId("evidence_bot"))));
     }
 
     [Test]
-    public void TheBotsGroup_ListsTheExtractionBot_RunningNearestRock()
+    public void TheProgramsView_HasOneRowAPurposeWithPrograms_AndTheEvidenceBotsMission()
     {
-        var bots = ProgramTargets.Of(new Vessel().Engine.Snapshot, Vessel.Catalog).Single(g => g.Title == "BOTS").Targets;
+        var vessel = new Vessel();
+        vessel.PutInHangar(Runs.Set(Runs.Mining, new ItemId("hauler")));
+        vessel.PutInHangar(Runs.Set(Runs.Mining, new ItemId("surveyor")));
+        vessel.Engine.Advance(1);
 
-        Assert.That(bots.Select(b => b.Name), Is.EqualTo(new[] { "Extraction Bot", "Evidence Bot" }));
-        Assert.That(bots[0], Is.EqualTo(new ProgramTarget(null, "Extraction Bot", new ProgramId("nearest_rock"), true, new ItemId("extraction_bot"))));
+        var bots = ProgramTargets.Of(vessel.Engine.Snapshot, Vessel.Catalog).Single(g => g.Title == "BOTS").Targets;
+
+        Assert.That(bots, Is.EqualTo(new[]
+        {
+            new ProgramTarget(null, "Mining rocks", new ProgramId("nearest_rock"), true, Runs.Mining),
+            new ProgramTarget(null, "Story missions", null, true, Runs.Evidence),
+        }), "two frames that mine are one row");
     }
 
     /// <summary>
@@ -47,7 +55,7 @@ public class ProgramTargetsTests
         var vessel = new Vessel();
         vessel.Commission(new ExecutorId("dock_a"));
         vessel.PutInHangar(Runs.Miner);
-        vessel.PutInHangar(ProgramTargets.EvidenceBot);
+        vessel.PutInHangar(new ItemId("surveyor"));
         vessel.PutInHangar(Runs.Miner);
         vessel.Engine.Advance(1);
         Launches.Send(vessel.Engine, new ExecutorId("dock_a"), Runs.RiftId);
@@ -56,7 +64,7 @@ public class ProgramTargetsTests
     }
 
     [Test]
-    public void TwoProgramsOfAKind_EachSayTheirOwnKeepers()
+    public void TwoProgramsOfAPurpose_EachSayTheirOwnKeepers()
     {
         var vessel = new Vessel();
         vessel.PutInHangar(Runs.Miner);
@@ -69,7 +77,7 @@ public class ProgramTargetsTests
     }
 
     private static IReadOnlyList<ProgramRow> Rows(Vessel vessel) =>
-        ProgramTargets.Programs(vessel.Engine.Snapshot, Dimenship.Core.Programs.ProgramFor.OfBot(Runs.Miner));
+        ProgramTargets.Programs(vessel.Engine.Snapshot, Dimenship.Core.Programs.ProgramFor.OfPurpose(Runs.Mining));
 
     [Test]
     public void ProgramRows_SayWhichAreBuiltIn_AndWhoRunsEach()

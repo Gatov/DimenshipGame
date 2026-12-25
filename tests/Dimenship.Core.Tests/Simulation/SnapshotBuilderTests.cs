@@ -100,8 +100,9 @@ public class SnapshotBuilderTests
         Assert.That(preparing, Is.EqualTo(new MissionState(
             recorded.Id, Rift, Pad, MissionKind.Mining, MissionPhase.Preparing, recorded.DepartedAtTick,
             recorded.ArrivesAtTick, preparing.Manifest, preparing.Bays, PadHold,
-            SiteWork.Of(engine.Catalog.Stratum(Rift)!, null), null, preparing.Crew) { Bots = preparing.Bots }));
+            SiteWork.Of(engine.Catalog.Stratum(Rift)!, null), null, preparing.Crew) { Bots = preparing.Bots, Builds = preparing.Builds }));
         Assert.That(preparing.Bots, Is.EqualTo(recorded.Bots).And.Count.EqualTo(1));
+        Assert.That(preparing.Builds, Is.EqualTo(recorded.Builds).And.Count.EqualTo(1));
         Assert.That(preparing.Manifest, Is.EqualTo(new[] { new ItemAmount(Bot, 1_000) }));
         Assert.That(preparing.Bays, Is.EqualTo(new[] { 1 }));
         Assert.That(preparing.Crew, Is.Empty, "a site whose bots run no program flies no crew programs");
@@ -303,10 +304,10 @@ public class SnapshotBuilderTests
     /// <summary>A pad crewed from a hangar holding one bot, the only place a launch takes one from.</summary>
     private static WorldBuilder PadVessel() =>
         Vessel()
-            .Item(Bot, holdCapacity: 1_000_000, bot: true)
+            .Worker(Bot)
             .Storage(PadHold)
             .Storage(PadHangar, StorageArchetype.FullHold, new ItemAmount(Bot, 1_000))
             .Producer(Pad, FacilityType.MissionDock, null, storage: PadHold, hangar: PadHangar)
-            .Stratum(Rift, MissionKind.Mining, new[] { new ItemAmount(Bot, 1_000) },
+            .Stratum(Rift, MissionKind.Mining, WorldBuilder.Work,
                 new[] { new ItemAmount(Ore, 5) }, transitTicks: 1, workTicks: 2);
 }

@@ -159,11 +159,11 @@ public sealed partial class OrderCards : VBoxContainer
             _open = null;
         }
 
-        // The armed CANCEL follows what its second press would do: gone with its order, and disarmed when
-        // the order's Scrap warning would change.
+        // The armed CANCEL follows what its second press would do: gone with its order, or once the order can no longer be
+        // cancelled, and disarmed when the order's Scrap warning would change.
         if (_cancelGate.ArmedFor(out var armed))
         {
-            if (!live.Contains(armed.Order))
+            if (_rows.All(r => r.Id != armed.Order || r.Locked is not null))
             {
                 _cancelGate.Disarm();
             }
@@ -344,7 +344,9 @@ public sealed partial class OrderCards : VBoxContainer
         var status = open || _rest == OrderCardRest.Status;
 
         card.Place.Text = $"#{row.Place + 1}";
-        card.Name.Text = Labels.Goods(row.Goal.Item);
+        // A refit's goal is a unit of its bot's frame, and named by it the card read as an order for a new bot.
+        var refit = BotOrder.RefitTitle(snapshot, row.Id);
+        card.Name.Text = refit ?? Labels.Goods(row.Goal.Item);
         card.Name.TooltipText = card.Name.Text;
         card.Progress.Text = $"{Labels.ShortQuantity(row.Goal.Item, row.Done)} / {Labels.ShortQuantity(row.Goal.Item, row.Goal.Quantity)}";
         card.Held.Visible = row.Held && !status;
@@ -362,6 +364,7 @@ public sealed partial class OrderCards : VBoxContainer
         {
             row.Slot is { } slot ? $"FOR {slot.ToUpperInvariant()}" : null,
             status ? row.Status : null,
+            open ? row.Locked : null,
             _tasks.FirstOrDefault(t => t.Order == row.Id) is { Standing.Length: > 0 } task ? task.Standing : null,
         }.OfType<string>());
         card.About.Visible = card.About.Text.Length > 0;
@@ -371,7 +374,8 @@ public sealed partial class OrderCards : VBoxContainer
             ? row.Jobs.Select(j => (j, (string?)j.RoomLabel)).ToList()
             : _rest == OrderCardRest.Jobs
                 ? row.Jobs.Where(j => j.Room == _facility && j.Unfinished).Select(j => (j, (string?)null)).ToList()
-                : Array.Empty<(OrderJobRow, string?)>());
+                : Array.Empty<(OrderJobRow, string?)>(),
+            refit is null ? null : BotOrder.RefitWord);
 
         var armed = _cancelGate.ArmedFor(out var subject) && subject.Order == row.Id;
         card.Moves.Visible = open && !armed;
@@ -384,12 +388,16 @@ public sealed partial class OrderCards : VBoxContainer
         card.Up.Disabled = OrderMoves.Past(_among, row.Id, -1) is null;
         card.Down.Disabled = OrderMoves.Past(_among, row.Id, +1) is null;
         card.Hold.Text = row.Held ? "RELEASE" : "HOLD";
+        card.Hold.Disabled = row.Locked is not null;
+        card.Hold.TooltipText = row.Locked ?? string.Empty;
         card.Cancel.Refresh(
             "CANCEL ORDER",
             "CONFIRM CANCEL",
             armed,
             cost: armed ? OrderList.CancelCost(snapshot, _context.Catalog, row.Id) : null,
-            resting: CommandLook.Secondary);
+            disabled: row.Locked is not null,
+            resting: CommandLook.Secondary,
+            tooltip: row.Locked);
     }
 
     /// <summary>
@@ -398,7 +406,8 @@ public sealed partial class OrderCards : VBoxContainer
     /// The line wraps, since a facility's name cut short hides whether it is Alpha or Beta. The labels are
     /// reused while the count holds.
     /// </summary>
-    private static void FillJobs(VBoxContainer body, IReadOnlyList<(OrderJobRow Job, string? Room)> jobs)
+    /// <param name="word">What each job is called in place of its recipe, for a refit, which has none.</param>
+    private static void FillJobs(VBoxContainer body, IReadOnlyList<(OrderJobRow Job, string? Room)> jobs, string? word)
     {
         body.Visible = jobs.Count > 0;
         ShellTheme.Rows(body, jobs.Count, static () =>
@@ -427,8 +436,9 @@ public sealed partial class OrderCards : VBoxContainer
             var (job, room) = jobs[i];
             var line = body.GetChild(i);
             var what = line.GetChild<Label>(0);
-            what.Text = room is null ? Labels.Job(job.Schematic) : $"{Labels.Job(job.Schematic)} · {room.ToUpperInvariant()}";
-            what.TooltipText = Labels.Recipe(job.Schematic);
+            var name = word ?? Labels.Job(job.Schematic);
+            what.Text = room is null ? name : $"{name} · {room.ToUpperInvariant()}";
+            what.TooltipText = word ?? Labels.Recipe(job.Schematic);
             line.GetChild<Label>(1).Text = $"{job.Made}/{job.Runs} RUNS";
             line.GetChild<Label>(2).Visible = job.Now;
         }

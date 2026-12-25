@@ -186,7 +186,7 @@ public sealed partial class SimulationDriver : Node
     /// <summary>
     /// A read-only plan for <paramref name="request"/> against the kernel's live state, the engine's
     /// <see cref="SimulationEngine.PlanOrder"/>, which the inspector's MAKE HERE, BUILD,
-    /// ORDER and the Loadouts' ASSEMBLE read before they place it. After a fault the plan comes back
+    /// ORDER and the Robotics screen read before they place it. After a fault the plan comes back
     /// refused with the fault's words rather than a read into state that may no longer be consistent. It
     /// never changes anything, so it never rebuilds <see cref="Snapshot"/>.
     /// </summary>

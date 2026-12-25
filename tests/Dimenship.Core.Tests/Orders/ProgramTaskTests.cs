@@ -52,7 +52,7 @@ public class ProgramTaskTests
 
         engine.Advance(1);
 
-        Assert.That(engine.State.Tasks.Task(Room(engine, FactoryA).Batch!.Job)!.Produce, Is.EqualTo(new Produce(PressComponents, 1)));
+        Assert.That(engine.State.Tasks.Task(Room(engine, FactoryA).Batch!.Job)!.Job, Is.EqualTo(new Produce(PressComponents, 1)));
         Assert.That(Room(engine, FactoryA).Standing, Is.EqualTo(new[] { Modules }));
     }
 

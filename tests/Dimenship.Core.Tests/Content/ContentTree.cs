@@ -69,25 +69,55 @@ internal static class ContentTree
     public const string Programs = "catalog/programs.json";
     public const string Strata = "catalog/strata.json";
     public const string Targets = "catalog/targets.json";
+    public const string Fittings = "catalog/fittings.json";
+    public const string Purposes = "catalog/purposes.json";
     public const string Scenario = "scenarios/vessel.json";
 
-    /// <summary>What a bot that works a rock field authors on its item, for a test that makes one of the tree's items such a bot.</summary>
-    public const string Mining = "\"mining\": { \"carries\": 2000, \"cutsPerTick\": 500, \"thrust\": 10000, \"turnTicks\": 4 }";
+    /// <summary>The tree's second item whole, for a test that declares another after it.</summary>
+    public const string AlloyItem = """{ "id": "alloy", "label": "Alloy", "holdCapacity": 500000, "bot": false, "unit": "kg" }""";
 
     /// <summary>
-    /// A strata file of one rock field, the least one the loader takes: worked by an <c>alloy</c> bot for <c>ore</c>, two or
+    /// The frame every bot's item authors, for a test that makes one of the tree's items a bot: one tool socket, and free. Two
+    /// bots need two letters.
+    /// </summary>
+    public static string Frame(char letter = 'A') =>
+        $"\"frame\": {{ \"letter\": \"{letter}\", \"volume\": 1000, \"mass\": 1000, \"power\": 0, \"cost\": [], \"work\": 1, \"energy\": 0, " +
+        "\"sockets\": [ { \"name\": \"tool\", \"kind\": \"tool\" } ] }";
+
+    /// <summary>
+    /// A strata file of one rock field, the least one the loader takes: worked by <see cref="WithMiners"/>'s bots for <c>ore</c>, two or
     /// three rocks of 1 to 3 kg holding 4 kg at the least, in an area with room for four.
     /// </summary>
     public const string FieldSite = """
         { "strata": [ {
             "id": "shelf", "label": "Shelf", "kind": "mining",
-            "requires": [ { "item": "alloy", "quantity": 1000 } ],
+            "purpose": "mining",
             "yields": [ { "item": "ore", "quantity": 4000 } ],
             "transitTicks": 5,
             "field": { "kind": "rock", "sizes": [ 1000, 2000, 3000 ], "leastTotal": 4000, "fewest": 2, "most": 3,
                        "near": 40000, "far": 75000, "side": 20000, "gap": 34000, "stand": 20000, "unloadTicks": 2, "workLimit": 600 },
             "botLimit": 2, "energyCost": 0, "hazardPermille": 0 } ] }
         """;
+
+    /// <summary>
+    /// The tree with a third item, the bot <c>digger</c>, and the one purpose <c>mining</c>, which targets rock and has a drill for its basic set:
+    /// what a site or a program for a purpose needs. Ore is the Scrap, which every bot's parts come back as.
+    /// </summary>
+    public static MemoryContentFileSystem WithMiners() => Valid()
+        .Edit(Items, "\"holdCapacity\": 1000000, \"bot\": false, \"unit\": \"kg\"", "\"holdCapacity\": 1000000, \"bot\": false, \"unit\": \"kg\", \"scrap\": true")
+        .Edit(Items, AlloyItem, $"{AlloyItem}, {{ \"id\": \"digger\", \"label\": \"Digger\", \"holdCapacity\": 500000, \"bot\": true, {Frame()}, \"unit\": \"count\" }}")
+        .Write(Fittings, """
+            { "fittings": [
+                { "id": "drill", "label": "Drill", "kind": "tool", "volume": 100, "mass": 100, "power": 0, "cost": [],
+                  "work": 1, "energy": 0, "tool": { "purpose": "mining", "cutsPerTick": 250 } }
+            ] }
+            """)
+        .Write(Purposes, """
+            { "purposes": [
+                { "id": "mining", "label": "Mining rocks", "letter": "M", "targets": [ "rock" ],
+                  "basicSets": [ { "frame": "digger", "fittings": [ { "socket": "tool", "fitting": "drill" } ] } ] }
+            ] }
+            """);
 
     public static MemoryContentFileSystem Valid() =>
         new MemoryContentFileSystem()
@@ -97,7 +127,7 @@ internal static class ContentTree
                   "catalog": [
                     "items.json", "schematics.json", "facilities.json", "transports.json",
                     "storages.json", "sinks.json", "reactors.json", "programs.json", "strata.json",
-                    "targets.json"
+                    "targets.json", "fittings.json", "purposes.json"
                   ],
                   "scenarios": [ "vessel.json" ]
                 }
@@ -205,6 +235,8 @@ internal static class ContentTree
                 { "targetKinds": [
                     { "id": "rock", "label": "Rock", "properties": [ { "id": "load", "label": "load", "type": "number", "unit": "kg" } ] } ] }
                 """)
+            .Write(Fittings, """{ "fittings": [] }""")
+            .Write(Purposes, """{ "purposes": [] }""")
             .Write(Scenario, """
                 {
                   "id": "vessel",

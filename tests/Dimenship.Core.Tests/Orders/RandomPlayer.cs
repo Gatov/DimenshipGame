@@ -1,6 +1,7 @@
 using System.Text;
 using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
+using Dimenship.Core.Presentation;
 using Dimenship.Core.Production;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
@@ -12,7 +13,7 @@ using Dimenship.Core.Tests.Simulation;
 
 namespace Dimenship.Core.Tests.Orders;
 
-/// <summary>The two vessels random play is played on.</summary>
+/// <summary>The vessels random play is played on: two for orders of every kind, and one for refits.</summary>
 public enum PlayedVessel
 {
     /// <summary>The default vessel with a hold stocked for bulk work (<see cref="Shipped.StockedEngine"/>).</summary>
@@ -24,6 +25,14 @@ public enum PlayedVessel
     /// on, and a seed is the same session only on the same stock.
     /// </summary>
     Unfinished,
+
+    /// <summary>
+    /// <see cref="Stocked"/> with two factories that build and refit bots, four bots aboard, and Factory Alpha's line to the
+    /// hangar <see cref="RandomPlayer.LongerWayHome"/> ticks longer. A bot comes home on another's unit only when a factory
+    /// finishes one of its frame after it and is nearer, and the shipped lines, one factory's and a tick's difference, leave
+    /// that to luck.
+    /// </summary>
+    TwoBotFactories,
 }
 
 /// <summary>
@@ -41,8 +50,17 @@ internal sealed record RandomPlayResult(
 {
     public IReadOnlyDictionary<string, int> RemedyOrders { get; init; } = new Dictionary<string, int>();
 
-    /// <summary>What the player did with the bots, counted by how it ended, so a gate can tell that it did anything.</summary>
+    /// <summary>
+    /// What the player did with the bots, counted by how it ended, so a gate can tell that it did anything. A hold or a cancel
+    /// tried on a refit is counted by the stage it was tried at (<see cref="Tried"/>).
+    /// </summary>
     public IReadOnlyDictionary<string, int> BotMoves { get; init; } = new Dictionary<string, int>();
+
+    /// <summary>How many bots there ever were, and how many of them stood in the hangar when the session was over.</summary>
+    public (int Ever, int Home) Bots { get; init; }
+
+    /// <summary>What <see cref="BotMoves"/> calls a <c>hold</c> or a <c>cancel</c> tried on a refit, and what came of it.</summary>
+    public static string Tried(string what, RefitStage stage, bool accepted) => $"{what} {(accepted ? "accepted" : "refused")} {stage}";
 }
 
 /// <summary>
@@ -54,7 +72,9 @@ internal sealed record RandomPlayResult(
 /// stopped room says nobody is making. In two sessions of three Factory Alpha starts on a program that makes parts.
 /// Refusals are expected and ignored, but a refusal must change nothing.
 /// Beside that, on ticks and numbers of its own, it gives a bot a program of its kind, which is refused exactly when the bot is
-/// away, sets what a new bot starts on, or tries to delete a program a bot keeps, which is always refused.
+/// away, sets what a new bot starts on, or tries to delete a program a bot keeps, which is always refused. In a session that
+/// sends the bots out it also orders new ones and refits, and holds, releases and cancels the refits wherever they stand,
+/// which must be refused exactly while the bot is away for that refit. Whether it is, is <see cref="BotWitness"/>'s to say.
 /// <para>
 /// <b>After every tick</b> three things are checked, and answered as text so a failure can name its seed,
 /// tick and actions: nothing appeared or vanished (<see cref="MaterialLedger"/>, with each command's own
@@ -64,7 +84,8 @@ internal sealed record RandomPlayResult(
 /// so a cause is false only when it has stayed false for <see cref="FalseCauseTicks"/> ticks running.
 /// A fourth is an outcome rather than a derivation: an item a room said nobody was making must not then
 /// reach storage from what was already aboard or in hand when it said so (<see cref="NothingSaidMissingArrives"/>).
-/// And the roster of bots agrees with every hangar's stock (<see cref="Roster.Fault"/>).
+/// And the roster of bots agrees with every hangar's stock (<see cref="Roster.Fault"/>), and with who left, was made and came
+/// home by what moved (<see cref="BotWitness.Follow"/>).
 /// </para>
 /// <para>
 /// <b>Then it finishes</b> with only the remedies the design allows ("Why it cannot stall by itself"):
@@ -89,6 +110,18 @@ internal sealed class RandomPlayer
     public const long FinishLimit = 200_000;
     public const long StallTicks = 20_000;
     public const int FalseCauseTicks = 3;
+
+    /// <summary>How much longer Factory Alpha's line to the hangar is on <see cref="PlayedVessel.TwoBotFactories"/>.</summary>
+    public const long LongerWayHome = 240;
+
+    /// <summary>How long after its last order a session may take to bring every bot home, a trip's flight included.</summary>
+    private const long HomeLimit = 5_000;
+
+    /// <summary>
+    /// How many refusals foreseen at one stage are held to leaving the save as it was, and of all other commands how many go
+    /// by for one that is, should it be refused. A save is written before and after, too much for every one.
+    /// </summary>
+    private const int ForeseenCompared = 2, OneInSo = 25;
 
     private const long MinedDeposit = 8_000_000;
     private const long EjectPortion = 20_000_000;
@@ -128,7 +161,9 @@ internal sealed class RandomPlayer
     /// <summary>
     /// Whether the player also sends the bots out and unloads what they bring. Its other launches are a random site from a
     /// random pad, so few that a session seldom has a trip; the orders' gate keeps those few, as its seeds were recorded.
-    /// Such a session starts with Launch Pad 1 built, because random orders hardly ever finish a pad.
+    /// Such a session starts with Launch Pad 1 built, because random orders hardly ever finish a pad, and on the unfinished
+    /// vessel with one miner aboard, because few sessions there make a bot that can fly a trip: an order makes one bot, and a
+    /// random design may be a bare frame or carry a camera. On the stocked vessel every bot it sends is one the factories built.
     /// </summary>
     private readonly bool _sendsBots;
     private readonly List<string> _actions = new();
@@ -158,6 +193,9 @@ internal sealed class RandomPlayer
 
     /// <summary>The rooms with no batch before the tick and the tasks each had standing, in the order the call asks them.</summary>
     private List<(ExecutorId Room, IReadOnlyList<ProgramTask> Standing)> _askedBefore = new();
+    private readonly BotWitness _witness;
+    private readonly Dictionary<string, int> _compared = new();
+    private int _commands;
     private SimulationEngine _engine;
     private MaterialLedger _ledger;
     private StorageMath _storage;
@@ -169,15 +207,47 @@ internal sealed class RandomPlayer
         _seed = seed;
         _random = new Random(seed);
         _botRandom = new Random(seed + 1_000_000);
-        _engine = vessel == PlayedVessel.Stocked
-            ? WithFactoryBetaOnEvenSeeds(seed)
-            : SimulationEngine.NewGame(Shipped.Catalog, Shipped.DefaultVessel.WithHoldStock(new[]
+        _engine = vessel switch
+        {
+            PlayedVessel.Stocked => WithFactoryBetaOnEvenSeeds(seed),
+            PlayedVessel.TwoBotFactories => WithTwoBotFactories(),
+            _ => SimulationEngine.NewGame(Shipped.Catalog, Shipped.DefaultVessel.WithHoldStock(new[]
             {
                 new ItemAmount(DefaultVessel.BasicMetals, 6_300_000), new ItemAmount(DefaultVessel.Hydrogen, 1_500_000),
-            }));
+            })),
+        };
         State.Vessel.Facilities.Single(f => f.Id == DefaultVessel.DockA).Built |= sendsBots;
+        if (sendsBots && vessel == PlayedVessel.Unfinished)
+        {
+            // Two, or a refit keeps the only one from its trips for most of the session.
+            Roster.Put(State, Catalog, DefaultVessel.Hangar, DefaultVessel.Hauler, 2);
+        }
+
+        _witness = new BotWitness(_engine);
         _ledger = new MaterialLedger(_engine);
         _storage = Collaborators.Over(_engine.Catalog, _engine.State).Storage;
+    }
+
+    /// <summary>The scenario of <see cref="PlayedVessel.TwoBotFactories"/>, which its saves are held to as well.</summary>
+    private static readonly Scenario LongWayHome = Shipped.StockedVessel with
+    {
+        Routes = Shipped.StockedVessel.Routes
+            .Select(r => r.Id == DefaultVessel.FactoryAHangar ? r with { LengthTicks = r.LengthTicks + LongerWayHome } : r)
+            .ToList(),
+    };
+
+    private static SimulationEngine WithTwoBotFactories()
+    {
+        var state = ScenarioSeeder.Seed(Shipped.Catalog, LongWayHome);
+        state.Vessel.Facilities.Single(f => f.Id == DefaultVessel.FactoryB).Built = true;
+        foreach (var line in state.Vessel.Transports.Where(t => t.Id == DefaultVessel.FactoryBHangar || t.Id == DefaultVessel.HangarFactoryB))
+        {
+            line.Built = true;
+        }
+
+        Roster.Put(state, Shipped.Catalog, DefaultVessel.Hangar, DefaultVessel.Hauler, 3);
+        Roster.Put(state, Shipped.Catalog, DefaultVessel.Hangar, DefaultVessel.Surveyor, 1);
+        return new SimulationEngine(Shipped.Catalog, state);
     }
 
     /// <summary>
@@ -199,20 +269,31 @@ internal sealed class RandomPlayer
         _random = new Random(0);
         _botRandom = new Random(0);
         _engine = engine;
+        _witness = new BotWitness(_engine);
         _ledger = new MaterialLedger(_engine);
         _storage = Collaborators.Over(_engine.Catalog, _engine.State).Storage;
         _jobsBefore = JobsNow();
     }
 
-    private List<(TaskInstance Task, int Made)> JobsNow() =>
-        State.Tasks.All.Where(t => t.IsProduce).Select(t => (t, t.CompletedRuns)).ToList();
+    /// <summary>What a job takes and makes: the catalog's recipe, or what a bot's parts come to by the ledger's own sum.</summary>
+    private SchematicDefinition RecipeOf(TaskInstance job) => MaterialLedger.Recipe(Catalog, job.Job);
 
-    /// <summary>The productions that made runs since before the tick, and how many, those forgotten within it included.</summary>
+    /// <summary>The Scrap a run will leave beside what it makes, which only a refit's does.</summary>
+    private long ScrapLeftBy(TaskInstance job) => job.Job is Refit refit && Catalog.Scrap is not null ? MaterialLedger.ScrapOf(Catalog, refit) : 0;
+
+    /// <summary>What a run puts in its room of an item, a refit's Scrap included.</summary>
+    private long MadeByARun(TaskInstance job, ItemId item) =>
+        (RecipeOf(job).Output is var output && output.Item == item ? output.Quantity : 0) + (item == Catalog.Scrap ? ScrapLeftBy(job) : 0);
+
+    private List<(TaskInstance Task, int Made)> JobsNow() =>
+        State.Tasks.All.Where(t => t.IsJob).Select(t => (t, t.CompletedRuns)).ToList();
+
+    /// <summary>The jobs that made runs since before the tick, and how many, those forgotten within it included.</summary>
     private IEnumerable<(TaskInstance Task, int Made)> MadeThisTick()
     {
         var before = _jobsBefore.Select(j => j.Task.Id).ToHashSet();
         return _jobsBefore.Select(j => (j.Task, Made: j.Task.CompletedRuns - j.Made))
-            .Concat(State.Tasks.All.Where(t => t.IsProduce && !before.Contains(t.Id)).Select(t => (Task: t, Made: t.CompletedRuns)))
+            .Concat(State.Tasks.All.Where(t => t.IsJob && !before.Contains(t.Id)).Select(t => (Task: t, Made: t.CompletedRuns)))
             .Where(j => j.Made > 0);
     }
 
@@ -263,7 +344,9 @@ internal sealed class RandomPlayer
 
     /// <summary>
     /// Plays one session: <paramref name="ticks"/> of random play, saved and loaded once at
-    /// <paramref name="saveAt"/> when given, then, when <paramref name="finish"/>, the finishing part.
+    /// <paramref name="saveAt"/> when given, then, when <paramref name="finish"/>, the finishing part. One that
+    /// <paramref name="sendsBots"/> is saved from that tick on instead, once at each stage a refit's order is first seen at
+    /// (<see cref="SavedAt"/>): at a tick chosen beforehand no refit need be under way.
     /// </summary>
     public static RandomPlayResult Play(PlayedVessel vessel, int seed, long ticks = PlayTicks, long? saveAt = null, bool finish = true, bool sendsBots = false) =>
         new RandomPlayer(vessel, seed, sendsBots).Run(ticks, saveAt, finish);
@@ -281,7 +364,7 @@ internal sealed class RandomPlayer
             var nextBotAction = (long)_botRandom.Next(1, 61);
             for (var tick = 1L; tick <= ticks; tick++)
             {
-                if (saveAt == tick)
+                if (saveAt is { } from && (_sendsBots ? tick >= from && AtAStageNotSaved() : tick == from))
                 {
                     SaveAndLoad();
                 }
@@ -306,6 +389,11 @@ internal sealed class RandomPlayer
                     nextBotAction = State.Clock.Tick + _botRandom.Next(1, 61);
                 }
 
+                if (_sendsBots && TryWhatPasses() is { } passed)
+                {
+                    return Failed(passed);
+                }
+
                 if (Tick() is { } fault)
                 {
                     return Failed(fault);
@@ -313,14 +401,15 @@ internal sealed class RandomPlayer
             }
 
             var played = WorldSave.Write(Catalog, State);
-            if (!finish)
-            {
-                return new RandomPlayResult(null, played, State.Clock.Tick, _remedies, _actions) { RemedyOrders = RemedyOrderCounts(), BotMoves = _botMoves };
-            }
-
-            return Finish() is { } stall
-                ? Failed(stall) with { PlayedSave = played }
-                : new RandomPlayResult(null, played, State.Clock.Tick, _remedies, _actions) { RemedyOrders = RemedyOrderCounts(), BotMoves = _botMoves };
+            var left = (finish ? Finish() : null) ?? (_sendsBots ? BringTheBotsHome() : null);
+            return left is not null
+                ? Failed(left) with { PlayedSave = played }
+                : new RandomPlayResult(null, played, State.Clock.Tick, _remedies, _actions)
+                {
+                    RemedyOrders = RemedyOrderCounts(),
+                    BotMoves = _botMoves,
+                    Bots = (_witness.Ever, State.Bots.Bots.Count(b => b.Hangar is not null)),
+                };
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -372,8 +461,15 @@ internal sealed class RandomPlayer
         _askedBefore = RoomsAsked();
         var hauls = HaulsNow();
         var asked = NeedsNow();
-        return _ledger.StepAndCheck() ?? NoStorageIsOverFull() ?? EveryIdleRoomNamesATrueCause() ?? NothingSaidMissingArrives(hauls)
-            ?? NoBatchPassesItsSize(asked) ?? Roster.Fault(_engine);
+        var home = _witness.CameHome;
+        var fault = _ledger.StepAndCheck() ?? _witness.Follow(_engine, MadeThisTick().Select(j => j.Task)) ?? NoStorageIsOverFull()
+            ?? EveryIdleRoomNamesATrueCause() ?? NothingSaidMissingArrives(hauls) ?? NoBatchPassesItsSize(asked) ?? Roster.Fault(_engine);
+        for (; home < _witness.CameHome; home++)
+        {
+            CountBotMove("home from a refit");
+        }
+
+        return fault;
     }
 
     /// <summary>What each empty room's <c>min(need, n)</c> lines would read before a tick, by room and product.</summary>
@@ -415,21 +511,22 @@ internal sealed class RandomPlayer
     /// </summary>
     private long EndedByRoomsAskedAfter(ExecutorId room, ItemId item)
     {
-        long Takes(SchematicId recipe, int batches) =>
-            batches * Catalog.Schematics.Get(recipe).Inputs.Where(i => i.Item == item).Sum(i => i.Quantity);
+        long Takes(SchematicDefinition recipe, int batches) =>
+            batches * recipe.Inputs.Where(i => i.Item == item).Sum(i => i.Quantity);
 
-        long Makes(SchematicId recipe, int batches) =>
-            Catalog.Schematics.Get(recipe).Output is { } output && output.Item == item ? batches * output.Quantity : 0;
+        long Makes(SchematicDefinition recipe, int batches) => recipe.Output.Item == item ? batches * recipe.Output.Quantity : 0;
+
+        long Net(ProgramTask task) => Catalog.Schematics.Get(task.Recipe) is var recipe ? Takes(recipe, task.Batches) - Makes(recipe, task.Batches) : 0;
 
         var ended = 0L;
         foreach (var (id, waited) in _askedBefore.SkipWhile(a => a.Room != room).Skip(1))
         {
             var later = State.Vessel.Facilities.Single(f => f.Id == id);
-            ended += waited.Sum(t => Takes(t.Recipe, t.Batches) - Makes(t.Recipe, t.Batches));
-            ended -= later.Standing.Sum(t => Takes(t.Recipe, t.Batches) - Makes(t.Recipe, t.Batches));
+            ended += waited.Sum(Net);
+            ended -= later.Standing.Sum(Net);
             if (later.Batch is { } batch)
             {
-                var recipe = State.Tasks.Task(batch.Job)!.Produce.Schematic;
+                var recipe = RecipeOf(State.Tasks.Task(batch.Job)!);
                 var order = State.Orders.Owning(batch.Job);
                 ended -= order is null ? Takes(recipe, batch.Kits) : 0;
                 ended += SentElsewhere(order, item) ? 0 : Makes(recipe, batch.Kits);
@@ -460,7 +557,7 @@ internal sealed class RandomPlayer
                 continue;
             }
 
-            var recipe = State.Tasks.Task(batch.Job)!.Produce.Schematic;
+            var recipe = ((Produce)State.Tasks.Task(batch.Job)!.Job).Schematic;
             if (room.Standing.Any(t => t.Recipe == recipe))
             {
                 return $"{room.Id} has a batch and the task it was loaded for still standing";
@@ -562,9 +659,9 @@ internal sealed class RandomPlayer
 
                 foreach (var (task, runs) in MadeThisTick())
                 {
-                    if (Catalog.Schematics.Get(task.Produce.Schematic).Output is { } output && output.Item == item)
+                    if (MadeByARun(task, item) is > 0 and var each)
                     {
-                        said.Supplied += (said.InHand.Remove(task.Id) ? runs - 1 : runs) * output.Quantity;
+                        said.Supplied += (said.InHand.Remove(task.Id) ? runs - 1 : runs) * each;
                     }
                 }
 
@@ -586,8 +683,7 @@ internal sealed class RandomPlayer
                     Room = room.Id,
                     Tick = State.Clock.Tick,
                     InHand = State.Tasks.All
-                        .Where(t => t.IsProduce && (t.RunActive || t.RunAwaitingDeposit)
-                            && Catalog.Schematics.Get(t.Produce.Schematic).Output.Item == missing.Item)
+                        .Where(t => t.IsJob && (t.RunActive || t.RunAwaitingDeposit) && MadeByARun(t, missing.Item) > 0)
                         .Select(t => t.Id)
                         .ToHashSet(),
                 };
@@ -830,8 +926,8 @@ internal sealed class RandomPlayer
     /// <summary>
     /// Whether some of an item is already made and will reach storage by itself (finding 8's fix, spec
     /// Decision 6's "help is coming"), worked out here from the world: Scrap waiting in a room, a return or
-    /// unloading to storage not fully landed, a room's run in hand or waiting to be put down,
-    /// cargo aboard a call that its room will send home as it lands (<see cref="WillSendHome"/>), or goods
+    /// unloading to storage not fully landed, a room's run in hand or waiting to be put down, the Scrap a refit will leave once
+    /// its bot was seen to go, cargo aboard a call that its room will send home as it lands (<see cref="WillSendHome"/>), or goods
     /// in a room that it will send home at the end of the tick, before any return carries them
     /// (<see cref="SendsHomeNow"/>, fix round 3).
     /// With <see cref="SomebodyMakes"/> it is what the room check holds a room's reading to; the remedies
@@ -842,8 +938,8 @@ internal sealed class RandomPlayer
         || State.Tasks.All.Any(t => !t.IsFinished
             && (((t.Purpose == HaulPurpose.Return || t.Purpose == HaulPurpose.Unload)
                  && t.Transfer.Item == item && t.Transfer.To == Hold && t.MovedQuantity < (t.Transfer.Quantity ?? 0))
-                || (t.IsProduce && (t.RunActive || t.RunAwaitingDeposit) && t.Produce.Runs is not null
-                    && Catalog.Schematics.Get(t.Produce.Schematic).Output.Item == item)
+                || (t.IsJob && (t.RunActive || t.RunAwaitingDeposit) && t.Runs is not null && MadeByARun(t, item) > 0)
+                || (t is { IsJob: true, Job: Refit { Bot: var bot } } && _witness.IsAwayAtAFactory(bot) && item == Catalog.Scrap && ScrapLeftBy(t) > 0)
                 || (t.Purpose == HaulPurpose.Call && t.Transfer.Item == item && t.LoadedQuantity > t.MovedQuantity
                     && WillSendHome(t))))
         || State.Vessel.Facilities.Any(f => f.Built && IsRoom(f) && SendsHomeNow(f, item));
@@ -879,7 +975,7 @@ internal sealed class RandomPlayer
         var willTake = 0L;
         if (room.Batch is { } batch && State.Tasks.Task(batch.Job) is { } job)
         {
-            var perRun = Catalog.Schematics.Get(job.Produce.Schematic).Inputs.Where(i => i.Item == item).Sum(i => i.Quantity);
+            var perRun = RecipeOf(job).Inputs.Where(i => i.Item == item).Sum(i => i.Quantity);
             willTake = (batch.Kits - batch.Started) * perRun;
         }
 
@@ -910,7 +1006,7 @@ internal sealed class RandomPlayer
         var willTake = 0L;
         if (room.Batch is { } batch && State.Tasks.Task(batch.Job) is { } job)
         {
-            var perRun = Catalog.Schematics.Get(job.Produce.Schematic).Inputs.Where(i => i.Item == item).Sum(i => i.Quantity);
+            var perRun = RecipeOf(job).Inputs.Where(i => i.Item == item).Sum(i => i.Quantity);
             willTake = (batch.Kits - batch.Started) * perRun;
         }
 
@@ -943,10 +1039,10 @@ internal sealed class RandomPlayer
 
             var batch = State.Vessel.Facilities.FirstOrDefault(f => f.Batch?.Job == job.Id)?.Batch;
             var called = (batch is null ? 0 : batch.Kits - batch.Started) + (job.RunActive || job.RunAwaitingDeposit ? 1 : 0);
-            var runs = job.Produce.Runs!.Value - job.CompletedRuns - called;
+            var runs = job.Runs!.Value - job.CompletedRuns - called;
             if (runs > 0)
             {
-                yield return new Ask(job.ExecutorId, Catalog.Schematics.Get(job.Produce.Schematic), runs, job);
+                yield return new Ask(job.ExecutorId, RecipeOf(job), runs, job);
             }
         }
     }
@@ -1026,7 +1122,7 @@ internal sealed class RandomPlayer
             switch (action)
             {
                 case TakeOrderedWork:
-                    Job = ordered is null ? null : Queued(player.Catalog.Schematics.Get(ordered.Produce.Schematic));
+                    Job = ordered is null ? null : Queued(player.RecipeOf(ordered));
                     break;
                 case SetJob set:
                     var need = Need(set.Product);
@@ -1114,7 +1210,7 @@ internal sealed class RandomPlayer
 
     /// <summary>What one batch of a job takes of an item, or 0.</summary>
     private long KitOf(FacilityInstance room, Comes job, ItemId item) =>
-        (job.Ordered is { } ordered ? new[] { Catalog.Schematics.Get(ordered.Produce.Schematic) } : Recipes(room, job.Item))
+        (job.Ordered is { } ordered ? new[] { RecipeOf(ordered) } : Recipes(room, job.Item))
         .SelectMany(r => r.Inputs).Where(i => i.Item == item).Select(i => i.Quantity).DefaultIfEmpty(0).Min();
 
     private bool IsRunning(FacilityInstance room, TaskInstance job) => room.Current == job.Id && (job.RunActive || job.RunAwaitingDeposit);
@@ -1175,7 +1271,7 @@ internal sealed class RandomPlayer
             }
 
             sum += WillGoHome(room, item, landed: false);
-            if (job is not null && Catalog.Schematics.Get(job.Produce.Schematic).Output is { } output && output.Item == item)
+            if (job is not null && RecipeOf(job).Output is { } output && output.Item == item)
             {
                 sum += (room.Batch!.Kits - room.Batch.Started + (IsRunning(room, job) ? 1 : 0)) * output.Quantity;
             }
@@ -1243,12 +1339,12 @@ internal sealed class RandomPlayer
     /// </summary>
     private bool HasInWork(FacilityInstance maker, FacilityInstance? asking, ItemId item)
     {
-        bool Makes(TaskInstance job) => Catalog.Schematics.Get(job.Produce.Schematic).Output.Item == item;
+        bool Makes(TaskInstance job) => RecipeOf(job).Output.Item == item;
 
         return (maker.Batch is { } batch && State.Orders.Owning(batch.Job) is null && Makes(State.Tasks.Task(batch.Job)!))
             || (maker != asking && TakesOrders(maker) && State.Orders.Ranked.Where(o => !o.Held).SelectMany(o => o.Jobs)
                 .Any(id => State.Tasks.Task(id) is { IsFinished: false } job && job.ExecutorId == maker.Id
-                    && (job.Produce.Runs ?? 0) > job.CompletedRuns && Makes(job)));
+                    && (job.Runs ?? 0) > job.CompletedRuns && Makes(job)));
     }
 
     /// <summary>
@@ -1275,9 +1371,9 @@ internal sealed class RandomPlayer
                 {
                     foreach (var id in facility.Queue)
                     {
-                        if (State.Tasks.Task(id) is { IsProduce: true } task)
+                        if (State.Tasks.Task(id) is { IsJob: true } task)
                         {
-                            _passive.Add(Catalog.Schematics.Get(task.Produce.Schematic).Output.Item);
+                            _passive.Add(RecipeOf(task).Output.Item);
                         }
                     }
                 }
@@ -1314,6 +1410,9 @@ internal sealed class RandomPlayer
     /// </summary>
     private bool Do(Command command, out string? fault, Dictionary<ItemId, long>? change = null)
     {
+        var foreseen = MustBeRefused(command);
+        var refit = TriedOnARefit(command);
+        var world = Compares(foreseen == true ? $"{command.GetType().Name} {refit.Stage}" : null) ? WorldSave.Write(Catalog, State) : null;
         var before = MaterialLedger.Weigh(_engine);
         var result = _engine.Execute(command);
         var after = MaterialLedger.Weigh(_engine);
@@ -1340,9 +1439,68 @@ internal sealed class RandomPlayer
         {
             fault = $"{command} changed the material by {Show(moved)}, expected {Show(expected)}";
         }
+        else if (foreseen == accepted)
+        {
+            fault = $"{command} had to be {(accepted ? "refused" : "accepted")}, by where its order and its bots stood{(refit.Stage is { } at ? $" ({at})" : "")}, and came to: {_actions[^1]}";
+        }
+        else if (!accepted && world is not null && WorldSave.Write(Catalog, State) != world)
+        {
+            fault = $"{command} was refused and changed the world: {_actions[^1]}";
+        }
+
+        if (refit.Stage is { } stage)
+        {
+            CountBotMove(RandomPlayResult.Tried(refit.What, stage, accepted));
+        }
+
+        if (accepted && command is PlaceOrder { Plan.Request: { Design: not null } or { Refit: not null } })
+        {
+            CountBotMove(command is PlaceOrder { Plan.Request.Refit: null } ? "new bot ordered" : "refit ordered");
+        }
 
         _ledger.Rebase();
         return accepted;
+    }
+
+    /// <summary>
+    /// Whether a command holds or cancels a refit, and where its order stands. Holding one already held is not counted: it is
+    /// refused for that, wherever the bot is.
+    /// </summary>
+    private (string What, RefitStage? Stage) TriedOnARefit(Command command) => command switch
+    {
+        HoldOrder hold when State.Orders.Find(hold.Order) is { Held: false } order => ("hold", _witness.StageOf(_engine, order)),
+        CancelOrder cancel when State.Orders.Find(cancel.Order) is { } order => ("cancel", _witness.StageOf(_engine, order)),
+        _ => ("", null),
+    };
+
+    /// <summary>
+    /// Whether a command has to be refused, by what this player watched happen, or null for one it does not judge. A hold and a
+    /// cancel of an unfinished order are refused while the order's bot is away for it, a hold of one held already and a release
+    /// of one that is not; a launch is refused that names a bot whose refit is ordered or that is away for one.
+    /// </summary>
+    private bool? MustBeRefused(Command command) => command switch
+    {
+        HoldOrder hold when State.Orders.Find(hold.Order) is { IsFinished: false } order => order.Held || _witness.HasLeftFor(_engine, order),
+        CancelOrder cancel when State.Orders.Find(cancel.Order) is { IsFinished: false } order => _witness.HasLeftFor(_engine, order),
+        ReleaseOrder release when State.Orders.Find(release.Order) is { IsFinished: false } order => !order.Held,
+        LaunchExpedition launch when launch.Bots.Any(b => _witness.IsAwayAtAFactory(b) || WaitsForARefit(b)) => true,
+        _ => null,
+    };
+
+    /// <summary>Whether a refit of a bot is ordered that no factory has loaded.</summary>
+    private bool WaitsForARefit(BotId bot) => State.Orders.Ranked.Any(o =>
+        _witness.StageOf(_engine, o) == RefitStage.InTheHangar && ((Refit)BotWitness.RefitOf(_engine, o)!.Job).Bot == bot);
+
+    /// <summary>Whether to hold this command to leaving the world as it was if it is refused; <paramref name="foreseen"/> names a refusal that is certain.</summary>
+    private bool Compares(string? foreseen)
+    {
+        if (foreseen is null)
+        {
+            return ++_commands % OneInSo == 0;
+        }
+
+        _compared[foreseen] = _compared.GetValueOrDefault(foreseen) + 1;
+        return _compared[foreseen] <= ForeseenCompared;
     }
 
     private static string Show(IReadOnlyDictionary<ItemId, long> change) =>
@@ -1370,7 +1528,7 @@ internal sealed class RandomPlayer
                 continue;
             }
 
-            foreach (var input in Catalog.Schematics.Get(job.Produce.Schematic).Inputs)
+            foreach (var input in RecipeOf(job).Inputs)
             {
                 change[input.Item] = change.GetValueOrDefault(input.Item) - input.Quantity;
                 change[scrap] = change.GetValueOrDefault(scrap) + Catalog.Item(input.Item)!.WeightOf(input.Quantity);
@@ -1477,26 +1635,42 @@ internal sealed class RandomPlayer
 
     /// <summary>
     /// One thing a player does with a bot, or a fault if the kernel answered it wrongly. Which answer is right is read from
-    /// the trips and not from the roster, since the roster is what is being tried: a bot some trip under way carries is away.
+    /// the trips and from what the lines and the factories did, and not from the roster, since the roster is what is being
+    /// tried: a bot some trip under way carries is away, and so is one that left for its refit.
     /// </summary>
     private string? ActOnABot()
     {
         var bots = State.Bots.Bots;
+        if (_sendsBots)
+        {
+            var move = _botRandom.Next(10);
+            if (move == 0 || bots.Count == 0)
+            {
+                var frames = Catalog.Items.Where(i => i.Bot).ToList();
+                return PlaceForABot(ARandomBot(frames[_botRandom.Next(frames.Count)].Id), _botRandom.Next(2) == 0, out _);
+            }
+
+            switch (move)
+            {
+                case <= 3:
+                    return SendBots(PurposeOf(bots[_botRandom.Next(bots.Count)]));
+                case <= 5:
+                    return RefitOneOrAPair(bots[_botRandom.Next(bots.Count)]);
+                case 6:
+                    return ChangeTheirMindAboutARefit(_ => true);
+            }
+        }
+
         if (bots.Count == 0)
         {
             return null;
         }
 
-        if (_sendsBots && _botRandom.Next(3) == 0)
-        {
-            return SendBots(bots[_botRandom.Next(bots.Count)].Kind);
-        }
-
         // Half the time one that is away, if any is: trips are few, and the refusal is the rule's harder half.
-        var onTrips = bots.Where(b => State.Missions.Missions.Any(m => m.IsUnderWay && m.Bots.Contains(b.Id))).ToList();
+        var onTrips = bots.Where(b => BotWitness.IsOnATrip(State, b.Id) || _witness.IsAwayAtAFactory(b.Id)).ToList();
         var bot = onTrips.Count > 0 && _botRandom.Next(2) == 0 ? onTrips[_botRandom.Next(onTrips.Count)] : bots[_botRandom.Next(bots.Count)];
-        var kind = ProgramFor.OfBot(bot.Kind);
-        var programs = Catalog.Programs.Concat(State.Programs.Written).Where(p => p.For == kind).ToList();
+        var purpose = PurposeOf(bot);
+        var programs = Catalog.Programs.Concat(State.Programs.Written).Where(p => purpose is not null && p.For.Purpose == purpose).ToList();
         if (programs.Count == 0)
         {
             return null;
@@ -1510,7 +1684,7 @@ internal sealed class RandomPlayer
                 Do(new CloneProgram(program, null), out fault);
                 return fault;
             case 1:
-                return Do(new SetNewBotProgram(bot.Kind, program), out fault) ? fault : fault ?? $"new {bot.Kind} could not start on {program}: {_actions[^1]}";
+                return Do(new SetNewBotProgram(purpose!.Value, program), out fault) ? fault : fault ?? $"a new bot for {purpose} could not start on {program}: {_actions[^1]}";
             case 2 when bots.Where(b => b.Program is { IsWritten: true }).ToList() is { Count: > 0 } keepers:
                 var kept = keepers[_botRandom.Next(keepers.Count)].Program!.Value;
                 if (Do(new DeleteProgram(kept), out fault))
@@ -1532,12 +1706,162 @@ internal sealed class RandomPlayer
         }
     }
 
-    /// <summary>Unloads a random pad and sends one or two free bots of a kind from it, to a random site that takes them.</summary>
-    private string? SendBots(ItemId kind)
+    /// <summary>
+    /// Refits a bot, or, half the time there are two of its frame at home and two factories to send them to, both at once at
+    /// the top of the ranking: the way to have two units of one frame on two lines, where the later one may land first.
+    /// </summary>
+    private string? RefitOneOrAPair(Bot bot)
+    {
+        var ways = FactoriesThatRefit();
+        var mate = State.Bots.Bots.FirstOrDefault(b => b.Id != bot.Id && b.Kind == bot.Kind && MayBeRefitted(b.Id));
+        if (ways.Count < 2 || mate is null || !MayBeRefitted(bot.Id) || _botRandom.Next(2) == 0)
+        {
+            // Left to the planner, every refit goes to the factory that is nearer while both are idle.
+            return OrderARefit(bot, _botRandom.Next(2) == 0 ? ways[_botRandom.Next(ways.Count)] : null, _botRandom.Next(2) == 0);
+        }
+
+        return OrderARefit(bot, ways[0], true) ?? OrderARefit(mate, ways[1], true);
+    }
+
+    /// <summary>The built factories a bot can be sent to and sent back from, in declaration order.</summary>
+    private List<ExecutorId> FactoriesThatRefit() => State.Vessel.Facilities
+        .Where(f => f.Built && Catalog.Facility(f.Archetype)!.Type == FacilityType.Factory
+            && State.Vessel.Transports.Any(t => t.Built && t.From == DefaultVessel.Hangar && t.To == f.LocalStorage)
+            && State.Vessel.Transports.Any(t => t.Built && t.From == f.LocalStorage && t.To == DefaultVessel.Hangar))
+        .Select(f => f.Id).ToList();
+
+    private bool MayBeRefitted(BotId bot) => !_witness.IsAwayAtAFactory(bot) && !BotWitness.IsOnATrip(State, bot) && !WaitsForARefit(bot);
+
+    /// <summary>
+    /// Orders a random refit of a bot, which is refused exactly when the bot is not at home or has one ordered that no factory
+    /// has loaded: what is asked for is always something else than it has, and fits.
+    /// </summary>
+    private string? OrderARefit(Bot bot, ExecutorId? factory, bool first)
+    {
+        var may = MayBeRefitted(bot.Id);
+        var request = BotOrder.Refit(_engine.Snapshot, bot.Id, ARandomRefit(bot.Build));
+        if (factory is { } picked)
+        {
+            request = request with { Rooms = new Dictionary<SchematicId, ExecutorId> { [new($"frame:{bot.Kind}")] = picked } };
+        }
+
+        var fault = PlaceForABot(request, first, out var placed);
+        return fault ?? (placed == may ? null : $"a refit of bot {bot.Id} had to be {(may ? "accepted" : "refused")}, and came to: {string.Join(" / ", _actions.TakeLast(2))}");
+    }
+
+    /// <summary>Places a bot's order, and moves it to the top if it is to be <paramref name="first"/>: the orders before it keep the factories for most of a session.</summary>
+    private string? PlaceForABot(OrderRequest request, bool first, out bool placed)
+    {
+        var order = Place(request, false, out var fault);
+        placed = order is not null;
+        if (fault is null && order is { IsFinished: false } && first)
+        {
+            Do(new RankOrder(order.Id, 0), out fault);
+        }
+
+        return fault;
+    }
+
+    /// <summary>
+    /// Half the time a purpose's basic set, or a session would soon have no bot fit to send out; else the bot's build with one
+    /// to three sockets changed, to a random fitting that goes there or to nothing: a bot that cannot work among them, and
+    /// never one larger than its frame by the sum of the volumes here, so the plan has no such excuse.
+    /// </summary>
+    private BotBuild ARandomRefit(BotBuild from)
+    {
+        var frame = Catalog.Item(from.Frame)!.Frame!;
+        var sets = Catalog.Purposes.SelectMany(p => p.BasicSets).Where(s => s.Frame == from.Frame && s != from).ToList();
+        if (sets.Count > 0 && _botRandom.Next(2) == 0)
+        {
+            return sets[_botRandom.Next(sets.Count)];
+        }
+
+        while (true)
+        {
+            var to = from;
+            for (var changes = _botRandom.Next(1, 4); changes > 0; changes--)
+            {
+                var socket = frame.Sockets[_botRandom.Next(frame.Sockets.Count)];
+                var fits = Catalog.Fittings.Where(f => f.Kind == socket.Kind).Select(f => (FittingId?)f.Id).Append(null).ToList();
+                to = to.With(socket.Name, fits[_botRandom.Next(fits.Count)]);
+            }
+
+            if (to != from && to.Sockets.Sum(s => Catalog.Fittings.SingleOrDefault(f => f.Id == s.Fitting)?.Volume ?? 0) <= frame.Volume)
+            {
+                return to;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Tries the stages after the hangar, which last a few ticks each and which a move a minute would meet by luck alone, one
+    /// tick in four that a refit is at one. While its bot is away for it each must refuse, and a refusal changes nothing, so
+    /// trying often costs the session nothing. A bot home before its order's unit is as often sent off again, which has to be
+    /// done before that unit lands: only then is an order's bot away and not for that order.
+    /// </summary>
+    private string? TryWhatPasses()
+    {
+        static bool Passes(RefitStage stage) => stage != RefitStage.InTheHangar;
+        if (!State.Orders.Ranked.Any(o => _witness.StageOf(_engine, o) is { } stage && Passes(stage)) || _botRandom.Next(4) != 0)
+        {
+            return null;
+        }
+
+        var early = State.Orders.Ranked.Where(o => _witness.StageOf(_engine, o) == RefitStage.HomeBeforeItsUnit)
+            .Select(o => State.Bots.Bots.Single(b => b.Id == ((Refit)BotWitness.RefitOf(_engine, o)!.Job).Bot))
+            .FirstOrDefault(b => MayBeRefitted(b.Id));
+        return early is not null && _botRandom.Next(2) == 0
+            ? OrderARefit(early, null, true)
+            : ChangeTheirMindAboutARefit(Passes);
+    }
+
+    /// <summary>
+    /// Holds, releases or cancels a refit that stands at one of some stages. A stage is picked first and then an order at it:
+    /// most of a refit's time is spent waiting for the factory, and picked by the order the short stages would hardly ever be
+    /// tried. One still waiting is left alone half the time, or few refits would ever be loaded.
+    /// </summary>
+    private string? ChangeTheirMindAboutARefit(Func<RefitStage, bool> at)
+    {
+        var refits = State.Orders.Ranked.Select(o => (Order: o, Stage: _witness.StageOf(_engine, o)))
+            .Where(r => r.Stage is { } stands && at(stands)).ToList();
+        if (refits.Count == 0)
+        {
+            return null;
+        }
+
+        var stages = refits.Select(r => r.Stage).Distinct().ToList();
+        var stage = stages[_botRandom.Next(stages.Count)];
+        var there = refits.Where(r => r.Stage == stage).Select(r => r.Order).ToList();
+        var order = there[_botRandom.Next(there.Count)];
+        string? fault;
+        if (_botRandom.Next(4) is var pick && order.Held && pick > 0)
+        {
+            Do(new ReleaseOrder(order.Id), out fault);
+        }
+        else if (stage == RefitStage.InTheHangar && pick > 1)
+        {
+            return null;
+        }
+        else if (pick % 2 == 0)
+        {
+            Cancel(order, out fault);
+        }
+        else
+        {
+            Do(new HoldOrder(order.Id), out fault);
+        }
+
+        return fault;
+    }
+
+    private PurposeId? PurposeOf(Bot bot) => BotReading.Of(Catalog, bot.Build).Purpose;
+
+    /// <summary>Unloads a random pad and sends one or two free bots of a purpose from it, to a random site that takes them.</summary>
+    private string? SendBots(PurposeId? purpose)
     {
         var pads = Docks();
         var pad = pads[_botRandom.Next(pads.Count)].Id;
-        var sites = Catalog.Strata.Where(s => s.Requires.Any(r => r.Item == kind)).ToList();
+        var sites = Catalog.Strata.Where(s => purpose is not null && s.Purpose == purpose).ToList();
         Do(new UnloadPad(pad), out var fault);
         if (fault is null && sites.Count > 0
             && Do(Launches.Of(_engine, pad, sites[_botRandom.Next(sites.Count)].Id, _botRandom.Next(1, 3)), out fault))
@@ -1687,7 +2011,7 @@ internal sealed class RandomPlayer
 
     /// <summary>
     /// An order a player could give: any shipped item, 1 to 10 runs of its first recipe (or 1 to 10 of
-    /// it when nothing makes it); to its slot when it is a construction unit some unbuilt slot takes, or
+    /// it when nothing makes it), and for a frame one bot (<see cref="ARandomBot"/>); to its slot when it is a construction unit some unbuilt slot takes, or
     /// the bulkheads a slot still owes, half the time; and now and then with each job in another room.
     /// </summary>
     private void PlaceRandomOrder(out string? fault)
@@ -1696,7 +2020,7 @@ internal sealed class RandomPlayer
         var item = Catalog.Items[_random.Next(Catalog.Items.Count)].Id;
         var maker = Catalog.Schematics.All.FirstOrDefault(s => s.Output.Item == item && !s.ByRequestOnly);
         var quantity = _random.Next(1, 11) * (maker?.Output.Quantity ?? 1_000);
-        OrderRequest request = new(new ItemAmount(item, quantity));
+        var request = Catalog.Item(item)!.Bot ? ARandomBot(item) : new OrderRequest(new ItemAmount(item, quantity));
 
         var slots = State.Vessel.Facilities.Where(f => !f.Built && Catalog.Facility(f.Archetype)!.ConstructionUnit == item).ToList();
         if (slots.Count > 0 && _random.Next(2) == 0)
@@ -1719,13 +2043,24 @@ internal sealed class RandomPlayer
         Place(request, _random.Next(5) == 0, out fault);
     }
 
+    /// <summary>
+    /// A new bot on a frame: the basic set of some purpose, or one time in four the bare frame, which cannot work and may be
+    /// built all the same. Chosen by the bots' own numbers, so what is asked of the factories stays the seed's.
+    /// </summary>
+    private OrderRequest ARandomBot(ItemId frame)
+    {
+        var sets = Catalog.Purposes.Select(p => p.BasicSet(frame)).OfType<BotBuild>().ToList();
+        var build = _botRandom.Next(4) == 0 ? BotBuilds.Empty(Catalog, frame) : sets[_botRandom.Next(sets.Count)];
+        return BotOrder.New(_engine.Snapshot, new BotDesign(build, null));
+    }
+
     /// <summary>Plans and places a request, its job moved to a random built room of its kind when <paramref name="pickRooms"/>.</summary>
     private Order? Place(OrderRequest request, bool pickRooms, out string? fault)
     {
         var plan = _engine.PlanOrder(request);
         if (pickRooms && plan is { Refusal: null, Job: { } job })
         {
-            var type = Catalog.Schematics.Get(job.Schematic).RequiredFacilityType;
+            var type = MaterialLedger.Recipe(Catalog, plan.Work!).RequiredFacilityType;
             var able = State.Vessel.Facilities.Where(f => f.Built && IsRoom(f) && Catalog.Facility(f.Archetype)!.Type == type).ToList();
             plan = _engine.PlanOrder(request with
             {
@@ -1760,10 +2095,27 @@ internal sealed class RandomPlayer
         }
     }
 
+    /// <summary>What <see cref="RandomPlayResult.BotMoves"/> calls a save made while a refit's order stood at a stage.</summary>
+    public static string SavedAt(RefitStage stage) => $"saved {stage}";
+
+    /// <summary>Whether a refit's order stands at a stage the session has not been saved at, which it now will be.</summary>
+    private bool AtAStageNotSaved()
+    {
+        var fresh = State.Orders.Ranked.Select(o => _witness.StageOf(_engine, o)).OfType<RefitStage>().Distinct()
+            .Where(stage => !_botMoves.ContainsKey(SavedAt(stage))).ToList();
+        fresh.ForEach(stage => CountBotMove(SavedAt(stage)));
+        return fresh.Count > 0;
+    }
+
     private void SaveAndLoad()
     {
         var text = WorldSave.Write(Catalog, State);
-        var loaded = WorldSave.Read(text, Catalog, _vessel == PlayedVessel.Stocked ? Shipped.ReadyScenarios : Shipped.Scenarios);
+        var loaded = WorldSave.Read(text, Catalog, _vessel switch
+        {
+            PlayedVessel.Stocked => Shipped.ReadyScenarios,
+            PlayedVessel.TwoBotFactories => new[] { LongWayHome },
+            _ => Shipped.Scenarios,
+        });
         if (!loaded.Succeeded)
         {
             throw new InvalidOperationException("the save did not load: " + string.Join("\n", loaded.Errors));
@@ -1815,6 +2167,44 @@ internal sealed class RandomPlayer
             else if (State.Clock.Tick - lastProgress >= StallTicks)
             {
                 return $"stalled: nothing moved for {StallTicks} ticks";
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The end of a session that sent the bots out: every order that is not a bot's is called off, the bots' are finished as
+    /// any are, and time runs until everybody who left is home. What is left behind then is a bot that was lost. Answers a
+    /// fault, or null.
+    /// </summary>
+    private string? BringTheBotsHome()
+    {
+        _actions.Add($"t{State.Clock.Tick} --- bringing the bots home ---");
+        foreach (var order in State.Orders.Ranked.Where(o => !Catalog.Item(o.Goal.Item)!.Bot).ToList())
+        {
+            Cancel(order, out var fault);
+            if (fault is not null)
+            {
+                return fault;
+            }
+        }
+
+        if (Finish() is { } stall)
+        {
+            return stall;
+        }
+
+        for (var tick = 0L; !_witness.NobodyIsAwayAtAFactory || State.Missions.Missions.Any(m => m.IsUnderWay); tick++)
+        {
+            if (tick == HomeLimit)
+            {
+                return $"not every bot is home {HomeLimit} ticks after the last order";
+            }
+
+            if (Tick() is { } fault)
+            {
+                return fault;
             }
         }
 
@@ -2315,7 +2705,7 @@ internal sealed class RandomPlayer
             {
                 if (State.Tasks.Task(id) is { IsFinished: false } job)
                 {
-                    foreach (var input in Catalog.Schematics.Get(job.Produce.Schematic).Inputs)
+                    foreach (var input in RecipeOf(job).Inputs)
                     {
                         countedOn.Add(input.Item);
                     }
@@ -2405,7 +2795,7 @@ internal sealed class RandomPlayer
 
         // Ruling R19, 3: only an order whose goal nothing aboard makes (Scrap itself, finding 5) is
         // dropped; there is nothing to order again.
-        if (NothingMakes(goal.Item) && NobodyAsksFor(goal.Item) < goal.Quantity)
+        if (request is { Design: null, Refit: null } && NothingMakes(goal.Item) && NobodyAsksFor(goal.Item) < goal.Quantity)
         {
             _actions.Add($"t{State.Clock.Tick} not ordered again: nothing aboard makes {goal.Item}");
             Count(remedy, order.Id);
@@ -2453,13 +2843,26 @@ internal sealed class RandomPlayer
         + Hauls(HaulPurpose.Return).Where(h => h.Transfer.Item == item).Sum(h => (h.Transfer.Quantity ?? 0) - h.MovedQuantity);
 
     /// <summary>
-    /// What a cancelled order is ordered again as: the same goal for a storage order, what has not
-    /// arrived for a bot's, and for a slot's what is not delivered or on its way, no more than the slot
-    /// is still owed; null when nothing is left to order.
+    /// What a cancelled order is ordered again as: the same goal for a storage order, the same refit unless its bot has it
+    /// already, the same design for a bot not made yet, and for a slot's what is not delivered or on its way, no more than
+    /// the slot is still owed; null when nothing is left to order.
     /// </summary>
     private OrderRequest? RequestAgain(Order order)
     {
         var goal = order.Goal;
+        if (_requests.GetValueOrDefault(order.Id) is { Refit: { } wanted } refit)
+        {
+            return State.Bots.Bots.Any(b => b.Id == wanted.Bot && b.Build == wanted.To) ? null : refit;
+        }
+
+        if (_requests.GetValueOrDefault(order.Id) is { Design: not null } bot)
+        {
+            // A bot made, on its way or waiting to be put down, lands in the hangar after the cancel too, so it is not
+            // ordered again: the second would be refused for want of the place the first one has.
+            var job = State.Tasks.Task(order.Jobs.Single());
+            return job is null || job.CompletedRuns > 0 || job.RunAwaitingDeposit ? null : bot;
+        }
+
         if (order.Destination is not null || order.AssemblyTarget is not null)
         {
             var carried = Hauls(HaulPurpose.Delivery).Where(h => h.ForOrder == order.Id).Sum(h => (h.Transfer.Quantity ?? 0) - h.MovedQuantity);
@@ -2470,14 +2873,6 @@ internal sealed class RandomPlayer
             }
 
             goal = goal with { Quantity = left };
-        }
-        else if (Catalog.Item(goal.Item)!.Bot)
-        {
-            // A bot of the order already on its way home lands in the hangar after the cancel too, so it
-            // is not ordered again (random play's seed 71 ordered it twice, and the hangar refused it).
-            var homing = Hauls(HaulPurpose.Return).Where(h => h.ForOrder == order.Id && h.Transfer.Item == goal.Item)
-                .Sum(h => (h.Transfer.Quantity ?? 0) - h.MovedQuantity);
-            goal = goal with { Quantity = goal.Quantity - order.Delivered - homing };
         }
 
         // The recipe and rooms the order was placed with are kept, so the order placed again is the one
@@ -2504,7 +2899,7 @@ internal sealed class RandomPlayer
         foreach (var order in State.Orders.Ranked)
         {
             text.AppendLine($"  order #{order.Id} {order.Goal} to {order.Destination?.ToString() ?? "storage"} held {order.Held} delivered {order.Delivered} jobs ["
-                + string.Join(", ", order.Jobs.Select(j => State.Tasks.Task(j) is { } t ? $"{t.Id} {t.Produce.Schematic}@{t.ExecutorId} {t.CompletedRuns}/{t.Produce.Runs}{(t.IsFinished ? " done" : "")}" : $"{j} gone")) + "]");
+                + string.Join(", ", order.Jobs.Select(j => State.Tasks.Task(j) is { } t ? $"{t.Id} {RecipeOf(t).Id}@{t.ExecutorId} {t.CompletedRuns}/{t.Runs}{(t.IsFinished ? " done" : "")}" : $"{j} gone")) + "]");
         }
 
         foreach (var haul in State.Tasks.All.Where(t => t.Purpose != HaulPurpose.None && !t.IsFinished))

@@ -37,6 +37,112 @@ public class DemoPlaythroughTests
     }
 
     /// <summary>
+    /// The tick each checkpoint was recorded at before a bot had fittings (bot equipment spec, Decision 12): the demo's bots
+    /// cost, work and fly as the two fixed bots did. One that moves is reported to the owner and marked here, never tuned away.
+    /// </summary>
+    [Test]
+    public void TheDemo_PlaysThrough_WithNoCheckpointsTickMoved()
+    {
+        var entered = new List<(string, long)>();
+
+        DemoPlaythrough.Run(new Vessel(Vessel.Campaign).Engine, Vessel.Catalog, PublisherDemo.CreateDirector(),
+            e => entered.Add((e.BeatId, e.Engine.Snapshot.Tick)));
+
+        Assert.That(entered, Is.EqualTo(new[]
+        {
+            ("intro", 0L), ("build_pad", 0L), ("extraction_bot", 146L), ("rift", 265L), ("automate_pad", 548L), ("lawyer", 548L),
+            ("evidence_bot", 548L), ("watch", 971L), ("lead", 1221L), ("answer", 1221L), ("prepare", 1221L), ("tune_miners", 1635L), ("reply", 2081L),
+        }));
+    }
+
+    /// <summary>What the demo pressed on a beat, in order, and the bots it left.</summary>
+    private static (IReadOnlyList<string> Presses, IReadOnlyList<BotState> Bots) PressedOn(string beat)
+    {
+        var engine = new Vessel(Vessel.Campaign).Engine;
+        var presses = new List<string>();
+        DemoPlaythrough.Run(engine, Vessel.Catalog, PublisherDemo.CreateDirector(), pressed: (on, press) =>
+        {
+            if (on == beat)
+                presses.Add(press);
+        });
+        return (presses, engine.Snapshot.Bots);
+    }
+
+    [Test]
+    public void TheFirstMiner_IsBuiltBy_NewBot_Hauler_AutoFitMining_Assemble()
+    {
+        var (presses, bots) = PressedOn("extraction_bot");
+
+        Assert.That(presses, Is.EqualTo(new[] { "take NEW BOT", "take HAULER", "take AUTO FIT, Mining rocks", "take ASSEMBLE", "take CONFIRM ASSEMBLE" }));
+        Assert.That(bots[0].Build, Is.EqualTo(Runs.Set(Runs.Mining, new ItemId("hauler"))));
+    }
+
+    [Test]
+    public void TheEvidenceBot_IsASurveyor_WithTheCameraFittedByHand()
+    {
+        var (presses, bots) = PressedOn("evidence_bot");
+
+        Assert.That(presses, Is.EqualTo(new[]
+        {
+            "take NEW BOT", "take SURVEYOR", "open the TOOL box", "fit the High-Res Evidence Camera", "take ASSEMBLE", "take CONFIRM ASSEMBLE",
+        }));
+        Assert.That(bots[1].Build, Is.EqualTo(Runs.Set(Runs.Evidence, new ItemId("surveyor"))));
+    }
+
+    [Test]
+    public void TheSecondMiner_IsACopyOfTheFirst()
+    {
+        var (presses, _) = PressedOn("prepare");
+        Assert.That(presses, Is.EqualTo(new[] { "take NEW BOT", "take COPY OF the first miner", "take ASSEMBLE", "take CONFIRM ASSEMBLE" }));
+
+        // A first miner that is no basic Hauler, or a second built from the basic set again would pass for a copy.
+        var vessel = new Vessel();
+        vessel.Commission(new ExecutorId("dock_a"));
+        vessel.Put(vessel.Engine.State.Vessel.Hold, new ItemId("basic_metals"), 2_000_000);
+        vessel.Put(vessel.Engine.State.Vessel.Hold, new ItemId("technical_materials"), 200_000);
+        vessel.PutInHangar(Runs.Set(Runs.Mining, new ItemId("surveyor")).With("power", new FittingId("power_core_mk2")));
+        vessel.Tick();
+        PlayFrom("prepare", vessel, () => vessel.Engine.Snapshot.Bots.Count == 2);
+
+        var bots = vessel.Engine.Snapshot.Bots;
+        Assert.That(bots.Select(b => b.Build).Distinct().Count(), Is.EqualTo(1));
+        Assert.That(bots.Select(b => b.Program), Is.All.EqualTo(new ProgramId("nearest_rock")));
+        Assert.That(bots[1].Name, Is.Not.EqualTo(bots[0].Name));
+    }
+
+    /// <summary>A press the Robotics screen does not take fails the run where it stands, and not later as a bot that never came.</summary>
+    [Test]
+    public void APressRoboticsWillNotTake_StopsTheRun_ByName()
+    {
+        var vessel = new Vessel();
+        for (var bot = 0; bot < 6; bot++)
+            vessel.PutInHangar(Vessel.Bare(Runs.Miner));
+        vessel.Tick();
+
+        var stopped = Assert.Throws<InvalidOperationException>(() => PlayFrom("extraction_bot", vessel, () => false));
+
+        Assert.That(stopped!.Message, Does.Contain("On 'extraction_bot'").And.Contain("the Robotics screen would not take ASSEMBLE").And.Contain("HANGAR FULL"));
+    }
+
+    /// <summary>Plays from the briefing of <paramref name="beat"/> until <paramref name="reached"/>, or to the demo's end.</summary>
+    private static void PlayFrom(string beat, Vessel vessel, Func<bool> reached)
+    {
+        var director = PublisherDemo.CreateDirector();
+        director.Restore(new DirectorMemory(PublisherDemo.Beats.ToList().FindIndex(b => b.Id == beat), 0));
+        try
+        {
+            DemoPlaythrough.Run(vessel.Engine, Vessel.Catalog, director, beforeObserve: (_, _) =>
+            {
+                if (reached())
+                    throw new OperationCanceledException();
+            });
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    /// <summary>
     /// The miners' lesson costs the presses it had: one edit on the Programs screen, APPLY and one launch. The miners are home
     /// when it begins, so the copy reaches both; one away would keep the shipped program and leave the lesson open.
     /// </summary>
@@ -50,14 +156,14 @@ public class DemoPlaythroughTests
             e =>
             {
                 if (e.BeatId == "tune_miners")
-                    miners = engine.Snapshot.Bots.Where(b => b.Kind == Runs.Miner).ToList();
+                    miners = engine.Snapshot.Bots.Where(b => b.Purpose == Runs.Mining).ToList();
             });
 
         Assert.That(miners!.Select(b => (b.Hangar?.Value, b.Program?.Value)), Is.EqualTo(new[] { ("hangar", "nearest_rock"), ("hangar", "nearest_rock") }));
         var played = engine.Snapshot;
-        var written = played.Programs.Where(p => p.Id.IsWritten && p.For == ProgramFor.OfBot(Runs.Miner)).Select(p => p.Id).ToList();
+        var written = played.Programs.Where(p => p.Id.IsWritten && p.For == ProgramFor.OfPurpose(Runs.Mining)).Select(p => p.Id).ToList();
         Assert.That(written, Has.Count.EqualTo(1), "one copy, made by the first edit");
-        Assert.That(played.Bots.Where(b => b.Kind == Runs.Miner).Select(b => b.Program), Is.All.EqualTo(written[0]));
+        Assert.That(played.Bots.Where(b => b.Purpose == Runs.Mining).Select(b => b.Program), Is.All.EqualTo(written[0]));
         Assert.That(CrewsOf(played), Has.Count.EqualTo(2), "one trip before the lesson and one after it");
     }
 
@@ -219,8 +325,8 @@ public class DemoPlaythroughTests
             {
                 if (e.BeatId is "rift" or "watch")
                     open.Add((e.BeatId,
-                        RecipeOrder.UnderWay(e.Engine.Snapshot, new ItemId("extraction_bot")),
-                        RecipeOrder.UnderWay(e.Engine.Snapshot, new ItemId("evidence_bot"))));
+                        BotOrder.UnderWay(e.Engine.Snapshot, Vessel.Catalog, Runs.Mining),
+                        BotOrder.UnderWay(e.Engine.Snapshot, Vessel.Catalog, Runs.Evidence)));
             });
 
         Assert.That(open, Is.EqualTo(new[] { ("rift", false, false), ("watch", false, false) }));
@@ -238,13 +344,7 @@ public class DemoPlaythroughTests
 
         DemoPlaythrough.Run(engine, Vessel.Catalog, PublisherDemo.CreateDirector());
 
-        long Made(string bot) =>
-            engine.Snapshot.Storages.Sum(s => s.Items.Where(i => i.Id.Value == bot).Sum(i => i.Amount))
-            + engine.Snapshot.Missions.Where(m => MissionPhases.IsUnderWay(m.Phase))
-                .Sum(m => m.Manifest.Where(a => a.Item.Value == bot).Sum(a => a.Quantity));
-
-        Assert.That(Made("extraction_bot"), Is.EqualTo(2_000));
-        Assert.That(Made("evidence_bot"), Is.EqualTo(1_000));
+        Assert.That(engine.Snapshot.Bots.Select(b => b.Purpose), Is.EqualTo(new[] { Runs.Mining, Runs.Evidence, Runs.Mining }));
     }
 
     /// <summary>What the lesson is for: the later Rift trips' cargo goes home with nobody pressing UNLOAD.</summary>

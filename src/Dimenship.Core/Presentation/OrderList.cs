@@ -1,5 +1,6 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
+using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 
@@ -46,6 +47,12 @@ public sealed record OrderRow(
     /// in the sentence would turn a waiting order green the day the sentence is reworded.
     /// </summary>
     public Tone Tone { get; init; }
+
+    /// <summary>
+    /// Why the order can be neither held nor cancelled now, or null when it can: the bot of a refit has left the hangar
+    /// (<see cref="OrderReading.BotAway"/>). A card shows it beside HOLD and CANCEL ORDER, which it turns off.
+    /// </summary>
+    public string? Locked { get; init; }
 }
 
 /// <summary>
@@ -90,7 +97,8 @@ public static class OrderList
     /// Whether cancelling <paramref name="order"/> now would turn a run into Scrap, by the kernel's own rule
     /// (<c>SimulationEngine.ScrapRun</c>, Decision 9): a factory's run of one of the order's jobs being made
     /// in a room on its batch, on content that names a Scrap item. A reactor's run finishes, and so does a
-    /// run already made and waiting to be put down, which the snapshot shows as a run with no work left.
+    /// run already made and waiting to be put down, which the snapshot shows as a run with no work left. So does the run
+    /// of a refit, whose order cannot be cancelled while its bot is in it.
     /// <para>
     /// The armed cancel once warned of Scrap for every order, including one no room had started, which
     /// taught the player to read past the one warning that matters (fix round 1, item 6). Each case is
@@ -102,7 +110,7 @@ public static class OrderList
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(catalog);
 
-        if (catalog.Scrap is null || snapshot.Order(order) is not { } reading)
+        if (catalog.Scrap is null || snapshot.Order(order) is not { BotAway: null } reading)
         {
             return false;
         }
@@ -164,6 +172,9 @@ public static class OrderList
         {
             Slot = SlotOf(snapshot, order)?.Label,
             Tone = tone,
+            Locked = order.BotAway is { } away && snapshot.Bots.FirstOrDefault(b => b.Id == away) is { } bot
+                ? $"{bot.Name} HAS LEFT FOR ITS REFIT"
+                : null,
         };
     }
 
@@ -184,9 +195,8 @@ public static class OrderList
         }
 
         var last = order.Jobs[^1];
-        var made = catalog.Schematics.TryGet(last.Schematic, out var schematic) && schematic.Output.Item == order.Goal.Item
-            ? (long)last.Made * schematic.Output.Quantity
-            : 0;
+        var output = JobRecipe.Of(catalog, last.Work).Output;
+        var made = output.Item == order.Goal.Item ? last.Made * output.Quantity : 0;
         return Math.Min(made, order.Goal.Quantity);
     }
 

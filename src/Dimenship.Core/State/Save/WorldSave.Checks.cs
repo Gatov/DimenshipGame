@@ -28,9 +28,32 @@ public static partial class WorldSave
         CheckTransports(state, catalog, errors);
         CheckSinks(state, catalog, errors);
         CheckTasks(state, catalog, errors);
+        CheckRefits(state, errors);
         CheckMissions(state, catalog, errors);
         CheckRoster(state, catalog, errors);
         CheckNewBotPrograms(state, catalog, errors);
+    }
+
+    /// <summary>
+    /// What is wrong with what a facility was saved set up for, or null: a recipe of the catalog, or a frame of it for a room
+    /// that builds bots (<see cref="JobRecipe.SetupOf(ItemId)"/>). A frame anywhere else would name a job that room can never
+    /// have had.
+    /// </summary>
+    private static string? SetupDrift(ContentCatalog catalog, FacilityInstance facility, SchematicId configured)
+    {
+        if (JobRecipe.FrameOf(configured) is not { } frame)
+        {
+            return catalog.Schematics.TryGet(configured, out _) ? null : $"no schematic '{configured}' in the catalog loaded.";
+        }
+
+        if (catalog.Item(frame)?.Frame is null)
+        {
+            return $"no frame '{frame}' in the catalog loaded.";
+        }
+
+        return catalog.Facility(facility.Archetype) is { } kind && !(EngineOrderWorld.IsRoom(kind) && kind.Type == JobRecipe.MadeIn)
+            ? $"'{facility.Id}' is set up for the frame '{frame}', which it cannot build."
+            : null;
     }
 
     /// <summary>What is wrong with the program a facility was saved on, or null when it is one of its own kind.</summary>
@@ -343,12 +366,9 @@ public static partial class WorldSave
                     $"'{facility.Id}' names a hangar '{hangar}' the vessel has no storage for."));
             }
 
-            if (facility.Configured is { } configured
-                && !catalog.Schematics.TryGet(configured, out _))
+            if (facility.Configured is { } configured && SetupDrift(catalog, facility, configured) is { } lost)
             {
-                errors.Add(new SaveError(
-                    $"vessel.facilities[{i}].configured",
-                    $"no schematic '{configured}' in the catalog loaded."));
+                errors.Add(new SaveError($"vessel.facilities[{i}].configured", lost));
             }
 
             // A program the catalog lost, or one of another kind, is listed, never swapped for the kind's
@@ -439,22 +459,71 @@ public static partial class WorldSave
             // order would wait for ever on work the placing of an order refuses (final fix wave, item 6).
             foreach (var job in order.Jobs)
             {
-                if (state.Tasks.Task(job) is not { Script.Action: Produce produce } task
-                    || !catalog.Schematics.TryGet(produce.Schematic, out var schematic))
+                switch (state.Tasks.Task(job))
                 {
-                    continue;
-                }
+                    case { Script.Action: Produce produce } task when catalog.Schematics.TryGet(produce.Schematic, out var schematic)
+                        && !CanWork(task.ExecutorId, schematic.RequiredFacilityType):
+                        errors.Add(new SaveError(
+                            $"orders.orders[{i}].jobs",
+                            $"job {job} runs '{produce.Schematic}' in '{task.ExecutorId}', which is no room that can run it."));
+                        break;
+                    case { Script.Action: Assemble { Design.Build.Frame: var frame } } task:
+                        if (!CanWork(task.ExecutorId, JobRecipe.MadeIn))
+                        {
+                            errors.Add(new SaveError(
+                                $"orders.orders[{i}].jobs", $"job {job} builds a bot in '{task.ExecutorId}', which is no room that can."));
+                        }
 
-                if (state.Vessel.Facilities.FirstOrDefault(f => f.Id == task.ExecutorId) is not { } room
-                    || catalog.Facility(room.Archetype) is not { } kind
-                    || !EngineOrderWorld.IsRoom(kind)
-                    || kind.Type != schematic.RequiredFacilityType)
-                {
-                    errors.Add(new SaveError(
-                        $"orders.orders[{i}].jobs",
-                        $"job {job} runs '{produce.Schematic}' in '{task.ExecutorId}', which is no room that can run it."));
+                        if (order.Goal != new ItemAmount(frame, Units.MilliPerUnit))
+                        {
+                            errors.Add(new SaveError(
+                                $"orders.orders[{i}].goalItem", $"asks for {order.Goal.Quantity} '{order.Goal.Item}', and job {job} builds one '{frame}'."));
+                        }
+
+                        break;
+                    case { Script.Action: Refit { To.Frame: var frame } } task:
+                        if (!CanWork(task.ExecutorId, JobRecipe.MadeIn))
+                        {
+                            errors.Add(new SaveError(
+                                $"orders.orders[{i}].jobs", $"job {job} refits a bot in '{task.ExecutorId}', which is no room that can."));
+                        }
+                        else if (!task.IsFinished && !JoinedToTheHangar(task.ExecutorId))
+                        {
+                            errors.Add(new SaveError(
+                                $"orders.orders[{i}].jobs",
+                                $"job {job} refits a bot in '{task.ExecutorId}', which no built line joins to the hangar both ways."));
+                        }
+
+                        if (order.Goal != new ItemAmount(frame, Units.MilliPerUnit))
+                        {
+                            errors.Add(new SaveError(
+                                $"orders.orders[{i}].goalItem", $"asks for {order.Goal.Quantity} '{order.Goal.Item}', and job {job} refits one '{frame}'."));
+                        }
+
+                        break;
                 }
             }
+
+            // No recipe makes a bot, so with no design to build the order would be ranked and waited on for good.
+            if (!order.IsFinished && catalog.Item(order.Goal.Item) is { Bot: true }
+                && !order.Jobs.Any(job => state.Tasks.Task(job) is { Script.Action: Assemble or Refit }))
+            {
+                errors.Add(new SaveError($"orders.orders[{i}].jobs", $"build no bot, and the order asks for '{order.Goal.Item}'."));
+            }
+        }
+
+        bool CanWork(ExecutorId id, FacilityType type) =>
+            state.Vessel.Facilities.FirstOrDefault(f => f.Id == id) is { } room
+            && catalog.Facility(room.Archetype) is { } kind
+            && EngineOrderWorld.IsRoom(kind)
+            && kind.Type == type;
+
+        bool JoinedToTheHangar(ExecutorId id)
+        {
+            var hangar = EngineOrderWorld.HomeHangar(state.Vessel);
+            var buffer = state.Vessel.Facilities.First(f => f.Id == id).LocalStorage;
+            return state.Vessel.Transports.Any(l => l.Built && l.From == hangar && l.To == buffer)
+                && state.Vessel.Transports.Any(l => l.Built && l.From == buffer && l.To == hangar);
         }
     }
 
@@ -463,20 +532,21 @@ public static partial class WorldSave
         for (var i = 0; i < state.Programs.Written.Count; i++)
         {
             var written = state.Programs.Written[i];
-            if (written.For.Bot is { } bot && catalog.Item(bot) is not { Bot: true })
+            if (written.For.Purpose is { } purpose && catalog.Purpose(purpose) is null)
             {
-                errors.Add(new SaveError($"programs[{i}].for", $"no bot '{bot}' in the catalog loaded."));
+                errors.Add(new SaveError($"programs[{i}].for", $"no purpose '{purpose}' in the catalog loaded."));
                 continue;
             }
 
-            errors.AddRange(Programs.ProgramCheck.Faults(written.For, written.Rules, catalog.Items, catalog.Schematics.All, catalog.TargetKinds)
+            errors.AddRange(Programs.ProgramCheck.Faults(written.For, written.Rules, catalog.Items, catalog.Schematics.All, catalog.TargetKinds, catalog.Purposes)
                 .Select(f => new SaveError($"programs[{i}].{f.Path}", f.Message)));
         }
     }
 
     private static void CheckProgramBatches(WorldState state, ContentCatalog catalog, List<SaveError> errors)
     {
-        // A batch for no order's job is one the room's program chose, by a recipe the room can run.
+        // A batch for no order's job is one the room's program chose, by a recipe the room can run. Never a bot's: a program
+        // makes recipes only, so a bot nobody ordered is refused before this, with the batches (IsForBatchAlone).
         for (var i = 0; i < state.Vessel.Facilities.Count; i++)
         {
             var facility = state.Vessel.Facilities[i];
@@ -571,9 +641,100 @@ public static partial class WorldSave
                         $"tasks.tasks[{i}].action.item",
                         $"no item '{transfer.Item}' in the catalog loaded."));
                     break;
+                case Assemble assemble:
+                    // Its program is not looked for: one deleted since the order is play's own doing, and the bot starts on
+                    // another (WorldState.Enrol).
+                    CheckBuild(catalog, assemble.Design.Build, $"tasks.tasks[{i}].action.design.build", errors);
+                    break;
+                case Refit refit:
+                    var at = $"tasks.tasks[{i}].action";
+                    CheckBuild(catalog, refit.From, $"{at}.fromBuild", errors);
+                    CheckBuild(catalog, refit.To, $"{at}.toBuild", errors);
+                    if (refit.To.Frame != refit.From.Frame)
+                    {
+                        errors.Add(new SaveError($"{at}.toBuild.frame", $"is '{refit.To.Frame}', and the bot is a '{refit.From.Frame}'."));
+                    }
+
+                    break;
             }
         }
     }
+
+    /// <summary>
+    /// Every refit against its bot (bot equipment spec, Decision 13): the bot is on the roster, has no other refit to come, is
+    /// still fitted as the job says, since what comes out of it is taken from that, and is at the factory once the job is loaded
+    /// and until then in the hangar factories take their bots from. A loaded job whose bot is elsewhere would change a bot that is not there, and one waiting
+    /// for a bot that has left would stop the tick that loads it. Nor is one held once its bot has left, as no command would have it.
+    /// </summary>
+    private static void CheckRefits(WorldState state, List<SaveError> errors)
+    {
+        var refitted = new HashSet<BotId>();
+        for (var i = 0; i < state.Tasks.All.Count; i++)
+        {
+            var task = state.Tasks.All[i];
+            if (task.Script.Action is not Refit refit)
+            {
+                continue;
+            }
+
+            var at = $"tasks.tasks[{i}].action";
+            if (state.Bots.Find(refit.Bot) is not { } bot)
+            {
+                errors.Add(new SaveError($"{at}.bot", $"names bot {refit.Bot}, which is not on the roster."));
+                continue;
+            }
+
+            if (task.IsFinished)
+            {
+                continue;
+            }
+
+            if (!refitted.Add(bot.Id))
+            {
+                errors.Add(new SaveError($"{at}.bot", $"names bot {bot.Id}, which has another refit to come."));
+                continue;
+            }
+
+            if (bot.Build != refit.From)
+            {
+                errors.Add(new SaveError($"{at}.fromBuild", $"is not what bot {bot.Id} is fitted with."));
+            }
+
+            if (LoadedBy(state, task) is { } factory)
+            {
+                if (bot.Factory != factory.Id)
+                {
+                    errors.Add(new SaveError($"{at}.bot", $"names bot {bot.Id}, which is not at '{factory.Id}' with it."));
+                }
+            }
+            else if (bot.Hangar is null)
+            {
+                errors.Add(new SaveError($"{at}.bot", $"is loaded by no factory and names bot {bot.Id}, which is not in a hangar."));
+            }
+            else if (EngineOrderWorld.HomeHangar(state.Vessel) is var home && bot.Hangar != home)
+            {
+                errors.Add(new SaveError($"{at}.bot",
+                    $"is loaded by no factory and names bot {bot.Id}, which is in '{bot.Hangar}', and a factory takes its bots from '{home}'."));
+            }
+        }
+
+        for (var i = 0; i < state.Orders.All.Count; i++)
+        {
+            if (state.Orders.All[i] is { Held: true } order && state.BotAwayFor(order) is { } away)
+            {
+                errors.Add(new SaveError($"orders.orders[{i}].held", $"holds a refit whose bot {away.Id} has left the hangar."));
+            }
+        }
+    }
+
+    /// <summary>The facility that has loaded a job and is not done with it, or null.</summary>
+    private static FacilityInstance? LoadedBy(WorldState state, TaskInstance job) =>
+        state.Vessel.Facilities.FirstOrDefault(f => f.Batch?.Job == job.Id);
+
+    /// <summary>The refit of a bot that a factory has loaded and not finished, or null.</summary>
+    private static TaskInstance? RefitUnderWay(WorldState state, BotId bot) =>
+        state.Tasks.All.FirstOrDefault(t =>
+            !t.IsFinished && t.Script.Action is Refit refit && refit.Bot == bot && LoadedBy(state, t) is not null);
 
     private static void CheckMissions(WorldState state, ContentCatalog catalog, List<SaveError> errors)
     {
@@ -660,23 +821,54 @@ public static partial class WorldSave
                 errors.Add(new SaveError($"{at}.bots", $"names bots {string.Join(", ", mission.Bots)}, which are not the kinds this trip took."));
             }
 
+            // What each bot carried is all a trip is worked out from, so a build too few would fly one bot fewer and say
+            // nothing. A bot's frame is its own for good, so a build on another frame was never that bot's.
+            if (mission.Builds.Count != mission.Bots.Count)
+            {
+                errors.Add(new SaveError($"{at}.builds", $"holds {mission.Builds.Count} builds for a crew of {mission.Bots.Count}, one each."));
+            }
+
+            for (var j = 0; j < mission.Builds.Count; j++)
+            {
+                var build = mission.Builds[j];
+                var before = errors.Count;
+                if (!CheckBuild(catalog, build, $"{at}.builds[{j}]", errors) || named.ElementAtOrDefault(j) is not { } flew)
+                {
+                    continue;
+                }
+
+                if (flew.Kind != build.Frame)
+                {
+                    errors.Add(new SaveError($"{at}.builds[{j}].frame", $"is '{build.Frame}', and bot {flew.Id} is a '{flew.Kind}'."));
+                }
+                else if (mission.IsUnderWay && errors.Count == before && flew.Build != build)
+                {
+                    // A trip that is over keeps what its bots had then. One under way cannot differ, for no bot away is refitted.
+                    errors.Add(new SaveError($"{at}.builds[{j}]", $"is not what bot {flew.Id} is fitted with, and it has not been home since."));
+                }
+            }
+
             for (var j = 0; j < mission.Crew.Count; j++)
             {
                 var flown = mission.Crew[j];
-                errors.AddRange(Programs.ProgramCheck.Faults(flown.For, flown.Rules, catalog.Items, catalog.Schematics.All, catalog.TargetKinds)
+                errors.AddRange(Programs.ProgramCheck.Faults(flown.For, flown.Rules, catalog.Items, catalog.Schematics.All, catalog.TargetKinds, catalog.Purposes)
                     .Select(f => new SaveError($"{at}.crew[{j}].{f.Path}", f.Message)));
-                if (!flown.For.IsBot || mission.Manifest.All(a => a.Item != flown.For.Bot))
+
+                // The program of the bot in the same bay, so it is for what that bot's tool was as it left. A build that
+                // cannot be read has been reported already.
+                if (!flown.For.IsBot || (Read(catalog, mission.Builds.ElementAtOrDefault(j)) is { } reading && reading.Purpose != flown.For.Purpose))
                 {
-                    errors.Add(new SaveError($"{at}.crew[{j}].for", $"is for {flown.For}, which is not the bot this trip carries."));
+                    errors.Add(new SaveError($"{at}.crew[{j}].for", $"is for {flown.For}, which is not what the bot flying it was for."));
                 }
             }
         }
     }
 
     /// <summary>
-    /// The roster's rule (bots are individuals spec, Decision 1): each bot is one of a kind of bot, has an id and a serial
-    /// no other has and the counters have given out, stands in one place, and keeps a program for its kind if there is one;
-    /// and the bots in a hangar are the whole bots of its stock. Broken either way round it would be found much later: a
+    /// The roster's rule (bots are individuals spec, Decision 1): each bot is one of a kind of bot, has an id no other has and
+    /// a serial no other of its letters has, both given out by the counters, stands in one place, and keeps a program for what
+    /// its tool is for if there is one;
+    /// and the bots in a hangar are the whole bots of its stock that no call has set aside. Broken either way round it would be found much later: a
     /// bot too many is one a launch withdraws nothing for, and a bot too few would be enrolled on the first tick under a
     /// new name.
     /// </summary>
@@ -690,23 +882,25 @@ public static partial class WorldSave
             errors.Add(new SaveError("bots.nextBotId", $"is {roster.NextBotId}; it counts the bots there have been."));
         }
 
-        var counted = roster.NextSerial.OrderBy(pair => pair.Key.Value, StringComparer.Ordinal).ToList();
+        // Letters are held to their form and never to the catalog's of today: a name is the bot's own once it is given, so a
+        // letter changed in content must not refuse a campaign whose bots were named before it.
+        var counted = roster.NextSerial.OrderBy(pair => pair.Key, StringComparer.Ordinal).ToList();
         for (var i = 0; i < counted.Count; i++)
         {
-            if (catalog.Item(counted[i].Key) is not { Bot: true })
+            if (!AreLetters(counted[i].Key))
             {
-                errors.Add(new SaveError($"bots.serials[{i}].kind", $"no bot '{counted[i].Key}' in the catalog loaded."));
+                errors.Add(new SaveError($"bots.serials[{i}].letters", $"are '{counted[i].Key}'; a bot is named by one or two capital letters."));
             }
 
             if (counted[i].Value < 0)
             {
-                errors.Add(new SaveError($"bots.serials[{i}].last", $"is {counted[i].Value}; it counts the bots of its kind there have been."));
+                errors.Add(new SaveError($"bots.serials[{i}].last", $"is {counted[i].Value}; it counts the bots of these letters there have been."));
             }
         }
 
         var hangars = state.Vessel.Facilities.Select(f => f.Hangar).OfType<StorageId>().ToHashSet();
         var ids = new HashSet<BotId>();
-        var serials = new HashSet<(ItemId, long)>();
+        var serials = new HashSet<(string, long)>();
         for (var i = 0; i < roster.Bots.Count; i++)
         {
             var bot = roster.Bots[i];
@@ -716,10 +910,15 @@ public static partial class WorldSave
                 errors.Add(new SaveError($"{at}.id", $"is {bot.Id}; each bot has its own, of 1 to {roster.NextBotId}."));
             }
 
-            var last = roster.NextSerial.GetValueOrDefault(bot.Kind);
-            if (bot.Serial < 1 || bot.Serial > last || !serials.Add((bot.Kind, bot.Serial)))
+            if (!AreLetters(bot.Letters))
             {
-                errors.Add(new SaveError($"{at}.serial", $"is {bot.Serial}; each '{bot.Kind}' has its own, of 1 to {last}."));
+                errors.Add(new SaveError($"{at}.letters", $"are '{bot.Letters}'; a bot is named by one or two capital letters."));
+            }
+
+            var last = roster.NextSerial.GetValueOrDefault(bot.Letters);
+            if (bot.Serial < 1 || bot.Serial > last || !serials.Add((bot.Letters, bot.Serial)))
+            {
+                errors.Add(new SaveError($"{at}.serial", $"is {bot.Serial}; each {bot.Letters} has its own, of 1 to {last}."));
             }
 
             // What RenameBot would have refused or mended, so no save holds a name the player could not have given.
@@ -732,18 +931,15 @@ public static partial class WorldSave
                 errors.Add(new SaveError($"{at}.name", $"is '{bot.Name}', which bot {namesake.Id} is called too."));
             }
 
-            if (catalog.Item(bot.Kind) is not { Bot: true })
+            CheckBuild(catalog, bot.Build, $"{at}.build", errors);
+            if (Read(catalog, bot.Build) is { } reading)
             {
-                errors.Add(new SaveError($"{at}.kind", $"no bot '{bot.Kind}' in the catalog loaded."));
-            }
-            else
-            {
-                CheckBotProgram(state, catalog, bot, at, errors);
+                CheckBotProgram(state, catalog, bot, reading.Purpose, at, errors);
             }
 
-            if (bot.Hangar is null == bot.Mission is null)
+            if ((bot.Hangar is null ? 0 : 1) + (bot.Mission is null ? 0 : 1) + (bot.Factory is null ? 0 : 1) != 1)
             {
-                errors.Add(new SaveError(at, "is in a hangar or on a mission, and in exactly one of them."));
+                errors.Add(new SaveError(at, "is in a hangar, on a mission or at a factory, and in exactly one of them."));
             }
             else if (bot.Hangar is { } hangar && !hangars.Contains(hangar))
             {
@@ -752,6 +948,19 @@ public static partial class WorldSave
             else if (bot.Mission is { } id && !state.Missions.Missions.Any(m => m.Id == id && m.IsUnderWay && m.Bots.Contains(bot.Id)))
             {
                 errors.Add(new SaveError($"{at}.mission", $"names mission {id}, which is not under way with bot {bot.Id} aboard."));
+            }
+            else if (bot.Factory is { } factory)
+            {
+                if (state.Vessel.Facilities.All(f => f.Id != factory))
+                {
+                    errors.Add(new SaveError($"{at}.factory", $"names '{factory}', which the vessel does not have."));
+                }
+                else if (RefitUnderWay(state, bot.Id) is { } refit
+                    ? refit.ExecutorId != factory
+                    : state.Bots.Homebound.All(h => h.Bot != bot.Id))
+                {
+                    errors.Add(new SaveError($"{at}.factory", $"names '{factory}', where no refit of bot {bot.Id} is under way."));
+                }
             }
         }
 
@@ -765,46 +974,170 @@ public static partial class WorldSave
 
             foreach (var kind in catalog.Items.Where(item => item.Bot))
             {
-                var whole = storage.WholeUnitsOf(kind.Id);
+                var whole = state.FreeWholeUnitsOf(storage, kind.Id);
                 var named = roster.Bots.Count(b => b.Hangar == storage.Id && b.Kind == kind.Id);
                 if (whole != named)
                 {
-                    errors.Add(new SaveError($"vessel.storages[{i}].stock", $"holds {whole} whole '{kind.Id}', and the roster names {named} there."));
+                    errors.Add(new SaveError($"vessel.storages[{i}].stock", $"holds {whole} whole '{kind.Id}' free, and the roster names {named} there."));
                 }
+            }
+        }
+
+        CheckHomebound(state, catalog, hangars, errors);
+    }
+
+    /// <summary>
+    /// The bots on their way to a hangar: each names one the vessel has, a frame, and who the unit will be; and every unit of a
+    /// frame that stands whole in no hangar is owed to exactly one of them, or is the bot of a refit not begun, on its way to it. A unit with no entry would reach the hangar and stop
+    /// the first tick that met it, and an entry with no unit would name the next bot made for somebody else.
+    /// </summary>
+    private static void CheckHomebound(WorldState state, ContentCatalog catalog, IReadOnlySet<StorageId> hangars, List<SaveError> errors)
+    {
+        var home = EngineOrderWorld.HomeHangar(state.Vessel);
+        for (var i = 0; i < state.Bots.Homebound.Count; i++)
+        {
+            var owed = state.Bots.Homebound[i];
+            var at = $"bots.homebound[{i}]";
+            if (!hangars.Contains(owed.Hangar))
+            {
+                errors.Add(new SaveError($"{at}.hangar", $"names '{owed.Hangar}', which is no pad's hangar."));
+            }
+            else if (owed.Hangar != home)
+            {
+                errors.Add(new SaveError($"{at}.hangar", $"names '{owed.Hangar}', and a factory sends its bots to '{home}'."));
+            }
+
+            if (catalog.Item(owed.Frame) is not { Bot: true })
+            {
+                errors.Add(new SaveError($"{at}.frame", $"names '{owed.Frame}', which is no frame."));
+            }
+
+            if (owed.Design is null == owed.Bot is null)
+            {
+                errors.Add(new SaveError(at, "is a new bot's design or a bot of the roster, and exactly one of them."));
+            }
+            else if (owed.Design is { } design)
+            {
+                CheckBuild(catalog, design.Build, $"{at}.design.build", errors);
+                if (design.Build.Frame != owed.Frame)
+                {
+                    errors.Add(new SaveError($"{at}.frame", $"is '{owed.Frame}', and its design is for '{design.Build.Frame}'."));
+                }
+            }
+            else if (state.Bots.Find(owed.Bot!.Value) is not { Factory: not null } bot
+                || RefitUnderWay(state, bot.Id) is not null
+                || state.Bots.Homebound.Take(i).Any(h => h.Bot == bot.Id))
+            {
+                errors.Add(new SaveError($"{at}.bot", $"names bot {owed.Bot}, which no factory has done with."));
+            }
+            else if (bot.Kind != owed.Frame)
+            {
+                errors.Add(new SaveError($"{at}.frame", $"is '{owed.Frame}', and bot {bot.Id} is a '{bot.Kind}'."));
+            }
+        }
+
+        foreach (var kind in catalog.Items.Where(item => item.Bot))
+        {
+            var aboard = state.Vessel.Storages.Sum(s => s.Stock.Where(stored => stored.Item == kind.Id).Sum(stored => stored.Amount))
+                + state.Vessel.Transports.Sum(line => line.Belt.Where(slot => slot?.Item == kind.Id).Sum(slot => slot!.Quantity));
+            var standing = state.Vessel.Storages.Where(s => hangars.Contains(s.Id)).Sum(s => state.FreeWholeUnitsOf(s, kind.Id)) * Units.MilliPerUnit;
+
+            // The run that refits a bot has its unit until it is put down again, as a run has all it took.
+            var owed = state.Bots.Homebound.Count(h => h.Frame == kind.Id)
+                + state.Bots.Bots.Count(b => b.Kind == kind.Id && b.Factory is not null
+                    && RefitUnderWay(state, b.Id) is { RunActive: false, RunAwaitingDeposit: false });
+            if (aboard - standing != owed * Units.MilliPerUnit)
+            {
+                errors.Add(new SaveError(
+                    "bots.homebound", $"names {owed} '{kind.Id}' on the way, and {aboard - standing} milli-units of it stand in no hangar whole."));
             }
         }
     }
 
-    private static void CheckBotProgram(WorldState state, ContentCatalog catalog, Bot bot, string at, List<SaveError> errors)
+    /// <summary>
+    /// Holds a build to <see cref="BotBuilds.Fault"/>, the rule a player's is held to, at the part that breaks it: a fitting
+    /// that is lost, or in a socket of another kind, is said at its own socket, and what the fittings come to together at the
+    /// build. Answers whether the frame is one, without which nothing else about the bot can be asked.
+    /// </summary>
+    private static bool CheckBuild(ContentCatalog catalog, BotBuild build, string at, List<SaveError> errors)
     {
-        var kind = Programs.ProgramFor.OfBot(bot.Kind);
+        if (catalog.Item(build.Frame)?.Frame is not { } frame)
+        {
+            errors.Add(new SaveError($"{at}.frame", $"no bot '{build.Frame}' in the catalog loaded."));
+            return false;
+        }
+
+        if (!build.Sockets.Select(s => s.Socket).SequenceEqual(frame.Sockets.Select(s => s.Name)))
+        {
+            errors.Add(new SaveError($"{at}.sockets", BotBuilds.Fault(catalog, build)!));
+            return true;
+        }
+
+        var empty = BotBuilds.Empty(catalog, build.Frame);
+        var before = errors.Count;
+        for (var i = 0; i < build.Sockets.Count; i++)
+        {
+            if (build.Sockets[i].Fitting is { } fitting && catalog.Fitting(fitting)?.Kind != frame.Sockets[i].Kind)
+            {
+                errors.Add(new SaveError(
+                    $"{at}.sockets[{i}].fitting", BotBuilds.Fault(catalog, empty.With(build.Sockets[i].Socket, fitting))!));
+            }
+        }
+
+        if (errors.Count == before && BotBuilds.Fault(catalog, build) is { } whole)
+        {
+            errors.Add(new SaveError(at, whole));
+        }
+
+        return true;
+    }
+
+    /// <summary>Whether these can begin a name: a frame's capital, alone or with a purpose's behind it.</summary>
+    private static bool AreLetters(string letters) => letters.Length is 1 or 2 && letters.All(char.IsAsciiLetterUpper);
+
+    /// <summary>What a saved build can do, or null for one that names a frame or a fitting the catalog lost, which <see cref="CheckBuild"/> reports.</summary>
+    private static BotReading? Read(ContentCatalog catalog, BotBuild? build) =>
+        build is not null && catalog.Item(build.Frame)?.Frame is not null
+            && build.Sockets.All(s => s.Fitting is not { } fitting || catalog.Fitting(fitting) is not null)
+            ? BotReading.Of(catalog, build)
+            : null;
+
+    /// <summary>
+    /// A bot keeps a program for its <paramref name="purpose"/> whenever some program is for it, and none otherwise: one with no
+    /// tool, or a tool no program is for, that kept one would fly it on no launch and hold it back from being deleted.
+    /// </summary>
+    private static void CheckBotProgram(
+        WorldState state, ContentCatalog catalog, Bot bot, PurposeId? purpose, string at, List<SaveError> errors)
+    {
         if (bot.Program is not { } id)
         {
-            if (catalog.FirstProgramFor(kind) is not null)
+            if (purpose is { } work && catalog.FirstProgramFor(Programs.ProgramFor.OfPurpose(work)) is not null)
             {
-                errors.Add(new SaveError($"{at}.program", $"is required: a bot of '{bot.Kind}' always keeps a program."));
+                errors.Add(new SaveError($"{at}.program", $"is required: a bot for '{work}' always keeps a program."));
             }
         }
         else if (state.ProgramOf(catalog, id) is not { } program)
         {
             errors.Add(new SaveError($"{at}.program", id.IsWritten ? $"no program '{id}' in this save." : $"no program '{id}' in the catalog loaded."));
         }
-        else if (program.For != kind)
+        else if (purpose is not { } work || program.For != Programs.ProgramFor.OfPurpose(work))
         {
-            errors.Add(new SaveError($"{at}.program", $"program '{id}' is for {program.For}, and '{bot.Kind}' is not one."));
+            errors.Add(new SaveError($"{at}.program", purpose is null
+                ? $"program '{id}' is kept by a bot with no tool, which runs none."
+                : $"program '{id}' is for {program.For}, and the bot's tool is for '{purpose}'."));
         }
     }
 
     private static void CheckNewBotPrograms(WorldState state, ContentCatalog catalog, List<SaveError> errors)
     {
-        // A new bots' program for a bot or a program that is gone would start the next bot on nothing.
+        // A new bots' program for a purpose or a program that is gone would start the next bot on nothing.
         var launch = state.NewBotPrograms.OrderBy(p => p.Key.Value, StringComparer.Ordinal).ToList();
         for (var i = 0; i < launch.Count; i++)
         {
-            var (bot, id) = (launch[i].Key, launch[i].Value);
-            if (catalog.Item(bot) is not { Bot: true })
+            var (purpose, id) = (launch[i].Key, launch[i].Value);
+            if (catalog.Purpose(purpose) is null)
             {
-                errors.Add(new SaveError($"newBotPrograms[{i}].bot", $"no bot '{bot}' in the catalog loaded."));
+                errors.Add(new SaveError($"newBotPrograms[{i}].purpose", $"no purpose '{purpose}' in the catalog loaded."));
             }
             else if (state.ProgramOf(catalog, id) is not { } program)
             {
@@ -812,9 +1145,9 @@ public static partial class WorldSave
                     ? $"no program '{id}' in this save."
                     : $"no program '{id}' in the catalog loaded."));
             }
-            else if (program.For != Programs.ProgramFor.OfBot(bot))
+            else if (program.For != Programs.ProgramFor.OfPurpose(purpose))
             {
-                errors.Add(new SaveError($"newBotPrograms[{i}].program", $"program '{id}' is for {program.For}, and '{bot}' is not one."));
+                errors.Add(new SaveError($"newBotPrograms[{i}].program", $"program '{id}' is for {program.For}, and not for '{purpose}'."));
             }
         }
 

@@ -54,7 +54,7 @@ We chose it for two reasons that point the same way: it feels like science ficti
 
 - **One drawing does many jobs.** Every asset is a white SVG, tinted at runtime from the palette. The same file is a calm cyan on the glass, a dim guide line behind it and a red alert on the console, with no recolouring by hand.
 - **Animation comes free.** The laser trace animates any compliant drawing stroke by stroke. No frame-by-frame animation is drawn for a story plate.
-- **One illustration per thing.** The loadout screen's budget is the model: one fixed drawing per robot frame and one standalone drawing per fitting. No views from other angles, no fitted variants, no occlusion, no 3D.
+- **One illustration per thing.** The Robotics screen's budget is the model: one fixed drawing per robot frame and one standalone drawing per fitting. No views from other angles, no fitted variants, no occlusion, no 3D.
 - **Vector scales.** One file serves 1280x720 and 4K, a thumbnail and a full plate.
 - **No base-building.** The design deliberately shows the vessel as a schematic of nodes and lines, not rooms the player places. Rooms would be a second genre and a large asset bill.
 
@@ -79,7 +79,7 @@ The art appears on three surfaces. Each has its own job and its own level of mot
 
 | Surface | What it is | When the player sees it | Art on it | Motion |
 | --- | --- | --- | --- | --- |
-| **The console** | The SCADA screen: the vessel as a graph of facility cards joined by transport lines, with panels around it. | All the time. | Flat facility, item, status and control icons; robot frames and fittings in the loadout composer. | Low. Lines pulse with flow; colour changes with state. |
+| **The console** | The SCADA screen: the vessel as a graph of facility cards joined by transport lines, with panels around it. | All the time. | Flat facility, item, status and control icons; robot frames and fittings on the Robotics screen. | Low. Lines pulse with flow; colour changes with state. |
 | **The projector glass** | A transparent teal pane that swings up off a lit emitter bar, with scanlines, a sheen and a glowing rim. | Rarely: the start menu, story plates, mission briefings, the launch screen. | Story drawings (intro, lawyer, evidence), the craft with its cargo bays, site thumbnails, the program card. | High, briefly. The pane rises, drawings trace on, sentences flicker on, then everything holds still. |
 | **The mission scene** | A watch-only, left-to-right view of a mission the simulation is already running, in the console's Missions panel and on cards. | While a mission runs. | A site's scene (the Rift, the corridor stratum), with actors on it: the craft, miners, the evidence bot, a cleaner, rocks. | Medium. The scene traces on once; the actors move, mine and leave. |
 
@@ -139,31 +139,31 @@ Every asset is a hand-authored SVG. The game tests every shipped file, and a fil
 | Kind | Canvas (units) | Stroke width | Count today |
 | --- | --- | --- | --- |
 | Story drawing (intro, lawyer, evidence, launch pad, program card) | 1280 x 720 | 4 | 8 |
-| Robot frame (loadouts) | 1200 x 720, machine about 560 x 480 | 2 outline, 1 detail | 2 |
-| Fitting | 96 x 96 | 2 outline, 1 detail | 18 |
+| Robot frame | 1200 x 720, machine about 560 x 480 | 2 outline, 1 detail | 2 |
+| Fitting | 96 x 96 | 2 outline, 1 detail | 8 |
 | Mission scene | 1600 x 300, a wide thin strip | 2 | 2 |
 | Craft glyph | 128 x 128 | as drawn | 2 (hull, drive) |
 | Evidence bot and cleaner, in jointed pieces | per piece, in scene units | as drawn | 15 |
-| Miner glyph (silhouette) | 24 x 24 | 1.5 | 1 |
+| Miner and Surveyor glyphs (silhouettes) | 24 x 24 | 1.5 | 2 |
 | Rock (pebble) | 32 x 32 | 2.5 | 5 |
 | Console icon | 40 x 40 | filled | 51 |
 
 **Sidecars.** Some drawings have a JSON file beside them naming points in the drawing's own coordinates: a frame's socket ports, the craft's cargo bay hatches, a scene's landing ring and docks. If you move a port, hatch or landmark, the sidecar must move with it. Tell the developer which points changed, or edit the coordinates yourself.
 
-**Every connector stays drawn.** A robot frame shows every socket as a ringed port whether or not anything is fitted. That is what lets one drawing serve every loadout.
+**Every connector stays drawn.** A robot frame shows every socket as a ringed port whether or not anything is fitted. That is what lets one drawing serve every build.
 
 ## What exists today
 
-About 90 drawings ship in the build, all under `dimenship/assets/` in the repository. Most line-art files start with a comment describing what they depict, which doubles as their brief.
+About 100 drawings ship in the build, all under `dimenship/assets/` in the repository. Most line-art files start with a comment describing what they depict, which doubles as their brief.
 
 | Folder | Files | What they are |
 | --- | --- | --- |
 | `demo/` | `intro_1` to `intro_4`, `lawyer`, `corridor`, `launch_pad` | The story plates: the control room alarm, enforcement drones at the hangar, the shift, the ring in the void, Mara with her tablet, the evidence clip, the launch pad. |
 | `missions/scenes/` | `shallow_rift`, `native_day_behind` (+ JSON) | Mission sites: the asteroid belt, and the corridor outside the victim's lab. |
-| `missions/glyphs/` | `craft`, `craft_drive`, `miner`, `evidence_*`, `cleaner_*` (+ JSON) | The actors on a mission scene. The evidence bot and the cleaner are pieces, and a file beside them says how they join. |
+| `missions/glyphs/` | `craft`, `craft_drive`, `miner`, `surveyor`, `evidence_*`, `cleaner_*` (+ JSON) | The actors on a mission scene, and the Surveyor's small picture for lists. The evidence bot and the cleaner are pieces, and a file beside them says how they join. |
 | `missions/rocks/` | `pebble_1` to `pebble_5` | Asteroids a miner works, shrinking as they are cut and ending in dust. |
 | `loadouts/frames/` | `surveyor_frame`, `hauler_frame` (+ JSON) | The two robot chassis, with their ports. |
-| `loadouts/fittings/` | 18, from `mining_laser_mk1` to `forensic_sampler` | Equipment that fits a robot's sockets. |
+| `loadouts/fittings/` | 8: `mining_laser_mk1`, `high_res_evidence_camera`, three thrusters and three power cores | What goes in a robot's sockets, one drawing for each that ships. |
 | `icons/facility/` | 6 | Factory, extractor, matter reactor, mission dock, power, storage. |
 | `icons/item/` | 12 | Materials and products: metals, void dust, matter mix, bot types and others. |
 | `icons/status/` | 16 | Energy, alert, blocked, idle, queue, temperature and other states. |

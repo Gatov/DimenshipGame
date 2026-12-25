@@ -43,7 +43,7 @@ public class KnownStallTests
                 && Room(engine, job.ExecutorId) is var room
                 && engine.Catalog.Facility(room.Archetype)!.Type == FacilityType.Factory)
             {
-                foreach (var input in engine.Catalog.Schematics.Get(job.Produce.Schematic).Inputs)
+                foreach (var input in JobRecipe.Of(engine.Catalog, job.Job).Inputs)
                 {
                     expected[input.Item] = expected.GetValueOrDefault(input.Item) - input.Quantity;
                     expected[engine.Catalog.Scrap!.Value] = expected.GetValueOrDefault(engine.Catalog.Scrap!.Value)
@@ -125,7 +125,7 @@ public class KnownStallTests
         var engine = Shipped.StockedEngine();
         var first = Place(engine, Module, 5_000);
         var assemble = Job(engine, first, first.Jobs.Count - 1);
-        Assert.That(assemble.Produce.Schematic, Is.EqualTo(AssembleModules), "fixture: the last job assembles the modules");
+        Assert.That(JobRecipe.SetupOf(assemble.Job), Is.EqualTo(AssembleModules), "fixture: the last job assembles the modules");
         var ledger = new MaterialLedger(engine);
         ledger.AdvanceUntil(() => assemble.RunActive, 2_000, "the modules' first run starts");
         Cancel(engine, ledger, first);
@@ -273,7 +273,7 @@ public class KnownStallTests
     public void ACancelWhileARunWaitsToBePutDown_KeepsTheRun_AndABotItsHangarPlace()
     {
         var engine = WithHold(new ItemAmount(BasicMetals, 1_000_000));
-        var order = Order(engine, ExtractionBot, 1_000);
+        var order = Order(engine, Design("mining", Hauler));
         var job = Job(engine, order);
         var ledger = new MaterialLedger(engine);
         ledger.AdvanceUntil(() => job.RunActive, 500, "the bot's run starts");
@@ -308,12 +308,12 @@ public class KnownStallTests
 
         Assert.That((job.IsFinished, job.RunAwaitingDeposit, Room(engine, FactoryA).PendingScrap), Is.EqualTo((false, true, 0L)),
             "a run waiting to be put down is not scrapped");
-        Assert.That(engine.PlanOrder(new OrderRequest(new ItemAmount(ExtractionBot, 6_000))).Refusal, Is.EqualTo(OrderPlanner.NoHangarPlace),
+        Assert.That(HangarPlaces(engine), Is.EqualTo(5),
             "the bot still waiting in the factory keeps its hangar place");
 
-        ledger.AdvanceUntil(() => Settled(engine) && engine.Available(Hangar, ExtractionBot) == 1_000, 2_000, "the bot reaches the hangar");
+        ledger.AdvanceUntil(() => Settled(engine) && engine.Available(Hangar, Hauler) == 1_000, 2_000, "the bot reaches the hangar");
         Assert.That((job.IsFinished, job.CompletedRuns, order.Delivered), Is.EqualTo((true, 1, 1_000L)));
-        Assert.That(engine.PlanOrder(new OrderRequest(new ItemAmount(ExtractionBot, 5_000))).Refusal, Is.Null,
+        Assert.That(HangarPlaces(engine), Is.EqualTo(5),
             "five places are left beside the bot that arrived");
     }
 
@@ -474,7 +474,7 @@ public class KnownStallTests
         var engine = Shipped.StockedEngine();
         var order = Place(engine, Module, 4_000);
         var job = Job(engine, order, order.Jobs.Count - 1);
-        Assert.That((job.Produce.Schematic, job.ExecutorId), Is.EqualTo((AssembleModules, FactoryA)), "fixture: one module run in Factory Alpha");
+        Assert.That((JobRecipe.SetupOf(job.Job), job.ExecutorId), Is.EqualTo((AssembleModules, FactoryA)), "fixture: one module run in Factory Alpha");
         var ledger = new MaterialLedger(engine);
         ledger.AdvanceUntil(() => job.CompletedRuns == 1, 2_000, "the run finishes");
 

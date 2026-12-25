@@ -34,9 +34,17 @@ public class IdleTripTests
         }),
     };
 
-    private static IReadOnlyList<ProgramRule> RulesOf(string program) => program == "empty" ? Array.Empty<ProgramRule>() : NoSuchRock;
+    /// <summary>Not a program but a build: bots on Nearest Rock with nothing to fly by, which stay aboard all the same.</summary>
+    private const string NoThruster = "no thruster";
 
-    private static FacilityProgram Program(string program) => new(new ProgramId("user:9"), "Idle", ProgramFor.OfBot(Runs.Miner), RulesOf(program));
+    private static IReadOnlyList<ProgramRule> RulesOf(string program) => program switch
+    {
+        "empty" => Array.Empty<ProgramRule>(),
+        NoThruster => Runs.NearestRock.Rules,
+        _ => NoSuchRock,
+    };
+
+    private static FacilityProgram Program(string program) => new(new ProgramId("user:9"), "Idle", ProgramFor.OfPurpose(Runs.Mining), RulesOf(program));
 
     private static void Accepted(CommandResult result) =>
         Assert.That(result, Is.Not.InstanceOf<CommandRefused>(), (result as CommandRefused)?.Reason);
@@ -46,10 +54,10 @@ public class IdleTripTests
     {
         var vessel = new Vessel();
         vessel.Commission(DockA);
-        Accepted(vessel.Engine.Execute(new AddProgram(ProgramFor.OfBot(Runs.Miner), "Idle", RulesOf(program))));
-        Accepted(vessel.Engine.Execute(new SetNewBotProgram(Runs.Miner, vessel.Engine.State.Programs.Written[^1].Id)));
+        Accepted(vessel.Engine.Execute(new AddProgram(ProgramFor.OfPurpose(Runs.Mining), "Idle", RulesOf(program))));
+        Accepted(vessel.Engine.Execute(new SetNewBotProgram(Runs.Mining, vessel.Engine.State.Programs.Written[^1].Id)));
         for (var i = 0; i < bots; i++)
-            vessel.PutInHangar(Runs.Miner);
+            vessel.PutInHangar(program == NoThruster ? Runs.MinerBuild.With("thruster", null) : Runs.MinerBuild);
         vessel.Engine.Advance(1);
         return vessel;
     }
@@ -63,6 +71,8 @@ public class IdleTripTests
     [TestCase("no such rock", 2)]
     [TestCase("empty", 1)]
     [TestCase("empty", 2)]
+    [TestCase(NoThruster, 1)]
+    [TestCase(NoThruster, 2)]
     public void ATripThatNeedsNoWork_IsReadAtEveryMoment_OutAndHome(string program, int bots)
     {
         var vessel = WithIdle(program, bots);
@@ -124,6 +134,8 @@ public class IdleTripTests
     [TestCase("no such rock", 2)]
     [TestCase("empty", 1)]
     [TestCase("empty", 2)]
+    [TestCase(NoThruster, 1)]
+    [TestCase(NoThruster, 2)]
     public void ATripThatNeededNoWork_IsReplayedFromEndToEnd(string program, int bots)
     {
         var vessel = WithIdle(program, bots);
@@ -189,6 +201,8 @@ public class IdleTripTests
     [TestCase("no such rock", 2)]
     [TestCase("empty", 1)]
     [TestCase("empty", 2)]
+    [TestCase(NoThruster, 1)]
+    [TestCase(NoThruster, 2)]
     public void TheLaunchScreensEstimate_OfACrewThatFindsNothing_IsTheWayThereAndBack(string program, int bots)
     {
         var vessel = WithIdle(program, bots);
@@ -200,10 +214,6 @@ public class IdleTripTests
         Assert.That(composer.Estimate, Is.EqualTo(new TripEstimate(10, 20, 0, 20, Home, new TripRange(Home, Home, Home), Sampled: true)));
         Assert.That((composer.Estimate.Total, composer.Estimate.Saving), Is.EqualTo(((long)Home, 0L)));
     }
-
-    /// <summary>The first bay's program first; the bays are 1 and 2.</summary>
-    private static FieldRun Crew(params FacilityProgram[] programs) => FieldRun.Of(
-        Runs.Rift, Runs.Dock, programs.Select(p => new CrewMember(Runs.Miner, p)).ToList(), Vessel.Catalog, Runs.AnySeed);
 
     private static StagePose PoseAt(FieldRun run, MissionTimeline timeline, long milliTick)
     {
@@ -217,9 +227,11 @@ public class IdleTripTests
     /// </summary>
     [TestCase("no such rock")]
     [TestCase("empty")]
+    [TestCase(NoThruster)]
     public void ABotThatNeverLeaves_IsAboard_AndTheOneThatWorksIsFollowed(string program)
     {
-        var run = Crew(Program(program), Runs.NearestRock);
+        var idle = new CrewMember(program == NoThruster ? Runs.MinerBuild.With("thruster", null) : Runs.MinerBuild, Program(program));
+        var run = FieldRun.Of(Runs.Rift, Runs.Dock, new[] { idle, new CrewMember(Runs.MinerBuild, Runs.NearestRock) }, Vessel.Catalog, Runs.AnySeed);
         var timeline = DemoTimelines.Rift(run);
 
         for (var tick = 0L; tick < run.WorkTicks; tick++)

@@ -3,6 +3,11 @@
 Date: 2026-08-21
 Status: Draft
 
+> **Note, 2026-12-25.** For bots, `docs/superpowers/specs/2026-12-25-bot-equipment-and-robotics-design.md` is built and wins where it
+> differs. A bot's refit is one order in one factory that the bot travels to, a socket is a place in the bot's build and not a storage, and
+> what is taken out becomes Scrap, not a recipe run in reverse. A bot that cannot do its
+> work may be built, and the hold is what the fittings leave of the frame's volume. Nothing here is to be built from.
+
 ## Goal
 
 Fix what a robot **is** — how a frame, its sockets and the things fitted into them combine into a

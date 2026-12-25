@@ -12,11 +12,11 @@ namespace Dimenship.Core.Tests.Programs;
 
 /// <summary>
 /// A bot's program in the facilities' language (mining bot programs spec, Decision 2): target and return lines,
-/// the words they take, and the default the Extraction Bot ships with.
+/// the words they take, and the default a miner ships with.
 /// </summary>
 public sealed class BotProgramTests
 {
-    private static readonly ItemId ExtractionBot = new("extraction_bot");
+    private static readonly ItemId Hauler = new("hauler");
 
     private static readonly TargetKindId Rock = new("rock");
 
@@ -25,12 +25,12 @@ public sealed class BotProgramTests
     private static SetTarget Nearest => new(Rock, new TargetStage[] { new SortBy("distance", SortOrder.Low) });
 
     private static IReadOnlyList<ProgramFault> Faults(ProgramFor type, IReadOnlyList<ProgramRule> rules) =>
-        ProgramCheck.Faults(type, rules, Shipped.Catalog.Items, Shipped.Catalog.Schematics.All, Shipped.Catalog.TargetKinds);
+        ProgramCheck.Faults(type, rules, Shipped.Catalog.Items, Shipped.Catalog.Schematics.All, Shipped.Catalog.TargetKinds, Shipped.Catalog.Purposes);
 
     [Test]
     public void NearestRock_Ships_ForTheExtractionBot_AndPrintsAsTheSpecShowsIt()
     {
-        Assert.That(NearestRock.For, Is.EqualTo(ProgramFor.OfBot(ExtractionBot)));
+        Assert.That(NearestRock.For, Is.EqualTo(ProgramFor.OfPurpose(new PurposeId("mining"))));
         Assert.That(RuleText.Lines(NearestRock, Shipped.Catalog).Select(l => l.Text), Is.EqualTo(new[]
         {
             "GO HOME",
@@ -62,7 +62,7 @@ public sealed class BotProgramTests
         var read = ProgramJson.Read(ProgramJson.Write(rules), (path, message) => Assert.Fail($"{path}: {message}"))!;
 
         Assert.That(read[0].Body[0], Is.EqualTo(rules[0].Body[0]).Using<RuleStep>(SameStep));
-        var program = new FacilityProgram(new ProgramId("user:1"), "Spread Out", ProgramFor.OfBot(ExtractionBot), read);
+        var program = new FacilityProgram(new ProgramId("user:1"), "Spread Out", ProgramFor.OfPurpose(new PurposeId("mining")), read);
         Assert.That(RuleText.Lines(program, Shipped.Catalog).Skip(2).Select(l => l.Text), Is.EqualTo(new[]
         {
             "  target = rock",
@@ -91,7 +91,7 @@ public sealed class BotProgramTests
             }),
         };
 
-        var faults = Faults(ProgramFor.OfBot(ExtractionBot), rules);
+        var faults = Faults(ProgramFor.OfPurpose(new PurposeId("mining")), rules);
 
         Assert.That(faults.Select(f => f.Path), Does.Contain("rules[0].body[0].if"));
     }
@@ -120,16 +120,16 @@ public sealed class BotProgramTests
             Assert.That(((Branch)read[0].Body[0]).If, Is.EqualTo(full));
             Assert.That(JsonSerializer.Serialize(ProgramJson.Write(read), options), Is.EqualTo(written));
             Assert.That(
-                RuleText.Lines(new FacilityProgram(new ProgramId("user:1"), "Fill", ProgramFor.OfBot(ExtractionBot), read), Shipped.Catalog).Select(l => l.Text),
+                RuleText.Lines(new FacilityProgram(new ProgramId("user:1"), "Fill", ProgramFor.OfPurpose(new PurposeId("mining")), read), Shipped.Catalog).Select(l => l.Text),
                 Is.EqualTo(new[] { "GO HOME", "if cargo is >= 100 % full", "  return to craft", "  exit" }));
-            Assert.That(Faults(ProgramFor.OfBot(ExtractionBot), read), Is.Empty);
+            Assert.That(Faults(ProgramFor.OfPurpose(new PurposeId("mining")), read), Is.Empty);
         });
     }
 
     [Test]
     public void AFillCondition_IsRefused_PastItsPercents_AndInTheWrongKindOfProgram()
     {
-        var bot = ProgramFor.OfBot(ExtractionBot);
+        var bot = ProgramFor.OfPurpose(new PurposeId("mining"));
 
         Assert.Multiple(() =>
         {
@@ -156,7 +156,7 @@ public sealed class BotProgramTests
             }),
         };
 
-        Assert.That(Faults(ProgramFor.OfBot(ExtractionBot), rules).Select(f => f.Path), Is.EqualTo(new[] { "rules[0].body[0].stages[0].amount" }));
+        Assert.That(Faults(ProgramFor.OfPurpose(new PurposeId("mining")), rules).Select(f => f.Path), Is.EqualTo(new[] { "rules[0].body[0].stages[0].amount" }));
     }
 
     [Test]

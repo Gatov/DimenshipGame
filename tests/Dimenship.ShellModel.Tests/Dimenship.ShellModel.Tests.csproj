@@ -9,8 +9,9 @@
     <ProjectReference Include="..\..\src\Dimenship.ShellModel\Dimenship.ShellModel.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <!-- A launch of so many bots, written once for both suites. -->
+    <!-- A launch of so many bots, and a way to put them in a hangar, written once for both suites. -->
     <Compile Include="..\Dimenship.Core.Tests\Simulation\Launches.cs" Link="Launches.cs" />
+    <Compile Include="..\Dimenship.Core.Tests\Simulation\Roster.cs" Link="Roster.cs" />
   </ItemGroup>
   <!--
     The shipped content tree, copied beside the test binary, so the composer is tested against the
@@ -28,6 +29,8 @@
   <ItemGroup>
     <!-- Every line-art SVG, beside the binary, so a test reads the files the game draws. The icons are filled glyphs, not line art, and are never traced. -->
     <None Include="..\..\dimenship\assets\**\*.svg" Exclude="..\..\dimenship\assets\icons\**" LinkBase="assets" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Where each frame's sockets are drawn, beside the drawing, so its test reads the file the Robotics screen reads. -->
+    <None Include="..\..\dimenship\assets\loadouts\frames\*.json" LinkBase="assets\loadouts\frames" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.8.1" />

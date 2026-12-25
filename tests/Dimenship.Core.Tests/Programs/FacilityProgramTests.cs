@@ -56,8 +56,8 @@ internal static class SpecPrograms
 
     public static readonly FacilityProgram Empty = new(new("empty"), "Empty", FacilityType.MissionDock, Array.Empty<ProgramRule>());
 
-    /// <summary>The Extraction Bot's default (mining bot programs spec, <i>The two programs</i>).</summary>
-    public static readonly FacilityProgram NearestRock = new(new("nearest_rock"), "Nearest Rock", ProgramFor.OfBot(DefaultVessel.ExtractionBot), new[]
+    /// <summary>A miner's default (mining bot programs spec, <i>The two programs</i>).</summary>
+    public static readonly FacilityProgram NearestRock = new(new("nearest_rock"), "Nearest Rock", ProgramFor.OfPurpose(new PurposeId("mining")), new[]
     {
         new ProgramRule("Go home", new RuleStep[] { If(new FactHolds(Fact.CarriesCargo), new RuleStep[] { new ReturnToCraft(), new ExitProgram() }) }),
         new ProgramRule("Find", new RuleStep[] { If(new FactHolds(Fact.HasNoTarget), new RuleStep[] { new SetTarget(new TargetKindId("rock"), new TargetStage[] { new SortBy("distance", SortOrder.Low) }) }) }),
@@ -404,7 +404,7 @@ public class FacilityProgramTests
     }
 
     private static IReadOnlyList<ProgramFault> Faults(FacilityType type, params ProgramRule[] rules) =>
-        ProgramCheck.Faults(type, rules, Shipped.Catalog.Items, Shipped.Catalog.Schematics.All, Shipped.Catalog.TargetKinds);
+        ProgramCheck.Faults(type, rules, Shipped.Catalog.Items, Shipped.Catalog.Schematics.All, Shipped.Catalog.TargetKinds, Shipped.Catalog.Purposes);
 
     [Test]
     public void TheDesignsPrograms_AndOneWithNoRules_HaveNoFault() => Assert.Multiple(() =>
@@ -455,7 +455,7 @@ public class FacilityProgramTests
         yield return Case("a product it cannot make", "rules[0].body[0].item", factory,
             SpecPrograms.Job(new SetJob(DefaultVessel.BasicMetals, SpecPrograms.Batches(1))));
         yield return Case("a bot", "rules[0].body[0].item", factory,
-            SpecPrograms.Job(new SetJob(DefaultVessel.ExtractionBot, SpecPrograms.Batches(1))));
+            SpecPrograms.Job(new SetJob(DefaultVessel.Hauler, SpecPrograms.Batches(1))));
         yield return Case("a material nothing takes", "rules[0].body[0].item", factory, SpecPrograms.Load(new LoadJob(DefaultVessel.Hydrogen)));
         yield return Case("stock of a material nothing takes", "rules[0].body[0].item", factory,
             SpecPrograms.Load(SpecPrograms.If(new StockCovers(DefaultVessel.Hydrogen, 1), new RuleStep[] { new LoadJob(null) })));
@@ -513,7 +513,7 @@ public class FacilityProgramTests
 
         Assert.That(ProgramCheck.Inputs(FacilityType.MatterReactor, items, recipes), Does.Contain(SpecPrograms.Scrap));
         Assert.That(ProgramCheck.Products(FacilityType.MatterReactor, items, recipes), Is.EqualTo(new[] { DefaultVessel.BasicMetals, DefaultVessel.TechnicalMaterials }));
-        Assert.That(ProgramCheck.Products(FacilityType.Factory, items, recipes), Does.Contain(SpecPrograms.Bulkhead).And.Not.Contain(DefaultVessel.ExtractionBot));
+        Assert.That(ProgramCheck.Products(FacilityType.Factory, items, recipes), Does.Contain(SpecPrograms.Bulkhead).And.Not.Contain(DefaultVessel.Hauler));
     }
 
     [Test]

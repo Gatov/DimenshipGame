@@ -1,5 +1,5 @@
 {
-  "saveVersion": 16,
+  "saveVersion": 17,
   "contentVersion": "0.3.0",
   "savedAtTick": 1221,
   "state": {
@@ -49,11 +49,11 @@
           "nameOverride": "Hangar",
           "stock": [
             {
-              "item": "extraction_bot",
+              "item": "hauler",
               "amount": 1000
             },
             {
-              "item": "evidence_bot",
+              "item": "surveyor",
               "amount": 1000
             }
           ]
@@ -108,7 +108,7 @@
               "amount": 0
             },
             {
-              "item": "extraction_bot",
+              "item": "hauler",
               "amount": 0
             },
             {
@@ -116,7 +116,7 @@
               "amount": 0
             },
             {
-              "item": "evidence_bot",
+              "item": "surveyor",
               "amount": 0
             }
           ]
@@ -1745,7 +1745,7 @@
             "fitted": 0
           },
           "workRatePermille": 1000,
-          "configured": "assemble_evidence_bot",
+          "configured": "frame:surveyor",
           "switchOverRemaining": 0,
           "queue": [],
           "status": "NoTasksQueued",
@@ -4620,6 +4620,22 @@
           "status": "NoTasksQueued"
         },
         {
+          "id": "hangar_factory_a",
+          "archetype": "hangar_link",
+          "nameOverride": "Factory Alpha Refit Line",
+          "from": "hangar",
+          "to": "factory_a_buffer",
+          "built": true,
+          "throughputPermille": 1000,
+          "queue": [],
+          "lengthTicks": 6,
+          "belt": [],
+          "loadedLastTick": 0,
+          "deliveredLastTick": 0,
+          "powerDrawLastTick": 100,
+          "status": "NoTasksQueued"
+        },
+        {
           "id": "factory_b_hangar",
           "archetype": "hangar_link",
           "nameOverride": "Factory Beta Hangar Line",
@@ -4636,11 +4652,43 @@
           "status": "NoTasksQueued"
         },
         {
+          "id": "hangar_factory_b",
+          "archetype": "hangar_link",
+          "nameOverride": "Factory Beta Refit Line",
+          "from": "hangar",
+          "to": "factory_b_buffer",
+          "built": false,
+          "throughputPermille": 1000,
+          "queue": [],
+          "lengthTicks": 5,
+          "belt": [],
+          "loadedLastTick": 0,
+          "deliveredLastTick": 0,
+          "powerDrawLastTick": 0,
+          "status": "NoTasksQueued"
+        },
+        {
           "id": "factory_c_hangar",
           "archetype": "hangar_link",
           "nameOverride": "Factory Gamma Hangar Line",
           "from": "factory_c_buffer",
           "to": "hangar",
+          "built": false,
+          "throughputPermille": 1000,
+          "queue": [],
+          "lengthTicks": 4,
+          "belt": [],
+          "loadedLastTick": 0,
+          "deliveredLastTick": 0,
+          "powerDrawLastTick": 0,
+          "status": "NoTasksQueued"
+        },
+        {
+          "id": "hangar_factory_c",
+          "archetype": "hangar_link",
+          "nameOverride": "Factory Gamma Refit Line",
+          "from": "hangar",
+          "to": "factory_c_buffer",
           "built": false,
           "throughputPermille": 1000,
           "queue": [],
@@ -4722,7 +4770,7 @@
       ],
       "energy": {
         "capacity": 10000,
-        "drawLastTick": 6111,
+        "drawLastTick": 6211,
         "capHits": 0,
         "starvedTicks": 0
       },
@@ -5171,9 +5219,32 @@
           "id": 7,
           "executor": "factory_a",
           "action": {
-            "kind": "produce",
-            "schematic": "assemble_extraction_bot",
-            "runs": 1
+            "kind": "assemble",
+            "design": {
+              "build": {
+                "frame": "hauler",
+                "sockets": [
+                  {
+                    "socket": "tool",
+                    "fitting": "mining_laser_mk1"
+                  },
+                  {
+                    "socket": "thruster",
+                    "fitting": "standard_thruster"
+                  },
+                  {
+                    "socket": "power",
+                    "fitting": "power_core_mk1"
+                  },
+                  {
+                    "socket": "sensor"
+                  },
+                  {
+                    "socket": "defense"
+                  }
+                ]
+              }
+            }
           },
           "state": "Complete",
           "completedRuns": 1,
@@ -5206,9 +5277,30 @@
           "id": 16,
           "executor": "factory_a",
           "action": {
-            "kind": "produce",
-            "schematic": "assemble_evidence_bot",
-            "runs": 1
+            "kind": "assemble",
+            "design": {
+              "build": {
+                "frame": "surveyor",
+                "sockets": [
+                  {
+                    "socket": "tool",
+                    "fitting": "high_res_evidence_camera"
+                  },
+                  {
+                    "socket": "thruster"
+                  },
+                  {
+                    "socket": "power"
+                  },
+                  {
+                    "socket": "sensor"
+                  },
+                  {
+                    "socket": "defense"
+                  }
+                ]
+              }
+            }
           },
           "state": "Complete",
           "completedRuns": 1,
@@ -5244,8 +5336,6 @@
       "unlockedSchematics": [
         "assemble_bulkheads",
         "assemble_dock_unit",
-        "assemble_evidence_bot",
-        "assemble_extraction_bot",
         "assemble_factory_unit",
         "assemble_frames",
         "assemble_modules",
@@ -5279,7 +5369,7 @@
         },
         {
           "id": 2,
-          "goalItem": "extraction_bot",
+          "goalItem": "hauler",
           "goalQuantity": 1000,
           "destination": "hangar",
           "placedAtTick": 146,
@@ -5292,7 +5382,7 @@
         },
         {
           "id": 3,
-          "goalItem": "evidence_bot",
+          "goalItem": "surveyor",
           "goalQuantity": 1000,
           "destination": "hangar",
           "placedAtTick": 549,
@@ -5319,7 +5409,7 @@
           "arrivesAtTick": 532,
           "manifest": [
             {
-              "item": "extraction_bot",
+              "item": "hauler",
               "quantity": 1000
             }
           ],
@@ -5327,7 +5417,7 @@
             {
               "id": "nearest_rock",
               "label": "Nearest Rock",
-              "for": "extraction_bot",
+              "for": "mining",
               "rules": [
                 {
                   "name": "Go home",
@@ -5373,6 +5463,31 @@
           "bots": [
             1
           ],
+          "builds": [
+            {
+              "frame": "hauler",
+              "sockets": [
+                {
+                  "socket": "tool",
+                  "fitting": "mining_laser_mk1"
+                },
+                {
+                  "socket": "thruster",
+                  "fitting": "standard_thruster"
+                },
+                {
+                  "socket": "power",
+                  "fitting": "power_core_mk1"
+                },
+                {
+                  "socket": "sensor"
+                },
+                {
+                  "socket": "defense"
+                }
+              ]
+            }
+          ],
           "destination": "dock_a_hold",
           "fieldSeed": 7913505092261015510
         },
@@ -5386,7 +5501,7 @@
           "arrivesAtTick": 1221,
           "manifest": [
             {
-              "item": "evidence_bot",
+              "item": "surveyor",
               "quantity": 1000
             }
           ],
@@ -5397,6 +5512,29 @@
           "bots": [
             2
           ],
+          "builds": [
+            {
+              "frame": "surveyor",
+              "sockets": [
+                {
+                  "socket": "tool",
+                  "fitting": "high_res_evidence_camera"
+                },
+                {
+                  "socket": "thruster"
+                },
+                {
+                  "socket": "power"
+                },
+                {
+                  "socket": "sensor"
+                },
+                {
+                  "socket": "defense"
+                }
+              ]
+            }
+          ],
           "destination": "dock_a_hold"
         }
       ]
@@ -5405,18 +5543,41 @@
       "nextBotId": 2,
       "serials": [
         {
-          "kind": "evidence_bot",
+          "letters": "HM",
           "last": 1
         },
         {
-          "kind": "extraction_bot",
+          "letters": "SE",
           "last": 1
         }
       ],
       "bots": [
         {
           "id": 1,
-          "kind": "extraction_bot",
+          "build": {
+            "frame": "hauler",
+            "sockets": [
+              {
+                "socket": "tool",
+                "fitting": "mining_laser_mk1"
+              },
+              {
+                "socket": "thruster",
+                "fitting": "standard_thruster"
+              },
+              {
+                "socket": "power",
+                "fitting": "power_core_mk1"
+              },
+              {
+                "socket": "sensor"
+              },
+              {
+                "socket": "defense"
+              }
+            ]
+          },
+          "letters": "HM",
           "serial": 1,
           "name": "HM-K8",
           "program": "nearest_rock",
@@ -5424,12 +5585,34 @@
         },
         {
           "id": 2,
-          "kind": "evidence_bot",
+          "build": {
+            "frame": "surveyor",
+            "sockets": [
+              {
+                "socket": "tool",
+                "fitting": "high_res_evidence_camera"
+              },
+              {
+                "socket": "thruster"
+              },
+              {
+                "socket": "power"
+              },
+              {
+                "socket": "sensor"
+              },
+              {
+                "socket": "defense"
+              }
+            ]
+          },
+          "letters": "SE",
           "serial": 1,
           "name": "SE-K8",
           "hangar": "hangar"
         }
-      ]
+      ],
+      "homebound": []
     },
     "alerts": {
       "nextAlertId": 0,

@@ -4,6 +4,7 @@ using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Shell;
+using Dimenship.ShellModel.Robotics;
 
 namespace Dimenship.ShellModel.Programs;
 
@@ -40,8 +41,8 @@ public sealed class ProgramScreen : IParked
     public ContentCatalog Catalog { get; }
 
     /// <summary>
-    /// A bot no program is for is picked, the Evidence Bot. Its mission is uploaded, and nothing else here speaks of
-    /// it.
+    /// A purpose no program is for is picked, the story's missions. Its bots' mission is uploaded, and nothing else here
+    /// speaks of it.
     /// </summary>
     public bool OnBot { get; private set; }
 
@@ -49,19 +50,19 @@ public sealed class ProgramScreen : IParked
     public ExecutorId? Target { get; private set; }
 
     /// <summary>
-    /// The type of bot picked whose programs are listed, the Extraction Bot. This screen speaks of a kind and never of one
-    /// bot (bots are individuals spec, Decision 5): RUN gives a program to every bot of the kind at home and to new ones,
-    /// and an edited built-in's copy takes its place with each that kept it, as a facility's copy does on the facility.
+    /// The purpose picked whose programs are listed, mining. This screen speaks of what bots are for, whatever their frame,
+    /// and never of one bot (bot equipment spec, Decision 11): RUN gives a program to every bot of the purpose at home and to
+    /// new ones, and an edited built-in's copy takes its place with each that kept it, as a facility's copy does on the facility.
     /// </summary>
-    public ItemId? Bot { get; private set; }
+    public PurposeId? Purpose { get; private set; }
 
-    /// <summary>The kind of facility, or of bot, whose programs are listed.</summary>
+    /// <summary>The kind of facility, or the bots' purpose, whose programs are listed.</summary>
     public ProgramFor? Type { get; private set; }
 
     /// <summary>The program shown, or null for the new one of <see cref="Type"/> the vessel does not have yet.</summary>
     public ProgramId? Shown { get; private set; }
 
-    /// <summary>The draft on screen, the program's own rules while nothing is changed. Null with the bot picked.</summary>
+    /// <summary>The draft on screen, the program's own rules while nothing is changed. Null while <see cref="OnBot"/>.</summary>
     public ProgramEditor? Draft { get; private set; }
 
     /// <summary>Why the last press did nothing, until the next press.</summary>
@@ -74,25 +75,25 @@ public sealed class ProgramScreen : IParked
     public string? NewName => Type is { } type && _new.TryGetValue(type, out var draft) ? draft.Name : null;
 
     /// <summary>
-    /// Whether the facility picked runs the program shown, or, for a kind of bot, whether giving it would change nothing:
-    /// new bots start on it and every bot of the kind at home keeps it.
+    /// Whether the facility picked runs the program shown, or, for a purpose, whether giving it would change nothing:
+    /// new bots start on it and every bot of the purpose at home keeps it.
     /// </summary>
-    public bool TargetRunsShown => Shown is { } shown && (Bot is { } kind
-        ? NewBotProgram(kind) == shown && !AtHomeWithout(kind, shown).Any()
+    public bool TargetRunsShown => Shown is { } shown && (Purpose is { } purpose
+        ? NewBotProgram(purpose) == shown && !AtHomeWithout(purpose, shown).Any()
         : Facility?.Program == shown);
 
     /// <summary>Whether somebody runs the program shown or starts on it, and DELETE is off.</summary>
     public bool Held => Shown is { } shown && _snapshot is not null && ProgramTargets.RunBy(_snapshot, shown).Count > 0;
 
     /// <summary>
-    /// The bots of the kind picked that are away and keep another program than the one shown, a line each:
-    /// <c>HM-B3 IS AWAY AND KEEPS NEAREST ROCK</c>. A bot takes a program only in the hangar (the owner, 2026-12-25), so
-    /// RUN passes these by, and without the line it would read as having reached them.
+    /// The bots of the purpose picked that are in no hangar and keep another program than the one shown, a line each, by where
+    /// Robotics says each is: <c>HM-B3 IS AWAY · PAD 1 AND KEEPS NEAREST ROCK</c>. A bot takes a program only in the hangar (the
+    /// owner, 2026-12-25), so RUN passes these by, and without the line it would read as having reached them.
     /// </summary>
     public IReadOnlyList<string> KeptAway =>
-        Bot is { } kind && Shown is { } shown && _snapshot is { } snapshot
-            ? snapshot.Bots.Where(b => b.Kind == kind && b.Hangar is null && b.Program is { } kept && kept != shown)
-                .Select(b => $"{b.Name} IS AWAY AND KEEPS {snapshot.Program(b.Program!.Value)?.Label.ToUpperInvariant()}").ToList()
+        Purpose is { } purpose && Shown is { } shown && _snapshot is { } snapshot
+            ? snapshot.Bots.Where(b => b.Purpose == purpose && b.Hangar is null && b.Program is { } kept && kept != shown)
+                .Select(b => $"{b.Name} IS {BotPlace.Of(b, snapshot)} AND KEEPS {snapshot.Program(b.Program!.Value)?.Label.ToUpperInvariant()}").ToList()
             : Array.Empty<string>();
 
     /// <summary>
@@ -135,11 +136,11 @@ public sealed class ProgramScreen : IParked
             return;
         }
 
-        if (Bot is { } bot)
+        if (Purpose is { } purpose)
         {
             if (Shown is { } gone && snapshot.Program(gone) is null)
             {
-                PickBot(bot);
+                PickPurpose(purpose);
             }
 
             return;
@@ -161,17 +162,17 @@ public sealed class ProgramScreen : IParked
     }
 
     /// <summary>
-    /// Picks a type of bot and shows the program a new one starts on; a bot no program is for, the Evidence Bot, is
+    /// Picks a purpose and shows the program a new bot of it starts on; one no program is for, the story's missions, is
     /// picked with nothing to show (<see cref="OnBot"/>).
     /// </summary>
-    public void PickBot(ItemId bot)
+    public void PickPurpose(PurposeId purpose)
     {
         Refused = null;
         Target = null;
-        if (NewBotProgram(bot) is not { } program)
+        if (NewBotProgram(purpose) is not { } program)
         {
             OnBot = true;
-            Bot = null;
+            Purpose = null;
             Type = null;
             Shown = null;
             Draft = null;
@@ -179,8 +180,8 @@ public sealed class ProgramScreen : IParked
         }
 
         OnBot = false;
-        Bot = bot;
-        Type = ProgramFor.OfBot(bot);
+        Purpose = purpose;
+        Type = ProgramFor.OfPurpose(purpose);
         Show(program);
     }
 
@@ -193,7 +194,7 @@ public sealed class ProgramScreen : IParked
         }
 
         OnBot = false;
-        Bot = null;
+        Purpose = null;
         Target = facility;
         Type = state.Type;
         Show(program);
@@ -298,7 +299,7 @@ public sealed class ProgramScreen : IParked
     }
 
     /// <summary>
-    /// Sets the target to run the program shown, or gives it to a kind of bot (GIVE TO ALL): to new ones and to each at
+    /// Sets the target to run the program shown, or gives it to the bots of a purpose (GIVE TO ALL): to new ones and to each at
     /// home. A bot that is away is sent nothing (<see cref="KeptAway"/>).
     /// </summary>
     public bool Run()
@@ -309,18 +310,18 @@ public sealed class ProgramScreen : IParked
             return false;
         }
 
-        if (Bot is not { } kind)
+        if (Purpose is not { } purpose)
         {
             return Target is { } target && Send(new SetRoomProgram(target, shown), out _);
         }
 
-        return Send(new SetNewBotProgram(kind, shown), out _)
-            && AtHomeWithout(kind, shown).ToList().All(bot => Send(new SetBotProgram(bot.Id, shown), out _));
+        return Send(new SetNewBotProgram(purpose, shown), out _)
+            && AtHomeWithout(purpose, shown).ToList().All(bot => Send(new SetBotProgram(bot.Id, shown), out _));
     }
 
-    /// <summary>The bots of <paramref name="kind"/> in a hangar that keep another program than <paramref name="program"/>.</summary>
-    private IEnumerable<BotState> AtHomeWithout(ItemId kind, ProgramId program) =>
-        _snapshot!.Bots.Where(b => b.Kind == kind && b.Hangar is not null && b.Program != program);
+    /// <summary>The bots of <paramref name="purpose"/> in a hangar that keep another program than <paramref name="program"/>.</summary>
+    private IEnumerable<BotState> AtHomeWithout(PurposeId purpose, ProgramId program) =>
+        _snapshot!.Bots.Where(b => b.Purpose == purpose && b.Hangar is not null && b.Program != program);
 
     /// <summary>Copies the program shown, as the vessel has it, and shows the copy.</summary>
     public bool Clone()
@@ -392,9 +393,9 @@ public sealed class ProgramScreen : IParked
     /// <summary>Back to what the facility runs, or a new bot starts on.</summary>
     private void Back()
     {
-        if (Bot is { } bot)
+        if (Purpose is { } purpose)
         {
-            PickBot(bot);
+            PickPurpose(purpose);
         }
         else
         {
@@ -411,24 +412,24 @@ public sealed class ProgramScreen : IParked
     /// </summary>
     private void Adopt(ProgramId source, ProgramId copy)
     {
-        if (Bot is not { } kind)
+        if (Purpose is not { } purpose)
         {
             return;
         }
 
-        foreach (var bot in _snapshot!.Bots.Where(b => b.Kind == kind && b.Program == source && b.Hangar is not null))
+        foreach (var bot in _snapshot!.Bots.Where(b => b.Purpose == purpose && b.Program == source && b.Hangar is not null))
         {
             Send(new SetBotProgram(bot.Id, copy), out _);
         }
 
-        if (NewBotProgram(kind) == source)
+        if (NewBotProgram(purpose) == source)
         {
-            Send(new SetNewBotProgram(kind, copy), out _);
+            Send(new SetNewBotProgram(purpose, copy), out _);
         }
     }
 
-    private ProgramId? NewBotProgram(ItemId bot) =>
-        _snapshot is not null && _snapshot.NewBotPrograms.TryGetValue(bot, out var program) ? program : null;
+    private ProgramId? NewBotProgram(PurposeId purpose) =>
+        _snapshot is not null && _snapshot.NewBotPrograms.TryGetValue(purpose, out var program) ? program : null;
 
     private void Open(ProgramEditor draft)
     {

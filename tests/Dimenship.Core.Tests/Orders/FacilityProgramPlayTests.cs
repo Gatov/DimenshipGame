@@ -36,7 +36,7 @@ public class FacilityProgramPlayTests
 
     private static (string? Recipe, int? Kits) BatchOf(SimulationEngine engine, ExecutorId room) =>
         Room(engine, room).Batch is { } batch
-            ? (engine.State.Tasks.Task(batch.Job)!.Produce.Schematic.Value, batch.Kits)
+            ? (JobRecipe.SetupOf(engine.State.Tasks.Task(batch.Job)!.Job).Value, batch.Kits)
             : (null, null);
 
     /// <summary>Beta keeps bulkheads in storage: <c>if storage has Bulkheads &lt; below / job = Bulkheads, 2</c>.</summary>

@@ -76,9 +76,21 @@ public sealed partial class SimulationEngine
             RequireDeliverable(request.Goal, to);
         }
 
-        if (plan.Job is { } planned && RequirePlaceable(planned) > _orders.HangarPlacesLeft)
+        if (request.Refit is { } refit)
         {
-            throw new ArgumentException(OrderPlanner.NoHangarPlace);
+            RequireRefittable(refit, plan);
+        }
+        else if (request.Design is { } design)
+        {
+            RequireBuildable(design, request, plan.Job);
+        }
+        else if (Acceptance.IsBot(request.Goal.Item))
+        {
+            throw new ArgumentException(OrderPlanner.NeedsDesign);
+        }
+        else if (plan.Job is { } planned)
+        {
+            RequirePlaceable(planned);
         }
 
         // Read before the first write, as every check is: storage as it is at placing.
@@ -87,12 +99,12 @@ public sealed partial class SimulationEngine
         var coveredAtOnce = plan.Job is null && toStorage && _orders.Unbooked(request.Goal.Item) >= request.Goal.Quantity;
 
         var jobs = new List<TaskId>();
-        if (plan.Job is { } job)
+        if (plan is { Job: { } job, Work: { } work })
         {
             var task = new TaskInstance
             {
                 Id = State.Tasks.Mint(),
-                Script = new TaskScript(new Produce(job.Schematic, job.Runs)),
+                Script = new TaskScript(work),
                 ExecutorId = job.Room,
                 EnqueuedAtTick = State.Clock.Tick,
             };
@@ -156,12 +168,68 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>
-    /// Checks the planned job against the world as it is now, and answers the milli-units of bots it
-    /// makes. A plan is a few ticks old at most, but a recipe can be locked or a room unbuilt by then
-    /// only through content a test wrote; what a running game can change under a plan is the hangar,
-    /// which the caller checks.
+    /// Checks a design's order against the world as it is now: what planning refuses is refused again, since what a running
+    /// game can change under a plan is the hangar, and a plan is a record anybody may write.
     /// </summary>
-    private long RequirePlaceable(PlannedJob job)
+    private void RequireBuildable(BotDesign design, OrderRequest request, PlannedJob? job)
+    {
+        if (job is null || job.Runs != 1 || request.Goal != new ItemAmount(design.Build.Frame, Units.MilliPerUnit))
+        {
+            throw new ArgumentException(OrderPlanner.OneBotOnly);
+        }
+
+        if (OrderPlanner.SentElsewhere(_orders, request))
+        {
+            throw new ArgumentException(OrderPlanner.ToHangarOnly);
+        }
+
+        if (_orders.FaultOf(design.Build) is { } fault)
+        {
+            throw new ArgumentException(fault);
+        }
+
+        RequireRoom(job.Room, JobRecipe.MadeIn, "build a bot");
+        if (_orders.HangarPlacesLeft < 1)
+        {
+            throw new ArgumentException(OrderPlanner.NoHangarPlace);
+        }
+    }
+
+    /// <summary>
+    /// Checks a refit's order against the world as it is now, by what planning refuses it for
+    /// (<see cref="OrderPlanner.RefitFault"/>): the bot may have been launched, or refitted, since the plan was made. A plan
+    /// made from another build is refused and not planned again, since the player approved what it took.
+    /// </summary>
+    private void RequireRefittable(BotRefit refit, OrderPlan plan)
+    {
+        if (OrderPlanner.RefitFault(_orders, plan.Request, refit) is { } fault)
+        {
+            throw new ArgumentException(fault);
+        }
+
+        if (plan.Job is not { Runs: 1 } job)
+        {
+            throw new ArgumentException(OrderPlanner.OneRefitOnly);
+        }
+
+        var bot = State.Bots.Find(refit.Bot)!;
+        if (plan.From != bot.Build)
+        {
+            throw new ArgumentException($"{bot.Name} has been refitted since this was planned.");
+        }
+
+        RequireRoom(job.Room, JobRecipe.MadeIn, "refit a bot");
+        if (!OrderPlanner.CanGoAndReturn(_orders, bot.Hangar!.Value, _orders.BufferOf(job.Room), bot.Kind))
+        {
+            throw new ArgumentException(OrderPlanner.NoWayThereAndBack);
+        }
+    }
+
+    /// <summary>
+    /// Checks the planned job against the world as it is now. A plan is a few ticks old at most, but a recipe can be locked
+    /// or a room unbuilt by then only through content a test wrote.
+    /// </summary>
+    private void RequirePlaceable(PlannedJob job)
     {
         if (!Catalog.Schematics.TryGet(job.Schematic, out var schematic))
         {
@@ -175,9 +243,19 @@ public sealed partial class SimulationEngine
             throw new ArgumentException($"{recipe} is not unlocked.");
         }
 
-        if (!_facilitiesById.TryGetValue(job.Room, out var room))
+        RequireRoom(job.Room, schematic.RequiredFacilityType, $"run {recipe}");
+        if (job.Runs <= 0)
         {
-            throw new ArgumentException($"There is no room {job.Room}.");
+            throw new ArgumentException($"A job of {recipe} needs a run.");
+        }
+    }
+
+    /// <summary>The room a job was planned in: built, taking commands, and of the type that can <paramref name="what"/>.</summary>
+    private void RequireRoom(ExecutorId id, FacilityType type, string what)
+    {
+        if (!_facilitiesById.TryGetValue(id, out var room))
+        {
+            throw new ArgumentException($"There is no room {id}.");
         }
 
         var name = WorldState.NameOf(Catalog, room);
@@ -186,17 +264,10 @@ public sealed partial class SimulationEngine
             throw new ArgumentException($"{name} is not built.");
         }
 
-        if (!EngineOrderWorld.IsRoom(Archetype(room)) || Archetype(room).Type != schematic.RequiredFacilityType)
+        if (!EngineOrderWorld.IsRoom(Archetype(room)) || Archetype(room).Type != type)
         {
-            throw new ArgumentException($"{name} cannot run {recipe}.");
+            throw new ArgumentException($"{name} cannot {what}.");
         }
-
-        if (job.Runs <= 0)
-        {
-            throw new ArgumentException($"A job of {recipe} needs a run.");
-        }
-
-        return Acceptance.IsBot(schematic.Output.Item) ? (long)job.Runs * schematic.Output.Quantity : 0;
     }
 
     /// <summary>
@@ -259,11 +330,13 @@ public sealed partial class SimulationEngine
     /// (<see cref="CutDeliveries"/>): what is aboard reaches the slot and counts, and what is still in
     /// storage is free again. An order no room has called for yet is held as well, since
     /// holding is one of the three answers Decision 2 gives a room that waits for material; holding one
-    /// already held is refused, because it would change nothing the player asked to change.
+    /// already held is refused, because it would change nothing the player asked to change. So is a refit whose bot
+    /// has left (<see cref="RequireBotNotAway"/>).
     /// </summary>
     internal void HoldOrder(OrderId id)
     {
         var order = Unfinished(id);
+        RequireBotNotAway(order, "held");
         if (order.Held)
         {
             throw new ArgumentException($"Order '{id}' is already held.");
@@ -304,10 +377,15 @@ public sealed partial class SimulationEngine
     /// Nothing softens it beyond Decision 9: the run being made is not finished as a courtesy, and its
     /// inputs are not given back, because changing your mind is meant to cost something.
     /// </para>
+    /// <para>
+    /// A refit is cancelled only while its bot is in the hangar (<see cref="RequireBotNotAway"/>), so no batch, haul or run
+    /// that has a bot in it is ever let go here.
+    /// </para>
     /// </summary>
     internal void CancelOrder(OrderId id)
     {
         var order = Unfinished(id);
+        RequireBotNotAway(order, "cancelled");
         LetGoOfBatches(order, scrapRuns: true);
         CutDeliveries(order.Id);
         foreach (var jobId in order.Jobs)
@@ -368,6 +446,18 @@ public sealed partial class SimulationEngine
         }
 
         return order;
+    }
+
+    /// <summary>
+    /// Refuses to stop a refit whose bot has left the hangar for it (bot equipment spec, Decision 9). Let through, it would
+    /// leave the bot half way down a line, or in a factory whose job has let go of it, and nothing turns a bot back.
+    /// </summary>
+    private void RequireBotNotAway(Order order, string done)
+    {
+        if (State.BotAwayFor(order) is { } bot)
+        {
+            throw new ArgumentException($"{bot.Name} has left for its refit, which can no longer be {done}.");
+        }
     }
 
     /// <summary>

@@ -57,13 +57,21 @@ public readonly record struct PowerSinkId(string Value)
 /// <c>docs/superpowers/specs/2026-08-21-bot-composition-design.md</c>.
 /// </para>
 /// <para>
-/// Declared, not designed, and currently named by nothing: a socket's contents are ordinary
-/// <see cref="Simulation.ItemId"/>s, because a fitting is a fungible item. Whether fittings also
-/// need an id space of their own, or whether a fitting archetype is keyed by its item id, is the
-/// open question this seat is holding.
+/// An id space of its own and not an <see cref="Simulation.ItemId"/>, because a fitting is no item: nothing makes one to
+/// stock and no storage holds one (bot equipment spec, Decision 1), and an id that could be passed for an item's would let one
+/// be ordered or hauled.
 /// </para>
 /// </summary>
 public readonly record struct FittingId(string Value)
+{
+    public override string ToString() => Value;
+}
+
+/// <summary>
+/// Identifier for the work a tool does, <c>mining</c> or <c>evidence</c> (bot equipment spec, Decision 1). What a bot is for
+/// is this and never its frame's item id, which says only what it is built on.
+/// </summary>
+public readonly record struct PurposeId(string Value)
 {
     public override string ToString() => Value;
 }

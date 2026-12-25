@@ -111,9 +111,9 @@ public sealed partial class FacilityEditor : HSplitContainer
             resting: CommandLook.Secondary,
             confirming: CommandLook.Destructive,
             tooltip: !held ? string.Empty
-                : _screen.Bot is null ? "A program somebody runs cannot be deleted." : "A program a bot keeps or starts on cannot be deleted.");
+                : _screen.Purpose is null ? "A program somebody runs cannot be deleted." : "A program a bot keeps or starts on cannot be deleted.");
 
-        _run.Visible = program is not null && !_screen.TargetRunsShown && (_screen.Target is not null || _screen.Bot is not null);
+        _run.Visible = program is not null && !_screen.TargetRunsShown && (_screen.Target is not null || _screen.Purpose is not null);
         _run.Text = _screen.Target is { } target
             ? $"RUN ON {snapshot.LabelOf(target).ToUpperInvariant()}"
             : "GIVE TO ALL";
@@ -124,8 +124,8 @@ public sealed partial class FacilityEditor : HSplitContainer
         var refused = _screen.Refused;
         _note.Text = refused is not null ? Labels.Refusal(refused)
             : _screen.BuiltIn ? "Built in. The first change you make goes into a copy of your own."
-            : _screen.Bot is not null && _screen.TargetRunsShown ? "New bots start on this one, and every one at home keeps it. A trip under way flies the program it launched with."
-            : runBy.Count > 1 ? $"A change here is a change for each {(_screen.Bot is null ? "facility that runs it" : "bot that keeps it")}."
+            : _screen.Purpose is not null && _screen.TargetRunsShown ? "New bots start on this one, and every one at home keeps it. A trip under way flies the program it launched with."
+            : runBy.Count > 1 ? $"A change here is a change for each {(_screen.Purpose is null ? "facility that runs it" : "bot that keeps it")}."
             : string.Empty;
         _note.Visible = _note.Text.Length > 0;
         _note.AddThemeColorOverride("font_color", refused is null ? ShellPalette.TextDim : ShellPalette.StateFault);

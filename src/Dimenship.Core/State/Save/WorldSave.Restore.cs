@@ -110,7 +110,7 @@ public static partial class WorldSave
 
     /// <summary>
     /// Restores the orders, and reports every way the book and the tasks could disagree rather than
-    /// mending one: a job that names no production task with a run count, one in a queue, or another
+    /// mending one: a job that names no facility's job with a run count, one in a queue, or another
     /// order's job; a rank that is not exactly the unfinished orders once each; a batch for a job no
     /// order in that room has and that is not the batch's own (<see cref="IsForBatchAlone"/>), or holding more
     /// kits than its job has runs left; a haul naming an order or job that is gone, or riding no line; a
@@ -167,9 +167,9 @@ public static partial class WorldSave
 
             foreach (var job in order.Jobs)
             {
-                if (state.Tasks.Task(job) is not { Script.Action: Produce { Runs: not null } })
+                if (state.Tasks.Task(job) is not { IsJob: true } task || task.Runs is null)
                 {
-                    errors.Add(new SaveError($"{at}.jobs", $"job {job} names no production task with a run count."));
+                    errors.Add(new SaveError($"{at}.jobs", $"job {job} names no facility's job with a run count."));
                 }
                 else if (state.Tasks.Retired.Contains(job))
                 {
@@ -268,7 +268,7 @@ public static partial class WorldSave
                 errors.Add(new SaveError($"tasks.tasks[{i}].forJob", $"names no order's job {forJob}."));
             }
 
-            if (task.Script.Action is Produce && state.Orders.Owning(task.Id) is null && !batchJobs.Contains(task.Id)
+            if (task.IsJob && state.Orders.Owning(task.Id) is null && !batchJobs.Contains(task.Id)
                 && !state.Tasks.Retired.Contains(task.Id) && Queued(state, task.Id) is null)
             {
                 errors.Add(new SaveError(
@@ -289,14 +289,14 @@ public static partial class WorldSave
 
     /// <summary>
     /// A program read back from its saved form, or null when its rules cannot be read (each fault reported at its
-    /// path). A bot's program names the bot's item id, which is lower case; a facility's names its type's enum name.
+    /// path). A bot's program names its purpose, whose id is lower case; a facility's names its type's enum name.
     /// </summary>
     private static Programs.FacilityProgram? ReadProgram(WrittenProgramDto dto, string at, SaveFields read, List<SaveError> errors)
     {
         var id = new ProgramId(read.Text(dto.Id, $"{at}.id"));
         var label = read.Text(dto.Label, $"{at}.label");
         var type = dto.For is { Length: > 0 } word && char.IsLower(word[0])
-            ? Programs.ProgramFor.OfBot(new ItemId(word))
+            ? Programs.ProgramFor.OfPurpose(new PurposeId(word))
             : Programs.ProgramFor.Of(read.Enum<FacilityType>(dto.For, $"{at}.for"));
         var rules = ProgramJson.Read(dto.Rules, (where, message) => errors.Add(new SaveError($"{at}.{where}", message)));
         return new Programs.FacilityProgram(id, label, type, rules ?? Array.Empty<Programs.ProgramRule>());
@@ -338,8 +338,8 @@ public static partial class WorldSave
     }
 
     /// <summary>
-    /// The new bots' programs the player set (version 10, and named for launches until 16). Whether each bot and program exists, and fit each other, needs
-    /// the catalog and the programs, and is checked with the drift; a bot named twice is reported here.
+    /// The new bots' programs the player set (version 10, and named for launches until 16). Whether each purpose and program exists, and fit each other, needs
+    /// the catalog and the programs, and is checked with the drift; a purpose named twice is reported here.
     /// </summary>
     private static void RestoreNewBotPrograms(
         IReadOnlyList<NewBotProgramDto>? saved, WorldState state, SaveFields read, List<SaveError> errors)
@@ -348,11 +348,11 @@ public static partial class WorldSave
         for (var i = 0; i < pairs.Count; i++)
         {
             var at = $"newBotPrograms[{i}]";
-            var bot = new ItemId(read.Text(pairs[i].Bot, $"{at}.bot"));
+            var purpose = new PurposeId(read.Text(pairs[i].Purpose, $"{at}.purpose"));
             var program = new ProgramId(read.Text(pairs[i].Program, $"{at}.program"));
-            if (!state.NewBotPrograms.TryAdd(bot, program))
+            if (!state.NewBotPrograms.TryAdd(purpose, program))
             {
-                errors.Add(new SaveError($"{at}.bot", $"'{bot}' already has a program for its new bots."));
+                errors.Add(new SaveError($"{at}.purpose", $"'{purpose}' already has a program for its new bots."));
             }
         }
     }
@@ -487,6 +487,13 @@ public static partial class WorldSave
                     dto.Quantity,
                     new StorageId(read.Text(dto.From, $"{path}.action.from")),
                     new StorageId(read.Text(dto.To, $"{path}.action.to")));
+            case "assemble":
+                return new Assemble(RestoreDesign(dto!.Design, $"{path}.action.design", read));
+            case "refit":
+                return new Refit(
+                    new BotId(read.Value(dto!.Bot, $"{path}.action.bot")),
+                    RestoreBuild(dto.FromBuild, $"{path}.action.fromBuild", read),
+                    RestoreBuild(dto.ToBuild, $"{path}.action.toBuild", read));
             case null:
                 errors.Add(new SaveError($"{path}.action", "is required."));
                 return null;
@@ -713,7 +720,7 @@ public static partial class WorldSave
 
             // A haul is a transfer the kernel made. A purpose on a run would make a job read as a call
             // or a return, and set stock aside, or send it home, that no haul is carrying.
-            if (task.Purpose != HaulPurpose.None && action is Produce)
+            if (task.Purpose != HaulPurpose.None && task.IsJob)
             {
                 errors.Add(new SaveError($"{at}.purpose", $"is {task.Purpose}, and only a transfer is a haul."));
             }
@@ -794,6 +801,7 @@ public static partial class WorldSave
 
             mission.Bays.AddRange(read.List(m.Bays, $"{at}.bays"));
             mission.Bots.AddRange(read.List(m.Bots, $"{at}.bots").Select(b => new BotId(b)));
+            mission.Builds.AddRange(read.List(m.Builds, $"{at}.builds").Select((b, j) => RestoreBuild(b, $"{at}.builds[{j}]", read)));
 
             state.Missions.Missions.Add(mission);
         }
@@ -811,10 +819,10 @@ public static partial class WorldSave
         var serials = read.List(saved.Serials, "bots.serials");
         for (var i = 0; i < serials.Count; i++)
         {
-            var kind = new ItemId(read.Text(serials[i].Kind, $"bots.serials[{i}].kind"));
-            if (!state.Bots.NextSerial.TryAdd(kind, read.Value(serials[i].Last, $"bots.serials[{i}].last")))
+            var letters = read.Text(serials[i].Letters, $"bots.serials[{i}].letters");
+            if (!state.Bots.NextSerial.TryAdd(letters, read.Value(serials[i].Last, $"bots.serials[{i}].last")))
             {
-                errors.Add(new SaveError($"bots.serials[{i}].kind", $"'{kind}' is counted twice."));
+                errors.Add(new SaveError($"bots.serials[{i}].letters", $"'{letters}' is counted twice."));
             }
         }
 
@@ -825,14 +833,48 @@ public static partial class WorldSave
             state.Bots.Bots.Add(new Bot
             {
                 Id = new BotId(read.Value(bots[i].Id, $"{at}.id")),
-                Kind = new ItemId(read.Text(bots[i].Kind, $"{at}.kind")),
+                Build = RestoreBuild(bots[i].Build, $"{at}.build", read),
+                Letters = read.Text(bots[i].Letters, $"{at}.letters"),
                 Serial = read.Value(bots[i].Serial, $"{at}.serial"),
                 Name = read.Text(bots[i].Name, $"{at}.name"),
                 Program = bots[i].Program is { } program ? new ProgramId(program) : null,
                 Hangar = bots[i].Hangar is { } hangar ? new StorageId(hangar) : null,
                 Mission = bots[i].Mission is { } mission ? new MissionId(mission) : null,
+                Factory = bots[i].Factory is { } factory ? new ExecutorId(factory) : null,
             });
         }
+
+        var homebound = read.List(saved.Homebound, "bots.homebound");
+        for (var i = 0; i < homebound.Count; i++)
+        {
+            var at = $"bots.homebound[{i}]";
+            state.Bots.Homebound.Add(new Homebound(
+                new StorageId(read.Text(homebound[i].Hangar, $"{at}.hangar")),
+                new ItemId(read.Text(homebound[i].Frame, $"{at}.frame")),
+                homebound[i].Design is { } design ? RestoreDesign(design, $"{at}.design", read) : null,
+                homebound[i].Bot is { } bot ? new BotId(bot) : null));
+        }
+    }
+
+    private static BotDesign RestoreDesign(BotDesignDto? saved, string at, SaveFields read)
+    {
+        var design = read.Branch(saved, at);
+        return new BotDesign(
+            design is null ? new BotBuild(new ItemId(string.Empty), Array.Empty<SocketFitting>()) : RestoreBuild(design.Build, $"{at}.build", read),
+            design?.Program is { } program ? new ProgramId(program) : null);
+    }
+
+    /// <summary>A build as it was saved. Whether its frame has those sockets, and they those fittings, is the drift check's to say.</summary>
+    private static BotBuild RestoreBuild(BotBuildDto? saved, string at, SaveFields read)
+    {
+        var build = read.Branch(saved, at);
+        return new BotBuild(
+            new ItemId(build is null ? string.Empty : read.Text(build.Frame, $"{at}.frame")),
+            build is null
+                ? Array.Empty<SocketFitting>()
+                : read.List(build.Sockets, $"{at}.sockets").Select((s, i) => new SocketFitting(
+                    read.Text(s.Socket, $"{at}.sockets[{i}].socket"),
+                    s.Fitting is { } fitting ? new FittingId(fitting) : null)).ToList());
     }
 
     private static void RestoreAlerts(AlertsDto? alertsDto, WorldState state, SaveFields read)

@@ -3,6 +3,7 @@ using System.Linq;
 using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
+using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.ShellModel;
@@ -170,12 +171,12 @@ public static class Labels
 
     /// <summary>
     /// The <see cref="Goods"/> a recipe makes: the short name of a job in a list, as the spec's order list and
-    /// room inspector name a job by what it makes.
+    /// room inspector name a job by what it makes. A job on a bot reads its frame's label, <c>HAULER</c>.
     /// </summary>
     public static string Makes(SchematicId id) =>
         ShellContent.Catalog.Schematics.TryGet(id, out var schematic)
             ? Goods(schematic.Output.Item)
-            : id.Value.ToUpperInvariant();
+            : JobRecipe.Label(ShellContent.Catalog, id).ToUpperInvariant();
 
     /// <summary>
     /// What an order's job is called on the order's own card: <see cref="Makes"/> for a factory's, and the

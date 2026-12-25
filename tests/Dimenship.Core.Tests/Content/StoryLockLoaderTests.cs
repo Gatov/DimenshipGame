@@ -22,7 +22,7 @@ public class StoryLockLoaderTests
               "id": "shelf",
               "label": "Shelf",
               "kind": "mining",
-              "requires": [],
+              "purpose": "",
               "yields": [ { "item": "alloy", "quantity": 500 } ],
               "transitTicks": 5,
               "workTicks": 10,

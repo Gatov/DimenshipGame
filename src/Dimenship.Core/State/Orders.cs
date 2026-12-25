@@ -52,8 +52,8 @@ public sealed class Order
 
     /// <summary>
     /// Its job, or none for an order that makes nothing; never more than one, which the save refuses. It is a
-    /// <c>Produce</c> task with a run count, in the task registry and in no executor's queue: a room finds it through
-    /// the order.
+    /// production with a run count, a new bot or a refit, in the task registry and in no executor's queue: a room finds it
+    /// through the order.
     /// </summary>
     public required IReadOnlyList<TaskId> Jobs { get; init; }
 

@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Dimenship.Core.Content;
 using Dimenship.Core.Production;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
@@ -50,14 +51,99 @@ public class RandomPlayTests
     [Category("Medium")]
     public void RandomPlay_NeverFindsTheRosterAndAHangarApart_NorAMinerWithoutAProgram(PlayedVessel vessel)
     {
-        var played = new RandomPlayResult[5];
-        Parallel.For(0, played.Length, i => played[i] = RandomPlayer.Play(vessel, i + 1, finish: false, sendsBots: true));
+        var played = WithBots(vessel);
 
         Assert.That(played.Select(p => p.Fault).OfType<string>(), Is.Empty);
         var moves = played.SelectMany(p => p.BotMoves).GroupBy(m => m.Key).ToDictionary(g => g.Key, g => g.Sum(m => m.Value));
         TestContext.Out.WriteLine("trips by seed: " + string.Join(", ", played.Select(p => p.BotMoves.GetValueOrDefault("sent out"))));
         TestContext.Out.WriteLine(string.Join(", ", moves.OrderBy(m => m.Key).Select(m => $"{m.Key} {m.Value}")));
         Assert.That(moves.Keys, Is.SupersetOf(new[] { "sent out", "given at home", "refused while away", "kept, not deleted" }));
+    }
+
+    /// <summary>
+    /// Five sessions that send the bots out on each vessel, the fifth saved and loaded at each stage of a refit, and a twin of the
+    /// last that never is. Played once, side by side, for all the tests that ask about them: a set for each would cost four times this.
+    /// </summary>
+    private static readonly Lazy<RandomPlayResult[]> Sessions = new(() =>
+    {
+        var vessels = Enum.GetValues<PlayedVessel>();
+        var played = new RandomPlayResult[vessels.Length * Seeds + 1];
+        Parallel.For(0, played.Length, i => played[i] = i == played.Length - 1
+            ? RandomPlayer.Play(vessels[^1], Seeds, finish: false, sendsBots: true)
+            : RandomPlayer.Play(vessels[i / Seeds], (i % Seeds) + 1, saveAt: i % Seeds == Seeds - 1 ? SavedFrom : null, finish: false, sendsBots: true));
+        return played;
+    });
+
+    private const int Seeds = 5;
+    private const long SavedFrom = RandomPlayer.PlayTicks / 2;
+
+    private static RandomPlayResult[] WithBots(PlayedVessel vessel) => Sessions.Value.Skip((int)vessel * Seeds).Take(Seeds).ToArray();
+
+    private static Dictionary<string, int> Moves(PlayedVessel vessel) =>
+        WithBots(vessel).SelectMany(p => p.BotMoves).GroupBy(m => m.Key).ToDictionary(g => g.Key, g => g.Sum(m => m.Value));
+
+    /// <summary>
+    /// New bots and refits on every vessel (bot equipment spec, Decisions 8 and 9), and after every tick the roster, the
+    /// hangar's stock and the units on the lines agreed, with each other (<see cref="Roster.Fault"/>) and with what the
+    /// factories were seen to load and finish (<see cref="BotWitness"/>).
+    /// </summary>
+    [Test, Category("Medium")]
+    public void RandomPlay_OrdersDesignsAndRefits_AndTheRosterStockAndLinesAgreeEveryTick() => Assert.Multiple(() =>
+    {
+        foreach (var vessel in Enum.GetValues<PlayedVessel>())
+        {
+            Assert.That(WithBots(vessel).Select(p => p.Fault).OfType<string>(), Is.Empty, $"{vessel}");
+            var moves = Moves(vessel);
+            TestContext.Out.WriteLine($"{vessel}: " + string.Join(", ", moves.OrderBy(m => m.Key).Select(m => $"{m.Key} {m.Value}")));
+            Assert.That(moves.Keys, Is.SupersetOf(new[] { "new bot ordered", "refit ordered", "home from a refit" }), $"{vessel}");
+        }
+    });
+
+    /// <summary>
+    /// Every tick's material is accounted for by the ledger's own sums, and when a session is over every bot there ever was
+    /// stands in the hangar. A session saved and loaded with a bot on its way to a refit, in the factory and on its way home ends
+    /// its random part as one never saved does.
+    /// </summary>
+    [Test, Category("Medium")]
+    public void RandomPlay_NeverMakesMaterial_OrLosesABot() => Assert.Multiple(() =>
+    {
+        foreach (var vessel in Enum.GetValues<PlayedVessel>())
+        {
+            var played = WithBots(vessel);
+            Assert.That(played.Select(p => p.Fault).OfType<string>(), Is.Empty, $"{vessel}");
+            Assert.That(played.Select(p => p.Bots.Home), Is.EqualTo(played.Select(p => p.Bots.Ever)), $"{vessel}");
+            Assert.That(played.Select(p => p.Bots.Ever), Has.All.GreaterThan(0), $"{vessel}: a session with no bot loses none");
+        }
+
+        var (saved, twin) = (Sessions.Value[^2], Sessions.Value[^1]);
+        var stages = saved.BotMoves.Keys.Where(k => k.StartsWith("saved ")).ToList();
+        TestContext.Out.WriteLine(string.Join(", ", stages));
+        Assert.That(stages, Is.SupersetOf(new[]
+        {
+            RefitStage.Leaving, RefitStage.OnTheWayThere, RefitStage.AtTheFactory, RefitStage.BeingRefitted, RefitStage.OnTheWayHome,
+        }.Select(RandomPlayer.SavedAt)));
+        Assert.That(twin.BotMoves.Keys.Where(k => k.StartsWith("saved ")), Is.Empty);
+        Assert.That(saved.PlayedSave, Is.EqualTo(twin.PlayedSave).And.Not.Null, $"saved and loaded from tick {SavedFrom} on");
+    });
+
+    /// <summary>
+    /// A hold and a cancel of a refit, tried wherever its order can stand (Decision 9). Each answer was judged as it came by
+    /// what the player had watched happen (<c>RandomPlayer.MustBeRefused</c>), so a wrong one is a fault of its session; what
+    /// is asked here is that there was one of each. On the vessel made for it: only there is a bot sure to come home on
+    /// another's unit.
+    /// </summary>
+    [Test, Category("Medium")]
+    public void RandomPlay_TriesToHoldAndCancelRefits_AtEveryStage()
+    {
+        Assert.That(WithBots(PlayedVessel.TwoBotFactories).Select(p => p.Fault).OfType<string>(), Is.Empty);
+
+        var moves = Moves(PlayedVessel.TwoBotFactories);
+        var every = from stage in Enum.GetValues<RefitStage>()
+                    from what in new[] { "hold", "cancel" }
+                    let left = stage is not (RefitStage.InTheHangar or RefitStage.HomeBeforeItsUnit or RefitStage.AwayForANewerOne)
+                    select RandomPlayResult.Tried(what, stage, accepted: !left);
+
+        Assert.That(moves.Keys.Where(k => k.StartsWith("hold ") || k.StartsWith("cancel ")), Is.EquivalentTo(every));
     }
 
     [TestCase(PlayedVessel.Stocked)]
@@ -247,7 +333,7 @@ public class RandomPlayChecksTests
     {
         var engine = Shipped.StockedEngine();
         var hangar = engine.State.Vessel.Facilities.Select(f => f.Hangar).OfType<StorageId>().First();
-        Roster.Put(engine.State, engine.Catalog, hangar, DefaultVessel.ExtractionBot, 1);
+        Roster.Put(engine.State, engine.Catalog, hangar, DefaultVessel.Hauler, 1);
         Assert.That(Roster.Fault(engine), Is.Null, "fixture: a bot that came as a delivery does");
         var bot = engine.State.Bots.Bots[^1];
 
@@ -485,6 +571,37 @@ public class RandomPlayChecksTests
             "fixture: the first call, cut short, and the second, beside it");
         return engine;
     }
+
+    /// <summary>
+    /// The witness has to be able to see each wrong it watches for: a bot gone from the roster, one built otherwise than
+    /// anybody made it, one that stands in the hangar and says it does not, and a unit nobody made.
+    /// </summary>
+    [Test]
+    public void TheBotWitness_SaysSo_WhenABotIsLost_Rebuilt_Misplaced_OrOneTooMany() => Assert.Multiple(() =>
+    {
+        Assert.That(After(_ => { }), Is.Null, "fixture: nothing is wrong yet");
+        Assert.That(After(state => state.Bots.Bots.RemoveAt(0)), Does.StartWith("the roster has bots 2, and there have been 1, 2"));
+        Assert.That(After(state => state.Bots.Bots[0].Build = state.Bots.Bots[0].Build.With("tool", null)), Does.StartWith("bot 1 is fitted"));
+        Assert.That(After(state => state.Bots.Bots[0].Hangar = null), Does.EndWith("by what moved it is in the hangar"));
+        Assert.That(After(state => Units(state, 1_000)), Does.Contain("that no factory made or refitted"));
+        Assert.That(After(state => Units(state, -1_000)), Does.Contain("2 bots of it never left"));
+
+        static string? After(Action<WorldState> wrong)
+        {
+            var engine = OrderEngine.WithHold();
+            Roster.Put(engine.State, engine.Catalog, DefaultVessel.Hangar, DefaultVessel.Hauler, 2);
+            var witness = new BotWitness(engine);
+            wrong(engine.State);
+            return witness.Follow(engine, Array.Empty<TaskInstance>());
+        }
+
+        static void Units(WorldState state, long more)
+        {
+            var stock = state.Vessel.Storages.Single(s => s.Id == DefaultVessel.Hangar).Stock;
+            var at = stock.FindIndex(s => s.Item == DefaultVessel.Hauler);
+            stock[at] = stock[at] with { Amount = stock[at].Amount + more };
+        }
+    });
 
     /// <summary>
     /// Fix round 1, item 4: the outcome check counted every load out of storage after a room spoke as

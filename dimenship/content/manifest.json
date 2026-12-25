@@ -11,7 +11,9 @@
     "reactors.json",
     "programs.json",
     "strata.json",
-    "targets.json"
+    "targets.json",
+    "fittings.json",
+    "purposes.json"
   ],
   "scenarios": [
     "default_vessel.json",

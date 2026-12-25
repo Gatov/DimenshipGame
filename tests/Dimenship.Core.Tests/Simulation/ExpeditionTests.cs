@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Presentation;
 using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -44,7 +45,7 @@ public class ExpeditionTests
     private static WorldBuilder Vessel(
         bool built = true, long bots = 1_000, long botCapacity = 1_000_000, bool withHangar = true, int botLimit = 1) =>
         new WorldBuilder()
-            .Item(Bot, holdCapacity: botCapacity, bot: true)
+            .Worker(Bot, botCapacity)
             .Item(Ore)
             .Item(Slag, holdCapacity: 1_000)
             .Storage(Hold)
@@ -53,12 +54,12 @@ public class ExpeditionTests
             .Producer(Pad, FacilityType.MissionDock, null, storage: PadHold, builtAtStart: built,
                 hangar: withHangar ? Hangar : null)
             .Producer(Smelter, FacilityType.MatterReactor, null)
-            .Stratum(Rift, MissionKind.Mining, new[] { new ItemAmount(Bot, 1_000) },
+            .Stratum(Rift, MissionKind.Mining, WorldBuilder.Work,
                 new[] { new ItemAmount(Ore, 500) }, transitTicks: Transit, workTicks: Work, botLimit: botLimit)
-            .Stratum(Survey, MissionKind.Investigation, Array.Empty<ItemAmount>(),
+            .Stratum(Survey, MissionKind.Investigation, null,
                 Array.Empty<ItemAmount>(), transitTicks: Transit, workTicks: Work, botLimit: 2);
 
-    /// <summary>A site that requires no bot, whose limit of two a crewless trip can never use.</summary>
+    /// <summary>A site that takes no bot, whose limit of two a crewless trip can never use.</summary>
     private static readonly StratumId Survey = new("survey");
 
     private static readonly StratumId Belt = new("belt");
@@ -66,8 +67,8 @@ public class ExpeditionTests
     /// <summary>Bulky rock: 1000 of it fills a full-hold storage, so a fill is a share anyone can read.</summary>
     private static readonly ItemId Rock = new("rock");
 
-    /// <summary>The bot a belt is mined by: named as shipped, so the test builder's Nearest Rock is its program.</summary>
-    private static readonly ItemId Miner = new("extraction_bot");
+    /// <summary>The bot a belt is mined by: it mines, so the test builder's Nearest Rock is its program.</summary>
+    private static readonly ItemId Miner = new("hauler");
 
     /// <summary>
     /// A vessel with a small field site, of two or three rocks holding 500 kg at the least, from a pad whose craft holds
@@ -75,7 +76,7 @@ public class ExpeditionTests
     /// </summary>
     private static WorldBuilder BeltVessel(long? craftHold, long slag = 0) =>
         new WorldBuilder()
-            .Item(Miner, holdCapacity: 1_000_000, bot: true, mining: new BotMining(100_000, 50_000, 10_000, 1))
+            .Miner(Miner, carries: 100_000, cutsPerTick: 50_000, acceleration: 10_000, turnTicks: 1)
             .Item(Rock, holdCapacity: 1_000_000)
             .Item(Slag, holdCapacity: 1_000_000)
             .Storage(Hold)
@@ -83,7 +84,7 @@ public class ExpeditionTests
                 slag > 0 ? new[] { new ItemAmount(Slag, slag) } : Array.Empty<ItemAmount>())
             .Storage(Hangar, StorageArchetype.FullHold, new ItemAmount(Miner, 1_000))
             .Producer(Pad, FacilityType.MissionDock, null, storage: PadHold, craftHold: craftHold, hangar: Hangar)
-            .Stratum(Belt, MissionKind.Mining, new[] { new ItemAmount(Miner, 1_000) },
+            .Stratum(Belt, MissionKind.Mining, FieldVessel.Mining,
                 Rock, transitTicks: Transit, new FieldRules(
                     new TargetKindId("rock"), new long[] { 200_000, 300_000 }, LeastTotal: 500_000, Fewest: 2, Most: 3, Near: 40_000,
                     Far: 110_000, Side: 20_000, Gap: 34_000, Stand: 20_000, UnloadTicks: 1, WorkLimit: 600));
@@ -95,7 +96,7 @@ public class ExpeditionTests
         var catalog = engine.Catalog;
         var dock = catalog.Facility(engine.State.Vessel.Facilities.Single(f => f.Id == Pad).Archetype)!;
         Assert.That(dock.CraftHold, Is.EqualTo(craftHold), "fixture");
-        return FieldRun.Of(catalog.Stratum(Belt)!, dock, new[] { new CrewMember(Miner, mission.Crew.Single()) }, catalog, mission.FieldSeed!.Value).WorkTicks;
+        return FieldRun.Of(catalog.Stratum(Belt)!, dock, new[] { new CrewMember(WorldBuilder.MinerBuild(Miner), mission.Crew.Single()) }, catalog, mission.FieldSeed!.Value).WorkTicks;
     }
 
     [Test]
@@ -300,7 +301,7 @@ public class ExpeditionTests
             .Engine();
         Assert.That(engine.Execute(new LaunchExpedition(other, Rift, new[] { new BotId(1) })), Is.InstanceOf<CommandAccepted>());
 
-        AssertRefused(engine, new LaunchExpedition(Pad, Rift, new[] { new BotId(1) }), "B-K8 is not in the hangar.");
+        AssertRefused(engine, new LaunchExpedition(Pad, Rift, new[] { new BotId(1) }), "BW-K8 is not in the hangar.");
         Assert.That(engine.Execute(new LaunchExpedition(Pad, Rift, new[] { new BotId(2) })), Is.InstanceOf<CommandAccepted>(), "its brother is");
     }
 
@@ -314,7 +315,7 @@ public class ExpeditionTests
             .Producer(new ExecutorId("other_pad"), FacilityType.MissionDock, null, storage: new StorageId("other_hold"), hangar: far)
             .Engine();
 
-        AssertRefused(engine, new LaunchExpedition(Pad, Rift, new[] { new BotId(1) }), "B-K8 is not in the hangar.");
+        AssertRefused(engine, new LaunchExpedition(Pad, Rift, new[] { new BotId(1) }), "BW-K8 is not in the hangar.");
     }
 
     [Test]
@@ -322,20 +323,20 @@ public class ExpeditionTests
     {
         AssertRefused(
             Vessel(bots: 2_000, botLimit: 2).Engine(), _ => new LaunchExpedition(Pad, Rift, new[] { new BotId(1), new BotId(1) }),
-            "B-K8 is named twice.");
+            "BW-K8 is named twice.");
     }
 
     [Test]
-    public void ABotOfAnotherKind_IsRefused_ByName()
+    public void ABotForAnotherPurpose_IsRefused_ByName()
     {
         var state = Shipped.State();
         state.Vessel.Facilities.Single(f => f.Id == DefaultVessel.DockA).Built = true;
-        Roster.Put(state, Shipped.Catalog, DefaultVessel.Hangar, DefaultVessel.EvidenceBot, 1);
-        Roster.Put(state, Shipped.Catalog, DefaultVessel.Hangar, DefaultVessel.ExtractionBot, 1);
+        Roster.Put(state, Shipped.Catalog, DefaultVessel.Hangar, DefaultVessel.Surveyor, 1);
+        Roster.Put(state, Shipped.Catalog, DefaultVessel.Hangar, DefaultVessel.Hauler, 1);
         var engine = new SimulationEngine(Shipped.Catalog, state);
 
         AssertShippedRefused(engine, new LaunchExpedition(DefaultVessel.DockA, DefaultVessel.ShallowRift, new[] { new BotId(1) }),
-            "SE-K8 is not what Shallow Rift takes.", DefaultVessel.EvidenceBot);
+            "SE-K8 is not what Shallow Rift takes.", DefaultVessel.Surveyor);
         AssertShippedRefused(engine, new LaunchExpedition(DefaultVessel.DockA, DefaultVessel.NativeDayBehind, new[] { new BotId(2) }),
             "HM-K8 is not what Native Strata · a day behind takes.");
     }
@@ -357,7 +358,7 @@ public class ExpeditionTests
     [Test]
     public void AnEvidenceBot_IsLaunchedByName_AndTheCrewOfProgramsIsEmpty()
     {
-        var engine = ShippedPadWithBots(2, DefaultVessel.EvidenceBot);
+        var engine = ShippedPadWithBots(2, DefaultVessel.Surveyor);
 
         var result = engine.Execute(new LaunchExpedition(DefaultVessel.DockA, DefaultVessel.NativeDayBehind, new[] { new BotId(2) }));
 
@@ -409,7 +410,7 @@ public class ExpeditionTests
 
         AssertRefused(
             engine, Launches.Of(engine, Pad, Rift),
-            "'hangar' has ×0 bot free to send; the site needs ×1.");
+            "'hangar' has ×0 bot free to send; the launch takes ×1.");
     }
 
     [Test]
@@ -481,7 +482,7 @@ public class ExpeditionTests
         engine.Execute(Launches.Of(engine, Pad, Rift));
         var mission = engine.State.Missions.Missions.Single();
         var hangar = engine.State.Vessel.Storages.Single(s => s.Id == Hangar);
-        hangar.Stock[hangar.Stock.FindIndex(x => x.Item == Bot)] = new StoredItem(Bot, 1_000);
+        Roster.Put(engine.State, engine.Catalog, Hangar, Bot, 1);
 
         engine.Advance(Trip + 3);
 
@@ -510,9 +511,7 @@ public class ExpeditionTests
         var factory = new ExecutorId("factory");
         var factoryBuffer = new StorageId("factory_buffer");
         var line = new ExecutorId("hangar_link");
-        var assemble = new SchematicId("assemble_bot");
         var engine = Vessel(botCapacity: 1_000)
-            .Schematic(assemble, new ItemAmount(Bot, 1_000), FacilityType.Factory, inputs: new[] { new ItemAmount(Ore, 10) })
             .Storage(factoryBuffer, StorageArchetype.FullHold, new ItemAmount(Bot, 1_000))
             // Not a room: a room would send the bot home itself, and the haul under test is the scenario's.
             .Producer(factory, FacilityType.Factory, null, storage: factoryBuffer, commandable: false)
@@ -727,9 +726,9 @@ public class ExpeditionTests
         var result = engine.Execute(Launches.Of(engine, DefaultVessel.DockA, DefaultVessel.ShallowRift, 2));
 
         Assert.That(result, Is.InstanceOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
-        Assert.That(engine.Available(DefaultVessel.Hangar, DefaultVessel.ExtractionBot), Is.Zero, "both bots left the hangar");
+        Assert.That(engine.Available(DefaultVessel.Hangar, DefaultVessel.Hauler), Is.Zero, "both bots left the hangar");
         var mission = engine.State.Missions.Missions.Single();
-        Assert.That(mission.Manifest, Is.EqualTo(new[] { new ItemAmount(DefaultVessel.ExtractionBot, 2_000) }),
+        Assert.That(mission.Manifest, Is.EqualTo(new[] { new ItemAmount(DefaultVessel.Hauler, 2_000) }),
             "one entry for the item, carrying the whole crew");
         Assert.That(engine.Snapshot.Missions.Single().Bays, Is.EqualTo(new[] { 1, 2 }));
 
@@ -741,7 +740,7 @@ public class ExpeditionTests
         engine.Advance(1);
         Assert.That(engine.State.Clock.Tick, Is.EqualTo(launchedAt + trip));
         Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Delivered));
-        Assert.That(engine.Available(DefaultVessel.Hangar, DefaultVessel.ExtractionBot), Is.EqualTo(2_000), "both bots are home");
+        Assert.That(engine.Available(DefaultVessel.Hangar, DefaultVessel.Hauler), Is.EqualTo(2_000), "both bots are home");
         Assert.That(engine.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix), Is.EqualTo(mixBefore + 8_000_000),
             "the yield is the site's, whatever the crew");
     }
@@ -758,10 +757,10 @@ public class ExpeditionTests
     [Test]
     public void LaunchingTwoToTheArchive_IsRefused()
     {
-        var engine = ShippedPadWithBots(2, DefaultVessel.EvidenceBot);
+        var engine = ShippedPadWithBots(2, DefaultVessel.Surveyor);
 
         AssertShippedRefused(engine, Launches.Of(engine, DefaultVessel.DockA, DefaultVessel.NativeDayBehind, 2),
-            "'Launch Pad 1' can send only 1 bot to Native Strata · a day behind.", DefaultVessel.EvidenceBot);
+            "'Launch Pad 1' can send only 1 bot to Native Strata · a day behind.", DefaultVessel.Surveyor);
     }
 
     [Test]
@@ -771,7 +770,7 @@ public class ExpeditionTests
         var engine = Vessel(bots: 2_000, botLimit: 2).Engine();
         SetAsideABot(engine);
 
-        AssertRefused(engine, Launches.Of(engine, Pad, Rift, 2), "'hangar' has ×1 bot free to send; the site needs ×2.");
+        AssertRefused(engine, Launches.Of(engine, Pad, Rift, 2), "'hangar' has ×1 bot free to send; the launch takes ×2.");
     }
 
     [Test]
@@ -797,12 +796,12 @@ public class ExpeditionTests
     }
 
     [Test]
-    public void ASiteThatRequiresNoBot_IsFlownToByNobody()
+    public void ASiteThatTakesNoBot_IsFlownToByNobody()
     {
         var engine = Vessel(bots: 2_000).Engine();
 
         AssertRefused(engine, new LaunchExpedition(Pad, Survey, new[] { new BotId(1), new BotId(2) }), "'pad' can send only 1 bot to survey.");
-        AssertRefused(engine, new LaunchExpedition(Pad, Survey, new[] { new BotId(1) }), "B-K8 is not what survey takes.");
+        AssertRefused(engine, new LaunchExpedition(Pad, Survey, new[] { new BotId(1) }), "BW-K8 is not what survey takes.");
         Assert.That(engine.Execute(new LaunchExpedition(Pad, Survey, Array.Empty<BotId>())), Is.InstanceOf<CommandAccepted>());
         Assert.That(engine.State.Missions.Missions.Single().Manifest, Is.Empty, "a crewless trip takes nothing");
         Assert.That(engine.State.Missions.Missions.Single().Bays, Is.EqualTo(new[] { 1 }), "and its craft is one bay, as it was");
@@ -833,13 +832,13 @@ public class ExpeditionTests
     {
         var state = Shipped.State();
         state.Vessel.Facilities.Single(f => f.Id == DefaultVessel.DockA).Built = true;
-        Roster.Put(state, Shipped.Catalog, DefaultVessel.Hangar, bot ?? DefaultVessel.ExtractionBot, count);
+        Roster.Put(state, Shipped.Catalog, DefaultVessel.Hangar, bot ?? DefaultVessel.Hauler, count);
         return new SimulationEngine(Shipped.Catalog, state);
     }
 
     private static void AssertShippedRefused(SimulationEngine engine, Command command, string sentence, ItemId? bot = null)
     {
-        var item = bot ?? DefaultVessel.ExtractionBot;
+        var item = bot ?? DefaultVessel.Hauler;
         var stock = engine.Available(DefaultVessel.Hangar, item);
         var before = engine.Snapshot;
 
@@ -850,6 +849,116 @@ public class ExpeditionTests
         Assert.That(engine.State.Missions.Missions, Is.Empty);
         Assert.That(engine.Available(DefaultVessel.Hangar, item), Is.EqualTo(stock));
         Assert.That(engine.Snapshot, Is.SameAs(before));
+    }
+
+    private static readonly FittingId Drain = new("drain");
+
+    /// <summary>
+    /// A bot with no thruster, sent to a field beside one that flies: the craft reaches the site, works for the one, lands what
+    /// it cut and brings both home. The room the pad's hold keeps is the site's to say and not the crew's.
+    /// </summary>
+    [Test]
+    public void ACrewWithABotThatCannotWork_FliesItsTrip_AndBringsBothHome()
+    {
+        var engine = FieldVessel.Builder().Engine();
+        engine.State.Bots.Bots[0].Build = FieldVessel.MinerBuild.With("thruster", null);
+        long Room() => Collaborators.Over(engine.Catalog, engine.State).Storage.RoomForHaul(FieldVessel.PadHold, FieldVessel.MatterMix);
+        var before = Room();
+        Launches.Send(engine, FieldVessel.Pad, FieldVessel.Rift, 2);
+
+        engine.Advance(SimulationEngine.LaunchPreparationTicks + FieldVessel.Transit + 40);
+
+        var trip = engine.Snapshot.Missions.Single();
+        Assert.That(trip.Phase, Is.EqualTo(MissionPhase.Working));
+        Assert.That(RunNote.Text(trip.Run!.Report[0], CrewNames.Of(trip, engine.Snapshot)), Is.EqualTo("HM-K8 STAYED ABOARD: NO THRUSTER"));
+        Assert.That(Room(), Is.EqualTo(before - 8_000_000), "the most the site lands, whoever flies");
+        var progress = MissionProgress.Of(trip, 500)!;
+        Assert.That(progress.Landed + progress.Carried, Is.InRange(1, progress.Hold), "the one that flies");
+
+        FieldVessel.UntilDelivered(engine);
+
+        Assert.That(engine.Available(FieldVessel.PadHold, FieldVessel.MatterMix), Is.EqualTo(8_000_000));
+        Assert.That(engine.Available(FieldVessel.Hangar, FieldVessel.Miner), Is.EqualTo(2_000));
+        Roster.AssertHolds(engine);
+    }
+
+    [Test]
+    public void ATripWhoseBotsAllStayAboard_IsItsTwoFlights_AndLandsNothing()
+    {
+        var engine = Grounded();
+
+        Assert.That(FieldVessel.UntilDelivered(engine), Is.EqualTo(FieldVessel.Trip(0)), "out and back, and no work");
+
+        Assert.That(engine.Available(FieldVessel.PadHold, FieldVessel.MatterMix), Is.Zero);
+        Assert.That(Collaborators.Over(engine.Catalog, engine.State).Storage.ReturningVolume(FieldVessel.PadHold), Is.Zero,
+            "the room kept for a load is let go of");
+        Assert.That(engine.Available(FieldVessel.Hangar, FieldVessel.Miner), Is.EqualTo(2_000));
+        Assert.That(engine.Snapshot.Missions.Single().Work, Is.EqualTo(new SiteWork(0, FieldVessel.MatterMix, 0)));
+        Roster.AssertHolds(engine);
+    }
+
+    /// <summary>A loaded world works a trip out again as soon as it is looked at, so a save must not be one that throws there.</summary>
+    [TestCase(20)]
+    [TestCase(200)]
+    public void ASave_WithATripOfBotsThatStayedAboard_LoadsAndPlaysOnAsTheSameWorld(int after)
+    {
+        var straight = Grounded();
+        straight.Advance(SimulationEngine.LaunchPreparationTicks + after);
+        Assert.That(straight.Snapshot.Missions.Single().Run, Is.Not.Null, "fixture: it has arrived");
+
+        var read = WorldSave.Read(WorldSave.Write(straight.Catalog, straight.State), straight.Catalog, new[] { FieldVessel.Builder().Scenario() });
+        Assert.That(read.Errors, Is.Empty);
+        var loaded = new SimulationEngine(straight.Catalog, read.State!);
+
+        Assert.That(loaded.Snapshot.Missions.Single().Run, Is.EqualTo(straight.Snapshot.Missions.Single().Run));
+        straight.Advance(100);
+        loaded.Advance(100);
+        Assert.That(WorldSave.Write(loaded.Catalog, loaded.State), Is.EqualTo(WorldSave.Write(straight.Catalog, straight.State)));
+    }
+
+    /// <summary>The Rift's vessel with both its bots launched there and neither fitted with a thruster.</summary>
+    private static SimulationEngine Grounded()
+    {
+        var engine = FieldVessel.Builder().Engine();
+        foreach (var bot in engine.State.Bots.Bots)
+        {
+            bot.Build = FieldVessel.MinerBuild.With("thruster", null);
+        }
+
+        Launches.Send(engine, FieldVessel.Pad, FieldVessel.Rift, 2);
+        return engine;
+    }
+
+    /// <summary>
+    /// A timed site has no report to say a bot stayed aboard in, so it turns the bot away (bot equipment spec, Decision 6).
+    /// What only a field asks for, a thruster and a hold, it does not.
+    /// </summary>
+    [Test]
+    public void ATimedSite_RefusesABotShortOfPower_ByName()
+    {
+        var engine = Vessel(bots: 2_000).Fitting(WorldBuilder.Core(Drain, power: -1)).Engine();
+        var (first, second) = (engine.State.Bots.Bots[0], engine.State.Bots.Bots[1]);
+        second.Build = second.Build.With("power", Drain);
+        var able = BotReading.Of(engine.Catalog, first.Build);
+        Assert.That((able.HasThruster, able.Lack(atField: true)), Is.EqualTo((false, BotLack.CannotFly)), "fixture: the one it takes could work no field");
+
+        AssertRefused(engine, new LaunchExpedition(Pad, Rift, new[] { second.Id }), $"{second.Name} is short of power.");
+
+        Assert.That(engine.Execute(new LaunchExpedition(Pad, Rift, new[] { first.Id })), Is.InstanceOf<CommandAccepted>());
+    }
+
+    [Test]
+    public void TheCorridor_RefusesAnEvidenceBotShortOfPower_ByName()
+    {
+        var state = Shipped.StockedEngine().State;
+        state.Vessel.Facilities.Single(f => f.Id == DefaultVessel.DockA).Built = true;
+        var camera = Shipped.Catalog.Purpose(new PurposeId("evidence"))!.BasicSets.Single(s => s.Frame == DefaultVessel.Surveyor);
+        Roster.Put(state, Shipped.Catalog, DefaultVessel.Hangar, camera.With("thruster", new FittingId("standard_thruster")));
+        var engine = new SimulationEngine(Shipped.Catalog, state);
+
+        var refused = engine.Execute(new LaunchExpedition(DefaultVessel.DockA, DefaultVessel.NativeDayBehind, new[] { new BotId(1) }));
+
+        Assert.That((refused as CommandRefused)?.Reason, Is.EqualTo("SE-K8 is short of power."));
     }
 
     /// <summary>A delivery out of the hangar not yet loaded, which sets one bot aside.</summary>

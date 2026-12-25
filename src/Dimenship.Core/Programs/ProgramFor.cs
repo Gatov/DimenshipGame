@@ -4,29 +4,29 @@ using Dimenship.Core.Simulation;
 namespace Dimenship.Core.Programs;
 
 /// <summary>
-/// What a program is for: one type of facility, or one type of bot (mining bot programs spec, Decision 2). A
+/// What a program is for: one type of facility, or the bots of one purpose (bot equipment spec, Decision 4). A
 /// program speaks about whatever runs it, so the words it may use, the rules it may have and the programs a
 /// screen lists beside it all follow from this one value.
 /// <para>
-/// A value of its own and not a <see cref="FacilityType"/> member for bots, because a bot is an item and not a
-/// facility: an enum member <c>ExtractionBot</c> would be a facility type no archetype has, and the second bot
-/// type with programs would need another. It converts from <see cref="FacilityType"/> so the facilities' code
+/// A purpose and not a frame, because either frame may carry any tool, and a program written for a frame could not be given
+/// to a bot that does the same work on the other. It converts from <see cref="FacilityType"/> so the facilities' code
 /// still says <c>program.For == FacilityType.Factory</c>.
 /// </para>
 /// </summary>
-public readonly record struct ProgramFor(FacilityType? Facility, ItemId? Bot)
+public readonly record struct ProgramFor(FacilityType? Facility, PurposeId? Purpose)
 {
     public static ProgramFor Of(FacilityType type) => new(type, null);
 
-    public static ProgramFor OfBot(ItemId bot) => new(null, bot);
+    public static ProgramFor OfPurpose(PurposeId purpose) => new(null, purpose);
 
-    public bool IsBot => Bot is not null;
+    /// <summary>Whether a bot runs it, and no facility.</summary>
+    public bool IsBot => Purpose is not null;
 
     public static implicit operator ProgramFor(FacilityType type) => Of(type);
 
     /// <summary>
-    /// The facility type's own name (<c>Factory</c>), as the save writes an enum, or the bot's item id. The two
+    /// The facility type's own name (<c>Factory</c>), as the save writes an enum, or the purpose's id. The two
     /// never meet: a catalog id is lower case.
     /// </summary>
-    public override string ToString() => Bot is { } bot ? bot.Value : Facility?.ToString() ?? string.Empty;
+    public override string ToString() => Purpose is { } purpose ? purpose.Value : Facility?.ToString() ?? string.Empty;
 }

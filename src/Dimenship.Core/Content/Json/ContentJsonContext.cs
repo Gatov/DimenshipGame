@@ -25,5 +25,7 @@ namespace Dimenship.Core.Content.Json;
 [JsonSerializable(typeof(ProgramsFile))]
 [JsonSerializable(typeof(StrataFile))]
 [JsonSerializable(typeof(TargetKindsFile))]
+[JsonSerializable(typeof(FittingsFile))]
+[JsonSerializable(typeof(PurposesFile))]
 [JsonSerializable(typeof(ScenarioFile))]
 internal sealed partial class ContentJsonContext : JsonSerializerContext;

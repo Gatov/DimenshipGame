@@ -1,0 +1,89 @@
+using Dimenship.Core.Content;
+using Dimenship.Core.Simulation;
+
+namespace Dimenship.ShellModel.Robotics;
+
+/// <summary>
+/// One box beside the drawing, by the socket's name, which the drawing's sidecar places it by. <paramref name="Content"/> is
+/// the fitting's label or the words for none, and <paramref name="Mark"/> is set while the box holds something other than the
+/// bot does. <paramref name="Fits"/> is false for a kind of socket no fitting is made for.
+/// </summary>
+public sealed record SocketBox(string Socket, string Kind, FittingId? Fitting, string Content, string? Mark, bool Fits, bool Picked);
+
+/// <summary>The boxes of a build, and what two builds have in the same socket.</summary>
+public static class SocketBoxes
+{
+    public const string Empty = "EMPTY";
+    public const string NothingToFit = "NOTHING TO FIT YET";
+
+    /// <summary>The mark of a box on a bot that exists, whose change is a refit still to be ordered.</summary>
+    public const string Planned = "PLANNED";
+
+    /// <summary>The mark of a box on a draft, which differs from the bot it copies or from a bare frame.</summary>
+    public const string Changed = "CHANGED";
+
+    /// <summary>
+    /// The boxes of <paramref name="shown"/> in the frame's order, those that differ from <paramref name="own"/> marked with
+    /// <paramref name="mark"/>. The two may be on different frames, since a copy can be moved to another.
+    /// </summary>
+    public static IReadOnlyList<SocketBox> Of(ContentCatalog catalog, BotBuild shown, BotBuild own, string mark, string? picked) =>
+        Sockets(catalog, shown).Select(socket =>
+        {
+            var fitting = At(catalog, shown, socket);
+            var fits = catalog.Fittings.Any(f => f.Kind == socket.Kind);
+            return new SocketBox(
+                socket.Name, socket.Kind.ToString().ToUpperInvariant(), fitting,
+                fitting is { } id ? catalog.Fitting(id)?.Label ?? id.Value : fits ? Empty : NothingToFit,
+                fitting != At(catalog, own, socket) ? mark : null, fits, socket.Name == picked);
+        }).ToList();
+
+    /// <summary>
+    /// What a refit changes, socket by socket in the words of the boxes, on one line: <c>THRUSTER: STANDARD THRUSTER → COMPACT
+    /// THRUSTER · POWER: POWER CORE MK1 → EMPTY</c>. Null between two builds that are alike.
+    /// </summary>
+    public static string? Changes(ContentCatalog catalog, BotBuild now, BotBuild then)
+    {
+        var changes = Of(catalog, now, then, Planned, null).Zip(Of(catalog, then, now, Planned, null))
+            .Where(box => box.First.Mark is not null)
+            .Select(box => $"{box.First.Kind}: {box.First.Content} → {box.Second.Content}".ToUpperInvariant())
+            .ToList();
+        return changes.Count == 0 ? null : string.Join(" · ", changes);
+    }
+
+    public static IReadOnlyList<SocketDefinition> Sockets(ContentCatalog catalog, BotBuild build) => catalog.Item(build.Frame)!.Frame!.Sockets;
+
+    /// <summary>
+    /// What <paramref name="build"/> has in the socket of this name <b>and</b> kind, or null for nothing and for a frame with no
+    /// such socket. By the name alone, a frame that gave it another kind would be handed a fitting it cannot take.
+    /// </summary>
+    public static FittingId? At(ContentCatalog catalog, BotBuild build, SocketDefinition socket) =>
+        Sockets(catalog, build).Contains(socket) ? build.Sockets.First(s => s.Socket == socket.Name).Fitting : null;
+
+    /// <summary>
+    /// <paramref name="build"/> moved to another frame: each fitting whose socket the new frame has too stays in it, and the labels
+    /// of the rest are answered as dropped. None is put in another socket, where the player did not put it.
+    /// </summary>
+    public static (BotBuild Build, IReadOnlyList<string> Dropped) OnFrame(ContentCatalog catalog, BotBuild build, ItemId frame)
+    {
+        var moved = BotBuilds.Empty(catalog, frame);
+        var dropped = new List<string>();
+        foreach (var socket in Sockets(catalog, build))
+        {
+            if (At(catalog, build, socket) is not { } fitting)
+            {
+                continue;
+            }
+
+            if (Sockets(catalog, moved).Contains(socket))
+            {
+                moved = moved.With(socket.Name, fitting);
+            }
+            else
+            {
+                dropped.Add(catalog.Fitting(fitting)?.Label ?? fitting.Value);
+            }
+        }
+
+        return (moved, dropped);
+    }
+}

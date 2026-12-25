@@ -55,7 +55,7 @@ public class BotAcceptanceTests
         var engine = Vessel().Engine();
 
         Assert.That(engine.Acceptance.Accepts(Hangar, Bot), Is.True, "the hangar is where a bot waits");
-        Assert.That(engine.Acceptance.Accepts(FactoryBuffer, Bot), Is.True, "a factory schematic makes it");
+        Assert.That(engine.Acceptance.Accepts(FactoryBuffer, Bot), Is.True, "a factory builds bots");
         Assert.That(engine.Acceptance.Accepts(Hold, Bot), Is.False, "the main hold is no hangar");
         Assert.That(engine.Acceptance.Accepts(PadHold, Bot), Is.False, "a pad crews from its hangar, not its hold");
         Assert.That(engine.Acceptance.Accepts(ReactorBuffer, Bot), Is.False, "no reactor schematic works it");

@@ -318,7 +318,7 @@ public sealed class ProgramEditor
     public IReadOnlyList<ProgramFault> Faults(ContentCatalog catalog)
     {
         ArgumentNullException.ThrowIfNull(catalog);
-        return ProgramCheck.Faults(Type, Rules, catalog.Items, catalog.Schematics.All, catalog.TargetKinds);
+        return ProgramCheck.Faults(Type, Rules, catalog.Items, catalog.Schematics.All, catalog.TargetKinds, catalog.Purposes);
     }
 
     /// <summary>The command that gives the draft to the vessel, or null when there is nothing to give.</summary>

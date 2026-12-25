@@ -1,3 +1,4 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Content.Json;
 using Dimenship.Core.Production;
 
@@ -50,18 +51,27 @@ public static partial class WorldSave
         {
             NextBotId = state.Bots.NextBotId,
             Serials = state.Bots.NextSerial
-                .OrderBy(pair => pair.Key.Value, StringComparer.Ordinal)
-                .Select(pair => new BotSerialDto { Kind = pair.Key.Value, Last = pair.Value })
+                .OrderBy(pair => pair.Key, StringComparer.Ordinal)
+                .Select(pair => new BotSerialDto { Letters = pair.Key, Last = pair.Value })
                 .ToList(),
             Bots = state.Bots.Bots.Select(b => new BotDto
             {
                 Id = b.Id.Value,
-                Kind = b.Kind.Value,
+                Build = Capture(b.Build),
+                Letters = b.Letters,
                 Serial = b.Serial,
                 Name = b.Name,
                 Program = b.Program?.Value,
                 Hangar = b.Hangar?.Value,
                 Mission = b.Mission?.Value,
+                Factory = b.Factory?.Value,
+            }).ToList(),
+            Homebound = state.Bots.Homebound.Select(h => new HomeboundDto
+            {
+                Hangar = h.Hangar.Value,
+                Frame = h.Frame.Value,
+                Design = h.Design is { } design ? Capture(design) : null,
+                Bot = h.Bot?.Value,
             }).ToList(),
         },
         Alerts = new AlertsDto
@@ -87,7 +97,7 @@ public static partial class WorldSave
         Programs = state.Programs.Written.Select(ProgramDto).ToList(),
         NewBotPrograms = state.NewBotPrograms
             .OrderBy(pair => pair.Key.Value, StringComparer.Ordinal)
-            .Select(pair => new NewBotProgramDto { Bot = pair.Key.Value, Program = pair.Value.Value })
+            .Select(pair => new NewBotProgramDto { Purpose = pair.Key.Value, Program = pair.Value.Value })
             .ToList(),
 
         // Written even when empty, and sorted here rather than left to the set's comparer, as
@@ -257,9 +267,18 @@ public static partial class WorldSave
         Crew = m.Crew.Select(ProgramDto).ToList(),
         Bays = m.Bays.ToList(),
         Bots = m.Bots.Select(b => b.Value).ToList(),
+        Builds = m.Builds.Select(Capture).ToList(),
         Destination = m.Destination.Value,
         FieldSeed = m.FieldSeed,
     };
+
+    private static BotBuildDto Capture(BotBuild build) => new()
+    {
+        Frame = build.Frame.Value,
+        Sockets = build.Sockets.Select(s => new SocketFittingDto { Socket = s.Socket, Fitting = s.Fitting?.Value }).ToList(),
+    };
+
+    private static BotDesignDto Capture(BotDesign design) => new() { Build = Capture(design.Build), Program = design.Program?.Value };
 
     private static AlertDto Capture(Alert a) => new()
     {
@@ -323,6 +342,14 @@ public static partial class WorldSave
                 Quantity = transfer.Quantity,
                 From = transfer.From.Value,
                 To = transfer.To.Value,
+            },
+            Assemble assemble => new TaskActionDto { Kind = "assemble", Design = Capture(assemble.Design) },
+            Refit refit => new TaskActionDto
+            {
+                Kind = "refit",
+                Bot = refit.Bot.Value,
+                FromBuild = Capture(refit.From),
+                ToBuild = Capture(refit.To),
             },
             _ => throw new ArgumentOutOfRangeException(nameof(action), action, "Unknown task action."),
         };

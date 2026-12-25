@@ -1,0 +1,226 @@
+using Dimenship.Core.Content;
+using Dimenship.Core.Orders;
+using Dimenship.Core.Presentation;
+using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
+using Dimenship.ShellModel.Launch;
+using Dimenship.ShellModel.Missions;
+
+namespace Dimenship.ShellModel.Robotics;
+
+/// <summary>
+/// One line of the roster: a bot by name, an order for a new one (<paramref name="Order"/>), or the draft, which is neither.
+/// <paramref name="Where"/> is where it is in words, <paramref name="Progress"/> an order's own progress, and
+/// <paramref name="Frame"/> what its glyph is drawn from. Only a bot and the draft can be picked: an ordered bot is nobody yet.
+/// </summary>
+public sealed record RosterRow(BotId? Bot, OrderId? Order, ItemId Frame, string Name, string Where, string? Progress, bool Picked)
+{
+    public bool IsDraft => Bot is null && Order is null;
+}
+
+/// <summary>Where a bot is, in the words the roster, the card and the strip share.</summary>
+public static class BotPlace
+{
+    public const string InHangar = "IN HANGAR";
+    public const string AtFactory = "AT FACTORY";
+    public const string BeingBuilt = "BEING BUILT";
+    public const string Draft = "DRAFT";
+
+    /// <summary>
+    /// Where <paramref name="bot"/> is. Its factory is asked before its refit's order, which can be gone for a few ticks while
+    /// the bot is still on its way home and would then have it read as in the hangar.
+    /// </summary>
+    public static string Of(BotState bot, WorldSnapshot snapshot) =>
+        bot.Factory is not null ? AtFactory
+        : bot.Mission is { } trip ? $"AWAY · {Pad(trip, snapshot)}"
+        : bot.RefitOrder is not null ? LaunchComposer.WaitingForRefit
+        : InHangar;
+
+    private static string Pad(MissionId trip, WorldSnapshot snapshot) =>
+        MissionMonitorModel.PadName(snapshot, snapshot.Missions.First(m => m.Id == trip).Dock);
+}
+
+/// <summary>One reading under the drawing: <c>HOLD</c>, <c>1,600 kg</c>.</summary>
+public sealed record BotFigure(string Label, string Value);
+
+/// <summary>One reading as the bot is drawn and as it would be with a fitting, <paramref name="Label"/> being the same as the card's.</summary>
+public sealed record FigureChange(string Label, string Now, string With)
+{
+    public bool Changes => Now != With;
+}
+
+/// <summary>What a build comes to, in words, always the same readings in the same order so two builds can be set side by side.</summary>
+public static class BotFigures
+{
+    /// <summary>
+    /// The readings of a build. The hold is what the bot carries, said once and not again as what it does. A tick is a
+    /// simulated second, so a cut and an acceleration are given by the second.
+    /// </summary>
+    public static IReadOnlyList<BotFigure> Of(BotReading reading)
+    {
+        ArgumentNullException.ThrowIfNull(reading);
+        return new BotFigure[]
+        {
+            new("SPACE", $"{ItemQuantity.Digits(reading.Used)} / {ItemQuantity.Digits(reading.Volume)}"),
+            new("HOLD", ItemQuantity.Kilograms(reading.Hold)),
+            new("POWER", (reading.Power > 0 ? "+" : string.Empty) + Units.FormatCompact(reading.Power)),
+            new("MASS", ItemQuantity.Kilograms(reading.Mass)),
+            new("CUTS", $"{ItemQuantity.Kilograms(reading.CutsPerTick)}/s"),
+            new("ACCELERATION", $"{OneDecimal(reading.Acceleration)} m/s²"),
+        };
+    }
+
+    /// <summary>
+    /// To the nearest tenth, a whole number without one. <see cref="Units.FormatCompact"/> keeps every digit there is, which an
+    /// amount needs: a force over a mass seldom divides evenly, and its thousandths tell the player nothing.
+    /// </summary>
+    private static string OneDecimal(long milli)
+    {
+        var tenths = (milli + 50) / 100;
+        return tenths % 10 == 0 ? $"{tenths / 10}" : $"{tenths / 10}.{tenths % 10}";
+    }
+
+    public static IReadOnlyList<FigureChange> Between(BotReading now, BotReading with) =>
+        Of(now).Zip(Of(with), (a, b) => new FigureChange(a.Label, a.Value, b.Value)).ToList();
+
+    /// <summary>Why a bot read so cannot do its work, in words, or null when it can.</summary>
+    public static string? Lack(BotReading reading, ContentCatalog catalog) =>
+        reading.LackAtItsWork(catalog) is var lack && lack == BotLack.None ? null : BotLackText.Of(lack, reading);
+}
+
+/// <summary>
+/// One thing the picked socket could hold, a null <paramref name="Fitting"/> being nothing at all. <paramref name="InBox"/> is the
+/// one the box beside the drawing shows, which on a bot with a refit planned is not the one it carries, and
+/// <paramref name="Mark"/> says which of the two it is (<see cref="FittingWords.MarkOf"/>). <paramref name="Figures"/> and <paramref name="LackWith"/> are what the bot would be with it, so a view
+/// highlights a choice without asking the model for anything. <paramref name="Refusal"/> is why it may not go in, and
+/// <see cref="RoboticsScreen.Take"/> will not take it then.
+/// </summary>
+public sealed record FittingChoice(
+    FittingId? Fitting, string Label, bool InBox, string? Mark, IReadOnlyList<FigureChange> Figures, string? LackWith, string? Refusal);
+
+/// <summary>What the screen says beside the socket picked, and where there is nothing to pick one on.</summary>
+public static class FittingWords
+{
+    public const string NoBots = "NO BOTS YET";
+    public const string NoBotToFit = "NO BOT TO FIT";
+    public const string PickABox = "PRESS A BOX BESIDE THE DRAWING TO SEE WHAT FITS IT";
+    public const string Fitted = "FITTED";
+
+    /// <summary>
+    /// The word on a choice's row: <see cref="Fitted"/> on the part the bot has, wherever its plan has got to, and
+    /// <see cref="SocketBoxes.Planned"/> on what a refit is still to bring. A draft has what is in its boxes. An empty socket is
+    /// no part and is never fitted, but it can be planned.
+    /// </summary>
+    public static string? MarkOf(FittingId? fitting, bool inBox, bool carried) =>
+        inBox && !carried ? SocketBoxes.Planned
+        : carried && fitting is not null ? Fitted
+        : null;
+
+    /// <summary>
+    /// What the side panel says where it has no choices to list, or null when it has: how to get some, or why there are none.
+    /// A bot nothing can be planned for says where it is, as its strip does, whether or not a box of it is picked.
+    /// </summary>
+    public static string? Hint(BotCard? card, IReadOnlyList<FittingChoice> choices) =>
+        card is null ? NoBotToFit
+        : choices.Count > 0 ? null
+        : card.CanFit ? PickABox
+        : card.Strip.Headline;
+
+    /// <summary>What stands in the card's place when there is none: no bots, or how many are on their way.</summary>
+    public static string NoCard(IReadOnlyList<RosterRow> roster)
+    {
+        ArgumentNullException.ThrowIfNull(roster);
+        return roster.Count(row => row.Order is not null) switch
+        {
+            0 => NoBots,
+            1 => "1 BOT IS BEING BUILT",
+            var building => $"{building} BOTS ARE BEING BUILT",
+        };
+    }
+
+    /// <summary>The command that takes a choice. The part the bot has is kept and not fitted: taking it drops the plan for its socket.</summary>
+    public static string Command(FittingChoice choice) =>
+        choice.Fitting is null ? "EMPTY THE SOCKET"
+        : $"{(choice.Mark == Fitted ? "KEEP" : "FIT")} {choice.Label.ToUpperInvariant()}";
+
+    /// <summary>
+    /// Why a choice has no command, or null when it can be taken, exactly as <see cref="RoboticsScreen.Take"/> decides it: a
+    /// command shown for any other would be a press that does nothing.
+    /// </summary>
+    public static string? Standing(FittingChoice choice) =>
+        !choice.InBox ? choice.Refusal
+        : choice.Mark == SocketBoxes.Planned ? choice.Fitting is null ? "PLANNED EMPTY" : SocketBoxes.Planned
+        : choice.Fitting is null ? "THE SOCKET IS EMPTY" : "FITTED NOW";
+
+    /// <summary><c>1,600 kg → 1,200 kg</c>, or the one value where the choice does not move it.</summary>
+    public static string Reading(FigureChange figure) => figure.Changes ? $"{figure.Now} → {figure.With}" : figure.Now;
+}
+
+/// <summary>The words on the card's own controls, here because the demo's hints name them and its rehearsal presses them.</summary>
+public static class CardWords
+{
+    public const string AutoFit = "AUTO FIT";
+    public const string Frame = "FRAME";
+    public const string CopyOf = "COPY OF";
+}
+
+/// <summary>One program the bot on the card could keep.</summary>
+public sealed record ProgramChoice(ProgramId Id, string Name, bool Kept);
+
+/// <summary>
+/// The card's program. <paramref name="Label"/> always has words, for a bot that keeps none too. CHANGE is offered while
+/// <paramref name="CanChange"/>, among <paramref name="Choices"/>, and <paramref name="Why"/> says why not where the player
+/// could expect it.
+/// </summary>
+public sealed record CardProgram(ProgramId? Id, string Label, bool CanChange, string? Why, IReadOnlyList<ProgramChoice> Choices);
+
+/// <summary>One frame a draft can be built on.</summary>
+public sealed record FrameChoice(ItemId Frame, string Label, bool Picked);
+
+/// <summary>One bot a draft can be a copy of.</summary>
+public sealed record CopyChoice(BotId Bot, string Name);
+
+/// <summary>
+/// One material an order takes: how much, and in <paramref name="Words"/> where it comes from, which <paramref name="Source"/>
+/// gives the colour of.
+/// </summary>
+public sealed record SupplyLine(ItemId Item, string Amount, string Words, InputSource Source);
+
+/// <summary>
+/// The two-press button that places the order. <paramref name="Text"/> is what it reads at rest or while it is off, and
+/// <paramref name="Confirm"/> once <paramref name="Armed"/>. <paramref name="Caution"/> stands under the confirming press and is
+/// null at any other time.
+/// </summary>
+public sealed record OrderButton(string Text, string Confirm, bool Enabled, bool Armed, string? Caution);
+
+/// <summary>
+/// The strip under the drawing: the draft's cost, the refit planned, or why none can be.
+/// <para>
+/// <paramref name="Order"/> is the refit ordered and not done, drawn as any order's card is. Whether it can be held or cancelled
+/// is that row's own to say (<see cref="OrderRow.Locked"/>). <paramref name="Button"/> is null with nothing to order, and
+/// <paramref name="Refusal"/> why the order cannot be placed or was not, in the kernel's words.
+/// </para>
+/// <para>
+/// <paramref name="Notes"/> say what will happen, what an ordered refit changes among it (<see cref="SocketBoxes.Changes"/>), and
+/// <paramref name="Warnings"/> what may go wrong, the kernel's of its plan (<see cref="WaitText.Warnings"/>). Apart, because a warning is drawn in the colour it has at MAKE HERE and a note is not: in
+/// one list, a factory that will never start the bot read as an aside about scrap.
+/// </para>
+/// </summary>
+public sealed record CardStrip(
+    string Headline, IReadOnlyList<SupplyLine> Takes, IReadOnlyList<string> Notes, IReadOnlyList<string> Warnings, string? Refusal,
+    OrderButton? Button, OrderRow? Order, bool CanClear);
+
+/// <summary>
+/// Everything the card shows, of a bot or of the draft (<paramref name="Bot"/> null). The boxes, the figures and
+/// <paramref name="Lack"/> are of the bot as planned; <paramref name="Purpose"/>, <paramref name="Program"/> and
+/// <paramref name="Record"/> are of the bot as it is. <paramref name="Frames"/> and <paramref name="Copies"/> are the draft's first
+/// row and empty for a bot, whose frame never changes. <paramref name="CanFit"/> is false for a bot that is away or whose refit is
+/// ordered: its boxes can be looked at, and nothing can be planned for it.
+/// </summary>
+public sealed record BotCard(
+    BotId? Bot, string Name, ItemId Frame, string FrameLabel, string Purpose, string Where, CardProgram Program, string? Record,
+    IReadOnlyList<SocketBox> Boxes, IReadOnlyList<BotFigure> Figures, string? Lack,
+    IReadOnlyList<FrameChoice> Frames, IReadOnlyList<CopyChoice> Copies, CardStrip Strip, bool CanFit)
+{
+    public bool IsDraft => Bot is null;
+}

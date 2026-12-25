@@ -70,16 +70,22 @@ jobs:
             results: Dimenship.Replay.Tests
             filter: TestCategory!=Slow&TestCategory!=Medium
           # The Medium tests, in Release because Debug takes about twice as long. The kernel's are split
-          # by one name and its negation, so a Medium test added later always falls in one of the two.
+          # by one name and its negation, twice, so a Medium test added later always falls in one of the
+          # three. The tests that share the sessions with bots are kept in one, or each job would play them.
           - name: Kernel, medium (stocked random play)
             project: Dimenship.Core.Tests
             results: Dimenship.Core.Tests-medium-stocked
-            filter: TestCategory=Medium&Name~Stocked
+            filter: TestCategory=Medium&Name~LosesNothing&Name~Stocked
+            configuration: Release
+          - name: Kernel, medium (unfinished random play)
+            project: Dimenship.Core.Tests
+            results: Dimenship.Core.Tests-medium-unfinished
+            filter: TestCategory=Medium&Name~LosesNothing&Name!~Stocked
             configuration: Release
           - name: Kernel, medium (the rest)
             project: Dimenship.Core.Tests
             results: Dimenship.Core.Tests-medium-rest
-            filter: TestCategory=Medium&Name!~Stocked
+            filter: TestCategory=Medium&Name!~LosesNothing
             configuration: Release
           - name: Replay harness, medium
             project: Dimenship.Replay.Tests

@@ -133,6 +133,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   pulse again. A selection made anywhere reaches the graph through `PanelBase.OnSelectionChanged`,
   because every selection goes through `ShellRoot`'s one handler. An unbuilt card keeps its dashed
   outline inside the halo.
+- **A factory's two hangar lines are one drawn edge with a head at each end**, as any opposing pair is: a new bot rides one, and a refit
+  rides both.
 - **An unbuilt slot reads as unbuilt without a second colour.** `UnbuiltModulate` above is still the
   whole of the colour story — one alpha silhouette, no parallel ramp — and the two signals added
   beside it are deliberately not colours. `ExecutorCard` spends an unbuilt card's schematic line on

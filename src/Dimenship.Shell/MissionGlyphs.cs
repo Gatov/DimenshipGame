@@ -17,7 +17,7 @@ public static class MissionGlyphs
     /// <summary>The craft's side: the largest, because it carries the bots.</summary>
     public const int CraftSide = 128;
 
-    /// <summary>The Rift's miner: a silhouette about a fifth of the craft.</summary>
+    /// <summary>The Rift's miner: a silhouette about a fifth of the craft. The Surveyor's, on the Robotics roster beside it, is on the same square.</summary>
     public const int MinerSide = 24;
 
     /// <summary>
@@ -38,7 +38,7 @@ public static class MissionGlyphs
     public static int Side(string name) => name switch
     {
         "craft" or "craft_drive" => CraftSide,
-        "miner" => MinerSide,
+        "miner" or "surveyor" => MinerSide,
         _ => throw new ArgumentOutOfRangeException(nameof(name), name, "No glyph has this name."),
     };
 }

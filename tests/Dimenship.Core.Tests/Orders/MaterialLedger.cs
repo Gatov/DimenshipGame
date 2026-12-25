@@ -10,13 +10,15 @@ namespace Dimenship.Core.Tests.Orders;
 /// Where the vessel's material is, per item, and the check that none of it appears or vanishes while
 /// time passes (room programs spec, "How we know it works", item 1). Test support, the backbone of the
 /// random play that follows: it is written apart from the kernel, so a place the kernel forgets to put
-/// material is found here and not agreed with.
+/// material is found here and not agreed with. What a new bot and a refit take, and the Scrap a refit leaves, are added up
+/// here from the content too (<see cref="Recipe"/>, <see cref="ScrapOf"/>): asked of the kernel, a fitting it left out of a
+/// job's cost would be missing from both sides of the sum.
 /// <para>
 /// <b>Every place material can be</b> is counted by <see cref="Weigh"/>: each storage's stock (the
 /// rooms' own included), each belt slot, each run in progress (its inputs left the room when it started
-/// and its output is not down yet, so it is counted as the inputs until it is), the Scrap a cancel left
-/// waiting in a room, and the bots aboard a craft that is away. A tick then changes the tally only by
-/// what the runs that finished in it made (their output in, their inputs out), by what a trip
+/// and its output is not down yet, so it is counted as the inputs until it is, a refit's bot with them), the Scrap a cancel
+/// or a refit left waiting in a room, and the bots aboard a craft that is away. A tick then changes the tally only by
+/// what the runs that finished in it made (their output in, their inputs out, and the Scrap of what a refit took out), by what a trip
 /// landed, by the construction unit a slot commissioned from (one whole unit out), and by the
 /// preparation material a space fitted (out, as much as it fitted); <see cref="Advance"/> asserts
 /// exactly that, every tick. A command's change (an eject, a cancel's scrap) is the test's to check,
@@ -27,7 +29,7 @@ internal sealed class MaterialLedger
 {
     private readonly SimulationEngine _engine;
     private Dictionary<ItemId, long> _weighed = new();
-    private Dictionary<TaskId, (Produce Job, int Made)> _runs = new();
+    private Dictionary<TaskId, (TaskAction Job, int? Runs, int Made)> _runs = new();
     private HashSet<MissionId> _away = new();
     private HashSet<ExecutorId> _built = new();
     private Dictionary<ExecutorId, long> _fitted = new();
@@ -85,11 +87,16 @@ internal sealed class MaterialLedger
 
         foreach (var task in state.Tasks.All)
         {
-            if (task.IsProduce && (task.RunActive || task.RunAwaitingDeposit))
+            if (task.IsJob && (task.RunActive || task.RunAwaitingDeposit))
             {
-                foreach (var input in catalog.Schematics.Get(task.Produce.Schematic).Inputs)
+                foreach (var input in Recipe(catalog, task.Job).Inputs)
                 {
                     Add(input.Item, input.Quantity);
+                }
+
+                if (task.Job is Refit refit)
+                {
+                    Add(refit.To.Frame, 1_000);
                 }
             }
         }
@@ -116,6 +123,61 @@ internal sealed class MaterialLedger
         return tally;
     }
 
+    /// <summary>
+    /// What a job takes, makes and costs: the catalog's recipe, or, for a bot, one unit of its frame for what the frame and
+    /// every fitting put in it cost. A refit's bot is not among the inputs, since no recipe is given one.
+    /// </summary>
+    public static SchematicDefinition Recipe(ContentCatalog catalog, TaskAction job)
+    {
+        if (job is Produce produce)
+        {
+            return catalog.Schematics.Get(produce.Schematic);
+        }
+
+        var (frame, parts, whole) = job switch
+        {
+            Assemble { Design.Build: var build } => (build.Frame, build.Sockets.Select(s => s.Fitting).OfType<FittingId>().ToList(), true),
+            Refit refit => (refit.To.Frame, Changed(refit.To, refit.From), false),
+            _ => throw new ArgumentException($"{job} makes nothing.", nameof(job)),
+        };
+        var built = whole ? catalog.Item(frame)!.Frame! : null;
+        var fittings = parts.Select(id => catalog.Fittings.Single(f => f.Id == id)).ToList();
+        var takes = new Dictionary<ItemId, long>();
+        foreach (var cost in (built?.Cost ?? Array.Empty<ItemAmount>()).Concat(fittings.SelectMany(f => f.Cost)))
+        {
+            takes[cost.Item] = takes.GetValueOrDefault(cost.Item) + cost.Quantity;
+        }
+
+        return new SchematicDefinition
+        {
+            Id = new SchematicId($"frame:{frame}"),
+            Inputs = takes.Select(t => new ItemAmount(t.Key, t.Value)).ToList(),
+            Output = new ItemAmount(frame, 1_000),
+            EffortPerRun = new WorkAmount(Math.Max(1, (built?.Work.Value ?? 0) + fittings.Sum(f => f.Work.Value))),
+            EnergyPerRun = new EnergyAmount((built?.Energy.Value ?? 0) + fittings.Sum(f => f.Energy.Value)),
+            RequiredFacilityType = FacilityType.Factory,
+        };
+    }
+
+    /// <summary>The Scrap a refit leaves: what the material of each fitting taken out weighs, a piece by its piece weight.</summary>
+    public static long ScrapOf(ContentCatalog catalog, Refit refit)
+    {
+        var scrap = 0L;
+        foreach (var cost in Changed(refit.From, refit.To).SelectMany(id => catalog.Fittings.Single(f => f.Id == id).Cost))
+        {
+            var item = catalog.Items.Single(i => i.Id == cost.Item);
+            scrap += item.Unit == ItemUnit.Kilogram ? cost.Quantity : cost.Quantity * item.PieceWeight!.Value / 1_000;
+        }
+
+        return scrap;
+    }
+
+    /// <summary>The fittings <paramref name="build"/> has in a socket where <paramref name="other"/> has something else.</summary>
+    private static List<FittingId> Changed(BotBuild build, BotBuild other) => build.Sockets
+        .Where(s => s.Fitting is not null && other.Sockets.Single(o => o.Socket == s.Socket).Fitting != s.Fitting)
+        .Select(s => s.Fitting!.Value)
+        .ToList();
+
     /// <summary>What changed between two tallies, per item, leaving out every item that did not.</summary>
     public static Dictionary<ItemId, long> Change(IReadOnlyDictionary<ItemId, long> before, IReadOnlyDictionary<ItemId, long> after)
     {
@@ -136,7 +198,7 @@ internal sealed class MaterialLedger
     public void Rebase()
     {
         _weighed = Weigh(_engine);
-        _runs = _engine.State.Tasks.All.Where(t => t.IsProduce).ToDictionary(t => t.Id, t => (t.Produce, t.CompletedRuns));
+        _runs = _engine.State.Tasks.All.Where(t => t.IsJob).ToDictionary(t => t.Id, t => (t.Job, t.Runs, t.CompletedRuns));
         _away = _engine.State.Missions.Missions.Where(m => m.IsUnderWay).Select(m => m.Id).ToHashSet();
         _built = _engine.State.Vessel.Facilities.Where(f => f.Built).Select(f => f.Id).ToHashSet();
         _fitted = _engine.State.Vessel.Facilities.ToDictionary(f => f.Id, f => f.Space.Fitted);
@@ -192,10 +254,10 @@ internal sealed class MaterialLedger
 
         // A reactor's job for a need is forgotten in the tick its last run is made, so one that is gone made
         // every run it had left.
-        var gone = _runs.Where(r => r.Value.Job.Runs is not null && _engine.State.Tasks.Task(r.Key) is null)
-            .Select(r => (r.Value.Job, Made: r.Value.Job.Runs!.Value - r.Value.Made));
-        var worked = _engine.State.Tasks.All.Where(t => t.IsProduce)
-            .Select(t => (Job: t.Produce, Made: t.CompletedRuns - _runs.GetValueOrDefault(t.Id).Made));
+        var gone = _runs.Where(r => r.Value.Runs is not null && _engine.State.Tasks.Task(r.Key) is null)
+            .Select(r => (r.Value.Job, Made: r.Value.Runs!.Value - r.Value.Made));
+        var worked = _engine.State.Tasks.All.Where(t => t.IsJob)
+            .Select(t => (t.Job, Made: t.CompletedRuns - _runs.GetValueOrDefault(t.Id).Made));
         foreach (var (job, made) in worked.Concat(gone))
         {
             if (made == 0)
@@ -203,11 +265,21 @@ internal sealed class MaterialLedger
                 continue;
             }
 
-            var schematic = _engine.Catalog.Schematics.Get(job.Schematic);
+            var schematic = Recipe(_engine.Catalog, job);
             Add(schematic.Output.Item, made * schematic.Output.Quantity);
             foreach (var input in schematic.Inputs)
             {
                 Add(input.Item, -made * input.Quantity);
+            }
+
+            // A refit gives back the bot it took in, and what came out of it leaves as Scrap of its material's weight.
+            if (job is Refit refit)
+            {
+                Add(refit.To.Frame, -made * 1_000);
+                if (_engine.Catalog.Scrap is { } scrap)
+                {
+                    Add(scrap, made * ScrapOf(_engine.Catalog, refit));
+                }
             }
         }
 

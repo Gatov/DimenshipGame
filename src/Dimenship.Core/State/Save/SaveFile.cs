@@ -302,11 +302,11 @@ public sealed record WrittenProgramDto
     public IReadOnlyList<RuleDto>? Rules { get; init; }
 }
 
-/// <summary>The program a new bot of one kind starts on (version 10).</summary>
+/// <summary>The program a new bot of one purpose starts on (version 10; keyed by the purpose from 17).</summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record NewBotProgramDto
 {
-    public string? Bot { get; init; }
+    public string? Purpose { get; init; }
 
     public string? Program { get; init; }
 }
@@ -425,8 +425,8 @@ public sealed record AttemptDto
 }
 
 /// <summary>
-/// Discriminated task action on disk. <see cref="Kind"/> is <c>produce</c> or <c>transfer</c>;
-/// the other fields belong to one kind and are null for the other.
+/// Discriminated task action on disk. <see cref="Kind"/> is <c>produce</c>, <c>transfer</c>, <c>assemble</c> or
+/// <c>refit</c>; the other fields belong to one kind and are null for the others.
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record TaskActionDto
@@ -444,6 +444,18 @@ public sealed record TaskActionDto
     public string? From { get; init; }
 
     public string? To { get; init; }
+
+    /// <summary>What an <c>assemble</c> builds, and absent on anything else.</summary>
+    public BotDesignDto? Design { get; init; }
+
+    /// <summary>Whose fittings a <c>refit</c> changes, and absent on anything else.</summary>
+    public long? Bot { get; init; }
+
+    /// <summary>What that bot had as the refit was ordered. Not <see cref="From"/>, which is a storage.</summary>
+    public BotBuildDto? FromBuild { get; init; }
+
+    /// <summary>What it is to have.</summary>
+    public BotBuildDto? ToBuild { get; init; }
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -600,6 +612,9 @@ public sealed record MissionDto
     /// <summary>Which bots flew, by id, in bay order (version 16). Required, and empty at a site that asks for no bot.</summary>
     public IReadOnlyList<long>? Bots { get; init; }
 
+    /// <summary>What each of those bots carried as it left, in the same order (version 17). Required, and empty with them.</summary>
+    public IReadOnlyList<BotBuildDto>? Builds { get; init; }
+
     public string? Destination { get; init; }
 
     /// <summary>
@@ -619,7 +634,7 @@ public sealed record MissionsDto
 
 /// <summary>
 /// One bot (version 16). Its name is saved, unlike a label, because the player may have given it. A save that has both a
-/// <c>hangar</c> and a <c>mission</c>, or neither, is refused, and so is one with no <c>program</c> for a kind the catalog
+/// <c>hangar</c> and a <c>mission</c>, or neither, is refused, and so is one with no <c>program</c> whose tool the catalog
 /// has programs for, and one whose <c>name</c> no command would have left.
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -627,7 +642,11 @@ public sealed record BotDto
 {
     public long? Id { get; init; }
 
-    public string? Kind { get; init; }
+    /// <summary>Its frame, which is its item, and its fittings (version 17, where version 16 wrote the item alone as <c>kind</c>).</summary>
+    public BotBuildDto? Build { get; init; }
+
+    /// <summary>The letters it was named by, which are what its serial is counted in (version 17).</summary>
+    public string? Letters { get; init; }
 
     public long? Serial { get; init; }
 
@@ -638,13 +657,56 @@ public sealed record BotDto
     public string? Hangar { get; init; }
 
     public long? Mission { get; init; }
+
+    /// <summary>The factory it is being refitted at. Exactly one of this, the hangar and the mission is written.</summary>
+    public string? Factory { get; init; }
 }
 
-/// <summary>The last serial given out in one kind of bot (version 16).</summary>
+/// <summary>A bot's frame, and every socket the frame declares in the frame's order, the empty ones too (version 17).</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record BotBuildDto
+{
+    public string? Frame { get; init; }
+
+    public IReadOnlyList<SocketFittingDto>? Sockets { get; init; }
+}
+
+/// <summary>What a new bot is built to be. The program is absent when the vessel is to choose one.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record BotDesignDto
+{
+    public BotBuildDto? Build { get; init; }
+
+    public string? Program { get; init; }
+}
+
+/// <summary>One unit of a frame on its way to a hangar: a new bot's <c>design</c>, or the <c>bot</c> it is, and never both.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record HomeboundDto
+{
+    public string? Hangar { get; init; }
+
+    public string? Frame { get; init; }
+
+    public BotDesignDto? Design { get; init; }
+
+    public long? Bot { get; init; }
+}
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record SocketFittingDto
+{
+    public string? Socket { get; init; }
+
+    /// <summary>Absent for an empty socket, which is a value: the socket itself is always written.</summary>
+    public string? Fitting { get; init; }
+}
+
+/// <summary>The last serial given out for one pair of letters, or a frame's alone (version 16; by letters from 17).</summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record BotSerialDto
 {
-    public string? Kind { get; init; }
+    public string? Letters { get; init; }
 
     public long? Last { get; init; }
 }
@@ -654,11 +716,14 @@ public sealed record BotsDto
 {
     public long? NextBotId { get; init; }
 
-    /// <summary>Sorted by kind, so two saves of one world are byte-identical.</summary>
+    /// <summary>Sorted by letters, so two saves of one world are byte-identical.</summary>
     public IReadOnlyList<BotSerialDto>? Serials { get; init; }
 
     /// <summary>In the order they were enrolled, which is the order a launch takes them in.</summary>
     public IReadOnlyList<BotDto>? Bots { get; init; }
+
+    /// <summary>In the order their runs were finished, which is the order the hangar meets them in.</summary>
+    public IReadOnlyList<HomeboundDto>? Homebound { get; init; }
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]

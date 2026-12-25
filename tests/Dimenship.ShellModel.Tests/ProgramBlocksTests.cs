@@ -15,7 +15,7 @@ namespace Dimenship.ShellModel.Tests;
 public class ProgramBlocksTests
 {
     private static readonly ProgramFor[] Types =
-        { FacilityType.Factory, FacilityType.MatterReactor, FacilityType.MissionDock, ProgramFor.OfBot(new ItemId("extraction_bot")) };
+        { FacilityType.Factory, FacilityType.MatterReactor, FacilityType.MissionDock, ProgramFor.OfPurpose(Runs.Mining) };
 
     private static RuleStep Action(IReadOnlyList<ProgramBlock> blocks) => blocks.First(b => b.Step is not (Branch or TargetStage)).Step;
 
@@ -36,7 +36,7 @@ public class ProgramBlocksTests
                 _ => block.Step,
             };
             var rules = new[] { new ProgramRule("Any rule", new[] { step }) };
-            Assert.That(ProgramCheck.Faults(type, rules, Vessel.Catalog.Items, Vessel.Catalog.Schematics.All, Vessel.Catalog.TargetKinds), Is.Empty, $"{type}: {block.Keyword} {block.Words}");
+            Assert.That(ProgramCheck.Faults(type, rules, Vessel.Catalog.Items, Vessel.Catalog.Schematics.All, Vessel.Catalog.TargetKinds, Vessel.Catalog.Purposes), Is.Empty, $"{type}: {block.Keyword} {block.Words}");
         }
 
         Assert.That(Types.Select(t => ProgramBlocks.For(t, snapshot, Vessel.Catalog).Count), Is.EqualTo(new[] { 14, 14, 5, 9 }));
@@ -55,7 +55,7 @@ public class ProgramBlocksTests
                 var slot = slots[i];
                 if (slot.Options.Count == 1)
                 {
-                    // A list of one has nothing else to pick: the shipped Extraction Bot targets rock alone.
+                    // A list of one has nothing else to pick: mining, as shipped, targets rock alone.
                     continue;
                 }
 
@@ -91,7 +91,7 @@ public class ProgramBlocksTests
             .Slots(new SetJob(new("bulkhead"), new JobSize(SizeKind.Batches, 1)), FacilityType.Factory, vessel.Engine.Snapshot, Vessel.Catalog)[0]
             .Options.Select(o => o.Id);
 
-        Assert.That(Products(), Does.Contain("component").And.Not.Contain("extraction_bot"));
+        Assert.That(Products(), Does.Contain("component").And.Not.Contain("hauler"));
 
         var recipe = Vessel.Catalog.Schematics.All.Single(s => s.Output.Item.Value == "component").Id;
         vessel.Engine.State.Progress.UnlockedSchematics.Remove(recipe);
@@ -139,7 +139,7 @@ public class ProgramBlocksTests
     [Test]
     public void ABotProgram_IsOfferedOnlyBotBlocks()
     {
-        var blocks = ProgramBlocks.For(ProgramFor.OfBot(new ItemId("extraction_bot")), new Vessel().Engine.Snapshot, Vessel.Catalog);
+        var blocks = ProgramBlocks.For(ProgramFor.OfPurpose(Runs.Mining), new Vessel().Engine.Snapshot, Vessel.Catalog);
 
         Assert.That(blocks.Select(b => $"{b.Keyword} {b.Words}"), Is.EqualTo(new[]
         {
@@ -156,7 +156,7 @@ public class ProgramBlocksTests
     public void TheBlockForAFullBot()
     {
         var snapshot = new Vessel().Engine.Snapshot;
-        var bot = ProgramFor.OfBot(new ItemId("extraction_bot"));
+        var bot = ProgramFor.OfPurpose(Runs.Mining);
         var block = ProgramBlocks.For(bot, snapshot, Vessel.Catalog).Single(b => b.Step is Branch { If: CargoFillIs });
 
         Assert.That(RuleText.Words(block.Step, Vessel.Catalog), Is.EqualTo("if cargo is >= 100 % full"));
@@ -183,7 +183,7 @@ public class ProgramBlocksTests
     [Test]
     public void ABotIsOffered_Where_AndSortBy()
     {
-        var blocks = ProgramBlocks.For(ProgramFor.OfBot(new ItemId("extraction_bot")), new Vessel().Engine.Snapshot, Vessel.Catalog);
+        var blocks = ProgramBlocks.For(ProgramFor.OfPurpose(Runs.Mining), new Vessel().Engine.Snapshot, Vessel.Catalog);
 
         var where = blocks.Single(b => b.Keyword == "WHERE");
         var sort = blocks.Single(b => b.Keyword == "SORT BY");
@@ -195,7 +195,7 @@ public class ProgramBlocksTests
     public void AStagesControls_ReadAsItsLine_InThePropertysUnit()
     {
         var snapshot = new Vessel().Engine.Snapshot;
-        var bot = ProgramFor.OfBot(new ItemId("extraction_bot"));
+        var bot = ProgramFor.OfPurpose(Runs.Mining);
         var rock = Vessel.Catalog.TargetKind(new TargetKindId("rock"));
 
         var where = ProgramBlocks.Slots(new WhereNumber("load", Comparison.GreaterThan, 1_000_000), bot, snapshot, Vessel.Catalog, rock);
@@ -221,7 +221,7 @@ public class ProgramBlocksTests
     public void DistanceAndLocks_AreOfferedForEveryKind()
     {
         var snapshot = new Vessel().Engine.Snapshot;
-        var bot = ProgramFor.OfBot(new ItemId("extraction_bot"));
+        var bot = ProgramFor.OfPurpose(Runs.Mining);
         foreach (var kind in Vessel.Catalog.TargetKinds.Append(StagesCatalog.ScrapPile).Append(null))
         {
             var where = ProgramBlocks.Slots(new WhereNumber("locks", Comparison.LessThan, 1), bot, snapshot, Vessel.Catalog, kind);
@@ -233,7 +233,7 @@ public class ProgramBlocksTests
     public void ATarget_PicksAKindTheBotLists_AndComesSortedByDistance()
     {
         var snapshot = new Vessel().Engine.Snapshot;
-        var bot = ProgramFor.OfBot(new ItemId("extraction_bot"));
+        var bot = ProgramFor.OfPurpose(Runs.Mining);
         var block = ProgramBlocks.For(bot, snapshot, Vessel.Catalog).Single(b => b.Step is SetTarget);
 
         Assert.That(block.Step, Is.EqualTo(new SetTarget(new TargetKindId("rock"), new TargetStage[] { new SortBy("distance", SortOrder.Low) })));

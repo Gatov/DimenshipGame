@@ -31,23 +31,48 @@ public class BotNameTests
         Assert.That(result, Is.InstanceOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
     }
 
+    private static void Put(SimulationEngine engine, ItemId frame, string? purpose) =>
+        Roster.Put(engine.State, engine.Catalog, DefaultVessel.Hangar, purpose is null
+            ? BotBuilds.Empty(engine.Catalog, frame)
+            : engine.Catalog.Purpose(new PurposeId(purpose))!.BasicSets.Single(s => s.Frame == frame));
+
     [Test]
-    public void ANewBot_IsNamedFromItsKindsLettersAndARhymingPair()
+    public void AName_TakesTheFramesLetterAndTheFirstToolsPurposes_AndTheFramesAloneWithNoTool()
     {
         var engine = Shipped.StockedEngine();
-        Put(engine, DefaultVessel.ExtractionBot);
-        Put(engine, DefaultVessel.ExtractionBot);
-        Put(engine, DefaultVessel.EvidenceBot);
+        Put(engine, DefaultVessel.Hauler, "mining");
+        Put(engine, DefaultVessel.Surveyor, "evidence");
+        Put(engine, DefaultVessel.Surveyor, "mining");
+        Put(engine, DefaultVessel.Hauler, null);
 
-        Assert.That(Names(engine), Is.EqualTo(new[] { "HM-K8", "HM-B3", "SE-K8" }));
+        Assert.That(Names(engine), Is.EqualTo(new[] { "HM-K8", "SE-K8", "SM-K8", "H-K8" }));
+    }
+
+    /// <summary>One count for a frame would have its second bot start at B3, and one for a purpose would give two frames' bots one serial.</summary>
+    [Test]
+    public void EachPairOfLetters_CountsItsOwnBots()
+    {
+        var engine = Shipped.StockedEngine();
+        foreach (var (frame, purpose) in new[]
+                 {
+                     (DefaultVessel.Hauler, "mining"), (DefaultVessel.Hauler, "evidence"), (DefaultVessel.Hauler, "mining"),
+                     (DefaultVessel.Surveyor, "mining"), (DefaultVessel.Hauler, null), (DefaultVessel.Hauler, (string?)null),
+                 })
+        {
+            Put(engine, frame, purpose);
+        }
+
+        Assert.That(Names(engine), Is.EqualTo(new[] { "HM-K8", "HE-K8", "HM-B3", "SM-K8", "H-K8", "H-B3" }));
+        Assert.That(engine.Snapshot.Bots.Select(b => b.Serial), Is.EqualTo(new long[] { 1, 1, 2, 1, 1, 2 }));
+        Assert.That(engine.State.Bots.NextSerial, Is.EquivalentTo(new Dictionary<string, long> { ["HM"] = 2, ["HE"] = 1, ["SM"] = 1, ["H"] = 2 }));
     }
 
     [Test]
     public void ABotsName_IsKeptAcrossASaveAndALoad()
     {
         var engine = Shipped.StockedEngine();
-        Put(engine, DefaultVessel.ExtractionBot);
-        Put(engine, DefaultVessel.ExtractionBot);
+        Put(engine, DefaultVessel.Hauler);
+        Put(engine, DefaultVessel.Hauler);
         Rename(engine, Second, "Kitty");
 
         var loaded = WorldSave.Read(WorldSave.Write(engine.Catalog, engine.State), engine.Catalog, Shipped.ReadyScenarios);
@@ -107,10 +132,10 @@ public class BotNameTests
     public void ANewBot_PassesOverANameThePlayerGaveAnotherBot()
     {
         var engine = Shipped.StockedEngine();
-        Put(engine, DefaultVessel.ExtractionBot);
+        Put(engine, DefaultVessel.Hauler);
         Rename(engine, First, "hm-b3");
 
-        Put(engine, DefaultVessel.ExtractionBot);
+        Put(engine, DefaultVessel.Hauler);
 
         Assert.That(Names(engine), Is.EqualTo(new[] { "hm-b3", "HM-Q2" }));
     }
@@ -129,6 +154,6 @@ public class BotNameTests
         engine.Advance(FieldVessel.Trip(FieldVessel.FirstWorkOfTwo));
         var mission = engine.Snapshot.Missions.Single();
         var crew = CrewNames.Of(mission, engine.Snapshot);
-        Assert.That(mission.Run!.Report.Select(note => RunNote.Text(note, crew)), Has.Some.Contains("Kitty AND E-B3 SPLIT ROCK"));
+        Assert.That(mission.Run!.Report.Select(note => RunNote.Text(note, crew)), Has.Some.Contains("Kitty AND HM-B3 SPLIT ROCK"));
     }
 }

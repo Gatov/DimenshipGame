@@ -221,9 +221,11 @@ public class RoomReportTests
 
         Assert.That(RoomReport.Queue(engine.Snapshot, Shipped.Catalog, DefaultVessel.FactoryA), Is.EqualTo(new[]
         {
-            new QueueRow(null, DefaultVessel.PressComponents, 1, 0, ByProgram: true, InHand: true, null),
-            new QueueRow(null, DefaultVessel.AssembleModules, 1, 0, ByProgram: true, InHand: false, new ItemAmount(DefaultVessel.Component, 16_000)),
-            new QueueRow(frame.Id, DefaultVessel.AssembleFrames, 1, 0, ByProgram: false, InHand: false, new ItemAmount(DefaultVessel.Module, 4_000)),
+            new QueueRow(null, DefaultVessel.PressComponents, 1, 0, ByProgram: true, InHand: true, null, new Produce(DefaultVessel.PressComponents, 1)),
+            new QueueRow(null, DefaultVessel.AssembleModules, 1, 0, ByProgram: true, InHand: false, new ItemAmount(DefaultVessel.Component, 16_000),
+                new Produce(DefaultVessel.AssembleModules, 1)),
+            new QueueRow(frame.Id, DefaultVessel.AssembleFrames, 1, 0, ByProgram: false, InHand: false, new ItemAmount(DefaultVessel.Module, 4_000),
+                new Produce(DefaultVessel.AssembleFrames, 1)),
         }));
         Assert.That(RoomReport.Queue(engine.Snapshot, Shipped.Catalog, DefaultVessel.ReactorA), Is.Empty);
     }

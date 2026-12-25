@@ -65,18 +65,12 @@ internal static class DefaultVessel
     /// The publisher demo's two bots. Ordinary stored items, not robots: no robot exists in the
     /// kernel yet, so a bot is something a factory makes and a Launch Pad sends, and nothing more.
     /// </summary>
-    public static readonly ItemId ExtractionBot = new("extraction_bot");
+    public static readonly ItemId Hauler = new("hauler");
 
-    /// <inheritdoc cref="ExtractionBot"/>
-    public static readonly ItemId EvidenceBot = new("evidence_bot");
+    /// <inheritdoc cref="Hauler"/>
+    public static readonly ItemId Surveyor = new("surveyor");
 
-    /// <summary>What each bot is assembled by: one factory run from the opening Basic Metals.</summary>
-    public static readonly SchematicId AssembleExtractionBot = new("assemble_extraction_bot");
-
-    /// <inheritdoc cref="AssembleExtractionBot"/>
-    public static readonly SchematicId AssembleEvidenceBot = new("assemble_evidence_bot");
-
-    /// <summary>The demo's mining site: send an Extraction Bot, get it back with Matter Mix.</summary>
+    /// <summary>The demo's mining site: send a miner, get it back with Matter Mix.</summary>
     public static readonly StratumId ShallowRift = new("shallow_rift");
 
     /// <summary>The demo's investigation site: send the Evidence Bot, get it back. Its finding is
@@ -158,4 +152,13 @@ internal static class DefaultVessel
 
     /// <inheritdoc cref="FactoryAHangar"/>
     public static readonly ExecutorId FactoryCHangar = new("factory_c_hangar");
+
+    /// <summary>The hangar's line back to each factory, by which a bot goes to its refit. Built as the line beside it is.</summary>
+    public static readonly ExecutorId HangarFactoryA = new("hangar_factory_a");
+
+    /// <inheritdoc cref="HangarFactoryA"/>
+    public static readonly ExecutorId HangarFactoryB = new("hangar_factory_b");
+
+    /// <inheritdoc cref="HangarFactoryA"/>
+    public static readonly ExecutorId HangarFactoryC = new("hangar_factory_c");
 }

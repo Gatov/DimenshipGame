@@ -7,18 +7,15 @@ using Dimenship.Core.State;
 namespace Dimenship.Core.Presentation;
 
 /// <summary>
-/// The order that makes one run of an item's recipe, for an item exactly one schematic makes. The
-/// Loadouts mock's ASSEMBLE and the demo's play-through test both press it, as
-/// <see cref="ConstructionOrder"/> serves BUILD, so the cost the button shows and the order the
+/// The order that makes one run of an item's recipe, for an item exactly one schematic makes, delivered to the main hold. As
+/// <see cref="ConstructionOrder"/> serves BUILD, so the cost a button shows and the order the
 /// button places are one object and cannot be read two ways.
 /// <para>
 /// It is an <see cref="OrderRequest"/>, whose one job planning puts in a room it picks
 /// (<see cref="SimulationEngine.PlanOrder"/>), and not a run of one room by hand.
 /// </para>
 /// <para>
-/// A bot's order delivers to the hangar (launch holoscreen spec Decision 2): a bot is accepted
-/// nowhere else but a factory that works it, and the hangar is where a launch finds it. Anything
-/// else is delivered to the main hold, as before.
+/// A bot is made by no recipe, so there is no answer for one: it is ordered by a design (<see cref="BotOrder"/>).
 /// </para>
 /// <para>
 /// There is deliberately no answer when two schematics make the item. A button that silently
@@ -28,49 +25,21 @@ namespace Dimenship.Core.Presentation;
 /// </para>
 /// </summary>
 /// <remarks>
-/// <see cref="Request"/> is one run's output to its destination. No recipe is named, so a bot's single
-/// recipe is the one planned and an input with two recipes is chosen as any order's is (the kilogram
-/// economy's Decision 5).
+/// <see cref="Request"/> is one run's output. No recipe is named, so an input with two recipes is chosen as any order's is
+/// (the kilogram economy's Decision 5).
 /// </remarks>
 public sealed record RecipeOrder(SchematicDefinition Recipe, OrderRequest Request)
 {
     /// <summary>
-    /// The order for <paramref name="item"/>: one run's output, delivered to the hangar of the
-    /// vessel's first mission dock in declaration order when the item is a bot, and to the main
-    /// hold (no destination) otherwise. Null when no schematic makes it, or more than one does.
-    /// <para>
-    /// A pad not yet built still names its hangar (<see cref="ExecutorState.Hangar"/>), so ASSEMBLE on
-    /// a new campaign, before any pad stands, has the same place to put the bot. A bot on a vessel
-    /// with no dock, or a dock with no hangar, is ordered to the main hold, where the kernel refuses
-    /// it and says why.
-    /// </para>
+    /// The order for <paramref name="item"/>: one run's output, to the main hold. Null when no schematic makes it, as none
+    /// makes a bot, or more than one does.
     /// </summary>
-    public static RecipeOrder? For(ContentCatalog catalog, WorldSnapshot snapshot, ItemId item)
-    {
-        if (catalog.Schematics.ForOutput(item) is not [var recipe])
-        {
-            return null;
-        }
-
-        return new RecipeOrder(recipe, new OrderRequest(recipe.Output, Destination(catalog, snapshot, item)));
-    }
-
-    /// <summary>
-    /// Where an order for <paramref name="item"/> delivers when nobody chose: the hangar of the
-    /// vessel's first mission dock in declaration order for a bot, and null, the main hold, for
-    /// anything else. A bot ordered to the hold is refused by it (Ruling
-    /// F-2).
-    /// </summary>
-    private static StorageId? Destination(ContentCatalog catalog, WorldSnapshot snapshot, ItemId item) =>
-        catalog.Item(item) is { Bot: true }
-            ? snapshot.Executors.FirstOrDefault(e => e.Type == FacilityType.MissionDock)?.Hangar
-            : null;
+    public static RecipeOrder? For(ContentCatalog catalog, ItemId item) =>
+        catalog.Schematics.ForOutput(item) is [var recipe] ? new RecipeOrder(recipe, new OrderRequest(recipe.Output)) : null;
 
     /// <summary>
     /// True while an order for <paramref name="item"/> is still active, from the snapshot an accepted
-    /// order returns until it completes or is cancelled. It is what keeps the replay harness and the demo's
-    /// playthrough from ordering a second miner every tick the first is being made. ASSEMBLE asked it too, and
-    /// stood aside until the bot was done, until the player had to be able to order two.
+    /// order returns until it completes or is cancelled. Orders for every design on one frame count alike here; <see cref="BotOrder.UnderWay"/> asks what a bot is for.
     /// <para>
     /// Only an order delivering where <see cref="For"/> orders counts: to the main hold, or to a
     /// storage some executor names as its hangar. A hangar counts only because bots are the only
@@ -94,10 +63,14 @@ public sealed record RecipeOrder(SchematicDefinition Recipe, OrderRequest Reques
     {
         var orders = ActiveOrders(snapshot, item).ToList();
         return orders.MinBy(order => order.Place) is { } first
-            ? new AssemblyProgress(first.Jobs.All(job => job.Made > 0
-                || snapshot.Executor(job.Room)?.Room is { Wait: not RoomWait.MissingMaterial, Kits: > 0 } room && room.Job == job.Id), orders.Count)
+            ? new AssemblyProgress(Begun(snapshot, first), orders.Count)
             : null;
     }
+
+    /// <summary>Whether a facility has begun on every job of an order: it has made some of it, or has called for all it takes.</summary>
+    internal static bool Begun(WorldSnapshot snapshot, OrderReading order) =>
+        order.Jobs.All(job => job.Made > 0
+            || snapshot.Executor(job.Room)?.Room is { Wait: not RoomWait.MissingMaterial, Kits: > 0 } room && room.Job == job.Id);
 
     private static IEnumerable<OrderReading> ActiveOrders(WorldSnapshot snapshot, ItemId item) =>
         snapshot.Orders.Where(order => order.State == OrderState.Active && order.Goal.Item == item

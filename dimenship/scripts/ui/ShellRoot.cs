@@ -113,11 +113,11 @@ public sealed partial class ShellRoot : Control
             Catalog = ShellContent.Catalog,
             Scenario = ShellLaunch.Playing,
             PlanOrder = _driver.PlanOrder,
+            Snapshot = () => _driver.Snapshot,
             TickPhase = () => _driver.TickPhase,
             TickPhasePermille = TickPhasePermille,
             MsPerTick = MsPerTick,
         };
-        _context.BeginWorld(_driver.Snapshot);
 
         RegisterPanels();
 
@@ -177,7 +177,7 @@ public sealed partial class ShellRoot : Control
     }
 
     /// <summary>
-    /// Drops what the views parked about the last world (<see cref="ShellContext.BeginWorld"/>) and the selection, with the
+    /// Drops what the views parked about the last world (<see cref="ParkedState.DropWorld"/>) and the selection, with the
     /// inspector that showed it.
     /// <para>
     /// The console's and the side panel are then mounted afresh, which frees the one showing and builds it again
@@ -190,7 +190,7 @@ public sealed partial class ShellRoot : Control
     /// </summary>
     private void ClearParkedSession()
     {
-        _context.BeginWorld(_driver.Snapshot);
+        _context.Parked.DropWorld();
         _actions.SelectionChanged(null);
         foreach (var zone in new[] { _console, _inspector })
         {
@@ -280,15 +280,10 @@ public sealed partial class ShellRoot : Control
             new PanelDescriptor(OverviewId, "Base Graph", ZoneKind.Focus),
             () => new BaseGraphFocus());
 
-        // The second concept mock, and labelled as one on screen: it composes loadout templates and
-        // nothing builds them. Its title is what puts it on Ctrl+3.
+        // The vessel's bots, the one being designed and the refits planned. Its title is what puts it on Ctrl+3.
         _registry.Register(
-            new PanelDescriptor(
-                RoboticsId,
-                "Robotics",
-                ZoneKind.Focus,
-                "Concept preview: loadouts composed here are not built, and edits last only until you leave the view."),
-            () => new LoadoutsFocus());
+            new PanelDescriptor(RoboticsId, "Robotics", ZoneKind.Focus),
+            () => new RoboticsFocus());
 
         // Its identifier stays "doctrine" so a saved layout keeps working, but its title
         // does not, and because FocusOrder below sorts by title, that title is what fixes this

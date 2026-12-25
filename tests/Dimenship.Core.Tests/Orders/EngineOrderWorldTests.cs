@@ -1,5 +1,7 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
+using Dimenship.Core.Presentation;
+using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Tests.Simulation;
@@ -20,6 +22,8 @@ public class EngineOrderWorldTests
     private static readonly ItemId Ore = WorldBuilder.Ore;
     private static readonly ItemId Miner = new("miner");
     private static readonly ItemId Courier = new("courier");
+    private static readonly PurposeId Mining = new("mining");
+    private static readonly PurposeId Errands = new("errands");
     private static readonly StorageId Hold = WorldBuilder.Hold;
     private static readonly StorageId FactoryBuffer = new("factory_buffer");
     private static readonly StorageId Hangar = new("hangar");
@@ -27,33 +31,29 @@ public class EngineOrderWorldTests
     private static readonly ExecutorId Factory = new("factory");
     private static readonly ExecutorId Pad = new("pad");
     private static readonly ExecutorId HangarLine = new("factory_hangar");
-    private static readonly SchematicId MakeMiner = new("make_miner");
     private static readonly StratumId Rift = new("rift");
 
     /// <summary>
-    /// A factory that makes two bots, fed from a hold of ore, a pad naming the hangar, the factory's
+    /// A factory that builds bots, fed from a hold of ore, a pad naming the hangar, the factory's
     /// line to it, and two sites: the rift, whose yield takes a miner, and a corridor, which takes a
     /// courier and yields nothing. So a courier is a bot and not a miner.
     /// </summary>
     private static WorldBuilder MiningVessel(ItemAmount[]? hangarStock = null, ItemAmount[]? bufferStock = null) =>
         new WorldBuilder()
             .Item(Ore)
-            .Item(Miner, bot: true)
-            .Item(Courier, bot: true)
+            .Miner(Miner, carries: 1_000, cutsPerTick: 100, acceleration: 10, turnTicks: 1)
+            .Worker(Courier, purpose: Errands)
             .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Ore, 100))
             .Storage(FactoryBuffer, StorageArchetype.FullHold, bufferStock ?? Array.Empty<ItemAmount>())
             .Storage(Hangar, StorageArchetype.FullHold, hangarStock ?? Array.Empty<ItemAmount>())
             .Storage(PadHold)
-            .Schematic(MakeMiner, new ItemAmount(Miner, 1_000), FacilityType.Factory, inputs: new ItemAmount(Ore, 10))
-            .Schematic(new SchematicId("make_courier"), new ItemAmount(Courier, 1_000), FacilityType.Factory,
-                inputs: new ItemAmount(Ore, 10))
             .Producer(Factory, FacilityType.Factory, null, storage: FactoryBuffer)
             .Producer(Pad, FacilityType.MissionDock, null, storage: PadHold, craftHold: 1_000, hangar: Hangar)
             .Transport(new ExecutorId("factory_feed"), Hold, FactoryBuffer, throughputPerTick: 1_000)
             .Transport(HangarLine, FactoryBuffer, Hangar, throughputPerTick: 1_000)
-            .Stratum(Rift, MissionKind.Mining, new[] { new ItemAmount(Miner, 1_000) }, new[] { new ItemAmount(Ore, 1_000) },
+            .Stratum(Rift, MissionKind.Mining, Mining, new[] { new ItemAmount(Ore, 1_000) },
                 transitTicks: 10, workTicks: 10)
-            .Stratum(new StratumId("corridor"), MissionKind.Investigation, new[] { new ItemAmount(Courier, 1_000) },
+            .Stratum(new StratumId("corridor"), MissionKind.Investigation, Errands,
                 Array.Empty<ItemAmount>(), transitTicks: 10, workTicks: 10);
 
     private static bool CanMine(WorldBuilder world) => Collaborators.Over(world).Orders().CanMine;
@@ -77,20 +77,83 @@ public class EngineOrderWorldTests
         Assert.That(CanMine(MiningVessel(hangarStock: new[] { new ItemAmount(Miner, 1_000) })), Is.True);
     }
 
+    /// <summary>A miner made and in a factory's buffer or on a line, which is on nobody's roster until it lands.</summary>
     [Test]
-    public void CanMine_IsTrue_WithAMinerInAFactoryBuffer()
+    public void CanMine_IsTrue_WithAMinerMadeAndNotYetHome()
     {
         Assert.That(CanMine(MiningVessel(bufferStock: new[] { new ItemAmount(Miner, 1_000) })), Is.True);
+        Assert.That(CanMine(MiningVessel(bufferStock: new[] { new ItemAmount(Courier, 1_000) })), Is.False);
     }
 
+    /// <summary>
+    /// A bot with a mining tool and nothing to move it by, wherever it stands: at home, on its way home, or ordered.
+    /// </summary>
     [Test]
-    public void CanMine_IsTrue_WithAMinerOnABelt()
+    public void CanMine_IsFalse_WithOnlyAMinerThatCannotWork()
     {
-        var world = Collaborators.Over(MiningVessel());
-        var line = world.State.Vessel.Transports.Single(t => t.Id == HangarLine);
-        line.Belt[0] = new BeltSlot { Task = new TaskId(1), Item = Miner, Quantity = 1_000 };
+        var builder = MiningVessel();
+        var stuck = WorldBuilder.MinerBuild(Miner).With("thruster", null);
+        var atHome = Collaborators.Over(builder);
+        Roster.Put(atHome.State, atHome.Catalog, Hangar, stuck);
+        var coming = Collaborators.Over(builder);
+        coming.State.Bots.Homebound.Add(new Homebound(Hangar, Miner, new BotDesign(stuck, null), null));
+        var ordered = builder.Engine();
+        ordered.PlaceOrder(ordered.PlanOrder(BotOrder.New(ordered.Snapshot, new BotDesign(stuck, null))));
 
-        Assert.That(world.Orders().CanMine, Is.True);
+        Assert.Multiple(() =>
+        {
+            Assert.That(BotReading.Of(atHome.Catalog, stuck).Lack(atField: true), Is.EqualTo(BotLack.CannotFly), "fixture");
+            Assert.That(atHome.Orders().CanMine, Is.False);
+            Assert.That(coming.Orders().CanMine, Is.False);
+            Assert.That(ordered.Snapshot.Orders, Has.Count.EqualTo(1), "fixture");
+            Assert.That(Collaborators.Over(builder.Catalog(), ordered.State).Orders().CanMine, Is.False);
+        });
+    }
+
+    /// <summary>
+    /// A bot that will mine once its refit is done is a miner on its way, as one still to be made is: metal ordered meanwhile
+    /// would else be planned the long way round. Called off, it is a bot that cannot mine again.
+    /// </summary>
+    [Test]
+    public void CanMine_IsTrue_WhileARefitWillMakeAMinerOfABot()
+    {
+        var builder = MiningVessel().Transport(new ExecutorId("hangar_factory"), Hangar, FactoryBuffer, throughputPerTick: 1_000);
+        var engine = builder.Engine();
+        var mines = WorldBuilder.MinerBuild(Miner);
+        var bot = Roster.Put(engine.State, engine.Catalog, Hangar, mines.With("thruster", null));
+        bool CanMineNow() => Collaborators.Over(engine.Catalog, engine.State).Orders().CanMine;
+        Assert.That(CanMineNow(), Is.False, "fixture: it cannot fly");
+
+        var placed = engine.Execute(new PlaceOrder(engine.PlanOrder(BotOrder.Refit(engine.Snapshot, bot.Id, mines))));
+        Assert.That(placed, Is.TypeOf<CommandAccepted>(), (placed as CommandRefused)?.Reason);
+        Assert.That(CanMineNow(), Is.True);
+
+        engine.Execute(new CancelOrder(engine.State.Orders.All.Single().Id));
+        Assert.That(CanMineNow(), Is.False);
+    }
+
+    /// <summary>
+    /// The vessel's only miner, from the order that will make it no miner. It is set aside, so no trip will bring what a plan on
+    /// Matter Mix would wait for. On hold as well, since a held refit lets go of its bot only by a cancel, and then it is a miner again.
+    /// </summary>
+    [Test]
+    public void CanMine_IsFalse_WhileARefitWillMakeOfItsOnlyMinerABotThatCannotMine_HeldOrNot()
+    {
+        var builder = MiningVessel().Transport(new ExecutorId("hangar_factory"), Hangar, FactoryBuffer, throughputPerTick: 1_000);
+        var engine = builder.Engine();
+        var mines = WorldBuilder.MinerBuild(Miner);
+        var bot = Roster.Put(engine.State, engine.Catalog, Hangar, mines);
+        bool CanMineNow() => Collaborators.Over(engine.Catalog, engine.State).Orders().CanMine;
+        Assert.That(CanMineNow(), Is.True, "fixture");
+
+        var placed = engine.Execute(new PlaceOrder(engine.PlanOrder(BotOrder.Refit(engine.Snapshot, bot.Id, mines.With("thruster", null)))));
+        Assert.That(placed, Is.TypeOf<CommandAccepted>(), (placed as CommandRefused)?.Reason);
+        var order = ((CommandAccepted)placed).Order!.Value;
+        Assert.That(CanMineNow(), Is.False);
+        Assert.That(engine.Execute(new HoldOrder(order)), Is.TypeOf<CommandAccepted>());
+        Assert.That(CanMineNow(), Is.False, "on hold");
+        Assert.That(engine.Execute(new CancelOrder(order)), Is.TypeOf<CommandAccepted>());
+        Assert.That(CanMineNow(), Is.True, "called off");
     }
 
     [Test]
@@ -108,11 +171,15 @@ public class EngineOrderWorldTests
             Phase = MissionPhase.Outbound,
         };
         mission.Manifest.Add(new ItemAmount(Miner, 1_000));
+        var away = Roster.Put(world.State, world.Catalog, Hangar, world.Catalog.Purpose(Mining)!.BasicSets[0]);
+        world.State.Vessel.Storages.Single(s => s.Id == Hangar).Stock.Clear();
+        (away.Hangar, away.Mission) = (null, mission.Id);
         world.State.Missions.Missions.Add(mission);
 
         Assert.That(world.Orders().CanMine, Is.True);
 
         mission.Phase = MissionPhase.Delivered;
+        world.State.Bots.Bots.Remove(away);
         Assert.That(world.Orders().CanMine, Is.False, "a finished trip's manifest is history, not a miner");
     }
 
@@ -121,9 +188,7 @@ public class EngineOrderWorldTests
     {
         var builder = MiningVessel();
         var engine = builder.Engine();
-        var order = engine.PlaceOrder(engine.PlanOrder(new OrderRequest(new ItemAmount(Miner, 1_000))));
-        Assert.That(order.Jobs.Select(j => engine.State.Tasks.Task(j)!.Produce.Schematic), Is.EqualTo(new[] { MakeMiner }),
-            "fixture: the order makes the miner");
+        var order = engine.PlaceOrder(engine.PlanOrder(BotOrder.New(engine.Snapshot, new BotDesign(WorldBuilder.MinerBuild(Miner), null))));
 
         Assert.That(Collaborators.Over(builder.Catalog(), engine.State).Orders().CanMine, Is.True);
 

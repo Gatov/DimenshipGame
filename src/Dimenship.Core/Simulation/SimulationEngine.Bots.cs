@@ -9,10 +9,12 @@ namespace Dimenship.Core.Simulation;
 /// The vessel's bots as individuals (bots are individuals spec, Decision 1): naming the ones that arrive, and moving them
 /// between the hangar and a trip together with their stock. Storage holds the bots as a quantity and the roster holds who
 /// they are, so <b>every write to a hangar's stock goes with its write here</b>: a landing that moved the stock alone would
-/// leave whole bots nobody is named for, and the next tick would enrol them again under new names.
+/// leave whole bots nobody is named for, and the next tick would enrol them again under new names. A bot sent to its refit
+/// leaves by the call that sets its unit aside (<see cref="Send(Refit, FacilityInstance, TaskId, OrderId?)"/>).
 /// </summary>
 public sealed partial class SimulationEngine
 {
+    /// <summary>Meets the bots that have landed whole. Only a new one is news: one home from its refit was on the roster all along.</summary>
     private void EnrolBots()
     {
         foreach (var bot in State.EnrolArrivals(Catalog))
@@ -31,9 +33,14 @@ public sealed partial class SimulationEngine
         }
 
         var given = RequireProgram(program);
-        if (given.For != ProgramFor.OfBot(bot.Kind))
+        if (PurposeOf(bot) is not { } purpose)
         {
-            throw new ArgumentException(NotFor(given, Catalog.Item(bot.Kind)!));
+            throw new ArgumentException(NoTool(bot));
+        }
+
+        if (given.For != ProgramFor.OfPurpose(purpose))
+        {
+            throw new ArgumentException(NotFor(given, purpose));
         }
 
         bot.Program = program;
@@ -66,9 +73,28 @@ public sealed partial class SimulationEngine
     /// <summary><c>HM-K8 is not in the hangar.</c></summary>
     private static string NotHome(Bot bot) => $"{bot.Name} is not in the hangar.";
 
+    /// <summary><c>H-K8 has no tool.</c></summary>
+    private static string NoTool(Bot bot) => $"{bot.Name} has no tool.";
+
+    /// <summary>
+    /// <c>SE-K8 is short of power.</c> Why a site turned a bot of the right tool away, by what it lacks and not by what a timed
+    /// site can lack today, so a site that asks for more does not refuse a bot with the wrong reason.
+    /// </summary>
+    private static string CannotWork(Bot bot, BotReading can, BotLack lack) => lack switch
+    {
+        BotLack.NoTool => NoTool(bot),
+        BotLack.ShortOfPower => $"{bot.Name} is short of power.",
+        BotLack.CannotFly => can.HasThruster ? $"{bot.Name} is too heavy for its thruster." : $"{bot.Name} has no thruster.",
+        BotLack.NoHold => $"{bot.Name} has no room for cargo.",
+        _ => throw new InvalidOperationException($"A site refused bot {bot.Id}, which lacks nothing ({lack})."),
+    };
+
+    /// <summary>What a bot is for: its tool's purpose, or null with none in it. Its frame says nothing of it.</summary>
+    private PurposeId? PurposeOf(Bot bot) => BotReading.Of(Catalog, bot.Build).Purpose;
+
     /// <summary>
     /// The bots a launch names, in its order, each one the pad can send to <paramref name="site"/> from
-    /// <paramref name="hangar"/> (bots are individuals spec, Decision 4). Changes nothing, so it can run before the launch's
+    /// <paramref name="hangar"/> (bots are individuals spec, Decision 4; <see cref="SiteWork.Takes"/>). Changes nothing, so it can run before the launch's
     /// first write, and a refusal names the bot, since the player chose that very one.
     /// </summary>
     private IReadOnlyList<Bot> RequireBots(IReadOnlyList<BotId> named, StorageId hangar, StratumDefinition site)
@@ -87,9 +113,27 @@ public sealed partial class SimulationEngine
                 throw new ArgumentException(NotHome(bot));
             }
 
-            if (site.Requires.All(r => r.Item != bot.Kind))
+            // It is still in the hangar and set aside for a factory, which will find it gone if it flies.
+            if (State.RefitOf(bot) is not null)
+            {
+                throw new ArgumentException($"{bot.Name} is waiting for its refit.");
+            }
+
+            // A site that takes no bot turns away every one alike, so it is not the missing tool that is told there.
+            var can = BotReading.Of(Catalog, bot.Build);
+            if (can.Purpose is null && site.Purpose is not null)
+            {
+                throw new ArgumentException(NoTool(bot));
+            }
+
+            if (site.Purpose is null || can.Purpose != site.Purpose)
             {
                 throw new ArgumentException($"{bot.Name} is not what {site.Label} takes.");
+            }
+
+            if (!SiteWork.Takes(site, can))
+            {
+                throw new ArgumentException(CannotWork(bot, can, can.Lack(atField: site.Field is not null)));
             }
 
             bots.Add(bot);
@@ -98,7 +142,10 @@ public sealed partial class SimulationEngine
         return bots;
     }
 
-    /// <summary>Puts bots aboard a trip, out of the hangar, in the bays' order.</summary>
+    /// <summary>
+    /// Puts bots aboard a trip, out of the hangar, in the bays' order, and writes down what each carries: a build is never
+    /// changed but replaced, so the mission's is the one that left whatever is fitted to the bot after.
+    /// </summary>
     private static void Board(Mission mission, IReadOnlyList<Bot> bots)
     {
         foreach (var bot in bots)
@@ -106,6 +153,7 @@ public sealed partial class SimulationEngine
             bot.Hangar = null;
             bot.Mission = mission.Id;
             mission.Bots.Add(bot.Id);
+            mission.Builds.Add(bot.Build);
         }
     }
 

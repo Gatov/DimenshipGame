@@ -1,0 +1,50 @@
+{
+  "notes": "The work a bot's tool is for (docs/superpowers/specs/2026-12-25-bot-equipment-and-robotics-design.md, Decision 1). What a bot is for is asked of its tool and never of its frame, since either frame may carry any tool. 'letter' is one capital, no other purpose's, and follows the frame's in a new bot's name. 'targets' are the kinds in catalog/targets.json a program for the purpose may name; required, and empty for a purpose whose bots pick none. 'basicSets' has at least one entry and at most one a frame: the fitting for each socket the set fills, and a socket it does not name is empty. A set the player could not build is refused.",
+  "purposes": [
+    {
+      "id": "mining",
+      "label": "Mining rocks",
+      "letter": "M",
+      "targets": [ "rock" ],
+      "basicSets": [
+        {
+          "frame": "hauler",
+          "fittings": [
+            { "socket": "tool", "fitting": "mining_laser_mk1" },
+            { "socket": "thruster", "fitting": "standard_thruster" },
+            { "socket": "power", "fitting": "power_core_mk1" }
+          ]
+        },
+        {
+          "frame": "surveyor",
+          "fittings": [
+            { "socket": "tool", "fitting": "mining_laser_mk1" },
+            { "socket": "thruster", "fitting": "compact_thruster" },
+            { "socket": "power", "fitting": "power_core_mk1" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evidence",
+      "label": "Story missions",
+      "letter": "E",
+      "targets": [],
+      "basicSets": [
+        {
+          "frame": "hauler",
+          "fittings": [
+            { "socket": "tool", "fitting": "high_res_evidence_camera" },
+            { "socket": "power", "fitting": "power_core_mk1" }
+          ]
+        },
+        {
+          "frame": "surveyor",
+          "fittings": [
+            { "socket": "tool", "fitting": "high_res_evidence_camera" }
+          ]
+        }
+      ]
+    }
+  ]
+}

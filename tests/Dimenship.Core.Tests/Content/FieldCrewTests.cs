@@ -48,7 +48,7 @@ public class FieldCrewTests
     private static FieldRun Run(IReadOnlyList<FieldRock> rocks, params FacilityProgram[] programs) => Run(FieldVessel.Field, rocks, Hold, programs);
 
     private static FieldRun Run(FieldRules rules, IReadOnlyList<FieldRock> rocks, long hold, params FacilityProgram[] programs) =>
-        FieldRun.Of(rules, rocks, FieldVessel.MatterMix, hold, programs.Select(p => new CrewMember(FieldVessel.Miner, p)).ToList(), Catalog);
+        FieldRun.Of(rules, rocks, FieldVessel.MatterMix, hold, programs.Select(p => new CrewMember(FieldVessel.MinerBuild, p)).ToList(), Catalog);
 
     private static IEnumerable<int> RocksCut(FieldRun run, int bot = 0) =>
         run.Bots[bot].Where(l => l.Kind == LegKind.Cut).Select(l => l.Rock);
@@ -219,12 +219,122 @@ public class FieldCrewTests
         static string Short(params int[] rocks) => FieldVessel.Text(new RunNote(RunNoteKind.Short, 0, 0, 0, 0, 4_000_000, rocks));
     });
 
+    // A crew with a bot that cannot work a field (bot equipment spec, Decision 6).
+
+    private static readonly FittingId WeakThruster = new("weak_thruster");
+    private static readonly FittingId Drain = new("drain");
+    private static readonly FittingId Bulk = new("bulk");
+
+    /// <summary>The miner's parts, and what makes it too heavy, short of power or full of equipment.</summary>
+    private static readonly ContentCatalog Parts = FieldVessel.Builder()
+        .Fitting(WorldBuilder.Thruster(WeakThruster, force: 2))
+        .Fitting(WorldBuilder.Core(Drain, power: -1))
+        .Fitting(WorldBuilder.Core(Bulk, power: 0, volume: FieldVessel.Carries))
+        .Catalog();
+
+    private static readonly BotBuild NoThruster = FieldVessel.MinerBuild.With("thruster", null);
+
+    /// <summary>A bot for each thing it may lack, in the order they are told, and how the report ends its line.</summary>
+    private static IEnumerable<TestCaseData> BotsThatCannotWork()
+    {
+        yield return new TestCaseData(FieldVessel.MinerBuild.With("tool", null), "NO TOOL").SetArgDisplayNames("no tool");
+        yield return new TestCaseData(FieldVessel.MinerBuild.With("power", Drain), "SHORT OF POWER").SetArgDisplayNames("short of power");
+        yield return new TestCaseData(NoThruster, "NO THRUSTER").SetArgDisplayNames("no thruster");
+        yield return new TestCaseData(FieldVessel.MinerBuild.With("thruster", WeakThruster), "TOO HEAVY FOR ITS THRUSTER").SetArgDisplayNames("too heavy");
+        yield return new TestCaseData(FieldVessel.MinerBuild.With("power", Bulk), "NO ROOM FOR CARGO").SetArgDisplayNames("no hold");
+    }
+
+    private static FieldRun Crewed(ulong seed, params CrewMember[] crew) => FieldRun.Of(Parts.Stratum(FieldVessel.Rift)!, Dock(Hold), crew, Parts, seed);
+
+    [TestCaseSource(nameof(BotsThatCannotWork))]
+    public void ABotThatCannotWork_StaysInItsBay_AndTheReportSaysWhy(BotBuild build, string why)
+    {
+        var run = Crewed(7, new CrewMember(build, Nearest), new CrewMember(FieldVessel.MinerBuild, Nearest));
+
+        Assert.That(run.Bays, Is.EqualTo(new[] { 1, 2 }), "it holds its bay");
+        var leg = run.Bots[0].Single();
+        Assert.That((leg.Kind, leg.Start, leg.End, leg.CargoAfter), Is.EqualTo((LegKind.Docked, 0L, run.WorkTicks, 0L)));
+        Assert.That(run.Report.Where(n => n.Bay == 1).Select(FieldVessel.Text), Is.EqualTo(new[] { $"HM-K8 STAYED ABOARD: {why}" }),
+            "once, and nothing of what its program would have done");
+    }
+
+    [Test]
+    public void ABotWithNoThruster_StaysInItsBay_AndTheReportSaysWhy()
+    {
+        var note = Crewed(7, new CrewMember(NoThruster, Nearest)).Report[0];
+
+        Assert.That((note.Kind, note.Bay, note.Lack), Is.EqualTo((RunNoteKind.StayedAboard, 1, BotLack.CannotFly)));
+        Assert.That(FieldVessel.Text(note), Is.EqualTo("HM-K8 STAYED ABOARD: NO THRUSTER"));
+    }
+
+    /// <summary>
+    /// Its program is never asked, so one that would keep it at the craft anyway says nothing beside the reason, and one that
+    /// skips a rock another bot has finds none taken by it.
+    /// </summary>
+    [Test]
+    public void ItsPartner_FliesAsItWouldAlone([Values(1, 2)] int bay, [Values(1ul, 7ul, 8ul)] ulong seed)
+    {
+        foreach (var program in new[] { Nearest, SpreadOut, FreeFirst })
+        {
+            var worker = new CrewMember(FieldVessel.MinerBuild, program, 3 - bay);
+            var stays = new CrewMember(NoThruster, program, bay);
+            var alone = Crewed(seed, worker);
+
+            var run = Crewed(seed, bay == 1 ? new[] { stays, worker } : new[] { worker, stays });
+
+            Assert.That((run.WorkTicks, run.Landed, run.Hold), Is.EqualTo((alone.WorkTicks, alone.Landed, alone.Hold)));
+            Assert.That(run.Bots[2 - bay], Is.EqualTo(alone.Bots[0]));
+            Assert.That(run.Report.Where(n => n.Kind != RunNoteKind.StayedAboard), Is.EqualTo(alone.Report));
+            for (var tick = 0L; tick <= run.WorkTicks; tick++)
+            {
+                Assert.That(run.LandedAt(tick * 1000), Is.EqualTo(alone.LandedAt(tick * 1000)));
+                Assert.That(run.Carried(bay - 1, tick * 1000), Is.Zero);
+                Assert.That(run.Place(bay - 1, tick * 1000), Is.EqualTo(new FieldPoint(0, 16_000 * (bay - 1))), "at its dock");
+            }
+        }
+    }
+
+    [Test]
+    public void ItsProgram_IsNeverAsked_WhatItWouldHaveDone()
+    {
+        var home = Rules(new ProgramRule("Back", new RuleStep[] { new ReturnToCraft(), new ExitProgram() }));
+
+        Assert.That(Crewed(7, new CrewMember(NoThruster, home)).Report, Is.EqualTo(Crewed(7, new CrewMember(NoThruster, Nearest)).Report));
+    }
+
+    /// <summary>As a crew whose programs never let it leave: no work, nothing landed, and the whole hold short.</summary>
+    [Test]
+    public void ACrewThatAllStaysAboard_WorksNoTime_AndLandsNothing()
+    {
+        var run = Crewed(7, new CrewMember(NoThruster, Nearest), new CrewMember(FieldVessel.MinerBuild.With("tool", null), Nearest));
+        var idle = Crewed(7, new CrewMember(FieldVessel.MinerBuild, Rules()), new CrewMember(FieldVessel.MinerBuild, Rules()));
+
+        Assert.That((run.WorkTicks, run.Landed, run.Hold), Is.EqualTo((0L, 0L, Hold)));
+        Assert.That((run.WorkTicks, run.Landed, run.Hold), Is.EqualTo((idle.WorkTicks, idle.Landed, idle.Hold)));
+        Assert.That(run.Bots, Is.All.Empty);
+        Assert.That(run.Report.Select(FieldVessel.Text), Is.EqualTo(new[]
+        {
+            "HM-K8 STAYED ABOARD: NO THRUSTER", "HM-B3 STAYED ABOARD: NO TOOL", FieldVessel.Text(idle.Report[^1]),
+        }));
+        Assert.That(idle.Report[^1].Kind, Is.EqualTo(RunNoteKind.Short), "fixture");
+    }
+
+    [Test]
+    public void TwoNotes_OfBotsThatStayedForDifferentReasons_AreNotEqual()
+    {
+        RunNote Of(BotBuild build) => Crewed(7, new CrewMember(build, Nearest)).Report[0];
+
+        Assert.That(Of(NoThruster), Is.EqualTo(Of(NoThruster)));
+        Assert.That(Of(NoThruster), Is.Not.EqualTo(Of(FieldVessel.MinerBuild.With("tool", null))));
+        Assert.That(Of(NoThruster), Is.Not.EqualTo(Of(FieldVessel.MinerBuild.With("thruster", WeakThruster))), "one lack, in two words");
+    }
+
     // A trip as the kernel asks for it: a site, a dock, a crew and a seed.
 
     [Test]
     public void ASitesTrip_IsItsSeedsField_FlownByItsCrew()
     {
-        var crew = new[] { new CrewMember(FieldVessel.Miner, Nearest), new CrewMember(FieldVessel.Miner, Nearest) };
+        var crew = new[] { new CrewMember(FieldVessel.MinerBuild, Nearest), new CrewMember(FieldVessel.MinerBuild, Nearest) };
 
         var run = FieldRun.Of(Rift, Dock(Hold), crew, Catalog, seed: 7);
 
@@ -251,7 +361,7 @@ public class FieldCrewTests
     {
         Assert.That(SeedSeven.Sum(r => r.Load), Is.GreaterThan(16_000_000), "fixture: a field richer than the least");
 
-        var run = FieldRun.Of(Rift, Dock(null), new[] { new CrewMember(FieldVessel.Miner, Nearest) }, Catalog, seed: 7);
+        var run = FieldRun.Of(Rift, Dock(null), new[] { new CrewMember(FieldVessel.MinerBuild, Nearest) }, Catalog, seed: 7);
 
         Assert.That((run.Landed, run.Hold), Is.EqualTo((16_000_000L, 16_000_000L)));
     }

@@ -246,7 +246,7 @@ internal sealed class RoomHelp(
     /// <summary>What a room's batch makes, its kits still travelling or not, or null for a room with none.</summary>
     private ItemId? Making(FacilityInstance room) =>
         room.Batch is { } batch && state.Tasks.Task(batch.Job) is { } job
-            ? catalog.Schematics.Get(job.Produce.Schematic).Output.Item
+            ? JobRecipe.Of(catalog, job.Job).Output.Item
             : null;
 
     /// <summary>
@@ -351,7 +351,7 @@ internal sealed class RoomHelp(
                 if (state.Tasks.Task(id) is { IsFinished: false } job
                     && job.ExecutorId == room.Id
                     && RoomList.RunsLeft(job) > 0
-                    && catalog.Schematics.Get(job.Produce.Schematic).Output.Item == item)
+                    && JobRecipe.Of(catalog, job.Job).Output.Item == item)
                 {
                     return true;
                 }
@@ -401,7 +401,7 @@ internal sealed class RoomHelp(
     /// Whether some of an item is already made or in hand and will reach the main storage by itself: something the player
     /// need not do anything for, so a room waiting for it is not stuck.
     /// </summary>
-    private bool OnItsWayToStorage(ItemId item) => IsGoingHome(item) || HasRunInHand(item);
+    private bool OnItsWayToStorage(ItemId item) => IsGoingHome(item) || HasRunInHand(item) || ARefitWillLeave(item);
 
     /// <summary>
     /// Whether some of an item is made and going home to the main storage: Scrap a cancel left waiting in a room; a
@@ -458,9 +458,17 @@ internal sealed class RoomHelp(
     /// order's last run is finished, and its goods go home), or one its own program chose.
     /// </summary>
     private bool HasRunInHand(ItemId item) => state.Tasks.All.Any(task =>
-        !task.IsFinished && task.IsProduce && (task.RunActive || task.RunAwaitingDeposit)
-        && task.Produce.Runs is not null
-        && catalog.Schematics.Get(task.Produce.Schematic).Output.Item == item);
+        !task.IsFinished && task.IsJob && (task.RunActive || task.RunAwaitingDeposit)
+        && task.Runs is not null
+        && JobRecipe.Of(catalog, task.Job).Output.Item == item);
+
+    /// <summary>
+    /// Whether an item is the Scrap a refit under way will leave beside its bot. It is under way from the bot's leaving the
+    /// hangar and not from the run: nothing stops the refit from then on, and until then a hold or a cancel may.
+    /// </summary>
+    private bool ARefitWillLeave(ItemId item) => item == catalog.Scrap && state.Tasks.All.Any(task =>
+        !task.IsFinished && task is { IsJob: true, Job: Refit refit }
+        && state.Bots.Find(refit.Bot) is { Factory: not null } && JobRecipe.ScrapOf(catalog, refit) > 0);
 
     /// <summary>
     /// The factory that will make what a room waits for and has not begun: the first other built one whose

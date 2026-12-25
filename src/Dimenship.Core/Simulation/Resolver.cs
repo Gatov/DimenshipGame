@@ -43,11 +43,12 @@ internal sealed class Resolver(ContentCatalog catalog, WorldState state)
         catalog.Stratum(mission.Target) is { } site ? SiteWork.Of(site, RunOf(mission)) : SiteWork.None;
 
     /// <summary>
-    /// The run of <paramref name="mission"/>'s crew at its rock field (<see cref="FieldRun"/>): each bay's own bot, as the
-    /// kind it is, flying the program the mission copied at its launch on the field its seed grows. Null at a site that is
+    /// The run of <paramref name="mission"/>'s crew at its rock field (<see cref="FieldRun"/>): each bay's bot, as it
+    /// was fitted when it left, flying the program the mission copied at its launch on the field its seed grows. Null at a site that is
     /// no field, or that the catalog has lost. Kept once worked out, keyed by mission, because the snapshot reads it every
     /// tick and nothing it is made of can change once the craft has left: the site and the pad are the catalog's, and the
-    /// seed and the programs the mission's own. The cache is an index rebuilt from state, never saved.
+    /// seed, the programs and the builds the mission's own. <b>It never asks the roster</b>, which says what a bot is now (bot
+    /// equipment spec, Decision 7): a past trip read after a refit would otherwise fly again and land something else. The cache is an index rebuilt from state, never saved.
     /// </summary>
     public FieldRun? RunOf(Mission mission)
     {
@@ -61,10 +62,8 @@ internal sealed class Resolver(ContentCatalog catalog, WorldState state)
             return null;
         }
 
-        var crew = mission.Bots.Zip(mission.Crew, mission.Bays)
-            .Select(m => new CrewMember(
-                state.Bots.Find(m.First)?.Kind ?? throw new InvalidOperationException($"Mission {mission.Id} carries no bot {m.First} of the roster's."),
-                m.Second, m.Third))
+        var crew = mission.Builds.Zip(mission.Crew, mission.Bays)
+            .Select(m => new CrewMember(m.First, m.Second, m.Third))
             .ToList();
         var seed = mission.FieldSeed
             ?? throw new InvalidOperationException($"Mission {mission.Id} went to a rock field with no seed to grow it from.");

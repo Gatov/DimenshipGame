@@ -30,14 +30,14 @@ public class StoryFlagTests
     private static SimulationEngine Vessel(bool storyLocks = true)
     {
         var builder = new WorldBuilder()
-            .Item(Bot, holdCapacity: 1_000_000, bot: true)
+            .Worker(Bot)
             .Storage(WorldBuilder.Hold)
             .Storage(PadHold)
             .Storage(Hangar, StorageArchetype.FullHold, new[] { new ItemAmount(Bot, 2_000) })
             .Producer(Pad, FacilityType.MissionDock, null, storage: PadHold, hangar: Hangar)
-            .Stratum(Archive, MissionKind.Investigation, new[] { new ItemAmount(Bot, 1_000) },
+            .Stratum(Archive, MissionKind.Investigation, WorldBuilder.Work,
                 Array.Empty<ItemAmount>(), transitTicks: 10, workTicks: 30, unlock: LawyerRequest)
-            .Stratum(Vault, MissionKind.Investigation, new[] { new ItemAmount(Bot, 1_000) },
+            .Stratum(Vault, MissionKind.Investigation, WorldBuilder.Work,
                 Array.Empty<ItemAmount>(), transitTicks: 10, workTicks: 30, unlock: ArchiveKey);
 
         return (storyLocks ? builder.StoryLocks() : builder).Engine();

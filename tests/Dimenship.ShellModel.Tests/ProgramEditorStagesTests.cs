@@ -9,7 +9,7 @@ namespace Dimenship.ShellModel.Tests;
 
 /// <summary>
 /// The shipped catalog with a second kind of target, a <c>scrap_pile</c> with a <c>size</c> tag and a <c>mass</c>, that the
-/// Extraction Bot may also target: what an editor test needs to switch a where to a tag, or a target to another kind.
+/// miners may also target: what an editor test needs to switch a where to a tag, or a target to another kind.
 /// The shipped catalog altered with <c>with</c>, since this suite has no catalog builder of its own.
 /// </summary>
 internal static class StagesCatalog
@@ -22,8 +22,8 @@ internal static class StagesCatalog
 
     public static readonly ContentCatalog Catalog = Vessel.Catalog with
     {
-        Items = Vessel.Catalog.Items
-            .Select(i => i.Id.Value == "extraction_bot" ? i with { Targets = new[] { new TargetKindId("rock"), ScrapPile.Id } } : i)
+        Purposes = Vessel.Catalog.Purposes
+            .Select(p => p.Id == Runs.Mining ? p with { Targets = new[] { new TargetKindId("rock"), ScrapPile.Id } } : p)
             .ToList(),
         TargetKinds = Vessel.Catalog.TargetKinds.Append(ScrapPile).ToList(),
     };
@@ -127,7 +127,7 @@ public class ProgramEditorStagesTests
             Is.EqualTo(new WhereNumber("distance", Comparison.GreaterOrEqual, 0)),
             "a where switched to a number lets every thing through until the player sets it (final review, Minor 2)");
 
-        var bot = ProgramFor.OfBot(new ItemId("extraction_bot"));
+        var bot = ProgramFor.OfPurpose(Runs.Mining);
         var slots = ProgramBlocks.Slots(new WhereTag("size", Comparison.Equal, "small"), bot, new Vessel().Engine.Snapshot, StagesCatalog.Catalog, pile);
         Assert.That(slots.Select(s => s.Use), Is.EqualTo(new[] { SlotUse.Property, SlotUse.Comparison, SlotUse.Tag }));
         Assert.That(slots[1].Options.Select(o => o.Label), Is.EqualTo(new[] { "=", "!=" }));
@@ -137,7 +137,7 @@ public class ProgramEditorStagesTests
     [Test]
     public void ASort_IsOfferedNumbersOnly()
     {
-        var bot = ProgramFor.OfBot(new ItemId("extraction_bot"));
+        var bot = ProgramFor.OfPurpose(Runs.Mining);
         var slots = ProgramBlocks.Slots(new SortBy("distance", SortOrder.Low), bot, new Vessel().Engine.Snapshot, StagesCatalog.Catalog, StagesCatalog.ScrapPile);
 
         Assert.That(slots[0].Options.Select(o => o.Id), Is.EqualTo(new[] { "distance", "locks", "mass" }));

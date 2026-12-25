@@ -1,5 +1,5 @@
 {
-  "saveVersion": 16,
+  "saveVersion": 17,
   "contentVersion": "0.3.0",
   "savedAtTick": 0,
   "state": {
@@ -4536,6 +4536,22 @@
           "status": "NoTasksQueued"
         },
         {
+          "id": "hangar_factory_a",
+          "archetype": "hangar_link",
+          "nameOverride": "Factory Alpha Refit Line",
+          "from": "hangar",
+          "to": "factory_a_buffer",
+          "built": true,
+          "throughputPermille": 1000,
+          "queue": [],
+          "lengthTicks": 6,
+          "belt": [],
+          "loadedLastTick": 0,
+          "deliveredLastTick": 0,
+          "powerDrawLastTick": 0,
+          "status": "NoTasksQueued"
+        },
+        {
           "id": "factory_b_hangar",
           "archetype": "hangar_link",
           "nameOverride": "Factory Beta Hangar Line",
@@ -4552,11 +4568,43 @@
           "status": "NoTasksQueued"
         },
         {
+          "id": "hangar_factory_b",
+          "archetype": "hangar_link",
+          "nameOverride": "Factory Beta Refit Line",
+          "from": "hangar",
+          "to": "factory_b_buffer",
+          "built": false,
+          "throughputPermille": 1000,
+          "queue": [],
+          "lengthTicks": 5,
+          "belt": [],
+          "loadedLastTick": 0,
+          "deliveredLastTick": 0,
+          "powerDrawLastTick": 0,
+          "status": "NoTasksQueued"
+        },
+        {
           "id": "factory_c_hangar",
           "archetype": "hangar_link",
           "nameOverride": "Factory Gamma Hangar Line",
           "from": "factory_c_buffer",
           "to": "hangar",
+          "built": false,
+          "throughputPermille": 1000,
+          "queue": [],
+          "lengthTicks": 4,
+          "belt": [],
+          "loadedLastTick": 0,
+          "deliveredLastTick": 0,
+          "powerDrawLastTick": 0,
+          "status": "NoTasksQueued"
+        },
+        {
+          "id": "hangar_factory_c",
+          "archetype": "hangar_link",
+          "nameOverride": "Factory Gamma Refit Line",
+          "from": "hangar",
+          "to": "factory_c_buffer",
           "built": false,
           "throughputPermille": 1000,
           "queue": [],
@@ -4707,8 +4755,6 @@
       "unlockedSchematics": [
         "assemble_bulkheads",
         "assemble_dock_unit",
-        "assemble_evidence_bot",
-        "assemble_extraction_bot",
         "assemble_factory_unit",
         "assemble_frames",
         "assemble_modules",
@@ -4735,7 +4781,8 @@
     "bots": {
       "nextBotId": 0,
       "serials": [],
-      "bots": []
+      "bots": [],
+      "homebound": []
     },
     "alerts": {
       "nextAlertId": 0,

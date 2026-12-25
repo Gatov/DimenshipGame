@@ -54,7 +54,7 @@ public class OrderCommandTests
     }
 
     private static SchematicId[] Recipes(SimulationEngine engine, Order order) =>
-        order.Jobs.Select(j => engine.State.Tasks.Task(j)!.Produce!.Schematic).ToArray();
+        order.Jobs.Select(j => JobRecipe.SetupOf(engine.State.Tasks.Task(j)!.Job)).ToArray();
 
     [Test]
     public void APlacedOrder_HasOneJob()
@@ -64,7 +64,7 @@ public class OrderCommandTests
         var order = Place(engine, new OrderRequest(new ItemAmount(OrderEngine.Bulkhead, 2_000)));
 
         Assert.That(Recipes(engine, order), Is.EqualTo(new[] { OrderEngine.AssembleBulkheads }));
-        Assert.That(engine.State.Tasks.All.Where(t => t.IsProduce).Select(t => t.Produce.Schematic), Does.Not.Contain(PressComponents),
+        Assert.That(engine.State.Tasks.All.Where(t => t.IsJob).Select(t => JobRecipe.SetupOf(t.Job)), Does.Not.Contain(PressComponents),
             "its Components are nobody's until the player or a program makes them");
     }
 
@@ -85,7 +85,7 @@ public class OrderCommandTests
         Assert.That(third.Goal, Is.EqualTo(new ItemAmount(Component, 48_000)));
 
         var job = engine.State.Tasks.Task(third.Jobs.Single())!;
-        Assert.That(job.Produce, Is.EqualTo(new Produce(PressComponents, 3)));
+        Assert.That(job.Job, Is.EqualTo(new Produce(PressComponents, 3)));
         Assert.That(job.ExecutorId, Is.EqualTo(FactoryA));
         Assert.That(engine.State.Orders.Owning(job.Id), Is.SameAs(third));
 
@@ -223,19 +223,23 @@ public class OrderCommandTests
     [Test]
     public void APlanMadeBeforeAnotherBotOrder_IsRefused_WhenTheHangarHasNoPlaceLeft()
     {
-        // Six places. A plan for six bots, then one bot placed: the six no longer fit, and the hangar
-        // is read again at placing rather than trusted from the plan.
+        // Six places. A seventh bot planned while one is free, and the sixth placed: the hangar is read again at placing
+        // rather than trusted from the plan.
         var engine = Shipped.Engine();
-        var six = engine.PlanOrder(new OrderRequest(new ItemAmount(ExtractionBot, 6_000)));
-        Assert.That(six.Refusal, Is.Null, "fixture: six bots fit an empty hangar");
-        Place(engine, new OrderRequest(new ItemAmount(ExtractionBot, 1_000)));
+        foreach (var _ in Enumerable.Range(0, 5))
+        {
+            OrderEngine.Order(engine, OrderEngine.Design("mining", Hauler));
+        }
 
-        var result = engine.Execute(new PlaceOrder(six));
+        var seventh = OrderEngine.PlanFor(engine, OrderEngine.Design("mining", Hauler));
+        Assert.That(seventh.Refusal, Is.Null, "fixture: one place is left");
+        OrderEngine.Order(engine, OrderEngine.Design("evidence", Surveyor));
+
+        var result = engine.Execute(new PlaceOrder(seventh));
 
         Assert.That(result, Is.TypeOf<CommandRefused>());
         Assert.That(((CommandRefused)result).Reason, Is.EqualTo(OrderPlanner.NoHangarPlace));
-        Assert.That(engine.State.Orders.All, Has.Count.EqualTo(1));
-        Assert.That(engine.PlanOrder(new OrderRequest(new ItemAmount(ExtractionBot, 5_000))).Refusal, Is.Null);
+        Assert.That(engine.State.Orders.All, Has.Count.EqualTo(6));
     }
 
     [Test]

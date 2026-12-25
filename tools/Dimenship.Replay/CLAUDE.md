@@ -8,7 +8,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
 scheduling ticket reports against. It references `Dimenship.Core` only.
 
 - A script (`scripts/*.json`) names a scenario, an `endTick` and a list of demands `(id, tick,
-  item, quantity, destination?, assemble?, assign?)`. It is parsed and linked like content: unknown fields
+  item, quantity, destination?, assemble?, assign?)`, or `(id, tick, bot: { frame, purpose })` for a new bot with the purpose's basic set, which takes none
+  of the others and goes to the hangar. It is parsed and linked like content: unknown fields
   and fractional numbers are refused (a demand's `priority` among them), and errors are collected rather
   than stopping at the first. It may also set, before tick 0, every room's `program` (where it is for the room's kind)
   and a `batch` (1 to 99), which is how much queued work a factory takes at a time: a batch size is a number in a

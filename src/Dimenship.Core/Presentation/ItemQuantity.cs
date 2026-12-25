@@ -67,7 +67,7 @@ public static class ItemQuantity
     /// The digits of a quantity that is not negative, for a line that says its unit once for several of them (a trip's
     /// report, <see cref="RunNote"/>).
     /// </summary>
-    internal static string Digits(long milliUnits) => Digits(milliUnits / Units.MilliPerUnit, milliUnits % Units.MilliPerUnit);
+    public static string Digits(long milliUnits) => Digits(milliUnits / Units.MilliPerUnit, milliUnits % Units.MilliPerUnit);
 
     private static string Digits(long whole, long fraction)
     {

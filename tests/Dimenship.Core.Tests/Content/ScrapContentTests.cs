@@ -137,14 +137,15 @@ public class ScrapContentTests
     }
 
     [TestCase("\"bot\": false, \"unit\": \"count\", \"scrap\": true", "weighed item")]
-    [TestCase("\"bot\": true, \"letters\": \"O\", \"unit\": \"kg\", \"scrap\": true", "not a bot")]
+    [TestCase("\"bot\": true, \"unit\": \"kg\", \"scrap\": true", "not a bot")]
     public void ScrapThatIsCountedOrABot_IsRefused(string fields, string says)
     {
         // A cancel adds the weight of a run's inputs to the room's scrap, in kilograms, and sends it
         // to storage: a counted scrap would make 820 kg into 820 pieces, and a bot scrap would have no
         // storage that takes it.
         var result = ContentTree.Valid()
-            .Edit(ContentTree.Items, "\"bot\": false, \"unit\": \"kg\" },", fields + " },")
+            .Edit(ContentTree.Items, "\"bot\": false, \"unit\": \"kg\" },",
+                fields + (fields.Contains("\"bot\": true") ? $", {ContentTree.Frame('O')}" : "") + " },")
             .Load();
 
         Assert.That(

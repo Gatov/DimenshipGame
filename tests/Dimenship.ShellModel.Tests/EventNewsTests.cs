@@ -1,3 +1,7 @@
+using Dimenship.Core.Content;
+using Dimenship.Core.Orders;
+using Dimenship.Core.Presentation;
+using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.ShellModel.Missions;
@@ -77,10 +81,10 @@ public class EventNewsTests
         Assert.That(EventNews.Sentence(built, snapshot, Vessel.Catalog), Is.EqualTo("Launch Pad 1 is built"));
 
         // The demo places orders (Task 10): the bot's is done by its own event, which names the order.
-        var bot = snapshot.Orders.Single(o => o.Goal.Item.Value == "extraction_bot").Id.Value;
+        var bot = snapshot.Orders.Single(o => o.Goal.Item.Value == "hauler").Id.Value;
         var done = snapshot.RecentEvents.Last(e => e.Code == EventCode.OrderCompleted && e.Data["order"] == bot);
         Assert.That(EventNews.IsNews(done), Is.True);
-        Assert.That(EventNews.Sentence(done, snapshot, Vessel.Catalog), Is.EqualTo("Order done: ×1 Extraction Bot"));
+        Assert.That(EventNews.Sentence(done, snapshot, Vessel.Catalog), Is.EqualTo("Order done: ×1 Hauler"));
     }
 
     [Test]
@@ -192,6 +196,36 @@ public class EventNewsTests
         foreach (var e in snapshot.RecentEvents.Where(EventNews.IsNews))
         {
             Assert.That(EventNews.Sentence(e, snapshot, Vessel.Catalog), Is.Not.Null.And.Not.Empty, $"{e.Code} {e.Subject}");
+        }
+    }
+
+    /// <summary>A refit's goal is one unit of the frame, as a new bot's is, and "Order done: ×1 Hauler" said a bot was made.</summary>
+    [Test]
+    public void ARefitDone_NamesItsBot_AndANewBotIsStillAnOrderDone()
+    {
+        var vessel = new Vessel();
+        vessel.Put(vessel.Engine.State.Vessel.Hold, new ItemId("basic_metals"), 5_000_000);
+        vessel.PutInHangar(Runs.MinerBuild);
+        vessel.Engine.Advance(1);
+        var bot = vessel.Engine.Snapshot.Bots.Single();
+
+        Finish(BotOrder.Refit(vessel.Engine.Snapshot, bot.Id, Runs.MinerBuild.With("thruster", new FittingId("compact_thruster"))));
+        Assert.That(Told(), Is.EqualTo($"{bot.Name} was refitted"));
+
+        Finish(BotOrder.New(vessel.Engine.Snapshot, new BotDesign(Runs.MinerBuild, null)));
+        Assert.That(Told(), Is.EqualTo("Order done: ×1 Hauler"));
+
+        string? Told() => EventNews.Sentence(Last(vessel, EventCode.OrderCompleted), vessel.Engine.Snapshot, Vessel.Catalog);
+
+        void Finish(OrderRequest request)
+        {
+            var placed = vessel.Engine.Execute(new PlaceOrder(vessel.Engine.PlanOrder(request)));
+            Assert.That(placed, Is.InstanceOf<CommandAccepted>(), (placed as CommandRefused)?.Reason);
+            for (var tick = 0; vessel.Engine.Snapshot.Order(((CommandAccepted)placed).Order!.Value) is { State: OrderState.Active }; tick++)
+            {
+                Assert.That(tick, Is.LessThan(5_000), "fixture: never done");
+                vessel.Engine.Advance(1);
+            }
         }
     }
 }
