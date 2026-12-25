@@ -40,6 +40,9 @@ internal sealed record RandomPlayResult(
     IReadOnlyList<string> Actions)
 {
     public IReadOnlyDictionary<string, int> RemedyOrders { get; init; } = new Dictionary<string, int>();
+
+    /// <summary>What the player did with the bots, counted by how it ended, so a gate can tell that it did anything.</summary>
+    public IReadOnlyDictionary<string, int> BotMoves { get; init; } = new Dictionary<string, int>();
 }
 
 /// <summary>
@@ -50,6 +53,8 @@ internal sealed record RandomPlayResult(
 /// eject, set, clone, change or delete a program, launch, unload, recycle Scrap, start a slot's space, or queue the part a
 /// stopped room says nobody is making. In two sessions of three Factory Alpha starts on a program that makes parts.
 /// Refusals are expected and ignored, but a refusal must change nothing.
+/// Beside that, on ticks and numbers of its own, it gives a bot a program of its kind, which is refused exactly when the bot is
+/// away, sets what a new bot starts on, or tries to delete a program a bot keeps, which is always refused.
 /// <para>
 /// <b>After every tick</b> three things are checked, and answered as text so a failure can name its seed,
 /// tick and actions: nothing appeared or vanished (<see cref="MaterialLedger"/>, with each command's own
@@ -59,6 +64,7 @@ internal sealed record RandomPlayResult(
 /// so a cause is false only when it has stayed false for <see cref="FalseCauseTicks"/> ticks running.
 /// A fourth is an outcome rather than a derivation: an item a room said nobody was making must not then
 /// reach storage from what was already aboard or in hand when it said so (<see cref="NothingSaidMissingArrives"/>).
+/// And the roster of bots agrees with every hangar's stock (<see cref="Roster.Fault"/>).
 /// </para>
 /// <para>
 /// <b>Then it finishes</b> with only the remedies the design allows ("Why it cannot stall by itself"):
@@ -111,6 +117,20 @@ internal sealed class RandomPlayer
     private readonly PlayedVessel _vessel;
     private readonly int _seed;
     private readonly Random _random;
+
+    /// <summary>
+    /// The numbers of what the player does with the bots: a stream of its own, so a seed goes on placing the orders its
+    /// failure was recorded for.
+    /// </summary>
+    private readonly Random _botRandom;
+    private readonly Dictionary<string, int> _botMoves = new();
+
+    /// <summary>
+    /// Whether the player also sends the bots out and unloads what they bring. Its other launches are a random site from a
+    /// random pad, so few that a session seldom has a trip; the orders' gate keeps those few, as its seeds were recorded.
+    /// Such a session starts with Launch Pad 1 built, because random orders hardly ever finish a pad.
+    /// </summary>
+    private readonly bool _sendsBots;
     private readonly List<string> _actions = new();
     private readonly Dictionary<ExecutorId, int> _falseFor = new();
     private readonly Dictionary<ExecutorId, int> _blockedFor = new();
@@ -142,17 +162,20 @@ internal sealed class RandomPlayer
     private MaterialLedger _ledger;
     private StorageMath _storage;
 
-    private RandomPlayer(PlayedVessel vessel, int seed)
+    private RandomPlayer(PlayedVessel vessel, int seed, bool sendsBots)
     {
+        _sendsBots = sendsBots;
         _vessel = vessel;
         _seed = seed;
         _random = new Random(seed);
+        _botRandom = new Random(seed + 1_000_000);
         _engine = vessel == PlayedVessel.Stocked
             ? WithFactoryBetaOnEvenSeeds(seed)
             : SimulationEngine.NewGame(Shipped.Catalog, Shipped.DefaultVessel.WithHoldStock(new[]
             {
                 new ItemAmount(DefaultVessel.BasicMetals, 6_300_000), new ItemAmount(DefaultVessel.Hydrogen, 1_500_000),
             }));
+        State.Vessel.Facilities.Single(f => f.Id == DefaultVessel.DockA).Built |= sendsBots;
         _ledger = new MaterialLedger(_engine);
         _storage = Collaborators.Over(_engine.Catalog, _engine.State).Storage;
     }
@@ -174,6 +197,7 @@ internal sealed class RandomPlayer
         _vessel = PlayedVessel.Stocked;
         _seed = 0;
         _random = new Random(0);
+        _botRandom = new Random(0);
         _engine = engine;
         _ledger = new MaterialLedger(_engine);
         _storage = Collaborators.Over(_engine.Catalog, _engine.State).Storage;
@@ -241,8 +265,8 @@ internal sealed class RandomPlayer
     /// Plays one session: <paramref name="ticks"/> of random play, saved and loaded once at
     /// <paramref name="saveAt"/> when given, then, when <paramref name="finish"/>, the finishing part.
     /// </summary>
-    public static RandomPlayResult Play(PlayedVessel vessel, int seed, long ticks = PlayTicks, long? saveAt = null, bool finish = true) =>
-        new RandomPlayer(vessel, seed).Run(ticks, saveAt, finish);
+    public static RandomPlayResult Play(PlayedVessel vessel, int seed, long ticks = PlayTicks, long? saveAt = null, bool finish = true, bool sendsBots = false) =>
+        new RandomPlayer(vessel, seed, sendsBots).Run(ticks, saveAt, finish);
 
     private RandomPlayResult Run(long ticks, long? saveAt, bool finish)
     {
@@ -254,6 +278,7 @@ internal sealed class RandomPlayer
             }
 
             var nextAction = (long)_random.Next(1, 61);
+            var nextBotAction = (long)_botRandom.Next(1, 61);
             for (var tick = 1L; tick <= ticks; tick++)
             {
                 if (saveAt == tick)
@@ -271,6 +296,16 @@ internal sealed class RandomPlayer
                     nextAction = State.Clock.Tick + _random.Next(1, 61);
                 }
 
+                if (State.Clock.Tick >= nextBotAction)
+                {
+                    if (ActOnABot() is { } botFault)
+                    {
+                        return Failed(botFault);
+                    }
+
+                    nextBotAction = State.Clock.Tick + _botRandom.Next(1, 61);
+                }
+
                 if (Tick() is { } fault)
                 {
                     return Failed(fault);
@@ -280,12 +315,12 @@ internal sealed class RandomPlayer
             var played = WorldSave.Write(Catalog, State);
             if (!finish)
             {
-                return new RandomPlayResult(null, played, State.Clock.Tick, _remedies, _actions) { RemedyOrders = RemedyOrderCounts() };
+                return new RandomPlayResult(null, played, State.Clock.Tick, _remedies, _actions) { RemedyOrders = RemedyOrderCounts(), BotMoves = _botMoves };
             }
 
             return Finish() is { } stall
                 ? Failed(stall) with { PlayedSave = played }
-                : new RandomPlayResult(null, played, State.Clock.Tick, _remedies, _actions) { RemedyOrders = RemedyOrderCounts() };
+                : new RandomPlayResult(null, played, State.Clock.Tick, _remedies, _actions) { RemedyOrders = RemedyOrderCounts(), BotMoves = _botMoves };
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -338,7 +373,7 @@ internal sealed class RandomPlayer
         var hauls = HaulsNow();
         var asked = NeedsNow();
         return _ledger.StepAndCheck() ?? NoStorageIsOverFull() ?? EveryIdleRoomNamesATrueCause() ?? NothingSaidMissingArrives(hauls)
-            ?? NoBatchPassesItsSize(asked);
+            ?? NoBatchPassesItsSize(asked) ?? Roster.Fault(_engine);
     }
 
     /// <summary>What each empty room's <c>min(need, n)</c> lines would read before a tick, by room and product.</summary>
@@ -1439,6 +1474,81 @@ internal sealed class RandomPlayer
 
         return fault;
     }
+
+    /// <summary>
+    /// One thing a player does with a bot, or a fault if the kernel answered it wrongly. Which answer is right is read from
+    /// the trips and not from the roster, since the roster is what is being tried: a bot some trip under way carries is away.
+    /// </summary>
+    private string? ActOnABot()
+    {
+        var bots = State.Bots.Bots;
+        if (bots.Count == 0)
+        {
+            return null;
+        }
+
+        if (_sendsBots && _botRandom.Next(3) == 0)
+        {
+            return SendBots(bots[_botRandom.Next(bots.Count)].Kind);
+        }
+
+        // Half the time one that is away, if any is: trips are few, and the refusal is the rule's harder half.
+        var onTrips = bots.Where(b => State.Missions.Missions.Any(m => m.IsUnderWay && m.Bots.Contains(b.Id))).ToList();
+        var bot = onTrips.Count > 0 && _botRandom.Next(2) == 0 ? onTrips[_botRandom.Next(onTrips.Count)] : bots[_botRandom.Next(bots.Count)];
+        var kind = ProgramFor.OfBot(bot.Kind);
+        var programs = Catalog.Programs.Concat(State.Programs.Written).Where(p => p.For == kind).ToList();
+        if (programs.Count == 0)
+        {
+            return null;
+        }
+
+        var program = programs[_botRandom.Next(programs.Count)].Id;
+        string? fault;
+        switch (_botRandom.Next(6))
+        {
+            case 0 when programs.Count < 4:
+                Do(new CloneProgram(program, null), out fault);
+                return fault;
+            case 1:
+                return Do(new SetNewBotProgram(bot.Kind, program), out fault) ? fault : fault ?? $"new {bot.Kind} could not start on {program}: {_actions[^1]}";
+            case 2 when bots.Where(b => b.Program is { IsWritten: true }).ToList() is { Count: > 0 } keepers:
+                var kept = keepers[_botRandom.Next(keepers.Count)].Program!.Value;
+                if (Do(new DeleteProgram(kept), out fault))
+                {
+                    return $"{kept} was deleted while a bot keeps it";
+                }
+
+                CountBotMove("kept, not deleted");
+                return fault;
+            default:
+                var away = onTrips.Contains(bot);
+                if (Do(new SetBotProgram(bot.Id, program), out fault) == away)
+                {
+                    return $"bot {bot.Id} is {(away ? "away" : "at home")}, and giving it {program} came to: {_actions[^1]}";
+                }
+
+                CountBotMove(away ? "refused while away" : "given at home");
+                return fault;
+        }
+    }
+
+    /// <summary>Unloads a random pad and sends one or two free bots of a kind from it, to a random site that takes them.</summary>
+    private string? SendBots(ItemId kind)
+    {
+        var pads = Docks();
+        var pad = pads[_botRandom.Next(pads.Count)].Id;
+        var sites = Catalog.Strata.Where(s => s.Requires.Any(r => r.Item == kind)).ToList();
+        Do(new UnloadPad(pad), out var fault);
+        if (fault is null && sites.Count > 0
+            && Do(Launches.Of(_engine, pad, sites[_botRandom.Next(sites.Count)].Id, _botRandom.Next(1, 3)), out fault))
+        {
+            CountBotMove("sent out");
+        }
+
+        return fault;
+    }
+
+    private void CountBotMove(string move) => _botMoves[move] = _botMoves.GetValueOrDefault(move) + 1;
 
     /// <summary>The rooms stopped on an order's work for a part a factory makes and nobody is making.</summary>
     private IEnumerable<FacilityInstance> RoomsToldNobodyMakesAPart()

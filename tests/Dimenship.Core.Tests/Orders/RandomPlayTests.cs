@@ -5,6 +5,7 @@ using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Tests.Content;
 using Dimenship.Core.Tests.Programs;
+using Dimenship.Core.Tests.Simulation;
 using NUnit.Framework;
 
 namespace Dimenship.Core.Tests.Orders;
@@ -37,6 +38,27 @@ public class RandomPlayTests
     [Category("Medium")]
     public void RandomPlay_LosesNothing_AndEveryOrderFinishes(PlayedVessel vessel) =>
         Play(vessel, Enumerable.Range(1, 5), saveEvery: 5);
+
+    /// <summary>
+    /// The bots by <c>Roster.Fault</c>, after every tick of the random part (bots are individuals spec, Decision 1): the
+    /// roster and a hangar's whole bots agree, and every miner keeps a program for a miner. The sessions must also have
+    /// tried what would break it, or a pass says nothing: bots away, given a program and refused, given one at home, and
+    /// a kept program not deleted.
+    /// </summary>
+    [TestCase(PlayedVessel.Stocked)]
+    [TestCase(PlayedVessel.Unfinished)]
+    [Category("Medium")]
+    public void RandomPlay_NeverFindsTheRosterAndAHangarApart_NorAMinerWithoutAProgram(PlayedVessel vessel)
+    {
+        var played = new RandomPlayResult[5];
+        Parallel.For(0, played.Length, i => played[i] = RandomPlayer.Play(vessel, i + 1, finish: false, sendsBots: true));
+
+        Assert.That(played.Select(p => p.Fault).OfType<string>(), Is.Empty);
+        var moves = played.SelectMany(p => p.BotMoves).GroupBy(m => m.Key).ToDictionary(g => g.Key, g => g.Sum(m => m.Value));
+        TestContext.Out.WriteLine("trips by seed: " + string.Join(", ", played.Select(p => p.BotMoves.GetValueOrDefault("sent out"))));
+        TestContext.Out.WriteLine(string.Join(", ", moves.OrderBy(m => m.Key).Select(m => $"{m.Key} {m.Value}")));
+        Assert.That(moves.Keys, Is.SupersetOf(new[] { "sent out", "given at home", "refused while away", "kept, not deleted" }));
+    }
 
     [TestCase(PlayedVessel.Stocked)]
     [TestCase(PlayedVessel.Unfinished)]
@@ -217,6 +239,29 @@ public class RandomPlayChecksTests
         hold.Stock[at] = hold.Stock[at] with { Amount = hold.Stock[at].Amount - 1_000 };
 
         Assert.That(ledger.StepAndCheck(), Does.Contain(hold.Stock[at].Item.Value));
+    }
+
+    /// <summary>The roster's check fires on a bot whose stock is gone, on one with no program, and on one in two places.</summary>
+    [Test]
+    public void TheRosterCheck_SaysSo_WhenABotAndItsStockPart_OrItKeepsNothing()
+    {
+        var engine = Shipped.StockedEngine();
+        var hangar = engine.State.Vessel.Facilities.Select(f => f.Hangar).OfType<StorageId>().First();
+        Roster.Put(engine.State, engine.Catalog, hangar, DefaultVessel.ExtractionBot, 1);
+        Assert.That(Roster.Fault(engine), Is.Null, "fixture: a bot that came as a delivery does");
+        var bot = engine.State.Bots.Bots[^1];
+
+        var kept = bot.Program;
+        bot.Program = null;
+        Assert.That(Roster.Fault(engine), Does.Contain("no program for it"));
+        bot.Program = kept;
+
+        bot.Hangar = null;
+        Assert.That(Roster.Fault(engine), Does.Contain("the roster names"));
+        bot.Hangar = hangar;
+
+        bot.Mission = new MissionId(99);
+        Assert.That(Roster.Fault(engine), Does.Contain("and on mission"));
     }
 
     [Test]
