@@ -92,7 +92,7 @@ public sealed class WorldState
         facility.Program is { } program ? ProgramOf(catalog, program) : null;
 
     /// <summary>
-    /// The program a new bot of each purpose starts on, where the player chose one (bot equipment spec, Decision 5):
+    /// The program a new bot of each purpose starts on, where the player chose one (bot equipment spec, Decision 4):
     /// what a bot keeps from the tick it is enrolled until it is given another. Only what the player set is held; a purpose
     /// with none set starts on the first of its programs the catalog ships (<see cref="NewBotProgramOf"/>), so a program
     /// shipped later reaches a campaign that never chose. Deleting the program drops its entry, so the next bot falls

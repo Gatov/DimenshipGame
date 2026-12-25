@@ -91,7 +91,7 @@ public sealed record LaunchExpedition(ExecutorId Dock, StratumId Site, IReadOnly
 
 /// <summary>
 /// Sets the program a new bot whose tool is for <paramref name="Purpose"/> starts on, whatever its frame, taken as it reaches
-/// the hangar (bots are individuals spec, Decision 3; bot equipment spec, Decision 5). No bot already aboard changes: each
+/// the hangar (bots are individuals spec, Decision 3; bot equipment spec, Decision 4). No bot already aboard changes: each
 /// keeps what it has until <see cref="SetBotProgram"/> gives it another. Refused for a purpose the catalog lacks, one no
 /// program is for, and a program for anything else.
 /// </summary>

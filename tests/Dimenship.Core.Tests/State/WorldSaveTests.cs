@@ -517,10 +517,11 @@ public class WorldSaveTests
     [TestCase("a name with a space no command would keep", "bots.bots[1].name")]
     [TestCase("a serial past the last given", "bots.bots[1].serial")]
     [TestCase("a bot of a kind that is no bot", "bots.bots[1].build.frame")]
-    [TestCase("serials of letters no bot is named by", "bots.serials[0].letters")]
+    [TestCase("serials of letters that are no capitals", "bots.serials[0].letters")]
+    [TestCase("serials of three letters", "bots.serials[0].letters")]
     [TestCase("serials of one pair of letters twice", "bots.serials[1].letters")]
-    [TestCase("a bot named by letters nothing has", "bots.bots[1].letters")]
-    [TestCase("a bot named by another frame's letter", "bots.bots[1].letters")]
+    [TestCase("a bot named by no letters", "bots.bots[1].letters")]
+    [TestCase("a bot named by letters nothing counts", "bots.bots[1].serial")]
     [TestCase("a bot on another purpose's program", "bots.bots[1].program")]
     [TestCase("a bot with no tool keeping a program", "bots.bots[1].program")]
     [TestCase("a bot on a program there is not", "bots.bots[1].program")]
@@ -567,9 +568,10 @@ public class WorldSaveTests
             case "a name with a space no command would keep": bots[1]!["name"] = "Kitty "; break;
             case "a serial past the last given": bots[1]!["serial"] = 3; break;
             case "a bot of a kind that is no bot": bots[1]!["build"]!["frame"] = DefaultVessel.MatterMix.Value; break;
-            case "serials of letters no bot is named by": serials[0]!["letters"] = "ME"; break;
-            case "a bot named by letters nothing has": bots[1]!["letters"] = ""; break;
-            case "a bot named by another frame's letter": bots[1]!["letters"] = "SM"; break;
+            case "serials of letters that are no capitals": serials[0]!["letters"] = "hm"; break;
+            case "serials of three letters": serials[0]!["letters"] = "HMX"; break;
+            case "a bot named by no letters": bots[1]!["letters"] = ""; break;
+            case "a bot named by letters nothing counts": bots[1]!["letters"] = "SM"; break;
             case "a bot with no tool keeping a program": bots[1]!["build"]!["sockets"]![0]!.AsObject().Remove("fitting"); break;
             case "serials of one pair of letters twice": serials.Add(System.Text.Json.Nodes.JsonNode.Parse(serials[0]!.ToJsonString())); break;
             case "a bot on another purpose's program": bots[1]!["program"] = FullLoad.Value; break;
@@ -582,6 +584,30 @@ public class WorldSaveTests
 
         Assert.That(result.Succeeded, Is.False, edit);
         Assert.That(result.Errors.Select(e => e.Path), Has.Member(path.Replace("[hangar]", $"[{hangarAt}]")), string.Join("\n", result.Errors));
+    }
+
+    /// <summary>
+    /// A name is the bot's own from the day it is given, so a letter changed in content renames nobody and refuses no save:
+    /// the bots aboard keep their letters, and the next one is named by the new ones, counted from 1.
+    /// </summary>
+    [Test]
+    public void ASave_LoadsAfterALetterChangesInContent_AndItsBotsKeepTheirNames()
+    {
+        var retuned = Shipped.Catalog with
+        {
+            Items = Shipped.Catalog.Items
+                .Select(i => i.Id == DefaultVessel.Hauler ? i with { Frame = i.Frame! with { Letter = 'R' } } : i).ToList(),
+            Purposes = Shipped.Catalog.Purposes.Select(p => p.Id == new PurposeId("mining") ? p with { Letter = 'X' } : p).ToList(),
+        };
+
+        var result = WorldSave.Read(WorldSave.Write(Shipped.Catalog, Launched(home: 1).State), retuned, Scenarios);
+
+        Assert.That(result.Errors, Is.Empty);
+        var engine = new SimulationEngine(retuned, result.State!);
+        Roster.Put(engine.State, retuned, DefaultVessel.Hangar, DefaultVessel.Hauler, 1);
+        Assert.That(engine.State.Bots.Bots.Select(b => (b.Letters, b.Serial, b.Name)),
+            Is.EqualTo(new[] { ("HM", 1L, "HM-K8"), ("HM", 2L, "HM-B3"), ("RX", 1L, "RX-K8") }));
+        Roster.AssertHolds(engine);
     }
 
     /// <summary>

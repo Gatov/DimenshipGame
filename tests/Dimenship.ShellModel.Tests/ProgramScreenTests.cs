@@ -210,7 +210,7 @@ public class ProgramScreenTests
         Assert.That(_screen.Edit(e => e.AddRule()), Is.False);
     }
 
-    // The programs of the bots that mine (mining bot programs spec, Decision 7; bot equipment spec, Decision 5).
+    // The programs of the bots that mine (mining bot programs spec, Decision 7; bot equipment spec, Decision 4).
 
     [Test]
     public void PickingThePurpose_ShowsTheProgramItsNewBotsStartOn()

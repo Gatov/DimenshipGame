@@ -322,7 +322,7 @@ public sealed class Bot
 
     /// <summary>
     /// The letters it was named by: its frame's, and its first tool's purpose's if it had a tool (bot equipment spec, Decision
-    /// 4). Kept, because a bot fitted with another tool since no longer says what they were, and its <see cref="Serial"/> is
+    /// 5). Kept, because a bot fitted with another tool since no longer says what they were, and its <see cref="Serial"/> is
     /// counted among the bots of these letters.
     /// </summary>
     public required string Letters { get; init; }

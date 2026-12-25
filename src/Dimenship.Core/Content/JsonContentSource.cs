@@ -371,7 +371,7 @@ public sealed partial class JsonContentSource : IContentSource
 
     /// <summary>
     /// What a program's <c>for</c> names: a kind of facility by its type word, or a purpose by its id (bot equipment spec,
-    /// Decision 5). Any other word, a frame's id with them, is an error naming the path.
+    /// Decision 4). Any other word, a frame's id with them, is an error naming the path.
     /// </summary>
     private static ProgramFor? ProgramKindOf(
         string? word, IReadOnlyList<PurposeDefinition> purposes, string path, string at, List<ContentError> errors)

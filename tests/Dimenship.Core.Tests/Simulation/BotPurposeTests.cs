@@ -3,6 +3,7 @@ using Dimenship.Core.Presentation;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.State.Save;
 using Dimenship.Core.Tests.Content;
 using NUnit.Framework;
 
@@ -94,6 +95,45 @@ public class BotPurposeTests
         }));
         Assert.That(engine.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix), Is.EqualTo(8_000_000));
         Roster.AssertHolds(engine);
+    }
+
+    /// <summary>A crew called back is put away as it was taken: each unit of the frame it is, and each bot in the hangar by name.</summary>
+    [Test]
+    public void ACrewOfBothFrames_CalledBack_IsInTheHangarAsItWas()
+    {
+        var engine = With(Set(Mining, DefaultVessel.Hauler), Set(Mining, DefaultVessel.Surveyor), Set(Mining, DefaultVessel.Hauler));
+        var before = engine.Snapshot.Bots;
+        Assert.That(Refusal(Launch(engine, DefaultVessel.ShallowRift, 2, 1)), Is.Null);
+
+        Assert.That(Refusal(engine.Execute(new CancelExpedition(engine.State.Missions.Missions.Single().Id))), Is.Null);
+
+        Assert.That(engine.State.Missions.Missions.Single().Phase, Is.EqualTo(MissionPhase.Cancelled));
+        Assert.That(
+            (engine.Available(Hangar, DefaultVessel.Hauler), engine.Available(Hangar, DefaultVessel.Surveyor)), Is.EqualTo((2_000L, 1_000L)));
+        Assert.That(engine.Snapshot.Bots, Is.EqualTo(before));
+        Roster.AssertHolds(engine);
+    }
+
+    [Test]
+    public void ACrewOfBothFrames_SavedWhileAway_ComesHomeAsTheSameWorld()
+    {
+        var straight = With(Set(Mining, DefaultVessel.Hauler), Set(Mining, DefaultVessel.Surveyor), Set(Mining, DefaultVessel.Hauler));
+        Assert.That(Refusal(Launch(straight, DefaultVessel.ShallowRift, 2, 1)), Is.Null);
+        straight.Advance(60);
+        Assert.That(straight.State.Missions.Missions.Single().Phase, Is.EqualTo(MissionPhase.Working), "fixture: saved at the site");
+
+        var read = WorldSave.Read(WorldSave.Write(Catalog, straight.State), Catalog, new[] { Shipped.StockedVessel });
+        Assert.That(read.Errors, Is.Empty);
+        var loaded = new SimulationEngine(Catalog, read.State!);
+        Roster.AssertHolds(loaded);
+
+        FieldVessel.UntilDelivered(straight);
+        FieldVessel.UntilDelivered(loaded);
+
+        Roster.AssertHolds(loaded);
+        Assert.That(
+            (loaded.Available(Hangar, DefaultVessel.Hauler), loaded.Available(Hangar, DefaultVessel.Surveyor)), Is.EqualTo((2_000L, 1_000L)));
+        Assert.That(WorldSave.Write(Catalog, loaded.State), Is.EqualTo(WorldSave.Write(Catalog, straight.State)));
     }
 
     [Test]

@@ -497,7 +497,7 @@ public sealed record WorldSnapshot(
     public IReadOnlyList<FacilityProgram> Programs { get; init; } = Array.Empty<FacilityProgram>();
 
     /// <summary>
-    /// The program a new bot of each purpose starts on (bot equipment spec, Decision 5): the one the player set, or the
+    /// The program a new bot of each purpose starts on (bot equipment spec, Decision 4): the one the player set, or the
     /// purpose's first shipped one, in the catalog's order. Only purposes some program is for are listed, so evidence is not.
     /// </summary>
     public IReadOnlyDictionary<PurposeId, ProgramId> NewBotPrograms { get; init; } = new Dictionary<PurposeId, ProgramId>();

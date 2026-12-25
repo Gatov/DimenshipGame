@@ -4,7 +4,7 @@ using Dimenship.Core.Simulation;
 namespace Dimenship.Core.Programs;
 
 /// <summary>
-/// What a program is for: one type of facility, or the bots of one purpose (bot equipment spec, Decision 5). A
+/// What a program is for: one type of facility, or the bots of one purpose (bot equipment spec, Decision 4). A
 /// program speaks about whatever runs it, so the words it may use, the rules it may have and the programs a
 /// screen lists beside it all follow from this one value.
 /// <para>

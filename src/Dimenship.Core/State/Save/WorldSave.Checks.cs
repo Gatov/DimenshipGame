@@ -711,15 +711,14 @@ public static partial class WorldSave
             errors.Add(new SaveError("bots.nextBotId", $"is {roster.NextBotId}; it counts the bots there have been."));
         }
 
-        // The letters a bot can be named by: a frame's, alone or with a purpose's behind it.
-        var frames = catalog.Items.Where(i => i.Frame is not null).Select(i => i.Frame!.Letter).ToList();
-        var known = frames.Select(f => f.ToString()).Concat(frames.SelectMany(f => catalog.Purposes.Select(p => $"{f}{p.Letter}"))).ToHashSet();
+        // Letters are held to their form and never to the catalog's of today: a name is the bot's own once it is given, so a
+        // letter changed in content must not refuse a campaign whose bots were named before it.
         var counted = roster.NextSerial.OrderBy(pair => pair.Key, StringComparer.Ordinal).ToList();
         for (var i = 0; i < counted.Count; i++)
         {
-            if (!known.Contains(counted[i].Key))
+            if (!AreLetters(counted[i].Key))
             {
-                errors.Add(new SaveError($"bots.serials[{i}].letters", $"no frame and purpose of the catalog loaded name a bot '{counted[i].Key}'."));
+                errors.Add(new SaveError($"bots.serials[{i}].letters", $"are '{counted[i].Key}'; a bot is named by one or two capital letters."));
             }
 
             if (counted[i].Value < 0)
@@ -740,10 +739,9 @@ public static partial class WorldSave
                 errors.Add(new SaveError($"{at}.id", $"is {bot.Id}; each bot has its own, of 1 to {roster.NextBotId}."));
             }
 
-            // Its tool may have been another as it was named, and its frame never was.
-            if (!known.Contains(bot.Letters) || (catalog.Item(bot.Kind)?.Frame is { } frame && bot.Letters[0] != frame.Letter))
+            if (!AreLetters(bot.Letters))
             {
-                errors.Add(new SaveError($"{at}.letters", $"are '{bot.Letters}', which are no letters a bot of '{bot.Kind}' is named by."));
+                errors.Add(new SaveError($"{at}.letters", $"are '{bot.Letters}'; a bot is named by one or two capital letters."));
             }
 
             var last = roster.NextSerial.GetValueOrDefault(bot.Letters);
@@ -839,6 +837,9 @@ public static partial class WorldSave
 
         return true;
     }
+
+    /// <summary>Whether these can begin a name: a frame's capital, alone or with a purpose's behind it.</summary>
+    private static bool AreLetters(string letters) => letters.Length is 1 or 2 && letters.All(char.IsAsciiLetterUpper);
 
     /// <summary>What a saved build can do, or null for one that names a frame or a fitting the catalog lost, which <see cref="CheckBuild"/> reports.</summary>
     private static BotReading? Read(ContentCatalog catalog, BotBuild? build) =>
