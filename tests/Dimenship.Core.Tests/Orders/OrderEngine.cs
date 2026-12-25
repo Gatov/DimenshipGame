@@ -7,6 +7,7 @@ using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Tests.Content;
 using Dimenship.Core.Tests.Programs;
+using Dimenship.Core.Tests.Simulation;
 using NUnit.Framework;
 
 namespace Dimenship.Core.Tests.Orders;
@@ -39,6 +40,32 @@ internal static class OrderEngine
             ? new Dictionary<SchematicId, ExecutorId> { [chosen] = picked }
             : null;
         var plan = engine.PlanOrder(new OrderRequest(new ItemAmount(item, quantity), Recipe: recipe, Rooms: rooms));
+        Assert.That(plan.Refusal, Is.Null, "fixture: the plan is refused");
+        var result = engine.Execute(new PlaceOrder(plan));
+        Assert.That(result, Is.TypeOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
+        return engine.State.Orders.Find(((CommandAccepted)result).Order!.Value)!;
+    }
+
+    /// <summary>A shipped purpose's basic set on a frame, and the program it is to start on, or null to leave that to the vessel.</summary>
+    public static BotDesign Design(string purpose, ItemId frame, ProgramId? program = null) => new(Shipped.BasicSet(purpose, frame), program);
+
+    /// <summary>How many more bots may be ordered, as the planner reads it.</summary>
+    public static long HangarPlaces(SimulationEngine engine) =>
+        Collaborators.Over(engine.Catalog, engine.State).Orders().HangarPlacesLeft;
+
+    /// <summary>What ASSEMBLE asks for a design, planned: refused or not, as the caller expects.</summary>
+    public static OrderPlan PlanFor(SimulationEngine engine, BotDesign design, ExecutorId? factory = null)
+    {
+        var request = BotOrder.New(engine.Snapshot, design);
+        return engine.PlanOrder(factory is { } picked
+            ? request with { Rooms = new Dictionary<SchematicId, ExecutorId> { [JobRecipe.SetupOf(design.Build.Frame)] = picked } }
+            : request);
+    }
+
+    /// <summary>Plans and places an order for one bot of a design, asserting neither is refused.</summary>
+    public static Order Order(SimulationEngine engine, BotDesign design, ExecutorId? factory = null)
+    {
+        var plan = PlanFor(engine, design, factory);
         Assert.That(plan.Refusal, Is.Null, "fixture: the plan is refused");
         var result = engine.Execute(new PlaceOrder(plan));
         Assert.That(result, Is.TypeOf<CommandAccepted>(), (result as CommandRefused)?.Reason);

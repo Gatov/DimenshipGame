@@ -1,6 +1,7 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
+using Dimenship.Core.Production;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -27,7 +28,7 @@ public sealed record BeatEntered(string BeatId, SimulationEngine Engine, DemoDir
 /// ("the pad is built", "the bot was ordered") would be false on resume and press the same order
 /// twice. The snapshot already says whether a pad is built, an order is under way or a trip has
 /// flown, a bot is free in the hangar, and the kernel's own projections (<see cref="PadCargo"/>,
-/// <see cref="RecipeOrder"/>, <see cref="ConstructionProgress"/>) net orders already placed.
+/// <see cref="BotOrder"/>, <see cref="ConstructionProgress"/>) net orders already placed.
 /// </para>
 /// <para>
 /// <b>It places orders</b> (room programs plan, Task 10): BUILD, ASSEMBLE and UNLOAD are a
@@ -48,6 +49,7 @@ public static class DemoPlaythrough
     private static readonly ItemId Hauler = new("hauler");
     private static readonly ItemId Surveyor = new("surveyor");
     private static readonly PurposeId Mining = new("mining");
+    private static readonly PurposeId Evidence = new("evidence");
 
     /// <summary>
     /// The most ticks one run plays: two hours, well past the presenter's path of under one, so a
@@ -109,6 +111,9 @@ public static class DemoPlaythrough
         // The evidence bot's tool, as the shell holds it: what the world opens with, then what the presenter fits.
         var tool = CameraFit.OpensWith(engine.Snapshot);
         bool CameraFitted() => CameraFit.Allows(Surveyor, tool);
+
+        // What the presenter builds: a purpose's basic set on a frame, on whatever program new bots of the purpose start on.
+        BotDesign Basic(PurposeId purpose, ItemId frame) => new(catalog.Purpose(purpose)!.BasicSet(frame)!, null);
 
         // One director call, and the record of whatever it moved.
         void Step(Action call)
@@ -269,8 +274,8 @@ public static class DemoPlaythrough
                         Order(ConstructionOrder.For(catalog, pad)!.Request);
                         break;
 
-                    case "extraction_bot" when !director.Ticks[0] && !RecipeOrder.UnderWay(snapshot, Hauler):
-                        Order(RecipeOrder.For(catalog, snapshot, Hauler)!.Request);
+                    case "extraction_bot" when !director.Ticks[0] && !BotOrder.UnderWay(snapshot, catalog, Mining):
+                        Order(BotOrder.New(snapshot, Basic(Mining, Hauler)));
                         break;
 
                     // The camera first, or Robotics would not take the ASSEMBLE. It costs no tick, and the bot is the second objective.
@@ -279,8 +284,8 @@ public static class DemoPlaythrough
                         Settle();
                         continue;
 
-                    case "evidence_bot" when !director.Ticks[1] && !RecipeOrder.UnderWay(snapshot, Surveyor):
-                        Order(RecipeOrder.For(catalog, snapshot, Surveyor)!.Request);
+                    case "evidence_bot" when !director.Ticks[1] && !BotOrder.UnderWay(snapshot, catalog, Evidence):
+                        Order(BotOrder.New(snapshot, Basic(Evidence, Surveyor)));
                         break;
 
                     case "rift" when !snapshot.Missions.Any(m => m.Site == Rift):
@@ -304,8 +309,8 @@ public static class DemoPlaythrough
                     // here: the pad's own program does, which is what the lesson was for.
                     case "prepare" when CrewTrip(snapshot) is null
                                         && PublisherDemo.BotsAboard(snapshot, Hauler) < 2_000:
-                        if (!RecipeOrder.UnderWay(snapshot, Hauler))
-                            Order(RecipeOrder.For(catalog, snapshot, Hauler)!.Request);
+                        if (!BotOrder.UnderWay(snapshot, catalog, Mining))
+                            Order(BotOrder.New(snapshot, Basic(Mining, Hauler)));
                         break;
 
                     case "prepare" when CrewTrip(snapshot) is null:

@@ -56,8 +56,8 @@ public class RecipeSupplyTests
     /// <summary>The order plan ASSEMBLE would place for <paramref name="bot"/> on the shipped vessel, read for its supply.</summary>
     private static IReadOnlyList<InputSupply> ShippedSupply(SimulationEngine engine, ItemId bot)
     {
-        var order = RecipeOrder.For(engine.Catalog, engine.Snapshot, bot)!;
-        return RecipeSupply.Of(engine.PlanOrder(order.Request), order.Recipe);
+        var design = new BotDesign(Shipped.BasicSet(bot), null);
+        return RecipeSupply.Of(engine.PlanOrder(BotOrder.New(engine.Snapshot, design)), JobRecipe.Of(engine.Catalog, new Assemble(design)));
     }
 
     [Test]

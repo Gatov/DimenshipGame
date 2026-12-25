@@ -86,11 +86,9 @@ internal sealed class EngineOrderWorld(
 
     /// <inheritdoc />
     /// <remarks>
-    /// The miners are found by rule, never named: every bot whose tool is for the work of some site with a yield. One on the
-    /// roster counts at home and away, whatever its frame. One not enrolled yet has no fittings to read, so until an order
-    /// says what it builds it counts as its frame's stand-in purpose (<see cref="WorldState.StandInPurpose"/>): in any
-    /// storage, a hangar's own named bots aside, aboard a line, or still to be made by an unfinished job with a run left. A
-    /// belt is read whether its line is built or not, since cargo aboard always arrives.
+    /// The miners are found by rule, never named: every bot built to do the work of some site with a yield, home or away, made
+    /// and on its way, or still to be made by an unfinished job. One that cannot do it, short of power or with no thruster, is
+    /// no miner: counted, it would have metal planned from Matter Mix it can never bring.
     /// <para>
     /// Story locks are not read (<see cref="StoryLock.ClosedBy"/>). That is harmless on shipped content,
     /// where the one story-locked site yields nothing and so names no miner. If a yielding site were
@@ -108,34 +106,19 @@ internal sealed class EngineOrderWorld(
                 return false;
             }
 
-            if (state.Bots.Bots.Any(b => BotReading.Of(catalog, b.Build).Purpose is { } purpose && mining.Contains(purpose)))
-            {
-                return true;
-            }
+            return state.Bots.Bots.Select(b => b.Build)
+                .Concat(state.Bots.Homebound.Select(h => h.Design?.Build).OfType<BotBuild>())
+                .Concat(DesignsToMake.Select(d => d.Build))
+                .Any(Mines);
 
-            var miners = catalog.Items
-                .Where(i => i.Bot && WorldState.StandInPurpose(catalog, i.Id) is { } purpose && mining.Contains(purpose.Id))
-                .Select(i => i.Id)
-                .ToHashSet();
-            if (miners.Any(frame => storages.TotalOf(frame) > state.Bots.Bots.Count(b => b.Hangar is not null && b.Kind == frame) * Units.MilliPerUnit)
-                || state.Vessel.Transports.Any(line => line.Belt.Any(slot => slot is { } cargo && miners.Contains(cargo.Item))))
-            {
-                return true;
-            }
-
-            foreach (var task in state.Tasks.All)
-            {
-                if (!task.IsFinished && task.IsJob
-                    && (task.Runs is null || task.Runs > task.CompletedRuns)
-                    && miners.Contains(JobRecipe.Of(catalog, task.Job).Output.Item))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            bool Mines(BotBuild build) =>
+                BotReading.Of(catalog, build) is { Purpose: { } purpose } can && mining.Contains(purpose) && can.Lack(atField: true) == BotLack.None;
         }
     }
+
+    /// <summary>What unfinished jobs will still make bots of: an order's, and the run a cancel let finish.</summary>
+    private IEnumerable<BotDesign> DesignsToMake =>
+        state.Tasks.All.Where(t => !t.IsFinished).Select(t => t.Script.Action).OfType<Assemble>().Select(a => a.Design);
 
     /// <inheritdoc />
     /// <remarks>A built facility that takes no command, configured for a recipe that makes the item: the extractor and its void dust.</remarks>
@@ -192,6 +175,15 @@ internal sealed class EngineOrderWorld(
     /// </remarks>
     public StorageId? HangarFor(ItemId item) => acceptance.IsBot(item) ? Hangar : null;
 
+    /// <inheritdoc />
+    public bool IsBot(ItemId item) => acceptance.IsBot(item);
+
+    /// <inheritdoc />
+    public string? FaultOf(BotBuild build) => BotBuilds.Fault(catalog, build);
+
+    /// <inheritdoc />
+    public SchematicDefinition RecipeOf(BotDesign design) => JobRecipe.Of(catalog, new Assemble(design));
+
     public string LabelOf(ItemId item) => catalog.Item(item)?.Label ?? item.Value;
 
     public string NameOf(ExecutorId room) =>
@@ -203,98 +195,24 @@ internal sealed class EngineOrderWorld(
 
     /// <inheritdoc />
     /// <remarks>
-    /// The hangar's capacity for a bot, less every bot it must keep a place for: those inside, those on
-    /// their way in (every unfinished transfer into it, at what it has still to deliver, cargo aboard
-    /// included), those away on a trip that will land there, those made and still in a room or in the
-    /// run a cancel let finish, and those unfinished orders still have to make. Counted in milli-units of bots, which is exact while every
-    /// bot has one hold capacity, as both shipped bots do; bots of different sizes would need it counted
-    /// in volume.
-    /// <para>
-    /// A room's return to the hangar counts only what it has aboard, because the rest of it is still in
-    /// the room and counted there. A bot whose run has finished is no longer a run left of any job, and
-    /// until it is aboard a line it is nowhere else: without the room's stock a seventh bot could be
-    /// ordered into the place of one waiting to leave its factory.
-    /// </para>
+    /// Counted by who each bot is and not by where its stock lies: a bot away on a trip lands here, and one made, in halves on
+    /// a line, stands in no storage whole. Counted in whole bots, which is exact while every frame has one hold capacity, as
+    /// both shipped frames do; frames of different sizes would need it counted in volume.
     /// </remarks>
     public long HangarPlacesLeft
     {
         get
         {
-            if (Hangar is not { } hangar || catalog.Items.FirstOrDefault(i => acceptance.IsBot(i.Id)) is not { } bot)
+            if (Hangar is not { } hangar || catalog.Items.FirstOrDefault(i => i.Bot) is not { } bot)
             {
                 return 0;
             }
 
-            var taken = 0L;
-            foreach (var stored in state.Vessel.Storages.First(s => s.Id == hangar).Stock)
-            {
-                if (acceptance.IsBot(stored.Item))
-                {
-                    taken += stored.Amount;
-                }
-            }
-
-            foreach (var task in state.Tasks.All)
-            {
-                if (!task.IsFinished && task.Script.Action is Transfer { To: var to } transfer && to == hangar)
-                {
-                    taken += task.Purpose == HaulPurpose.Return
-                        ? Math.Max(0, task.LoadedQuantity - task.MovedQuantity)
-                        : Math.Max(0, (transfer.Quantity ?? task.LoadedQuantity) - task.MovedQuantity);
-                }
-            }
-
-            foreach (var facility in state.Vessel.Facilities)
-            {
-                if (!resolve.IsRoom(facility))
-                {
-                    continue;
-                }
-
-                foreach (var stored in state.Vessel.Storages.First(s => s.Id == facility.LocalStorage).Stock)
-                {
-                    if (acceptance.IsBot(stored.Item))
-                    {
-                        taken += stored.Amount;
-                    }
-                }
-
-                // A run a cancel let finish, made and not yet put down: its order has left the rank,
-                // so no run left counts it below, and the bot is still coming.
-                if (facility.Current is { } current
-                    && state.Tasks.Task(current) is { IsJob: true } run
-                    && (run.RunActive || run.RunAwaitingDeposit)
-                    && state.Orders.Owning(run.Id) is { IsFinished: true })
-                {
-                    var output = JobRecipe.Of(catalog, run.Job).Output;
-                    if (acceptance.IsBot(output.Item))
-                    {
-                        taken += output.Quantity;
-                    }
-                }
-            }
-
-            foreach (var mission in state.Missions.Missions)
-            {
-                if (mission.IsUnderWay && storages.HangarOf(mission) == hangar)
-                {
-                    taken += mission.Manifest.Where(a => acceptance.IsBot(a.Item)).Sum(a => a.Quantity);
-                }
-            }
-
-            foreach (var order in state.Orders.Ranked)
-            {
-                foreach (var job in RoomList.UnfinishedJobs(state, order))
-                {
-                    var output = JobRecipe.Of(catalog, job.Job).Output;
-                    if (acceptance.IsBot(output.Item))
-                    {
-                        taken += RunsLeft(job) * output.Quantity;
-                    }
-                }
-            }
-
-            return Math.Max(0, storages.CapacityOf(hangar, bot.Id) - taken);
+            var away = state.Missions.Missions.Where(m => m.IsUnderWay && storages.HangarOf(m) == hangar).Select(m => m.Id).ToHashSet();
+            var taken = state.Bots.Bots.Count(b => b.Hangar == hangar || (b.Mission is { } trip && away.Contains(trip)))
+                + state.Bots.Homebound.Count(h => h.Hangar == hangar && h.Design is not null)
+                + DesignsToMake.Count();
+            return Math.Max(0, storages.CapacityOf(hangar, bot.Id) / Units.MilliPerUnit - taken);
         }
     }
 

@@ -15,9 +15,9 @@ public class FastForwardTests
 
     private sealed class Reached : Exception;
 
-    /// <summary>ASSEMBLE's order for one extraction bot, as the Loadouts mock places it.</summary>
+    /// <summary>ASSEMBLE's order for one miner, as the Loadouts mock places it.</summary>
     private static Command AssembleABot(SimulationEngine engine) =>
-        new PlaceOrder(engine.PlanOrder(RecipeOrder.For(Vessel.Catalog, engine.Snapshot, Hauler)!.Request));
+        new PlaceOrder(Vessel.PlanABot(engine, Hauler));
 
     private static bool AnOrderActive(WorldSnapshot snapshot) => snapshot.Orders.Any(o => o.State == OrderState.Active);
 

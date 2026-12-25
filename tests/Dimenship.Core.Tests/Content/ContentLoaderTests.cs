@@ -682,7 +682,6 @@ public class ContentLoaderTests
     [Test]
     public void AStratum_LoadsItsKind_AndThePurposeOfItsBots()
     {
-        // It yields ore, because the tree's alloy is then a bot and a bot is no yield.
         var result = ContentTree.WithMiners()
             .Write(ContentTree.Strata, Site("mining", "mining",
                 yields: """[ { "item": "ore", "quantity": 500 } ]"""))

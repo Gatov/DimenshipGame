@@ -91,7 +91,11 @@ public sealed record PurposeDefinition(
     string Label,
     char Letter,
     IReadOnlyList<TargetKindId> Targets,
-    IReadOnlyList<BotBuild> BasicSets);
+    IReadOnlyList<BotBuild> BasicSets)
+{
+    /// <summary>What a bot on <paramref name="frame"/> is fitted with for this purpose, or null where the purpose has no set for it.</summary>
+    public BotBuild? BasicSet(ItemId frame) => BasicSets.FirstOrDefault(set => set.Frame == frame);
+}
 
 /// <summary>
 /// The largest numbers the loader takes for a part. <see cref="BotReading"/> adds a bot's volumes, masses and powers and

@@ -444,6 +444,9 @@ public sealed record TaskActionDto
     public string? From { get; init; }
 
     public string? To { get; init; }
+
+    /// <summary>What an <c>assemble</c> builds, and absent on anything else.</summary>
+    public BotDesignDto? Design { get; init; }
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -656,6 +659,28 @@ public sealed record BotBuildDto
     public IReadOnlyList<SocketFittingDto>? Sockets { get; init; }
 }
 
+/// <summary>What a new bot is built to be. The program is absent when the vessel is to choose one.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record BotDesignDto
+{
+    public BotBuildDto? Build { get; init; }
+
+    public string? Program { get; init; }
+}
+
+/// <summary>One unit of a frame on its way to a hangar: a new bot's <c>design</c>, or the <c>bot</c> it is, and never both.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record HomeboundDto
+{
+    public string? Hangar { get; init; }
+
+    public string? Frame { get; init; }
+
+    public BotDesignDto? Design { get; init; }
+
+    public long? Bot { get; init; }
+}
+
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record SocketFittingDto
 {
@@ -684,6 +709,9 @@ public sealed record BotsDto
 
     /// <summary>In the order they were enrolled, which is the order a launch takes them in.</summary>
     public IReadOnlyList<BotDto>? Bots { get; init; }
+
+    /// <summary>In the order their runs were finished, which is the order the hangar meets them in.</summary>
+    public IReadOnlyList<HomeboundDto>? Homebound { get; init; }
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]

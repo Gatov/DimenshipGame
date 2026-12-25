@@ -207,7 +207,7 @@ public class WrittenProgramTests
     public void SwappedLines_MakeTechnicalMaterialsFirst()
     {
         var engine = WithHold(new ItemAmount(MatterMix, 20_000 * Kg));
-        Order(engine, Surveyor, 1_000);
+        Order(engine, Design("evidence", Surveyor));
         RuleStep Line(ItemId item, RuleStep after) => SpecPrograms.If(
             SpecPrograms.Needed(item), new RuleStep[] { new SetJob(item, SpecPrograms.UpToNeed(10)) }, new[] { after });
         var clone = Accepted(engine, new CloneProgram(BasicReactor, ReactorA));

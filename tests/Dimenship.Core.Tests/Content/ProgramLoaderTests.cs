@@ -142,7 +142,7 @@ public class ProgramLoaderTests
                 """)
             .Edit(ContentTree.Purposes, "{ \"id\": \"mining\"", """
                 { "id": "watching", "label": "Watching", "letter": "W", "targets": [],
-                  "basicSets": [ { "frame": "alloy", "fittings": [ { "socket": "tool", "fitting": "lens" } ] } ] }, { "id": "mining"
+                  "basicSets": [ { "frame": "digger", "fittings": [ { "socket": "tool", "fitting": "lens" } ] } ] }, { "id": "mining"
                 """)
             .Write(ContentTree.Programs, $$"""{ "programs": [ { "id": "near", "label": "Near", "for": "{{purpose}}", "rules": [ { "name": "Find", "body": [ { "target": "rock" } ] } ] }, {{IdleReactors}} ] }""")
             .Load();
@@ -178,7 +178,7 @@ public class ProgramLoaderTests
 
     /// <summary>A program is for what a bot does, so its frame's id is no word for it.</summary>
     [Test]
-    public void AProgramFor_AFrame_IsRefused() => AssertRefusedAt(WithBotProgram("alloy"), "programs[0].for");
+    public void AProgramFor_AFrame_IsRefused() => AssertRefusedAt(WithBotProgram("digger"), "programs[0].for");
 
     [Test]
     public void AProgramFor_AnUnknownWord_IsRefused() => AssertRefusedAt(WithBotProgram("spaceship"), "programs[0].for");

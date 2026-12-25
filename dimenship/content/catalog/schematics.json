@@ -105,27 +105,6 @@
       "notes": "Same brief recipe as assemble_dock_unit: one factory run of Basic Metals commissions an unbuilt factory slot. 10,000 kg is just over six Shallow Rift trips, and it is the run every buffer is sized to hold."
     },
     {
-      "id": "assemble_extraction_bot",
-      "output": { "item": "hauler", "quantity": 1000 },
-      "inputs": [ { "item": "basic_metals", "quantity": 300000 } ],
-      "effortPerRun": 1600,
-      "energyPerRun": 4800,
-      "requiredFacilityType": "factory",
-      "notes": "Basic Metals only, as assemble_dock_unit's are, so a bot is one factory run and never a recursive expansion of the chain. 300 kg: the opening stock's last 200 kg of metal and 100 kg refined from 500 kg of its Matter Mix, so the first miner also shows the player the reactor working. The publisher demo's extraction beat orders exactly one."
-    },
-    {
-      "id": "assemble_evidence_bot",
-      "output": { "item": "surveyor", "quantity": 1000 },
-      "inputs": [
-        { "item": "basic_metals", "quantity": 65000 },
-        { "item": "technical_materials", "quantity": 35000 }
-      ],
-      "effortPerRun": 2400,
-      "energyPerRun": 7200,
-      "requiredFacilityType": "factory",
-      "notes": "The demo's second and more capable build, and the one that needs a mining trip: its 35 kg of Technical Materials are 7,000 kg of Matter Mix refined the rare way, which the opening stock does not hold and one Shallow Rift trip does, with a little to spare. 65 kg of Basic Metals make up the rest of its 100 kg."
-    },
-    {
       "id": "recycle_scrap",
       "output": { "item": "basic_metals", "quantity": 72000 },
       "inputs": [ { "item": "scrap", "quantity": 80000 } ],

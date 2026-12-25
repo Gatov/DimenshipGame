@@ -29,8 +29,6 @@ public class BotRosterTests
     {
         var builder = FieldVessel.Builder(home)
             .Worker(Watcher)
-            .Schematic(new SchematicId("make_miner"), new ItemAmount(Miner, 1_000), FacilityType.Factory, inputs: new[] { new ItemAmount(FieldVessel.MatterMix, 10) })
-            .Schematic(new SchematicId("make_watcher"), new ItemAmount(Watcher, 1_000), FacilityType.Factory, inputs: new[] { new ItemAmount(FieldVessel.MatterMix, 10) })
             .Storage(Works, StorageArchetype.FullHold, made.Select(m => new ItemAmount(m.Kind, m.Amount)).ToArray())
             // Not a room: a room would send the bots home itself, and the hauls here are the scenario's.
             .Producer(new ExecutorId("factory"), FacilityType.Factory, null, storage: Works, commandable: false)

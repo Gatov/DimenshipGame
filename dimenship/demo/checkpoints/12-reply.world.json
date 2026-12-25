@@ -1745,7 +1745,7 @@
             "fitted": 0
           },
           "workRatePermille": 1000,
-          "configured": "assemble_extraction_bot",
+          "configured": "frame:hauler",
           "switchOverRemaining": 0,
           "queue": [],
           "status": "NoTasksQueued",
@@ -5371,9 +5371,32 @@
           "id": 7,
           "executor": "factory_a",
           "action": {
-            "kind": "produce",
-            "schematic": "assemble_extraction_bot",
-            "runs": 1
+            "kind": "assemble",
+            "design": {
+              "build": {
+                "frame": "hauler",
+                "sockets": [
+                  {
+                    "socket": "tool",
+                    "fitting": "mining_laser_mk1"
+                  },
+                  {
+                    "socket": "thruster",
+                    "fitting": "standard_thruster"
+                  },
+                  {
+                    "socket": "power",
+                    "fitting": "power_core_mk1"
+                  },
+                  {
+                    "socket": "sensor"
+                  },
+                  {
+                    "socket": "defense"
+                  }
+                ]
+              }
+            }
           },
           "state": "Complete",
           "completedRuns": 1,
@@ -5406,9 +5429,30 @@
           "id": 16,
           "executor": "factory_a",
           "action": {
-            "kind": "produce",
-            "schematic": "assemble_evidence_bot",
-            "runs": 1
+            "kind": "assemble",
+            "design": {
+              "build": {
+                "frame": "surveyor",
+                "sockets": [
+                  {
+                    "socket": "tool",
+                    "fitting": "high_res_evidence_camera"
+                  },
+                  {
+                    "socket": "thruster"
+                  },
+                  {
+                    "socket": "power"
+                  },
+                  {
+                    "socket": "sensor"
+                  },
+                  {
+                    "socket": "defense"
+                  }
+                ]
+              }
+            }
           },
           "state": "Complete",
           "completedRuns": 1,
@@ -5441,9 +5485,32 @@
           "id": 84,
           "executor": "factory_a",
           "action": {
-            "kind": "produce",
-            "schematic": "assemble_extraction_bot",
-            "runs": 1
+            "kind": "assemble",
+            "design": {
+              "build": {
+                "frame": "hauler",
+                "sockets": [
+                  {
+                    "socket": "tool",
+                    "fitting": "mining_laser_mk1"
+                  },
+                  {
+                    "socket": "thruster",
+                    "fitting": "standard_thruster"
+                  },
+                  {
+                    "socket": "power",
+                    "fitting": "power_core_mk1"
+                  },
+                  {
+                    "socket": "sensor"
+                  },
+                  {
+                    "socket": "defense"
+                  }
+                ]
+              }
+            }
           },
           "state": "Complete",
           "completedRuns": 1,
@@ -5479,8 +5546,6 @@
       "unlockedSchematics": [
         "assemble_bulkheads",
         "assemble_dock_unit",
-        "assemble_evidence_bot",
-        "assemble_extraction_bot",
         "assemble_factory_unit",
         "assemble_frames",
         "assemble_modules",
@@ -6128,7 +6193,8 @@
           "program": "user:2",
           "hangar": "hangar"
         }
-      ]
+      ],
+      "homebound": []
     },
     "alerts": {
       "nextAlertId": 0,

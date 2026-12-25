@@ -1,5 +1,6 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Presentation;
+using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Tests.Simulation;
@@ -132,7 +133,8 @@ public class ShippedBalanceTests
             Assert.That(archetype.BufferPermille, Is.EqualTo(buffer.CapacityPermille),
                 $"{facility.Id}: the buffer's size is written twice and the two agree");
 
-            foreach (var schematic in catalog.Schematics.All.Where(s => s.RequiredFacilityType == archetype.Type))
+            var bots = catalog.Purposes.SelectMany(p => p.BasicSets).Select(set => JobRecipe.Of(catalog, new Assemble(new BotDesign(set, null))));
+            foreach (var schematic in catalog.Schematics.All.Concat(bots).Where(s => s.RequiredFacilityType == archetype.Type))
             {
                 var permille = schematic.Inputs.Append(schematic.Output).Sum(a => PermilleOfAHold(catalog, a));
                 Assert.That(permille, Is.LessThanOrEqualTo(buffer.CapacityPermille),
@@ -149,7 +151,7 @@ public class ShippedBalanceTests
 
     private static void Order(SimulationEngine engine, ItemId bot)
     {
-        var order = RecipeOrder.For(engine.Catalog, engine.Snapshot, bot)!.Request;
+        var order = BotOrder.New(engine.Snapshot, new BotDesign(Shipped.BasicSet(bot), null));
         var result = engine.Execute(new PlaceOrder(engine.PlanOrder(order)));
         Assert.That(result, Is.InstanceOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
     }

@@ -27,7 +27,7 @@ internal sealed class MaterialLedger
 {
     private readonly SimulationEngine _engine;
     private Dictionary<ItemId, long> _weighed = new();
-    private Dictionary<TaskId, (Produce Job, int Made)> _runs = new();
+    private Dictionary<TaskId, (TaskAction Job, int? Runs, int Made)> _runs = new();
     private HashSet<MissionId> _away = new();
     private HashSet<ExecutorId> _built = new();
     private Dictionary<ExecutorId, long> _fitted = new();
@@ -85,9 +85,9 @@ internal sealed class MaterialLedger
 
         foreach (var task in state.Tasks.All)
         {
-            if (task.IsProduce && (task.RunActive || task.RunAwaitingDeposit))
+            if (task.IsJob && (task.RunActive || task.RunAwaitingDeposit))
             {
-                foreach (var input in catalog.Schematics.Get(task.Produce.Schematic).Inputs)
+                foreach (var input in JobRecipe.Of(catalog, task.Job).Inputs)
                 {
                     Add(input.Item, input.Quantity);
                 }
@@ -136,7 +136,7 @@ internal sealed class MaterialLedger
     public void Rebase()
     {
         _weighed = Weigh(_engine);
-        _runs = _engine.State.Tasks.All.Where(t => t.IsProduce).ToDictionary(t => t.Id, t => (t.Produce, t.CompletedRuns));
+        _runs = _engine.State.Tasks.All.Where(t => t.IsJob).ToDictionary(t => t.Id, t => (t.Job, t.Runs, t.CompletedRuns));
         _away = _engine.State.Missions.Missions.Where(m => m.IsUnderWay).Select(m => m.Id).ToHashSet();
         _built = _engine.State.Vessel.Facilities.Where(f => f.Built).Select(f => f.Id).ToHashSet();
         _fitted = _engine.State.Vessel.Facilities.ToDictionary(f => f.Id, f => f.Space.Fitted);
@@ -192,10 +192,10 @@ internal sealed class MaterialLedger
 
         // A reactor's job for a need is forgotten in the tick its last run is made, so one that is gone made
         // every run it had left.
-        var gone = _runs.Where(r => r.Value.Job.Runs is not null && _engine.State.Tasks.Task(r.Key) is null)
-            .Select(r => (r.Value.Job, Made: r.Value.Job.Runs!.Value - r.Value.Made));
-        var worked = _engine.State.Tasks.All.Where(t => t.IsProduce)
-            .Select(t => (Job: t.Produce, Made: t.CompletedRuns - _runs.GetValueOrDefault(t.Id).Made));
+        var gone = _runs.Where(r => r.Value.Runs is not null && _engine.State.Tasks.Task(r.Key) is null)
+            .Select(r => (r.Value.Job, Made: r.Value.Runs!.Value - r.Value.Made));
+        var worked = _engine.State.Tasks.All.Where(t => t.IsJob)
+            .Select(t => (t.Job, Made: t.CompletedRuns - _runs.GetValueOrDefault(t.Id).Made));
         foreach (var (job, made) in worked.Concat(gone))
         {
             if (made == 0)
@@ -203,7 +203,7 @@ internal sealed class MaterialLedger
                 continue;
             }
 
-            var schematic = _engine.Catalog.Schematics.Get(job.Schematic);
+            var schematic = JobRecipe.Of(_engine.Catalog, job);
             Add(schematic.Output.Item, made * schematic.Output.Quantity);
             foreach (var input in schematic.Inputs)
             {

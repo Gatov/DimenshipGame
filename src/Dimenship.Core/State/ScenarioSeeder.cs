@@ -185,7 +185,22 @@ public static class ScenarioSeeder
 
         // The bots a campaign opens with are named before its first tick and with no event: they were always aboard, and a
         // roster empty until the clock ran would show a paused new game a hangar of nobody.
-        state.EnrolArrivals(catalog);
+        foreach (var bot in scenario.Bots)
+        {
+            var hangar = state.Vessel.Storages.First(s => s.Id == bot.Hangar);
+            var at = hangar.Stock.FindIndex(s => s.Item == bot.Build.Frame);
+            if (at < 0)
+            {
+                hangar.Stock.Add(new StoredItem(bot.Build.Frame, Units.MilliPerUnit));
+            }
+            else
+            {
+                hangar.Stock[at] = hangar.Stock[at] with { Amount = hangar.Stock[at].Amount + Units.MilliPerUnit };
+            }
+
+            state.Enrol(catalog, new BotDesign(bot.Build, null), bot.Hangar);
+        }
+
         return state;
     }
 

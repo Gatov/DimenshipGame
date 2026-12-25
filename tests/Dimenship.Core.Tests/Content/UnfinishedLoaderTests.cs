@@ -96,8 +96,7 @@ public class UnfinishedLoaderTests
                 {
                   "schematics": [
                     { "id": "smelt", "output": { "item": "alloy", "quantity": 100 }, "inputs": [ { "item": "ore", "quantity": 400 } ], "effortPerRun": 1600, "energyPerRun": 200, "requiredFacilityType": "matter_reactor" },
-                    { "id": "form", "output": { "item": "drone", "quantity": 100 }, "inputs": [ { "item": "ore", "quantity": 100 } ], "effortPerRun": 100, "energyPerRun": 0, "requiredFacilityType": "matter_reactor" },
-                    { "id": "finish", "output": { "item": "plate", "quantity": 100 }, "inputs": [ { "item": "drone", "quantity": 100 } ], "effortPerRun": 100, "energyPerRun": 0, "requiredFacilityType": "matter_reactor" }
+                    { "id": "finish", "output": { "item": "plate", "quantity": 100 }, "inputs": [ { "item": "ore", "quantity": 100 } ], "effortPerRun": 100, "energyPerRun": 0, "requiredFacilityType": "matter_reactor" }
                   ]
                 }
                 """)
@@ -229,7 +228,11 @@ public class UnfinishedLoaderTests
     [Test]
     public void AMaterialTheSlotsBufferDoesNotAccept_IsRefused_NamingTheBuffer()
     {
-        var result = Breaking("\"material\": \"plate\"", "\"material\": \"drone\"");
+        // Two slots for reactors, whose buffers take no bot; a factory's takes any.
+        var result = Tree()
+            .Edit(ContentTree.Facilities, "\"type\": \"factory\"", "\"type\": \"matter_reactor\"")
+            .Edit(Unfinished, "\"material\": \"plate\"", "\"material\": \"drone\"")
+            .Load();
 
         AssertRefused(result, Unfinished, "unfinished.material", "'works_a_buffer'");
         AssertRefused(result, Unfinished, "unfinished.material", "'works_b_buffer'");

@@ -76,9 +76,17 @@ public sealed partial class SimulationEngine
             RequireDeliverable(request.Goal, to);
         }
 
-        if (plan.Job is { } planned && RequirePlaceable(planned) > _orders.HangarPlacesLeft)
+        if (request.Design is { } design)
         {
-            throw new ArgumentException(OrderPlanner.NoHangarPlace);
+            RequireBuildable(design, request.Goal, plan.Job);
+        }
+        else if (Acceptance.IsBot(request.Goal.Item))
+        {
+            throw new ArgumentException(OrderPlanner.NeedsDesign);
+        }
+        else if (plan.Job is { } planned)
+        {
+            RequirePlaceable(planned);
         }
 
         // Read before the first write, as every check is: storage as it is at placing.
@@ -87,12 +95,12 @@ public sealed partial class SimulationEngine
         var coveredAtOnce = plan.Job is null && toStorage && _orders.Unbooked(request.Goal.Item) >= request.Goal.Quantity;
 
         var jobs = new List<TaskId>();
-        if (plan.Job is { } job)
+        if (plan is { Job: { } job, Work: { } work })
         {
             var task = new TaskInstance
             {
                 Id = State.Tasks.Mint(),
-                Script = new TaskScript(new Produce(job.Schematic, job.Runs)),
+                Script = new TaskScript(work),
                 ExecutorId = job.Room,
                 EnqueuedAtTick = State.Clock.Tick,
             };
@@ -156,12 +164,33 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>
-    /// Checks the planned job against the world as it is now, and answers the milli-units of bots it
-    /// makes. A plan is a few ticks old at most, but a recipe can be locked or a room unbuilt by then
-    /// only through content a test wrote; what a running game can change under a plan is the hangar,
-    /// which the caller checks.
+    /// Checks a design's order against the world as it is now: what planning refuses is refused again, since what a running
+    /// game can change under a plan is the hangar, and a plan is a record anybody may write.
     /// </summary>
-    private long RequirePlaceable(PlannedJob job)
+    private void RequireBuildable(BotDesign design, ItemAmount goal, PlannedJob? job)
+    {
+        if (job is null || job.Runs != 1 || goal != new ItemAmount(design.Build.Frame, Units.MilliPerUnit))
+        {
+            throw new ArgumentException(OrderPlanner.OneBotOnly);
+        }
+
+        if (_orders.FaultOf(design.Build) is { } fault)
+        {
+            throw new ArgumentException(fault);
+        }
+
+        RequireRoom(job.Room, JobRecipe.MadeIn, "build a bot");
+        if (_orders.HangarPlacesLeft < 1)
+        {
+            throw new ArgumentException(OrderPlanner.NoHangarPlace);
+        }
+    }
+
+    /// <summary>
+    /// Checks the planned job against the world as it is now. A plan is a few ticks old at most, but a recipe can be locked
+    /// or a room unbuilt by then only through content a test wrote.
+    /// </summary>
+    private void RequirePlaceable(PlannedJob job)
     {
         if (!Catalog.Schematics.TryGet(job.Schematic, out var schematic))
         {
@@ -175,9 +204,19 @@ public sealed partial class SimulationEngine
             throw new ArgumentException($"{recipe} is not unlocked.");
         }
 
-        if (!_facilitiesById.TryGetValue(job.Room, out var room))
+        RequireRoom(job.Room, schematic.RequiredFacilityType, $"run {recipe}");
+        if (job.Runs <= 0)
         {
-            throw new ArgumentException($"There is no room {job.Room}.");
+            throw new ArgumentException($"A job of {recipe} needs a run.");
+        }
+    }
+
+    /// <summary>The room a job was planned in: built, taking commands, and of the type that can <paramref name="what"/>.</summary>
+    private void RequireRoom(ExecutorId id, FacilityType type, string what)
+    {
+        if (!_facilitiesById.TryGetValue(id, out var room))
+        {
+            throw new ArgumentException($"There is no room {id}.");
         }
 
         var name = WorldState.NameOf(Catalog, room);
@@ -186,17 +225,10 @@ public sealed partial class SimulationEngine
             throw new ArgumentException($"{name} is not built.");
         }
 
-        if (!EngineOrderWorld.IsRoom(Archetype(room)) || Archetype(room).Type != schematic.RequiredFacilityType)
+        if (!EngineOrderWorld.IsRoom(Archetype(room)) || Archetype(room).Type != type)
         {
-            throw new ArgumentException($"{name} cannot run {recipe}.");
+            throw new ArgumentException($"{name} cannot {what}.");
         }
-
-        if (job.Runs <= 0)
-        {
-            throw new ArgumentException($"A job of {recipe} needs a run.");
-        }
-
-        return Acceptance.IsBot(schematic.Output.Item) ? (long)job.Runs * schematic.Output.Quantity : 0;
     }
 
     /// <summary>

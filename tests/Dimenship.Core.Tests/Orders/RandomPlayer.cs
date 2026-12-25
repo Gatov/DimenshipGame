@@ -1,6 +1,7 @@
 using System.Text;
 using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
+using Dimenship.Core.Presentation;
 using Dimenship.Core.Production;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
@@ -128,7 +129,9 @@ internal sealed class RandomPlayer
     /// <summary>
     /// Whether the player also sends the bots out and unloads what they bring. Its other launches are a random site from a
     /// random pad, so few that a session seldom has a trip; the orders' gate keeps those few, as its seeds were recorded.
-    /// Such a session starts with Launch Pad 1 built, because random orders hardly ever finish a pad.
+    /// Such a session starts with Launch Pad 1 built, because random orders hardly ever finish a pad, and on the unfinished
+    /// vessel with one miner aboard, because there random orders finish a bot in one session of ten. On the stocked vessel
+    /// every bot it sends is one the factories built.
     /// </summary>
     private readonly bool _sendsBots;
     private readonly List<string> _actions = new();
@@ -176,6 +179,11 @@ internal sealed class RandomPlayer
                 new ItemAmount(DefaultVessel.BasicMetals, 6_300_000), new ItemAmount(DefaultVessel.Hydrogen, 1_500_000),
             }));
         State.Vessel.Facilities.Single(f => f.Id == DefaultVessel.DockA).Built |= sendsBots;
+        if (sendsBots && vessel == PlayedVessel.Unfinished)
+        {
+            Roster.Put(State, Catalog, DefaultVessel.Hangar, DefaultVessel.Hauler, 1);
+        }
+
         _ledger = new MaterialLedger(_engine);
         _storage = Collaborators.Over(_engine.Catalog, _engine.State).Storage;
     }
@@ -204,15 +212,18 @@ internal sealed class RandomPlayer
         _jobsBefore = JobsNow();
     }
 
-    private List<(TaskInstance Task, int Made)> JobsNow() =>
-        State.Tasks.All.Where(t => t.IsProduce).Select(t => (t, t.CompletedRuns)).ToList();
+    /// <summary>What a job takes and makes: the catalog's recipe, or what a bot's parts come to.</summary>
+    private SchematicDefinition RecipeOf(TaskInstance job) => JobRecipe.Of(Catalog, job.Job);
 
-    /// <summary>The productions that made runs since before the tick, and how many, those forgotten within it included.</summary>
+    private List<(TaskInstance Task, int Made)> JobsNow() =>
+        State.Tasks.All.Where(t => t.IsJob).Select(t => (t, t.CompletedRuns)).ToList();
+
+    /// <summary>The jobs that made runs since before the tick, and how many, those forgotten within it included.</summary>
     private IEnumerable<(TaskInstance Task, int Made)> MadeThisTick()
     {
         var before = _jobsBefore.Select(j => j.Task.Id).ToHashSet();
         return _jobsBefore.Select(j => (j.Task, Made: j.Task.CompletedRuns - j.Made))
-            .Concat(State.Tasks.All.Where(t => t.IsProduce && !before.Contains(t.Id)).Select(t => (Task: t, Made: t.CompletedRuns)))
+            .Concat(State.Tasks.All.Where(t => t.IsJob && !before.Contains(t.Id)).Select(t => (Task: t, Made: t.CompletedRuns)))
             .Where(j => j.Made > 0);
     }
 
@@ -415,21 +426,22 @@ internal sealed class RandomPlayer
     /// </summary>
     private long EndedByRoomsAskedAfter(ExecutorId room, ItemId item)
     {
-        long Takes(SchematicId recipe, int batches) =>
-            batches * Catalog.Schematics.Get(recipe).Inputs.Where(i => i.Item == item).Sum(i => i.Quantity);
+        long Takes(SchematicDefinition recipe, int batches) =>
+            batches * recipe.Inputs.Where(i => i.Item == item).Sum(i => i.Quantity);
 
-        long Makes(SchematicId recipe, int batches) =>
-            Catalog.Schematics.Get(recipe).Output is { } output && output.Item == item ? batches * output.Quantity : 0;
+        long Makes(SchematicDefinition recipe, int batches) => recipe.Output.Item == item ? batches * recipe.Output.Quantity : 0;
+
+        long Net(ProgramTask task) => Catalog.Schematics.Get(task.Recipe) is var recipe ? Takes(recipe, task.Batches) - Makes(recipe, task.Batches) : 0;
 
         var ended = 0L;
         foreach (var (id, waited) in _askedBefore.SkipWhile(a => a.Room != room).Skip(1))
         {
             var later = State.Vessel.Facilities.Single(f => f.Id == id);
-            ended += waited.Sum(t => Takes(t.Recipe, t.Batches) - Makes(t.Recipe, t.Batches));
-            ended -= later.Standing.Sum(t => Takes(t.Recipe, t.Batches) - Makes(t.Recipe, t.Batches));
+            ended += waited.Sum(Net);
+            ended -= later.Standing.Sum(Net);
             if (later.Batch is { } batch)
             {
-                var recipe = State.Tasks.Task(batch.Job)!.Produce.Schematic;
+                var recipe = RecipeOf(State.Tasks.Task(batch.Job)!);
                 var order = State.Orders.Owning(batch.Job);
                 ended -= order is null ? Takes(recipe, batch.Kits) : 0;
                 ended += SentElsewhere(order, item) ? 0 : Makes(recipe, batch.Kits);
@@ -562,7 +574,7 @@ internal sealed class RandomPlayer
 
                 foreach (var (task, runs) in MadeThisTick())
                 {
-                    if (Catalog.Schematics.Get(task.Produce.Schematic).Output is { } output && output.Item == item)
+                    if (RecipeOf(task).Output is { } output && output.Item == item)
                     {
                         said.Supplied += (said.InHand.Remove(task.Id) ? runs - 1 : runs) * output.Quantity;
                     }
@@ -586,8 +598,8 @@ internal sealed class RandomPlayer
                     Room = room.Id,
                     Tick = State.Clock.Tick,
                     InHand = State.Tasks.All
-                        .Where(t => t.IsProduce && (t.RunActive || t.RunAwaitingDeposit)
-                            && Catalog.Schematics.Get(t.Produce.Schematic).Output.Item == missing.Item)
+                        .Where(t => t.IsJob && (t.RunActive || t.RunAwaitingDeposit)
+                            && RecipeOf(t).Output.Item == missing.Item)
                         .Select(t => t.Id)
                         .ToHashSet(),
                 };
@@ -842,8 +854,8 @@ internal sealed class RandomPlayer
         || State.Tasks.All.Any(t => !t.IsFinished
             && (((t.Purpose == HaulPurpose.Return || t.Purpose == HaulPurpose.Unload)
                  && t.Transfer.Item == item && t.Transfer.To == Hold && t.MovedQuantity < (t.Transfer.Quantity ?? 0))
-                || (t.IsProduce && (t.RunActive || t.RunAwaitingDeposit) && t.Produce.Runs is not null
-                    && Catalog.Schematics.Get(t.Produce.Schematic).Output.Item == item)
+                || (t.IsJob && (t.RunActive || t.RunAwaitingDeposit) && t.Runs is not null
+                    && RecipeOf(t).Output.Item == item)
                 || (t.Purpose == HaulPurpose.Call && t.Transfer.Item == item && t.LoadedQuantity > t.MovedQuantity
                     && WillSendHome(t))))
         || State.Vessel.Facilities.Any(f => f.Built && IsRoom(f) && SendsHomeNow(f, item));
@@ -879,7 +891,7 @@ internal sealed class RandomPlayer
         var willTake = 0L;
         if (room.Batch is { } batch && State.Tasks.Task(batch.Job) is { } job)
         {
-            var perRun = Catalog.Schematics.Get(job.Produce.Schematic).Inputs.Where(i => i.Item == item).Sum(i => i.Quantity);
+            var perRun = RecipeOf(job).Inputs.Where(i => i.Item == item).Sum(i => i.Quantity);
             willTake = (batch.Kits - batch.Started) * perRun;
         }
 
@@ -910,7 +922,7 @@ internal sealed class RandomPlayer
         var willTake = 0L;
         if (room.Batch is { } batch && State.Tasks.Task(batch.Job) is { } job)
         {
-            var perRun = Catalog.Schematics.Get(job.Produce.Schematic).Inputs.Where(i => i.Item == item).Sum(i => i.Quantity);
+            var perRun = RecipeOf(job).Inputs.Where(i => i.Item == item).Sum(i => i.Quantity);
             willTake = (batch.Kits - batch.Started) * perRun;
         }
 
@@ -943,10 +955,10 @@ internal sealed class RandomPlayer
 
             var batch = State.Vessel.Facilities.FirstOrDefault(f => f.Batch?.Job == job.Id)?.Batch;
             var called = (batch is null ? 0 : batch.Kits - batch.Started) + (job.RunActive || job.RunAwaitingDeposit ? 1 : 0);
-            var runs = job.Produce.Runs!.Value - job.CompletedRuns - called;
+            var runs = job.Runs!.Value - job.CompletedRuns - called;
             if (runs > 0)
             {
-                yield return new Ask(job.ExecutorId, Catalog.Schematics.Get(job.Produce.Schematic), runs, job);
+                yield return new Ask(job.ExecutorId, RecipeOf(job), runs, job);
             }
         }
     }
@@ -1026,7 +1038,7 @@ internal sealed class RandomPlayer
             switch (action)
             {
                 case TakeOrderedWork:
-                    Job = ordered is null ? null : Queued(player.Catalog.Schematics.Get(ordered.Produce.Schematic));
+                    Job = ordered is null ? null : Queued(player.RecipeOf(ordered));
                     break;
                 case SetJob set:
                     var need = Need(set.Product);
@@ -1114,7 +1126,7 @@ internal sealed class RandomPlayer
 
     /// <summary>What one batch of a job takes of an item, or 0.</summary>
     private long KitOf(FacilityInstance room, Comes job, ItemId item) =>
-        (job.Ordered is { } ordered ? new[] { Catalog.Schematics.Get(ordered.Produce.Schematic) } : Recipes(room, job.Item))
+        (job.Ordered is { } ordered ? new[] { RecipeOf(ordered) } : Recipes(room, job.Item))
         .SelectMany(r => r.Inputs).Where(i => i.Item == item).Select(i => i.Quantity).DefaultIfEmpty(0).Min();
 
     private bool IsRunning(FacilityInstance room, TaskInstance job) => room.Current == job.Id && (job.RunActive || job.RunAwaitingDeposit);
@@ -1175,7 +1187,7 @@ internal sealed class RandomPlayer
             }
 
             sum += WillGoHome(room, item, landed: false);
-            if (job is not null && Catalog.Schematics.Get(job.Produce.Schematic).Output is { } output && output.Item == item)
+            if (job is not null && RecipeOf(job).Output is { } output && output.Item == item)
             {
                 sum += (room.Batch!.Kits - room.Batch.Started + (IsRunning(room, job) ? 1 : 0)) * output.Quantity;
             }
@@ -1243,12 +1255,12 @@ internal sealed class RandomPlayer
     /// </summary>
     private bool HasInWork(FacilityInstance maker, FacilityInstance? asking, ItemId item)
     {
-        bool Makes(TaskInstance job) => Catalog.Schematics.Get(job.Produce.Schematic).Output.Item == item;
+        bool Makes(TaskInstance job) => RecipeOf(job).Output.Item == item;
 
         return (maker.Batch is { } batch && State.Orders.Owning(batch.Job) is null && Makes(State.Tasks.Task(batch.Job)!))
             || (maker != asking && TakesOrders(maker) && State.Orders.Ranked.Where(o => !o.Held).SelectMany(o => o.Jobs)
                 .Any(id => State.Tasks.Task(id) is { IsFinished: false } job && job.ExecutorId == maker.Id
-                    && (job.Produce.Runs ?? 0) > job.CompletedRuns && Makes(job)));
+                    && (job.Runs ?? 0) > job.CompletedRuns && Makes(job)));
     }
 
     /// <summary>
@@ -1275,9 +1287,9 @@ internal sealed class RandomPlayer
                 {
                     foreach (var id in facility.Queue)
                     {
-                        if (State.Tasks.Task(id) is { IsProduce: true } task)
+                        if (State.Tasks.Task(id) is { IsJob: true } task)
                         {
-                            _passive.Add(Catalog.Schematics.Get(task.Produce.Schematic).Output.Item);
+                            _passive.Add(RecipeOf(task).Output.Item);
                         }
                     }
                 }
@@ -1370,7 +1382,7 @@ internal sealed class RandomPlayer
                 continue;
             }
 
-            foreach (var input in Catalog.Schematics.Get(job.Produce.Schematic).Inputs)
+            foreach (var input in RecipeOf(job).Inputs)
             {
                 change[input.Item] = change.GetValueOrDefault(input.Item) - input.Quantity;
                 change[scrap] = change.GetValueOrDefault(scrap) + Catalog.Item(input.Item)!.WeightOf(input.Quantity);
@@ -1689,7 +1701,7 @@ internal sealed class RandomPlayer
 
     /// <summary>
     /// An order a player could give: any shipped item, 1 to 10 runs of its first recipe (or 1 to 10 of
-    /// it when nothing makes it); to its slot when it is a construction unit some unbuilt slot takes, or
+    /// it when nothing makes it), and for a frame one bot (<see cref="ARandomBot"/>); to its slot when it is a construction unit some unbuilt slot takes, or
     /// the bulkheads a slot still owes, half the time; and now and then with each job in another room.
     /// </summary>
     private void PlaceRandomOrder(out string? fault)
@@ -1698,7 +1710,7 @@ internal sealed class RandomPlayer
         var item = Catalog.Items[_random.Next(Catalog.Items.Count)].Id;
         var maker = Catalog.Schematics.All.FirstOrDefault(s => s.Output.Item == item && !s.ByRequestOnly);
         var quantity = _random.Next(1, 11) * (maker?.Output.Quantity ?? 1_000);
-        OrderRequest request = new(new ItemAmount(item, quantity));
+        var request = Catalog.Item(item)!.Bot ? ARandomBot(item) : new OrderRequest(new ItemAmount(item, quantity));
 
         var slots = State.Vessel.Facilities.Where(f => !f.Built && Catalog.Facility(f.Archetype)!.ConstructionUnit == item).ToList();
         if (slots.Count > 0 && _random.Next(2) == 0)
@@ -1721,13 +1733,24 @@ internal sealed class RandomPlayer
         Place(request, _random.Next(5) == 0, out fault);
     }
 
+    /// <summary>
+    /// A new bot on a frame: the basic set of some purpose, or one time in four the bare frame, which cannot work and may be
+    /// built all the same. Chosen by the bots' own numbers, so what is asked of the factories stays the seed's.
+    /// </summary>
+    private OrderRequest ARandomBot(ItemId frame)
+    {
+        var sets = Catalog.Purposes.Select(p => p.BasicSet(frame)).OfType<BotBuild>().ToList();
+        var build = _botRandom.Next(4) == 0 ? BotBuilds.Empty(Catalog, frame) : sets[_botRandom.Next(sets.Count)];
+        return BotOrder.New(_engine.Snapshot, new BotDesign(build, null));
+    }
+
     /// <summary>Plans and places a request, its job moved to a random built room of its kind when <paramref name="pickRooms"/>.</summary>
     private Order? Place(OrderRequest request, bool pickRooms, out string? fault)
     {
         var plan = _engine.PlanOrder(request);
         if (pickRooms && plan is { Refusal: null, Job: { } job })
         {
-            var type = Catalog.Schematics.Get(job.Schematic).RequiredFacilityType;
+            var type = JobRecipe.Of(Catalog, plan.Work!).RequiredFacilityType;
             var able = State.Vessel.Facilities.Where(f => f.Built && IsRoom(f) && Catalog.Facility(f.Archetype)!.Type == type).ToList();
             plan = _engine.PlanOrder(request with
             {
@@ -2317,7 +2340,7 @@ internal sealed class RandomPlayer
             {
                 if (State.Tasks.Task(id) is { IsFinished: false } job)
                 {
-                    foreach (var input in Catalog.Schematics.Get(job.Produce.Schematic).Inputs)
+                    foreach (var input in RecipeOf(job).Inputs)
                     {
                         countedOn.Add(input.Item);
                     }
@@ -2407,7 +2430,7 @@ internal sealed class RandomPlayer
 
         // Ruling R19, 3: only an order whose goal nothing aboard makes (Scrap itself, finding 5) is
         // dropped; there is nothing to order again.
-        if (NothingMakes(goal.Item) && NobodyAsksFor(goal.Item) < goal.Quantity)
+        if (request.Design is null && NothingMakes(goal.Item) && NobodyAsksFor(goal.Item) < goal.Quantity)
         {
             _actions.Add($"t{State.Clock.Tick} not ordered again: nothing aboard makes {goal.Item}");
             Count(remedy, order.Id);
@@ -2455,13 +2478,21 @@ internal sealed class RandomPlayer
         + Hauls(HaulPurpose.Return).Where(h => h.Transfer.Item == item).Sum(h => (h.Transfer.Quantity ?? 0) - h.MovedQuantity);
 
     /// <summary>
-    /// What a cancelled order is ordered again as: the same goal for a storage order, what has not
-    /// arrived for a bot's, and for a slot's what is not delivered or on its way, no more than the slot
+    /// What a cancelled order is ordered again as: the same goal for a storage order, the same
+    /// design for a bot not made yet, and for a slot's what is not delivered or on its way, no more than the slot
     /// is still owed; null when nothing is left to order.
     /// </summary>
     private OrderRequest? RequestAgain(Order order)
     {
         var goal = order.Goal;
+        if (_requests.GetValueOrDefault(order.Id) is { Design: not null } bot)
+        {
+            // A bot made, on its way or waiting to be put down, lands in the hangar after the cancel too, so it is not
+            // ordered again: the second would be refused for want of the place the first one has.
+            var job = State.Tasks.Task(order.Jobs.Single());
+            return job is null || job.CompletedRuns > 0 || job.RunAwaitingDeposit ? null : bot;
+        }
+
         if (order.Destination is not null || order.AssemblyTarget is not null)
         {
             var carried = Hauls(HaulPurpose.Delivery).Where(h => h.ForOrder == order.Id).Sum(h => (h.Transfer.Quantity ?? 0) - h.MovedQuantity);
@@ -2472,14 +2503,6 @@ internal sealed class RandomPlayer
             }
 
             goal = goal with { Quantity = left };
-        }
-        else if (Catalog.Item(goal.Item)!.Bot)
-        {
-            // A bot of the order already on its way home lands in the hangar after the cancel too, so it
-            // is not ordered again (random play's seed 71 ordered it twice, and the hangar refused it).
-            var homing = Hauls(HaulPurpose.Return).Where(h => h.ForOrder == order.Id && h.Transfer.Item == goal.Item)
-                .Sum(h => (h.Transfer.Quantity ?? 0) - h.MovedQuantity);
-            goal = goal with { Quantity = goal.Quantity - order.Delivered - homing };
         }
 
         // The recipe and rooms the order was placed with are kept, so the order placed again is the one
@@ -2506,7 +2529,7 @@ internal sealed class RandomPlayer
         foreach (var order in State.Orders.Ranked)
         {
             text.AppendLine($"  order #{order.Id} {order.Goal} to {order.Destination?.ToString() ?? "storage"} held {order.Held} delivered {order.Delivered} jobs ["
-                + string.Join(", ", order.Jobs.Select(j => State.Tasks.Task(j) is { } t ? $"{t.Id} {t.Produce.Schematic}@{t.ExecutorId} {t.CompletedRuns}/{t.Produce.Runs}{(t.IsFinished ? " done" : "")}" : $"{j} gone")) + "]");
+                + string.Join(", ", order.Jobs.Select(j => State.Tasks.Task(j) is { } t ? $"{t.Id} {RecipeOf(t).Id}@{t.ExecutorId} {t.CompletedRuns}/{t.Runs}{(t.IsFinished ? " done" : "")}" : $"{j} gone")) + "]");
         }
 
         foreach (var haul in State.Tasks.All.Where(t => t.Purpose != HaulPurpose.None && !t.IsFinished))

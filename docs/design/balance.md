@@ -123,8 +123,9 @@ section 5: every slot is finished in all sixteen runs. They are first measuremen
 
 The facility's own construction unit comes on top. The opening hold is the one above (*The opening*).
 
-Neither shipped bot is built from these parts yet. When bots are assembled from a frame and
-fittings, the frame and its fittings must add up to the prices above, or the opening breaks.
+A bot has no price of its own. It costs what its frame and its fittings cost together, so the two the
+demo builds must go on adding up to the prices above, or the opening breaks
+(`DesignOrderTests.TheTwoDesignsTheDemoBuilds_TakeTheMaterialTimeAndPowerTheirRecipesDid`).
 
 ## Upgrades (planned, not built)
 

@@ -73,6 +73,9 @@ internal static class ContentTree
     public const string Purposes = "catalog/purposes.json";
     public const string Scenario = "scenarios/vessel.json";
 
+    /// <summary>The tree's second item whole, for a test that declares another after it.</summary>
+    public const string AlloyItem = """{ "id": "alloy", "label": "Alloy", "holdCapacity": 500000, "bot": false, "unit": "kg" }""";
+
     /// <summary>
     /// The frame every bot's item authors, for a test that makes one of the tree's items a bot: one tool socket, and free. Two
     /// bots need two letters.
@@ -97,12 +100,12 @@ internal static class ContentTree
         """;
 
     /// <summary>
-    /// The tree with alloy a bot, and the one purpose <c>mining</c>, which targets rock and has a drill for its basic set:
+    /// The tree with a third item, the bot <c>digger</c>, and the one purpose <c>mining</c>, which targets rock and has a drill for its basic set:
     /// what a site or a program for a purpose needs. Ore is the Scrap, which every bot's parts come back as.
     /// </summary>
     public static MemoryContentFileSystem WithMiners() => Valid()
         .Edit(Items, "\"holdCapacity\": 1000000, \"bot\": false, \"unit\": \"kg\"", "\"holdCapacity\": 1000000, \"bot\": false, \"unit\": \"kg\", \"scrap\": true")
-        .Edit(Items, "\"holdCapacity\": 500000, \"bot\": false", $"\"holdCapacity\": 500000, \"bot\": true, {Frame()}")
+        .Edit(Items, AlloyItem, $"{AlloyItem}, {{ \"id\": \"digger\", \"label\": \"Digger\", \"holdCapacity\": 500000, \"bot\": true, {Frame()}, \"unit\": \"count\" }}")
         .Write(Fittings, """
             { "fittings": [
                 { "id": "drill", "label": "Drill", "kind": "tool", "volume": 100, "mass": 100, "power": 0, "cost": [],
@@ -112,7 +115,7 @@ internal static class ContentTree
         .Write(Purposes, """
             { "purposes": [
                 { "id": "mining", "label": "Mining rocks", "letter": "M", "targets": [ "rock" ],
-                  "basicSets": [ { "frame": "alloy", "fittings": [ { "socket": "tool", "fitting": "drill" } ] } ] }
+                  "basicSets": [ { "frame": "digger", "fittings": [ { "socket": "tool", "fitting": "drill" } ] } ] }
             ] }
             """);
 

@@ -1,4 +1,5 @@
 using Dimenship.Core.Orders;
+using Dimenship.Core.Presentation;
 using Dimenship.Core.Production;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
@@ -404,12 +405,15 @@ public class DeliveryTests
         Roster.Put(state, Shipped.Catalog, Hangar, Hauler, 3);
         var engine = new SimulationEngine(Shipped.Catalog, state);
         Accept(engine, Launches.Of(engine, DockA, ShallowRift, 2));
-        var stale = engine.PlanOrder(new OrderRequest(new ItemAmount(Hauler, 1_000)));
+        var stale = PlanFor(engine, Design("mining", Hauler));
         Assert.That(stale.Refusal, Is.Null, "fixture: three places are left");
 
-        Order(engine, Hauler, 3_000);
+        foreach (var _ in Enumerable.Range(0, 3))
+        {
+            Order(engine, Design("mining", Hauler));
+        }
 
-        Assert.That(engine.PlanOrder(new OrderRequest(new ItemAmount(Hauler, 1_000))).Refusal,
+        Assert.That(PlanFor(engine, Design("mining", Hauler)).Refusal,
             Is.EqualTo(OrderPlanner.NoHangarPlace), "one inside, two away and three on order fill six places");
         Assert.That(Refused(engine, new PlaceOrder(stale)), Is.EqualTo(OrderPlanner.NoHangarPlace),
             "a plan made before the places went is refused at placing");
@@ -587,7 +591,7 @@ public class DeliveryTests
     public void ABotOrderNamingTheMainStorage_StillGoesToTheHangar()
     {
         var engine = Shipped.Engine();
-        var plan = engine.PlanOrder(new OrderRequest(new ItemAmount(Hauler, 1_000), ResourceStorage));
+        var plan = engine.PlanOrder(BotOrder.New(engine.Snapshot, Design("mining", Hauler)) with { Destination = ResourceStorage });
         Assert.That(plan.Refusal, Is.Null, "fixture");
         Accept(engine, new PlaceOrder(plan));
         var order = engine.State.Orders.Ranked.Single();

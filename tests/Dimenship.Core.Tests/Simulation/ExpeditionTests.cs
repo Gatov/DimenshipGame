@@ -482,7 +482,7 @@ public class ExpeditionTests
         engine.Execute(Launches.Of(engine, Pad, Rift));
         var mission = engine.State.Missions.Missions.Single();
         var hangar = engine.State.Vessel.Storages.Single(s => s.Id == Hangar);
-        hangar.Stock[hangar.Stock.FindIndex(x => x.Item == Bot)] = new StoredItem(Bot, 1_000);
+        Roster.Put(engine.State, engine.Catalog, Hangar, Bot, 1);
 
         engine.Advance(Trip + 3);
 
@@ -511,9 +511,7 @@ public class ExpeditionTests
         var factory = new ExecutorId("factory");
         var factoryBuffer = new StorageId("factory_buffer");
         var line = new ExecutorId("hangar_link");
-        var assemble = new SchematicId("assemble_bot");
         var engine = Vessel(botCapacity: 1_000)
-            .Schematic(assemble, new ItemAmount(Bot, 1_000), FacilityType.Factory, inputs: new[] { new ItemAmount(Ore, 10) })
             .Storage(factoryBuffer, StorageArchetype.FullHold, new ItemAmount(Bot, 1_000))
             // Not a room: a room would send the bot home itself, and the haul under test is the scenario's.
             .Producer(factory, FacilityType.Factory, null, storage: factoryBuffer, commandable: false)

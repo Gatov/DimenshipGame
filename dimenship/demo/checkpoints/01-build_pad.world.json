@@ -4707,8 +4707,6 @@
       "unlockedSchematics": [
         "assemble_bulkheads",
         "assemble_dock_unit",
-        "assemble_evidence_bot",
-        "assemble_extraction_bot",
         "assemble_factory_unit",
         "assemble_frames",
         "assemble_modules",
@@ -4735,7 +4733,8 @@
     "bots": {
       "nextBotId": 0,
       "serials": [],
-      "bots": []
+      "bots": [],
+      "homebound": []
     },
     "alerts": {
       "nextAlertId": 0,

@@ -65,6 +65,7 @@ public static class LoadoutLibrary
         Description = "Mines the Shallow Rift. Built by the factory from its recipe.",
         FrameId = LoadoutCatalog.Hauler,
         Recipe = "hauler",
+        Purpose = "mining",
         Fitted = new List<string?>
         {
             "mining_laser_mk1",
@@ -87,6 +88,7 @@ public static class LoadoutLibrary
         Description = "Hangs from a ceiling as one more light and films what passes. Built by the factory from its recipe.",
         FrameId = LoadoutCatalog.Surveyor,
         Recipe = CameraFit.Bot.Value,
+        Purpose = "evidence",
         OpenSocket = "tool",
         Fitted = new List<string?>
         {

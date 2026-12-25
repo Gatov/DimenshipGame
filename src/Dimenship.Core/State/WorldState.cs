@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Production;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 
@@ -113,10 +114,15 @@ public sealed class WorldState
     public BotRoster Bots { get; } = new();
 
     /// <summary>
-    /// Enrols every whole bot standing in a hangar that the roster does not name yet, and answers them: the way onto
-    /// the roster in play, for a scenario's opening stock and a bot off the line alike. A bot becomes somebody when a whole one is
+    /// Enrols every whole bot standing in a hangar that the roster does not name yet, as the one made for it, and answers
+    /// them: the way onto the roster in play. A bot becomes somebody when a whole one is
     /// in a hangar and not when it is assembled, because its line carries it in halves and a half is nobody. Hangars go in
-    /// the vessel's order and kinds in the catalog's, so two worlds that played the same name their bots the same.
+    /// the vessel's order and frames in the catalog's, and each whole unit takes the oldest entry of its frame
+    /// (<see cref="BotRoster.Homebound"/>), so two worlds that played the same name their bots the same.
+    /// <para>
+    /// It throws for a unit nobody made. Named anyway, it would be a bot with no fittings that no order accounts for, and the
+    /// fault that put the stock there would show only as a stranger in the hangar.
+    /// </para>
     /// </summary>
     internal IReadOnlyList<Bot> EnrolArrivals(ContentCatalog catalog)
     {
@@ -138,7 +144,14 @@ public sealed class WorldState
                 var whole = storage.WholeUnitsOf(item.Id);
                 for (var named = Bots.Bots.Count(b => b.Hangar == storage.Id && b.Kind == item.Id); named < whole; named++)
                 {
-                    (enrolled ??= new List<Bot>()).Add(Enrol(catalog, StandInBuild(catalog, item.Id), storage.Id));
+                    var at = Bots.Homebound.FindIndex(h => h.Hangar == storage.Id && h.Frame == item.Id);
+                    if (at < 0 || Bots.Homebound[at].Design is not { } design)
+                    {
+                        throw new InvalidOperationException($"A whole {item.Id} stands in '{storage.Id}' that no order made.");
+                    }
+
+                    Bots.Homebound.RemoveAt(at);
+                    (enrolled ??= new List<Bot>()).Add(Enrol(catalog, design, storage.Id));
                 }
             }
         }
@@ -147,31 +160,24 @@ public sealed class WorldState
     }
 
     /// <summary>
-    /// Names a bot of <paramref name="build"/> and puts it on the roster in <paramref name="hangar"/>. What its tool is for
+    /// Names a bot of <paramref name="design"/> and puts it on the roster in <paramref name="hangar"/>. What its tool is for
     /// gives it the second letter of its name and the program it starts on, whatever its frame (bot equipment spec, Decisions
     /// 4 and 5). It moves no stock: whoever calls it has the bot's unit in the hangar already.
+    /// <para>
+    /// The design's program is kept only when it still exists and is for that purpose. An order may be older than the
+    /// program's deletion, and a bot must never keep one that is gone or that it cannot run, so any other design starts on
+    /// what new bots of its purpose do.
+    /// </para>
     /// </summary>
-    public Bot Enrol(ContentCatalog catalog, BotBuild build, StorageId hangar)
+    public Bot Enrol(ContentCatalog catalog, BotDesign design, StorageId hangar)
     {
-        var purpose = BotReading.Of(catalog, build).Purpose;
-        var frame = catalog.Item(build.Frame)!.Frame!;
-        return Bots.Enrol(
-            build, frame.Letter, purpose is { } work ? catalog.Purpose(work)!.Letter : null, hangar, NewBotProgramOf(catalog, purpose));
+        var purpose = BotReading.Of(catalog, design.Build).Purpose;
+        var frame = catalog.Item(design.Build.Frame)!.Frame!;
+        var chosen = purpose is { } work && design.Program is { } named && ProgramOf(catalog, named)?.For == ProgramFor.OfPurpose(work)
+            ? design.Program
+            : NewBotProgramOf(catalog, purpose);
+        return Bots.Enrol(design.Build, frame.Letter, purpose is { } letters ? catalog.Purpose(letters)!.Letter : null, hangar, chosen);
     }
-
-    /// <summary>What a bot on <paramref name="frame"/> is fitted with as it is enrolled: its stand-in purpose's basic set, or nothing.</summary>
-    private static BotBuild StandInBuild(ContentCatalog catalog, ItemId frame) =>
-        StandInPurpose(catalog, frame)?.BasicSets.First(s => s.Frame == frame) ?? BotBuilds.Empty(catalog, frame);
-
-    /// <summary>
-    /// <b>Task 7 of the bot equipment plan deletes this</b>, when an order names a design and a bot is enrolled with it. Until
-    /// then nothing says what a bot not enrolled yet was built to be, and this reads it off the frame, which no other code may
-    /// do: the first purpose whose first basic set is on that frame, or else the first with any set for it. Shipped, that is
-    /// mining for the Hauler and evidence for the Surveyor. Null where the catalog has none, and the bot is then an empty frame.
-    /// </summary>
-    internal static PurposeDefinition? StandInPurpose(ContentCatalog catalog, ItemId frame) =>
-        catalog.Purposes.FirstOrDefault(p => p.BasicSets.Count > 0 && p.BasicSets[0].Frame == frame)
-        ?? catalog.Purposes.FirstOrDefault(p => p.BasicSets.Any(s => s.Frame == frame));
 
     /// <summary>Every program there is, the catalog's first and then the player's: the one order they are listed in.</summary>
     public IReadOnlyList<FacilityProgram> AllPrograms(ContentCatalog catalog) =>

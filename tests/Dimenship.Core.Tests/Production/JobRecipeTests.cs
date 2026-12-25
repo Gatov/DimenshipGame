@@ -80,22 +80,6 @@ public class JobRecipeTests
         Assert.That(JobRecipe.Bot(new Assemble(new BotDesign(Drilling, null))), Is.Null);
     }
 
-    /// <summary>The numbers the spec's Decision 12 holds the shipped sets to: they cost what the two bot recipes do.</summary>
-    [Test]
-    public void TheShippedSets_TakeWhatTheirRecipesDo()
-    {
-        foreach (var (frame, recipe) in new[] { (Hauler, AssembleExtractionBot), (Surveyor, AssembleEvidenceBot) })
-        {
-            var worked = JobRecipe.Of(Shipped.Catalog, new Assemble(new BotDesign(Shipped.BasicSet(frame), null)));
-            var authored = Shipped.Catalog.Schematics.Get(recipe);
-
-            Assert.That(worked.Inputs, Is.EqualTo(authored.Inputs));
-            Assert.That(
-                (worked.Output, worked.EffortPerRun, worked.EnergyPerRun, worked.RequiredFacilityType),
-                Is.EqualTo((authored.Output, authored.EffortPerRun, authored.EnergyPerRun, authored.RequiredFacilityType)));
-        }
-    }
-
     [Test]
     public void ARefits_TakesOnlyWhatGoesIn_AndNamesTheBotApartFromItsInputs()
     {
@@ -163,13 +147,19 @@ public class JobRecipeTests
     private static readonly ItemAmount HaulersMetal = new(BasicMetals, 300_000);
 
     /// <summary>
-    /// The shipped vessel with one job for Factory Alpha that no command can place yet, written into the book as placing would.
-    /// The factory is set up for Components, so the job begins with a changeover.
+    /// The shipped vessel with Factory Alpha set up for Components, so that a bot's job there begins with a changeover.
     /// </summary>
-    private static (SimulationEngine Engine, Order Order) Asked(TaskAction job, long metal = 1_000_000)
+    private static SimulationEngine Pressing(long metal)
     {
         var engine = WithFactoryBeta(new ItemAmount(BasicMetals, metal));
         Room(engine, FactoryA).Configured = PressComponents;
+        return engine;
+    }
+
+    /// <summary>One job for Factory Alpha that no command can place yet, a refit, written into the book as placing would.</summary>
+    private static (SimulationEngine Engine, Order Order) Asked(Refit job, long metal)
+    {
+        var engine = Pressing(metal);
         var task = new TaskInstance
         {
             Id = engine.State.Tasks.Mint(), Script = new TaskScript(job), ExecutorId = FactoryA, EnqueuedAtTick = 0,
@@ -187,8 +177,11 @@ public class JobRecipeTests
         return (engine, order);
     }
 
-    private static (SimulationEngine Engine, Order Order) AskedForAHauler(long metal = 1_000_000) =>
-        Asked(new Assemble(new BotDesign(Shipped.BasicSet(Hauler), null)), metal);
+    private static (SimulationEngine Engine, Order Order) AskedForAHauler(long metal = 1_000_000)
+    {
+        var engine = Pressing(metal);
+        return (engine, Order(engine, Design("mining", Hauler), FactoryA));
+    }
 
     private static (SimulationEngine Engine, Order Order) MakingAHauler()
     {
@@ -282,7 +275,7 @@ public class JobRecipeTests
             var (engine, _) = AskedForAHauler();
             var world = Collaborators.Over(engine.Catalog, engine.State).Orders();
             var empty = Collaborators.Over(engine.Catalog, WithFactoryBeta().State).Orders();
-            Assert.That((world.HangarPlacesLeft, world.CanMine, empty.CanMine), Is.EqualTo((empty.HangarPlacesLeft - 1_000, true, false)));
+            Assert.That((world.HangarPlacesLeft, world.CanMine, empty.CanMine), Is.EqualTo((empty.HangarPlacesLeft - 1, true, false)));
             Assert.That(world.IsUnlocked(HaulerSetup), "a frame is locked by nothing");
         },
         ["SimulationEngine.Production, Rooms and Hauls"] = () =>
@@ -301,19 +294,20 @@ public class JobRecipeTests
         ["SimulationEngine.Orders, a cancel"] = () =>
         {
             var (engine, order) = MakingAHauler();
-            Assert.That(OrderList.CancelCost(engine.Snapshot, engine.Catalog, order.Id), Is.Not.Null);
+            Assert.That(OrderList.CancelCost(engine.Snapshot, engine.Catalog, order.Id), Is.EqualTo("THE RUN BEING MADE BECOMES SCRAP"));
             Assert.That(engine.Execute(new CancelOrder(order.Id)).Accepted);
             Assert.That(Room(engine, FactoryA).PendingScrap, Is.EqualTo(HaulersMetal.Quantity), "a kilogram of metal weighs a kilogram");
         },
         ["WorldSave"] = () =>
         {
             var (engine, order) = MakingAHauler();
-            var write = () => WorldSave.Write(engine.Catalog, engine.State);
-            Assert.That(write, Throws.TypeOf<NotSupportedException>().With.Message.Contains(nameof(Assemble)),
-                "neither job has a saved form yet, and half of one must not be written");
+            var saved = WorldSave.Read(WorldSave.Write(engine.Catalog, engine.State), engine.Catalog, Shipped.ReadyScenarios);
+            Assert.That(saved.Errors, Is.Empty);
+            Assert.That(saved.State!.Tasks.Task(order.Jobs[0])!.Job, Is.EqualTo(Job(engine, order).Job));
 
             Job(engine, order).Replace(new TaskScript(Refitted(Shipped.BasicSet(Hauler), BotBuilds.Empty(engine.Catalog, Hauler))));
-            Assert.That(write, Throws.TypeOf<NotSupportedException>().With.Message.Contains(nameof(Refit)));
+            Assert.That(() => WorldSave.Write(engine.Catalog, engine.State), Throws.TypeOf<NotSupportedException>().With.Message.Contains(nameof(Refit)),
+                "a refit has no saved form yet, and half of one must not be written");
         },
         ["RecipeLoss"] = () =>
             Assert.That(RecipeLoss.Total(new PlannedJob(HaulerSetup, 1, FactoryA, 0), Shipped.Catalog), Is.Null, "a bot is no weighed output"),

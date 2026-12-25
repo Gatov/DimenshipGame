@@ -70,12 +70,6 @@ internal static class DefaultVessel
     /// <inheritdoc cref="Hauler"/>
     public static readonly ItemId Surveyor = new("surveyor");
 
-    /// <summary>What each bot is assembled by: one factory run from the opening Basic Metals.</summary>
-    public static readonly SchematicId AssembleExtractionBot = new("assemble_extraction_bot");
-
-    /// <inheritdoc cref="AssembleExtractionBot"/>
-    public static readonly SchematicId AssembleEvidenceBot = new("assemble_evidence_bot");
-
     /// <summary>The demo's mining site: send an Extraction Bot, get it back with Matter Mix.</summary>
     public static readonly StratumId ShallowRift = new("shallow_rift");
 

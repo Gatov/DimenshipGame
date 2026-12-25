@@ -48,9 +48,9 @@ public sealed record Rollup(
 /// </para>
 /// <para>
 /// One draft kind does reach beyond the mock: a recipe-bound one (the two bots a factory makes) is
-/// priced from its <see cref="RecipeOrder"/>, because the factory charges its schematic's inputs and
-/// nothing a frame or fitting would add. A second copy of those inputs authored here would drift from
-/// the schematic and show a bill the order never spends. The caller resolves that order and hands it
+/// priced from its <see cref="RecipeOrder"/>, because the factory charges for the bot's own frame and fittings and
+/// not for the mock's. A second copy of those inputs authored here would drift from
+/// the catalog and show a bill the order never spends. The caller resolves that order and hands it
 /// in, so this stays a pure function of its arguments; it once read the process-wide catalog itself.
 /// </para>
 /// </summary>
@@ -86,9 +86,9 @@ public static class LoadoutRollup
 
     /// <summary>
     /// What building <paramref name="draft"/> takes: the frame's cost and every fitted fitting's, or, for a
-    /// recipe-bound draft, the inputs of <paramref name="recipe"/>'s schematic alone, because the factory
-    /// charges those and nothing else; summing both would show a bill the order never spends. A recipe that
-    /// resolves to nothing (no schematic, or two) shows no cost, and the view hides ASSEMBLE with it. The
+    /// recipe-bound draft, the inputs of <paramref name="recipe"/> alone, because the factory
+    /// charges those and nothing else; summing both would show a bill the order never spends. A bot
+    /// the catalog has no basic set for shows no cost, and the view hides ASSEMBLE with it. The
     /// order is asked for even where it is null, so no caller shows a bot as free by leaving it out.
     /// </summary>
     public static IReadOnlyList<ItemCost> CostOf(LoadoutDraft draft, RecipeOrder? recipe)

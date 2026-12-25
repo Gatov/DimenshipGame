@@ -423,7 +423,8 @@ internal sealed class WorldBuilder
             "Test Vessel",
             _energyCapacity,
             _storages.Count > 0 ? _storages[0].Id : Hold,
-            _storages,
+            _storages.Select(s => s with { Initial = s.Initial.Select(i => i with { Quantity = i.Quantity - WholeBots(s, i) * 1_000 })
+                .Where(i => i.Quantity > 0).ToList() }).ToList(),
             _facilities,
             _routes,
             new NodePlacement(-1, 0, "P"),
@@ -433,7 +434,17 @@ internal sealed class WorldBuilder
         {
             StoryLocks = _storyLocks,
             Unfinished = _unfinished,
+            Bots = _storages.SelectMany(s => s.Initial.SelectMany(i =>
+                Enumerable.Repeat(i.Item, (int)WholeBots(s, i)).Select(kind => new ScenarioBot(s.Id, Simulation.Roster.Usual(Catalog(), kind))))).ToList(),
         };
+
+    /// <summary>
+    /// The whole bots a storage opens with where it is a hangar, which a scenario names one by one: a test gives the hangar
+    /// two bots as stock, and it is their builds that are filled in here (<see cref="Simulation.Roster.Usual"/>). The part of a bot
+    /// over whole ones stays stock, a unit half put down.
+    /// </summary>
+    private long WholeBots(ScenarioStorage storage, ItemAmount held) =>
+        _facilities.Any(f => f.Hangar == storage.Id) && _items.Any(i => i.Bot && i.Id == held.Item) ? held.Quantity / 1_000 : 0;
 
     /// <summary>
     /// The world as the seeder opens it, and nothing written onto it afterwards: a built passive
@@ -441,7 +452,27 @@ internal sealed class WorldBuilder
     /// line carries the hauls the scenario authors. Writing other work onto a queue was how the old
     /// executor's tests chose among tasks, and it went with that executor (ruling R31, Task 12 fix round 1).
     /// </summary>
-    public WorldState State() => ScenarioSeeder.Seed(Catalog(), Scenario());
+    /// <remarks>
+    /// Bots standing elsewhere than a hangar, which no scenario can open with, are units a run has just made: each is given
+    /// the design it would have come with, or its landing would find nobody to be.
+    /// </remarks>
+    public WorldState State()
+    {
+        var catalog = Catalog();
+        var state = ScenarioSeeder.Seed(catalog, Scenario());
+        var hangar = _facilities.Select(f => f.Hangar).FirstOrDefault(h => h is not null);
+        foreach (var made in state.Vessel.Storages.SelectMany(s => s.Stock).Where(s => hangar is not null && catalog.Item(s.Item) is { Bot: true })
+            .GroupBy(s => s.Item))
+        {
+            var home = state.Bots.Bots.Count(b => b.Kind == made.Key);
+            for (var i = 0; i < made.Sum(s => s.Amount) / 1_000 - home; i++)
+            {
+                state.Bots.Homebound.Add(new Homebound(hangar!.Value, made.Key, new BotDesign(Simulation.Roster.Usual(catalog, made.Key), null), null));
+            }
+        }
+
+        return state;
+    }
 
     public SimulationEngine Engine() => new(Catalog(), State());
 

@@ -22,9 +22,12 @@ internal static class Shipped
         ?? throw new InvalidOperationException(
             "the shipped content does not load:\n" + string.Join("\n", Result.Errors));
 
-    /// <summary>What a bot of the kind is enrolled with: a hauler's set for mining, and a surveyor's for evidence.</summary>
-    public static BotBuild BasicSet(ItemId kind) =>
-        Catalog.Purpose(new PurposeId(kind.Value == "hauler" ? "mining" : "evidence"))!.BasicSets.Single(s => s.Frame == kind);
+    /// <summary>A shipped purpose's basic set on a frame.</summary>
+    public static BotBuild BasicSet(string purpose, ItemId frame) =>
+        Catalog.Purpose(new PurposeId(purpose))!.BasicSets.Single(s => s.Frame == frame);
+
+    /// <summary>What the demo builds on a frame: a hauler for mining, and a surveyor for evidence. A test's shorthand and no rule.</summary>
+    public static BotBuild BasicSet(ItemId kind) => BasicSet(kind.Value == "hauler" ? "mining" : "evidence", kind);
 
     public static Scenario DefaultVessel
     {

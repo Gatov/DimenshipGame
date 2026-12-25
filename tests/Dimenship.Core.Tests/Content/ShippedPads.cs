@@ -1,4 +1,6 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Presentation;
+using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using NUnit.Framework;
@@ -30,12 +32,13 @@ internal static class ShippedPads
     }
 
     /// <summary>
-    /// Presses ASSEMBLE for one bot (<see cref="RecipeOrder"/>, which delivers it to the hangar)
+    /// Presses ASSEMBLE for one bot (<see cref="BotOrder"/>, which delivers it to the hangar)
+    /// built as the demo builds one on this frame,
     /// and advances until it is free there. The tick it was.
     /// </summary>
     public static long AssembleBot(SimulationEngine engine, ItemId bot)
     {
-        var order = RecipeOrder.For(engine.Catalog, engine.Snapshot, bot)!.Request;
+        var order = BotOrder.New(engine.Snapshot, new BotDesign(Shipped.BasicSet(bot), null));
         Assert.That(engine.Execute(new PlaceOrder(engine.PlanOrder(order))), Is.InstanceOf<CommandAccepted>());
         return AdvanceUntil(engine, () => engine.Free(DefaultVessel.Hangar, bot) == 1_000);
     }

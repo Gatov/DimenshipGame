@@ -51,7 +51,7 @@ public static partial class WorldSave
         }
 
         return catalog.Facility(facility.Archetype) is { } kind && !(EngineOrderWorld.IsRoom(kind) && kind.Type == JobRecipe.MadeIn)
-            ? $"'{facility.Id}' is set up for the frame '{frame}', which it cannot build on."
+            ? $"'{facility.Id}' is set up for the frame '{frame}', which it cannot build."
             : null;
     }
 
@@ -458,23 +458,44 @@ public static partial class WorldSave
             // order would wait for ever on work the placing of an order refuses (final fix wave, item 6).
             foreach (var job in order.Jobs)
             {
-                if (state.Tasks.Task(job) is not { Script.Action: Produce produce } task
-                    || !catalog.Schematics.TryGet(produce.Schematic, out var schematic))
+                switch (state.Tasks.Task(job))
                 {
-                    continue;
-                }
+                    case { Script.Action: Produce produce } task when catalog.Schematics.TryGet(produce.Schematic, out var schematic)
+                        && !CanWork(task.ExecutorId, schematic.RequiredFacilityType):
+                        errors.Add(new SaveError(
+                            $"orders.orders[{i}].jobs",
+                            $"job {job} runs '{produce.Schematic}' in '{task.ExecutorId}', which is no room that can run it."));
+                        break;
+                    case { Script.Action: Assemble { Design.Build.Frame: var frame } } task:
+                        if (!CanWork(task.ExecutorId, JobRecipe.MadeIn))
+                        {
+                            errors.Add(new SaveError(
+                                $"orders.orders[{i}].jobs", $"job {job} builds a bot in '{task.ExecutorId}', which is no room that can."));
+                        }
 
-                if (state.Vessel.Facilities.FirstOrDefault(f => f.Id == task.ExecutorId) is not { } room
-                    || catalog.Facility(room.Archetype) is not { } kind
-                    || !EngineOrderWorld.IsRoom(kind)
-                    || kind.Type != schematic.RequiredFacilityType)
-                {
-                    errors.Add(new SaveError(
-                        $"orders.orders[{i}].jobs",
-                        $"job {job} runs '{produce.Schematic}' in '{task.ExecutorId}', which is no room that can run it."));
+                        if (order.Goal != new ItemAmount(frame, Units.MilliPerUnit))
+                        {
+                            errors.Add(new SaveError(
+                                $"orders.orders[{i}].goalItem", $"asks for {order.Goal.Quantity} '{order.Goal.Item}', and job {job} builds one '{frame}'."));
+                        }
+
+                        break;
                 }
             }
+
+            // No recipe makes a bot, so with no design to build the order would be ranked and waited on for good.
+            if (!order.IsFinished && catalog.Item(order.Goal.Item) is { Bot: true }
+                && !order.Jobs.Any(job => state.Tasks.Task(job) is { Script.Action: Assemble }))
+            {
+                errors.Add(new SaveError($"orders.orders[{i}].jobs", $"build no bot, and the order asks for '{order.Goal.Item}'."));
+            }
         }
+
+        bool CanWork(ExecutorId id, FacilityType type) =>
+            state.Vessel.Facilities.FirstOrDefault(f => f.Id == id) is { } room
+            && catalog.Facility(room.Archetype) is { } kind
+            && EngineOrderWorld.IsRoom(kind)
+            && kind.Type == type;
     }
 
     private static void CheckPrograms(WorldState state, ContentCatalog catalog, List<SaveError> errors)
@@ -495,7 +516,8 @@ public static partial class WorldSave
 
     private static void CheckProgramBatches(WorldState state, ContentCatalog catalog, List<SaveError> errors)
     {
-        // A batch for no order's job is one the room's program chose, by a recipe the room can run.
+        // A batch for no order's job is one the room's program chose, by a recipe the room can run. Never a bot's: a program
+        // makes recipes only, so a bot nobody ordered is refused before this, with the batches (IsForBatchAlone).
         for (var i = 0; i < state.Vessel.Facilities.Count; i++)
         {
             var facility = state.Vessel.Facilities[i];
@@ -590,9 +612,14 @@ public static partial class WorldSave
                         $"tasks.tasks[{i}].action.item",
                         $"no item '{transfer.Item}' in the catalog loaded."));
                     break;
-                case Assemble or Refit:
-                    // No save can hold one yet. Whoever gives them a saved form checks its frame, fittings and program here;
-                    // passed over in silence, a part the catalog lost would only be met by the factory that asks for it.
+                case Assemble assemble:
+                    // Its program is not looked for: one deleted since the order is play's own doing, and the bot starts on
+                    // another (WorldState.Enrol).
+                    CheckBuild(catalog, assemble.Design.Build, $"tasks.tasks[{i}].action.design.build", errors);
+                    break;
+                case Refit:
+                    // No save can hold one yet. Whoever gives it a saved form checks its builds and its bot here; passed over
+                    // in silence, a part the catalog lost would only be met by the factory that asks for it.
                     throw new NotSupportedException($"The job {task.Script.Action.GetType().Name} is read from a save and not checked.");
             }
         }
@@ -819,6 +846,61 @@ public static partial class WorldSave
                 {
                     errors.Add(new SaveError($"vessel.storages[{i}].stock", $"holds {whole} whole '{kind.Id}', and the roster names {named} there."));
                 }
+            }
+        }
+
+        CheckHomebound(state, catalog, hangars, errors);
+    }
+
+    /// <summary>
+    /// The bots on their way to a hangar: each names one the vessel has, a frame, and who the unit will be; and every unit of a
+    /// frame that stands whole in no hangar is owed to exactly one of them. A unit with no entry would reach the hangar and stop
+    /// the first tick that met it, and an entry with no unit would name the next bot made for somebody else.
+    /// </summary>
+    private static void CheckHomebound(WorldState state, ContentCatalog catalog, IReadOnlySet<StorageId> hangars, List<SaveError> errors)
+    {
+        for (var i = 0; i < state.Bots.Homebound.Count; i++)
+        {
+            var owed = state.Bots.Homebound[i];
+            var at = $"bots.homebound[{i}]";
+            if (!hangars.Contains(owed.Hangar))
+            {
+                errors.Add(new SaveError($"{at}.hangar", $"names '{owed.Hangar}', which is no pad's hangar."));
+            }
+
+            if (catalog.Item(owed.Frame) is not { Bot: true })
+            {
+                errors.Add(new SaveError($"{at}.frame", $"names '{owed.Frame}', which is no frame."));
+            }
+
+            if (owed.Design is null == owed.Bot is null)
+            {
+                errors.Add(new SaveError(at, "is a new bot's design or a bot of the roster, and exactly one of them."));
+            }
+            else if (owed.Design is { } design)
+            {
+                CheckBuild(catalog, design.Build, $"{at}.design.build", errors);
+                if (design.Build.Frame != owed.Frame)
+                {
+                    errors.Add(new SaveError($"{at}.frame", $"is '{owed.Frame}', and its design is for '{design.Build.Frame}'."));
+                }
+            }
+            else
+            {
+                errors.Add(new SaveError($"{at}.bot", $"names bot {owed.Bot}, which no factory has."));
+            }
+        }
+
+        foreach (var kind in catalog.Items.Where(item => item.Bot))
+        {
+            var aboard = state.Vessel.Storages.Sum(s => s.Stock.Where(stored => stored.Item == kind.Id).Sum(stored => stored.Amount))
+                + state.Vessel.Transports.Sum(line => line.Belt.Where(slot => slot?.Item == kind.Id).Sum(slot => slot!.Quantity));
+            var home = state.Vessel.Storages.Where(s => hangars.Contains(s.Id)).Sum(s => s.WholeUnitsOf(kind.Id)) * Units.MilliPerUnit;
+            var owed = state.Bots.Homebound.Count(h => h.Frame == kind.Id);
+            if (aboard - home != owed * Units.MilliPerUnit)
+            {
+                errors.Add(new SaveError(
+                    "bots.homebound", $"names {owed} '{kind.Id}' on the way, and {aboard - home} milli-units of it stand in no hangar whole."));
             }
         }
     }

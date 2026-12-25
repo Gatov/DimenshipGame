@@ -49,6 +49,12 @@ public static class ItemTiers
             return ItemTier.ConstructionUnit;
         }
 
+        // A bot is made of materials, and no recipe says so.
+        if (item.Bot)
+        {
+            return ItemTier.Processed;
+        }
+
         // An extraction schematic has no inputs and makes its output from nothing aboard, so
         // Void dust is as raw as Matter Mix even though a schematic names it.
         foreach (var schematic in catalog.Schematics.ForOutput(item.Id))
@@ -104,7 +110,8 @@ public static class ItemTiers
     {
         // Raw by derivation, and still never planned with: the one recipe that takes it is by
         // request only, so a readout of it beside the materials would invite an order that cannot use it.
-        if (item.Id == catalog.Scrap)
+        // A bot is ordered by a design, and what it takes is on that order.
+        if (item.Id == catalog.Scrap || item.Bot)
         {
             return false;
         }

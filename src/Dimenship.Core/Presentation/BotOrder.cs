@@ -1,0 +1,44 @@
+using Dimenship.Core.Content;
+using Dimenship.Core.Orders;
+using Dimenship.Core.Production;
+using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
+
+namespace Dimenship.Core.Presentation;
+
+/// <summary>
+/// The order for a new bot, and how the ones under way stand (bot equipment spec, Decision 8). What <see cref="RecipeOrder"/>
+/// is to a recipe, apart from it because a bot has none: its order names a design, and two designs on one frame are two
+/// different things to wait for.
+/// </summary>
+public static class BotOrder
+{
+    /// <summary>
+    /// The order for one bot of <paramref name="design"/>, delivered to the hangar of the vessel's first pad in declaration
+    /// order. A pad not yet built still names its hangar, so a bot ordered before any pad stands has a place to go. On a
+    /// vessel with no hangar at all there is no destination, and planning refuses it for having no place.
+    /// </summary>
+    public static OrderRequest New(WorldSnapshot snapshot, BotDesign design) =>
+        new(
+            new ItemAmount(design.Build.Frame, Units.MilliPerUnit),
+            snapshot.Executors.FirstOrDefault(e => e.Type == FacilityType.MissionDock)?.Hangar,
+            Design: design);
+
+    /// <summary>
+    /// Whether a new bot whose first tool is for <paramref name="purpose"/> is ordered and not finished. Asked by purpose and
+    /// not by frame, since either frame may be built for either work. It is what keeps the replay's policies and the demo's
+    /// playthrough from ordering a second miner on every tick the first is being made.
+    /// </summary>
+    public static bool UnderWay(WorldSnapshot snapshot, ContentCatalog catalog, PurposeId purpose) =>
+        snapshot.Orders.Any(order => order.State == OrderState.Active
+            && order.Jobs.Any(job => job.Work is Assemble { Design.Build: var build } && BotReading.Of(catalog, build).Purpose == purpose));
+
+    /// <summary>
+    /// How one bot's order stands, in the words the recipe's order has (<see cref="AssemblyProgress.Words"/>), or null once it
+    /// is finished, and for an order that is not for a new bot.
+    /// </summary>
+    public static AssemblyProgress? Progress(WorldSnapshot snapshot, OrderId id) =>
+        snapshot.Order(id) is { State: OrderState.Active } order && order.Jobs.Any(job => job.Work is Assemble)
+            ? new AssemblyProgress(RecipeOrder.Begun(snapshot, order), 1)
+            : null;
+}

@@ -13,7 +13,7 @@ public class BotPartsLoaderTests
     private const string Frame = "items[1].frame";
 
     /// <summary>
-    /// The tree with alloy a bot of three sockets and ore the Scrap, a fitting for each socket, one purpose and its basic set,
+    /// The tree with a bot of three sockets and ore the Scrap, a fitting for each socket, one purpose and its basic set,
     /// and a counted part nothing weighs.
     /// </summary>
     private static MemoryContentFileSystem Valid() => ContentTree.Valid()
@@ -21,10 +21,11 @@ public class BotPartsLoaderTests
             {
               "items": [
                 { "id": "ore", "label": "Ore", "holdCapacity": 1000000, "bot": false, "unit": "kg", "scrap": true },
-                { "id": "alloy", "label": "Alloy", "holdCapacity": 500000, "bot": true, "unit": "count",
+                { "id": "digger", "label": "Digger", "holdCapacity": 500000, "bot": true, "unit": "count",
                   "frame": { "letter": "A", "volume": 5000, "mass": 2000, "power": 10, "cost": [ { "item": "ore", "quantity": 100 } ],
                              "work": 70, "energy": 0, "sockets": [ { "name": "nose", "kind": "tool" }, { "name": "tail", "kind": "thruster" }, { "name": "belly", "kind": "power" } ] } },
-                { "id": "part", "label": "Part", "holdCapacity": 500000, "bot": false, "unit": "count" }
+                { "id": "part", "label": "Part", "holdCapacity": 500000, "bot": false, "unit": "count" },
+                { "id": "alloy", "label": "Alloy", "holdCapacity": 500000, "bot": false, "unit": "kg" }
               ]
             }
             """)
@@ -41,7 +42,7 @@ public class BotPartsLoaderTests
         .Write(ContentTree.Purposes, """
             { "purposes": [
                 { "id": "digging", "label": "Digging", "letter": "D", "targets": [ "rock" ], "basicSets": [
-                    { "frame": "alloy", "fittings": [ { "socket": "belly", "fitting": "cell" }, { "socket": "nose", "fitting": "drill" } ] } ] }
+                    { "frame": "digger", "fittings": [ { "socket": "belly", "fitting": "cell" }, { "socket": "nose", "fitting": "drill" } ] } ] }
             ] }
             """);
 
@@ -73,7 +74,7 @@ public class BotPartsLoaderTests
 
         Assert.That(result.Errors, Is.Empty, Report(result));
         var catalog = result.Catalog!;
-        var frame = catalog.Item(new("alloy"))!.Frame!;
+        var frame = catalog.Item(new("digger"))!.Frame!;
         Assert.That((frame.Letter, frame.Volume, frame.Mass, frame.Power, frame.Work, frame.Energy),
             Is.EqualTo(('A', 5000L, 2000L, 10L, new WorkAmount(70), new EnergyAmount(0))));
         Assert.That(frame.Cost, Is.EqualTo(new[] { new ItemAmount(new("ore"), 100) }));
@@ -97,7 +98,7 @@ public class BotPartsLoaderTests
         Assert.That(digging.Targets, Is.EqualTo(new[] { new TargetKindId("rock") }));
         Assert.That(digging.BasicSets, Is.EqualTo(new[]
         {
-            new BotBuild(new("alloy"), new SocketFitting[] { new("nose", new("drill")), new("tail", null), new("belly", new("cell")) }),
+            new BotBuild(new("digger"), new SocketFitting[] { new("nose", new("drill")), new("tail", null), new("belly", new("cell")) }),
         }), "every socket of the frame, in the frame's order and not the file's");
         Assert.That(catalog.Purpose(new("lost")), Is.Null);
     }
@@ -128,13 +129,9 @@ public class BotPartsLoaderTests
     public void TwoFrames_WithOneLetter_AreRefused()
     {
         var tree = Valid()
-            .Edit(ContentTree.Items, "\"unit\": \"count\" }", $"\"unit\": \"count\" }}, {{ \"id\": \"rover\", \"label\": \"Rover\", \"holdCapacity\": 500000, \"bot\": true, \"unit\": \"count\", {ContentTree.Frame('A')} }}")
-            .Edit(ContentTree.Schematics, "\"schematics\": [", """
-                "schematics": [
-                    { "id": "rove", "output": { "item": "rover", "quantity": 1000 }, "inputs": [], "effortPerRun": 1, "energyPerRun": 0, "requiredFacilityType": "matter_reactor" },
-                """);
+            .Edit(ContentTree.Items, "\"unit\": \"count\" }", $"\"unit\": \"count\" }}, {{ \"id\": \"rover\", \"label\": \"Rover\", \"holdCapacity\": 500000, \"bot\": true, \"unit\": \"count\", {ContentTree.Frame('A')} }}");
 
-        AssertRefused(tree, ContentTree.Items, "items[3].frame.letter", "'alloy' already");
+        AssertRefused(tree, ContentTree.Items, "items[3].frame.letter", "'digger' already");
     }
 
     /// <summary>
@@ -153,7 +150,7 @@ public class BotPartsLoaderTests
         Assert.That(
             ContentTree.WithMiners()
                 .Write(ContentTree.Strata, ContentTree.FieldSite.Replace(
-                    "\"purpose\": \"mining\"", "\"purpose\": \"mining\", \"requires\": [ { \"item\": \"alloy\", \"quantity\": 1000 } ]", StringComparison.Ordinal))
+                    "\"purpose\": \"mining\"", "\"purpose\": \"mining\", \"requires\": [ { \"item\": \"digger\", \"quantity\": 1000 } ]", StringComparison.Ordinal))
                 .Load().Errors.Any(e => e.File == ContentTree.Strata),
             Is.True);
 
@@ -161,7 +158,7 @@ public class BotPartsLoaderTests
     public void TwoPurposes_WithOneLetter_AreRefused() =>
         AssertPurposeRefused(
             "\"purposes\": [",
-            "\"purposes\": [ { \"id\": \"mining\", \"label\": \"Mining\", \"letter\": \"D\", \"targets\": [], \"basicSets\": [ { \"frame\": \"alloy\", \"fittings\": [] } ] },",
+            "\"purposes\": [ { \"id\": \"mining\", \"label\": \"Mining\", \"letter\": \"D\", \"targets\": [], \"basicSets\": [ { \"frame\": \"digger\", \"fittings\": [] } ] },",
             "purposes[1].letter", "'mining' already");
 
     [TestCase("a")]
@@ -271,10 +268,10 @@ public class BotPartsLoaderTests
         var most = Valid().Edit(ContentTree.Fittings, "\"force\": 7000", "\"force\": 1300002").Load();
         Assert.That(most.Errors, Is.Empty, Report(most));
         Assert.That(
-            BotReading.Of(most.Catalog!, BotBuilds.Empty(most.Catalog!, new("alloy")).With("tail", new FittingId("jet"))).Acceleration,
+            BotReading.Of(most.Catalog!, BotBuilds.Empty(most.Catalog!, new("digger")).With("tail", new FittingId("jet"))).Acceleration,
             Is.EqualTo(FieldRules.LongestDistance));
 
-        AssertFittingRefused("\"force\": 7000", "\"force\": 1300003", "fittings[1].thruster.force", "an Alloy at 500001 mm");
+        AssertFittingRefused("\"force\": 7000", "\"force\": 1300003", "fittings[1].thruster.force", "a Digger at 500001 mm");
     }
 
     [Test]
@@ -288,11 +285,11 @@ public class BotPartsLoaderTests
             .Load();
 
         Assert.That(result.Errors, Is.Empty, Report(result));
-        var build = BotBuilds.Empty(result.Catalog!, new("alloy")).With("tail", new FittingId("jet"));
+        var build = BotBuilds.Empty(result.Catalog!, new("digger")).With("tail", new FittingId("jet"));
         Assert.That(BotReading.Of(result.Catalog!, build).Acceleration, Is.EqualTo(500_000));
     }
 
-    [TestCase("alloy", "is a bot")]
+    [TestCase("digger", "is a bot")]
     [TestCase("lost", "no item 'lost'")]
     [TestCase("part", "has no weight")]
     public void ACost_InSomethingThatCannotBecomeScrap_IsRefused(string item, string says)
@@ -311,11 +308,11 @@ public class BotPartsLoaderTests
     [TestCase("lost")]
     [TestCase("ore")]
     public void ABasicSet_ForSomethingThatIsNoFrame_IsRefused(string frame) =>
-        AssertPurposeRefused("\"frame\": \"alloy\"", $"\"frame\": \"{frame}\"", "purposes[0].basicSets[0].frame", $"'{frame}' is no frame");
+        AssertPurposeRefused("\"frame\": \"digger\"", $"\"frame\": \"{frame}\"", "purposes[0].basicSets[0].frame", $"'{frame}' is no frame");
 
     [Test]
     public void TwoBasicSets_ForOneFrame_AreRefused() =>
-        AssertPurposeRefused("\"basicSets\": [", "\"basicSets\": [ { \"frame\": \"alloy\", \"fittings\": [] },", "purposes[0].basicSets[1].frame", "already");
+        AssertPurposeRefused("\"basicSets\": [", "\"basicSets\": [ { \"frame\": \"digger\", \"fittings\": [] },", "purposes[0].basicSets[1].frame", "already");
 
     [Test]
     public void ABasicSet_ThatMayNotBeBuilt_IsRefused_InTheWordsOfItsFault()
@@ -323,7 +320,7 @@ public class BotPartsLoaderTests
         AssertPurposeRefused("\"socket\": \"belly\"", "\"socket\": \"tail\"", "purposes[0].basicSets[0]", "Cell does not go in a thruster socket.");
         AssertRefused(
             Valid().Edit(ContentTree.Fittings, "\"volume\": 1000", "\"volume\": 4000"),
-            ContentTree.Purposes, "purposes[0].basicSets[0]", "An Alloy has 5 kg of space, and these fittings take 5.2 kg.");
+            ContentTree.Purposes, "purposes[0].basicSets[0]", "A Digger has 5 kg of space, and these fittings take 5.2 kg.");
     }
 
     [Test]

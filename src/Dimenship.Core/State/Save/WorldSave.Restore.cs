@@ -487,6 +487,8 @@ public static partial class WorldSave
                     dto.Quantity,
                     new StorageId(read.Text(dto.From, $"{path}.action.from")),
                     new StorageId(read.Text(dto.To, $"{path}.action.to")));
+            case "assemble":
+                return new Assemble(RestoreDesign(dto!.Design, $"{path}.action.design", read));
             case null:
                 errors.Add(new SaveError($"{path}.action", "is required."));
                 return null;
@@ -835,6 +837,25 @@ public static partial class WorldSave
                 Mission = bots[i].Mission is { } mission ? new MissionId(mission) : null,
             });
         }
+
+        var homebound = read.List(saved.Homebound, "bots.homebound");
+        for (var i = 0; i < homebound.Count; i++)
+        {
+            var at = $"bots.homebound[{i}]";
+            state.Bots.Homebound.Add(new Homebound(
+                new StorageId(read.Text(homebound[i].Hangar, $"{at}.hangar")),
+                new ItemId(read.Text(homebound[i].Frame, $"{at}.frame")),
+                homebound[i].Design is { } design ? RestoreDesign(design, $"{at}.design", read) : null,
+                homebound[i].Bot is { } bot ? new BotId(bot) : null));
+        }
+    }
+
+    private static BotDesign RestoreDesign(BotDesignDto? saved, string at, SaveFields read)
+    {
+        var design = read.Branch(saved, at);
+        return new BotDesign(
+            design is null ? new BotBuild(new ItemId(string.Empty), Array.Empty<SocketFitting>()) : RestoreBuild(design.Build, $"{at}.build", read),
+            design?.Program is { } program ? new ProgramId(program) : null);
     }
 
     /// <summary>A build as it was saved. Whether its frame has those sockets, and they those fittings, is the drift check's to say.</summary>

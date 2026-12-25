@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Production;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -18,15 +19,28 @@ internal static class Roster
     /// </summary>
     public static void Put(WorldState state, ContentCatalog catalog, StorageId hangar, ItemId kind, int count)
     {
-        AddStock(state, hangar, kind, count);
-        state.EnrolArrivals(catalog);
+        var usual = Usual(catalog, kind);
+        for (var i = 0; i < count; i++)
+        {
+            Put(state, catalog, hangar, usual);
+        }
     }
+
+    /// <summary>
+    /// What a test means by a bot when it names only the frame: a surveyor to gather evidence and any other to mine, as the
+    /// demo builds them; else the first basic set there is for the frame, and else the bare frame. A shorthand of the tests
+    /// and no rule of the game, where either frame is built for either work.
+    /// </summary>
+    public static BotBuild Usual(ContentCatalog catalog, ItemId kind) =>
+        catalog.Purpose(new PurposeId(kind.Value == "surveyor" ? "evidence" : "mining"))?.BasicSet(kind)
+        ?? catalog.Purposes.Select(p => p.BasicSet(kind)).FirstOrDefault(set => set is not null)
+        ?? BotBuilds.Empty(catalog, kind);
 
     /// <summary>Puts one bot of this build in a hangar and enrols it, for a test in which the frame does not say what the bot is for.</summary>
     public static Bot Put(WorldState state, ContentCatalog catalog, StorageId hangar, BotBuild build)
     {
         AddStock(state, hangar, build.Frame, 1);
-        return state.Enrol(catalog, build, hangar);
+        return state.Enrol(catalog, new BotDesign(build, null), hangar);
     }
 
     private static void AddStock(WorldState state, StorageId hangar, ItemId kind, int count)
@@ -55,7 +69,8 @@ internal static class Roster
     /// <summary>
     /// The rule the roster is held by (bots are individuals spec, Decision 1), and what a bot must always be: the roster's
     /// bots in a hangar are the whole bots of its stock, every bot is in one place, one away is on a trip under way that
-    /// names it, no two share an id or a name, and each keeps a program for what its tool is for, or none where no program is.
+    /// names it, every unit of a frame not at home is one owed to a hangar, no two share an id or a name, and each keeps a
+    /// program for what its tool is for, or none where no program is.
     /// </summary>
     public static string? Fault(SimulationEngine engine)
     {
@@ -72,6 +87,18 @@ internal static class Roster
                 {
                     return $"{hangar} holds {whole} whole {kind.Id} and the roster names {named} there";
                 }
+            }
+        }
+
+        foreach (var kind in catalog.Items.Where(i => i.Bot))
+        {
+            var aboard = state.Vessel.Storages.SelectMany(s => s.Stock).Where(s => s.Item == kind.Id).Sum(s => s.Amount)
+                + state.Vessel.Transports.SelectMany(t => t.Belt).Where(slot => slot?.Item == kind.Id).Sum(slot => slot!.Quantity);
+            var home = state.Bots.Bots.Count(b => b.Kind == kind.Id && b.Hangar is not null);
+            var owed = state.Bots.Homebound.Count(h => h.Frame == kind.Id);
+            if (aboard != (home + owed) * 1_000)
+            {
+                return $"{aboard} of {kind.Id} is aboard, for {home} at home and {owed} owed to a hangar";
             }
         }
 

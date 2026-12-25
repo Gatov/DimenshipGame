@@ -39,7 +39,7 @@ public class CameraFitTests
         Assert.That(CameraFit.OpensWith(stored.Engine.Snapshot), Is.EqualTo(CameraFit.Fitting), "in the hangar");
 
         var ordered = new Vessel();
-        ordered.Engine.Execute(new PlaceOrder(ordered.Engine.PlanOrder(new(new(Bot, 1_000), Vessel.Hangar))));
+        ordered.Engine.Execute(new PlaceOrder(Vessel.PlanABot(ordered.Engine, Bot)));
         Assert.That(ordered.Engine.Snapshot.Orders, Is.Not.Empty, "fixture");
         Assert.That(CameraFit.OpensWith(ordered.Engine.Snapshot), Is.EqualTo(CameraFit.Fitting), "on order");
 

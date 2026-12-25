@@ -4,6 +4,7 @@ using System.Text;
 using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
 using Dimenship.Core.Programs;
+using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.State.Save;
@@ -397,11 +398,11 @@ public static class Replay
         /// </summary>
         public OrderId? Order(
             ItemAmount goal, StorageId? destination, IReadOnlyList<ScriptedAssignment>? assign, ExecutorId? assemble,
-            SchematicId? recipe)
+            SchematicId? recipe, BotDesign? design)
         {
             var order = new ScriptedDemand(
                 $"{goal.Item}#{Orders.Count + 1}", _engine.Snapshot.Tick, goal, destination, assemble,
-                Assign: assign is { Count: > 0 } ? assign : null, Recipe: recipe);
+                Assign: assign is { Count: > 0 } ? assign : null, Recipe: recipe, Design: design);
             Orders.Add(order);
             return Place(order, byController: true);
         }
@@ -456,7 +457,7 @@ public static class Replay
                 destination = _engine.State.Vessel.Facilities.Single(f => f.Id == slot).LocalStorage;
             }
 
-            var request = new OrderRequest(demand.Goal, destination, demand.Assemble, demand.Recipe);
+            var request = new OrderRequest(demand.Goal, destination, demand.Assemble, demand.Recipe, Design: demand.Design);
             var plan = _engine.PlanOrder(request with { Rooms = Picks(demand.Assign) });
             state.Shortfall = plan.Takes.Where(t => !t.BeingMade).Sum(t => t.Lacked);
             if (plan.Refusal is { } refusal)

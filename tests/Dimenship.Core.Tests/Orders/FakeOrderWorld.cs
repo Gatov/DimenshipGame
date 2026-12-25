@@ -1,5 +1,6 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
+using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.Tests.Content;
 
@@ -51,7 +52,7 @@ internal sealed class FakeOrderWorld : IOrderWorld
 
     public bool CanMine { get; private set; } = true;
 
-    public long HangarPlacesLeft { get; private set; } = 6_000;
+    public long HangarPlacesLeft { get; private set; } = 6;
 
     /// <summary>
     /// Sandbox's two built rooms as they open: Reactor Alpha set up to separate Basic Metals and
@@ -163,6 +164,12 @@ internal sealed class FakeOrderWorld : IOrderWorld
         _lines.TryGetValue((from, to), out var rate) ? rate : null;
 
     public StorageId BufferOf(ExecutorId room) => _buffers[room];
+
+    public bool IsBot(ItemId item) => Shipped.Catalog.Item(item)?.Bot == true;
+
+    public string? FaultOf(BotBuild build) => BotBuilds.Fault(Shipped.Catalog, build);
+
+    public SchematicDefinition RecipeOf(BotDesign design) => JobRecipe.Of(Shipped.Catalog, new Assemble(design));
 
     public StorageId? HangarFor(ItemId item) => Shipped.Catalog.Item(item)?.Bot == true ? Hangar : null;
 

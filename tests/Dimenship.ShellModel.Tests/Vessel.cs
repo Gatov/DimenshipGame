@@ -1,5 +1,7 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
+using Dimenship.Core.Presentation;
+using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Tests.Simulation;
@@ -82,7 +84,7 @@ internal sealed class Vessel
     public void PutInHangar(BotBuild build)
     {
         AddStock(Hangar, build.Frame, 1_000);
-        Engine.State.Enrol(Catalog, build, Hangar);
+        Engine.State.Enrol(Catalog, new BotDesign(build, null), Hangar);
     }
 
     /// <summary>The frame with nothing fitted.</summary>
@@ -90,6 +92,10 @@ internal sealed class Vessel
 
     /// <summary>What a bot put in the hangar is fitted with: a hauler to mine and a surveyor to gather evidence, as one made is.</summary>
     private static BotBuild BuildOf(ItemId bot) => Runs.Set(bot == Runs.Miner ? Runs.Mining : Runs.Evidence, bot);
+
+    /// <summary>ASSEMBLE's order for one more bot of the set the demo flies on this frame, planned against the vessel as it stands.</summary>
+    public static OrderPlan PlanABot(SimulationEngine engine, ItemId frame) =>
+        engine.PlanOrder(BotOrder.New(engine.Snapshot, new BotDesign(BuildOf(frame), null)));
 
     private void AddStock(StorageId storage, ItemId item, long amount)
     {
@@ -110,7 +116,7 @@ internal sealed class Vessel
         var bots = Engine.State.Bots;
         var whole = Engine.State.Vessel.Storages.Single(s => s.Id == storage).WholeUnitsOf(item);
         while (storage == Hangar && bots.Bots.Count(b => b.Hangar == Hangar && b.Kind == item) < whole)
-            Engine.State.Enrol(Engine.Catalog, BuildOf(item), Hangar);
+            Engine.State.Enrol(Engine.Catalog, new BotDesign(BuildOf(item), null), Hangar);
     }
 
     /// <summary>

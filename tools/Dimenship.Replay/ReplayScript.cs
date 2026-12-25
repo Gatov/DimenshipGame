@@ -29,10 +29,14 @@ namespace Dimenship.Replay;
 /// <see cref="Recipe"/> is the player asking for a recipe by name (<c>OrderRequest.Recipe</c>). Only a
 /// controller sets it; a script has no field for it, because no scripted situation needs one.
 /// </para>
+/// <para>
+/// <see cref="Design"/> is the bot the player asks for (<c>OrderRequest.Design</c>), and only a controller sets it too. A
+/// scripted demand for a frame names none, so planning refuses it and the report says so.
+/// </para>
 /// </summary>
 public sealed record ScriptedDemand(
     string Id, long Tick, ItemAmount Goal, StorageId? Destination, ExecutorId? Assemble,
-    IReadOnlyList<ScriptedAssignment>? Assign = null, SchematicId? Recipe = null);
+    IReadOnlyList<ScriptedAssignment>? Assign = null, SchematicId? Recipe = null, BotDesign? Design = null);
 
 /// <summary>
 /// One room pick a scripted demand makes before approval: run <see cref="Schematic"/>'s job at

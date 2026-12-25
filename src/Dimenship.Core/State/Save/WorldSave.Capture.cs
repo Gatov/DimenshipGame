@@ -65,6 +65,13 @@ public static partial class WorldSave
                 Hangar = b.Hangar?.Value,
                 Mission = b.Mission?.Value,
             }).ToList(),
+            Homebound = state.Bots.Homebound.Select(h => new HomeboundDto
+            {
+                Hangar = h.Hangar.Value,
+                Frame = h.Frame.Value,
+                Design = h.Design is { } design ? Capture(design) : null,
+                Bot = h.Bot?.Value,
+            }).ToList(),
         },
         Alerts = new AlertsDto
         {
@@ -270,6 +277,8 @@ public static partial class WorldSave
         Sockets = build.Sockets.Select(s => new SocketFittingDto { Socket = s.Socket, Fitting = s.Fitting?.Value }).ToList(),
     };
 
+    private static BotDesignDto Capture(BotDesign design) => new() { Build = Capture(design.Build), Program = design.Program?.Value };
+
     private static AlertDto Capture(Alert a) => new()
     {
         Id = a.Id.Value,
@@ -333,9 +342,10 @@ public static partial class WorldSave
                 From = transfer.From.Value,
                 To = transfer.To.Value,
             },
-            // No order places one yet, and each brings its own fields with the order that does (bot equipment spec, Decision 13).
+            Assemble assemble => new TaskActionDto { Kind = "assemble", Design = Capture(assemble.Design) },
+            // No order places one yet, and it brings its own fields with the order that does (bot equipment spec, Decision 13).
             // Thrown rather than left out, because a save short of a job would load as a world that never had it.
-            Assemble or Refit => throw new NotSupportedException($"A save has no form for the job {action.GetType().Name} yet."),
+            Refit => throw new NotSupportedException($"A save has no form for the job {action.GetType().Name} yet."),
             _ => throw new ArgumentOutOfRangeException(nameof(action), action, "Unknown task action."),
         };
 

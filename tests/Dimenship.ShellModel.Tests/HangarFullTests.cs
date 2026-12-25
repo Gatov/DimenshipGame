@@ -21,7 +21,7 @@ public class HangarFullTests
     private static readonly ExecutorId FactoryAHangar = new("factory_a_hangar");
 
     private static OrderPlan PlanOneMore(Vessel vessel, ItemId bot) =>
-        vessel.Engine.PlanOrder(RecipeOrder.For(Vessel.Catalog, vessel.Engine.Snapshot, bot)!.Request);
+        Vessel.PlanABot(vessel.Engine, bot);
 
     private static CommandResult Assemble(Vessel vessel, ItemId bot) =>
         vessel.Engine.Execute(new PlaceOrder(PlanOneMore(vessel, bot)));

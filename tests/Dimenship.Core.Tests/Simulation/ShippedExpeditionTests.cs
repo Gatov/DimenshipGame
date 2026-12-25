@@ -1,5 +1,6 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Presentation;
+using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Tests.Content;
@@ -144,7 +145,7 @@ public class ShippedExpeditionTests
         ShippedPads.Build(engine, DefaultVessel.DockA);
         for (var made = 1; made <= bots; made++)
         {
-            var order = RecipeOrder.For(engine.Catalog, engine.Snapshot, DefaultVessel.Hauler)!.Request;
+            var order = BotOrder.New(engine.Snapshot, new BotDesign(Shipped.BasicSet(DefaultVessel.Hauler), null));
             Assert.That(engine.Execute(new PlaceOrder(engine.PlanOrder(order))), Is.InstanceOf<CommandAccepted>());
             var want = made * 1_000L;
             ShippedPads.AdvanceUntil(engine, () => engine.Free(DefaultVessel.Hangar, DefaultVessel.Hauler) == want);
@@ -161,29 +162,17 @@ public class ShippedExpeditionTests
     }
 
     [Test]
-    public void BothBots_AreOneFactoryRun_AndUnlockedOnANewCampaign()
+    public void EveryBasicSet_IsOneFactoryRun_ThatANewCampaignMayOrder_AndNoRecipeMakesABot()
     {
-        var catalog = Shipped.Catalog;
-        var unlocked = Shipped.DefaultVessel.UnlockedSchematics;
-
-        foreach (var (schematic, bot, inputs) in new[]
-                 {
-                     (DefaultVessel.AssembleExtractionBot, DefaultVessel.Hauler,
-                         new[] { new ItemAmount(DefaultVessel.BasicMetals, 300_000) }),
-                     (DefaultVessel.AssembleEvidenceBot, DefaultVessel.Surveyor,
-                         new[]
-                         {
-                             new ItemAmount(DefaultVessel.BasicMetals, 65_000),
-                             new ItemAmount(DefaultVessel.TechnicalMaterials, 35_000),
-                         }),
-                 })
+        var engine = Shipped.Engine();
+        foreach (var set in Shipped.Catalog.Purposes.SelectMany(p => p.BasicSets))
         {
-            var recipe = catalog.Schematics.Get(schematic);
-            Assert.That(recipe.Output, Is.EqualTo(new ItemAmount(bot, 1_000)), $"{schematic}");
-            Assert.That(recipe.Inputs, Is.EqualTo(inputs), $"{schematic}: 300 kg of metal for a miner; the evidence bot's Technical Materials are what make it need a trip");
-            Assert.That(recipe.RequiredFacilityType, Is.EqualTo(FacilityType.Factory), $"{schematic}");
-            Assert.That(unlocked, Does.Contain(schematic), $"{schematic}");
-            Assert.That(catalog.Item(bot)!.Bot, Is.True, $"{bot}: a bot lives in the hangar");
+            var plan = engine.PlanOrder(BotOrder.New(engine.Snapshot, new BotDesign(set, null)));
+
+            Assert.That((plan.Job!.Runs, plan.Job.Room), Is.EqualTo((1, DefaultVessel.FactoryA)), $"{set.Frame}");
+            Assert.That(plan.Refusal, Is.Null, $"{set.Frame}");
         }
+
+        Assert.That(Shipped.Catalog.Items.Where(i => i.Bot && Shipped.Catalog.Schematics.ForOutput(i.Id).Count > 0), Is.Empty);
     }
 }

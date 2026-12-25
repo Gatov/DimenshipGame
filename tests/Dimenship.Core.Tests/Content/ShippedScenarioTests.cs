@@ -1,6 +1,7 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
+using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using NUnit.Framework;
@@ -76,9 +77,9 @@ public class ShippedScenarioTests
             new[] { new ItemAmount(DefaultVessel.Hydrogen, 1_500_000) }));
         Assert.That(engine.InHold(DefaultVessel.BasicMetals), Is.Zero, "fixture: no metal left");
 
-        var miner = engine.PlanOrder(RecipeOrder.For(catalog, engine.Snapshot, DefaultVessel.Hauler)!.Request);
+        var miner = engine.PlanOrder(BotOrder.New(engine.Snapshot, new BotDesign(Shipped.BasicSet(DefaultVessel.Hauler), null)));
 
-        Assert.That(miner.Job!.Schematic, Is.EqualTo(new SchematicId("assemble_extraction_bot")));
+        Assert.That(miner.Job!.Schematic, Is.EqualTo(JobRecipe.SetupOf(DefaultVessel.Hauler)));
         Assert.That(miner.Takes, Is.EqualTo(new[] { new Ingredient(DefaultVessel.BasicMetals, 300_000, 0, true) }));
         Assert.That(miner.Refusal, Is.Null);
 

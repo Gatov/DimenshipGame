@@ -7,8 +7,7 @@ namespace Dimenship.Core.Tests.Content;
 
 /// <summary>
 /// The frames, fittings and basic sets that ship (bot equipment spec, Decision 12): the two bots the demo builds cost and fly
-/// as they did when each was an item with a recipe. Compared with that recipe for as long as
-/// the content still has it, and with the numbers themselves, which outlast it.
+/// as they did when each was an item with a recipe, whose figures these are.
 /// </summary>
 public class ShippedBotTests
 {
@@ -32,23 +31,18 @@ public class ShippedBotTests
         return (cost, frame.Work.Value + fittings.Sum(f => f.Work.Value), frame.Energy.Value + fittings.Sum(f => f.Energy.Value));
     }
 
-    private static void AssertCosts(BotBuild build, SchematicId recipe, Dictionary<ItemId, long> cost, long work, long energy)
+    private static void AssertCosts(BotBuild build, Dictionary<ItemId, long> cost, long work, long energy)
     {
         var bill = Bill(build);
         Assert.That(bill.Cost, Is.EquivalentTo(cost));
         Assert.That((bill.Work, bill.Energy), Is.EqualTo((work, energy)));
-
-        var schematic = Catalog.Schematics.Get(recipe);
-        Assert.That(schematic.Output.Item, Is.EqualTo(build.Frame));
-        Assert.That(bill.Cost, Is.EquivalentTo(schematic.Inputs.ToDictionary(i => i.Item, i => i.Quantity)));
-        Assert.That((bill.Work, bill.Energy), Is.EqualTo((schematic.EffortPerRun.Value, schematic.EnergyPerRun.Value)));
     }
 
     [Test]
     public void TheHaulersMiningSet_CostsAndFliesAsTheExtractionBotDoes()
     {
         var build = BasicSet(Mining, DefaultVessel.Hauler);
-        AssertCosts(build, DefaultVessel.AssembleExtractionBot, new() { [BasicMetals] = 300_000 }, 1600, 4800);
+        AssertCosts(build, new() { [BasicMetals] = 300_000 }, 1600, 4800);
 
         var reading = BotReading.Of(Catalog, build);
         Assert.That(
@@ -64,8 +58,7 @@ public class ShippedBotTests
 
         Assert.That(BasicSet(Evidence, DefaultVessel.Surveyor), Is.EqualTo(build));
         AssertCosts(
-            build, DefaultVessel.AssembleEvidenceBot,
-            new() { [BasicMetals] = 65_000, [TechnicalMaterials] = 35_000 }, 2400, 7200);
+            build, new() { [BasicMetals] = 65_000, [TechnicalMaterials] = 35_000 }, 2400, 7200);
 
         var reading = BotReading.Of(Catalog, build);
         Assert.That(reading.Purpose, Is.EqualTo(Evidence));
@@ -92,7 +85,7 @@ public class ShippedBotTests
             Is.EqualTo(new[]
             {
                 (Mining, DefaultVessel.Hauler), (Mining, DefaultVessel.Surveyor),
-                (Evidence, DefaultVessel.Surveyor), (Evidence, DefaultVessel.Hauler),
+                (Evidence, DefaultVessel.Hauler), (Evidence, DefaultVessel.Surveyor),
             }));
     }
 
@@ -109,12 +102,9 @@ public class ShippedBotTests
         Assert.That(small.Lack(atField: true), Is.EqualTo(BotLack.None));
     }
 
-    /// <summary>What a bot off the line is until an order names a design: a hauler that mines and a surveyor with the camera.</summary>
     [Test]
-    public void TheFirstSetOfEachPurpose_IsOnTheFrameItsBotIsBuiltOn() =>
-        Assert.That(
-            Catalog.Purposes.Select(p => (p.Id, p.Letter, p.BasicSets[0].Frame)),
-            Is.EqualTo(new[] { (Mining, 'M', DefaultVessel.Hauler), (Evidence, 'E', DefaultVessel.Surveyor) }));
+    public void ThePurposesLetters_AreMAndE() =>
+        Assert.That(Catalog.Purposes.Select(p => (p.Id, p.Letter)), Is.EqualTo(new[] { (Mining, 'M'), (Evidence, 'E') }));
 
     [Test]
     public void TheFramesLetters_AreHAndS() =>

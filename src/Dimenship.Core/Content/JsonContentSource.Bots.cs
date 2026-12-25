@@ -364,35 +364,50 @@ public sealed partial class JsonContentSource
             var one = $"{at}.fittings[{k}]";
             var socket = Required(dto.Fittings![k].Socket, path, $"{one}.socket", errors);
             var fitting = Required(dto.Fittings[k].Fitting, path, $"{one}.fitting", errors);
-            if (socket is null || fitting is null)
+            if (socket is not null && fitting is not null)
             {
-                continue;
-            }
-
-            if (build.Sockets.All(s => s.Socket != socket))
-            {
-                errors.Add(new ContentError(path, $"{one}.socket", $"no socket '{socket}' on '{build.Frame}'."));
-            }
-            else if (!filled.Add(socket))
-            {
-                errors.Add(new ContentError(path, $"{one}.socket", $"'{socket}' is filled twice."));
-            }
-            else if (fittings.All(f => f.Id.Value != fitting))
-            {
-                errors.Add(new ContentError(path, $"{one}.fitting", $"no fitting '{fitting}'."));
-            }
-            else
-            {
-                build = build.With(socket, new FittingId(fitting));
+                build = Fit(build, socket, fitting, filled, fittings, path, $"{one}.socket", $"{one}.fitting", errors);
             }
         }
 
+        CheckBuild(build, before, items, fittings, path, at, errors);
+        return build;
+    }
+
+    /// <summary>The build with one authored fitting in its socket, or as it was where the fitting may not go there by name.</summary>
+    private static BotBuild Fit(
+        BotBuild build, string socket, string fitting, HashSet<string> filled, IReadOnlyList<FittingDefinition> fittings,
+        string path, string socketAt, string fittingAt, List<ContentError> errors)
+    {
+        if (build.Sockets.All(s => s.Socket != socket))
+        {
+            errors.Add(new ContentError(path, socketAt, $"no socket '{socket}' on '{build.Frame}'."));
+        }
+        else if (!filled.Add(socket))
+        {
+            errors.Add(new ContentError(path, socketAt, $"'{socket}' is filled twice."));
+        }
+        else if (fittings.All(f => f.Id.Value != fitting))
+        {
+            errors.Add(new ContentError(path, fittingAt, $"no fitting '{fitting}'."));
+        }
+        else
+        {
+            return build.With(socket, new FittingId(fitting));
+        }
+
+        return build;
+    }
+
+    /// <summary>Holds an authored build to the rule the player's builds are held to, once nothing in it was refused by name.</summary>
+    private static void CheckBuild(
+        BotBuild build, int before, IReadOnlyList<ItemDefinition> items, IReadOnlyList<FittingDefinition> fittings,
+        string path, string at, List<ContentError> errors)
+    {
         if (errors.Count == before && BotBuilds.Fault(items, fittings, build) is { } fault)
         {
             errors.Add(new ContentError(path, at, fault));
         }
-
-        return build;
     }
 
     /// <summary>

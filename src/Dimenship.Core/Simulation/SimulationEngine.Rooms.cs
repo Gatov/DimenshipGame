@@ -513,6 +513,12 @@ public sealed partial class SimulationEngine
         }
 
         _storage.Deposit(room.LocalStorage, output.Item, output.Quantity);
+        if (job.Job is Assemble { Design: var design })
+        {
+            // The unit is made, whatever becomes of its order, and it is stock from here on: who it is goes with it.
+            State.Bots.Homebound.Add(new Homebound(_orders.HangarFor(output.Item)!.Value, output.Item, design, null));
+        }
+
         job.RunActive = false;
         job.RunAwaitingDeposit = false;
         job.WorkDoneThisRun = 0;

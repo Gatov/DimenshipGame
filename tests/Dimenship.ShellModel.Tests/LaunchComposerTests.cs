@@ -2,6 +2,7 @@ using Dimenship.Core.Programs;
 using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.Tests.Simulation;
 using Dimenship.ShellModel.Launch;
 using Dimenship.ShellModel.Missions;
 using NUnit.Framework;
@@ -284,7 +285,7 @@ public class LaunchComposerTests
         };
         var engine = SimulationEngine.NewGame(catalog, Vessel.Scenario);
         engine.State.Vessel.Facilities.Single(f => f.Id == DockA).Built = true;
-        engine.State.Vessel.Storages.Single(s => s.Id == Vessel.Hangar).Stock.Add(new StoredItem(Hauler, 3_000));
+        Roster.Put(engine.State, catalog, Vessel.Hangar, Hauler, 3);
         engine.Advance(1);
         var composer = new LaunchComposer(catalog, engine.Snapshot, DockA);
 
@@ -931,7 +932,7 @@ public class LaunchComposerTests
         };
         var engine = SimulationEngine.NewGame(catalog, Vessel.Scenario);
         engine.State.Vessel.Facilities.Single(f => f.Id == DockA).Built = true;
-        engine.State.Vessel.Storages.Single(s => s.Id == Vessel.Hangar).Stock.Add(new StoredItem(Hauler, 2_000));
+        Roster.Put(engine.State, catalog, Vessel.Hangar, Hauler, 2);
         var spread = ((CommandAccepted)engine.Execute(new AddProgram(ProgramFor.OfPurpose(Runs.Mining), "Spread Out", Runs.SpreadOut.Rules))).Program!.Value;
         engine.Advance(1);
         var composer = new LaunchComposer(catalog, engine.Snapshot, DockA);

@@ -162,7 +162,7 @@ public class WaitTextTests
         var engine = OrderEngine.WithHold(
             new ItemAmount(DefaultVessel.BasicMetals, 65 * Kg), new ItemAmount(DefaultVessel.Component, 4_000),
             new ItemAmount(DefaultVessel.MatterMix, 20_000 * Kg));
-        OrderEngine.Order(engine, DefaultVessel.Surveyor, 1_000);
+        OrderEngine.Order(engine, OrderEngine.Design("evidence", DefaultVessel.Surveyor));
         OrderEngine.Order(engine, Bulkhead, 1_000);
         engine.Advance(1);
         return engine;
@@ -190,7 +190,7 @@ public class WaitTextTests
     public void AFactoryShortOfWhatNoReactorCanMakeNow_SaysWhatTheReactorsNeed()
     {
         var engine = OrderEngine.WithHold(new ItemAmount(DefaultVessel.BasicMetals, 65 * Kg));
-        OrderEngine.Order(engine, DefaultVessel.Surveyor, 1_000);
+        OrderEngine.Order(engine, OrderEngine.Design("evidence", DefaultVessel.Surveyor));
 
         Assert.That(After1(engine, DefaultVessel.FactoryA), Is.EqualTo("NEEDS 35 kg TECHNICAL MATERIALS · REACTORS NEED MATTER MIX"));
         Assert.That(Text(engine.Snapshot, DefaultVessel.ReactorA), Is.EqualTo("NEEDS 250 kg MATTER MIX: MINING ONLY"));
@@ -310,7 +310,7 @@ public class WaitTextTests
         var engine = OrderEngine.WithFactoryBeta(
             new ItemAmount(DefaultVessel.BasicMetals, 20_000 * Kg), new ItemAmount(DefaultVessel.TechnicalMaterials, 35 * Kg));
         OrderEngine.MakesTheQueueThenComponents(engine, DefaultVessel.FactoryA, SpecPrograms.Batches(1));
-        OrderEngine.Order(engine, DefaultVessel.Surveyor, 1_000, new SchematicId("assemble_evidence_bot"), DefaultVessel.FactoryA);
+        OrderEngine.Order(engine, OrderEngine.Design("evidence", DefaultVessel.Surveyor), DefaultVessel.FactoryA);
         engine.Advance(1);
         FacilityProgramPlayTests.BetaStocksBulkheads(engine, below: 10_000);
 
@@ -461,7 +461,7 @@ public class WaitTextTests
     public void AMinedMaterialNobodyBrings_NamesTheLaunchPad()
     {
         var engine = OrderEngine.WithHold(new ItemAmount(DefaultVessel.BasicMetals, 65 * Kg));
-        OrderEngine.Order(engine, DefaultVessel.Surveyor, 1_000);
+        OrderEngine.Order(engine, OrderEngine.Design("evidence", DefaultVessel.Surveyor));
         engine.Advance(1);
 
         Assert.That(Text(engine.Snapshot, DefaultVessel.ReactorA), Is.EqualTo("NEEDS 250 kg MATTER MIX: MINING ONLY"), "fixture");
@@ -474,7 +474,7 @@ public class WaitTextTests
         var engine = OrderEngine.WithFactoryBeta(
             new ItemAmount(DefaultVessel.BasicMetals, 20_000 * Kg), new ItemAmount(DefaultVessel.TechnicalMaterials, 35 * Kg));
         OrderEngine.MakesTheQueueThenComponents(engine, DefaultVessel.FactoryA, SpecPrograms.Batches(1));
-        OrderEngine.Order(engine, DefaultVessel.Surveyor, 1_000, new SchematicId("assemble_evidence_bot"), DefaultVessel.FactoryA);
+        OrderEngine.Order(engine, OrderEngine.Design("evidence", DefaultVessel.Surveyor), DefaultVessel.FactoryA);
         engine.Advance(1);
         FacilityProgramPlayTests.BetaStocksBulkheads(engine, below: 10_000);
         engine.Advance(1);
@@ -499,7 +499,7 @@ public class WaitTextTests
     public void ReactorsNeedingASource_NameAReactorThatWaitsForIt()
     {
         var engine = OrderEngine.WithHold(new ItemAmount(DefaultVessel.BasicMetals, 65 * Kg));
-        OrderEngine.Order(engine, DefaultVessel.Surveyor, 1_000);
+        OrderEngine.Order(engine, OrderEngine.Design("evidence", DefaultVessel.Surveyor));
         engine.Advance(1);
         var named = Subject(engine.Snapshot, DefaultVessel.FactoryA)!;
         var reactor = engine.Snapshot.Executors.Single(e => e.Id == named.Facility);

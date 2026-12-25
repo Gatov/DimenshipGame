@@ -872,7 +872,7 @@ public class RoomTests
         Assert.That(engine.State.Vessel.Storages.Single(s => s.Id == ReactorABuffer).Stock.Sum(s => s.Amount), Is.Zero);
         Assert.That(refining.Delivered, Is.Zero, "a storage order's goods are home when they are made");
 
-        var bot = Order(engine, Hauler, 1_000);
+        var bot = Order(engine, Design("mining", Hauler));
         Assert.That(bot.Jobs.Select(j => engine.State.Tasks.Task(j)!.ExecutorId), Is.EqualTo(new[] { FactoryA }));
         RunUntilComplete(engine, bot.Id, 500);
 
@@ -901,10 +901,9 @@ public class RoomTests
         // A bot made and not yet on its way: its run is done, so no job counts it, and it is not yet
         // aboard a line. It still takes a place, or a seventh bot could be ordered into its room.
         var engine = Shipped.StockedEngine();
-        var bot = Order(engine, Hauler, 1_000);
+        var bot = Order(engine, Design("mining", Hauler));
         var job = Job(engine, bot);
-        var before = engine.PlanOrder(new OrderRequest(new ItemAmount(Hauler, 6_000))).Refusal;
-        Assert.That(before, Is.EqualTo(OrderPlanner.NoHangarPlace), "fixture: one bot on order leaves five places");
+        Assert.That(HangarPlaces(engine), Is.EqualTo(5), "fixture: one bot on order leaves five places");
 
         while (job.CompletedRuns == 0 && engine.State.Clock.Tick < 500)
         {
@@ -913,8 +912,7 @@ public class RoomTests
 
         Assert.That(engine.Available(FactoryABuffer, Hauler) + engine.State.Vessel.Transports.Single(t => t.Id == FactoryAHangar).CargoQuantity,
             Is.EqualTo(1_000), "fixture: the bot has not reached the hangar");
-        Assert.That(engine.PlanOrder(new OrderRequest(new ItemAmount(Hauler, 6_000))).Refusal, Is.EqualTo(OrderPlanner.NoHangarPlace));
-        Assert.That(engine.PlanOrder(new OrderRequest(new ItemAmount(Hauler, 5_000))).Refusal, Is.Null);
+        Assert.That(HangarPlaces(engine), Is.EqualTo(5));
     }
 
     [Test]

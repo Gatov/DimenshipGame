@@ -489,6 +489,27 @@ public sealed record ScenarioFile
 
     public IReadOnlyList<ScenarioTransferDto>? InitialTransfers { get; init; }
 
+    /// <summary>Optional: the bots the vessel opens with, one entry each. A vessel field, so never beside <c>basedOn</c>.</summary>
+    public IReadOnlyList<ScenarioBotDto>? Bots { get; init; }
+
+    public string? Notes { get; init; }
+}
+
+/// <summary>
+/// One bot a vessel opens with: its frame, and either the <c>purpose</c> whose basic set it takes or its own <c>fittings</c>
+/// by the socket each is in, an empty object for a bare frame.
+/// </summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record ScenarioBotDto
+{
+    public string? Hangar { get; init; }
+
+    public string? Frame { get; init; }
+
+    public string? Purpose { get; init; }
+
+    public IReadOnlyDictionary<string, string?>? Fittings { get; init; }
+
     public string? Notes { get; init; }
 }
 

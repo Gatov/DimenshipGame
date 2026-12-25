@@ -1,3 +1,4 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 
@@ -94,10 +95,18 @@ public interface IOrderWorld
     /// </summary>
     StorageId? HangarFor(ItemId item);
 
+    /// <summary>Whether an item is a bot's frame, which no recipe makes and no order asks for but by a design.</summary>
+    bool IsBot(ItemId item);
+
+    /// <summary>Why a bot may not be built so, in the player's words, or null when it may (<see cref="BotBuilds.Fault(ContentCatalog, BotBuild)"/>).</summary>
+    string? FaultOf(BotBuild build);
+
+    /// <summary>What building a design takes and costs (<see cref="JobRecipe.Of"/>). Only for a design with no fault.</summary>
+    SchematicDefinition RecipeOf(BotDesign design);
+
     /// <summary>
-    /// How many milli-units of bots the hangar still has room for (1,000 is one bot): its capacity
-    /// less the bots inside, on their way in, away on trips, and still to be made by unfinished orders
-    /// (Decision 7). A bot that found no
+    /// How many more bots the hangar has a place for: what it holds, less every bot whose home it is, less those made and on
+    /// their way, less those ordered and not made (Decision 7). A bot that found no
     /// place would sit in its factory for good, so an order for one is refused instead.
     /// </summary>
     long HangarPlacesLeft { get; }

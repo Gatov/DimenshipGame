@@ -680,7 +680,7 @@ public class PublisherDemoTests
         var objective = PublisherDemo.Beats.Single(b => b.Id == beatId).Objectives.Last();
         bool Done() => objective.Done(new DemoState(engine.Snapshot));
 
-        Assert.That(engine.Execute(new PlaceOrder(engine.PlanOrder(RecipeOrder.For(Vessel.Catalog, engine.Snapshot, new ItemId(bot))!.Request))),
+        Assert.That(engine.Execute(new PlaceOrder(Vessel.PlanABot(engine, new ItemId(bot)))),
             Is.Not.InstanceOf<CommandRefused>());
         var start = engine.Snapshot.Tick;
         while (!Done())

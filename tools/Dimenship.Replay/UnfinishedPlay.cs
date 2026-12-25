@@ -52,14 +52,14 @@ namespace Dimenship.Replay;
 /// <para>
 /// It names no shipped id, so it plays any vessel laid out the same way, and finds each thing by
 /// rule. Pad 1 is the scenario's first mission dock in declaration order, which is also the dock
-/// whose hangar <see cref="RecipeOrder"/> delivers bots to. The site is the catalog's first mining
-/// site, the miner is the first frame a basic set for its purpose is on that one recipe makes, and the mined material is its yield. With no build order
+/// whose hangar <see cref="BotOrder"/> delivers bots to. The site is the catalog's first mining
+/// site, the miner is the first basic set of its purpose, and the mined material is its yield. With no build order
 /// the policy decides nothing at all, so naming it on any other script reproduces the queue-order
 /// report.
 /// </para>
 /// <para>
 /// Every move goes through a projection the shell's own buttons read
-/// (<see cref="ConstructionOrder"/>, <see cref="RecipeOrder"/>, <see cref="PadCargo"/>,
+/// (<see cref="ConstructionOrder"/>, <see cref="BotOrder"/>, <see cref="PadCargo"/>,
 /// <see cref="PadMissions"/>, <see cref="SpacePreparation"/>), or a room's own reading, so what it
 /// measures is what a player pressing those buttons at the same moments would get. Everything it
 /// iterates is a list in declaration or snapshot order, and nothing it reads is a clock, as
@@ -130,13 +130,13 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
     {
         _wantTwo |= context.FreeInHold(rules.Mined) >= SecondMinerAt;
         var wanted = _wantTwo ? 2 : 1;
-        if (Miners(context, rules) >= wanted || RecipeOrder.UnderWay(context.Snapshot, rules.MinerOrder.Recipe.Output.Item))
+        if (Miners(context, rules) >= wanted || BotOrder.UnderWay(context.Snapshot, context.Catalog, rules.Purpose))
         {
             return;
         }
 
-        var order = rules.MinerOrder.Request;
-        context.Order(order.Goal, order.Destination);
+        var order = BotOrder.New(context.Snapshot, rules.Miner);
+        context.Order(order.Goal, order.Destination, design: order.Design);
     }
 
     /// <summary>
@@ -375,12 +375,12 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
 
     /// <summary>
     /// What the policy reads off the content, found once by rule. Throws when the vessel has no
-    /// dock, mining site or miner recipe, because a policy that silently did nothing there would
+    /// dock or mining site, because a policy that silently did nothing there would
     /// report a vessel that never finished, which is a different finding.
     /// </summary>
     private sealed record Rules(
         ScenarioFacility Pad, StorageId Hangar, StratumDefinition Site, PurposeId Purpose, ItemId Mined,
-        RecipeOrder MinerOrder, IReadOnlyList<ItemId> ReactorGoods)
+        BotDesign Miner, IReadOnlyList<ItemId> ReactorGoods)
     {
         public static Rules Find(ControllerContext context)
         {
@@ -396,10 +396,8 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
                 throw new InvalidOperationException($"Mining site '{site.Id}' takes no bot or yields nothing.");
             }
 
-            var order = catalog.Purpose(purpose)!.BasicSets
-                    .Select(set => RecipeOrder.For(catalog, context.Snapshot, set.Frame))
-                    .FirstOrDefault(found => found is not null)
-                ?? throw new InvalidOperationException($"No one recipe makes a bot for '{purpose}'.");
+            // The loader gives every purpose a basic set, and no program is named: a miner keeps what new ones start on.
+            var miner = new BotDesign(catalog.Purpose(purpose)!.BasicSets[0], null);
             var hangar = pad.Hangar
                 ?? throw new InvalidOperationException($"Dock '{pad.Id}' names no hangar.");
 
@@ -411,7 +409,7 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
                 .Distinct()
                 .ToList();
 
-            return new Rules(pad, hangar, site, purpose, mined.Item, order, reactorGoods);
+            return new Rules(pad, hangar, site, purpose, mined.Item, miner, reactorGoods);
         }
     }
 }

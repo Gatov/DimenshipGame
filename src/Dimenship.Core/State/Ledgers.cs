@@ -352,6 +352,18 @@ public sealed class Bot
 }
 
 /// <summary>
+/// One unit of a bot's frame on its way to <paramref name="Hangar"/>, and who it will be there: a new bot, made to
+/// <paramref name="Design"/>, or <paramref name="Bot"/>, one of the roster's coming home from a factory. Exactly one of the
+/// two is set.
+/// <para>
+/// A line carries a frame in halves and as stock, which says nothing of what was fitted, so this is written the tick the
+/// unit is put down in its factory. The oldest entry of a frame is met by the first whole unit of it: two of one frame
+/// are the same stock, and which of them a factory made is not a thing the hangar could tell.
+/// </para>
+/// </summary>
+public sealed record Homebound(StorageId Hangar, ItemId Frame, BotDesign? Design, BotId? Bot);
+
+/// <summary>
 /// Every bot the vessel has, in the order they were enrolled, and the counters that mint their ids and serials.
 /// <para>
 /// The material stays in storage: a whole bot in a hangar is 1,000 milli-units of its item, as it was before bots had
@@ -373,6 +385,13 @@ public sealed class BotRoster
     public Dictionary<string, long> NextSerial { get; } = new(StringComparer.Ordinal);
 
     public List<Bot> Bots { get; } = new();
+
+    /// <summary>
+    /// The bots made and not yet standing whole in their hangar, in the order their runs were finished
+    /// (<see cref="State.Homebound"/>). Kept here and not read off the orders, because a unit once made comes home
+    /// whatever becomes of its order.
+    /// </summary>
+    public List<Homebound> Homebound { get; } = new();
 
     /// <summary>The bot called this, in any capitals, or null. <paramref name="except"/> is not asked, so a bot may keep its own name.</summary>
     public Bot? Named(string name, BotId? except = null) => Bots.Find(b => b.Id != except && BotDesignation.Same(b.Name, name));

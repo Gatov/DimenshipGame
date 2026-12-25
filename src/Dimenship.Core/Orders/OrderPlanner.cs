@@ -35,11 +35,22 @@ namespace Dimenship.Core.Orders;
 /// the job would wait there for ever; the plan then warns of it (<c>WaitText.Warnings</c>). The player's own pick is
 /// checked the same way and refused, not corrected, except that a program is theirs to change after.
 /// </para>
+/// <para>
+/// <b>A design is one job too, and it is always made</b> (bot equipment spec, Decision 8): what it takes is worked out from
+/// its parts, and nothing aboard counts toward it, since a bot already there is somebody else. A bot that could not work is
+/// planned like any other, because what is asked of it is the launch's to judge.
+/// </para>
 /// </summary>
 public static class OrderPlanner
 {
     /// <summary>What a bot order is refused with when the hangar is full (Decision 7).</summary>
     public const string NoHangarPlace = "The hangar has no place for another bot.";
+
+    /// <summary>What a bot asked for as goods is refused with: no recipe makes one, so its order would wait for good.</summary>
+    public const string NeedsDesign = "A bot is built from a design.";
+
+    /// <summary>What a design's order is refused with when its goal is anything but one unit of the design's own frame.</summary>
+    public const string OneBotOnly = "An order for a design builds one bot.";
 
     /// <summary>
     /// What an order for something a reactor makes is refused with when it sends it anywhere but storage
@@ -63,6 +74,16 @@ public static class OrderPlanner
             if (goal.Quantity <= 0)
             {
                 return Refused("An order needs a quantity.");
+            }
+
+            if (request.Design is { } design)
+            {
+                return ForDesign(design);
+            }
+
+            if (world.IsBot(goal.Item))
+            {
+                return Refused(NeedsDesign);
             }
 
             SchematicDefinition? requested = null;
@@ -121,16 +142,34 @@ public static class OrderPlanner
                 return Refused($"{RecipeWords(schematic!)} would need more runs than one job can hold.");
             }
 
-            var job = Place(schematic!, (int)runs, out var refusal);
-            foreach (var input in schematic!.Inputs)
+            return Made(schematic!, (int)runs, takes);
+        }
+
+        /// <summary>The one job that builds a new bot, or why it may not be built.</summary>
+        private OrderPlan ForDesign(BotDesign design)
+        {
+            if (request.Goal != new ItemAmount(design.Build.Frame, Units.MilliPerUnit))
+            {
+                return Refused(OneBotOnly);
+            }
+
+            if (world.FaultOf(design.Build) is { } fault)
+            {
+                return Refused(fault);
+            }
+
+            var plan = Made(world.RecipeOf(design), 1, new List<Ingredient>());
+            return plan.Refusal is null && world.HangarPlacesLeft < 1 ? plan with { Refusal = NoHangarPlace } : plan;
+        }
+
+        /// <summary>The plan that runs this recipe so many times, in the room that suits it, beside what the order <paramref name="takes"/> already.</summary>
+        private OrderPlan Made(SchematicDefinition schematic, int runs, List<Ingredient> takes)
+        {
+            var job = Place(schematic, runs, out var refusal);
+            foreach (var input in schematic.Inputs)
             {
                 var asked = input.Quantity * runs;
                 takes.Add(Taken(input.Item, asked, Math.Min(asked, Math.Max(0, world.Unbooked(input.Item))), job?.Room));
-            }
-
-            if (refusal is null && world.HangarFor(goal.Item) is not null && schematic.Output.Quantity * runs > world.HangarPlacesLeft)
-            {
-                refusal = NoHangarPlace;
             }
 
             return new OrderPlan(request, job, takes, WillOverfill(schematic, runs), job?.EstimatedTicks ?? 0, refusal);
@@ -248,12 +287,14 @@ public static class OrderPlanner
             if (chosen is null)
             {
                 refusal = picked is { } asked
-                    ? $"{world.NameOf(asked)} cannot run {RecipeWords(schematic)}."
-                    : $"No room can run {RecipeWords(schematic)}.";
+                    ? $"{world.NameOf(asked)} cannot {Doing()}."
+                    : $"No room can {Doing()}.";
                 return null;
             }
 
             return new PlannedJob(schematic.Id, runs, chosen.Id, finish);
+
+            string Doing() => request.Design is null ? $"run {RecipeWords(schematic)}" : "build a bot";
         }
 
         /// <summary>

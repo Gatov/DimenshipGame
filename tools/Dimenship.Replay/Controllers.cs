@@ -119,14 +119,19 @@ public sealed class ControllerContext
     /// <paramref name="recipe"/> asks for the goal's recipe by name, as the player may
     /// (<see cref="OrderRequest.Recipe"/>); null lets planning choose.
     /// </para>
+    /// <para>
+    /// <paramref name="design"/> asks for a new bot, as ASSEMBLE does (<see cref="OrderRequest.Design"/>); the goal is then the
+    /// one <see cref="BotOrder.New"/> gives.
+    /// </para>
     /// </summary>
     public OrderId? Order(
         ItemAmount goal,
         StorageId? destination = null,
         IReadOnlyList<ScriptedAssignment>? assign = null,
         ExecutorId? assemble = null,
-        SchematicId? recipe = null) =>
-        _run.Order(goal, destination, assign, assemble, recipe);
+        SchematicId? recipe = null,
+        BotDesign? design = null) =>
+        _run.Order(goal, destination, assign, assemble, recipe, design);
 }
 
 /// <summary>

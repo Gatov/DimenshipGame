@@ -1,7 +1,9 @@
 using System.Collections.Generic;
 using System.Linq;
+using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
+using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Shell;
 using Dimenship.ShellModel;
@@ -689,13 +691,24 @@ public sealed partial class LoadoutsFocus : PanelBase
         OrderPlanOf(order)?.Refusal == OrderPlanner.NoHangarPlace;
 
     /// <summary>
-    /// The order that makes the selected bot, or null for a template only composed and for a recipe no one schematic
-    /// answers. Null before the first snapshot too, which draws the readouts again.
+    /// The order for the selected bot, its purpose's basic set on its frame, beside what that takes; or null for a template
+    /// only composed, and for a set the catalog does not have. Null before the first snapshot too, which draws the readouts
+    /// again.
     /// </summary>
-    private RecipeOrder? CurrentOrder =>
-        _context is { } context && _snapshot is { } snapshot && Current is { Recipe: { } recipe }
-            ? RecipeOrder.For(context.Catalog, snapshot, new ItemId(recipe))
-            : null;
+    private RecipeOrder? CurrentOrder
+    {
+        get
+        {
+            if (_context is not { } context || _snapshot is not { } snapshot || Current is not { Recipe: { } frame, Purpose: { } purpose }
+                || context.Catalog.Purpose(new PurposeId(purpose))?.BasicSet(new ItemId(frame)) is not { } build)
+            {
+                return null;
+            }
+
+            var design = new BotDesign(build, null);
+            return new RecipeOrder(JobRecipe.Of(context.Catalog, new Assemble(design)), BotOrder.New(snapshot, design));
+        }
+    }
 
     /// <summary>
     /// The plan ASSEMBLE would place for <paramref name="order"/>, planned through

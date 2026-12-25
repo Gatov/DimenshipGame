@@ -127,7 +127,7 @@ public class ReactorTests
     public void TechnicalMaterials_WaitForMetal_ThenAreMade()
     {
         var engine = WithHold(new ItemAmount(MatterMix, 20_000 * Kg));
-        var order = Order(engine, Surveyor, 1_000);
+        var order = Order(engine, Design("evidence", Surveyor));
 
         var called = Called(engine, () => order.State == OrderState.Complete, 3_000, "the bot is in its hangar");
 
@@ -251,7 +251,7 @@ public class ReactorTests
     public void AReactorThatIsStuck_IsNoHelpToAFactory()
     {
         var engine = WithHold(new ItemAmount(BasicMetals, 1_000 * Kg), new ItemAmount(Hydrogen, 5_000 * Kg));
-        Order(engine, Surveyor, 1_000);
+        Order(engine, Design("evidence", Surveyor));
         engine.Advance(1);
 
         Assert.That(Says(engine, ReactorA), Is.EqualTo((RoomWait.MissingMaterial, (ItemAmount?)new ItemAmount(MatterMix, 250 * Kg), false)));

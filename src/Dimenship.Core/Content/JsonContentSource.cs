@@ -577,8 +577,8 @@ public sealed partial class JsonContentSource : IContentSource
     }
 
     /// <summary>
-    /// The catalog's bot rules. A bot is made by some schematic: one nothing makes could never
-    /// exist, and a hangar waiting on it would wait for good. It is never a construction unit, which commissions a slot out of a facility's own
+    /// The catalog's bot rules. No schematic makes or takes a bot: one is built from a design, and a unit a recipe made would
+    /// reach the hangar with nothing to say what it was fitted with. It is never a construction unit, which commissions a slot out of a facility's own
     /// buffer and so would never reach the hangar. And it is never a stratum yield, because a
     /// mission lands its yield in a pad's hold, which takes no bot.
     /// </summary>
@@ -598,12 +598,20 @@ public sealed partial class JsonContentSource : IContentSource
                 continue;
             }
 
-            var at = $"items[{i}]";
-            if (!schematics.Any(s => s.Output.Item == item.Id))
+            for (var k = 0; k < schematics.Count; k++)
             {
-                errors.Add(new ContentError(
-                    paths["items.json"], at,
-                    $"'{item.Id}' is a bot and no schematic produces it, so it could never exist."));
+                if (schematics[k].Output.Item == item.Id)
+                {
+                    errors.Add(new ContentError(
+                        paths["schematics.json"], $"schematics[{k}].output",
+                        $"'{item.Id}' is a bot, and a bot is built from its frame and fittings, never by a schematic."));
+                }
+
+                if (schematics[k].Inputs.Any(input => input.Item == item.Id))
+                {
+                    errors.Add(new ContentError(
+                        paths["schematics.json"], $"schematics[{k}].inputs", $"'{item.Id}' is a bot, and a bot is no material."));
+                }
             }
 
             for (var f = 0; f < facilities.Count; f++)
@@ -1583,6 +1591,7 @@ public sealed partial class JsonContentSource : IContentSource
         ("sinks", file.Sinks is not null),
         ("unlockedSchematics", file.UnlockedSchematics is not null),
         ("initialTransfers", file.InitialTransfers is not null),
+        ("bots", file.Bots is not null),
     };
 
     /// <summary>

@@ -1,3 +1,4 @@
+using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 
 namespace Dimenship.Core.Orders;
@@ -28,16 +29,22 @@ public readonly record struct OrderId(long Value)
 /// made (a slot, Decision 7); planning reads storage for such a goal like any other, because the
 /// goods pass through storage on their way.
 /// </para>
+/// <para>
+/// <paramref name="Design"/> asks for a new bot instead (bot equipment spec, Decision 8): the goal is then one unit of the
+/// design's frame, and the one job is to build it. No recipe makes a bot, so a bot's goal without a design is refused.
+/// </para>
 /// </summary>
 public sealed record OrderRequest(
     ItemAmount Goal,
     StorageId? Destination = null,
     ExecutorId? AssemblyTarget = null,
     SchematicId? Recipe = null,
-    IReadOnlyDictionary<SchematicId, ExecutorId>? Rooms = null);
+    IReadOnlyDictionary<SchematicId, ExecutorId>? Rooms = null,
+    BotDesign? Design = null);
 
 /// <summary>
-/// One job of an order: one recipe, a number of runs, and the room that will run them (Decision 1).
+/// One job of an order: one recipe, a number of runs, and the room that will run them (Decision 1). For a design the recipe
+/// is the setup of its frame (<see cref="JobRecipe.SetupOf(ItemId)"/>) and the run is one.
 /// The room is chosen here and never changes after approval (Decision 3), which is why it is part of
 /// the plan the player sees rather than something the kernel decides later and the player cannot read.
 /// <paramref name="EstimatedTicks"/> is when the job is expected done, counted from now, were everything it takes in
@@ -102,4 +109,12 @@ public sealed record OrderPlan(
     IReadOnlyList<Ingredient> Takes,
     bool WillOverfillStorage,
     long EstimatedTicks,
-    string? Refusal);
+    string? Refusal)
+{
+    /// <summary>
+    /// The job as the kernel holds it, or null with none. One reading for placing the plan and for a screen that shows what it
+    /// takes: <see cref="PlannedJob.Schematic"/> alone would have a bot's looked up among the recipes, which hold none.
+    /// </summary>
+    public TaskAction? Work =>
+        Job is not { } job ? null : Request.Design is { } design ? new Assemble(design) : new Produce(job.Schematic, job.Runs);
+}
