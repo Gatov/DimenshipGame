@@ -35,7 +35,7 @@ Five specs hold the rules and their reasons: `docs/superpowers/specs/2026-12-16-
 - **A batch a program chose belongs to no order**: only the room's `Batch` names its task, no hold or cancel cuts it, and it writes no `JobStarted` or `JobFinished`. A stock order (a goal a reactor makes) is an ordered job like a factory's.
 - **A room's job starts with its load**, and is chosen again at every call and after a command until then. A load takes the whole task off the list however little it brought: what the rest would have made is need again.
 - **The player's programs** are `WorldState.Programs.Written`, checked by `ProgramCheck` before every write. A shipped program is only ever cloned, one a facility runs cannot be deleted, and a program with no rules is allowed: that facility does nothing. A Launch Pad's program unloads by the same code as UNLOAD (`WhyNotUnload`, `Unload`).
-- **`OrderPlanner.Plan` is pure and plans no parts** (booking spec, Decisions 1 and 8): a `Job`, and `Takes`, an `Ingredient` an input with what unbooked stock covers and whether anybody makes the rest (`RoomHelp.WouldBeMade`). A lack is never a refusal. An order naming neither facility nor recipe counts storage's free stock of its goal first; one naming either makes the whole amount. Runs are a quotient and a remainder, never `CeilDiv`, which wraps on a very large goal. Refusals use the player's words, because the shell shows them as they are.
+- **`OrderPlanner.Plan` is pure and plans no parts** (booking spec, Decisions 1 and 8): a `Job`, and `Takes`, an `Ingredient` an input with what unbooked stock covers and whether anybody makes the rest (`RoomHelp.WouldBeMade`). A lack is never a refusal. An order naming neither facility nor recipe first counts the stock of its goal that no task has booked; one naming either makes the whole amount. Runs are a quotient and a remainder, never `CeilDiv`, which wraps on a very large goal. Refusals use the player's words, because the shell shows them as they are.
 - **The book** (`OrderBook`) keeps every order in placing order and the unfinished by rank. A job is in the task registry and in **no executor's queue**, and leaves the registry only with its order, so a long order never loses its first jobs. `PlaceOrder` checks a plan against the world as it is now and never replans it.
 - **A room** is a built, commandable factory or reactor (`EngineOrderWorld.IsRoom`). `next queued work` is its first ordered job (`RoomList.Of`) and never skips one. A haul is forgotten when it lands, never retired, and writes no event.
 - **What a wait means is one row of `RoomWaitTable`.** A new `RoomWait` is appended, and needs a row there and one in the shell model's `StageIcons`; a named test fails without either.
@@ -288,11 +288,11 @@ rather than reusing it, and `WorldSave` maps between them, one method per part o
     keeps the snapshot it had, reference and all.
   - Commands are inputs, like `Advance`: never logged in state, never saved.
 - **The planner's supply is the main hold and nothing else**, and only its *free* stock: present less
-  what unloaded calls and deliveries have set aside (`IOrderWorld.Free`), and for what a job takes, less what tasks have booked. Facility buffers, Launch Pad
+  what unloaded calls and deliveries have set aside and what tasks have booked (`IOrderWorld.Unbooked`). Facility buffers, Launch Pad
   holds, belt cargo and the output of jobs are not supply, even when bound for the hold. Two orders placed
   back to back each make their own. Sequencing orders and avoiding
-  over-production is the player's optimization, by the project owner's decision. **An order that names no recipe and no room
-  counts free stock of its goal though another task booked it**, so it can be complete with nothing made; MAKE HERE names both. Do
+  over-production is the player's optimization, by the project owner's decision. **A delivery to a slot alone takes booked
+  stock** (`DeliveryToSend` says why); no shipped recipe takes what a slot is sent. Do
   not reintroduce netting into the planner; see `docs/reviews/2026-10-09-scheduling-baseline.md`.
 - A facility's `UtilizationWindow` is filled once per tick, after its step, through
   `UtilizationWindow.CategoryOf(Status, BlockReason)` and nowhere else, except a room on its program,
