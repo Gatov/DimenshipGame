@@ -115,6 +115,7 @@ public sealed record ReplayResult(
     long EndTick,
     ProgramId? Program,
     int? Batch,
+    IReadOnlyList<(ExecutorId Facility, string Program)> Programs,
     int Interventions,
     int Assignments,
     IReadOnlyList<DemandOutcome> Demands,
@@ -231,6 +232,7 @@ public static class Replay
             script.EndTick,
             script.Program,
             script.Batch,
+            script.Programs ?? Array.Empty<(ExecutorId, string)>(),
             run.Interventions,
             run.Assignments,
             script.Demands.Select(run.Outcome).ToList(),
@@ -250,15 +252,16 @@ public static class Replay
     }
 
     /// <summary>
-    /// The script's <see cref="ReplayScript.Program"/> and <see cref="ReplayScript.Batch"/>, set in declaration
+    /// The script's <see cref="ReplayScript.Program"/>, <see cref="ReplayScript.Programs"/> and <see cref="ReplayScript.Batch"/>, set in declaration
     /// order before the first demand on every room, built or not, so a slot built later runs them too: the program
-    /// on the rooms of the kind it is for, and the batch by writing, once for each program factories run, a copy
+    /// on the rooms of the kind it is for, a facility's own over it, a program the tool holds written once, and the batch by writing, once for each program factories run, a copy
     /// that takes that much queued work at a time. The parser has already checked both, so a refusal here is the
     /// harness's bug, and reporting it as a refusal would hide it.
     /// </summary>
     private static void SetRooms(SimulationEngine engine, ReplayScript script, ContentCatalog catalog)
     {
         var copies = new Dictionary<ProgramId, ProgramId>();
+        var held = new Dictionary<string, ProgramId>(StringComparer.Ordinal);
         foreach (var executor in engine.Snapshot.Executors)
         {
             if (executor.Room is not { } room)
@@ -267,6 +270,11 @@ public static class Replay
             }
 
             var program = script.Program is { } chosen && catalog.Program(chosen)!.For == executor.Type ? chosen : room.Program;
+            if (script.Programs?.FirstOrDefault(p => p.Facility == executor.Id).Program is { } name)
+            {
+                program = ScriptPrograms.Named(name) is { } written ? Held(name, written) : new ProgramId(name);
+            }
+
             if (script.Batch is { } batch && executor.Type == FacilityType.Factory)
             {
                 if (!copies.TryGetValue(program, out var copy))
@@ -283,6 +291,16 @@ public static class Replay
             {
                 Must(engine, new SetRoomProgram(executor.Id, program));
             }
+        }
+
+        ProgramId Held(string name, FacilityProgram written)
+        {
+            if (!held.TryGetValue(name, out var id))
+            {
+                held[name] = id = Must(engine, new AddProgram(written.For, written.Label, written.Rules)).Program!.Value;
+            }
+
+            return id;
         }
     }
 

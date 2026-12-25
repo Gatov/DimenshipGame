@@ -35,7 +35,6 @@ public class RandomPlayTests
     [TestCase(PlayedVessel.Stocked)]
     [TestCase(PlayedVessel.Unfinished)]
     [Category("Medium")]
-    [Ignore("Plays the old rules until Task 9 of docs/superpowers/plans/2026-12-25-tasks-book-their-material.md")]
     public void RandomPlay_LosesNothing_AndEveryOrderFinishes(PlayedVessel vessel) =>
         Play(vessel, Enumerable.Range(1, 5), saveEvery: 5);
 
@@ -351,16 +350,16 @@ public class RandomPlayChecksTests
         Assert.That(RandomPlayer.FinishOrders(engine), Is.Null);
     }
 
-    /// <summary>And a job waiting to load left beside a batch.</summary>
+    /// <summary>And the task a batch was loaded for left standing beside it, which would make its goods twice.</summary>
     [Test]
-    public void TheBatchCheck_SaysSo_WhenAJobWaitsBesideABatch()
+    public void TheBatchCheck_SaysSo_WhenTheTaskOfABatchStillStands()
     {
         var engine = OrderEngine.WithHold(new ItemAmount(DefaultVessel.MatterMix, 1_000_000));
         OrderEngine.Order(engine, DefaultVessel.Component, 16_000, DefaultVessel.PressComponents, DefaultVessel.FactoryA);
         engine.Advance(1);
         OrderEngine.Room(engine, DefaultVessel.ReactorA).Standing.Add(new ProgramTask(DefaultVessel.SeparateBasic, 1));
 
-        Assert.That(RandomPlayer.CheckBatches(engine), Does.Contain("reactor_a has a batch and a job waiting to load"));
+        Assert.That(RandomPlayer.CheckBatches(engine), Does.Contain("reactor_a has a batch and the task it was loaded for still standing"));
     }
 
     /// <summary>

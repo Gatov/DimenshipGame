@@ -1,8 +1,9 @@
 {
-  "notes": "Scheduling plan C0: situation-b.json with the upgrade raised to 896 components, so it is still running when the expedition frames are ordered at tick 600, and the frames ranked to the top the tick they are ordered (until the room programs, ordered at High priority; situation-b-priority.json, which raised them alone, went with priority levels). Dock B's hold takes 1,000 Components, so the upgrade fits and finishes. It is the control for situation-b-hold.json.",
+  "notes": "Scheduling plan C0: situation-b.json with the upgrade raised to 896 components, so it is still running when the expedition frames are ordered at tick 600, and the frames ranked to the top the tick they are ordered (until the room programs, ordered at High priority; situation-b-priority.json, which raised them alone, went with priority levels). Dock B's hold takes 1,000 Components, so the upgrade fits and finishes. It is the control for situation-b-hold.json. The parts its demands take are made by program: all three factories run answers_needs, which makes what a facility's own work lacks and then what the others lack.",
   "scenario": "default_vessel",
   "readyHull": true,
   "endTick": 6000,
+  "programs": { "factory_a": "answers_needs", "factory_b": "answers_needs", "factory_c": "answers_needs" },
   "stock": [
     { "item": "matter_mix", "quantity": 100000000 },
     { "item": "basic_metals", "quantity": 40000000 }

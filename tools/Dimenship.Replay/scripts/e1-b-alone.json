@@ -1,8 +1,9 @@
 {
-  "notes": "E1, the control for e1-b-urgent.json: the same expedition bulkheads at the same tick, on a quiet vessel. The difference between the two readiness times is what the expansion costs the expedition under a given policy. Ticks are the engine clock, quantities milli-units.",
+  "notes": "E1, the control for e1-b-urgent.json: the same expedition bulkheads at the same tick, on a quiet vessel. The difference between the two readiness times is what the expansion costs the expedition under a given policy. Ticks are the engine clock, quantities milli-units. The parts its demands take are made by program: all three factories run answers_needs, which makes what a facility's own work lacks and then what the others lack.",
   "scenario": "default_vessel",
   "readyHull": true,
   "endTick": 6000,
+  "programs": { "factory_a": "answers_needs", "factory_b": "answers_needs", "factory_c": "answers_needs" },
   "stock": [
     { "item": "matter_mix", "quantity": 100000000 },
     { "item": "basic_metals", "quantity": 40000000 }

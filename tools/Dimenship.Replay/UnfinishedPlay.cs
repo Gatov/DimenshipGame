@@ -32,21 +32,22 @@ namespace Dimenship.Replay;
 /// <item>The pad idle, and its hold empty for <paramref name="restTicks"/> since it emptied: launch
 /// with as many free miners as the site and two allow.</item>
 /// <item>Once Pad 1 is built, the first facility of the build order not yet built: prepare its space
-/// when bare, order everything its space still owes in one order (the projection offers the whole
-/// remainder, and nothing while an order still sends it), and order its construction once the space
-/// is ready.</item>
+/// when bare, order the parts its Bulkheads take and then everything its space still owes in one order (the projection
+/// offers the whole remainder, and nothing while an order still sends it), and order its construction once the space
+/// is ready. A facility's starting program makes only what is queued (tasks book their material spec, Decision 4), so the
+/// parts are queued first and so rank above.</item>
 /// <item>A room or the pad says the hold is full: eject <see cref="EjectAtOnce"/> of the mined
 /// material, or all of it that is free if less (<see cref="MakeRoom"/>).</item>
 /// <item>A room has waited <see cref="PatienceTicks"/> for a made part that nobody is making:
-/// cancel its order (<see cref="Unblock"/>), which the steps above order again from
-/// what storage now holds.</item>
+/// order that part and move it above the order that waits (<see cref="Unblock"/>), which is the way out the screen
+/// names.</item>
 /// </list>
 /// <para>
-/// The last two are what a sensible person does about the rules' two visible ways to stop (Decisions
-/// 5 and 6): the kernel never helps, and these are written here, in the player's own code, so a run
+/// The last two are what a sensible person does about the rules' two visible ways to stop, storage full and a part
+/// nobody makes: the kernel never helps, and these are written here, in the player's own code, so a run
 /// that needed them says so in its controller commands. Material only mining brings is waited for,
 /// because the policy is flying miners for it, and so is what reactors make: they make what every order
-/// needs, so ordering the goal again would ask for nothing they are not already asked for.
+/// needs, so an order for it would ask for nothing they are not already asked for.
 /// </para>
 /// <para>
 /// It names no shipped id, so it plays any vessel laid out the same way, and finds each thing by
@@ -86,7 +87,7 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
     public const long EjectAtOnce = 10_000 * Units.MilliPerUnit;
 
     /// <summary>
-    /// How long a room must say it lacks what nobody is making before the player cancels its order: a
+    /// How long a room must say it lacks what nobody is making before the player queues it: a
     /// game minute. Long enough that a reading of a tick or two, while goods change hands, is not
     /// acted on; short beside the hours a slot takes, so a run is not measuring the player's patience.
     /// </summary>
@@ -203,8 +204,8 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
     /// is started when the last facility is built, as the spec's two players do. Nothing is started
     /// before Pad 1 is built: Pad 1 is a facility, so it is the last one built before the first space,
     /// and preparing first spent the opening metals' factory time on bulkheads while the pad's unit
-    /// waited. Preparing is the shell's one press: the command, then the order for what the space owes,
-    /// read again from the fresh snapshot the command left.
+    /// waited. Preparing is the command and then the order for what the space owes, read again from the fresh snapshot
+    /// the command left, with the parts it takes ordered before it.
     /// </summary>
     private static void BuildNext(ControllerContext context, Rules rules)
     {
@@ -226,6 +227,7 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
 
         if (Space(context, slot) is { Remainder: { } remainder })
         {
+            OrderParts(context, rules, remainder.Goal);
             context.Order(remainder.Goal, remainder.Destination);
         }
 
@@ -233,6 +235,34 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
         {
             Build(context, slot);
         }
+    }
+
+    /// <summary>
+    /// Orders each part a goal's recipe takes that a factory makes: what storage has not got free, in whole runs. By
+    /// recipe, as MAKE HERE orders, because an order that names none counts what storage already has of its goal, which
+    /// was taken off here. An order placed next ranks below them.
+    /// </summary>
+    private static void OrderParts(ControllerContext context, Rules rules, ItemAmount goal)
+    {
+        var recipe = context.Catalog.Schematics.ForOutput(goal.Item).First(s => !s.ByRequestOnly);
+        var runs = (goal.Quantity + recipe.Output.Quantity - 1) / recipe.Output.Quantity;
+        foreach (var input in recipe.Inputs)
+        {
+            OrderPart(context, rules, input.Item, runs * input.Quantity - context.FreeInHold(input.Item));
+        }
+    }
+
+    /// <summary>Orders at least <paramref name="lacked"/> of a part a factory makes, in whole runs. Null for nothing, for what no factory makes, and when refused.</summary>
+    private static OrderId? OrderPart(ControllerContext context, Rules rules, ItemId part, long lacked)
+    {
+        if (lacked <= 0 || rules.ReactorGoods.Contains(part)
+            || context.Catalog.Schematics.ForOutput(part).FirstOrDefault(s => !s.ByRequestOnly) is not { RequiredFacilityType: FacilityType.Factory } recipe)
+        {
+            return null;
+        }
+
+        var made = recipe.Output.Quantity;
+        return context.Order(new ItemAmount(part, (lacked + made - 1) / made * made), recipe: recipe.Id);
     }
 
     /// <summary>
@@ -269,16 +299,13 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
     }
 
     /// <summary>
-    /// Step 7: double-booking, answered as the spec answers it (Decision 6): cancel and order again.
-    /// Two orders may count on the same free stock, and the first room to call takes it; the other
-    /// room then says what it lacks and that nobody is making it. Once a room has said so of the same
-    /// job and the same item for <see cref="PatienceTicks"/>, the player cancels the order the job
-    /// belongs to, and steps 1, 2 and 5 order what is still wanted again, planned from storage as it
-    /// now stands. The mined material is never a reason: nothing aboard makes it, the policy's trips
-    /// bring it, and an order waiting for it is waiting for the next trip. Nor is what a reactor makes:
-    /// its program works from what every order together needs (reactor program spec, Decision 3), so a
-    /// metal nobody is making this tick is one the reactors have not reached, and a cancel would only
-    /// give up the order's place.
+    /// Step 7: the stop, a queued task whose part nobody is making (tasks book their material spec, Decision 4). Once a
+    /// room has said so of the same job and the same item for <see cref="PatienceTicks"/>, the player orders the part and
+    /// moves it to the waiting order's place, which is what the screen says to do. Never a cancel: it gives up the
+    /// order's place, and the same goal ordered again would lack the same part. The mined material is never a reason:
+    /// nothing aboard makes it, the policy's trips bring it, and an order waiting for it is waiting for the next trip.
+    /// Nor is what a reactor makes: its program works from what every order together needs (reactor program spec,
+    /// Decision 3), so a metal nobody is making this tick is one the reactors have not reached.
     /// </summary>
     private void Unblock(ControllerContext context, Rules rules)
     {
@@ -305,8 +332,13 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
             }
 
             _waiting.Remove(executor.Id);
-            context.Execute(new CancelOrder(order.Id));
-            snapshot = context.Snapshot;
+            // All the order lacks, and not the one run its room asks for: the next run would stop at the same words.
+            var lacked = snapshot.Lacked.Where(l => l.Order == order.Id && l.Item == missing.Item).Sum(l => l.Amount);
+            if (OrderPart(context, rules, missing.Item, lacked) is { } parts)
+            {
+                context.Execute(new RankOrder(parts, order.Place));
+                snapshot = context.Snapshot;
+            }
         }
     }
 

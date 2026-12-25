@@ -39,6 +39,11 @@ public static class ReplayReport
             Line(text, $"- Every room: program {(result.Program is { } p ? $"{p} where it runs" : "its own")}{(result.Batch is { } b ? $", queued work {N(b)} at a time in a factory" : "")}");
         }
 
+        if (result.Programs.Count > 0)
+        {
+            Line(text, $"- Programs: {string.Join(", ", result.Programs.Select(p => $"{p.Facility} {p.Program}"))}");
+        }
+
         Line(text, $"- Interventions (commands applied): {N(result.Interventions)}");
         if (result.Assignments > 0)
         {

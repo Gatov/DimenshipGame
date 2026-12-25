@@ -1,8 +1,9 @@
 {
-  "notes": "Scheduling plan C0: situation-b-contested.json with the design's 'holds unnecessary component work': the upgrade is held when the frames are ordered and released at tick 2000. Everything else, tick for tick, is the same, so the difference against the contested script is what the hold buys.",
+  "notes": "Scheduling plan C0: situation-b-contested.json with the design's 'holds unnecessary component work': the upgrade is held when the frames are ordered and released at tick 2000. Everything else, tick for tick, is the same, so the difference against the contested script is what the hold buys. The parts its demands take are made by program: all three factories run answers_needs, which makes what a facility's own work lacks and then what the others lack.",
   "scenario": "default_vessel",
   "readyHull": true,
   "endTick": 6000,
+  "programs": { "factory_a": "answers_needs", "factory_b": "answers_needs", "factory_c": "answers_needs" },
   "stock": [
     { "item": "matter_mix", "quantity": 100000000 },
     { "item": "basic_metals", "quantity": 40000000 }
