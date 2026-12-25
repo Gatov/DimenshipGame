@@ -94,7 +94,9 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   default vessel a placed `hangar` node under the Launch Pads and between them (one for the vessel, not
   one per pad, built from the start) and three `hangar_link` lines, one from each factory's buffer. Every
   mission dock's scenario facility names it with `hangar`, and the loader requires one on every dock.
-  `items.json` requires `bot` on every item, and a bot is none of the other tiers. Every other item a recipe uses
+  `items.json` requires `bot` on every item, and a bot is none of the other tiers. A bot requires a `letter`,
+  one capital and no other bot's, which starts its bots' names (`M4-B3`); anything else is refused one. The rest of a name
+  comes from the serial (`BotNames`), and the name is never saved, so editing a letter renames bots in campaigns under way. Every other item a recipe uses
   is stored in the hold; there is no `workpiece` field, and the loader refuses one as an unknown field.
   **`items.json` likewise requires `unit` on every item**, exactly `"kg"` (a weighed material: matter mix, void dust,
   basic metals, technical materials and scrap) or `"count"` (everything else, the bots and construction units

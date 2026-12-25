@@ -445,6 +445,7 @@ public sealed partial class JsonContentSource : IContentSource
     {
         var result = new List<ItemDefinition>();
         var seen = new HashSet<string>();
+        var letters = new Dictionary<char, string?>();
         scrap = null;
 
         for (var i = 0; i < (file.Items?.Count ?? 0); i++)
@@ -459,6 +460,8 @@ public sealed partial class JsonContentSource : IContentSource
             // Required, never defaulted: a bot whose author forgot the flag would be an ordinary
             // stored good, and nothing would say a launch could not find it.
             var bot = Flag(dto.Bot, path, $"{at}.bot", errors);
+
+            var letter = BotLetter(dto.Letter, bot, id, letters, path, $"{at}.letter", errors);
 
             // Required as well: an item whose author forgot its unit would be written in one nobody
             // chose. Exactly two spellings, so a "t" or a "KG" is a collected error and not a guess.
@@ -557,10 +560,50 @@ public sealed partial class JsonContentSource : IContentSource
             }
 
             result.Add(new ItemDefinition(
-                new ItemId(id), label, capacity.Value, unit.Value, bot.Value, dto.PieceWeight, targets, mining));
+                new ItemId(id), label, capacity.Value, unit.Value, bot.Value, dto.PieceWeight, targets, mining, letter));
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// The letter a kind's bots are named by (bots are individuals spec, Decision 2). Required on a bot, since a bot with
+    /// none would have no name, and refused on anything else, which has none to give. No two kinds share one: their first
+    /// bots would then be one name for two machines.
+    /// </summary>
+    private static char? BotLetter(
+        string? word, bool? bot, string? item, Dictionary<char, string?> taken, string path, string at, List<ContentError> errors)
+    {
+        if (word is null)
+        {
+            if (bot == true)
+            {
+                errors.Add(new ContentError(path, at, "is required on a bot: its bots' names start with it."));
+            }
+
+            return null;
+        }
+
+        if (bot == false)
+        {
+            errors.Add(new ContentError(path, at, "is for a bot; nothing else is named by one."));
+            return null;
+        }
+
+        if (word.Length != 1 || word[0] is < 'A' or > 'Z')
+        {
+            errors.Add(new ContentError(path, at, $"is '{word}'; it has to be one capital letter, A to Z."));
+            return null;
+        }
+
+        if (!taken.TryAdd(word[0], item))
+        {
+            errors.Add(new ContentError(
+                path, at, $"'{taken[word[0]]}' already names its bots by {word}, and two bots would share a name."));
+            return null;
+        }
+
+        return word[0];
     }
 
     /// <summary>

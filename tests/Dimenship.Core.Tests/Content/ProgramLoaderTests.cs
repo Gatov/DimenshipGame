@@ -116,7 +116,7 @@ public class ProgramLoaderTests
           "items": [
             { "id": "ore", "label": "Ore", "holdCapacity": 1000000, "bot": false, "unit": "kg" },
             { "id": "alloy", "label": "Alloy", "holdCapacity": 500000, "bot": false, "unit": "kg" },
-            { "id": "digger", "label": "Digger", "holdCapacity": 200000, "bot": true, "unit": "count", "targets": [ "rock" ] }
+            { "id": "digger", "label": "Digger", "holdCapacity": 200000, "bot": true, "letter": "D", "unit": "count", "targets": [ "rock" ] }
           ]
         }
         """;

@@ -20,7 +20,7 @@ public class TargetKindLoaderTests
 
     /// <summary>The tree with alloy a bot that mines and targets rock, so a field site may be crewed by it.</summary>
     private static MemoryContentFileSystem WithRockBot(string targets = ", \"targets\": [ \"rock\" ]") => ContentTree.Valid()
-        .Edit(ContentTree.Items, "\"holdCapacity\": 500000, \"bot\": false", $"\"holdCapacity\": 500000, \"bot\": true, {ContentTree.Mining}{targets}");
+        .Edit(ContentTree.Items, "\"holdCapacity\": 500000, \"bot\": false", $"\"holdCapacity\": 500000, \"bot\": true, \"letter\": \"A\", {ContentTree.Mining}{targets}");
 
     private static string FieldSite(string kind = "\"kind\": \"rock\", ") =>
         ContentTree.FieldSite.Replace("\"kind\": \"rock\", ", kind, StringComparison.Ordinal);

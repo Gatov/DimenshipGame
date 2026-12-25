@@ -97,7 +97,8 @@ internal sealed class WorldBuilder
         }
 
         _items.Add(new ItemDefinition(
-            id, id.Value, holdCapacity, unit ?? (bot ? ItemUnit.Count : ItemUnit.Kilogram), bot, Targets: targets, Mining: mining));
+            id, id.Value, holdCapacity, unit ?? (bot ? ItemUnit.Count : ItemUnit.Kilogram), bot, Targets: targets, Mining: mining,
+            Letter: bot ? char.ToUpperInvariant(id.Value[0]) : null));
         return this;
     }
 

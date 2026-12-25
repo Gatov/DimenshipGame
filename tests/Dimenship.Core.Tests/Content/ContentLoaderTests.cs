@@ -687,7 +687,7 @@ public class ContentLoaderTests
         var result = ContentTree.Valid()
             .Edit(ContentTree.Items,
                 "\"holdCapacity\": 500000, \"bot\": false",
-                "\"holdCapacity\": 500000, \"bot\": true")
+                "\"holdCapacity\": 500000, \"bot\": true, \"letter\": \"A\"")
             .Write(ContentTree.Strata, Site("mining", """[ { "item": "alloy", "quantity": 1000 } ]""",
                 yields: """[ { "item": "ore", "quantity": 500 } ]"""))
             .Load();

@@ -90,7 +90,7 @@ public class UnfinishedLoaderTests
                 """
                 { "id": "alloy", "label": "Alloy", "holdCapacity": 500000, "bot": false, "unit": "kg" },
                 { "id": "plate", "label": "Plate", "holdCapacity": 100000, "bot": false, "unit": "kg" },
-                { "id": "drone", "label": "Drone", "holdCapacity": 100000, "bot": true, "unit": "count" }
+                { "id": "drone", "label": "Drone", "holdCapacity": 100000, "bot": true, "letter": "D", "unit": "count" }
                 """)
             .Write(ContentTree.Schematics, """
                 {

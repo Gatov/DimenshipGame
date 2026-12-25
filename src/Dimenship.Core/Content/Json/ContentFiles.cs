@@ -58,6 +58,9 @@ public sealed record ItemDto
 
     public bool? Bot { get; init; }
 
+    /// <summary>The first letter of the kind's bots' names, one capital. Required on a bot, and only on a bot.</summary>
+    public string? Letter { get; init; }
+
     public string? Unit { get; init; }
 
     /// <summary>Milli-kilograms a piece. Required on a counted item a factory consumes, refused on a weighed one.</summary>

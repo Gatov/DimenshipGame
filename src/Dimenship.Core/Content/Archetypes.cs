@@ -43,10 +43,15 @@ namespace Dimenship.Core.Content;
 /// rock field spec, Decision 3). It is the bot type's and not a fitting's while loadouts are a mock. The loader requires it
 /// on a bot a rock field site is crewed by, because a bot that cuts nothing would fly there and land nothing.
 /// </para>
+/// <para>
+/// <paramref name="Letter"/> is the first letter of the kind's bots' names (<see cref="BotNames"/>), a bot's and only a
+/// bot's: <c>M</c> mines, <c>E</c> gathers evidence. It is required, one capital, and no other kind's, because two kinds with one
+/// letter would give two bots one name. It stands on the item until equipment decides what a bot is for.
+/// </para>
 /// </summary>
 public sealed record ItemDefinition(
     ItemId Id, string Label, long HoldCapacity, ItemUnit Unit, bool Bot = false, long? PieceWeight = null,
-    IReadOnlyList<TargetKindId>? Targets = null, BotMining? Mining = null)
+    IReadOnlyList<TargetKindId>? Targets = null, BotMining? Mining = null, char? Letter = null)
 {
     /// <summary>
     /// What <paramref name="quantity"/> milli-units of the item weigh, in milli-kilograms: the quantity
