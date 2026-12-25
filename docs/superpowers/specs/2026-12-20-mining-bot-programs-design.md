@@ -6,7 +6,7 @@ Changed 2026-12-23 by `2026-12-23-seeded-rock-field-design.md`: a field is no lo
 from a seed for each trip, bots cut what they can carry and share rocks instead of waiting for one another, and flights have
 real thrust. It replaces Decisions 1, 3 and 4 here and the waiting lines of Decision 6. The rest stands.
 Changed 2026-12-25 by `2026-12-25-bots-are-individuals-design.md`: a bot keeps its program, and a launch names bots and no programs. The
-launch default of Decision 7 is now what a new bot starts on, a bay flies its bot's program, and a report says `M4-B3` where it said `BOT 1`.
+launch default of Decision 7 is now what a new bot starts on, a bay flies its bot's program, and a report says `HM-K8` where it said `BOT 1`.
 Ticket: #96 (facility programs, stage 2). Follows `2026-12-18-facility-programs-design.md` ("the facility
 programs spec"), whose language, editor and save rules this document extends to bots, and
 `2026-12-12-space-mining-bot-design.md` ("the mining bot spec"), whose sorties it replaces at the Rift.

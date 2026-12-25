@@ -105,7 +105,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   paused, resumed or sped-up feed keeps no clock of its own. `PacedSortie`, which drew a sortie in real seconds
   whatever the trip's length, went with the sorties; a fast trip is fast on screen. Once the trip is `Delivered` the
   featured feed shows the run's report in a scrim strip standing on its footer
-  (`MissionMonitorModel.ReportOf`: `M4-B3 AND M8-T0 SPLIT ROCK 3: 350 KG EACH`, `THE HOLD IS FULL`), its lines side by side in as few columns as fit (a
+  (`MissionMonitorModel.ReportOf`: `HM-K8 AND HM-B3 SPLIT ROCK 3: 350 KG EACH`, `THE HOLD IS FULL`), its lines side by side in as few columns as fit (a
   two-bot trip on Nearest Rock leaves two to eight), while the
   header, report and footer together fit 45% of the view's height, and until the pad's next trip. Its first line sets the trip
   beside the last to the same site with as many bots (`MissionMonitorModel.Compared`: `HOME IN 2:29. LAST TRIP WITH 2 BOTS: 3:37`),

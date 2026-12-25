@@ -16,7 +16,7 @@ public class BotLoaderTests
         "\"holdCapacity\": 500000, \"bot\": false";
 
     private const string BotAlloy =
-        "\"holdCapacity\": 500000, \"bot\": true, \"letter\": \"A\"";
+        "\"holdCapacity\": 500000, \"bot\": true, \"letters\": \"A\"";
 
     private static string Site(string requires, string yields) => $$"""
         {
@@ -70,7 +70,7 @@ public class BotLoaderTests
     {
         // Ore is the one item the tree's only schematic consumes and does not make.
         var result = ContentTree.Valid()
-            .Edit(ContentTree.Items, OreItem, "\"holdCapacity\": 1000000, \"bot\": true, \"letter\": \"O\"")
+            .Edit(ContentTree.Items, OreItem, "\"holdCapacity\": 1000000, \"bot\": true, \"letters\": \"O\"")
             .Load();
 
         Assert.That(

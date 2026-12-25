@@ -262,7 +262,7 @@ internal sealed class SnapshotBuilder
     }
 
     private BotState Reading(Bot bot) => new(
-        bot.Id, bot.Kind, bot.Serial, WorldState.NameOf(_catalog, bot), bot.Program, bot.Hangar, bot.Mission);
+        bot.Id, bot.Kind, bot.Serial, bot.Name, bot.Program, bot.Hangar, bot.Mission);
 
     /// <summary>
     /// The program a new bot of each kind with any program starts on, resolved (<see cref="WorldState.NewBotProgramOf"/>),

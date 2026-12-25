@@ -2,14 +2,15 @@
 
 **Date:** 2026-12-25
 **Spec:** `docs/superpowers/specs/2026-12-25-bots-are-individuals-design.md`
-**Plan:** `docs/superpowers/plans/2026-12-25-bots-are-individuals.md`, all nine tasks, one commit each, and two more for the owner's
-correction of the same day: `b975077` (the documents) and `e835c93` (the code)
+**Plan:** `docs/superpowers/plans/2026-12-25-bots-are-individuals.md`, all nine tasks and Task 8b, one commit each. The owner corrected two
+things the same day. A bot's program changes only in the hangar: `b975077` (the documents) and `e835c93` (the code). A name is stored and
+the player's to change: `3c8ffbc` (the documents), `52a7c9d` (the naming rule, built apart) and Task 8b, committed after Task 9
 **Branch:** `claude/bots-are-individuals-1a8648`, cut at `ed16b3a`. Not pushed.
 
 ## The short of it
 
 Every bot has a name and keeps a program, a launch names the bots that fly, and the screens there are name them. Nothing in the spec
-turned out impossible to build as written. The quick and Medium tests pass in Release, 2,916 of them, with none skipped or ignored. No
+turned out impossible to build as written. The quick and Medium tests pass in Release, 2,951 of them, with none skipped or ignored. No
 checkpoint of the demo moved to another tick.
 
 **The Robotics roster screen is not built.** It is step 3 of the owner's order, after its layout is settled by mock-ups. Until then a bot
@@ -22,8 +23,8 @@ view's rows and button and the trip reports are known only to compile and to be 
 
 | Decision | What the game does now |
 | :--- | :--- |
-| 1 | `WorldState.Bots` is the roster. A bot is enrolled when a whole one stands in a hangar, and the log says `M4-B3 JOINED THE HANGAR`. A launch, a cancel and a landing move the stock and the roster together. |
-| 2 | A name is worked out from the kind's letter (`letter` on the item: `M`, `E`) and the serial. The first miner is `M4-B3`, the second `M8-T0`, the evidence bot `E4-B3`. |
+| 1 | `WorldState.Bots` is the roster. A bot is enrolled when a whole one stands in a hangar, and the log says `HM-K8 JOINED THE HANGAR`. A launch, a cancel and a landing move the stock and the roster together. |
+| 2 | A name is made once, as the bot is enrolled, from the kind's `letters` (`HM`, `SE`) and two characters that rhyme, and it is saved. The first miner is `HM-K8`, the second `HM-B3`, the evidence bot `SE-K8`. The `RenameBot` command gives a bot the player's name, wherever it is. **No screen sends it yet.** |
 | 3 | A bot keeps its program. It is changed only while the bot is in a hangar (the owner's correction). A program a bot keeps cannot be deleted. |
 | 4 | `LaunchExpedition(Dock, Site, Bots, Bays)` names its bots, and each flies the program it keeps. A refusal names the bot. |
 | 5 | The hangar's card and inspector, the launch screen's bays, picker and rail, the programs view and a trip's report name bots. The Robotics screen is not built. |
@@ -38,7 +39,7 @@ Where it left something open, this is what was chosen:
   site is like that.
 - **A bay remembers its bot by pad.** "The bot that last flew it" is the one that flew that bay of that pad to a site of that kind.
 - **GIVE TO ALL is the programs view's RUN.** A line under it names each bot that is away and keeps another program:
-  `M8-T0 IS AWAY AND KEEPS NEAREST ROCK`. It stands there before the press as well as after it.
+  `HM-B3 IS AWAY AND KEEPS NEAREST ROCK`. It stands there before the press as well as after it.
 - **DELETE is also off for the program new bots start on,** as it was for the launch default. The kernel would allow it and clear the setting.
 - **The hangar's inspector lists the bots in place of the item counts,** so it no longer says 2 of 6. FILL still says how full it is.
 - **Two miners on two programs of the player's pass the demo's lesson once both have learned it.**
@@ -56,8 +57,8 @@ They stand in both miners' lessons and in `docs/design/story.md`. The wording is
 
 Both miners are home when the lesson begins, so the player's copy reaches both.
 
-**Checkpoints.** The thirteen were recorded again for the save version, for the new names of its fields, and once more when launches began
-to name bots, which left the last one's miner on the player's copy. No tick moved at any of these.
+**Checkpoints.** The thirteen were recorded again for the save version, for the new names of its fields, when launches began
+to name bots, which left the last one's miner on the player's copy, and when a bot's name was saved. No tick moved at any of these.
 
 ## How we know it works
 
@@ -65,6 +66,7 @@ to name bots, which left the last one's miner on the player's copy. No tick move
 | :--- | :--- | :--- |
 | 1 | Two names, kept by a save | `BotRosterTests.TwoBotsReachingTheHangarOnOneTick_GetTwoSerials`; the save tests' round trip and `ASaveWithABotHalfWayAlongTheLine_EnrolsItOnTheSameTick_UnderTheSameName` |
 | 2 | Two miners in one crew, each on its own program, reported by name | `ALaunch_FliesTheBotsItNames_EachFromItsBay`, `AReportLine_NamesTheBot_WhereItSaidItsBay` |
+| – | A name made once, the player's to change (Decision 2 as amended) | `BotNameTests`, `BotDesignationTests` and the save's drift cases |
 | 3 | No change while away; changed at home it flies next trip; an edit leaves the trip under way alone | `BotProgramKeptTests` (`ABotThatIsAway_CannotBeGivenAnotherProgram_AndTheRefusalNamesIt`, `ATripUnderWay_FliesTheProgramItLeftWith_AndAProgramGivenAtHome_FliesOnTheNextTrip`) |
 | 4 | A kept program is not deleted | `BotProgramKeptTests.AProgramABotKeeps_CannotBeDeleted_AndTheRefusalNamesTheBot` |
 | 5 | A wrong or absent bot is refused and nothing changes | `ABotThatIsAway_IsRefused_ByName`, `ABotOfAnotherKind_IsRefused_ByName`, `ARefusedLaunch_ChangesNothing_AndDrawsNoSeed` |
@@ -89,6 +91,7 @@ No test is skipped or ignored. Each of these went because what it pinned is no l
 | `ASiteThatRequiresNoBot_LaunchesOne_AndRefusesMore` | `ASiteThatRequiresNoBot_IsFlownToByNobody` |
 | `ABay_StartsOnTheLaunchProgram`, `AChoice_IsForgotten_WhenItsBayIsEmptied`, `ChooseProgram_RefusesAProgramForAnotherType_…`, `TheCommand_CarriesEachBaysProgram_…`, `TheStock_ListsEveryBot_GreyingOnesTheSiteDoesNotTake` | The composer holds bots and no programs. Its tests of rows, bays and `ProgramChange` |
 | `ABotProgram_IsRunBy_TheLaunchDefault_AndEachBayFlyingIt`, `ABotSentFromBay2_IsRunBy_Bay2` | A program's row lists keepers and no bays. `ABotProgramsRow_SaysWhoKeepsIt`, `TwoProgramsOfAKind_EachSayTheirOwnKeepers`, `CrewNamesTests` |
+| `BotNamesTests` (all six) | It held the rule that worked a name out and stored nothing. `BotDesignationTests`, `BotNameTests` |
 | `LaunchDefault_SetsWhatABayStartsOn` | `GivingAProgram_WithNoBotOfTheKind_SetsWhatANewBotStartsOn` |
 | `TheReport_SaysWhatADefaultCrewLost_AfterItLands`, `ThreeBots_AreNamedInOneLine` | Rewritten with names: `AReportLine_NamesTheBot_WhereItSaidItsBay`, `TwoBotsSplittingARock_AreBothNamed_AndSoAreThree` |
 

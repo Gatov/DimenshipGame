@@ -661,9 +661,8 @@ public sealed record MissionState(
 }
 
 /// <summary>
-/// One bot as the shell sees it (<see cref="Bot"/>), with its name worked out: <see cref="BotNames.Of"/> over the catalog's
-/// letter for its kind and its serial. Named here once, because a screen that made the name for itself would go on calling a
-/// bot by the old letter's name after a change to either.
+/// One bot as the shell sees it (<see cref="Bot"/>). A screen shows its <paramref name="Name"/> as it is, capitals and all,
+/// since the player may have typed it.
 /// </summary>
 public sealed record BotState(
     BotId Id, ItemId Kind, long Serial, string Name, ProgramId? Program, StorageId? Hangar, MissionId? Mission);

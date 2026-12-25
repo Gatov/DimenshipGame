@@ -90,7 +90,7 @@ The player may select a robot to access its setup and program/template informati
 
 A deployed robot cannot be reconfigured during the mission. Any program or setup changes are made to the template and affect later missions only after the robot returns and goes through the required upgrade/refit process.
 
-The monitor should show a compact execution log. For MVP it is enough to report important mission events and changes of the active program branch, rather than individual rule evaluation. A bot is named in it by its own name, `M4-B3`, and never by its bay (GDD §5.13).
+The monitor should show a compact execution log. For MVP it is enough to report important mission events and changes of the active program branch, rather than individual rule evaluation. A bot is named in it by its own name, `HM-K8`, and never by its bay (GDD §5.13).
 
 Example:
 

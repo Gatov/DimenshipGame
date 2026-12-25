@@ -1,3 +1,4 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Production;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
@@ -296,9 +297,7 @@ public sealed class MissionLedger
 }
 
 /// <summary>
-/// One bot: who it is, what it keeps, and where it is (bots are individuals spec, Decision 1). Its name is not here,
-/// because the catalog's letter for its kind and its serial answer it (<see cref="BotNames.Of"/>), and a letter changed in
-/// content must reach a campaign under way.
+/// One bot: who it is, what it keeps, and where it is (bots are individuals spec, Decision 1).
 /// </summary>
 public sealed class Bot
 {
@@ -309,6 +308,14 @@ public sealed class Bot
 
     /// <summary>Which of its kind it is, counted from 1 in the order they were enrolled and never used twice.</summary>
     public required long Serial { get; init; }
+
+    /// <summary>
+    /// What it is called: the name it was given as it was enrolled (<see cref="BotDesignation.For"/>), or the one the player
+    /// gave it since (<see cref="RenameBot"/>). Kept here and not worked out, against the rule for labels, because the player
+    /// may have typed it, and because one worked out from content would change under them. No two bots have the
+    /// <see cref="BotDesignation.Same"/> name.
+    /// </summary>
+    public required string Name { get; set; }
 
     /// <summary>
     /// The program it keeps: a reference, not a copy, so bots may share one and an edit reaches them all. Null for a kind
@@ -337,17 +344,28 @@ public sealed class BotRoster
     /// <summary>The last id given out. Ids are never used again, as a mission's are not.</summary>
     public long NextBotId { get; set; }
 
-    /// <summary>The last serial given out in each kind. Kept, not counted from the roster, so a name is never used twice.</summary>
+    /// <summary>
+    /// The last serial given out in each kind. Kept, not counted from the roster, so a bot that is gone leaves neither its
+    /// serial nor its name to the next one built, whose trips would then read as the old one's.
+    /// </summary>
     public Dictionary<ItemId, long> NextSerial { get; } = new();
 
     public List<Bot> Bots { get; } = new();
 
-    /// <summary>Names the next bot of a kind and puts it on the roster, standing in <paramref name="hangar"/>.</summary>
-    public Bot Enrol(ItemId kind, StorageId hangar, ProgramId? program)
+    /// <summary>The bot called this, in any capitals, or null. <paramref name="except"/> is not asked, so a bot may keep its own name.</summary>
+    public Bot? Named(string name, BotId? except = null) => Bots.Find(b => b.Id != except && BotDesignation.Same(b.Name, name));
+
+    /// <summary>
+    /// Names the next bot of a kind and puts it on the roster, standing in <paramref name="hangar"/>. The kind is a bot of the
+    /// catalog, which the loader holds to its letters.
+    /// </summary>
+    public Bot Enrol(ItemDefinition kind, StorageId hangar, ProgramId? program)
     {
-        var serial = NextSerial.GetValueOrDefault(kind) + 1;
-        NextSerial[kind] = serial;
-        var bot = new Bot { Id = new BotId(++NextBotId), Kind = kind, Serial = serial, Program = program, Hangar = hangar };
+        var serial = NextSerial.GetValueOrDefault(kind.Id) + 1;
+        NextSerial[kind.Id] = serial;
+        var letters = kind.Letters!;
+        var name = BotDesignation.For(letters[0], letters.Length > 1 ? letters[1] : null, serial, candidate => Named(candidate) is not null);
+        var bot = new Bot { Id = new BotId(++NextBotId), Kind = kind.Id, Serial = serial, Name = name, Program = program, Hangar = hangar };
         Bots.Add(bot);
         return bot;
     }

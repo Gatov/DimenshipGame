@@ -255,7 +255,7 @@ public partial class Autopilot : Node
 
     /// <summary>
     /// Presses the first row of the kind <paramref name="kind"/> in the launch screen's open bay picker, whose rows read
-    /// <c>M4-B3 · EXTRACTION BOT</c>. Looked for inside the picker and nowhere else, because the same words stand on the
+    /// <c>HM-K8 · EXTRACTION BOT</c>. Looked for inside the picker and nowhere else, because the same words stand on the
     /// hangar's card and the inspector, and a click on one of those would choose nothing.
     /// </summary>
     private async Task<string?> PickInBayPicker(string kind)

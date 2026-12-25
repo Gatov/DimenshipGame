@@ -15,9 +15,9 @@ and tested in `src/Dimenship.ShellModel/Programs/` (`ProgramScreen`, `ProgramEdi
 - **The Extraction Bot's programs are edited here, and this view speaks of the kind** (bots are individuals spec, Decision 5). It is
   listed under BOTS above the Evidence Bot, beside the program a new one starts on; picked (`ProgramScreen.PickBot`), the editor shows that
   program with a bot's blocks only (`ProgramBlocks.For` over a `ProgramFor`). A program's row says who keeps it
-  (`NEW BOTS, M4-B3, M8-T0`), and DELETE is off while anybody does (`ProgramScreen.Held`). RUN reads `GIVE TO ALL`: new bots and
+  (`NEW BOTS, HM-K8, HM-B3`), and DELETE is off while anybody does (`ProgramScreen.Held`). RUN reads `GIVE TO ALL`: new bots and
   every bot in a hangar. **A bot that is away is sent nothing**, since the kernel would refuse it, and the line under the button says
-  so (`KeptAway`: `M8-T0 IS AWAY AND KEEPS NEAREST ROCK`). One bot alone is given another program from its bay on the launch
+  so (`KeptAway`: `HM-B3 IS AWAY AND KEEPS NEAREST ROCK`). One bot alone is given another program from its bay on the launch
   screen until the Robotics roster is built.
 - **The Evidence Bot is in the list and has nothing to edit** (`docs/superpowers/specs/2026-12-19-demo-wins-mara-over-design.md`,
   Decision 1): its row says UPLOADED, it has no second list, and `UploadedMission` stands where the editor would, with

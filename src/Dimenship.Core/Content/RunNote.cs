@@ -35,7 +35,7 @@ public sealed record RunNote(
     IReadOnlyList<int>? Untargeted = null, IReadOnlyList<BotShare>? Shares = null)
 {
     /// <summary>
-    /// The line as the Missions panel shows it: <c>M4-B3 AND M8-T0 SPLIT ROCK 3: 350 KG EACH</c>. A field's rocks are
+    /// The line as the Missions panel shows it: <c>HM-K8 AND HM-B3 SPLIT ROCK 3: 350 KG EACH</c>. A field's rocks are
     /// weighed, so an amount reads in kilograms. <paramref name="crew"/> is each bot's name by the bay it flew from
     /// (<see cref="CrewNames"/>): a note has only the bay, and a bay is not who.
     /// </summary>
@@ -99,7 +99,7 @@ public sealed record RunNote(
         return rocks.Count == 1 ? $"ROCK {List(runs)}" : $"ROCKS {List(runs)}";
     }
 
-    /// <summary><c>M4-B3</c>, <c>M4-B3 AND M8-T0</c>, <c>1, 2 AND 3</c>.</summary>
+    /// <summary><c>HM-K8</c>, <c>HM-K8 AND HM-B3</c>, <c>1, 2 AND 3</c>.</summary>
     private static string List(IReadOnlyList<string> words) =>
         words.Count == 1 ? words[0] : $"{string.Join(", ", words.Take(words.Count - 1))} AND {words[^1]}";
 }

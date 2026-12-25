@@ -81,7 +81,7 @@ public class BotProgramKeptTests
         Accept(engine, Launches.Of(engine, Pad, Rift, 1));
         engine.Advance(ticks);
 
-        AssertRefused(engine, new SetBotProgram(First, spread), "E4-B3 is not in the hangar.");
+        AssertRefused(engine, new SetBotProgram(First, spread), "E-K8 is not in the hangar.");
         Accept(engine, new SetBotProgram(Second, spread));
 
         UntilDelivered(engine);
@@ -129,12 +129,12 @@ public class BotProgramKeptTests
         Accept(engine, new SetBotProgram(Second, spread));
         Accept(engine, new SetNewBotProgram(Miner, spread));
 
-        AssertRefused(engine, new DeleteProgram(spread), "'Spread Out' is kept by E8-T0.");
+        AssertRefused(engine, new DeleteProgram(spread), "'Spread Out' is kept by E-B3.");
         Assert.That(engine.Snapshot.NewBotPrograms[Miner], Is.EqualTo(spread), "and new bots still start on it");
 
         // Away as at home: the copy it flies is its trip's, and what it keeps is its own.
         Accept(engine, Launches.Of(engine, Pad, Rift, 2));
-        AssertRefused(engine, new DeleteProgram(spread), "'Spread Out' is kept by E8-T0.");
+        AssertRefused(engine, new DeleteProgram(spread), "'Spread Out' is kept by E-B3.");
         UntilDelivered(engine);
 
         Accept(engine, new SetBotProgram(Second, NearestRock));

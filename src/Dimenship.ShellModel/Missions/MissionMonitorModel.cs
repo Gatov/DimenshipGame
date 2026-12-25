@@ -107,7 +107,7 @@ public sealed class MissionMonitorModel : IParked
 
     /// <summary>
     /// What a landed field trip says about itself (mining bot programs spec, Decision 6): the run's report, one line a
-    /// note in the report's order (<see cref="RunNote.Text"/>), such as <c>M4-B3 AND M8-T0 SPLIT ROCK 3: 350 KG
+    /// note in the report's order (<see cref="RunNote.Text"/>), such as <c>HM-K8 AND HM-B3 SPLIT ROCK 3: 350 KG
     /// EACH</c>. Empty until the craft is home and unloaded, because the lines explain a trip the player has watched end,
     /// and a line read while the bots still fly would answer a question nobody has asked yet; empty for a trip with no
     /// run. The notes need no catalog: a field's rocks are weighed, and the bots' names are

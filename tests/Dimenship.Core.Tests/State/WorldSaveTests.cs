@@ -483,7 +483,7 @@ public class WorldSaveTests
         straight.Advance(1);
         loaded.Advance(1);
 
-        Assert.That(loaded.Snapshot.Bots.Select(b => b.Name), Is.EqualTo(new[] { "E4-B3", "E8-T0" }));
+        Assert.That(loaded.Snapshot.Bots.Select(b => b.Name), Is.EqualTo(new[] { "E-K8", "E-B3" }));
         Assert.That(loaded.Snapshot.Bots, Is.EqualTo(straight.Snapshot.Bots));
         Assert.That(WorldSave.Write(catalog, loaded.State), Is.EqualTo(WorldSave.Write(catalog, straight.State)));
     }
@@ -507,7 +507,11 @@ public class WorldSaveTests
     [TestCase("a mission naming nobody", "missions.missions[0].bots")]
     [TestCase("two bots of one id", "bots.bots[1].id")]
     [TestCase("a bot past the last id given", "bots.bots[1].id")]
-    [TestCase("two bots of one name", "bots.bots[1].serial")]
+    [TestCase("two bots of one serial", "bots.bots[1].serial")]
+    [TestCase("two bots of one name", "bots.bots[1].name")]
+    [TestCase("a bot with no name", "bots.bots[1].name")]
+    [TestCase("a name the rules fault", "bots.bots[1].name")]
+    [TestCase("a name with a space no command would keep", "bots.bots[1].name")]
     [TestCase("a serial past the last given", "bots.bots[1].serial")]
     [TestCase("a bot of a kind that is no bot", "bots.bots[1].kind")]
     [TestCase("serials of a kind that is no bot", "bots.serials[0].kind")]
@@ -544,7 +548,11 @@ public class WorldSaveTests
             case "a mission naming nobody": mission["bots"] = Ids(); break;
             case "two bots of one id": bots[1]!["id"] = 1; break;
             case "a bot past the last id given": bots[1]!["id"] = 3; break;
-            case "two bots of one name": bots[1]!["serial"] = 1; break;
+            case "two bots of one serial": bots[1]!["serial"] = 1; break;
+            case "two bots of one name": bots[1]!["name"] = "hm-k8"; break;
+            case "a bot with no name": bots[1]!["name"] = ""; break;
+            case "a name the rules fault": bots[1]!["name"] = "Kitty!"; break;
+            case "a name with a space no command would keep": bots[1]!["name"] = "Kitty "; break;
             case "a serial past the last given": bots[1]!["serial"] = 3; break;
             case "a bot of a kind that is no bot": bots[1]!["kind"] = DefaultVessel.MatterMix.Value; break;
             case "serials of a kind that is no bot": serials[0]!["kind"] = DefaultVessel.MatterMix.Value; break;
@@ -1762,7 +1770,7 @@ public class WorldSaveTests
         mission.Manifest.Add(new ItemAmount(DefaultVessel.ExtractionBot, 1_000));
         state.Missions.Missions.Add(mission);
         Roster.Put(state, Shipped.Catalog, DefaultVessel.Hangar, DefaultVessel.ExtractionBot, 1);
-        var away = state.Bots.Enrol(DefaultVessel.ExtractionBot, DefaultVessel.Hangar, new ProgramId("nearest_rock"));
+        var away = state.Bots.Enrol(Shipped.Catalog.Item(DefaultVessel.ExtractionBot)!, DefaultVessel.Hangar, new ProgramId("nearest_rock"));
         away.Hangar = null;
         away.Mission = mission.Id;
         mission.Bots.Add(away.Id);

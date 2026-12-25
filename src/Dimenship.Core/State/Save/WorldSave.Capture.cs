@@ -58,6 +58,7 @@ public static partial class WorldSave
                 Id = b.Id.Value,
                 Kind = b.Kind.Value,
                 Serial = b.Serial,
+                Name = b.Name,
                 Program = b.Program?.Value,
                 Hangar = b.Hangar?.Value,
                 Mission = b.Mission?.Value,

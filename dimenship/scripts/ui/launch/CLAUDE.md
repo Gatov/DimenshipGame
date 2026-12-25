@@ -37,7 +37,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `FrameArtSerializer` sidecar, as a loadout frame's is, naming each bay's anchor and its box, and
   `CraftBaysSidecarTests` holds it. **A bay is filled from its own picker** (`LaunchHoloscreen` opens
   one beside the bay pressed, titled `BAY 2 · CHOOSE A BOT`, and `Pick` calls `Fill(bay, bot)`). It lists the free bots of
-  the site's kind by name (`LaunchComposer.BotsFor`, `M4-B3 · EXTRACTION BOT`), and one greyed `NO BOT FREE` row when there is none; an empty
+  the site's kind by name (`LaunchComposer.BotsFor`, `HM-K8 · EXTRACTION BOT`), and one greyed `NO BOT FREE` row when there is none; an empty
   open bay says `ADD A BOT` when a spare is free and `ASSEMBLE ONE IN ROBOTICS` when none is, a closed one
   `CLOSED · SITE LIMIT 1`; an emptied bay and an untouched one read alike (Ruling TB5-2). **A filled bay at a rock field flies the
   program its bot keeps** (bots are individuals spec, Decision 5): its subline reads `PROGRAM: NEAREST ROCK`, and its picker's last

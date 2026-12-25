@@ -360,8 +360,8 @@ mission (#95), are done.** It extends the demo past Mara's reply.
    and the stages that pick one, and a sort by locks before distance sends the second miner to a free rock. A where that
    skips a taken rock does as well on the Rift and also ticks the step.
 
-   The payoff is the trip's report: the trip flown while Mara checked, on the program that leaves small rocks, says M4-B3 AND
-   M8-T0 SPLIT ROCK 2: 982 AND 800 KG, and the same field flown with this lesson's program has no such line.
+   The payoff is the trip's report: the trip flown while Mara checked, on the program that leaves small rocks, says HM-K8 AND
+   HM-B3 SPLIT ROCK 2: 982 AND 800 KG, and the same field flown with this lesson's program has no such line.
 2. **The ship's AI is upgraded.** She is introduced as a small hologram somewhere on the screen. Section 3.2 drafts her as
    Lyra.
 3. **The upgrade opens Recon and Scavenging.** **Recon** enters a *faster* stratum, where more time has passed, and searches

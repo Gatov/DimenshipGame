@@ -56,8 +56,9 @@ Five specs hold the rules and their reasons: `docs/superpowers/specs/2026-12-16-
   random play checks it after every tick (`Roster.Fault` in the tests).
 - **A bot is enrolled when a whole one stands in a hangar**, once a tick after transport (`WorldState.EnrolArrivals`, which the
   seeder calls too). On the factory floor and the line it is unnamed stock. Roster order is enrolment order, and nothing sorts it.
-- **A name is worked out and never saved** (Decision 2): `WorldState.NameOf(catalog, bot)` from the kind's `letter` and the
-  serial, by `BotNames`. Changing that rule renames every bot in every campaign under way.
+- **A name is made once, at enrolment, and saved** (Decision 2): `Bot.Name`, by `BotDesignation.For` from the kind's `letters` and its
+  serial, passing over any name in use. Only `RenameBot` changes it, wherever the bot is. No two bots have the `Same` name, so a
+  refusal or a report may name a bot by it alone. Nothing on a screen sends `RenameBot` yet.
 - **A bot of a kind some program is for always keeps one** (Decision 3), from its enrolment (`WorldState.NewBotProgramOf`).
   `SetBotProgram` changes it, only while the bot is in a hangar; `SetNewBotProgram` changes what the next one starts on and no bot
   aboard. A program a bot keeps cannot be deleted. The Evidence Bot keeps none.
@@ -177,9 +178,9 @@ rather than reusing it, and `WorldSave` maps between them, one method per part o
   loader, and `TryParse` alone accepts `"42"`.
 - **Sets are written sorted** and ordered collections as arrays, so two saves of one world are
   byte-identical and a diff between saves means something.
-- Saves are **version 16**. It added the roster, `bots` (each bot's id, kind, serial, program, and a hangar or a mission; and the
+- Saves are **version 16**. It added the roster, `bots` (each bot's id, kind, serial, name, program, and a hangar or a mission; and the
   counters), each mission's `bots`, and `newBotPrograms` where version 10 to 15 had `launchPrograms`. A bot in no place or in two,
-  an id or serial given twice or never given out, a hangar whose bots are not its stock, and a trip under way that the roster does
+  an id or serial given twice or never given out, a name no command would have left or two bots share, a hangar whose bots are not its stock, and a trip under way that the roster does
   not agree with are refused by path (`CheckRoster`). In version 15 an order has exactly one job, and each facility writes `programTasks` (its `Standing`: a recipe and batches, empty when it has none) where it wrote `waiting`; a task of no batches, of more than a program can ask for, a second of one recipe, or one its facility cannot run is refused by path. Version 14 dropped what nothing in the kernel used (#108): the compute budget, reservations, robots,
   the mission's robot group, and a facility's efficiency, integrity and installed programs. **Do not declare state ahead of
   the system that uses it**: each such field is carried through the seeder, the save and the tests for nothing, and the
@@ -422,8 +423,8 @@ rather than reusing it, and `WorldSave` maps between them, one method per part o
     each bot's legs (`BotLeg`: Docked, Fly, Hover, Cut, Unload), its place, its cargo, each rock's rest and what has
     landed at any milli-tick (`Place`, `Carried`, `Left`, `LandedAt`), which the drawing reads and never works out again,
     the work, the most it could land (`Hold`), the bay each bot flew from (`Bays`, which number the report's
-    bots), and a `Report` of `RunNote`s worded by `RunNote.Text` (`M4-B3 AND M8-T0 SPLIT ROCK 3: 350 KG EACH`, `M8-T0 FOUND
-    ROCK 4 GONE: M4-B3 HAD CUT IT`, `THE HOLD IS FULL`, a short trip, the work limit; a bot that never left says what kept
+    bots), and a `Report` of `RunNote`s worded by `RunNote.Text` (`HM-K8 AND HM-B3 SPLIT ROCK 3: 350 KG EACH`, `HM-B3 FOUND
+    ROCK 4 GONE: HM-K8 HAD CUT IT`, `THE HOLD IS FULL`, a short trip, the work limit; a bot that never left says what kept
     it: no target line, `RETURN TO CRAFT KEPT IT AT THE CRAFT`, or a target no rock answered (only when a pick that cycle
     found nothing and nothing else decided it); a bot with no rock to answer its TARGET waits
     `AT ROCK k` or `AT THE CRAFT`, and is reported; and any tick a loaded bot has nothing in hand is `HELD

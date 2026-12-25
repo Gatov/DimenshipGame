@@ -40,8 +40,31 @@ public sealed partial class SimulationEngine
         Snapshot = AfterCommand();
     }
 
-    /// <summary><c>M4-B3 is not in the hangar.</c></summary>
-    private string NotHome(Bot bot) => $"{WorldState.NameOf(Catalog, bot)} is not in the hangar.";
+    /// <summary>Gives a bot the player's name for it (<see cref="Simulation.RenameBot"/>).</summary>
+    internal void RenameBot(BotId id, string name)
+    {
+        var bot = State.Bots.Find(id) ?? throw new ArgumentException($"There is no bot {id}.");
+        switch (BotDesignation.Check(name))
+        {
+            case NameProblem.Empty:
+                throw new ArgumentException("A bot's name cannot be empty.");
+            case NameProblem.TooLong:
+                throw new ArgumentException($"A bot's name is {BotDesignation.MaxLength} characters at most.");
+            case NameProblem.BadCharacter:
+                throw new ArgumentException("A bot's name takes letters, digits, spaces and hyphens.");
+        }
+
+        if (State.Bots.Named(name, except: id) is { } other)
+        {
+            throw new ArgumentException($"'{other.Name}' is another bot's name.");
+        }
+
+        bot.Name = BotDesignation.Tidy(name);
+        Snapshot = AfterCommand();
+    }
+
+    /// <summary><c>HM-K8 is not in the hangar.</c></summary>
+    private static string NotHome(Bot bot) => $"{bot.Name} is not in the hangar.";
 
     /// <summary>
     /// The bots a launch names, in its order, each one the pad can send to <paramref name="site"/> from
@@ -56,7 +79,7 @@ public sealed partial class SimulationEngine
             var bot = State.Bots.Find(id) ?? throw new ArgumentException($"There is no bot {id}.");
             if (bots.Contains(bot))
             {
-                throw new ArgumentException($"{WorldState.NameOf(Catalog, bot)} is named twice.");
+                throw new ArgumentException($"{bot.Name} is named twice.");
             }
 
             if (bot.Hangar != hangar)
@@ -66,7 +89,7 @@ public sealed partial class SimulationEngine
 
             if (site.Requires.All(r => r.Item != bot.Kind))
             {
-                throw new ArgumentException($"{WorldState.NameOf(Catalog, bot)} is not what {site.Label} takes.");
+                throw new ArgumentException($"{bot.Name} is not what {site.Label} takes.");
             }
 
             bots.Add(bot);

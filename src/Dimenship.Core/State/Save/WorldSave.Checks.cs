@@ -704,6 +704,16 @@ public static partial class WorldSave
                 errors.Add(new SaveError($"{at}.serial", $"is {bot.Serial}; each '{bot.Kind}' has its own, of 1 to {last}."));
             }
 
+            // What RenameBot would have refused or mended, so no save holds a name the player could not have given.
+            if (BotDesignation.Check(bot.Name) != NameProblem.None || bot.Name != BotDesignation.Tidy(bot.Name))
+            {
+                errors.Add(new SaveError($"{at}.name", $"is '{bot.Name}', which is no name for a bot."));
+            }
+            else if (roster.Bots.Take(i).FirstOrDefault(b => BotDesignation.Same(b.Name, bot.Name)) is { } namesake)
+            {
+                errors.Add(new SaveError($"{at}.name", $"is '{bot.Name}', which bot {namesake.Id} is called too."));
+            }
+
             if (catalog.Item(bot.Kind) is not { Bot: true })
             {
                 errors.Add(new SaveError($"{at}.kind", $"no bot '{bot.Kind}' in the catalog loaded."));

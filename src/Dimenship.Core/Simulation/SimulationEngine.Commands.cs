@@ -66,6 +66,10 @@ public sealed partial class SimulationEngine
                 SetBotProgram(kept.Bot, kept.Program);
                 return Done();
 
+            case RenameBot renamed:
+                RenameBot(renamed.Bot, renamed.Name);
+                return Done();
+
             case SetNewBotProgram set:
                 SetNewBotProgram(set.Bot, set.Program);
                 return Done();

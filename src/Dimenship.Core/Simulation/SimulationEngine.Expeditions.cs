@@ -256,7 +256,7 @@ public sealed partial class SimulationEngine
         site.Field is null
             ? Array.Empty<FacilityProgram>()
             : aboard.Select(bot => (bot.Program is { } kept ? State.ProgramOf(Catalog, kept) : null)
-                ?? throw new ArgumentException($"{WorldState.NameOf(Catalog, bot)} has no program to fly at {site.Label}.")).ToList();
+                ?? throw new ArgumentException($"{bot.Name} has no program to fly at {site.Label}.")).ToList();
 
     /// <summary>
     /// Calls a launch back: the bots go back into the pad's hangar, the mission becomes

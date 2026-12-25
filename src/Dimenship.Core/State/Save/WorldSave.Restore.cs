@@ -827,6 +827,7 @@ public static partial class WorldSave
                 Id = new BotId(read.Value(bots[i].Id, $"{at}.id")),
                 Kind = new ItemId(read.Text(bots[i].Kind, $"{at}.kind")),
                 Serial = read.Value(bots[i].Serial, $"{at}.serial"),
+                Name = read.Text(bots[i].Name, $"{at}.name"),
                 Program = bots[i].Program is { } program ? new ProgramId(program) : null,
                 Hangar = bots[i].Hangar is { } hangar ? new StorageId(hangar) : null,
                 Mission = bots[i].Mission is { } mission ? new MissionId(mission) : null,

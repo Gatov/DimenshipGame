@@ -300,7 +300,7 @@ public class ExpeditionTests
             .Engine();
         Assert.That(engine.Execute(new LaunchExpedition(other, Rift, new[] { new BotId(1) })), Is.InstanceOf<CommandAccepted>());
 
-        AssertRefused(engine, new LaunchExpedition(Pad, Rift, new[] { new BotId(1) }), "B4-B3 is not in the hangar.");
+        AssertRefused(engine, new LaunchExpedition(Pad, Rift, new[] { new BotId(1) }), "B-K8 is not in the hangar.");
         Assert.That(engine.Execute(new LaunchExpedition(Pad, Rift, new[] { new BotId(2) })), Is.InstanceOf<CommandAccepted>(), "its brother is");
     }
 
@@ -314,7 +314,7 @@ public class ExpeditionTests
             .Producer(new ExecutorId("other_pad"), FacilityType.MissionDock, null, storage: new StorageId("other_hold"), hangar: far)
             .Engine();
 
-        AssertRefused(engine, new LaunchExpedition(Pad, Rift, new[] { new BotId(1) }), "B4-B3 is not in the hangar.");
+        AssertRefused(engine, new LaunchExpedition(Pad, Rift, new[] { new BotId(1) }), "B-K8 is not in the hangar.");
     }
 
     [Test]
@@ -322,7 +322,7 @@ public class ExpeditionTests
     {
         AssertRefused(
             Vessel(bots: 2_000, botLimit: 2).Engine(), _ => new LaunchExpedition(Pad, Rift, new[] { new BotId(1), new BotId(1) }),
-            "B4-B3 is named twice.");
+            "B-K8 is named twice.");
     }
 
     [Test]
@@ -335,9 +335,9 @@ public class ExpeditionTests
         var engine = new SimulationEngine(Shipped.Catalog, state);
 
         AssertShippedRefused(engine, new LaunchExpedition(DefaultVessel.DockA, DefaultVessel.ShallowRift, new[] { new BotId(1) }),
-            "E4-B3 is not what Shallow Rift takes.", DefaultVessel.EvidenceBot);
+            "SE-K8 is not what Shallow Rift takes.", DefaultVessel.EvidenceBot);
         AssertShippedRefused(engine, new LaunchExpedition(DefaultVessel.DockA, DefaultVessel.NativeDayBehind, new[] { new BotId(2) }),
-            "M4-B3 is not what Native Strata · a day behind takes.");
+            "HM-K8 is not what Native Strata · a day behind takes.");
     }
 
     [Test]
@@ -802,7 +802,7 @@ public class ExpeditionTests
         var engine = Vessel(bots: 2_000).Engine();
 
         AssertRefused(engine, new LaunchExpedition(Pad, Survey, new[] { new BotId(1), new BotId(2) }), "'pad' can send only 1 bot to survey.");
-        AssertRefused(engine, new LaunchExpedition(Pad, Survey, new[] { new BotId(1) }), "B4-B3 is not what survey takes.");
+        AssertRefused(engine, new LaunchExpedition(Pad, Survey, new[] { new BotId(1) }), "B-K8 is not what survey takes.");
         Assert.That(engine.Execute(new LaunchExpedition(Pad, Survey, Array.Empty<BotId>())), Is.InstanceOf<CommandAccepted>());
         Assert.That(engine.State.Missions.Missions.Single().Manifest, Is.Empty, "a crewless trip takes nothing");
         Assert.That(engine.State.Missions.Missions.Single().Bays, Is.EqualTo(new[] { 1 }), "and its craft is one bay, as it was");

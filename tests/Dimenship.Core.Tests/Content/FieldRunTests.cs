@@ -93,7 +93,7 @@ public class FieldRunTests
             Assert.That(one.Item, Is.EqualTo(FieldVessel.MatterMix));
             Assert.That(one.Report, Is.Empty);
             Assert.That(two.WorkTicks, Is.EqualTo(28));
-            Assert.That(Texts(two), Is.EqualTo(new[] { "M4-B3 AND M8-T0 SPLIT ROCK 1: 1,000 AND 600 KG" }));
+            Assert.That(Texts(two), Is.EqualTo(new[] { "HM-K8 AND HM-B3 SPLIT ROCK 1: 1,000 AND 600 KG" }));
         });
     }
 
@@ -104,7 +104,7 @@ public class FieldRunTests
 
         Assert.That(run.WorkTicks, Is.EqualTo(26));
         Assert.That(run.Landed, Is.EqualTo(700_000));
-        Assert.That(Texts(run), Is.EqualTo(new[] { "M4-B3 AND M8-T0 SPLIT ROCK 1: 500 AND 200 KG" }));
+        Assert.That(Texts(run), Is.EqualTo(new[] { "HM-K8 AND HM-B3 SPLIT ROCK 1: 500 AND 200 KG" }));
     }
 
     /// <summary>
@@ -117,7 +117,7 @@ public class FieldRunTests
         var run = Run(new[] { FieldVessel.RockAt(120, 1_600) }, Nearest, Nearest);
 
         Assert.That(run.Bots.Select(legs => legs[0].End), Is.EqualTo(new[] { 11L, 11L }));
-        Assert.That(Texts(run), Is.EqualTo(new[] { "M4-B3 AND M8-T0 SPLIT ROCK 1: 800 KG EACH" }));
+        Assert.That(Texts(run), Is.EqualTo(new[] { "HM-K8 AND HM-B3 SPLIT ROCK 1: 800 KG EACH" }));
     }
 
     /// <summary>
@@ -132,7 +132,7 @@ public class FieldRunTests
         var cut = run.Bots[1].Single(l => l.Kind == LegKind.Cut);
         Assert.That((cut.Start, cut.End, cut.CargoBefore, cut.CargoAfter), Is.EqualTo((11L, 12L, 0L, 0L)));
         Assert.That(run.Report, Is.EqualTo(new[] { new RunNote(RunNoteKind.FoundGone, 2, 1, 1, 0, 0) }));
-        Assert.That(Texts(run), Is.EqualTo(new[] { "M8-T0 FOUND ROCK 1 GONE: M4-B3 HAD CUT IT" }));
+        Assert.That(Texts(run), Is.EqualTo(new[] { "HM-B3 FOUND ROCK 1 GONE: HM-K8 HAD CUT IT" }));
         Assert.That(run.WorkTicks, Is.EqualTo(24));
     }
 
@@ -159,9 +159,9 @@ public class FieldRunTests
     [Test]
     public void TwoBotsSplittingARock_AreBothNamed_AndSoAreThree() => Assert.Multiple(() =>
     {
-        Assert.That(Split((1, 982_000), (2, 800_000)), Is.EqualTo("M4-B3 AND M8-T0 SPLIT ROCK 3: 982 AND 800 KG"));
-        Assert.That(Split((1, 350_000), (2, 350_000), (3, 350_000)), Is.EqualTo("M4-B3, M8-T0 AND M1-C7 SPLIT ROCK 3: 350 KG EACH"));
-        Assert.That(Split((1, 350_000), (2, 1_410_500), (3, 90_000)), Is.EqualTo("M4-B3, M8-T0 AND M1-C7 SPLIT ROCK 3: 350, 1,410.5 AND 90 KG"));
+        Assert.That(Split((1, 982_000), (2, 800_000)), Is.EqualTo("HM-K8 AND HM-B3 SPLIT ROCK 3: 982 AND 800 KG"));
+        Assert.That(Split((1, 350_000), (2, 350_000), (3, 350_000)), Is.EqualTo("HM-K8, HM-B3 AND HM-Q2 SPLIT ROCK 3: 350 KG EACH"));
+        Assert.That(Split((1, 350_000), (2, 1_410_500), (3, 90_000)), Is.EqualTo("HM-K8, HM-B3 AND HM-Q2 SPLIT ROCK 3: 350, 1,410.5 AND 90 KG"));
 
         static string Split(params (int Bay, long Amount)[] shares) => FieldVessel.Text(
             new RunNote(RunNoteKind.Split, 1, 3, 0, 0, 0, Shares: shares.Select(s => new BotShare(s.Bay, s.Amount)).ToList()));
@@ -469,7 +469,7 @@ public class FieldRunTests
             Assert.That(there.End, Is.EqualTo(Flight.Ticks(there.From.DistanceTo(there.To), 1_000, 4)), "and flies on to the end");
             Assert.That((on.Kind, on.Rock, on.Start, on.From), Is.EqualTo((LegKind.Fly, 2, there.End, there.To)), "and chooses from there");
             Assert.That(run.Report[0], Is.EqualTo(new RunNote(RunNoteKind.FoundGone, 2, 1, 1, 0, 0)));
-            Assert.That(Texts(run).First(), Is.EqualTo("M8-T0 FOUND ROCK 1 GONE: M4-B3 HAD CUT IT"));
+            Assert.That(Texts(run).First(), Is.EqualTo("HM-B3 FOUND ROCK 1 GONE: HM-K8 HAD CUT IT"));
         });
     }
 
@@ -516,7 +516,7 @@ public class FieldRunTests
         Assert.That((stood.Start, stood.End, stood.Rock, stood.CargoBefore), Is.EqualTo((24L, 600L, 2, Carries)));
         Assert.That(Texts(run), Is.EqualTo(new[]
         {
-            "M4-B3 HELD CARGO 576 S: NO RULE RETURNS IT", "RECALLED AT THE WORK LIMIT", "1,600 KG SHORT",
+            "HM-K8 HELD CARGO 576 S: NO RULE RETURNS IT", "RECALLED AT THE WORK LIMIT", "1,600 KG SHORT",
         }));
     }
 
@@ -525,11 +525,11 @@ public class FieldRunTests
     {
         var rocks = Rift.Grow(7);
         Assert.That(Texts(Run(rocks, Program(Nearest.Rules[0])))
-            .First(), Is.EqualTo("M4-B3 NEVER LEFT: NO RULE GAVE IT A TARGET"));
+            .First(), Is.EqualTo("HM-K8 NEVER LEFT: NO RULE GAVE IT A TARGET"));
         Assert.That(Texts(Run(rocks, Program(Find("Find", new TargetKindId("gas")))))
-            .First(), Is.EqualTo("M4-B3 NEVER LEFT: NO ROCK MATCHED ITS TARGET"));
+            .First(), Is.EqualTo("HM-K8 NEVER LEFT: NO ROCK MATCHED ITS TARGET"));
         Assert.That(Texts(Run(rocks, Program(new ProgramRule("Stay", new RuleStep[] { new ReturnToCraft() }))))
-            .First(), Is.EqualTo("M4-B3 NEVER LEFT: RETURN TO CRAFT KEPT IT AT THE CRAFT"));
+            .First(), Is.EqualTo("HM-K8 NEVER LEFT: RETURN TO CRAFT KEPT IT AT THE CRAFT"));
     });
 
     /// <summary>
@@ -544,8 +544,8 @@ public class FieldRunTests
         var run = Run(new[] { FieldVessel.RockAt(60, 400), FieldVessel.RockAt(100, 4_800) }, unlocked, unlocked, unlocked);
 
         Assert.That(run.Report.First(n => n.Bay == 3).Kind, Is.EqualTo(RunNoteKind.NoRockMatched));
-        Assert.That(Texts(run).First(t => t.StartsWith("M1-C7", StringComparison.Ordinal)),
-            Is.EqualTo("M1-C7 WAITED 18 S AT THE CRAFT: NO ROCK MATCHED ITS TARGET"));
+        Assert.That(Texts(run).First(t => t.StartsWith("HM-Q2", StringComparison.Ordinal)),
+            Is.EqualTo("HM-Q2 WAITED 18 S AT THE CRAFT: NO ROCK MATCHED ITS TARGET"));
     }
 
     /// <summary>

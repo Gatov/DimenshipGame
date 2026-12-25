@@ -52,7 +52,7 @@ public class ProgramTargetsTests
         vessel.Engine.Advance(1);
         Launches.Send(vessel.Engine, new ExecutorId("dock_a"), Runs.RiftId);
 
-        Assert.That(Rows(vessel).Single().RunBy, Is.EqualTo(new[] { "NEW BOTS", "M4-B3", "M8-T0" }));
+        Assert.That(Rows(vessel).Single().RunBy, Is.EqualTo(new[] { "NEW BOTS", "HM-K8", "HM-B3" }));
     }
 
     [Test]
@@ -65,7 +65,7 @@ public class ProgramTargetsTests
         var copy = ((CommandAccepted)vessel.Engine.Execute(new CloneProgram(new ProgramId("nearest_rock"), null))).Program!.Value;
         Assert.That(vessel.Engine.Execute(new SetBotProgram(new BotId(2), copy)), Is.InstanceOf<CommandAccepted>());
 
-        Assert.That(Rows(vessel).Select(r => string.Join(", ", r.RunBy)), Is.EqualTo(new[] { "NEW BOTS, M4-B3", "M8-T0" }));
+        Assert.That(Rows(vessel).Select(r => string.Join(", ", r.RunBy)), Is.EqualTo(new[] { "NEW BOTS, HM-K8", "HM-B3" }));
     }
 
     private static IReadOnlyList<ProgramRow> Rows(Vessel vessel) =>

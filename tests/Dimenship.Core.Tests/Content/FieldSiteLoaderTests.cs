@@ -17,7 +17,7 @@ public class FieldSiteLoaderTests
 
     /// <summary>The tree with alloy a mining bot and a field site it works.</summary>
     private static MemoryContentFileSystem Valid() => ContentTree.Valid()
-        .Edit(ContentTree.Items, "\"holdCapacity\": 500000, \"bot\": false", $"\"holdCapacity\": 500000, \"bot\": true, \"letter\": \"A\", {ContentTree.Mining}, \"targets\": [ \"rock\" ]")
+        .Edit(ContentTree.Items, "\"holdCapacity\": 500000, \"bot\": false", $"\"holdCapacity\": 500000, \"bot\": true, \"letters\": \"A\", {ContentTree.Mining}, \"targets\": [ \"rock\" ]")
         .Write(ContentTree.Strata, ContentTree.FieldSite);
 
     private static MemoryContentFileSystem Broken(string find, string replace) => Valid().Edit(ContentTree.Strata, find, replace);
@@ -240,5 +240,5 @@ public class FieldSiteLoaderTests
 
     [Test]
     public void Mining_OnAnItemThatIsNoBot_IsRefused() =>
-        AssertOnlyItemError(Valid().Edit(ContentTree.Items, "\"bot\": true, \"letter\": \"A\"", "\"bot\": false").Edit(ContentTree.Items, ", \"targets\": [ \"rock\" ]", "").Load(), "items[1].mining");
+        AssertOnlyItemError(Valid().Edit(ContentTree.Items, "\"bot\": true, \"letters\": \"A\"", "\"bot\": false").Edit(ContentTree.Items, ", \"targets\": [ \"rock\" ]", "").Load(), "items[1].mining");
 }

@@ -342,9 +342,9 @@ public class LaunchComposerTests
 
         Assert.That(composer.Stock, Is.EqualTo(new[]
         {
-            new HangarBot(First, "M4-B3", ExtractionBot, NearestRock, Aboard: true),
-            new HangarBot(Second, "E4-B3", EvidenceBot, null, Aboard: false),
-            new HangarBot(Third, "M8-T0", ExtractionBot, NearestRock, Aboard: false),
+            new HangarBot(First, "HM-K8", ExtractionBot, NearestRock, Aboard: true),
+            new HangarBot(Second, "SE-K8", EvidenceBot, null, Aboard: false),
+            new HangarBot(Third, "HM-B3", ExtractionBot, NearestRock, Aboard: false),
         }));
         Assert.That(composer.SiteBot, Is.EqualTo(ExtractionBot), "which is what tells the view the Evidence Bot cannot go");
     }
@@ -358,7 +358,7 @@ public class LaunchComposerTests
         Assert.That(vessel.Engine.Execute(new LaunchExpedition(DockB, Rift, new[] { Second })), Is.InstanceOf<CommandAccepted>());
         var composer = Composer(DockA, vessel);
 
-        Assert.That(composer.BotsFor(1).Select(b => b.Name), Is.EqualTo(new[] { "M8-T0" }),
+        Assert.That(composer.BotsFor(1).Select(b => b.Name), Is.EqualTo(new[] { "HM-B3" }),
             "neither the Evidence Bot nor the miner that is away");
     }
 

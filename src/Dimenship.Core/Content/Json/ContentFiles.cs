@@ -58,8 +58,8 @@ public sealed record ItemDto
 
     public bool? Bot { get; init; }
 
-    /// <summary>The first letter of the kind's bots' names, one capital. Required on a bot, and only on a bot.</summary>
-    public string? Letter { get; init; }
+    /// <summary>What a new bot's name begins with: its frame's capital, then its tool's. Required on a bot, and only on a bot.</summary>
+    public string? Letters { get; init; }
 
     public string? Unit { get; init; }
 

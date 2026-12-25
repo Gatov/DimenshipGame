@@ -212,7 +212,7 @@ public class BotRosterTests
 
         var reading = engine.Snapshot.Bots.Single();
         Assert.That(reading.Program, Is.Null);
-        Assert.That(reading.Name, Is.EqualTo("W4-B3"));
+        Assert.That(reading.Name, Is.EqualTo("W-K8"));
     }
 
     [Test]
@@ -236,8 +236,8 @@ public class BotRosterTests
 
         Assert.That(engine.Snapshot.Bots, Is.EqualTo(new[]
         {
-            new BotState(new BotId(1), Miner, 1, "E4-B3", Nearest, null, engine.State.Missions.Missions.Single().Id),
-            new BotState(new BotId(2), Miner, 2, "E8-T0", Nearest, Hangar, null),
+            new BotState(new BotId(1), Miner, 1, "E-K8", Nearest, null, engine.State.Missions.Missions.Single().Id),
+            new BotState(new BotId(2), Miner, 2, "E-B3", Nearest, Hangar, null),
         }));
     }
 }

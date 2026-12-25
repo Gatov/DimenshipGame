@@ -84,7 +84,7 @@ internal static class Roster
             }
         }
 
-        var names = state.Bots.Bots.Select(b => BotNames.Of(catalog.Item(b.Kind)!.Letter!.Value, b.Serial)).ToList();
+        var names = state.Bots.Bots.Select(b => b.Name.ToUpperInvariant()).ToList();
         return names.Distinct().Count() != names.Count || state.Bots.Bots.Select(b => b.Id).Distinct().Count() != names.Count
             ? "two bots share a name or an id"
             : null;

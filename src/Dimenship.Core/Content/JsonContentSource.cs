@@ -445,7 +445,7 @@ public sealed partial class JsonContentSource : IContentSource
     {
         var result = new List<ItemDefinition>();
         var seen = new HashSet<string>();
-        var letters = new Dictionary<char, string?>();
+        var lettersTaken = new Dictionary<string, string?>();
         scrap = null;
 
         for (var i = 0; i < (file.Items?.Count ?? 0); i++)
@@ -461,7 +461,7 @@ public sealed partial class JsonContentSource : IContentSource
             // stored good, and nothing would say a launch could not find it.
             var bot = Flag(dto.Bot, path, $"{at}.bot", errors);
 
-            var letter = BotLetter(dto.Letter, bot, id, letters, path, $"{at}.letter", errors);
+            var letters = BotLetters(dto.Letters, bot, id, lettersTaken, path, $"{at}.letters", errors);
 
             // Required as well: an item whose author forgot its unit would be written in one nobody
             // chose. Exactly two spellings, so a "t" or a "KG" is a collected error and not a guess.
@@ -560,25 +560,25 @@ public sealed partial class JsonContentSource : IContentSource
             }
 
             result.Add(new ItemDefinition(
-                new ItemId(id), label, capacity.Value, unit.Value, bot.Value, dto.PieceWeight, targets, mining, letter));
+                new ItemId(id), label, capacity.Value, unit.Value, bot.Value, dto.PieceWeight, targets, mining, letters));
         }
 
         return result;
     }
 
     /// <summary>
-    /// The letter a kind's bots are named by (bots are individuals spec, Decision 2). Required on a bot, since a bot with
-    /// none would have no name, and refused on anything else, which has none to give. No two kinds share one: their first
-    /// bots would then be one name for two machines.
+    /// The letters a kind's new bots are named from (bots are individuals spec, Decision 2). Required on a bot, since a bot
+    /// with none could be given no name, and refused on anything else, which has none to give. No two kinds share them, or a
+    /// miner and an evidence bot would read as two of one kind.
     /// </summary>
-    private static char? BotLetter(
-        string? word, bool? bot, string? item, Dictionary<char, string?> taken, string path, string at, List<ContentError> errors)
+    private static string? BotLetters(
+        string? word, bool? bot, string? item, Dictionary<string, string?> taken, string path, string at, List<ContentError> errors)
     {
         if (word is null)
         {
             if (bot == true)
             {
-                errors.Add(new ContentError(path, at, "is required on a bot: its bots' names start with it."));
+                errors.Add(new ContentError(path, at, "is required on a bot: a new one's name starts with them."));
             }
 
             return null;
@@ -586,24 +586,24 @@ public sealed partial class JsonContentSource : IContentSource
 
         if (bot == false)
         {
-            errors.Add(new ContentError(path, at, "is for a bot; nothing else is named by one."));
+            errors.Add(new ContentError(path, at, "is for a bot; nothing else is named by letters."));
             return null;
         }
 
-        if (word.Length != 1 || word[0] is < 'A' or > 'Z')
+        if (word.Length is not (1 or 2) || word.Any(c => c is < 'A' or > 'Z'))
         {
-            errors.Add(new ContentError(path, at, $"is '{word}'; it has to be one capital letter, A to Z."));
+            errors.Add(new ContentError(path, at, $"is '{word}'; it has to be one or two capital letters, A to Z: the frame's, then the tool's."));
             return null;
         }
 
-        if (!taken.TryAdd(word[0], item))
+        if (!taken.TryAdd(word, item))
         {
             errors.Add(new ContentError(
-                path, at, $"'{taken[word[0]]}' already names its bots by {word}, and two bots would share a name."));
+                path, at, $"'{taken[word]}' already names its bots by {word}, and the two kinds would read as one."));
             return null;
         }
 
-        return word[0];
+        return word;
     }
 
     /// <summary>

@@ -315,7 +315,7 @@ public class ProgramScreenTests
     public void RunOnABotProgram_GivesItToEveryBotOfTheKindAtHome_AndToNewOnes()
     {
         var own = MinersOnTwoPrograms();
-        Assert.That(_screen.TargetRunsShown, Is.False, "new bots start on it, and M4-B3 keeps another");
+        Assert.That(_screen.TargetRunsShown, Is.False, "new bots start on it, and HM-K8 keeps another");
 
         _screen.Show(own);
         Assert.That(_screen.TargetRunsShown, Is.False);
@@ -342,7 +342,7 @@ public class ProgramScreenTests
 
         Assert.That(_screen.Refused, Is.Null, "nothing was asked that is refused");
         Assert.That(Kept(), Is.EqualTo(new ProgramId?[] { own, NearestRock, null }));
-        Assert.That(_screen.KeptAway, Is.EqualTo(new[] { "M8-T0 IS AWAY AND KEEPS NEAREST ROCK" }));
+        Assert.That(_screen.KeptAway, Is.EqualTo(new[] { "HM-B3 IS AWAY AND KEEPS NEAREST ROCK" }));
         Assert.That(_screen.TargetRunsShown, Is.True, "nobody is left to give it to");
 
         _screen.Show(NearestRock);

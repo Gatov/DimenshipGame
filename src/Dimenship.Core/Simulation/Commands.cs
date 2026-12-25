@@ -106,6 +106,14 @@ public sealed record SetNewBotProgram(ItemId Bot, ProgramId Program) : Command;
 public sealed record SetBotProgram(BotId Bot, ProgramId Program) : Command;
 
 /// <summary>
+/// Gives a bot the name the player typed (bots are individuals spec, Decision 2), tidied of stray spaces. Taken wherever
+/// the bot is, since a name is no part of the machine, so a trip under way and the reports of old ones read the new name.
+/// Refused for a name <see cref="Content.BotDesignation.Check"/> faults and for one another bot has in any capitals, because
+/// a refusal and a report say which bot by its name alone.
+/// </summary>
+public sealed record RenameBot(BotId Bot, string Name) : Command;
+
+/// <summary>
 /// Calls a launch back while its craft is still preparing on the pad: the bots go back into the
 /// pad's hangar and the mission is kept as cancelled. Refused, changing nothing, for a mission the
 /// ledger does not hold, for one past <see cref="MissionPhase.Preparing"/> (a craft that has left

@@ -133,7 +133,7 @@ public sealed class WorldState
                 var whole = storage.WholeUnitsOf(item.Id);
                 for (var named = Bots.Bots.Count(b => b.Hangar == storage.Id && b.Kind == item.Id); named < whole; named++)
                 {
-                    (enrolled ??= new List<Bot>()).Add(Bots.Enrol(item.Id, storage.Id, NewBotProgramOf(catalog, item.Id)));
+                    (enrolled ??= new List<Bot>()).Add(Bots.Enrol(item, storage.Id, NewBotProgramOf(catalog, item.Id)));
                 }
             }
         }
@@ -163,11 +163,4 @@ public sealed class WorldState
     /// <inheritdoc cref="NameOf(ContentCatalog, FacilityInstance)"/>
     public static string NameOf(ContentCatalog catalog, ReactorInstance reactor) =>
         reactor.NameOverride ?? catalog.Reactor(reactor.Archetype)?.Label ?? reactor.Id.Value;
-
-    /// <summary>
-    /// A bot's name, worked out from its kind's letter and its serial (<see cref="BotNames.Of"/>). The loader holds every bot
-    /// item to a letter and a load refuses a bot of a kind that is gone, so there is always one to work it out from.
-    /// </summary>
-    public static string NameOf(ContentCatalog catalog, Bot bot) =>
-        BotNames.Of(catalog.Item(bot.Kind)!.Letter!.Value, bot.Serial);
 }

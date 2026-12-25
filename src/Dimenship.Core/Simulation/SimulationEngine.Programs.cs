@@ -101,7 +101,7 @@ public sealed partial class SimulationEngine
 
         if (State.Bots.Bots.Find(b => b.Program == id) is { } keeper)
         {
-            throw new ArgumentException($"'{program.Label}' is kept by {WorldState.NameOf(Catalog, keeper)}.");
+            throw new ArgumentException($"'{program.Label}' is kept by {keeper.Name}.");
         }
 
         // A trip away flies its own copy, so it never holds a program back.

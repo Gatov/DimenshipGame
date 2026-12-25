@@ -86,7 +86,7 @@ public sealed class ProgramScreen : IParked
 
     /// <summary>
     /// The bots of the kind picked that are away and keep another program than the one shown, a line each:
-    /// <c>M8-T0 IS AWAY AND KEEPS NEAREST ROCK</c>. A bot takes a program only in the hangar (the owner, 2026-12-25), so
+    /// <c>HM-B3 IS AWAY AND KEEPS NEAREST ROCK</c>. A bot takes a program only in the hangar (the owner, 2026-12-25), so
     /// RUN passes these by, and without the line it would read as having reached them.
     /// </summary>
     public IReadOnlyList<string> KeptAway =>

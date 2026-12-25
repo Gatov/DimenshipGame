@@ -152,7 +152,7 @@ puff thins by, and `FieldRun.GoneAt` the tick it went at. `TripHeader.Progress` 
 `RunProgress`) for the pad's card and the Missions feed's header alike: `LANDED 2,400 kg · ABOARD 800 kg`, what is in the craft
 and what its bots carry; the feed's cargo bar shows
 what has landed of the most the trip could land (`FieldRun.Hold`, the craft's hold at the Rift). `MissionMonitorModel.ReportOf(mission, snapshot)` is the run's report, one line a `RunNote`, its bots named by `CrewNames`
-(`M4-B3 AND M8-T0 SPLIT ROCK 3: 350 KG EACH`, `M8-T0 FOUND ROCK 4 GONE: M4-B3 HAD CUT IT`, `THE HOLD IS FULL`), and only once the trip is `Delivered`.
+(`HM-K8 AND HM-B3 SPLIT ROCK 3: 350 KG EACH`, `HM-B3 FOUND ROCK 4 GONE: HM-K8 HAD CUT IT`, `THE HOLD IS FULL`), and only once the trip is `Delivered`.
 The craft does not fly; it moves by dimensional shift, so it appears at its station (`landing`) and
 leaves it in place, and no scene has an approach corridor or an `approach` place any more. Its glyph
 is a hexagonal hull with no nose or tail, never rotated, on a 128-unit canvas (`MissionGlyphs.CraftSide`),

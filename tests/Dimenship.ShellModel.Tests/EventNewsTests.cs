@@ -92,7 +92,7 @@ public class EventNewsTests
 
         var enrolled = snapshot.RecentEvents.Single(e => e.Code == EventCode.BotEnrolled);
         Assert.That(EventNews.IsNews(enrolled), Is.True);
-        Assert.That(EventNews.Sentence(enrolled, snapshot, Vessel.Catalog), Is.EqualTo("M4-B3 JOINED THE HANGAR"));
+        Assert.That(EventNews.Sentence(enrolled, snapshot, Vessel.Catalog), Is.EqualTo("HM-K8 JOINED THE HANGAR"));
     }
 
     [Test]

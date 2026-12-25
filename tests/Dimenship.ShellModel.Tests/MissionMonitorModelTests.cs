@@ -469,9 +469,9 @@ public class MissionMonitorModelTests
     {
         Assert.That(MissionMonitorModel.ReportOf(RiftTrip(MissionPhase.Delivered, 2), Crewed(2)), Is.EqualTo(new[]
         {
-            "M4-B3 FOUND ROCK 1 GONE: M8-T0 HAD CUT IT",
-            "M8-T0 FOUND ROCK 3 GONE: M4-B3 HAD CUT IT",
-            "M4-B3 FOUND ROCK 4 GONE: M8-T0 HAD CUT IT",
+            "HM-K8 FOUND ROCK 1 GONE: HM-B3 HAD CUT IT",
+            "HM-B3 FOUND ROCK 3 GONE: HM-K8 HAD CUT IT",
+            "HM-K8 FOUND ROCK 4 GONE: HM-B3 HAD CUT IT",
             "THE HOLD IS FULL",
         }));
     }

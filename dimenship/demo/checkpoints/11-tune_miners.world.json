@@ -5734,6 +5734,7 @@
           "id": 1,
           "kind": "extraction_bot",
           "serial": 1,
+          "name": "HM-K8",
           "program": "nearest_rock",
           "hangar": "hangar"
         },
@@ -5741,12 +5742,14 @@
           "id": 2,
           "kind": "evidence_bot",
           "serial": 1,
+          "name": "SE-K8",
           "hangar": "hangar"
         },
         {
           "id": 3,
           "kind": "extraction_bot",
           "serial": 2,
+          "name": "HM-B3",
           "program": "nearest_rock",
           "hangar": "hangar"
         }

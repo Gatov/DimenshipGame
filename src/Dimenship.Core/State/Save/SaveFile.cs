@@ -618,9 +618,9 @@ public sealed record MissionsDto
 }
 
 /// <summary>
-/// One bot (version 16). Its name is not saved: the catalog's letter and the serial answer it. A save that has both a
+/// One bot (version 16). Its name is saved, unlike a label, because the player may have given it. A save that has both a
 /// <c>hangar</c> and a <c>mission</c>, or neither, is refused, and so is one with no <c>program</c> for a kind the catalog
-/// has programs for.
+/// has programs for, and one whose <c>name</c> no command would have left.
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record BotDto
@@ -630,6 +630,8 @@ public sealed record BotDto
     public string? Kind { get; init; }
 
     public long? Serial { get; init; }
+
+    public string? Name { get; init; }
 
     public string? Program { get; init; }
 

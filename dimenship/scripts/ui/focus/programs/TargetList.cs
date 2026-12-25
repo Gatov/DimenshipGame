@@ -72,7 +72,7 @@ public sealed partial class TargetList : ScrollContainer
         {
             var id = program.Id;
             var note = screen.IsEdited(id) ? "NOT APPLIED" : program.BuiltIn ? "BUILT-IN" : string.Empty;
-            // A bot program's keepers already say what they are: NEW BOTS, M4-B3.
+            // A bot program's keepers already say what they are: NEW BOTS, HM-K8.
             var by = string.Join(", ", program.RunBy).ToUpperInvariant();
             var under = program.RunBy.Count == 0 ? null : type.IsBot ? by : $"RUN BY {by}";
             _rows.AddChild(new ListRow(program.Name, note, under, id == screen.Shown, () => Shown(id)));
