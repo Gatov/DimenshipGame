@@ -15,9 +15,9 @@ namespace Dimenship.Core.Orders;
 /// refusal: the order is placed, asks for the part like every other task, and waits.
 /// </para>
 /// <para>
-/// <b>Storage's free stock of the goal counts first</b>, so a construction unit already aboard is delivered and not made
-/// again, unless the request names the recipe or the room, or a reactor makes the goal: those make the whole amount
-/// whatever storage holds, because that is what asking for them means.
+/// <b>Storage's unbooked stock of the goal counts first</b>, so a construction unit already aboard is delivered and not made
+/// again, and one set aside for another task is not mistaken for it, unless the request names the recipe or the room, or a
+/// reactor makes the goal: those make the whole amount whatever storage holds, because that is what asking for them means.
 /// </para>
 /// <para>
 /// <b>A recipe is chosen as the kilogram economy decided</b> (its Decision 5): among the goal's
@@ -94,7 +94,7 @@ public static class OrderPlanner
             }
 
             var whole = requested is not null || MadeInAReactor(schematic) || (schematic is not null && Picked(schematic) is not null);
-            var used = whole ? 0 : Math.Min(Math.Max(0, world.Free(goal.Item)), goal.Quantity);
+            var used = whole ? 0 : Math.Min(Math.Max(0, world.Unbooked(goal.Item)), goal.Quantity);
             var deficit = goal.Quantity - used;
             var takes = new List<Ingredient>();
 

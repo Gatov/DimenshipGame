@@ -53,14 +53,10 @@ public interface IOrderWorld
     IReadOnlyList<RoomView> Rooms { get; }
 
     /// <summary>
-    /// What storage holds of <paramref name="item"/> and has not set aside for a call or a delivery, whatever tasks have
-    /// booked of it. It is what an order finds of its own goal: a delivery takes such stock without regard to bookings.
-    /// </summary>
-    long Free(ItemId item);
-
-    /// <summary>
-    /// Free stock no task has booked (tasks book their material spec, Decision 2): what an order placed now, at the
-    /// bottom of the ranking, would be handed for its job.
+    /// What storage holds of an item that no call, no delivery and no task has set aside (tasks book their material spec,
+    /// Decision 2): what an order placed now, at the bottom of the ranking, would be handed for its job, and what it finds
+    /// of its own goal (Decision 1). It is the only stock planning reads. Told what is merely there, an order would be
+    /// complete by goods a higher task is waiting to use, with nothing made.
     /// </summary>
     long Unbooked(ItemId item);
 

@@ -2,14 +2,14 @@
 
 **Date:** 2026-12-25
 **Spec:** `docs/superpowers/specs/2026-12-25-tasks-book-their-material-design.md`
-**Plan:** `docs/superpowers/plans/2026-12-25-tasks-book-their-material.md`, all eleven tasks, one commit each, and a twelfth
-commit for what the review of the whole branch found
+**Plan:** `docs/superpowers/plans/2026-12-25-tasks-book-their-material.md`, all eleven tasks, one commit each, a twelfth
+commit for what the review of the whole branch found, and two more for what the owner settled after reading this report
 **Branch:** `claude/tasks-book-their-material-a5a0d5`, cut at `70bbe6a`. Not pushed.
 
 ## The short of it
 
 It is built as the spec has it. One sentence of Decision 6 that its own rules contradicted has been dropped (below). The quick and
-Medium tests pass in Release, 2,813 of them, with none skipped or ignored. No time in the demo's playthrough moved.
+Medium tests pass in Release, 2,819 of them, with none skipped or ignored. No time in the demo's playthrough moved.
 
 **Nobody has seen the screens.** Godot was not started, so the queue's new rows, the way out under WAIT and the ingredient
 lines in MAKE HERE and BUILD are only known to compile and to be fed the right words.
@@ -36,10 +36,13 @@ sentence is gone from the spec and Decision 3 stands. The line's size decides ho
 begun while the first one's Modules travel home. The test plays both
 (`MakesItsPartsTests.WithTwoFramesQueued_TheLineSaysHowManyPartsAreMadeAtOnce`).
 
-Two smaller readings are worth a look:
+Two smaller readings:
 
-- **BUILD, ASSEMBLE and ORDER BULKHEADS count storage's free stock of the goal even when another task has booked it.** Decision 1 has them
-  count it "as today". Such an order can be complete with nothing made. MAKE HERE is not affected.
+- **BUILD, ASSEMBLE and ORDER BULKHEADS counted storage's free stock of the goal even when another task had booked it**, so such an
+  order could be complete with nothing made. **Settled by the owner, 2026-12-25:** they count only what no other task has booked, in the
+  quote, at placing and when an order with no job is done. MAKE HERE always made the whole amount and did not change. A delivery to
+  a slot still takes booked stock of its goal, which no shipped recipe can bring about; the spec's *What came out differently* says why
+  that was left.
 - **A program's task is listed above the one it is for.** Decision 7's picture draws it below; its sentence says the order they get
   material in, and that was built.
 
@@ -89,6 +92,11 @@ Left as they are, since no player can reach the first and the others are words:
 - **The scheduling replays cannot be compared with older reports.** A demand is one job now, and the scripts run their factories
   on a program that answers needs. In script A, for instance, the frames' readiness reads 285 ticks where it read 141, and the
   modules' 164 where it read 46. Every scripted demand still finishes under both policies.
+- **After the owner's second ruling** (orders count only unbooked stock of their goal), four of the twenty replay reports moved, all under
+  the replenishment policy, which orders by item and so counted booked stock. Every scripted demand still finishes, and
+  the demo's checkpoints are the same files. In script A the policy now places 48 commands where it placed 34. Those are not more goods:
+  it orders what is short of its target and names no recipe, so the stock already there covers the order and nothing is made. It
+  did so before as well. The policy should name a recipe, as MAKE HERE does; it was left as it is.
 
 Nothing was tuned.
 

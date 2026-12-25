@@ -595,8 +595,8 @@ public sealed partial class SimulationEngine
     /// Completes every unfinished order whose work is done (Decisions 1 and 7): its jobs finished, no
     /// room's batch for them, and no haul still carrying for it. A storage order with jobs is then done,
     /// its goods home; one with none, which planning left for mined or passively made material, is done
-    /// once storage's free stock covers its goal. An order delivering elsewhere is done once what has
-    /// arrived there covers its goal.
+    /// once storage's unbooked stock covers its goal: what another task holds is not this order's to count. An order
+    /// delivering elsewhere is done once what has arrived there covers its goal.
     /// </summary>
     private void CompleteOrders()
     {
@@ -636,7 +636,7 @@ public sealed partial class SimulationEngine
         }
 
         return DeliversTo(order) is null
-            ? order.Jobs.Count > 0 || _orders.Free(order.Goal.Item) >= order.Goal.Quantity
+            ? order.Jobs.Count > 0 || _orders.Unbooked(order.Goal.Item) >= order.Goal.Quantity
             : order.Delivered >= order.Goal.Quantity;
     }
 

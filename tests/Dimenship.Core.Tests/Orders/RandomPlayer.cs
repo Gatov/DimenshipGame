@@ -1262,6 +1262,9 @@ internal sealed class RandomPlayer
 
     private long FreeInHold(ItemId item) => Math.Max(0, _engine.Available(Hold, item) - _storage.SetAside(Hold, item));
 
+    /// <summary>The free stock left once every task has what it asks for: all an order may count of its own goal.</summary>
+    private long NobodyAsksFor(ItemId item) => Math.Max(0, FreeInHold(item) - AskedFor(item));
+
     private IEnumerable<TaskInstance> Hauls(HaulPurpose purpose) =>
         State.Tasks.All.Where(t => t.Purpose == purpose && !t.IsFinished);
 
@@ -1452,8 +1455,8 @@ internal sealed class RandomPlayer
 
     /// <summary>
     /// The way out the screen names: orders the part a room lacks, in whole runs, and moves it to <paramref name="place"/>.
-    /// The recipe is named, as MAKE HERE names it: an order that names none counts what storage has of its goal, though
-    /// another task booked it, and would be complete with nothing made. A refusal is a fault, since a player who did what the screen says would meet it.
+    /// The recipe is named, as MAKE HERE names it: an order that names none counts what storage has to spare of its goal
+    /// first, and the parts are lacked whatever that is. A refusal is a fault, since a player who did what the screen says would meet it.
     /// </summary>
     private string? QueueParts(FacilityInstance room, ItemAmount missing, int place)
     {
@@ -1988,7 +1991,7 @@ internal sealed class RandomPlayer
             }
         }
 
-        // An order with no job left that waits for stock: storage's free stock for a storage order,
+        // An order with no job left that waits for stock: the free stock no task asks for, for a storage order,
         // stock free to send for a slot's. Mined material is supplied, passively made material comes by
         // itself, and anything else nobody is making is cancelled and ordered again.
         foreach (var order in State.Orders.Ranked.ToList())
@@ -2047,7 +2050,7 @@ internal sealed class RandomPlayer
 
     /// <summary>
     /// Whether an order has no job left and waits for stock it is short of, and how much: for a storage
-    /// order its goal less the free stock, for a slot's its undelivered goal when nothing of it is free. A
+    /// order its goal less the free stock no task asks for, for a slot's its undelivered goal when nothing of it is free. A
     /// stock order of what a reactor makes is done when its runs are home, whatever storage then holds.
     /// </summary>
     private bool WaitsForStock(Order order, out long short_)
@@ -2066,7 +2069,7 @@ internal sealed class RandomPlayer
 
         if (order.Destination is null && order.AssemblyTarget is null && !Catalog.Item(item)!.Bot)
         {
-            short_ = order.Goal.Quantity - FreeInHold(item);
+            short_ = order.Goal.Quantity - NobodyAsksFor(item);
             return short_ > 0;
         }
 
@@ -2292,7 +2295,7 @@ internal sealed class RandomPlayer
 
         // Ruling R19, 3: only an order whose goal nothing aboard makes (Scrap itself, finding 5) is
         // dropped; there is nothing to order again.
-        if (NothingMakes(goal.Item) && FreeInHold(goal.Item) < goal.Quantity)
+        if (NothingMakes(goal.Item) && NobodyAsksFor(goal.Item) < goal.Quantity)
         {
             _actions.Add($"t{State.Clock.Tick} not ordered again: nothing aboard makes {goal.Item}");
             Count(remedy, order.Id);

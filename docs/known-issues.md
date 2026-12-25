@@ -39,10 +39,12 @@ change planned; the player's answer is given with each. The room programs' rando
   factory that would make them sees no need. The Frame says that nobody is making them and gives the two ways out
   (`PromisedHelpTests.AFactoryKeptIdleByATaskThatNeverStarts_IsNoHelp`). Put the line for the parts below the one for the
   Frame, or queue the Modules.
-- **An order that names no recipe and no facility counts booked stock of its goal as free**, so it can be complete with
-  nothing made, on stock another task is waiting to load. BUILD, ASSEMBLE and ORDER BULKHEADS place such orders; nothing takes
-  what they make as a part today. Two such orders placed while paused may still count on the same finished goods, and the one that
-  gets none then says `WAITING: NONE IN STORAGE · NOBODY IS MAKING THEM`, as before. MAKE HERE names both and always makes the whole amount.
+- **Two orders for a slot may count on the same finished goods**, placed while paused: an order books what its job takes and not its
+  goal. The one that gets none then says `WAITING: NONE IN STORAGE · NOBODY IS MAKING THEM`, as before. BUILD and ORDER
+  BULKHEADS place such orders. What another *task* has booked they do not count (since 2026-12-25). MAKE HERE always makes the whole
+  amount.
+- **A delivery to a slot takes booked stock of its goal.** The task that booked it lacks it until the order's own goods are made. It
+  needs a recipe that takes a Bulkhead or a construction unit, and none does today (booking spec, *What came out differently*).
 - **Two factories can each say the other is making a part neither makes** (#114). A room is told `BEING MADE` when
   another factory's program has a line for the part, and not asked whether that factory waits for the same part. It
   takes two factories on programs the player wrote, each with a line for the part and a later line that overwrites it

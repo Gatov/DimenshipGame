@@ -110,9 +110,10 @@ program's job is a task like the player's.
 - An order names its facility and its recipe. MAKE HERE names both already. BUILD, ASSEMBLE and ORDER BULKHEADS name
   neither, and the kernel picks the facility by the rule it has: the one of the recipe's kind that would finish first, the
   first declared of equals.
-- **What an order finds in storage of its own goal is as today.** MAKE HERE makes the whole amount. An order with no
-  facility named counts storage's free stock of the goal first, so a construction unit already aboard is delivered and
-  not made again.
+- **An order counts only unbooked stock of its own goal** (the owner, 2026-12-25). MAKE HERE makes the whole amount. An order
+  with no facility named, which is what BUILD, ASSEMBLE and ORDER BULKHEADS place, first counts what storage has of the goal
+  that no other task has booked, so a construction unit already aboard is delivered and not made again. One set aside for
+  another task covers nothing: the order makes its own, and is not complete on the other's.
 - Every refusal at placing that is not about planning parts stays: a locked recipe, a surplus to a slot, no place in the
   hangar, a storage no line reaches, an item the destination does not accept.
 - `OrderPlanner`'s chain goes: no job for a part, no `Raws`, `Uses`, `Shortages` or `AlsoCountedOnBy`, no choice of a room
@@ -385,8 +386,14 @@ owner says so.
   tasks get material in. The sentence is built: the Frame drawn above its own parts would read as served first.
 - **An order's card in the queue says what it lacks and not `BEING MADE`.** One amount may be coming and two orders lack it. The
   maker's own row stands beside it, and WAIT says it for the task in hand.
-- **An order naming no recipe counts stock of its goal though another task booked it**, since Decision 1 has it "as today" and
-  Decision 2 speaks of what a task takes. MAKE HERE names its recipe, so the player's own queueing of a part is not touched.
+- **Decision 1 once left what an order finds of its own goal "as today"**, so an order naming no recipe could be complete on stock
+  another task had booked, with nothing made. The owner changed it on 2026-12-25, and Decision 1 says so now
+  (`BookingPlayTests.AGoalInStorageThatAHigherTaskBooked_IsMade`, `.AGoalInStorageThatNoTaskBooked_CoversTheOrder`).
+- **A delivery to a slot still takes whatever is free of its goal, booked or not.** Decision 2 has a task load only what is set
+  aside for it, and does not speak of deliveries. The order makes its own amount all the same, and that goes to the task whose
+  stock left. Held to the bookings, a delivery could wait for ever: what its order made would land in storage and go to the topmost
+  task lacking it, as Decision 2 has it, with nobody left making the order's. No shipped recipe takes anything a slot is sent, so
+  it cannot happen today. It is a question for the first recipe that does.
 - **A job line for a product with several sources makes no standing task.** Decision 2 has such a task ask for nothing, and there
   is then nothing to keep.
 - **Asked whether somebody makes what a new order would lack, the kernel asks each program what it would do once the order is

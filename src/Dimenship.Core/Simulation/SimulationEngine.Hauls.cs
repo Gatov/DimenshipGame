@@ -152,6 +152,10 @@ public sealed partial class SimulationEngine
     /// next tick; the goods stay in storage, where any room may still call them, because no order owns stock
     /// (Decision 6).
     /// </para>
+    /// <para>
+    /// What a task has booked is taken like the rest, though planning does not count it. Left alone, it would leave an order
+    /// waiting for good: what its own job makes lands in storage and goes to the topmost task lacking it.
+    /// </para>
     /// </summary>
     private OrderSends? DeliveryToSend(Order order, CallTally tally)
     {
@@ -174,7 +178,7 @@ public sealed partial class SimulationEngine
         }
 
         var line = HaulLine(State.Vessel.Hold, destination);
-        var free = _orders.Free(item) - tally.Taken(item);
+        var free = _storage.Free(State.Vessel.Hold, item) - tally.Taken(item);
         var send = Math.Min(toSend, Math.Min(free, _storage.RoomToSend(destination, item, tally.BoundFor(destination))));
         return new OrderSends(order, free, line is null ? 0 : Math.Max(0, send), line);
     }

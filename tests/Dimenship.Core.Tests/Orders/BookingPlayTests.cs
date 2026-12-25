@@ -1,6 +1,8 @@
 using Dimenship.Core.Orders;
+using Dimenship.Core.Presentation;
 using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
 using Dimenship.Core.Tests.Programs;
 using NUnit.Framework;
 using static Dimenship.Core.Tests.Content.DefaultVessel;
@@ -115,6 +117,69 @@ public class BookingPlayTests
 
         Accept(engine, new ReleaseOrder(order.Id));
         Assert.That(Need(engine, BasicMetals)?.Needed, Is.EqualTo(Kit));
+    }
+
+    /// <summary>
+    /// Bulkheads at Factory Alpha, which never loads, holding their four Components and 800 kg of metal, with what is given beside.
+    /// </summary>
+    private static SimulationEngine BulkheadsHoldFourComponents(long spareComponents)
+    {
+        var engine = WithFactoryBeta(new ItemAmount(BasicMetals, 800_000 + Kit), new ItemAmount(Component, 4_000 + spareComponents));
+        Run(engine, FactoryA, "Never loads", SpecPrograms.Job(new Core.Programs.TakeOrderedWork(SpecPrograms.Batches(1))));
+        Order(engine, Bulkhead, 1_000, AssembleBulkheads, FactoryA);
+        return engine;
+    }
+
+    /// <summary>
+    /// An order that names no recipe and no facility, as BUILD, ASSEMBLE and ORDER BULKHEADS name none. Counting the booked
+    /// Components, it would be complete with nothing made.
+    /// </summary>
+    [Test]
+    public void AGoalInStorageThatAHigherTaskBooked_IsMade()
+    {
+        var engine = BulkheadsHoldFourComponents(spareComponents: 0);
+
+        var quoted = engine.PlanOrder(new OrderRequest(new ItemAmount(Component, 4_000)));
+        Assert.That(quoted.Takes, Is.EqualTo(new[] { new Ingredient(BasicMetals, Kit, Kit, false) }), "the quote promises no booked Component");
+
+        var order = Order(engine, Component, 4_000);
+        Assert.That((order.State, order.Jobs.Count), Is.EqualTo((OrderState.Active, 1)));
+
+        RunUntilComplete(engine, order.Id, 2_000);
+        Assert.That(InHold(engine, Component), Is.EqualTo(20_000), "the Bulkheads' four, and a run of sixteen");
+    }
+
+    [Test]
+    public void AGoalInStorageThatNoTaskBooked_CoversTheOrder()
+    {
+        var engine = BulkheadsHoldFourComponents(spareComponents: 4_000);
+
+        var quoted = engine.PlanOrder(new OrderRequest(new ItemAmount(Component, 4_000)));
+        Assert.That(quoted.Takes, Is.EqualTo(new[] { new Ingredient(Component, 4_000, 4_000, false) }));
+        Assert.That(quoted.Takes.Select(t => WaitText.Takes(t, engine.Catalog)), Is.EqualTo(new[] { "IN STORAGE" }));
+
+        var order = Order(engine, Component, 4_000);
+        Assert.That((order.State, order.Jobs.Count), Is.EqualTo((OrderState.Complete, 0)));
+    }
+
+    /// <summary>Nothing makes Matter Mix, so an order for it has no job and is done by what storage has. What a reactor's task holds is not that.</summary>
+    [Test]
+    public void AnOrderWithNoJob_IsDone_OnceUnbookedStockCoversIt()
+    {
+        var engine = WithHold(new ItemAmount(MatterMix, 250_000));
+        Run(engine, ReactorA, "Never loads", SpecPrograms.Job(new Core.Programs.TakeOrderedWork(SpecPrograms.Batches(1))));
+        var metal = Order(engine, BasicMetals, 50_000, SeparateBasic, ReactorA);
+
+        var quoted = engine.PlanOrder(new OrderRequest(new ItemAmount(MatterMix, 250_000)));
+        Assert.That(quoted.Takes, Is.EqualTo(new[] { new Ingredient(MatterMix, 250_000, 0, false) }));
+
+        var mix = Order(engine, MatterMix, 250_000);
+        engine.Advance(5);
+        Assert.That(mix.State, Is.EqualTo(OrderState.Active), "all there is waits for the reactor");
+
+        Accept(engine, new CancelOrder(metal.Id));
+        engine.Advance(1);
+        Assert.That(mix.State, Is.EqualTo(OrderState.Complete));
     }
 
     /// <summary>An order's part is needed like metal: nobody plans it any more, so a program may answer it.</summary>

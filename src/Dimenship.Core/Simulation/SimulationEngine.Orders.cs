@@ -17,7 +17,7 @@ public sealed partial class SimulationEngine
     /// <summary>
     /// Places an approved plan (<see cref="Simulation.PlaceOrder"/>): checks it against the world as it
     /// is now, then makes its job, in the room it names, and ranks the order last. A storage order
-    /// with no job is complete at once only when storage's free stock covers the whole goal as it is
+    /// with no job is complete at once only when storage's unbooked stock covers the whole goal as it is
     /// at placing. Having no job is not being covered: the planner makes none for an item no recipe
     /// makes (Matter Mix beyond stock) or one a passive source makes (void dust), and
     /// such an order is approvable, so it stays active and ranked until storage covers it. An order
@@ -84,7 +84,7 @@ public sealed partial class SimulationEngine
         // Read before the first write, as every check is: storage as it is at placing.
         var toStorage = (request.Destination is null || request.Destination == State.Vessel.Hold)
             && request.AssemblyTarget is null;
-        var coveredAtOnce = plan.Job is null && toStorage && _orders.Free(request.Goal.Item) >= request.Goal.Quantity;
+        var coveredAtOnce = plan.Job is null && toStorage && _orders.Unbooked(request.Goal.Item) >= request.Goal.Quantity;
 
         var jobs = new List<TaskId>();
         if (plan.Job is { } job)

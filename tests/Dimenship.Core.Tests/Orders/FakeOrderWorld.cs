@@ -10,8 +10,8 @@ namespace Dimenship.Core.Tests.Orders;
 /// <see cref="IOrderWorld"/>, so its rules are tested without an engine, and nothing a tick does can
 /// move a number under a test. The engine's own answer comes in Task 4 and is tested there.
 /// <para>
-/// Its recipes are the shipped ones unless a test hands it others. <see cref="Free"/> is the stock
-/// the test put in, and <see cref="Unbooked"/> that less what a test says is booked; void dust is the one item made passively, as
+/// Its recipes are the shipped ones unless a test hands it others. <see cref="With"/> puts stock in,
+/// and <see cref="Unbooked"/> is that less what a test says is booked; void dust is the one item made passively, as
 /// on the shipped vessel; a bot's hangar is <see cref="Hangar"/>. The volume of storage is the shipped
 /// items' hold capacities over the stock the test put in, which is what the shipped hold measures.
 /// </para>
@@ -150,9 +150,7 @@ internal sealed class FakeOrderWorld : IOrderWorld
         return this;
     }
 
-    public long Free(ItemId item) => _stock.GetValueOrDefault(item);
-
-    public long Unbooked(ItemId item) => Math.Max(0, Free(item) - _booked.GetValueOrDefault(item));
+    public long Unbooked(ItemId item) => Math.Max(0, _stock.GetValueOrDefault(item) - _booked.GetValueOrDefault(item));
 
     public Supply SupplyOf(ItemId item, long lacked, ExecutorId? room) =>
         _made.Contains(item) || IsMadePassively(item) ? Supply.Made : Supply.Nobody;

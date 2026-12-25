@@ -72,10 +72,6 @@ internal sealed class EngineOrderWorld(
         archetype.Commandable && archetype.Type is FacilityType.Factory or FacilityType.MatterReactor;
 
     /// <inheritdoc />
-    /// <remarks>Physically present less what a call or a delivery has set aside and not loaded yet (<see cref="StorageMath.Free"/>).</remarks>
-    public long Free(ItemId item) => storages.Free(Storage, item);
-
-    /// <inheritdoc />
     public long Unbooked(ItemId item) => bookings.Walk().Unbooked(item);
 
     /// <inheritdoc />

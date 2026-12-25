@@ -1,5 +1,7 @@
 using Dimenship.Core.Orders;
+using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
+using Dimenship.Core.Tests.Content;
 using NUnit.Framework;
 using static Dimenship.Core.Tests.Content.DefaultVessel;
 
@@ -83,6 +85,31 @@ public class OrderPlannerTests
         Assert.That((all.EstimatedTicks, all.Refusal), Is.EqualTo((0L, (string?)null)));
         Assert.That(JobOf(some), Is.EqualTo(("assemble_bulkheads", 3)), "the rest is made");
         Assert.That(some.Takes[0], Is.EqualTo(new Ingredient(Bulkhead, 1_000, 1_000, false)));
+    }
+
+    [Test]
+    public void AGoalAnotherTaskBooked_CoversNothing()
+    {
+        var all = OrderPlanner.Plan(World().With(Bulkhead, 4_000).Booked(Bulkhead, 4_000), new(new(Bulkhead, 4_000)));
+        var some = OrderPlanner.Plan(World().With(Bulkhead, 4_000).Booked(Bulkhead, 3_000), new(new(Bulkhead, 4_000)));
+
+        Assert.That(JobOf(all), Is.EqualTo(("assemble_bulkheads", 4)));
+        Assert.That(all.Takes.Select(t => t.Item), Is.EqualTo(new[] { BasicMetals, Component }), "none is said to be in storage");
+        Assert.That(JobOf(some), Is.EqualTo(("assemble_bulkheads", 3)), "the one nobody booked is not made again");
+        Assert.That(some.Takes[0], Is.EqualTo(new Ingredient(Bulkhead, 1_000, 1_000, false)));
+    }
+
+    /// <summary>What BUILD shows: a unit aboard costs nothing, and one set aside for another task costs its metal.</summary>
+    [TestCase(0, "mission_dock_construction_unit: IN STORAGE")]
+    [TestCase(1_000, "basic_metals: NEEDS 6,000 kg BASIC METALS · NOBODY IS MAKING IT")]
+    public void TheQuoteOfABuild_PromisesNoBookedUnit(long booked, string cost)
+    {
+        var unit = new ItemId("mission_dock_construction_unit");
+        var plan = OrderPlanner.Plan(World().With(unit, 1_000).Booked(unit, booked), new(new(unit, 1_000), new("dock_a_hold"), DockA));
+
+        var quote = BuildQuote.For(plan, Shipped.Engine().Snapshot, Shipped.Catalog);
+
+        Assert.That(quote.Takes.Zip(quote.TakesWords, (taken, words) => $"{taken.Item}: {words}"), Is.EqualTo(new[] { cost }));
     }
 
     [Test]
