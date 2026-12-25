@@ -35,8 +35,11 @@ public sealed partial class FittingBox : PanelContainer
 
     public const int ImageSize = 64;
 
-    /// <summary>What a subline under the image adds to the height: one line of note text and its gap.</summary>
-    private const int SublineHeight = 20;
+    /// <summary>
+    /// What a subline under the image adds to the height a stage allows for the box. A filled launch bay draws about 4 px more
+    /// than this comes to. It is not given them, because at the smallest window its two bays have no more room between them.
+    /// </summary>
+    private const int SublineHeight = 14;
 
     /// <summary>How far inside the frame a closed box's dashed outline runs, in pixels.</summary>
     private const float OutlineInset = 1f;
@@ -91,7 +94,8 @@ public sealed partial class FittingBox : PanelContainer
     /// <summary>
     /// A box's height for an image <paramref name="artHeight"/> tall, with or without a subline: the
     /// kind line, the name line, the image, the card's padding, and nothing to spare. The stage places
-    /// boxes by this, so a box never grows past the rect its collisions were checked for.
+    /// boxes by this, so one with no subline never grows past the rect its collisions were checked for, and a
+    /// filled one with a subline does by the few pixels <see cref="SublineHeight"/> leaves out.
     /// </summary>
     public static int HeightFor(bool subline, int artHeight) =>
         Height - ImageSize + artHeight + (subline ? SublineHeight : 0);

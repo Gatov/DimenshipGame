@@ -66,8 +66,18 @@ public static class BotFigures
             new("POWER", (reading.Power > 0 ? "+" : string.Empty) + Units.FormatCompact(reading.Power)),
             new("MASS", ItemQuantity.Kilograms(reading.Mass)),
             new("CUTS", $"{ItemQuantity.Kilograms(reading.CutsPerTick)}/s"),
-            new("ACCELERATION", $"{Units.FormatCompact(reading.Acceleration)} m/s²"),
+            new("ACCELERATION", $"{OneDecimal(reading.Acceleration)} m/s²"),
         };
+    }
+
+    /// <summary>
+    /// To the nearest tenth, a whole number without one. <see cref="Units.FormatCompact"/> keeps every digit there is, which an
+    /// amount needs: a force over a mass seldom divides evenly, and its thousandths tell the player nothing.
+    /// </summary>
+    private static string OneDecimal(long milli)
+    {
+        var tenths = (milli + 50) / 100;
+        return tenths % 10 == 0 ? $"{tenths / 10}" : $"{tenths / 10}.{tenths % 10}";
     }
 
     public static IReadOnlyList<FigureChange> Between(BotReading now, BotReading with) =>
@@ -79,31 +89,68 @@ public static class BotFigures
 }
 
 /// <summary>
-/// One thing the picked socket could hold, a null <paramref name="Fitting"/> being nothing at all. <paramref name="Fitted"/> marks
-/// the one in the box now. <paramref name="Figures"/> and <paramref name="LackWith"/> are what the bot would be with it, so a view
+/// One thing the picked socket could hold, a null <paramref name="Fitting"/> being nothing at all. <paramref name="InBox"/> is the
+/// one the box beside the drawing shows, which on a bot with a refit planned is not the one it carries, and
+/// <paramref name="Mark"/> says which of the two it is (<see cref="FittingWords.MarkOf"/>). <paramref name="Figures"/> and <paramref name="LackWith"/> are what the bot would be with it, so a view
 /// highlights a choice without asking the model for anything. <paramref name="Refusal"/> is why it may not go in, and
 /// <see cref="RoboticsScreen.Take"/> will not take it then.
 /// </summary>
 public sealed record FittingChoice(
-    FittingId? Fitting, string Label, bool Fitted, IReadOnlyList<FigureChange> Figures, string? LackWith, string? Refusal);
+    FittingId? Fitting, string Label, bool InBox, string? Mark, IReadOnlyList<FigureChange> Figures, string? LackWith, string? Refusal);
 
 /// <summary>What the screen says beside the socket picked, and where there is nothing to pick one on.</summary>
 public static class FittingWords
 {
     public const string NoBots = "NO BOTS YET";
+    public const string NoBotToFit = "NO BOT TO FIT";
     public const string PickABox = "PRESS A BOX BESIDE THE DRAWING TO SEE WHAT FITS IT";
     public const string Fitted = "FITTED";
 
-    /// <summary>The command that takes a choice.</summary>
+    /// <summary>
+    /// The word on a choice's row: <see cref="Fitted"/> on the part the bot has, wherever its plan has got to, and
+    /// <see cref="SocketBoxes.Planned"/> on what a refit is still to bring. A draft has what is in its boxes. An empty socket is
+    /// no part and is never fitted, but it can be planned.
+    /// </summary>
+    public static string? MarkOf(FittingId? fitting, bool inBox, bool carried) =>
+        inBox && !carried ? SocketBoxes.Planned
+        : carried && fitting is not null ? Fitted
+        : null;
+
+    /// <summary>
+    /// What the side panel says where it has no choices to list, or null when it has: how to get some, or why there are none.
+    /// A bot nothing can be planned for says where it is, as its strip does, whether or not a box of it is picked.
+    /// </summary>
+    public static string? Hint(BotCard? card, IReadOnlyList<FittingChoice> choices) =>
+        card is null ? NoBotToFit
+        : choices.Count > 0 ? null
+        : card.CanFit ? PickABox
+        : card.Strip.Headline;
+
+    /// <summary>What stands in the card's place when there is none: no bots, or how many are on their way.</summary>
+    public static string NoCard(IReadOnlyList<RosterRow> roster)
+    {
+        ArgumentNullException.ThrowIfNull(roster);
+        return roster.Count(row => row.Order is not null) switch
+        {
+            0 => NoBots,
+            1 => "1 BOT IS BEING BUILT",
+            var building => $"{building} BOTS ARE BEING BUILT",
+        };
+    }
+
+    /// <summary>The command that takes a choice. The part the bot has is kept and not fitted: taking it drops the plan for its socket.</summary>
     public static string Command(FittingChoice choice) =>
-        choice.Fitting is null ? "EMPTY THE SOCKET" : $"FIT {choice.Label.ToUpperInvariant()}";
+        choice.Fitting is null ? "EMPTY THE SOCKET"
+        : $"{(choice.Mark == Fitted ? "KEEP" : "FIT")} {choice.Label.ToUpperInvariant()}";
 
     /// <summary>
     /// Why a choice has no command, or null when it can be taken, exactly as <see cref="RoboticsScreen.Take"/> decides it: a
     /// command shown for any other would be a press that does nothing.
     /// </summary>
     public static string? Standing(FittingChoice choice) =>
-        choice.Fitted ? choice.Fitting is null ? "THE SOCKET IS EMPTY" : "FITTED NOW" : choice.Refusal;
+        !choice.InBox ? choice.Refusal
+        : choice.Mark == SocketBoxes.Planned ? choice.Fitting is null ? "PLANNED EMPTY" : SocketBoxes.Planned
+        : choice.Fitting is null ? "THE SOCKET IS EMPTY" : "FITTED NOW";
 
     /// <summary><c>1,600 kg → 1,200 kg</c>, or the one value where the choice does not move it.</summary>
     public static string Reading(FigureChange figure) => figure.Changes ? $"{figure.Now} → {figure.With}" : figure.Now;
@@ -159,12 +206,13 @@ public sealed record CardStrip(
 /// Everything the card shows, of a bot or of the draft (<paramref name="Bot"/> null). The boxes, the figures and
 /// <paramref name="Lack"/> are of the bot as planned; <paramref name="Purpose"/>, <paramref name="Program"/> and
 /// <paramref name="Record"/> are of the bot as it is. <paramref name="Frames"/> and <paramref name="Copies"/> are the draft's first
-/// row and empty for a bot, whose frame never changes.
+/// row and empty for a bot, whose frame never changes. <paramref name="CanFit"/> is false for a bot that is away or whose refit is
+/// ordered: its boxes can be looked at, and nothing can be planned for it.
 /// </summary>
 public sealed record BotCard(
     BotId? Bot, string Name, ItemId Frame, string FrameLabel, string Purpose, string Where, CardProgram Program, string? Record,
     IReadOnlyList<SocketBox> Boxes, IReadOnlyList<BotFigure> Figures, string? Lack,
-    IReadOnlyList<FrameChoice> Frames, IReadOnlyList<CopyChoice> Copies, CardStrip Strip)
+    IReadOnlyList<FrameChoice> Frames, IReadOnlyList<CopyChoice> Copies, CardStrip Strip, bool CanFit)
 {
     public bool IsDraft => Bot is null;
 }

@@ -185,7 +185,7 @@ public sealed class RoboticsScreen : IParked
     public bool Take(FittingId? fitting)
     {
         Begin();
-        if (Choices.FirstOrDefault(c => c.Fitting == fitting) is not { Refusal: null, Fitted: false })
+        if (Choices.FirstOrDefault(c => c.Fitting == fitting) is not { Refusal: null, InBox: false })
         {
             return false;
         }
@@ -478,7 +478,7 @@ public sealed class RoboticsScreen : IParked
         }
 
         var now = BotReading.Of(_catalog, build);
-        var fitted = SocketBoxes.At(_catalog, build, socket);
+        var (inBox, carried) = (SocketBoxes.At(_catalog, build, socket), SocketBoxes.At(_catalog, Bot?.Build ?? build, socket));
 
         // Taking a part out is never refused, even where what is left is still too much: it is the only way back.
         return fittings.Select(f => Choice(f.Id, f.Label, BotBuilds.Fault(_catalog, build.With(name, f.Id))))
@@ -488,7 +488,8 @@ public sealed class RoboticsScreen : IParked
         FittingChoice Choice(FittingId? fitting, string label, string? refusal)
         {
             var with = BotReading.Of(_catalog, build.With(name, fitting));
-            return new FittingChoice(fitting, label, fitting == fitted, BotFigures.Between(now, with), BotFigures.Lack(with, _catalog), refusal);
+            var mark = FittingWords.MarkOf(fitting, fitting == inBox, fitting == carried);
+            return new FittingChoice(fitting, label, fitting == inBox, mark, BotFigures.Between(now, with), BotFigures.Lack(with, _catalog), refusal);
         }
     }
 
@@ -511,7 +512,7 @@ public sealed class RoboticsScreen : IParked
             _catalog.Items.Where(i => i.Frame is not null)
                 .Select(i => new FrameChoice(i.Id, FrameLabel(i.Id), i.Id == draft.Build.Frame)).ToList(),
             snapshot.Bots.Select(b => new CopyChoice(b.Id, b.Name)).ToList(),
-            OrderStrip(snapshot, NewBotName, notes, "ASSEMBLE", "CONFIRM ASSEMBLE", lack, canClear: false));
+            OrderStrip(snapshot, NewBotName, notes, "ASSEMBLE", "CONFIRM ASSEMBLE", lack, canClear: false), true);
     }
 
     private BotCard CardOf(WorldSnapshot snapshot, BotState bot)
@@ -525,7 +526,7 @@ public sealed class RoboticsScreen : IParked
             Program(snapshot, bot.Purpose, bot.Program, bot.Hangar is null ? $"{bot.Name} IS {where}" : null),
             BotRecord.Of(snapshot, _catalog, bot.Id).Words,
             SocketBoxes.Of(_catalog, shown, bot.Build, SocketBoxes.Planned, _socket), BotFigures.Of(reading), lack,
-            Array.Empty<FrameChoice>(), Array.Empty<CopyChoice>(), StripOf(snapshot, bot, shown, where, lack));
+            Array.Empty<FrameChoice>(), Array.Empty<CopyChoice>(), StripOf(snapshot, bot, shown, where, lack), CanBePlanned(bot));
     }
 
     private CardStrip StripOf(WorldSnapshot snapshot, BotState bot, BotBuild shown, string where, string? lack)

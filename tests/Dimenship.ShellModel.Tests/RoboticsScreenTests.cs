@@ -80,7 +80,7 @@ public class RoboticsScreenTests
     {
         Assert.That(_screen.Press(), Is.False, "the first press arms");
         See();
-        Assert.That(_screen.Press(), Is.True, Card.Strip.Refusal);
+        Assert.That(_screen.Press(), Is.True, _screen.Card?.Strip.Refusal);
         See();
     }
 
@@ -192,7 +192,7 @@ public class RoboticsScreenTests
         var before = Engine.Snapshot;
         _screen.PickSocket("thruster");
 
-        Assert.That(_screen.Choices.Select(c => (c.Fitting, c.Label, c.Fitted)), Is.EqualTo(new[]
+        Assert.That(_screen.Choices.Select(c => (c.Fitting, c.Label, c.InBox)), Is.EqualTo(new[]
         {
             ((FittingId?)null, "EMPTY", false), (Compact, "Compact Thruster", false), (Standard, "Standard Thruster", true), (Heavy, "Heavy Thruster", false),
         }));
@@ -200,7 +200,7 @@ public class RoboticsScreenTests
         Assert.That(compact.Figures, Is.EqualTo(new FigureChange[]
         {
             new("SPACE", "800 / 2,400", "600 / 2,400"), new("HOLD", "1,600 kg", "1,800 kg"), new("POWER", "+170", "+260"),
-            new("MASS", "2,000 kg", "1,870 kg"), new("CUTS", "200 kg/s", "200 kg/s"), new("ACCELERATION", "10 m/s²", "5.347 m/s²"),
+            new("MASS", "2,000 kg", "1,870 kg"), new("CUTS", "200 kg/s", "200 kg/s"), new("ACCELERATION", "10 m/s²", "5.3 m/s²"),
         }));
         Assert.That(compact.Figures.Where(f => f.Changes).Select(f => f.Label), Is.EqualTo(new[] { "SPACE", "HOLD", "POWER", "MASS", "ACCELERATION" }));
         Assert.That(_screen.Choices.Select(c => c.LackWith), Is.EqualTo(new[] { "NO THRUSTER", null, null, null }));
@@ -269,8 +269,82 @@ public class RoboticsScreenTests
         Assert.That(FittingWords.Standing(standard), Is.EqualTo("FITTED NOW"));
         Assert.That(compact.Figures.Select(FittingWords.Reading), Is.EqualTo(new[]
         {
-            "800 / 2,400 → 600 / 2,400", "1,600 kg → 1,800 kg", "+170 → +260", "2,000 kg → 1,870 kg", "200 kg/s", "10 m/s² → 5.347 m/s²",
+            "800 / 2,400 → 600 / 2,400", "1,600 kg → 1,800 kg", "+170 → +260", "2,000 kg → 1,870 kg", "200 kg/s", "10 m/s² → 5.3 m/s²",
         }));
+    }
+
+    /// <summary>A planned part called FITTED said the bot already had what its refit is still to bring.</summary>
+    [Test]
+    public void OnABot_ThePartItCarriesIsFitted_AndTheOnePlannedIsPlanned()
+    {
+        Open(Runs.MinerBuild);
+        _screen.PickSocket("thruster");
+        Assert.That(Marks(), Is.EqualTo(new[] { null, null, "FITTED", null }));
+
+        Fit("thruster", Heavy);
+        Assert.That(Marks(), Is.EqualTo(new[] { null, null, "FITTED", "PLANNED" }));
+        Assert.That((FittingWords.Command(_screen.Choices[2]), FittingWords.Standing(_screen.Choices[3])), Is.EqualTo(("KEEP STANDARD THRUSTER", "PLANNED")));
+
+        Fit("thruster", null);
+        Assert.That(Marks(), Is.EqualTo(new[] { "PLANNED", null, "FITTED", null }));
+        Assert.That(FittingWords.Standing(_screen.Choices[0]), Is.EqualTo("PLANNED EMPTY"));
+
+        Fit("thruster", Standard);
+        Assert.That((Marks()[2], Card.Strip.CanClear), Is.EqualTo(("FITTED", false)), "kept, so nothing is planned");
+
+        _screen.NewBot();
+        _screen.CopyOf(First);
+        Fit("thruster", Heavy);
+        Assert.That(Marks(), Is.EqualTo(new[] { null, null, null, "FITTED" }), "a draft carries nothing but what is in its boxes");
+
+        string?[] Marks() => _screen.Choices.Select(c => c.Mark).ToArray();
+    }
+
+    /// <summary>A box to press is offered only where pressing one leads to a choice, and a bot being built is not no bot.</summary>
+    [Test]
+    public void TheSidePanelsHint_AndTheEmptyCard_SayOnlyWhatIsTrue()
+    {
+        Open();
+        Assert.That((_screen.Card, Hint(), FittingWords.NoCard(_screen.Roster)), Is.EqualTo(((BotCard?)null, "NO BOT TO FIT", "NO BOTS YET")));
+
+        _screen.NewBot();
+        Assert.That(Hint(), Is.EqualTo(FittingWords.PickABox));
+        _screen.PickSocket("thruster");
+        Assert.That(Hint(), Is.Null);
+        Order();
+        Assert.That((_screen.Card, Hint(), FittingWords.NoCard(_screen.Roster)), Is.EqualTo(((BotCard?)null, "NO BOT TO FIT", "1 BOT IS BEING BUILT")));
+        _screen.Advance(QueuingHold.HoldMs);
+        _screen.NewBot();
+        Order();
+        Assert.That(FittingWords.NoCard(_screen.Roster), Is.EqualTo("2 BOTS ARE BEING BUILT"));
+
+        Open(Runs.MinerBuild);
+        Assert.That(Hint(), Is.EqualTo(FittingWords.PickABox));
+        Fit("thruster", Compact);
+        Order();
+        var where = $"{Card.Name} IS {Card.Where}";
+        Assert.That(Hint(), Is.EqualTo(where), "its refit is ordered");
+        _screen.PickSocket("thruster");
+        Assert.That(Hint(), Is.EqualTo(where), "a box is picked, and still nothing can be planned");
+
+        Open(Runs.MinerBuild);
+        Accept(Launches.Of(Engine, DockA, Runs.RiftId));
+        Assert.That(Hint(), Is.EqualTo($"{Card.Name} IS {Card.Where}").And.Contains("AWAY"));
+
+        string? Hint() => FittingWords.Hint(_screen.Card, _screen.Choices);
+    }
+
+    /// <summary>To one decimal and to the nearest, and a whole number has none.</summary>
+    [TestCase(0, "0 m/s²")]
+    [TestCase(10_000, "10 m/s²")]
+    [TestCase(10_526, "10.5 m/s²")]
+    [TestCase(5_350, "5.4 m/s²")]
+    [TestCase(26_993, "27 m/s²")]
+    public void AnAcceleration_ReadsToOneDecimal(long acceleration, string words)
+    {
+        var reading = BotReading.Of(Vessel.Catalog, Runs.MinerBuild) with { Acceleration = acceleration };
+
+        Assert.That(BotFigures.Of(reading).Single(f => f.Label == "ACCELERATION").Value, Is.EqualTo(words));
     }
 
     /// <summary>A draft moved to a smaller frame can be over its space, and taking a part out is the way back whatever is left.</summary>

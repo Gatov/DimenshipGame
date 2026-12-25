@@ -12,7 +12,7 @@ namespace Dimenship.Ui;
 /// What the socket picked on the stage can hold, in the side zone Robotics borrows (issue #93; bot equipment spec, Decision
 /// 10): the fittings, and under them what the highlighted one would do to this bot, now and with it.
 /// <para>
-/// <b>The highlighted choice is not what is fitted, and highlighting is no press.</b> It is the row under the pointer or the
+/// <b>The highlighted choice is not what is in the box, and highlighting is no press.</b> It is the row under the pointer or the
 /// keyboard's focus, else the row last clicked, else the one in the socket, and it is this panel's alone: the model takes back
 /// an armed order on every press it hears of. A click only highlights. The command under the readings, a double-click or
 /// <c>Enter</c> takes a choice.
@@ -93,9 +93,9 @@ public sealed partial class SocketSidePanel : PanelBase
     }
 
     /// <summary>
-    /// Shows <paramref name="choices"/> for the socket called <paramref name="kind"/>, or <paramref name="hint"/> with none.
+    /// Shows <paramref name="choices"/> for the socket called <paramref name="kind"/>, with <paramref name="hint"/> where there are none.
     /// The rows are made again only when what they say has changed: a snapshot that remade them would take the hover and the
-    /// focus from under the player. A rebuild drops the highlight, so after a fit the readings are of what is fitted now.
+    /// focus from under the player. A rebuild drops the highlight, so after a fit the readings are of what is in the box now.
     /// </summary>
     /// <param name="subject">Which bot and socket these are, since two bots can offer the same choices.</param>
     public void Refresh(string subject, string? kind, string? hint, IReadOnlyList<FittingChoice> choices)
@@ -106,7 +106,7 @@ public sealed partial class SocketSidePanel : PanelBase
         _hint.Visible = hint is not null;
 
         var shown = string.Join("\n", choices.Select(c =>
-            $"{c.Fitting}|{c.Label}|{c.Fitted}|{c.Refusal}|{c.LackWith}|{string.Join(";", c.Figures)}").Prepend(subject));
+            $"{c.Fitting}|{c.Label}|{c.InBox}|{c.Mark}|{c.Refusal}|{c.LackWith}|{string.Join(";", c.Figures)}").Prepend(subject));
         if (shown == _shown)
         {
             return;
@@ -127,7 +127,7 @@ public sealed partial class SocketSidePanel : PanelBase
             var row = new PickerRow(
                 new PickerChoice(
                     choice.Label, choice.Refusal, Art(choice), Enabled: true, Note: null,
-                    Chip: choice.Fitted ? FittingWords.Fitted : null, Current: choice.Fitted),
+                    Chip: choice.Mark, Current: choice.InBox),
                 sublineOnHover: false, glass: false, wrap: true)
             {
                 SelectFirst = true,
@@ -164,8 +164,8 @@ public sealed partial class SocketSidePanel : PanelBase
         }
     }
 
-    /// <summary>The row marked as chosen: the one clicked, else what the socket holds.</summary>
-    private int Marked => _picked != None ? _picked : _choices.ToList().FindIndex(c => c.Fitted);
+    /// <summary>The row marked as chosen: the one clicked, else what the socket's box shows.</summary>
+    private int Marked => _picked != None ? _picked : _choices.ToList().FindIndex(c => c.InBox);
 
     private static string? Art(FittingChoice choice) =>
         choice.Fitting is { } fitting ? LineArtThumb.AssetsRoot + BotArt.Fitting(fitting) : null;
@@ -287,7 +287,7 @@ public sealed partial class SocketSidePanel : PanelBase
             words.CustomMinimumSize = new Vector2(0, ShellPalette.ActionButtonHeight);
             words.HorizontalAlignment = HorizontalAlignment.Center;
             words.VerticalAlignment = VerticalAlignment.Center;
-            if (choice.Refusal is not null && !choice.Fitted)
+            if (choice.Refusal is not null && !choice.InBox)
             {
                 words.AddThemeColorOverride("font_color", ShellPalette.StateWarn);
             }

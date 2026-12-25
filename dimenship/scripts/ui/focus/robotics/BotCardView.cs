@@ -94,9 +94,12 @@ public sealed partial class BotCardView : VBoxContainer
         // One child, which a scroll container lays out alone.
         var gutter = Gutter();
         gutter.SizeFlagsVertical = SizeFlags.ExpandFill;
+
+        // The frame round a name being typed is drawn outside its field, and the scroll area cuts what is above its content.
+        gutter.AddThemeConstantOverride("margin_top", ShellPalette.SpaceSm);
         scroll.AddChild(gutter);
 
-        _none = ShellTheme.Text(FittingWords.NoBots, ShellTheme.Note);
+        _none = ShellTheme.Text(string.Empty, ShellTheme.Note);
         _none.SizeFlagsVertical = SizeFlags.ShrinkBegin;
         gutter.AddChild(_none);
 
@@ -122,10 +125,12 @@ public sealed partial class BotCardView : VBoxContainer
         _foot.AddChild(_strip);
     }
 
+    /// <param name="none">What stands in the card's place without one.</param>
     /// <param name="refused">The last press the kernel refused, shown beside the control it was of.</param>
     /// <param name="outlined">The order just placed.</param>
     public void Refresh(
-        BotCard? card, IReadOnlyList<PurposeDefinition> autoFits, CommandRefused? refused, WorldSnapshot snapshot, OrderId? outlined)
+        BotCard? card, string none, IReadOnlyList<PurposeDefinition> autoFits, CommandRefused? refused, WorldSnapshot snapshot,
+        OrderId? outlined)
     {
         if (card?.Bot != _card?.Bot || card is null)
         {
@@ -138,6 +143,7 @@ public sealed partial class BotCardView : VBoxContainer
         _column.Visible = card is not null;
         _foot.Visible = card is not null;
         _none.Visible = card is null;
+        _none.Text = none;
         if (card is null)
         {
             return;
@@ -182,6 +188,9 @@ public sealed partial class BotCardView : VBoxContainer
         };
         row.AddChild(_name);
         _rename = new LineEdit { Visible = false, MaxLength = BotDesignation.MaxLength, ExpandToTextLength = true };
+
+        // Room for the longest name from the start, or the field grows under the player as they type.
+        _rename.AddThemeConstantOverride("minimum_character_width", BotDesignation.MaxLength);
         _rename.TextSubmitted += text =>
         {
             EndRename();

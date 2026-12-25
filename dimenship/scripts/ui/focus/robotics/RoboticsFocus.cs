@@ -186,7 +186,7 @@ public sealed partial class RoboticsFocus : PanelBase
     {
         var card = _screen.Card;
         _roster.Refresh(_screen.Roster, _screen.HangarCount, _screen.Queuing.Order);
-        _card.Refresh(card, _screen.AutoFits, _screen.Refused, _seen, _screen.Queuing.Order);
+        _card.Refresh(card, FittingWords.NoCard(_screen.Roster), _screen.AutoFits, _screen.Refused, _seen, _screen.Queuing.Order);
 
         if (_side is null)
         {
@@ -195,9 +195,6 @@ public sealed partial class RoboticsFocus : PanelBase
 
         var picked = Picked;
         var choices = _screen.Choices;
-
-        // With a socket and no choices there is a reason, and the strip has it: where the bot is.
-        var hint = picked is null ? FittingWords.PickABox : choices.Count == 0 ? card!.Strip.Headline : null;
-        _side.Refresh($"{card?.Bot}|{picked?.Socket}", picked?.Kind, hint, choices);
+        _side.Refresh($"{card?.Bot}|{picked?.Socket}", picked?.Kind, FittingWords.Hint(card, choices), choices);
     }
 }

@@ -43,13 +43,14 @@ public static class StageGeometry
     public const int LeaderStub = 16;
 
     /// <summary>
-    /// A fitting box's size with no subline, in pixels. Here and not with the view that draws it, so a test can hold a
-    /// drawing's sidecar to the boxes that will stand round it.
+    /// A fitting box's size with no subline, in pixels, as it is drawn. Here and not with the view that draws it, so a test can
+    /// hold a drawing's sidecar to the boxes that will stand round it. A control is never smaller than its content, so a
+    /// height too small for it makes no smaller box: it puts the lowest one's edge outside the stage, which cuts it.
     /// </summary>
     public const int BoxWidth = 184;
 
     /// <inheritdoc cref="BoxWidth"/>
-    public const int BoxHeight = 112;
+    public const int BoxHeight = 118;
 
     /// <summary>The space between a box and a popover opened beside it.</summary>
     public const int PopoverGap = 12;

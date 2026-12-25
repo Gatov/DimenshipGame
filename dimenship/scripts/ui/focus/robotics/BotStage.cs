@@ -28,6 +28,9 @@ public sealed partial class BotStage : Control
     /// <summary>Frames already warned about at some size, so a window drag warns once.</summary>
     private static readonly HashSet<ItemId> WarnedOverlap = new();
 
+    /// <summary>Whether a box was found taller than it is placed for, which is one fault however many boxes and frames have it.</summary>
+    private static bool _warnedTall;
+
     private readonly List<FittingBox> _boxes = new();
 
     private TextureRect _art = null!;
@@ -229,9 +232,18 @@ public sealed partial class BotStage : Control
         _notice.MoveToFront();
     }
 
-    private static void Put(Control control, (int X, int Y, int W, int H) rect)
+    /// <summary>
+    /// Stands a box in its rect. A font that makes its content taller than the geometry allows is warned of, since no test can
+    /// measure one and the stage would cut the lowest box without a word.
+    /// </summary>
+    private static void Put(FittingBox box, (int X, int Y, int W, int H) rect)
     {
-        control.Position = new Vector2(rect.X, rect.Y);
-        control.Size = new Vector2(rect.W, rect.H);
+        box.Position = new Vector2(rect.X, rect.Y);
+        box.Size = new Vector2(rect.W, rect.H);
+        if (!_warnedTall && box.Size.Y > rect.H)
+        {
+            _warnedTall = true;
+            GD.PushWarning($"A socket's box is {box.Size.Y} px tall and is placed as {rect.H}: StageGeometry.BoxHeight is too small.");
+        }
     }
 }

@@ -101,6 +101,9 @@ public class BotArtTests
                 var leaders = boxes.Select((box, i) => StageGeometry.Leader(box, anchors[i])).ToList();
 
                 Assert.That(StageGeometry.Problems(boxes, leaders), Is.Empty, $"{frame.Label} at {stage}");
+                Assert.That(
+                    boxes.Where(b => b.X < 0 || b.Y < 0 || b.X + b.W > stage.W || b.Y + b.H > stage.H), Is.Empty,
+                    $"{frame.Label} at {stage}: the stage cuts what is outside it");
 
                 // Problems does not see a box over a port, its own included, and the leader then ends under it.
                 Assert.That(

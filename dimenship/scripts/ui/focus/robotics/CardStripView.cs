@@ -28,6 +28,7 @@ public sealed partial class CardStripView : VBoxContainer
 
     private Label _headline = null!;
     private Button _clear = null!;
+    private VBoxContainer _clearRoom = null!;
     private VBoxContainer _takes = null!;
     private Label _notes = null!;
     private Label _warnings = null!;
@@ -71,10 +72,13 @@ public sealed partial class CardStripView : VBoxContainer
 
         // Both at the foot of the row. The lines beside them come and go, a refusal among them, which the arming press takes
         // away: hung from the top, the button would then drop as the strip above its foot grew shorter.
-        _clear = new Button { Text = "CLEAR", SizeFlagsVertical = SizeFlags.ShrinkEnd };
+        // CLEAR stands in a room as tall as the order button's, or its own foot would be level with the lines under that one.
+        _clearRoom = new VBoxContainer { CustomMinimumSize = new Vector2(0, ButtonHeight), SizeFlagsVertical = SizeFlags.ShrinkEnd };
+        row.AddChild(_clearRoom);
+        _clear = new Button { Text = "CLEAR" };
         ShellTheme.ApplySecondary(_clear);
         Ladder.OnPress(_clear, () => Cleared());
-        row.AddChild(_clear);
+        _clearRoom.AddChild(_clear);
 
         _button = new ConfirmRow { CustomMinimumSize = new Vector2(ButtonWidth, ButtonHeight), SizeFlagsVertical = SizeFlags.ShrinkEnd };
         _button.Pressed += () => Pressed();
@@ -94,7 +98,7 @@ public sealed partial class CardStripView : VBoxContainer
     public void Refresh(CardStrip strip, WorldSnapshot snapshot, OrderId? outlined)
     {
         _headline.Text = strip.Headline;
-        _clear.Visible = strip.CanClear;
+        _clearRoom.Visible = strip.CanClear;
 
         ShellTheme.Rows(_takes, strip.Takes.Count, static () =>
         {
