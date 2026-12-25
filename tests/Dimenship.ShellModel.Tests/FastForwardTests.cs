@@ -15,7 +15,7 @@ public class FastForwardTests
 
     private sealed class Reached : Exception;
 
-    /// <summary>ASSEMBLE's order for one miner, as the Loadouts mock places it.</summary>
+    /// <summary>ASSEMBLE's order for one miner, as the Robotics screen places it.</summary>
     private static Command AssembleABot(SimulationEngine engine) =>
         new PlaceOrder(Vessel.PlanABot(engine, Hauler));
 

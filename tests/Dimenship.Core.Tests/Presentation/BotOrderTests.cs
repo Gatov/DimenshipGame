@@ -91,6 +91,8 @@ public class BotOrderTests
         Assert.That(BotOrder.Refitted(engine.Snapshot, result.Order!.Value)?.Id, Is.EqualTo(bot.Id));
         Assert.That(BotOrder.Refitted(engine.Snapshot, made.Id), Is.Null);
         Assert.That(BotOrder.Refitted(engine.Snapshot, new OrderId(99)), Is.Null);
+        Assert.That(BotOrder.RefitTitle(engine.Snapshot, result.Order!.Value), Is.EqualTo($"{bot.Name} · REFIT"));
+        Assert.That(BotOrder.RefitTitle(engine.Snapshot, made.Id), Is.Null, "a new bot's order is named by its goal, as goods are");
 
         RunUntilComplete(engine, result.Order!.Value, 5_000);
         Assert.That(BotOrder.Refitted(engine.Snapshot, result.Order!.Value)?.Id, Is.EqualTo(bot.Id), "its news is told once it is done");

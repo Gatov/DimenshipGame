@@ -6,7 +6,7 @@ namespace Dimenship.Ui;
 
 /// <summary>
 /// Rasterises line art from its SVG source at the size a view draws it, and caches the result.
-/// Shared by the loadout composer's frame art and the mission scenes and glyphs, which are the
+/// Shared by the bots' frame art and the mission scenes and glyphs, which are the
 /// same kind of art (white strokes, coloured and glowed by <c>projection.gdshader</c>) and want the
 /// same treatment; two copies of this cache would be two answers to how sharp a line is.
 /// <para>

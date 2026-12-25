@@ -1,6 +1,6 @@
 shader_type canvas_item;
 
-// The loadout composer's frame art, drawn as a laser projection on dark glass.
+// Line art, a bot's frame and the mission scenes alike, drawn as a laser projection on dark glass.
 //
 // The artwork is white line work; this shader replaces its colour with `tint` and adds a soft halo
 // sampled from the alpha around each pixel. The colour arrives as a uniform from

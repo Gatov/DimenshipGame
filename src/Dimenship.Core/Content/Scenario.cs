@@ -162,8 +162,8 @@ public sealed record ScenarioIntro(string Kicker, string Title, IReadOnlyList<In
 /// One paragraph of an intro and the picture beside it.
 /// <para>
 /// <see cref="Art"/> is a name, not a path: the shell finds the drawing by convention among the
-/// story's line art (<c>Dimenship.ShellModel.StoryArt.PathOf</c>), the way the loadout composer
-/// finds a fitting's image, and leaves the drawing out with a warning when there is none. The loader
+/// story's line art (<c>Dimenship.ShellModel.StoryArt.PathOf</c>), the way a fitting's image is found
+/// (<c>Dimenship.ShellModel.Robotics.BotArt</c>), and leaves the drawing out with a warning when there is none. The loader
 /// cannot check it, because the art is outside the content tree, and content that named a path would
 /// be naming the shell's folders.
 /// </para>

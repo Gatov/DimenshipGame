@@ -233,6 +233,46 @@ public class RoboticsScreenTests
         Assert.That(_screen.Draft, Is.EqualTo(draft));
     }
 
+    /// <summary>The words beside a choice offer a command for each that can be taken and for no other.</summary>
+    [Test]
+    public void AChoice_IsOfferedACommand_ExactlyWhenItCanBeTaken()
+    {
+        foreach (var fitted in new FittingId?[] { null, Compact })
+        {
+            foreach (var wanted in new FittingId?[] { null, Compact, Standard, Heavy })
+            {
+                Open();
+                _screen.NewBot();
+                _screen.UseFrame(Surveyor);
+                Fit("tool", Laser);
+                Fit("power", CoreMk2);
+                if (fitted is not null)
+                {
+                    Fit("thruster", fitted);
+                }
+
+                _screen.PickSocket("thruster");
+                var choice = _screen.Choices.Single(c => c.Fitting == wanted);
+                Assert.That(_screen.Take(wanted), Is.EqualTo(FittingWords.Standing(choice) is null), $"{wanted} where there is {fitted}");
+            }
+        }
+    }
+
+    [Test]
+    public void AChoicesWords_SayWhatItDoes_AndWhatItReads()
+    {
+        Open(Runs.MinerBuild);
+        _screen.PickSocket("thruster");
+        var (empty, compact, standard) = (_screen.Choices[0], _screen.Choices[1], _screen.Choices[2]);
+
+        Assert.That((FittingWords.Command(empty), FittingWords.Command(compact)), Is.EqualTo(("EMPTY THE SOCKET", "FIT COMPACT THRUSTER")));
+        Assert.That(FittingWords.Standing(standard), Is.EqualTo("FITTED NOW"));
+        Assert.That(compact.Figures.Select(FittingWords.Reading), Is.EqualTo(new[]
+        {
+            "800 / 2,400 → 600 / 2,400", "1,600 kg → 1,800 kg", "+170 → +260", "2,000 kg → 1,870 kg", "200 kg/s", "10 m/s² → 5.347 m/s²",
+        }));
+    }
+
     /// <summary>A draft moved to a smaller frame can be over its space, and taking a part out is the way back whatever is left.</summary>
     [Test]
     public void ADraftOverItsSpace_IsRefusedInWords_AndAPartCanStillBeTakenOut()

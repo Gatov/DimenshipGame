@@ -50,6 +50,13 @@ public static class BotOrder
             ? snapshot.Bots.FirstOrDefault(bot => bot.Id == refit.Bot)
             : null;
 
+    /// <summary>What a refit is called where an order's goods would be named, on its card and on its job's line.</summary>
+    public const string RefitWord = "REFIT";
+
+    /// <summary><c>HM-K8 · REFIT</c>, the name of a refit's order, or null for one that is named by its goal (<see cref="Refitted"/>).</summary>
+    public static string? RefitTitle(WorldSnapshot snapshot, OrderId id) =>
+        Refitted(snapshot, id) is { } bot ? $"{bot.Name} · {RefitWord}" : null;
+
     /// <summary>The hangar every new and refitted bot is sent to, or null on a vessel with none.</summary>
     internal static StorageId? Hangar(WorldSnapshot snapshot) =>
         snapshot.Executors.FirstOrDefault(e => e.Type == FacilityType.MissionDock)?.Hangar;

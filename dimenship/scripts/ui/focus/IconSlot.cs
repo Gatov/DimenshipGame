@@ -62,7 +62,7 @@ public sealed partial class IconSlot : TextureRect
     public static Texture2D? Load(string domain, string name) => Load($"{Root}/{domain}/{name}.svg");
 
     /// <summary>
-    /// A slot for art that is not an icon — a loadout fitting's standalone image — loaded from a
+    /// A slot for art that is not an icon — a fitting's standalone image — loaded from a
     /// full <c>res://</c> path on the same quiet terms as an icon: missing is an empty slot of the
     /// right size, never a fault, and it is tinted from the palette like everything else.
     /// </summary>

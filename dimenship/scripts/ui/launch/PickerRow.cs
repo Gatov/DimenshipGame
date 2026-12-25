@@ -74,10 +74,13 @@ public sealed partial class PickerRow : PanelContainer
     /// </summary>
     public bool SelectFirst { get; init; }
 
+    /// <inheritdoc cref="FittingBox.LeavesSpace"/>
+    public bool LeavesSpace { get; init; }
+
     /// <summary>
     /// Drawn greyed, as a disabled row is, while still taking the hover, the focus and a click: for a
-    /// choice that can be read but never taken (a factory bot's alternatives, whose recipe fixes its
-    /// build). A disabled row cannot be highlighted, so its statistics could not be read at all.
+    /// choice that can be read but not taken (a fitting with no room for it). A disabled row cannot be
+    /// highlighted, so its statistics could not be read at all.
     /// </summary>
     public bool Muted { get; init; }
 
@@ -211,7 +214,7 @@ public sealed partial class PickerRow : PanelContainer
                 return;
             }
         }
-        else if (!@event.IsActionPressed("ui_accept"))
+        else if (!@event.IsActionPressed("ui_accept") || (LeavesSpace && @event is InputEventKey { Keycode: Key.Space }))
         {
             return;
         }

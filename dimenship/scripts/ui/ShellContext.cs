@@ -45,14 +45,20 @@ public sealed class ShellContext
     /// A live read into the kernel, bound to <see cref="SimulationDriver.PlanOrder"/>. It is the one
     /// exception to "a panel reaches for nothing but its snapshot": an order not yet placed is a
     /// hypothesis, and no snapshot carries one. The inspector's MAKE HERE, BUILD and
-    /// ORDER, and the Loadouts' ASSEMBLE plan through it against however the vessel stands now, then
+    /// ORDER, and the Robotics screen plan through it against however the vessel stands now, then
     /// place the plan with <see cref="ShellActions.Execute"/>. Required at construction, like every
     /// handler on <see cref="ShellActions"/>, so no panel ever finds it unbound.
     /// </summary>
     public required Func<OrderRequest, OrderPlan> PlanOrder { get; init; }
 
     /// <summary>
-    /// Plans a request against the world now and places it: BUILD's and ASSEMBLE's second press and a preparing
+    /// The world as the last tick or the last command left it. For a view whose model draws what a press just did, since
+    /// the snapshot the view was last handed is from before it. A view is drawn from the snapshots delivered to it otherwise.
+    /// </summary>
+    public required Func<WorldSnapshot> Snapshot { get; init; }
+
+    /// <summary>
+    /// Plans a request against the world now and places it: BUILD's second press and a preparing
     /// space's ORDER. The order placed, or why not in the kernel's words, the planner's or the one placing met. MAKE
     /// HERE does not come this way: it places only the plan it showed (<see cref="MakeHereModel.Place"/>).
     /// </summary>

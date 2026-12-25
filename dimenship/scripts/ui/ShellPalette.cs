@@ -132,7 +132,7 @@ public static class ShellPalette
     public static readonly Color TextTitle = Color.FromHtml("D6E4EC");
 
     /// <summary>
-    /// The loadout composer's line art: a pale cyan, as a laser projected onto dark glass. Kept
+    /// Projected line art, a bot's frame and a mission scene alike: a pale cyan, as a laser projected onto dark glass. Kept
     /// apart from <see cref="Accent"/> on purpose — the art is always on screen, and selection has
     /// to stand out against it, so the two cannot be one colour.
     /// </summary>

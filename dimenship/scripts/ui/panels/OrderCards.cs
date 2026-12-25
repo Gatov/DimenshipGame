@@ -344,7 +344,9 @@ public sealed partial class OrderCards : VBoxContainer
         var status = open || _rest == OrderCardRest.Status;
 
         card.Place.Text = $"#{row.Place + 1}";
-        card.Name.Text = Labels.Goods(row.Goal.Item);
+        // A refit's goal is a unit of its bot's frame, and named by it the card read as an order for a new bot.
+        var refit = BotOrder.RefitTitle(snapshot, row.Id);
+        card.Name.Text = refit ?? Labels.Goods(row.Goal.Item);
         card.Name.TooltipText = card.Name.Text;
         card.Progress.Text = $"{Labels.ShortQuantity(row.Goal.Item, row.Done)} / {Labels.ShortQuantity(row.Goal.Item, row.Goal.Quantity)}";
         card.Held.Visible = row.Held && !status;
@@ -372,7 +374,8 @@ public sealed partial class OrderCards : VBoxContainer
             ? row.Jobs.Select(j => (j, (string?)j.RoomLabel)).ToList()
             : _rest == OrderCardRest.Jobs
                 ? row.Jobs.Where(j => j.Room == _facility && j.Unfinished).Select(j => (j, (string?)null)).ToList()
-                : Array.Empty<(OrderJobRow, string?)>());
+                : Array.Empty<(OrderJobRow, string?)>(),
+            refit is null ? null : BotOrder.RefitWord);
 
         var armed = _cancelGate.ArmedFor(out var subject) && subject.Order == row.Id;
         card.Moves.Visible = open && !armed;
@@ -403,7 +406,8 @@ public sealed partial class OrderCards : VBoxContainer
     /// The line wraps, since a facility's name cut short hides whether it is Alpha or Beta. The labels are
     /// reused while the count holds.
     /// </summary>
-    private static void FillJobs(VBoxContainer body, IReadOnlyList<(OrderJobRow Job, string? Room)> jobs)
+    /// <param name="word">What each job is called in place of its recipe, for a refit, which has none.</param>
+    private static void FillJobs(VBoxContainer body, IReadOnlyList<(OrderJobRow Job, string? Room)> jobs, string? word)
     {
         body.Visible = jobs.Count > 0;
         ShellTheme.Rows(body, jobs.Count, static () =>
@@ -432,8 +436,9 @@ public sealed partial class OrderCards : VBoxContainer
             var (job, room) = jobs[i];
             var line = body.GetChild(i);
             var what = line.GetChild<Label>(0);
-            what.Text = room is null ? Labels.Job(job.Schematic) : $"{Labels.Job(job.Schematic)} · {room.ToUpperInvariant()}";
-            what.TooltipText = Labels.Recipe(job.Schematic);
+            var name = word ?? Labels.Job(job.Schematic);
+            what.Text = room is null ? name : $"{name} · {room.ToUpperInvariant()}";
+            what.TooltipText = word ?? Labels.Recipe(job.Schematic);
             line.GetChild<Label>(1).Text = $"{job.Made}/{job.Runs} RUNS";
             line.GetChild<Label>(2).Visible = job.Now;
         }

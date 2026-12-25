@@ -87,6 +87,28 @@ public static class BotFigures
 public sealed record FittingChoice(
     FittingId? Fitting, string Label, bool Fitted, IReadOnlyList<FigureChange> Figures, string? LackWith, string? Refusal);
 
+/// <summary>What the screen says beside the socket picked, and where there is nothing to pick one on.</summary>
+public static class FittingWords
+{
+    public const string NoBots = "NO BOTS YET";
+    public const string PickABox = "PRESS A BOX BESIDE THE DRAWING TO SEE WHAT FITS IT";
+    public const string Fitted = "FITTED";
+
+    /// <summary>The command that takes a choice.</summary>
+    public static string Command(FittingChoice choice) =>
+        choice.Fitting is null ? "EMPTY THE SOCKET" : $"FIT {choice.Label.ToUpperInvariant()}";
+
+    /// <summary>
+    /// Why a choice has no command, or null when it can be taken, exactly as <see cref="RoboticsScreen.Take"/> decides it: a
+    /// command shown for any other would be a press that does nothing.
+    /// </summary>
+    public static string? Standing(FittingChoice choice) =>
+        choice.Fitted ? choice.Fitting is null ? "THE SOCKET IS EMPTY" : "FITTED NOW" : choice.Refusal;
+
+    /// <summary><c>1,600 kg → 1,200 kg</c>, or the one value where the choice does not move it.</summary>
+    public static string Reading(FigureChange figure) => figure.Changes ? $"{figure.Now} → {figure.With}" : figure.Now;
+}
+
 /// <summary>One program the bot on the card could keep.</summary>
 public sealed record ProgramChoice(ProgramId Id, string Name, bool Kept);
 

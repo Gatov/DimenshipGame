@@ -11,7 +11,7 @@ namespace Dimenship.Core.Tests.Presentation;
 
 /// <summary>
 /// Where each input of an ASSEMBLE order comes from, read off the plan the order would place
-/// (<see cref="RecipeSupply"/>). The Loadouts cost box once compared the recipe's inputs with the
+/// (<see cref="RecipeSupply"/>). A cost box once compared the recipe's inputs with the
 /// raw hold and read SHORT on three demo screens whose order then succeeded, because the missing metal
 /// was made from rock or void dust. Plans are written by hand but for the shipped vessel's, because the reading asks
 /// nothing but the plan.

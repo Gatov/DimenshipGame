@@ -1,4 +1,5 @@
 using System;
+using Dimenship.Shell;
 using Godot;
 
 namespace Dimenship.Ui;
@@ -18,7 +19,7 @@ namespace Dimenship.Ui;
 /// else, the shell's one selection signal.
 /// </para>
 /// <para>
-/// <b>It draws what it is handed and knows no loadout</b>: a title, then on each refresh a name, a
+/// <b>It draws what it is handed and knows no bot</b>: a title, then on each refresh a name, a
 /// subline, an art path and whether it is open (launch holoscreen spec, Decision 3), so a bay and a socket are one look and not two copies that drift. A box that is not
 /// open (a bay the trip cannot use) is drawn as an unbuilt slot is, a dashed outline over a recessed
 /// fill (on glass, over no fill at all), with a crossed plate where the <c>+</c> would be, and takes
@@ -27,10 +28,10 @@ namespace Dimenship.Ui;
 /// </summary>
 public sealed partial class FittingBox : PanelContainer
 {
-    public const int Width = 184;
+    public const int Width = StageGeometry.BoxWidth;
 
     /// <summary>Kind line, name line, a 64px image, the card's padding, and nothing to spare.</summary>
-    public const int Height = 112;
+    public const int Height = StageGeometry.BoxHeight;
 
     public const int ImageSize = 64;
 
@@ -51,7 +52,9 @@ public sealed partial class FittingBox : PanelContainer
     private string? _art;
     private bool _enabled = true;
     private bool _selected;
+    private string? _mark;
 
+    private Label _kind = null!;
     private Label _nameLabel = null!;
     private Label _sublineLabel = null!;
     private CenterContainer _artHolder = null!;
@@ -99,6 +102,12 @@ public sealed partial class FittingBox : PanelContainer
     public Action<int>? KeyChosen { get; set; }
 
     /// <summary>
+    /// Whether <c>Space</c> is left to the shell, which pauses by it. For a box on a screen the game runs behind, where one
+    /// clicked keeps the focus and would take the pause as a press.
+    /// </summary>
+    public bool LeavesSpace { get; init; }
+
+    /// <summary>
     /// Set on the stage's last box only: <c>Tab</c> from it calls this instead of moving on in the
     /// tree's order, which reached the console before Robotics' side panel.
     /// </summary>
@@ -116,13 +125,13 @@ public sealed partial class FittingBox : PanelContainer
         column.AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
         AddChild(column);
 
-        var kind = new Label
+        _kind = new Label
         {
             Text = _title,
             MouseFilter = MouseFilterEnum.Ignore,
             ThemeTypeVariation = ShellTheme.Caption,
         };
-        column.AddChild(kind);
+        column.AddChild(_kind);
 
         _nameLabel = new Label
         {
@@ -158,15 +167,17 @@ public sealed partial class FittingBox : PanelContainer
     /// Draws <paramref name="name"/> over the art at <paramref name="art"/> (a <c>res://</c> path,
     /// <see cref="LineArtThumb.Create"/>), or <c>EMPTY</c> over a dashed <c>+</c> when the name is
     /// null, with <paramref name="subline"/> under it on a box that has one. A box that is not
-    /// <paramref name="enabled"/> is closed: dashed, dim, and deaf to presses.
+    /// <paramref name="enabled"/> is closed: dashed, dim, and deaf to presses. <paramref name="mark"/> is a word
+    /// after the title in the waiting colour, for a box whose content is planned and not yet so.
     /// </summary>
-    public void Refresh(string? name, string? subline, string? art, bool enabled, bool selected)
+    public void Refresh(string? name, string? subline, string? art, bool enabled, bool selected, string? mark = null)
     {
         _name = name;
         _sublineText = subline;
         _art = art;
         _enabled = enabled;
         _selected = selected;
+        _mark = mark;
 
         FocusMode = enabled ? FocusModeEnum.All : FocusModeEnum.None;
 
@@ -178,7 +189,7 @@ public sealed partial class FittingBox : PanelContainer
 
     public override void _GuiInput(InputEvent @event)
     {
-        if (!_enabled)
+        if (!_enabled || (LeavesSpace && @event is InputEventKey { Keycode: Key.Space }))
         {
             return;
         }
@@ -222,6 +233,9 @@ public sealed partial class FittingBox : PanelContainer
     {
         AddThemeStyleboxOverride(
             "panel", _glass ? ShellTheme.GlassCard(_selected, open: _enabled) : ShellTheme.Card(_selected, built: _enabled));
+
+        _kind.Text = _mark is null ? _title : $"{_title} · {_mark}";
+        ShellTheme.Tint(_kind, _mark is null ? ShellPalette.TextDim : ShellPalette.StateWarn);
 
         _nameLabel.Text = _name ?? (_enabled ? "EMPTY" : "CLOSED");
         _nameLabel.AddThemeColorOverride(

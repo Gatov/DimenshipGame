@@ -29,6 +29,8 @@
   <ItemGroup>
     <!-- Every line-art SVG, beside the binary, so a test reads the files the game draws. The icons are filled glyphs, not line art, and are never traced. -->
     <None Include="..\..\dimenship\assets\**\*.svg" Exclude="..\..\dimenship\assets\icons\**" LinkBase="assets" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Where each frame's sockets are drawn, beside the drawing, so its test reads the file the Robotics screen reads. -->
+    <None Include="..\..\dimenship\assets\loadouts\frames\*.json" LinkBase="assets\loadouts\frames" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.8.1" />

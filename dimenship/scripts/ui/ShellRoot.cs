@@ -113,6 +113,7 @@ public sealed partial class ShellRoot : Control
             Catalog = ShellContent.Catalog,
             Scenario = ShellLaunch.Playing,
             PlanOrder = _driver.PlanOrder,
+            Snapshot = () => _driver.Snapshot,
             TickPhase = () => _driver.TickPhase,
             TickPhasePermille = TickPhasePermille,
             MsPerTick = MsPerTick,
@@ -280,15 +281,10 @@ public sealed partial class ShellRoot : Control
             new PanelDescriptor(OverviewId, "Base Graph", ZoneKind.Focus),
             () => new BaseGraphFocus());
 
-        // The second concept mock, and labelled as one on screen: it composes loadout templates and
-        // nothing builds them. Its title is what puts it on Ctrl+3.
+        // The vessel's bots, the one being designed and the refits planned. Its title is what puts it on Ctrl+3.
         _registry.Register(
-            new PanelDescriptor(
-                RoboticsId,
-                "Robotics",
-                ZoneKind.Focus,
-                "Concept preview: loadouts composed here are not built, and edits last only until you leave the view."),
-            () => new LoadoutsFocus());
+            new PanelDescriptor(RoboticsId, "Robotics", ZoneKind.Focus),
+            () => new RoboticsFocus());
 
         // Its identifier stays "doctrine" so a saved layout keeps working, but its title
         // does not, and because FocusOrder below sorts by title, that title is what fixes this

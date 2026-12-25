@@ -4,7 +4,7 @@
        the hull and its aft engine, the outrigger pods merged with their struts, and the collector's
        cone flaring forward along +x, which is the way the stage turns it to face. The body is lit
        at about a third and the edge at full strength, so it reads as a solid thing at 12 pixels and
-       as line art at 48, and keeps the Funnel's outline from Loadouts. The fill puts it outside the
+       as line art at 48, and keeps the outline of the frame drawn large. The fill puts it outside the
        traceable subset, which a glyph never needed: the stage rasterises glyphs and traces only the
        scene. Colour and glow are the shader's. Drawn about the centre (12, 12), which is where a
        scene places it, on a 24-unit square, about a fifth of the craft's 128. -->

@@ -20,7 +20,7 @@ namespace Dimenship.ShellModel;
 /// </summary>
 public static class CameraFit
 {
-    /// <summary>The fitting that satisfies the rule, by its id in the loadout catalog.</summary>
+    /// <summary>The fitting that satisfies the rule, by its id in the catalog.</summary>
     public const string Fitting = "high_res_evidence_camera";
 
     /// <summary>What the bot arrives with in the same socket.</summary>
