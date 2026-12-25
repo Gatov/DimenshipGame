@@ -42,24 +42,24 @@ public class ShippedExpeditionTests
     }
 
     [Test]
-    public void EachShippedSite_RequiresOneBot()
+    public void EachShippedSite_TakesBotsOfOnePurpose_ThatEitherFrameCanBeFittedFor()
     {
         foreach (var site in Shipped.Catalog.Strata)
         {
-            Assert.That(site.Requires, Has.Count.EqualTo(1), $"{site.Id}: one bot per trip");
-            Assert.That(site.Requires[0].Quantity, Is.EqualTo(1_000), $"{site.Id}: one whole bot");
-            Assert.That(Shipped.Catalog.Item(site.Requires[0].Item)!.Bot, Is.True, $"{site.Id}: what a site needs is a bot");
+            Assert.That(
+                Shipped.Catalog.Purpose(site.Purpose!.Value)!.BasicSets.Select(s => s.Frame),
+                Is.EquivalentTo(new[] { DefaultVessel.Hauler, DefaultVessel.Surveyor }), $"{site.Id}");
         }
     }
 
     [Test]
-    public void TheShallowRift_NeedsTheExtractionBot_AndYieldsMatterMix()
+    public void TheShallowRift_TakesBotsThatMine_AndYieldsMatterMix()
     {
         var rift = Shipped.Catalog.Stratum(DefaultVessel.ShallowRift)!;
 
         Assert.That(rift.Label, Is.EqualTo("Shallow Rift"));
         Assert.That(rift.Kind, Is.EqualTo(MissionKind.Mining));
-        Assert.That(rift.Requires, Is.EqualTo(new[] { new ItemAmount(DefaultVessel.Hauler, 1_000) }));
+        Assert.That(rift.Purpose, Is.EqualTo(new PurposeId("mining")));
         Assert.That(rift.Yields, Is.EqualTo(new[] { new ItemAmount(DefaultVessel.MatterMix, 16_000_000) }),
             "the least a field holds, twice what a hold carries home");
         Assert.That(rift.TransitTicks, Is.EqualTo(20));
@@ -73,13 +73,13 @@ public class ShippedExpeditionTests
     }
 
     [Test]
-    public void TheDayBehindSite_NeedsTheEvidenceBot_AndYieldsNothing()
+    public void TheDayBehindSite_TakesBotsThatGatherEvidence_AndYieldsNothing()
     {
         var archive = Shipped.Catalog.Stratum(DefaultVessel.NativeDayBehind)!;
 
         Assert.That(archive.Label, Is.EqualTo("Native Strata · a day behind"));
         Assert.That(archive.Kind, Is.EqualTo(MissionKind.Investigation));
-        Assert.That(archive.Requires, Is.EqualTo(new[] { new ItemAmount(DefaultVessel.Surveyor, 1_000) }));
+        Assert.That(archive.Purpose, Is.EqualTo(new PurposeId("evidence")));
         Assert.That(archive.Yields, Is.Empty);
         Assert.That(archive.TransitTicks, Is.EqualTo(20));
         Assert.That(archive.WorkTicks, Is.EqualTo(200));
@@ -119,7 +119,7 @@ public class ShippedExpeditionTests
     {
         var engine = PadWithBots(2);
         var written = engine.Execute(new AddProgram(
-            Core.Programs.ProgramFor.OfBot(DefaultVessel.Hauler), "Spread Out", FieldVessel.SpreadOut));
+            Core.Programs.ProgramFor.OfPurpose(new PurposeId("mining")), "Spread Out", FieldVessel.SpreadOut));
         Roster.Keep(engine, ((CommandAccepted)written).Program!.Value);
 
         Assert.That(TripOf(engine, Launches.Of(engine, DefaultVessel.DockA, DefaultVessel.ShallowRift, 2)), Is.EqualTo(176));
@@ -134,7 +134,7 @@ public class ShippedExpeditionTests
         site.Field is null
             ? site.WorkTicks!.Value
             : FieldRun.Of(site, DockArchetype,
-                Enumerable.Repeat(new CrewMember(Shipped.BasicSet(site.Requires[0].Item), Shipped.Catalog.Program(new ProgramId("nearest_rock"))!), bots).ToList(),
+                Enumerable.Repeat(new CrewMember(Shipped.Catalog.Purpose(site.Purpose!.Value)!.BasicSets[0], Shipped.Catalog.Program(new ProgramId("nearest_rock"))!), bots).ToList(),
                 Shipped.Catalog, seed: 1).WorkTicks;
 
     /// <summary>A new campaign with the first pad built and this many Extraction Bots free in the hangar.</summary>

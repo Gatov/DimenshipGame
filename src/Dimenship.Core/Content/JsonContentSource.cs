@@ -226,7 +226,7 @@ public sealed partial class JsonContentSource : IContentSource
     {
         var kindList = LinkTargetKinds(targets, paths["targets.json"], errors);
         var itemList = LinkFrames(
-            items, paths["items.json"], LinkItems(items, paths["items.json"], kindList, errors, out var scrap), errors);
+            items, paths["items.json"], LinkItems(items, paths["items.json"], errors, out var scrap), errors);
         var fittingList = LinkFittings(
             fittings, paths["fittings.json"], itemList, purposes.Purposes ?? Array.Empty<PurposeDto>(), scrap, errors);
         var purposeList = LinkPurposes(purposes, paths["purposes.json"], itemList, fittingList, kindList, errors);
@@ -242,12 +242,11 @@ public sealed partial class JsonContentSource : IContentSource
         var storageList = LinkStorages(storages, paths["storages.json"], errors);
         var sinkList = LinkSinks(sinks, paths["sinks.json"], errors);
         var reactorList = LinkReactors(reactors, paths["reactors.json"], known, errors);
-        var bots = itemList.Where(i => i.Bot).Select(i => i.Id).ToHashSet();
-        var stratumList = LinkStrata(strata, paths["strata.json"], known, bots, itemList, facilityList, kindList, errors);
+        var stratumList = LinkStrata(strata, paths["strata.json"], known, purposeList, facilityList, kindList, errors);
         CheckPieceWeights(itemList, schematicList, paths["items.json"], errors);
         CheckBots(itemList, schematicList, facilityList, stratumList, paths, errors);
 
-        var programList = LinkPrograms(programs, paths["programs.json"], itemList, schematicList, facilityList, kindList, errors);
+        var programList = LinkPrograms(programs, paths["programs.json"], itemList, schematicList, facilityList, kindList, purposeList, errors);
 
         return new ContentCatalog(
             version,
@@ -371,29 +370,23 @@ public sealed partial class JsonContentSource : IContentSource
         FacilityTypes.Where(t => ProgramCheck.HasPrograms(t.Value)).ToDictionary(t => t.Key, t => t.Value);
 
     /// <summary>
-    /// What a program's <c>for</c> names: a kind of facility by its type word, or a bot by its item id (mining bot
-    /// programs spec, Decision 2). An item that is no bot, and any other word, is an error naming the path.
+    /// What a program's <c>for</c> names: a kind of facility by its type word, or a purpose by its id (bot equipment spec,
+    /// Decision 5). Any other word, a frame's id with them, is an error naming the path.
     /// </summary>
     private static ProgramFor? ProgramKindOf(
-        string? word, IReadOnlyList<ItemDefinition> items, string path, string at, List<ContentError> errors)
+        string? word, IReadOnlyList<PurposeDefinition> purposes, string path, string at, List<ContentError> errors)
     {
         if (word is not null && ProgramKinds.TryGetValue(word, out var facility))
         {
             return ProgramFor.Of(facility);
         }
 
-        if (word is not null && items.FirstOrDefault(i => i.Id.Value == word) is { } item)
+        if (word is not null && purposes.FirstOrDefault(p => p.Id.Value == word) is { } purpose)
         {
-            if (item.Bot)
-            {
-                return ProgramFor.OfBot(item.Id);
-            }
-
-            errors.Add(new ContentError(path, at, $"'{word}' is an item and no bot; a program is for a kind of facility or a bot."));
-            return null;
+            return ProgramFor.OfPurpose(purpose.Id);
         }
 
-        return Named(ProgramKinds, "kind of facility or bot a program can be for", word, path, at, errors) is { } named
+        return Named(ProgramKinds, "kind of facility or purpose a program can be for", word, path, at, errors) is { } named
             ? ProgramFor.Of(named)
             : null;
     }
@@ -407,7 +400,8 @@ public sealed partial class JsonContentSource : IContentSource
     /// </summary>
     private static IReadOnlyList<FacilityProgram> LinkPrograms(
         ProgramsFile file, string path, IReadOnlyList<ItemDefinition> items, IReadOnlyList<SchematicDefinition> schematics,
-        IReadOnlyList<FacilityArchetype> facilities, IReadOnlyList<TargetKind> kinds, List<ContentError> errors)
+        IReadOnlyList<FacilityArchetype> facilities, IReadOnlyList<TargetKind> kinds, IReadOnlyList<PurposeDefinition> purposes,
+        List<ContentError> errors)
     {
         var result = new List<FacilityProgram>();
         var seen = new HashSet<string>();
@@ -426,9 +420,9 @@ public sealed partial class JsonContentSource : IContentSource
             var id = Id(dto.Id, path, at, seen, errors);
             var label = Required(dto.Label, path, $"{at}.label", errors);
             var rules = ProgramJson.Read(dto.Rules, (where, message) => errors.Add(new ContentError(path, $"{at}.{where}", message)));
-            if (ProgramKindOf(dto.For, items, path, $"{at}.for", errors) is { } kind && rules is not null)
+            if (ProgramKindOf(dto.For, purposes, path, $"{at}.for", errors) is { } kind && rules is not null)
             {
-                errors.AddRange(ProgramCheck.Faults(kind, rules, items, schematics, kinds)
+                errors.AddRange(ProgramCheck.Faults(kind, rules, items, schematics, kinds, purposes)
                     .Select(f => new ContentError(path, $"{at}.{f.Path}", f.Message)));
                 if (errors.Count == before)
                 {
@@ -453,11 +447,10 @@ public sealed partial class JsonContentSource : IContentSource
     }
 
     private static IReadOnlyList<ItemDefinition> LinkItems(
-        ItemsFile file, string path, IReadOnlyList<TargetKind> kinds, List<ContentError> errors, out ItemId? scrap)
+        ItemsFile file, string path, List<ContentError> errors, out ItemId? scrap)
     {
         var result = new List<ItemDefinition>();
         var seen = new HashSet<string>();
-        var lettersTaken = new Dictionary<string, string?>();
         scrap = null;
 
         for (var i = 0; i < (file.Items?.Count ?? 0); i++)
@@ -472,8 +465,6 @@ public sealed partial class JsonContentSource : IContentSource
             // Required, never defaulted: a bot whose author forgot the flag would be an ordinary
             // stored good, and nothing would say a launch could not find it.
             var bot = Flag(dto.Bot, path, $"{at}.bot", errors);
-
-            var letters = BotLetters(dto.Letters, bot, id, lettersTaken, path, $"{at}.letters", errors);
 
             // Required as well: an item whose author forgot its unit would be written in one nobody
             // chose. Exactly two spellings, so a "t" or a "KG" is a collected error and not a guess.
@@ -491,29 +482,6 @@ public sealed partial class JsonContentSource : IContentSource
                 else if (weight <= 0)
                 {
                     errors.Add(new ContentError(path, $"{at}.pieceWeight", $"is {weight}; it has to be positive."));
-                }
-            }
-
-            // The kinds a bot's program may target; nothing else picks a target.
-            List<TargetKindId>? targets = null;
-            if (dto.Targets is { } named)
-            {
-                if (bot == false)
-                {
-                    errors.Add(new ContentError(path, $"{at}.targets", "is for a bot; nothing else targets anything."));
-                }
-
-                targets = new List<TargetKindId>();
-                for (var j = 0; j < named.Count; j++)
-                {
-                    if (kinds.FirstOrDefault(k => k.Id.Value == named[j]) is { } kind)
-                    {
-                        targets.Add(kind.Id);
-                    }
-                    else
-                    {
-                        errors.Add(new ContentError(path, $"{at}.targets[{j}]", $"'{named[j]}' is no kind of target in targets.json."));
-                    }
                 }
             }
 
@@ -552,50 +520,10 @@ public sealed partial class JsonContentSource : IContentSource
             }
 
             result.Add(new ItemDefinition(
-                new ItemId(id), label, capacity.Value, unit.Value, bot.Value, dto.PieceWeight, targets, letters));
+                new ItemId(id), label, capacity.Value, unit.Value, bot.Value, dto.PieceWeight));
         }
 
         return result;
-    }
-
-    /// <summary>
-    /// The letters a kind's new bots are named from (bots are individuals spec, Decision 2). Required on a bot, since a bot
-    /// with none could be given no name, and refused on anything else, which has none to give. No two kinds share them, or a
-    /// miner and an evidence bot would read as two of one kind.
-    /// </summary>
-    private static string? BotLetters(
-        string? word, bool? bot, string? item, Dictionary<string, string?> taken, string path, string at, List<ContentError> errors)
-    {
-        if (word is null)
-        {
-            if (bot == true)
-            {
-                errors.Add(new ContentError(path, at, "is required on a bot: a new one's name starts with them."));
-            }
-
-            return null;
-        }
-
-        if (bot == false)
-        {
-            errors.Add(new ContentError(path, at, "is for a bot; nothing else is named by letters."));
-            return null;
-        }
-
-        if (word.Length is not (1 or 2) || word.Any(c => c is < 'A' or > 'Z'))
-        {
-            errors.Add(new ContentError(path, at, $"is '{word}'; it has to be one or two capital letters, A to Z: the frame's, then the tool's."));
-            return null;
-        }
-
-        if (!taken.TryAdd(word, item))
-        {
-            errors.Add(new ContentError(
-                path, at, $"'{taken[word]}' already names its bots by {word}, and the two kinds would read as one."));
-            return null;
-        }
-
-        return word;
     }
 
     /// <summary>
@@ -652,8 +580,7 @@ public sealed partial class JsonContentSource : IContentSource
     /// The catalog's bot rules. A bot is made by some schematic: one nothing makes could never
     /// exist, and a hangar waiting on it would wait for good. It is never a construction unit, which commissions a slot out of a facility's own
     /// buffer and so would never reach the hangar. And it is never a stratum yield, because a
-    /// mission lands its yield in a pad's hold, which takes no bot. A bot is allowed in a stratum's
-    /// requirements, which is what a bot is for.
+    /// mission lands its yield in a pad's hold, which takes no bot.
     /// </summary>
     private static void CheckBots(
         IReadOnlyList<ItemDefinition> items,
@@ -945,7 +872,7 @@ public sealed partial class JsonContentSource : IContentSource
     }
 
     private static IReadOnlyList<StratumDefinition> LinkStrata(
-        StrataFile file, string path, HashSet<ItemId> items, HashSet<ItemId> bots, IReadOnlyList<ItemDefinition> itemList,
+        StrataFile file, string path, HashSet<ItemId> items, IReadOnlyList<PurposeDefinition> purposes,
         IReadOnlyList<FacilityArchetype> facilities, IReadOnlyList<TargetKind> kinds, List<ContentError> errors)
     {
         var result = new List<StratumDefinition>();
@@ -971,24 +898,7 @@ public sealed partial class JsonContentSource : IContentSource
                 unlockValid = false;
             }
 
-            // Required, though it may be empty: a site that asks for nothing should say so, and an
-            // omitted field defaulting to nothing would launch an expedition with no one aboard.
-            if (dto.Requires is null)
-            {
-                errors.Add(new ContentError(path, $"{at}.requires", "is required."));
-            }
-
-            var requires = new List<ItemAmount>();
-            for (var j = 0; j < (dto.Requires?.Count ?? 0); j++)
-            {
-                var required = Amount(dto.Requires![j], path, $"{at}.requires[{j}]", items, errors);
-                if (required is { } value)
-                {
-                    requires.Add(value);
-                }
-            }
-
-            CheckCrew(dto.Requires, requires, bots, path, at, errors);
+            var purpose = SitePurpose(dto.Purpose, purposes, path, $"{at}.purpose", errors);
 
             var yields = new List<ItemAmount>();
             for (var j = 0; j < (dto.Yields?.Count ?? 0); j++)
@@ -1030,31 +940,29 @@ public sealed partial class JsonContentSource : IContentSource
                 workValid = false;
             }
 
-            // A field is worked by bots flying their programs: a field site that asks for none would launch an empty craft
-            // and land nothing, with nothing said.
-            if (field is not null && dto.Requires is { Count: 0 })
+            // A field is worked by bots flying their programs: a field site that takes none would launch an empty craft
+            // and land nothing, with nothing said. And they pick its rocks by a program for their purpose, so one that
+            // cannot target them would fly nowhere.
+            if (field is not null && dto.Purpose is { Length: 0 })
             {
-                errors.Add(new ContentError(path, $"{at}.requires", "names no bot; a field site is worked by one."));
+                errors.Add(new ContentError(path, $"{at}.purpose", "is empty; a field site is worked by bots."));
+                workValid = false;
+            }
+            else if (field is not null && purpose is { } sent && !sent.Targets.Contains(field.Kind))
+            {
+                errors.Add(new ContentError(path, $"{at}.purpose",
+                    $"'{sent.Id}' does not target {field.Kind}; the purpose of a field site lists its kind in its targets."));
                 workValid = false;
             }
 
-            // A field's bot picks its rocks by a program for its kind: one that cannot target them would fly nowhere.
-            if (field is not null && requires is [var miner] && bots.Contains(miner.Item)
-                && itemList.FirstOrDefault(i => i.Id == miner.Item) is { } minerItem && !(minerItem.Targets?.Contains(field.Kind) ?? false))
-            {
-                errors.Add(new ContentError(path, $"{at}.requires[0]",
-                    $"'{miner.Item}' cannot target {field.Kind}; a bot that works a field lists its kind in its targets."));
-                workValid = false;
-            }
-
-            if (id is null || label is null || kind is null || dto.Requires is null || transit is null
+            if (id is null || label is null || kind is null || transit is null || (purpose is null && dto.Purpose is not { Length: 0 })
                 || !workValid || energy is null || hazard is null || botLimit is null || !unlockValid)
             {
                 continue;
             }
 
             result.Add(new StratumDefinition(
-                new StratumId(id), label, kind.Value, requires, yields, transit.Value,
+                new StratumId(id), label, kind.Value, purpose?.Id, yields, transit.Value,
                 work, energy.Value, hazard.Value, botLimit.Value, dto.Unlock, field));
         }
 
@@ -1062,44 +970,25 @@ public sealed partial class JsonContentSource : IContentSource
     }
 
     /// <summary>
-    /// A site is crewed by one whole bot or by nobody (launch holoscreen spec Decision 7): its
-    /// <c>requires</c> holds at most one entry, and that entry is a bot at
-    /// <see cref="Units.MilliPerUnit"/>. A launch withdraws the requirement from the pad's hangar,
-    /// which holds bots only, and lands it back there; anything else named would be refused at
-    /// every launch, or, if it once left, could never land. Part of a bot, or two entries, would
-    /// be a crew the step's one-bot launch cannot send. An empty <c>requires</c> still loads.
+    /// The purpose a site takes bots of (bot equipment spec, Decision 4), or null for one that takes none, which it says by an
+    /// empty word. Required: a site whose author forgot the line would launch a craft with nobody aboard.
     /// </summary>
-    private static void CheckCrew(
-        IReadOnlyList<ItemAmountDto>? authored, IReadOnlyList<ItemAmount> requires, HashSet<ItemId> bots,
-        string path, string at, List<ContentError> errors)
+    private static PurposeDefinition? SitePurpose(
+        string? word, IReadOnlyList<PurposeDefinition> purposes, string path, string at, List<ContentError> errors)
     {
-        if (authored is not { Count: > 0 })
+        if (word is null)
         {
-            return;
+            errors.Add(new ContentError(path, at, "is required: the purpose of the bots the site takes, or \"\" for none."));
+            return null;
         }
 
-        if (authored.Count > 1)
+        var purpose = purposes.FirstOrDefault(p => p.Id.Value == word);
+        if (word.Length > 0 && purpose is null)
         {
-            errors.Add(new ContentError(path, $"{at}.requires",
-                $"names {authored.Count} entries; a site is crewed by one bot, or by nobody."));
-            return;
+            errors.Add(new ContentError(path, at, $"'{word}' is no purpose in purposes.json."));
         }
 
-        if (requires is not [var crew])
-        {
-            return;
-        }
-
-        if (!bots.Contains(crew.Item))
-        {
-            errors.Add(new ContentError(path, $"{at}.requires[0]",
-                $"'{crew.Item}' is not a bot; a site is crewed from the hangar, which holds bots only."));
-        }
-        else if (crew.Quantity != Units.MilliPerUnit)
-        {
-            errors.Add(new ContentError(path, $"{at}.requires[0]",
-                $"asks for {crew.Quantity} milli-units of '{crew.Item}'; a site takes one whole bot ({Units.MilliPerUnit})."));
-        }
+        return purpose;
     }
 
     /// <summary>

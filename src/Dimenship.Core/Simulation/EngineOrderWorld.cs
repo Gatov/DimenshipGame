@@ -81,14 +81,15 @@ internal sealed class EngineOrderWorld(
 
     /// <inheritdoc />
     /// <remarks>
-    /// The miners are found by rule, never named: every bot some site with a yield requires. A miner
-    /// counts wherever it is: in any storage (a hangar, a factory's room), aboard a line, crewing a trip
-    /// still under way, or still to be made by an unfinished job with a run left. A belt is read whether
-    /// its line is built or not, since cargo aboard always arrives.
+    /// The miners are found by rule, never named: every bot whose tool is for the work of some site with a yield. One on the
+    /// roster counts at home and away, whatever its frame. One not enrolled yet has no fittings to read, so until an order
+    /// says what it builds it counts as its frame's stand-in purpose (<see cref="WorldState.StandInPurpose"/>): in any
+    /// storage, a hangar's own named bots aside, aboard a line, or still to be made by an unfinished job with a run left. A
+    /// belt is read whether its line is built or not, since cargo aboard always arrives.
     /// <para>
     /// Story locks are not read (<see cref="StoryLock.ClosedBy"/>). That is harmless on shipped content,
     /// where the one story-locked site yields nothing and so names no miner. If a yielding site were
-    /// story-locked and its bot the vessel's only miner, this would answer true while no launch could
+    /// story-locked and its miner the vessel's only one, this would answer true while no launch could
     /// reach the yield; the fix then is to skip a site <see cref="StoryLock.ClosedBy"/> names.
     /// </para>
     /// </remarks>
@@ -96,31 +97,23 @@ internal sealed class EngineOrderWorld(
     {
         get
         {
-            var miners = new HashSet<ItemId>();
-            foreach (var site in catalog.Strata)
-            {
-                if (site.Yields.Count == 0)
-                {
-                    continue;
-                }
-
-                foreach (var required in site.Requires)
-                {
-                    if (acceptance.IsBot(required.Item))
-                    {
-                        miners.Add(required.Item);
-                    }
-                }
-            }
-
-            if (miners.Count == 0)
+            var mining = catalog.Strata.Where(s => s.Yields.Count > 0).Select(s => s.Purpose).OfType<PurposeId>().ToHashSet();
+            if (mining.Count == 0)
             {
                 return false;
             }
 
-            if (miners.Any(miner => storages.TotalOf(miner) > 0)
-                || state.Vessel.Transports.Any(line => line.Belt.Any(slot => slot is { } cargo && miners.Contains(cargo.Item)))
-                || state.Missions.Missions.Any(mission => mission.IsUnderWay && mission.Manifest.Any(a => miners.Contains(a.Item))))
+            if (state.Bots.Bots.Any(b => BotReading.Of(catalog, b.Build).Purpose is { } purpose && mining.Contains(purpose)))
+            {
+                return true;
+            }
+
+            var miners = catalog.Items
+                .Where(i => i.Bot && WorldState.StandInPurpose(catalog, i.Id) is { } purpose && mining.Contains(purpose.Id))
+                .Select(i => i.Id)
+                .ToHashSet();
+            if (miners.Any(frame => storages.TotalOf(frame) > state.Bots.Bots.Count(b => b.Hangar is not null && b.Kind == frame) * Units.MilliPerUnit)
+                || state.Vessel.Transports.Any(line => line.Belt.Any(slot => slot is { } cargo && miners.Contains(cargo.Item))))
             {
                 return true;
             }

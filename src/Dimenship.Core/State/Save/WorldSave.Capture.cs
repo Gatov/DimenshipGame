@@ -51,13 +51,14 @@ public static partial class WorldSave
         {
             NextBotId = state.Bots.NextBotId,
             Serials = state.Bots.NextSerial
-                .OrderBy(pair => pair.Key.Value, StringComparer.Ordinal)
-                .Select(pair => new BotSerialDto { Kind = pair.Key.Value, Last = pair.Value })
+                .OrderBy(pair => pair.Key, StringComparer.Ordinal)
+                .Select(pair => new BotSerialDto { Letters = pair.Key, Last = pair.Value })
                 .ToList(),
             Bots = state.Bots.Bots.Select(b => new BotDto
             {
                 Id = b.Id.Value,
                 Build = Capture(b.Build),
+                Letters = b.Letters,
                 Serial = b.Serial,
                 Name = b.Name,
                 Program = b.Program?.Value,
@@ -88,7 +89,7 @@ public static partial class WorldSave
         Programs = state.Programs.Written.Select(ProgramDto).ToList(),
         NewBotPrograms = state.NewBotPrograms
             .OrderBy(pair => pair.Key.Value, StringComparer.Ordinal)
-            .Select(pair => new NewBotProgramDto { Bot = pair.Key.Value, Program = pair.Value.Value })
+            .Select(pair => new NewBotProgramDto { Purpose = pair.Key.Value, Program = pair.Value.Value })
             .ToList(),
 
         // Written even when empty, and sorted here rather than left to the set's comparer, as

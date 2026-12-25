@@ -21,7 +21,7 @@ public class SiteWorkTests
 
     private static StratumDefinition Archive() => new(
         new StratumId("archive"), "Archive", MissionKind.Investigation,
-        Array.Empty<ItemAmount>(), new[] { new ItemAmount(MatterMix, 500) },
+        Purpose: null, new[] { new ItemAmount(MatterMix, 500) },
         TransitTicks: 20, WorkTicks: 200, EnergyCost: 0, HazardPermille: 0, BotLimit: 1);
 
     [Test]

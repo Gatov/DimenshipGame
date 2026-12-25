@@ -71,14 +71,15 @@ public static class ProgramCheck
 
     /// <summary>
     /// Everything wrong with the rules, in the order the program is written; empty for one that can run.
-    /// <paramref name="kinds"/> are the catalog's kinds of target, which a target and its stages are checked against.
+    /// <paramref name="kinds"/> are the catalog's kinds of target, which a target and its stages are checked against, and
+    /// <paramref name="purposes"/> its purposes, which say which of the kinds a program for one may name.
     /// </summary>
     public static IReadOnlyList<ProgramFault> Faults(
         ProgramFor type, IReadOnlyList<ProgramRule> rules, IReadOnlyList<ItemDefinition> items, IReadOnlyList<SchematicDefinition> recipes,
-        IReadOnlyList<TargetKind> kinds)
+        IReadOnlyList<TargetKind> kinds, IReadOnlyList<PurposeDefinition> purposes)
     {
         ArgumentNullException.ThrowIfNull(rules);
-        var check = new Check(type, items, recipes, kinds);
+        var check = new Check(type, items, recipes, kinds, purposes);
         for (var i = 0; i < rules.Count; i++)
         {
             check.Rule(rules[i], i, rules.Take(i).Select(r => r.Name));
@@ -201,7 +202,7 @@ public static class ProgramCheck
         private readonly HashSet<ItemId> _products;
         private readonly HashSet<ItemId> _inputs;
         private readonly IReadOnlyList<TargetKind> _kinds;
-        private readonly ItemDefinition? _bot;
+        private readonly PurposeDefinition? _purpose;
         private readonly List<ProgramFault> _faults = new();
         private int _steps;
 
@@ -211,14 +212,16 @@ public static class ProgramCheck
         private const string NothingAfterExit = "Nothing after an exit is run.";
 
         public Check(
-            ProgramFor type, IReadOnlyList<ItemDefinition> items, IReadOnlyList<SchematicDefinition> recipes, IReadOnlyList<TargetKind> kinds)
+            ProgramFor type, IReadOnlyList<ItemDefinition> items, IReadOnlyList<SchematicDefinition> recipes, IReadOnlyList<TargetKind> kinds,
+            IReadOnlyList<PurposeDefinition> purposes)
         {
             ArgumentNullException.ThrowIfNull(items);
             ArgumentNullException.ThrowIfNull(recipes);
             ArgumentNullException.ThrowIfNull(kinds);
+            ArgumentNullException.ThrowIfNull(purposes);
             _type = type;
             _kinds = kinds;
-            _bot = type.Bot is { } bot ? items.FirstOrDefault(i => i.Id == bot) : null;
+            _purpose = purposes.FirstOrDefault(p => p.Id == type.Purpose);
             _items = items.Select(i => i.Id).ToHashSet();
             _products = type.Facility is { } facility ? Products(facility, items, recipes).ToHashSet() : new HashSet<ItemId>();
             _inputs = type.Facility is { } made ? Inputs(made, items, recipes).ToHashSet() : new HashSet<ItemId>();
@@ -342,7 +345,7 @@ public static class ProgramCheck
         }
 
         /// <summary>
-        /// A target names a kind the catalog has and the bot's item lists, and its stages ask what that kind has:
+        /// A target names a kind the catalog has and the program's purpose lists, and its stages ask what that kind has:
         /// numbers compared and sorted, tags compared by = and != with a value the tag lists, every where above every
         /// sort, and at most <see cref="MostStages"/> of them.
         /// </summary>
@@ -355,9 +358,9 @@ public static class ProgramCheck
                 return;
             }
 
-            if (_bot is { } bot && !(bot.Targets?.Contains(kind.Id) ?? false))
+            if (_purpose is { } purpose && !purpose.Targets.Contains(kind.Id))
             {
-                Refuse(at, "target", $"{bot.Label} cannot target {kind.Label.ToLowerInvariant()}.");
+                Refuse(at, "target", $"A bot for {purpose.Label.ToLowerInvariant()} cannot target {kind.Label.ToLowerInvariant()}.");
             }
 
             var sorted = false;

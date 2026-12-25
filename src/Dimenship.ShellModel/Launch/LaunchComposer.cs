@@ -19,10 +19,11 @@ namespace Dimenship.ShellModel.Launch;
 public sealed record LaunchBay(int Number, bool Open, BotId? Bot, string? Note, ProgramId? Program = null);
 
 /// <summary>
-/// One bot in the pad's hangar, by <paramref name="Name"/>, with the program it keeps. <paramref name="Aboard"/> says it
-/// sits in one of this launch's bays. A bot that is away is not in the hangar and has no row.
+/// One bot in the pad's hangar, by <paramref name="Name"/>, with the program it keeps. <paramref name="Usable"/> says its
+/// tool is for what the chosen site takes, and <see cref="LaunchComposer.NotFor"/> speaks for one that is not; a view that
+/// compared frames would grey a bot that can go. <paramref name="Aboard"/> says it sits in one of this launch's bays. A bot that is away is not in the hangar and has no row.
 /// </summary>
-public sealed record HangarBot(BotId Id, string Name, ItemId Kind, ProgramId? Program, bool Aboard);
+public sealed record HangarBot(BotId Id, string Name, ItemId Kind, ProgramId? Program, bool Usable, bool Aboard);
 
 /// <summary>
 /// The trip a launch would fly, phase by phase, in ticks. At a timed site they are the numbers the kernel will step. At a
@@ -223,7 +224,7 @@ public sealed class LaunchComposer
             for (var i = 0; i < _craftBays; i++)
             {
                 var number = i + 1;
-                if (SiteBot is null)
+                if (!TakesBots)
                 {
                     bays.Add(new LaunchBay(number, false, null, number == 1 ? NoBotNeeded : ClosedSiteLimit(limit)));
                 }
@@ -251,18 +252,14 @@ public sealed class LaunchComposer
     /// <summary>How many bays hold a bot: the crew a LAUNCH press sends.</summary>
     public int Crew => _aboard.Count(bot => bot is not null);
 
-    /// <summary>
-    /// The bot the chosen site takes, or null when it takes none. A row of <see cref="Stock"/> of any other kind cannot go,
-    /// and <see cref="NotFor"/> says so.
-    /// </summary>
-    public ItemId? SiteBot =>
-        Site.Requires.Select(r => (ItemId?)r.Item).FirstOrDefault(item => _catalog.Item(item!.Value)?.Bot == true);
+    /// <summary>Whether bots fly to the chosen site. Which do is its purpose's to say, and not their frame's.</summary>
+    private bool TakesBots => Site.Purpose is not null;
 
     /// <summary>Every bot in the pad's hangar, of any kind, in roster order.</summary>
     public IReadOnlyList<HangarBot> Stock => _snapshot.Bots.Where(b => b.Hangar == Hangar).Select(Row).ToList();
 
     /// <summary>
-    /// The bots bay <paramref name="bay"/> (from 1) may take, in roster order: the site's kind, free in the hangar, and in
+    /// The bots bay <paramref name="bay"/> (from 1) may take, in roster order: for the site's purpose, free in the hangar, and in
     /// no other bay. The bay's own bot stands in its list. Empty for a bay the trip cannot use.
     /// </summary>
     public IReadOnlyList<HangarBot> BotsFor(int bay) =>
@@ -270,7 +267,8 @@ public sealed class LaunchComposer
             ? Array.Empty<HangarBot>()
             : Free().Where(b => _aboard[bay - 1] == b.Id || !_aboard.Contains(b.Id)).Select(Row).ToList();
 
-    private HangarBot Row(BotState bot) => new(bot.Id, bot.Name, bot.Kind, bot.Program, _aboard.Contains(bot.Id));
+    private HangarBot Row(BotState bot) => new(
+        bot.Id, bot.Name, bot.Kind, bot.Program, TakesBots && bot.Purpose == Site.Purpose, _aboard.Contains(bot.Id));
 
     /// <summary>
     /// The trip the crew in the bays would fly, over the sample fields at a rock field, beside the one-bot trip. An
@@ -303,7 +301,7 @@ public sealed class LaunchComposer
     {
         get
         {
-            if (SiteBot is null)
+            if (!TakesBots)
             {
                 return new LaunchExpedition(Pad, Site.Id, Array.Empty<BotId>());
             }
@@ -322,17 +320,17 @@ public sealed class LaunchComposer
     }
 
     /// <summary>
-    /// The programs bay <paramref name="bay"/> (from 1) may fly: its bot type's, built-ins first, as the Programs screen
+    /// The programs bay <paramref name="bay"/> (from 1) may fly: those for what its bot is for, built-ins first, as the Programs screen
     /// lists them. Empty for an empty bay, a bot no program is for, and a site whose bots run none.
     /// </summary>
     public IReadOnlyList<ProgramRow> ProgramsFor(int bay)
     {
-        if (bay < 1 || bay > _craftBays || Aboard(bay - 1) is not { } bot || Site.Field is null)
+        if (bay < 1 || bay > _craftBays || Aboard(bay - 1)?.Purpose is not { } purpose || Site.Field is null)
         {
             return Array.Empty<ProgramRow>();
         }
 
-        return ProgramTargets.Programs(_snapshot, ProgramFor.OfBot(bot.Kind));
+        return ProgramTargets.Programs(_snapshot, ProgramFor.OfPurpose(purpose));
     }
 
     /// <summary>
@@ -410,7 +408,7 @@ public sealed class LaunchComposer
     /// </summary>
     public bool Fill(int bay, BotId? bot)
     {
-        if (SiteBot is null || bay < 1 || bay > OpenBays)
+        if (!TakesBots || bay < 1 || bay > OpenBays)
         {
             return false;
         }
@@ -473,9 +471,9 @@ public sealed class LaunchComposer
         Seat(_ => free.Count > 0 ? free[0] : null);
     }
 
-    /// <summary>The bots of the site's kind a launch could take from the hangar now, in roster order.</summary>
+    /// <summary>The bots for the site's purpose a launch could take from the hangar now, in roster order.</summary>
     private IReadOnlyList<BotState> Free() =>
-        SiteBot is { } kind ? HangarBots.Free(_snapshot, Hangar, kind) : Array.Empty<BotState>();
+        Site.Purpose is { } purpose ? HangarBots.Free(_snapshot, Hangar, purpose) : Array.Empty<BotState>();
 
     /// <summary>
     /// The bot that last flew <paramref name="bay"/> of this pad's craft to a site of the chosen kind, wherever it is now;
@@ -514,12 +512,12 @@ public sealed class LaunchComposer
 
     /// <summary>
     /// The crew in the bays as the kernel will fly it, in bay order: each bot aboard, fitted as it is, on the program it
-    /// keeps. An empty craft is one bot of the site's kind with the basic set for the site's work, on the program a new one
-    /// starts on, as the estimate counts it; empty at a timed site and for a bot no program is for.
+    /// keeps. An empty craft is one bot with the first basic set for the site's purpose, on the program a new one starts
+    /// on, as the estimate counts it; empty at a timed site and for a purpose no program is for.
     /// </summary>
     private IReadOnlyList<CrewMember> Flown()
     {
-        if (Site.Field is null || SiteBot is not { } bot)
+        if (Site.Field is null || Site.Purpose is not { } purpose)
         {
             return Array.Empty<CrewMember>();
         }
@@ -533,22 +531,14 @@ public sealed class LaunchComposer
             }
         }
 
-        if (crew.Count == 0 && _snapshot.NewBotPrograms.TryGetValue(bot, out var id) && _snapshot.Program(id) is { } first
-            && BasicSet(bot) is { } build)
+        if (crew.Count == 0 && _snapshot.NewBotPrograms.TryGetValue(purpose, out var id) && _snapshot.Program(id) is { } first
+            && _catalog.Purpose(purpose)?.BasicSets.FirstOrDefault() is { } build)
         {
             crew.Add(new CrewMember(build, first));
         }
 
         return crew;
     }
-
-    /// <summary>
-    /// The basic set on <paramref name="frame"/> of the first purpose whose programs target what the chosen field holds: the
-    /// site says what the work is, and the frame only what it is done on. Null when no purpose has one.
-    /// </summary>
-    private BotBuild? BasicSet(ItemId frame) =>
-        _catalog.Purposes.Where(p => Site.Field is { } field && p.Targets.Contains(field.Kind))
-            .SelectMany(p => p.BasicSets).FirstOrDefault(s => s.Frame == frame);
 
     /// <summary>
     /// <see cref="TripSamples.Fly"/> for <paramref name="crew"/> at the chosen site, flown once for each site, crew, what

@@ -289,14 +289,14 @@ public static partial class WorldSave
 
     /// <summary>
     /// A program read back from its saved form, or null when its rules cannot be read (each fault reported at its
-    /// path). A bot's program names the bot's item id, which is lower case; a facility's names its type's enum name.
+    /// path). A bot's program names its purpose, whose id is lower case; a facility's names its type's enum name.
     /// </summary>
     private static Programs.FacilityProgram? ReadProgram(WrittenProgramDto dto, string at, SaveFields read, List<SaveError> errors)
     {
         var id = new ProgramId(read.Text(dto.Id, $"{at}.id"));
         var label = read.Text(dto.Label, $"{at}.label");
         var type = dto.For is { Length: > 0 } word && char.IsLower(word[0])
-            ? Programs.ProgramFor.OfBot(new ItemId(word))
+            ? Programs.ProgramFor.OfPurpose(new PurposeId(word))
             : Programs.ProgramFor.Of(read.Enum<FacilityType>(dto.For, $"{at}.for"));
         var rules = ProgramJson.Read(dto.Rules, (where, message) => errors.Add(new SaveError($"{at}.{where}", message)));
         return new Programs.FacilityProgram(id, label, type, rules ?? Array.Empty<Programs.ProgramRule>());
@@ -338,8 +338,8 @@ public static partial class WorldSave
     }
 
     /// <summary>
-    /// The new bots' programs the player set (version 10, and named for launches until 16). Whether each bot and program exists, and fit each other, needs
-    /// the catalog and the programs, and is checked with the drift; a bot named twice is reported here.
+    /// The new bots' programs the player set (version 10, and named for launches until 16). Whether each purpose and program exists, and fit each other, needs
+    /// the catalog and the programs, and is checked with the drift; a purpose named twice is reported here.
     /// </summary>
     private static void RestoreNewBotPrograms(
         IReadOnlyList<NewBotProgramDto>? saved, WorldState state, SaveFields read, List<SaveError> errors)
@@ -348,11 +348,11 @@ public static partial class WorldSave
         for (var i = 0; i < pairs.Count; i++)
         {
             var at = $"newBotPrograms[{i}]";
-            var bot = new ItemId(read.Text(pairs[i].Bot, $"{at}.bot"));
+            var purpose = new PurposeId(read.Text(pairs[i].Purpose, $"{at}.purpose"));
             var program = new ProgramId(read.Text(pairs[i].Program, $"{at}.program"));
-            if (!state.NewBotPrograms.TryAdd(bot, program))
+            if (!state.NewBotPrograms.TryAdd(purpose, program))
             {
-                errors.Add(new SaveError($"{at}.bot", $"'{bot}' already has a program for its new bots."));
+                errors.Add(new SaveError($"{at}.purpose", $"'{purpose}' already has a program for its new bots."));
             }
         }
     }
@@ -812,10 +812,10 @@ public static partial class WorldSave
         var serials = read.List(saved.Serials, "bots.serials");
         for (var i = 0; i < serials.Count; i++)
         {
-            var kind = new ItemId(read.Text(serials[i].Kind, $"bots.serials[{i}].kind"));
-            if (!state.Bots.NextSerial.TryAdd(kind, read.Value(serials[i].Last, $"bots.serials[{i}].last")))
+            var letters = read.Text(serials[i].Letters, $"bots.serials[{i}].letters");
+            if (!state.Bots.NextSerial.TryAdd(letters, read.Value(serials[i].Last, $"bots.serials[{i}].last")))
             {
-                errors.Add(new SaveError($"bots.serials[{i}].kind", $"'{kind}' is counted twice."));
+                errors.Add(new SaveError($"bots.serials[{i}].letters", $"'{letters}' is counted twice."));
             }
         }
 
@@ -827,6 +827,7 @@ public static partial class WorldSave
             {
                 Id = new BotId(read.Value(bots[i].Id, $"{at}.id")),
                 Build = RestoreBuild(bots[i].Build, $"{at}.build", read),
+                Letters = read.Text(bots[i].Letters, $"{at}.letters"),
                 Serial = read.Value(bots[i].Serial, $"{at}.serial"),
                 Name = read.Text(bots[i].Name, $"{at}.name"),
                 Program = bots[i].Program is { } program ? new ProgramId(program) : null,

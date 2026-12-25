@@ -463,13 +463,13 @@ public static partial class WorldSave
         for (var i = 0; i < state.Programs.Written.Count; i++)
         {
             var written = state.Programs.Written[i];
-            if (written.For.Bot is { } bot && catalog.Item(bot) is not { Bot: true })
+            if (written.For.Purpose is { } purpose && catalog.Purpose(purpose) is null)
             {
-                errors.Add(new SaveError($"programs[{i}].for", $"no bot '{bot}' in the catalog loaded."));
+                errors.Add(new SaveError($"programs[{i}].for", $"no purpose '{purpose}' in the catalog loaded."));
                 continue;
             }
 
-            errors.AddRange(Programs.ProgramCheck.Faults(written.For, written.Rules, catalog.Items, catalog.Schematics.All, catalog.TargetKinds)
+            errors.AddRange(Programs.ProgramCheck.Faults(written.For, written.Rules, catalog.Items, catalog.Schematics.All, catalog.TargetKinds, catalog.Purposes)
                 .Select(f => new SaveError($"programs[{i}].{f.Path}", f.Message)));
         }
     }
@@ -680,19 +680,23 @@ public static partial class WorldSave
             for (var j = 0; j < mission.Crew.Count; j++)
             {
                 var flown = mission.Crew[j];
-                errors.AddRange(Programs.ProgramCheck.Faults(flown.For, flown.Rules, catalog.Items, catalog.Schematics.All, catalog.TargetKinds)
+                errors.AddRange(Programs.ProgramCheck.Faults(flown.For, flown.Rules, catalog.Items, catalog.Schematics.All, catalog.TargetKinds, catalog.Purposes)
                     .Select(f => new SaveError($"{at}.crew[{j}].{f.Path}", f.Message)));
-                if (!flown.For.IsBot || mission.Manifest.All(a => a.Item != flown.For.Bot))
+
+                // The program of the bot in the same bay, so it is for what that bot's tool was as it left. A build that
+                // cannot be read has been reported already.
+                if (!flown.For.IsBot || (Read(catalog, mission.Builds.ElementAtOrDefault(j)) is { } reading && reading.Purpose != flown.For.Purpose))
                 {
-                    errors.Add(new SaveError($"{at}.crew[{j}].for", $"is for {flown.For}, which is not the bot this trip carries."));
+                    errors.Add(new SaveError($"{at}.crew[{j}].for", $"is for {flown.For}, which is not what the bot flying it was for."));
                 }
             }
         }
     }
 
     /// <summary>
-    /// The roster's rule (bots are individuals spec, Decision 1): each bot is one of a kind of bot, has an id and a serial
-    /// no other has and the counters have given out, stands in one place, and keeps a program for its kind if there is one;
+    /// The roster's rule (bots are individuals spec, Decision 1): each bot is one of a kind of bot, has an id no other has and
+    /// a serial no other of its letters has, both given out by the counters, stands in one place, and keeps a program for what
+    /// its tool is for if there is one;
     /// and the bots in a hangar are the whole bots of its stock. Broken either way round it would be found much later: a
     /// bot too many is one a launch withdraws nothing for, and a bot too few would be enrolled on the first tick under a
     /// new name.
@@ -707,23 +711,26 @@ public static partial class WorldSave
             errors.Add(new SaveError("bots.nextBotId", $"is {roster.NextBotId}; it counts the bots there have been."));
         }
 
-        var counted = roster.NextSerial.OrderBy(pair => pair.Key.Value, StringComparer.Ordinal).ToList();
+        // The letters a bot can be named by: a frame's, alone or with a purpose's behind it.
+        var frames = catalog.Items.Where(i => i.Frame is not null).Select(i => i.Frame!.Letter).ToList();
+        var known = frames.Select(f => f.ToString()).Concat(frames.SelectMany(f => catalog.Purposes.Select(p => $"{f}{p.Letter}"))).ToHashSet();
+        var counted = roster.NextSerial.OrderBy(pair => pair.Key, StringComparer.Ordinal).ToList();
         for (var i = 0; i < counted.Count; i++)
         {
-            if (catalog.Item(counted[i].Key) is not { Bot: true })
+            if (!known.Contains(counted[i].Key))
             {
-                errors.Add(new SaveError($"bots.serials[{i}].kind", $"no bot '{counted[i].Key}' in the catalog loaded."));
+                errors.Add(new SaveError($"bots.serials[{i}].letters", $"no frame and purpose of the catalog loaded name a bot '{counted[i].Key}'."));
             }
 
             if (counted[i].Value < 0)
             {
-                errors.Add(new SaveError($"bots.serials[{i}].last", $"is {counted[i].Value}; it counts the bots of its kind there have been."));
+                errors.Add(new SaveError($"bots.serials[{i}].last", $"is {counted[i].Value}; it counts the bots of these letters there have been."));
             }
         }
 
         var hangars = state.Vessel.Facilities.Select(f => f.Hangar).OfType<StorageId>().ToHashSet();
         var ids = new HashSet<BotId>();
-        var serials = new HashSet<(ItemId, long)>();
+        var serials = new HashSet<(string, long)>();
         for (var i = 0; i < roster.Bots.Count; i++)
         {
             var bot = roster.Bots[i];
@@ -733,10 +740,16 @@ public static partial class WorldSave
                 errors.Add(new SaveError($"{at}.id", $"is {bot.Id}; each bot has its own, of 1 to {roster.NextBotId}."));
             }
 
-            var last = roster.NextSerial.GetValueOrDefault(bot.Kind);
-            if (bot.Serial < 1 || bot.Serial > last || !serials.Add((bot.Kind, bot.Serial)))
+            // Its tool may have been another as it was named, and its frame never was.
+            if (!known.Contains(bot.Letters) || (catalog.Item(bot.Kind)?.Frame is { } frame && bot.Letters[0] != frame.Letter))
             {
-                errors.Add(new SaveError($"{at}.serial", $"is {bot.Serial}; each '{bot.Kind}' has its own, of 1 to {last}."));
+                errors.Add(new SaveError($"{at}.letters", $"are '{bot.Letters}', which are no letters a bot of '{bot.Kind}' is named by."));
+            }
+
+            var last = roster.NextSerial.GetValueOrDefault(bot.Letters);
+            if (bot.Serial < 1 || bot.Serial > last || !serials.Add((bot.Letters, bot.Serial)))
+            {
+                errors.Add(new SaveError($"{at}.serial", $"is {bot.Serial}; each {bot.Letters} has its own, of 1 to {last}."));
             }
 
             // What RenameBot would have refused or mended, so no save holds a name the player could not have given.
@@ -749,9 +762,10 @@ public static partial class WorldSave
                 errors.Add(new SaveError($"{at}.name", $"is '{bot.Name}', which bot {namesake.Id} is called too."));
             }
 
-            if (CheckBuild(catalog, bot.Build, $"{at}.build", errors))
+            CheckBuild(catalog, bot.Build, $"{at}.build", errors);
+            if (Read(catalog, bot.Build) is { } reading)
             {
-                CheckBotProgram(state, catalog, bot, at, errors);
+                CheckBotProgram(state, catalog, bot, reading.Purpose, at, errors);
             }
 
             if (bot.Hangar is null == bot.Mission is null)
@@ -826,36 +840,49 @@ public static partial class WorldSave
         return true;
     }
 
-    private static void CheckBotProgram(WorldState state, ContentCatalog catalog, Bot bot, string at, List<SaveError> errors)
+    /// <summary>What a saved build can do, or null for one that names a frame or a fitting the catalog lost, which <see cref="CheckBuild"/> reports.</summary>
+    private static BotReading? Read(ContentCatalog catalog, BotBuild? build) =>
+        build is not null && catalog.Item(build.Frame)?.Frame is not null
+            && build.Sockets.All(s => s.Fitting is not { } fitting || catalog.Fitting(fitting) is not null)
+            ? BotReading.Of(catalog, build)
+            : null;
+
+    /// <summary>
+    /// A bot keeps a program for its <paramref name="purpose"/> whenever some program is for it, and none otherwise: one with no
+    /// tool, or a tool no program is for, that kept one would fly it on no launch and hold it back from being deleted.
+    /// </summary>
+    private static void CheckBotProgram(
+        WorldState state, ContentCatalog catalog, Bot bot, PurposeId? purpose, string at, List<SaveError> errors)
     {
-        var kind = Programs.ProgramFor.OfBot(bot.Kind);
         if (bot.Program is not { } id)
         {
-            if (catalog.FirstProgramFor(kind) is not null)
+            if (purpose is { } work && catalog.FirstProgramFor(Programs.ProgramFor.OfPurpose(work)) is not null)
             {
-                errors.Add(new SaveError($"{at}.program", $"is required: a bot of '{bot.Kind}' always keeps a program."));
+                errors.Add(new SaveError($"{at}.program", $"is required: a bot for '{work}' always keeps a program."));
             }
         }
         else if (state.ProgramOf(catalog, id) is not { } program)
         {
             errors.Add(new SaveError($"{at}.program", id.IsWritten ? $"no program '{id}' in this save." : $"no program '{id}' in the catalog loaded."));
         }
-        else if (program.For != kind)
+        else if (purpose is not { } work || program.For != Programs.ProgramFor.OfPurpose(work))
         {
-            errors.Add(new SaveError($"{at}.program", $"program '{id}' is for {program.For}, and '{bot.Kind}' is not one."));
+            errors.Add(new SaveError($"{at}.program", purpose is null
+                ? $"program '{id}' is kept by a bot with no tool, which runs none."
+                : $"program '{id}' is for {program.For}, and the bot's tool is for '{purpose}'."));
         }
     }
 
     private static void CheckNewBotPrograms(WorldState state, ContentCatalog catalog, List<SaveError> errors)
     {
-        // A new bots' program for a bot or a program that is gone would start the next bot on nothing.
+        // A new bots' program for a purpose or a program that is gone would start the next bot on nothing.
         var launch = state.NewBotPrograms.OrderBy(p => p.Key.Value, StringComparer.Ordinal).ToList();
         for (var i = 0; i < launch.Count; i++)
         {
-            var (bot, id) = (launch[i].Key, launch[i].Value);
-            if (catalog.Item(bot) is not { Bot: true })
+            var (purpose, id) = (launch[i].Key, launch[i].Value);
+            if (catalog.Purpose(purpose) is null)
             {
-                errors.Add(new SaveError($"newBotPrograms[{i}].bot", $"no bot '{bot}' in the catalog loaded."));
+                errors.Add(new SaveError($"newBotPrograms[{i}].purpose", $"no purpose '{purpose}' in the catalog loaded."));
             }
             else if (state.ProgramOf(catalog, id) is not { } program)
             {
@@ -863,9 +890,9 @@ public static partial class WorldSave
                     ? $"no program '{id}' in this save."
                     : $"no program '{id}' in the catalog loaded."));
             }
-            else if (program.For != Programs.ProgramFor.OfBot(bot))
+            else if (program.For != Programs.ProgramFor.OfPurpose(purpose))
             {
-                errors.Add(new SaveError($"newBotPrograms[{i}].program", $"program '{id}' is for {program.For}, and '{bot}' is not one."));
+                errors.Add(new SaveError($"newBotPrograms[{i}].program", $"program '{id}' is for {program.For}, and not for '{purpose}'."));
             }
         }
 

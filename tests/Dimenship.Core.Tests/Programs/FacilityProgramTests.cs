@@ -57,7 +57,7 @@ internal static class SpecPrograms
     public static readonly FacilityProgram Empty = new(new("empty"), "Empty", FacilityType.MissionDock, Array.Empty<ProgramRule>());
 
     /// <summary>The Extraction Bot's default (mining bot programs spec, <i>The two programs</i>).</summary>
-    public static readonly FacilityProgram NearestRock = new(new("nearest_rock"), "Nearest Rock", ProgramFor.OfBot(DefaultVessel.Hauler), new[]
+    public static readonly FacilityProgram NearestRock = new(new("nearest_rock"), "Nearest Rock", ProgramFor.OfPurpose(new PurposeId("mining")), new[]
     {
         new ProgramRule("Go home", new RuleStep[] { If(new FactHolds(Fact.CarriesCargo), new RuleStep[] { new ReturnToCraft(), new ExitProgram() }) }),
         new ProgramRule("Find", new RuleStep[] { If(new FactHolds(Fact.HasNoTarget), new RuleStep[] { new SetTarget(new TargetKindId("rock"), new TargetStage[] { new SortBy("distance", SortOrder.Low) }) }) }),
@@ -404,7 +404,7 @@ public class FacilityProgramTests
     }
 
     private static IReadOnlyList<ProgramFault> Faults(FacilityType type, params ProgramRule[] rules) =>
-        ProgramCheck.Faults(type, rules, Shipped.Catalog.Items, Shipped.Catalog.Schematics.All, Shipped.Catalog.TargetKinds);
+        ProgramCheck.Faults(type, rules, Shipped.Catalog.Items, Shipped.Catalog.Schematics.All, Shipped.Catalog.TargetKinds, Shipped.Catalog.Purposes);
 
     [Test]
     public void TheDesignsPrograms_AndOneWithNoRules_HaveNoFault() => Assert.Multiple(() =>

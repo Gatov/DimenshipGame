@@ -5259,7 +5259,7 @@
             {
               "id": "nearest_rock",
               "label": "Nearest Rock",
-              "for": "hauler",
+              "for": "mining",
               "rules": [
                 {
                   "name": "Go home",
@@ -5339,11 +5339,11 @@
       "nextBotId": 2,
       "serials": [
         {
-          "kind": "hauler",
+          "letters": "HM",
           "last": 1
         },
         {
-          "kind": "surveyor",
+          "letters": "SE",
           "last": 1
         }
       ],
@@ -5373,6 +5373,7 @@
               }
             ]
           },
+          "letters": "HM",
           "serial": 1,
           "name": "HM-K8",
           "program": "nearest_rock",
@@ -5401,6 +5402,7 @@
               }
             ]
           },
+          "letters": "SE",
           "serial": 1,
           "name": "SE-K8",
           "hangar": "hangar"

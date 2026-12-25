@@ -68,6 +68,7 @@ public static class PublisherDemo
     private const string Hangar = "hangar";
     private const string Hauler = "hauler";
     private const string Surveyor = "surveyor";
+    private static readonly PurposeId Mining = new("mining");
     private const string ShallowRift = "shallow_rift";
     private const string NativeDayBehind = "native_day_behind";
     private const string MatterMix = "matter_mix";
@@ -82,7 +83,7 @@ public static class PublisherDemo
     // The miners' two lessons, the demo's (demo teaches the miners spec, Decision 3) and the campaign's after the reply
     // (mining bot programs spec, Decision 10), which share their first hint and their last. Shown as the pad lesson's
     // are: each under its step, and all of a lesson's behind HINT.
-    private const string OwnMinerHint = "On Programs, pick Extraction Bot under BOTS and change a block: that makes your copy, and the miners in the hangar keep it.";
+    private const string OwnMinerHint = "On Programs, pick Mining rocks under BOTS and change a block: that makes your copy, and the miners in the hangar keep it.";
     private const string LoadHint = "Drag WHERE into the target above SORT BY, set it to load >= 1600 kg, then press APPLY.";
     private const string LocksHint = "Drag SORT BY into the target above distance, set it to locks, low first, then press APPLY.";
     private const string TwoMinersHint = "LAUNCH with two bots. Each flies the program it keeps.";
@@ -293,7 +294,7 @@ public static class PublisherDemo
     /// </summary>
     private static IReadOnlyList<FacilityProgram> OwnMinerPrograms(WorldSnapshot snapshot)
     {
-        var kept = snapshot.Bots.Where(b => b.Kind.Value == Hauler).Select(b => b.Program).Distinct().ToList();
+        var kept = snapshot.Bots.Where(b => b.Purpose == Mining).Select(b => b.Program).Distinct().ToList();
         return kept.All(id => id is { IsWritten: true })
             ? kept.Select(id => snapshot.Program(id!.Value)).OfType<FacilityProgram>().ToList()
             : Array.Empty<FacilityProgram>();

@@ -80,12 +80,12 @@ public static class ProgramBlocks
     /// </summary>
     public static IReadOnlyList<TargetStage> FreshStages => new TargetStage[] { new SortBy(TargetProperties.Distance.Id, SortOrder.Low) };
 
-    /// <summary>The kinds a bot's item lists, in its order, which its TARGET offers and nothing else.</summary>
+    /// <summary>The kinds a program's purpose lists, in its order, which its TARGET offers and nothing else.</summary>
     public static IReadOnlyList<TargetKind> KindsFor(ProgramFor program, ContentCatalog catalog)
     {
         ArgumentNullException.ThrowIfNull(catalog);
-        return program.Bot is { } bot && catalog.Item(bot)?.Targets is { } targets
-            ? targets.Select(catalog.TargetKind).OfType<TargetKind>().ToList()
+        return program.Purpose is { } purpose && catalog.Purpose(purpose) is { } work
+            ? work.Targets.Select(catalog.TargetKind).OfType<TargetKind>().ToList()
             : Array.Empty<TargetKind>();
     }
 

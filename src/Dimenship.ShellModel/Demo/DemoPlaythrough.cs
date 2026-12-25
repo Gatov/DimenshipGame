@@ -46,7 +46,8 @@ public static class DemoPlaythrough
     private static readonly StratumId Rift = new("shallow_rift");
     private static readonly StratumId DayBehind = new("native_day_behind");
     private static readonly ItemId Hauler = new("hauler");
-    private static readonly ItemId Surveyor = ProgramTargets.Surveyor;
+    private static readonly ItemId Surveyor = new("surveyor");
+    private static readonly PurposeId Mining = new("mining");
 
     /// <summary>
     /// The most ticks one run plays: two hours, well past the presenter's path of under one, so a
@@ -74,7 +75,7 @@ public static class DemoPlaythrough
     /// <para>
     /// While Mara checks (<c>prepare</c>) the run does as the hint words it: ASSEMBLE a second extraction bot and launch
     /// both to the Shallow Rift with the second in bay 2. The pad unloads the craft itself, by the program of
-    /// <c>automate_pad</c>. Then <c>tune_miners</c>: the Extraction Bot's program edited on the Programs screen's own model,
+    /// <c>automate_pad</c>. Then <c>tune_miners</c>: the miners' program edited on the Programs screen's own model,
     /// its target given <c>where load &gt;= 1600 kg</c> and applied, and the same two bots launched on it.
     /// </para>
     /// <para>
@@ -233,9 +234,9 @@ public static class DemoPlaythrough
                 ("take UNLOAD this", e => e.Insert(ProgramPath.List(ProgramPath.At(body, 0), ProgramPath.Then), 0, new UnloadThis())));
         }
 
-        // The Extraction Bot picked under BOTS and its target given a stage above SORT BY distance. The first edit copies
+        // Mining picked under BOTS and its target given a stage above SORT BY distance. The first edit copies
         // the built-in and gives the miners the copy; the second lesson's is an edit of that copy.
-        void TeachMiners(string step, TargetStage stage) => Teach(screen => screen.PickBot(Hauler), (step, e =>
+        void TeachMiners(string step, TargetStage stage) => Teach(screen => screen.PickPurpose(Mining), (step, e =>
         {
             var (path, target) = ProgramPath.All(e.Rules).First(s => s.Step is SetTarget);
             var above = ((SetTarget)target).Stages.TakeWhile(s => s is not SortBy).Count();

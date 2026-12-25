@@ -300,7 +300,7 @@ public class OrderPlannerTests
 
         Assert.That(withLine.Job!.Room, Is.EqualTo(FactoryB));
         Assert.That(withLine.Refusal, Is.Null);
-        Assert.That(withoutLine.Refusal, Is.EqualTo("No room can run Extraction Bot from Basic Metals."));
+        Assert.That(withoutLine.Refusal, Is.EqualTo("No room can run Hauler from Basic Metals."));
     }
 
     [Test]

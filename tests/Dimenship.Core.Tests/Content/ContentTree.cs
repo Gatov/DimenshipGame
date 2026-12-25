@@ -82,19 +82,39 @@ internal static class ContentTree
         "\"sockets\": [ { \"name\": \"tool\", \"kind\": \"tool\" } ] }";
 
     /// <summary>
-    /// A strata file of one rock field, the least one the loader takes: worked by an <c>alloy</c> bot for <c>ore</c>, two or
+    /// A strata file of one rock field, the least one the loader takes: worked by <see cref="WithMiners"/>'s bots for <c>ore</c>, two or
     /// three rocks of 1 to 3 kg holding 4 kg at the least, in an area with room for four.
     /// </summary>
     public const string FieldSite = """
         { "strata": [ {
             "id": "shelf", "label": "Shelf", "kind": "mining",
-            "requires": [ { "item": "alloy", "quantity": 1000 } ],
+            "purpose": "mining",
             "yields": [ { "item": "ore", "quantity": 4000 } ],
             "transitTicks": 5,
             "field": { "kind": "rock", "sizes": [ 1000, 2000, 3000 ], "leastTotal": 4000, "fewest": 2, "most": 3,
                        "near": 40000, "far": 75000, "side": 20000, "gap": 34000, "stand": 20000, "unloadTicks": 2, "workLimit": 600 },
             "botLimit": 2, "energyCost": 0, "hazardPermille": 0 } ] }
         """;
+
+    /// <summary>
+    /// The tree with alloy a bot, and the one purpose <c>mining</c>, which targets rock and has a drill for its basic set:
+    /// what a site or a program for a purpose needs. Ore is the Scrap, which every bot's parts come back as.
+    /// </summary>
+    public static MemoryContentFileSystem WithMiners() => Valid()
+        .Edit(Items, "\"holdCapacity\": 1000000, \"bot\": false, \"unit\": \"kg\"", "\"holdCapacity\": 1000000, \"bot\": false, \"unit\": \"kg\", \"scrap\": true")
+        .Edit(Items, "\"holdCapacity\": 500000, \"bot\": false", $"\"holdCapacity\": 500000, \"bot\": true, {Frame()}")
+        .Write(Fittings, """
+            { "fittings": [
+                { "id": "drill", "label": "Drill", "kind": "tool", "volume": 100, "mass": 100, "power": 0, "cost": [],
+                  "work": 1, "energy": 0, "tool": { "purpose": "mining", "cutsPerTick": 250 } }
+            ] }
+            """)
+        .Write(Purposes, """
+            { "purposes": [
+                { "id": "mining", "label": "Mining rocks", "letter": "M", "targets": [ "rock" ],
+                  "basicSets": [ { "frame": "alloy", "fittings": [ { "socket": "tool", "fitting": "drill" } ] } ] }
+            ] }
+            """);
 
     public static MemoryContentFileSystem Valid() =>
         new MemoryContentFileSystem()

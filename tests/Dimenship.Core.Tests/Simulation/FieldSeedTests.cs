@@ -21,7 +21,7 @@ public class FieldSeedTests
 
     /// <summary>The field vessel with a timed site beside the Rift, worked by the same bot.</summary>
     private static WorldBuilder WithASurvey(long bots = 2_000) => Builder(bots)
-        .Stratum(Survey, MissionKind.Scavenging, new[] { new ItemAmount(Miner, 1_000) }, Array.Empty<ItemAmount>(), Transit, workTicks: 30);
+        .Stratum(Survey, MissionKind.Scavenging, Mining, Array.Empty<ItemAmount>(), Transit, workTicks: 30);
 
     private static ulong[] Streams(SimulationEngine engine) => engine.State.Random.Streams.ToArray();
 

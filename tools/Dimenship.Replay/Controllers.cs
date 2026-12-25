@@ -59,7 +59,7 @@ public sealed class ControllerContext
 
     /// <summary>
     /// The rulebook the run is played under. A policy finds what it needs here by rule (the first
-    /// mining site, the bot it requires, the recipe that makes it) rather than naming shipped ids,
+    /// mining site, what the bots it takes are for, the recipe that makes one) rather than naming shipped ids,
     /// so a renamed item or a second site changes what it reads, not whether it compiles.
     /// </summary>
     public ContentCatalog Catalog { get; }

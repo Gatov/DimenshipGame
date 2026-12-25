@@ -52,7 +52,7 @@ public class HangarBotsTests
     }
 
     private static IEnumerable<BotId> Free(SimulationEngine engine) =>
-        HangarBots.Free(engine.Snapshot, DefaultVessel.Hangar, DefaultVessel.Hauler).Select(b => b.Id);
+        HangarBots.Free(engine.Snapshot, DefaultVessel.Hangar, new PurposeId("mining")).Select(b => b.Id);
 
     /// <summary>Launch Pad 1 built, and a miner, an Evidence Bot and two miners in the hangar.</summary>
     private static SimulationEngine Crewed()

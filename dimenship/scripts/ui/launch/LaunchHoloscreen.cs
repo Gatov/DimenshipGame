@@ -921,7 +921,7 @@ public sealed partial class LaunchHoloscreen : Control
 
         foreach (var (bot, status) in rail)
         {
-            var usable = bot.Kind == _composer.SiteBot;
+            var usable = bot.Usable;
 
             // A glass card per bot, as the mockup's hangar draws them, and a picture a player can
             // tell a hauler from a rover by.
@@ -981,7 +981,7 @@ public sealed partial class LaunchHoloscreen : Control
 
     /// <summary>The reason a bot cannot go (NOT FOR MINING), or the bay that holds it (IN BAY 1), or nothing.</summary>
     private string? StockStatus(HangarBot bot) =>
-        bot.Kind != _composer.SiteBot ? LaunchComposer.NotFor(_composer.Kind)
+        !bot.Usable ? LaunchComposer.NotFor(_composer.Kind)
         : _bays.FirstOrDefault(bay => bay.Bot == bot.Id) is { } bay ? $"IN BAY {bay.Number}"
         : null;
 
@@ -1048,7 +1048,7 @@ public sealed partial class LaunchHoloscreen : Control
     }
 
     /// <summary>
-    /// The program picker's rows for <paramref name="bay"/>: its bot type's programs, the shipped ones first, the one it
+    /// The program picker's rows for <paramref name="bay"/>: those for what its bot is for, the shipped ones first, the one it
     /// flies marked (mining bot programs spec, Decision 7).
     /// </summary>
     private IReadOnlyList<PickerChoice> ProgramChoices(LaunchBay? bay) =>

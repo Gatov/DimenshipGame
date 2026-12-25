@@ -296,7 +296,7 @@ public class LaunchComposerTests
         Assert.That(composer.Bays.Select(b => b.Note), Is.EqualTo(new string?[] { null, null, null }));
 
         // On a program that goes for no rock the field has, it stays at the craft and the two work as they would alone.
-        var idle = engine.Execute(new AddProgram(ProgramFor.OfBot(Hauler), "Giants Only", new[]
+        var idle = engine.Execute(new AddProgram(ProgramFor.OfPurpose(Runs.Mining), "Giants Only", new[]
         {
             new ProgramRule("Find", new RuleStep[]
             {
@@ -342,11 +342,31 @@ public class LaunchComposerTests
 
         Assert.That(composer.Stock, Is.EqualTo(new[]
         {
-            new HangarBot(First, "HM-K8", Hauler, NearestRock, Aboard: true),
-            new HangarBot(Second, "SE-K8", Surveyor, null, Aboard: false),
-            new HangarBot(Third, "HM-B3", Hauler, NearestRock, Aboard: false),
+            new HangarBot(First, "HM-K8", Hauler, NearestRock, Usable: true, Aboard: true),
+            new HangarBot(Second, "SE-K8", Surveyor, null, Usable: false, Aboard: false),
+            new HangarBot(Third, "HM-B3", Hauler, NearestRock, Usable: true, Aboard: false),
         }));
-        Assert.That(composer.SiteBot, Is.EqualTo(Hauler), "which is what tells the view the Evidence Bot cannot go");
+    }
+
+    /// <summary>
+    /// A site takes what a tool is for, so a surveyor with a laser fills a bay at the Rift beside a hauler, and a hauler with
+    /// a camera or with no tool fills none.
+    /// </summary>
+    [Test]
+    public void ACrew_IsPickedByWhatTheToolsAreFor_AndNotByFrame()
+    {
+        var vessel = VesselWith();
+        vessel.PutInHangar(Runs.Set(Runs.Evidence, Hauler));
+        vessel.PutInHangar(Vessel.Bare(Hauler));
+        vessel.PutInHangar(Runs.Set(Runs.Mining, Surveyor));
+        vessel.PutInHangar(Runs.Set(Runs.Mining, Hauler));
+        vessel.Engine.Advance(1);
+        var composer = Composer(DockA, vessel);
+
+        Assert.That(composer.Stock.Select(b => (b.Name, b.Usable)),
+            Is.EqualTo(new[] { ("HE-K8", false), ("H-K8", false), ("SM-K8", true), ("HM-K8", true) }));
+        Assert.That(composer.BotsFor(2).Select(b => b.Name), Is.EqualTo(new[] { "HM-K8" }), "bay 1 holds the surveyor");
+        Assert.That(composer.ProgramsFor(1).Select(p => p.Id), Is.EqualTo(new[] { NearestRock }), "a program for mining, on either frame");
     }
 
     [Test]
@@ -709,14 +729,14 @@ public class LaunchComposerTests
 
     private static readonly ProgramId NearestRock = new("nearest_rock");
 
-    /// <summary>Writes Spread Out for the Extraction Bot on <paramref name="vessel"/> and answers its id.</summary>
+    /// <summary>Writes Spread Out for the miners on <paramref name="vessel"/> and answers its id.</summary>
     private static ProgramId WriteSpreadOut(Vessel vessel)
     {
-        var result = vessel.Engine.Execute(new AddProgram(ProgramFor.OfBot(Hauler), "Spread Out", Runs.SpreadOut.Rules));
+        var result = vessel.Engine.Execute(new AddProgram(ProgramFor.OfPurpose(Runs.Mining), "Spread Out", Runs.SpreadOut.Rules));
         return ((CommandAccepted)result).Program!.Value;
     }
 
-    /// <summary>A composer at the Rift with two Extraction Bots aboard.</summary>
+    /// <summary>A composer at the Rift with two miners aboard.</summary>
     private static LaunchComposer TwoAboard(Vessel vessel)
     {
         var composer = Composer(DockA, vessel);
@@ -741,7 +761,7 @@ public class LaunchComposerTests
         Assert.That(composer.Bays.Select(b => b.Program), Is.EqualTo(new ProgramId?[] { NearestRock, NearestRock }));
 
         var spread = WriteSpreadOut(vessel);
-        vessel.Engine.Execute(new SetNewBotProgram(Hauler, spread));
+        vessel.Engine.Execute(new SetNewBotProgram(Runs.Mining, spread));
         vessel.Engine.Execute(new SetBotProgram(Second, spread));
         composer.Refresh(vessel.Engine.Snapshot);
 
@@ -828,7 +848,7 @@ public class LaunchComposerTests
         var engine = SimulationEngine.NewGame(catalog, Vessel.Scenario);
         engine.State.Vessel.Facilities.Single(f => f.Id == DockA).Built = true;
         engine.State.Vessel.Storages.Single(s => s.Id == Vessel.Hangar).Stock.Add(new StoredItem(Hauler, 2_000));
-        var spread = ((CommandAccepted)engine.Execute(new AddProgram(ProgramFor.OfBot(Hauler), "Spread Out", Runs.SpreadOut.Rules))).Program!.Value;
+        var spread = ((CommandAccepted)engine.Execute(new AddProgram(ProgramFor.OfPurpose(Runs.Mining), "Spread Out", Runs.SpreadOut.Rules))).Program!.Value;
         engine.Advance(1);
         var composer = new LaunchComposer(catalog, engine.Snapshot, DockA);
 

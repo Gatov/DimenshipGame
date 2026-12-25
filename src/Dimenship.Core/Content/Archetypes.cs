@@ -34,28 +34,17 @@ namespace Dimenship.Core.Content;
 /// that does not; a weighed item may not carry one, because a kilogram already weighs a kilogram.
 /// </para>
 /// <para>
-/// <paramref name="Targets"/> are the kinds a bot's program may target (target picker spec, Decision 2), null for an
-/// item that is no bot. The editor offers only these, and the check refuses any other, so a miner cannot be written a
-/// program that hunts enemies it has no way to find.
-/// </para>
-/// <para>
-/// <paramref name="Letters"/> begins the name a new bot of the kind is given (<see cref="BotDesignation"/>), a bot's and only a
-/// bot's: its frame's capital and then its tool's, if it has one, so <c>HM</c> is a hauler that mines. It is required, and no
-/// other kind's, because a name is how the player tells what a bot was built as. It stands on the item until a name is made
-/// from the bot's frame and tool.
-/// </para>
-/// <para>
 /// <paramref name="Frame"/> is what a bot is built on (bot equipment spec, Decision 1), set exactly on a bot, so
-/// <paramref name="Bot"/> and it never disagree.
+/// <paramref name="Bot"/> and it never disagree. Nothing here says what a bot is <b>for</b>: that is its tool's
+/// (<see cref="PurposeDefinition"/>), and a word for it on the item would be a rule that asks the frame.
 /// </para>
 /// </summary>
 public sealed record ItemDefinition(
     ItemId Id, string Label, long HoldCapacity, ItemUnit Unit, bool Bot = false, long? PieceWeight = null,
-    IReadOnlyList<TargetKindId>? Targets = null, string? Letters = null,
     FrameDefinition? Frame = null)
 {
     /// <summary>
-    /// The label in a sentence, <c>a Hauler</c> or <c>an Extraction Bot</c>, and <paramref name="capital"/> where it opens
+    /// The label in a sentence, <c>a Hauler</c>, or <c>an</c> before a vowel, and <paramref name="capital"/> where it opens
     /// one. Here so that no two refusals choose the article by rules of their own.
     /// </summary>
     internal string WithArticle(bool capital = false) =>
@@ -204,10 +193,15 @@ public sealed record ReactorArchetype(
     long CapacityCeiling);
 
 /// <summary>
-/// A mission target stratum: where an expedition goes, what it must be sent, and what it brings
-/// back. The publisher demo's expeditions read it (<c>SimulationEngine.Launch</c>): a launch takes
-/// <see cref="Requires"/>, one whole bot or nothing, out of the pad's hangar, and the return puts
-/// the bot back in the hangar and <see cref="Yields"/> in the pad's hold. Nothing during a trip is left to chance (the game
+/// A mission target stratum: where an expedition goes, which bots it takes, and what it brings
+/// back. The publisher demo's expeditions read it (<c>SimulationEngine.Launch</c>): a launch takes the bots it
+/// names out of the pad's hangar, and the return puts them back in the hangar and <see cref="Yields"/> in the pad's hold.
+/// <para>
+/// <see cref="Purpose"/> is what the tool of every bot sent there must be for (bot equipment spec, Decision 4), of whatever
+/// frame, or null for a site that takes no bot. A site that named a frame would turn away a bot that could do its work and
+/// take one that could not. How many go is <see cref="BotLimit"/>'s.
+/// </para>
+/// Nothing during a trip is left to chance (the game
 /// design review's P6): a timed site is a pure function of what was sent, and a rock field's trip of that and the field's
 /// seed, drawn once at the launch, so no reload changes what comes home.
 /// <para>
@@ -233,7 +227,7 @@ public sealed record ReactorArchetype(
 /// </para>
 /// <para>
 /// <see cref="BotLimit"/> is the most bots one trip to this site may carry, and it is required and
-/// positive on every site, one that requires no bot included. Beside the pad's
+/// positive on every site, one that takes no bot included. Beside the pad's
 /// <see cref="FacilityArchetype.CraftBays"/> it bounds a trip's crew: the least of the two. It is the
 /// site's because a site decides how many hands it can use (the archive's one evidence fragment gains
 /// nothing from a second bot), and it is never defaulted, because a default of one would hide a site
@@ -262,7 +256,7 @@ public sealed record StratumDefinition(
     StratumId Id,
     string Label,
     MissionKind Kind,
-    IReadOnlyList<ItemAmount> Requires,
+    PurposeId? Purpose,
     IReadOnlyList<ItemAmount> Yields,
     long TransitTicks,
     long? WorkTicks,

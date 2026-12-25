@@ -320,7 +320,14 @@ public sealed class Bot
     /// <summary>What it is as stock: the frame's item, which is what storage and a manifest hold.</summary>
     public ItemId Kind => Build.Frame;
 
-    /// <summary>Which of its kind it is, counted from 1 in the order they were enrolled and never used twice.</summary>
+    /// <summary>
+    /// The letters it was named by: its frame's, and its first tool's purpose's if it had a tool (bot equipment spec, Decision
+    /// 4). Kept, because a bot fitted with another tool since no longer says what they were, and its <see cref="Serial"/> is
+    /// counted among the bots of these letters.
+    /// </summary>
+    public required string Letters { get; init; }
+
+    /// <summary>Which of its <see cref="Letters"/> it is, counted from 1 in the order they were enrolled and never used twice.</summary>
     public required long Serial { get; init; }
 
     /// <summary>
@@ -332,8 +339,8 @@ public sealed class Bot
     public required string Name { get; set; }
 
     /// <summary>
-    /// The program it keeps: a reference, not a copy, so bots may share one and an edit reaches them all. Null for a kind
-    /// no program is for, such as the Evidence Bot.
+    /// The program it keeps: a reference, not a copy, so bots may share one and an edit reaches them all. Null for a bot
+    /// whose tool no program is for, such as one with a camera, and for a bot with no tool.
     /// </summary>
     public ProgramId? Program { get; set; }
 
@@ -359,10 +366,11 @@ public sealed class BotRoster
     public long NextBotId { get; set; }
 
     /// <summary>
-    /// The last serial given out in each kind. Kept, not counted from the roster, so a bot that is gone leaves neither its
-    /// serial nor its name to the next one built, whose trips would then read as the old one's.
+    /// The last serial given out for each pair of letters, <c>HM</c>, or a frame's alone, <c>H</c>. Kept, not counted from
+    /// the roster, so a bot that is gone leaves neither its serial nor its name to the next one built, whose trips would then
+    /// read as the old one's.
     /// </summary>
-    public Dictionary<ItemId, long> NextSerial { get; } = new();
+    public Dictionary<string, long> NextSerial { get; } = new(StringComparer.Ordinal);
 
     public List<Bot> Bots { get; } = new();
 
@@ -370,16 +378,20 @@ public sealed class BotRoster
     public Bot? Named(string name, BotId? except = null) => Bots.Find(b => b.Id != except && BotDesignation.Same(b.Name, name));
 
     /// <summary>
-    /// Names the next bot of a kind and puts it on the roster with its <paramref name="build"/>, standing in
-    /// <paramref name="hangar"/>. The kind is the build's frame, a bot of the catalog, which the loader holds to its letters.
+    /// Names the next bot of these letters and puts it on the roster with its <paramref name="build"/>, standing in
+    /// <paramref name="hangar"/>: the frame's letter, and the letter of what its tool is for, or null with no tool. The letters
+    /// and the program are the caller's to find (<see cref="WorldState.Enrol"/>), since they are the catalog's to say.
     /// </summary>
-    public Bot Enrol(ItemDefinition kind, BotBuild build, StorageId hangar, ProgramId? program)
+    internal Bot Enrol(BotBuild build, char frame, char? purpose, StorageId hangar, ProgramId? program)
     {
-        var serial = NextSerial.GetValueOrDefault(kind.Id) + 1;
-        NextSerial[kind.Id] = serial;
-        var letters = kind.Letters!;
-        var name = BotDesignation.For(letters[0], letters.Length > 1 ? letters[1] : null, serial, candidate => Named(candidate) is not null);
-        var bot = new Bot { Id = new BotId(++NextBotId), Build = build, Serial = serial, Name = name, Program = program, Hangar = hangar };
+        var letters = $"{frame}{purpose}";
+        var serial = NextSerial.GetValueOrDefault(letters) + 1;
+        NextSerial[letters] = serial;
+        var name = BotDesignation.For(frame, purpose, serial, candidate => Named(candidate) is not null);
+        var bot = new Bot
+        {
+            Id = new BotId(++NextBotId), Build = build, Letters = letters, Serial = serial, Name = name, Program = program, Hangar = hangar,
+        };
         Bots.Add(bot);
         return bot;
     }

@@ -38,8 +38,9 @@ public abstract record Command;
 /// <para>
 /// <paramref name="Bots"/> is who flies, one bot a bay (bots are individuals spec, Decision 4), and each flies the program
 /// it keeps. How many is 1 up to the least of the site's <c>botLimit</c> and the pad's <c>craftBays</c>, and none at a site
-/// that requires no bot. A bot nobody has heard of, one named twice, one not in this pad's hangar and one of a kind the site
-/// does not take is each refused by name. There is no launch of so many bots of a kind: the kernel would have to choose
+/// that takes no bot. A bot nobody has heard of, one named twice, one not in this pad's hangar, one with no tool and one
+/// whose tool is for something else than the site's work is each refused by name, whatever its frame (bot equipment spec,
+/// Decision 4). There is no launch of so many bots of a purpose: the kernel would have to choose
 /// who, and two miners on two programs are not the same trip.
 /// </para>
 /// <para>
@@ -89,18 +90,18 @@ public sealed record LaunchExpedition(ExecutorId Dock, StratumId Site, IReadOnly
 }
 
 /// <summary>
-/// Sets the program a new bot of this kind starts on, taken as it reaches the hangar (bots are individuals spec, Decision 3;
-/// it was the launch default of the mining bot programs spec, Decision 7). No bot already aboard changes: each keeps what it
-/// has until <see cref="SetBotProgram"/> gives it another. Refused for an item that is no bot, a bot with no programs, and
-/// a program that is not for it.
+/// Sets the program a new bot whose tool is for <paramref name="Purpose"/> starts on, whatever its frame, taken as it reaches
+/// the hangar (bots are individuals spec, Decision 3; bot equipment spec, Decision 5). No bot already aboard changes: each
+/// keeps what it has until <see cref="SetBotProgram"/> gives it another. Refused for a purpose the catalog lacks, one no
+/// program is for, and a program for anything else.
 /// </summary>
-public sealed record SetNewBotProgram(ItemId Bot, ProgramId Program) : Command;
+public sealed record SetNewBotProgram(PurposeId Purpose, ProgramId Program) : Command;
 
 /// <summary>
 /// Gives one bot in a hangar another program to keep (bots are individuals spec, Decision 3). Instant, and flown from its
 /// next launch. Refused for a bot that is away, its craft still on the pad included: it keeps what it left with until it is
 /// home, so what the roster says a bot away keeps is the program it is flying. Refused too for a bot the roster does not
-/// have and for a program that is not for its kind, so no bot is ever left without one it can fly.
+/// have, for one with no tool, and for a program that is not for what its tool does, so no bot keeps one it cannot fly.
 /// </summary>
 public sealed record SetBotProgram(BotId Bot, ProgramId Program) : Command;
 

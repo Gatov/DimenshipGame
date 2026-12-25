@@ -20,6 +20,8 @@ public class EngineOrderWorldTests
     private static readonly ItemId Ore = WorldBuilder.Ore;
     private static readonly ItemId Miner = new("miner");
     private static readonly ItemId Courier = new("courier");
+    private static readonly PurposeId Mining = new("mining");
+    private static readonly PurposeId Errands = new("errands");
     private static readonly StorageId Hold = WorldBuilder.Hold;
     private static readonly StorageId FactoryBuffer = new("factory_buffer");
     private static readonly StorageId Hangar = new("hangar");
@@ -38,8 +40,8 @@ public class EngineOrderWorldTests
     private static WorldBuilder MiningVessel(ItemAmount[]? hangarStock = null, ItemAmount[]? bufferStock = null) =>
         new WorldBuilder()
             .Item(Ore)
-            .Item(Miner, bot: true)
-            .Item(Courier, bot: true)
+            .Worker(Miner, purpose: Mining)
+            .Worker(Courier, purpose: Errands)
             .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Ore, 100))
             .Storage(FactoryBuffer, StorageArchetype.FullHold, bufferStock ?? Array.Empty<ItemAmount>())
             .Storage(Hangar, StorageArchetype.FullHold, hangarStock ?? Array.Empty<ItemAmount>())
@@ -51,9 +53,9 @@ public class EngineOrderWorldTests
             .Producer(Pad, FacilityType.MissionDock, null, storage: PadHold, craftHold: 1_000, hangar: Hangar)
             .Transport(new ExecutorId("factory_feed"), Hold, FactoryBuffer, throughputPerTick: 1_000)
             .Transport(HangarLine, FactoryBuffer, Hangar, throughputPerTick: 1_000)
-            .Stratum(Rift, MissionKind.Mining, new[] { new ItemAmount(Miner, 1_000) }, new[] { new ItemAmount(Ore, 1_000) },
+            .Stratum(Rift, MissionKind.Mining, Mining, new[] { new ItemAmount(Ore, 1_000) },
                 transitTicks: 10, workTicks: 10)
-            .Stratum(new StratumId("corridor"), MissionKind.Investigation, new[] { new ItemAmount(Courier, 1_000) },
+            .Stratum(new StratumId("corridor"), MissionKind.Investigation, Errands,
                 Array.Empty<ItemAmount>(), transitTicks: 10, workTicks: 10);
 
     private static bool CanMine(WorldBuilder world) => Collaborators.Over(world).Orders().CanMine;
@@ -108,11 +110,15 @@ public class EngineOrderWorldTests
             Phase = MissionPhase.Outbound,
         };
         mission.Manifest.Add(new ItemAmount(Miner, 1_000));
+        var away = Roster.Put(world.State, world.Catalog, Hangar, world.Catalog.Purpose(Mining)!.BasicSets[0]);
+        world.State.Vessel.Storages.Single(s => s.Id == Hangar).Stock.Clear();
+        (away.Hangar, away.Mission) = (null, mission.Id);
         world.State.Missions.Missions.Add(mission);
 
         Assert.That(world.Orders().CanMine, Is.True);
 
         mission.Phase = MissionPhase.Delivered;
+        world.State.Bots.Bots.Remove(away);
         Assert.That(world.Orders().CanMine, Is.False, "a finished trip's manifest is history, not a miner");
     }
 

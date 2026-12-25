@@ -92,7 +92,7 @@ public class ShippedBotTests
             Is.EqualTo(new[]
             {
                 (Mining, DefaultVessel.Hauler), (Mining, DefaultVessel.Surveyor),
-                (Evidence, DefaultVessel.Hauler), (Evidence, DefaultVessel.Surveyor),
+                (Evidence, DefaultVessel.Surveyor), (Evidence, DefaultVessel.Hauler),
             }));
     }
 
@@ -109,15 +109,16 @@ public class ShippedBotTests
         Assert.That(small.Lack(atField: true), Is.EqualTo(BotLack.None));
     }
 
-    /// <summary>A purpose repeats what its bot's item says until the item no longer says it.</summary>
+    /// <summary>What a bot off the line is until an order names a design: a hauler that mines and a surveyor with the camera.</summary>
     [Test]
-    public void APurposesTargetsAndLetter_AreWhatItsBotsItemCarries()
-    {
-        foreach (var (purpose, bot) in new[] { (Mining, DefaultVessel.Hauler), (Evidence, DefaultVessel.Surveyor) })
-        {
-            var item = Catalog.Item(bot)!;
-            Assert.That(Catalog.Purpose(purpose)!.Targets, Is.EqualTo(item.Targets ?? Array.Empty<TargetKindId>()));
-            Assert.That($"{item.Frame!.Letter}{Catalog.Purpose(purpose)!.Letter}", Is.EqualTo(item.Letters));
-        }
-    }
+    public void TheFirstSetOfEachPurpose_IsOnTheFrameItsBotIsBuiltOn() =>
+        Assert.That(
+            Catalog.Purposes.Select(p => (p.Id, p.Letter, p.BasicSets[0].Frame)),
+            Is.EqualTo(new[] { (Mining, 'M', DefaultVessel.Hauler), (Evidence, 'E', DefaultVessel.Surveyor) }));
+
+    [Test]
+    public void TheFramesLetters_AreHAndS() =>
+        Assert.That(
+            Catalog.Items.Where(i => i.Bot).Select(i => (i.Id, i.Frame!.Letter)),
+            Is.EqualTo(new[] { (DefaultVessel.Hauler, 'H'), (DefaultVessel.Surveyor, 'S') }));
 }

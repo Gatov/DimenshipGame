@@ -302,11 +302,11 @@ public sealed record WrittenProgramDto
     public IReadOnlyList<RuleDto>? Rules { get; init; }
 }
 
-/// <summary>The program a new bot of one kind starts on (version 10).</summary>
+/// <summary>The program a new bot of one purpose starts on (version 10; keyed by the purpose from 17).</summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record NewBotProgramDto
 {
-    public string? Bot { get; init; }
+    public string? Purpose { get; init; }
 
     public string? Program { get; init; }
 }
@@ -622,7 +622,7 @@ public sealed record MissionsDto
 
 /// <summary>
 /// One bot (version 16). Its name is saved, unlike a label, because the player may have given it. A save that has both a
-/// <c>hangar</c> and a <c>mission</c>, or neither, is refused, and so is one with no <c>program</c> for a kind the catalog
+/// <c>hangar</c> and a <c>mission</c>, or neither, is refused, and so is one with no <c>program</c> whose tool the catalog
 /// has programs for, and one whose <c>name</c> no command would have left.
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -632,6 +632,9 @@ public sealed record BotDto
 
     /// <summary>Its frame, which is its item, and its fittings (version 17, where version 16 wrote the item alone as <c>kind</c>).</summary>
     public BotBuildDto? Build { get; init; }
+
+    /// <summary>The letters it was named by, which are what its serial is counted in (version 17).</summary>
+    public string? Letters { get; init; }
 
     public long? Serial { get; init; }
 
@@ -662,11 +665,11 @@ public sealed record SocketFittingDto
     public string? Fitting { get; init; }
 }
 
-/// <summary>The last serial given out in one kind of bot (version 16).</summary>
+/// <summary>The last serial given out for one pair of letters, or a frame's alone (version 16; by letters from 17).</summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record BotSerialDto
 {
-    public string? Kind { get; init; }
+    public string? Letters { get; init; }
 
     public long? Last { get; init; }
 }
@@ -676,7 +679,7 @@ public sealed record BotsDto
 {
     public long? NextBotId { get; init; }
 
-    /// <summary>Sorted by kind, so two saves of one world are byte-identical.</summary>
+    /// <summary>Sorted by letters, so two saves of one world are byte-identical.</summary>
     public IReadOnlyList<BotSerialDto>? Serials { get; init; }
 
     /// <summary>In the order they were enrolled, which is the order a launch takes them in.</summary>

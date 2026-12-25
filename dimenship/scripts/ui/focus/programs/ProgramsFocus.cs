@@ -9,8 +9,8 @@ namespace Dimenship.Ui;
 
 /// <summary>
 /// The programming view (facility programs spec, Decision 9): whose program on the left, and beside it the editor of
-/// that program, which is the one the vessel runs (<see cref="FacilityEditor"/>). The Evidence Bot is in the list and has
-/// no editor: its mission is uploaded (<see cref="UploadedMission"/>), and no key does anything there.
+/// that program, which is the one the vessel runs (<see cref="FacilityEditor"/>). The story's missions are in the list and have
+/// no editor: a bot's mission is uploaded (<see cref="UploadedMission"/>), and no key does anything there.
 /// <para>
 /// What is picked and every edit not applied is the parked <see cref="ProgramScreen"/>'s and not this view's: the
 /// zone frees the view on every change, and a half-written program went with it.
@@ -66,7 +66,7 @@ public sealed partial class ProgramsFocus : PanelBase
         _list = new TargetList
         {
             Picked = facility => Press(() => _screen.Pick(facility)),
-            BotPicked = bot => Press(() => _screen.PickBot(bot)),
+            PurposePicked = purpose => Press(() => _screen.PickPurpose(purpose)),
             Shown = program => Press(() => _screen.Show(program)),
             NewShown = () => Press(_screen.New),
         };
@@ -161,7 +161,7 @@ public sealed partial class ProgramsFocus : PanelBase
             if (_uploaded is null)
             {
                 Drop(ref _facility);
-                _uploaded = new UploadedMission();
+                _uploaded = new UploadedMission { Purpose = _screen.Catalog.Purpose(ProgramTargets.Evidence)!.Label };
                 _split.AddChild(_uploaded);
             }
 

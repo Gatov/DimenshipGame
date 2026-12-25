@@ -28,13 +28,13 @@ public class BotRosterTests
     internal static WorldBuilder Vessel(long home = 0, long throughput = 500, params (ItemId Kind, long Amount)[] made)
     {
         var builder = FieldVessel.Builder(home)
-            .Item(Watcher, holdCapacity: 1_000_000, bot: true)
+            .Worker(Watcher)
             .Schematic(new SchematicId("make_miner"), new ItemAmount(Miner, 1_000), FacilityType.Factory, inputs: new[] { new ItemAmount(FieldVessel.MatterMix, 10) })
             .Schematic(new SchematicId("make_watcher"), new ItemAmount(Watcher, 1_000), FacilityType.Factory, inputs: new[] { new ItemAmount(FieldVessel.MatterMix, 10) })
             .Storage(Works, StorageArchetype.FullHold, made.Select(m => new ItemAmount(m.Kind, m.Amount)).ToArray())
             // Not a room: a room would send the bots home itself, and the hauls here are the scenario's.
             .Producer(new ExecutorId("factory"), FacilityType.Factory, null, storage: Works, commandable: false)
-            .Stratum(Archive, MissionKind.Investigation, new[] { new ItemAmount(Watcher, 1_000) }, Array.Empty<ItemAmount>(), 20, 30);
+            .Stratum(Archive, MissionKind.Investigation, WorldBuilder.Work, Array.Empty<ItemAmount>(), 20, 30);
         foreach (var (kind, amount) in made)
         {
             var line = new ExecutorId($"{kind.Value}_line");
@@ -212,7 +212,7 @@ public class BotRosterTests
 
         var reading = engine.Snapshot.Bots.Single();
         Assert.That(reading.Program, Is.Null);
-        Assert.That(reading.Name, Is.EqualTo("W-K8"));
+        Assert.That(reading.Name, Is.EqualTo("WW-K8"));
     }
 
     [Test]
@@ -236,8 +236,8 @@ public class BotRosterTests
 
         Assert.That(engine.Snapshot.Bots, Is.EqualTo(new[]
         {
-            new BotState(new BotId(1), FieldVessel.MinerBuild, 1, "H-K8", Nearest, null, engine.State.Missions.Missions.Single().Id),
-            new BotState(new BotId(2), FieldVessel.MinerBuild, 2, "H-B3", Nearest, Hangar, null),
+            new BotState(new BotId(1), FieldVessel.MinerBuild, 1, "HM-K8", Nearest, null, engine.State.Missions.Missions.Single().Id, FieldVessel.Mining),
+            new BotState(new BotId(2), FieldVessel.MinerBuild, 2, "HM-B3", Nearest, Hangar, null, FieldVessel.Mining),
         }));
     }
 }

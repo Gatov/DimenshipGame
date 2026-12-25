@@ -248,7 +248,7 @@ public class ProgramEditorTests
     [Test]
     public void ANewBotProgram_GoesHomeLaden_AndExits()
     {
-        var editor = ProgramEditor.New(ProgramFor.OfBot(new ItemId("hauler")), Array.Empty<string>());
+        var editor = ProgramEditor.New(ProgramFor.OfPurpose(Runs.Mining), Array.Empty<string>());
 
         Assert.That(editor.Rules.Select(r => r.Name), Is.EqualTo(new[] { "Go home", "Find" }));
         Assert.That(RuleText.Words(editor.Rules[0].Body.Single(), Vessel.Catalog), Is.EqualTo("if this carries cargo"));
@@ -260,7 +260,7 @@ public class ProgramEditorTests
     [Test]
     public void AnElseIf_InABotRule_AsksABotsQuestion()
     {
-        var editor = ProgramEditor.New(ProgramFor.OfBot(new ItemId("hauler")), Array.Empty<string>());
+        var editor = ProgramEditor.New(ProgramFor.OfPurpose(Runs.Mining), Array.Empty<string>());
         editor.AddElseIf("rules[0].body[0]");
 
         Assert.That(editor.Faults(Vessel.Catalog).Select(f => f.Path), Is.EqualTo(new[] { "rules[0].body[0].else[0].then", "rules[1].body" }),
@@ -303,7 +303,7 @@ public class ProgramEditorTests
         var editor = ProgramEditor.For(Shipped("basic"));
 
         Assert.That(editor.Insert(Load, 0, new SetJob(Component, new JobSize(SizeKind.Batches, 1))), Is.True, "a job in Load for it");
-        Assert.That(ProgramEditor.New(ProgramFor.OfBot(new ItemId("hauler")), Array.Empty<string>())
+        Assert.That(ProgramEditor.New(ProgramFor.OfPurpose(Runs.Mining), Array.Empty<string>())
             .CanInsert("rules[1].body", 0, new SetJob(Component, new JobSize(SizeKind.Batches, 1))), Is.False, "no job for a bot");
     }
 

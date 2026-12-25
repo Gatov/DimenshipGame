@@ -31,9 +31,14 @@ public sealed partial class SimulationEngine
         }
 
         var given = RequireProgram(program);
-        if (given.For != ProgramFor.OfBot(bot.Kind))
+        if (PurposeOf(bot) is not { } purpose)
         {
-            throw new ArgumentException(NotFor(given, Catalog.Item(bot.Kind)!));
+            throw new ArgumentException(NoTool(bot));
+        }
+
+        if (given.For != ProgramFor.OfPurpose(purpose))
+        {
+            throw new ArgumentException(NotFor(given, purpose));
         }
 
         bot.Program = program;
@@ -66,6 +71,12 @@ public sealed partial class SimulationEngine
     /// <summary><c>HM-K8 is not in the hangar.</c></summary>
     private static string NotHome(Bot bot) => $"{bot.Name} is not in the hangar.";
 
+    /// <summary><c>H-K8 has no tool.</c></summary>
+    private static string NoTool(Bot bot) => $"{bot.Name} has no tool.";
+
+    /// <summary>What a bot is for: its tool's purpose, or null with none in it. Its frame says nothing of it.</summary>
+    private PurposeId? PurposeOf(Bot bot) => BotReading.Of(Catalog, bot.Build).Purpose;
+
     /// <summary>
     /// The bots a launch names, in its order, each one the pad can send to <paramref name="site"/> from
     /// <paramref name="hangar"/> (bots are individuals spec, Decision 4). Changes nothing, so it can run before the launch's
@@ -87,7 +98,14 @@ public sealed partial class SimulationEngine
                 throw new ArgumentException(NotHome(bot));
             }
 
-            if (site.Requires.All(r => r.Item != bot.Kind))
+            // A site that takes no bot turns away every one alike, so it is not the missing tool that is told there.
+            var purpose = PurposeOf(bot);
+            if (purpose is null && site.Purpose is not null)
+            {
+                throw new ArgumentException(NoTool(bot));
+            }
+
+            if (site.Purpose is null || purpose != site.Purpose)
             {
                 throw new ArgumentException($"{bot.Name} is not what {site.Label} takes.");
             }

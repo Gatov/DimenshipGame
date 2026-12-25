@@ -80,7 +80,7 @@ public class EventNewsTests
         var bot = snapshot.Orders.Single(o => o.Goal.Item.Value == "hauler").Id.Value;
         var done = snapshot.RecentEvents.Last(e => e.Code == EventCode.OrderCompleted && e.Data["order"] == bot);
         Assert.That(EventNews.IsNews(done), Is.True);
-        Assert.That(EventNews.Sentence(done, snapshot, Vessel.Catalog), Is.EqualTo("Order done: ×1 Extraction Bot"));
+        Assert.That(EventNews.Sentence(done, snapshot, Vessel.Catalog), Is.EqualTo("Order done: ×1 Hauler"));
     }
 
     [Test]

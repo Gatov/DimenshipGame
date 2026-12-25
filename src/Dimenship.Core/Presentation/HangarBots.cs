@@ -1,3 +1,4 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 
@@ -22,15 +23,31 @@ public static class HangarBots
     }
 
     /// <summary>
-    /// The bots of <paramref name="kind"/> in <paramref name="hangar"/> a launch would take, in roster order. No more than
-    /// the hangar's free stock, for a launch takes no other: a bot set aside for a delivery is still in the hangar by name,
-    /// and stock does not say which one it is, so the last ones are left out.
+    /// The bots in <paramref name="hangar"/> whose tool is for <paramref name="purpose"/> and a launch would take, of every
+    /// frame, in roster order. No more of a frame than the hangar's free stock of it, for a launch takes no other: a bot set
+    /// aside for a delivery is still in the hangar by name, and stock does not say which one it is, so the last ones of its
+    /// frame are left out, whatever they are fitted with.
     /// </summary>
-    public static IReadOnlyList<BotState> Free(WorldSnapshot snapshot, StorageId hangar, ItemId kind)
+    public static IReadOnlyList<BotState> Free(WorldSnapshot snapshot, StorageId hangar, PurposeId purpose)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
-        var stock = snapshot.Storage(hangar)?.Items.FirstOrDefault(i => i.Id == kind);
-        var free = stock is null ? 0 : (int)((stock.Amount - stock.Held) / Units.MilliPerUnit);
-        return snapshot.Bots.Where(b => b.Hangar == hangar && b.Kind == kind).Take(free).ToList();
+        var stock = snapshot.Storage(hangar)?.Items;
+        var left = new Dictionary<ItemId, long>();
+        var free = new List<BotState>();
+        foreach (var bot in snapshot.Bots.Where(b => b.Hangar == hangar))
+        {
+            if (!left.TryGetValue(bot.Kind, out var units))
+            {
+                units = stock?.FirstOrDefault(i => i.Id == bot.Kind) is { } held ? (held.Amount - held.Held) / Units.MilliPerUnit : 0;
+            }
+
+            left[bot.Kind] = units - 1;
+            if (units > 0 && bot.Purpose == purpose)
+            {
+                free.Add(bot);
+            }
+        }
+
+        return free;
     }
 }

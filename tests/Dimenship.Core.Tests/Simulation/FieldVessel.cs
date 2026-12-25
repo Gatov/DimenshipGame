@@ -7,13 +7,14 @@ namespace Dimenship.Core.Tests.Simulation;
 
 /// <summary>
 /// A small vessel with the shipped Shallow Rift's fields and the shipped bot's numbers (seeded rock field spec, Decisions
-/// 2 and 3): one built pad with an 8,000 kg craft hold and two bays, a hangar of Extraction Bots, and a site 20 ticks away.
-/// The bot is named <c>hauler</c>, so the test builder's Nearest Rock is its launch program, as shipped, and the
+/// 2 and 3): one built pad with an 8,000 kg craft hold and two bays, a hangar of miners, and a site 20 ticks away.
+/// Its bots mine, so the test builder's Nearest Rock is the program they start on, as shipped, and the
 /// world starts on the default seed, so its launches meet the fields the shipped vessel's do.
 /// </summary>
 internal static class FieldVessel
 {
     public static readonly ItemId Miner = new("hauler");
+    public static readonly PurposeId Mining = new("mining");
     public static readonly ItemId MatterMix = new("matter_mix");
     public static readonly StorageId PadHold = new("pad_hold");
     public static readonly StorageId Hangar = new("hangar");
@@ -27,7 +28,7 @@ internal static class FieldVessel
     /// <summary>A line of a report, flown by <see cref="Crew"/>.</summary>
     public static string Text(RunNote note) => RunNote.Text(note, Crew);
 
-    /// <summary>What the Extraction Bot can do: 1,600 kg carried, 200 kg cut a tick, 10 m a tick every tick, 4 ticks of turning.</summary>
+    /// <summary>What a miner can do: 1,600 kg carried, 200 kg cut a tick, 10 m a tick every tick, 4 ticks of turning.</summary>
     public const long Carries = 1_600_000;
 
     public const long CutsPerTick = 200_000;
@@ -72,7 +73,7 @@ internal static class FieldVessel
             .Storage(PadHold)
             .Storage(Hangar, StorageArchetype.FullHold, new ItemAmount(Miner, bots))
             .Producer(Pad, FacilityType.MissionDock, null, storage: PadHold, craftHold: 8_000_000, hangar: Hangar, craftBays: 2)
-            .Stratum(Rift, MissionKind.Mining, new[] { new ItemAmount(Miner, 1_000) }, MatterMix, Transit, Field, botLimit: 2);
+            .Stratum(Rift, MissionKind.Mining, Mining, MatterMix, Transit, Field, botLimit: 2);
 
     /// <summary>The trip from launch to landing: preparation, the flight out, the work and the flight home.</summary>
     public static long Trip(long work) => SimulationEngine.LaunchPreparationTicks + 2 * Transit + work;
@@ -97,7 +98,7 @@ internal static class FieldVessel
     /// <summary>Adds a program for the miner and answers its id.</summary>
     public static ProgramId Write(SimulationEngine engine, string name, IReadOnlyList<ProgramRule> rules)
     {
-        var result = engine.Execute(new AddProgram(ProgramFor.OfBot(Miner), name, rules));
+        var result = engine.Execute(new AddProgram(ProgramFor.OfPurpose(Mining), name, rules));
         return (result as CommandAccepted)?.Program
             ?? throw new InvalidOperationException((result as CommandRefused)?.Reason ?? "not accepted");
     }

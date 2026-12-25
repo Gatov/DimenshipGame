@@ -227,7 +227,7 @@ public partial class Autopilot : Node
                     new("wait for the second bot to be whole", () => WaitForObjective("prepare", "A second extraction bot")),
                     .. Launch("MINING", "SHALLOW RIFT",
                         ClickLabel("click bay 2's ADD A BOT", "ADD A BOT"),
-                        new("pick the second Extraction Bot for bay 2", () => PickInBayPicker("Extraction Bot"))),
+                        new("pick the second Hauler for bay 2", () => PickInBayPicker("Hauler"))),
                 ];
 
             // The miners' lesson as its hints tell it, then the same crew on it: the launch screen opens with the crew last
@@ -237,7 +237,7 @@ public partial class Autopilot : Node
                 return
                 [
                     Press("open Programs", "Programs"),
-                    ClickWhen("click Extraction Bot under BOTS", () => Hands.All<Control>("PanelContainer").OfType<ListRow>().FirstOrDefault(row => Says(row, "Extraction Bot"))),
+                    ClickWhen("click Mining rocks under BOTS", () => Hands.All<Control>("PanelContainer").OfType<ListRow>().FirstOrDefault(row => Says(row, "Mining rocks"))),
                     new("drag WHERE above SORT BY", DragWhereAboveSortBy),
                     new("set WHERE to load", () => PickInBlock("WHERE", "load")),
                     new("type 1600 kg", () => TypeInBlock("WHERE", "1600")),
@@ -255,7 +255,7 @@ public partial class Autopilot : Node
 
     /// <summary>
     /// Presses the first row of the kind <paramref name="kind"/> in the launch screen's open bay picker, whose rows read
-    /// <c>HM-K8 · EXTRACTION BOT</c>. Looked for inside the picker and nowhere else, because the same words stand on the
+    /// <c>HM-K8 · HAULER</c>. Looked for inside the picker and nowhere else, because the same words stand on the
     /// hangar's card and the inspector, and a click on one of those would choose nothing.
     /// </summary>
     private async Task<string?> PickInBayPicker(string kind)

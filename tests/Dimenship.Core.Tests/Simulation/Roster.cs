@@ -18,6 +18,19 @@ internal static class Roster
     /// </summary>
     public static void Put(WorldState state, ContentCatalog catalog, StorageId hangar, ItemId kind, int count)
     {
+        AddStock(state, hangar, kind, count);
+        state.EnrolArrivals(catalog);
+    }
+
+    /// <summary>Puts one bot of this build in a hangar and enrols it, for a test in which the frame does not say what the bot is for.</summary>
+    public static Bot Put(WorldState state, ContentCatalog catalog, StorageId hangar, BotBuild build)
+    {
+        AddStock(state, hangar, build.Frame, 1);
+        return state.Enrol(catalog, build, hangar);
+    }
+
+    private static void AddStock(WorldState state, StorageId hangar, ItemId kind, int count)
+    {
         var stock = state.Vessel.Storages.Single(s => s.Id == hangar).Stock;
         var at = stock.FindIndex(s => s.Item == kind);
         if (at < 0)
@@ -28,14 +41,12 @@ internal static class Roster
         {
             stock[at] = new StoredItem(kind, stock[at].Amount + count * 1_000L);
         }
-
-        state.EnrolArrivals(catalog);
     }
 
-    /// <summary>Gives every bot in a hangar <paramref name="program"/> to keep, as the player would one by one.</summary>
+    /// <summary>Gives every bot in a hangar that keeps a program <paramref name="program"/> instead, as the player would one by one.</summary>
     public static void Keep(SimulationEngine engine, ProgramId program)
     {
-        foreach (var bot in engine.State.Bots.Bots.Where(b => b.Hangar is not null))
+        foreach (var bot in engine.State.Bots.Bots.Where(b => b.Hangar is not null && b.Program is not null))
         {
             Assert.That(engine.Execute(new SetBotProgram(bot.Id, program)), Is.InstanceOf<CommandAccepted>());
         }
@@ -44,7 +55,7 @@ internal static class Roster
     /// <summary>
     /// The rule the roster is held by (bots are individuals spec, Decision 1), and what a bot must always be: the roster's
     /// bots in a hangar are the whole bots of its stock, every bot is in one place, one away is on a trip under way that
-    /// names it, no two share an id or a name, and one of a kind some program is for keeps a program for it.
+    /// names it, no two share an id or a name, and each keeps a program for what its tool is for, or none where no program is.
     /// </summary>
     public static string? Fault(SimulationEngine engine)
     {
@@ -78,7 +89,8 @@ internal static class Roster
             }
 
             var kept = bot.Program is { } program ? state.ProgramOf(catalog, program) : null;
-            if (catalog.Programs.Any(p => p.For == ProgramFor.OfBot(bot.Kind)) && kept?.For != ProgramFor.OfBot(bot.Kind))
+            ProgramFor? work = BotReading.Of(catalog, bot.Build).Purpose is { } purpose ? ProgramFor.OfPurpose(purpose) : null;
+            if (bot.Program is null != kept is null || kept?.For != (catalog.Programs.Any(p => p.For == work) ? work : null))
             {
                 return $"bot {bot.Id} keeps '{bot.Program}', no program for it";
             }

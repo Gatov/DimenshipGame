@@ -652,14 +652,13 @@ public class ContentLoaderTests
         Assert.That(result.Scenarios, Is.Empty);
     }
     /// <summary>
-    /// A site crewed by nobody: the tree has no bot, and a site's one requirement must be a whole
-    /// bot (launch holoscreen spec Decision 7), so a test about anything else asks for nothing.
+    /// A site that takes no bot: the tree has no purpose for one to name, so a test about anything else asks for nobody.
     /// </summary>
-    private const string NoCrew = "[]";
+    private const string NoCrew = "";
 
-    /// <summary>One stratum <c>shelf</c> of the given kind and requirements; null omits the field, so a test can drop or break either.</summary>
+    /// <summary>One stratum <c>shelf</c> of the given kind and purpose; null omits the field, so a test can drop or break either.</summary>
     private static string Site(
-        string? kind, string? requires, long? transit = 5, long? work = 10, string extra = "",
+        string? kind, string? purpose, long? transit = 5, long? work = 10, string extra = "",
         string yields = """[ { "item": "alloy", "quantity": 500 } ]""", long? botLimit = 1) => $$"""
         {
           "strata": [
@@ -667,7 +666,7 @@ public class ContentLoaderTests
               "id": "shelf",
               "label": "Shelf",
               {{(kind is null ? "" : $"\"kind\": \"{kind}\",")}}
-              {{(requires is null ? "" : "\"requires\": " + requires + ",")}}
+              {{(purpose is null ? "" : $"\"purpose\": \"{purpose}\",")}}
               "yields": {{yields}},
               {{(transit is null ? "" : $"\"transitTicks\": {transit},")}}
               {{(work is null ? "" : $"\"workTicks\": {work},")}}
@@ -681,21 +680,18 @@ public class ContentLoaderTests
         """;
 
     [Test]
-    public void AStratum_LoadsItsKind_AndWhatItRequires()
+    public void AStratum_LoadsItsKind_AndThePurposeOfItsBots()
     {
-        // Alloy made a bot, so the site may ask for one; it yields ore, because a bot is no yield.
-        var result = ContentTree.Valid()
-            .Edit(ContentTree.Items,
-                "\"holdCapacity\": 500000, \"bot\": false",
-                $"\"holdCapacity\": 500000, \"bot\": true, \"letters\": \"A\", {ContentTree.Frame()}")
-            .Write(ContentTree.Strata, Site("mining", """[ { "item": "alloy", "quantity": 1000 } ]""",
+        // It yields ore, because the tree's alloy is then a bot and a bot is no yield.
+        var result = ContentTree.WithMiners()
+            .Write(ContentTree.Strata, Site("mining", "mining",
                 yields: """[ { "item": "ore", "quantity": 500 } ]"""))
             .Load();
 
         Assert.That(Messages(result), Is.Empty);
         var site = result.Catalog!.Stratum(new StratumId("shelf"))!;
         Assert.That(site.Kind, Is.EqualTo(MissionKind.Mining));
-        Assert.That(site.Requires, Is.EqualTo(new[] { new ItemAmount(new ItemId("alloy"), 1000) }));
+        Assert.That(site.Purpose, Is.EqualTo(new PurposeId("mining")));
         Assert.That(result.Catalog.Stratum(new StratumId("elsewhere")), Is.Null);
     }
 
@@ -719,21 +715,21 @@ public class ContentLoaderTests
     }
 
     [Test]
-    public void AStratumWithoutRequires_IsRejected()
+    public void AStratumWithoutAPurpose_IsRejected()
     {
         var result = ContentTree.Valid().Write(ContentTree.Strata, Site("mining", null)).Load();
 
-        Assert.That(result.Errors.Any(e => e.File == ContentTree.Strata && e.Path == "strata[0].requires"), Is.True,
+        Assert.That(result.Errors.Any(e => e.File == ContentTree.Strata && e.Path == "strata[0].purpose"), Is.True,
             string.Join("\n", Messages(result)));
     }
 
     [Test]
-    public void AStratumThatRequiresNothing_Loads_BecauseASiteMayAskForNothing()
+    public void AStratumWithAnEmptyPurpose_Loads_BecauseASiteMayTakeNobody()
     {
-        var result = ContentTree.Valid().Write(ContentTree.Strata, Site("scavenging", "[]")).Load();
+        var result = ContentTree.Valid().Write(ContentTree.Strata, Site("scavenging", NoCrew)).Load();
 
         Assert.That(Messages(result), Is.Empty);
-        Assert.That(result.Catalog!.Stratum(new StratumId("shelf"))!.Requires, Is.Empty);
+        Assert.That(result.Catalog!.Stratum(new StratumId("shelf"))!.Purpose, Is.Null);
     }
 
     [Test]

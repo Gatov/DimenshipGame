@@ -71,7 +71,7 @@ public sealed partial class SimulationEngine
                 return Done();
 
             case SetNewBotProgram set:
-                SetNewBotProgram(set.Bot, set.Program);
+                SetNewBotProgram(set.Purpose, set.Program);
                 return Done();
 
             case CancelExpedition cancel:

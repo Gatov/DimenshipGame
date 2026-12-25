@@ -497,10 +497,10 @@ public sealed record WorldSnapshot(
     public IReadOnlyList<FacilityProgram> Programs { get; init; } = Array.Empty<FacilityProgram>();
 
     /// <summary>
-    /// The program a new bot of each kind starts on (bots are individuals spec, Decision 3): the one the player set, or its
-    /// first shipped one. Only kinds some program is for are listed, so the Evidence Bot is not.
+    /// The program a new bot of each purpose starts on (bot equipment spec, Decision 5): the one the player set, or the
+    /// purpose's first shipped one, in the catalog's order. Only purposes some program is for are listed, so evidence is not.
     /// </summary>
-    public IReadOnlyDictionary<ItemId, ProgramId> NewBotPrograms { get; init; } = new Dictionary<ItemId, ProgramId>();
+    public IReadOnlyDictionary<PurposeId, ProgramId> NewBotPrograms { get; init; } = new Dictionary<PurposeId, ProgramId>();
 
     /// <summary>Every bot the vessel has, home and away, in the order they were enrolled, which is the order a screen lists them in.</summary>
     public IReadOnlyList<BotState> Bots { get; init; } = Array.Empty<BotState>();
@@ -654,7 +654,7 @@ public sealed record MissionState(
 {
     /// <summary>
     /// Which bots fly, in bay order beside <see cref="Bays"/>, and who flew once the trip is over
-    /// (<see cref="Mission.Bots"/>). Known from the launch, and empty at a site that asks for no bot.
+    /// (<see cref="Mission.Bots"/>). Known from the launch, and empty at a site that takes no bot.
     /// </summary>
     public IReadOnlyList<BotId> Bots { get; init; } = Array.Empty<BotId>();
 
@@ -667,10 +667,11 @@ public sealed record MissionState(
 
 /// <summary>
 /// One bot as the shell sees it (<see cref="Bot"/>). A screen shows its <paramref name="Name"/> as it is, capitals and all,
-/// since the player may have typed it.
+/// since the player may have typed it. <paramref name="Purpose"/> is what its tool is for, read off the build, or null with no
+/// tool: whoever asks what the bot can be sent to or given asks this and never its <see cref="Kind"/>.
 /// </summary>
 public sealed record BotState(
-    BotId Id, BotBuild Build, long Serial, string Name, ProgramId? Program, StorageId? Hangar, MissionId? Mission)
+    BotId Id, BotBuild Build, long Serial, string Name, ProgramId? Program, StorageId? Hangar, MissionId? Mission, PurposeId? Purpose)
 {
     /// <summary>What it is as stock (<see cref="Bot.Kind"/>).</summary>
     public ItemId Kind => Build.Frame;

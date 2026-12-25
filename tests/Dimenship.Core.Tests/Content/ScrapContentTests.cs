@@ -137,7 +137,7 @@ public class ScrapContentTests
     }
 
     [TestCase("\"bot\": false, \"unit\": \"count\", \"scrap\": true", "weighed item")]
-    [TestCase("\"bot\": true, \"letters\": \"O\", \"unit\": \"kg\", \"scrap\": true", "not a bot")]
+    [TestCase("\"bot\": true, \"unit\": \"kg\", \"scrap\": true", "not a bot")]
     public void ScrapThatIsCountedOrABot_IsRefused(string fields, string says)
     {
         // A cancel adds the weight of a run's inputs to the room's scrap, in kilograms, and sends it

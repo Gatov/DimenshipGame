@@ -5121,7 +5121,7 @@
             {
               "id": "nearest_rock",
               "label": "Nearest Rock",
-              "for": "hauler",
+              "for": "mining",
               "rules": [
                 {
                   "name": "Go home",
@@ -5201,7 +5201,7 @@
       "nextBotId": 1,
       "serials": [
         {
-          "kind": "hauler",
+          "letters": "HM",
           "last": 1
         }
       ],
@@ -5231,6 +5231,7 @@
               }
             ]
           },
+          "letters": "HM",
           "serial": 1,
           "name": "HM-K8",
           "program": "nearest_rock",

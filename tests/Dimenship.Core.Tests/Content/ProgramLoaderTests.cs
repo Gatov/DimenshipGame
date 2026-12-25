@@ -111,41 +111,54 @@ public class ProgramLoaderTests
             Is.True);
     }
 
-    private static readonly string BotItems = $$"""
-        {
-          "items": [
-            { "id": "ore", "label": "Ore", "holdCapacity": 1000000, "bot": false, "unit": "kg" },
-            { "id": "alloy", "label": "Alloy", "holdCapacity": 500000, "bot": false, "unit": "kg" },
-            { "id": "digger", "label": "Digger", "holdCapacity": 200000, "bot": true, "letters": "D", {{ContentTree.Frame('D')}}, "unit": "count", "targets": [ "rock" ] }
-          ]
-        }
-        """;
+    /// <summary>A reactor to start on that makes nothing: the tree's one product is a bot beside a miner, and no reactor makes one.</summary>
+    private const string IdleReactors = """{ "id": "basic_reactor", "label": "Basic Reactor", "for": "matter_reactor", "rules": [] }""";
 
     private const string BotRules =
         """[ { "name": "Go home", "body": [ { "if": "carries_cargo", "then": [ { "return": "craft" } ] } ] }, { "name": "Find", "body": [ { "if": "no_target", "then": [ { "target": "rock", "stages": [ { "where": "locks", "compare": "<", "amount": 1 }, { "sort": "distance", "order": "low" } ] } ] } ] } ]""";
 
     private static ContentLoadResult WithBotProgram(string kind) =>
-        ContentTree.Valid()
-            .Write(ContentTree.Items, BotItems)
-            .Write(ContentTree.Programs, $$"""{ "programs": [ { "id": "spread", "label": "Spread", "for": "{{kind}}", "rules": {{BotRules}} }, {{Reactors}} ] }""")
+        ContentTree.WithMiners()
+            .Write(ContentTree.Programs, $$"""{ "programs": [ { "id": "spread", "label": "Spread", "for": "{{kind}}", "rules": {{BotRules}} }, {{IdleReactors}} ] }""")
             .Load();
 
     [Test]
-    public void ABotProgram_Loads_ForAnItemThatIsABot()
+    public void ABotProgram_Loads_ForAPurpose()
     {
-        // The tree makes no digger, which the items file is refused for; the programs file has nothing wrong with it.
-        var result = WithBotProgram("digger");
+        var result = WithBotProgram("mining");
 
-        Assert.That(result.Errors.Where(e => e.File == ContentTree.Programs).Select(e => e.ToString()), Is.Empty);
+        Assert.That(Messages(result), Is.Empty);
+        Assert.That(result.Catalog!.Programs[0].For, Is.EqualTo(ProgramFor.OfPurpose(new PurposeId("mining"))));
+    }
+
+    /// <summary>What a program may target is its purpose's to say, so one for a purpose that picks no target may name none.</summary>
+    [Test]
+    public void AProgramsTargets_AreCheckedAgainstItsPurposes()
+    {
+        ContentLoadResult For(string purpose) => ContentTree.WithMiners()
+            .Edit(ContentTree.Fittings, "{ \"id\": \"drill\"", """
+                { "id": "lens", "label": "Lens", "kind": "tool", "volume": 100, "mass": 100, "power": 0, "cost": [],
+                  "work": 1, "energy": 0, "tool": { "purpose": "watching", "cutsPerTick": 0 } }, { "id": "drill"
+                """)
+            .Edit(ContentTree.Purposes, "{ \"id\": \"mining\"", """
+                { "id": "watching", "label": "Watching", "letter": "W", "targets": [],
+                  "basicSets": [ { "frame": "alloy", "fittings": [ { "socket": "tool", "fitting": "lens" } ] } ] }, { "id": "mining"
+                """)
+            .Write(ContentTree.Programs, $$"""{ "programs": [ { "id": "near", "label": "Near", "for": "{{purpose}}", "rules": [ { "name": "Find", "body": [ { "target": "rock" } ] } ] }, {{IdleReactors}} ] }""")
+            .Load();
+
+        Assert.That(Messages(For("mining")), Is.Empty);
+        var refused = For("watching");
+        AssertRefusedAt(refused, "programs[0].rules[0].body[0].target");
+        Assert.That(refused.Errors.Single().Message, Is.EqualTo("A bot for watching cannot target rock."));
     }
 
     /// <summary>The form before the target picker: a locks filter has no field to be read into, so the file does not parse.</summary>
     [Test]
     public void TheOldLocksFilter_IsRefused_WhenTheFileIsParsed()
     {
-        var result = ContentTree.Valid()
-            .Write(ContentTree.Items, BotItems)
-            .Write(ContentTree.Programs, $$"""{ "programs": [ { "id": "spread", "label": "Spread", "for": "digger", "rules": [ { "name": "Find", "body": [ { "target": "nearest", "compare": "<", "locks": 1 } ] } ] }, {{Reactors}} ] }""")
+        var result = ContentTree.WithMiners()
+            .Write(ContentTree.Programs, $$"""{ "programs": [ { "id": "spread", "label": "Spread", "for": "mining", "rules": [ { "name": "Find", "body": [ { "target": "nearest", "compare": "<", "locks": 1 } ] } ] }, {{IdleReactors}} ] }""")
             .Load();
 
         Assert.That(result.Succeeded, Is.False);
@@ -156,16 +169,16 @@ public class ProgramLoaderTests
     [Test]
     public void TheOldNearestWord_IsRefused_AsNoKindOfTarget()
     {
-        var result = ContentTree.Valid()
-            .Write(ContentTree.Items, BotItems)
-            .Write(ContentTree.Programs, $$"""{ "programs": [ { "id": "near", "label": "Near", "for": "digger", "rules": [ { "name": "Find", "body": [ { "target": "nearest" } ] } ] }, {{Reactors}} ] }""")
+        var result = ContentTree.WithMiners()
+            .Write(ContentTree.Programs, $$"""{ "programs": [ { "id": "near", "label": "Near", "for": "mining", "rules": [ { "name": "Find", "body": [ { "target": "nearest" } ] } ] }, {{IdleReactors}} ] }""")
             .Load();
 
         AssertRefusedAt(result, "programs[0].rules[0].body[0].target");
     }
 
+    /// <summary>A program is for what a bot does, so its frame's id is no word for it.</summary>
     [Test]
-    public void AProgramFor_AnItemThatIsNoBot_IsRefused() => AssertRefusedAt(WithBotProgram("ore"), "programs[0].for");
+    public void AProgramFor_AFrame_IsRefused() => AssertRefusedAt(WithBotProgram("alloy"), "programs[0].for");
 
     [Test]
     public void AProgramFor_AnUnknownWord_IsRefused() => AssertRefusedAt(WithBotProgram("spaceship"), "programs[0].for");

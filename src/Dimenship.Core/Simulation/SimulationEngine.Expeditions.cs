@@ -7,7 +7,7 @@ using Dimenship.Core.State;
 namespace Dimenship.Core.Simulation;
 
 /// <summary>
-/// Expeditions: a launch pad crews its craft with the bot a site requires, taken from the pad's
+/// Expeditions: a launch pad crews its craft with the bots a launch names, taken from the pad's
 /// hangar, and, once the craft has prepared, flown out, worked and flown home (spec D13), gets the
 /// bot back in the hangar and what the site yields in the pad's hold (the publisher demo, spec D7;
 /// launch holoscreen spec Decision 7). This is the near side of a mission and all of it the
@@ -54,9 +54,9 @@ public sealed partial class SimulationEngine
     /// calls out of a hangar, so in play that is every bot in it.
     /// </para>
     /// <para>
-    /// <paramref name="bots"/> is the crew: the site's <c>requires</c> is taken once for each, in
-    /// one withdrawal per item after every check, and the manifest records each item once with the
-    /// total. The mission keeps both: who flew, which the work reads (<c>Resolver.RunOf</c>), and what left the hangar as
+    /// <paramref name="bots"/> is the crew: a unit of each one's frame is taken, in one withdrawal per frame after every
+    /// check, and the manifest records each frame once with the total, in the order the bots are named. A crew may mix frames
+    /// (bot equipment spec, Decision 4). The mission keeps both: who flew, which the work reads (<c>Resolver.RunOf</c>), and what left the hangar as
     /// stock, which the room held for the return and a cancel read. A load holds the two to each other.
     /// </para>
     /// <para>
@@ -108,15 +108,13 @@ public sealed partial class SimulationEngine
     /// anything: <see cref="Execute"/> reports a refusal as "nothing happened", which is honest
     /// only if the last check runs before the first write.
     /// <para>
-    /// Requirements of one item are summed before they are compared, so a site that lists an item
-    /// twice is refused for the total rather than launched with half of it withdrawn. The sums are
-    /// the crew's: the site's <c>requires</c> times how many <paramref name="bots"/> there are, which is what the
-    /// launch withdraws and the manifest records, so the shortage named is for the whole crew.
+    /// The units of one frame are summed before they are compared, so two bots on it are refused for the total rather than
+    /// launched with half of it withdrawn. The sums are what the launch withdraws and the manifest records.
     /// </para>
     /// <para>
     /// The count is checked before the bots and the stock, so a crew no pad could carry is told the limit and
     /// not sent to find bots it could never launch. The limit is the least of the site's
-    /// <c>botLimit</c> and the pad's <c>craftBays</c> (a dock that never authored bays has one). A site that requires no bot
+    /// <c>botLimit</c> and the pad's <c>craftBays</c> (a dock that never authored bays has one). A site that takes no bot
     /// is flown to by nobody. A limit of one is worded as one ("can send only 1 bot"), because "1 to 1 bots" reads as a typo.
     /// </para>
     /// <para>
@@ -170,7 +168,7 @@ public sealed partial class SimulationEngine
         }
 
         var most = SiteWork.MostBots(stratum, Archetype(pad));
-        if (bots.Count > most || (bots.Count < 1 && stratum.Requires.Count > 0))
+        if (bots.Count > most || (bots.Count < 1 && stratum.Purpose is not null))
         {
             throw new ArgumentException(most == 1
                 ? $"'{name}' can send only 1 bot to {stratum.Label}."
@@ -179,9 +177,9 @@ public sealed partial class SimulationEngine
 
         var aboard = RequireBots(bots, hangar, stratum);
 
-        // GroupBy keeps first-seen order, so the shortage named is still the first one listed.
-        var needs = stratum.Requires.GroupBy(
-            r => r.Item, (item, amounts) => new ItemAmount(item, amounts.Sum(a => a.Quantity) * bots.Count)).ToList();
+        // GroupBy keeps first-seen order, so the frames stand in the order their first bots are named.
+        var needs = aboard.GroupBy(
+            b => b.Kind, (frame, crew) => new ItemAmount(frame, crew.Count() * Units.MilliPerUnit)).ToList();
 
         foreach (var need in needs)
         {
@@ -192,7 +190,7 @@ public sealed partial class SimulationEngine
                 var definition = Catalog.Item(need.Item)!;
                 var hangarName = _storage.Find(hangar) is { } storage ? WorldState.NameOf(Catalog, storage) : hangar.Value;
                 throw new ArgumentException(
-                    $"'{hangarName}' has {ItemQuantity.Format(definition, free)} {label} free to send; the site needs {ItemQuantity.Format(definition, need.Quantity)}.");
+                    $"'{hangarName}' has {ItemQuantity.Format(definition, free)} {label} free to send; the launch takes {ItemQuantity.Format(definition, need.Quantity)}.");
             }
         }
 

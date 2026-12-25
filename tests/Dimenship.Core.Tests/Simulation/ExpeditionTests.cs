@@ -44,7 +44,7 @@ public class ExpeditionTests
     private static WorldBuilder Vessel(
         bool built = true, long bots = 1_000, long botCapacity = 1_000_000, bool withHangar = true, int botLimit = 1) =>
         new WorldBuilder()
-            .Item(Bot, holdCapacity: botCapacity, bot: true)
+            .Worker(Bot, botCapacity)
             .Item(Ore)
             .Item(Slag, holdCapacity: 1_000)
             .Storage(Hold)
@@ -53,12 +53,12 @@ public class ExpeditionTests
             .Producer(Pad, FacilityType.MissionDock, null, storage: PadHold, builtAtStart: built,
                 hangar: withHangar ? Hangar : null)
             .Producer(Smelter, FacilityType.MatterReactor, null)
-            .Stratum(Rift, MissionKind.Mining, new[] { new ItemAmount(Bot, 1_000) },
+            .Stratum(Rift, MissionKind.Mining, WorldBuilder.Work,
                 new[] { new ItemAmount(Ore, 500) }, transitTicks: Transit, workTicks: Work, botLimit: botLimit)
-            .Stratum(Survey, MissionKind.Investigation, Array.Empty<ItemAmount>(),
+            .Stratum(Survey, MissionKind.Investigation, null,
                 Array.Empty<ItemAmount>(), transitTicks: Transit, workTicks: Work, botLimit: 2);
 
-    /// <summary>A site that requires no bot, whose limit of two a crewless trip can never use.</summary>
+    /// <summary>A site that takes no bot, whose limit of two a crewless trip can never use.</summary>
     private static readonly StratumId Survey = new("survey");
 
     private static readonly StratumId Belt = new("belt");
@@ -66,7 +66,7 @@ public class ExpeditionTests
     /// <summary>Bulky rock: 1000 of it fills a full-hold storage, so a fill is a share anyone can read.</summary>
     private static readonly ItemId Rock = new("rock");
 
-    /// <summary>The bot a belt is mined by: named as shipped, so the test builder's Nearest Rock is its program.</summary>
+    /// <summary>The bot a belt is mined by: it mines, so the test builder's Nearest Rock is its program.</summary>
     private static readonly ItemId Miner = new("hauler");
 
     /// <summary>
@@ -83,7 +83,7 @@ public class ExpeditionTests
                 slag > 0 ? new[] { new ItemAmount(Slag, slag) } : Array.Empty<ItemAmount>())
             .Storage(Hangar, StorageArchetype.FullHold, new ItemAmount(Miner, 1_000))
             .Producer(Pad, FacilityType.MissionDock, null, storage: PadHold, craftHold: craftHold, hangar: Hangar)
-            .Stratum(Belt, MissionKind.Mining, new[] { new ItemAmount(Miner, 1_000) },
+            .Stratum(Belt, MissionKind.Mining, FieldVessel.Mining,
                 Rock, transitTicks: Transit, new FieldRules(
                     new TargetKindId("rock"), new long[] { 200_000, 300_000 }, LeastTotal: 500_000, Fewest: 2, Most: 3, Near: 40_000,
                     Far: 110_000, Side: 20_000, Gap: 34_000, Stand: 20_000, UnloadTicks: 1, WorkLimit: 600));
@@ -300,7 +300,7 @@ public class ExpeditionTests
             .Engine();
         Assert.That(engine.Execute(new LaunchExpedition(other, Rift, new[] { new BotId(1) })), Is.InstanceOf<CommandAccepted>());
 
-        AssertRefused(engine, new LaunchExpedition(Pad, Rift, new[] { new BotId(1) }), "B-K8 is not in the hangar.");
+        AssertRefused(engine, new LaunchExpedition(Pad, Rift, new[] { new BotId(1) }), "BW-K8 is not in the hangar.");
         Assert.That(engine.Execute(new LaunchExpedition(Pad, Rift, new[] { new BotId(2) })), Is.InstanceOf<CommandAccepted>(), "its brother is");
     }
 
@@ -314,7 +314,7 @@ public class ExpeditionTests
             .Producer(new ExecutorId("other_pad"), FacilityType.MissionDock, null, storage: new StorageId("other_hold"), hangar: far)
             .Engine();
 
-        AssertRefused(engine, new LaunchExpedition(Pad, Rift, new[] { new BotId(1) }), "B-K8 is not in the hangar.");
+        AssertRefused(engine, new LaunchExpedition(Pad, Rift, new[] { new BotId(1) }), "BW-K8 is not in the hangar.");
     }
 
     [Test]
@@ -322,11 +322,11 @@ public class ExpeditionTests
     {
         AssertRefused(
             Vessel(bots: 2_000, botLimit: 2).Engine(), _ => new LaunchExpedition(Pad, Rift, new[] { new BotId(1), new BotId(1) }),
-            "B-K8 is named twice.");
+            "BW-K8 is named twice.");
     }
 
     [Test]
-    public void ABotOfAnotherKind_IsRefused_ByName()
+    public void ABotForAnotherPurpose_IsRefused_ByName()
     {
         var state = Shipped.State();
         state.Vessel.Facilities.Single(f => f.Id == DefaultVessel.DockA).Built = true;
@@ -409,7 +409,7 @@ public class ExpeditionTests
 
         AssertRefused(
             engine, Launches.Of(engine, Pad, Rift),
-            "'hangar' has ×0 bot free to send; the site needs ×1.");
+            "'hangar' has ×0 bot free to send; the launch takes ×1.");
     }
 
     [Test]
@@ -771,7 +771,7 @@ public class ExpeditionTests
         var engine = Vessel(bots: 2_000, botLimit: 2).Engine();
         SetAsideABot(engine);
 
-        AssertRefused(engine, Launches.Of(engine, Pad, Rift, 2), "'hangar' has ×1 bot free to send; the site needs ×2.");
+        AssertRefused(engine, Launches.Of(engine, Pad, Rift, 2), "'hangar' has ×1 bot free to send; the launch takes ×2.");
     }
 
     [Test]
@@ -797,12 +797,12 @@ public class ExpeditionTests
     }
 
     [Test]
-    public void ASiteThatRequiresNoBot_IsFlownToByNobody()
+    public void ASiteThatTakesNoBot_IsFlownToByNobody()
     {
         var engine = Vessel(bots: 2_000).Engine();
 
         AssertRefused(engine, new LaunchExpedition(Pad, Survey, new[] { new BotId(1), new BotId(2) }), "'pad' can send only 1 bot to survey.");
-        AssertRefused(engine, new LaunchExpedition(Pad, Survey, new[] { new BotId(1) }), "B-K8 is not what survey takes.");
+        AssertRefused(engine, new LaunchExpedition(Pad, Survey, new[] { new BotId(1) }), "BW-K8 is not what survey takes.");
         Assert.That(engine.Execute(new LaunchExpedition(Pad, Survey, Array.Empty<BotId>())), Is.InstanceOf<CommandAccepted>());
         Assert.That(engine.State.Missions.Missions.Single().Manifest, Is.Empty, "a crewless trip takes nothing");
         Assert.That(engine.State.Missions.Missions.Single().Bays, Is.EqualTo(new[] { 1 }), "and its craft is one bay, as it was");

@@ -92,24 +92,29 @@ public sealed class WorldState
         facility.Program is { } program ? ProgramOf(catalog, program) : null;
 
     /// <summary>
-    /// The program a new bot of each kind starts on, where the player chose one (bots are individuals spec, Decision 3):
-    /// what a bot keeps from the tick it is enrolled until it is given another. Only what the player set is held; a kind
+    /// The program a new bot of each purpose starts on, where the player chose one (bot equipment spec, Decision 5):
+    /// what a bot keeps from the tick it is enrolled until it is given another. Only what the player set is held; a purpose
     /// with none set starts on the first of its programs the catalog ships (<see cref="NewBotProgramOf"/>), so a program
     /// shipped later reaches a campaign that never chose. Deleting the program drops its entry, so the next bot falls
     /// back rather than keeping nothing.
     /// </summary>
-    public Dictionary<ItemId, ProgramId> NewBotPrograms { get; } = new();
+    public Dictionary<PurposeId, ProgramId> NewBotPrograms { get; } = new();
 
-    /// <summary>The program a new bot of this kind starts on: the one the player set, else its first shipped one, else null.</summary>
-    public ProgramId? NewBotProgramOf(ContentCatalog catalog, ItemId bot) =>
-        NewBotPrograms.TryGetValue(bot, out var set) ? set : catalog.FirstProgramFor(ProgramFor.OfBot(bot))?.Id;
+    /// <summary>
+    /// The program a new bot whose tool is for <paramref name="purpose"/> starts on: the one the player set, else the
+    /// purpose's first shipped one. Null for a purpose no program is for, and for a bot with no tool, which has none to run.
+    /// </summary>
+    public ProgramId? NewBotProgramOf(ContentCatalog catalog, PurposeId? purpose) =>
+        purpose is not { } work ? null
+        : NewBotPrograms.TryGetValue(work, out var set) ? set
+        : catalog.FirstProgramFor(ProgramFor.OfPurpose(work))?.Id;
 
     /// <summary>Who each of the vessel's bots is (bots are individuals spec, Decision 1).</summary>
     public BotRoster Bots { get; } = new();
 
     /// <summary>
-    /// Enrols every whole bot standing in a hangar that the roster does not name yet, and answers them: the one way onto
-    /// the roster, for a scenario's opening stock and a bot off the line alike. A bot becomes somebody when a whole one is
+    /// Enrols every whole bot standing in a hangar that the roster does not name yet, and answers them: the way onto
+    /// the roster in play, for a scenario's opening stock and a bot off the line alike. A bot becomes somebody when a whole one is
     /// in a hangar and not when it is assembled, because its line carries it in halves and a half is nobody. Hangars go in
     /// the vessel's order and kinds in the catalog's, so two worlds that played the same name their bots the same.
     /// </summary>
@@ -133,7 +138,7 @@ public sealed class WorldState
                 var whole = storage.WholeUnitsOf(item.Id);
                 for (var named = Bots.Bots.Count(b => b.Hangar == storage.Id && b.Kind == item.Id); named < whole; named++)
                 {
-                    (enrolled ??= new List<Bot>()).Add(Bots.Enrol(item, StandInBuild(catalog, item), storage.Id, NewBotProgramOf(catalog, item.Id)));
+                    (enrolled ??= new List<Bot>()).Add(Enrol(catalog, StandInBuild(catalog, item.Id), storage.Id));
                 }
             }
         }
@@ -141,19 +146,32 @@ public sealed class WorldState
         return enrolled ?? (IReadOnlyList<Bot>)Array.Empty<Bot>();
     }
 
-    /// <summary>What a bot of <paramref name="kind"/> is fitted with as it is enrolled: its stand-in purpose's basic set, or nothing.</summary>
-    private static BotBuild StandInBuild(ContentCatalog catalog, ItemDefinition kind) =>
-        StandInPurpose(catalog, kind)?.BasicSets.First(s => s.Frame == kind.Id) ?? BotBuilds.Empty(catalog, kind.Id);
+    /// <summary>
+    /// Names a bot of <paramref name="build"/> and puts it on the roster in <paramref name="hangar"/>. What its tool is for
+    /// gives it the second letter of its name and the program it starts on, whatever its frame (bot equipment spec, Decisions
+    /// 4 and 5). It moves no stock: whoever calls it has the bot's unit in the hangar already.
+    /// </summary>
+    public Bot Enrol(ContentCatalog catalog, BotBuild build, StorageId hangar)
+    {
+        var purpose = BotReading.Of(catalog, build).Purpose;
+        var frame = catalog.Item(build.Frame)!.Frame!;
+        return Bots.Enrol(
+            build, frame.Letter, purpose is { } work ? catalog.Purpose(work)!.Letter : null, hangar, NewBotProgramOf(catalog, purpose));
+    }
+
+    /// <summary>What a bot on <paramref name="frame"/> is fitted with as it is enrolled: its stand-in purpose's basic set, or nothing.</summary>
+    private static BotBuild StandInBuild(ContentCatalog catalog, ItemId frame) =>
+        StandInPurpose(catalog, frame)?.BasicSets.First(s => s.Frame == frame) ?? BotBuilds.Empty(catalog, frame);
 
     /// <summary>
     /// <b>Task 7 of the bot equipment plan deletes this</b>, when an order names a design and a bot is enrolled with it. Until
-    /// then nothing says what an arriving bot was built to be, and this reads it off the frame, which no code may do: the
-    /// purpose that targets what the bot's item lists and has a basic set for its frame. Shipped, that is mining for the
-    /// Hauler and evidence for the Surveyor. Null where the catalog has none, and the bot is then an empty frame.
+    /// then nothing says what a bot not enrolled yet was built to be, and this reads it off the frame, which no other code may
+    /// do: the first purpose whose first basic set is on that frame, or else the first with any set for it. Shipped, that is
+    /// mining for the Hauler and evidence for the Surveyor. Null where the catalog has none, and the bot is then an empty frame.
     /// </summary>
-    private static PurposeDefinition? StandInPurpose(ContentCatalog catalog, ItemDefinition kind) =>
-        catalog.Purposes.FirstOrDefault(p => p.BasicSets.Any(s => s.Frame == kind.Id)
-            && p.Targets.SequenceEqual(kind.Targets ?? Array.Empty<TargetKindId>()));
+    internal static PurposeDefinition? StandInPurpose(ContentCatalog catalog, ItemId frame) =>
+        catalog.Purposes.FirstOrDefault(p => p.BasicSets.Count > 0 && p.BasicSets[0].Frame == frame)
+        ?? catalog.Purposes.FirstOrDefault(p => p.BasicSets.Any(s => s.Frame == frame));
 
     /// <summary>Every program there is, the catalog's first and then the player's: the one order they are listed in.</summary>
     public IReadOnlyList<FacilityProgram> AllPrograms(ContentCatalog catalog) =>

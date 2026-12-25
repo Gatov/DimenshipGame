@@ -52,10 +52,10 @@ public sealed record SiteWork(long WorkTicks, ItemId? Item, long Amount)
     /// <summary>
     /// The most bots one trip to <paramref name="site"/> may carry from a pad whose craft is
     /// <paramref name="dock"/>: the least of the site's <c>botLimit</c> and the craft's bays, exactly
-    /// one at a site that requires no bot (a second bay would carry nothing), and one for a dock that
+    /// one at a site that takes no bot (a second bay would carry nothing), and one for a dock that
     /// never authored bays. The launch's validation and the launch screen's open bays both ask it, so
     /// the screen can never offer a crew the kernel then refuses, or refuse one it would take.
     /// </summary>
     public static int MostBots(StratumDefinition site, FacilityArchetype? dock) =>
-        site.Requires.Count == 0 ? 1 : Math.Min(site.BotLimit, Math.Max(1, dock?.CraftBays ?? 1));
+        site.Purpose is null ? 1 : Math.Min(site.BotLimit, Math.Max(1, dock?.CraftBays ?? 1));
 }

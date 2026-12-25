@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using Dimenship.Core.Content;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -21,7 +22,7 @@ public sealed partial class TargetList : ScrollContainer
 
     public required Action<ExecutorId> Picked { get; init; }
 
-    public required Action<ItemId> BotPicked { get; init; }
+    public required Action<PurposeId> PurposePicked { get; init; }
 
     public required Action<ProgramId> Shown { get; init; }
 
@@ -48,19 +49,19 @@ public sealed partial class TargetList : ScrollContainer
             {
                 _rows.AddChild(target switch
                 {
-                    { Bot: { } bot, Runs: null } => new ListRow(target.Name, "UPLOADED", null, screen.OnBot, () => BotPicked(bot)),
-                    { Bot: { } bot, Runs: { } starts } => new ListRow(
-                        target.Name, snapshot.Program(starts)?.Label ?? string.Empty, null, bot == screen.Bot, () => BotPicked(bot)),
+                    { Purpose: { } purpose, Runs: null } => new ListRow(target.Name, "UPLOADED", null, screen.OnBot, () => PurposePicked(purpose)),
+                    { Purpose: { } purpose, Runs: { } starts } => new ListRow(
+                        target.Name, snapshot.Program(starts)?.Label ?? string.Empty, null, purpose == screen.Purpose, () => PurposePicked(purpose)),
                     { Built: false } => new ListRow(target.Name, "NOT BUILT", null, false, null),
                     { Facility: { } facility } => new ListRow(
                         target.Name, target.Runs is { } runs ? snapshot.Program(runs)?.Label ?? string.Empty : string.Empty, null,
                         facility == screen.Target, () => Picked(facility)),
-                    _ => throw new InvalidOperationException($"'{target.Name}' is neither a facility nor a bot."),
+                    _ => throw new InvalidOperationException($"'{target.Name}' is neither a facility nor a purpose."),
                 });
             }
         }
 
-        // The bot has one mission and it is uploaded, so there is no second list to choose from.
+        // These bots have one mission and it is uploaded, so there is no second list to choose from.
         if (screen.Type is not { } type)
         {
             return;

@@ -483,7 +483,7 @@ public class WorldSaveTests
         straight.Advance(1);
         loaded.Advance(1);
 
-        Assert.That(loaded.Snapshot.Bots.Select(b => b.Name), Is.EqualTo(new[] { "H-K8", "H-B3" }));
+        Assert.That(loaded.Snapshot.Bots.Select(b => b.Name), Is.EqualTo(new[] { "HM-K8", "HM-B3" }));
         Assert.That(loaded.Snapshot.Bots, Is.EqualTo(straight.Snapshot.Bots));
         Assert.That(WorldSave.Write(catalog, loaded.State), Is.EqualTo(WorldSave.Write(catalog, straight.State)));
     }
@@ -517,9 +517,12 @@ public class WorldSaveTests
     [TestCase("a name with a space no command would keep", "bots.bots[1].name")]
     [TestCase("a serial past the last given", "bots.bots[1].serial")]
     [TestCase("a bot of a kind that is no bot", "bots.bots[1].build.frame")]
-    [TestCase("serials of a kind that is no bot", "bots.serials[0].kind")]
-    [TestCase("serials of one kind twice", "bots.serials[1].kind")]
-    [TestCase("a bot on another kind's program", "bots.bots[1].program")]
+    [TestCase("serials of letters no bot is named by", "bots.serials[0].letters")]
+    [TestCase("serials of one pair of letters twice", "bots.serials[1].letters")]
+    [TestCase("a bot named by letters nothing has", "bots.bots[1].letters")]
+    [TestCase("a bot named by another frame's letter", "bots.bots[1].letters")]
+    [TestCase("a bot on another purpose's program", "bots.bots[1].program")]
+    [TestCase("a bot with no tool keeping a program", "bots.bots[1].program")]
     [TestCase("a bot on a program there is not", "bots.bots[1].program")]
     [TestCase("a miner keeping no program", "bots.bots[1].program")]
     public void ARosterNoPlayCouldLeave_IsReportedByPath(string edit, string path)
@@ -552,7 +555,6 @@ public class WorldSaveTests
             case "a mission naming a bot of a kind it did not take":
                 bots[0]!["build"]!["frame"] = DefaultVessel.Surveyor.Value;
                 bots[0]!.AsObject().Remove("program");
-                serials.Add(System.Text.Json.Nodes.JsonNode.Parse($$"""{ "kind": "{{DefaultVessel.Surveyor.Value}}", "last": 1 }"""));
                 break;
             case "a count of serials below nothing": serials[0]!["last"] = -5; break;
             case "a count of ids below nothing": state["bots"]!["nextBotId"] = -5; break;
@@ -565,9 +567,12 @@ public class WorldSaveTests
             case "a name with a space no command would keep": bots[1]!["name"] = "Kitty "; break;
             case "a serial past the last given": bots[1]!["serial"] = 3; break;
             case "a bot of a kind that is no bot": bots[1]!["build"]!["frame"] = DefaultVessel.MatterMix.Value; break;
-            case "serials of a kind that is no bot": serials[0]!["kind"] = DefaultVessel.MatterMix.Value; break;
-            case "serials of one kind twice": serials.Add(System.Text.Json.Nodes.JsonNode.Parse(serials[0]!.ToJsonString())); break;
-            case "a bot on another kind's program": bots[1]!["program"] = FullLoad.Value; break;
+            case "serials of letters no bot is named by": serials[0]!["letters"] = "ME"; break;
+            case "a bot named by letters nothing has": bots[1]!["letters"] = ""; break;
+            case "a bot named by another frame's letter": bots[1]!["letters"] = "SM"; break;
+            case "a bot with no tool keeping a program": bots[1]!["build"]!["sockets"]![0]!.AsObject().Remove("fitting"); break;
+            case "serials of one pair of letters twice": serials.Add(System.Text.Json.Nodes.JsonNode.Parse(serials[0]!.ToJsonString())); break;
+            case "a bot on another purpose's program": bots[1]!["program"] = FullLoad.Value; break;
             case "a bot on a program there is not": bots[1]!["program"] = "user:9"; break;
             case "a miner keeping no program": bots[1]!.AsObject().Remove("program"); break;
             default: throw new ArgumentOutOfRangeException(nameof(edit), edit, null);
@@ -578,6 +583,32 @@ public class WorldSaveTests
         Assert.That(result.Succeeded, Is.False, edit);
         Assert.That(result.Errors.Select(e => e.Path), Has.Member(path.Replace("[hangar]", $"[{hangarAt}]")), string.Join("\n", result.Errors));
     }
+
+    /// <summary>
+    /// A bot fitted with another tool since it was named loads under the name and the letters it has: the letters are kept
+    /// because its build no longer says them.
+    /// </summary>
+    [Test]
+    public void ABotFittedForOtherWorkSinceItWasNamed_KeepsItsLetters()
+    {
+        var catalog = Shipped.Catalog;
+        var tree = System.Text.Json.Nodes.JsonNode.Parse(WorldSave.Write(catalog, Launched(home: 1).State))!;
+        var saved = tree["state"]!["bots"]!["bots"]![1]!;
+        saved["build"]!["sockets"]![0]!["fitting"] = "high_res_evidence_camera";
+        saved.AsObject().Remove("program");
+
+        var result = WorldSave.Read(tree.ToJsonString(), catalog, Scenarios);
+
+        Assert.That(result.Errors, Is.Empty);
+        var bot = result.State!.Bots.Bots[1];
+        Assert.That((bot.Letters, bot.Serial, bot.Name), Is.EqualTo(("HM", 2L, "HM-B3")));
+        Assert.That(new SimulationEngine(catalog, result.State).Snapshot.Bots[1].Purpose, Is.EqualTo(new PurposeId("evidence")));
+    }
+
+    /// <summary>A trip's program is the one of the bot in the same bay, so it is for what that bot's tool was as it left.</summary>
+    [Test]
+    public void AMissionsProgram_ForOtherWorkThanItsBots_IsReportedAsDrift() =>
+        AssertMissionDrift(m => m["crew"]![0]!["for"] = "evidence", "missions.missions[0].crew[0].for", "evidence");
 
     /// <summary>
     /// A build is held to the rule a player's is, at the part that breaks it, on the roster and on a mission alike: a lost
@@ -1872,8 +1903,7 @@ public class WorldSaveTests
         mission.Manifest.Add(new ItemAmount(DefaultVessel.Hauler, 1_000));
         state.Missions.Missions.Add(mission);
         Roster.Put(state, Shipped.Catalog, DefaultVessel.Hangar, DefaultVessel.Hauler, 1);
-        var away = state.Bots.Enrol(
-            Shipped.Catalog.Item(DefaultVessel.Hauler)!, Shipped.BasicSet(DefaultVessel.Hauler), DefaultVessel.Hangar, new ProgramId("nearest_rock"));
+        var away = state.Enrol(Shipped.Catalog, Shipped.BasicSet(DefaultVessel.Hauler), DefaultVessel.Hangar);
         away.Hangar = null;
         away.Mission = mission.Id;
         mission.Bots.Add(away.Id);

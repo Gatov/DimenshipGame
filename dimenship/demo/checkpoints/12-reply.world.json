@@ -5575,7 +5575,7 @@
             {
               "id": "nearest_rock",
               "label": "Nearest Rock",
-              "for": "hauler",
+              "for": "mining",
               "rules": [
                 {
                   "name": "Go home",
@@ -5713,7 +5713,7 @@
             {
               "id": "nearest_rock",
               "label": "Nearest Rock",
-              "for": "hauler",
+              "for": "mining",
               "rules": [
                 {
                   "name": "Go home",
@@ -5755,7 +5755,7 @@
             {
               "id": "nearest_rock",
               "label": "Nearest Rock",
-              "for": "hauler",
+              "for": "mining",
               "rules": [
                 {
                   "name": "Go home",
@@ -5872,7 +5872,7 @@
             {
               "id": "user:2",
               "label": "Nearest Rock v2",
-              "for": "hauler",
+              "for": "mining",
               "rules": [
                 {
                   "name": "Go home",
@@ -5919,7 +5919,7 @@
             {
               "id": "user:2",
               "label": "Nearest Rock v2",
-              "for": "hauler",
+              "for": "mining",
               "rules": [
                 {
                   "name": "Go home",
@@ -6029,11 +6029,11 @@
       "nextBotId": 3,
       "serials": [
         {
-          "kind": "hauler",
+          "letters": "HM",
           "last": 2
         },
         {
-          "kind": "surveyor",
+          "letters": "SE",
           "last": 1
         }
       ],
@@ -6063,6 +6063,7 @@
               }
             ]
           },
+          "letters": "HM",
           "serial": 1,
           "name": "HM-K8",
           "program": "user:2",
@@ -6091,6 +6092,7 @@
               }
             ]
           },
+          "letters": "SE",
           "serial": 1,
           "name": "SE-K8",
           "hangar": "hangar"
@@ -6120,6 +6122,7 @@
               }
             ]
           },
+          "letters": "HM",
           "serial": 2,
           "name": "HM-B3",
           "program": "user:2",
@@ -7614,7 +7617,7 @@
       {
         "id": "user:2",
         "label": "Nearest Rock v2",
-        "for": "hauler",
+        "for": "mining",
         "rules": [
           {
             "name": "Go home",
@@ -7661,7 +7664,7 @@
     ],
     "newBotPrograms": [
       {
-        "bot": "hauler",
+        "purpose": "mining",
         "program": "user:2"
       }
     ],

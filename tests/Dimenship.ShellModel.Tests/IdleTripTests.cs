@@ -36,7 +36,7 @@ public class IdleTripTests
 
     private static IReadOnlyList<ProgramRule> RulesOf(string program) => program == "empty" ? Array.Empty<ProgramRule>() : NoSuchRock;
 
-    private static FacilityProgram Program(string program) => new(new ProgramId("user:9"), "Idle", ProgramFor.OfBot(Runs.Miner), RulesOf(program));
+    private static FacilityProgram Program(string program) => new(new ProgramId("user:9"), "Idle", ProgramFor.OfPurpose(Runs.Mining), RulesOf(program));
 
     private static void Accepted(CommandResult result) =>
         Assert.That(result, Is.Not.InstanceOf<CommandRefused>(), (result as CommandRefused)?.Reason);
@@ -46,8 +46,8 @@ public class IdleTripTests
     {
         var vessel = new Vessel();
         vessel.Commission(DockA);
-        Accepted(vessel.Engine.Execute(new AddProgram(ProgramFor.OfBot(Runs.Miner), "Idle", RulesOf(program))));
-        Accepted(vessel.Engine.Execute(new SetNewBotProgram(Runs.Miner, vessel.Engine.State.Programs.Written[^1].Id)));
+        Accepted(vessel.Engine.Execute(new AddProgram(ProgramFor.OfPurpose(Runs.Mining), "Idle", RulesOf(program))));
+        Accepted(vessel.Engine.Execute(new SetNewBotProgram(Runs.Mining, vessel.Engine.State.Programs.Written[^1].Id)));
         for (var i = 0; i < bots; i++)
             vessel.PutInHangar(Runs.Miner);
         vessel.Engine.Advance(1);

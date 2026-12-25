@@ -234,13 +234,13 @@ public class InspectorModelTests
         vessel.Engine.Advance(1);
         Assert.That(Bots(), Is.EqualTo(new[]
         {
-            ("BOTS", string.Empty), ("HM-K8", "EXTRACTION BOT"), ("SE-K8", "EVIDENCE BOT"), ("HM-B3", "EXTRACTION BOT"),
+            ("BOTS", string.Empty), ("HM-K8", "HAULER"), ("SE-K8", "SURVEYOR"), ("HM-B3", "HAULER"),
         }));
 
         Launches.Send(vessel.Engine, new ExecutorId("dock_a"), new StratumId("shallow_rift"));
         Assert.That(Bots(), Is.EqualTo(new[]
         {
-            ("BOTS", string.Empty), ("SE-K8", "EVIDENCE BOT"), ("HM-B3", "EXTRACTION BOT"),
+            ("BOTS", string.Empty), ("SE-K8", "SURVEYOR"), ("HM-B3", "HAULER"),
         }), "a bot that is away is not in it");
 
         IEnumerable<(string, string)> Bots() => Show(vessel, GraphNodeKind.Storage, "hangar").Rows

@@ -1489,14 +1489,14 @@ internal sealed class RandomPlayer
 
         if (_sendsBots && _botRandom.Next(3) == 0)
         {
-            return SendBots(bots[_botRandom.Next(bots.Count)].Kind);
+            return SendBots(PurposeOf(bots[_botRandom.Next(bots.Count)]));
         }
 
         // Half the time one that is away, if any is: trips are few, and the refusal is the rule's harder half.
         var onTrips = bots.Where(b => State.Missions.Missions.Any(m => m.IsUnderWay && m.Bots.Contains(b.Id))).ToList();
         var bot = onTrips.Count > 0 && _botRandom.Next(2) == 0 ? onTrips[_botRandom.Next(onTrips.Count)] : bots[_botRandom.Next(bots.Count)];
-        var kind = ProgramFor.OfBot(bot.Kind);
-        var programs = Catalog.Programs.Concat(State.Programs.Written).Where(p => p.For == kind).ToList();
+        var purpose = PurposeOf(bot);
+        var programs = Catalog.Programs.Concat(State.Programs.Written).Where(p => purpose is not null && p.For.Purpose == purpose).ToList();
         if (programs.Count == 0)
         {
             return null;
@@ -1510,7 +1510,7 @@ internal sealed class RandomPlayer
                 Do(new CloneProgram(program, null), out fault);
                 return fault;
             case 1:
-                return Do(new SetNewBotProgram(bot.Kind, program), out fault) ? fault : fault ?? $"new {bot.Kind} could not start on {program}: {_actions[^1]}";
+                return Do(new SetNewBotProgram(purpose!.Value, program), out fault) ? fault : fault ?? $"a new bot for {purpose} could not start on {program}: {_actions[^1]}";
             case 2 when bots.Where(b => b.Program is { IsWritten: true }).ToList() is { Count: > 0 } keepers:
                 var kept = keepers[_botRandom.Next(keepers.Count)].Program!.Value;
                 if (Do(new DeleteProgram(kept), out fault))
@@ -1532,12 +1532,14 @@ internal sealed class RandomPlayer
         }
     }
 
-    /// <summary>Unloads a random pad and sends one or two free bots of a kind from it, to a random site that takes them.</summary>
-    private string? SendBots(ItemId kind)
+    private PurposeId? PurposeOf(Bot bot) => BotReading.Of(Catalog, bot.Build).Purpose;
+
+    /// <summary>Unloads a random pad and sends one or two free bots of a purpose from it, to a random site that takes them.</summary>
+    private string? SendBots(PurposeId? purpose)
     {
         var pads = Docks();
         var pad = pads[_botRandom.Next(pads.Count)].Id;
-        var sites = Catalog.Strata.Where(s => s.Requires.Any(r => r.Item == kind)).ToList();
+        var sites = Catalog.Strata.Where(s => purpose is not null && s.Purpose == purpose).ToList();
         Do(new UnloadPad(pad), out var fault);
         if (fault is null && sites.Count > 0
             && Do(Launches.Of(_engine, pad, sites[_botRandom.Next(sites.Count)].Id, _botRandom.Next(1, 3)), out fault))

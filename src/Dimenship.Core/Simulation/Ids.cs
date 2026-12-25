@@ -342,7 +342,7 @@ public enum EventCode
     AlertCleared,
 
     /// <summary>
-    /// A launch pad sent an expedition, taking the bot its site requires out of the pad's hangar.
+    /// A launch pad sent an expedition, taking the bots it names out of the pad's hangar.
     /// Category <see cref="EventCategory.Logistics"/>; the subject is the pad, and it carries
     /// <c>mission</c>.
     /// </summary>

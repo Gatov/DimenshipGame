@@ -21,7 +21,7 @@ public class BotPartsLoaderTests
             {
               "items": [
                 { "id": "ore", "label": "Ore", "holdCapacity": 1000000, "bot": false, "unit": "kg", "scrap": true },
-                { "id": "alloy", "label": "Alloy", "holdCapacity": 500000, "bot": true, "letters": "A", "unit": "count",
+                { "id": "alloy", "label": "Alloy", "holdCapacity": 500000, "bot": true, "unit": "count",
                   "frame": { "letter": "A", "volume": 5000, "mass": 2000, "power": 10, "cost": [ { "item": "ore", "quantity": 100 } ],
                              "work": 70, "energy": 0, "sockets": [ { "name": "nose", "kind": "tool" }, { "name": "tail", "kind": "thruster" }, { "name": "belly", "kind": "power" } ] } },
                 { "id": "part", "label": "Part", "holdCapacity": 500000, "bot": false, "unit": "count" }
@@ -115,7 +115,7 @@ public class BotPartsLoaderTests
     [Test]
     public void ABot_WithNoFrame_IsRefused() =>
         AssertRefused(
-            ContentTree.Valid().Edit(ContentTree.Items, "\"holdCapacity\": 500000, \"bot\": false", "\"holdCapacity\": 500000, \"bot\": true, \"letters\": \"A\""),
+            ContentTree.Valid().Edit(ContentTree.Items, "\"holdCapacity\": 500000, \"bot\": false", "\"holdCapacity\": 500000, \"bot\": true"),
             ContentTree.Items, Frame, "is required");
 
     [Test]
@@ -128,7 +128,7 @@ public class BotPartsLoaderTests
     public void TwoFrames_WithOneLetter_AreRefused()
     {
         var tree = Valid()
-            .Edit(ContentTree.Items, "\"unit\": \"count\" }", $"\"unit\": \"count\" }}, {{ \"id\": \"rover\", \"label\": \"Rover\", \"holdCapacity\": 500000, \"bot\": true, \"letters\": \"R\", \"unit\": \"count\", {ContentTree.Frame('A')} }}")
+            .Edit(ContentTree.Items, "\"unit\": \"count\" }", $"\"unit\": \"count\" }}, {{ \"id\": \"rover\", \"label\": \"Rover\", \"holdCapacity\": 500000, \"bot\": true, \"unit\": \"count\", {ContentTree.Frame('A')} }}")
             .Edit(ContentTree.Schematics, "\"schematics\": [", """
                 "schematics": [
                     { "id": "rove", "output": { "item": "rover", "quantity": 1000 }, "inputs": [], "effortPerRun": 1, "energyPerRun": 0, "requiredFacilityType": "matter_reactor" },
@@ -136,6 +136,26 @@ public class BotPartsLoaderTests
 
         AssertRefused(tree, ContentTree.Items, "items[3].frame.letter", "'alloy' already");
     }
+
+    /// <summary>
+    /// What a bot is named by and may target is its frame's and its purpose's to say, and a site names a purpose: the fields
+    /// that said it of an item are refused, or an author's edit of one would change nothing in silence.
+    /// </summary>
+    [TestCase("\"letters\": \"AD\"")]
+    [TestCase("\"targets\": [ \"rock\" ]")]
+    public void WhatABotIsFor_AuthoredOnItsItem_IsRefused(string field) =>
+        Assert.That(
+            Valid().Edit(ContentTree.Items, "\"bot\": true,", $"\"bot\": true, {field},").Load().Errors.Any(e => e.File == ContentTree.Items),
+            Is.True);
+
+    [Test]
+    public void ASiteThatRequiresABotsItem_IsRefused() =>
+        Assert.That(
+            ContentTree.WithMiners()
+                .Write(ContentTree.Strata, ContentTree.FieldSite.Replace(
+                    "\"purpose\": \"mining\"", "\"purpose\": \"mining\", \"requires\": [ { \"item\": \"alloy\", \"quantity\": 1000 } ]", StringComparison.Ordinal))
+                .Load().Errors.Any(e => e.File == ContentTree.Strata),
+            Is.True);
 
     [Test]
     public void TwoPurposes_WithOneLetter_AreRefused() =>

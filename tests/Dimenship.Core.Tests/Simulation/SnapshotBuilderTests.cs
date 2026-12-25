@@ -304,10 +304,10 @@ public class SnapshotBuilderTests
     /// <summary>A pad crewed from a hangar holding one bot, the only place a launch takes one from.</summary>
     private static WorldBuilder PadVessel() =>
         Vessel()
-            .Item(Bot, holdCapacity: 1_000_000, bot: true)
+            .Worker(Bot)
             .Storage(PadHold)
             .Storage(PadHangar, StorageArchetype.FullHold, new ItemAmount(Bot, 1_000))
             .Producer(Pad, FacilityType.MissionDock, null, storage: PadHold, hangar: PadHangar)
-            .Stratum(Rift, MissionKind.Mining, new[] { new ItemAmount(Bot, 1_000) },
+            .Stratum(Rift, MissionKind.Mining, WorldBuilder.Work,
                 new[] { new ItemAmount(Ore, 5) }, transitTicks: 1, workTicks: 2);
 }

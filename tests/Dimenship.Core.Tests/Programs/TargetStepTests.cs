@@ -11,29 +11,29 @@ namespace Dimenship.Core.Tests.Programs;
 /// <summary>
 /// <c>target = kind</c> and its stages as the program's language holds them (target picker spec, Decisions 1 and 5):
 /// how they print, how they are written, and every picker the check refuses, at its place. An <c>enemy</c> kind with a
-/// <c>role</c> tag stands beside the shipped rock, and the Extraction Bot is let target it, so the tag's rules are
+/// <c>role</c> tag stands beside the shipped rock, and mining is let target it, so the tag's rules are
 /// tested although no shipped kind has a tag.
 /// </summary>
 public sealed class TargetStepTests
 {
-    private static readonly ItemId Hauler = new("hauler");
+    private static readonly PurposeId Mining = new("mining");
     private static readonly TargetKindId Rock = new("rock");
     private static readonly TargetKindId Enemy = new("enemy");
-    private static readonly ProgramFor Bot = ProgramFor.OfBot(Hauler);
+    private static readonly ProgramFor Bot = ProgramFor.OfPurpose(Mining);
 
     private static readonly IReadOnlyList<TargetKind> Kinds = Shipped.Catalog.TargetKinds.Append(new TargetKind(Enemy, "Enemy", new[]
     {
         new TargetProperty("role", "role", PropertyType.Tag, null, new[] { "repair", "cannon" }),
     })).ToList();
 
-    private static readonly IReadOnlyList<ItemDefinition> Items = Shipped.Catalog.Items
-        .Select(i => i.Id == Hauler ? i with { Targets = new[] { Rock, Enemy } } : i).ToList();
+    private static readonly IReadOnlyList<PurposeDefinition> Purposes = Shipped.Catalog.Purposes
+        .Select(p => p.Id == Mining ? p with { Targets = new[] { Rock, Enemy } } : p).ToList();
 
     private static IReadOnlyList<ProgramRule> Targeting(TargetKindId kind, params TargetStage[] stages) =>
         new[] { new ProgramRule("Find", new RuleStep[] { new SetTarget(kind, stages) }) };
 
-    private static IReadOnlyList<string> Faults(IReadOnlyList<ProgramRule> rules, IReadOnlyList<ItemDefinition>? items = null) =>
-        ProgramCheck.Faults(Bot, rules, items ?? Items, Shipped.Catalog.Schematics.All, Kinds).Select(f => f.Path).ToList();
+    private static IReadOnlyList<string> Faults(IReadOnlyList<ProgramRule> rules, IReadOnlyList<PurposeDefinition>? purposes = null) =>
+        ProgramCheck.Faults(Bot, rules, Shipped.Catalog.Items, Shipped.Catalog.Schematics.All, Kinds, purposes ?? Purposes).Select(f => f.Path).ToList();
 
     private static string Words(TargetStage stage) => RuleText.Words(stage, Shipped.Catalog.TargetKind(Rock));
 
@@ -127,8 +127,8 @@ public sealed class TargetStepTests
         Assert.That(Faults(Targeting(new TargetKindId("gas"))), Is.EqualTo(new[] { "rules[0].body[0].target" }));
 
     [Test]
-    public void AKindTheBotDoesNotList_IsRefused() =>
-        Assert.That(Faults(Targeting(Enemy), Shipped.Catalog.Items), Is.EqualTo(new[] { "rules[0].body[0].target" }));
+    public void AKindThePurposeDoesNotList_IsRefused() =>
+        Assert.That(Faults(Targeting(Enemy), Shipped.Catalog.Purposes), Is.EqualTo(new[] { "rules[0].body[0].target" }));
 
     [Test]
     public void APropertyTheKindLacks_IsRefused()

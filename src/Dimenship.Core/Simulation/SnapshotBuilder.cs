@@ -263,24 +263,24 @@ internal sealed class SnapshotBuilder
     }
 
     private BotState Reading(Bot bot) => new(
-        bot.Id, bot.Build, bot.Serial, bot.Name, bot.Program, bot.Hangar, bot.Mission);
+        bot.Id, bot.Build, bot.Serial, bot.Name, bot.Program, bot.Hangar, bot.Mission, BotReading.Of(_catalog, bot.Build).Purpose);
 
     /// <summary>
-    /// The program a new bot of each kind with any program starts on, resolved (<see cref="WorldState.NewBotProgramOf"/>),
-    /// in the catalog's item order.
+    /// The program a new bot of each purpose with any program starts on, resolved (<see cref="WorldState.NewBotProgramOf"/>),
+    /// in the catalog's order.
     /// </summary>
-    private IReadOnlyDictionary<ItemId, ProgramId> NewBotPrograms()
+    private IReadOnlyDictionary<PurposeId, ProgramId> NewBotPrograms()
     {
-        var launch = new Dictionary<ItemId, ProgramId>();
-        foreach (var item in _catalog.Items)
+        var starts = new Dictionary<PurposeId, ProgramId>();
+        foreach (var purpose in _catalog.Purposes)
         {
-            if (item.Bot && _state.NewBotProgramOf(_catalog, item.Id) is { } id)
+            if (_state.NewBotProgramOf(_catalog, purpose.Id) is { } id)
             {
-                launch[item.Id] = id;
+                starts[purpose.Id] = id;
             }
         }
 
-        return launch;
+        return starts;
     }
 
     /// <summary>

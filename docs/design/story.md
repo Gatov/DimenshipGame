@@ -203,7 +203,7 @@ carries 1,600 kg: teach them to leave any rock that holds less.*
 
 | Step | Hint under it |
 |---|---|
-| Every miner keeps a program of yours | On Programs, pick Extraction Bot under BOTS and change a block: that makes your copy, and the miners in the hangar keep it. |
+| Every miner keeps a program of yours | On Programs, pick Mining rocks under BOTS and change a block: that makes your copy, and the miners in the hangar keep it. |
 | It leaves rocks too small to fill a bot | Drag WHERE into the target above SORT BY, set it to load >= 1600 kg, then press APPLY. |
 | Two miners fly it and come home | LAUNCH with two bots. Each flies the program it keeps. |
 
@@ -352,7 +352,7 @@ mission (#95), are done.** It extends the demo past Mara's reply.
 
    | Step | Hint under it |
    |---|---|
-   | Every miner keeps a program of yours | On Programs, pick Extraction Bot under BOTS and change a block: that makes your copy, and the miners in the hangar keep it. |
+   | Every miner keeps a program of yours | On Programs, pick Mining rocks under BOTS and change a block: that makes your copy, and the miners in the hangar keep it. |
    | It prefers a rock nobody has taken | Drag SORT BY into the target above distance, set it to locks, low first, then press APPLY. |
    | Two miners fly it | LAUNCH with two bots. Each flies the program it keeps. |
 

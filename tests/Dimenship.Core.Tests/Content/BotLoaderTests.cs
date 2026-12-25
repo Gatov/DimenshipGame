@@ -16,16 +16,16 @@ public class BotLoaderTests
         "\"holdCapacity\": 500000, \"bot\": false";
 
     private static readonly string BotAlloy =
-        $"\"holdCapacity\": 500000, \"bot\": true, \"letters\": \"A\", {ContentTree.Frame()}";
+        $"\"holdCapacity\": 500000, \"bot\": true, {ContentTree.Frame()}";
 
-    private static string Site(string requires, string yields) => $$"""
+    private static string Site(string purpose, string yields) => $$"""
         {
           "strata": [
             {
               "id": "shelf",
               "label": "Shelf",
               "kind": "mining",
-              "requires": [ {{requires}} ],
+              "purpose": "{{purpose}}",
               "yields": [ {{yields}} ],
               "transitTicks": 5,
               "workTicks": 10,
@@ -41,11 +41,10 @@ public class BotLoaderTests
         string.Join("\n", result.Errors.Select(e => e.ToString()));
 
     [Test]
-    public void ABotSomeSchematicMakes_AndASiteRequires_Loads()
+    public void ABotSomeSchematicMakes_AndASiteTakes_Loads()
     {
-        var result = ContentTree.Valid()
-            .Edit(ContentTree.Items, AlloyItem, BotAlloy)
-            .Write(ContentTree.Strata, Site("""{ "item": "alloy", "quantity": 1000 }""", ""))
+        var result = ContentTree.WithMiners()
+            .Write(ContentTree.Strata, Site("mining", ""))
             .Load();
 
         Assert.That(result.Errors, Is.Empty, Report(result));
@@ -70,7 +69,7 @@ public class BotLoaderTests
     {
         // Ore is the one item the tree's only schematic consumes and does not make.
         var result = ContentTree.Valid()
-            .Edit(ContentTree.Items, OreItem, $"\"holdCapacity\": 1000000, \"bot\": true, \"letters\": \"O\", {ContentTree.Frame('O')}")
+            .Edit(ContentTree.Items, OreItem, $"\"holdCapacity\": 1000000, \"bot\": true, {ContentTree.Frame('O')}")
             .Load();
 
         Assert.That(
@@ -107,21 +106,15 @@ public class BotLoaderTests
             Is.True, Report(result));
     }
 
-    [TestCase("""{ "item": "alloy", "quantity": 1000 }, { "item": "alloy", "quantity": 1000 }""",
-        "strata[0].requires", "one bot")]
-    [TestCase("""{ "item": "ore", "quantity": 1000 }""",
-        "strata[0].requires[0]", "is not a bot")]
-    [TestCase("""{ "item": "alloy", "quantity": 500 }""",
-        "strata[0].requires[0]", "one whole bot")]
-    public void ASiteThatRequiresTwoEntries_OrANonBot_OrAPartBot_IsRejected(string requires, string path, string says)
+    /// <summary>A site takes what a tool is for and never a frame, so the id of the bot that did its work is no answer.</summary>
+    [TestCase("alloy")]
+    [TestCase("ore")]
+    public void ASiteThatNamesAnItem_IsRejected(string purpose)
     {
-        var result = ContentTree.Valid()
-            .Edit(ContentTree.Items, AlloyItem, BotAlloy)
-            .Write(ContentTree.Strata, Site(requires, ""))
-            .Load();
+        var result = ContentTree.WithMiners().Write(ContentTree.Strata, Site(purpose, "")).Load();
 
         Assert.That(
-            result.Errors.Any(e => e.File == ContentTree.Strata && e.Path == path && e.Message.Contains(says)),
+            result.Errors.Any(e => e.File == ContentTree.Strata && e.Path == "strata[0].purpose" && e.Message.Contains("no purpose")),
             Is.True, Report(result));
     }
 

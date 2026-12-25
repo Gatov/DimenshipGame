@@ -87,7 +87,7 @@ internal sealed class WorldBuilder
 
     public WorldBuilder Item(
         ItemId id, long holdCapacity = 1_000_000, bool bot = false, ItemUnit? unit = null,
-        IReadOnlyList<TargetKindId>? targets = null, FrameDefinition? frame = null, string? label = null)
+        FrameDefinition? frame = null, string? label = null)
     {
         // Kilograms, as the shipped materials are, except what is counted: a bot, and an item some
         // facility names as its construction unit (settled in Catalog(), since the facility is added
@@ -99,11 +99,28 @@ internal sealed class WorldBuilder
         }
 
         // Every bot has a frame, as the loader requires, so a test that says nothing of one still has a bot that can be fitted.
-        var letter = char.ToUpperInvariant(id.Value[0]);
         _items.Add(new ItemDefinition(
-            id, label ?? id.Value, holdCapacity, unit ?? (bot ? ItemUnit.Count : ItemUnit.Kilogram), bot, Targets: targets,
-            Letters: bot ? letter.ToString() : null, Frame: bot ? frame ?? Frame(letter) : null));
+            id, label ?? id.Value, holdCapacity, unit ?? (bot ? ItemUnit.Count : ItemUnit.Kilogram), bot,
+            Frame: bot ? frame ?? Frame(char.ToUpperInvariant(id.Value[0])) : null));
         return this;
+    }
+
+    /// <summary>What a bot of <see cref="Worker"/>'s is for where a test does not care: no program is for it, and it targets nothing.</summary>
+    public static readonly PurposeId Work = new("work");
+
+    /// <summary>
+    /// A bot a timed site can take: one with a tool for <paramref name="purpose"/>, which is declared with the basic set that
+    /// makes it so. A site takes bots by what their tool is for, so a test of a launch needs a bot that has one.
+    /// </summary>
+    public WorldBuilder Worker(ItemId id, long holdCapacity = 1_000_000, PurposeId? purpose = null)
+    {
+        var work = purpose ?? Work;
+        var tool = new FittingId($"{id.Value}_tool");
+        Item(id, holdCapacity, bot: true);
+        Fitting(Tool(tool, work));
+        return Purpose(new PurposeDefinition(
+            work, work.Value, char.ToUpperInvariant(work.Value[0]), Array.Empty<TargetKindId>(),
+            new[] { BotBuilds.Empty(id, _items[^1].Frame!).With("tool", tool) }));
     }
 
     /// <summary>
@@ -116,7 +133,7 @@ internal sealed class WorldBuilder
     {
         // Two fittings of a kilogram each in the space the load leaves, and three kilograms in all for the force to move.
         var rock = new[] { new TargetKindId("rock") };
-        Item(id, holdCapacity, bot: true, targets: rock,
+        Item(id, holdCapacity, bot: true,
             frame: Frame(char.ToUpperInvariant(id.Value[0]), volume: carries + 2_000, mass: 1_000));
         var purpose = new PurposeId("mining");
         Fitting(Tool(LaserOf(id), purpose, cutsPerTick));
@@ -304,24 +321,25 @@ internal sealed class WorldBuilder
     /// <summary>
     /// A site an expedition can go to. Energy and hazard are zero: the kernel reads neither
     /// (<see cref="StratumDefinition"/> says why), so a test that set them would be asserting nothing.
-    /// The bot limit is one unless a test says otherwise, as step A's one-bot launch was.
+    /// It takes bots of <paramref name="purpose"/>, or none where that is null. The bot limit is one unless a test says
+    /// otherwise, as step A's one-bot launch was.
     /// </summary>
     public WorldBuilder Stratum(
-        StratumId id, MissionKind kind, IReadOnlyList<ItemAmount> requires,
+        StratumId id, MissionKind kind, PurposeId? purpose,
         IReadOnlyList<ItemAmount> yields, long transitTicks, long workTicks, int botLimit = 1, string? unlock = null)
     {
         _strata.Add(new StratumDefinition(
-            id, id.Value, kind, requires, yields, transitTicks, workTicks, 0, 0, botLimit, Unlock: unlock));
+            id, id.Value, kind, purpose, yields, transitTicks, workTicks, 0, 0, botLimit, Unlock: unlock));
         return this;
     }
 
     /// <summary>A rock field site (seeded rock field spec, Decision 2): its yield is the least a field of it holds.</summary>
     public WorldBuilder Stratum(
-        StratumId id, MissionKind kind, IReadOnlyList<ItemAmount> requires,
+        StratumId id, MissionKind kind, PurposeId? purpose,
         ItemId yield, long transitTicks, FieldRules field, int botLimit = 1)
     {
         _strata.Add(new StratumDefinition(
-            id, id.Value, kind, requires, new[] { new ItemAmount(yield, field.LeastTotal) }, transitTicks, null, 0, 0, botLimit, Field: field));
+            id, id.Value, kind, purpose, new[] { new ItemAmount(yield, field.LeastTotal) }, transitTicks, null, 0, 0, botLimit, Field: field));
         return this;
     }
 

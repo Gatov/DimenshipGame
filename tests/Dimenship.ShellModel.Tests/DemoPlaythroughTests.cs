@@ -50,14 +50,14 @@ public class DemoPlaythroughTests
             e =>
             {
                 if (e.BeatId == "tune_miners")
-                    miners = engine.Snapshot.Bots.Where(b => b.Kind == Runs.Miner).ToList();
+                    miners = engine.Snapshot.Bots.Where(b => b.Purpose == Runs.Mining).ToList();
             });
 
         Assert.That(miners!.Select(b => (b.Hangar?.Value, b.Program?.Value)), Is.EqualTo(new[] { ("hangar", "nearest_rock"), ("hangar", "nearest_rock") }));
         var played = engine.Snapshot;
-        var written = played.Programs.Where(p => p.Id.IsWritten && p.For == ProgramFor.OfBot(Runs.Miner)).Select(p => p.Id).ToList();
+        var written = played.Programs.Where(p => p.Id.IsWritten && p.For == ProgramFor.OfPurpose(Runs.Mining)).Select(p => p.Id).ToList();
         Assert.That(written, Has.Count.EqualTo(1), "one copy, made by the first edit");
-        Assert.That(played.Bots.Where(b => b.Kind == Runs.Miner).Select(b => b.Program), Is.All.EqualTo(written[0]));
+        Assert.That(played.Bots.Where(b => b.Purpose == Runs.Mining).Select(b => b.Program), Is.All.EqualTo(written[0]));
         Assert.That(CrewsOf(played), Has.Count.EqualTo(2), "one trip before the lesson and one after it");
     }
 

@@ -78,12 +78,20 @@ internal sealed class Vessel
     /// </summary>
     public void PutInHangar(ItemId bot) => Put(Hangar, bot, 1_000);
 
-    /// <summary>What a bot put in the hangar is fitted with: a hauler to mine and a surveyor to gather evidence, as one made is.</summary>
-    private static BotBuild BuildOf(ItemId bot) =>
-        Catalog.Purpose(new PurposeId(bot == Runs.Miner ? "mining" : "evidence"))!.BasicSets.Single(s => s.Frame == bot);
+    /// <summary>The same with these fittings, for a test in which the frame does not say what the bot is for.</summary>
+    public void PutInHangar(BotBuild build)
+    {
+        AddStock(Hangar, build.Frame, 1_000);
+        Engine.State.Enrol(Catalog, build, Hangar);
+    }
 
-    /// <summary>Adds goods to a storage, written into state.</summary>
-    public void Put(StorageId storage, ItemId item, long amount)
+    /// <summary>The frame with nothing fitted.</summary>
+    public static BotBuild Bare(ItemId frame) => BotBuilds.Empty(Catalog, frame);
+
+    /// <summary>What a bot put in the hangar is fitted with: a hauler to mine and a surveyor to gather evidence, as one made is.</summary>
+    private static BotBuild BuildOf(ItemId bot) => Runs.Set(bot == Runs.Miner ? Runs.Mining : Runs.Evidence, bot);
+
+    private void AddStock(StorageId storage, ItemId item, long amount)
     {
         var stock = Engine.State.Vessel.Storages.Single(s => s.Id == storage).Stock;
         var at = stock.FindIndex(i => i.Item == item);
@@ -91,12 +99,18 @@ internal sealed class Vessel
             stock.Add(new StoredItem(item, amount));
         else
             stock[at] = stock[at] with { Amount = stock[at].Amount + amount };
+    }
+
+    /// <summary>Adds goods to a storage, written into state.</summary>
+    public void Put(StorageId storage, ItemId item, long amount)
+    {
+        AddStock(storage, item, amount);
 
         // A whole bot in a hangar is on the roster, or no launch could say which one flies.
         var bots = Engine.State.Bots;
         var whole = Engine.State.Vessel.Storages.Single(s => s.Id == storage).WholeUnitsOf(item);
         while (storage == Hangar && bots.Bots.Count(b => b.Hangar == Hangar && b.Kind == item) < whole)
-            bots.Enrol(Engine.Catalog.Item(item)!, BuildOf(item), Hangar, Engine.State.NewBotProgramOf(Engine.Catalog, item));
+            Engine.State.Enrol(Engine.Catalog, BuildOf(item), Hangar);
     }
 
     /// <summary>

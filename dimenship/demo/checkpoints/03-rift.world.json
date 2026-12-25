@@ -4970,7 +4970,7 @@
       "nextBotId": 1,
       "serials": [
         {
-          "kind": "hauler",
+          "letters": "HM",
           "last": 1
         }
       ],
@@ -5000,6 +5000,7 @@
               }
             ]
           },
+          "letters": "HM",
           "serial": 1,
           "name": "HM-K8",
           "program": "nearest_rock",

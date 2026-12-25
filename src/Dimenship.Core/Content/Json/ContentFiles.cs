@@ -58,9 +58,6 @@ public sealed record ItemDto
 
     public bool? Bot { get; init; }
 
-    /// <summary>What a new bot's name begins with: its frame's capital, then its tool's. Required on a bot, and only on a bot.</summary>
-    public string? Letters { get; init; }
-
     public string? Unit { get; init; }
 
     /// <summary>Milli-kilograms a piece. Required on a counted item a factory consumes, refused on a weighed one.</summary>
@@ -68,9 +65,6 @@ public sealed record ItemDto
 
     /// <summary>Optional, false when absent: at most one item is Scrap.</summary>
     public bool? Scrap { get; init; }
-
-    /// <summary>The kinds of target a bot's program may name. Optional, and only on a bot.</summary>
-    public IReadOnlyList<string>? Targets { get; init; }
 
     /// <summary>What the bot is built on. Required on a bot, and only on a bot.</summary>
     public FrameDto? Frame { get; init; }
@@ -275,7 +269,7 @@ public sealed record ProgramDto
 
     public string? Label { get; init; }
 
-    /// <summary>The kind of facility the program is for, by the name <c>facilities.json</c> gives a type.</summary>
+    /// <summary>What the program is for: a kind of facility, by the name <c>facilities.json</c> gives a type, or a purpose, by its id.</summary>
     public string? For { get; init; }
 
     public IReadOnlyList<RuleDto>? Rules { get; init; }
@@ -290,7 +284,8 @@ public sealed record StratumDto
 
     public string? Kind { get; init; }
 
-    public IReadOnlyList<ItemAmountDto>? Requires { get; init; }
+    /// <summary>What the tool of every bot sent here must be for. Required, and empty for a site that takes no bot.</summary>
+    public string? Purpose { get; init; }
 
     public IReadOnlyList<ItemAmountDto>? Yields { get; init; }
 
