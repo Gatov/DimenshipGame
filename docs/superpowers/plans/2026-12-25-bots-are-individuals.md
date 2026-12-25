@@ -367,6 +367,49 @@ Composer:
 
 ---
 
+### Task 8b: A bot's name is made once, and the player may change it
+
+Added on 2026-12-25 on the owner's word (the spec's Decision 2 as amended). It replaces Task 1's name rule and the name
+worked out in the snapshot.
+
+**Files:**
+- Take in: `src/Dimenship.Core/Content/BotDesignation.cs` and `tests/Dimenship.Core.Tests/Content/BotDesignationTests.cs`, by `git cherry-pick 1c320d5` (branch `claude/bot-designation`; built and tested apart, two new files, nothing calls it yet). Read its doc comments: they say what the caller owes it.
+- Delete: `src/Dimenship.Core/Content/BotNames.cs` and its tests.
+- Modify: `dimenship/content/catalog/items.json`, `src/Dimenship.Core/Content/Archetypes.cs`, `JsonContentSource.cs`; `src/Dimenship.Core/State/Ledgers.cs`; `src/Dimenship.Core/Simulation/SimulationEngine.Bots.cs`, `Commands.cs`, `SimulationEngine.Commands.cs`, `SnapshotBuilder.cs`; `src/Dimenship.Core/State/Save/*`; every test and sentence that pins a name of the old rule.
+
+**Interfaces:**
+- Produces: `ItemDefinition.Letters` (`string?`, set exactly on a bot: one or two capitals, the frame's then the tool's) where Task 1 made `Letter`; content field `letters`, `"HM"` on `extraction_bot` and `"SE"` on `evidence_bot`, unique among bot items.
+- `Bot.Name` (`required string`, set at enrolment, changed only by `RenameBot`). `BotState.Name` reads it.
+- `public sealed record RenameBot(BotId Bot, string Name) : Command;`
+
+- [ ] **Step 1: Write the failing tests**
+
+```csharp
+[Test] public void ANewBot_IsNamedFromItsKindsLettersAndARhymingPair()     // first miner HM-K8, second HM-B3; first Evidence Bot SE-K8
+[Test] public void ABotsName_IsKeptAcrossASaveAndALoad()
+[Test] public void RenameBot_GivesTheBotThePlayersName_Tidied_EvenWhileItIsAway()   // "  Kitty  " is kept as "Kitty"
+[Test] public void RenameBot_IsRefused_ForAnEmptyName_ALongOne_AStrangeCharacter_AndAnotherBotsName()   // "kitty" while another is "Kitty"; each changes nothing
+[Test] public void ANewBot_PassesOverANameThePlayerGaveAnotherBot()        // a miner renamed "hm-b3": the second miner is HM-Q2
+[Test] public void ARenamedBot_IsCalledSo_InARefusalAndInATripsReport()
+[Test] public void ASaveWithTwoBotsOfOneName_OrANameTheRulesFault_IsDrift()
+```
+
+Loader: Task 1's letter tests reworded for `letters` (`"HM"` and `"H"` accepted; `"hm"`, `"HMX"`, `"H1"`, `""` refused; two bots with one `letters` refused).
+
+- [ ] **Step 2: Run them and see them fail.**
+
+- [ ] **Step 3: Implement**
+
+- Enrolment: `BotDesignation.For(frame, tool, serial, name => some roster bot's name is Same as it)`, the serial being the kind's own count that never goes back.
+- `RenameBot` validates before it writes: the bot exists; `BotDesignation.Check` finds nothing (`A bot's name cannot be empty.`, `A bot's name is 16 characters at most.`, `A bot's name takes letters, digits, spaces and hyphens.`); no other bot has it (`'Kitty' is another bot's name.`). It stores `BotDesignation.Tidy(name)`. Giving a bot the name it has is accepted and changes nothing.
+- The save gains the name on a bot and stays version 16: no save of this branch has left it. Re-record the checkpoints.
+- Every name pinned by a test, a refusal's example or a demo sentence under the old rule (`M4-B3`, `M8-T0`, `E4-B3`) becomes the new one. Nothing on a screen sends `RenameBot` yet: its control is the Robotics screen's.
+
+- [ ] **Step 4: Run the tests and see them pass.**
+- [ ] **Step 5: Commit** (`feat: a bot's name is made once, kept, and the player's to change`).
+
+---
+
 ### Task 9: Documents and the last check
 
 **Files:**
