@@ -39,7 +39,7 @@ Each line has its test in the task named.
 1. **A bot half way along the Hangar Line when the world is saved.** The loaded world enrols it on the same tick and under the same name as the world that was never saved (Task 2).
 2. **Two bots reaching the hangar on one tick, and a world seeded with bots already in a hangar.** Each gets its own serial, in declaration order, and a seeded world needs no tick to have its roster (Task 2).
 3. **A launch cancelled while preparing.** The same bots are home again, with the names and programs they left with (Task 2).
-4. **A program changed or its deletion tried while its only bot is away.** The trip under way is untouched, the deletion is refused and names the bot, and the bot's next trip flies the new program (Task 3).
+4. **A program edited, or its deletion or a change of the bot's program tried, while its only bot is away.** The trip under way is untouched, the deletion and the change are each refused and name the bot, and a program given once the bot is home flies on its next trip (Task 3).
 5. **A kind no program is for, at a timed site.** An Evidence Bot is named, launched by id, keeps no program, and the mission's crew of programs stays empty (Tasks 3 and 4).
 
 ## File map
@@ -185,8 +185,9 @@ Behaviour the player sees does not change: a launch still takes a count. The ros
 ```csharp
 [Test] public void ANewBot_StartsOnTheProgramSetForNewBotsOfItsKind()
 [Test] public void SettingTheNewBotsProgram_ChangesNoBotAlreadyAboard()
-[Test] public void ABot_IsGivenAnotherProgram_AtOnce_WhileItIsAway()
-[Test] public void ATripUnderWay_FliesTheProgramItLeftWith_AndTheNextTrip_TheNewOne()
+[Test] public void ABotInTheHangar_IsGivenAnotherProgram_AtOnce()
+[Test] public void ABotThatIsAway_CannotBeGivenAnotherProgram_AndTheRefusalNamesIt()   // "M4-B3 is not in the hangar."; nothing changes
+[Test] public void ATripUnderWay_FliesTheProgramItLeftWith_AndAProgramGivenAtHome_FliesOnTheNextTrip()
 [Test] public void ALaunchNamingNoPrograms_FliesEachBotsOwnProgram()      // two bots on two programs, the crew's copies in bay order
 [Test] public void AProgramABotKeeps_CannotBeDeleted_AndTheRefusalNamesTheBot()   // "'{label}' is kept by {name}."
 [Test] public void DeletingTheNewBotsProgram_ClearsThatSetting()
@@ -198,7 +199,7 @@ Behaviour the player sees does not change: a launch still takes a count. The ros
 
 - [ ] **Step 3: Implement**
 
-- `SetBotProgram` validates before it writes: the bot exists, the program exists, `program.For == ProgramFor.OfBot(bot.Kind)`.
+- `SetBotProgram` validates before it writes: the bot exists, the bot is in a hangar (the owner, 2026-12-25: a bot that is away keeps what it left with until it is home), the program exists, `program.For == ProgramFor.OfBot(bot.Kind)`.
 - `RequirePrograms`: a launch that names no programs takes each launched bot's `Program`, in bay order, where it took the kind's default. A launch that names them still flies those; Task 4 removes the parameter.
 - `DeleteProgram`: refused while any roster bot's `Program` is the id, before the existing checks that would remove a setting.
 - A save check: a bot of a kind some program is for keeps one (Task 2 wrote the check; this task makes `SetBotProgram` and deletion unable to break it).
@@ -296,7 +297,8 @@ Composer:
 
 ```csharp
 [Test] public void ABotProgramsRow_SaysWhoKeepsIt()                       // "NEW BOTS, M4-B3, M8-T0"; a bay under way is not listed
-[Test] public void RunOnABotProgram_GivesItToEveryBotOfTheKind_AndToNewOnes()
+[Test] public void RunOnABotProgram_GivesItToEveryBotOfTheKindAtHome_AndToNewOnes()
+[Test] public void ABotThatIsAway_KeepsItsProgram_WhenOneIsGivenToItsKind_AndTheScreenSaysSo()   // "M8-T0 IS AWAY AND KEEPS NEAREST ROCK"
 [Test] public void EditingAShippedProgram_MovesEveryBotThatKeptIt_AndNewBots_ToTheCopy()
 [Test] public void ABotOnAnotherProgram_IsNotMoved_ByThatEdit()
 [Test] public void Delete_IsOff_ForAProgramABotKeeps()
@@ -307,8 +309,8 @@ Composer:
 
 - [ ] **Step 3: Implement**
 
-- BOTS rows stay one a kind. `Run()` for a bot program sends `SetNewBotProgram(kind, shown)` and a `SetBotProgram` for every roster bot of the kind not already on it. The button reads `GIVE TO ALL` where it read `LAUNCH DEFAULT`.
-- `Adopt`: a copy made by editing or cloning the shown program is given, by the same commands, to every bot that kept the original, and to new bots when the original was their program.
+- BOTS rows stay one a kind. `Run()` for a bot program sends `SetNewBotProgram(kind, shown)` and a `SetBotProgram` for every roster bot of the kind that is in a hangar and not already on it; a bot that is away is sent nothing and is named in a line under the button. The button reads `GIVE TO ALL` where it read `LAUNCH DEFAULT`.
+- `Adopt`: a copy made by editing or cloning the shown program is given, by the same commands, to every bot at home that kept the original, and to new bots when the original was their program. A bot that is away stays on the original.
 - The hangar's card and inspector read `snapshot.Bots` for the bots whose `Hangar` is this storage: a name and a kind a row. Compile the views.
 
 - [ ] **Step 4: Run the tests and see them pass.**
@@ -336,7 +338,7 @@ Composer:
 
 - [ ] **Step 3: Implement**
 
-- `OwnMinerProgram` reads the roster: every Extraction Bot keeps a `user:` program, and it is the one the objective names. `TripsOn` reads the mission's crew copies as today.
+- `OwnMinerProgram` reads the roster: every Extraction Bot keeps a `user:` program, and it is the one the objective names. If the playthrough has a miner away at the lesson's beat, so that the copy cannot reach it, stop and report it; do not bend the rule. `TripsOn` reads the mission's crew copies as today.
 - Reword the three sentences that speak of a launch default or of bays starting on a program ("The Extraction Bot launches with a program of yours", "On Programs, pick Extraction Bot under BOTS and change a block: that makes your copy", "LAUNCH with two bots. The bays start on your program."), in the demo's voice and to what is now true. List the old and the new wording in the build report for the owner.
 - `Autopilot`: a bay's picker row now begins with a bot's name. Keep its moves answering their own reason when they fail.
 
@@ -359,7 +361,7 @@ Composer:
 ```
 
 - [ ] **Step 2: Run them and see them fail.**
-- [ ] **Step 3: Implement.** The random player also gives a random bot a random program of its kind now and then, and tries to delete a kept program, which must be refused.
+- [ ] **Step 3: Implement.** The random player also gives a random bot a random program of its kind now and then, which must be refused exactly when the bot is away, and tries to delete a kept program, which must be refused.
 - [ ] **Step 4: Run the tests and see them pass**, the `Medium` ones in Release.
 - [ ] **Step 5: Commit** (`test: random play holds the roster to the hangar, and the tools launch by bot`).
 

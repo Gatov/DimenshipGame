@@ -120,8 +120,10 @@ renames bots in campaigns under way, as an edited label does.
 
 - **A bot always has one.** At enrolment it takes the program set for new bots of its kind, which is today's launch
   default under a truer name. A kind no program is for, the Evidence Bot, keeps none and flies its uploaded mission.
-- `SetBotProgram(bot, program)` gives a bot another program for its kind. It is instant, wherever the bot is, and takes
-  effect at the bot's next launch.
+- `SetBotProgram(bot, program)` gives a bot another program for its kind. It is instant and takes no trip, and it is
+  refused unless the bot is in a hangar (`M3-K7 is not in the hangar.`): a bot that is away keeps what it left with until
+  it is home (the owner, 2026-12-25, after the approval; the draft said wherever the bot is). Giving a program to every
+  bot of a kind reaches the bots at home and new ones, and a bot that is away keeps its own, which the screen says.
 - A program some bot keeps cannot be deleted; the refusal names a bot. Deleting the new-bots program clears that setting,
   as deleting a launch default does today.
 - A launch copies each bot's program into the mission, as today, so a trip under way flies what it left with.
@@ -195,7 +197,8 @@ mining bot programs spec that its launch default is now what a new bot starts on
 
 1. Two Extraction Bots built one after the other get two names, and a save and load keeps both.
 2. Two miners go to the Rift in one crew, each on its own program, and the report says what each did by name.
-3. Changing a bot's program while it is away changes nothing of that trip, and its next trip flies the new one.
+3. A bot's program cannot be changed while it is away. Changed at home, its next trip flies the new one, and editing a
+   program that a bot away keeps changes nothing of the trip under way.
 4. A program a bot keeps cannot be deleted, and the refusal names the bot.
 5. A launch naming a bot that is away, or one of the wrong kind, is refused and changes nothing.
 6. Random play at five seeds a vessel never finds the roster and the hangar apart, nor a miner without a program.
@@ -217,7 +220,8 @@ Mine, not the owner's words:
 1. The roster beside the hangar's count (*Approaches*).
 2. The letter is written beside each kind of bot for now, and all of `3-K7` comes from the serial.
 3. A bot is named when it reaches the hangar, not when the factory finishes it.
-4. Giving a bot another program is instant and needs no trip, even while the bot is away.
+4. Giving a bot another program is instant and needs no trip. *Corrected by the owner, 2026-12-25: only while the bot is
+   in the hangar.*
 5. **The composer stays as the way to order a new bot.** I said the frozen mock would go in this project. It stays, because
    the demo fits the Evidence Bot's camera in it, and replacing it means designing equipment, which is the second project.
 6. The programs view speaks of a kind and Robotics of one bot; RUN on the programs view gives a program to every bot of

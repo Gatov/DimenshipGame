@@ -11,7 +11,7 @@
 >
 > *Note, 2026-12-25 (GDD §5.13; not built):* a bot is an individual and keeps one named program, which several bots may
 > share. A mission dock's program launches by naming a past mission as its template, and the bots fly the programs they
-> keep now. A bot always has a program, and giving it another is instant, from Robotics. Read
+> keep now. A bot always has a program, and giving it another is instant, from Robotics, while the bot is in the hangar. Read
 > §4.1's rows for an individual bot and a mission dock in that light.
 
 | Field                    | Decision                                                                                                                                                                        |
