@@ -92,17 +92,17 @@ public sealed class WorldState
         facility.Program is { } program ? ProgramOf(catalog, program) : null;
 
     /// <summary>
-    /// The program each type of bot launches on, where the player chose one (mining bot programs spec, Decision 7):
-    /// what a bay of the launch screen starts on, and what a launch that names no programs flies. Only what the player
-    /// set is held; a bot with none set launches on the first of its programs the catalog ships
-    /// (<see cref="LaunchProgramOf"/>), so a program shipped later reaches a campaign that never chose. Deleting the
-    /// program drops its entry, so the next launch falls back rather than naming nothing.
+    /// The program a new bot of each kind starts on, where the player chose one (bots are individuals spec, Decision 3):
+    /// what a bot keeps from the tick it is enrolled until it is given another. Only what the player set is held; a kind
+    /// with none set starts on the first of its programs the catalog ships (<see cref="NewBotProgramOf"/>), so a program
+    /// shipped later reaches a campaign that never chose. Deleting the program drops its entry, so the next bot falls
+    /// back rather than keeping nothing.
     /// </summary>
-    public Dictionary<ItemId, ProgramId> LaunchPrograms { get; } = new();
+    public Dictionary<ItemId, ProgramId> NewBotPrograms { get; } = new();
 
-    /// <summary>The program a bot of this type launches on: the one the player set, else its first shipped one, else null.</summary>
-    public ProgramId? LaunchProgramOf(ContentCatalog catalog, ItemId bot) =>
-        LaunchPrograms.TryGetValue(bot, out var set) ? set : catalog.FirstProgramFor(ProgramFor.OfBot(bot))?.Id;
+    /// <summary>The program a new bot of this kind starts on: the one the player set, else its first shipped one, else null.</summary>
+    public ProgramId? NewBotProgramOf(ContentCatalog catalog, ItemId bot) =>
+        NewBotPrograms.TryGetValue(bot, out var set) ? set : catalog.FirstProgramFor(ProgramFor.OfBot(bot))?.Id;
 
     /// <summary>Who each of the vessel's bots is (bots are individuals spec, Decision 1).</summary>
     public BotRoster Bots { get; } = new();
@@ -133,7 +133,7 @@ public sealed class WorldState
                 var whole = storage.WholeUnitsOf(item.Id);
                 for (var named = Bots.Bots.Count(b => b.Hangar == storage.Id && b.Kind == item.Id); named < whole; named++)
                 {
-                    (enrolled ??= new List<Bot>()).Add(Bots.Enrol(item.Id, storage.Id, LaunchProgramOf(catalog, item.Id)));
+                    (enrolled ??= new List<Bot>()).Add(Bots.Enrol(item.Id, storage.Id, NewBotProgramOf(catalog, item.Id)));
                 }
             }
         }
@@ -163,4 +163,11 @@ public sealed class WorldState
     /// <inheritdoc cref="NameOf(ContentCatalog, FacilityInstance)"/>
     public static string NameOf(ContentCatalog catalog, ReactorInstance reactor) =>
         reactor.NameOverride ?? catalog.Reactor(reactor.Archetype)?.Label ?? reactor.Id.Value;
+
+    /// <summary>
+    /// A bot's name, worked out from its kind's letter and its serial (<see cref="BotNames.Of"/>). The loader holds every bot
+    /// item to a letter and a load refuses a bot of a kind that is gone, so there is always one to work it out from.
+    /// </summary>
+    public static string NameOf(ContentCatalog catalog, Bot bot) =>
+        BotNames.Of(catalog.Item(bot.Kind)!.Letter!.Value, bot.Serial);
 }

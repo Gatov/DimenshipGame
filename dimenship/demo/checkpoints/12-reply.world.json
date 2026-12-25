@@ -7448,7 +7448,7 @@
         ]
       }
     ],
-    "launchPrograms": [
+    "newBotPrograms": [
       {
         "bot": "extraction_bot",
         "program": "user:2"

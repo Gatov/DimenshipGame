@@ -72,10 +72,10 @@ public sealed record WorldStateDto
     public IReadOnlyList<WrittenProgramDto>? Programs { get; init; }
 
     /// <summary>
-    /// The program each type of bot launches on, where the player set one, sorted by bot (version 10). Required, and
-    /// empty when none was set.
+    /// The program a new bot of each kind starts on, where the player set one, sorted by bot (version 16; until then
+    /// <c>launchPrograms</c>). Required, and empty when none was set.
     /// </summary>
-    public IReadOnlyList<LaunchProgramDto>? LaunchPrograms { get; init; }
+    public IReadOnlyList<NewBotProgramDto>? NewBotPrograms { get; init; }
 
     /// <summary>
     /// Whether the campaign's sites wait for their story flags, as its scenario says. Required; a
@@ -302,9 +302,9 @@ public sealed record WrittenProgramDto
     public IReadOnlyList<RuleDto>? Rules { get; init; }
 }
 
-/// <summary>The program one type of bot launches on (version 10).</summary>
+/// <summary>The program a new bot of one kind starts on (version 10).</summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record LaunchProgramDto
+public sealed record NewBotProgramDto
 {
     public string? Bot { get; init; }
 

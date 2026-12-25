@@ -30,7 +30,7 @@ public static partial class WorldSave
         CheckTasks(state, catalog, errors);
         CheckMissions(state, catalog, errors);
         CheckRoster(state, catalog, errors);
-        CheckLaunchPrograms(state, catalog, errors);
+        CheckNewBotPrograms(state, catalog, errors);
     }
 
     /// <summary>What is wrong with the program a facility was saved on, or null when it is one of its own kind.</summary>
@@ -767,26 +767,26 @@ public static partial class WorldSave
         }
     }
 
-    private static void CheckLaunchPrograms(WorldState state, ContentCatalog catalog, List<SaveError> errors)
+    private static void CheckNewBotPrograms(WorldState state, ContentCatalog catalog, List<SaveError> errors)
     {
-        // A launch program for a bot or a program that is gone would send the next crew on nothing.
-        var launch = state.LaunchPrograms.OrderBy(p => p.Key.Value, StringComparer.Ordinal).ToList();
+        // A new bots' program for a bot or a program that is gone would start the next bot on nothing.
+        var launch = state.NewBotPrograms.OrderBy(p => p.Key.Value, StringComparer.Ordinal).ToList();
         for (var i = 0; i < launch.Count; i++)
         {
             var (bot, id) = (launch[i].Key, launch[i].Value);
             if (catalog.Item(bot) is not { Bot: true })
             {
-                errors.Add(new SaveError($"launchPrograms[{i}].bot", $"no bot '{bot}' in the catalog loaded."));
+                errors.Add(new SaveError($"newBotPrograms[{i}].bot", $"no bot '{bot}' in the catalog loaded."));
             }
             else if (state.ProgramOf(catalog, id) is not { } program)
             {
-                errors.Add(new SaveError($"launchPrograms[{i}].program", id.IsWritten
+                errors.Add(new SaveError($"newBotPrograms[{i}].program", id.IsWritten
                     ? $"no program '{id}' in this save."
                     : $"no program '{id}' in the catalog loaded."));
             }
             else if (program.For != Programs.ProgramFor.OfBot(bot))
             {
-                errors.Add(new SaveError($"launchPrograms[{i}].program", $"program '{id}' is for {program.For}, and '{bot}' is not one."));
+                errors.Add(new SaveError($"newBotPrograms[{i}].program", $"program '{id}' is for {program.For}, and '{bot}' is not one."));
             }
         }
 

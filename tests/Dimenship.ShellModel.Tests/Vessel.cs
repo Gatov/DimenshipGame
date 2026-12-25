@@ -91,7 +91,7 @@ internal sealed class Vessel
         var bots = Engine.State.Bots;
         var whole = Engine.State.Vessel.Storages.Single(s => s.Id == storage).WholeUnitsOf(item);
         while (storage == Hangar && bots.Bots.Count(b => b.Hangar == Hangar && b.Kind == item) < whole)
-            bots.Enrol(item, Hangar, Engine.State.LaunchProgramOf(Engine.Catalog, item));
+            bots.Enrol(item, Hangar, Engine.State.NewBotProgramOf(Engine.Catalog, item));
     }
 
     /// <summary>

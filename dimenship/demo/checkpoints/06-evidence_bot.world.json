@@ -5651,7 +5651,7 @@
         ]
       }
     ],
-    "launchPrograms": [],
+    "newBotPrograms": [],
     "storyLocks": true,
     "storyFlags": [
       "lawyer_request"

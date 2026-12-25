@@ -4747,7 +4747,7 @@
     },
     "nextProgramInstanceId": 0,
     "programs": [],
-    "launchPrograms": [],
+    "newBotPrograms": [],
     "storyLocks": true,
     "storyFlags": []
   }

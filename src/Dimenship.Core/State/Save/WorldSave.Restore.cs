@@ -93,7 +93,7 @@ public static partial class WorldSave
         };
 
         RestorePrograms(dto.Programs, state, read, errors);
-        RestoreLaunchPrograms(dto.LaunchPrograms, state, read, errors);
+        RestoreNewBotPrograms(dto.NewBotPrograms, state, read, errors);
         RestoreProgress(progress, state, read);
         if (ordersDto is not null)
         {
@@ -338,21 +338,21 @@ public static partial class WorldSave
     }
 
     /// <summary>
-    /// The launch programs the player set (version 10). Whether each bot and program exists, and fit each other, needs
+    /// The new bots' programs the player set (version 10, and named for launches until 16). Whether each bot and program exists, and fit each other, needs
     /// the catalog and the programs, and is checked with the drift; a bot named twice is reported here.
     /// </summary>
-    private static void RestoreLaunchPrograms(
-        IReadOnlyList<LaunchProgramDto>? saved, WorldState state, SaveFields read, List<SaveError> errors)
+    private static void RestoreNewBotPrograms(
+        IReadOnlyList<NewBotProgramDto>? saved, WorldState state, SaveFields read, List<SaveError> errors)
     {
-        var pairs = read.List(saved, "launchPrograms");
+        var pairs = read.List(saved, "newBotPrograms");
         for (var i = 0; i < pairs.Count; i++)
         {
-            var at = $"launchPrograms[{i}]";
+            var at = $"newBotPrograms[{i}]";
             var bot = new ItemId(read.Text(pairs[i].Bot, $"{at}.bot"));
             var program = new ProgramId(read.Text(pairs[i].Program, $"{at}.program"));
-            if (!state.LaunchPrograms.TryAdd(bot, program))
+            if (!state.NewBotPrograms.TryAdd(bot, program))
             {
-                errors.Add(new SaveError($"{at}.bot", $"'{bot}' already has a launch program."));
+                errors.Add(new SaveError($"{at}.bot", $"'{bot}' already has a program for its new bots."));
             }
         }
     }

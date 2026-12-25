@@ -231,7 +231,7 @@ public class ProgramScreenTests
 
         var copy = _screen.Shown!.Value;
         Assert.That((copy.IsWritten, Name(copy)), Is.EqualTo((true, "Nearest Rock v2")));
-        Assert.That(_vessel.Engine.Snapshot.LaunchPrograms[Miner], Is.EqualTo(copy));
+        Assert.That(_vessel.Engine.Snapshot.NewBotPrograms[Miner], Is.EqualTo(copy));
         Assert.That(ProgramPath.Step(_vessel.Engine.Snapshot.Program(copy)!.Rules, TargetStep),
             Is.EqualTo(new SetTarget(new TargetKindId("rock"), new TargetStage[] { new WhereNumber("locks", Comparison.LessThan, 1), new SortBy("distance", SortOrder.Low) })));
         Assert.That(_screen.TargetRunsShown, Is.True);
@@ -244,13 +244,13 @@ public class ProgramScreenTests
         Assert.That(_screen.Clone(), Is.True);
         See();
         var copy = _screen.Shown!.Value;
-        Assert.That(_vessel.Engine.Snapshot.LaunchPrograms[Miner], Is.EqualTo(copy), "a copy of what it launches with is what it launches with, as a facility's is");
+        Assert.That(_vessel.Engine.Snapshot.NewBotPrograms[Miner], Is.EqualTo(copy), "a copy of what it launches with is what it launches with, as a facility's is");
 
         _screen.Show(NearestRock);
         Assert.That(_screen.TargetRunsShown, Is.False);
         Assert.That(_screen.Run(), Is.True);
         See();
-        Assert.That(_vessel.Engine.Snapshot.LaunchPrograms[Miner], Is.EqualTo(NearestRock));
+        Assert.That(_vessel.Engine.Snapshot.NewBotPrograms[Miner], Is.EqualTo(NearestRock));
         Assert.That(_screen.TargetRunsShown, Is.True);
     }
 

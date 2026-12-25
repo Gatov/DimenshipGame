@@ -220,7 +220,7 @@ internal sealed class SnapshotBuilder
             PreparationMaterial = _state.Vessel.Preparation?.Material,
             Orders = Orders(deliveries),
             Programs = _state.AllPrograms(_catalog),
-            LaunchPrograms = LaunchPrograms(),
+            NewBotPrograms = NewBotPrograms(),
             Bots = _state.Bots.Bots.Select(Reading).ToList(),
             UnlockedRecipes = _catalog.Schematics.All.Select(r => r.Id).Where(_state.Progress.UnlockedSchematics.Contains).ToList(),
             Hold = _state.Vessel.Hold,
@@ -261,20 +261,19 @@ internal sealed class SnapshotBuilder
         };
     }
 
-    /// <summary>A bot with its name. The loader holds every bot to a letter and a load refuses a bot of a lost kind, so there is always one.</summary>
     private BotState Reading(Bot bot) => new(
-        bot.Id, bot.Kind, bot.Serial, BotNames.Of(_catalog.Item(bot.Kind)!.Letter!.Value, bot.Serial), bot.Program, bot.Hangar, bot.Mission);
+        bot.Id, bot.Kind, bot.Serial, WorldState.NameOf(_catalog, bot), bot.Program, bot.Hangar, bot.Mission);
 
     /// <summary>
-    /// The program each type of bot with any program launches on, resolved (<see cref="WorldState.LaunchProgramOf"/>),
+    /// The program a new bot of each kind with any program starts on, resolved (<see cref="WorldState.NewBotProgramOf"/>),
     /// in the catalog's item order.
     /// </summary>
-    private IReadOnlyDictionary<ItemId, ProgramId> LaunchPrograms()
+    private IReadOnlyDictionary<ItemId, ProgramId> NewBotPrograms()
     {
         var launch = new Dictionary<ItemId, ProgramId>();
         foreach (var item in _catalog.Items)
         {
-            if (item.Bot && _state.LaunchProgramOf(_catalog, item.Id) is { } id)
+            if (item.Bot && _state.NewBotProgramOf(_catalog, item.Id) is { } id)
             {
                 launch[item.Id] = id;
             }

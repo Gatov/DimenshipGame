@@ -69,9 +69,9 @@ public sealed partial class SimulationEngine
         ExecutorId dock, StratumId site, int bots = 1, IReadOnlyList<ProgramId>? programs = null, IReadOnlyList<int>? bays = null)
     {
         var (pad, hangar, stratum, crew) = RequireLaunchable(dock, site, bots);
-        var flown = RequirePrograms(stratum, bots, programs);
-        var from = RequireBays(pad, stratum, bots, bays);
         var aboard = FreeBots(hangar, crew);
+        var flown = RequirePrograms(stratum, bots, programs, aboard);
+        var from = RequireBays(pad, stratum, bots, bays);
         var now = State.Clock.Tick;
 
         foreach (var required in crew)
@@ -244,12 +244,13 @@ public sealed partial class SimulationEngine
 
     /// <summary>
     /// The program each bay flies, in bay order (mining bot programs spec, Decision 7), checked before anything changes.
-    /// At a rock field crewed by a bot: none named gives every bay its type's launch program, and names given must be one
-    /// per bot, each an existing program for that bot. A site that is no field takes none, because nothing there reads
+    /// At a rock field crewed by a bot: none named flies the program each bot keeps, and names given must be one per bot,
+    /// each an existing program for that bot. A site that is no field takes none, because nothing there reads
     /// them. The programs are the records as they stand now, and immutable, so the mission's copy is the program
     /// launched whatever is done to it after.
     /// </summary>
-    private IReadOnlyList<FacilityProgram> RequirePrograms(StratumDefinition site, int bots, IReadOnlyList<ProgramId>? named)
+    private IReadOnlyList<FacilityProgram> RequirePrograms(
+        StratumDefinition site, int bots, IReadOnlyList<ProgramId>? named, IReadOnlyList<Bot> aboard)
     {
         var bot = site.Requires.Select(r => Catalog.Item(r.Item)).FirstOrDefault(i => i is { Bot: true });
         if (site.Field is null || bot is null)
@@ -261,10 +262,8 @@ public sealed partial class SimulationEngine
 
         if (named is not { Count: > 0 })
         {
-            var launch = State.LaunchProgramOf(Catalog, bot.Id) is { } id ? State.ProgramOf(Catalog, id) : null;
-            return launch is null
-                ? throw new ArgumentException($"{bot.Label} has no program to fly at {site.Label}.")
-                : Enumerable.Repeat(launch, bots).ToList();
+            return aboard.Select(b => (b.Program is { } kept ? State.ProgramOf(Catalog, kept) : null)
+                ?? throw new ArgumentException($"{bot.Label} has no program to fly at {site.Label}.")).ToList();
         }
 
         if (named.Count != bots)

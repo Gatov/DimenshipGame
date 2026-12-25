@@ -84,9 +84,9 @@ public static partial class WorldSave
         },
         NextProgramInstanceId = state.Programs.NextInstanceId,
         Programs = state.Programs.Written.Select(ProgramDto).ToList(),
-        LaunchPrograms = state.LaunchPrograms
+        NewBotPrograms = state.NewBotPrograms
             .OrderBy(pair => pair.Key.Value, StringComparer.Ordinal)
-            .Select(pair => new LaunchProgramDto { Bot = pair.Key.Value, Program = pair.Value.Value })
+            .Select(pair => new NewBotProgramDto { Bot = pair.Key.Value, Program = pair.Value.Value })
             .ToList(),
 
         // Written even when empty, and sorted here rather than left to the set's comparer, as

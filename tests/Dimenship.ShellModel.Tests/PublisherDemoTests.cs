@@ -229,7 +229,7 @@ public class PublisherDemoTests
         vessel.Engine.Advance(1);
         var nearest = vessel.Engine.Snapshot.Program(new ProgramId("nearest_rock"))!;
         var written = (CommandAccepted)vessel.Engine.Execute(new AddProgram(ProgramFor.OfBot(Runs.Miner), "Mine", nearest.Rules));
-        Assert.That(vessel.Engine.Execute(new SetLaunchProgram(Runs.Miner, written.Program!.Value)), Is.InstanceOf<CommandAccepted>());
+        Assert.That(vessel.Engine.Execute(new SetNewBotProgram(Runs.Miner, written.Program!.Value)), Is.InstanceOf<CommandAccepted>());
         Assert.That(vessel.Engine.Execute(new LaunchExpedition(new ExecutorId("dock_a"), Runs.RiftId, 2)), Is.InstanceOf<CommandAccepted>());
         for (var i = 0; i < 400 && vessel.Engine.Snapshot.Missions.Any(m => m.Phase != MissionPhase.Delivered); i++)
             vessel.Engine.Advance(1);

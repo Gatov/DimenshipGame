@@ -608,7 +608,7 @@ public class LaunchComposerTests
     }
 
     [Test]
-    public void ABay_StartsOnTheLaunchProgram()
+    public void ABay_StartsOnTheNewBotsProgram()
     {
         var vessel = VesselWith(ExtractionBot, ExtractionBot);
         var composer = TwoAboard(vessel);
@@ -616,11 +616,11 @@ public class LaunchComposerTests
         Assert.That(composer.Bays.Select(b => b.Program), Is.EqualTo(new ProgramId?[] { NearestRock, NearestRock }));
 
         var spread = WriteSpreadOut(vessel);
-        vessel.Engine.Execute(new SetLaunchProgram(ExtractionBot, spread));
+        vessel.Engine.Execute(new SetNewBotProgram(ExtractionBot, spread));
         composer.Refresh(vessel.Engine.Snapshot);
 
         Assert.That(composer.Bays.Select(b => b.Program), Is.EqualTo(new ProgramId?[] { spread, spread }),
-            "a bay nobody chose for follows the launch program");
+            "a bay nobody chose for follows the program set for new bots");
         Assert.That(composer.ProgramsFor(1).Select(p => p.Id), Is.EqualTo(new[] { NearestRock, spread }), "built-ins first");
     }
 

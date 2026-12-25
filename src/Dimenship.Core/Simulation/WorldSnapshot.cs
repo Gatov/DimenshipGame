@@ -497,10 +497,10 @@ public sealed record WorldSnapshot(
     public IReadOnlyList<FacilityProgram> Programs { get; init; } = Array.Empty<FacilityProgram>();
 
     /// <summary>
-    /// The program each type of bot launches on (mining bot programs spec, Decision 7): the one the player set, or its
-    /// first shipped one. Only bots some program is for are listed, so the Evidence Bot is not.
+    /// The program a new bot of each kind starts on (bots are individuals spec, Decision 3): the one the player set, or its
+    /// first shipped one. Only kinds some program is for are listed, so the Evidence Bot is not.
     /// </summary>
-    public IReadOnlyDictionary<ItemId, ProgramId> LaunchPrograms { get; init; } = new Dictionary<ItemId, ProgramId>();
+    public IReadOnlyDictionary<ItemId, ProgramId> NewBotPrograms { get; init; } = new Dictionary<ItemId, ProgramId>();
 
     /// <summary>Every bot the vessel has, home and away, in the order they were enrolled, which is the order a screen lists them in.</summary>
     public IReadOnlyList<BotState> Bots { get; init; } = Array.Empty<BotState>();

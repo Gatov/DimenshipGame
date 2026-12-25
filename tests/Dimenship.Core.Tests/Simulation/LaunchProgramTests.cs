@@ -17,7 +17,7 @@ namespace Dimenship.Core.Tests.Simulation;
 public class LaunchProgramTests
 {
     [Test]
-    public void ALaunch_WithNoPrograms_FliesTheLaunchProgram_InEveryBay()
+    public void ALaunch_WithNoPrograms_FliesWhatItsBotsKeep_InEveryBay()
     {
         var engine = Builder().Engine();
 
@@ -90,42 +90,17 @@ public class LaunchProgramTests
         Assert.That(edited.Available(PadHold, MatterMix), Is.EqualTo(8_000_000));
     }
 
-    [Test]
-    public void SetLaunchProgram_ChoosesWhatABayStartsOn()
-    {
-        var engine = Builder().Engine();
-        var spread = Write(engine, "Spread Out", SpreadOut);
-
-        Assert.That(engine.Snapshot.LaunchPrograms[Miner], Is.EqualTo(new ProgramId("nearest_rock")));
-        Assert.That(engine.Execute(new SetLaunchProgram(Miner, spread)), Is.InstanceOf<CommandAccepted>());
-        Assert.That(engine.Snapshot.LaunchPrograms[Miner], Is.EqualTo(spread));
-
-        engine.Execute(new LaunchExpedition(Pad, Rift, 2));
-        Assert.That(engine.State.Missions.Missions.Single().Crew.Select(p => p.Id), Is.EqualTo(new[] { spread, spread }));
-    }
 
     [Test]
-    public void DeletingTheLaunchProgram_SendsTheNextBayBackToTheBuiltIn()
-    {
-        var engine = Builder().Engine();
-        var spread = Write(engine, "Spread Out", SpreadOut);
-        engine.Execute(new SetLaunchProgram(Miner, spread));
-
-        Assert.That(engine.Execute(new DeleteProgram(spread)), Is.InstanceOf<CommandAccepted>());
-
-        Assert.That(engine.Snapshot.LaunchPrograms[Miner], Is.EqualTo(new ProgramId("nearest_rock")));
-    }
-
-    [Test]
-    public void SetLaunchProgram_IsRefused_ForTheEvidenceBot_AndForAnItemThatIsNoBot()
+    public void SetNewBotProgram_IsRefused_ForTheEvidenceBot_AndForAnItemThatIsNoBot()
     {
         var engine = Shipped.Engine();
 
-        Assert.That(engine.Execute(new SetLaunchProgram(DefaultVessel.EvidenceBot, new ProgramId("nearest_rock"))),
+        Assert.That(engine.Execute(new SetNewBotProgram(DefaultVessel.EvidenceBot, new ProgramId("nearest_rock"))),
             Is.InstanceOf<CommandRefused>());
-        Assert.That(engine.Execute(new SetLaunchProgram(DefaultVessel.MatterMix, new ProgramId("nearest_rock"))),
+        Assert.That(engine.Execute(new SetNewBotProgram(DefaultVessel.MatterMix, new ProgramId("nearest_rock"))),
             Is.InstanceOf<CommandRefused>());
-        Assert.That(engine.Snapshot.LaunchPrograms.Keys, Is.EqualTo(new[] { DefaultVessel.ExtractionBot }));
+        Assert.That(engine.Snapshot.NewBotPrograms.Keys, Is.EqualTo(new[] { DefaultVessel.ExtractionBot }));
     }
 
     [Test]
@@ -209,16 +184,16 @@ public class LaunchProgramTests
     }
 
     [Test]
-    public void ALaunchProgram_NamingALostProgram_IsDrift()
+    public void ANewBotProgram_NamingALostProgram_IsDrift()
     {
         var builder = Builder();
         var catalog = builder.Catalog();
         var engine = builder.Engine();
-        engine.Execute(new SetLaunchProgram(Miner, Write(engine, "Spread Out", SpreadOut)));
+        engine.Execute(new SetNewBotProgram(Miner, Write(engine, "Spread Out", SpreadOut)));
         var written = WorldSave.Write(catalog, engine.State).Replace("\"program\": \"user:1\"", "\"program\": \"user:7\"");
 
         var result = WorldSave.Read(written, catalog, new[] { builder.Scenario() });
 
-        Assert.That(result.Errors.Select(e => e.Path), Does.Contain("launchPrograms[0].program"));
+        Assert.That(result.Errors.Select(e => e.Path), Does.Contain("newBotPrograms[0].program"));
     }
 }

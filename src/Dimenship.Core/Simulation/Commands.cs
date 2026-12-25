@@ -44,7 +44,7 @@ public abstract record Command;
 /// </para>
 /// <para>
 /// <paramref name="Programs"/> is what each bay flies at a rock field, in bay order (mining bot programs spec,
-/// Decision 7). Null or empty gives every bay its bot type's launch program; given, there is one per bot, each for the
+/// Decision 7). Null or empty gives every bay the program its bot keeps; given, there is one per bot, each for the
 /// site's bot type, or the launch is refused before anything changes. A site that is no field takes none.
 /// </para>
 /// <para>
@@ -99,11 +99,19 @@ public sealed record LaunchExpedition(
 }
 
 /// <summary>
-/// Sets the program every bay of this type of bot starts on at the launch screen, and that a launch naming no programs
-/// flies (mining bot programs spec, Decision 7). Refused for an item that is no bot, a bot with no programs, and a
-/// program that is not for it.
+/// Sets the program a new bot of this kind starts on, taken as it reaches the hangar (bots are individuals spec, Decision 3;
+/// it was the launch default of the mining bot programs spec, Decision 7). No bot already aboard changes: each keeps what it
+/// has until <see cref="SetBotProgram"/> gives it another. Refused for an item that is no bot, a bot with no programs, and
+/// a program that is not for it.
 /// </summary>
-public sealed record SetLaunchProgram(ItemId Bot, ProgramId Program) : Command;
+public sealed record SetNewBotProgram(ItemId Bot, ProgramId Program) : Command;
+
+/// <summary>
+/// Gives one bot another program to keep (bots are individuals spec, Decision 3). Instant wherever the bot is, and flown
+/// from its next launch: a trip under way carries its own copy of what it left with. Refused for a bot the roster does not
+/// have and for a program that is not for its kind, so no bot is ever left without one it can fly.
+/// </summary>
+public sealed record SetBotProgram(BotId Bot, ProgramId Program) : Command;
 
 /// <summary>
 /// Calls a launch back while its craft is still preparing on the pad: the bots go back into the

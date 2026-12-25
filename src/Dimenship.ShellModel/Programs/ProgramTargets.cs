@@ -50,8 +50,8 @@ public static class ProgramTargets
             Facilities("REACTORS", FacilityType.MatterReactor),
             Facilities("LAUNCH PADS", FacilityType.MissionDock),
         };
-        var bots = catalog.Items.Where(i => snapshot.LaunchPrograms.ContainsKey(i.Id))
-            .Select(i => new ProgramTarget(null, i.Label, snapshot.LaunchPrograms[i.Id], true, i.Id)).ToList();
+        var bots = catalog.Items.Where(i => snapshot.NewBotPrograms.ContainsKey(i.Id))
+            .Select(i => new ProgramTarget(null, i.Label, snapshot.NewBotPrograms[i.Id], true, i.Id)).ToList();
         if (catalog.Item(EvidenceBot) is { } evidence)
         {
             bots.Add(new ProgramTarget(null, evidence.Label, null, true, EvidenceBot));
@@ -87,7 +87,7 @@ public static class ProgramTargets
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         var names = snapshot.Executors.Where(e => e.Program == program).Select(e => e.Label).ToList();
-        if (snapshot.LaunchPrograms.Values.Contains(program))
+        if (snapshot.NewBotPrograms.Values.Contains(program))
         {
             names.Add(LaunchDefault);
         }

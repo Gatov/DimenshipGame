@@ -74,7 +74,7 @@ public sealed class ProgramScreen : IParked
     public string? NewName => Type is { } type && _new.TryGetValue(type, out var draft) ? draft.Name : null;
 
     /// <summary>Whether the facility picked runs the program shown, or the bot picked launches on it.</summary>
-    public bool TargetRunsShown => Shown is { } shown && (Bot is { } bot ? LaunchProgram(bot) == shown : Facility?.Program == shown);
+    public bool TargetRunsShown => Shown is { } shown && (Bot is { } bot ? NewBotProgram(bot) == shown : Facility?.Program == shown);
 
     /// <summary>
     /// The step the target's job came from (<see cref="ProgramPath"/>), while it runs the program shown and the draft
@@ -149,7 +149,7 @@ public sealed class ProgramScreen : IParked
     {
         Refused = null;
         Target = null;
-        if (LaunchProgram(bot) is not { } program)
+        if (NewBotProgram(bot) is not { } program)
         {
             OnBot = true;
             Bot = null;
@@ -288,7 +288,7 @@ public sealed class ProgramScreen : IParked
         }
 
         return Bot is { } bot
-            ? Send(new SetLaunchProgram(bot, shown), out _)
+            ? Send(new SetNewBotProgram(bot, shown), out _)
             : Target is { } target && Send(new SetRoomProgram(target, shown), out _);
     }
 
@@ -378,14 +378,14 @@ public sealed class ProgramScreen : IParked
     /// </summary>
     private void Adopt(ProgramId source, ProgramId copy)
     {
-        if (Bot is { } bot && LaunchProgram(bot) == source)
+        if (Bot is { } bot && NewBotProgram(bot) == source)
         {
-            Send(new SetLaunchProgram(bot, copy), out _);
+            Send(new SetNewBotProgram(bot, copy), out _);
         }
     }
 
-    private ProgramId? LaunchProgram(ItemId bot) =>
-        _snapshot is not null && _snapshot.LaunchPrograms.TryGetValue(bot, out var program) ? program : null;
+    private ProgramId? NewBotProgram(ItemId bot) =>
+        _snapshot is not null && _snapshot.NewBotPrograms.TryGetValue(bot, out var program) ? program : null;
 
     private void Open(ProgramEditor draft)
     {

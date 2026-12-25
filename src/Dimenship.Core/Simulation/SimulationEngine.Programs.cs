@@ -79,7 +79,9 @@ public sealed partial class SimulationEngine
 
     /// <summary>
     /// Forgets one of the player's programs (<see cref="Simulation.DeleteProgram"/>). Refused while a facility
-    /// runs it, built or not: choosing another in its place would be the kernel deciding what that facility does.
+    /// runs it, built or not, or a bot keeps it, home or away: choosing another in its place would be the kernel deciding
+    /// what that facility or that bot does. The setting for new bots holds nothing back, since it names no machine there
+    /// is: a kind that starts on the program goes back to its first shipped one.
     /// </summary>
     internal void DeleteProgram(ProgramId id)
     {
@@ -97,23 +99,27 @@ public sealed partial class SimulationEngine
                 : $"{string.Join(", ", runBy.SkipLast(1))} and {runBy[^1]} run {program.Label}.");
         }
 
-        // A trip away flies its own copy, so it never holds a program back. A bot type that launched on it falls back to
-        // its first shipped program, rather than naming one that is gone.
-        State.Programs.Forget(id);
-        foreach (var bot in State.LaunchPrograms.Where(p => p.Value == id).Select(p => p.Key).ToList())
+        if (State.Bots.Bots.Find(b => b.Program == id) is { } keeper)
         {
-            State.LaunchPrograms.Remove(bot);
+            throw new ArgumentException($"'{program.Label}' is kept by {WorldState.NameOf(Catalog, keeper)}.");
+        }
+
+        // A trip away flies its own copy, so it never holds a program back.
+        State.Programs.Forget(id);
+        foreach (var bot in State.NewBotPrograms.Where(p => p.Value == id).Select(p => p.Key).ToList())
+        {
+            State.NewBotPrograms.Remove(bot);
         }
 
         Snapshot = AfterCommand();
     }
 
     /// <summary>
-    /// Sets what every bay of <paramref name="bot"/>'s type starts on at launch (mining bot programs spec, Decision 7).
+    /// Sets what a new bot of the kind <paramref name="bot"/> starts on (<see cref="Simulation.SetNewBotProgram"/>).
     /// Refused for an item that is no bot, a bot no program is for, and a program for anything else; a refusal changes
     /// nothing. Setting the shipped default is held like any other choice.
     /// </summary>
-    internal void SetLaunchProgram(ItemId bot, ProgramId id)
+    internal void SetNewBotProgram(ItemId bot, ProgramId id)
     {
         var item = Catalog.Item(bot) ?? throw new ArgumentException($"No item '{bot}' in the catalog.");
         if (!item.Bot)
@@ -132,7 +138,7 @@ public sealed partial class SimulationEngine
             throw new ArgumentException(NotFor(program, item));
         }
 
-        State.LaunchPrograms[bot] = id;
+        State.NewBotPrograms[bot] = id;
         Snapshot = AfterCommand();
     }
 

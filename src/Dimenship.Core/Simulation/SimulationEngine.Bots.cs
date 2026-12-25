@@ -1,4 +1,6 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Production;
+using Dimenship.Core.Programs;
 using Dimenship.Core.State;
 
 namespace Dimenship.Core.Simulation;
@@ -18,6 +20,21 @@ public sealed partial class SimulationEngine
             Emit(EventCategory.Logistics, EventCode.BotEnrolled, bot.Id.ToString(), SimEvent.NoData);
         }
     }
+
+    /// <summary>Gives a bot another program (<see cref="Simulation.SetBotProgram"/>).</summary>
+    internal void SetBotProgram(BotId id, ProgramId program)
+    {
+        var bot = State.Bots.Find(id) ?? throw new ArgumentException($"There is no bot {id}.");
+        var given = RequireProgram(program);
+        if (given.For != ProgramFor.OfBot(bot.Kind))
+        {
+            throw new ArgumentException(NotFor(given, Catalog.Item(bot.Kind)!));
+        }
+
+        bot.Program = program;
+        Snapshot = AfterCommand();
+    }
+
 
     /// <summary>
     /// The first free bots in a hangar, in roster order, as many of each kind as <paramref name="crew"/> asks for. Changes

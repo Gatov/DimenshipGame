@@ -288,7 +288,7 @@ public static class PublisherDemo
 
     /// <summary>The program the Extraction Bot launches with, if the player wrote it; one written and not set is null.</summary>
     private static FacilityProgram? OwnMinerProgram(WorldSnapshot snapshot) =>
-        snapshot.LaunchPrograms.TryGetValue(new ItemId(ExtractionBot), out var id) && id.IsWritten ? snapshot.Program(id) : null;
+        snapshot.NewBotPrograms.TryGetValue(new ItemId(ExtractionBot), out var id) && id.IsWritten ? snapshot.Program(id) : null;
 
     /// <summary>
     /// Whether a program's TARGET prefers a rock nobody has taken (target picker spec, Decision 4): a <c>target</c>

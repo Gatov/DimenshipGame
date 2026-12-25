@@ -40,15 +40,15 @@ public class IdleTripTests
     private static void Accepted(CommandResult result) =>
         Assert.That(result, Is.Not.InstanceOf<CommandRefused>(), (result as CommandRefused)?.Reason);
 
-    /// <summary>A vessel with a pad, <paramref name="bots"/> miners and <paramref name="program"/> as what they launch with.</summary>
+    /// <summary>A vessel with a pad, <paramref name="bots"/> miners and <paramref name="program"/> as what new ones, and so these, keep.</summary>
     private static Vessel WithIdle(string program, int bots)
     {
         var vessel = new Vessel();
         vessel.Commission(DockA);
+        Accepted(vessel.Engine.Execute(new AddProgram(ProgramFor.OfBot(Runs.Miner), "Idle", RulesOf(program))));
+        Accepted(vessel.Engine.Execute(new SetNewBotProgram(Runs.Miner, vessel.Engine.State.Programs.Written[^1].Id)));
         for (var i = 0; i < bots; i++)
             vessel.PutInHangar(Runs.Miner);
-        Accepted(vessel.Engine.Execute(new AddProgram(ProgramFor.OfBot(Runs.Miner), "Idle", RulesOf(program))));
-        Accepted(vessel.Engine.Execute(new SetLaunchProgram(Runs.Miner, vessel.Engine.State.Programs.Written[^1].Id)));
         vessel.Engine.Advance(1);
         return vessel;
     }

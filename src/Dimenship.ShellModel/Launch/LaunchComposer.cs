@@ -525,7 +525,7 @@ public sealed class LaunchComposer
             }
         }
 
-        if (crew.Count == 0 && LaunchProgram(bot) is { } launch)
+        if (crew.Count == 0 && NewBotProgram(bot) is { } launch)
         {
             crew.Add(new CrewMember(bot, launch));
         }
@@ -564,12 +564,12 @@ public sealed class LaunchComposer
             return null;
         }
 
-        return _programs[i] is { } chosen && _snapshot.Program(chosen) is { } program ? program : LaunchProgram(bot);
+        return _programs[i] is { } chosen && _snapshot.Program(chosen) is { } program ? program : NewBotProgram(bot);
     }
 
     /// <summary>The program a bot of this type launches on, or null for a bot no program is for.</summary>
-    private FacilityProgram? LaunchProgram(ItemId bot) =>
-        _snapshot.LaunchPrograms.TryGetValue(bot, out var id) ? _snapshot.Program(id) : null;
+    private FacilityProgram? NewBotProgram(ItemId bot) =>
+        _snapshot.NewBotPrograms.TryGetValue(bot, out var id) ? _snapshot.Program(id) : null;
 
     /// <summary>A new kind or site forgets every LEAVE EMPTY and every fill, which were choices about the old one.</summary>
     private void Reselect()
