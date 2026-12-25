@@ -161,7 +161,7 @@ public class DeliveryTests
         Accept(engine, new PrepareSpace(ReactorB));
         var order = Send(engine, Bulkhead, 6_000, ReactorBBuffer, ReactorB);
         var job = Job(engine, order, order.Jobs.Count - 1);
-        Assert.That(engine.Catalog.Schematics.Get(job.Produce.Schematic).Output.Item, Is.EqualTo(Bulkhead), "fixture: the last job makes the bulkheads");
+        Assert.That(JobRecipe.Of(engine.Catalog, job.Job).Output.Item, Is.EqualTo(Bulkhead), "fixture: the last job makes the bulkheads");
         var ledger = new MaterialLedger(engine);
 
         ledger.AdvanceUntil(() => Space(engine, ReactorB).Fitted > 0, 2_000, "the first bulkhead is fitted");

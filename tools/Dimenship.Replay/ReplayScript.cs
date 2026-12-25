@@ -30,8 +30,11 @@ namespace Dimenship.Replay;
 /// controller sets it; a script has no field for it, because no scripted situation needs one.
 /// </para>
 /// <para>
-/// <see cref="Design"/> is the bot the player asks for (<c>OrderRequest.Design</c>), and only a controller sets it too. A
-/// scripted demand for a frame names none, so planning refuses it and the report says so.
+/// <see cref="Design"/> is the bot the player asks for (<c>OrderRequest.Design</c>). A script names a frame and a purpose
+/// (<c>"bot": { "frame": "hauler", "purpose": "mining" }</c>) and gets the purpose's basic set on that frame, never a list
+/// of fittings, so a script goes on asking for the same bot when a set is retuned. It names no program: the bot starts on
+/// the one new bots of its purpose start on. A demand that asks for a frame as an <c>item</c> names no design, so planning
+/// refuses it and the report says so.
 /// </para>
 /// </summary>
 public sealed record ScriptedDemand(
@@ -239,6 +242,18 @@ public sealed record ReplayScript(
                 errors.Add($"{at}.tick: {tick} is outside the run, which covers ticks 0 to {endTick - 1}.");
             }
 
+            if (d.Bot is { } bot)
+            {
+                var design = ParseBot(bot, d, at, catalog, errors);
+                if (errors.Count == before)
+                {
+                    demands.Add(new ScriptedDemand(
+                        d.Id!, tick, new ItemAmount(design!.Build.Frame, Units.MilliPerUnit), null, null, Design: design));
+                }
+
+                continue;
+            }
+
             if (d.Item is null)
             {
                 errors.Add($"{at}.item: missing.");
@@ -296,6 +311,48 @@ public sealed record ReplayScript(
             ? new ScriptLoadResult(null, errors)
             : new ScriptLoadResult(
                 new ReplayScript(scenario.Id, endTick, demands, commands, buildOrder, stock, program, dto.Batch, dto.ReadyHull, programs), errors);
+    }
+
+    /// <summary>
+    /// The bot a demand asks for, linked, or null when it names none that can be built. A field that says what is made, how
+    /// much or where it goes is refused beside it and not passed over: a bot is one, and it goes to the hangar.
+    /// </summary>
+    private static BotDesign? ParseBot(BotDto bot, DemandDto demand, string at, ContentCatalog catalog, List<string> errors)
+    {
+        var given = new (string Name, bool Present)[]
+        {
+            ("item", demand.Item is not null),
+            ("quantity", demand.Quantity is not null),
+            ("destination", demand.Destination is not null),
+            ("assemble", demand.Assemble is not null),
+            ("assign", demand.Assign is not null),
+        };
+        errors.AddRange(given.Where(g => g.Present).Select(g => $"{at}.{g.Name}: a demand for a bot takes no {g.Name}."));
+
+        var frame = bot.Frame is { } item && catalog.Item(new ItemId(item)) is { Bot: true } known ? known.Id : (ItemId?)null;
+        if (frame is null)
+        {
+            errors.Add($"{at}.bot.frame: {(bot.Frame is null ? "missing." : $"no frame '{bot.Frame}' in the catalog.")}");
+        }
+
+        var purpose = bot.Purpose is { } work ? catalog.Purpose(new PurposeId(work)) : null;
+        if (purpose is null)
+        {
+            errors.Add($"{at}.bot.purpose: {(bot.Purpose is null ? "missing." : $"no purpose '{bot.Purpose}' in the catalog.")}");
+        }
+
+        if (frame is not { } on || purpose is null)
+        {
+            return null;
+        }
+
+        if (purpose.BasicSet(on) is not { } set)
+        {
+            errors.Add($"{at}.bot.frame: '{purpose.Id}' has no basic set for '{on}'.");
+            return null;
+        }
+
+        return new BotDesign(set, null);
     }
 
     private static ProgramId? ParseProgram(string? id, string at, ContentCatalog catalog, List<string> errors)
@@ -798,6 +855,17 @@ public sealed record ReplayScript(
         public string? Assemble { get; init; }
 
         public IReadOnlyList<AssignmentDto>? Assign { get; init; }
+
+        /// <summary>A new bot, in place of <see cref="Item"/> and <see cref="Quantity"/>.</summary>
+        public BotDto? Bot { get; init; }
+    }
+
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+    private sealed record BotDto
+    {
+        public string? Frame { get; init; }
+
+        public string? Purpose { get; init; }
     }
 
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]

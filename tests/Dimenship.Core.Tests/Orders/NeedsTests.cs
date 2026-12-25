@@ -92,7 +92,7 @@ public class NeedsTests
     /// <summary>A call of one batch for an ordered job.</summary>
     private static RoomDecision Calls(TaskInstance job)
     {
-        var recipe = Shipped.Catalog.Schematics.Get(job.Produce.Schematic);
+        var recipe = JobRecipe.Of(Shipped.Catalog, job.Job);
         return new RoomDecision(recipe.Output.Item, recipe, 1, job, Array.Empty<ProgramTask>(), Array.Empty<ItemAmount>(), CallRefusal.None);
     }
 
@@ -162,7 +162,7 @@ public class NeedsTests
         var engine = WithHold(new ItemAmount(Component, 4_000));
         var order = Order(engine, Bulkhead, 1_000);
         var job = Job(engine, order, order.Jobs.Count - 1);
-        job.Replace(new TaskScript(job.Produce with { Runs = int.MaxValue }));
+        job.Replace(new TaskScript((Produce)job.Job with { Runs = int.MaxValue }));
 
         Assert.That(StillToMake(engine), Is.EqualTo(int.MaxValue * 800_000L));
     }

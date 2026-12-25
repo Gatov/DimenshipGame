@@ -109,7 +109,7 @@ public class ShippedScenarioTests
         for (var tick = 0L; tick < bound && !MinerInTheHangar(engine); tick++)
         {
             engine.Advance(1);
-            made.UnionWith(engine.State.Tasks.All.Where(t => t.ExecutorId == DefaultVessel.ReactorA && t.IsProduce).Select(t => t.Produce.Schematic));
+            made.UnionWith(engine.State.Tasks.All.Where(t => t.ExecutorId == DefaultVessel.ReactorA && t.IsJob).Select(t => JobRecipe.SetupOf(t.Job)));
         }
 
         Assert.That(MinerInTheHangar(engine), Is.True, $"no miner reached the hangar within {bound} ticks");

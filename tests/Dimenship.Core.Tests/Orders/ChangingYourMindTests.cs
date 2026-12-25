@@ -420,7 +420,7 @@ public class ChangingYourMindTests
             var current = room.Current is { } id ? engine.State.Tasks.Task(id) : null;
             var job = reading.Job is { } j ? engine.State.Tasks.Task(j) : null;
             var inputs = (job is null ? Array.Empty<ItemId>()
-                    : engine.Catalog.Schematics.Get(job.Produce.Schematic).Inputs.Select(i => i.Item))
+                    : JobRecipe.Of(engine.Catalog, job.Job).Inputs.Select(i => i.Item))
                 .Concat(reading.Missing is { } missing ? new[] { missing.Item } : Array.Empty<ItemId>())
                 .Distinct()
                 .ToList();
@@ -789,7 +789,7 @@ public class ChangingYourMindTests
     {
         var engine = WithHold(new ItemAmount(Scrap, 800_000));
         var order = Order(engine, BasicMetals, 720_000, RecycleScrap, ReactorA);
-        Assert.That(Job(engine, order).Produce.Runs, Is.EqualTo(10), "fixture: 72 kg a run");
+        Assert.That(Job(engine, order).Runs, Is.EqualTo(10), "fixture: 72 kg a run");
         var ledger = new MaterialLedger(engine);
 
         ledger.AdvanceUntil(() => order.State == OrderState.Complete, 1_000, "the order completes");

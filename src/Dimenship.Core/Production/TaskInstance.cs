@@ -161,14 +161,8 @@ public sealed class TaskInstance
     /// <summary>How many runs the job is, null for a standing order, which has no end. One for a bot's. Only valid on a job.</summary>
     public int? Runs => Job is Produce produce ? produce.Runs : 1;
 
-    /// <summary>The produce action. Only valid on a production task — callers have already dispatched.</summary>
-    public Produce Produce => (Produce)Script.Action;
-
     /// <summary>The transfer action. Only valid on a haul — callers have already dispatched.</summary>
     public Transfer Transfer => (Transfer)Script.Action;
-
-    /// <summary>True when this task's action is a produce run.</summary>
-    public bool IsProduce => Script.Action is Produce;
 
     /// <summary>True when this task's action is a transfer.</summary>
     public bool IsTransfer => Script.Action is Transfer;

@@ -30,7 +30,7 @@ public class ReactorTests
     }
 
     private static SchematicId? BatchRecipe(SimulationEngine engine, ExecutorId reactor) =>
-        Room(engine, reactor).Batch is { } batch ? engine.State.Tasks.Task(batch.Job)!.Produce.Schematic : null;
+        Room(engine, reactor).Batch is { } batch ? JobRecipe.SetupOf(engine.State.Tasks.Task(batch.Job)!.Job) : null;
 
     /// <summary>Advances until <paramref name="done"/>, writing down each batch Reactor Alpha calls: its recipe and its kits.</summary>
     private static List<(string Recipe, int Kits)> Called(SimulationEngine engine, Func<bool> done, long limit, string what)
@@ -312,7 +312,7 @@ public class ReactorTests
         }
         else
         {
-            job.Replace(new TaskScript(job.Produce with { Runs = 17 }));
+            job.Replace(new TaskScript((Produce)job.Job with { Runs = 17 }));
         }
 
         var read = WorldSave.Read(WorldSave.Write(Shipped.Catalog, engine.State), Shipped.Catalog, Shipped.ReadyScenarios);

@@ -82,7 +82,7 @@ internal static class Roster
         {
             foreach (var kind in catalog.Items.Where(i => i.Bot))
             {
-                var whole = engine.Free(hangar, kind.Id) / 1_000;
+                var whole = FreeWholeUnits(state, hangar, kind.Id);
                 var named = state.Bots.Bots.Count(b => b.Kind == kind.Id && b.Hangar == hangar);
                 if (whole != named)
                 {
@@ -145,6 +145,19 @@ internal static class Roster
         return names.Distinct().Count() != names.Count || state.Bots.Bots.Select(b => b.Id).Distinct().Count() != names.Count
             ? "two bots share a name or an id"
             : null;
+    }
+
+    /// <summary>
+    /// The whole units of a frame in a hangar that no haul out of it has still to load, summed here from the stock and the
+    /// hauls: a bot sent to its refit goes in halves, and its second half is nobody's.
+    /// </summary>
+    public static long FreeWholeUnits(WorldState state, StorageId hangar, ItemId frame)
+    {
+        var there = state.Vessel.Storages.Single(s => s.Id == hangar).Stock.Where(s => s.Item == frame).Sum(s => s.Amount);
+        var leaving = state.Tasks.All
+            .Where(t => t.IsTransfer && !t.IsFinished && t.Transfer.From == hangar && t.Transfer.Item == frame)
+            .Sum(t => (t.Transfer.Quantity ?? 0) - t.LoadedQuantity);
+        return Math.Max(0, there - leaving) / 1_000;
     }
 
     /// <summary>The unfinished refit of a bot that a factory has loaded, or null.</summary>

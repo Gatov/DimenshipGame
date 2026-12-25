@@ -181,7 +181,8 @@ public sealed class SimpleReplenishment : IController
         for (; _seen < context.Orders.Count; _seen++)
         {
             var plan = context.Orders[_seen];
-            if (plan.ByController || plan.Assemble is not null)
+            // A bot is never in the main storage, so its target would stay short and another be asked for at every reading.
+            if (plan.ByController || plan.Assemble is not null || context.Catalog.Item(plan.Goal.Item) is { Bot: true })
             {
                 continue;
             }

@@ -87,6 +87,6 @@ public class StartingProgramTests
         engine.Execute(new CancelOrder(stock.Id));
         engine.Advance(1);
 
-        Assert.That(engine.State.Tasks.Task(Room(engine, ReactorA).Batch!.Job)!.Produce.Schematic, Is.EqualTo(SynthesizeBasic));
+        Assert.That(JobRecipe.SetupOf(engine.State.Tasks.Task(Room(engine, ReactorA).Batch!.Job)!.Job), Is.EqualTo(SynthesizeBasic));
     }
 }

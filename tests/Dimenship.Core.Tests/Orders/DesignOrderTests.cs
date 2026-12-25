@@ -137,7 +137,6 @@ public class DesignOrderTests
         Assert.That((engine.Execute(new PlaceOrder(forged)) as CommandRefused)?.Reason, Is.EqualTo(reason));
     }
 
-    /// <summary>Whether a bot can do its work is the player's business until a launch, so nothing here stops one that cannot.</summary>
     /// <summary>The bot lands in the hangar and nowhere else, so an order that sent it on would wait for it for good.</summary>
     [Test]
     public void ADesignSentAnywhereButTheHangar_IsRefused_InPlanningAndInPlacing()
@@ -156,6 +155,7 @@ public class DesignOrderTests
         Assert.That(engine.State.Orders.All, Is.Empty);
     }
 
+    /// <summary>Whether a bot can do its work is the player's business until a launch, so nothing here stops one that cannot.</summary>
     [Test]
     public void ADesignThatCannotWork_IsAccepted()
     {

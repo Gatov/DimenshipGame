@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
+using Dimenship.Core.Presentation;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
@@ -443,8 +444,8 @@ public static class Replay
         /// <summary>
         /// Plans and places one demand. A construction demand with no destination of its own is sent
         /// into the slot's own buffer, which is where commissioning looks for the unit, as BUILD sends
-        /// it. A plan's own refusal and the kernel's refusal at placing are both recorded and count for
-        /// nothing; an accepted order is one intervention, and one more per job a room pick moved.
+        /// it, and a bot to the hangar ASSEMBLE names. A plan's own refusal and the kernel's refusal at placing are both
+        /// recorded and count for nothing; an accepted order is one intervention, and one more per job a room pick moved.
         /// </summary>
         private OrderId? Place(ScriptedDemand demand, bool byController)
         {
@@ -455,6 +456,10 @@ public static class Replay
             if (destination is null && demand.Assemble is { } slot)
             {
                 destination = _engine.State.Vessel.Facilities.Single(f => f.Id == slot).LocalStorage;
+            }
+            else if (destination is null && demand.Design is { } design)
+            {
+                destination = BotOrder.New(_engine.Snapshot, design).Destination;
             }
 
             var request = new OrderRequest(demand.Goal, destination, demand.Assemble, demand.Recipe, Design: demand.Design);

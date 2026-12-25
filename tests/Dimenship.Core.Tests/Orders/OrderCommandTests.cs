@@ -54,7 +54,7 @@ public class OrderCommandTests
     }
 
     private static SchematicId[] Recipes(SimulationEngine engine, Order order) =>
-        order.Jobs.Select(j => engine.State.Tasks.Task(j)!.Produce!.Schematic).ToArray();
+        order.Jobs.Select(j => JobRecipe.SetupOf(engine.State.Tasks.Task(j)!.Job)).ToArray();
 
     [Test]
     public void APlacedOrder_HasOneJob()
@@ -64,7 +64,7 @@ public class OrderCommandTests
         var order = Place(engine, new OrderRequest(new ItemAmount(OrderEngine.Bulkhead, 2_000)));
 
         Assert.That(Recipes(engine, order), Is.EqualTo(new[] { OrderEngine.AssembleBulkheads }));
-        Assert.That(engine.State.Tasks.All.Where(t => t.IsProduce).Select(t => t.Produce.Schematic), Does.Not.Contain(PressComponents),
+        Assert.That(engine.State.Tasks.All.Where(t => t.IsJob).Select(t => JobRecipe.SetupOf(t.Job)), Does.Not.Contain(PressComponents),
             "its Components are nobody's until the player or a program makes them");
     }
 
@@ -85,7 +85,7 @@ public class OrderCommandTests
         Assert.That(third.Goal, Is.EqualTo(new ItemAmount(Component, 48_000)));
 
         var job = engine.State.Tasks.Task(third.Jobs.Single())!;
-        Assert.That(job.Produce, Is.EqualTo(new Produce(PressComponents, 3)));
+        Assert.That(job.Job, Is.EqualTo(new Produce(PressComponents, 3)));
         Assert.That(job.ExecutorId, Is.EqualTo(FactoryA));
         Assert.That(engine.State.Orders.Owning(job.Id), Is.SameAs(third));
 

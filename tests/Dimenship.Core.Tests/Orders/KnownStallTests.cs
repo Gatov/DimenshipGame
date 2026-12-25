@@ -125,7 +125,7 @@ public class KnownStallTests
         var engine = Shipped.StockedEngine();
         var first = Place(engine, Module, 5_000);
         var assemble = Job(engine, first, first.Jobs.Count - 1);
-        Assert.That(assemble.Produce.Schematic, Is.EqualTo(AssembleModules), "fixture: the last job assembles the modules");
+        Assert.That(JobRecipe.SetupOf(assemble.Job), Is.EqualTo(AssembleModules), "fixture: the last job assembles the modules");
         var ledger = new MaterialLedger(engine);
         ledger.AdvanceUntil(() => assemble.RunActive, 2_000, "the modules' first run starts");
         Cancel(engine, ledger, first);
@@ -474,7 +474,7 @@ public class KnownStallTests
         var engine = Shipped.StockedEngine();
         var order = Place(engine, Module, 4_000);
         var job = Job(engine, order, order.Jobs.Count - 1);
-        Assert.That((job.Produce.Schematic, job.ExecutorId), Is.EqualTo((AssembleModules, FactoryA)), "fixture: one module run in Factory Alpha");
+        Assert.That((JobRecipe.SetupOf(job.Job), job.ExecutorId), Is.EqualTo((AssembleModules, FactoryA)), "fixture: one module run in Factory Alpha");
         var ledger = new MaterialLedger(engine);
         ledger.AdvanceUntil(() => job.CompletedRuns == 1, 2_000, "the run finishes");
 

@@ -52,7 +52,7 @@ public class WorldSaveTests
         for (var i = 0; i < 500; i++)
         {
             engine.Advance(1);
-            if (engine.State.Tasks.All.Any(t => t.IsProduce && t.RunActive)
+            if (engine.State.Tasks.All.Any(t => t.IsJob && t.RunActive)
                 && engine.Snapshot.Resources.All(r => r.NetRatePerTick == 0))
             {
                 break;
@@ -151,7 +151,7 @@ public class WorldSaveTests
         // Every condition the round-trip is supposed to survive, asserted to actually be present:
         // a fixture that quietly stopped exercising one of them would still pass.
         Assert.That(
-            engine.State.Tasks.All.Where(t => t.IsProduce).Any(t => t.RunActive),
+            engine.State.Tasks.All.Where(t => t.IsJob).Any(t => t.RunActive),
             Is.True,
             "no run is in progress, so the round-trip proves less than it claims");
         Assert.That(
