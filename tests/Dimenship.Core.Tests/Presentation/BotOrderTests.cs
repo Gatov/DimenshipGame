@@ -1,3 +1,5 @@
+using Dimenship.Core.Programs;
+using Dimenship.Core.Tests.Simulation;
 using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
@@ -73,5 +75,46 @@ public class BotOrderTests
         var order = Order(engine, new ItemId("component"), 16_000);
 
         Assert.That(BotOrder.Progress(engine.Snapshot, order.Id), Is.Null);
+    }
+
+    /// <summary>The bot a refit is for, while it is ordered and once it is done; a new bot's order has the same goal and names none.</summary>
+    [Test]
+    public void Refitted_IsTheBotOfARefit_FinishedOrNot_AndNobodyForANewBot()
+    {
+        var engine = WithHold(new ItemAmount(DefaultVessel.BasicMetals, 1_000_000), new ItemAmount(DefaultVessel.TechnicalMaterials, 100_000));
+        var bot = Roster.Put(engine.State, engine.Catalog, DefaultVessel.Hangar, Shipped.BasicSet("mining", DefaultVessel.Hauler));
+        engine.Advance(1);
+        var to = bot.Build.With("thruster", new FittingId("compact_thruster"));
+        var result = (CommandAccepted)engine.Execute(new PlaceOrder(engine.PlanOrder(BotOrder.Refit(engine.Snapshot, bot.Id, to))));
+        var made = Order(engine, Design("mining", DefaultVessel.Hauler));
+
+        Assert.That(BotOrder.Refitted(engine.Snapshot, result.Order!.Value)?.Id, Is.EqualTo(bot.Id));
+        Assert.That(BotOrder.Refitted(engine.Snapshot, made.Id), Is.Null);
+        Assert.That(BotOrder.Refitted(engine.Snapshot, new OrderId(99)), Is.Null);
+
+        RunUntilComplete(engine, result.Order!.Value, 5_000);
+        Assert.That(BotOrder.Refitted(engine.Snapshot, result.Order!.Value)?.Id, Is.EqualTo(bot.Id), "its news is told once it is done");
+    }
+
+    /// <summary>Held against the bot itself: what the reading says beforehand is what the kernel enrols it with.</summary>
+    [Test]
+    public void StartsOn_IsTheProgramTheBotIsEnrolledWith()
+    {
+        var engine = Shipped.Engine();
+        var written = ((CommandAccepted)engine.Execute(new AddProgram(ProgramFor.OfPurpose(Mining), "Mine", FieldVessel.SpreadOut))).Program!.Value;
+        var gone = ((CommandAccepted)engine.Execute(new AddProgram(ProgramFor.OfPurpose(Mining), "Gone", FieldVessel.SpreadOut))).Program!.Value;
+        Assert.That(engine.Execute(new DeleteProgram(gone)), Is.InstanceOf<CommandAccepted>());
+
+        Assert.That(Starts(Design("mining", DefaultVessel.Hauler, written)), Is.EqualTo(written));
+        Assert.That(Starts(Design("mining", DefaultVessel.Hauler, gone)), Is.EqualTo(engine.Snapshot.NewBotPrograms[Mining]));
+        Assert.That(Starts(Design("evidence", DefaultVessel.Hauler, written)), Is.Null, "it is for another tool");
+        Assert.That(Starts(new BotDesign(BotBuilds.Empty(engine.Catalog, DefaultVessel.Hauler), written)), Is.Null, "no tool at all");
+
+        ProgramId? Starts(BotDesign design)
+        {
+            var said = BotOrder.StartsOn(engine.Snapshot, engine.Catalog, design);
+            Assert.That(engine.State.Enrol(engine.Catalog, design, DefaultVessel.Hangar).Program, Is.EqualTo(said));
+            return said;
+        }
     }
 }

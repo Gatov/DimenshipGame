@@ -164,6 +164,9 @@ public sealed class MissionMonitorModel : IParked
         return snapshot.Executors.Where(e => e.Type == FacilityType.MissionDock).Select(e => e.Id).ToList();
     }
 
+    /// <summary>A pad's short name, <c>PAD 1</c>, by its place in <see cref="PadsOf"/>.</summary>
+    public static string PadName(WorldSnapshot snapshot, ExecutorId pad) => $"PAD {PadsOf(snapshot).ToList().IndexOf(pad) + 1}";
+
     /// <summary>
     /// The pads of <paramref name="pads"/> whose space is <see cref="SpaceState.Ready"/> in
     /// <paramref name="snapshot"/>, in the same order: the ones the console may offer (unfinished

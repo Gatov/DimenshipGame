@@ -709,4 +709,20 @@ public class FieldRunTests
         Assert.That(() => Run(rocks, Hold, new CrewMember(FieldVessel.MinerBuild, Nearest, 2), new CrewMember(FieldVessel.MinerBuild, Nearest, 1)), Throws.ArgumentException, "bays out of order");
         Assert.That(() => Run(rocks, Enumerable.Repeat(Nearest, 9).ToArray()), Throws.ArgumentException, "more bots than places at a rock");
     });
+
+    /// <summary>A bot is credited with its own unloads, and nothing landed is credited to nobody or twice.</summary>
+    [Test]
+    public void WhatEachBotLanded_AddsUpToTheTrips()
+    {
+        var split = Run(new[] { FieldVessel.RockAt(100, 700) }, Nearest, Nearest);
+        Assert.That((split.LandedBy(0), split.LandedBy(1)), Is.EqualTo((500_000L, 200_000L)));
+
+        Assert.Multiple(() =>
+        {
+            foreach (var (trip, run) in Trips.Value)
+            {
+                Assert.That(Enumerable.Range(0, run.Bots.Count).Sum(run.LandedBy), Is.EqualTo(run.Landed), trip);
+            }
+        });
+    }
 }

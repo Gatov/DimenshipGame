@@ -64,4 +64,19 @@ public class HangarBotsTests
         Roster.Put(state, Shipped.Catalog, DefaultVessel.Hangar, DefaultVessel.Hauler, 2);
         return new SimulationEngine(Shipped.Catalog, state);
     }
+
+    /// <summary>One away or at a factory keeps the place it will come back to, as the kernel counts when it refuses a bot.</summary>
+    [Test]
+    public void TheCount_IsEveryBotThatKeepsAPlace_WhereverItIs()
+    {
+        var engine = Crewed();
+        Assert.That(HangarBots.Count(engine.Snapshot, Shipped.Catalog), Is.EqualTo((4, 6L)));
+
+        Launches.Send(engine, DefaultVessel.DockA, DefaultVessel.ShallowRift);
+        var snapshot = engine.Snapshot;
+        Assert.That(HangarBots.Count(snapshot, Shipped.Catalog), Is.EqualTo((4, 6L)), "one is away");
+
+        var atFactory = snapshot.Bots.Select(b => b.Id == new BotId(2) ? b with { Hangar = null, Factory = DefaultVessel.FactoryA } : b).ToList();
+        Assert.That(HangarBots.Count(snapshot with { Bots = atFactory }, Shipped.Catalog), Is.EqualTo((4, 6L)), "and one is being refitted");
+    }
 }

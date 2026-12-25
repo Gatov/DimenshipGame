@@ -291,6 +291,21 @@ public sealed class FieldRun : IEquatable<FieldRun>
         return landed;
     }
 
+    /// <summary>
+    /// What one bot put into the hold over the whole trip, in milli-units: its own share of <see cref="Landed"/>, which the
+    /// shares of all <see cref="Bots"/> add up to. <paramref name="bot"/> is its place in <see cref="Bots"/>, from 0.
+    /// </summary>
+    public long LandedBy(int bot)
+    {
+        long landed = 0;
+        foreach (var leg in Bots[bot])
+        {
+            landed += Unloaded(leg, leg.End * MilliTick);
+        }
+
+        return landed;
+    }
+
     public bool Equals(FieldRun? other) =>
         other is not null
         && WorkTicks == other.WorkTicks

@@ -277,10 +277,12 @@ public sealed class WorldState
     internal ProgramId? ProgramToKeep(ContentCatalog catalog, BotBuild build, ProgramId? wanted)
     {
         var purpose = BotReading.Of(catalog, build).Purpose;
-        return purpose is { } work && wanted is { } named && ProgramOf(catalog, named)?.For == ProgramFor.OfPurpose(work)
-            ? wanted
-            : NewBotProgramOf(catalog, purpose);
+        return ProgramToKeep(purpose, wanted is { } named ? ProgramOf(catalog, named) : null, NewBotProgramOf(catalog, purpose));
     }
+
+    /// <summary>The same rule over what a snapshot has, so a screen that shows a design cannot promise its bot another program.</summary>
+    internal static ProgramId? ProgramToKeep(PurposeId? purpose, FacilityProgram? wanted, ProgramId? usual) =>
+        purpose is { } work && wanted?.For == ProgramFor.OfPurpose(work) ? wanted!.Id : usual;
 
     /// <summary>Every program there is, the catalog's first and then the player's: the one order they are listed in.</summary>
     public IReadOnlyList<FacilityProgram> AllPrograms(ContentCatalog catalog) =>

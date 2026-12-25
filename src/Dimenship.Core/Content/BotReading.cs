@@ -89,4 +89,15 @@ public sealed record BotReading(
         : atField && Acceleration <= 0 ? BotLack.CannotFly
         : atField && Hold <= 0 ? BotLack.NoHold
         : BotLack.None;
+
+    /// <summary>
+    /// <see cref="Lack"/> with no site chosen, for a screen that shows the bot by itself: it is asked for a thruster and a hold
+    /// when some site of its purpose is a field. Asked of every bot, they would have one built for a timed site alone read as
+    /// broken, and never asked, a miner that can fly nowhere would read as ready.
+    /// </summary>
+    public BotLack LackAtItsWork(ContentCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        return Lack(atField: Purpose is { } work && catalog.Strata.Any(site => site.Purpose == work && site.Field is not null));
+    }
 }

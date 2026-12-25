@@ -167,4 +167,18 @@ public class BotReadingTests
         Assert.That(Build(Laser, Thruster), Is.Not.EqualTo(Build(Laser)));
         Assert.That(Build(Laser), Is.Not.EqualTo(Build(Laser) with { Frame = new ItemId("barge") }));
     }
+
+    /// <summary>With no site chosen the catalog's own say whether the work wants flight, or a camera bot would read as broken.</summary>
+    [Test]
+    public void WhatABotLacksAtItsWork_AsksForAThruster_OnlyWhereAFieldTakesItsPurpose()
+    {
+        var field = Shipped.Catalog.Strata.Single(s => s.Field is not null) with { Purpose = Mining };
+        var noThruster = Of(Laser, power: Core);
+
+        Assert.That(noThruster.LackAtItsWork(Catalog with { Strata = new[] { field } }), Is.EqualTo(BotLack.CannotFly));
+        Assert.That(noThruster.LackAtItsWork(Catalog with { Strata = new[] { field with { Field = null } } }), Is.EqualTo(BotLack.None), "a timed site");
+        Assert.That(noThruster.LackAtItsWork(Catalog with { Strata = new[] { field with { Purpose = new PurposeId("evidence") } } }),
+            Is.EqualTo(BotLack.None), "a field for other work");
+        Assert.That(Of(power: Core).LackAtItsWork(Catalog with { Strata = new[] { field } }), Is.EqualTo(BotLack.NoTool));
+    }
 }

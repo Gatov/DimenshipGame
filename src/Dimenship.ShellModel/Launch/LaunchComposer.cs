@@ -142,9 +142,7 @@ public sealed class LaunchComposer
         _catalog = catalog;
         _snapshot = snapshot;
 
-        var pads = MissionMonitorModel.PadsOf(snapshot);
-        var index = pads.ToList().IndexOf(pad);
-        if (index < 0)
+        if (!MissionMonitorModel.PadsOf(snapshot).Contains(pad))
         {
             throw new ArgumentException($"{pad} is not a Launch Pad of this vessel.", nameof(pad));
         }
@@ -153,7 +151,7 @@ public sealed class LaunchComposer
         Pad = pad;
         Hangar = facility.Hangar
                  ?? throw new ArgumentException($"{pad} names no hangar.", nameof(pad));
-        PadName = $"PAD {index + 1}";
+        PadName = MissionMonitorModel.PadName(snapshot, pad);
         Dock = catalog.Facility(facility.Archetype);
 
         // A dock that never authored bays has one, as the kernel reads it (Ruling TB1-2).

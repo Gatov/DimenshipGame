@@ -28,7 +28,30 @@ public static class BotOrder
     public static OrderRequest Refit(WorldSnapshot snapshot, BotId bot, BotBuild to) =>
         new(new ItemAmount(to.Frame, Units.MilliPerUnit), Hangar(snapshot), Refit: new BotRefit(bot, to));
 
-    private static StorageId? Hangar(WorldSnapshot snapshot) =>
+    /// <summary>
+    /// The program a bot of <paramref name="design"/> would start on were it made now, by the rule it is enrolled by
+    /// (<see cref="WorldState.Enrol"/>), or null for one that keeps none. The design's own may be gone, or for another tool.
+    /// </summary>
+    public static ProgramId? StartsOn(WorldSnapshot snapshot, ContentCatalog catalog, BotDesign design)
+    {
+        var purpose = BotReading.Of(catalog, design.Build).Purpose;
+        return WorldState.ProgramToKeep(
+            purpose,
+            design.Program is { } wanted ? snapshot.Program(wanted) : null,
+            purpose is { } work && snapshot.NewBotPrograms.TryGetValue(work, out var usual) ? usual : null);
+    }
+
+    /// <summary>
+    /// The bot an order refits, finished or not, or null for any other order and one the book has let go of. An order's goal is
+    /// a unit of the frame for a new bot and for a refit alike, so whoever words one by its goal says a bot was made that was not.
+    /// </summary>
+    public static BotState? Refitted(WorldSnapshot snapshot, OrderId id) =>
+        snapshot.Order(id)?.Jobs.Select(job => job.Work).OfType<Refit>().FirstOrDefault() is { } refit
+            ? snapshot.Bots.FirstOrDefault(bot => bot.Id == refit.Bot)
+            : null;
+
+    /// <summary>The hangar every new and refitted bot is sent to, or null on a vessel with none.</summary>
+    internal static StorageId? Hangar(WorldSnapshot snapshot) =>
         snapshot.Executors.FirstOrDefault(e => e.Type == FacilityType.MissionDock)?.Hangar;
 
     /// <summary>

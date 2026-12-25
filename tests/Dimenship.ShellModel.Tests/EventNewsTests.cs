@@ -1,3 +1,7 @@
+using Dimenship.Core.Content;
+using Dimenship.Core.Orders;
+using Dimenship.Core.Presentation;
+using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.ShellModel.Missions;
@@ -192,6 +196,36 @@ public class EventNewsTests
         foreach (var e in snapshot.RecentEvents.Where(EventNews.IsNews))
         {
             Assert.That(EventNews.Sentence(e, snapshot, Vessel.Catalog), Is.Not.Null.And.Not.Empty, $"{e.Code} {e.Subject}");
+        }
+    }
+
+    /// <summary>A refit's goal is one unit of the frame, as a new bot's is, and "Order done: ×1 Hauler" said a bot was made.</summary>
+    [Test]
+    public void ARefitDone_NamesItsBot_AndANewBotIsStillAnOrderDone()
+    {
+        var vessel = new Vessel();
+        vessel.Put(vessel.Engine.State.Vessel.Hold, new ItemId("basic_metals"), 5_000_000);
+        vessel.PutInHangar(Runs.MinerBuild);
+        vessel.Engine.Advance(1);
+        var bot = vessel.Engine.Snapshot.Bots.Single();
+
+        Finish(BotOrder.Refit(vessel.Engine.Snapshot, bot.Id, Runs.MinerBuild.With("thruster", new FittingId("compact_thruster"))));
+        Assert.That(Told(), Is.EqualTo($"{bot.Name} was refitted"));
+
+        Finish(BotOrder.New(vessel.Engine.Snapshot, new BotDesign(Runs.MinerBuild, null)));
+        Assert.That(Told(), Is.EqualTo("Order done: ×1 Hauler"));
+
+        string? Told() => EventNews.Sentence(Last(vessel, EventCode.OrderCompleted), vessel.Engine.Snapshot, Vessel.Catalog);
+
+        void Finish(OrderRequest request)
+        {
+            var placed = vessel.Engine.Execute(new PlaceOrder(vessel.Engine.PlanOrder(request)));
+            Assert.That(placed, Is.InstanceOf<CommandAccepted>(), (placed as CommandRefused)?.Reason);
+            for (var tick = 0; vessel.Engine.Snapshot.Order(((CommandAccepted)placed).Order!.Value) is { State: OrderState.Active }; tick++)
+            {
+                Assert.That(tick, Is.LessThan(5_000), "fixture: never done");
+                vessel.Engine.Advance(1);
+            }
         }
     }
 }
