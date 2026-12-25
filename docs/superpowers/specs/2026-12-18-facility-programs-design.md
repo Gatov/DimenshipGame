@@ -126,6 +126,9 @@ if storage is < 80 % full
 
 ### 2. A job is what the facility is doing now
 
+> *Changed 2026-12-25 by `2026-12-25-tasks-book-their-material-design.md`:* what a job line sets is a task that lasts
+> while its line is reached, and books its material before it loads (its Decisions 2 and 5).
+
 A job is a product and a number of batches. One batch is one run of a recipe.
 
 - A job **starts with its load**. Until something is loaded for it, it is only *waiting*, and the JOB rules choose
@@ -157,6 +160,9 @@ whole job, and the next job chooses again. Naming Scrap is allowed, since the pl
 `load what job needs`, before it looks at what storage holds. If that source is missing, the order waits for it.
 
 ### 5. What counts as NEED
+
+> *Changed 2026-12-25 by `2026-12-25-tasks-book-their-material-design.md`:* orders ask for factory parts as for anything
+> else, and a facility sees what its own tasks lack (its Decision 3).
 
 NEED for an item is what is asked for, less what is free in storage, less what is already being made or on its way
 to storage. It is worked out each time and never saved. Asked for are:

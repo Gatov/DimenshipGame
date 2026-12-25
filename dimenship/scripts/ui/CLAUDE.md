@@ -186,7 +186,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   the line that set the job marked `← LAST CHOICE`, JOB (`COMPONENTS 2 / 5`,
   whoever it is for; the product alone while a reactor has found no source), under it what each run of the room's
   `Recipe` loses (`RecipeLoss.EachRun`: `EACH RUN 250 kg MATTER MIX → 50 kg · 200 kg LOST`, issue #98; hidden with no
-  recipe, and for every factory recipe, which turns kilograms into pieces), WAIT in the colour of the STATUS row above it (`RoomControls.Refresh` is handed it and chooses none) with, under it, a button to what the wait names (`RoomReport.WaitSubject`, captioned by `Labels.WaitSubject`: `INSPECT {storage or facility}` selects it, `SHOW ORDERS` clears the selection to ORDERS, `GO TO LAUNCH PAD` is that command; hidden when the wait names nothing; issue #80), TIME shares (named by
+  recipe, and for every factory recipe, which turns kilograms into pieces), WAIT in the colour of the STATUS row above it (`RoomControls.Refresh` is handed it and chooses none) with, under it, a button to what the wait names (`RoomReport.WaitSubject`, captioned by `Labels.WaitSubject`: `INSPECT {storage or facility}` selects it, `SHOW ORDERS` clears the selection to ORDERS, `GO TO LAUNCH PAD` is that command; hidden when the wait names nothing; issue #80), and between the two, in `StateWarn`, how to get a factory going that waits for a part nobody makes (`InspectorView.WayOut`), TIME shares (named by
   `WaitText.Time`, so the share the wait line calls NO POWER is NO POWER too), NEEDED from `RoomReport.Needs` (always
   for a reactor, for a factory only when something is needed of it), and
   LOCAL STORAGE under them. **A pad's MISSION line** ends in the feed's own countdown, `SITE IN 0:16` or `HOME IN 1:58`
@@ -230,9 +230,9 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   view switch.
 - **Production is ordered and orders are managed in the inspector** (`2026-12-22-facility-queues-design.md`); there is no
   Operations view. **MAKE** (`MakeControls`, over a parked `MakeHereModel`, which a demo jump drops):
-  a factory or reactor shows a picker, QTY in whole runs, what the plan takes (`WaitText.Raw`, uses, shortages, what its runs lose (`RecipeLoss.Total`, `1,000 kg LOST`), `ALSO MAKES …
-  · FACTORY BETA` for a job in another room, warnings, refusal), MAKE HERE, and under it **QUEUE**, the orders with work left
-  there. It stands above `RoomControls`. An order placed turns the button to QUEUING, disabled, for two real seconds
+  a factory or reactor shows a picker, QTY in whole runs, what the plan takes (an `Ingredient` a line, `IN STORAGE` or what it needs and whether it is being made or what the reactors lack, by `WaitText.Takes`; what its runs lose (`RecipeLoss.Total`, `1,000 kg LOST`); warnings, refusal), MAKE HERE, and under it **QUEUE**, the facility's tasks in the
+  order they get material (`InspectorView.Queue`): an order as its card, and a task its program made as two set-in lines, `BY PROGRAM · NEEDS …` or
+  `· NOW`, with nothing to press and never a `Button`. It stands above `RoomControls`. An order placed turns the button to QUEUING, disabled, for two real seconds
   (`_Process` runs only then) and outlines the new card. The amount box is not written while the player types in it, and a press
   takes an amount typed and not submitted. The box gives up the focus on Enter, an arrow, MAKE HERE and a change of facility, or Space would not pause. **ORDERS** is the inspector with nothing selected: every unfinished order in the vessel's one
   ranking; `ALL ORDERS` on the QUEUE heading clears the selection to reach it, and a new layout opens on it.

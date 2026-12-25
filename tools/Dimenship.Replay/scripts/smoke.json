@@ -1,8 +1,9 @@
 {
-  "notes": "A small mixed load on the shipped vessel: components first, a robot frame while they are still in work, and Factory Beta's construction later. Ticks are the engine clock, quantities milli-units (1000 = one kilogram, or one piece). It exercises every report table and is what the determinism test replays twice; it is not a baseline.",
+  "notes": "A small mixed load on the shipped vessel: components first, a robot frame while they are still in work, and Factory Beta's construction later. Ticks are the engine clock, quantities milli-units (1000 = one kilogram, or one piece). It exercises every report table and is what the determinism test replays twice; it is not a baseline. The parts its demands take are made by program: all three factories run answers_needs, which makes what a facility's own work lacks and then what the others lack.",
   "scenario": "default_vessel",
   "readyHull": true,
   "endTick": 3600,
+  "programs": { "factory_a": "answers_needs", "factory_b": "answers_needs", "factory_c": "answers_needs" },
   "stock": [
     { "item": "matter_mix", "quantity": 100000000 },
     { "item": "basic_metals", "quantity": 40000000 }

@@ -29,7 +29,7 @@ public enum WaitSubjectKind
 /// </para>
 /// <para>
 /// A wait only the player's program can end (<c>NO RULE LOADS THIS JOB</c>, <c>NAME A SOURCE TO LOAD</c>,
-/// <c>NO RULE TAKES ORDERED WORK</c>) names nothing: the room's PROGRAM button already stands above its WAIT line. Nor
+/// <c>NO RULE TAKES QUEUED WORK</c>) names nothing: the room's PROGRAM button already stands above its WAIT line. Nor
 /// does a wait with nothing to go to (<c>NO POWER</c>, <c>WAITING FOR DELIVERY</c>, <c>BEING MADE</c>).
 /// </para>
 /// </summary>

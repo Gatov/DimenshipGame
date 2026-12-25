@@ -51,8 +51,8 @@ public class ProgramLoaderTests
         {
             "CHOOSE A JOB",
             "if this has no job",
-            "  if this has ordered work",
-            "    job = next ordered work, 10",
+            "  if this has queued work",
+            "    job = next queued work, 10",
             "LOAD FOR IT",
             "if job needs material",
             "  load what job needs",

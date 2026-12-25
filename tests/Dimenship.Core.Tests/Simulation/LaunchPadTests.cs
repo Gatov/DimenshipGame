@@ -44,11 +44,10 @@ public class LaunchPadTests
         // Before assemble_dock_unit was unlocked this could not be planned at all: the headline order
         // could not be composed.
         Assert.That(plan.Refusal, Is.Null);
-        Assert.That(plan.Shortages, Is.Empty, "the first order should not be missing anything");
-        Assert.That(
-            plan.Jobs.Select(j => (j.Schematic, j.Runs, j.Room)).ToList(),
-            Is.EqualTo(new[] { (DefaultVessel.AssembleDockUnit, 1, DefaultVessel.FactoryA) }),
-            "one factory run, because the unit's only input is Basic Metals");
+        Assert.That(plan.Takes, Is.EqualTo(new[] { new Ingredient(DefaultVessel.BasicMetals, 6_000_000, 6_000_000, false) }),
+            "the first order should not be missing anything");
+        Assert.That((plan.Job!.Schematic, plan.Job.Runs, plan.Job.Room),
+            Is.EqualTo((DefaultVessel.AssembleDockUnit, 1, DefaultVessel.FactoryA)));
     }
 
     /// <summary>
@@ -101,7 +100,7 @@ public class LaunchPadTests
             Assert.That(order.Destination, Is.EqualTo(facility.LocalStorage), $"'{slot}': into its own buffer");
 
             var plan = engine.PlanOrder(order.Request);
-            Assert.That((plan.Refusal, plan.Shortages.Count, plan.Jobs.Count), Is.EqualTo(((string?)null, 0, 1)), $"'{slot}'");
+            Assert.That((plan.Refusal, plan.Takes.Sum(t => t.Lacked), plan.Job is null), Is.EqualTo(((string?)null, 0L, false)), $"'{slot}'");
             Place(engine, order.Request);
 
             ExecutorId? line = null;

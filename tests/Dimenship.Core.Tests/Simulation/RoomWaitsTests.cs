@@ -37,7 +37,7 @@ public class RoomWaitsTests
 
     private static RoomDecision Decided(CallRefusal refusal, SchematicId? recipe = null, ItemAmount? missing = null) => new(
         null, recipe is { } id ? Shipped.Catalog.Schematics.Get(id) : null, refusal == CallRefusal.None ? 1 : 0, null,
-        null, Array.Empty<ItemAmount>(), refusal, missing);
+        Array.Empty<ProgramTask>(), Array.Empty<ItemAmount>(), refusal, missing);
 
     private static (RoomDecision, RoomList.First) Refused(CallRefusal refusal, RoomList.First first = default, ItemAmount? missing = null) =>
         (Decided(refusal, missing: missing), first);

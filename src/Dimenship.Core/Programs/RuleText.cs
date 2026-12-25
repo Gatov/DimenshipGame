@@ -44,7 +44,7 @@ public static class RuleText
 
     /// <summary>
     /// The index in <paramref name="lines"/>, the program's own <see cref="Lines"/>, of the line a job came from: the
-    /// first that sets <paramref name="product"/>, or the first that takes ordered work when it is null. Null when no line
+    /// first that sets <paramref name="product"/>, or the first that takes queued work when it is null. Null when no line
     /// does, as when the program was changed while the job it set is finished.
     /// </summary>
     public static int? LineOfJob(FacilityProgram program, IReadOnlyList<ProgramLine> lines, ItemId? product)
@@ -119,9 +119,10 @@ public static class RuleText
     public static string Words(RuleCondition condition, ContentCatalog catalog) => condition switch
     {
         FactHolds { Fact: Fact.HasNoJob } => "this has no job",
-        FactHolds { Fact: Fact.HasOrderedWork } => "this has ordered work",
+        FactHolds { Fact: Fact.HasOrderedWork } => "this has queued work",
         FactHolds { Fact: Fact.JobNeedsMaterial } => "job needs material",
-        FactHolds { Fact: Fact.JobIsOrderedWork } => "job is ordered work",
+        FactHolds { Fact: Fact.JobLacksMaterial } => "job lacks material",
+        FactHolds { Fact: Fact.JobIsOrderedWork } => "job is queued work",
         FactHolds { Fact: Fact.HasNoTarget } => "this has no target",
         FactHolds { Fact: Fact.CarriesCargo } => "this carries cargo",
         FactHolds { Fact: Fact.AtCraft } => "this is at the craft",
@@ -137,7 +138,7 @@ public static class RuleText
     public static string Words(RuleStep step, ContentCatalog catalog) => step switch
     {
         SetJob job => $"job = {Name(job.Product, catalog)}, {Words(job.Size)}",
-        TakeOrderedWork work => $"job = next ordered work, {Words(work.Size)}",
+        TakeOrderedWork work => $"job = next queued work, {Words(work.Size)}",
         LoadJob { Item: { } item } => $"load {Name(item, catalog)} for job",
         LoadJob => "load what job needs",
         UnloadThis => "unload this",

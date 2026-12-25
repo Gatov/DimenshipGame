@@ -27,10 +27,18 @@ public sealed record RoomJobNow(ItemId Product, int Made, int Batches, OrderId? 
 public sealed record RoomNeedRow(ItemId Item, long Needed, long Coming, int Orders, int Facilities, ItemId? Behind);
 
 /// <summary>
+/// One task in a facility's queue (tasks book their material spec, Decision 7). <paramref name="Order"/> is null for one its
+/// program made, which <paramref name="ByProgram"/> marks: the player cannot move or cancel it, so it has no buttons.
+/// <paramref name="InHand"/> is the task the facility's batch is for, and <paramref name="Lacks"/> the first input it asks for
+/// and has not been handed.
+/// </summary>
+public sealed record QueueRow(OrderId? Order, SchematicId Recipe, int Runs, int Made, bool ByProgram, bool InHand, ItemAmount? Lacks);
+
+/// <summary>
 /// A room as its inspector shows it (room programs spec, "What the player sees" and Decisions 2, 10
 /// and 11): the program's name and the text it runs, printed from the program's own tree;
-/// the job it is on; why it waits, in words; and how its recent time went. The orders with work in it are its
-/// queue, which is <see cref="OrderList.At"/>'s: listed here too, one queue would have two readings.
+/// the job it is on; why it waits, in words; and how its recent time went. The tasks it has are its
+/// queue, which is <see cref="Queue"/>'s.
 /// <para>
 /// Projected from the snapshot and thrown away, as every inspector reading is, so the inspector and
 /// any other screen cannot read one room two ways. Every part of it is the kernel's own answer worded:
@@ -96,7 +104,61 @@ public sealed record RoomReport(
     }
 
     /// <summary>
-    /// The job of the facility's batch; with none, the one it could not load for, which for ordered work is as many
+    /// A facility's tasks in the order they get material: the orders with work here by rank, and each task its program made
+    /// just above the first one that takes what it makes, or last when none here does. A batch a program chose is a task too,
+    /// until it is done. Empty for a facility that is no room.
+    /// </summary>
+    public static IReadOnlyList<QueueRow> Queue(WorldSnapshot snapshot, ContentCatalog catalog, ExecutorId room)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(catalog);
+        if (snapshot.Executor(room)?.Room is not { } state)
+        {
+            return Array.Empty<QueueRow>();
+        }
+
+        ItemAmount? Lacks(SchematicId recipe, OrderId? order) =>
+            snapshot.Lacked.FirstOrDefault(l => l.Room == room && l.Recipe == recipe && l.Order == order) is { } lacked
+                ? new ItemAmount(lacked.Item, lacked.Amount)
+                : null;
+
+        var rows = OrderList.Unfinished(snapshot)
+            .SelectMany(o => o.Jobs
+                .Where(j => j.Room == room && j.Made < j.Runs)
+                .Select(j => new QueueRow(
+                    o.Id, j.Schematic, j.Runs, j.Made, ByProgram: false, InHand: state.Kits > 0 && state.Job == j.Id, Lacks(j.Schematic, o.Id))))
+            .ToList();
+
+        var made = state.Standing
+            .Select(t => new QueueRow(null, t.Recipe, t.Batches, 0, ByProgram: true, InHand: false, Lacks(t.Recipe, null)))
+            .ToList();
+        if (state is { Kits: > 0, Recipe: { } running, Job: { } job } && snapshot.Owning(job) is null)
+        {
+            made.Insert(0, new QueueRow(null, running, state.Kits, state.Made, ByProgram: true, InHand: true, null));
+        }
+
+        // The tasks that something listed takes go in first, since each may be what another is for: Components for Modules
+        // for a Frame. What is then left is for nothing here.
+        while (made.Count > 0)
+        {
+            var next = Math.Max(0, made.FindIndex(m => TakenAt(m) >= 0));
+            var row = made[next];
+            made.RemoveAt(next);
+            var at = TakenAt(row);
+            rows.Insert(at < 0 ? rows.Count : at, row);
+        }
+
+        return rows;
+
+        int TakenAt(QueueRow maker)
+        {
+            var product = catalog.Schematics.Get(maker.Recipe).Output.Item;
+            return rows.FindIndex(r => catalog.Schematics.Get(r.Recipe).Inputs.Any(i => i.Item == product));
+        }
+    }
+
+    /// <summary>
+    /// The job of the facility's batch; with none, the one it could not load for, which for queued work is as many
     /// batches as its program's line would take of the runs left.
     /// </summary>
     private static RoomJobNow? JobNow(WorldSnapshot snapshot, FacilityProgram? program, RoomState state)
@@ -112,7 +174,7 @@ public sealed record RoomReport(
             return new RoomJobNow(product, state.Made, state.Kits, order?.Id, Waiting: false);
         }
 
-        var batches = state.Waiting?.Batches ?? 0;
+        var batches = state.Standing.FirstOrDefault(t => t.Recipe == state.Recipe)?.Batches ?? 0;
         if (order?.Jobs.First(j => j.Id == state.Job) is { } job && job.Made < job.Runs && program is not null
             && ProgramPath.All(program.Rules).Select(s => s.Step).OfType<TakeOrderedWork>().FirstOrDefault() is { } take)
         {

@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Orders;
 using Dimenship.Core.Production;
 using Dimenship.Core.State;
 
@@ -23,13 +24,13 @@ internal sealed class RoomHelp(
     /// coming"), which is whether some of it will reach storage without the player: a built passive
     /// source set up for it (the extractor's void dust); an unfinished order not held with a job left that
     /// makes it; a room's batch of it that is no order's; a room whose program has a line for it and that is not
-    /// itself stuck (<see cref="WouldMake"/>), which comes to it once what its program puts first is made; or some of it already made and on its way to
+    /// itself stuck, nor idle over it (<see cref="WouldMake"/>), which comes to it once what its program puts first is made; or some of it already made and on its way to
     /// storage (<see cref="OnItsWayToStorage"/>).
     /// Any amount counts, as any job with a run left does: when what lands is not enough, the reading
     /// turns false by itself. A held order's jobs are passed over, so it is making nothing until it is
     /// released. A job in the waiting room itself is passed over too: it sits behind the job that waits,
     /// and a room never skips its first job, so it cannot run first and would read as help that never
-    /// comes. So is a job in a room whose program takes no ordered work, which would never begin it.
+    /// comes. So is a job in a room whose program takes no queued work, which would never begin it.
     /// <para>
     /// A job in another room is counted even when that room could be stuck behind something of its
     /// own, and goods on their way are counted even when storage is full and they cannot land yet
@@ -57,6 +58,76 @@ internal sealed class RoomHelp(
             || IsBeingMadeForANeed(item)
             || (waiting is not null && state.Vessel.Facilities.Any(f => WouldMake(f, waiting, item)))
             || OnItsWayToStorage(item);
+    }
+
+    /// <summary>
+    /// Whether an item would come if an order not placed yet, whose job is in <paramref name="room"/>, lacked this much of it:
+    /// somebody makes it already, or a room's program would start on it. Asked for a plan, which would otherwise read
+    /// <c>NOBODY IS MAKING IT</c> over every order for metal and over a reactor that starts on it the moment the order is placed.
+    /// <para>
+    /// An empty room is asked what it would do, by its own program, with that need added; a line for the item is no answer,
+    /// since the question over it may be false. What the order's own room will do cannot be asked before the order is there, so a
+    /// line counts for it. A reactor with nothing to load is no help, and says what it needs, though the extractor
+    /// brings void dust in time: that is what the room will say too, and it is what a trip would end.
+    /// </para>
+    /// </summary>
+    public Supply WouldBeMade(ItemId item, long lacked, ExecutorId? room) =>
+        WouldBeMade(new ItemAmount(item, lacked), room, new HashSet<ExecutorId>());
+
+    /// <param name="asked">The rooms whose own lack is being looked into: one that waits for itself, round a loop, brings nothing.</param>
+    private Supply WouldBeMade(ItemAmount lacked, ExecutorId? room, HashSet<ExecutorId> asked)
+    {
+        if (SomebodyMakes(null, lacked.Item))
+        {
+            return Supply.Made;
+        }
+
+        var sources = new List<ItemId>();
+        foreach (var maker in state.Vessel.Facilities)
+        {
+            if (!maker.Built || !resolve.IsRoom(maker) || asked.Contains(maker.Id) || !calls.Answers(maker, lacked.Item))
+            {
+                continue;
+            }
+
+            if (maker.Id == room || !IsEmpty(maker))
+            {
+                if (!IsStuck(maker))
+                {
+                    return Supply.Made;
+                }
+
+                continue;
+            }
+
+            var decision = Decide(maker, lacked);
+            if (decision.Refusal == CallRefusal.None)
+            {
+                return Supply.Made;
+            }
+
+            if (decision.Refusal != CallRefusal.CannotCall)
+            {
+                continue;
+            }
+
+            var looked = decision.Unmet.Count > 0 ? decision.Unmet
+                : decision.Missing is { } missing ? new[] { missing }
+                : Array.Empty<ItemAmount>();
+            if (resolve.IsReactor(maker) && looked.Count > 0)
+            {
+                sources.AddRange(looked.Select(l => l.Item).Except(sources).ToList());
+                continue;
+            }
+
+            asked.Add(maker.Id);
+            if (looked.Count == 0 || looked.Any(l => WouldBeMade(l, null, asked).BeingMade))
+            {
+                return Supply.Made;
+            }
+        }
+
+        return sources.Count == 0 ? Supply.Nobody : new Supply(false, sources);
     }
 
     /// <summary>
@@ -259,7 +330,7 @@ internal sealed class RoomHelp(
 
     /// <summary>
     /// Whether an order not held has a job of the item left in a room, and the room's program will take it up. A program
-    /// that takes no ordered work would never begin it.
+    /// that takes no queued work would never begin it.
     /// </summary>
     private bool HasOrderedWorkFor(FacilityInstance room, ItemId item)
     {
@@ -296,14 +367,26 @@ internal sealed class RoomHelp(
 
     /// <summary>
     /// Whether another room's program will come to an item <paramref name="waiting"/> lacks: it has a line for it
-    /// and nothing stops it. A factory part counts only for a job the waiting room's own program chose, because an
-    /// order's parts are no need and that line would never answer them (facility programs spec, Decision 5):
-    /// saying it would is a promise nothing keeps.
+    /// and nothing stops it. What an order waits for counts as what a program's task does: both are need, which is what
+    /// the line answers (tasks book their material spec, Decision 3).
+    /// <para>
+    /// An empty room whose program comes to nothing is no help, whatever lines it has: the question over the line is about its own
+    /// work, as in a program that makes only its own parts, or it reads that the need is answered already by a task that never
+    /// starts. Counted as help, the waiting room said BEING MADE for good beside a factory with nothing to do. A task
+    /// standing in it for the item is one it means to make.
+    /// </para>
     /// </summary>
     private bool WouldMake(FacilityInstance room, FacilityInstance waiting, ItemId item) =>
         room.Built && resolve.IsRoom(room) && room != waiting && !IsStuck(room)
-        && (resolve.IsReactor(room) || waiting.Waiting is not null)
-        && calls.Answers(room, item);
+        && calls.Answers(room, item)
+        && (!IsEmpty(room) || Decide(room).Refusal != CallRefusal.NothingToDo
+            || room.Standing.Any(t => catalog.Schematics.Get(t.Recipe).Output.Item == item));
+
+    private static bool IsEmpty(FacilityInstance room) => room.Batch is null && room.PendingScrap == 0;
+
+    /// <summary>What an empty room's program comes to as the world stands: a room asked after the waiting one has not answered this call yet.</summary>
+    private RoomDecision Decide(FacilityInstance room, ItemAmount? supposing = null) =>
+        calls.Decide(room, RoomList.Of(state).GetValueOrDefault(room.Id).Job, new CallTally(), supposing);
 
     /// <summary>
     /// A room nothing will get moving without the player: it lacks material nobody brings, or its wait stops help
@@ -382,12 +465,11 @@ internal sealed class RoomHelp(
     /// <summary>
     /// The factory that will make what a room waits for and has not begun: the first other built one whose
     /// program has a line for it, while it is on something else. Null when some of it is already being made or on
-    /// its way, when that factory is free and so takes it up at the next call, and for ordered work, whose parts
-    /// are no need and which no line answers (Decision 5).
+    /// its way, or when that factory is free and so takes it up at the next call.
     /// </summary>
     private ExecutorId? WhoWillMakeIt(FacilityInstance room)
     {
-        if (room is not { Wait: RoomWait.MissingMaterial, SomebodyIsMakingIt: true, Waiting: not null, Missing: { } missing }
+        if (room is not { Wait: RoomWait.MissingMaterial, SomebodyIsMakingIt: true, Missing: { } missing }
             || IsBeingMadeForANeed(missing.Item) || OnItsWayToStorage(missing.Item))
         {
             return null;

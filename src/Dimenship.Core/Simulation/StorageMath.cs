@@ -415,6 +415,13 @@ internal sealed class StorageMath
     }
 
     /// <summary>
+    /// Whether an order's goods go on from storage, or never reach it: to a slot's buffer, or for a bot to its hangar. They
+    /// are no supply for anybody else.
+    /// </summary>
+    public bool LeavesStorage(Order order) =>
+        _acceptance.IsBot(order.Goal.Item) || (DestinationOf(order) is { } destination && destination != _state.Vessel.Hold);
+
+    /// <summary>
     /// Where an order sends its goods other than storage, by what the order names: its destination,
     /// or the buffer of the slot it is for when it names only that (room programs spec, Decision 7).
     /// Null for an order that names neither. A bot's hangar is the engine's to add, since it comes

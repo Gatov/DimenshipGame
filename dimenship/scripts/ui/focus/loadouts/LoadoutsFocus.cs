@@ -729,16 +729,15 @@ public sealed partial class LoadoutsFocus : PanelBase
     private IReadOnlyList<InputSupply>? Supply() =>
         CurrentOrder is { } order
         && OrderPlanOf(order) is { } plan
-            ? RecipeSupply.Of(plan, order.Recipe, _context!.Catalog.Schematics)
+            ? RecipeSupply.Of(plan, order.Recipe)
             : null;
 
-    /// <summary>Two supply readings are the same when every input has the same source and the same makings, in order.</summary>
+    /// <summary>Two supply readings are the same when every input has the same source, in order.</summary>
     private static bool SameSupply(IReadOnlyList<InputSupply>? a, IReadOnlyList<InputSupply>? b) =>
         a is null || b is null
             ? a is null && b is null
             : a.Count == b.Count && a.Zip(b).All(pair => pair.First.Input == pair.Second.Input
-                && pair.First.Source == pair.Second.Source
-                && pair.First.MadeFrom.SequenceEqual(pair.Second.MadeFrom));
+                && pair.First.Source == pair.Second.Source);
 
     /// <summary>
     /// ASSEMBLE, then CONFIRM ASSEMBLE. The confirming press plans the recipe's order afresh and

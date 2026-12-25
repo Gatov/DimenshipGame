@@ -370,8 +370,12 @@ public sealed class FacilityInstance : IExecutorInstance
     /// <summary>What the room has called and is making, or null when it has called nothing (Decision 4).</summary>
     public Batch? Batch { get; set; }
 
-    /// <summary>The job this room's program chose and could not load for, no order's, or null (<see cref="WaitingJob"/>).</summary>
-    public WaitingJob? Waiting { get; set; }
+    /// <summary>
+    /// The tasks this facility's program has made and not begun (<see cref="ProgramTask"/>), in the order its lines made
+    /// them, at most one a recipe. Replaced whole each time the program runs: one kept from an earlier run beside the
+    /// new ones would be a task no line asks for, holding material for nothing.
+    /// </summary>
+    public List<ProgramTask> Standing { get; } = new();
 
     /// <summary>
     /// Scrap a cancelled run left in the room that storage has not taken yet, in milli-units (Decision

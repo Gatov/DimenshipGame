@@ -280,7 +280,7 @@ public class RandomPlayChecksTests
 
     /// <summary>
     /// A room answers the need there is when it is asked, and a room asked after it can end that need in the same tick
-    /// (issue #119). Alpha's ordered work takes half the Components, Beta makes more for the two bulkheads Gamma waits to
+    /// (issue #119). Alpha's queued work takes half the Components, Beta makes more for the two bulkheads Gamma waits to
     /// load for, and Gamma then loads for one and waits no more. The check knew the need before the tick and after it, and
     /// both are nothing.
     /// </summary>
@@ -294,7 +294,7 @@ public class RandomPlayChecksTests
         var kits = new[] { DefaultVessel.FactoryA, DefaultVessel.FactoryB, DefaultVessel.FactoryC }
             .Select(f => OrderEngine.Room(engine, f).Batch?.Kits);
         Assert.That(kits, Is.EqualTo(new int?[] { 1, 1, 1 }), "fixture: Beta made for Gamma's need, and Gamma then loaded for one");
-        Assert.That(OrderEngine.Room(engine, DefaultVessel.FactoryC).Waiting, Is.Null, "fixture");
+        Assert.That(OrderEngine.Room(engine, DefaultVessel.FactoryC).Standing, Is.Empty, "fixture");
     }
 
     /// <summary>And the need as it was when the room was asked is still a limit: a second batch passes it.</summary>
@@ -320,8 +320,8 @@ public class RandomPlayChecksTests
             SpecPrograms.Job(new SetJob(OrderEngine.Bulkhead, SpecPrograms.Batches(2))), SpecPrograms.LoadWhatJobNeeds);
         OrderEngine.Run(engine, DefaultVessel.FactoryB, "Nothing");
         engine.Advance(1);
-        Assert.That(OrderEngine.Room(engine, DefaultVessel.FactoryC).Waiting,
-            Is.EqualTo(new WaitingJob(OrderEngine.AssembleBulkheads, 2)), "fixture");
+        Assert.That(OrderEngine.Room(engine, DefaultVessel.FactoryC).Standing,
+            Is.EqualTo(new[] { new ProgramTask(OrderEngine.AssembleBulkheads, 2) }), "fixture");
         OrderEngine.Run(engine, DefaultVessel.FactoryB, "Parts only",
             SpecPrograms.Job(new SetJob(DefaultVessel.Component, SpecPrograms.UpToNeed(5))), SpecPrograms.LoadWhatJobNeeds);
         hold.Add(new StoredItem(DefaultVessel.Component, 8_000));
@@ -329,8 +329,7 @@ public class RandomPlayChecksTests
     }
 
     /// <summary>
-    /// The player breaks a ring of two though a third factory stands idle with a line for Components. It took that line
-    /// for help and waited for good, and an order planned parts are no need that any program's line answers (issue #116).
+    /// The player breaks a ring of two though a third factory stands idle beside it, whose program answers no need.
     /// </summary>
     [Test]
     public void ThePlayer_BreaksARingOfTwoFactories_BesideAThirdThatStandsIdle()
@@ -338,6 +337,7 @@ public class RandomPlayChecksTests
         var engine = OrderEngine.WithFactoryBeta(
             new ItemAmount(DefaultVessel.BasicMetals, 20_000_000), new ItemAmount(DefaultVessel.Component, 8_000));
         OrderEngine.Room(engine, DefaultVessel.FactoryC).Built = true;
+        OrderEngine.TakesQueuedWorkOnly(engine, DefaultVessel.FactoryA, DefaultVessel.FactoryB, DefaultVessel.FactoryC);
         OrderEngine.Order(engine, OrderEngine.Bulkhead, 1_000, OrderEngine.AssembleBulkheads, DefaultVessel.FactoryA);
         OrderEngine.Order(engine, OrderEngine.Bulkhead, 1_000, OrderEngine.AssembleBulkheads, DefaultVessel.FactoryB);
         engine.State.Vessel.Storages.Single(s => s.Id == DefaultVessel.ResourceStorage).Stock.RemoveAll(s => s.Item == DefaultVessel.Component);
@@ -345,21 +345,21 @@ public class RandomPlayChecksTests
         OrderEngine.Order(engine, DefaultVessel.Component, 16_000, DefaultVessel.PressComponents, DefaultVessel.FactoryB);
         engine.Advance(2);
         Assert.That(OrderEngine.WaitLine(engine, DefaultVessel.FactoryA), Does.EndWith("ARE WAITING ON EACH OTHER"), "fixture");
-        Assert.That(OrderEngine.Room(engine, DefaultVessel.FactoryC).Wait, Is.EqualTo(RoomWait.NoOrders), "fixture: idle, on a program with a line for Components");
+        Assert.That(OrderEngine.Room(engine, DefaultVessel.FactoryC).Wait, Is.EqualTo(RoomWait.NoOrders), "fixture: idle");
 
         Assert.That(RandomPlayer.FinishOrders(engine), Is.Null);
     }
 
-    /// <summary>And a job waiting to load left beside a batch.</summary>
+    /// <summary>And the task a batch was loaded for left standing beside it, which would make its goods twice.</summary>
     [Test]
-    public void TheBatchCheck_SaysSo_WhenAJobWaitsBesideABatch()
+    public void TheBatchCheck_SaysSo_WhenTheTaskOfABatchStillStands()
     {
         var engine = OrderEngine.WithHold(new ItemAmount(DefaultVessel.MatterMix, 1_000_000));
         OrderEngine.Order(engine, DefaultVessel.Component, 16_000, DefaultVessel.PressComponents, DefaultVessel.FactoryA);
         engine.Advance(1);
-        OrderEngine.Room(engine, DefaultVessel.ReactorA).Waiting = new WaitingJob(DefaultVessel.SeparateBasic, 1);
+        OrderEngine.Room(engine, DefaultVessel.ReactorA).Standing.Add(new ProgramTask(DefaultVessel.SeparateBasic, 1));
 
-        Assert.That(RandomPlayer.CheckBatches(engine), Does.Contain("reactor_a has a batch and a job waiting to load"));
+        Assert.That(RandomPlayer.CheckBatches(engine), Does.Contain("reactor_a has a batch and the task it was loaded for still standing"));
     }
 
     /// <summary>

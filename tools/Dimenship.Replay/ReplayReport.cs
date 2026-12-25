@@ -36,7 +36,12 @@ public static class ReplayReport
         {
             // Only a script that sets the rooms has the line, so a report on the vessel's own reads
             // without it.
-            Line(text, $"- Every room: program {(result.Program is { } p ? $"{p} where it runs" : "its own")}{(result.Batch is { } b ? $", ordered work {N(b)} at a time in a factory" : "")}");
+            Line(text, $"- Every room: program {(result.Program is { } p ? $"{p} where it runs" : "its own")}{(result.Batch is { } b ? $", queued work {N(b)} at a time in a factory" : "")}");
+        }
+
+        if (result.Programs.Count > 0)
+        {
+            Line(text, $"- Programs: {string.Join(", ", result.Programs.Select(p => $"{p.Facility} {p.Program}"))}");
         }
 
         Line(text, $"- Interventions (commands applied): {N(result.Interventions)}");
@@ -51,7 +56,7 @@ public static class ReplayReport
 
         Line(text, "## Demands");
         Line(text);
-        Line(text, "Quantities in milli-units. Readiness is ticks from placing the order to its completion. Shortfall is what the plan said only mining could bring.");
+        Line(text, "Quantities in milli-units. Readiness is ticks from placing the order to its completion. Shortfall is what the plan lacked and nobody was making.");
         Line(text);
         Line(text, "| Demand | Item | Goal | At | Placed | Ready | Readiness | Delivered | Shortfall |");
         Line(text, "| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");

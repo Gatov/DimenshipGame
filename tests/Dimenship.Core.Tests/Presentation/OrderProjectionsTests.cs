@@ -6,6 +6,7 @@ using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Tests.Content;
 using Dimenship.Core.Tests.Orders;
+using Dimenship.Core.Tests.Programs;
 using NUnit.Framework;
 
 namespace Dimenship.Core.Tests.Presentation;
@@ -67,7 +68,7 @@ public class OrderProjectionsTests
     {
         var engine = Shipped.Engine();
         var plan = PlanToBuild(engine, DefaultVessel.DockA);
-        var first = plan.Jobs[0];
+        var first = plan.Job!;
         var made = engine.Catalog.Schematics.Get(first.Schematic).Output;
         var other = OrderEngine.Order(engine, made.Item, made.Quantity, first.Schematic, first.Room);
         for (var tick = 0; tick < 30 && !OrderEngine.Hauls(engine, HaulPurpose.Call).Any(h => h.LoadedQuantity > 0); tick++)
@@ -105,11 +106,9 @@ public class OrderProjectionsTests
 
         Assert.That(quote.Slot, Is.EqualTo(DefaultVessel.DockA));
         Assert.That(quote.Unit, Is.EqualTo(DefaultVessel.MissionDockConstructionUnit));
-        Assert.That(quote.MadeAt, Is.EqualTo(plan.Jobs[^1].Room));
-        Assert.That(quote.FromHold, Is.EqualTo(plan.Uses.Select(u => new ItemAmount(u.Item, u.Quantity))));
-        Assert.That(quote.Raws, Is.Not.Empty, "fixture: it takes metal");
-        Assert.That(quote.RawWords, Is.EqualTo(plan.Raws.Select(r => WaitText.Raw(r, plan, engine.Catalog))));
-        Assert.That(quote.Short, Is.Empty);
+        Assert.That(quote.MadeAt, Is.EqualTo(plan.Job!.Room));
+        Assert.That(quote.Takes, Is.EqualTo(plan.Takes));
+        Assert.That(quote.TakesWords, Is.EqualTo(new[] { "IN STORAGE" }), "the opening has the pad's metal");
         Assert.That(quote.Notes, Is.Empty);
         Assert.That(quote.Committable, Is.True);
         Assert.That(quote.EstimatedTicks, Is.EqualTo(plan.EstimatedTicks));
@@ -263,7 +262,7 @@ public class OrderProjectionsTests
         // once named old plans' claims alone, so the two disagreed (task 11 addendum, item 11).
         var engine = Shipped.Engine();
         OrderEngine.Order(engine, DefaultVessel.Component, 32_000);
-        var snapshot = AdvanceUntil(engine, s => Stock(s, DefaultVessel.ResourceStorage, DefaultVessel.BasicMetals).Held > 0);
+        var snapshot = AdvanceUntil(engine, s => s.Tasks.Any(t => t.Purpose == HaulPurpose.Call));
 
         var held = HeldStock.For(snapshot, Shipped.Catalog, DefaultVessel.ResourceStorage);
 
@@ -272,9 +271,32 @@ public class OrderProjectionsTests
             Assert.That(held.Where(h => h.Item == item.Id).Sum(h => h.Amount), Is.EqualTo(item.Held), item.Id.Value);
         }
 
-        var call = held.Single(h => h.Item == DefaultVessel.BasicMetals);
-        Assert.That(call.For, Is.EqualTo("CALLED BY FACTORY ALPHA"));
+        Assert.That(held.Select(h => (h.Item, h.For)), Is.EqualTo(new[]
+        {
+            (DefaultVessel.BasicMetals, "CALLED BY FACTORY ALPHA"), (DefaultVessel.BasicMetals, "COMPONENTS #1"),
+        }), "the run called for, then the one the order still books for");
         Assert.That(HeldStock.For(snapshot, Shipped.Catalog, DefaultVessel.DockAHold), Is.Empty);
+    }
+
+    /// <summary>Stock a task has booked is not free, and the list names the task (tasks book their material spec, Decision 8).</summary>
+    [Test]
+    public void StockATaskBooked_IsHeld_AndTheListNamesTheOrderOrTheProgram()
+    {
+        var engine = OrderEngine.WithHold(new ItemAmount(DefaultVessel.BasicMetals, 1_000_000), new ItemAmount(DefaultVessel.TechnicalMaterials, 1_000));
+        OrderEngine.Run(engine, DefaultVessel.FactoryA, "Makes its parts", SpecPrograms.MakesItsParts);
+        OrderEngine.Order(engine, DefaultVessel.RobotFrame, 1_000, DefaultVessel.AssembleFrames, DefaultVessel.FactoryA);
+        OrderEngine.Order(engine, OrderEngine.Bulkhead, 1_000, OrderEngine.AssembleBulkheads, DefaultVessel.FactoryA);
+        engine.Advance(1);
+        var snapshot = engine.Snapshot;
+
+        var held = HeldStock.For(snapshot, Shipped.Catalog, DefaultVessel.ResourceStorage);
+
+        SumsToTheHeldFigure(snapshot, held);
+        Assert.That(held, Does.Contain(new HeldRow(DefaultVessel.BasicMetals, 800_000, "BULKHEADS #2")));
+        Assert.That(held, Does.Contain(new HeldRow(DefaultVessel.TechnicalMaterials, 1_000, "BY PROGRAM · FACTORY ALPHA")));
+        Assert.That(
+            StockLocations.For(snapshot, DefaultVessel.TechnicalMaterials).Single(p => p.Storage == DefaultVessel.ResourceStorage).Held,
+            Is.EqualTo(1_000));
     }
 
     [Test]

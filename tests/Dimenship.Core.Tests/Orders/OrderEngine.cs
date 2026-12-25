@@ -46,6 +46,24 @@ internal static class OrderEngine
     }
 
     /// <summary>
+    /// Queues by hand, above it, every part a goal lacks that a factory makes, and then the goal, which it answers: an order
+    /// plans no parts (tasks book their material spec, Decision 1). What a reactor makes is left to the reactors' programs.
+    /// </summary>
+    public static Order OrderWithParts(SimulationEngine engine, ItemId item, long quantity, SchematicId? recipe = null)
+    {
+        foreach (var part in engine.PlanOrder(new OrderRequest(new ItemAmount(item, quantity), Recipe: recipe)).Takes)
+        {
+            var maker = engine.Catalog.Schematics.ForOutput(part.Item).FirstOrDefault();
+            if (part.Lacked > 0 && maker?.RequiredFacilityType == FacilityType.Factory)
+            {
+                OrderWithParts(engine, part.Item, part.Lacked, maker.Id);
+            }
+        }
+
+        return Order(engine, item, quantity, recipe);
+    }
+
+    /// <summary>
     /// Sets a room's program through the command, asserting it is accepted. With Basic and a batch other than
     /// its own one, the room runs a written copy of Basic with that number (<see cref="OrderedBatch"/>).
     /// </summary>
@@ -61,7 +79,7 @@ internal static class OrderEngine
         Assert.That(result, Is.TypeOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
     }
 
-    /// <summary>Writes a copy of Basic whose ordered work goes <paramref name="batches"/> at a time, and runs it in the room.</summary>
+    /// <summary>Writes a copy of Basic whose queued work goes <paramref name="batches"/> at a time, and runs it in the room.</summary>
     public static ProgramId OrderedBatch(SimulationEngine engine, ExecutorId room, int batches)
     {
         var rules = SpecPrograms.FactoryRules(SpecPrograms.Batches(batches));
@@ -150,6 +168,40 @@ internal static class OrderEngine
         state.Vessel.Facilities.Single(f => f.Id == DefaultVessel.FactoryB).Built = true;
         return new SimulationEngine(Shipped.Catalog, state);
     }
+
+    /// <summary>Sets factories on a program that makes what is queued and answers no need.</summary>
+    public static void TakesQueuedWorkOnly(SimulationEngine engine, params ExecutorId[] factories)
+    {
+        var program = Run(engine, factories[0], "Queued work only",
+            SpecPrograms.Job(SpecPrograms.If(new FactHolds(Fact.HasOrderedWork), new RuleStep[] { new TakeOrderedWork(SpecPrograms.Batches(1)) })),
+            SpecPrograms.LoadWhatJobNeeds);
+        foreach (var factory in factories.Skip(1))
+        {
+            Program(engine, factory, program);
+        }
+    }
+
+    /// <summary>
+    /// Sets a factory on a program that makes what is queued, so much at a time, and with nothing queued the Components others
+    /// need. The starting programs make what is queued and nothing else (tasks book their material spec, Decision 4).
+    /// </summary>
+    public static ProgramId MakesTheQueueThenComponents(SimulationEngine engine, ExecutorId factory, JobSize queued) =>
+        Run(engine, factory, "Queue then parts",
+            SpecPrograms.Job(SpecPrograms.If(new FactHolds(Fact.HasNoJob), new RuleStep[]
+            {
+                SpecPrograms.If(new FactHolds(Fact.HasOrderedWork),
+                    new RuleStep[] { new TakeOrderedWork(queued) },
+                    new RuleStep[] { SpecPrograms.MakesNeeded(DefaultVessel.Component, 5) }),
+            })),
+            SpecPrograms.LoadWhatJobNeeds);
+
+    /// <summary>Sets a factory on a program that makes the Components others need and takes nothing queued: a factory given over to one thing.</summary>
+    public static void MakesNeededComponents(SimulationEngine engine, ExecutorId factory) =>
+        Run(engine, factory, "Parts only",
+            SpecPrograms.Job(SpecPrograms.If(
+                SpecPrograms.Needed(DefaultVessel.Component),
+                new RuleStep[] { new SetJob(DefaultVessel.Component, SpecPrograms.UpToNeed(5)) })),
+            SpecPrograms.LoadWhatJobNeeds);
 
     /// <summary>Both factories built, with metals to spare and no component aboard: a module waits for nothing else.</summary>
     public static SimulationEngine FactoriesShortOfComponents() =>

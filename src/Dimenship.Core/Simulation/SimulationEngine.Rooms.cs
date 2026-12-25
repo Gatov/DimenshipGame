@@ -41,7 +41,7 @@ public sealed partial class SimulationEngine
     /// <summary>One turn in a call as decided: a room asked, or an order's delivery (<see cref="OrderSends"/>).</summary>
     private abstract record CallStep;
 
-    /// <summary>An empty room and what its program came to; <paramref name="First"/> is the ordered work it had.</summary>
+    /// <summary>An empty room and what its program came to; <paramref name="First"/> is the queued work it had.</summary>
     private sealed record RoomAsked(FacilityInstance Room, RoomDecision Decision, RoomList.First First) : CallStep;
 
     /// <summary>
@@ -81,7 +81,7 @@ public sealed partial class SimulationEngine
     /// input per kit, in kit order, on the fastest built line from storage; its stock is set aside at
     /// once. A room set up for another recipe
     /// starts its changeover here, the tick of the call, so the kits travel while it re-tools. With nothing
-    /// to call the room says why, and keeps the job it chose for the others to read (<see cref="WaitingJob"/>). Why is
+    /// to call the room says why, and keeps the tasks its program made for the others to read (<see cref="ProgramTask"/>). Why is
     /// read here and not while the call is decided, so a factory sees the batch a reactor before it has just called.
     /// <para>
     /// A job its program chose is <b>no order's</b>: one is minted for the batch alone, in the registry
@@ -93,7 +93,7 @@ public sealed partial class SimulationEngine
     private void Call(RoomAsked asked)
     {
         var (room, decision, first) = asked;
-        room.Waiting = decision.Waiting;
+        Stand(room, decision.Standing);
         Read(room, _waits.Asked(room, decision, first));
         if (decision.Refusal != CallRefusal.None)
         {
@@ -128,6 +128,13 @@ public sealed partial class SimulationEngine
         SetUp(room, job, recipe);
     }
 
+    /// <summary>The tasks a room's program has just made, in place of all it had (<see cref="FacilityInstance.Standing"/>).</summary>
+    private static void Stand(FacilityInstance room, IReadOnlyList<ProgramTask> tasks)
+    {
+        room.Standing.Clear();
+        room.Standing.AddRange(tasks);
+    }
+
     /// <summary>
     /// What each empty room would call as the world stands, for the snapshot: what its program came
     /// to, what it looked for and did not find, and, for a reactor whose source has landed since it was asked, what it
@@ -142,7 +149,7 @@ public sealed partial class SimulationEngine
 
     /// <summary>
     /// Reads every room as it stands, after an accepted command and before its snapshot (Task 12, D),
-    /// changing nothing but the readings. Only a tick set a reading before, so a cancel pressed while
+    /// changing nothing but the readings and each empty room's standing tasks. Only a tick set a reading before, so a cancel pressed while
     /// the game was paused left a room reading WORKING beside no jobs and the Scrap of the run it had
     /// just lost, and an order placed then left NO ORDERS beside the job, until time ran again.
     /// <para>
@@ -155,9 +162,10 @@ public sealed partial class SimulationEngine
     /// call may give up a changeover that still stands in the state.
     /// </para>
     /// <para>
-    /// The call is decided once more before that, to drop or take up each room's waiting job as the changed program or
+    /// The call is decided once more before that, to drop or take up each room's standing tasks as the changed program or
     /// order has it. Read by the same one, a room asked early answered a job that the same command had just taken off
-    /// a later one.
+    /// a later one. The task a room is about to load stands with the rest: only the call that makes the batch takes it off, and
+    /// without it a paused player is told that parts are lacked which the next tick begins, and that their metal is free.
     /// </para>
     /// <para>
     /// No time share is counted: utilization is recorded once a tick, after the room's step, which sets
@@ -169,7 +177,7 @@ public sealed partial class SimulationEngine
     {
         foreach (var asked in DecideCall().OfType<RoomAsked>())
         {
-            asked.Room.Waiting = asked.Decision.Waiting;
+            Stand(asked.Room, asked.Decision.Made);
         }
 
         var call = DecideCall();
@@ -202,7 +210,7 @@ public sealed partial class SimulationEngine
     /// would send is what the call does.
     /// <para>
     /// Reactors first, because no factory makes anything a reactor loads and what a factory says it waits for then reads
-    /// what they are doing now; then factories. Within each, those with ordered work by their orders' rank, so of two
+    /// what they are doing now; then factories. Within each, those with queued work by their orders' rank, so of two
     /// wanting the last kit the higher-ranked order's gets all of it, and then the rest; equals go in declaration order.
     /// </para>
     /// </summary>
@@ -587,8 +595,8 @@ public sealed partial class SimulationEngine
     /// Completes every unfinished order whose work is done (Decisions 1 and 7): its jobs finished, no
     /// room's batch for them, and no haul still carrying for it. A storage order with jobs is then done,
     /// its goods home; one with none, which planning left for mined or passively made material, is done
-    /// once storage's free stock covers its goal. An order delivering elsewhere is done once what has
-    /// arrived there covers its goal.
+    /// once storage's unbooked stock covers its goal: what another task holds is not this order's to count. An order
+    /// delivering elsewhere is done once what has arrived there covers its goal.
     /// </summary>
     private void CompleteOrders()
     {
@@ -628,7 +636,7 @@ public sealed partial class SimulationEngine
         }
 
         return DeliversTo(order) is null
-            ? order.Jobs.Count > 0 || _orders.Free(order.Goal.Item) >= order.Goal.Quantity
+            ? order.Jobs.Count > 0 || _orders.Unbooked(order.Goal.Item) >= order.Goal.Quantity
             : order.Delivered >= order.Goal.Quantity;
     }
 

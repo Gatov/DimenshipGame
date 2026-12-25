@@ -125,6 +125,9 @@ Matter Mix is counted in whole runs: 6,240 kg of metal is 125 runs of 50 kg, at 
 
 ### 1. An order plans factory work only
 
+> *Changed 2026-12-25 by `2026-12-25-tasks-book-their-material-design.md`:* an order plans no parts and has no list of
+> raw materials. It says what its own task takes (its Decisions 1 and 8), and a need is what any task lacks (its Decision 3).
+
 Planning lists factory jobs as it does today: one per recipe, makers first, each with its room, netted once
 against free storage. It stops at anything a reactor makes. Those items, and mined and passively made ones,
 become a list of **raw materials**: how much the jobs take, how much storage has free, and how much is left to make.

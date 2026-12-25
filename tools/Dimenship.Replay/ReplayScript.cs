@@ -111,11 +111,15 @@ public sealed record ScriptedCommand(
 /// </para>
 /// <para>
 /// <see cref="Program"/> is what every room of its kind, built or not, runs from the first tick, and
-/// <see cref="Batch"/> how much ordered work every factory takes at a time: a batch size is part of a program
+/// <see cref="Batch"/> how much queued work every factory takes at a time: a batch size is part of a program
 /// now, so each factory runs a written copy of its own with that number in it. Null leaves the vessel's own
 /// (Basic, one batch at a time). They are the vessel
 /// the script measures, like its stock, so they are set before the first demand and are not
 /// interventions: comparing batch 1 with batch 5 is comparing two vessels, not two players.
+/// </para>
+/// <para>
+/// <see cref="Programs"/> sets one facility each, over <see cref="Program"/>, on a catalog program or one of
+/// <see cref="ScriptPrograms"/>, in the scenario's order. The vessel measured too, and no intervention.
 /// </para>
 /// <para>
 /// <see cref="ReadyHull"/> runs the script on the scenario with every slot's space ready
@@ -133,7 +137,8 @@ public sealed record ReplayScript(
     IReadOnlyList<ItemAmount>? Stock = null,
     ProgramId? Program = null,
     int? Batch = null,
-    bool ReadyHull = false)
+    bool ReadyHull = false,
+    IReadOnlyList<(ExecutorId Facility, string Program)>? Programs = null)
 {
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -275,6 +280,7 @@ public sealed record ReplayScript(
         var buildOrder = ParseBuildOrder(dto.BuildOrder, scenario, errors);
         var stock = ParseStock(dto.Stock, scenario, catalog, errors);
         var program = ParseProgram(dto.Program, "program", catalog, errors);
+        var programs = ParsePrograms(dto.Programs, scenario, catalog, errors);
         if (dto.Batch is { } batch && batch is < 1 or > ProgramCheck.MostBatches)
         {
             // Refused here, not left to the kernel as a command is: a refused setting would
@@ -285,7 +291,7 @@ public sealed record ReplayScript(
         return errors.Count > 0 || scenario is null
             ? new ScriptLoadResult(null, errors)
             : new ScriptLoadResult(
-                new ReplayScript(scenario.Id, endTick, demands, commands, buildOrder, stock, program, dto.Batch, dto.ReadyHull), errors);
+                new ReplayScript(scenario.Id, endTick, demands, commands, buildOrder, stock, program, dto.Batch, dto.ReadyHull, programs), errors);
     }
 
     private static ProgramId? ParseProgram(string? id, string at, ContentCatalog catalog, List<string> errors)
@@ -302,6 +308,49 @@ public sealed record ReplayScript(
         }
 
         return new ProgramId(id);
+    }
+
+    /// <summary>
+    /// The programs of single facilities, linked: each facility in the scenario and running programs, each program the
+    /// catalog's or one the tool holds, and for that facility's kind. Refused here, as a batch is, because a run on
+    /// another program than the script says measures a vessel nobody described. Answered in the scenario's order, never
+    /// the object's, whose order JSON gives no meaning.
+    /// </summary>
+    private static IReadOnlyList<(ExecutorId, string)>? ParsePrograms(
+        IReadOnlyDictionary<string, string?>? programs, Scenario? scenario, ContentCatalog catalog, List<string> errors)
+    {
+        if (programs is null || scenario is null)
+        {
+            return null;
+        }
+
+        foreach (var (facility, name) in programs)
+        {
+            var at = $"programs.{facility}";
+            if (scenario.Facilities.FirstOrDefault(f => f.Id.Value == facility) is not { } authored)
+            {
+                errors.Add($"{at}: no facility '{facility}' in scenario '{scenario.Id}'.");
+            }
+            else if (name is null)
+            {
+                errors.Add($"{at}: missing.");
+            }
+            else if (catalog.Facility(authored.Archetype) is not { Commandable: true } archetype)
+            {
+                errors.Add($"{at}: '{facility}' runs no program.");
+            }
+            else if ((ScriptPrograms.Named(name) ?? catalog.Program(new ProgramId(name))) is not { } program)
+            {
+                errors.Add($"{at}: no program '{name}' in the catalog, and it is none of {string.Join(", ", ScriptPrograms.Names)}.");
+            }
+            else if (program.For != archetype.Type)
+            {
+                errors.Add($"{at}: '{name}' is for a {program.For}, and '{facility}' is a {archetype.Type}.");
+            }
+        }
+
+        return scenario.Facilities.Where(f => programs.GetValueOrDefault(f.Id.Value) is not null)
+            .Select(f => (f.Id, programs[f.Id.Value]!)).ToList();
     }
 
     /// <summary>
@@ -690,7 +739,10 @@ public sealed record ReplayScript(
         /// <summary>The program every room runs from the first tick.</summary>
         public string? Program { get; init; }
 
-        /// <summary>How much ordered work every factory takes at a time from the first tick.</summary>
+        /// <summary>The program of a facility, by its id, over <see cref="Program"/>: a catalog program or one of <see cref="ScriptPrograms"/>.</summary>
+        public IReadOnlyDictionary<string, string?>? Programs { get; init; }
+
+        /// <summary>How much queued work every factory takes at a time from the first tick.</summary>
         public int? Batch { get; init; }
 
         /// <summary>Whether every slot opens with its space ready, so it can be built in at once.</summary>

@@ -37,6 +37,7 @@ public sealed partial class RoomControls : VBoxContainer
     private readonly Label _loss;
     private readonly Label _wait;
     private readonly IconSlot _waitIcon;
+    private readonly Label _wayOut;
     private readonly Button _waitSubject;
     private readonly VBoxContainer _time;
     private readonly Label _needsHead;
@@ -75,6 +76,13 @@ public sealed partial class RoomControls : VBoxContainer
         waitRow.MoveChild(_waitIcon, 0);
         _wait = Reading(waitRow);
 
+        // Above the button to what is missing: this is what to do about it, and that only shows where it is lacking.
+        _wayOut = ShellTheme.Text(string.Empty, ShellTheme.Caption);
+        _wayOut.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _wayOut.Visible = false;
+        ShellTheme.Tint(_wayOut, ShellPalette.StateWarn);
+        AddChild(_wayOut);
+
         // Clipped, with its caption as the tooltip: the side zone is a fixed width and nothing in it may ask for more,
         // and INSPECT MATTER REACTOR ALPHA would. Pressed, it goes where the wait's sentence points, from the subject of
         // the last refresh: if the wait has moved on since, the next refresh hides or recaptions it.
@@ -106,9 +114,10 @@ public sealed partial class RoomControls : VBoxContainer
     /// Brings every reading in line with <paramref name="report"/> for <paramref name="room"/>; no node is freed unless a
     /// list changed length. <paramref name="standing"/> is the colour of the inspector's STATUS row, which the WAIT line
     /// takes: both word one wait. The line once chose its own, amber for everything but WORKING, so an idle room read as
-    /// a warning and a full storage, red in STATUS, as a milder one.
+    /// a warning and a full storage, red in STATUS, as a milder one. <paramref name="wayOut"/> is the line under it that says
+    /// how to get the room going, or null.
     /// </summary>
-    public void Refresh(WorldSnapshot snapshot, ExecutorId room, RoomReport report, Color standing)
+    public void Refresh(WorldSnapshot snapshot, ExecutorId room, RoomReport report, Color standing, string? wayOut)
     {
         _room = room;
         var executor = snapshot.Executor(room)!;
@@ -129,6 +138,9 @@ public sealed partial class RoomControls : VBoxContainer
         _waitIcon.SetIcon(wait.Domain, wait.Name);
         _waitIcon.SetTint(standing);
 
+        _wayOut.Visible = wayOut is not null;
+        _wayOut.Text = wayOut ?? string.Empty;
+
         _subject = report.WaitSubject;
         _waitSubject.Visible = _subject is not null;
         var caption = _subject is null ? string.Empty : Labels.WaitSubject(_subject, snapshot);
@@ -139,7 +151,7 @@ public sealed partial class RoomControls : VBoxContainer
             : report.Time.Select(t => ((StageIcon?)StageIcons.For(t.Category), Labels.Time(t.Category), $"{t.Percent}%", false)).ToArray());
 
         // A reactor always shows its needs, since they are what its program asks first; a factory's are rare, and
-        // a standing NOTHING beside its ordered work would read as if that were all it looks at.
+        // a standing NOTHING beside its queued work would read as if that were all it looks at.
         var reactor = executor.Type == FacilityType.MatterReactor;
         _needsHead.Visible = _needs.Visible = reactor || report.Needs.Count > 0;
         Lines(_needs, report.Needs.Count == 0 ? new[] { ((StageIcon?)null, "NOTHING", string.Empty, false) }

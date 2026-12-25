@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using NUnit.Framework;
@@ -102,7 +103,7 @@ public class ReplayTests
             """));
 
         Assert.That(result.Interventions, Is.EqualTo(1), "the demand alone");
-        Assert.That(ReplayReport.Format(result), Does.Contain("- Every room: program full_load where it runs, ordered work 5 at a time in a factory"));
+        Assert.That(ReplayReport.Format(result), Does.Contain("- Every room: program full_load where it runs, queued work 5 at a time in a factory"));
     }
 
     [Test]
@@ -127,6 +128,126 @@ public class ReplayTests
     public void ARoomSettingTheVesselCannotRun_IsAParseError(string json, string error)
     {
         Assert.That(Parse(json).Errors, Is.EqualTo(new[] { error }));
+    }
+
+    /// <summary>
+    /// One demand, for a Frame, on one factory: nothing but its program makes the Modules and Components the Frame
+    /// takes (tasks book their material spec, Decisions 1 and 6).
+    /// </summary>
+    private static string OneFrame(string programs) => $$"""
+        {
+          "scenario": "default_vessel",
+          "endTick": 3000,
+          {{programs}}
+          "stock": [ { "item": "matter_mix", "quantity": 100000000 }, { "item": "basic_metals", "quantity": 40000000 } ],
+          "demands": [ { "id": "frame", "tick": 0, "item": "robot_frame", "quantity": 1000 } ]
+        }
+        """;
+
+    [TestCase("makes_its_parts")]
+    [TestCase("answers_needs")]
+    public void AScriptMaySetAFacilityOnAProgramTheToolHolds_AndTheFrameIsMadeFromItsParts(string program)
+    {
+        var result = Run(Script(OneFrame($$"""
+            "programs": { "factory_a": "{{program}}" },
+            """)));
+
+        Assert.That(result.Demands.Single().ReadyAtTick, Is.Not.Null, ReplayReport.Format(result));
+        Assert.That(result.Interventions, Is.EqualTo(1), "the vessel measured, like its stock, and no decision of a player's");
+        Assert.That(ReplayReport.Format(result), Does.Contain($"- Programs: factory_a {program}\n"));
+    }
+
+    /// <summary>And without one it stops, which is what the two are for.</summary>
+    [Test]
+    public void OnTheVesselsOwnPrograms_TheSameFrameWaitsForModulesNobodyIsMaking()
+    {
+        var result = Run(Script(OneFrame("")));
+
+        Assert.That(result.Demands.Single().ReadyAtTick, Is.Null);
+        Assert.That(result.Unfinished.Select(u => u.State), Has.Some.EqualTo("MissingMaterial: module 4000, nobody is making it"));
+        Assert.That(ReplayReport.Format(result), Does.Not.Contain("- Programs:"));
+    }
+
+    [Test]
+    public void AProgramOfTheCatalogs_IsSetByItsId_AndTheScriptsBatchReachesIt()
+    {
+        var result = Run(Script("""
+            {
+              "scenario": "default_vessel",
+              "endTick": 2000,
+              "batch": 2,
+              "programs": { "factory_a": "full_load" },
+              "stock": [ { "item": "basic_metals", "quantity": 40000000 } ],
+              "demands": [ { "id": "c", "tick": 0, "item": "component", "quantity": 160000 } ]
+            }
+            """));
+
+        Assert.That(result.Demands.Single().ReadyAtTick, Is.Not.Null);
+    }
+
+    [TestCase("""{ "factory_a": "fastest" }""", "programs.factory_a: no program 'fastest' in the catalog, and it is none of makes_its_parts, answers_needs.")]
+    [TestCase("""{ "factory_z": "basic" }""", "programs.factory_z: no facility 'factory_z' in scenario 'default_vessel'.")]
+    [TestCase("""{ "reactor_a": "makes_its_parts" }""", "programs.reactor_a: 'makes_its_parts' is for a Factory, and 'reactor_a' is a MatterReactor.")]
+    [TestCase("""{ "extractor_01": "basic_reactor" }""", "programs.extractor_01: 'extractor_01' runs no program.")]
+    [TestCase("""{ "factory_a": null }""", "programs.factory_a: missing.")]
+    public void AProgramAFacilityCannotRun_IsReportedByPath(string programs, string error)
+    {
+        var result = Parse($$"""{ "scenario": "default_vessel", "endTick": 2, "programs": {{programs}}, "demands": [] }""");
+
+        Assert.That(result.Errors, Is.EqualTo(new[] { error }));
+    }
+
+    /// <summary>
+    /// The two programs the tool holds are the kernel tests' own, line for line: the design's text for the first, and the
+    /// same with what the others lack for the second. They are held twice because a tool cannot take a test's.
+    /// </summary>
+    [Test]
+    public void TheProgramsTheToolHolds_ReadAsTheDesignWritesThem()
+    {
+        string[] Text(string name) => RuleText.Lines(ScriptPrograms.Named(name)!, Catalog).Select(l => l.Text.TrimStart()).ToArray();
+
+        Assert.That(Text("makes_its_parts"), Is.EqualTo(new[]
+        {
+            "QUEUE",
+            "if this has no job",
+            "if this has queued work",
+            "job = next queued work, 1",
+            "MODULES",
+            "if job lacks material",
+            "if need Robot Modules > 0",
+            "job = Robot Modules, min(need, 5)",
+            "COMPONENTS",
+            "if job lacks material",
+            "if need Components > 0",
+            "job = Components, min(need, 5)",
+            "LOAD FOR IT",
+            "if job needs material",
+            "load what job needs",
+        }));
+        Assert.That(Text("answers_needs"), Is.EqualTo(new[]
+        {
+            "QUEUE",
+            "if this has no job",
+            "if this has queued work",
+            "job = next queued work, 1",
+            "MODULES",
+            "if job lacks material",
+            "if need Robot Modules > 0",
+            "job = Robot Modules, min(need, 5)",
+            "if this has no job",
+            "if need Robot Modules > 0",
+            "job = Robot Modules, min(need, 5)",
+            "COMPONENTS",
+            "if job lacks material",
+            "if need Components > 0",
+            "job = Components, min(need, 5)",
+            "if this has no job",
+            "if need Components > 0",
+            "job = Components, min(need, 5)",
+            "LOAD FOR IT",
+            "if job needs material",
+            "load what job needs",
+        }));
     }
 
     [TestCase("smoke.json")]

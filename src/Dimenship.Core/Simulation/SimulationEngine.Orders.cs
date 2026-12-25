@@ -16,10 +16,10 @@ public sealed partial class SimulationEngine
 
     /// <summary>
     /// Places an approved plan (<see cref="Simulation.PlaceOrder"/>): checks it against the world as it
-    /// is now, then makes its jobs, in the rooms it names, and ranks the order last. A storage order
-    /// with no jobs is complete at once only when storage's free stock covers the whole goal as it is
+    /// is now, then makes its job, in the room it names, and ranks the order last. A storage order
+    /// with no job is complete at once only when storage's unbooked stock covers the whole goal as it is
     /// at placing. Having no job is not being covered: the planner makes none for an item no recipe
-    /// makes (a shortage, such as Matter Mix beyond stock) or one a passive source makes (void dust), and
+    /// makes (Matter Mix beyond stock) or one a passive source makes (void dust), and
     /// such an order is approvable, so it stays active and ranked until storage covers it. An order
     /// that sends its goods on to a slot is checked for being deliverable there (<see cref="RequireDeliverable"/>):
     /// a line that reaches it, and no more of the preparation material than the slot is still owed.
@@ -28,9 +28,9 @@ public sealed partial class SimulationEngine
     /// shell shows it as it stands, and a plan's own refusal is shown in the plan's own words.
     /// </para>
     /// <para>
-    /// The plan is checked and never planned again: the player approved those jobs in those rooms, and
+    /// The plan is checked and never planned again: the player approved that job in that room, and
     /// replanning would quietly place a different order. Every check runs before the first write, so a
-    /// refusal leaves the world and its snapshot as they were. The jobs go into the task registry and
+    /// refusal leaves the world and its snapshot as they were. The job goes into the task registry and
     /// into no executor's queue: a room finds its jobs through the orders (<see cref="RoomList"/>), and
     /// a queue is left only to the standing order of a facility that takes no command.
     /// </para>
@@ -76,13 +76,7 @@ public sealed partial class SimulationEngine
             RequireDeliverable(request.Goal, to);
         }
 
-        var bots = 0L;
-        foreach (var job in plan.Jobs)
-        {
-            bots += RequirePlaceable(job);
-        }
-
-        if (bots > _orders.HangarPlacesLeft)
+        if (plan.Job is { } planned && RequirePlaceable(planned) > _orders.HangarPlacesLeft)
         {
             throw new ArgumentException(OrderPlanner.NoHangarPlace);
         }
@@ -90,10 +84,10 @@ public sealed partial class SimulationEngine
         // Read before the first write, as every check is: storage as it is at placing.
         var toStorage = (request.Destination is null || request.Destination == State.Vessel.Hold)
             && request.AssemblyTarget is null;
-        var coveredAtOnce = plan.Jobs.Count == 0 && toStorage && _orders.Free(request.Goal.Item) >= request.Goal.Quantity;
+        var coveredAtOnce = plan.Job is null && toStorage && _orders.Unbooked(request.Goal.Item) >= request.Goal.Quantity;
 
-        var jobs = new List<TaskId>(plan.Jobs.Count);
-        foreach (var job in plan.Jobs)
+        var jobs = new List<TaskId>();
+        if (plan.Job is { } job)
         {
             var task = new TaskInstance
             {
@@ -162,10 +156,10 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>
-    /// Checks one planned job against the world as it is now, and answers the milli-units of bots it
+    /// Checks the planned job against the world as it is now, and answers the milli-units of bots it
     /// makes. A plan is a few ticks old at most, but a recipe can be locked or a room unbuilt by then
     /// only through content a test wrote; what a running game can change under a plan is the hangar,
-    /// which the caller checks over all the jobs at once.
+    /// which the caller checks.
     /// </summary>
     private long RequirePlaceable(PlannedJob job)
     {

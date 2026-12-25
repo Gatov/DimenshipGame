@@ -202,6 +202,68 @@ public class UnfinishedPlayTests
             "the first slot is prepared, two trips launched, and the first trip's cargo unloaded");
     }
 
+    /// <summary>What the policy ordered, Pad 1's unit and the miners aside.</summary>
+    private static IReadOnlyList<ItemAmount> ForItsSpaces(ReplayResult result) => result.ControllerOrders
+        .Select(o => o.Demand.Goal).Where(g => g.Item.Value is not ("mission_dock_construction_unit" or "extraction_bot")).ToList();
+
+    /// <summary>
+    /// The way out of the stop, taken before it is met (tasks book their material spec, Decision 4): each ORDER BULKHEADS
+    /// follows an order for the Components those Bulkheads take, in whole runs, which so ranks above it. Factory Alpha
+    /// is on Basic and makes no part by itself.
+    /// </summary>
+    [TestCase("attentive")]
+    [TestCase("relaxed")]
+    public void TheBulkheads_AreOrderedAfterTheComponentsTheyTake_InWholeRuns(string policy)
+    {
+        var script = Unfinished("first-reactor_b.json") with { EndTick = 600 };
+
+        var result = Run(script, policy);
+
+        var orders = ForItsSpaces(result);
+        Assert.That(orders.Select(o => o.Item.Value), Is.EqualTo(new[] { "component", "bulkhead" }));
+        var taken = orders[1].Quantity * 4;
+        Assert.That(orders[0].Quantity, Is.EqualTo((taken + 15_999) / 16_000 * 16_000), "sixteen Components a run");
+        Assert.That(result.ControllerCommands.Select(c => c.Kind), Does.Not.Contain("CancelOrder"));
+    }
+
+    /// <summary>Cancels every order for Components the moment it is placed, once, as a player who thinks they are not needed might.</summary>
+    private sealed class DropsTheParts(IController inner) : IController
+    {
+        private bool _dropped;
+
+        public string Name => inner.Name;
+
+        public void Decide(ControllerContext context)
+        {
+            inner.Decide(context);
+            if (!_dropped && context.Orders.FirstOrDefault(o => o.Goal.Item == new ItemId("component")) is { } parts)
+            {
+                _dropped = true;
+                Assert.That(context.Execute(new CancelOrder(parts.Order)), Is.TypeOf<CommandAccepted>(), "fixture");
+            }
+        }
+    }
+
+    /// <summary>
+    /// And when a room still says for a minute that nobody is making a part, the policy queues it above the order that
+    /// waits, as the screen tells a player to, and cancels nothing: a cancel gives up the order's place and its space's
+    /// Bulkheads would lack the same Components again.
+    /// </summary>
+    [Test]
+    public void ARoomToldNobodyMakesItsParts_HasThemQueuedAboveIt_AfterAMinute()
+    {
+        var script = Unfinished("first-reactor_b.json") with { EndTick = 2_000 };
+
+        var result = Replay.Run(Catalog, Content.Scenarios.Single(s => s.Id == script.Scenario), script,
+            new DropsTheParts(Policies.Create("attentive")!));
+
+        Assert.That(ForItsSpaces(result).Take(4).Select(g => g.Item.Value),
+            Is.EqualTo(new[] { "component", "bulkhead", "component", "matter_reactor_construction_unit" }),
+            "once, for all the Bulkheads take, and the space is then ready to build in");
+        Assert.That(result.ControllerCommands.Single(c => c.Kind == "RankOrder"), Is.EqualTo(new ControllerCommands("RankOrder", 1, 0)));
+        Assert.That(result.ControllerCommands.Single(c => c.Kind == "CancelOrder").Accepted, Is.EqualTo(1), "the fixture's own");
+    }
+
     /// <summary>
     /// Spends every opening metal on components before the policy's first move, which is the
     /// misspend the reactor's EMERGENCY SYNTHESIS once existed for, and then lets the policy play.

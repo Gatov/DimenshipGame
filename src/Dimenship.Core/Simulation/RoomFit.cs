@@ -16,7 +16,7 @@ internal static class RoomFit
     /// the room, what is aboard its lines and what hauls into it have still to load, measured as the
     /// occupancy will read once all of it is there (<see cref="StorageMath.Fits"/> with cargo aboard).
     /// A kit count whose inputs alone pass an item's capacity is refused before it is multiplied out,
-    /// because ordered work can be any number of runs, and the product would overflow the sum long
+    /// because queued work can be any number of runs, and the product would overflow the sum long
     /// before it reached a room's real size. <paramref name="bound"/> is what a call being decided would send
     /// there too (<see cref="CallTally.BoundFor"/>).
     /// </summary>

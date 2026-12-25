@@ -43,21 +43,25 @@ public class ExperimentTests
             .TicksByCategory[(int)UtilizationCategory.Working];
 
     [Test]
-    public void InSituationA_EveryFactoryWorks_AReactorMakesWhatTheyNeed_AndChangeoversStayUnderHalfOfE1s()
+    public void InSituationA_FactoriesShareTheWork_AReactorMakesWhatTheyNeed_AndChangeoversStayUnderE1s()
     {
         // K5c, as Decision 3 keeps it. Before it, Reactor Beta never worked in A and Reactor Alpha
         // switched eight times; each job now goes to the room that finishes it soonest, a changeover
         // counted. No reactor job is planned any more (reactor program spec, Decision 4): the one
         // reactor good A runs short of, the frames' Technical Materials, is made by the first reactor
         // whose program asks, Reactor Alpha, in one batch that covers it, so Reactor Beta has nothing
-        // left to make. The bound on Alpha's changeovers stays, the guard against the eight it once made.
+        // left to make. Every factory once worked, because a plan gave each part's job to another room. A demand is
+        // one job now and its parts are made by program, each need answered once (tasks book their material spec,
+        // Decisions 1 and 5): one factory assembles, another makes its parts, and Factory Beta has nothing left to
+        // make either. The bound on Alpha's changeovers stays, the guard against the eight it once made. The bound on
+        // all of them was half of E1's 39 and is now E1's own: a factory that makes parts as they are needed changes
+        // over for each.
         var queue = Run("e1-a-sustained.json");
 
-        Assert.That(
-            new[] { "reactor_a", "factory_a", "factory_b", "factory_c" }.Select(f => Working(queue, f)),
-            Has.All.GreaterThan(0));
+        Assert.That(Working(queue, "reactor_a"), Is.GreaterThan(0));
+        Assert.That(new[] { "factory_a", "factory_b", "factory_c" }.Count(f => Working(queue, f) > 0), Is.GreaterThan(1));
         Assert.That(ChangeoversAt(queue, "reactor_a").Count, Is.LessThanOrEqualTo(1));
-        Assert.That(queue.Changeovers.Sum(c => c.Count), Is.LessThan(39 / 2), "under half of E1's 39");
+        Assert.That(queue.Changeovers.Sum(c => c.Count), Is.LessThan(39), "E1 made 39");
         Assert.That(queue.Demands.Where(d => d.ReadyAtTick is null).Select(d => d.Demand.Id), Is.Empty);
     }
 }

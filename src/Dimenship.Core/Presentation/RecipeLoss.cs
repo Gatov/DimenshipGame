@@ -57,23 +57,13 @@ public static class RecipeLoss
     }
 
     /// <summary>
-    /// The MAKE form's line for an order's plan: each job's runs times its recipe's loss, summed, as
-    /// <c>1,000 kg LOST</c>; null when no job loses anything. Shipped, only a reactor's job does, because a plan stops at
-    /// what a reactor makes.
+    /// The MAKE form's line for an order's plan: its job's runs times its recipe's loss, as
+    /// <c>1,000 kg LOST</c>; null when it has no job or loses nothing.
     /// </summary>
-    public static string? Total(IEnumerable<PlannedJob> jobs, ContentCatalog catalog)
-    {
-        var total = 0L;
-        foreach (var job in jobs)
-        {
-            if (catalog.Schematics.TryGet(job.Schematic, out var recipe) && Of(recipe, catalog) is { } lost)
-            {
-                total += lost * job.Runs;
-            }
-        }
-
-        return total > 0 ? $"{ItemQuantity.Kilograms(total)} LOST" : null;
-    }
+    public static string? Total(PlannedJob? job, ContentCatalog catalog) =>
+        job is not null && catalog.Schematics.TryGet(job.Schematic, out var recipe) && Of(recipe, catalog) is { } lost
+            ? $"{ItemQuantity.Kilograms(lost * job.Runs)} LOST"
+            : null;
 
     private static bool Weighed(ItemAmount amount, ContentCatalog catalog) =>
         catalog.Item(amount.Item) is { Unit: ItemUnit.Kilogram };

@@ -11,14 +11,20 @@ scheduling ticket reports against. It references `Dimenship.Core` only.
   item, quantity, destination?, assemble?, assign?)`. It is parsed and linked like content: unknown fields
   and fractional numbers are refused (a demand's `priority` among them), and errors are collected rather
   than stopping at the first. It may also set, before tick 0, every room's `program` (where it is for the room's kind)
-  and a `batch` (1 to 99), which is how much ordered work a factory takes at a time: a batch size is a number in a
-  program, so each factory runs a written copy of its own with that number in it (`Replay.SetRooms`). That is the vessel measured, like `stock`, so it is no intervention, and the report says so in a line.
+  and a `batch` (1 to 99), which is how much queued work a factory takes at a time: a batch size is a number in a
+  program, so each factory runs a written copy of its own with that number in it (`Replay.SetRooms`). `programs` sets single
+  facilities over that, `{ "factory_a": "answers_needs" }`: a catalog program's id, or one of the two the tool holds
+  (`ScriptPrograms`, equal to the kernel tests' `SpecPrograms`): `makes_its_parts`, and `answers_needs`, which also makes what other
+  facilities lack. That is the vessel measured, like `stock`, so it is no intervention, and the report says so in a line.
+- **A demand is one job, and nothing makes its parts but a program or another demand** (tasks book their material spec,
+  Decisions 1 and 4). Every shipped script runs its three factories on `answers_needs`; one that leaves them on the
+  vessel's own programs has to demand each part. Reports from before that spec cannot be compared with reports after it.
 - **A demand is an order**: `SimulationEngine.PlanOrder`, then
   `Execute(PlaceOrder)`, which is the shell's ORDER path. A construction demand (`assemble`) with no
   destination delivers into the slot's own buffer, as BUILD does. Without that the unit lands in the hold,
   the order still completes, and the facility never builds. A plan the planner refuses, or a placing the
   kernel refuses, is reported `refused:` with its sentence and counts for nothing. Readiness runs from
-  placing to `OrderCompleted`; the shortfall is the plan's shortages, what only mining could bring.
+  placing to `OrderCompleted`; the shortfall is what the plan lacked and nobody was making.
 - The engine is stepped **one tick at a time** and events are drained against
   `TotalEventsEmitted` every tick, because the journal and task registry are bounded. A tick that
   emitted more than the journal holds throws instead of reporting from a partial record.
@@ -45,14 +51,14 @@ scheduling ticket reports against. It references `Dimenship.Core` only.
   It is C#, not a program, and must be deterministic: no clock, no random source, no hash-order
   iteration. `ControllerContext.FreeInHold` is the hold's free stock read off the snapshot (present
   less the snapshot's held part, which counts what unfinished calls and deliveries out of
-  the hold have still to load, so set-aside stock is taken off once), so a policy never asks the
+  the hold have still to load and what tasks have booked, so set-aside stock is taken off once), so a policy never asks the
   kernel for a number the player cannot see. `Order` takes the same `assign` list a scripted demand does.
   The replay's third argument picks one of `Policies.Names`: `queue-order` (the default, which decides
   nothing), `replenishment`, and the unfinished vessel's `attentive` and `relaxed`. The E2 reference
   controllers' results are in `docs/reviews/2026-10-10-e2-reference-controllers.md`. Neither
-  `queue-order` nor `replenishment` cancels anything, so a
-  double-booked order (Decision 6) stays blocked under them: B under queue-order and C under
-  replenishment, pinned by `ADoubleBookedOrder_WaitsForWhatNobodyIsMaking_UnderAPolicyThatNeverCancels`.
+  `queue-order` nor `replenishment` cancels anything, and
+  neither has to: stock is set aside for one task, so B under queue-order and C under replenishment, which once stood
+  for ever on stock two orders counted on, finish (`EveryScriptedDemandOfTheExperiment_IsDelivered`).
 - The experiment's fixtures are the `e1-*.json` scripts (E1): A, B with its `-alone` control, and
   C. **C is held out**: no controller is tuned on it, or it stops measuring whether a policy
   carries. The `situation-*.json` scripts are a baseline for the rules, not a comparison of
@@ -67,13 +73,13 @@ scheduling ticket reports against. It references `Dimenship.Core` only.
   `scripts/unfinished/first-*.json` scripts give one per first choice. The policies `attentive`
   and `relaxed` (`UnfinishedPlay`, rest 0 and 600 ticks between an unloaded pad and the next trip)
   build Pad 1, make miners, fly, UNLOAD (`PadCargo.UnloadCommand`), and, once Pad 1 is built, prepare and
-  build the first unbuilt slot of the order (its bulkheads in one order for the whole remainder, which
+  build the first unbuilt slot of the order (the Components its bulkheads take, in whole runs, and then the bulkheads in one order for the whole remainder, which
   `SpacePreparation.Remainder` offers and withdraws while an order sends it), each move through a shell
   projection. The first space waits for Pad 1 because preparing first spent the opening metals' factory
   time. Two moves are a sensible player's answers to the rules' two visible stops, in the policy's own
   code and never the kernel's: the pad, or a room with goods going home to the hold, saying storage is full
   ejects 10,000 kg of Matter Mix (or all that is free; never for a full hangar, which an eject cannot help), and a room that has said for a minute that it lacks something nobody is making,
-  mined material and what reactors make excepted (they make what every order needs, so a cancel gains nothing), has its order cancelled, which the other moves order again. With no build
+  mined material and what reactors make excepted (they make what every order needs), has that part ordered, all its order lacks, and moved above it, which is the way out the screen names. It never cancels. With no build
   order they decide nothing. The report then gains a `Facilities finished` table, with the ejects and the
   mining counted up to the last facility built and over the whole run (`ReplayResult.Ejected`, `.Mined`):
   a run goes on to its `endTick`, so whole-run counts are not what finishing took. Neither policy nor the

@@ -54,8 +54,8 @@ public enum AssembleState
 /// Every state is said in words as well as colour: an over-budget template reads
 /// <c>OVER BUDGET BY 120</c>, a template with no core reads <c>NO POWER SOURCE</c>, and a cost
 /// the vessel cannot cover reads <c>SHORT</c>. For a recipe-bound bot that means what the order's
-/// draft is short of (<see cref="RecipeSupply"/>), and an input the draft makes instead reads where it
-/// comes from (<c>FROM VOID DUST</c>) in the caption's colour, as the cost box does.
+/// draft is short of (<see cref="RecipeSupply"/>), and an input somebody makes instead reads
+/// <c>BEING MADE</c> in the caption's colour, as the cost box does.
 /// </para>
 /// <para>
 /// For a recipe-bound template it also carries ASSEMBLE, which is built once and only shown or
@@ -173,8 +173,8 @@ public sealed partial class LoadoutStrip : PanelContainer
     /// planner's refusal beneath it when there is one. Visibility and text are assigned only when they change, because this runs on every
     /// snapshot and a control rewritten per tick is one a press can land on mid-rewrite.
     /// </summary>
-    /// <param name="progress">The orders for the item under way, or null: ASSEMBLING · STEP 3 OF 5, or
-    /// 2 ORDERED · STEP 3 OF 5. A reading of its own and not the button's words, so a second bot can be
+    /// <param name="progress">The orders for the item under way, or null: ASSEMBLING, or
+    /// 2 ORDERED · WAITING. A reading of its own and not the button's words, so a second bot can be
     /// ordered while the first is made (facility queues spec, Decision 8).</param>
     public void SetAssemble(AssembleState state, string? refusal, AssemblyProgress? progress = null)
     {

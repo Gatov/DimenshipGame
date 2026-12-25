@@ -59,16 +59,16 @@ public class RecipeLossTests
     }
 
     [Test]
-    public void Total_IsTheRunsTimesTheLoss_OfTheJobsThatLoseAnything()
+    public void Total_IsTheRunsTimesTheLoss_OfAJobThatLosesAnything()
     {
         var reactor = new ExecutorId("reactor_a");
         var factory = new ExecutorId("factory_alpha");
         var separate = new PlannedJob(new SchematicId("separate_basic"), 5, reactor, 0);
         var press = new PlannedJob(new SchematicId("press_components"), 2, factory, 0);
 
-        Assert.That(RecipeLoss.Total(new[] { separate, press }, Shipped.Catalog), Is.EqualTo("1,000 kg LOST"));
-        Assert.That(RecipeLoss.Total(new[] { press }, Shipped.Catalog), Is.Null);
-        Assert.That(RecipeLoss.Total(Array.Empty<PlannedJob>(), Shipped.Catalog), Is.Null);
+        Assert.That(RecipeLoss.Total(separate, Shipped.Catalog), Is.EqualTo("1,000 kg LOST"));
+        Assert.That(RecipeLoss.Total(press, Shipped.Catalog), Is.Null);
+        Assert.That(RecipeLoss.Total(null, Shipped.Catalog), Is.Null);
     }
 
     [Test]

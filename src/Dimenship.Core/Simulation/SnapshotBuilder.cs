@@ -25,6 +25,7 @@ internal sealed class SnapshotBuilder
     private readonly Resolver _resolve;
     private readonly StorageMath _storage;
     private readonly Needs _needs;
+    private readonly Bookings _bookings;
 
     /// <summary>
     /// Each item's capacity summed over every storage aboard. Computed once: capacity is the
@@ -32,13 +33,14 @@ internal sealed class SnapshotBuilder
     /// </summary>
     private readonly Dictionary<ItemId, long> _holdCapacity = new();
 
-    public SnapshotBuilder(ContentCatalog catalog, WorldState state, Resolver resolve, StorageMath storage, Needs needs)
+    public SnapshotBuilder(ContentCatalog catalog, WorldState state, Resolver resolve, StorageMath storage, Needs needs, Bookings bookings)
     {
         _catalog = catalog;
         _state = state;
         _resolve = resolve;
         _storage = storage;
         _needs = needs;
+        _bookings = bookings;
 
         foreach (var item in catalog.Items)
         {
@@ -79,7 +81,8 @@ internal sealed class SnapshotBuilder
                 item.Id, _storage.TotalOf(item.Id), _holdCapacity[item.Id], lastDelta[item.Id]));
         }
 
-        var setAside = SetAside();
+        var handout = _bookings.Walk();
+        var setAside = SetAside(handout);
         var storages = new List<StorageState>(_state.Vessel.Storages.Count);
         foreach (var storage in _state.Vessel.Storages)
         {
@@ -221,7 +224,15 @@ internal sealed class SnapshotBuilder
             UnlockedRecipes = _catalog.Schematics.All.Select(r => r.Id).Where(_state.Progress.UnlockedSchematics.Contains).ToList(),
             Hold = _state.Vessel.Hold,
             Scrap = _catalog.Scrap,
-            Needs = _needs.All(),
+            Needs = _needs.All(handout),
+            Booked = handout.Tasks
+                .SelectMany(t => t.Inputs.Where(i => i.Quantity > 0)
+                    .Select(i => new BookedReading(i.Item, i.Quantity, t.Room, t.Recipe.Id, t.Order?.Id)))
+                .ToList(),
+            Lacked = handout.Tasks
+                .SelectMany(t => t.Recipe.Inputs.Where(i => t.Lacks(i.Item) > 0)
+                    .Select(i => new LackedReading(i.Item, t.Lacks(i.Item), t.Room, t.Recipe.Id, t.Order?.Id)))
+                .ToList(),
         };
     }
 
@@ -269,7 +280,7 @@ internal sealed class SnapshotBuilder
     /// aside for them (<see cref="StorageMath.SetAside"/>), summed in one pass over the tasks rather
     /// than one pass per storage and item.
     /// </summary>
-    private Dictionary<(StorageId, ItemId), long> SetAside()
+    private Dictionary<(StorageId, ItemId), long> SetAside(Handout handout)
     {
         var aside = new Dictionary<(StorageId, ItemId), long>();
         foreach (var task in _state.Tasks.All)
@@ -280,6 +291,15 @@ internal sealed class SnapshotBuilder
             {
                 var key = (transfer.From, transfer.Item);
                 aside[key] = aside.GetValueOrDefault(key) + Math.Max(0, quantity - task.LoadedQuantity);
+            }
+        }
+
+        foreach (var task in handout.Tasks)
+        {
+            foreach (var input in task.Inputs)
+            {
+                var key = (_state.Vessel.Hold, input.Item);
+                aside[key] = aside.GetValueOrDefault(key) + input.Quantity;
             }
         }
 
@@ -321,7 +341,7 @@ internal sealed class SnapshotBuilder
             Made = facility.Batch is { } batch ? batch.Started - inHand : 0,
             Recipe = recipe,
             Product = recipe is { } made ? _catalog.Schematics.Get(made).Output.Item : decision?.Product,
-            Waiting = facility.Waiting,
+            Standing = facility.Standing.Count == 0 ? Array.Empty<ProgramTask>() : facility.Standing.ToList(),
             Help = help,
             AnyOf = facility.Wait == RoomWait.MissingMaterial && decision is { Unmet: { Count: > 0 } unmet }
                 ? unmet.Select(u => u.Item).ToList()

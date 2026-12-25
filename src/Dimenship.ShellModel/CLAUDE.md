@@ -11,10 +11,11 @@ types and so cannot live in `Dimenship.Shell`. It references Core and Shell and 
 whole runs, kept per kind of facility. Its request names the facility and the recipe, so it makes the whole amount
 whatever storage holds. The plan is made again from the request on every `Refresh` through `Planner` (the engine's
 `PlanOrder`), and `Place` sends it through `Placer`. **`Place` plans again first**, and when the fresh plan does not read
-the same as the one shown (jobs, runs, rooms, shortages, uses, raws, overfill and refusal; estimates ignored) it shows
+the same as the one shown (the job, what it takes and where that comes from, overfill and refusal; the estimate ignored) it shows
 the fresh plan, sets `Replanned` and places nothing; a kernel refusal is kept in `Refused` until the ask changes. An
 order placed starts `Queuing` (`QueuingHold`, two real seconds, summed from frames), in which nothing is placed whatever
-is asked; another facility ends it. ASSEMBLE holds a `QueuingHold` of its own. `MakeTargets.For` offers a kind's recipes
+is asked; another facility ends it. ASSEMBLE holds a `QueuingHold` of its own. **`InspectorView.Queue` is a facility's tasks as lines** (`QueueLine`, off `RoomReport.Queue`) and `WayOut` the line
+that gets a stopped factory going; `StandingWords.Explain` takes it too, or a card's tooltip would say that a wait only the player can end carries on by itself. `MakeTargets.For` offers a kind's recipes
 unlocked in the snapshot, in catalog order, **without bots and construction units**, by what content says they are, and names the source of a good a reactor
 can make from more than one thing (`Basic Metals from Matter Mix`, `from Void Dust`, `from Scrap`), because a stock order
 keeps its source to the end and is the player's to choose. `OrderMoves.Past` is where UP and DOWN go: the neighbour's place

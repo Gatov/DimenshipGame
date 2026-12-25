@@ -18,9 +18,33 @@ change planned; the player's answer is given with each. The room programs' rando
 - **Very large hydrogen-fed orders take days** (finding 3). **Closed 2026-12-18** (reactor program spec): no
   order is tied to hydrogen. A reactor uses it while storage has no Matter Mix and goes back to rock after at
   most ten runs. A vessel that cannot mine is still slow.
-- **Two orders can count on the same factory parts**, and one then waits for parts nobody is making. The plan
-  says so before approval; cancel the order that waits and order it again. Raw materials no longer do this
-  (2026-12-18): a reactor makes what every order together needs.
+- **Two orders can count on the same factory parts**, and one then waits for parts nobody is making.
+  **Closed 2026-12-25** (`docs/superpowers/specs/2026-12-25-tasks-book-their-material-design.md`): stock is set aside for one task, from the top of the
+  ranking down, and what the other lacks is a need of its own.
+- **A factory on a starting program stops at a part nobody makes** (the same spec, Decision 4: chosen, "yes, keep the
+  stop"). A vessel's first order for Bulkheads waits for Components. The inspector says the two ways out: queue the part
+  above what waits for it, or run a program that makes it. No shipped program does
+  (`StartingProgramTests.OnAVesselWithOneFactory_BulkheadsStopForWantOfComponents`, `.ComponentsQueuedAboveThem_GetThemGoing`).
+- **What booking costs, knowingly** (the same spec, Decision 10):
+  - Booked stock can sit: Bulkheads at #1 hold their metal while they wait for Components.
+  - A task queued below one that booked the same material waits for it, so Components queued *under* the Bulkheads that
+    need them get no metal until they are moved up or more is made.
+  - A queued task a reactor cannot start stops that reactor, and with one reactor no metal is made for anything. Hold or
+    cancel it (`StartingProgramTests.AQueuedTaskAReactorCannotStart_StopsIt`).
+  - A part queued by hand beside a program that makes it may be made twice: the order does not count as coming until it is
+    loaded.
+  - A program's task whose reason has gone holds its stock until its facility's batch is done.
+- **A program's task that never starts stops others from making the same.** A program that sets a job for Modules and then
+  overwrites it with the Frame that waits for them holds a Modules task it never begins. The task counts as coming, so a
+  factory that would make them sees no need. The Frame says that nobody is making them and gives the two ways out
+  (`PromisedHelpTests.AFactoryKeptIdleByATaskThatNeverStarts_IsNoHelp`). Put the line for the parts below the one for the
+  Frame, or queue the Modules.
+- **Two orders for a slot may count on the same finished goods**, placed while paused: an order books what its job takes and not its
+  goal. The one that gets none then says `WAITING: NONE IN STORAGE · NOBODY IS MAKING THEM`, as before. BUILD and ORDER
+  BULKHEADS place such orders. What another *task* has booked they do not count (since 2026-12-25). MAKE HERE always makes the whole
+  amount.
+- **A delivery to a slot takes booked stock of its goal.** The task that booked it lacks it until the order's own goods are made. It
+  needs a recipe that takes a Bulkhead or a construction unit, and none does today (booking spec, *What came out differently*).
 - **Two factories can each say the other is making a part neither makes** (#114). A room is told `BEING MADE` when
   another factory's program has a line for the part, and not asked whether that factory waits for the same part. It
   takes two factories on programs the player wrote, each with a line for the part and a later line that overwrites it
@@ -31,19 +55,16 @@ change planned; the player's answer is given with each. The room programs' rando
   order again. **Closed 2026-12-18** (the owner): the composer offers each source by name and the order keeps the one
   the player chose, as a manual instruction. It still waits for that source rather than turning to another.
 - **Technical Materials wait while any metal is needed, whatever the orders' rank** (reactor program spec,
-  Decision 3, known and chosen). With orders that keep coming they can wait for good: under the `replenishment`
-  replay of `e1-b-urgent.json` the first module restock gets none of its 750 g in 6,000 ticks, and the
-  stock order behind every need is never reached
-  (`ControllerTests.AStockOrder_WaitsBehindEveryNeed_WhileAPolicyKeepsOrdering`). The screens name it
-  (`REACTORS ARE MAKING BASIC METALS FIRST`). Hold the orders that take metal, or, since 2026-12-19, give the
-  reactor a program of your own with the two lines swapped
+  Decision 3, known and chosen; still so under the booking spec, Decision 10). With orders that keep coming they can wait for
+  good. The screens name it (`REACTORS ARE MAKING BASIC METALS FIRST`). Hold the orders that take metal, order the Technical
+  Materials at the reactor (since 2026-12-25 a reactor takes its queue before any need), or give the reactor a program of your
+  own with the two lines swapped
   (`KnownStallTests.AReactorThatAsksForMetalFirst_KeepsTechnicalMaterialsWaiting_UntilItsProgramAsksForThemFirst`).
-  Random play meets it in eleven of its 4,000 sessions (Unfinished seed 8 is one). In each the open orders take more
-  metal than storage can hold, 400 to 560 t, so the need never ends. Its player reads the sentence and gives the reactor
-  such a program, and all eleven finish (2026-12-24, #116).
-- **A program that keeps a stock takes material from the orders beside it.** One that keeps five Bulkheads in storage
-  makes them again each time some are ejected, from the metal another factory's order waits for (Stocked seed 1849). It
-  is the player's program doing what it says. Eject something no program makes again, or change the program.
+  Random play met it in eleven of its 4,000 sessions on the rules before booking, each with open orders that took more metal than
+  storage can hold, and all eleven finished once the player wrote such a program (2026-12-24, #116). Those sessions have not been
+  played again on the new rules.
+- **A program that keeps a stock takes material from the orders beside it** (Stocked seed 1849). **Closed 2026-12-25**: its
+  task books after every order. It gets nothing while the orders above it lack the same material.
 - **An order for Scrap that nothing makes waits** (finding 5). Only a cancel makes Scrap. The plan says
   `NOTHING ABOARD MAKES SCRAP`; cancel the order.
 - **An order to a bare slot waits until its space is prepared** (finding 6). The order list says
@@ -53,8 +74,8 @@ change planned; the player's answer is given with each. The room programs' rando
 - **After a misspent opening Pad 1 takes about a day of hydrogen.** With the opening metal pressed into
   components, the reactor makes the rest from hydrogen by itself and Pad 1 is built at tick 86,024, about 24 game hours
   (`UnfinishedPlayTests.AVesselThatMisspentItsMetals_StillGetsAMiner`). A player who does this restarts.
-- **A plan does not say how long hydrogen will take.** Its raw materials say `MINE MORE, OR WAIT ON HYDROGEN`
-  and no time, and its estimate leaves the reactors out (reactor program spec, Decision 1).
+- **A plan does not say how long what it lacks will take.** It says `BEING MADE` and no time, and its estimate is the job's
+  own, as if everything it takes were in storage.
 - **Power draw fell with the treatment lines**: 9,800 to 9,000 on the vessel built out, 6,350 to 5,950 at the
   unfinished opening. Nothing was retuned for it.
 - **The base graph's flow-band label is drawn over its percentage** on some routes. Older than the room
@@ -218,10 +239,13 @@ change.
 
 ## 7. Two late orders under the `replenishment` controller
 
+**Closed 2026-12-25** (`docs/superpowers/specs/2026-12-25-tasks-book-their-material-design.md`): stock is set aside for one task, so both runs below finish
+(`ControllerTests.EveryScriptedDemandOfTheExperiment_IsDelivered`), and the test that pinned them is gone.
+
 *Changed (room programs, Task 9).* On orders, replenishment's first frame restock in e1-c (`robot_frame#2`)
 waits for Components nobody is making, and every order behind it in Factory Alpha waits too: another order
 called the Components it counted on (spec, Decision 6), and replenishment never cancels. Queue order does
-the same to e1-b's upgrade modules. Both are pinned by
+the same to e1-b's upgrade modules. Both were pinned by
 `ControllerTests.ADoubleBookedOrder_WaitsForWhatNobodyIsMaking_UnderAPolicyThatNeverCancels`. The old reading:
 
 Under `replenishment` the controller orders from the state, so once a run diverges its later orders move.

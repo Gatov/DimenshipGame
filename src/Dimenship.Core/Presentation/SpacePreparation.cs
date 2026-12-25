@@ -22,7 +22,7 @@ namespace Dimenship.Core.Presentation;
 /// cancelled order is followed by the remainder's and two can be live for a moment; the inspector's
 /// HOLD and CANCEL should reach the one the player last asked for. <paramref name="InHold"/> is
 /// storage's <i>free</i> stock of the material: what it contains less what a room's call or a delivery
-/// has set aside and not loaded (<see cref="ItemStock.Held"/>), which an order cannot plan on.
+/// has set aside and not loaded and what tasks have booked (<see cref="ItemStock.Held"/>), which an order cannot plan on.
 /// </para>
 /// <para>
 /// <paramref name="Remainder"/> is the order for everything still owed, delivered into the slot's

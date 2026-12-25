@@ -88,7 +88,7 @@ public class BuiltEnforcementTests
         var plan = engine.PlanOrder(new OrderRequest(new ItemAmount(Alloy, 2)));
 
         Assert.That(plan.Refusal, Does.Contain("No room can run"), "unbuilt feed is invisible, so no line reaches the room");
-        Assert.That(plan.Jobs, Is.Empty);
+        Assert.That(plan.Job, Is.Null);
     }
 
     [Test]
@@ -110,6 +110,6 @@ public class BuiltEnforcementTests
         var plan = engine.PlanOrder(new OrderRequest(new ItemAmount(Alloy, 2)));
 
         Assert.That(plan.Refusal, Does.Contain("No room can run"));
-        Assert.That(plan.Jobs, Is.Empty);
+        Assert.That(plan.Job, Is.Null);
     }
 }

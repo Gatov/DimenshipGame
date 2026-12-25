@@ -134,8 +134,8 @@ public class RoomTests
         var beta = engine.Snapshot.Executors.Single(e => e.Id == ReactorB).Room!;
         Assert.That(Room(engine, ReactorB).Batch, Is.Null);
         Assert.That((beta.Wait, beta.Missing), Is.EqualTo((RoomWait.MissingMaterial, (ItemAmount?)new ItemAmount(MatterMix, Kit))));
-        Assert.That(engine.PlanOrder(new OrderRequest(new ItemAmount(BasicMetals, 50_000), Recipe: SeparateBasic)).Shortages,
-            Is.EqualTo(new[] { new Shortage(MatterMix, Kit) }), "planning reads the set-aside stock as gone too");
+        Assert.That(engine.PlanOrder(new OrderRequest(new ItemAmount(BasicMetals, 50_000), Recipe: SeparateBasic)).Takes,
+            Is.EqualTo(new[] { new Ingredient(MatterMix, Kit, 0, false) }), "planning reads the set-aside stock as gone too");
     }
 
     [Test]
@@ -144,6 +144,7 @@ public class RoomTests
         // Factory Beta's order is ranked first, though Factory Alpha is declared first. Reactors do not
         // go by the rank: they call first, in declaration order (ReactorTests).
         var engine = WithFactoryBeta(new ItemAmount(Component, 16_000), new ItemAmount(TechnicalMaterials, 2_000));
+        TakesQueuedWorkOnly(engine, FactoryA, FactoryB);
         var first = Order(engine, Module, 4_000, AssembleModules, FactoryB);
         var second = Order(engine, Module, 4_000, AssembleModules, FactoryA);
 
@@ -229,24 +230,18 @@ public class RoomTests
     [Test]
     public void ARoomWaitingOnWhatAJobMakes_SaysSomebodyIsMakingIt()
     {
-        // No Components in storage: the order presses them in Factory Beta first, and Factory Alpha's
+        // No Components in storage: an order above presses them in Factory Beta, and Factory Alpha's
         // module job waits for them, told that they are coming.
         var engine = WithFactoryBeta(new ItemAmount(BasicMetals, 80_000), new ItemAmount(TechnicalMaterials, 1_000));
-        var plan = engine.PlanOrder(new OrderRequest(new ItemAmount(Module, 4_000), Rooms: new Dictionary<SchematicId, ExecutorId>
-        {
-            [PressComponents] = FactoryB, [AssembleModules] = FactoryA,
-        }));
-        Assert.That(engine.Execute(new PlaceOrder(plan)), Is.TypeOf<CommandAccepted>());
-        var order = engine.State.Orders.All.Single();
-        Assert.That(order.Jobs.Select(j => engine.State.Tasks.Task(j)!.ExecutorId), Is.EqualTo(new[] { FactoryB, FactoryA }),
-            "fixture: the order presses its own components");
+        Order(engine, Component, 16_000, PressComponents, FactoryB);
+        var order = Order(engine, Module, 4_000, AssembleModules, FactoryA);
 
         engine.Advance(1);
 
         var room = engine.Snapshot.Executors.Single(e => e.Id == FactoryA).Room!;
         Assert.That(
             (room.Wait, room.Missing, room.SomebodyIsMakingIt, room.Job),
-            Is.EqualTo((RoomWait.MissingMaterial, (ItemAmount?)new ItemAmount(Component, 16_000), true, (TaskId?)order.Jobs[1])));
+            Is.EqualTo((RoomWait.MissingMaterial, (ItemAmount?)new ItemAmount(Component, 16_000), true, (TaskId?)order.Jobs.Single())));
     }
 
     [Test]
@@ -693,7 +688,7 @@ public class RoomTests
     }
 
     /// <summary>
-    /// A room whose program takes no ordered work stands beside its orders until the player acts, and is help all the
+    /// A room whose program takes no queued work stands beside its orders until the player acts, and is help all the
     /// same to a room short of what its own lines make: it takes the part up at the next call. Counted as stuck, it
     /// had the waiting room told that nobody was making what was about to be made.
     /// </summary>
@@ -701,7 +696,7 @@ public class RoomTests
     public void ARoomThatTakesNoOrderedWork_IsStillHelp_ForWhatItsOwnLinesMake()
     {
         var engine = FactoriesShortOfComponents();
-        FacilityProgramPlayTests.BetaOnlyMakesNeededParts(engine);
+        OrderEngine.MakesNeededComponents(engine, DefaultVessel.FactoryB);
         Order(engine, Component, 16_000, PressComponents, FactoryB);
         engine.Advance(1);
         Assert.That(Room(engine, FactoryB).Wait, Is.EqualTo(RoomWait.NoOrderedWorkRule), "fixture");
@@ -761,8 +756,8 @@ public class RoomTests
             var engine = Shipped.StockedEngine();
             Program(engine, FactoryA, Basic, 3);
             var press = Order(engine, Component, 64_000, PressComponents, FactoryA);
-            Order(engine, Module, 8_000);
-            Order(engine, Bulkhead, 2_000);
+            OrderWithParts(engine, Module, 8_000);
+            OrderWithParts(engine, Bulkhead, 2_000);
             Refine(engine, 4, ReactorA);
             for (var tick = 0; tick < UtilizationWindow.DefaultWindowTicks; tick++)
             {
@@ -1185,11 +1180,11 @@ public class RoomTests
     {
         var catalog = Shipped.Catalog;
         var reference = Shipped.StockedEngine();
-        var order = Order(reference, Bulkhead, 4_000);
+        var order = OrderWithParts(reference, Bulkhead, 4_000);
         var ticks = RunUntilComplete(reference, order.Id, 5_000);
 
         var engine = Shipped.StockedEngine();
-        Order(engine, Bulkhead, 4_000);
+        OrderWithParts(engine, Bulkhead, 4_000);
         for (var tick = 1L; tick <= ticks; tick++)
         {
             engine.Advance(1);
@@ -1201,7 +1196,7 @@ public class RoomTests
             }
         }
 
-        Assert.That(engine.State.Orders.All.Single().State, Is.EqualTo(OrderState.Complete));
+        Assert.That(engine.State.Orders.All.Select(o => o.State), Is.All.EqualTo(OrderState.Complete));
         Assert.That(WorldSave.Write(catalog, engine.State), Is.EqualTo(WorldSave.Write(catalog, reference.State)));
     }
 }

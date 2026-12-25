@@ -22,13 +22,13 @@ public sealed record RoomView(
     SchematicId? LastRecipe,
     long SwitchOverTicks)
 {
-    /// <summary>Whether its program has a line that takes ordered work (<see cref="Programs.FacilityProgram.TakesOrderedWork"/>).</summary>
+    /// <summary>Whether its program has a line that takes queued work (<see cref="Programs.FacilityProgram.TakesOrderedWork"/>).</summary>
     public bool TakesOrderedWork { get; init; } = true;
 }
 
 /// <summary>
 /// What <see cref="OrderPlanner"/> reads of the world, and nothing more: storage as it stands, the
-/// rooms, the lines between them, and the orders already counting on stock.
+/// rooms, the lines between them, and what the orders already placed have booked.
 /// <para>
 /// An interface rather than the engine, so planning is a pure function a test drives with a
 /// hand-written vessel and the engine answers in one place (Task 4). Planning that read the state
@@ -53,10 +53,18 @@ public interface IOrderWorld
     IReadOnlyList<RoomView> Rooms { get; }
 
     /// <summary>
-    /// What storage holds of <paramref name="item"/> and has not set aside for a call or a delivery.
-    /// Other orders' counting on it does not lower it (Decision 6): two orders may count on the same stock.
+    /// What storage holds of an item that no call, no delivery and no task has set aside (tasks book their material spec,
+    /// Decision 2): what an order placed now, at the bottom of the ranking, would be handed for its job, and what it finds
+    /// of its own goal (Decision 1). It is the only stock planning reads. Told what is merely there, an order would be
+    /// complete by goods a higher task is waiting to use, with nothing made.
     /// </summary>
-    long Free(ItemId item);
+    long Unbooked(ItemId item);
+
+    /// <summary>
+    /// Whether more of an item will come once an order in <paramref name="room"/> (null for one with no job) lacks this
+    /// much of it: somebody is making it, or a program would.
+    /// </summary>
+    Supply SupplyOf(ItemId item, long lacked, ExecutorId? room);
 
     bool IsUnlocked(SchematicId schematic);
 
@@ -93,13 +101,6 @@ public interface IOrderWorld
     /// place would sit in its factory for good, so an order for one is refused instead.
     /// </summary>
     long HangarPlacesLeft { get; }
-
-    /// <summary>
-    /// The unfinished orders that count on storage's <paramref name="item"/>, and how much each still
-    /// does, in rank order, held ones included. Read to name double-booking, never to lower what this
-    /// order may use.
-    /// </summary>
-    IReadOnlyList<(OrderId Order, long Quantity)> CountedOn(ItemId item);
 
     /// <summary>
     /// How full storage would be, in permille of full, with <paramref name="takenOut"/> gone and

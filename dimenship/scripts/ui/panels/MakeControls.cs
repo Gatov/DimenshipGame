@@ -8,12 +8,13 @@ using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Shell;
 using Dimenship.ShellModel;
+using Dimenship.ShellModel.Inspector;
 using Godot;
 
 namespace Dimenship.Ui;
 
 /// <summary>
-/// What a factory or a reactor is asked to make, and the orders with work left in it
+/// What a factory or a reactor is asked to make, and the tasks it has
 /// (<c>docs/superpowers/specs/2026-12-22-facility-queues-design.md</c>, Decisions 1 to 3): a picker, an amount, what
 /// the order takes, MAKE HERE, and the queue the press adds to. Production was ordered on a tab of its own, from
 /// where neither the vessel nor the facility's own work could be seen.
@@ -35,6 +36,7 @@ public sealed partial class MakeControls : VBoxContainer
     private readonly OrderCards _queue;
 
     private WorldSnapshot? _snapshot;
+    private IReadOnlyList<QueueLine> _tasks = Array.Empty<QueueLine>();
     private IReadOnlyList<MakeTarget> _offered = Array.Empty<MakeTarget>();
     private MakeTarget? _stepped;
 
@@ -96,12 +98,13 @@ public sealed partial class MakeControls : VBoxContainer
     public override void _Ready() => SetProcess(_model.Queuing.Active);
 
     /// <summary>
-    /// Brings the form and the queue in line with <paramref name="executor"/>. False, and nothing drawn, for a
-    /// facility whose kind makes nothing to order.
+    /// Brings the form and the queue, <paramref name="tasks"/>, in line with <paramref name="executor"/>. False, and nothing
+    /// drawn, for a facility whose kind makes nothing to order.
     /// </summary>
-    public bool Refresh(WorldSnapshot snapshot, ExecutorState executor)
+    public bool Refresh(WorldSnapshot snapshot, ExecutorState executor, IReadOnlyList<QueueLine> tasks)
     {
         _snapshot = snapshot;
+        _tasks = tasks;
         if (_model.Show(snapshot, executor.Id, executor.Type))
         {
             // A selection made without the pointer on the graph (the status bar's) leaves the box its focus, and a
@@ -176,7 +179,7 @@ public sealed partial class MakeControls : VBoxContainer
         _make.Disabled = queuing || _model.Plan is not { Refusal: null };
 
         var here = OrderList.At(OrderList.For(snapshot, _catalog), facility);
-        _queue.Refresh(snapshot, here, facility, _model.Queuing.Order);
+        _queue.Refresh(snapshot, here, facility, _model.Queuing.Order, tasks: _tasks);
     }
 
     /// <summary>
@@ -223,7 +226,7 @@ public sealed partial class MakeControls : VBoxContainer
     }
 
     /// <summary>
-    /// What the order takes and what else it makes, from the plan the button places (Decision 2), one wrapping line
+    /// What the order takes and where that comes from, from the plan the button places (Decision 2), one wrapping line
     /// each. The labels are reused while the count holds.
     /// </summary>
     private void RenderTakes(WorldSnapshot snapshot, ExecutorId facility)
@@ -264,34 +267,17 @@ public sealed partial class MakeControls : VBoxContainer
     {
         if (_model.Plan is { } plan)
         {
-            foreach (var raw in plan.Raws)
+            foreach (var taken in plan.Takes)
             {
-                yield return (raw.Item,
-                    $"{Labels.Amount(raw.Item, raw.Needed)} · {WaitText.Raw(raw, plan, _catalog)}",
-                    raw.NeedsMining ? ShellPalette.StateWarn : ShellPalette.TextDim);
-            }
-
-            // A raw material's line already says what storage has of it.
-            foreach (var use in plan.Uses.Where(u => plan.Raws.All(r => r.Item != u.Item)))
-            {
-                yield return (use.Item, $"{Labels.Amount(use.Item, use.Quantity)} · IN STORAGE", ShellPalette.TextDim);
-            }
-
-            foreach (var shortage in plan.Shortages)
-            {
-                yield return (shortage.Item, Labels.WaitsFor(shortage.Item, shortage.Quantity), ShellPalette.StateWarn);
+                yield return (taken.Item,
+                    $"{Labels.Amount(taken.Item, taken.Asked)} · {WaitText.Takes(taken, _catalog)}",
+                    taken is { Lacked: > 0, BeingMade: false } ? ShellPalette.StateWarn : ShellPalette.TextDim);
             }
 
             // What the order's runs lose, summed (issue #98): only a reactor's job loses anything it can say.
-            if (RecipeLoss.Total(plan.Jobs, _catalog) is { } lost)
+            if (RecipeLoss.Total(plan.Job, _catalog) is { } lost)
             {
                 yield return (null, lost, ShellPalette.TextDim);
-            }
-
-            foreach (var job in plan.Jobs.Where(j => j.Room != facility))
-            {
-                var output = _catalog.Schematics.Get(job.Schematic).Output;
-                yield return (output.Item, $"ALSO MAKES {Labels.Pieces(job.Runs * output.Quantity, output.Item)} · {snapshot.LabelOf(job.Room).ToUpperInvariant()}", ShellPalette.TextDim);
             }
 
             foreach (var warning in WaitText.Warnings(plan, snapshot, _catalog))

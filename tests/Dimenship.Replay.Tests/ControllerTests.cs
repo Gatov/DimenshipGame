@@ -142,7 +142,7 @@ public class ControllerTests
     /// <summary>
     /// Orders components at tick 0 and, from tick 1, reads the hold's free metal as a policy does,
     /// beside the same number worked out from the hauls: present less what every unfinished call or
-    /// delivery out of the hold has still to load.
+    /// delivery out of the hold has still to load, and what tasks have booked.
     /// </summary>
     private sealed class ReadsFreeMetal : IController
     {
@@ -164,7 +164,8 @@ public class ControllerTests
             var setAside = snapshot.Tasks
                 .Where(t => t.State != TaskState.Complete && t.Purpose is HaulPurpose.Call or HaulPurpose.Delivery
                     && t.Action is Transfer { Quantity: not null } transfer && transfer.From == hold && transfer.Item == metal)
-                .Sum(t => ((Transfer)t.Action).Quantity!.Value - t.LoadedQuantity);
+                .Sum(t => ((Transfer)t.Action).Quantity!.Value - t.LoadedQuantity)
+                + snapshot.Booked.Where(b => b.Item == metal).Sum(b => b.Amount);
             var present = snapshot.Storages.Single(s => s.Id == hold).Items.Single(i => i.Id == metal).Amount;
             Readings.Add((context.FreeInHold(metal), present - setAside, setAside));
         }
@@ -173,7 +174,7 @@ public class ControllerTests
     [Test]
     public void FreeInHold_SubtractsWhatRoomsHaveSetAside_Once()
     {
-        // The snapshot's held stock counts what calls and deliveries have set aside (Task 10), and
+        // The snapshot's held stock counts what calls and deliveries have set aside and tasks have booked, and
         // FreeInHold took it off a second time, so replenishment ordered for stock the hold had.
         var reader = new ReadsFreeMetal();
         Run(OneDemand("component", 1_000, 40), reader);
@@ -242,47 +243,18 @@ public class ControllerTests
 
     [TestCase("e1-a-sustained.json", "queue-order")]
     [TestCase("e1-a-sustained.json", "replenishment")]
+    [TestCase("e1-b-urgent.json", "queue-order")]
     [TestCase("e1-c-held-out.json", "queue-order")]
+    [TestCase("e1-c-held-out.json", "replenishment")]
     public void EveryScriptedDemandOfTheExperiment_IsDelivered(string file, string policy)
     {
+        // B under queue order and C under replenishment once stood for ever: two orders counted on the same Components,
+        // the first room to call took them, and neither policy cancels. Stock is now set aside for one task (tasks book
+        // their material spec, Decision 2), so there is nothing to count on twice and both finish.
         // The improved controller went with priority levels and the old plans (room programs plan,
         // Task 9); its two comparisons measured contention a bulkhead's one factory run took away.
         var result = Run(Shipped(file), Policies.Create(policy));
 
         Assert.That(result.Demands.Where(d => d.ReadyAtTick is null).Select(d => d.Demand.Id), Is.Empty);
-    }
-
-    [Test]
-    public void AStockOrder_WaitsBehindEveryNeed_WhileAPolicyKeepsOrdering()
-    {
-        // Reactor program spec, Decision 5: a reactor makes ordered stock only when nothing is needed.
-        // Replenishment orders modules and bulkheads again at every reading, so metal is always needed
-        // and the upgrade's Technical Materials, ordered for storage at tick 0, are never reached.
-        // Everything else the script asks for is delivered.
-        var result = Run(Shipped("e1-b-urgent.json"), Policies.Create("replenishment"));
-
-        Assert.That(
-            result.Demands.Where(d => d.ReadyAtTick is null).Select(d => d.Demand.Id),
-            Is.EqualTo(new[] { "upgrade_technical" }));
-    }
-
-    [TestCase("e1-b-urgent.json", "queue-order", "upgrade_modules")]
-    [TestCase("e1-c-held-out.json", "replenishment", "robot_frame#2")]
-    public void ADoubleBookedOrder_WaitsForWhatNobodyIsMaking_UnderAPolicyThatNeverCancels(
-        string file, string policy, string blocked)
-    {
-        // Room programs spec, Decision 6: storage belongs to everyone, and the first room to call
-        // gets it. In B the expedition's bulkheads, ordered at tick 300, call the components the
-        // upgrade's own pressing has put in storage for its modules; in C the policy's first frame
-        // restock loses the components it counted on to another order the same way. The plan said so before it was placed, the room says nobody is
-        // making what it lacks, and the remedy is the player's: cancel and order again. Neither
-        // policy does, which is what these two runs measure. Every room behind the blocked job waits
-        // its turn, because a room never skips its first job.
-        var result = Run(Shipped(file), Policies.Create(policy));
-
-        Assert.That(
-            result.Unfinished.Where(u => u.Demand == blocked).Select(u => u.State),
-            Has.Some.Match("^MissingMaterial: component [0-9]+, nobody is making it$"),
-            ReplayReport.Format(result));
     }
 }

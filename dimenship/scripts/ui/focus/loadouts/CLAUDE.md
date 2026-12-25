@@ -40,16 +40,14 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   kept on the parked `EvidenceSocket` while the world is played, never saved, and set by `CameraFit.OpensWith` as a world opens and after
   a demo jump: the camera if the world has an evidence bot anywhere. There is no Investigation socket: what investigates is a
   tool. **Orders under way stop nothing** (`2026-12-22-facility-queues-design.md`,
-  Decision 8): their progress is a line above the button (`AssemblyProgress.Words`: `ASSEMBLING · STEP 1 OF 2`,
-  `2 ORDERED · STEP 1 OF 2`), and an order placed turns the button to QUEUING for two real seconds (`QueuingHold`),
+  Decision 8): their progress is a line above the button (`AssemblyProgress.Words`, which says whether the order's room has begun), and an order placed turns the button to QUEUING for two real seconds (`QueuingHold`),
   ended by choosing another template and by a snapshot without that order. QUEUE BUILD is hidden for them because ASSEMBLE is the control
   that orders. Every other template is still
   only composed. Its live reading is the build cost, which compares against
   `WorldSnapshot.Resources` through one shared `VesselStock` rather than inventing stock. For the two
   bots, SHORT is the order's: the cost box and the strip read `Presentation/RecipeSupply` off the same
-  plan HANGAR FULL reads (planned once per snapshot and recipe), so an input the planner makes from
-  rock or void dust reads `FROM MATTER MIX` / `FROM VOID DUST` (`Labels.MadeFrom`) in the caption colour,
-  and only an input the order plan is short of reads SHORT. The raw comparison read SHORT over three demo orders that then worked. Its vocabulary is fixed and deliberate — **loadout
+  plan HANGAR FULL reads (planned once per snapshot and recipe), so an input somebody makes
+  reads `BEING MADE` in the caption colour, and only one nobody is making reads SHORT. The raw comparison read SHORT over three demo orders that then worked. Its vocabulary is fixed and deliberate — **loadout
   template**, **socket**, **fitting** — and *fitting* is not *module*, because `module` is the
   shipped bulk commodity; *fitting* is the word `2026-08-21-bot-composition-design.md` settled, and
   the mock's earlier placeholder *part* is gone. It is presented as a **glass console**

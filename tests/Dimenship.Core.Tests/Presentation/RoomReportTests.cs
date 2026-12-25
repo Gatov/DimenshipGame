@@ -29,7 +29,7 @@ public class RoomReportTests
 
         Assert.That(report.Program, Is.EqualTo("Basic"));
         Assert.That(report.ProgramLines.Select(l => l.Text), Is.EqualTo(Lines(OrderEngine.Basic)));
-        Assert.That(report.ProgramLines[report.CurrentLine!.Value].Text.Trim(), Is.EqualTo("job = next ordered work, 1"));
+        Assert.That(report.ProgramLines[report.CurrentLine!.Value].Text.Trim(), Is.EqualTo("job = next queued work, 1"));
         Assert.That(report.Wait, Is.EqualTo("WAITING FOR DELIVERY"));
         Assert.That(
             Queue(engine).Select(o => (o.Id, o.Place, Job: o.Jobs.Single(), o.Held))
@@ -185,11 +185,11 @@ public class RoomReportTests
 
         Assert.That(report.Needs, Is.EqualTo(new[]
         {
-            new RoomNeedRow(DefaultVessel.BasicMetals, 800_000, 500_000, 2, 0, null),
+            new RoomNeedRow(DefaultVessel.BasicMetals, 800_000, 500_000, 1, 0, null),
             new RoomNeedRow(DefaultVessel.TechnicalMaterials, 35_000, 0, 1, 0, DefaultVessel.BasicMetals),
         }));
-        Assert.That(report.CurrentLine, Is.EqualTo(3));
-        Assert.That(report.ProgramLines[3].Text.Trim(), Is.EqualTo("job = Basic Metals, min(need, 10)"));
+        Assert.That(report.CurrentLine, Is.EqualTo(5));
+        Assert.That(report.ProgramLines[5].Text.Trim(), Is.EqualTo("job = Basic Metals, min(need, 10)"));
         Assert.That(Ordered(engine, DefaultVessel.ReactorA), Is.Zero, "no order's job is the reactor's");
     }
 
@@ -203,8 +203,44 @@ public class RoomReportTests
         var report = RoomReport.For(engine.Snapshot, Shipped.Catalog, DefaultVessel.ReactorA)!;
 
         Assert.That(report.CurrentLine, Is.Not.Null);
-        Assert.That(report.ProgramLines[report.CurrentLine!.Value].Text.Trim(), Is.EqualTo("job = next ordered work, 10"));
+        Assert.That(report.ProgramLines[report.CurrentLine!.Value].Text.Trim(), Is.EqualTo("job = next queued work, 10"));
         Assert.That(Ordered(engine, DefaultVessel.ReactorA), Is.EqualTo(1));
+    }
+
+    /// <summary>
+    /// The tasks a program made are rows of the queue too, each above the task its product is for, since that is the order
+    /// they get material in (tasks book their material spec, Decision 7).
+    /// </summary>
+    [Test]
+    public void TheQueue_ListsTheTasksAProgramMade_AboveTheOnesTheyAreFor()
+    {
+        var engine = OrderEngine.WithHold(new ItemAmount(DefaultVessel.BasicMetals, 80_000), new ItemAmount(DefaultVessel.TechnicalMaterials, 1_000));
+        OrderEngine.Run(engine, DefaultVessel.FactoryA, "Makes its parts", SpecPrograms.MakesItsParts);
+        var frame = OrderEngine.Order(engine, DefaultVessel.RobotFrame, 1_000, DefaultVessel.AssembleFrames, DefaultVessel.FactoryA);
+        engine.Advance(1);
+
+        Assert.That(RoomReport.Queue(engine.Snapshot, Shipped.Catalog, DefaultVessel.FactoryA), Is.EqualTo(new[]
+        {
+            new QueueRow(null, DefaultVessel.PressComponents, 1, 0, ByProgram: true, InHand: true, null),
+            new QueueRow(null, DefaultVessel.AssembleModules, 1, 0, ByProgram: true, InHand: false, new ItemAmount(DefaultVessel.Component, 16_000)),
+            new QueueRow(frame.Id, DefaultVessel.AssembleFrames, 1, 0, ByProgram: false, InHand: false, new ItemAmount(DefaultVessel.Module, 4_000)),
+        }));
+        Assert.That(RoomReport.Queue(engine.Snapshot, Shipped.Catalog, DefaultVessel.ReactorA), Is.Empty);
+    }
+
+    /// <summary>A task whose product nothing here takes comes after every order, and an order's own batch is marked on its row.</summary>
+    [Test]
+    public void TheQueue_PutsATaskNothingHereTakes_Last()
+    {
+        var engine = OrderEngine.WithFactoryBeta(new ItemAmount(DefaultVessel.BasicMetals, 1_000_000));
+        OrderEngine.MakesTheQueueThenComponents(engine, DefaultVessel.FactoryA, SpecPrograms.Batches(1));
+        OrderEngine.Order(engine, OrderEngine.Bulkhead, 1_000, OrderEngine.AssembleBulkheads, DefaultVessel.FactoryB);
+        engine.Advance(1);
+        var unit = OrderEngine.Order(engine, DefaultVessel.Component, 16_000, DefaultVessel.PressComponents, DefaultVessel.FactoryA);
+
+        Assert.That(
+            RoomReport.Queue(engine.Snapshot, Shipped.Catalog, DefaultVessel.FactoryA).Select(r => (r.Order, r.ByProgram, r.InHand)),
+            Is.EqualTo(new[] { ((OrderId?)unit.Id, false, false), (null, true, true) }));
     }
 
     /// <summary>A factory is shown what factories make and some facility waits for, and none of the reactors' needs.</summary>
@@ -212,13 +248,18 @@ public class RoomReportTests
     public void AFactory_ShowsWhatFacilitiesNeedOfIt()
     {
         var engine = OrderEngine.WithFactoryBeta(new ItemAmount(DefaultVessel.Component, 1_000));
+        OrderEngine.MakesNeededComponents(engine, DefaultVessel.FactoryA);
         FacilityProgramPlayTests.BetaStocksBulkheads(engine, below: 10_000);
         engine.Advance(1);
 
         var alpha = RoomReport.For(engine.Snapshot, Shipped.Catalog, DefaultVessel.FactoryA)!;
         var reactor = RoomReport.For(engine.Snapshot, Shipped.Catalog, DefaultVessel.ReactorA)!;
 
-        Assert.That(alpha.Needs, Is.EqualTo(new[] { new RoomNeedRow(DefaultVessel.Component, 7_000, 0, 0, 1, null) }));
+        Assert.That(alpha.Needs, Is.EqualTo(new[]
+        {
+            new RoomNeedRow(DefaultVessel.Component, 7_000, 16_000, 0, 1, null),
+            new RoomNeedRow(OrderEngine.Bulkhead, 0, 2_000, 0, 0, null),
+        }), "one press run answers it, and Beta's bulkheads are on their way to storage");
         Assert.That(reactor.Needs.Select(n => (n.Item, n.Orders, n.Facilities)), Does.Contain((DefaultVessel.BasicMetals, 0, 2)),
             "Beta's bulkheads, and the Components Alpha would press for them");
     }
@@ -273,14 +314,16 @@ public class RoomReportTests
         Assert.That(RoomReport.For(Shipped.Engine().Snapshot, Shipped.Catalog, DefaultVessel.FactoryA)!.Job, Is.Null);
     }
 
+    /// <summary>A reactor takes its queue before any need, but not in the middle of a batch.</summary>
     [Test]
     public void AStockOrderBehindNeeds_SaysWhoHasTheReactor()
     {
         var engine = OrderEngine.WithHold(
             new ItemAmount(DefaultVessel.Component, 4_000),
             new ItemAmount(DefaultVessel.MatterMix, 20_000_000));
-        var stock = OrderEngine.Order(engine, DefaultVessel.BasicMetals, 100_000);
         var bulkhead = OrderEngine.Order(engine, OrderEngine.Bulkhead, 1_000);
+        engine.Advance(1);
+        var stock = OrderEngine.Order(engine, DefaultVessel.BasicMetals, 100_000);
         string Status() => OrderList.For(engine.Snapshot, Shipped.Catalog).Single(o => o.Id == stock.Id).Status;
         engine.Advance(1);
 
@@ -367,34 +410,6 @@ public class RoomReportTests
     public void AnOrderBehindOneBeingMade_IsRoutine()
     {
         Assert.That(TonesWhile(RoomWait.None), Is.EqualTo((Tone.Good, Tone.Routine)));
-    }
-
-    [Test]
-    public void AnOrderStoppedInOneRoom_AsksForThePlayer_ThoughAnotherOfItsRoomsWorksForAnotherOrder()
-    {
-        // Factory Beta presses the bulkheads' Components and is stopped; Factory Alpha, whose turn has not come,
-        // is busy with an order of its own, and nothing it finishes moves this one.
-        var engine = OrderEngine.WithFactoryBeta(new ItemAmount(DefaultVessel.BasicMetals, 20_000_000));
-        OrderEngine.Order(engine, DefaultVessel.Component, 160_000, DefaultVessel.PressComponents, DefaultVessel.FactoryA);
-        var plan = engine.PlanOrder(new OrderRequest(new ItemAmount(OrderEngine.Bulkhead, 4_000),
-            Rooms: new Dictionary<SchematicId, ExecutorId>
-            {
-                [DefaultVessel.PressComponents] = DefaultVessel.FactoryB,
-                [new SchematicId("assemble_bulkheads")] = DefaultVessel.FactoryA,
-            }));
-        var stopped = ((CommandAccepted)engine.Execute(new PlaceOrder(plan))).Order!.Value;
-        engine.Advance(1);
-        var snapshot = engine.Snapshot with
-        {
-            Executors = engine.Snapshot.Executors
-                .Select(e => e.Id == DefaultVessel.FactoryB ? e with { Room = e.Room! with { Wait = RoomWait.MissingMaterial } } : e)
-                .ToList(),
-        };
-
-        var row = OrderList.For(snapshot, Shipped.Catalog).Single(r => r.Id == stopped);
-        Assert.That(row.Jobs.Select(j => (j.Room, j.Now)),
-            Is.EqualTo(new[] { (DefaultVessel.FactoryB, true), (DefaultVessel.FactoryA, false) }), "fixture");
-        Assert.That(row.Tone, Is.EqualTo(Tone.Attention));
     }
 
     [Test]

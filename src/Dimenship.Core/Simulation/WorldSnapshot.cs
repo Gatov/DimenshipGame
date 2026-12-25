@@ -18,10 +18,10 @@ public sealed record ResourceStock(ItemId Id, long Amount, long Capacity, long N
 /// One item's position in one storage. <paramref name="Amount"/> is what is physically present;
 /// <paramref name="Held"/> is the part of it that is not free, and the difference is free: what a
 /// room's call or an order's delivery has set aside and its line has not loaded yet (room programs
-/// spec, Decision 4; <see cref="StorageMath.SetAside"/>). Every reader asks the same question of it,
-/// how much could be taken now: an order plans from free stock and an eject takes only free stock,
-/// and a reading that left the set-aside part in would offer the player material the kernel then
-/// refuses. It counted what the old committed plans held there too, until the plans went (Task 12).
+/// spec, Decision 4; <see cref="StorageMath.SetAside"/>), and in the main storage what the tasks have booked besides
+/// (<see cref="WorldSnapshot.Booked"/>). Every reader asks the same question of it,
+/// how much a new task could be given now: an order plans from free stock, and a reading that left the set-aside part
+/// in would offer the player material another task gets. An eject alone may take booked stock, which is then lacked. It counted what the old committed plans held there too, until the plans went (Task 12).
 /// </summary>
 public sealed record ItemStock(ItemId Id, long Amount, long Capacity, long Held);
 
@@ -233,7 +233,7 @@ public enum RoomWait
 /// <summary>
 /// A room as the shell reads it (room programs spec, Decisions 2, 4, 6 and 10): its program,
 /// why it waits, what it is short of and whether anything is making that, and the job it is on.
-/// <paramref name="Job"/> is the batch's job while it has one, else the ordered work its program has come to;
+/// <paramref name="Job"/> is the batch's job while it has one, else the queued work its program has come to;
 /// <paramref name="Missing"/> is null unless <paramref name="Wait"/> is
 /// <see cref="RoomWait.MissingMaterial"/>.
 /// </summary>
@@ -279,8 +279,8 @@ public sealed record RoomState(
     /// <summary>The runs of its batch finished, of <see cref="Kits"/>.</summary>
     public int Made { get; init; }
 
-    /// <summary>The job its program chose, no order's, and could not load for (<see cref="WaitingJob"/>).</summary>
-    public WaitingJob? Waiting { get; init; }
+    /// <summary>The tasks its program has made and not begun, no order's (<see cref="ProgramTask"/>), in the order its lines made them.</summary>
+    public IReadOnlyList<ProgramTask> Standing { get; init; } = Array.Empty<ProgramTask>();
 
     /// <summary>
     /// The help it can expect for what it lacks, and null unless <see cref="Wait"/> is
@@ -554,19 +554,36 @@ public sealed record WorldSnapshot(
     public ItemId? Scrap { get; init; }
 
     /// <summary>
-    /// What every order together still needs the reactors to make, and what of it is already coming
-    /// (reactor program spec, Decision 2): the kernel's own sum, so a screen that says why a reactor is
-    /// working cannot add it up another way. An item with nothing needed and nothing coming is left out.
+    /// What tasks together lack, and what of it is already coming (tasks book their material spec, Decision 3): the
+    /// kernel's own sum, so a screen that says why a facility is working cannot add it up another way. An item nothing lacks
+    /// and nothing brings is left out.
     /// </summary>
     public IReadOnlyList<NeedReading> Needs { get; init; } = Array.Empty<NeedReading>();
+
+    /// <summary>
+    /// What each task was handed of storage's stock, in the order they get it (tasks book their material spec, Decision 2).
+    /// A task that was handed nothing is left out.
+    /// </summary>
+    public IReadOnlyList<BookedReading> Booked { get; init; } = Array.Empty<BookedReading>();
+
+    /// <summary>
+    /// What each task asked for and was not handed, in the same order, an entry an input in its recipe's order. Beside
+    /// <see cref="Booked"/> because it cannot be worked out from it: how many runs a task still asks for is the kernel's to say.
+    /// </summary>
+    public IReadOnlyList<LackedReading> Lacked { get; init; } = Array.Empty<LackedReading>();
 }
 
+/// <summary>What one task was handed of one item. <paramref name="Order"/> is null for a task a facility's program made.</summary>
+public sealed record BookedReading(ItemId Item, long Amount, ExecutorId Room, SchematicId Recipe, OrderId? Order);
+
+/// <summary>What one task lacks of one item. <paramref name="Order"/> is null for a task a facility's program made.</summary>
+public sealed record LackedReading(ItemId Item, long Amount, ExecutorId Room, SchematicId Recipe, OrderId? Order);
+
 /// <summary>
-/// One item's need: <paramref name="Needed"/> is what is asked for beyond what storage has free,
-/// <paramref name="Coming"/> what is being made for it or on its way to storage, <paramref name="Orders"/>
-/// how many orders, held ones left out, still take some, and <paramref name="Facilities"/> how many
-/// facilities wait for some for a job their own program chose. A program's <c>need</c> is the first less the
-/// second, and for a facility itself waiting it leaves out its own share.
+/// One item's need: <paramref name="Needed"/> is what tasks ask for and storage could not give them, <paramref name="Coming"/>
+/// what is being made of it, will be by a task a program made, or is on its way to storage, <paramref name="Orders"/> how many
+/// orders lack some, held ones left out, and <paramref name="Facilities"/> how many facilities do for a task their own program
+/// made. A program's <c>need</c> is the first less the second, except that the facility's own tasks do not count as coming.
 /// </summary>
 public sealed record NeedReading(ItemId Item, long Needed, long Coming, int Orders, int Facilities);
 

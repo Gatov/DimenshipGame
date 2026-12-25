@@ -61,9 +61,15 @@ public static class StandingWords
     /// changes, so a count put here stood frozen on screen while the headline under it counted down,
     /// and stayed up after the changeover had ended. The headline carries the count.
     /// </para>
+    /// <para>
+    /// <paramref name="wayOut"/> is <c>WaitText.WayOut</c>'s, for a wait that ends only when the player does something. Such a
+    /// wait must not say that it carries on by itself: nobody is making what it waits for.
+    /// </para>
     /// </summary>
-    public static string Explain(ExecutorCondition condition) => condition.Standing switch
+    public static string Explain(ExecutorCondition condition, string? wayOut = null) => condition.Standing switch
     {
+        ExecutorStanding.Waiting when condition.Cause is { } cause && wayOut is { Length: > 0 } =>
+            $"Waiting: {cause.ToLowerInvariant()}. {wayOut[..1]}{wayOut[1..].ToLowerInvariant()}.",
         ExecutorStanding.Waiting when condition.Cause is { } cause =>
             $"Waiting: {cause.ToLowerInvariant()}. Not a fault: it carries on by itself when that changes.",
         ExecutorStanding.ChangingOver =>

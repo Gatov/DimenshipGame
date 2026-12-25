@@ -12,12 +12,14 @@ public sealed record HeldRow(ItemId Item, long Amount, string For);
 /// What a storage holds that is not free, by who holds it (task 11 addendum, item 11): stock set aside
 /// for a room's call (<c>CALLED BY FACTORY ALPHA</c>) or for a delivery to a slot (<c>TO BE SENT TO LAUNCH
 /// PAD 2</c>), as the kernel derives it (an unfinished call or delivery out of the storage, at its quantity
-/// less what it has loaded). The old plans' claims (<c>HELD FOR PLAN #3</c>) were listed too until the
+/// less what it has loaded), and in the main storage stock a task has booked, named by its order (<c>BULKHEADS #2</c>) or,
+/// for one a program made, by the facility (<c>BY PROGRAM · FACTORY ALPHA</c>; tasks book their material spec, Decision 8). The old plans' claims (<c>HELD FOR PLAN #3</c>) were listed too until the
 /// plans went (room programs plan, Task 12).
 /// <para>
 /// Per item the rows sum to the snapshot's <see cref="ItemStock.Held"/>, which is the figure the inspector
 /// shows beside the amount. The list once named old plans' claims alone while the figure counted calls
-/// too, so a hold read <c>160 kg HELD</c> over an empty list of who held it. Rows are in task order; one
+/// too, so a hold read <c>160 kg HELD</c> over an empty list of who held it. Calls and deliveries come first, in task order, then the
+/// bookings, in the order tasks get material; one
 /// holder's several calls of one item are one row. A destination no
 /// facility owns is named by the storage's own label, never its id (fix round 1, item 10).
 /// </para>
@@ -60,6 +62,16 @@ public static class HeldStock
                          ?? "ANOTHER STORAGE";
                 Add(transfer.Item, Math.Max(0, quantity - task.LoadedQuantity),
                     task.Purpose == HaulPurpose.Call ? $"CALLED BY {to}" : $"TO BE SENT TO {to}");
+            }
+        }
+
+        if (storage == snapshot.Hold)
+        {
+            foreach (var booked in snapshot.Booked)
+            {
+                Add(booked.Item, booked.Amount, booked.Order is { } order
+                    ? OrderList.NameOf(snapshot, catalog, order)
+                    : $"BY PROGRAM · {snapshot.LabelOf(booked.Room).ToUpperInvariant()}");
             }
         }
 

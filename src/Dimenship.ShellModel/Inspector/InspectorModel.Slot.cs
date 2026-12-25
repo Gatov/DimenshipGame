@@ -113,10 +113,9 @@ public sealed partial class InspectorModel
     }
 
     /// <summary>
-    /// The quote's rows. Cost is what leaves the hold, and for what reactors make, all of it and where it
-    /// comes from: storage's share alone read as the price of a build that needs far more. A shortage reads as
-    /// a wait, because it never blocks placing, and a warning as a note, because the order would be placed and might
-    /// never deliver. What blocks is named in the fault colour.
+    /// The quote's rows: each thing the build takes, all of it, and whether storage has it or who makes the rest. One
+    /// lacked reads as a wait, because it never blocks placing, and is in the warning colour only when nobody is making it.
+    /// What blocks is named in the fault colour.
     /// </summary>
     private void Quote(Rows rows, WorldSnapshot snapshot, BuildQuote quote)
     {
@@ -127,22 +126,11 @@ public sealed partial class InspectorModel
 
         // COST heads the first line of the list and the rest stand under it.
         var name = "COST";
-        foreach (var cost in quote.FromHold.Where(c => quote.Raws.All(r => r.Item != c.Item)))
+        foreach (var (taken, from) in quote.Takes.Zip(quote.TakesWords))
         {
-            rows.Add(name, _words.Amount(cost.Item, cost.Quantity), icon: ItemIcon(cost.Item));
+            rows.Add(name, $"{_words.Amount(taken.Item, taken.Asked)} · {from}",
+                taken is { Lacked: > 0, BeingMade: false } ? RowColour.Warn : RowColour.Primary, icon: ItemIcon(taken.Item));
             name = string.Empty;
-        }
-
-        foreach (var (raw, from) in quote.Raws.Zip(quote.RawWords))
-        {
-            rows.Add(name, $"{_words.Amount(raw.Item, raw.Needed)} · {from}",
-                raw.NeedsMining ? RowColour.Warn : RowColour.Primary, icon: ItemIcon(raw.Item));
-            name = string.Empty;
-        }
-
-        foreach (var shortage in quote.Short)
-        {
-            rows.Add("SHORT", _words.WaitsFor(shortage.Item, shortage.Quantity), RowColour.Warn, icon: ItemIcon(shortage.Item));
         }
 
         // An order plan's warnings and refusal, in the kernel's words (WaitText.Warnings, ruling R26).

@@ -58,12 +58,6 @@ public readonly record struct CatalogWords(ContentCatalog Catalog)
     public string Amount(ItemId id, long milliUnits) => $"{Quantity(id, milliUnits)} {Item(id)}";
 
     /// <summary>
-    /// What an order would wait for, on MAKE's lines and on BUILD's: a wait and not a lack, because it never blocks
-    /// placing.
-    /// </summary>
-    public string WaitsFor(ItemId id, long milliUnits) => $"WILL WAIT FOR {Amount(id, milliUnits)}";
-
-    /// <summary>
     /// A facility's kind in the player's words, for the inspector's subtitle. The enum's own name
     /// read <c>MISSIONDOCK</c> under a card the whole game calls a Launch Pad; a kind added to the
     /// enum and not here falls back to that name rather than to nothing.

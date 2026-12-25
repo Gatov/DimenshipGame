@@ -70,7 +70,7 @@ public class ShippedScenarioTests
         // docs/superpowers/specs/2026-12-16-kilogram-economy-design.md, Decision 5, which replaced
         // the reactor's EMERGENCY SYNTHESIS: a player who spent the opening metals on something else
         // presses ASSEMBLE on a miner once, and it finishes by itself. The order names no source since the
-        // reactor program: its plan says to mine or wait, and the reactor turns to void dust.
+        // reactor program: its plan says the metal will be made, and the reactor turns to void dust.
         var catalog = Shipped.Catalog;
         var engine = SimulationEngine.NewGame(catalog, Shipped.DefaultVessel.WithHoldStock(
             new[] { new ItemAmount(DefaultVessel.Hydrogen, 1_500_000) }));
@@ -78,8 +78,8 @@ public class ShippedScenarioTests
 
         var miner = engine.PlanOrder(RecipeOrder.For(catalog, engine.Snapshot, DefaultVessel.ExtractionBot)!.Request);
 
-        Assert.That(miner.Jobs.Select(j => j.Schematic), Is.EqualTo(new[] { new SchematicId("assemble_extraction_bot") }));
-        Assert.That(miner.Raws.Single(r => r.Item == DefaultVessel.MatterMix).Source, Is.EqualTo(RawSource.MineOrWait));
+        Assert.That(miner.Job!.Schematic, Is.EqualTo(new SchematicId("assemble_extraction_bot")));
+        Assert.That(miner.Takes, Is.EqualTo(new[] { new Ingredient(DefaultVessel.BasicMetals, 300_000, 0, true) }));
         Assert.That(miner.Refusal, Is.Null);
 
         Accept(engine, new PlaceOrder(miner));

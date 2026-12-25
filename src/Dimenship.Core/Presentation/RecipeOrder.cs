@@ -12,10 +12,8 @@ namespace Dimenship.Core.Presentation;
 /// <see cref="ConstructionOrder"/> serves BUILD, so the cost the button shows and the order the
 /// button places are one object and cannot be read two ways.
 /// <para>
-/// It is an <see cref="OrderRequest"/>, which planning turns into jobs in rooms it picks
-/// (<see cref="SimulationEngine.PlanOrder"/>), and not a run of one room by hand: the rooms call their
-/// inputs from storage and send the output home. It was a goal for the old planner until the plans
-/// went (room programs plan, Task 12).
+/// It is an <see cref="OrderRequest"/>, whose one job planning puts in a room it picks
+/// (<see cref="SimulationEngine.PlanOrder"/>), and not a run of one room by hand.
 /// </para>
 /// <para>
 /// A bot's order delivers to the hangar (launch holoscreen spec Decision 2): a bot is accepted
@@ -84,22 +82,20 @@ public sealed record RecipeOrder(SchematicDefinition Recipe, OrderRequest Reques
     public static bool UnderWay(WorldSnapshot snapshot, ItemId item) => ActiveOrders(snapshot, item).Any();
 
     /// <summary>
-    /// How many orders for <paramref name="item"/> are under way, and how far the one made first has got, in
-    /// its jobs; null when none is. The one made first is the one ranked highest, not the oldest, because a
-    /// player who re-ranks them changes which is worked on.
-    /// It is what ASSEMBLING reads, which once said only that: a playtester could not tell
-    /// whether anything was happening and went to the base graph to look. Steps and not a time,
-    /// because a changeover or a shortage ahead of the run would make any estimate wrong.
+    /// How many orders for <paramref name="item"/> are under way, and whether a room has begun on the one ranked highest;
+    /// null when none is. The highest and not the oldest, because a player who re-ranks them changes which is worked on.
     /// <para>
-    /// A job is done when all its runs are made: an extraction bot's order reads <c>STEP 1 OF 2</c>
-    /// once its metal is refined.
+    /// ASSEMBLING once said only that, and a playtester could not tell whether anything was happening and went to the
+    /// base graph to look. It is no time left, because a changeover or a shortage ahead of the run would make any
+    /// estimate wrong, and no count of steps, because an order is one job.
     /// </para>
     /// </summary>
     public static AssemblyProgress? Progress(WorldSnapshot snapshot, ItemId item)
     {
         var orders = ActiveOrders(snapshot, item).ToList();
         return orders.MinBy(order => order.Place) is { } first
-            ? new AssemblyProgress(first.Jobs.Count(j => j.Made >= j.Runs), first.Jobs.Count, orders.Count)
+            ? new AssemblyProgress(first.Jobs.All(job => job.Made > 0
+                || snapshot.Executor(job.Room)?.Room is { Wait: not RoomWait.MissingMaterial, Kits: > 0 } room && room.Job == job.Id), orders.Count)
             : null;
     }
 
@@ -111,22 +107,14 @@ public sealed record RecipeOrder(SchematicDefinition Recipe, OrderRequest Reques
 }
 
 /// <summary>
-/// An order's finished jobs out of its whole, and how many orders for the item are under way, for
+/// Whether a room has begun on the order for an item, and how many orders for it are under way, for
 /// <see cref="RecipeOrder.Progress"/>.
 /// </summary>
-public readonly record struct AssemblyProgress(int Done, int Total, int Orders)
+public readonly record struct AssemblyProgress(bool Begun, int Orders)
 {
     /// <summary>
-    /// The reading over ASSEMBLE: <c>ASSEMBLING · STEP 1 OF 2</c> for one order, <c>2 ORDERED · STEP 1 OF 2</c>
-    /// for more. The step is the one being worked on, so it counts from one and stays at the last while the
-    /// bot is on its way to the hangar.
+    /// The reading over ASSEMBLE: <c>ASSEMBLING</c> once its room has called for it, which it keeps while the bot is on its
+    /// way to the hangar, <c>ORDERED · WAITING</c> until then, and <c>2 ORDERED · ASSEMBLING</c> for more than one.
     /// </summary>
-    public string Words
-    {
-        get
-        {
-            var what = Orders > 1 ? $"{Orders} ORDERED" : "ASSEMBLING";
-            return Total > 0 ? $"{what} · STEP {Math.Min(Done + 1, Total)} OF {Total}" : what;
-        }
-    }
+    public string Words => (Orders > 1 ? $"{Orders} ORDERED · " : Begun ? string.Empty : "ORDERED · ") + (Begun ? "ASSEMBLING" : "WAITING");
 }

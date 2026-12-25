@@ -79,7 +79,7 @@ public static class StageIcons
 
     /// <summary>
     /// An unbuilt slot's construction phase, or null for one nothing has planned: that line says whether BUILD would
-    /// be accepted now (<c>READY TO BUILD</c>, <c>SHORT</c>, <c>MINING ONLY</c>, <c>CANNOT BUILD</c>; the card's
+    /// be accepted now (<c>READY TO BUILD</c>, <c>SHORT</c>, <c>CANNOT BUILD</c>; the card's
     /// <see cref="BuildVerdict"/>), which no phase icon says.
     /// </summary>
     public static StageIcon? For(ConstructionPhase phase) => phase switch

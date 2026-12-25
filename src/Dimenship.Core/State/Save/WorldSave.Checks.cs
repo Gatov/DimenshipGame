@@ -358,12 +358,15 @@ public static partial class WorldSave
                 errors.Add(new SaveError($"vessel.facilities[{i}].program", drift));
             }
 
-            if (facility.Waiting is { } waiting
-                && (catalog.Facility(facility.Archetype) is not { } waits || !EngineOrderWorld.IsRoom(waits)
-                    || !catalog.Schematics.TryGet(waiting.Recipe, out var wanted) || wanted.RequiredFacilityType != waits.Type))
+            for (var j = 0; j < facility.Standing.Count; j++)
             {
-                errors.Add(new SaveError(
-                    $"vessel.facilities[{i}].waiting", $"'{facility.Id}' waits to run '{waiting.Recipe}', which it cannot."));
+                var recipe = facility.Standing[j].Recipe;
+                if (catalog.Facility(facility.Archetype) is not { } makes || !EngineOrderWorld.IsRoom(makes)
+                    || !catalog.Schematics.TryGet(recipe, out var wanted) || wanted.RequiredFacilityType != makes.Type)
+                {
+                    errors.Add(new SaveError(
+                        $"vessel.facilities[{i}].programTasks[{j}]", $"'{facility.Id}' has a task to run '{recipe}', which it cannot."));
+                }
             }
 
             // Waiting scrap is put down by the room's own step, as the catalog's Scrap item, and by

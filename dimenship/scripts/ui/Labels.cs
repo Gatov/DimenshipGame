@@ -83,21 +83,6 @@ public static class Labels
     public static string Amount(ItemId id, long milliUnits) =>
         Words.Amount(id, milliUnits);
 
-    /// <inheritdoc cref="CatalogWords.WaitsFor"/>
-    public static string WaitsFor(ItemId id, long milliUnits) =>
-        Words.WaitsFor(id, milliUnits);
-
-    /// <summary>
-    /// Where an input the hold lacks will come from, named by the inputs of the schematic the
-    /// order's draft chose to make it with (<see cref="RecipeSupply"/>): <c>FROM MATTER MIX</c>,
-    /// <c>FROM VOID DUST</c>, two or more joined with <c>+</c>. Read off the draft and never written
-    /// from item ids here, so a recipe added to content names itself. One wording for the Loadouts
-    /// cost box and its strip, which once read SHORT in warning colours over orders the planner then
-    /// made from rock or void dust; an empty list (a schematic with no inputs) reads <c>MADE</c>.
-    /// </summary>
-    public static string MadeFrom(IReadOnlyList<ItemId> inputs) =>
-        inputs.Count == 0 ? "MADE" : $"FROM {string.Join(" + ", inputs.Select(Item))}";
-
     /// <inheritdoc cref="CatalogWords.FacilityKind"/>
     public static string FacilityKind(FacilityType type) =>
         CatalogWords.FacilityKind(type);

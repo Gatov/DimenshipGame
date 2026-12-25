@@ -45,8 +45,8 @@ public class OrderCommandTests
         // Nothing has been called before the first tick, so all of it is free.
         var mix = engine.Available(ResourceStorage, MatterMix);
         Assert.That(engine.Execute(new EjectStock(MatterMix, mix)), Is.TypeOf<CommandAccepted>());
-        Assert.That(engine.PlanOrder(new OrderRequest(goal)).Jobs.Select(j => j.Schematic),
-            Does.Not.Contain(SeparateBasic), "fixture: a fresh plan would choose another recipe now");
+        Assert.That(engine.PlanOrder(new OrderRequest(goal)).Job!.Schematic,
+            Is.Not.EqualTo(SeparateBasic), "fixture: a fresh plan would choose another recipe now");
 
         engine.Advance(5);
 
@@ -55,6 +55,18 @@ public class OrderCommandTests
 
     private static SchematicId[] Recipes(SimulationEngine engine, Order order) =>
         order.Jobs.Select(j => engine.State.Tasks.Task(j)!.Produce!.Schematic).ToArray();
+
+    [Test]
+    public void APlacedOrder_HasOneJob()
+    {
+        var engine = Shipped.Engine();
+
+        var order = Place(engine, new OrderRequest(new ItemAmount(OrderEngine.Bulkhead, 2_000)));
+
+        Assert.That(Recipes(engine, order), Is.EqualTo(new[] { OrderEngine.AssembleBulkheads }));
+        Assert.That(engine.State.Tasks.All.Where(t => t.IsProduce).Select(t => t.Produce.Schematic), Does.Not.Contain(PressComponents),
+            "its Components are nobody's until the player or a program makes them");
+    }
 
     [Test]
     public void ANewOrder_JoinsAtTheBottom()
@@ -183,8 +195,7 @@ public class OrderCommandTests
         var engine = Shipped.Engine();
         var request = Press();
         var stale = new OrderPlan(
-            request, new[] { new PlannedJob(PressComponents, 1, FactoryB, 8) },
-            Array.Empty<Shortage>(), Array.Empty<StockUse>(), false, 8, null);
+            request, new PlannedJob(PressComponents, 1, FactoryB, 8), Array.Empty<Ingredient>(), false, 8, null);
         var written = Core.State.Save.WorldSave.Write(engine.Catalog, engine.State);
 
         var result = engine.Execute(new PlaceOrder(stale));
@@ -201,8 +212,7 @@ public class OrderCommandTests
         var engine = Shipped.Engine();
         var request = Press();
         var wrongRoom = new OrderPlan(
-            request, new[] { new PlannedJob(PressComponents, 1, ReactorA, 8) },
-            Array.Empty<Shortage>(), Array.Empty<StockUse>(), false, 8, null);
+            request, new PlannedJob(PressComponents, 1, ReactorA, 8), Array.Empty<Ingredient>(), false, 8, null);
 
         var result = engine.Execute(new PlaceOrder(wrongRoom));
 
@@ -276,8 +286,8 @@ public class OrderCommandTests
                 _ => null,
             }))));
         Assert.That(
-            engine.State.Vessel.Facilities.Select(f => (f.Waiting, f.Batch, f.PendingScrap)),
-            Is.All.EqualTo(((WaitingJob?)null, (Batch?)null, 0L)));
+            engine.State.Vessel.Facilities.Select(f => (f.Standing.Count, f.Batch, f.PendingScrap)),
+            Is.All.EqualTo((0, (Batch?)null, 0L)));
         Assert.That(
             engine.Snapshot.Executors.Select(e => e.Program),
             Is.EqualTo(engine.State.Vessel.Facilities.Select(f => f.Program)), "the snapshot says the same");
@@ -326,12 +336,10 @@ public class OrderCommandTests
 
         Assert.That(Core.State.Save.WorldSave.Write(engine.Catalog, engine.State), Is.EqualTo(written));
         Assert.That(engine.Snapshot, Is.SameAs(snapshot));
-        Assert.That(first.Jobs, Is.Not.Empty, "fixture: the plan makes something");
+        Assert.That(first.Job, Is.Not.Null, "fixture: the plan makes something");
         Assert.That(
-            (second.Jobs, second.Shortages, second.Uses.Select(u => (u.Item, u.Quantity, string.Join(",", u.AlsoCountedOnBy))),
-                second.WillOverfillStorage, second.EstimatedTicks, second.Refusal),
-            Is.EqualTo((first.Jobs, first.Shortages, first.Uses.Select(u => (u.Item, u.Quantity, string.Join(",", u.AlsoCountedOnBy))),
-                first.WillOverfillStorage, first.EstimatedTicks, first.Refusal)));
+            (second.Job, second.Takes, second.WillOverfillStorage, second.EstimatedTicks, second.Refusal),
+            Is.EqualTo((first.Job, first.Takes, first.WillOverfillStorage, first.EstimatedTicks, first.Refusal)));
     }
 
     /// <summary>
@@ -348,8 +356,7 @@ public class OrderCommandTests
 
         var plan = engine.PlanOrder(new OrderRequest(new ItemAmount(BasicMetals, 50_000), Recipe: SeparateBasic));
 
-        Assert.That(plan.Shortages, Is.EqualTo(new[] { new Shortage(MatterMix, 125_000) }));
-        Assert.That(plan.Uses.Select(u => (u.Item, u.Quantity)), Is.EqualTo(new[] { (MatterMix, 125_000L) }));
+        Assert.That(plan.Takes, Is.EqualTo(new[] { new Ingredient(MatterMix, 250_000, 125_000, false) }));
     }
 
     /// <summary>
@@ -364,9 +371,8 @@ public class OrderCommandTests
 
         var plan = engine.PlanOrder(Press());
 
-        Assert.That(plan.Jobs.Select(j => (j.Schematic, j.Runs)), Is.EqualTo(new[] { (PressComponents, 1) }));
-        Assert.That(plan.Raws.Single(r => r.Item == BasicMetals), Is.EqualTo(new RawNeed(BasicMetals, 80_000, 0, RawSource.Reactors)));
-        Assert.That(plan.Uses.Select(u => u.Item), Does.Not.Contain(BasicMetals));
+        Assert.That((plan.Job!.Schematic, plan.Job.Runs), Is.EqualTo((PressComponents, 1)));
+        Assert.That(plan.Takes, Is.EqualTo(new[] { new Ingredient(BasicMetals, 80_000, 0, true) }), "the reactor's program answers the need it will be");
     }
 
     /// <summary>
@@ -377,14 +383,14 @@ public class OrderCommandTests
     public void ALineRunningTheOtherWay_IsNoWayIntoARoom()
     {
         var engine = OrderEngine.WithReactorBeta(new ItemAmount(MatterMix, 1_000_000));
-        Assert.That(engine.PlanOrder(new OrderRequest(new ItemAmount(BasicMetals, 50_000), Recipe: SeparateBasic)).Jobs.Single().Room,
+        Assert.That(engine.PlanOrder(new OrderRequest(new ItemAmount(BasicMetals, 50_000), Recipe: SeparateBasic)).Job!.Room,
             Is.EqualTo(ReactorA), "fixture: with both lines built, Alpha takes it");
         engine.State.Vessel.Transports.Single(t => t.Id == ReactorAFeed).Built = false;
         Assert.That(engine.State.Vessel.Transports.Single(t => t.Id == ReactorAReturn).Built, Is.True, "fixture");
 
         var plan = engine.PlanOrder(new OrderRequest(new ItemAmount(BasicMetals, 50_000), Recipe: SeparateBasic));
 
-        Assert.That(plan.Jobs.Single().Room, Is.EqualTo(ReactorB));
+        Assert.That(plan.Job!.Room, Is.EqualTo(ReactorB));
     }
 
     /// <summary>A plan whose recipe was locked after it was made is refused at placing, in the player's words.</summary>

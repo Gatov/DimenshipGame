@@ -156,10 +156,10 @@ new piece of data into the right tier is the first question to ask on any kernel
    disjoint rather than disjoint by convention.
 
 An **order plan** is none of the four: `SimulationEngine.PlanOrder` turns the player's `OrderRequest`
-into an `OrderPlan` (one job per factory recipe, each with its room, and the raw materials they take) that MAKE HERE and BUILD show and throw away on
-every refresh. It is never saved and never on the snapshot; only `PlaceOrder` turns an approved plan
-into an order, which is state. See `docs/superpowers/specs/2026-12-16-room-programs-design.md`. An
-order is the only way to make work: nothing in play queues a task by hand.
+into an `OrderPlan` (one job in one facility, and what it takes: each input, how much of it unbooked stock covers, and whether
+anybody makes the rest) that MAKE HERE and BUILD show and throw away on every refresh. It is never saved and never on the snapshot; only `PlaceOrder` turns an approved plan
+into an order, which is state. See `docs/superpowers/specs/2026-12-25-tasks-book-their-material-design.md`. An
+order is the player's only way to make work; a program's job line makes the other kind of task.
 
 Name resolution goes through `WorldState.NameOf(catalog, instance)` and nowhere else, so no call
 site can forget the archetype fallback.
@@ -176,20 +176,22 @@ The full contract is in `src/Dimenship.Core/CLAUDE.md`; these are the rules any 
 - **A tick advances expeditions, then the rooms' calls, then transport, then commissioning, then production, then sending home**, and
   `SimulationEngine.Tick` is the one place that order is written.
 - **`(catalog, state)` is sufficient**: advancing 500 ticks, saving, loading and advancing 500 more
-  equals advancing 1,000, byte for byte. Saves are version 14; versions 1 to 13 are refused and nothing upgrades them.
+  equals advancing 1,000, byte for byte. Saves are version 15; versions 1 to 14 are refused and nothing upgrades them.
 - **Anything outside the kernel changes the world through `SimulationEngine.Execute(Command)`**
   (the shell through `ShellActions.Execute`). Every command validates before it mutates, so a
   refusal changes nothing.
 - **Every room runs its program**, shipped or the player's: named rules run top to bottom once a cycle, a later action
   overwriting an earlier one and `exit` ending the run. Its job lines choose a job while it has none: the
-  work orders have for it by rank, or a product of their own; its load lines load for the job that stands. `Needs` is what
-  joins facilities: what orders still need of reactor goods, and what a job a program chose could not load,
-  worked out each time and never saved. Nothing reads a queue but a passive source (`commandable: false`), on its one
+  work orders have for it by rank, or a product of their own, which makes a task that lasts while the line is reached; its
+  load lines load for the job that stands. Nothing reads a queue but a passive source (`commandable: false`), on its one
   standing order, and a scenario's standing hauls.
-- **An order plans factory work only**; what reactors make is its raw materials (`OrderPlan.Raws`), never a
-  job, except in an order for a reactor good itself.
-- **The planner's supply is the main hold's free stock and nothing else** (present less what calls and
-  deliveries have set aside). Do not reintroduce netting of buffers, belts or queued output.
+- **An order is one job in one facility and plans no parts.** A part is the player's to queue or a program's to make. The
+  shipped factory programs make none, so a factory stops at a part nobody makes: chosen, not a fault.
+- **Every task books what it takes, from the top of the ranking down** (`Bookings`), and loads only what was set aside for it.
+  What tasks lack, less what is coming, is **need** (`Needs`), which is what joins facilities. Both are worked out each time
+  and never saved, so nothing has to be settled by a cancel, a hold, an eject or a load.
+- **The planner's supply is the main hold's free stock and nothing else** (present less what calls,
+  deliveries and booked tasks have set aside). Do not reintroduce netting of buffers, belts or queued output.
 
 ## Building and testing
 

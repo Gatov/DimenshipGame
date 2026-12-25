@@ -23,7 +23,32 @@ public sealed partial class InspectorModel
             _ => (Working(rows, snapshot, executor), null, null),
         };
         return rows.View(subject, executor.Label, $"FACILITY · {CatalogWords.FacilityKind(executor.Type)}",
-            new("facility", executor.Type.ToString().ToLowerInvariant())) with { Action = action, Order = order };
+            new("facility", executor.Type.ToString().ToLowerInvariant())) with
+        {
+            Action = action,
+            Order = order,
+            Queue = RoomReport.Queue(snapshot, catalog, executor.Id).Select(Line).ToList(),
+            WayOut = WaitText.WayOut(snapshot, catalog, executor.Id),
+        };
+    }
+
+    /// <summary>
+    /// A task as its queue shows it. An order's does not say that it is the one in hand: its card marks that on its job. It says
+    /// what it lacks and not whether somebody makes it, because one amount of a part may be coming and two orders lack it.
+    /// </summary>
+    private QueueLine Line(QueueRow row)
+    {
+        var output = catalog.Schematics.Get(row.Recipe).Output;
+        var standing = new[]
+        {
+            row.ByProgram ? "BY PROGRAM" : null,
+            row.ByProgram && row.InHand ? "NOW" : null,
+            row.Lacks is { } lacks ? WaitText.Needs(lacks, catalog) : null,
+        };
+        return new QueueLine(
+            row.Order,
+            $"{_words.Item(output.Item)} {_words.Quantity(output.Item, (row.Runs - row.Made) * output.Quantity)}",
+            string.Join(" · ", standing.OfType<string>()));
     }
 
     /// <summary>

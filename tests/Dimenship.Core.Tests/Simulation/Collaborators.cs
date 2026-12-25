@@ -30,13 +30,17 @@ internal sealed record Collaborators(
         return new Collaborators(catalog, state, resolve, acceptance, storage);
     }
 
-    public SnapshotBuilder Snapshots() => new(Catalog, State, Resolve, Storage, Needs);
+    public SnapshotBuilder Snapshots() => new(Catalog, State, Resolve, Storage, Needs, Bookings());
 
     /// <summary>What every order together still needs made.</summary>
-    public Needs Needs { get; } = new(Catalog, State, Storage);
+    public Needs Needs { get; } = new(Catalog, State, Storage, new Bookings(Catalog, State, Storage));
+
+    /// <summary>Who gets which stock, in the order tasks get it.</summary>
+    public Bookings Bookings() => new(Catalog, State, Storage);
 
     /// <summary>What planning reads of the world, as the engine builds it for the main storage.</summary>
-    public EngineOrderWorld Orders() => new(Catalog, State, Resolve, Storage, Acceptance);
+    public EngineOrderWorld Orders() =>
+        new(Catalog, State, Resolve, Storage, Acceptance, Bookings(), (item, lacked, room) => Help().WouldBeMade(item, lacked, room));
 
     /// <summary>Why a room is not working, as the engine reads it.</summary>
     public RoomWaits Waits() => new(State, Resolve, Storage, Orders(), Help());
@@ -45,6 +49,6 @@ internal sealed record Collaborators(
     public RoomHelp Help()
     {
         var orders = Orders();
-        return new RoomHelp(Catalog, State, Resolve, Storage, orders, new RoomCall(Catalog, State, Storage, orders, Needs));
+        return new RoomHelp(Catalog, State, Resolve, Storage, orders, new RoomCall(Catalog, State, Storage, orders, Needs, Bookings()));
     }
 }

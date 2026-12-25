@@ -1,6 +1,7 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
+using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Shell;
@@ -113,6 +114,75 @@ public class InspectorModelTests
         Assert.That(Row(view, "STATUS"), Has.Property("Colour").EqualTo(RowColour.Warn)
             .And.Property("Value").EqualTo(RoomReport.For(vessel.Engine.Snapshot, Vessel.Catalog, room)!.Wait));
         Assert.That(view.Tail[0], Has.Property("Name").EqualTo("LOCAL STORAGE").And.Property("IsHeading").True, "its storage is under its controls");
+    }
+
+    private static readonly ExecutorId FactoryA = new("factory_a");
+
+    /// <summary>One Robot Frame asked of Factory Alpha, whose Modules and Components nobody has made.</summary>
+    private static OrderId OrderAFrame(Vessel vessel)
+    {
+        var frames = new SchematicId("assemble_frames");
+        var placed = vessel.Engine.Execute(new PlaceOrder(vessel.Engine.PlanOrder(new OrderRequest(
+            new ItemAmount(new ItemId("robot_frame"), 1_000), Recipe: frames, Rooms: new Dictionary<SchematicId, ExecutorId> { [frames] = FactoryA }))));
+        Assert.That(placed, Is.InstanceOf<CommandAccepted>(), (placed as CommandRefused)?.Reason);
+        return ((CommandAccepted)placed).Order!.Value;
+    }
+
+    /// <summary>
+    /// A starting program stops at a part nobody makes, and the wait alone does not say that both ways out are the
+    /// player's (tasks book their material spec, Decision 4).
+    /// </summary>
+    [Test]
+    public void AFactoryStoppedOnAPartNobodyMakes_SaysHowToGetItGoing()
+    {
+        var vessel = new Vessel();
+        Assert.That(Facility(vessel, "factory_a").WayOut, Is.Null, "nothing is asked of it yet");
+        OrderAFrame(vessel);
+        vessel.Tick();
+
+        var view = Facility(vessel, "factory_a");
+
+        Assert.That(Row(view, "STATUS").Value, Is.EqualTo("NEEDS 4 ROBOT MODULES · NOBODY IS MAKING THEM"));
+        Assert.That(view.WayOut, Is.EqualTo("QUEUE ROBOT MODULES ABOVE THIS, OR RUN A PROGRAM THAT MAKES IT"));
+        Assert.That(StandingWords.Explain(ExecutorCondition.For(vessel.Engine.Snapshot, Vessel.Catalog, FactoryA), view.WayOut),
+            Is.EqualTo("Waiting: needs 4 robot modules · nobody is making them. "
+                + "Queue robot modules above this, or run a program that makes it."), "the card's tooltip says no more that it carries on by itself");
+    }
+
+    /// <summary>
+    /// The tasks a program made stand in the queue above what they are for, with what each still lacks
+    /// (tasks book their material spec, Decision 7).
+    /// </summary>
+    [Test]
+    public void AFactoryMakingItsParts_ListsThemInItsQueue_AboveTheOrder()
+    {
+        var vessel = new Vessel();
+        RuleStep IfLacking(ItemId part) => new Branch(new FactHolds(Fact.JobLacksMaterial), new RuleStep[]
+        {
+            new Branch(new NeedIs(part, Comparison.GreaterThan, 0), new RuleStep[] { new SetJob(part, new JobSize(SizeKind.UpToNeed, 5)) }, null),
+        }, null);
+        var added = vessel.Engine.Execute(new AddProgram(ProgramFor.Of(FacilityType.Factory), "Parts", new ProgramRule[]
+        {
+            new("Queued", new RuleStep[] { new Branch(new FactHolds(Fact.HasNoJob), new RuleStep[] { new TakeOrderedWork(new JobSize(SizeKind.Batches, 1)) }, null) }),
+            new("Modules", new[] { IfLacking(new ItemId("module")) }),
+            new("Components", new[] { IfLacking(new ItemId("component")) }),
+            new("Load", new RuleStep[] { new Branch(new FactHolds(Fact.JobNeedsMaterial), new RuleStep[] { new LoadJob(null) }, null) }),
+        }));
+        Assert.That(added, Is.InstanceOf<CommandAccepted>(), (added as CommandRefused)?.Reason);
+        Assert.That(vessel.Engine.Execute(new SetRoomProgram(FactoryA, ((CommandAccepted)added).Program!.Value)), Is.InstanceOf<CommandAccepted>());
+        vessel.Put(vessel.Engine.Snapshot.Hold!.Value, new ItemId("technical_materials"), 1_000);
+        var frame = OrderAFrame(vessel);
+        vessel.Tick();
+
+        var view = Facility(vessel, "factory_a");
+
+        Assert.That(view.Queue, Is.EqualTo(new[]
+        {
+            new QueueLine(null, "COMPONENT ×16", "BY PROGRAM · NOW"),
+            new QueueLine(null, "ROBOT MODULE ×4", "BY PROGRAM · NEEDS 16 COMPONENTS"),
+            new QueueLine(frame, "ROBOT FRAME ×1", "NEEDS 4 ROBOT MODULES"),
+        }));
+        Assert.That(view.WayOut, Is.Null, "its program is making them");
     }
 
     [Test]

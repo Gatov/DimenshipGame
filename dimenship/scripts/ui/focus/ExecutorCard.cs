@@ -199,13 +199,13 @@ public sealed partial class ExecutorCard : NodeCard
         _detail.SetTint(verdictColour);
 
         TooltipText = progress is null
-            ? StandingWords.Explain(condition)
+            ? StandingWords.Explain(condition, WaitText.WayOut(snapshot, _catalog, executor.Id))
             : space.State == SpaceState.Preparing && snapshot.PreparationMaterial is { } material
                 ? $"Its space is being prepared. {Labels.Plural(material)} are fitted as they arrive, and it can be built once the last is in."
                 : quote?.Refusal is { } refusal ? $"Not built. BUILD is refused now: {refusal}"
                 : StandingWords.Explain(progress);
 
-        // A room takes ordered work by its program and from no queue, so a count of queued tasks read 0 over a
+        // A room takes queued work by its program and from no queue, so a count of queued tasks read 0 over a
         // room working through four orders. None is no reading: 0 ORDERED over a reactor making what four
         // orders need, or a factory on a job its own program chose, would say the opposite of what it does.
         var tasks = executor.Room is null ? Standing(executor)
@@ -254,7 +254,7 @@ public sealed partial class ExecutorCard : NodeCard
     /// to do about it, FIX PROGRAM, because which line is missing is too long for the card. A reactor that several sources would serve has none
     /// either: the first one's icon and amount alone sent the player to mine while the extractor was already
     /// bringing void dust. The whole sentence stays in the tooltip
-    /// (<see cref="StandingWords.Explain(ExecutorCondition)"/>) and in the inspector.
+    /// (<see cref="StandingWords.Explain(ExecutorCondition, string?)"/>) and in the inspector.
     /// <para>
     /// Whether anyone is making what is missing is not shown here: that reading is private to
     /// <c>WaitText</c>, and issue #94 makes it public and gives it a mark of its own.
@@ -292,15 +292,13 @@ public sealed partial class ExecutorCard : NodeCard
 
     /// <summary>
     /// A verdict as the card's phase line draws it, an icon where it names an item: READY TO BUILD in the working
-    /// colour, SHORT, MINING ONLY or MINE OR WAIT beside the item in the waiting colour, CANNOT BUILD in the fault colour (the
+    /// colour, SHORT beside an item nobody is making in the waiting colour, CANNOT BUILD in the fault colour (the
     /// refusal itself is the card's tooltip, and the inspector's REFUSED row).
     /// </summary>
     private static (StageIcon? Icon, string Words, Color Colour) Verdict(BuildVerdict verdict) => verdict.Kind switch
     {
         BuildVerdictKind.Ready => (null, "READY TO BUILD", ShellPalette.StateOk),
         BuildVerdictKind.Short => (ItemIcon(verdict.Item), "SHORT", ShellPalette.StateWarn),
-        BuildVerdictKind.NeedsMining => (ItemIcon(verdict.Item), "MINING ONLY", ShellPalette.StateWarn),
-        BuildVerdictKind.MineOrWait => (ItemIcon(verdict.Item), "MINE OR WAIT", ShellPalette.StateWarn),
         _ => (new StageIcon("status", "blocked"), "CANNOT BUILD", ShellPalette.StateFault),
     };
 

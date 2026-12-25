@@ -6,6 +6,7 @@ using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.ShellModel;
+using Dimenship.ShellModel.Inspector;
 using Godot;
 
 namespace Dimenship.Ui;
@@ -30,7 +31,8 @@ public enum OrderCardRest
 /// <para>
 /// A closed card is a reading. Pressed, it opens with every job, its facility, and the commands; one is open at a
 /// time, because a list of open cards shows two orders on a 1080-line screen. Cards are recycled by order id, so a
-/// button under the cursor survives a tick. The words are <see cref="OrderList"/>'s and where a move lands is
+/// button under the cursor survives a tick. In a facility's queue the tasks its program made stand between them, each a
+/// reading with nothing to press (tasks book their material spec, Decision 7). The words are <see cref="OrderList"/>'s and where a move lands is
 /// <see cref="OrderMoves"/>'; this lays them out and sends the commands.
 /// </para>
 /// <para>
@@ -46,6 +48,7 @@ public sealed partial class OrderCards : VBoxContainer
     private readonly Label? _none;
     private readonly VBoxContainer _list;
     private readonly Dictionary<OrderId, Card> _cards = new();
+    private readonly List<ProgramTaskRow> _byProgram = new();
 
     /// <summary>
     /// The CANCEL ORDER armed, for its order and whether cancelling it scraps a run: a change of either
@@ -59,6 +62,7 @@ public sealed partial class OrderCards : VBoxContainer
     private WorldSnapshot? _snapshot;
     private IReadOnlyList<OrderRow> _rows = Array.Empty<OrderRow>();
     private IReadOnlyList<OrderRow> _among = Array.Empty<OrderRow>();
+    private IReadOnlyList<QueueLine> _tasks = Array.Empty<QueueLine>();
     private ExecutorId? _facility;
     private OrderId? _outlined;
 
@@ -91,16 +95,22 @@ public sealed partial class OrderCards : VBoxContainer
     /// The list UP and DOWN trade places in, when it is not <paramref name="rows"/>: the vessel's whole ranking for a
     /// slot, whose one card has no neighbour to pass.
     /// </param>
+    /// <param name="tasks">
+    /// A facility's queue, each of <paramref name="rows"/> in it and the tasks its program made in their places among them.
+    /// None for a list of orders alone.
+    /// </param>
     public void Refresh(
         WorldSnapshot snapshot,
         IReadOnlyList<OrderRow> rows,
         ExecutorId? facility = null,
         OrderId? outlined = null,
-        IReadOnlyList<OrderRow>? among = null)
+        IReadOnlyList<OrderRow>? among = null,
+        IReadOnlyList<QueueLine>? tasks = null)
     {
         _snapshot = snapshot;
         _rows = rows;
         _among = among ?? rows;
+        _tasks = tasks ?? Array.Empty<QueueLine>();
         _facility = facility;
         _outlined = outlined;
         Redraw();
@@ -125,11 +135,13 @@ public sealed partial class OrderCards : VBoxContainer
         }
 
         // With no order left, the last refusal is about none of them, and the empty list's sentence stands alone.
-        _list.Visible = _rows.Count > 0;
+        var made = _tasks.Where(t => t.Order is null).ToList();
+        var any = _rows.Count > 0 || made.Count > 0;
+        _list.Visible = any;
         _refusal.Visible &= _rows.Count > 0;
         if (_none is not null)
         {
-            _none.Visible = _rows.Count == 0;
+            _none.Visible = !any;
         }
 
         var live = _rows.Select(r => r.Id).ToHashSet();
@@ -161,9 +173,8 @@ public sealed partial class OrderCards : VBoxContainer
             }
         }
 
-        for (var i = 0; i < _rows.Count; i++)
+        foreach (var row in _rows)
         {
-            var row = _rows[i];
             if (!_cards.TryGetValue(row.Id, out var card))
             {
                 card = NewCard(row.Id);
@@ -171,9 +182,63 @@ public sealed partial class OrderCards : VBoxContainer
                 _list.AddChild(card.Root);
             }
 
-            _list.MoveChild(card.Root, i);
             Fill(card, row, snapshot);
         }
+
+        while (_byProgram.Count > made.Count)
+        {
+            var last = _byProgram[^1];
+            _byProgram.RemoveAt(_byProgram.Count - 1);
+            _list.RemoveChild(last.Root);
+            last.Root.QueueFree();
+        }
+
+        while (_byProgram.Count < made.Count)
+        {
+            var task = NewTask();
+            _byProgram.Add(task);
+            _list.AddChild(task.Root);
+        }
+
+        // In the order they get material. A list of orders alone has no tasks, and stands in the order it was given.
+        var order = _tasks.Count > 0 ? _tasks : _rows.Select(r => new QueueLine(r.Id, string.Empty, string.Empty));
+        var (at, next) = (0, 0);
+        foreach (var line in order)
+        {
+            if (line.Order is null)
+            {
+                var task = _byProgram[next++];
+                task.What.Text = line.What;
+                task.Standing.Text = line.Standing;
+                _list.MoveChild(task.Root, at++);
+            }
+            else if (_cards.TryGetValue(line.Order.Value, out var card))
+            {
+                _list.MoveChild(card.Root, at++);
+            }
+        }
+    }
+
+    /// <summary>
+    /// A task a program made, set in from the cards so that it reads as part of the one under it. Two lines, because its name
+    /// and what it lacks side by side ask for more than the panel's width. Labels and no <see cref="Button"/>, for the
+    /// reason the head is none.
+    /// </summary>
+    private static ProgramTaskRow NewTask()
+    {
+        var root = new MarginContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        root.AddThemeConstantOverride("margin_left", ShellPalette.SpaceLg);
+        var lines = new VBoxContainer();
+        lines.AddThemeConstantOverride("separation", 0);
+        root.AddChild(lines);
+
+        var what = ShellTheme.Text(string.Empty, ShellTheme.Micro);
+        what.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        lines.AddChild(what);
+        var standing = ShellTheme.Text(string.Empty, ShellTheme.Caption);
+        standing.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        lines.AddChild(standing);
+        return new ProgramTaskRow(root, what, standing);
     }
 
     private (OrderId Order, bool Scraps) Subject(WorldSnapshot snapshot, OrderId order) =>
@@ -297,6 +362,7 @@ public sealed partial class OrderCards : VBoxContainer
         {
             row.Slot is { } slot ? $"FOR {slot.ToUpperInvariant()}" : null,
             status ? row.Status : null,
+            _tasks.FirstOrDefault(t => t.Order == row.Id) is { Standing.Length: > 0 } task ? task.Standing : null,
         }.OfType<string>());
         card.About.Visible = card.About.Text.Length > 0;
         ShellTheme.Tint(card.About, status ? Conditions.Colour(row.Tone) : ShellPalette.TextDim);
@@ -405,6 +471,9 @@ public sealed partial class OrderCards : VBoxContainer
         _refusal.Text = refused is null ? string.Empty : Labels.Refusal(refused);
         Redraw();
     }
+
+    /// <summary>One of a program's tasks: its two lines, reused by position, since nothing in it can be pressed.</summary>
+    private sealed record ProgramTaskRow(MarginContainer Root, Label What, Label Standing);
 
     /// <summary>One order's card: its controls, kept while the order is listed.</summary>
     private sealed record Card(

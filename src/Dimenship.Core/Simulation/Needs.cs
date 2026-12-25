@@ -5,19 +5,12 @@ using Dimenship.Core.State;
 namespace Dimenship.Core.Simulation;
 
 /// <summary>
-/// What the vessel still needs made (<c>docs/superpowers/specs/2026-12-18-facility-programs-design.md</c>,
-/// Decision 5): what is asked for of an item, less what storage has free, less what is already being made or
-/// on its way to storage. Two things ask. Unfinished orders' factory jobs ask for what <b>reactors</b> make.
-/// A facility whose own program chose a job it cannot load for (<see cref="FacilityInstance.Waiting"/>) asks
-/// for all its materials, whoever makes them, and that is how one facility's program sets another to work
-/// without either naming the other.
+/// What the vessel still needs made (tasks book their material spec, Decision 3): what every task lacks of an item once
+/// storage has been handed out (<see cref="Bookings"/>), less what is already being made or on its way to storage. Orders
+/// and the tasks facilities' programs made ask alike, and for everything they take, whoever makes it. That is how one
+/// facility's program sets another to work without either naming the other.
 /// <para>
-/// An order's <b>factory parts</b> are never asked for here: the order planned a job for them already, and a
-/// program answering that need as well would make them twice. For the same reason parts being made for an
-/// order do not count as coming for anyone else.
-/// </para>
-/// <para>
-/// Worked out from the orders and the storage each time it is asked and <b>never saved</b>. A total kept
+/// Worked out from the tasks and the storage each time it is asked and <b>never saved</b>. A total kept
 /// beside the orders would have to be corrected by every cancel, hold, eject and load, and the first one
 /// missed would leave a reactor making metal nobody wants, or none while a factory waits for it.
 /// </para>
@@ -31,12 +24,14 @@ internal sealed class Needs
     private readonly ContentCatalog _catalog;
     private readonly WorldState _state;
     private readonly StorageMath _storage;
+    private readonly Bookings _bookings;
 
-    public Needs(ContentCatalog catalog, WorldState state, StorageMath storage)
+    public Needs(ContentCatalog catalog, WorldState state, StorageMath storage, Bookings bookings)
     {
         _catalog = catalog;
         _state = state;
         _storage = storage;
+        _bookings = bookings;
         ReactorGoods = catalog.Items.Select(i => i.Id).Where(i => IsReactorGood(catalog, i)).ToList();
     }
 
@@ -50,102 +45,28 @@ internal sealed class Needs
         catalog.Schematics.ForOutput(item).Any(s => !s.ByRequestOnly && s.RequiredFacilityType == FacilityType.MatterReactor);
 
     /// <summary>
-    /// What the factory jobs of unfinished orders take of a reactor good, for runs no kit has been called for,
-    /// and nothing of any other item. A held order's are left out until it is released, and whatever its rank
-    /// an order counts in full. A called kit is out of storage's free stock already, so counting its run here
-    /// would need it twice, and so is one <paramref name="tally"/> says is about to be called.
-    /// </summary>
-    private long TakenByOrders(ItemId item, CallTally? tally, out int orders)
-    {
-        var taken = 0L;
-        orders = 0;
-        if (!ReactorGoods.Contains(item))
-        {
-            return taken;
-        }
-
-        foreach (var order in _state.Orders.Ranked)
-        {
-            if (order.Held)
-            {
-                continue;
-            }
-
-            var before = taken;
-            foreach (var job in RoomList.UnfinishedJobs(_state, order))
-            {
-                var schematic = _catalog.Schematics.Get(job.Produce.Schematic);
-                if (schematic.RequiredFacilityType != FacilityType.Factory)
-                {
-                    continue;
-                }
-
-                var notCalled = RoomList.RunsLeft(job) - (job.RunActive || job.RunAwaitingDeposit ? 1 : 0)
-                    - RoomList.KitsCalledNotStarted(_state, job)
-                    - (tally?.Of(job.ExecutorId) is { } decided && decided.Ordered == job ? decided.Batches : 0);
-                foreach (var input in schematic.Inputs)
-                {
-                    if (input.Item == item && notCalled > 0)
-                    {
-                        taken += notCalled * input.Quantity;
-                    }
-                }
-            }
-
-            if (taken > before)
-            {
-                orders++;
-            }
-        }
-
-        return taken;
-    }
-
-    /// <summary>
-    /// What the jobs facilities chose for themselves and could not load take of an item, all their batches of
-    /// it. <paramref name="asking"/>'s own is left out (Decision 5): a lone factory stocking bulkheads would
-    /// else choose Components because its bulkheads lack them, lose the reason by choosing them, and swap
-    /// between the two at every tick.
-    /// </summary>
-    private long TakenByFacilities(ItemId item, ExecutorId? asking, CallTally? tally, out int facilities)
-    {
-        var taken = 0L;
-        facilities = 0;
-        foreach (var room in _state.Vessel.Facilities)
-        {
-            var chosen = tally?.Of(room.Id) is { } decided ? decided.Waiting : room.Waiting;
-            if (chosen is not { } waiting || room.Id == asking)
-            {
-                continue;
-            }
-
-            var before = taken;
-            foreach (var input in _catalog.Schematics.Get(waiting.Recipe).Inputs)
-            {
-                taken += input.Item == item ? (long)waiting.Batches * input.Quantity : 0;
-            }
-
-            facilities += taken > before ? 1 : 0;
-        }
-
-        return taken;
-    }
-
-    /// <summary>
     /// What is already being made of an item, or on its way to storage: every room's batch at its runs not
     /// yet put down; returns and unloadings into storage, less what has landed; and what
     /// a room will send home, from its stock at the end of this tick and from cargo aboard as it lands. Each
     /// unit is in one of those places and no other: a run put down leaves the batch and enters the room's
     /// stock, sending it home moves it to a return, and landing moves it to storage.
     /// <para>
-    /// For a reactor good that is whoever it is for, since orders ask for those here too. For anything else
-    /// what belongs to an order is left out, as the order has spoken for it: all a room on an order's batch has.
+    /// It counts whoever it is made for, except <b>the goods of an order that leave storage</b> for a slot or the hangar
+    /// (<see cref="SpokenFor"/>): a unit bound for a slot answers nobody else's lack. An order's runs count only once they
+    /// are loaded. Components queued under the Bulkheads that wait for them are never reached, since a facility does not
+    /// skip its first task, and counted here they would stop every program from making any.
+    /// </para>
+    /// <para>
+    /// A task a program made counts before it starts, or two facilities with a line for one need would both make it.
+    /// <paramref name="asking"/>'s own does not: the line that made it would read no need at the next cycle, the task would
+    /// go, and the two would swap for ever.
+    /// </para>
+    /// <para>
     /// A batch <paramref name="tally"/> says is about to be called counts as one that is there.
     /// </para>
     /// </summary>
-    public long Coming(ItemId item, CallTally? tally = null)
+    public long Coming(ItemId item, ExecutorId? asking = null, CallTally? tally = null)
     {
-        var whoever = ReactorGoods.Contains(item);
         var coming = 0L;
         foreach (var room in _state.Vessel.Facilities)
         {
@@ -154,9 +75,18 @@ internal sealed class Needs
                 continue;
             }
 
+            if (room.Id != asking)
+            {
+                foreach (var task in Bookings.StandingOf(room, tally, null))
+                {
+                    var output = _catalog.Schematics.Get(task.Recipe).Output;
+                    coming += output.Item == item ? (long)task.Batches * output.Quantity : 0;
+                }
+            }
+
             var decided = tally?.Of(room.Id);
-            if (!whoever && (decided is { Batches: > 0, Ordered: not null }
-                || (room.Batch is { } spokenFor && _state.Orders.Owning(spokenFor.Job) is not null)))
+            if ((decided is { Batches: > 0, Ordered: { } ordered } && SpokenFor(_state.Orders.Owning(ordered.Id), item))
+                || (room.Batch is { } called && SpokenFor(_state.Orders.Owning(called.Job), item)))
             {
                 continue;
             }
@@ -169,9 +99,9 @@ internal sealed class Needs
                 coming += (long)(batch.Kits - batch.Started + inHand) * making.Output.Quantity;
             }
 
-            if (decided is { Batches: > 0, Recipe.Output: var output } && output.Item == item)
+            if (decided is { Batches: > 0, Recipe.Output: var made } && made.Item == item)
             {
-                coming += (long)decided.Batches * output.Quantity;
+                coming += (long)decided.Batches * made.Quantity;
             }
 
             coming += _storage.SendingHome(room, item) + _storage.GoingHomeOnLanding(room, item);
@@ -181,7 +111,7 @@ internal sealed class Needs
         {
             if (!task.IsFinished
                 && task.Purpose is HaulPurpose.Return or HaulPurpose.Unload
-                && (whoever || task.ForOrder is null)
+                && !(task.ForOrder is { } order && SpokenFor(_state.Orders.Find(order), item))
                 && task.Script.Action is Transfer { Quantity: { } quantity } transfer
                 && transfer.Item == item && transfer.To == _state.Vessel.Hold)
             {
@@ -193,37 +123,41 @@ internal sealed class Needs
     }
 
     /// <summary>
-    /// How much of an item has still to be made: what <paramref name="asking"/>'s program reads as
-    /// <c>need</c>, or, with nobody asking, what the vessel needs. <paramref name="tally"/> is what the
-    /// facilities and deliveries decided before this one would change; with none, the sums below count the
-    /// batches and hauls there are.
+    /// Whether an item is what an unfinished order sends on from storage. What else its room sends home, such as a kit a
+    /// hold cut, is anybody's.
     /// </summary>
-    public long StillToMake(ItemId item, ExecutorId? asking, CallTally? tally = null)
+    private bool SpokenFor(Order? order, ItemId item) =>
+        order is { IsFinished: false } && order.Goal.Item == item && _storage.LeavesStorage(order);
+
+    /// <summary>
+    /// How much of an item has still to be made: what <paramref name="asking"/>'s program reads as <c>need</c>, or, with nobody asking, what the
+    /// vessel needs. <paramref name="tally"/> is what the facilities and deliveries decided before this one would change;
+    /// with none, the sums count the batches and hauls there are. <paramref name="handout"/> is the walk already made for
+    /// the one deciding, whose tasks this cycle are not in the state yet.
+    /// </summary>
+    public long StillToMake(ItemId item, ExecutorId? asking, CallTally? tally = null, Handout? handout = null)
     {
-        var free = _storage.Free(_state.Vessel.Hold, item) - (tally?.Taken(item) ?? 0);
-        return Math.Max(0, TakenByOrders(item, tally, out _) + TakenByFacilities(item, asking, tally, out _) - free - Coming(item, tally));
+        var lacked = (handout ?? _bookings.Walk(tally)).Lacked(item);
+        return lacked == 0 ? 0 : Math.Max(0, lacked - Coming(item, asking, tally));
     }
 
     /// <summary>
-    /// Every need as the snapshot carries it: each reactor good with something needed or coming, in
-    /// <see cref="ReactorGoods"/>' order, then in the catalog's order every other item some facility waits for.
+    /// Every need as the snapshot carries it: each item some task lacks or that is coming, the reactor goods first in
+    /// <see cref="ReactorGoods"/>' order and then the rest in the catalog's. The hand-out is the snapshot's own, so what it
+    /// says is needed and what it says each task lacks are one walk.
     /// </summary>
-    public IReadOnlyList<NeedReading> All()
+    public IReadOnlyList<NeedReading> All(Handout? asked = null)
     {
+        var handout = asked ?? _bookings.Walk();
         var all = new List<NeedReading>();
         foreach (var item in ReactorGoods.Concat(_catalog.Items.Select(i => i.Id).Except(ReactorGoods)))
         {
-            var asked = TakenByOrders(item, null, out var orders) + TakenByFacilities(item, null, null, out var facilities);
-            if (asked == 0 && !ReactorGoods.Contains(item))
-            {
-                continue;
-            }
-
-            var needed = Math.Max(0, asked - _storage.Free(_state.Vessel.Hold, item));
+            var lacking = handout.Tasks.Where(t => t.Lacks(item) > 0).ToList();
             var coming = Coming(item);
-            if (needed > 0 || coming > 0)
+            if (lacking.Count > 0 || coming > 0)
             {
-                all.Add(new NeedReading(item, needed, coming, orders, facilities));
+                all.Add(new NeedReading(item, handout.Lacked(item), coming,
+                    lacking.Count(t => !t.ByProgram), lacking.Where(t => t.ByProgram).Select(t => t.Room).Distinct().Count()));
             }
         }
 

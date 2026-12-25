@@ -10,8 +10,8 @@ namespace Dimenship.Core.Tests.Orders;
 /// <see cref="IOrderWorld"/>, so its rules are tested without an engine, and nothing a tick does can
 /// move a number under a test. The engine's own answer comes in Task 4 and is tested there.
 /// <para>
-/// Its recipes are the shipped ones unless a test hands it others. <see cref="Free"/> is the stock
-/// the test put in, since nothing here sets stock aside; void dust is the one item made passively, as
+/// Its recipes are the shipped ones unless a test hands it others. <see cref="With"/> puts stock in,
+/// and <see cref="Unbooked"/> is that less what a test says is booked; void dust is the one item made passively, as
 /// on the shipped vessel; a bot's hangar is <see cref="Hangar"/>. The volume of storage is the shipped
 /// items' hold capacities over the stock the test put in, which is what the shipped hold measures.
 /// </para>
@@ -26,7 +26,8 @@ internal sealed class FakeOrderWorld : IOrderWorld
     private readonly Dictionary<ExecutorId, StorageId> _buffers = new();
     private readonly Dictionary<(StorageId From, StorageId To), long> _lines = new();
     private readonly HashSet<SchematicId> _locked = new();
-    private readonly Dictionary<ItemId, List<(OrderId Order, long Quantity)>> _countedOn = new();
+    private readonly Dictionary<ItemId, long> _booked = new();
+    private readonly HashSet<ItemId> _made = new();
 
     public FakeOrderWorld(SchematicCatalog? schematics = null)
     {
@@ -135,20 +136,24 @@ internal sealed class FakeOrderWorld : IOrderWorld
         return this;
     }
 
-    /// <summary>Another unfinished order counts on <paramref name="quantity"/> of <paramref name="item"/>; call in rank order.</summary>
-    public FakeOrderWorld Counting(ItemId item, OrderId order, long quantity)
+    /// <summary>Tasks above a new order have booked <paramref name="quantity"/> of the stock.</summary>
+    public FakeOrderWorld Booked(ItemId item, long quantity)
     {
-        if (!_countedOn.TryGetValue(item, out var orders))
-        {
-            orders = new List<(OrderId, long)>();
-            _countedOn[item] = orders;
-        }
-
-        orders.Add((order, quantity));
+        _booked[item] = _booked.GetValueOrDefault(item) + quantity;
         return this;
     }
 
-    public long Free(ItemId item) => _stock.GetValueOrDefault(item);
+    /// <summary>Somebody aboard makes more of the item.</summary>
+    public FakeOrderWorld Making(ItemId item)
+    {
+        _made.Add(item);
+        return this;
+    }
+
+    public long Unbooked(ItemId item) => Math.Max(0, _stock.GetValueOrDefault(item) - _booked.GetValueOrDefault(item));
+
+    public Supply SupplyOf(ItemId item, long lacked, ExecutorId? room) =>
+        _made.Contains(item) || IsMadePassively(item) ? Supply.Made : Supply.Nobody;
 
     public bool IsUnlocked(SchematicId schematic) => !_locked.Contains(schematic);
 
@@ -160,9 +165,6 @@ internal sealed class FakeOrderWorld : IOrderWorld
     public StorageId BufferOf(ExecutorId room) => _buffers[room];
 
     public StorageId? HangarFor(ItemId item) => Shipped.Catalog.Item(item)?.Bot == true ? Hangar : null;
-
-    public IReadOnlyList<(OrderId Order, long Quantity)> CountedOn(ItemId item) =>
-        _countedOn.TryGetValue(item, out var orders) ? orders : Array.Empty<(OrderId, long)>();
 
     public long StorageVolumeAfter(IReadOnlyList<ItemAmount> takenOut, IReadOnlyList<ItemAmount> putIn)
     {

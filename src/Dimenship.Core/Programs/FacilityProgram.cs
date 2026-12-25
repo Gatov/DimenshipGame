@@ -79,7 +79,7 @@ public sealed record Branch(RuleCondition If, IReadOnlyList<RuleStep> Then, IRea
 /// <summary><c>job = product, size</c>: this many batches of the product, whoever wants it.</summary>
 public sealed record SetJob(ItemId Product, JobSize Size) : RuleStep;
 
-/// <summary><c>job = next ordered work, size</c>: the first by rank of what orders ask of this facility, never skipped.</summary>
+/// <summary><c>job = next queued work, size</c>: the first by rank of what orders ask of this facility, never skipped.</summary>
 public sealed record TakeOrderedWork(JobSize Size) : RuleStep;
 
 /// <summary>
@@ -133,7 +133,7 @@ public enum SizeKind
     /// <summary><c>min(need, n)</c>: what is needed, turned into batches and rounded up, and at most this many.</summary>
     UpToNeed,
 
-    /// <summary>Everything left of the ordered work.</summary>
+    /// <summary>Everything left of the queued work.</summary>
     All,
 }
 
@@ -145,7 +145,7 @@ public enum SizeKind
 public readonly record struct JobSize(SizeKind Kind, int Batches)
 {
     /// <summary>
-    /// How many batches of ordered work this is, of the runs the order has <paramref name="left"/>. The call and the
+    /// How many batches of queued work this is, of the runs the order has <paramref name="left"/>. The call and the
     /// inspector both ask it, so the job a room waits to load reads as many batches as it will call for.
     /// </summary>
     public int OfOrdered(int left) => Kind == SizeKind.All ? left : Math.Min(Batches, left);
@@ -174,6 +174,13 @@ public enum Fact
 
     /// <summary>A bot is docked at its craft.</summary>
     AtCraft,
+
+    /// <summary>
+    /// There is a job, and what is set aside for its task is less than one run (tasks book their material spec, Decision 6).
+    /// One run and not the whole task, because one run is what a load needs to start: a facility with several queued makes
+    /// the one it has the parts for before the parts of the rest.
+    /// </summary>
+    JobLacksMaterial,
 }
 
 /// <summary>

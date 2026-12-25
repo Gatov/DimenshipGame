@@ -147,18 +147,18 @@ public class ReactorTests
         Assert.That(InHold(engine, BasicMetals), Is.EqualTo(3_000 * Kg));
     }
 
+    /// <summary>Basic Reactor takes its queue first (tasks book their material spec, Decision 4), and what tasks lack after it.</summary>
     [Test]
-    public void AStockOrder_WaitsForNeeds()
+    public void AStockOrder_IsMadeBeforeNeeds()
     {
         var engine = WithHold(new ItemAmount(Component, 4_000), new ItemAmount(MatterMix, 20_000 * Kg));
         var stock = Order(engine, BasicMetals, 100 * Kg);
         var bulkhead = Order(engine, Bulkhead, 1_000);
-        var factory = Job(engine, bulkhead);
 
-        var called = Called(engine, () => stock.State == OrderState.Complete, 2_000, "the stock order completes");
+        var called = Called(engine, () => bulkhead.State == OrderState.Complete, 2_000, "the bulkhead is made");
 
-        Assert.That(called, Is.EqualTo(new[] { ("separate_basic", 10), ("separate_basic", 6), ("separate_basic", 2) }), "800 kg for the bulkhead, then the stock");
-        Assert.That(Room(engine, FactoryA).Batch?.Job, Is.EqualTo(factory.Id), "the factory had its metal before the stock was made");
+        Assert.That(stock.State, Is.EqualTo(OrderState.Complete));
+        Assert.That(called, Is.EqualTo(new[] { ("separate_basic", 2), ("separate_basic", 10), ("separate_basic", 4) }), "the stock, then what the bulkhead lacks beside it");
     }
 
     [Test]

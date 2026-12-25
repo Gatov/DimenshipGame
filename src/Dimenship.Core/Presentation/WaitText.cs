@@ -118,18 +118,14 @@ public static class WaitText
         return help.Kind switch
         {
             HelpKind.Nobody or HelpKind.BeingMade when several => new(needs, null),
-            // Worded as an order plan's warning is (Warnings, below), so the room and the plan never say one shortage
-            // two ways.
-            HelpKind.Nobody when Mined(catalog, item.Id) => new($"{needs}: MINING ONLY", WaitSubject.LaunchPad),
-            HelpKind.Nobody when NothingMakes(catalog, item.Id) => new($"{needs} · NOTHING ABOARD MAKES {it}", null),
-            HelpKind.Nobody => new($"{needs} · NOBODY IS MAKING {it}", null),
+            HelpKind.Nobody => new(needs + Nobody(catalog, item, quantity), Mined(catalog, item.Id) ? WaitSubject.LaunchPad : null),
             HelpKind.BeingMade => new($"{needs} · BEING MADE", null),
             HelpKind.OnTheWay => new($"{needs} · ON THE WAY", null),
             HelpKind.StorageFull => new($"{needs} · STORAGE IS FULL", MainHold(snapshot)),
             HelpKind.Loop => new($"{needs} · {Join(help.Facilities.Select(Label).ToList())} ARE WAITING ON EACH OTHER", facility),
             HelpKind.WillMake => new($"{needs} · {Label(help.Facilities[0])} WILL MAKE {it}", facility),
             HelpKind.Behind => new($"{needs} · REACTORS ARE MAKING {Names(catalog, help.Items)} FIRST", facility),
-            HelpKind.Lacking => new($"{needs} · REACTORS NEED {Names(catalog, help.Items, "OR")}", facility),
+            HelpKind.Lacking => new(needs + ReactorsNeed(catalog, help.Items), facility),
             HelpKind.Locked => new($"{needs} · REACTORS ARE STOPPED BY A LOCKED RECIPE", facility),
             _ => throw new ArgumentOutOfRangeException(nameof(help), help.Kind, "A kind of help with no words."),
         };
@@ -137,11 +133,39 @@ public static class WaitText
         string Label(ExecutorId id) => snapshot.LabelOf(id).ToUpperInvariant();
     }
 
+    /// <summary>What follows an amount nobody will bring. A room and an order's plan share it, so one shortage is never said two ways.</summary>
+    private static string Nobody(ContentCatalog catalog, ItemDefinition item, long quantity) =>
+        Mined(catalog, item.Id) ? ": MINING ONLY"
+        : NothingMakes(catalog, item.Id) ? $" · NOTHING ABOARD MAKES {Pronoun(item, quantity)}"
+        : $" · NOBODY IS MAKING {Pronoun(item, quantity)}";
+
+    private static string ReactorsNeed(ContentCatalog catalog, IReadOnlyList<ItemId> sources) =>
+        $" · REACTORS NEED {Names(catalog, sources, "OR")}";
+
     private static WaitSubject? MainHold(WorldSnapshot snapshot) =>
         snapshot.Hold is { } hold ? WaitSubject.OfStorage(hold) : null;
 
     /// <summary>
-    /// <c>FACTORY BETA'S PROGRAM TAKES NO ORDERED WORK</c>, or null when it takes some: the order list's reason for an
+    /// How to get a factory going that waits for a part nobody makes, or null (tasks book their material spec, Decision 4):
+    /// <c>QUEUE COMPONENTS ABOVE THIS, OR RUN A PROGRAM THAT MAKES IT</c>. A starting program stops there on purpose, and
+    /// the wait line alone says what is wrong and not that both ways out are the player's. Null for what no factory
+    /// makes by an unlocked recipe: rock is mined, and metal is a reactor's. A recipe only asked for by name does not count,
+    /// or a vessel out of rock would be told to queue metal it has no scrap for.
+    /// </summary>
+    public static string? WayOut(WorldSnapshot snapshot, ContentCatalog catalog, ExecutorId room)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(catalog);
+        return snapshot.Executor(room)?.Room is { Wait: RoomWait.MissingMaterial, Missing: { } missing, Help.Kind: HelpKind.Nobody }
+            && catalog.Item(missing.Item) is { } item
+            && catalog.Schematics.ForOutput(item.Id).Any(r =>
+                !r.ByRequestOnly && r.RequiredFacilityType == FacilityType.Factory && snapshot.UnlockedRecipes.Contains(r.Id))
+                ? $"QUEUE {Plural(item)} ABOVE THIS, OR RUN A PROGRAM THAT MAKES IT"
+                : null;
+    }
+
+    /// <summary>
+    /// <c>FACTORY BETA'S PROGRAM TAKES NO QUEUED WORK</c>, or null when it takes some: the order list's reason for an
     /// order waiting on it, and the plan's warning before one is placed there.
     /// </summary>
     public static string? TakesNoOrderedWork(WorldSnapshot snapshot, ExecutorId room)
@@ -149,16 +173,15 @@ public static class WaitText
         ArgumentNullException.ThrowIfNull(snapshot);
         return snapshot.Executor(room) is { Program: { } runs } facility
             && snapshot.Program(runs) is { TakesOrderedWork: false }
-                ? $"{facility.Label.ToUpperInvariant()}'S PROGRAM TAKES NO ORDERED WORK"
+                ? $"{facility.Label.ToUpperInvariant()}'S PROGRAM TAKES NO QUEUED WORK"
                 : null;
     }
 
     /// <summary>
-    /// What a plan warns of before approval, in this order: material only mining brings, or nothing
-    /// aboard makes (Decision 1); a room whose program would never begin its job; stock other unfinished orders also count on (Decision 6); void dust the
-    /// passive source has still to gather; and storage it would overfill (Decision 5). Warnings never
+    /// What a plan warns of before approval, in this order: a room whose program would never begin its job; void dust the
+    /// passive source has still to gather, and how long that takes; and storage it would overfill (Decision 5). Warnings never
     /// stop approval: the plan's <see cref="OrderPlan.Refusal"/> does, and is shown in its own words.
-    /// Its raw materials are no part of this: each has a line of its own (<see cref="Raw"/>).
+    /// What it lacks is no part of this: each ingredient has a line of its own (<see cref="Takes"/>).
     /// </summary>
     public static IReadOnlyList<string> Warnings(OrderPlan plan, WorldSnapshot snapshot, ContentCatalog catalog)
     {
@@ -167,42 +190,19 @@ public static class WaitText
         ArgumentNullException.ThrowIfNull(catalog);
 
         var warnings = new List<string>();
-        foreach (var shortage in plan.Shortages)
+        if (plan.Job is { } job && TakesNoOrderedWork(snapshot, job.Room) is { } never)
         {
-            if (catalog.Item(shortage.Item) is not { } item)
+            warnings.Add(never);
+        }
+
+        foreach (var lacked in plan.Takes)
+        {
+            if (lacked is not { Lacked: > 0 and var shortfall } || catalog.Item(lacked.Item) is not { } item
+                || PassiveMakers(snapshot, catalog, lacked.Item).Count == 0)
             {
                 continue;
             }
 
-            // The room's own test (Missing): NOTHING ABOARD MAKES only when no recipe in the catalog
-            // makes it, locked or not; an item a locked recipe makes can be made once it is opened.
-            warnings.Add(Mined(catalog, shortage.Item) ? $"NEEDS {Amount(item, shortage.Quantity)}: MINING ONLY"
-                : NothingMakes(catalog, shortage.Item) ? $"NOTHING ABOARD MAKES {Upper(item)}"
-                : $"NEEDS {Amount(item, shortage.Quantity)} · NOBODY IS MAKING {Pronoun(item, shortage.Quantity)}");
-        }
-
-        foreach (var room in plan.Jobs.Select(j => j.Room).Distinct())
-        {
-            if (TakesNoOrderedWork(snapshot, room) is { } never)
-            {
-                warnings.Add(never);
-            }
-        }
-
-        foreach (var use in plan.Uses)
-        {
-            if (use.AlsoCountedOnBy.Count == 0 || catalog.Item(use.Item) is not { } item)
-            {
-                continue;
-            }
-
-            var others = use.AlsoCountedOnBy.Select(id => OrderList.NameOf(snapshot, catalog, id)).ToList();
-            var verb = others.Count == 1 ? "NEEDS" : "NEED";
-            warnings.Add($"USES {Amount(item, use.Quantity)} FROM STORAGE · {Join(others)} {verb} {Pronoun(item, use.Quantity)} TOO");
-        }
-
-        foreach (var (item, shortfall) in PassiveShortfalls(plan, snapshot, catalog))
-        {
             var gather = TicksToGather(snapshot, catalog, item.Id, shortfall);
             warnings.Add(gather is { } ticks
                 ? $"NEEDS {Amount(item, shortfall)} · ABOUT {Duration(ticks)} TO GATHER"
@@ -217,41 +217,32 @@ public static class WaitText
         return warnings;
     }
 
-    /// <summary>
-    /// Where one raw material of a plan comes from, beside its amount (reactor program spec, Decision 1):
-    /// <c>IN STORAGE</c> when storage covers it, or what storage has and then what brings the rest,
-    /// <c>REACTORS MUST MAKE 6,240 kg</c>, <c>MINE MORE, OR WAIT ON VOID DUST</c> or <c>MINING ONLY</c>.
-    /// It tells the player before approval whether to mine, and none of it stops the approval.
-    /// </summary>
-    public static string Raw(RawNeed raw, OrderPlan plan, ContentCatalog catalog)
+    /// <summary>What a task asks for and has not been handed, <c>NEEDS 16 COMPONENTS</c>: its row in a queue says no more than this.</summary>
+    public static string Needs(ItemAmount lacked, ContentCatalog catalog)
     {
-        ArgumentNullException.ThrowIfNull(raw);
-        ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(catalog);
+        return $"NEEDS {(catalog.Item(lacked.Item) is { } item ? Amount(item, lacked.Quantity) : lacked.Item.Value.ToUpperInvariant())}";
+    }
 
-        string Short(long quantity) => catalog.Item(raw.Item) is { } item ? ItemQuantity.Short(item, quantity) : $"{quantity}";
-        if (raw.Source == RawSource.InStorage)
+    /// <summary>
+    /// Where one ingredient of a plan comes from, beside its amount (tasks book their material spec, Decision 8):
+    /// <c>IN STORAGE</c> when unbooked stock covers it, or what is lacked and whether anybody makes it,
+    /// <c>NEEDS 4 COMPONENTS · NOBODY IS MAKING THEM</c>, or what the reactors that would make it need, in the words the room will wait in. None of it stops the approval.
+    /// </summary>
+    public static string Takes(Ingredient ingredient, ContentCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(ingredient);
+        ArgumentNullException.ThrowIfNull(catalog);
+        if (ingredient.Lacked <= 0 || catalog.Item(ingredient.Item) is not { } item)
         {
             return "IN STORAGE";
         }
 
-        var stored = raw.InStorage > 0 ? $"IN STORAGE {Short(raw.InStorage)}" : "NONE IN STORAGE";
-        return $"{stored} · " + raw.Source switch
-        {
-            RawSource.Reactors => $"REACTORS MUST MAKE {Short(raw.Needed - raw.InStorage)}",
-            RawSource.MineOrWait => $"MINE MORE, OR WAIT ON {Gathered(plan, catalog)}",
-            RawSource.MineOnly => "MINING ONLY",
-            _ => throw new ArgumentOutOfRangeException(nameof(raw), raw.Source, "A raw material's source with no words."),
-        };
+        return Needs(new ItemAmount(item.Id, ingredient.Lacked), catalog)
+            + (ingredient.BeingMade ? " · BEING MADE"
+                : ingredient.ReactorsNeed.Count > 0 ? ReactorsNeed(catalog, ingredient.ReactorsNeed)
+                : Nobody(catalog, item, ingredient.Lacked));
     }
-
-    /// <summary>What the reactors can make the plan's raw materials from with nothing mined: <c>VOID DUST</c>.</summary>
-    private static string Gathered(OrderPlan plan, ContentCatalog catalog) =>
-        Join(plan.Raws.Where(r => r.Source == RawSource.Reactors)
-            .SelectMany(r => RecipeSupply.GatheredInputs(r.Item, catalog.Schematics))
-            .Distinct()
-            .Select(i => Name(catalog, i))
-            .ToList());
 
     /// <summary>
     /// An order sending goods to a slot whose jobs are made and whose goods are not in storage for it
@@ -291,60 +282,6 @@ public static class WaitText
                 && e.Type != FacilityType.MissionDock
                 && catalog.Schematics.TryGet(configured, out var schematic) && schematic.Output.Item == item)
             .ToList();
-
-    /// <summary>
-    /// Each passively made item the plan needs beyond what storage has free, in the order the plan
-    /// first uses it. Planning leaves such an item neither a job nor a shortage, since it comes by
-    /// itself, so a plan on void dust the extractor has yet to gather read as covered.
-    /// </summary>
-    private static IEnumerable<(ItemDefinition Item, long Shortfall)> PassiveShortfalls(
-        OrderPlan plan, WorldSnapshot snapshot, ContentCatalog catalog)
-    {
-        var need = new Dictionary<ItemId, long>();
-        var order = new List<ItemId>();
-        void Add(ItemId item, long quantity)
-        {
-            if (PassiveMakers(snapshot, catalog, item).Count == 0)
-            {
-                return;
-            }
-
-            if (!need.ContainsKey(item))
-            {
-                order.Add(item);
-                need[item] = 0;
-            }
-
-            need[item] += quantity;
-        }
-
-        if (plan.Request.Recipe is null && plan.Jobs.All(j =>
-                !catalog.Schematics.TryGet(j.Schematic, out var made) || made.Output.Item != plan.Request.Goal.Item))
-        {
-            Add(plan.Request.Goal.Item, plan.Request.Goal.Quantity);
-        }
-
-        foreach (var job in plan.Jobs)
-        {
-            if (catalog.Schematics.TryGet(job.Schematic, out var schematic))
-            {
-                foreach (var input in schematic.Inputs)
-                {
-                    Add(input.Item, input.Quantity * job.Runs);
-                }
-            }
-        }
-
-        foreach (var item in order)
-        {
-            var used = plan.Uses.Where(u => u.Item == item).Sum(u => u.Quantity);
-            var shortfall = need[item] - used;
-            if (shortfall > 0 && catalog.Item(item) is { } definition)
-            {
-                yield return (definition, shortfall);
-            }
-        }
-    }
 
     /// <summary>
     /// How long the passive sources making the item take to gather <paramref name="quantity"/>, from

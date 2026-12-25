@@ -20,7 +20,7 @@ namespace Dimenship.Ui;
 /// draft ASSEMBLE would commit (<see cref="RecipeSupply"/>), because the planner makes an input the
 /// hold lacks from rock or from the extractor's void dust and the order finishes. Compared with the raw
 /// hold, three demo screens read SHORT in warning colours over an ASSEMBLE that then worked. Such an
-/// input reads where it comes from instead (<see cref="Labels.MadeFrom"/>), in the caption's colour,
+/// input reads <c>BEING MADE</c> instead, in the caption's colour,
 /// and only an input the draft itself is short of reads SHORT. The held column stays the raw hold.
 /// </para>
 /// <para>
@@ -110,7 +110,7 @@ public sealed partial class CostBox : VBoxContainer
 
         if (source is { Source: InputSource.Made })
         {
-            row.AddChild(ShellTheme.Text(Labels.MadeFrom(source.MadeFrom), ShellTheme.Caption));
+            row.AddChild(ShellTheme.Text("BEING MADE", ShellTheme.Caption));
             return row;
         }
 

@@ -39,7 +39,7 @@ public class ProgramBlocksTests
             Assert.That(ProgramCheck.Faults(type, rules, Vessel.Catalog.Items, Vessel.Catalog.Schematics.All, Vessel.Catalog.TargetKinds), Is.Empty, $"{type}: {block.Keyword} {block.Words}");
         }
 
-        Assert.That(Types.Select(t => ProgramBlocks.For(t, snapshot, Vessel.Catalog).Count), Is.EqualTo(new[] { 13, 13, 5, 9 }));
+        Assert.That(Types.Select(t => ProgramBlocks.For(t, snapshot, Vessel.Catalog).Count), Is.EqualTo(new[] { 14, 14, 5, 9 }));
     }
 
     [Test]
@@ -80,7 +80,7 @@ public class ProgramBlocksTests
         RuleStep job = new SetJob(new("component"), new JobSize(SizeKind.Batches, 5));
         Assert.That(RuleText.Words(ProgramBlocks.With(job, 2, null, 5000), Vessel.Catalog), Is.EqualTo("job = Components, 99"));
         var ordered = ProgramBlocks.With(new TakeOrderedWork(new JobSize(SizeKind.All, 0)), 0, nameof(SizeKind.Batches), 0);
-        Assert.That(RuleText.Words(ordered, Vessel.Catalog), Is.EqualTo("job = next ordered work, 1"));
+        Assert.That(RuleText.Words(ordered, Vessel.Catalog), Is.EqualTo("job = next queued work, 1"));
     }
 
     [Test]
