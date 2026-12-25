@@ -61,8 +61,8 @@ public class RandomPlayTests
     }
 
     /// <summary>
-    /// Five sessions that send the bots out on each vessel, the fifth saved and loaded on its way, and a twin of the last that
-    /// never is. Played once, side by side, for all the tests that ask about them: a set for each would cost four times this.
+    /// Five sessions that send the bots out on each vessel, the fifth saved and loaded at each stage of a refit, and a twin of the
+    /// last that never is. Played once, side by side, for all the tests that ask about them: a set for each would cost four times this.
     /// </summary>
     private static readonly Lazy<RandomPlayResult[]> Sessions = new(() =>
     {
@@ -70,12 +70,12 @@ public class RandomPlayTests
         var played = new RandomPlayResult[vessels.Length * Seeds + 1];
         Parallel.For(0, played.Length, i => played[i] = i == played.Length - 1
             ? RandomPlayer.Play(vessels[^1], Seeds, finish: false, sendsBots: true)
-            : RandomPlayer.Play(vessels[i / Seeds], (i % Seeds) + 1, saveAt: i % Seeds == Seeds - 1 ? SavedAt : null, finish: false, sendsBots: true));
+            : RandomPlayer.Play(vessels[i / Seeds], (i % Seeds) + 1, saveAt: i % Seeds == Seeds - 1 ? SavedFrom : null, finish: false, sendsBots: true));
         return played;
     });
 
     private const int Seeds = 5;
-    private const long SavedAt = RandomPlayer.PlayTicks / 2;
+    private const long SavedFrom = RandomPlayer.PlayTicks / 2;
 
     private static RandomPlayResult[] WithBots(PlayedVessel vessel) => Sessions.Value.Skip((int)vessel * Seeds).Take(Seeds).ToArray();
 
@@ -101,7 +101,8 @@ public class RandomPlayTests
 
     /// <summary>
     /// Every tick's material is accounted for by the ledger's own sums, and when a session is over every bot there ever was
-    /// stands in the hangar. A session saved and loaded with its bots about ends its random part as one never saved does.
+    /// stands in the hangar. A session saved and loaded with a bot on its way to a refit, in the factory and on its way home ends
+    /// its random part as one never saved does.
     /// </summary>
     [Test, Category("Medium")]
     public void RandomPlay_NeverMakesMaterial_OrLosesABot() => Assert.Multiple(() =>
@@ -114,7 +115,15 @@ public class RandomPlayTests
             Assert.That(played.Select(p => p.Bots.Ever), Has.All.GreaterThan(0), $"{vessel}: a session with no bot loses none");
         }
 
-        Assert.That(Sessions.Value[^2].PlayedSave, Is.EqualTo(Sessions.Value[^1].PlayedSave).And.Not.Null, $"saved and loaded at tick {SavedAt}");
+        var (saved, twin) = (Sessions.Value[^2], Sessions.Value[^1]);
+        var stages = saved.BotMoves.Keys.Where(k => k.StartsWith("saved ")).ToList();
+        TestContext.Out.WriteLine(string.Join(", ", stages));
+        Assert.That(stages, Is.SupersetOf(new[]
+        {
+            RefitStage.Leaving, RefitStage.OnTheWayThere, RefitStage.AtTheFactory, RefitStage.BeingRefitted, RefitStage.OnTheWayHome,
+        }.Select(RandomPlayer.SavedAt)));
+        Assert.That(twin.BotMoves.Keys.Where(k => k.StartsWith("saved ")), Is.Empty);
+        Assert.That(saved.PlayedSave, Is.EqualTo(twin.PlayedSave).And.Not.Null, $"saved and loaded from tick {SavedFrom} on");
     });
 
     /// <summary>

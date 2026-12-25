@@ -17,6 +17,7 @@ public class BotReadingTests
     private static readonly FittingId WeakThruster = new("weak_thruster");
     private static readonly FittingId Core = new("core");
     private static readonly FittingId BigCore = new("big_core");
+    private static readonly FittingId FillingCore = new("filling_core");
 
     private static readonly ContentCatalog Catalog = new WorldBuilder()
         .Item(Hauler, bot: true, label: "Hauler", frame: WorldBuilder.Frame('H', volume: 2_400_000, mass: 1_400_000, power: 50_000))
@@ -26,6 +27,7 @@ public class BotReadingTests
         .Fitting(WorldBuilder.Thruster(WeakThruster, force: 1_000, turnTicks: 4, volume: 400_000, mass: 270_000, power: -210_000))
         .Fitting(WorldBuilder.Core(Core, power: 600_000, volume: 200_000, mass: 160_000))
         .Fitting(WorldBuilder.Core(BigCore, power: 600_000, volume: 2_000_000, mass: 160_000))
+        .Fitting(WorldBuilder.Core(FillingCore, power: 600_000, volume: 1_800_000, mass: 160_000))
         .Catalog();
 
     private static BotBuild Build(FittingId? tool = null, FittingId? thruster = null, FittingId? power = null) =>
@@ -82,7 +84,9 @@ public class BotReadingTests
         Assert.That(Of(Laser, Thruster, Core).Lack(atField: true), Is.EqualTo(BotLack.None));
 
         // Every fitting it needs, and they fill the frame to the last kilogram.
-        var full = Of(Laser, Thruster, Core) with { Used = 2_400_000, Hold = 0 };
+        Assert.That(BotBuilds.Fault(Catalog, Build(Laser, Thruster, FillingCore)), Is.Null, "a full frame may be built");
+        var full = Of(Laser, Thruster, FillingCore);
+        Assert.That((full.Used, full.Hold), Is.EqualTo((2_400_000L, 0L)));
         Assert.That(full.Lack(atField: true), Is.EqualTo(BotLack.NoHold));
         Assert.That(full.Lack(atField: false), Is.EqualTo(BotLack.None));
         Assert.That((full with { Acceleration = 0 }).Lack(atField: true), Is.EqualTo(BotLack.CannotFly), "flight is said before the hold");

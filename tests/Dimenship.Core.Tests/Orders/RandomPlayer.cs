@@ -219,7 +219,8 @@ internal sealed class RandomPlayer
         State.Vessel.Facilities.Single(f => f.Id == DefaultVessel.DockA).Built |= sendsBots;
         if (sendsBots && vessel == PlayedVessel.Unfinished)
         {
-            Roster.Put(State, Catalog, DefaultVessel.Hangar, DefaultVessel.Hauler, 1);
+            // Two, or a refit keeps the only one from its trips for most of the session.
+            Roster.Put(State, Catalog, DefaultVessel.Hangar, DefaultVessel.Hauler, 2);
         }
 
         _witness = new BotWitness(_engine);
@@ -343,7 +344,9 @@ internal sealed class RandomPlayer
 
     /// <summary>
     /// Plays one session: <paramref name="ticks"/> of random play, saved and loaded once at
-    /// <paramref name="saveAt"/> when given, then, when <paramref name="finish"/>, the finishing part.
+    /// <paramref name="saveAt"/> when given, then, when <paramref name="finish"/>, the finishing part. One that
+    /// <paramref name="sendsBots"/> is saved from that tick on instead, once at each stage a refit's order is first seen at
+    /// (<see cref="SavedAt"/>): at a tick chosen beforehand no refit need be under way.
     /// </summary>
     public static RandomPlayResult Play(PlayedVessel vessel, int seed, long ticks = PlayTicks, long? saveAt = null, bool finish = true, bool sendsBots = false) =>
         new RandomPlayer(vessel, seed, sendsBots).Run(ticks, saveAt, finish);
@@ -361,7 +364,7 @@ internal sealed class RandomPlayer
             var nextBotAction = (long)_botRandom.Next(1, 61);
             for (var tick = 1L; tick <= ticks; tick++)
             {
-                if (saveAt == tick)
+                if (saveAt is { } from && (_sendsBots ? tick >= from && AtAStageNotSaved() : tick == from))
                 {
                     SaveAndLoad();
                 }
@@ -2090,6 +2093,18 @@ internal sealed class RandomPlayer
             var pick = _random.Next(1, runs + 1);
             Place(new OrderRequest(new ItemAmount(recycle.Output.Item, pick * recycle.Output.Quantity), Recipe: RecycleScrap), false, out fault);
         }
+    }
+
+    /// <summary>What <see cref="RandomPlayResult.BotMoves"/> calls a save made while a refit's order stood at a stage.</summary>
+    public static string SavedAt(RefitStage stage) => $"saved {stage}";
+
+    /// <summary>Whether a refit's order stands at a stage the session has not been saved at, which it now will be.</summary>
+    private bool AtAStageNotSaved()
+    {
+        var fresh = State.Orders.Ranked.Select(o => _witness.StageOf(_engine, o)).OfType<RefitStage>().Distinct()
+            .Where(stage => !_botMoves.ContainsKey(SavedAt(stage))).ToList();
+        fresh.ForEach(stage => CountBotMove(SavedAt(stage)));
+        return fresh.Count > 0;
     }
 
     private void SaveAndLoad()

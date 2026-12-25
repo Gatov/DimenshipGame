@@ -215,10 +215,6 @@ public class IdleTripTests
         Assert.That((composer.Estimate.Total, composer.Estimate.Saving), Is.EqualTo(((long)Home, 0L)));
     }
 
-    /// <summary>The first bay's program first; the bays are 1 and 2.</summary>
-    private static FieldRun Crew(params FacilityProgram[] programs) => FieldRun.Of(
-        Runs.Rift, Runs.Dock, programs.Select(p => new CrewMember(Runs.MinerBuild, p)).ToList(), Vessel.Catalog, Runs.AnySeed);
-
     private static StagePose PoseAt(FieldRun run, MissionTimeline timeline, long milliTick)
     {
         var (permille, sub) = Runs.MomentAt(run, milliTick);
@@ -231,9 +227,11 @@ public class IdleTripTests
     /// </summary>
     [TestCase("no such rock")]
     [TestCase("empty")]
+    [TestCase(NoThruster)]
     public void ABotThatNeverLeaves_IsAboard_AndTheOneThatWorksIsFollowed(string program)
     {
-        var run = Crew(Program(program), Runs.NearestRock);
+        var idle = new CrewMember(program == NoThruster ? Runs.MinerBuild.With("thruster", null) : Runs.MinerBuild, Program(program));
+        var run = FieldRun.Of(Runs.Rift, Runs.Dock, new[] { idle, new CrewMember(Runs.MinerBuild, Runs.NearestRock) }, Vessel.Catalog, Runs.AnySeed);
         var timeline = DemoTimelines.Rift(run);
 
         for (var tick = 0L; tick < run.WorkTicks; tick++)

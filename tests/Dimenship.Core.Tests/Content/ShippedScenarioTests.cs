@@ -32,7 +32,7 @@ public class ShippedScenarioTests
     }
 
     [Test]
-    public void TheVessel_OpensWithFourBareSlots_AndEightLines()
+    public void TheVessel_OpensWithFourBareSlots_AndNineLines()
     {
         // docs/superpowers/specs/2026-12-15-unfinished-vessel-design.md, Decision 6 and "What the numbers come to".
         var catalog = Shipped.Catalog;
