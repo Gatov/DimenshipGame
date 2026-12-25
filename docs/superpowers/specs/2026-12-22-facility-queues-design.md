@@ -55,6 +55,9 @@ Everything below that is not in these quotes is the designer's call, and the las
 
 ### 1. A facility makes what it is told to, from its own panel
 
+> *Changed 2026-12-25 by `2026-12-25-tasks-book-their-material-design.md`:* an order makes no parts
+> elsewhere, and QUEUE lists the tasks a program made too (its Decisions 1 and 7).
+
 A built factory or reactor shows this, under STATUS and SETUP and above the program:
 
 ```
@@ -79,6 +82,9 @@ QTY    [ 16 ]
 - The extractor and a Launch Pad show no MAKE: the extractor takes no orders, and a pad makes nothing.
 
 ### 2. The form says what the order takes
+
+> *Changed 2026-12-25 by `2026-12-25-tasks-book-their-material-design.md`:* the form lists the task's own
+> ingredients, `IN STORAGE` or lacked and who makes them. `ALSO MAKES`, `Raws` and `Uses` are gone (its Decision 8).
 
 Between the quantity and the button, from the same plan the button places, and planned again on each snapshot:
 

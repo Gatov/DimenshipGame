@@ -119,6 +119,9 @@ BASIC                              FULL LOAD
 
 ### 1. An order is a list of jobs
 
+> *Changed 2026-12-25 by `2026-12-25-tasks-book-their-material-design.md`:* an order is one job in one facility and
+> plans no parts (its Decision 1).
+
 > *Changed 2026-12-18 by `2026-12-18-reactor-program-design.md`:* an order lists factory jobs only, and what
 > reactors make or mining brings is its raw materials (its Decision 1).
 
@@ -159,6 +162,9 @@ player can re-rank, hold the order or mine. Skipping is a word for a later progr
 A held order is passed over. A run in progress finishes, and the rest of its batch goes back.
 
 ### 3. The room is chosen when planning, and is then fixed
+
+> *Changed 2026-12-25 by `2026-12-25-tasks-book-their-material-design.md`:* still so for the one job an order has;
+> there is no room to choose for a part (its Decision 1).
 
 > *Changed 2026-12-18 by `2026-12-18-reactor-program-design.md`:* true of factories, and of a stock order's
 > reactor, which the player picks. No other order names a reactor (its Decisions 1 and 5).

@@ -1,7 +1,9 @@
 # A Task Books Its Material, and a Program Makes Tasks of Its Own — Design
 
 Date: 2026-12-25
-Status: Draft, for the owner's approval.
+Status: Built, 2026-12-25 (`docs/superpowers/plans/2026-12-25-tasks-book-their-material.md`; the report is
+`docs/reviews/2026-12-25-tasks-book-their-material-build-report.md`). What came out differently is listed at the end. No Slow test,
+export, rehearsal or look at the screens has been run on it yet.
 Follows: `2026-12-16-room-programs-design.md` ("the room programs spec"), `2026-12-18-reactor-program-design.md` ("the
 reactor spec"), `2026-12-18-facility-programs-design.md` ("the facility spec"), `2026-12-21-named-rules-design.md` and
 `2026-12-22-facility-queues-design.md` ("the queues spec"). It replaces how an order is planned and what counts as need.
@@ -369,3 +371,22 @@ owner says so.
 11. **A program's task whose reason has gone stands until its facility's batch is done** (Decision 5). The owner's rule
     was that deleting a task frees everything at once. Freeing it at once would mean running the program while the
     facility works, which today it never does.
+
+## What came out differently
+
+- **Decision 6 says of two queued Frames that a factory "makes the parts for one, makes that Frame, and then makes the parts
+  for the next". Its own program does not.** Need is what the whole order lacks (Decision 3), so `min(need, 5)` presses the parts
+  of both at once. With `min(need, 1)` the factory begins the second Frame's Components while the first one's Modules travel
+  home. Every rule was kept and the sentence was not (`MakesItsPartsTests.WithTwoFramesQueued_TheLineSaysHowManyPartsAreMadeAtOnce`).
+- **A program's task is listed above the one it is for.** Decision 7's picture draws it below, and its sentence says the order
+  tasks get material in. The sentence is built: the Frame drawn above its own parts would read as served first.
+- **An order's card in the queue says what it lacks and not `BEING MADE`.** One amount may be coming and two orders lack it. The
+  maker's own row stands beside it, and WAIT says it for the task in hand.
+- **An order naming no recipe counts stock of its goal though another task booked it**, since Decision 1 has it "as today" and
+  Decision 2 speaks of what a task takes. MAKE HERE names its recipe, so the player's own queueing of a part is not touched.
+- **A job line for a product with several sources makes no standing task.** Decision 2 has such a task ask for nothing, and there
+  is then nothing to keep.
+- **Asked whether somebody makes what a new order would lack, the kernel counts the programs that would answer once it is
+  placed.** Otherwise every order for something of metal reads that nobody is making metal, a moment before the reactor starts.
+- **Choosing between two recipes for a goal still asks whether the vessel can mine.** The spec is silent on it.
+- **The graph card's tooltip gives the two ways out as well**, where it said that the wait ends by itself.

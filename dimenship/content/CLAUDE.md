@@ -127,13 +127,16 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   in its list, nor any rule a rule holding it directly),
   `job` (`product` with an `item`, or `ordered_work`; `size` is `batches` or `up_to_need` with `batches`, or `all`,
   queued work's alone), `load` (`job_needs`, or `item` naming one) or `unload` (`this`). The conditions are `no_job`,
-  `ordered_work`, `job_needs_material`, `job_is_ordered_work`, `need` and `stock` (an `item`, `compare` and `amount` in
+  `ordered_work` (the player reads `queued work`), `job_needs_material`, `job_lacks_material` (what is set aside for the job is
+  less than one run of it), `job_is_ordered_work`, `need` and `stock` (an `item`, `compare` and `amount` in
   milli-units), `stock_for` (an `item` and `batches`) and `storage_fill` (`compare` and `percent`). Any other word, one
   a program of that type has no meaning for, and a product or source the kind has no recipe for are collected errors
   naming their path (`programs[0].rules[0].body[0].then[0].job`); `ProgramCheck` is the one judge, for content, saves
   and the player's commands. The text is printed from the tree by `RuleText` and run from it by `RuleRunner`, which
   names no program id, so a new program is JSON only, and a program the player writes is saved in this same form.
-  Shipped: `basic`, `full_load`, `basic_reactor` (each `Choose a job` and `Load for it`), `empty` and `nearest_rock`
+  Shipped: `basic`, `full_load`, `basic_reactor` (each `Choose a job` and `Load for it`; the factories' two make only what is
+  queued and the reactor's takes its queue before any need, `2026-12-25-tasks-book-their-material-design.md`, Decision 4; no
+  shipped program makes a factory's parts, and adding one is the owner's to decide), `empty` and `nearest_rock`
   (the Extraction Bot's: `Go home`, `if carries cargo / return to craft / exit`, and `Find`, `if no target / target = rock` with `stages` `[ { "sort": "distance", "order": "low" } ]`). A
   target's `stages` (optional, none when absent, always written) are each exactly one of `where` (a property, `compare`,
   and an `amount` in milli-units for kg and m or a plain count, or a `tag`) and `sort` (a property and `order`, `low` or

@@ -9,7 +9,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
 | Namespace | What lives there |
 | :--- | :--- |
 | `Content/` | The catalog and scenarios: `ContentCatalog`, `Scenario`, `Archetypes`, the JSON loader (`JsonContentSource`) and its file-system seam (`IContentFileSystem`), and where an item may be stored: `ItemAcceptance`, one question over `BotAcceptance`. `StoryLock` is the one question of whether the story has opened a site: `ClosedBy(site, storyLocks, flags)` answers the flag the site still waits for, or null, and `IsOpen` is that being null, so the kernel's launch and the launch composer cannot each decide it. |
-| `Simulation/` | `SimulationEngine`, `WorldSnapshot`, `Ids`, `Quantities`, `Units`, `SimEvent`. The engine is one partial class across files by concern: `SimulationEngine.cs` (state, `Advance`, `Tick`, the forwards to its collaborators) and `.Commands`, `.Orders`, `.Rooms`, `.Hauls`, `.Production`, `.Transport`, `.Power`, `.Space`, `.Expeditions`. A new member goes in the file of its concern; `Tick` stays the one place the phase order is written. Beside it are four internal, stateless collaborators, each built over the catalog and the state and never handed the engine, so none can read its per-tick scratch: `Resolver` (archetypes, rates, queues), `StorageMath` (stock, free stock, room, volume, the writes; a write to a storage the vessel lacks throws), `SnapshotBuilder` (the snapshot, given the tick's deltas as an argument) and `EngineOrderWorld` (the order planner's `IOrderWorld`). Each has direct tests (`Collaborators.Over` builds them with no engine). Five more serve the programs: `RoomWaits` (why a room is not working), `RoomHelp` (whether anybody will bring what it lacks, and for the snapshot who and how, as a `HelpReading`, with `WaitingLoop` for the rooms that wait on each other), `Needs` (what is still to be made of an item, and who asks), `RoomCall` (what a room's program comes to, changing nothing) and `RoomFit` (how many batches fit). `.Programs` holds the commands that write, clone, change, rename and delete the player's programs. |
+| `Simulation/` | `SimulationEngine`, `WorldSnapshot`, `Ids`, `Quantities`, `Units`, `SimEvent`. The engine is one partial class across files by concern: `SimulationEngine.cs` (state, `Advance`, `Tick`, the forwards to its collaborators) and `.Commands`, `.Orders`, `.Rooms`, `.Hauls`, `.Production`, `.Transport`, `.Power`, `.Space`, `.Expeditions`. A new member goes in the file of its concern; `Tick` stays the one place the phase order is written. Beside it are four internal, stateless collaborators, each built over the catalog and the state and never handed the engine, so none can read its per-tick scratch: `Resolver` (archetypes, rates, queues), `StorageMath` (stock, free stock, room, volume, the writes; a write to a storage the vessel lacks throws), `SnapshotBuilder` (the snapshot, given the tick's deltas as an argument) and `EngineOrderWorld` (the order planner's `IOrderWorld`). Each has direct tests (`Collaborators.Over` builds them with no engine). Six more serve the programs: `RoomWaits` (why a room is not working), `RoomHelp` (whether anybody will bring what it lacks, and for the snapshot who and how, as a `HelpReading`, with `WaitingLoop` for the rooms that wait on each other), `Bookings` (the one hand-out of storage from the top of the ranking down: what each task was handed and lacks, and what nobody booked), `Needs` (what is still to be made of an item, and who asks), `RoomCall` (what a room's program comes to, changing nothing) and `RoomFit` (how many batches fit). `.Programs` holds the commands that write, clone, change, rename and delete the player's programs. |
 | `Production/` | `SchematicDefinition`, `SchematicCatalog`, `ProductionTask`, `TransportTask`. |
 | `Programs/` | The one language every facility's program is written in (`docs/superpowers/specs/2026-12-18-facility-programs-design.md`): `FacilityProgram` (`For` one `FacilityType`, a list of named `ProgramRule`s, each a `Name` and a tree of steps, with no kind: `docs/superpowers/specs/2026-12-21-named-rules-design.md`), the steps (`Branch`, whose `Else` is null for none; `SetJob`, `TakeOrderedWork`, `LoadJob`, `UnloadThis`, and `ExitProgram`), the conditions (`FactHolds`, `NeedIs`, `StockIs`, `StockCovers`, `StorageFillIs`, and a bot's `CargoFillIs`) and `JobSize`. **A program runs once a cycle like statements**: `RuleRunner.Run(program, cycle)` walks every rule in order and hands each action reached to the `IProgramCycle`, which sets what it sets (`Sets`: Job, Load, Unload, Course), so **a later action overwrites an earlier one**, a job of nothing sets no job, and a question reads what the actions above left; `exit` ends the run, and `RunEnd` says so and lists the `StockCovers` that were false on the way (`StockCovers` answers null with no job, which adds none); it names no program id. What a rule may hold is the type's alone (`ProgramCheck.SetsFor`, `SetsOf`, `Fits(condition, ProgramFor)`): nothing may follow an exit in its list, no rule may follow one whose body holds an exit directly, and a rule's name is 1 to `LongestRuleName` (24) letters, digits, spaces and `- ' . , ! ?`, unique in any case (`RuleNameFault`); its heading prints in capitals. `ProgramPath` addresses a step (nothing else takes a path's text apart) and `ProgramPath.Any` walks the steps without writing paths, for what the kernel asks each tick, `RuleText` prints the player's text from the same tree (`LineOfJob` finds, in the lines printed, the one that set a job), `ProgramCheck` says what is wrong with a tree or a name (`MostBatches` 99, `LongestName` 24) for the loader, the save, the commands and the editor alike, and `ProgramNames.ForCopy` names a clone (`F.A` then `F.A v2`, by `NextClone`), except that a copy of a program with no rules is named as a new one (`Program 1`), since the pad's first program, copied from `Empty`, read `EMPTY V2` beside its unload rule. `ProgramFault.IsEmptyList` is a body, then or else left empty: unfinished, not wrong, which the editor draws in the warning colour. The JSON form is in the content notes. `RuleRunner.Compares` is `Comparison`'s one meaning. A program is `For` a `ProgramFor`: a facility type, or a bot type by its item id (mining bot programs spec), whose actions are `SetTarget(TargetKindId Kind, IReadOnlyList<TargetStage> Stages)` and `ReturnToCraft`, and facts `HasNoTarget`, `CarriesCargo` and `AtCraft`; `ProgramCheck` refuses a facility's words in a bot's program and the reverse. A target's stages (`docs/superpowers/specs/2026-12-21-target-picker-design.md`) are `WhereNumber`, `WhereTag` and `SortBy`, steps of their own at `…stages[i]` (`ProgramPath.Stages`); `TargetPicker.Pick(stages, candidates)` filters, sorts top to bottom, breaks ties by the lower number and answers the first or null, a pure function the field run calls; `ProgramCheck.Faults` takes the catalog's `TargetKinds` and refuses an unknown kind, one the bot's item does not list, a property the kind lacks, a tag sorted or compared by order, a where after a sort, more than `MostStages` (6), and locks outside 0 to `MostLocks` (8). |
 | `Orders/` | The order planner (*Orders and rooms*, below): `OrderPlanner.Plan` (pure) over `IOrderWorld`, the `OrderRequest` / `OrderPlan` records, and `RecipeWords`, which words a recipe (`Basic Metals from Matter Mix`) for the planner's refusals, the engine's placing refusals and the shell alike. |
@@ -18,24 +18,33 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
 
 ## Orders and rooms
 
-Four specs hold the rules and their reasons: `docs/superpowers/specs/2026-12-16-room-programs-design.md` ("Decision N" is one of its), `2026-12-18-reactor-program-design.md` ("the reactor spec"), `2026-12-18-facility-programs-design.md` ("the facility spec", which replaces the words of both) and `2026-12-23-one-reading-of-a-rooms-wait-design.md` ("the wait spec"). The exact cases behind the bullets below are in `docs/reviews/2026-12-24-kernel-notes-orders-rooms-and-projections.md`, a record of its day.
+Five specs hold the rules and their reasons: `docs/superpowers/specs/2026-12-16-room-programs-design.md` ("Decision N" is one of its), `2026-12-25-tasks-book-their-material-design.md` ("the booking spec", which replaces how an order is planned and what counts as need), `2026-12-18-reactor-program-design.md` ("the reactor spec"), `2026-12-18-facility-programs-design.md` ("the facility spec", which replaces the words of both) and `2026-12-23-one-reading-of-a-rooms-wait-design.md` ("the wait spec"). The exact cases behind the bullets below are in `docs/reviews/2026-12-24-kernel-notes-orders-rooms-and-projections.md`, a record of its day.
 
-- **Need joins the facilities** (`Needs`; facility spec, Decision 5). It is worked out each time and never saved, so no cancel, hold, eject or load can leave it wrong. An order asks for its reactor goods only: it plans its factory parts itself, and a program answering them too would make them twice.
+- **A task is so many runs of one recipe in one facility** (booking spec, Decisions 1 and 5). An order has one job. A program's
+  are `FacilityInstance.Standing`, the tasks its job lines made and it has not begun; the call replaces the list whole each time
+  the program runs, so a task whose line was not reached is gone with no rule to drop it. The program does not run while the
+  facility works, so such a task stands until the batch is done.
+- **Every task books by one walk** (`Bookings.Walk`; booking spec, Decision 2): orders by rank, each program task just before the first
+  that lacks its product, or after them all. A load takes what its own task was handed and what nobody booked, never another's.
+  Nothing of it is saved. A room deciding is walked with the tasks it is choosing, not the ones it had.
+- **Need joins the facilities** (`Needs`; booking spec, Decision 3): what every task lacks, less what is coming. An order's goods are
+  coming only once loaded, or parts queued under what waits for them would stop every program from making any; and a
+  facility reading need does not count its own unbegun task, or its line would lose its reason by answering it.
 - **A call is decided whole, then made** (`RoomCall.Decide`, `DecideCall`; wait spec, Decision 4). Reactors are asked first, then factories; in each group rooms with queued work by rank, then declaration order. Whatever a call changes that a later room or delivery reads must come from the `CallTally`, since no haul exists yet. The tally keeps decisions, never a sum `Needs` could work out.
 - **No hidden rule in a program.** A branch taken is never left for its `else`, and never more than is needed is the words `min(need, n)`. The kernel's own limits are whole batches that storage can pay for and that fit (`RoomFit`).
 - **A batch a program chose belongs to no order**: only the room's `Batch` names its task, no hold or cancel cuts it, and it writes no `JobStarted` or `JobFinished`. A stock order (a goal a reactor makes) is an ordered job like a factory's.
-- **A room's job starts with its load.** Until then it is `FacilityInstance.Waiting`, chosen again at every call and after a command, and kept between calls only because others read it as need.
+- **A room's job starts with its load**, and is chosen again at every call and after a command until then. A load takes the whole task off the list however little it brought: what the rest would have made is need again.
 - **The player's programs** are `WorldState.Programs.Written`, checked by `ProgramCheck` before every write. A shipped program is only ever cloned, one a facility runs cannot be deleted, and a program with no rules is allowed: that facility does nothing. A Launch Pad's program unloads by the same code as UNLOAD (`WhyNotUnload`, `Unload`).
-- **`OrderPlanner.Plan` is pure and stops at what a reactor makes** (reactor spec, Decision 1): those items are `OrderPlan.Raws`, never a job, a shortage or a choice of recipe, unless the goal is one itself. Runs are a quotient and a remainder, never `CeilDiv`, which wraps on a very large goal. Refusals use the player's words, because the shell shows them as they are.
+- **`OrderPlanner.Plan` is pure and plans no parts** (booking spec, Decisions 1 and 8): a `Job`, and `Takes`, an `Ingredient` an input with what unbooked stock covers and whether anybody makes the rest (`RoomHelp.WouldBeMade`). A lack is never a refusal. An order naming neither facility nor recipe counts storage's free stock of its goal first; one naming either makes the whole amount. Runs are a quotient and a remainder, never `CeilDiv`, which wraps on a very large goal. Refusals use the player's words, because the shell shows them as they are.
 - **The book** (`OrderBook`) keeps every order in placing order and the unfinished by rank. A job is in the task registry and in **no executor's queue**, and leaves the registry only with its order, so a long order never loses its first jobs. `PlaceOrder` checks a plan against the world as it is now and never replans it.
 - **A room** is a built, commandable factory or reactor (`EngineOrderWorld.IsRoom`). `next queued work` is its first ordered job (`RoomList.Of`) and never skips one. A haul is forgotten when it lands, never retired, and writes no event.
 - **What a wait means is one row of `RoomWaitTable`.** A new `RoomWait` is appended, and needs a row there and one in the shell model's `StageIcons`; a named test fails without either.
 - **`RoomWaits` is the one place a wait is worked out**, and `SimulationEngine.Read` the one that writes it (wait spec, Decisions 1 to 3). It is a reading: no room calls, waits or hauls by it. It is saved, because what a room last said cannot always be worked out from the state (Decision 5).
 - **Whether help is coming is `RoomHelp`'s alone** (wait spec, Decision 6; its doc comment lists what counts). A room that is stuck itself is no help. A new kind is a `HelpKind`, a line in `RoomHelp.Of` and a line in `WaitText`.
-- **Hold, cancel and eject** (Decisions 2, 5 and 9). A hold loses nothing. A cancel scraps only a factory's run in hand, and only where the content has Scrap (`ScrapRun`). Set-aside stock is derived from calls, so cutting a call frees it. `EjectStock` takes any item, from the main hold's free stock only.
+- **Hold, cancel and eject** (Decisions 2, 5 and 9). A hold loses nothing. A cancel scraps only a factory's run in hand, and only where the content has Scrap (`ScrapRun`). What is set aside is derived from calls and bookings, so cutting a call or ending a task frees it. A held order books nothing. `EjectStock` takes any item but what a call or a delivery has taken; booked stock may go, and is then lacked.
 - **Deliveries** (Decision 7) are decided right after their order's rooms have called, at most one an order a tick. An order to a storage no line will ever reach is refused at placing (`RequireDeliverable`). `Delivered` counts arrivals, and cargo already aboard at a hold or cancel still arrives and counts.
 - **The save refuses, by path, whatever play could not have left** (`WorldSave.Restore.cs`, `WorldSave.Checks.cs`). A new field on a job, batch, haul or wait needs its check there.
-- **The tests' witnesses work by their own sums**: `Orders/MaterialLedger` weighs all material every tick, and `Orders/RandomPlayer` plays seeded sessions over it without ever asking `Needs` or `RoomCall`. Keep it so, or a fault agrees with itself. Stalls the owner chose to keep are in `docs/known-issues.md` and `KnownStallTests`.
+- **The tests' witnesses work by their own sums**: `Orders/MaterialLedger` weighs all material every tick, and `Orders/RandomPlayer` plays seeded sessions over it without ever asking `Bookings`, `Needs` or `RoomCall`. Keep it so, or a fault agrees with itself. Stalls the owner chose to keep are in `docs/known-issues.md` and `KnownStallTests`.
 
 ## Projections
 
@@ -48,11 +57,11 @@ Four specs hold the rules and their reasons: `docs/superpowers/specs/2026-12-16-
 - `ConstructionOrder` and `RecipeOrder` make the `OrderRequest`s behind BUILD and ASSEMBLE. `RecipeOrder.For` is null when two recipes make the item, since a button that picked one would show one cost and spend another; a bot goes to the first dock's hangar, built or not.
 - `BuildQuote` is what a construction plan costs, and `BuildVerdict` the one line of it an unbuilt card shows. `Notes` never move the verdict.
 - `ExecutorCondition` is how a facility stands. Its `Tone` is what it asks of the player and the only thing the shell colours by: the steps a healthy room goes through on every batch are `Routine`.
-- `WaitText` is a wait in the player's words, and `WaitSubject` what the words are about, both chosen by the same branch. A room's card and its inspector read the one sentence.
-- `RoomReport` and `OrderList` are a room's and the orders' readings. An order reads `DELIVERING` only while the kernel says so (`OrderReading.Delivering`), and `CancelCost` words what a cancel would lose.
+- `WaitText` is a wait in the player's words, and `WaitSubject` what the words are about, both chosen by the same branch. A room's card and its inspector read the one sentence. `WayOut` is the line for a factory stopped at a part nobody makes, and null for any other wait.
+- `RoomReport` and `OrderList` are a room's and the orders' readings. `RoomReport.Queue` is a facility's tasks in the order they get material, its program's among its orders, off `WorldSnapshot.Lacked`; `OrderList` holds the player's orders only. An order reads `DELIVERING` only while the kernel says so (`OrderReading.Delivering`), and `CancelCost` words what a cancel would lose.
 - `ItemTiers` sorts items by what makes and uses them, and is never authored.
 - `PadMissions` and `PadCargo` are a pad's current mission and its UNLOAD, written once so that no two views filter them differently.
-- `StockLocations` and `HeldStock` say where an item is and who has set it aside. Free is `Amount − Held` everywhere.
+- `StockLocations` and `HeldStock` say where an item is and who has set it aside, a task that booked it included (`WorldSnapshot.Booked`). Free is `Amount − Held` everywhere.
 - `SpacePreparation` is one slot's space. Its `Owed` is already net of what orders still send, so a covered space offers nothing.
 
 ## Determinism contract
@@ -122,8 +131,8 @@ Four specs hold the rules and their reasons: `docs/superpowers/specs/2026-12-16-
   needs would be exactly what stops it from ever completing.
 - **`Commandable` gates scheduling the same way.** A passive source (`commandable: false`, the
   Emergency Dust Collector, `hydrogen_extractor`) is never a room and never chosen by the planner; it runs the standing
-  order the seeder gives it from its configured schematic, and an item it makes is neither a job nor a
-  shortage (`IOrderWorld.IsMadePassively`).
+  order the seeder gives it from its configured schematic, and an item it makes is never a
+  job (`IOrderWorld.IsMadePassively`).
 - Declaration order of `PostponeReason` is root-cause priority (see `PostponeReasons.RootCause` in
   `Simulation/Ids.cs`). A reason is appended, never inserted.
 - Dictionaries built in the engine constructor are **indexes rebuilt from state, never saved**.
@@ -150,7 +159,7 @@ rather than reusing it, and `WorldSave` maps between them, one method per part o
   loader, and `TryParse` alone accepts `"42"`.
 - **Sets are written sorted** and ordered collections as arrays, so two saves of one world are
   byte-identical and a diff between saves means something.
-- Saves are **version 14**. It dropped what nothing in the kernel used (#108): the compute budget, reservations, robots,
+- Saves are **version 15**. An order has exactly one job, and each facility writes `programTasks` (its `Standing`: a recipe and batches, empty when it has none) where it wrote `waiting`; a task of no batches, of more than a program can ask for, a second of one recipe, or one its facility cannot run is refused by path. Version 14 dropped what nothing in the kernel used (#108): the compute budget, reservations, robots,
   the mission's robot group, and a facility's efficiency, integrity and installed programs. **Do not declare state ahead of
   the system that uses it**: each such field is carried through the seeder, the save and the tests for nothing, and the
   version moves anyway when the real one arrives. Version 13 is where a mission to a rock field carries its `fieldSeed` (seeded rock field spec, Decision 1), required
@@ -178,10 +187,10 @@ rather than reusing it, and `WorldSave` maps between them, one method per part o
   while a changed supply line or bare slot is, at `vessel.facilities[i].space`. A space no play could
   leave (fitted past its price, ready short of it, built while not ready, starts fewer than spaces
   started) is reported by path.
-- **Every save before version 14 is refused, and nothing upgrades one** (the owner, 2026-12-16; version 10 by the mining
+- **Every save before version 15 is refused, and nothing upgrades one** (the owner, 2026-12-16; version 10 by the mining
   bot programs spec, 2026-12-20; version 11 by the target picker spec and version 12 by the named rules spec, 2026-12-21; version 13 by the seeded rock
-  field spec, 2026-12-23; version 14 by #108, 2026-12-24):
-  `This save is version {n}. This build plays by new production rules and reads version 14 only.` A version 6 world is
+  field spec, 2026-12-23; version 14 by #108, 2026-12-24; version 15 by the booking spec, 2026-12-25):
+  `This save is version {n}. This build plays by new production rules and reads version 15 only.` A version 6 world is
   plans, claims and queues, and no order, rank or batch can be made from them without guessing, so there
   is no upgrader and no upgrader seam. No released build wrote a player save, and the demo's checkpoints
   are re-recorded by `tools/Dimenship.DemoCheckpoints`. A holding the world cannot back is reported, never clamped.
@@ -207,12 +216,11 @@ rather than reusing it, and `WorldSave` maps between them, one method per part o
   runs in one (only a room takes a job, and `EngineOrderWorld.IsRoom` asks `Commandable`), and no
   program may target one. This is a GDD rule, stated three times. (Scenarios queue no tasks since
   rooms run programs, so the old "no scenario may queue a task on one" has nothing left to forbid.)
-- The order planner refuses recipes that go round in a loop (`The recipes that make {item} go round in
-  a loop.`) rather than recursing; it is a walk over items, users first, and never a depth-first descent.
+- **Recipes that go round in a loop are a job like any other**, since no part is planned; `Bookings.Walk` places each task once, so
+  the walk ends (`RecipesThatGoRoundInALoop_EndTheWalk`).
 - **No plan chooses a source for metal.** Matter Mix or void dust is the reactor's program's choice, each time it
   is empty, by what storage holds (reactor spec, Decision 3). The exception is a stock order for metal, whose one job keeps
-  the recipe it was placed with, which MAKE HERE always names (`OrderRequest.Recipe`); a plan's `Raws` only say whether the rock is there
-  (`MINE MORE, OR WAIT ON VOID DUST`). A factory good with two recipes would still go through
+  the recipe it was placed with, which MAKE HERE always names (`OrderRequest.Recipe`). A factory good with two recipes would still go through
   `OrderPlanner.ChooseRecipe`, as a stock order's does; no factory good has two today. A room is the player's choice per recipe
   (`OrderRequest.Rooms`); left unchosen, the planner takes the room of the recipe's kind that would finish it
   first (work already listed there, plus a changeover when its last recipe differs), the first declared of equals.
@@ -280,12 +288,11 @@ rather than reusing it, and `WorldSave` maps between them, one method per part o
     keeps the snapshot it had, reference and all.
   - Commands are inputs, like `Advance`: never logged in state, never saved.
 - **The planner's supply is the main hold and nothing else**, and only its *free* stock: present less
-  what unloaded calls and deliveries have set aside (`IOrderWorld.Free`). Facility buffers, Launch Pad
+  what unloaded calls and deliveries have set aside (`IOrderWorld.Free`), and for what a job takes, less what tasks have booked. Facility buffers, Launch Pad
   holds, belt cargo and the output of jobs are not supply, even when bound for the hold. Two orders placed
-  back to back each make their own, and two orders that read the same hold stock may both count on it
-  (`CountedOn` warns, `AlsoCountedOnBy`); only a call sets stock aside. Sequencing orders and avoiding
-  over-production is the player's optimization, by the project owner's decision. A raw material nothing
-  aboard makes is still planned around in full and reported as a shortage, which never blocks placing. Do
+  back to back each make their own. Sequencing orders and avoiding
+  over-production is the player's optimization, by the project owner's decision. **An order that names no recipe and no room
+  counts free stock of its goal though another task booked it**, so it can be complete with nothing made; MAKE HERE names both. Do
   not reintroduce netting into the planner; see `docs/reviews/2026-10-09-scheduling-baseline.md`.
 - A facility's `UtilizationWindow` is filled once per tick, after its step, through
   `UtilizationWindow.CategoryOf(Status, BlockReason)` and nowhere else, except a room on its program,

@@ -292,7 +292,7 @@ public sealed partial class ExecutorCard : NodeCard
 
     /// <summary>
     /// A verdict as the card's phase line draws it, an icon where it names an item: READY TO BUILD in the working
-    /// colour, SHORT, MINING ONLY or MINE OR WAIT beside the item in the waiting colour, CANNOT BUILD in the fault colour (the
+    /// colour, SHORT beside an item nobody is making in the waiting colour, CANNOT BUILD in the fault colour (the
     /// refusal itself is the card's tooltip, and the inspector's REFUSED row).
     /// </summary>
     private static (StageIcon? Icon, string Words, Color Colour) Verdict(BuildVerdict verdict) => verdict.Kind switch

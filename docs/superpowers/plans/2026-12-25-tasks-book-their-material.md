@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-Status: Draft
+Status: Built, 2026-12-25 (`docs/reviews/2026-12-25-tasks-book-their-material-build-report.md`)
 
 **Goal:** An order is one task; every task books its ingredients from the top of the ranking down; need is what tasks lack; a program's job line makes a task that lasts while its line asks for it.
 
