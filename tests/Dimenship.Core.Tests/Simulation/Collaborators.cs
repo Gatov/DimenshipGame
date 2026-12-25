@@ -35,6 +35,9 @@ internal sealed record Collaborators(
     /// <summary>What every order together still needs made.</summary>
     public Needs Needs { get; } = new(Catalog, State, Storage);
 
+    /// <summary>Who gets which stock, in the order tasks get it.</summary>
+    public Bookings Bookings() => new(Catalog, State, Storage);
+
     /// <summary>What planning reads of the world, as the engine builds it for the main storage.</summary>
     public EngineOrderWorld Orders() => new(Catalog, State, Resolve, Storage, Acceptance);
 

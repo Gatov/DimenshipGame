@@ -78,6 +78,9 @@ internal sealed class CallTally
     /// <summary>What a room came to, or null for one not asked yet, or not empty.</summary>
     public RoomDecision? Of(ExecutorId room) => _decided.GetValueOrDefault(room);
 
+    /// <summary>The tasks a room's program came to, or null for a room not asked yet, whose own still stand.</summary>
+    public IReadOnlyList<ProgramTask>? StandingOf(ExecutorId room) => Of(room)?.Standing;
+
     /// <summary>Stock that would be taken from the hold.</summary>
     public long Taken(ItemId item) => _taken.GetValueOrDefault(item);
 
