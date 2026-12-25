@@ -189,17 +189,17 @@ public class FacilityProgramPlayTests
         Assert.That(Says(engine, FactoryA).Wait, Is.EqualTo(RoomWait.NoOrders));
     }
 
-    /// <summary>The waiting job another facility's program reads is dropped at once when its own program would no longer choose it.</summary>
+    /// <summary>The standing task another facility's program reads is dropped at once when its own program would no longer choose it.</summary>
     [Test]
-    public void AProgramChangedWhilePaused_DropsTheWaitingJob()
+    public void AProgramChangedWhilePaused_DropsTheTaskItsProgramMade()
     {
         var engine = WithFactoryBeta(new ItemAmount(BasicMetals, 20_000 * Kg));
         BetaStocksBulkheads(engine, below: 10_000);
-        Assert.That(Room(engine, FactoryB).Waiting, Is.EqualTo(new WaitingJob(AssembleBulkheads, 2)));
+        Assert.That(Room(engine, FactoryB).Standing, Is.EqualTo(new[] { new ProgramTask(AssembleBulkheads, 2) }));
 
         Program(engine, FactoryB, Basic, 1);
 
-        Assert.That(Room(engine, FactoryB).Waiting, Is.Null);
+        Assert.That(Room(engine, FactoryB).Standing, Is.Empty);
         Assert.That(Says(engine, FactoryB).Wait, Is.EqualTo(RoomWait.NoOrders));
     }
 
@@ -283,8 +283,8 @@ public class FacilityProgramPlayTests
             var engine = WithFactoryBeta(new ItemAmount(BasicMetals, 20_000 * Kg));
             BetaStocksBulkheads(engine, below: 10_000);
             engine.Advance(5);
-            Assert.That((Room(engine, FactoryB).Waiting, Room(engine, FactoryA).Batch), Is.EqualTo(
-                (new WaitingJob(AssembleBulkheads, 2), Room(engine, FactoryA).Batch!)), "fixture");
+            Assert.That(Room(engine, FactoryB).Standing, Is.EqualTo(new[] { new ProgramTask(AssembleBulkheads, 2) }), "fixture");
+            Assert.That(Room(engine, FactoryA).Batch, Is.Not.Null, "fixture");
             return engine;
         }
 

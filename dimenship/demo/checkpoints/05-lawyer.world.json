@@ -1,5 +1,5 @@
 {
-  "saveVersion": 14,
+  "saveVersion": 15,
   "contentVersion": "0.3.0",
   "savedAtTick": 548,
   "state": {
@@ -657,6 +657,7 @@
               0
             ]
           },
+          "programTasks": [],
           "pendingScrap": 0,
           "wait": "NoOrders",
           "somebodyIsMakingIt": false
@@ -1181,6 +1182,7 @@
             ]
           },
           "program": "basic_reactor",
+          "programTasks": [],
           "pendingScrap": 0,
           "wait": "NothingNeeded",
           "somebodyIsMakingIt": false
@@ -1706,6 +1708,7 @@
             ]
           },
           "program": "basic_reactor",
+          "programTasks": [],
           "pendingScrap": 0,
           "wait": "NoOrders",
           "somebodyIsMakingIt": false
@@ -2230,6 +2233,7 @@
             ]
           },
           "program": "basic",
+          "programTasks": [],
           "pendingScrap": 0,
           "wait": "NoOrders",
           "somebodyIsMakingIt": false
@@ -2755,6 +2759,7 @@
             ]
           },
           "program": "basic",
+          "programTasks": [],
           "pendingScrap": 0,
           "wait": "NoOrders",
           "somebodyIsMakingIt": false
@@ -3280,6 +3285,7 @@
             ]
           },
           "program": "basic",
+          "programTasks": [],
           "pendingScrap": 0,
           "wait": "NoOrders",
           "somebodyIsMakingIt": false
@@ -3804,6 +3810,7 @@
             ]
           },
           "program": "user:1",
+          "programTasks": [],
           "pendingScrap": 0,
           "wait": "NoOrders",
           "somebodyIsMakingIt": false
@@ -4329,6 +4336,7 @@
             ]
           },
           "program": "empty",
+          "programTasks": [],
           "pendingScrap": 0,
           "wait": "NoOrders",
           "somebodyIsMakingIt": false

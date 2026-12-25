@@ -294,7 +294,7 @@ public class RandomPlayChecksTests
         var kits = new[] { DefaultVessel.FactoryA, DefaultVessel.FactoryB, DefaultVessel.FactoryC }
             .Select(f => OrderEngine.Room(engine, f).Batch?.Kits);
         Assert.That(kits, Is.EqualTo(new int?[] { 1, 1, 1 }), "fixture: Beta made for Gamma's need, and Gamma then loaded for one");
-        Assert.That(OrderEngine.Room(engine, DefaultVessel.FactoryC).Waiting, Is.Null, "fixture");
+        Assert.That(OrderEngine.Room(engine, DefaultVessel.FactoryC).Standing, Is.Empty, "fixture");
     }
 
     /// <summary>And the need as it was when the room was asked is still a limit: a second batch passes it.</summary>
@@ -320,8 +320,8 @@ public class RandomPlayChecksTests
             SpecPrograms.Job(new SetJob(OrderEngine.Bulkhead, SpecPrograms.Batches(2))), SpecPrograms.LoadWhatJobNeeds);
         OrderEngine.Run(engine, DefaultVessel.FactoryB, "Nothing");
         engine.Advance(1);
-        Assert.That(OrderEngine.Room(engine, DefaultVessel.FactoryC).Waiting,
-            Is.EqualTo(new WaitingJob(OrderEngine.AssembleBulkheads, 2)), "fixture");
+        Assert.That(OrderEngine.Room(engine, DefaultVessel.FactoryC).Standing,
+            Is.EqualTo(new[] { new ProgramTask(OrderEngine.AssembleBulkheads, 2) }), "fixture");
         OrderEngine.Run(engine, DefaultVessel.FactoryB, "Parts only",
             SpecPrograms.Job(new SetJob(DefaultVessel.Component, SpecPrograms.UpToNeed(5))), SpecPrograms.LoadWhatJobNeeds);
         hold.Add(new StoredItem(DefaultVessel.Component, 8_000));
@@ -357,7 +357,7 @@ public class RandomPlayChecksTests
         var engine = OrderEngine.WithHold(new ItemAmount(DefaultVessel.MatterMix, 1_000_000));
         OrderEngine.Order(engine, DefaultVessel.Component, 16_000, DefaultVessel.PressComponents, DefaultVessel.FactoryA);
         engine.Advance(1);
-        OrderEngine.Room(engine, DefaultVessel.ReactorA).Waiting = new WaitingJob(DefaultVessel.SeparateBasic, 1);
+        OrderEngine.Room(engine, DefaultVessel.ReactorA).Standing.Add(new ProgramTask(DefaultVessel.SeparateBasic, 1));
 
         Assert.That(RandomPlayer.CheckBatches(engine), Does.Contain("reactor_a has a batch and a job waiting to load"));
     }

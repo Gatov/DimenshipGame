@@ -142,7 +142,7 @@ public static partial class WorldSave
         Batch = f.Batch is { } batch
             ? new BatchDto { Job = batch.Job.Value, Kits = batch.Kits, Started = batch.Started }
             : null,
-        Waiting = f.Waiting is { } waiting ? new WaitingJobDto { Recipe = waiting.Recipe.Value, Batches = waiting.Batches } : null,
+        ProgramTasks = f.Standing.Select(t => new ProgramTaskDto { Recipe = t.Recipe.Value, Batches = t.Batches }).ToList(),
         PendingScrap = f.PendingScrap,
         Wait = f.Wait.ToString(),
         Missing = f.Missing is { } missing

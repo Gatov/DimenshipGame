@@ -23,7 +23,7 @@ public class NeedsTests
     {
         var tally = new CallTally();
         var recipe = Shipped.Catalog.Schematics.ForOutput(item).First() with { Output = new ItemAmount(item, quantity) };
-        tally.Call(Room(WithHold(), ReactorA), new RoomDecision(item, recipe, 1, null, null, Array.Empty<ItemAmount>(), CallRefusal.None));
+        tally.Call(Room(WithHold(), ReactorA), new RoomDecision(item, recipe, 1, null, Array.Empty<ProgramTask>(), Array.Empty<ItemAmount>(), CallRefusal.None));
         return tally;
     }
 
@@ -56,7 +56,7 @@ public class NeedsTests
         var engine = WithFactoryBeta(new ItemAmount(BasicMetals, 500_000));
         var job = Job(engine, Order(engine, Component, 16_000, PressComponents, FactoryA));
         engine.State.Vessel.Storages.Single(s => s.Id == FactoryABuffer).Stock.Add(new StoredItem(Component, 10_000));
-        Room(engine, FactoryB).Waiting = new WaitingJob(AssembleModules, 2);
+        Room(engine, FactoryB).Standing.Add(new ProgramTask(AssembleModules, 2));
         var needs = Over(engine);
         var tally = new CallTally();
         Assert.That(needs.StillToMake(Component, null, tally), Is.EqualTo(22_000), "fixture: 32 wanted, 10 going home");
@@ -86,7 +86,7 @@ public class NeedsTests
     private static RoomDecision Calls(TaskInstance job)
     {
         var recipe = Shipped.Catalog.Schematics.Get(job.Produce.Schematic);
-        return new RoomDecision(recipe.Output.Item, recipe, 1, job, null, Array.Empty<ItemAmount>(), CallRefusal.None);
+        return new RoomDecision(recipe.Output.Item, recipe, 1, job, Array.Empty<ProgramTask>(), Array.Empty<ItemAmount>(), CallRefusal.None);
     }
 
     [Test]
@@ -164,7 +164,7 @@ public class NeedsTests
     private static SimulationEngine BetaWaitsForBulkheads(params ItemAmount[] stock)
     {
         var engine = WithFactoryBeta(stock);
-        Room(engine, FactoryB).Waiting = new WaitingJob(AssembleBulkheads, 2);
+        Room(engine, FactoryB).Standing.Add(new ProgramTask(AssembleBulkheads, 2));
         return engine;
     }
 
@@ -211,7 +211,7 @@ public class NeedsTests
 
         engine = BetaWaitsForBulkheads(new ItemAmount(Component, 3_000));
         var order = Order(engine, Component, 16_000, PressComponents, FactoryA);
-        Room(engine, FactoryB).Waiting = new WaitingJob(AssembleBulkheads, 2);
+        Room(engine, FactoryB).Standing.Add(new ProgramTask(AssembleBulkheads, 2));
         PressComponentsInAlpha(engine, Job(engine, order));
         Assert.That(Over(engine).StillToMake(Component, FactoryC), Is.EqualTo(5_000));
     }
@@ -230,7 +230,7 @@ public class NeedsTests
     {
         var engine = BetaWaitsForBulkheads(new ItemAmount(Component, 100_000));
         Order(engine, Bulkhead, 1_000);
-        Room(engine, FactoryB).Waiting = new WaitingJob(AssembleBulkheads, 2);
+        Room(engine, FactoryB).Standing.Add(new ProgramTask(AssembleBulkheads, 2));
 
         Assert.That(Over(engine).All(), Is.EqualTo(new[] { new NeedReading(BasicMetals, 2_400_000, 0, 1, 1) }));
     }

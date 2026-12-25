@@ -8,7 +8,7 @@ namespace Dimenship.Core.Simulation;
 /// What the vessel still needs made (<c>docs/superpowers/specs/2026-12-18-facility-programs-design.md</c>,
 /// Decision 5): what is asked for of an item, less what storage has free, less what is already being made or
 /// on its way to storage. Two things ask. Unfinished orders' factory jobs ask for what <b>reactors</b> make.
-/// A facility whose own program chose a job it cannot load for (<see cref="FacilityInstance.Waiting"/>) asks
+/// A facility whose own program chose a job it cannot load for (<see cref="FacilityInstance.Standing"/>) asks
 /// for all its materials, whoever makes them, and that is how one facility's program sets another to work
 /// without either naming the other.
 /// <para>
@@ -113,16 +113,18 @@ internal sealed class Needs
         facilities = 0;
         foreach (var room in _state.Vessel.Facilities)
         {
-            var chosen = tally?.Of(room.Id) is { } decided ? decided.Waiting : room.Waiting;
-            if (chosen is not { } waiting || room.Id == asking)
+            if (room.Id == asking)
             {
                 continue;
             }
 
             var before = taken;
-            foreach (var input in _catalog.Schematics.Get(waiting.Recipe).Inputs)
+            foreach (var task in tally?.Of(room.Id)?.Standing ?? room.Standing)
             {
-                taken += input.Item == item ? (long)waiting.Batches * input.Quantity : 0;
+                foreach (var input in _catalog.Schematics.Get(task.Recipe).Inputs)
+                {
+                    taken += input.Item == item ? (long)task.Batches * input.Quantity : 0;
+                }
             }
 
             facilities += taken > before ? 1 : 0;

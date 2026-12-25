@@ -714,9 +714,11 @@ public class WorldSaveTests
             string.Join("\n", result.Errors));
     }
 
-    [TestCase("waiting 0", "vessel.facilities[factory_b].waiting.batches")]
-    [TestCase("waiting 100", "vessel.facilities[factory_b].waiting.batches")]
-    [TestCase("waiting beside a batch", "vessel.facilities[factory_a].waiting")]
+    [TestCase("a program's task of 0 batches", "vessel.facilities[factory_b].programTasks[0].batches")]
+    [TestCase("a program's task of 100 batches", "vessel.facilities[factory_b].programTasks[0].batches")]
+    [TestCase("two program's tasks of one recipe", "vessel.facilities[factory_b].programTasks[1]")]
+    [TestCase("a program's task its facility cannot make", "vessel.facilities[factory_b].programTasks[0]")]
+    [TestCase("a program's task on the extractor", "vessel.facilities[extractor].programTasks[0]")]
     [TestCase("kits -1", "vessel.facilities[factory_a].batch.kits")]
     [TestCase("started -1", "vessel.facilities[factory_a].batch.started")]
     [TestCase("started 4", "vessel.facilities[factory_a].batch.started")]
@@ -744,7 +746,7 @@ public class WorldSaveTests
     [TestCase("kits beyond the runs left", "vessel.facilities[factory_a].batch.kits")]
     public void AStateNoPlayCouldLeave_IsReportedByPath(string edit, string path)
     {
-        // Each one, loaded, would be a room or an order the rules cannot reach: a job of 100 batches waiting,
+        // Each one, loaded, would be a room or an order the rules cannot reach: a program's task of 100 batches or named twice,
         // more runs started than called, scrap below nothing, an order for nothing or delivered past
         // its goal, a job in a queue, a job that is a haul, or a wait that names the wrong cause or
         // misses material it does not name (every room runs its program now, and a room that misses
@@ -766,8 +768,9 @@ public class WorldSaveTests
         var factoryAt = At(DefaultVessel.FactoryA);
         var betaAt = At(DefaultVessel.FactoryB);
         var dockAt = At(DefaultVessel.DockA);
-        System.Text.Json.Nodes.JsonObject Waiting(int batches) =>
-            new() { ["recipe"] = DefaultVessel.PressComponents.Value, ["batches"] = batches };
+        System.Text.Json.Nodes.JsonArray Standing(params (SchematicId Recipe, int Batches)[] all) => new(all
+            .Select(t => (System.Text.Json.Nodes.JsonNode)new System.Text.Json.Nodes.JsonObject { ["recipe"] = t.Recipe.Value, ["batches"] = t.Batches })
+            .ToArray());
         var extractorAt = At(DefaultVessel.Extractor01);
         var factory = facilities[factoryAt]!;
         var tasks = state["tasks"]!["tasks"]!.AsArray();
@@ -781,9 +784,17 @@ public class WorldSaveTests
 
         switch (edit)
         {
-            case "waiting 0": facilities[betaAt]!["waiting"] = Waiting(0); break;
-            case "waiting 100": facilities[betaAt]!["waiting"] = Waiting(100); break;
-            case "waiting beside a batch": factory["waiting"] = Waiting(1); break;
+            case "a program's task of 0 batches": facilities[betaAt]!["programTasks"] = Standing((DefaultVessel.PressComponents, 0)); break;
+            case "a program's task of 100 batches": facilities[betaAt]!["programTasks"] = Standing((DefaultVessel.PressComponents, 100)); break;
+            case "two program's tasks of one recipe":
+                facilities[betaAt]!["programTasks"] = Standing((DefaultVessel.PressComponents, 1), (DefaultVessel.PressComponents, 2));
+                break;
+            case "a program's task its facility cannot make":
+                facilities[betaAt]!["programTasks"] = Standing((DefaultVessel.SeparateBasic, 1));
+                break;
+            case "a program's task on the extractor":
+                facilities[extractorAt]!["programTasks"] = Standing((DefaultVessel.PressComponents, 1));
+                break;
             case "kits -1": factory["batch"]!["kits"] = -1; break;
             case "started -1": factory["batch"]!["started"] = -1; break;
             case "started 4": factory["batch"]!["started"] = 4; break;
@@ -828,6 +839,25 @@ public class WorldSaveTests
             .Replace("[haul]", $"[{haulAt}]");
         Assert.That(result.Succeeded, Is.False, edit);
         Assert.That(result.Errors.Select(e => e.Path), Has.Member(expected), string.Join("\n", result.Errors));
+    }
+
+    /// <summary>
+    /// What a facility's program has asked for and not begun, in the order its lines asked: another facility's next
+    /// choice depends on it, and its order decides which gets material first. They stand beside a batch too.
+    /// </summary>
+    [Test]
+    public void AFacilitysStandingTasks_SurviveASave()
+    {
+        var engine = Shipped.ReadyEngine();
+        WithOrders(engine);
+        var tasks = new[] { new ProgramTask(DefaultVessel.AssembleModules, 2), new ProgramTask(DefaultVessel.PressComponents, 1) };
+        var factory = engine.State.Vessel.Facilities.Single(f => f.Id == DefaultVessel.FactoryA);
+        factory.Standing.AddRange(tasks);
+        Assert.That(factory.Batch, Is.Not.Null, "fixture");
+
+        var loaded = Load(WorldSave.Write(Shipped.Catalog, engine.State), Shipped.Catalog);
+
+        Assert.That(loaded.Vessel.Facilities.Single(f => f.Id == DefaultVessel.FactoryA).Standing, Is.EqualTo(tasks));
     }
 
     [Test]
@@ -1222,7 +1252,7 @@ public class WorldSaveTests
         // The owner's decision: the room programs change what a room and an order are, and a version 6
         // world has plans, claims and queues no order could be made from. Nothing upgrades it.
         var catalog = Shipped.Catalog;
-        Assert.That(WorldSave.CurrentVersion, Is.EqualTo(14));
+        Assert.That(WorldSave.CurrentVersion, Is.EqualTo(15));
         var written = WorldSave.Write(catalog, Busy().State)
             .Replace($"\"saveVersion\": {WorldSave.CurrentVersion}", "\"saveVersion\": 6");
 
@@ -1234,7 +1264,7 @@ public class WorldSaveTests
         Assert.That(refusal.Path, Is.EqualTo("saveVersion"));
         Assert.That(
             refusal.Message,
-            Is.EqualTo("This save is version 6. This build plays by new production rules and reads version 14 only."));
+            Is.EqualTo("This save is version 6. This build plays by new production rules and reads version 15 only."));
     }
 
     /// <summary>
@@ -1254,7 +1284,7 @@ public class WorldSaveTests
 
         Assert.That(result.Errors.Select(e => (e.Path, e.Message)), Is.EqualTo(new[]
         {
-            ("saveVersion", "This save is version 11. This build plays by new production rules and reads version 14 only."),
+            ("saveVersion", "This save is version 11. This build plays by new production rules and reads version 15 only."),
         }));
     }
 
@@ -1276,7 +1306,7 @@ public class WorldSaveTests
         Assert.That(result.State, Is.Null);
         Assert.That(result.Errors.Select(e => (e.Path, e.Message)), Is.EqualTo(new[]
         {
-            ("saveVersion", "This save is version 12. This build plays by new production rules and reads version 14 only."),
+            ("saveVersion", "This save is version 12. This build plays by new production rules and reads version 15 only."),
         }));
     }
 
@@ -1287,6 +1317,7 @@ public class WorldSaveTests
     [TestCase(10)]
     [TestCase(11)]
     [TestCase(13)]
+    [TestCase(14)]
     public void AnyOlderSave_IsRefused_InTheSameWords(int version)
     {
         var catalog = Shipped.Catalog;
@@ -1300,7 +1331,7 @@ public class WorldSaveTests
             Is.EqualTo(new[]
             {
                 ("saveVersion",
-                    $"This save is version {version}. This build plays by new production rules and reads version 14 only."),
+                    $"This save is version {version}. This build plays by new production rules and reads version 15 only."),
             }));
     }
 

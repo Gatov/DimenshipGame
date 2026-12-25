@@ -258,8 +258,8 @@ public sealed record FacilityDto
     /// <summary>What the room has called and is making. Null when it has called nothing, which is a value and not a gap.</summary>
     public BatchDto? Batch { get; init; }
 
-    /// <summary>The job its program chose and could not load for (version 9). Null when there is none, which is a value and not a gap.</summary>
-    public WaitingJobDto? Waiting { get; init; }
+    /// <summary>The tasks its program has made and not begun, in the order its lines made them (version 15). Written empty when there is none.</summary>
+    public IReadOnlyList<ProgramTaskDto>? ProgramTasks { get; init; }
 
     /// <summary>Scrap waiting to be put down, in milli-units (version 7).</summary>
     public long? PendingScrap { get; init; }
@@ -274,9 +274,9 @@ public sealed record FacilityDto
     public bool? SomebodyIsMakingIt { get; init; }
 }
 
-/// <summary>A job a room's program chose and could not load for: the recipe and its batches (version 9).</summary>
+/// <summary>A task a facility's program made and has not begun: the recipe and its batches (version 15).</summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record WaitingJobDto
+public sealed record ProgramTaskDto
 {
     public string? Recipe { get; init; }
 

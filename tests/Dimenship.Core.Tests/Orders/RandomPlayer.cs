@@ -135,8 +135,8 @@ internal sealed class RandomPlayer
     /// </summary>
     private List<(TaskInstance Task, int Made)> _jobsBefore = new();
 
-    /// <summary>The rooms with no batch before the tick and the job each was waiting to load for, in the order the call asks them.</summary>
-    private List<(ExecutorId Room, WaitingJob? Waiting)> _askedBefore = new();
+    /// <summary>The rooms with no batch before the tick and the tasks each had standing, in the order the call asks them.</summary>
+    private List<(ExecutorId Room, IReadOnlyList<ProgramTask> Standing)> _askedBefore = new();
     private SimulationEngine _engine;
     private MaterialLedger _ledger;
     private StorageMath _storage;
@@ -334,7 +334,7 @@ internal sealed class RandomPlayer
     /// Reactors and then factories; of each, those with ordered work by their orders' rank and then the rest, equals in
     /// declaration order.
     /// </summary>
-    private List<(ExecutorId Room, WaitingJob? Waiting)> RoomsAsked()
+    private List<(ExecutorId Room, IReadOnlyList<ProgramTask> Standing)> RoomsAsked()
     {
         var orders = State.Orders.Ranked.Where(o => !o.Held).ToList();
         return State.Vessel.Facilities
@@ -343,7 +343,7 @@ internal sealed class RandomPlayer
             .ThenBy(f => orders.FindIndex(o => o.Jobs.Any(j => State.Tasks.Task(j) is { IsFinished: false } job && job.ExecutorId == f.Id)) is >= 0 and var rank
                 ? rank
                 : int.MaxValue)
-            .Select(f => (f.Id, f.Waiting))
+            .Select(f => (f.Id, (IReadOnlyList<ProgramTask>)f.Standing.ToList()))
             .ToList();
     }
 
@@ -361,8 +361,8 @@ internal sealed class RandomPlayer
         foreach (var (id, waited) in _askedBefore.SkipWhile(a => a.Room != room).Skip(1))
         {
             var later = State.Vessel.Facilities.Single(f => f.Id == id);
-            ended += waited is null ? 0 : Takes(waited.Recipe, waited.Batches);
-            ended -= later.Waiting is { } waits ? Takes(waits.Recipe, waits.Batches) : 0;
+            ended += waited.Sum(t => Takes(t.Recipe, t.Batches));
+            ended -= later.Standing.Sum(t => Takes(t.Recipe, t.Batches));
             if (later.Batch is { } batch && !(MadeByReactors(item) && State.Orders.Owning(batch.Job) is not null))
             {
                 ended -= Takes(State.Tasks.Task(batch.Job)!.Produce.Schematic, batch.Kits);
@@ -388,7 +388,7 @@ internal sealed class RandomPlayer
                 continue;
             }
 
-            if (room.Waiting is not null)
+            if (room.Standing.Count > 0)
             {
                 return $"{room.Id} has a batch and a job waiting to load";
             }
@@ -988,9 +988,9 @@ internal sealed class RandomPlayer
 
         foreach (var room in State.Vessel.Facilities.Where(f => f.Built && IsRoom(f)))
         {
-            if (room.Waiting is { } waiting && room.Id != asking)
+            if (room.Id != asking)
             {
-                sum += (long)waiting.Batches * Catalog.Schematics.Get(waiting.Recipe).Inputs.Where(i => i.Item == item).Sum(i => i.Quantity);
+                sum += room.Standing.Sum(t => (long)t.Batches * Catalog.Schematics.Get(t.Recipe).Inputs.Where(i => i.Item == item).Sum(i => i.Quantity));
             }
 
             var job = room.Batch is { } held ? State.Tasks.Task(held.Job) : null;
@@ -1077,7 +1077,7 @@ internal sealed class RandomPlayer
     /// </summary>
     private bool AnswersTheNeed(FacilityInstance maker, FacilityInstance? asking, ItemId item) =>
         asking is not null && maker != asking
-        && (IsReactor(maker) || asking.Waiting is not null)
+        && (IsReactor(maker) || asking.Standing.Count > 0)
         && maker.Wait is not (RoomWait.RecipeLocked or RoomWait.NoLoadRule or RoomWait.SourceNotNamed)
         && RecipesOf(maker).Any(r => r.Output.Item == item && State.Progress.UnlockedSchematics.Contains(r.Id));
 

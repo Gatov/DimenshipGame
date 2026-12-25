@@ -112,7 +112,7 @@ public sealed record RoomReport(
             return new RoomJobNow(product, state.Made, state.Kits, order?.Id, Waiting: false);
         }
 
-        var batches = state.Waiting?.Batches ?? 0;
+        var batches = state.Standing.FirstOrDefault(t => t.Recipe == state.Recipe)?.Batches ?? 0;
         if (order?.Jobs.First(j => j.Id == state.Job) is { } job && job.Made < job.Runs && program is not null
             && ProgramPath.All(program.Rules).Select(s => s.Step).OfType<TakeOrderedWork>().FirstOrDefault() is { } take)
         {

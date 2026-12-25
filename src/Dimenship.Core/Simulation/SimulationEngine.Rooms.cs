@@ -81,7 +81,7 @@ public sealed partial class SimulationEngine
     /// input per kit, in kit order, on the fastest built line from storage; its stock is set aside at
     /// once. A room set up for another recipe
     /// starts its changeover here, the tick of the call, so the kits travel while it re-tools. With nothing
-    /// to call the room says why, and keeps the job it chose for the others to read (<see cref="WaitingJob"/>). Why is
+    /// to call the room says why, and keeps the tasks its program made for the others to read (<see cref="ProgramTask"/>). Why is
     /// read here and not while the call is decided, so a factory sees the batch a reactor before it has just called.
     /// <para>
     /// A job its program chose is <b>no order's</b>: one is minted for the batch alone, in the registry
@@ -93,7 +93,7 @@ public sealed partial class SimulationEngine
     private void Call(RoomAsked asked)
     {
         var (room, decision, first) = asked;
-        room.Waiting = decision.Waiting;
+        Stand(room, decision);
         Read(room, _waits.Asked(room, decision, first));
         if (decision.Refusal != CallRefusal.None)
         {
@@ -128,6 +128,13 @@ public sealed partial class SimulationEngine
         SetUp(room, job, recipe);
     }
 
+    /// <summary>The tasks a room's program has just made, in place of all it had (<see cref="FacilityInstance.Standing"/>).</summary>
+    private static void Stand(FacilityInstance room, RoomDecision decision)
+    {
+        room.Standing.Clear();
+        room.Standing.AddRange(decision.Standing);
+    }
+
     /// <summary>
     /// What each empty room would call as the world stands, for the snapshot: what its program came
     /// to, what it looked for and did not find, and, for a reactor whose source has landed since it was asked, what it
@@ -155,7 +162,7 @@ public sealed partial class SimulationEngine
     /// call may give up a changeover that still stands in the state.
     /// </para>
     /// <para>
-    /// The call is decided once more before that, to drop or take up each room's waiting job as the changed program or
+    /// The call is decided once more before that, to drop or take up each room's standing tasks as the changed program or
     /// order has it. Read by the same one, a room asked early answered a job that the same command had just taken off
     /// a later one.
     /// </para>
@@ -169,7 +176,7 @@ public sealed partial class SimulationEngine
     {
         foreach (var asked in DecideCall().OfType<RoomAsked>())
         {
-            asked.Room.Waiting = asked.Decision.Waiting;
+            Stand(asked.Room, asked.Decision);
         }
 
         var call = DecideCall();

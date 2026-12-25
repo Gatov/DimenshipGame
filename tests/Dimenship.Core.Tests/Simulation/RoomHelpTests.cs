@@ -120,7 +120,7 @@ public class RoomHelpTests
     // ---- A room that looked for several sources ---------------------------------------------------
 
     private static RoomDecision Decision(params ItemId[] unmet) => new(
-        null, null, 0, null, null, unmet.Select(i => new ItemAmount(i, 1_000)).ToList(), CallRefusal.CannotCall);
+        null, null, 0, null, Array.Empty<ProgramTask>(), unmet.Select(i => new ItemAmount(i, 1_000)).ToList(), CallRefusal.CannotCall);
 
     [Test]
     public void ARoomThatLookedForSeveralSources_IsAnsweredForAnyOfThem()
@@ -145,7 +145,7 @@ public class RoomHelpTests
     public void ABusyFactoryWhoseProgramWillMakeIt_IsNamed()
     {
         Lacks(FactoryA, Component);
-        Room(FactoryA).Waiting = new WaitingJob(AssembleModules, 1);
+        Room(FactoryA).Standing.Add(new ProgramTask(AssembleModules, 1));
         Makes(FactoryB, AssembleFrames);
 
         Assert.That(Help(FactoryA), Is.EqualTo(Says(HelpKind.WillMake, FactoryB)));

@@ -279,8 +279,8 @@ public sealed record RoomState(
     /// <summary>The runs of its batch finished, of <see cref="Kits"/>.</summary>
     public int Made { get; init; }
 
-    /// <summary>The job its program chose, no order's, and could not load for (<see cref="WaitingJob"/>).</summary>
-    public WaitingJob? Waiting { get; init; }
+    /// <summary>The tasks its program has made and not begun, no order's (<see cref="ProgramTask"/>), in the order its lines made them.</summary>
+    public IReadOnlyList<ProgramTask> Standing { get; init; } = Array.Empty<ProgramTask>();
 
     /// <summary>
     /// The help it can expect for what it lacks, and null unless <see cref="Wait"/> is

@@ -302,7 +302,7 @@ internal sealed class RoomHelp(
     /// </summary>
     private bool WouldMake(FacilityInstance room, FacilityInstance waiting, ItemId item) =>
         room.Built && resolve.IsRoom(room) && room != waiting && !IsStuck(room)
-        && (resolve.IsReactor(room) || waiting.Waiting is not null)
+        && (resolve.IsReactor(room) || waiting.Standing.Count > 0)
         && calls.Answers(room, item);
 
     /// <summary>
@@ -387,7 +387,7 @@ internal sealed class RoomHelp(
     /// </summary>
     private ExecutorId? WhoWillMakeIt(FacilityInstance room)
     {
-        if (room is not { Wait: RoomWait.MissingMaterial, SomebodyIsMakingIt: true, Waiting: not null, Missing: { } missing }
+        if (room is not { Wait: RoomWait.MissingMaterial, SomebodyIsMakingIt: true, Standing.Count: > 0, Missing: { } missing }
             || IsBeingMadeForANeed(missing.Item) || OnItsWayToStorage(missing.Item))
         {
             return null;

@@ -358,7 +358,7 @@ public static partial class WorldSave
 
     /// <summary>
     /// Reports a room no play could leave (room programs spec, Decisions 2, 4 and 9), by path, rather
-    /// than loading it: a waiting job of no batches or beside a batch, a batch
+    /// than loading it: a program's task of no batches or a second of one recipe, a batch
     /// with kits or runs started below nothing or more runs started than kits called, scrap below
     /// nothing, a <c>missing</c> named beside a wait that is not missing material, missing material with
     /// nothing named, and <c>somebodyIsMakingIt</c> with nothing missing named. Each would have a room
@@ -368,17 +368,18 @@ public static partial class WorldSave
     /// </summary>
     private static void CheckRoom(FacilityInstance facility, FacilityDto saved, string at, List<SaveError> errors)
     {
-        if (facility.Waiting is { } waiting)
+        for (var i = 0; i < facility.Standing.Count; i++)
         {
-            if (saved.Waiting?.Batches is not null && waiting.Batches is < 1 or > Programs.ProgramCheck.MostBatches)
+            var task = facility.Standing[i];
+            if (saved.ProgramTasks![i].Batches is not null && task.Batches is < 1 or > Programs.ProgramCheck.MostBatches)
             {
                 errors.Add(new SaveError(
-                    $"{at}.waiting.batches", $"is {waiting.Batches}; a job is 1 to {Programs.ProgramCheck.MostBatches} batches."));
+                    $"{at}.programTasks[{i}].batches", $"is {task.Batches}; a task is 1 to {Programs.ProgramCheck.MostBatches} batches."));
             }
 
-            if (facility.Batch is not null)
+            if (facility.Standing.FindIndex(t => t.Recipe == task.Recipe) < i)
             {
-                errors.Add(new SaveError($"{at}.waiting", "stands beside a batch; a room waits to load only while it has loaded nothing."));
+                errors.Add(new SaveError($"{at}.programTasks[{i}]", $"is a second task to run '{task.Recipe}'; a program has one of a recipe."));
             }
         }
 
@@ -549,11 +550,6 @@ public static partial class WorldSave
                         Started = read.Value(batch.Started, $"{at}.batch.started"),
                     }
                     : null,
-                Waiting = f.Waiting is { } waiting
-                    ? new WaitingJob(
-                        new SchematicId(read.Text(waiting.Recipe, $"{at}.waiting.recipe")),
-                        read.Value(waiting.Batches, $"{at}.waiting.batches"))
-                    : null,
                 PendingScrap = read.Value(f.PendingScrap, $"{at}.pendingScrap"),
                 Wait = read.Enum<RoomWait>(f.Wait, $"{at}.wait"),
                 Missing = f.Missing is { } missing
@@ -563,6 +559,14 @@ public static partial class WorldSave
                     : null,
                 SomebodyIsMakingIt = read.Value(f.SomebodyIsMakingIt, $"{at}.somebodyIsMakingIt"),
             };
+
+            var tasks = read.List(f.ProgramTasks, $"{at}.programTasks");
+            for (var j = 0; j < tasks.Count; j++)
+            {
+                facility.Standing.Add(new ProgramTask(
+                    new SchematicId(read.Text(tasks[j].Recipe, $"{at}.programTasks[{j}].recipe")),
+                    read.Value(tasks[j].Batches, $"{at}.programTasks[{j}].batches")));
+            }
 
             CheckRoom(facility, f, at, errors);
 

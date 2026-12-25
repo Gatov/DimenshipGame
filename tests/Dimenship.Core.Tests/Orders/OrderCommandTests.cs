@@ -276,8 +276,8 @@ public class OrderCommandTests
                 _ => null,
             }))));
         Assert.That(
-            engine.State.Vessel.Facilities.Select(f => (f.Waiting, f.Batch, f.PendingScrap)),
-            Is.All.EqualTo(((WaitingJob?)null, (Batch?)null, 0L)));
+            engine.State.Vessel.Facilities.Select(f => (f.Standing.Count, f.Batch, f.PendingScrap)),
+            Is.All.EqualTo((0, (Batch?)null, 0L)));
         Assert.That(
             engine.Snapshot.Executors.Select(e => e.Program),
             Is.EqualTo(engine.State.Vessel.Facilities.Select(f => f.Program)), "the snapshot says the same");

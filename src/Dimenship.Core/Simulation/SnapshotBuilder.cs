@@ -321,7 +321,7 @@ internal sealed class SnapshotBuilder
             Made = facility.Batch is { } batch ? batch.Started - inHand : 0,
             Recipe = recipe,
             Product = recipe is { } made ? _catalog.Schematics.Get(made).Output.Item : decision?.Product,
-            Waiting = facility.Waiting,
+            Standing = facility.Standing.Count == 0 ? Array.Empty<ProgramTask>() : facility.Standing.ToList(),
             Help = help,
             AnyOf = facility.Wait == RoomWait.MissingMaterial && decision is { Unmet: { Count: > 0 } unmet }
                 ? unmet.Select(u => u.Item).ToList()

@@ -31,7 +31,7 @@ internal enum CallRefusal
 /// one, and why nothing is called when nothing is.
 /// <para>
 /// <paramref name="Product"/> is null when no job was chosen, and <paramref name="Recipe"/> while the source is
-/// not known. <paramref name="Waiting"/> is the job to keep for the others to read (<see cref="WaitingJob"/>).
+/// not known. <paramref name="Standing"/> is the tasks to keep for the others to read (<see cref="ProgramTask"/>).
 /// <paramref name="Unmet"/> is what one load from each source the load lines looked for would take, in the order
 /// they looked, when none was found: any one would do. <paramref name="Missing"/> is the first input storage is
 /// short of, and by how much, for what is asked of the others: one batch of ordered work, or all of a job the
@@ -40,7 +40,7 @@ internal enum CallRefusal
 /// </summary>
 internal sealed record RoomDecision(
     ItemId? Product, SchematicDefinition? Recipe, int Batches, TaskInstance? Ordered,
-    WaitingJob? Waiting, IReadOnlyList<ItemAmount> Unmet, CallRefusal Refusal,
+    IReadOnlyList<ProgramTask> Standing, IReadOnlyList<ItemAmount> Unmet, CallRefusal Refusal,
     ItemAmount? Missing = null);
 
 /// <summary>
@@ -180,7 +180,7 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
             : 0;
         return called == 0
             ? Refuse(CallRefusal.CannotCall, FirstShort(recipe))
-            : new RoomDecision(job.Product, recipe, called, job.Ordered, null, Array.Empty<ItemAmount>(), CallRefusal.None);
+            : new RoomDecision(job.Product, recipe, called, job.Ordered, Array.Empty<ProgramTask>(), Array.Empty<ItemAmount>(), CallRefusal.None);
 
         int Wanted(SchematicDefinition made) => job.Size.Kind == SizeKind.UpToNeed
             ? (int)Math.Min(job.Size.Batches, IntMath.CeilDiv(readings.Need(job.Product), made.Output.Quantity))
@@ -205,7 +205,7 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
 
         RoomDecision Refuse(CallRefusal why, ItemAmount? missing = null, IReadOnlyList<ItemAmount>? unmet = null) => new(
             job.Product, recipe, 0, job.Ordered,
-            job.Ordered is null && recipe is not null ? new WaitingJob(recipe.Id, Wanted(recipe)) : null,
+            job.Ordered is null && recipe is not null ? new[] { new ProgramTask(recipe.Id, Wanted(recipe)) } : Array.Empty<ProgramTask>(),
             unmet ?? Array.Empty<ItemAmount>(), why, missing);
     }
 
@@ -282,7 +282,7 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
     private sealed record Chosen(ItemId Product, JobSize Size, TaskInstance? Ordered, SchematicDefinition? Recipe, FacilityInstance Room);
 
     private static RoomDecision Nothing { get; } =
-        new(null, null, 0, null, null, Array.Empty<ItemAmount>(), CallRefusal.NothingToDo);
+        new(null, null, 0, null, Array.Empty<ProgramTask>(), Array.Empty<ItemAmount>(), CallRefusal.NothingToDo);
 
     /// <summary>
     /// What one job line comes to, or null for nothing, which the cycle sets as the job, overwriting the one before
