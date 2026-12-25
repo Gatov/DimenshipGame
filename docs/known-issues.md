@@ -34,6 +34,11 @@ change planned; the player's answer is given with each. The room programs' rando
   - A part queued by hand beside a program that makes it may be made twice: the order does not count as coming until it is
     loaded.
   - A program's task whose reason has gone holds its stock until its facility's batch is done.
+- **A program's task that never starts stops others from making the same.** A program that sets a job for Modules and then
+  overwrites it with the Frame that waits for them holds a Modules task it never begins. The task counts as coming, so a
+  factory that would make them sees no need. The Frame says that nobody is making them and gives the two ways out
+  (`PromisedHelpTests.AFactoryKeptIdleByATaskThatNeverStarts_IsNoHelp`). Put the line for the parts below the one for the
+  Frame, or queue the Modules.
 - **An order that names no recipe and no facility counts booked stock of its goal as free**, so it can be complete with
   nothing made, on stock another task is waiting to load. BUILD, ASSEMBLE and ORDER BULKHEADS place such orders; nothing takes
   what they make as a part today. Two such orders placed while paused may still count on the same finished goods, and the one that

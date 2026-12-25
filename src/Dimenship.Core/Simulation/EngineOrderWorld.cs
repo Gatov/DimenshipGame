@@ -10,7 +10,7 @@ namespace Dimenship.Core.Simulation;
 /// built rooms with the work their jobs have listed, the lines, the hangar and what the orders already
 /// placed have booked (room programs spec, Decisions 1 to 7; tasks book their material spec, Decision 8). Built over the
 /// state and the engine's stateless collaborators and never handed the engine, so a plan cannot depend on when in a tick it
-/// was asked for. <paramref name="somebodyMakes"/> is <see cref="RoomHelp.WouldBeMade"/>, given as a question because that
+/// was asked for. <paramref name="supplyOf"/> is <see cref="RoomHelp.WouldBeMade"/>, given as a question because that
 /// reading is itself built over this one. The old planner's view of the world stood beside it until the plans went (room
 /// programs plan, Task 12).
 /// <para>
@@ -25,7 +25,7 @@ internal sealed class EngineOrderWorld(
     StorageMath storages,
     ItemAcceptance acceptance,
     Bookings bookings,
-    Func<ItemId, bool> somebodyMakes)
+    Func<ItemId, long, ExecutorId?, Supply> supplyOf)
     : IOrderWorld
 {
     public SchematicCatalog Schematics => catalog.Schematics;
@@ -79,7 +79,7 @@ internal sealed class EngineOrderWorld(
     public long Unbooked(ItemId item) => bookings.Walk().Unbooked(item);
 
     /// <inheritdoc />
-    public bool SomebodyMakes(ItemId item) => somebodyMakes(item);
+    public Supply SupplyOf(ItemId item, long lacked, ExecutorId? room) => supplyOf(item, lacked, room);
 
     public bool IsUnlocked(SchematicId schematic) => state.Progress.UnlockedSchematics.Contains(schematic);
 

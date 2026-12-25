@@ -154,7 +154,8 @@ internal sealed class FakeOrderWorld : IOrderWorld
 
     public long Unbooked(ItemId item) => Math.Max(0, Free(item) - _booked.GetValueOrDefault(item));
 
-    public bool SomebodyMakes(ItemId item) => _made.Contains(item) || IsMadePassively(item);
+    public Supply SupplyOf(ItemId item, long lacked, ExecutorId? room) =>
+        _made.Contains(item) || IsMadePassively(item) ? Supply.Made : Supply.Nobody;
 
     public bool IsUnlocked(SchematicId schematic) => !_locked.Contains(schematic);
 

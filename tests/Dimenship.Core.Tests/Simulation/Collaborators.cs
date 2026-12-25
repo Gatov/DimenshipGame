@@ -40,7 +40,7 @@ internal sealed record Collaborators(
 
     /// <summary>What planning reads of the world, as the engine builds it for the main storage.</summary>
     public EngineOrderWorld Orders() =>
-        new(Catalog, State, Resolve, Storage, Acceptance, Bookings(), item => Help().WouldBeMade(item));
+        new(Catalog, State, Resolve, Storage, Acceptance, Bookings(), (item, lacked, room) => Help().WouldBeMade(item, lacked, room));
 
     /// <summary>Why a room is not working, as the engine reads it.</summary>
     public RoomWaits Waits() => new(State, Resolve, Storage, Orders(), Help());

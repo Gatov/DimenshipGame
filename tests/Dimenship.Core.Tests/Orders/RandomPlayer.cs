@@ -1218,11 +1218,14 @@ internal sealed class RandomPlayer
 
     /// <summary>
     /// Whether a room's program has a line making the item that <paramref name="asking"/> lacks, whoever lacks it: an
-    /// order's job or a program's (tasks book their material spec, Decision 3).
+    /// order's job or a program's (tasks book their material spec, Decision 3). An empty room whose program comes to nothing
+    /// answers none, whatever lines it has, unless a task for the item stands in it.
     /// </summary>
     private bool AnswersTheNeed(FacilityInstance maker, FacilityInstance? asking, ItemId item) =>
         asking is not null && maker != asking
         && maker.Wait is not (RoomWait.RecipeLocked or RoomWait.NoLoadRule or RoomWait.SourceNotNamed)
+        && (maker.Batch is not null || maker.PendingScrap > 0 || JobOf(maker) is not null
+            || maker.Standing.Any(t => Catalog.Schematics.Get(t.Recipe).Output.Item == item))
         && RecipesOf(maker).Any(r => r.Output.Item == item && State.Progress.UnlockedSchematics.Contains(r.Id));
 
     private bool MadePassively(ItemId item)

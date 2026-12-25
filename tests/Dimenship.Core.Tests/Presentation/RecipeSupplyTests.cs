@@ -73,7 +73,7 @@ public class RecipeSupplyTests
     }
 
     [Test]
-    public void OnTheShippedVessel_WithAPadAndNothingElse_TheMinersMetal_IsMadeToo()
+    public void OnTheShippedVessel_WithAPadAndNothingElse_TheMinersMetal_IsMadeOnceVoidDustIsAboard()
     {
         var engine = Shipped.Engine();
         ShippedPads.Build(engine, DefaultVessel.DockA);
@@ -83,9 +83,15 @@ public class RecipeSupplyTests
         }
 
         engine.Advance(1);
+        Assert.That(Metal(), Is.EqualTo(InputSource.Short), "a reactor has nothing to make it from yet");
 
-        var metal = Line(ShippedSupply(engine, DefaultVessel.ExtractionBot), DefaultVessel.BasicMetals);
+        for (var ticks = 0; ticks < 1_000 && Metal() == InputSource.Short; ticks++)
+        {
+            engine.Advance(1);
+        }
 
-        Assert.That(metal.Source, Is.EqualTo(InputSource.Made), "the order that finishes by itself reads no SHORT");
+        Assert.That(Metal(), Is.EqualTo(InputSource.Made), "the extractor brings void dust, and the order finishes by itself");
+
+        InputSource Metal() => Line(ShippedSupply(engine, DefaultVessel.ExtractionBot), DefaultVessel.BasicMetals).Source;
     }
 }

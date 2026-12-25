@@ -32,7 +32,8 @@ internal enum CallRefusal
 /// <para>
 /// <paramref name="Product"/> is null when no job was chosen, and <paramref name="Recipe"/> while the source is
 /// not known. <paramref name="Standing"/> is every task the program's lines made this time that nothing is called for
-/// (<see cref="ProgramTask"/>): the room's whole list from now on, so one whose line was not reached is gone.
+/// (<see cref="ProgramTask"/>): the room's whole list once the call is made, so one whose line was not reached is gone.
+/// <see cref="Made"/> has the one that is loaded for as well, which stands until then.
 /// <paramref name="Unmet"/> is what one load from each source the load lines looked for would take, in the order
 /// they looked, when none was found: any one would do. <paramref name="Missing"/> is the first input storage is
 /// short of, and by how much, for what is asked of the others: one batch of queued work, or all of a job the
@@ -42,7 +43,10 @@ internal enum CallRefusal
 internal sealed record RoomDecision(
     ItemId? Product, SchematicDefinition? Recipe, int Batches, TaskInstance? Ordered,
     IReadOnlyList<ProgramTask> Standing, IReadOnlyList<ItemAmount> Unmet, CallRefusal Refusal,
-    ItemAmount? Missing = null);
+    ItemAmount? Missing = null)
+{
+    public IReadOnlyList<ProgramTask> Made { get; init; } = Standing;
+}
 
 /// <summary>
 /// One empty room as the snapshot is told of it: what its program comes to in the next call, and, for a reactor that
@@ -129,11 +133,12 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
     /// <summary>
     /// What <paramref name="room"/> would call now. <paramref name="firstOrdered"/> is the first unfinished job
     /// orders have for it by rank, or null, and <paramref name="tally"/> what the rooms and deliveries decided
-    /// before it would change.
+    /// before it would change. <paramref name="supposing"/> is a need to answer it by on top of what there is, for a plan
+    /// that asks what the room would do once its order lacked that much.
     /// </summary>
-    public RoomDecision Decide(FacilityInstance room, TaskInstance? firstOrdered, CallTally tally)
+    public RoomDecision Decide(FacilityInstance room, TaskInstance? firstOrdered, CallTally tally, ItemAmount? supposing = null)
     {
-        var readings = new Readings(this, room, firstOrdered, tally);
+        var readings = new Readings(this, room, firstOrdered, tally, supposing);
         var end = RuleRunner.Run(ProgramOf(room), readings);
         if (readings.Job is not { } job)
         {
@@ -184,7 +189,7 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
             : 0;
         return called == 0
             ? Refuse(CallRefusal.CannotCall, FirstShort(recipe))
-            : new RoomDecision(job.Product, recipe, called, job.Ordered, Unstarted(), Array.Empty<ItemAmount>(), CallRefusal.None);
+            : new RoomDecision(job.Product, recipe, called, job.Ordered, Unstarted(), Array.Empty<ItemAmount>(), CallRefusal.None) { Made = readings.Tasks };
 
         // The loaded task goes whole, however little it brought: what the rest would have made is need again (Decision 5).
         // It is the job line's, whatever recipe the load named.
@@ -222,7 +227,7 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
             return false;
         }
 
-        var readings = new Readings(this, pad, null, new CallTally());
+        var readings = new Readings(this, pad, null, new CallTally(), null);
         RuleRunner.Run(ProgramOf(pad), readings);
         return readings.Unloading;
     }
@@ -366,7 +371,7 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
     /// load is only recorded, and applies to the job that stands at the end: a load line above the job line loads for it.
     /// It lives for one decision and changes nothing, which is what lets a whole call be decided before any of it is made.
     /// </summary>
-    private sealed class Readings(RoomCall call, FacilityInstance room, TaskInstance? ordered, CallTally tally) : IProgramCycle
+    private sealed class Readings(RoomCall call, FacilityInstance room, TaskInstance? ordered, CallTally tally, ItemAmount? supposing) : IProgramCycle
     {
         private (ItemId Item, long Amount)? _need;
         private Handout? _handout;
@@ -447,7 +452,8 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
         {
             if (_need is not { } last || last.Item != item)
             {
-                _need = last = (item, call.StillToMake(item, room.Id, tally, Handout));
+                var lacked = supposing is { } more && more.Item == item ? more.Quantity : 0;
+                _need = last = (item, Bookings.Sum(call.StillToMake(item, room.Id, tally, Handout), lacked));
             }
 
             return last.Amount;

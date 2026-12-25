@@ -2,13 +2,14 @@
 
 **Date:** 2026-12-25
 **Spec:** `docs/superpowers/specs/2026-12-25-tasks-book-their-material-design.md`
-**Plan:** `docs/superpowers/plans/2026-12-25-tasks-book-their-material.md`, all eleven tasks, one commit each
+**Plan:** `docs/superpowers/plans/2026-12-25-tasks-book-their-material.md`, all eleven tasks, one commit each, and a twelfth
+commit for what the review of the whole branch found
 **Branch:** `claude/tasks-book-their-material-a5a0d5`, cut at `70bbe6a`. Not pushed.
 
 ## The short of it
 
 It is built as the spec has it, but for one sentence of Decision 6 that its own rules contradict (below). The quick and
-Medium tests pass in Release, 2,805 of them, with none skipped or ignored. No time in the demo's playthrough moved.
+Medium tests pass in Release, 2,813 of them, with none skipped or ignored. No time in the demo's playthrough moved.
 
 **Nobody has seen the screens.** Godot was not started, so the queue's new rows, the way out under WAIT and the ingredient
 lines in MAKE HERE and BUILD are only known to compile and to be fed the right words.
@@ -44,6 +45,26 @@ Two smaller readings are worth a look:
 
 The spec's *What came out differently* lists the rest.
 
+## What the review found, and what was fixed
+
+A fresh reviewer read the whole branch. It found no loss of material, no stock loaded twice and nothing that depends on order, and three
+faults in what the player is told. Each has a test that failed first (`PromisedHelpTests`).
+
+1. **A facility could wait for good reading `BEING MADE`**, with the two ways out hidden, because another facility's program had a line for
+   the part. The spec's own sample program does this to a second factory: it makes only its own parts. A facility that stands idle over
+   the need no longer counts as help.
+2. **MAKE HERE and BUILD said metal was `BEING MADE`, and the unbuilt card `READY TO BUILD`, when the reactors had nothing to make it
+   from.** They now say `REACTORS NEED MATTER MIX OR VOID DUST`, and the card reads SHORT. The frozen Loadouts mock follows, so it reads
+   SHORT until void dust is aboard. Its test was restated for that.
+3. **After a command while paused, a program's task that was about to load was missing from the snapshot**, so its parts read as
+   lacked and its metal as free until the next tick.
+
+Left as they are, since no player can reach the first and the others are words:
+
+- An order for more than about 10^18 units of need wraps when a program sizes its job from it. MAKE HERE stops at 1,000,000.
+- `job lacks material` is false for a job whose source is not named, such as a reactor's `job = Basic Metals`, and nothing tells the
+  player so.
+
 ## How we know it works
 
 | | The spec's check | Proved by |
@@ -55,7 +76,7 @@ The spec's *What came out differently* lists the rest.
 | 5 | UP moves the stock; ejected stock is made again | `BookingPlayTests.AnOrderMovedUp_TakesTheStockOfTheOnesBelow`, `.EjectedStock_IsNeededAgain_AtOnce`, `.ReactorsMakeWhatTasksLack` |
 | 6 | A held order holds nothing | `BookingPlayTests.AHeldOrder_AsksForNothing_AtOnce`, `MakesItsPartsTests.AHeldOrder_LosesTheTasksMadeForIt` |
 | 7 | A save in the middle changes nothing | `ProgramTaskTests.ASaveInTheMiddle_ChangesNothingThatFollows` |
-| 8 | Random play | `RandomPlayTests.RandomPlay_LosesNothing_AndEveryOrderFinishes`, **five seeds a vessel only**. Seeds 6 to 19 were also played once, by hand, and passed. The 2,000-seed run was not. |
+| 8 | Random play | `RandomPlayTests.RandomPlay_LosesNothing_AndEveryOrderFinishes`, **five seeds a vessel only**. Seeds 6 to 20 were also played once, by hand, on the final code, and passed. The 2,000-seed run was not. |
 | 9 | The unfinished vessel finishes all four slots | One build order of four (`first-reactor_b`), by hand with the replay tool, under both players. The full set is a Slow test and was not run. |
 | 10 | The demo plays through | `DemoPlaythroughTests`, in the shell models and not in an exported build |
 

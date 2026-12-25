@@ -386,7 +386,9 @@ owner says so.
   Decision 2 speaks of what a task takes. MAKE HERE names its recipe, so the player's own queueing of a part is not touched.
 - **A job line for a product with several sources makes no standing task.** Decision 2 has such a task ask for nothing, and there
   is then nothing to keep.
-- **Asked whether somebody makes what a new order would lack, the kernel counts the programs that would answer once it is
+- **Asked whether somebody makes what a new order would lack, the kernel asks each program what it would do once the order is
   placed.** Otherwise every order for something of metal reads that nobody is making metal, a moment before the reactor starts.
+- **There is a third answer beside `BEING MADE` and `NOBODY IS MAKING THEM`:** `REACTORS NEED MATTER MIX OR VOID DUST`, in the words the
+  facility waits in, when reactors would make it and have nothing to make it from. The unbuilt card then reads SHORT.
 - **Choosing between two recipes for a goal still asks whether the vessel can mine.** The spec is silent on it.
 - **The graph card's tooltip gives the two ways out as well**, where it said that the wait ends by itself.

@@ -64,8 +64,11 @@ public interface IOrderWorld
     /// </summary>
     long Unbooked(ItemId item);
 
-    /// <summary>Whether more of an item will come once an order lacks it: somebody is making it, or a program would.</summary>
-    bool SomebodyMakes(ItemId item);
+    /// <summary>
+    /// Whether more of an item will come once an order in <paramref name="room"/> (null for one with no job) lacks this
+    /// much of it: somebody is making it, or a program would.
+    /// </summary>
+    Supply SupplyOf(ItemId item, long lacked, ExecutorId? room);
 
     bool IsUnlocked(SchematicId schematic);
 

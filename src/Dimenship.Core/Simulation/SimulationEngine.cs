@@ -80,7 +80,7 @@ public sealed partial class SimulationEngine
             catalog, state.Vessel.Facilities.Select(f => (f.LocalStorage, Archetype(f).Type, f.Hangar)));
         _storage = new StorageMath(catalog, state, _resolve, Acceptance);
         var bookings = new Bookings(catalog, state, _storage);
-        _orders = new EngineOrderWorld(catalog, state, _resolve, _storage, Acceptance, bookings, item => _help!.WouldBeMade(item));
+        _orders = new EngineOrderWorld(catalog, state, _resolve, _storage, Acceptance, bookings, (item, lacked, room) => _help!.WouldBeMade(item, lacked, room));
         _needs = new Needs(catalog, state, _storage, bookings);
         _calls = new RoomCall(catalog, state, _storage, _orders, _needs, bookings);
         _help = new RoomHelp(catalog, state, _resolve, _storage, _orders, _calls);

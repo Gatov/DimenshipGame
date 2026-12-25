@@ -230,7 +230,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   view switch.
 - **Production is ordered and orders are managed in the inspector** (`2026-12-22-facility-queues-design.md`); there is no
   Operations view. **MAKE** (`MakeControls`, over a parked `MakeHereModel`, which a demo jump drops):
-  a factory or reactor shows a picker, QTY in whole runs, what the plan takes (an `Ingredient` a line, `IN STORAGE` or what it needs and who makes it, by `WaitText.Takes`; what its runs lose (`RecipeLoss.Total`, `1,000 kg LOST`); warnings, refusal), MAKE HERE, and under it **QUEUE**, the facility's tasks in the
+  a factory or reactor shows a picker, QTY in whole runs, what the plan takes (an `Ingredient` a line, `IN STORAGE` or what it needs and whether it is being made or what the reactors lack, by `WaitText.Takes`; what its runs lose (`RecipeLoss.Total`, `1,000 kg LOST`); warnings, refusal), MAKE HERE, and under it **QUEUE**, the facility's tasks in the
   order they get material (`InspectorView.Queue`): an order as its card, and a task its program made as two set-in lines, `BY PROGRAM · NEEDS …` or
   `· NOW`, with nothing to press and never a `Button`. It stands above `RoomControls`. An order placed turns the button to QUEUING, disabled, for two real seconds
   (`_Process` runs only then) and outlines the new card. The amount box is not written while the player types in it, and a press

@@ -93,7 +93,7 @@ public sealed partial class SimulationEngine
     private void Call(RoomAsked asked)
     {
         var (room, decision, first) = asked;
-        Stand(room, decision);
+        Stand(room, decision.Standing);
         Read(room, _waits.Asked(room, decision, first));
         if (decision.Refusal != CallRefusal.None)
         {
@@ -129,10 +129,10 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>The tasks a room's program has just made, in place of all it had (<see cref="FacilityInstance.Standing"/>).</summary>
-    private static void Stand(FacilityInstance room, RoomDecision decision)
+    private static void Stand(FacilityInstance room, IReadOnlyList<ProgramTask> tasks)
     {
         room.Standing.Clear();
-        room.Standing.AddRange(decision.Standing);
+        room.Standing.AddRange(tasks);
     }
 
     /// <summary>
@@ -149,7 +149,7 @@ public sealed partial class SimulationEngine
 
     /// <summary>
     /// Reads every room as it stands, after an accepted command and before its snapshot (Task 12, D),
-    /// changing nothing but the readings. Only a tick set a reading before, so a cancel pressed while
+    /// changing nothing but the readings and each empty room's standing tasks. Only a tick set a reading before, so a cancel pressed while
     /// the game was paused left a room reading WORKING beside no jobs and the Scrap of the run it had
     /// just lost, and an order placed then left NO ORDERS beside the job, until time ran again.
     /// <para>
@@ -164,7 +164,8 @@ public sealed partial class SimulationEngine
     /// <para>
     /// The call is decided once more before that, to drop or take up each room's standing tasks as the changed program or
     /// order has it. Read by the same one, a room asked early answered a job that the same command had just taken off
-    /// a later one.
+    /// a later one. The task a room is about to load stands with the rest: only the call that makes the batch takes it off, and
+    /// without it a paused player is told that parts are lacked which the next tick begins, and that their metal is free.
     /// </para>
     /// <para>
     /// No time share is counted: utilization is recorded once a tick, after the room's step, which sets
@@ -176,7 +177,7 @@ public sealed partial class SimulationEngine
     {
         foreach (var asked in DecideCall().OfType<RoomAsked>())
         {
-            Stand(asked.Room, asked.Decision);
+            Stand(asked.Room, asked.Decision.Made);
         }
 
         var call = DecideCall();

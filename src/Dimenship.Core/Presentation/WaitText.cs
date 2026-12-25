@@ -125,7 +125,7 @@ public static class WaitText
             HelpKind.Loop => new($"{needs} · {Join(help.Facilities.Select(Label).ToList())} ARE WAITING ON EACH OTHER", facility),
             HelpKind.WillMake => new($"{needs} · {Label(help.Facilities[0])} WILL MAKE {it}", facility),
             HelpKind.Behind => new($"{needs} · REACTORS ARE MAKING {Names(catalog, help.Items)} FIRST", facility),
-            HelpKind.Lacking => new($"{needs} · REACTORS NEED {Names(catalog, help.Items, "OR")}", facility),
+            HelpKind.Lacking => new(needs + ReactorsNeed(catalog, help.Items), facility),
             HelpKind.Locked => new($"{needs} · REACTORS ARE STOPPED BY A LOCKED RECIPE", facility),
             _ => throw new ArgumentOutOfRangeException(nameof(help), help.Kind, "A kind of help with no words."),
         };
@@ -138,6 +138,9 @@ public static class WaitText
         Mined(catalog, item.Id) ? ": MINING ONLY"
         : NothingMakes(catalog, item.Id) ? $" · NOTHING ABOARD MAKES {Pronoun(item, quantity)}"
         : $" · NOBODY IS MAKING {Pronoun(item, quantity)}";
+
+    private static string ReactorsNeed(ContentCatalog catalog, IReadOnlyList<ItemId> sources) =>
+        $" · REACTORS NEED {Names(catalog, sources, "OR")}";
 
     private static WaitSubject? MainHold(WorldSnapshot snapshot) =>
         snapshot.Hold is { } hold ? WaitSubject.OfStorage(hold) : null;
@@ -224,7 +227,7 @@ public static class WaitText
     /// <summary>
     /// Where one ingredient of a plan comes from, beside its amount (tasks book their material spec, Decision 8):
     /// <c>IN STORAGE</c> when unbooked stock covers it, or what is lacked and whether anybody makes it,
-    /// <c>NEEDS 4 COMPONENTS · NOBODY IS MAKING THEM</c>, in the words the room will wait in. None of it stops the approval.
+    /// <c>NEEDS 4 COMPONENTS · NOBODY IS MAKING THEM</c>, or what the reactors that would make it need, in the words the room will wait in. None of it stops the approval.
     /// </summary>
     public static string Takes(Ingredient ingredient, ContentCatalog catalog)
     {
@@ -236,7 +239,9 @@ public static class WaitText
         }
 
         return Needs(new ItemAmount(item.Id, ingredient.Lacked), catalog)
-            + (ingredient.BeingMade ? " · BEING MADE" : Nobody(catalog, item, ingredient.Lacked));
+            + (ingredient.BeingMade ? " · BEING MADE"
+                : ingredient.ReactorsNeed.Count > 0 ? ReactorsNeed(catalog, ingredient.ReactorsNeed)
+                : Nobody(catalog, item, ingredient.Lacked));
     }
 
     /// <summary>

@@ -58,6 +58,32 @@ public sealed record Ingredient(ItemId Item, long Asked, long InStorage, bool Be
 {
     /// <summary>What the order would wait for.</summary>
     public long Lacked => Asked - InStorage;
+
+    /// <summary>What the reactors that would make the rest have nothing of, any one of which would do; see <see cref="Supply"/>.</summary>
+    public IReadOnlyList<ItemId> ReactorsNeed { get; init; } = Array.Empty<ItemId>();
+
+    /// <summary>
+    /// By what it holds, the list included: MAKE HERE places a plan only when planning again gives an equal one, and two
+    /// equal lists that are not one list would refuse every press.
+    /// </summary>
+    public bool Equals(Ingredient? other) =>
+        other is not null && (Item, Asked, InStorage, BeingMade) == (other.Item, other.Asked, other.InStorage, other.BeingMade)
+        && ReactorsNeed.SequenceEqual(other.ReactorsNeed);
+
+    /// <inheritdoc />
+    public override int GetHashCode() => HashCode.Combine(Item, Asked, InStorage, BeingMade, ReactorsNeed.Count);
+}
+
+/// <summary>
+/// Whether more of an item will come once an order lacks it. <paramref name="ReactorsNeed"/> is for one nobody can start
+/// on yet, though reactors would: what they have nothing of. Said as being made, metal nothing aboard can yield had the
+/// unbuilt card read READY TO BUILD over a slot that waits for a mining trip.
+/// </summary>
+public sealed record Supply(bool BeingMade, IReadOnlyList<ItemId> ReactorsNeed)
+{
+    public static readonly Supply Made = new(true, Array.Empty<ItemId>());
+
+    public static readonly Supply Nobody = new(false, Array.Empty<ItemId>());
 }
 
 /// <summary>

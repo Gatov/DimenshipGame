@@ -101,7 +101,7 @@ public static class OrderPlanner
             // Nothing makes it, or it comes by itself: the order has no job, and waits for all of it.
             if (deficit > 0 && (schematic is null || (!whole && world.IsMadePassively(goal.Item))))
             {
-                takes.Add(new Ingredient(goal.Item, goal.Quantity, used, world.SomebodyMakes(goal.Item)));
+                takes.Add(Taken(goal.Item, goal.Quantity, used, null));
                 return new OrderPlan(request, null, takes, WillOverfill(null, 0), 0, null);
             }
 
@@ -121,20 +121,25 @@ public static class OrderPlanner
                 return Refused($"{RecipeWords(schematic!)} would need more runs than one job can hold.");
             }
 
+            var job = Place(schematic!, (int)runs, out var refusal);
             foreach (var input in schematic!.Inputs)
             {
                 var asked = input.Quantity * runs;
-                var inStorage = Math.Min(asked, Math.Max(0, world.Unbooked(input.Item)));
-                takes.Add(new Ingredient(input.Item, asked, inStorage, inStorage < asked && world.SomebodyMakes(input.Item)));
+                takes.Add(Taken(input.Item, asked, Math.Min(asked, Math.Max(0, world.Unbooked(input.Item))), job?.Room));
             }
 
-            var job = Place(schematic, (int)runs, out var refusal);
             if (refusal is null && world.HangarFor(goal.Item) is not null && schematic.Output.Quantity * runs > world.HangarPlacesLeft)
             {
                 refusal = NoHangarPlace;
             }
 
             return new OrderPlan(request, job, takes, WillOverfill(schematic, runs), job?.EstimatedTicks ?? 0, refusal);
+        }
+
+        private Ingredient Taken(ItemId item, long asked, long inStorage, ExecutorId? room)
+        {
+            var supply = inStorage < asked ? world.SupplyOf(item, asked - inStorage, room) : Supply.Nobody;
+            return new Ingredient(item, asked, inStorage, supply.BeingMade) { ReactorsNeed = supply.ReactorsNeed };
         }
 
         private static bool MadeInAReactor(SchematicDefinition? schematic) =>
