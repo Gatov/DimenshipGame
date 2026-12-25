@@ -14,7 +14,7 @@ whatever storage holds. The plan is made again from the request on every `Refres
 the same as the one shown (the job, what it takes and where that comes from, overfill and refusal; the estimate ignored) it shows
 the fresh plan, sets `Replanned` and places nothing; a kernel refusal is kept in `Refused` until the ask changes. An
 order placed starts `Queuing` (`QueuingHold`, two real seconds, summed from frames), in which nothing is placed whatever
-is asked; another facility ends it. ASSEMBLE holds a `QueuingHold` of its own. **`InspectorView.Queue` is a facility's tasks as lines** (`QueueLine`, off `RoomReport.Queue`) and `WayOut` the line
+is asked; another facility ends it. `RoboticsScreen` holds a `QueuingHold` of its own, for a new bot and a refit alike. **`InspectorView.Queue` is a facility's tasks as lines** (`QueueLine`, off `RoomReport.Queue`) and `WayOut` the line
 that gets a stopped factory going; `StandingWords.Explain` takes it too, or a card's tooltip would say that a wait only the player can end carries on by itself. `MakeTargets.For` offers a kind's recipes
 unlocked in the snapshot, in catalog order, **without bots and construction units**, by what content says they are, and names the source of a good a reactor
 can make from more than one thing (`Basic Metals from Matter Mix`, `from Void Dust`, `from Scrap`), because a stock order
@@ -25,7 +25,7 @@ in the list shown, which may skip orders of other facilities. The demo's playthr
 make work), and `EventNews` words `OrderCompleted`. `StageIcons` names the icon of a
 facility's stage, and of a room's wait with the card's short word (`DELIVERY`, `LEAVING`): a new `RoomWait` needs a row in it and one in
 Core's `RoomWaitTable`. `ConfirmGate` is the two-press arm-then-confirm of inspector BUILD, PREPARE SPACE and
-Loadouts' ASSEMBLE. `SubjectGate<T>` is the same two presses armed **for a subject**: the hold's
+the Robotics screen's one button. `SubjectGate<T>` is the same two presses armed **for a subject**: the hold's
 EJECT arms for its item and amount, an order's CANCEL for its order and whether it would make Scrap, and `See` disarms
 on any other subject, whoever changed it (the player, a refresh clamping the amount, a run starting), so a confirming
 press never acts on a sentence the player did not read. `StoryArt.PathOf` turns a campaign intro paragraph's drawing name into the file the
@@ -44,19 +44,18 @@ is entered once, so a beat's index is all a checkpoint needs to name it. **The p
 (`PublisherDemo.DemoEnds`, `DemoBeatCount` thirteen, `DemoIsOver`): the overlay's glance reads finished there, so the
 rehearsal's autopilot stops, the checkpoints are the thirteen, and `DemoPlaythrough.Run` stops there unless asked for the
 campaign (`campaign: true`), which edits the bot's target on `ProgramScreen` and launches two through the composer. `DemoState` is
-the snapshot and the two things the kernel cannot say: the tick the lead went to Mara (`LeadSubmittedAt`) and whether the
-evidence bot has its camera (`CameraFitted`, from `CameraFit`, handed to `Observe` and `WouldTick` by the caller). **Every
+the snapshot and the two things the kernel cannot say: the tick the lead went to Mara (`LeadSubmittedAt`) and whether a camera is
+fitted (`PublisherDemo.CameraFitted`, handed to `Observe` and `WouldTick` by the caller), since a bot still on the Robotics screen is in no snapshot. It is true of
+the draft, of a bot ordered and of a bot on the roster, so the line ticks as the camera goes in and stays ticked for a checkpoint and a jump. **Every
 evidence trip is the one authored trip**, `DemoTimelines.DayBehind`: the bot hides as a ceiling light, records the cleaner and
 comes home, every time, in a demo, a campaign and Sandbox alike. No screen asks for a program for that bot, and there is no
 outcome to resolve; the mission programs, the corridor's walk and the patrol that once laid the trip out are gone. An objective latches, so a
 checklist never un-ticks work the player did, and **an objective must also last once it holds, as a
 rule for any new beat**: F8 stops on the tick one first holds, and a running clock may advance once
 more before the shell hands the director a snapshot, so a condition true for a single tick is one the
-director misses and the beat then stands still. **The two bot beats' objective is a bot aboard with no
-order for it still under way** (`RecipeOrder.UnderWay`), not a whole bot anywhere: ASSEMBLE's order is
-under way until the bot reaches the hangar, a beat that opened sooner let the next order plan a second bot
-by the planner's hold-only supply rule, and a bot whole in the factory's buffer for one tick was an
-objective F8 could stop on and the director then miss. **A step may carry a hint of its own** (`Objective.Hint`), shown while
+director misses and the beat then stands still. **A bot beat's objective is a bot of that purpose on the
+roster**, wherever it is by then: a bot joins the roster only whole and in its hangar, so the next beat cannot open on one
+the hangar cannot launch, and one that has left keeps its place, so the line lasts. It is asked by what the tool is for and never by the frame. **A step may carry a hint of its own** (`Objective.Hint`), shown while
 the beat is tracked and only for the first open step (`Beat.HintedObjective`); `Beat.Hint` goes with the briefing. The director observes only; it changes the world
 through nothing but `Execute`. `Beat.Art` is the list of line-art paths a beat shows, relative to
 `res://assets/` and in drawing order; a plate pairs art `i` with sentence
@@ -72,7 +71,7 @@ vessel the way the view does, one control then one refresh.
 Plan 4's presenter kit lives here too, as pure rules: `DirectorMemory` (the beat's index and the tick
 the lead went to Mara, which `DemoDirector.Remember` / `Restore` hand across),
 `DemoCheckpoint` and `DemoCheckpointFile` (a checkpoint's demo half: beat and memory, version 4, in a
-version-checked JSON file read the way a save is), `DemoPlaythrough` (plays the demo through on a
+version-checked JSON file read the way a save is), `DemoPlaythrough` (builds its bots through `RoboticsScreen`, and plays the demo through on a
 real engine by the commands the shell issues, deriving each move from the snapshot), `DemoCheckpoints`
 (records one world and demo file per beat entered, both ending in `\n`), `FastForward` (runs a wait
 to its end, capped), `PresenterCommand` (the four keys' names) and `CheckpointChoice` (which
@@ -164,11 +163,10 @@ step B). `LaunchComposer` is the screen's model: the mission type, the site, the
 per bay of the pad's craft**, `craftBays`; those past `OpenBays`, the least of the site's `botLimit` and
 the craft's bays, are closed and say `CLOSED · SITE LIMIT {n}`, and at a site that needs no bot the first
 says `NO BOT NEEDED` and the rest are closed at the kernel's limit of 1, so no closed bay promises a limit
-the kernel does not hold), the hangar's bots as the pad sees them (`HangarBot`, free stock only, because a launch
-takes free stock and a count that included a bot set aside for a delivery would offer one the kernel then
-refuses), the `TripEstimate` and the phases the kernel will step, and the one `LaunchExpedition` a LAUNCH press
+the kernel does not hold), the hangar's bots as the pad sees them (`Stock`, a `HangarBot` each: a bot whose refit is ordered is listed and says `WAITING FOR REFIT`, one that lacks something says
+what, and one the site refuses is `Refused`, which the view greys), the `TripEstimate` and the phases the kernel will step, and the one `LaunchExpedition` a LAUNCH press
 issues, naming the bots aboard and their bays. **Each bay holds one named bot and flies the program that bot keeps** (bots are
-individuals spec, Decisions 4 and 5): `BotsFor(bay)` are the free ones it may take, and `ProgramChange(bay, id)` is the `SetBotProgram`
+individuals spec, Decisions 4 and 5): `BotsFor(bay)` are the free ones with a tool for the site's purpose, those a timed site refuses among them so the player reads why (`Fill` will not take one), and `ProgramChange(bay, id)` is the `SetBotProgram`
 that gives its bot another of `ProgramsFor(bay)`, sent at once and remembered by the bot and not by the bay. A bay starts on the bot
 that last flew from it to a site of this kind off this pad, when that bot is home, and else on the first free one in roster order;
 the crew's size is the last trip's. The command names the bays that hold a bot (`Bays`), so a bot left alone in bay 2 flies from bay 2, and the report's names and
@@ -177,10 +175,10 @@ to 20, the kernel's own `FieldRun.Of` over each bot aboard on its bay's program;
 rock field spec, Decision 9): the trip's own field is drawn at the launch, so its length is not known before and is not
 promised. `Estimate.Typical` is the range, and `Work`, `Total`, `OneBotTotal`, `Saving` and `SAVES NO TIME` read the
 middles. **A crew is flown once** (`_flown`, keyed by site, each bay's bot and number, and its bot's program's text, never a
-snapshot's object), because the screen reads the estimate on every snapshot; a kept range is the same object, which is how the tests tell. A timed site's bots run no program. `OneBotTotal` is the same trip flown by one bot on the first bay's program, so `Saving` is
+snapshot's object), because the screen reads the estimate on every snapshot; a kept range is the same object, which is how the tests tell. A timed site's bots run no program. `OneBotTotal` is the same trip flown by the first bay's bot alone, or by the first that can work, so `Saving` is
 what the crew buys (79 ticks for two on Nearest Rock between the middles, which the screen draws as the ghost of the one-bot
-trip and as `3:02 −1:19`, U+2212). The estimate keeps no rounds: a run's bots keep no common step. **It adds no launch rule of its own**: `Command` is formed
-whenever a bay holds the site's bot, and a refusal is the kernel's, worded by the kernel, because a
+trip and as `3:02 −1:19`, U+2212). The estimate keeps no rounds: a run's bots keep no common step. **It adds no launch rule of its own**: it greys by the kernel's `SiteWork.Takes`, `Command` is formed
+whenever a bay holds a bot, and a refusal is the kernel's, worded by the kernel, because a
 composer that re-derived the launch's checks would one day hide a launch the kernel takes or offer
 one it refuses. It is **built afresh on each opening and never parked or saved**, because the bays' bots
 are derived, so a rebuilt composer shows what a kept one would and a parked
@@ -190,14 +188,13 @@ in any phase (a trip called back while preparing still says what the player mean
 hangar's free bots and both limits, and one the first time. The count is read off the snapshot's missions
 and stored nowhere, because a count kept in the composer is lost on every opening and one kept in the world
 is the count stored a second way. Each bay carries a private `BayChoice` (`Auto`, `Filled`, `Emptied`)
-and **`Fill(int bay, ItemId?)`** is per bay, refusing a closed bay, a bot the site does not take and one
-more bot than the hangar has free, so the screen cannot show bays the launch would not fly. Bots go to
+and **`Fill(int bay, BotId?)`** is per bay, refusing a closed bay and a bot the site refuses or the hangar does not have free, so the screen cannot show bays the launch would not fly. Bots go to
 bays in bay order, so a bot that leaves empties the last bay that held one. It keeps two kinds of empty
 bay apart, per bay: one the player emptied with LEAVE EMPTY stays empty until they fill it, and one
 empty because no bot was free (or its bot left) fills again on a later refresh, so a screen open while
-ASSEMBLE finishes needs no hand to put the new bot in; choosing another kind or site forgets every
+a bot is finished needs no hand to put the new bot in; choosing another kind or site forgets every
 choice, which were about the old one. A bot whose middle trip is no shorter than the one without it (one on
-a program that goes for no rock the field has) is noted `SAVES NO TIME`, counted by bots aboard and not by
+a program that goes for no rock the field has) is noted `SAVES NO TIME`, counted by bots aboard that can work and not by
 bay number, so emptying bay 1 does not make bay 2's bot a second one. `LaunchPadChoice.For` is the pad `GO TO LAUNCH PAD` lands on: the first
 built pad with no craft under way, else the first built pad, else the first pad, among the pads whose
 space is ready (`MissionMonitorModel.ReadyPads`, which the Missions feeds read too), so a bare pad is
@@ -230,8 +227,8 @@ swaps one with the choice above. `Revert` is an edit like any other. `AddRule()`
 `RenameRule(index, name)` answers false and changes nothing for a name `ProgramCheck.RuleNameFault` refuses; a rename is
 an edit, undone like one, and enough to make the draft `Changed`. `Apply`
 is the command, `AddProgram` or `ChangeProgram`, or null, and a rename is its own command outside the draft.
-**`ProgramBlocks`** is what can be dropped for a type (a `ProgramFor`: a facility type or a bot type; a bot is offered
-its three questions, `target = [kind]` (the kinds its item lists, `SlotUse.Kind`; a fresh one comes with `sort by
+**`ProgramBlocks`** is what can be dropped for a type (a `ProgramFor`: a facility type or the purpose of a bot's tool; a bot is offered
+its three questions, `target = [kind]` (the kinds its purpose lists, `SlotUse.Kind`; a fresh one comes with `sort by
 distance low first`), `where [property] [cmp] [n]`, `sort by [property] [low|high] first`, `return to craft` and
 `exit`, and nothing of a facility's; every type is offered `exit`; a stage's controls ask the kind of the target above it, `ProgramBlocks.Within`, passed to
 `Slots` and `With`: distance and locks, then the kind's own, numbers only for a sort, locks 0 to 8, kg and m in whole
@@ -244,9 +241,9 @@ A pad's blocks begin with `if this carries cargo`, its own hold's answer (`Fact.
 Storage and not the pad. Each block carrying the step it drops, and the controls on a step (`Slots`, changed by `With`, both by
 the one order `Uses` writes), offering products and sources of unlocked recipes only (`WorldSnapshot.UnlockedRecipes`)
 but always what the program already names. **`ProgramScreen`** is the screen's state, kept by the shell across a view change:
-the facility or bot type picked (`PickBot(bot)`: a bot with programs is `Bot`, and RUN, worded GIVE TO ALL, sends
-`SetNewBotProgram` and a `SetBotProgram` for each bot of the kind in a hangar that keeps another; `KeptAway` names the ones away,
-which are sent nothing; one with none, the Evidence Bot, is `OnBot` with nothing to edit), the program shown (two
+the facility or the bots' purpose picked (`PickPurpose(purpose)`: one with programs is `Purpose`, and RUN, worded GIVE TO ALL, sends
+`SetNewBotProgram` and a `SetBotProgram` for each bot of the purpose in a hangar that keeps another; `KeptAway` names the ones away,
+which are sent nothing; one with none, the story's missions, is `OnBot` with nothing to edit), the program shown (two
 choices, since showing a program changes no facility), and a draft per program, with at most one new program per
 kind; a new bot program starts with GO HOME, `if this carries cargo / return to craft / exit`, and an empty FIND; a
 facility's with CHOOSE A JOB and LOAD FOR IT (`load what job needs`), a pad's with an empty UNLOAD. `Edit` on a
@@ -254,11 +251,25 @@ built-in program tries the change first, then sends `CloneProgram` and makes it 
 fit leaves no copy, and every bot at home that kept the original keeps the copy, as new bots do if they started on it (commands after the clone's, since
 `CloneProgram` names a facility; CLONE does the same); a bot away stays on the original; `Apply` keeps the undo
 (`ProgramEditor.Applied`); `JobStep` is null on a changed draft, whose lines the facility has not read. The view calls
-`See` with every snapshot. **`ProgramTargets`** lists what runs a program: the facilities, then under BOTS each bot
-type some program is for (the Extraction Bot, `Bot` set and `Runs` what a new one starts on), then the Evidence Bot (`Runs`
-null, only to say its mission is uploaded: `Missions/EvidenceMission`); and the programs of a type with who runs
+`See` with every snapshot. **`ProgramTargets`** lists what runs a program: the facilities, then under BOTS each purpose
+some program is for, by its label (`Mining rocks`, `Purpose` set and `Runs` what a new bot of it starts on), then `Story missions` (`Runs`
+null, only to say the mission is uploaded: `Missions/EvidenceMission`); and the programs of a type with who runs
 each, unbuilt slots included, since the kernel refuses to delete a program for those too, and for a bot program
 `NEW BOTS` and the name of every bot that keeps it, wherever it is.
+
+`Robotics/` holds the Robotics screen's rules (`2026-12-25-bot-equipment-and-robotics-design.md`, Decision 10). **`RoboticsScreen`** is the screen's
+state: the bot picked, one draft, the refits planned, the socket picked, and the button's `ConfirmGate`. The rows and words it answers with are in
+`RoboticsRows.cs` (`BotPlace`, `BotFigures`, `FittingWords`, `CardWords`), `SocketBoxes` marks the boxes and `BotRecord` reads a bot's trips. `BotArt` names the drawings, by the frame's id.
+
+- **Nothing but a second press of the button, a rename and a change of program changes the world.** A draft and a planned refit are the
+  player's thoughts: kept for the session (`ParkedLifetime.World`), never saved, and free until ordered. A plan is kept while its bot is away.
+- **What may be ordered, what it takes and why not are the kernel's plan and its answers**, planned again on the confirming press. A
+  second opinion here would offer a press that does nothing.
+- **Every press the model hears of disarms the button**, and `See` disarms it when what it would order can no longer be ordered. The model
+  gets no snapshot while its screen is closed, so whoever closes it calls `Back()`, or the next single press would send a bot off.
+- **The roster lists the vessel's bots, then the unfinished orders for new ones, then the draft.** An order cancelled once its bot is made is over and its bot is not
+  met yet, so that bot shows no row until it lands in the hangar.
+- `EventNews` words a refit's end by its bot (`HM-K8 was refitted`), since the order's goal is a unit of the frame as a new bot's is.
 
 **`MissionReplay`** (`Missions/`, `2026-12-23-mission-replay-design.md`) plays a delivered mission again: whole milli-ticks
 from the launch, and `Mission`, the record as the snapshot carried it at that moment, which `TripClock` reads like a live

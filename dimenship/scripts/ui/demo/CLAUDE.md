@@ -39,8 +39,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   playthrough) after the press. That line is the one **awaited** objective (`Objective.Awaited`): it is the clock's and not the
   player's. No beat has a **suggested** objective now (`Objective.Suggested`, which the checklist draws faint and worded
   `Suggested · `, and which never holds a beat). The crew line counts only a Rift trip of two bots launched after the lead.
-  **The evidence bot's beat asks for its camera first** (`DemoPorts.CameraFitted`), and the overlay asks each frame whether that
-  has changed, because fitting it changes no snapshot and a paused vessel would leave the line unticked.
+  **The evidence bot's beat asks for a camera first** (`DemoPorts.CameraFitted`, answered by `PublisherDemo.CameraFitted` over the Robotics draft, the orders and the roster), and the overlay asks each frame whether that
+  has changed, because fitting the draft changes no snapshot and a paused vessel would leave the line unticked. It holds nothing back: ASSEMBLE works without the camera, and makes a bot that cannot fly the trip.
   F8 runs to her reply from DIRECTIVE 8 when nothing else is under way (`DemoDirector.ReplyPending`, `FastForward`'s
   `storyPending`), and the demo ends on her reply. Between the press and the wait she answers at once, in the
   `answer` chat, which `PresenterTicks` (250) counts with the briefings and the program's edit. **A demo trip
@@ -76,8 +76,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   corridor's trip is authored whole and always the same (`DemoTimelines.DayBehind`). **The scene is traced on as a trip opens** (Plan 6), over `SceneTraceMs` (300 ms, halved with every trace on 2026-12-22)
   of the frame's own delta and not of ticks, so a paused trip still shows its scene drawn in; the
   craft and its bots stay hidden until it is whole. A scene that will not load costs the art and
-  not the trip: the feed names the problem over its readings, which go on following ticks. The recipe
-  presets, ASSEMBLE and the uploaded mission live in every
+  not the trip: the feed names the problem over its readings, which go on following ticks. The
+  Robotics screen and the uploaded mission live in every
   campaign (D11); only the director, beats and story texts are demo-only. The Launch Pad's controls are not part of the demo:
   `PadControls` (LAUNCH, CANCEL MISSION, UNLOAD TO HOLD) are in the inspector of any built pad, in any
   campaign. There is no LOAD and no SITE picker: LAUNCH opens the holoscreen (`ShellActions.LaunchRequested`,

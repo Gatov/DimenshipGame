@@ -1,0 +1,28 @@
+# Robotics: the roster, a bot's card and its sockets
+
+Loaded when working under `dimenship/scripts/ui/focus/robotics/`.
+
+`docs/superpowers/specs/2026-12-25-bot-equipment-and-robotics-design.md`, Decision 10. The rules of the screen are engine-free
+and tested in `src/Dimenship.ShellModel/Robotics/`; read their notes in `src/Dimenship.ShellModel/CLAUDE.md` before changing a press.
+
+- **The view decides nothing.** Every word, refusal and button state is `RoboticsScreen`'s, parked with the world. A rule that
+  is missing goes there or in `RoboticsRows.cs`, where a test reaches it.
+- **Two debts to the model** (`RoboticsFocus`). A press that changed the world is followed at once by
+  `See(ShellContext.Snapshot())` (`Send`), or the screen goes on offering what was just ordered. `OnUnmount` calls `Back()`,
+  because a closed screen is shown no snapshots and an armed order would outlive a trip.
+- **Highlighting a fitting is not a press.** It is `SocketSidePanel`'s alone, since every press the model hears of disarms the
+  order. For the same reason a box already picked is not picked again.
+- **No control is freed in its own handler.** Rows are filled in place and remade only when their number changes
+  (`ShellTheme.Rows`), and a take is deferred, because it remakes the list. A menu answers from what it offered as it
+  opened, never from the list as it stands by then.
+- **Space is the pause.** Whatever keeps the focus here leaves it alone (`LeavesSpace`), and buttons let go of the focus as
+  they are pressed (`Ladder.OnPress`).
+- **Boxes stand where the sidecar puts them and are never moved.** `BotArtTests` holds every frame's boxes clear of each other
+  from `BotArt.SmallestStage` up, and the stage's minimum size is that same constant. No test measures a font, so `BotStage`
+  logs a warning when a box stands taller than `StageGeometry.BoxHeight`.
+- **A new frame needs** a drawing, a sidecar with every socket on an `r=10` port, and a glyph. `BotArt.Glyph` answers
+  `<frame>.svg` by itself; the hauler's is the miner's.
+- **The strip is pinned under the scrolled card, and its button hangs from the strip's foot** (`BotCardView`, `CardStripView`).
+  In the scroll it would be out of sight at a large UI scale, and hung from the top it would move as the arming press takes a
+  refusal away.
+- **The side panel is lent, never registered** (`ShellActions.SideLent` / `SideReclaimed`), so no saved layout names it.

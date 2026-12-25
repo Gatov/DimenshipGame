@@ -48,9 +48,9 @@ nearly a whole trip while a 300 kg miner does not.
 | | Cost | In Matter Mix |
 |---|---|---|
 | Launch Pad, with its craft | 6,000 kg metal | 30,000 kg |
-| Extraction bot (miner) | 300 kg metal | 1,500 kg |
+| Miner: a Hauler with the mining set | 300 kg metal | 1,500 kg |
 | **Opening stock** | 6,200 kg metal + 1,500 kg Matter Mix | **32,500 kg, 1,000 left over** |
-| Evidence bot | 65 kg metal + 35 kg Technical Materials | 7,500 kg (7,325 before rounding to whole runs) |
+| Evidence bot: a Surveyor with the camera | 65 kg metal + 35 kg Technical Materials | 7,500 kg (7,325 before rounding to whole runs) |
 | **One Shallow Rift trip** | | **8,000 kg, 500 over** |
 
 The pad takes 6,000 of the 6,200 kg of metal. The miner takes the last 200 kg and 100 kg refined from
@@ -98,7 +98,7 @@ its refit, has since added 100 each: 9,300 built out, of 10,000, and 6,050 at th
 ## Scrap
 
 A factory run that is cancelled while it is being made becomes Scrap, by the weight of its inputs (room
-programs design, Decision 9; nothing else makes it). A reactor recycles 80 kg of Scrap into 72 kg of Basic
+programs design, Decision 9), and so does what a refit takes out of a bot, by the weight of the material it was built from (*Frames and fittings*). A reactor recycles 80 kg of Scrap into 72 kg of Basic
 Metals in 8 s, ninety percent back, and only when the player asks: no plan ever chooses the recycling
 itself. Anything free in storage may be ejected, Scrap included; goods a room has called and its line has
 not loaded may not.
@@ -166,7 +166,37 @@ Until 2026-12-22 this was hydrogen and synthesis. The words changed and nothing 
   more than 20 tonnes.
 - **It makes no Technical Materials,** so an evidence bot always needs a trip.
 
-## The Extraction Bot and its trip
+## Frames and fittings
+
+A bot is a frame and what is fitted to it (`docs/superpowers/specs/2026-12-25-bot-equipment-and-robotics-design.md`, Decisions 1, 3 and
+12). `items.json` holds the two frames' numbers and `fittings.json` the fittings'. All of them are preliminary. They stand on these reasons:
+
+- **The sums of two builds are fixed, and the parts are shared out within them.** The Hauler with the laser, the standard thruster and the
+  core Mk1 costs, carries and flies what the Extraction Bot did, and the Surveyor with the camera alone costs what the Evidence Bot did, so
+  the opening and the demo stand on the numbers they had. `ShippedBotTests` and `DesignOrderTests` hold both.
+- **The hold is the volume left over.** Every fitting takes the place of the load it could have carried, kilogram for kilogram, so each
+  gain has one price the player can read. The Hauler has twice the Surveyor's volume, and that is what the frame is for.
+- **The three thrusters are one trade.** More force costs more volume, more power and a slower turn, so a faster bot
+  always carries less. On a Hauler with the laser and the core Mk1:
+
+| Thruster | Carries | Thrust | Turns | Power left |
+|---|---:|---:|---:|---:|
+| Compact | 1,800 kg | 5.3 m a tick, every tick | 3 ticks a flight | 260 |
+| Standard | 1,600 kg | 10 m | 4 ticks | 170 |
+| Heavy | 1,200 kg | 19.7 m | 5 ticks | 40 |
+
+- **Thrust is force over mass**, the frame's and the fittings' and not the load's, so the same thruster flies the lighter Surveyor faster, and a
+  heavy core slows any bot.
+- **The three power cores differ in what they cost the bot.** The Mk1 is the light, plain one, and runs any miner that can be built with one tool and
+  one thruster. The Mk2 supplies the most and takes Technical Materials, which only mining makes. The Endurance Cell stands between them
+  and needs none, and pays in mass. Nothing that ships needs more than the Mk1 yet: the other two are room for sensors and defense.
+- **The Surveyor has 200 of power of its own**, so it runs the camera with no core, and the demo's evidence bot is one fitting by hand.
+- **A part taken out is Scrap, as heavy as what it was built from.** Scrap recycles at ninety percent and into metal only, so changing a bot's
+  mind always loses material, and the Technical Materials in a camera do not come back.
+
+## The miner and its trip
+
+These are the Hauler with the mining set, which the demo builds and the fields were sized by.
 
 | | Value |
 |---|---|

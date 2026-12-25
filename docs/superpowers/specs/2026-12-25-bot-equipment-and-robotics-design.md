@@ -1,7 +1,7 @@
 # Bot Equipment and the Robotics Screen
 
 Date: 2026-12-25
-Status: Draft. The owner agreed its contents in conversation on 2026-12-25 ("nothing is wrong, write the design") and asked
+Status: Built, 2026-12-25 (`docs/reviews/2026-12-25-bot-equipment-and-robotics-build-report.md`). The owner agreed its contents in conversation on 2026-12-25 ("nothing is wrong, write the design") and asked
 for it to be planned. The calls its author made alone are listed at the end, for the owner to check. Decision 9 was amended
 the same day, on the owner's word: a refit is held or cancelled only while its bot is in the hangar.
 
@@ -241,6 +241,8 @@ refit would change what a past trip is said to have done, because a trip's run i
   bot comes home changed. *Why:* the owner chose the simpler rule for now. No bot turns back
   half way, travels twice for one order, or stands in a factory whose job has let go of it. The material is loaded with
   the bot, so what can still delay it is power. Turning a bot back can be added later.
+  As built, the refusal is about the bot's newest refit. Units of a frame are alike, so an older order may still wait for its own
+  after another has brought its bot home; that order may be held or cancelled, and nothing is lost.
 - **Hold** before the load keeps the bot set aside, and only a cancel frees it. A held order books no material, as any held
   order; the bot is the one thing it keeps, because a refit released while its bot was away would stop the factory.
 - **Cancel** before the load frees the bot at once and costs nothing.

@@ -20,17 +20,17 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   reports the beats over their targets, which are a presenter's, so it is never a rehearsal's verdict. That pace also
   **watches its waits** (`PresenterPace.WatchesWaits`): where a presenter presses F8 it presses the status bar's ×5 and
   sees the wait through, presses ×5 again whenever it is waiting on the game and the clock runs at anything else (an
-  order finishing drops a Campaign to ×1), and gives a wait 360 s rather than 120 s, since the Evidence Bot's is about 142 s. **A step it cannot take stops the run and names itself** (`could not press
+  order finishing drops a Campaign to ×1), and gives a wait 360 s rather than 120 s, since the evidence trip's is about 142 s. **A step it cannot take stops the run and names itself** (`could not press
   CONFIRM BUILD`), through `RehearsalLog.Stop`, so a beat added without a rehearsal for it is a report
   and never a silent wait. `PresenterHands` finds controls by their text and presses them with pushed
   motion, press and release, or with keys, so a button a card covers is not reached past the cover.
   **A block is dragged the same way** (`PresenterHands.Drag`, for the pad lesson's `IF this carries cargo` and `UNLOAD this`, and the miners' `WHERE`, let go on the
   upper half of SORT BY so it lands above). For the drop it puts the computer's own cursor there and back, since the engine reads the place on
   the block from that cursor and not from a pushed event. Its motions carry the held
-  button and a `Relative`, because Godot starts a drag on accumulated relative motion and not on position. A bay's picker lists bots by name, so its row is found by the kind after the name
-  (`PickInBayPicker`), and which of two alike it takes is the roster's order. The evidence bot's beat fits the camera
-  through the side panel and presses `← OVERVIEW` before ASSEMBLE, which is hidden while a socket is open. A list on a block is opened with a click and
-  answered with the arrows and Enter, because its menu is a window of its own, and a number is typed over (`TypeOver`). During the first
+  button and a `Relative`, because Godot starts a drag on accumulated relative motion and not on position. A bay's picker lists bots by name, so its row is found by the frame after the name (`HM-K8 · HAULER`,
+  `PickInBayPicker`), and which of two alike it takes is the roster's order. **The bots are built on Robotics as a player builds them**: NEW BOT, then a choice on the FRAME or COPY OF row, then
+  AUTO FIT for the first, the TOOL box and the side panel's FIT for the camera, and nothing for the copy; ASSEMBLE and CONFIRM ASSEMBLE stand under the card throughout. A list on a block, and AUTO FIT's, is opened with a click and
+  answered with the arrows and Enter (`PickInMenu`), because its menu is a window of its own and is filled only as it opens, and a number is typed over (`TypeOver`). During the first
   Rift trip it visits the EVENTS card and comes back by the trip's card. From `prepare` on nothing
   presses UNLOAD TO HOLD, since the pad's program does it: the craft is home when the pad's LAUNCH has gone and come back.
   The launch is pressed like any other control: LAUNCH, then **a wait for the holoscreen

@@ -43,6 +43,10 @@ change planned; the player's answer is given with each. The room programs' rando
   goal. The one that gets none then says `WAITING: NONE IN STORAGE · NOBODY IS MAKING THEM`, as before. BUILD and ORDER
   BULKHEADS place such orders. What another *task* has booked they do not count (since 2026-12-25). MAKE HERE always makes the whole
   amount.
+- **Two bots of one frame on their way home may change places on the line** (bot equipment spec, Decision 9). Units of a frame are alike, and the
+  first to land brings home the bot whose work was done first. So a bot can stand in the hangar while its refit's order still waits for the
+  other unit, for as long as that one takes. The bot is free and has its new parts, and the order finishes by itself. It takes two factories
+  (`RefitTests.AnEarlierRefitOfTheSameBot_WaitingForItsUnit_CanStillBeHeld_AndSaved`).
 - **A delivery to a slot takes booked stock of its goal.** The task that booked it lacks it until the order's own goods are made. It
   needs a recipe that takes a Bulkhead or a construction unit, and none does today (booking spec, *What came out differently*).
 - **Two factories can each say the other is making a part neither makes** (#114). A room is told `BEING MADE` when

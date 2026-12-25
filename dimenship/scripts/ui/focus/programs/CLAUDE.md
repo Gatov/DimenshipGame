@@ -1,4 +1,4 @@
-# Programs — the facilities' programs, and the Evidence Bot's uploaded mission
+# Programs — the facilities' programs, the miners', and the story missions' uploaded one
 
 Loaded when working under `dimenship/scripts/ui/focus/programs/`.
 
@@ -12,18 +12,18 @@ and tested in `src/Dimenship.ShellModel/Programs/` (`ProgramScreen`, `ProgramEdi
   hands a block its controls and answers what may be dropped on it (`BlockView.Drops`, a `BlockDrop` with its hint and
   its action). Whether a drop fits is the draft's to say (`ProgramEditor.CanInsert`, `CanMove`, `CanAsk`), never the
   canvas's, so the hint and the drop cannot differ.
-- **The Extraction Bot's programs are edited here, and this view speaks of the kind** (bots are individuals spec, Decision 5). It is
-  listed under BOTS above the Evidence Bot, beside the program a new one starts on; picked (`ProgramScreen.PickBot`), the editor shows that
+- **The miners' programs are edited here, and this view speaks of what bots are for and never of one bot** (bots are individuals spec, Decision 5; bot
+  equipment spec, Decision 11). Under BOTS stands each purpose some program is for (`Mining rocks`), whatever frames its bots have, beside the program a new one starts on; picked
+  (`ProgramScreen.PickPurpose`), the editor shows that
   program with a bot's blocks only (`ProgramBlocks.For` over a `ProgramFor`). A program's row says who keeps it
   (`NEW BOTS, HM-K8, HM-B3`), and DELETE is off while anybody does (`ProgramScreen.Held`). RUN reads `GIVE TO ALL`: new bots and
   every bot in a hangar. **A bot that is away is sent nothing**, since the kernel would refuse it, and the line under the button says
-  so (`KeptAway`: `HM-B3 IS AWAY AND KEEPS NEAREST ROCK`). One bot alone is given another program from its bay on the launch
-  screen until the Robotics roster is built.
-- **The Evidence Bot is in the list and has nothing to edit** (`docs/superpowers/specs/2026-12-19-demo-wins-mara-over-design.md`,
+  so (`KeptAway`: `HM-B3 IS AWAY AND KEEPS NEAREST ROCK`). One bot alone is given another program on its card on Robotics or from its bay on the launch
+  screen.
+- **`Story missions` is in the list and has nothing to edit** (`docs/superpowers/specs/2026-12-19-demo-wins-mara-over-design.md`,
   Decision 1): its row says UPLOADED, it has no second list, and `UploadedMission` stands where the editor would, with
-  the bot's name and `EvidenceMission.Uploaded`, the sentence the launch screen shows too. Delete, Ctrl+Z and Ctrl+Y do
-  nothing there. The preview editor it replaced, with its blocks and its Corridor Watch program, is gone; the kernel
-  never knew it.
+  the purpose's label and `EvidenceMission.Uploaded`, the sentence the launch screen shows too. Delete, Ctrl+Z and Ctrl+Y do
+  nothing there.
 - **Everything picked and every draft is the parked `ProgramScreen`'s**, because `Zone.Show` frees the view on every
   switch. It is parked for the world's lifetime, so it goes with the world it speaks of.
 - **The facility canvas holds no program.** Each control and drop is one change through `ProgramScreen.Edit`, found by

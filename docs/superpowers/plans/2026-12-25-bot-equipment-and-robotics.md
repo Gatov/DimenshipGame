@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-Status: Draft, 2026-12-25. Nothing of it is built.
+Status: Built, 2026-12-25 (`docs/reviews/2026-12-25-bot-equipment-and-robotics-build-report.md`).
 
 **Goal:** A bot is a frame with a fitting in each socket. The player builds bots of their own design, changes one by sending it to a factory, and does both on a real Robotics screen.
 

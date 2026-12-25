@@ -1,6 +1,6 @@
 # The Godot shell — chrome, theme, commands, inspector and status bar
 
-Loaded when working anywhere under `dimenship/scripts/ui/`; each view's own notes are in the nested `CLAUDE.md` beside it (`focus/`, `focus/programs/`, `focus/loadouts/`, `intro/`, `demo/`, `launch/`, `missions/`), and the autopilot's in `dimenship/scripts/rehearsal/`.
+Loaded when working anywhere under `dimenship/scripts/ui/`; each view's own notes are in the nested `CLAUDE.md` beside it (`focus/`, `focus/programs/`, `focus/robotics/`, `intro/`, `demo/`, `launch/`, `missions/`), and the autopilot's in `dimenship/scripts/rehearsal/`.
 
 These notes were moved out of the root `CLAUDE.md` to keep it small; a reference to another section ("the Gotchas", "the content pipeline", "the Godot shell", "above", "below") points to the nested file the root's *Where the detailed notes live* table names for it.
 
@@ -15,7 +15,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   with `Executor(id)`, `Storage(id)`, `Transport(id)` or `Order(id)`, each null for an id it does not carry.
 - **A view that must remember something across a view change parks it** (`ShellContext.Parked`, a `ParkedState` keyed by
   type), because `Zone.Show` frees the view. A parked kind is an `IParked` beside the view that parks it and has to state
-  its lifetime: the **world's**, which `ShellContext.BeginWorld` drops when another world is put in play, or the
+  its lifetime: the **world's**, which `ShellRoot.ClearParkedSession` drops (`ParkedState.DropWorld`) when another world is put in play, or the
   **session's**. Never add a property to `ShellContext` for it: a world's ids kept past their world name other things.
 - **Panel ids are persisted in `user://layout.json`** and must not be renamed casually. Two carry
   historical names on purpose: the centre view is `"overview"` although it draws the base graph, and the
@@ -89,7 +89,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   ship unmodified with `assets/fonts/OFL.txt`, and their `.import` sidecars come from the editor,
   never by hand.
 - **Commands wear one of three looks**, all in `ShellTheme` (`2026-12-22-command-buttons-design.md`): `ApplyPrimary`,
-  filled with the accent, for the one thing a panel is for (BUILD, LAUNCH, APPROVE, APPLY, ASSEMBLE, FIT), at most one
+  filled with the accent, for the one thing a panel is for (BUILD, LAUNCH, APPROVE, APPLY, ASSEMBLE, SEND TO FACTORY), at most one
   at rest per panel; `ApplySecondary`, a visible outline, for what leaves, undoes or drops (BACK, DISCARD, REVERT,
   CANCEL ORDER); `ApplyDestructive`, red, for the confirming press of what is gone for good, which is CONFIRM EJECT
   and CONFIRM DELETE and nothing else: cancelling is not red. `ApplyGlass` is for small controls (tabs, filters,
@@ -97,11 +97,11 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `ConfirmRow`**: BACK and CONFIRM, and the cost under them when there is one (above, it pushed CONFIRM from under the pointer). It holds no gate, so its owner keeps the
   `ConfirmGate` or `SubjectGate`, and disarms it on `BackPressed`; the row draws BACK itself, and the owner
   draws the arming press at once (`SetArmed` or `Refresh`), because a paused game delivers no snapshot. The rehearsal finds buttons by their first words (`PresenterHands.Button`), so a command
-  keeps them: BUILD, CONFIRM BUILD, ASSEMBLE, CONFIRM ASSEMBLE, LAUNCH, CONFIRM LAUNCH, UNLOAD TO HOLD.
+  keeps them: BUILD, CONFIRM BUILD, ASSEMBLE, CONFIRM ASSEMBLE, `FIT …`, LAUNCH, CONFIRM LAUNCH, UNLOAD TO HOLD.
 - **An item's quantity goes through `Labels.Quantity` (every digit) or `Labels.ShortQuantity` (the fraction dropped
   once there is a whole unit, for a card or a feed), never `Units.Format`.** They read the item's unit off the catalog
   through `ItemQuantity`: `8,000 kg` for a weighed material, `×2` for a counted one, so a bot and a tonne of ore are
-  never both `1.000`. A count that is followed by its label keeps the order `×1 EXTRACTION BOT`
+  never both `1.000`. A count that is followed by its label keeps the order `×1 HAULER`
   (`Labels.Pieces`). `Units.Format` stays for readings that are not an item's quantity: power (`MW`) and the event
   log's raw `key=value` view. A transport line can carry two items, so its IN FLIGHT / LOADED / DELIVERED rows use an
   item's unit only with exactly one item aboard and otherwise read a percentage and bare numbers. The quantity
@@ -160,9 +160,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   shows a wait never picks a colour. The rail and zone
   headings no longer use `StateWarn`, nor do a busy conveyor (`FlowHigh`, the accent brightened) or the power readings (DRAW and RESERVE read in `TextPrimary` or the accent, RESERVE in `StateFault` at zero; issue #80); the title bar's `▮ DIMENSHIP` brand is the one amber that is identity and not state. A new Sandbox starts paused and a Campaign (the demo shell) at ×1. **In both, a finished order resets the speed
   to ×1 and never stops the clock** (`SimulationDriver.CheckOrderCompleted`, one rule with no mode flag); a clock
-  already paused stays paused and resumes at ×1, so a jump still lands paused and the player's own PAUSE is unchanged,
-  and a concept view's
-  `PanelDescriptor.PreviewNote` marks it PREVIEW on the rail with a sentence saying what is kept.
+  already paused stays paused and resumes at ×1, so a jump still lands paused and the player's own PAUSE is unchanged.
 - **A decision goes in a projection or a shell model, and Godot code draws what it is handed.** Nothing under
   `dimenship/scripts/` is reached by a unit test, so a rule written there is checked by eye. What a fact means is the
   kernel's (`src/Dimenship.Core/Presentation`); which rows, words and commands a screen shows is `Dimenship.ShellModel`'s;
@@ -210,8 +208,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   over `snapshot.PreparationMaterial`. Because CONFIRM PREPARE orders nothing, preparing a slot before building
   Pad 1 leaves the opening Basic Metals free (`PreparingFirstTests`; the owner's choice in
   `docs/reviews/2026-12-16-unfinished-vessel-first-choices.md`). A reactor has no EMERGENCY SYNTHESIS button
-  (`2026-12-18-reactor-program-design.md`, Decision 3): a player with no metal and no miner presses
-  ASSEMBLE on a miner, and the reactor makes its metal from void dust by itself. **The side zone is a fixed width**
+  (`2026-12-18-reactor-program-design.md`, Decision 3): a player with no metal and no miner orders
+  a miner on Robotics, and the reactor makes its metal from void dust by itself. **The side zone is a fixed width**
   (`ShellRoot.InspectorWidth`, 320, as its minimum; it is a column, `_side`, of the inspector zone over the demo tracker's slot, which has no height outside a demo), because it is as wide as its content's minimum
   and the inspector once set it: a pad with a craft away stood wider than a factory, so each
   selection moved the graph's edge. So nothing in the inspector may ask for width: a row's value
@@ -242,7 +240,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   find an order by a command's words. UP and DOWN go past the neighbour in the list shown (`OrderMoves.Past`). CANCEL ORDER is two
   presses (`SubjectGate` over the order and `OrderList.CancelScrapsARun`, with `OrderList.CancelCost` under them only when a
   run becomes Scrap), never red, and keeps its second press even when free, because the next card slides up under the pointer; it
-  disarms on BACK, on closing the card, on UP, DOWN or HOLD, on a change of selection and when its answer changes. There is no
+  disarms on BACK, on closing the card, on UP, DOWN or HOLD, on a change of selection and when its answer changes. **While a refit's bot is
+  away for it, HOLD and CANCEL ORDER are off with the kernel's reason** (`OrderRow.Locked`), and an armed cancel disarms. A refit's card is named by its bot, `HM-K8 · REFIT`. There is no
   priority, amend, move or reassign control: the player cancels and orders again.
 - **The base graph's camera**
   is parked as a `GraphView` for a trip to another view and back, since
