@@ -356,7 +356,7 @@ public class WorldSaveTests
         state.Vessel.Facilities.Single(f => f.Id == DefaultVessel.DockA).Built = true;
         Roster.Put(state, Shipped.Catalog, DefaultVessel.Hangar, DefaultVessel.ExtractionBot, bots + home);
         var engine = new SimulationEngine(Shipped.Catalog, state);
-        engine.Launch(DefaultVessel.DockA, DefaultVessel.ShallowRift, bots);
+        Launches.Send(engine, DefaultVessel.DockA, DefaultVessel.ShallowRift, bots);
         return engine;
     }
 

@@ -3,6 +3,7 @@ using Dimenship.Core.Presentation;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.Tests.Simulation;
 using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Launch;
 using Dimenship.ShellModel.Missions;
@@ -66,7 +67,7 @@ public class IdleTripTests
     {
         var vessel = WithIdle(program, bots);
         var engine = vessel.Engine;
-        Accepted(engine.Execute(new LaunchExpedition(DockA, Runs.RiftId, bots)));
+        Accepted(engine.Execute(Launches.Of(engine, DockA, Runs.RiftId, bots)));
         var working = 0;
         TripMoment? before = null;
         long sinceBefore = 0;
@@ -126,7 +127,7 @@ public class IdleTripTests
     public void ATripThatNeededNoWork_IsReplayedFromEndToEnd(string program, int bots)
     {
         var vessel = WithIdle(program, bots);
-        Accepted(vessel.Engine.Execute(new LaunchExpedition(DockA, Runs.RiftId, bots)));
+        Accepted(vessel.Engine.Execute(Launches.Of(vessel.Engine, DockA, Runs.RiftId, bots)));
         Missions.AdvanceUntilAllHome(vessel.Engine);
         var replay = new MissionReplay(vessel.Engine.Snapshot.Missions.Single(), Runs.Rift);
         while (replay.Speed != 1)
@@ -162,7 +163,7 @@ public class IdleTripTests
     {
         var vessel = WithIdle("empty", 1);
         var engine = vessel.Engine;
-        Accepted(engine.Execute(new LaunchExpedition(DockA, Runs.RiftId)));
+        Accepted(engine.Execute(Launches.Of(engine, DockA, Runs.RiftId)));
         var live = new List<(int At, CraftShift Craft)>();
         CraftShift Drawn(MissionState mission, long tick, int sub) =>
             CraftShift.At(TripClock.Of(mission, Runs.Rift, tick, sub)!, mission, Runs.Rift, tick, sub, msPerTick);
@@ -193,9 +194,9 @@ public class IdleTripTests
         var vessel = WithIdle(program, bots);
         var composer = new LaunchComposer(Vessel.Catalog, vessel.Engine.Snapshot, DockA);
         if (bots == 2)
-            Assert.That(composer.Fill(2, Runs.Miner), Is.True);
+            Assert.That(composer.Fill(2, new BotId(2)), Is.True);
 
-        Assert.That(composer.Command!.Bots, Is.EqualTo(bots), "fixture");
+        Assert.That(composer.Command!.Bots, Has.Count.EqualTo(bots), "fixture");
         Assert.That(composer.Estimate, Is.EqualTo(new TripEstimate(10, 20, 0, 20, Home, new TripRange(Home, Home, Home), Sampled: true)));
         Assert.That((composer.Estimate.Total, composer.Estimate.Saving), Is.EqualTo(((long)Home, 0L)));
     }

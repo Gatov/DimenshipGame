@@ -21,7 +21,7 @@ public class LaunchProgramTests
     {
         var engine = Builder().Engine();
 
-        Assert.That(engine.Execute(new LaunchExpedition(Pad, Rift, 2)), Is.InstanceOf<CommandAccepted>());
+        Assert.That(engine.Execute(Launches.Of(engine, Pad, Rift, 2)), Is.InstanceOf<CommandAccepted>());
 
         var mission = engine.State.Missions.Missions.Single();
         Assert.That(mission.Crew.Select(p => p.Id.Value), Is.EqualTo(new[] { "nearest_rock", "nearest_rock" }));
@@ -29,50 +29,30 @@ public class LaunchProgramTests
         Assert.That(engine.Available(PadHold, MatterMix), Is.EqualTo(8_000_000));
     }
 
-    [Test]
-    public void ALaunch_WithAProgramForAnotherType_IsRefused_AndChangesNothing()
-    {
-        var engine = Builder().Engine();
-        var before = WorldSave.Write(engine.Catalog, engine.State);
-
-        var result = engine.Execute(new LaunchExpedition(Pad, Rift, 1, new[] { new ProgramId("basic") }));
-
-        Assert.That(result, Is.InstanceOf<CommandRefused>());
-        Assert.That(((CommandRefused)result).Reason, Is.EqualTo("'Basic' is no program for an extraction_bot."));
-        Assert.That(WorldSave.Write(engine.Catalog, engine.State), Is.EqualTo(before));
-    }
-
-    [Test]
-    public void ALaunch_WithAProgramCountThatIsNotTheCrew_IsRefused()
-    {
-        var engine = Builder().Engine();
-
-        var result = engine.Execute(new LaunchExpedition(Pad, Rift, 2, new[] { new ProgramId("nearest_rock") }));
-
-        Assert.That(result, Is.InstanceOf<CommandRefused>());
-        Assert.That(engine.State.Missions.Missions, Is.Empty);
-    }
 
     [Test]
     public void TwoBotsThatSpreadOut_LandSooner()
     {
         var engine = Builder().Engine();
-        var spread = Write(engine, "Spread Out", SpreadOut);
+        Roster.Keep(engine, Write(engine, "Spread Out", SpreadOut));
 
-        Assert.That(engine.Execute(new LaunchExpedition(Pad, Rift, 2, new[] { spread, spread })), Is.InstanceOf<CommandAccepted>());
+        Assert.That(engine.Execute(Launches.Of(engine, Pad, Rift, 2)), Is.InstanceOf<CommandAccepted>());
 
         Assert.That(UntilDelivered(engine), Is.EqualTo(Trip(FirstWorkSpreadOut)));
     }
 
-    [TestCase(false)]
-    [TestCase(true)]
-    public void AProgramChangedOrDeleted_AfterTheLaunch_ChangesNothingInFlight(bool delete)
+    /// <summary>
+    /// Changed is all it can be: the bots that fly a program keep it until they are home, so it cannot be deleted under them
+    /// (<see cref="BotProgramKeptTests"/>).
+    /// </summary>
+    [Test]
+    public void AProgramChanged_AfterTheLaunch_ChangesNothingInFlight()
     {
         SimulationEngine Launched()
         {
             var engine = Builder().Engine();
-            var spread = Write(engine, "Spread Out", SpreadOut);
-            Assert.That(engine.Execute(new LaunchExpedition(Pad, Rift, 2, new[] { spread, spread })), Is.InstanceOf<CommandAccepted>());
+            Roster.Keep(engine, Write(engine, "Spread Out", SpreadOut));
+            Assert.That(engine.Execute(Launches.Of(engine, Pad, Rift, 2)), Is.InstanceOf<CommandAccepted>());
             return engine;
         }
 
@@ -82,9 +62,8 @@ public class LaunchProgramTests
         edited.Advance(SimulationEngine.LaunchPreparationTicks + Transit + 5);
         twin.Advance(SimulationEngine.LaunchPreparationTicks + Transit + 5);
 
-        // Its Find rule taken away, or the program gone: the bots away fly what they took.
-        Command change = delete ? new DeleteProgram(program) : new ChangeProgram(program, SpreadOut.Take(1).ToList());
-        Assert.That(edited.Execute(change), Is.InstanceOf<CommandAccepted>());
+        // Its Find rule taken away: the bots away fly what they took.
+        Assert.That(edited.Execute(new ChangeProgram(program, SpreadOut.Take(1).ToList())), Is.InstanceOf<CommandAccepted>());
 
         Assert.That(UntilDelivered(edited), Is.EqualTo(UntilDelivered(twin)));
         Assert.That(edited.Available(PadHold, MatterMix), Is.EqualTo(8_000_000));
@@ -103,16 +82,6 @@ public class LaunchProgramTests
         Assert.That(engine.Snapshot.NewBotPrograms.Keys, Is.EqualTo(new[] { DefaultVessel.ExtractionBot }));
     }
 
-    [Test]
-    public void ALaunchToTheEvidenceSite_TakesNoPrograms()
-    {
-        var engine = Shipped.Engine();
-
-        var result = engine.Execute(new LaunchExpedition(DefaultVessel.DockA, DefaultVessel.NativeDayBehind, 1,
-            new[] { new ProgramId("nearest_rock") }));
-
-        Assert.That(result, Is.InstanceOf<CommandRefused>());
-    }
 
     /// <summary>
     /// A launch names the bay each bot flies from, so a craft whose bay 1 was left empty sends its bot from bay 2, and the
@@ -125,7 +94,7 @@ public class LaunchProgramTests
         var catalog = builder.Catalog();
         var engine = builder.Engine();
 
-        Assert.That(engine.Execute(new LaunchExpedition(Pad, Rift, 1, null, new[] { 2 })), Is.InstanceOf<CommandAccepted>());
+        Assert.That(engine.Execute(Launches.Of(engine, Pad, Rift, 1, new[] { 2 })), Is.InstanceOf<CommandAccepted>());
 
         Assert.That(engine.State.Missions.Missions.Single().Bays, Is.EqualTo(new[] { 2 }));
         var saved = WorldSave.Read(WorldSave.Write(catalog, engine.State), catalog, new[] { builder.Scenario() });
@@ -143,11 +112,16 @@ public class LaunchProgramTests
     {
         var engine = Builder().Engine();
 
-        Assert.That(engine.Execute(new LaunchExpedition(Pad, Rift, 2)), Is.InstanceOf<CommandAccepted>());
+        Assert.That(engine.Execute(Launches.Of(engine, Pad, Rift, 2)), Is.InstanceOf<CommandAccepted>());
 
         Assert.That(engine.State.Missions.Missions.Single().Bays, Is.EqualTo(new[] { 1, 2 }));
-        Assert.That(new LaunchExpedition(Pad, Rift, 2), Is.EqualTo(new LaunchExpedition(Pad, Rift, 2, null, new[] { 1, 2 })),
+        var bots = new[] { new BotId(1), new BotId(2) };
+        var launch = new LaunchExpedition(Pad, Rift, bots);
+        Assert.That(launch, Is.EqualTo(new LaunchExpedition(Pad, Rift, bots.ToList(), new[] { 1, 2 })),
             "naming the bays in order is the launch that names none");
+        Assert.That(launch.GetHashCode(), Is.EqualTo(new LaunchExpedition(Pad, Rift, bots.ToList(), new[] { 1, 2 }).GetHashCode()));
+        Assert.That(launch, Is.Not.EqualTo(new LaunchExpedition(Pad, Rift, new[] { bots[1], bots[0] })), "who sits in which bay is part of it");
+        Assert.That(launch.ToString(), Does.Contain("Bots = [1, 2], Bays = [1, 2]"));
     }
 
     [TestCase(2, new[] { 1 }, "2 bots go to rift, and 1 bays were named for them.")]
@@ -160,7 +134,7 @@ public class LaunchProgramTests
         var engine = Builder().Engine();
         var before = WorldSave.Write(engine.Catalog, engine.State);
 
-        var result = engine.Execute(new LaunchExpedition(Pad, Rift, bots, null, bays));
+        var result = engine.Execute(Launches.Of(engine, Pad, Rift, bots, bays));
 
         Assert.That(result, Is.InstanceOf<CommandRefused>());
         Assert.That(((CommandRefused)result).Reason, Is.EqualTo(reason));
@@ -173,7 +147,7 @@ public class LaunchProgramTests
         var builder = Builder();
         var catalog = builder.Catalog();
         var engine = builder.Engine();
-        engine.Execute(new LaunchExpedition(Pad, Rift, 2));
+        engine.Execute(Launches.Of(engine, Pad, Rift, 2));
         var written = WorldSave.Write(catalog, engine.State);
         var bays = System.Text.RegularExpressions.Regex.Replace(written, "\"bays\": \\[\\s*1,\\s*2\\s*\\]", "\"bays\": [2, 1]");
         Assert.That(bays, Is.Not.EqualTo(written), "the save writes the bays");

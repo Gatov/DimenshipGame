@@ -1,6 +1,7 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.Tests.Simulation;
 using Dimenship.ShellModel.Launch;
 using Dimenship.ShellModel.Missions;
 using NUnit.Framework;
@@ -21,7 +22,7 @@ public class LaunchPadChoiceTests
     {
         vessel.Commission(pad);
         vessel.PutInHangar(new ItemId("evidence_bot"));
-        var result = vessel.Engine.Execute(new LaunchExpedition(pad, new StratumId("native_day_behind")));
+        var result = vessel.Engine.Execute(Launches.Of(vessel.Engine, pad, new StratumId("native_day_behind")));
         Assert.That(result, Is.Not.InstanceOf<CommandRefused>(), (result as CommandRefused)?.Reason);
     }
 

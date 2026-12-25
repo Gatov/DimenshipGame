@@ -59,7 +59,7 @@ public sealed partial class SimulationEngine
         switch (command)
         {
             case LaunchExpedition launch:
-                Launch(launch.Dock, launch.Site, launch.Bots, launch.Programs, launch.Bays);
+                Launch(launch.Dock, launch.Site, launch.Bots, launch.Bays);
                 return Done();
 
             case SetBotProgram kept:

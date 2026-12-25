@@ -1,5 +1,6 @@
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.Tests.Simulation;
 using Dimenship.ShellModel.Missions;
 using NUnit.Framework;
 
@@ -339,7 +340,7 @@ public class MissionMonitorModelTests
 
         vessel.Commission(DockA);
         vessel.PutInHangar(new ItemId("extraction_bot"));
-        var launch = vessel.Engine.Execute(new LaunchExpedition(DockA, Missions.Rift));
+        var launch = vessel.Engine.Execute(Launches.Of(vessel.Engine, DockA, Missions.Rift));
         Assert.That(launch, Is.InstanceOf<CommandAccepted>(), (launch as CommandRefused)?.Reason);
         var away = vessel.Engine.Snapshot;
         var unready = away with

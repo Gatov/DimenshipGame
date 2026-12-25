@@ -1406,7 +1406,7 @@ internal sealed class RandomPlayer
             case 9:
                 var pads = Docks();
                 var site = Catalog.Strata[_random.Next(Catalog.Strata.Count)].Id;
-                Do(new LaunchExpedition(pads[_random.Next(pads.Count)].Id, site, _random.Next(1, 3)), out fault);
+                Do(Launches.Of(_engine, pads[_random.Next(pads.Count)].Id, site, _random.Next(1, 3)), out fault);
                 break;
             case 10:
                 var docks = Docks();

@@ -2,6 +2,7 @@ using Dimenship.Core.Content;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.Tests.Simulation;
 using Dimenship.ShellModel.Programs;
 using NUnit.Framework;
 
@@ -235,6 +236,64 @@ public class ProgramScreenTests
         Assert.That(ProgramPath.Step(_vessel.Engine.Snapshot.Program(copy)!.Rules, TargetStep),
             Is.EqualTo(new SetTarget(new TargetKindId("rock"), new TargetStage[] { new WhereNumber("locks", Comparison.LessThan, 1), new SortBy("distance", SortOrder.Low) })));
         Assert.That(_screen.TargetRunsShown, Is.True);
+    }
+
+    private ProgramId?[] Kept() => _vessel.Engine.Snapshot.Bots.Select(b => b.Program).ToArray();
+
+    /// <summary>
+    /// A bay flies what its bot keeps, so a copy that reached new bots alone would leave the player's edit flown by nobody.
+    /// </summary>
+    [Test]
+    public void EditingAShippedProgram_MovesEveryBotThatKeptIt_AndNewBots_ToTheCopy()
+    {
+        _vessel.PutInHangar(Miner);
+        _vessel.PutInHangar(EvidenceBot);
+        _vessel.PutInHangar(Miner);
+        _vessel.Engine.Advance(1);
+        See();
+        _screen.PickBot(Miner);
+
+        Assert.That(_screen.Edit(e => e.AddRule()), Is.True);
+        See();
+
+        var copy = _screen.Shown!.Value;
+        Assert.That(copy.IsWritten, Is.True);
+        Assert.That(Kept(), Is.EqualTo(new ProgramId?[] { copy, null, copy }));
+        Assert.That(_vessel.Engine.Snapshot.NewBotPrograms[Miner], Is.EqualTo(copy));
+    }
+
+    [Test]
+    public void ABotOnAnotherProgram_IsNotMoved_ByThatEdit()
+    {
+        _vessel.PutInHangar(Miner);
+        _vessel.PutInHangar(Miner);
+        var own = ((CommandAccepted)_vessel.Engine.Execute(new CloneProgram(NearestRock, null))).Program!.Value;
+        _vessel.Engine.Advance(1);
+        Assert.That(_vessel.Engine.Execute(new SetBotProgram(new BotId(2), own)), Is.InstanceOf<CommandAccepted>());
+        See();
+        _screen.PickBot(Miner);
+
+        Assert.That(_screen.Edit(e => e.AddRule()), Is.True);
+
+        Assert.That(Kept(), Is.EqualTo(new ProgramId?[] { _screen.Shown, own }));
+    }
+
+    /// <summary>The owner, 2026-12-25: a bot that is away keeps what it left with until it is home, so the copy passes it by.</summary>
+    [Test]
+    public void ABotThatIsAway_StaysOnTheOriginal_WhenItIsEdited()
+    {
+        _vessel.Commission(new ExecutorId("dock_a"));
+        _vessel.PutInHangar(Miner);
+        _vessel.PutInHangar(Miner);
+        _vessel.Engine.Advance(1);
+        Launches.Send(_vessel.Engine, new ExecutorId("dock_a"), new StratumId("shallow_rift"));
+        See();
+        _screen.PickBot(Miner);
+
+        Assert.That(_screen.Edit(e => e.AddRule()), Is.True);
+
+        Assert.That(_screen.Refused, Is.Null, "nothing was asked that is refused");
+        Assert.That(Kept(), Is.EqualTo(new ProgramId?[] { NearestRock, _screen.Shown }));
     }
 
     [Test]

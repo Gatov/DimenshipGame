@@ -116,14 +116,16 @@ public sealed partial class LaunchHoloscreen : Control
     private readonly List<(MissionKind Kind, Button Button, Control Locked, Label Reason)> _kindButtons = new();
     private readonly List<(StratumId Site, Button Button, Label Detail)> _siteButtons = new();
     private MissionKind? _shownKind;
-    private IReadOnlyList<HangarBot> _shownStock = Array.Empty<HangarBot>();
-    private IReadOnlyList<ItemId?> _shownAboard = Array.Empty<ItemId?>();
+    private IReadOnlyList<(HangarBot Bot, string? Status)>? _shownStock;
 
     private IReadOnlyList<LaunchBay> _bays = Array.Empty<LaunchBay>();
     private IReadOnlyList<HangarBot> _stock = Array.Empty<HangarBot>();
     private WorldSnapshot? _snapshot;
     private FittingPicker? _picker;
     private int _pickerBay;
+
+    /// <summary>The bots the open picker lists, by row, so a press names the bot the player read and not the one now at its place.</summary>
+    private IReadOnlyList<HangarBot> _offered = Array.Empty<HangarBot>();
 
     /// <summary>Whether the open picker chooses the bay's program (BAY 2 · CHOOSE A PROGRAM) rather than its bot.</summary>
     private bool _pickingProgram;
@@ -617,13 +619,13 @@ public sealed partial class LaunchHoloscreen : Control
             Mark(button, id == site.Id);
         }
 
-        // The rows say which bays hold a bot, so a fill rebuilds them as a change of stock does.
-        var aboard = _bays.Select(bay => bay.Bot).ToList();
-        if (!_stock.SequenceEqual(_shownStock) || !aboard.SequenceEqual(_shownAboard))
+        // The rows say which bay holds a bot and which bots the site takes, so a fill, a change of seat and another type
+        // rebuild them as a change of stock does.
+        var rail = _stock.Select(bot => (bot, StockStatus(bot))).ToList();
+        if (_shownStock is null || !rail.SequenceEqual(_shownStock))
         {
-            _shownStock = _stock;
-            _shownAboard = aboard;
-            RebuildStock();
+            _shownStock = rail;
+            RebuildStock(rail);
         }
 
         _stage.Show(_bays.Select(Face).ToList(), site, estimate, Lanes(site), CraftCaption(), PickerOpen ? _pickerBay : -1);
@@ -706,11 +708,9 @@ public sealed partial class LaunchHoloscreen : Control
         ? $"On confirm the bots leave the hangar and the craft lifts off from {Title(_composer.PadName)}."
         : $"On confirm the bot leaves the hangar and the craft lifts off from {Title(_composer.PadName)}.";
 
-    /// <summary>Free bots of the site's type not already in a bay: what one more bay could take.</summary>
-    private int Spare => (_stock.FirstOrDefault(bot => bot.Taken)?.Free ?? 0) - _composer.Crew;
 
     /// <summary>
-    /// A bay as its box draws it: its bot (with SAVES NO TIME under it when the bot adds no round), or
+    /// A bay as its box draws it: its bot by name (with SAVES NO TIME under it when the bot adds no round), or
     /// why it is closed, or, empty, what would fill it: ADD A BOT while a spare bot of the site's type
     /// is free, and ASSEMBLE ONE IN ROBOTICS while none is. LEAVE EMPTY is the picker's choice and not
     /// a face, because a bay the player emptied is still a bay a press can fill.
@@ -722,15 +722,16 @@ public sealed partial class LaunchHoloscreen : Control
             return new BayFace(null, bay.Note, null, false);
         }
 
-        if (bay.Bot is not { } bot)
+        if (_stock.FirstOrDefault(row => row.Id == bay.Bot) is not { } bot)
         {
-            return new BayFace(null, bay.Note ?? (Spare > 0 ? "ADD A BOT" : LaunchComposer.AssembleOne), null, true);
+            return new BayFace(
+                null, bay.Note ?? (_composer.BotsFor(bay.Number).Count > 0 ? "ADD A BOT" : LaunchComposer.AssembleOne), null, true);
         }
 
-        var picture = BotPicture.Of(bot);
+        var picture = BotPicture.Of(bot.Kind);
         var program = ProgramName(bay);
         return new BayFace(
-            Labels.Item(bot),
+            bot.Name,
             bay.Note ?? (program is null ? picture?.Frame.ToUpperInvariant() : $"PROGRAM: {program}"),
             picture?.Art,
             true);
@@ -899,7 +900,7 @@ public sealed partial class LaunchHoloscreen : Control
             : $"{TripClock.Text(site.WorkTicks ?? 0)} ON SITE";
     }
 
-    private void RebuildStock()
+    private void RebuildStock(IReadOnlyList<(HangarBot Bot, string? Status)> rail)
     {
         foreach (var child in _stockList.GetChildren())
         {
@@ -907,9 +908,14 @@ public sealed partial class LaunchHoloscreen : Control
             child.QueueFree();
         }
 
-        foreach (var bot in _stock)
+        if (rail.Count == 0)
         {
-            var usable = bot.Taken && bot.Free > 0;
+            _stockList.AddChild(RowNote("NO BOT IN THE HANGAR"));
+        }
+
+        foreach (var (bot, status) in rail)
+        {
+            var usable = bot.Kind == _composer.SiteBot;
 
             // A glass card per bot, as the mockup's hangar draws them, and a picture a player can
             // tell a hauler from a rover by.
@@ -921,7 +927,7 @@ public sealed partial class LaunchHoloscreen : Control
             row.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
             card.AddChild(row);
 
-            var picture = BotPicture.Of(bot.Item);
+            var picture = BotPicture.Of(bot.Kind);
             row.AddChild(picture is null
                 ? new Control { CustomMinimumSize = BotThumb }
                 : LineArtThumb.Create(picture.Art, BotThumb, usable ? ShellPalette.Projection : ShellPalette.TextFaint));
@@ -930,34 +936,23 @@ public sealed partial class LaunchHoloscreen : Control
             text.AddThemeConstantOverride("separation", 0);
             row.AddChild(text);
 
-            var name = ShellTheme.Text(Labels.Item(bot.Item), ShellTheme.Tag);
+            var name = ShellTheme.Text(bot.Name, ShellTheme.Tag);
             name.AddThemeColorOverride("font_color", usable ? ShellPalette.TextTitle : ShellPalette.TextDim);
             text.AddChild(name);
 
-            text.AddChild(RowNote($"×{bot.Free} FREE"));
-            if (StockStatus(bot) is { } status)
+            text.AddChild(RowNote(Labels.Item(bot.Kind).ToUpperInvariant()));
+            if (status is not null)
             {
                 text.AddChild(RowNote(status));
             }
         }
     }
 
-    /// <summary>The reason a bot cannot go (NOT FOR MINING), or which bays hold it (IN BAY 1, IN BAYS 1, 2), or nothing.</summary>
-    private string? StockStatus(HangarBot bot)
-    {
-        if (bot.Note is { } note)
-        {
-            return note;
-        }
-
-        var bays = _bays.Where(bay => bay.Bot == bot.Item).Select(bay => bay.Number).ToList();
-        return bays.Count switch
-        {
-            0 => null,
-            1 => $"IN BAY {bays[0]}",
-            _ => $"IN BAYS {string.Join(", ", bays)}",
-        };
-    }
+    /// <summary>The reason a bot cannot go (NOT FOR MINING), or the bay that holds it (IN BAY 1), or nothing.</summary>
+    private string? StockStatus(HangarBot bot) =>
+        bot.Kind != _composer.SiteBot ? LaunchComposer.NotFor(_composer.Kind)
+        : _bays.FirstOrDefault(bay => bay.Bot == bot.Id) is { } bay ? $"IN BAY {bay.Number}"
+        : null;
 
     /// <summary>
     /// A line of a hangar row, one fact per line and clipped, never wrapped: a wrapped label reports
@@ -973,9 +968,8 @@ public sealed partial class LaunchHoloscreen : Control
     }
 
     /// <summary>
-    /// The open picker's rows, for its bay: every bot the hangar holds, greyed with its reason where
-    /// the bay cannot take it (another site's bot, none in the hangar, or every free one already in a
-    /// bay), then LEAVE EMPTY.
+    /// The open picker's rows, for its bay: the bots it may take, by name and kind (bots are individuals spec, Decision 5),
+    /// each over the program it keeps, then LEAVE EMPTY. With none to take, one greyed row says so and what would help.
     /// </summary>
     private IReadOnlyList<PickerChoice> Choices()
     {
@@ -985,21 +979,24 @@ public sealed partial class LaunchHoloscreen : Control
             return ProgramChoices(bay);
         }
 
-        var choices = _stock.Select(bot =>
+        _offered = _composer.BotsFor(_pickerBay + 1);
+        var choices = _offered.Select(bot =>
         {
-            var picture = BotPicture.Of(bot.Item);
-            var current = bay?.Bot == bot.Item;
-            var spare = bot.Free - _bays.Count(b => b.Bot == bot.Item);
-            var usable = bot.Taken && (current || spare > 0);
+            var picture = BotPicture.Of(bot.Kind);
+            var kept = bot.Program is { } id ? _snapshot?.Program(id)?.Label.ToUpperInvariant() : null;
             return new PickerChoice(
-                Labels.Item(bot.Item),
-                picture?.Frame.ToUpperInvariant(),
+                $"{bot.Name} · {Labels.Item(bot.Kind).ToUpperInvariant()}",
+                kept is null ? picture?.Frame.ToUpperInvariant() : $"PROGRAM: {kept}",
                 picture?.Art,
-                usable,
-                bot.Note ?? (bot.Free == 0 ? "NONE IN HANGAR" : current || spare > 0 ? "IN HANGAR" : "ALL IN BAYS"),
-                $"×{bot.Free}",
-                current);
+                Enabled: true,
+                Note: null,
+                Chip: null,
+                Current: bay?.Bot == bot.Id);
         }).ToList();
+        if (choices.Count == 0)
+        {
+            choices.Add(new PickerChoice("NO BOT FREE", LaunchComposer.AssembleOne, null, false, null, null, false));
+        }
 
         choices.Add(new PickerChoice(
             "LEAVE EMPTY",
@@ -1071,6 +1068,7 @@ public sealed partial class LaunchHoloscreen : Control
     /// <summary>
     /// Row <paramref name="index"/> of the picker, for the bay it opened on: a bot from the hangar, or
     /// LEAVE EMPTY after the last. A fill the composer refuses changes nothing, and the picker closes.
+    /// A program is the bot's own to keep, so choosing one is sent to the vessel at once and not kept for the launch.
     /// </summary>
     private void Pick(int index)
     {
@@ -1078,18 +1076,15 @@ public sealed partial class LaunchHoloscreen : Control
         if (_pickingProgram)
         {
             var programs = _composer.ProgramsFor(bay + 1);
-            if (index < programs.Count)
-            {
-                _composer.ChooseProgram(bay + 1, programs[index].Id);
-            }
-
-            ClearRefusal();
+            var change = index < programs.Count ? _composer.ProgramChange(bay + 1, programs[index].Id) : null;
             _picker?.Close();
-            Render();
+            Send(change);
             return;
         }
 
-        if (index > _stock.Count)
+        // One greyed row stands for none, which no press reaches.
+        var leaveEmpty = Math.Max(1, _offered.Count);
+        if (index > leaveEmpty)
         {
             // PROGRAM: …, after LEAVE EMPTY: the bot's picker gives way to its program's, on the same bay.
             _picker?.Close();
@@ -1097,10 +1092,32 @@ public sealed partial class LaunchHoloscreen : Control
             return;
         }
 
-        _composer.Fill(bay + 1, index < _stock.Count ? _stock[index].Item : null);
+        _composer.Fill(bay + 1, index < leaveEmpty ? _offered[index].Id : null);
         ClearRefusal();
         _picker?.Close();
         Render();
+    }
+
+    /// <summary>
+    /// Sends a command that is not the launch and draws the vessel it left. Refused, the kernel's reason stands where a
+    /// launch's would.
+    /// </summary>
+    private void Send(Command? command)
+    {
+        ClearRefusal();
+        if (command is not null && _context.Actions.Execute(command) is CommandRefused refused)
+        {
+            Refuse(refused);
+        }
+
+        Render();
+    }
+
+    private void Refuse(CommandRefused refused)
+    {
+        _refusal.Text = Labels.Refusal(refused);
+        _refusal.Visible = true;
+        _note.Visible = false;
     }
 
     private void ChooseKind(MissionKind kind)
@@ -1138,9 +1155,7 @@ public sealed partial class LaunchHoloscreen : Control
 
         if (_context.Actions.Execute(command) is CommandRefused refused)
         {
-            _refusal.Text = Labels.Refusal(refused);
-            _refusal.Visible = true;
-            _note.Visible = false;
+            Refuse(refused);
             return;
         }
 

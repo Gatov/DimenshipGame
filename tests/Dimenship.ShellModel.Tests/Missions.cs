@@ -2,6 +2,7 @@ using Dimenship.Core.Content;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.Tests.Simulation;
 using Dimenship.ShellModel.Demo;
 using NUnit.Framework;
 
@@ -56,7 +57,7 @@ internal static class Missions
         Assert.That(engine.Free(Vessel.Hangar, new ItemId("extraction_bot")), Is.EqualTo(1_000),
             "the demo's ASSEMBLE put the bot in the hangar");
 
-        var launch = engine.Execute(new LaunchExpedition(new ExecutorId("dock_a"), Rift));
+        var launch = engine.Execute(Launches.Of(engine, new ExecutorId("dock_a"), Rift));
         Assert.That(launch, Is.Not.InstanceOf<CommandRefused>(), (launch as CommandRefused)?.Reason);
         return director;
     }
@@ -74,7 +75,7 @@ internal static class Missions
         vessel.Commission(pad);
         vessel.PutInHangar(new ItemId("extraction_bot"));
 
-        var launch = vessel.Engine.Execute(new LaunchExpedition(pad, Rift));
+        var launch = vessel.Engine.Execute(Launches.Of(vessel.Engine, pad, Rift));
         Assert.That(launch, Is.Not.InstanceOf<CommandRefused>(), (launch as CommandRefused)?.Reason);
     }
 

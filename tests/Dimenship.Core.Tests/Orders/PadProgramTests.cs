@@ -42,7 +42,7 @@ public class PadProgramTests
         var engine = PadHolding(onPad: 0, inStorage: 1_000 * Kg);
         Roster.Put(engine.State, Shipped.Catalog, Hangar, ExtractionBot, 1);
         UnloadsBelow80(engine);
-        Assert.That(engine.Execute(new LaunchExpedition(DockA, ShallowRift)), Is.TypeOf<CommandAccepted>());
+        Assert.That(engine.Execute(Launches.Of(engine, DockA, ShallowRift)), Is.TypeOf<CommandAccepted>());
 
         new MaterialLedger(engine).AdvanceUntil(() => InHold(engine, MatterMix) == 9_000 * Kg, 600, "the yield is in storage");
 

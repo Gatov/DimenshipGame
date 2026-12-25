@@ -373,14 +373,27 @@ public sealed class ProgramScreen : IParked
     }
 
     /// <summary>
-    /// A bot launches on the copy of what it launched on, as <see cref="CloneProgram"/> sets a facility running the
-    /// copy of what it ran; the kernel's command for a copy names a facility only, so the bot's is a second command.
+    /// Every bot at home that kept the original keeps the copy, and new bots start on it when they started on the original
+    /// (bots are individuals spec, Decision 5), as <see cref="CloneProgram"/> sets a facility running the copy of what it
+    /// ran; the kernel's command for a copy names a facility only, so the bots' are commands of their own. Without the bots
+    /// themselves, an edit of a shipped program would be flown by nobody until another bot was made. A bot that is away
+    /// stays on the original: the kernel changes no program of a bot that is not in the hangar.
     /// </summary>
     private void Adopt(ProgramId source, ProgramId copy)
     {
-        if (Bot is { } bot && NewBotProgram(bot) == source)
+        if (Bot is not { } kind)
         {
-            Send(new SetNewBotProgram(bot, copy), out _);
+            return;
+        }
+
+        foreach (var bot in _snapshot!.Bots.Where(b => b.Kind == kind && b.Program == source && b.Hangar is not null))
+        {
+            Send(new SetBotProgram(bot.Id, copy), out _);
+        }
+
+        if (NewBotProgram(kind) == source)
+        {
+            Send(new SetNewBotProgram(kind, copy), out _);
         }
     }
 

@@ -43,8 +43,8 @@ internal sealed class Resolver(ContentCatalog catalog, WorldState state)
         catalog.Stratum(mission.Target) is { } site ? SiteWork.Of(site, RunOf(mission)) : SiteWork.None;
 
     /// <summary>
-    /// The run of <paramref name="mission"/>'s crew at its rock field (<see cref="FieldRun"/>): each bay's bot, from the
-    /// manifest, flying the program the mission copied at its launch on the field its seed grows. Null at a site that is
+    /// The run of <paramref name="mission"/>'s crew at its rock field (<see cref="FieldRun"/>): each bay's own bot, as the
+    /// kind it is, flying the program the mission copied at its launch on the field its seed grows. Null at a site that is
     /// no field, or that the catalog has lost. Kept once worked out, keyed by mission, because the snapshot reads it every
     /// tick and nothing it is made of can change once the craft has left: the site and the pad are the catalog's, and the
     /// seed and the programs the mission's own. The cache is an index rebuilt from state, never saved.
@@ -61,10 +61,11 @@ internal sealed class Resolver(ContentCatalog catalog, WorldState state)
             return null;
         }
 
-        var bot = mission.Manifest.Select(a => a.Item).FirstOrDefault(i => catalog.Item(i) is { Bot: true });
-        var crew = bot is { } miner
-            ? mission.Crew.Select((p, i) => new CrewMember(miner, p, i < mission.Bays.Count ? mission.Bays[i] : 0)).ToList()
-            : new List<CrewMember>();
+        var crew = mission.Bots.Zip(mission.Crew, mission.Bays)
+            .Select(m => new CrewMember(
+                state.Bots.Find(m.First)?.Kind ?? throw new InvalidOperationException($"Mission {mission.Id} carries no bot {m.First} of the roster's."),
+                m.Second, m.Third))
+            .ToList();
         var seed = mission.FieldSeed
             ?? throw new InvalidOperationException($"Mission {mission.Id} went to a rock field with no seed to grow it from.");
         var run = FieldRun.Of(site, PadArchetypeOf(mission), crew, catalog, seed);

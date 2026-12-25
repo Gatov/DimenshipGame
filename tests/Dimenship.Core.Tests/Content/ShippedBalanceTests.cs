@@ -2,6 +2,7 @@ using Dimenship.Core.Content;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.Tests.Simulation;
 using NUnit.Framework;
 
 namespace Dimenship.Core.Tests.Content;
@@ -172,7 +173,7 @@ public class ShippedBalanceTests
 
     private static void FlyToTheRiftAndUnload(SimulationEngine engine)
     {
-        var launch = engine.Execute(new LaunchExpedition(DefaultVessel.DockA, DefaultVessel.ShallowRift));
+        var launch = engine.Execute(Launches.Of(engine, DefaultVessel.DockA, DefaultVessel.ShallowRift));
         Assert.That(launch, Is.InstanceOf<CommandAccepted>(), (launch as CommandRefused)?.Reason);
         ShippedPads.AdvanceUntil(engine, () => engine.State.Missions.Missions.Single().Phase == MissionPhase.Delivered);
 

@@ -3,6 +3,7 @@ using Dimenship.Core.Presentation;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.Tests.Simulation;
 using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Programs;
 using Dimenship.ShellModel.Story;
@@ -230,7 +231,9 @@ public class PublisherDemoTests
         var nearest = vessel.Engine.Snapshot.Program(new ProgramId("nearest_rock"))!;
         var written = (CommandAccepted)vessel.Engine.Execute(new AddProgram(ProgramFor.OfBot(Runs.Miner), "Mine", nearest.Rules));
         Assert.That(vessel.Engine.Execute(new SetNewBotProgram(Runs.Miner, written.Program!.Value)), Is.InstanceOf<CommandAccepted>());
-        Assert.That(vessel.Engine.Execute(new LaunchExpedition(new ExecutorId("dock_a"), Runs.RiftId, 2)), Is.InstanceOf<CommandAccepted>());
+        foreach (var miner in vessel.Engine.Snapshot.Bots)
+            Assert.That(vessel.Engine.Execute(new SetBotProgram(miner.Id, written.Program!.Value)), Is.InstanceOf<CommandAccepted>());
+        Assert.That(vessel.Engine.Execute(Launches.Of(vessel.Engine, new ExecutorId("dock_a"), Runs.RiftId, 2)), Is.InstanceOf<CommandAccepted>());
         for (var i = 0; i < 400 && vessel.Engine.Snapshot.Missions.Any(m => m.Phase != MissionPhase.Delivered); i++)
             vessel.Engine.Advance(1);
         Assert.That(vessel.Engine.Snapshot.Missions.Single().Phase, Is.EqualTo(MissionPhase.Delivered));

@@ -49,7 +49,7 @@ public class StoryFlagTests
         var engine = Vessel();
         var before = engine.Snapshot;
 
-        var result = engine.Execute(new LaunchExpedition(Pad, Archive));
+        var result = engine.Execute(Launches.Of(engine, Pad, Archive));
 
         Assert.That(result, Is.InstanceOf<CommandRefused>());
         Assert.That(((CommandRefused)result).Reason, Is.EqualTo("archive is closed until the story reaches it."));
@@ -65,11 +65,11 @@ public class StoryFlagTests
 
         Assert.That(engine.Execute(new RecordStoryFlag(LawyerRequest)).Accepted, Is.True);
 
-        var vault = engine.Execute(new LaunchExpedition(Pad, Vault));
+        var vault = engine.Execute(Launches.Of(engine, Pad, Vault));
         Assert.That((vault as CommandRefused)?.Reason, Is.EqualTo("vault is closed until the story reaches it."),
             "one flag opens the site that waits for it and no other");
 
-        var launch = engine.Execute(new LaunchExpedition(Pad, Archive));
+        var launch = engine.Execute(Launches.Of(engine, Pad, Archive));
         Assert.That(launch.Accepted, Is.True, (launch as CommandRefused)?.Reason);
         Assert.That(engine.State.Missions.Missions.Single().Target, Is.EqualTo(Archive));
     }
@@ -134,7 +134,7 @@ public class StoryFlagTests
         var engine = Vessel(storyLocks: false);
         Assert.That(engine.Snapshot.StoryLocks, Is.False);
 
-        var launch = engine.Execute(new LaunchExpedition(Pad, Archive));
+        var launch = engine.Execute(Launches.Of(engine, Pad, Archive));
         Assert.That(launch.Accepted, Is.True, (launch as CommandRefused)?.Reason);
 
         Assert.That(engine.Execute(new RecordStoryFlag(LawyerRequest)).Accepted, Is.True);

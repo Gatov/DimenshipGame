@@ -3,6 +3,7 @@ using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Tests.Content;
+using Dimenship.Core.Tests.Simulation;
 using NUnit.Framework;
 
 namespace Dimenship.Core.Tests.Presentation;
@@ -25,7 +26,7 @@ public class PadMissionsTests
 
     private static void Launch(SimulationEngine engine, ExecutorId dock, StratumId site)
     {
-        var launch = engine.Execute(new LaunchExpedition(dock, site));
+        var launch = engine.Execute(Launches.Of(engine, dock, site));
         Assert.That(launch, Is.InstanceOf<CommandAccepted>(), (launch as CommandRefused)?.Reason);
     }
 

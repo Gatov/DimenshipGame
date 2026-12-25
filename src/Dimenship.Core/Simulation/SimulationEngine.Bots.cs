@@ -40,32 +40,39 @@ public sealed partial class SimulationEngine
         Snapshot = AfterCommand();
     }
 
-
     /// <summary><c>M4-B3 is not in the hangar.</c></summary>
     private string NotHome(Bot bot) => $"{WorldState.NameOf(Catalog, bot)} is not in the hangar.";
 
     /// <summary>
-    /// The first free bots in a hangar, in roster order, as many of each kind as <paramref name="crew"/> asks for. Changes
-    /// nothing, so it can run before the launch's first write.
+    /// The bots a launch names, in its order, each one the pad can send to <paramref name="site"/> from
+    /// <paramref name="hangar"/> (bots are individuals spec, Decision 4). Changes nothing, so it can run before the launch's
+    /// first write, and a refusal names the bot, since the player chose that very one.
     /// </summary>
-    private IReadOnlyList<Bot> FreeBots(StorageId hangar, IReadOnlyList<ItemAmount> crew)
+    private IReadOnlyList<Bot> RequireBots(IReadOnlyList<BotId> named, StorageId hangar, StratumDefinition site)
     {
-        var free = new List<Bot>();
-        foreach (var amount in crew)
+        var bots = new List<Bot>(named.Count);
+        foreach (var id in named)
         {
-            if (Catalog.Item(amount.Item) is not { Bot: true })
+            var bot = State.Bots.Find(id) ?? throw new ArgumentException($"There is no bot {id}.");
+            if (bots.Contains(bot))
             {
-                continue;
+                throw new ArgumentException($"{WorldState.NameOf(Catalog, bot)} is named twice.");
             }
 
-            var count = (int)(amount.Quantity / Units.MilliPerUnit);
-            var found = State.Bots.Bots.Where(b => b.Hangar == hangar && b.Kind == amount.Item).Take(count).ToList();
-            free.AddRange(found.Count == count
-                ? found
-                : throw new InvalidOperationException($"'{hangar}' holds bots of '{amount.Item}' the roster does not name."));
+            if (bot.Hangar != hangar)
+            {
+                throw new ArgumentException(NotHome(bot));
+            }
+
+            if (site.Requires.All(r => r.Item != bot.Kind))
+            {
+                throw new ArgumentException($"{WorldState.NameOf(Catalog, bot)} is not what {site.Label} takes.");
+            }
+
+            bots.Add(bot);
         }
 
-        return free;
+        return bots;
     }
 
     /// <summary>Puts bots aboard a trip, out of the hangar, in the bays' order.</summary>

@@ -403,7 +403,7 @@ public class DeliveryTests
         state.Vessel.Facilities.Single(f => f.Id == DockA).Built = true;
         Roster.Put(state, Shipped.Catalog, Hangar, ExtractionBot, 3);
         var engine = new SimulationEngine(Shipped.Catalog, state);
-        Accept(engine, new LaunchExpedition(DockA, ShallowRift, Bots: 2));
+        Accept(engine, Launches.Of(engine, DockA, ShallowRift, 2));
         var stale = engine.PlanOrder(new OrderRequest(new ItemAmount(ExtractionBot, 1_000)));
         Assert.That(stale.Refusal, Is.Null, "fixture: three places are left");
 
@@ -612,10 +612,11 @@ public class DeliveryTests
             return engine;
         }
 
-        Assert.That(Refused(Pad(2_000_001), new LaunchExpedition(DockA, ShallowRift)),
+        var full = Pad(2_000_001);
+        Assert.That(Refused(full, Launches.Of(full, DockA, ShallowRift)),
             Is.EqualTo("'Launch Pad 1' has no room in its hold for what Shallow Rift sends back."));
         var fits = Pad(2_000_000);
-        Accept(fits, new LaunchExpedition(DockA, ShallowRift));
+        Accept(fits, Launches.Of(fits, DockA, ShallowRift));
         Assert.That(fits.State.Missions.Missions.Single().Phase, Is.EqualTo(MissionPhase.Preparing));
     }
 }

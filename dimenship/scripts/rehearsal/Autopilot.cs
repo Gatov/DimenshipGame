@@ -227,7 +227,7 @@ public partial class Autopilot : Node
                     new("wait for the second bot to be whole", () => WaitForObjective("prepare", "A second extraction bot")),
                     .. Launch("MINING", "SHALLOW RIFT",
                         ClickLabel("click bay 2's ADD A BOT", "ADD A BOT"),
-                        new("pick Extraction Bot for bay 2", () => PickInBayPicker("Extraction Bot"))),
+                        new("pick the second Extraction Bot for bay 2", () => PickInBayPicker("Extraction Bot"))),
                 ];
 
             // The miners' lesson as its hints tell it, then the same crew on it: the launch screen opens with the crew last
@@ -254,11 +254,11 @@ public partial class Autopilot : Node
     }
 
     /// <summary>
-    /// Presses the row named <paramref name="name"/> in the launch screen's open bay picker. Looked
-    /// for inside the picker and nowhere else, because the same name stands on the hangar's card,
-    /// the inspector and bay 1's box, and a click on one of those would choose nothing.
+    /// Presses the first row of the kind <paramref name="kind"/> in the launch screen's open bay picker, whose rows read
+    /// <c>M4-B3 · EXTRACTION BOT</c>. Looked for inside the picker and nowhere else, because the same words stand on the
+    /// hangar's card and the inspector, and a click on one of those would choose nothing.
     /// </summary>
-    private async Task<string?> PickInBayPicker(string name)
+    private async Task<string?> PickInBayPicker(string kind)
     {
         // The engine's own walk, as PresenterHands' lookups use, and not a managed recursion, which
         // marshals a child array per node on every frame of the poll.
@@ -266,12 +266,12 @@ public partial class Autopilot : Node
         {
             var picker = LaunchScreen()?.FindChildren("*", "Control", true, false).OfType<FittingPicker>().FirstOrDefault();
             return picker?.FindChildren("*", "Label", true, false).OfType<Label>()
-                .FirstOrDefault(label => label.IsVisibleInTree() && string.Equals(label.Text, name, StringComparison.OrdinalIgnoreCase));
+                .FirstOrDefault(label => label.IsVisibleInTree() && label.Text.EndsWith($"· {kind}", StringComparison.OrdinalIgnoreCase));
         }
 
         if (await Hands.Until(Row, PresenterHands.UiWaitMs) is not { } row)
         {
-            return "no bay picker with that row on screen";
+            return $"no bay picker offering a bot of the kind '{kind}' on screen";
         }
 
         await ClickAndPause(row);

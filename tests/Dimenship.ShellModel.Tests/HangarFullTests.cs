@@ -3,6 +3,7 @@ using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.Tests.Simulation;
 using NUnit.Framework;
 
 namespace Dimenship.ShellModel.Tests;
@@ -79,7 +80,7 @@ public class HangarFullTests
             vessel.PutInHangar(ExtractionBot);
         }
 
-        var launch = vessel.Engine.Execute(new LaunchExpedition(new ExecutorId("dock_a"), new StratumId("shallow_rift"), 2));
+        var launch = vessel.Engine.Execute(Launches.Of(vessel.Engine, new ExecutorId("dock_a"), new StratumId("shallow_rift"), 2));
         Assert.That(launch, Is.InstanceOf<CommandAccepted>(), (launch as CommandRefused)?.Reason);
         Assert.That(vessel.Engine.Available(Vessel.Hangar, ExtractionBot), Is.EqualTo(4_000), "fixture: four aboard, two away");
 
@@ -98,7 +99,7 @@ public class HangarFullTests
             vessel.PutInHangar(ExtractionBot);
         }
 
-        var launch = vessel.Engine.Execute(new LaunchExpedition(new ExecutorId("dock_a"), new StratumId("shallow_rift"), 2));
+        var launch = vessel.Engine.Execute(Launches.Of(vessel.Engine, new ExecutorId("dock_a"), new StratumId("shallow_rift"), 2));
         Assert.That(launch, Is.InstanceOf<CommandAccepted>(), (launch as CommandRefused)?.Reason);
         Assert.That(vessel.Engine.Available(Vessel.Hangar, ExtractionBot), Is.EqualTo(3_000), "fixture: three aboard, two away");
 

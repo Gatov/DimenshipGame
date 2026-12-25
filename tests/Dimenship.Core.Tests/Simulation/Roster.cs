@@ -32,6 +32,15 @@ internal static class Roster
         state.EnrolArrivals(catalog);
     }
 
+    /// <summary>Gives every bot in a hangar <paramref name="program"/> to keep, as the player would one by one.</summary>
+    public static void Keep(SimulationEngine engine, ProgramId program)
+    {
+        foreach (var bot in engine.State.Bots.Bots.Where(b => b.Hangar is not null))
+        {
+            Assert.That(engine.Execute(new SetBotProgram(bot.Id, program)), Is.InstanceOf<CommandAccepted>());
+        }
+    }
+
     /// <summary>
     /// The rule the roster is held by (bots are individuals spec, Decision 1), and what a bot must always be: the roster's
     /// bots in a hangar are the whole bots of its stock, every bot is in one place, one away is on a trip under way that

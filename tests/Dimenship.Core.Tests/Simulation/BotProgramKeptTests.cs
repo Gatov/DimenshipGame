@@ -78,7 +78,7 @@ public class BotProgramKeptTests
     {
         var engine = Builder().Engine();
         var spread = Write(engine, "Spread Out", SpreadOut);
-        Accept(engine, new LaunchExpedition(Pad, Rift, 1));
+        Accept(engine, Launches.Of(engine, Pad, Rift, 1));
         engine.Advance(ticks);
 
         AssertRefused(engine, new SetBotProgram(First, spread), "E4-B3 is not in the hangar.");
@@ -96,8 +96,8 @@ public class BotProgramKeptTests
         var spread = Write(engine, "Spread Out", SpreadOut);
         var own = Write(engine, "Its Own", engine.Catalog.Program(NearestRock)!.Rules);
         Accept(engine, new SetBotProgram(First, own));
-        Accept(engine, new LaunchExpedition(Pad, Rift, 1));
-        Accept(twin, new LaunchExpedition(Pad, Rift, 1));
+        Accept(engine, Launches.Of(engine, Pad, Rift, 1));
+        Accept(twin, Launches.Of(twin, Pad, Rift, 1));
         engine.Advance(1);
         twin.Advance(1);
 
@@ -105,7 +105,7 @@ public class BotProgramKeptTests
 
         Assert.That(UntilDelivered(engine), Is.EqualTo(UntilDelivered(twin)), "the trip away is the one that left");
         Accept(engine, new SetBotProgram(First, spread));
-        Accept(engine, new LaunchExpedition(Pad, Rift, 1));
+        Accept(engine, Launches.Of(engine, Pad, Rift, 1));
         Assert.That(engine.State.Missions.Missions[1].Crew.Single().Id, Is.EqualTo(spread));
     }
 
@@ -116,7 +116,7 @@ public class BotProgramKeptTests
         var spread = Write(engine, "Spread Out", SpreadOut);
         Accept(engine, new SetBotProgram(Second, spread));
 
-        Accept(engine, new LaunchExpedition(Pad, Rift, 2));
+        Accept(engine, Launches.Of(engine, Pad, Rift, 2));
 
         Assert.That(engine.State.Missions.Missions.Single().Crew.Select(p => p.Id), Is.EqualTo(new[] { NearestRock, spread }));
     }
@@ -133,7 +133,7 @@ public class BotProgramKeptTests
         Assert.That(engine.Snapshot.NewBotPrograms[Miner], Is.EqualTo(spread), "and new bots still start on it");
 
         // Away as at home: the copy it flies is its trip's, and what it keeps is its own.
-        Accept(engine, new LaunchExpedition(Pad, Rift, 2));
+        Accept(engine, Launches.Of(engine, Pad, Rift, 2));
         AssertRefused(engine, new DeleteProgram(spread), "'Spread Out' is kept by E8-T0.");
         UntilDelivered(engine);
 
@@ -181,14 +181,14 @@ public class BotProgramKeptTests
         var spread = Write(engine, "Spread Out", SpreadOut);
         Accept(engine, new SetBotProgram(First, spread));
         Accept(engine, new SetBotProgram(Second, spread));
-        Accept(engine, new LaunchExpedition(Pad, Rift, 2));
+        Accept(engine, Launches.Of(engine, Pad, Rift, 2));
 
         var edited = SpreadOut.Take(1).ToList();
         Accept(engine, new ChangeProgram(spread, edited));
 
         Assert.That(engine.State.Missions.Missions[0].Crew.Select(p => p.Rules.Count), Is.All.EqualTo(2), "the trip away keeps its copies");
         engine.CancelExpedition(engine.State.Missions.Missions[0].Id);
-        Accept(engine, new LaunchExpedition(Pad, Rift, 2));
+        Accept(engine, Launches.Of(engine, Pad, Rift, 2));
         Assert.That(engine.State.Missions.Missions[1].Crew.Select(p => p.Rules.Count), Is.All.EqualTo(1));
     }
 }

@@ -8,6 +8,10 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Dimenship.ShellModel\Dimenship.ShellModel.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- A launch of so many bots, written once for both suites. -->
+    <Compile Include="..\Dimenship.Core.Tests\Simulation\Launches.cs" Link="Launches.cs" />
+  </ItemGroup>
   <!--
     The shipped content tree, copied beside the test binary, so the composer is tested against the
     vessel the game ships: its real build targets, drafts and commissioning.

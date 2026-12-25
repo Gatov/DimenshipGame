@@ -26,7 +26,7 @@ public class ShippedExpeditionTests
         TestContext.Out.WriteLine($"pad built at tick {built}; extraction bot free in the hangar at tick {botReady}");
 
         var mixBefore = engine.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix);
-        var launch = engine.Execute(new LaunchExpedition(DefaultVessel.DockA, DefaultVessel.ShallowRift));
+        var launch = engine.Execute(Launches.Of(engine, DefaultVessel.DockA, DefaultVessel.ShallowRift));
         Assert.That(launch, Is.InstanceOf<CommandAccepted>(), (launch as CommandRefused)?.Reason);
 
         engine.Advance(SimulationEngine.LaunchPreparationTicks + 2 * 20 + FieldVessel.FirstWork);
@@ -100,7 +100,7 @@ public class ShippedExpeditionTests
         var engine = PadWithBots(1);
         var mixBefore = engine.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix);
 
-        Assert.That(TripOf(engine, new LaunchExpedition(DefaultVessel.DockA, DefaultVessel.ShallowRift)), Is.EqualTo(267));
+        Assert.That(TripOf(engine, Launches.Of(engine, DefaultVessel.DockA, DefaultVessel.ShallowRift)), Is.EqualTo(267));
         Assert.That(engine.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix), Is.EqualTo(mixBefore + 8_000_000));
     }
 
@@ -109,7 +109,7 @@ public class ShippedExpeditionTests
     {
         var engine = PadWithBots(2);
 
-        Assert.That(TripOf(engine, new LaunchExpedition(DefaultVessel.DockA, DefaultVessel.ShallowRift, 2)), Is.EqualTo(192));
+        Assert.That(TripOf(engine, Launches.Of(engine, DefaultVessel.DockA, DefaultVessel.ShallowRift, 2)), Is.EqualTo(192));
     }
 
     [Test]
@@ -118,10 +118,9 @@ public class ShippedExpeditionTests
         var engine = PadWithBots(2);
         var written = engine.Execute(new AddProgram(
             Core.Programs.ProgramFor.OfBot(DefaultVessel.ExtractionBot), "Spread Out", FieldVessel.SpreadOut));
-        var spread = ((CommandAccepted)written).Program!.Value;
+        Roster.Keep(engine, ((CommandAccepted)written).Program!.Value);
 
-        Assert.That(TripOf(engine, new LaunchExpedition(DefaultVessel.DockA, DefaultVessel.ShallowRift, 2, new[] { spread, spread })),
-            Is.EqualTo(176));
+        Assert.That(TripOf(engine, Launches.Of(engine, DefaultVessel.DockA, DefaultVessel.ShallowRift, 2)), Is.EqualTo(176));
     }
 
     private static long? DockCraftHold => DockArchetype.CraftHold;

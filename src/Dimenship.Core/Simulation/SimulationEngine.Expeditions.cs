@@ -40,8 +40,8 @@ public sealed partial class SimulationEngine
     public const long LaunchPreparationTicks = 10;
 
     /// <summary>
-    /// Sends an expedition from <paramref name="dock"/> to <paramref name="site"/>: the site's bot
-    /// is withdrawn from the pad's hangar and a mission is recorded,
+    /// Sends an expedition from <paramref name="dock"/> to <paramref name="site"/>: the bots named
+    /// are withdrawn from the pad's hangar and a mission is recorded,
     /// <see cref="MissionPhase.Preparing"/> until <see cref="LaunchPreparationTicks"/> from now.
     /// <see cref="Mission.Destination"/> stays the pad's hold, where the yield lands; the bot comes
     /// home to the hangar it left, found from the pad (<c>StorageMath.HangarOf</c>). The bots
@@ -54,10 +54,10 @@ public sealed partial class SimulationEngine
     /// calls out of a hangar, so in play that is every bot in it.
     /// </para>
     /// <para>
-    /// <paramref name="bots"/> is the crew: the site's <c>requires</c> is taken that many times, in
+    /// <paramref name="bots"/> is the crew: the site's <c>requires</c> is taken once for each, in
     /// one withdrawal per item after every check, and the manifest records each item once with the
-    /// total. The manifest is the crew's one record; the work (<c>Resolver.WorkOf</c>), the room held
-    /// for the return and a cancel all read it, so none keeps a second count.
+    /// total. The mission keeps both: who flew, which the work reads (<c>Resolver.RunOf</c>), and what left the hangar as
+    /// stock, which the room held for the return and a cancel read. A load holds the two to each other.
     /// </para>
     /// <para>
     /// The field's seed is drawn after every check, with the other writes: a refused launch that had drawn would change
@@ -65,13 +65,13 @@ public sealed partial class SimulationEngine
     /// putting it back would hand the player the same field again for the price of a cancel.
     /// </para>
     /// </summary>
-    internal MissionId Launch(
-        ExecutorId dock, StratumId site, int bots = 1, IReadOnlyList<ProgramId>? programs = null, IReadOnlyList<int>? bays = null)
+    internal MissionId Launch(ExecutorId dock, StratumId site, IReadOnlyList<BotId> bots, IReadOnlyList<int>? bays = null)
     {
-        var (pad, hangar, stratum, crew) = RequireLaunchable(dock, site, bots);
-        var aboard = FreeBots(hangar, crew);
-        var flown = RequirePrograms(stratum, bots, programs, aboard);
-        var from = RequireBays(pad, stratum, bots, bays);
+        var (pad, hangar, stratum, crew, aboard) = RequireLaunchable(dock, site, bots);
+        var flown = RequirePrograms(stratum, aboard);
+
+        // A craft with nobody aboard flies from bay 1, as one bay of it is what goes.
+        var from = RequireBays(pad, stratum, Math.Max(1, aboard.Count), bays);
         var now = State.Clock.Tick;
 
         foreach (var required in crew)
@@ -110,19 +110,22 @@ public sealed partial class SimulationEngine
     /// <para>
     /// Requirements of one item are summed before they are compared, so a site that lists an item
     /// twice is refused for the total rather than launched with half of it withdrawn. The sums are
-    /// the crew's: the site's <c>requires</c> times <paramref name="bots"/>, which is what the
+    /// the crew's: the site's <c>requires</c> times how many <paramref name="bots"/> there are, which is what the
     /// launch withdraws and the manifest records, so the shortage named is for the whole crew.
     /// </para>
     /// <para>
-    /// The count is checked before the stock, so a crew no pad could carry is told the limit and
+    /// The count is checked before the bots and the stock, so a crew no pad could carry is told the limit and
     /// not sent to find bots it could never launch. The limit is the least of the site's
-    /// <c>botLimit</c> and the pad's <c>craftBays</c> (a dock that never authored bays has one), and
-    /// exactly one at a site that requires no bot, where a second bay would carry nothing. A limit
-    /// of one is worded as one ("can send only 1 bot"), because "1 to 1 bots" reads as a typo.
+    /// <c>botLimit</c> and the pad's <c>craftBays</c> (a dock that never authored bays has one). A site that requires no bot
+    /// is flown to by nobody. A limit of one is worded as one ("can send only 1 bot"), because "1 to 1 bots" reads as a typo.
+    /// </para>
+    /// <para>
+    /// The bots are checked before the stock because they say more: which one cannot go, and why. The stock check behind
+    /// them stays for what the roster does not know, a bot in the hangar set aside for a delivery.
     /// </para>
     /// </summary>
-    private (FacilityInstance Pad, StorageId Hangar, StratumDefinition Site, IReadOnlyList<ItemAmount> Crew) RequireLaunchable(
-        ExecutorId dock, StratumId site, int bots)
+    private (FacilityInstance Pad, StorageId Hangar, StratumDefinition Site, IReadOnlyList<ItemAmount> Crew, IReadOnlyList<Bot> Bots)
+        RequireLaunchable(ExecutorId dock, StratumId site, IReadOnlyList<BotId> bots)
     {
         if (!_facilitiesById.TryGetValue(dock, out var pad))
         {
@@ -167,16 +170,18 @@ public sealed partial class SimulationEngine
         }
 
         var most = SiteWork.MostBots(stratum, Archetype(pad));
-        if (bots < 1 || bots > most)
+        if (bots.Count > most || (bots.Count < 1 && stratum.Requires.Count > 0))
         {
             throw new ArgumentException(most == 1
                 ? $"'{name}' can send only 1 bot to {stratum.Label}."
                 : $"'{name}' can send 1 to {most} bots to {stratum.Label}.");
         }
 
+        var aboard = RequireBots(bots, hangar, stratum);
+
         // GroupBy keeps first-seen order, so the shortage named is still the first one listed.
         var needs = stratum.Requires.GroupBy(
-            r => r.Item, (item, amounts) => new ItemAmount(item, amounts.Sum(a => a.Quantity) * bots)).ToList();
+            r => r.Item, (item, amounts) => new ItemAmount(item, amounts.Sum(a => a.Quantity) * bots.Count)).ToList();
 
         foreach (var need in needs)
         {
@@ -207,7 +212,7 @@ public sealed partial class SimulationEngine
             throw new ArgumentException($"'{name}' has no room in its hold for what {stratum.Label} sends back.");
         }
 
-        return (pad, hangar, stratum, needs);
+        return (pad, hangar, stratum, needs, aboard);
     }
 
     /// <summary>
@@ -243,48 +248,15 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>
-    /// The program each bay flies, in bay order (mining bot programs spec, Decision 7), checked before anything changes.
-    /// At a rock field crewed by a bot: none named flies the program each bot keeps, and names given must be one per bot,
-    /// each an existing program for that bot. A site that is no field takes none, because nothing there reads
-    /// them. The programs are the records as they stand now, and immutable, so the mission's copy is the program
-    /// launched whatever is done to it after.
+    /// The program each bay flies, in bay order: the one its bot keeps (bots are individuals spec, Decision 3), checked
+    /// before anything changes. A site that is no field takes none, because nothing there reads them. The programs are the
+    /// records as they stand now, and immutable, so the mission's copy is the program launched whatever is done to it after.
     /// </summary>
-    private IReadOnlyList<FacilityProgram> RequirePrograms(
-        StratumDefinition site, int bots, IReadOnlyList<ProgramId>? named, IReadOnlyList<Bot> aboard)
-    {
-        var bot = site.Requires.Select(r => Catalog.Item(r.Item)).FirstOrDefault(i => i is { Bot: true });
-        if (site.Field is null || bot is null)
-        {
-            return named is { Count: > 0 }
-                ? throw new ArgumentException($"The bots sent to {site.Label} run no program.")
-                : Array.Empty<FacilityProgram>();
-        }
-
-        if (named is not { Count: > 0 })
-        {
-            return aboard.Select(b => (b.Program is { } kept ? State.ProgramOf(Catalog, kept) : null)
-                ?? throw new ArgumentException($"{bot.Label} has no program to fly at {site.Label}.")).ToList();
-        }
-
-        if (named.Count != bots)
-        {
-            throw new ArgumentException($"{bots} bots go to {site.Label}, and {named.Count} programs were named for them.");
-        }
-
-        var flown = new List<FacilityProgram>();
-        foreach (var id in named)
-        {
-            var program = State.ProgramOf(Catalog, id) ?? throw new ArgumentException($"There is no program '{id}'.");
-            if (program.For != ProgramFor.OfBot(bot.Id))
-            {
-                throw new ArgumentException(NotFor(program, bot));
-            }
-
-            flown.Add(program);
-        }
-
-        return flown;
-    }
+    private IReadOnlyList<FacilityProgram> RequirePrograms(StratumDefinition site, IReadOnlyList<Bot> aboard) =>
+        site.Field is null
+            ? Array.Empty<FacilityProgram>()
+            : aboard.Select(bot => (bot.Program is { } kept ? State.ProgramOf(Catalog, kept) : null)
+                ?? throw new ArgumentException($"{WorldState.NameOf(Catalog, bot)} has no program to fly at {site.Label}.")).ToList();
 
     /// <summary>
     /// Calls a launch back: the bots go back into the pad's hangar, the mission becomes

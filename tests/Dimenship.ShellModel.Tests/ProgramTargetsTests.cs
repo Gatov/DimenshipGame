@@ -1,6 +1,7 @@
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.Tests.Simulation;
 using Dimenship.ShellModel.Programs;
 using NUnit.Framework;
 
@@ -44,7 +45,7 @@ public class ProgramTargetsTests
         vessel.Commission(new ExecutorId("dock_a"));
         vessel.PutInHangar(Runs.Miner);
         vessel.Engine.Advance(1);
-        Assert.That(vessel.Engine.Execute(new LaunchExpedition(new ExecutorId("dock_a"), Runs.RiftId, 1, null, new[] { 2 })),
+        Assert.That(vessel.Engine.Execute(Launches.Of(vessel.Engine, new ExecutorId("dock_a"), Runs.RiftId, 1, new[] { 2 })),
             Is.InstanceOf<CommandAccepted>());
 
         // On the way out the run is withheld, and the bay is the launch's own to say; at the site the run says the same.
@@ -77,7 +78,7 @@ public class ProgramTargetsTests
             vessel.PutInHangar(Runs.Miner);
             vessel.PutInHangar(Runs.Miner);
             vessel.Engine.Advance(1);
-            var launch = vessel.Engine.Execute(new LaunchExpedition(new ExecutorId("dock_a"), Runs.RiftId, 2));
+            var launch = vessel.Engine.Execute(Launches.Of(vessel.Engine, new ExecutorId("dock_a"), Runs.RiftId, 2));
             Assert.That(launch, Is.InstanceOf<CommandAccepted>(), launch.ToString());
             Snapshot = vessel.Engine.Snapshot;
         }

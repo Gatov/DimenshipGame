@@ -93,7 +93,7 @@ public class SnapshotBuilderTests
         var engine = PadVessel().Engine();
         Assert.That(engine.Snapshot.Missions, Is.Empty);
 
-        engine.Execute(new LaunchExpedition(Pad, Rift));
+        engine.Execute(Launches.Of(engine, Pad, Rift));
         var recorded = engine.State.Missions.Missions.Single();
         var preparing = engine.Snapshot.Missions.Single();
 
@@ -117,7 +117,7 @@ public class SnapshotBuilderTests
     public void AMissionsPhaseEnd_IsItsArrivalTick_WhileTimed_AndNullOnceDelivered()
     {
         var engine = PadVessel().Engine();
-        engine.Execute(new LaunchExpedition(Pad, Rift));
+        engine.Execute(Launches.Of(engine, Pad, Rift));
         var recorded = engine.State.Missions.Missions.Single();
         var seen = new List<MissionPhase>();
 
@@ -193,7 +193,7 @@ public class SnapshotBuilderTests
     public void ATimedSitesWork_IsKnownFromTheLaunch()
     {
         var engine = PadVessel().Engine();
-        engine.Execute(new LaunchExpedition(Pad, Rift));
+        engine.Execute(Launches.Of(engine, Pad, Rift));
         Assert.That(engine.Snapshot.Missions.Single().Work, Is.EqualTo(SiteWork.Of(engine.Catalog.Stratum(Rift)!, null)));
 
         engine.Execute(new CancelExpedition(engine.Snapshot.Missions.Single().Id));
@@ -205,7 +205,7 @@ public class SnapshotBuilderTests
     public void TheBaysACrewStandsIn_AreKnownFromTheLaunch()
     {
         var engine = FieldVessel.Builder().Engine();
-        engine.Execute(new LaunchExpedition(FieldVessel.Pad, FieldVessel.Rift, 1, null, new[] { 2 }));
+        engine.Execute(Launches.Of(engine, FieldVessel.Pad, FieldVessel.Rift, 1, new[] { 2 }));
 
         Assert.That(engine.Snapshot.Missions.Single().Run, Is.Null);
         Assert.That(engine.Snapshot.Missions.Single().Bays, Is.EqualTo(new[] { 2 }));
@@ -217,7 +217,7 @@ public class SnapshotBuilderTests
         var builder = FieldVessel.Builder();
         var catalog = builder.Catalog();
         var engine = new SimulationEngine(catalog, ScenarioSeeder.Seed(catalog, builder.Scenario(), seed));
-        Assert.That(engine.Execute(new LaunchExpedition(FieldVessel.Pad, FieldVessel.Rift, 2)), Is.InstanceOf<CommandAccepted>());
+        Assert.That(engine.Execute(Launches.Of(engine, FieldVessel.Pad, FieldVessel.Rift, 2)), Is.InstanceOf<CommandAccepted>());
         return engine;
     }
 

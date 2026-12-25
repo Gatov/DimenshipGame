@@ -2,6 +2,7 @@ using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.State.Save;
+using Dimenship.Core.Tests.Simulation;
 using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Missions;
 using NUnit.Framework;
@@ -113,7 +114,7 @@ public class MissionReplayTests
 
         Assert.That(engine.Execute(new UnloadPad(new ExecutorId("dock_a"))), Is.InstanceOf<CommandAccepted>());
         engine.Advance(1_000);
-        var launch = engine.Execute(new LaunchExpedition(new ExecutorId("dock_a"), Missions.Rift));
+        var launch = engine.Execute(Launches.Of(engine, new ExecutorId("dock_a"), Missions.Rift));
         Assert.That(launch, Is.InstanceOf<CommandAccepted>(), (launch as CommandRefused)?.Reason);
         Missions.AdvanceUntilAllHome(engine);
         Assert.That(engine.Snapshot.Missions[^1].Run!.Rocks, Is.Not.EqualTo(Mission().Run!.Rocks), "another trip, another field");

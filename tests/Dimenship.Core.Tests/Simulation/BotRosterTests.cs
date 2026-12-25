@@ -133,7 +133,7 @@ public class BotRosterTests
     public void ALaunch_TakesTheFirstFreeBotsOfTheKind_InRosterOrder_AndTheMissionNamesThem()
     {
         var engine = Vessel(home: 3_000).Engine();
-        engine.Launch(FieldVessel.Pad, FieldVessel.Rift, 2);
+        Launches.Send(engine, FieldVessel.Pad, FieldVessel.Rift, 2);
 
         var mission = engine.State.Missions.Missions.Single();
         Assert.That(mission.Bots.Select(b => b.Value), Is.EqualTo(new[] { 1L, 2L }));
@@ -148,7 +148,7 @@ public class BotRosterTests
     public void ALanding_BringsTheSameBotsHome()
     {
         var engine = Vessel(home: 2_000).Engine();
-        engine.Launch(FieldVessel.Pad, FieldVessel.Rift, 2);
+        Launches.Send(engine, FieldVessel.Pad, FieldVessel.Rift, 2);
         FieldVessel.UntilDelivered(engine);
 
         Assert.That(engine.State.Bots.Bots.Select(b => (b.Serial, b.Hangar, b.Mission)),
@@ -163,7 +163,7 @@ public class BotRosterTests
     {
         var engine = Vessel(home: 2_000).Engine();
         var before = engine.Snapshot.Bots;
-        var mission = engine.Launch(FieldVessel.Pad, FieldVessel.Rift, 1);
+        var mission = Launches.Send(engine, FieldVessel.Pad, FieldVessel.Rift, 1);
         engine.Advance(3);
 
         engine.CancelExpedition(mission);
@@ -183,17 +183,17 @@ public class BotRosterTests
             switch (tick)
             {
                 case 1:
-                    engine.Launch(FieldVessel.Pad, FieldVessel.Rift, 1);
+                    Launches.Send(engine, FieldVessel.Pad, FieldVessel.Rift, 1);
                     break;
                 case 4:
                     engine.CancelExpedition(engine.State.Missions.Missions[^1].Id);
                     break;
                 case 5:
-                    engine.Launch(FieldVessel.Pad, FieldVessel.Rift, 1);
+                    Launches.Send(engine, FieldVessel.Pad, FieldVessel.Rift, 1);
                     break;
                 case 400:
                     Assert.That(engine.State.Missions.Missions[^1].Phase, Is.EqualTo(MissionPhase.Delivered), "fixture");
-                    engine.Launch(FieldVessel.Pad, Archive, 1);
+                    Launches.Send(engine, FieldVessel.Pad, Archive, 1);
                     break;
             }
 
@@ -232,7 +232,7 @@ public class BotRosterTests
     public void TheSnapshot_ListsTheBots_InRosterOrder_ByName()
     {
         var engine = Vessel(home: 2_000).Engine();
-        engine.Launch(FieldVessel.Pad, FieldVessel.Rift, 1);
+        Launches.Send(engine, FieldVessel.Pad, FieldVessel.Rift, 1);
 
         Assert.That(engine.Snapshot.Bots, Is.EqualTo(new[]
         {

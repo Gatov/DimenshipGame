@@ -5898,7 +5898,7 @@
           "id": 1,
           "kind": "extraction_bot",
           "serial": 1,
-          "program": "nearest_rock",
+          "program": "user:2",
           "hangar": "hangar"
         },
         {
@@ -5911,7 +5911,7 @@
           "id": 3,
           "kind": "extraction_bot",
           "serial": 2,
-          "program": "nearest_rock",
+          "program": "user:2",
           "hangar": "hangar"
         }
       ]

@@ -4,6 +4,7 @@ using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Tests.Content;
+using Dimenship.Core.Tests.Simulation;
 using NUnit.Framework;
 
 namespace Dimenship.Core.Tests.Presentation;
@@ -20,7 +21,7 @@ public class PadCargoTests
         var engine = Shipped.Engine();
         ShippedPads.Build(engine, DefaultVessel.DockA);
         ShippedPads.AssembleBot(engine, DefaultVessel.ExtractionBot);
-        engine.Execute(new LaunchExpedition(DefaultVessel.DockA, DefaultVessel.ShallowRift));
+        engine.Execute(Launches.Of(engine, DefaultVessel.DockA, DefaultVessel.ShallowRift));
         engine.Advance(SimulationEngine.LaunchPreparationTicks + 2 * 60 + 360);
         return engine;
     }

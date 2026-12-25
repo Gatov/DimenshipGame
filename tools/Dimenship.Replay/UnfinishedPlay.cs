@@ -189,11 +189,11 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
             return;
         }
 
-        var free = snapshot.Storages.Single(s => s.Id == rules.Hangar).Items
-            .Where(i => i.Id == rules.Miner)
-            .Sum(i => i.Amount - i.Held) / Units.MilliPerUnit;
-        var bots = (int)Math.Min(Math.Min(MostMiners, rules.Site.BotLimit), free);
-        if (bots > 0)
+        var bots = HangarBots.Free(snapshot, rules.Hangar, rules.Miner)
+            .Take(Math.Min(MostMiners, rules.Site.BotLimit))
+            .Select(b => b.Id)
+            .ToList();
+        if (bots.Count > 0)
         {
             context.Execute(new LaunchExpedition(rules.Pad.Id, rules.Site.Id, bots));
         }
