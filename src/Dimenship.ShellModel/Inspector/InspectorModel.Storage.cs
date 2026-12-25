@@ -82,8 +82,8 @@ public sealed partial class InspectorModel
 
         foreach (var item in items)
         {
-            // The held part is said beside the amount (U2), because it is the part nothing else can
-            // take or eject; the HELD list under the contents says who holds it.
+            // The held part is said beside the amount (U2), because it is the part no other
+            // task gets; the HELD list under the contents says who holds it.
             var held = item.Held > 0 ? $" · {_words.Quantity(item.Id, item.Held)} HELD" : string.Empty;
             rows.Add(_words.Item(item.Id),
                 $"{_words.Quantity(item.Id, item.Amount)} / {_words.Quantity(item.Id, item.Capacity)}{held}",
@@ -97,7 +97,7 @@ public sealed partial class InspectorModel
     }
 
     /// <summary>
-    /// Who holds what here, as <see cref="HeldStock"/> lists it: a room's call or a delivery to a slot.
+    /// Who holds what here, as <see cref="HeldStock"/> lists it: a room's call, a delivery to a slot, or the task that booked it.
     /// Per item it sums to the HELD figure beside the amount above it.
     /// </summary>
     private void Held(Rows rows, WorldSnapshot snapshot, StorageId id)

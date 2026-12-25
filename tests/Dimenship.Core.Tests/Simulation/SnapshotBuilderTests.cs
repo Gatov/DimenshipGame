@@ -3,7 +3,9 @@ using Dimenship.Core.Orders;
 using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.Tests.Orders;
 using NUnit.Framework;
+using static Dimenship.Core.Tests.Content.DefaultVessel;
 
 namespace Dimenship.Core.Tests.Simulation;
 
@@ -263,6 +265,23 @@ public class SnapshotBuilderTests
                     break;
             }
         }
+    }
+
+    /// <summary>What each task was handed and what it lacks, in the order they were served, and nothing for one that has it all or got none.</summary>
+    [Test]
+    public void TheSnapshot_SaysWhatEachTaskHolds_AndLacks()
+    {
+        var engine = OrderEngine.WithFactoryBeta(new ItemAmount(BasicMetals, 100_000));
+        OrderEngine.Program(engine, FactoryB, OrderEngine.Run(engine, FactoryA, "Nothing"));
+        var first = OrderEngine.Order(engine, Component, 16_000, PressComponents, FactoryA);
+        var second = OrderEngine.Order(engine, Component, 16_000, PressComponents, FactoryB);
+
+        Assert.That(engine.Snapshot.Booked, Is.EqualTo(new[]
+        {
+            new BookedReading(BasicMetals, 80_000, FactoryA, PressComponents, first.Id),
+            new BookedReading(BasicMetals, 20_000, FactoryB, PressComponents, second.Id),
+        }));
+        Assert.That(engine.Snapshot.Lacked, Is.EqualTo(new[] { new LackedReading(BasicMetals, 60_000, FactoryB, PressComponents, second.Id) }));
     }
 
     [Test]

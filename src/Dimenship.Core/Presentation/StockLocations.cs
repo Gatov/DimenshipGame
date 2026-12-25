@@ -24,7 +24,7 @@ public enum StockPlace
 /// <summary>
 /// One place an item is, and how much of it. <paramref name="Storage"/> is set for a storage,
 /// <paramref name="Executor"/> for a belt, a run or a room's Scrap. <paramref name="Held"/> is the part
-/// that is not free (<see cref="ItemStock.Held"/>: set aside for a room's call or a delivery), and is only ever non-zero in a storage.
+/// that is not free (<see cref="ItemStock.Held"/>: set aside for a room's call or a delivery, or booked by a task), and is only ever non-zero in a storage.
 /// </summary>
 public sealed record StockAt(StockPlace Place, StorageId? Storage, ExecutorId? Executor, long Amount, long Held);
 

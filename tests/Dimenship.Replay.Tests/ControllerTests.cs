@@ -142,7 +142,7 @@ public class ControllerTests
     /// <summary>
     /// Orders components at tick 0 and, from tick 1, reads the hold's free metal as a policy does,
     /// beside the same number worked out from the hauls: present less what every unfinished call or
-    /// delivery out of the hold has still to load.
+    /// delivery out of the hold has still to load, and what tasks have booked.
     /// </summary>
     private sealed class ReadsFreeMetal : IController
     {
@@ -164,7 +164,8 @@ public class ControllerTests
             var setAside = snapshot.Tasks
                 .Where(t => t.State != TaskState.Complete && t.Purpose is HaulPurpose.Call or HaulPurpose.Delivery
                     && t.Action is Transfer { Quantity: not null } transfer && transfer.From == hold && transfer.Item == metal)
-                .Sum(t => ((Transfer)t.Action).Quantity!.Value - t.LoadedQuantity);
+                .Sum(t => ((Transfer)t.Action).Quantity!.Value - t.LoadedQuantity)
+                + snapshot.Booked.Where(b => b.Item == metal).Sum(b => b.Amount);
             var present = snapshot.Storages.Single(s => s.Id == hold).Items.Single(i => i.Id == metal).Amount;
             Readings.Add((context.FreeInHold(metal), present - setAside, setAside));
         }
@@ -173,7 +174,7 @@ public class ControllerTests
     [Test]
     public void FreeInHold_SubtractsWhatRoomsHaveSetAside_Once()
     {
-        // The snapshot's held stock counts what calls and deliveries have set aside (Task 10), and
+        // The snapshot's held stock counts what calls and deliveries have set aside and tasks have booked, and
         // FreeInHold took it off a second time, so replenishment ordered for stock the hold had.
         var reader = new ReadsFreeMetal();
         Run(OneDemand("component", 1_000, 40), reader);

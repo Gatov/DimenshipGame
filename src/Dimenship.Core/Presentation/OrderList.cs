@@ -68,12 +68,12 @@ public static class OrderList
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(catalog);
 
-        return snapshot.Orders
-            .Where(o => o.State == OrderState.Active && o.Place >= 0)
-            .OrderBy(o => o.Place)
-            .Select(o => Row(snapshot, catalog, o))
-            .ToList();
+        return Unfinished(snapshot).Select(o => Row(snapshot, catalog, o)).ToList();
     }
+
+    /// <summary>The orders still to finish, top first.</summary>
+    internal static IEnumerable<OrderReading> Unfinished(WorldSnapshot snapshot) =>
+        snapshot.Orders.Where(o => o.State == OrderState.Active && o.Place >= 0).OrderBy(o => o.Place);
 
     /// <summary>
     /// The orders of <paramref name="rows"/> with a job still to finish in <paramref name="room"/>, in the

@@ -207,6 +207,42 @@ public class RoomReportTests
         Assert.That(Ordered(engine, DefaultVessel.ReactorA), Is.EqualTo(1));
     }
 
+    /// <summary>
+    /// The tasks a program made are rows of the queue too, each above the task its product is for, since that is the order
+    /// they get material in (tasks book their material spec, Decision 7).
+    /// </summary>
+    [Test]
+    public void TheQueue_ListsTheTasksAProgramMade_AboveTheOnesTheyAreFor()
+    {
+        var engine = OrderEngine.WithHold(new ItemAmount(DefaultVessel.BasicMetals, 80_000), new ItemAmount(DefaultVessel.TechnicalMaterials, 1_000));
+        OrderEngine.Run(engine, DefaultVessel.FactoryA, "Makes its parts", SpecPrograms.MakesItsParts);
+        var frame = OrderEngine.Order(engine, DefaultVessel.RobotFrame, 1_000, DefaultVessel.AssembleFrames, DefaultVessel.FactoryA);
+        engine.Advance(1);
+
+        Assert.That(RoomReport.Queue(engine.Snapshot, Shipped.Catalog, DefaultVessel.FactoryA), Is.EqualTo(new[]
+        {
+            new QueueRow(null, DefaultVessel.PressComponents, 1, 0, ByProgram: true, InHand: true, null),
+            new QueueRow(null, DefaultVessel.AssembleModules, 1, 0, ByProgram: true, InHand: false, new ItemAmount(DefaultVessel.Component, 16_000)),
+            new QueueRow(frame.Id, DefaultVessel.AssembleFrames, 1, 0, ByProgram: false, InHand: false, new ItemAmount(DefaultVessel.Module, 4_000)),
+        }));
+        Assert.That(RoomReport.Queue(engine.Snapshot, Shipped.Catalog, DefaultVessel.ReactorA), Is.Empty);
+    }
+
+    /// <summary>A task whose product nothing here takes comes after every order, and an order's own batch is marked on its row.</summary>
+    [Test]
+    public void TheQueue_PutsATaskNothingHereTakes_Last()
+    {
+        var engine = OrderEngine.WithFactoryBeta(new ItemAmount(DefaultVessel.BasicMetals, 1_000_000));
+        OrderEngine.MakesTheQueueThenComponents(engine, DefaultVessel.FactoryA, SpecPrograms.Batches(1));
+        OrderEngine.Order(engine, OrderEngine.Bulkhead, 1_000, OrderEngine.AssembleBulkheads, DefaultVessel.FactoryB);
+        engine.Advance(1);
+        var unit = OrderEngine.Order(engine, DefaultVessel.Component, 16_000, DefaultVessel.PressComponents, DefaultVessel.FactoryA);
+
+        Assert.That(
+            RoomReport.Queue(engine.Snapshot, Shipped.Catalog, DefaultVessel.FactoryA).Select(r => (r.Order, r.ByProgram, r.InHand)),
+            Is.EqualTo(new[] { ((OrderId?)unit.Id, false, false), (null, true, true) }));
+    }
+
     /// <summary>A factory is shown what factories make and some facility waits for, and none of the reactors' needs.</summary>
     [Test]
     public void AFactory_ShowsWhatFacilitiesNeedOfIt()

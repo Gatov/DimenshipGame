@@ -18,10 +18,10 @@ public sealed record ResourceStock(ItemId Id, long Amount, long Capacity, long N
 /// One item's position in one storage. <paramref name="Amount"/> is what is physically present;
 /// <paramref name="Held"/> is the part of it that is not free, and the difference is free: what a
 /// room's call or an order's delivery has set aside and its line has not loaded yet (room programs
-/// spec, Decision 4; <see cref="StorageMath.SetAside"/>). Every reader asks the same question of it,
-/// how much could be taken now: an order plans from free stock and an eject takes only free stock,
-/// and a reading that left the set-aside part in would offer the player material the kernel then
-/// refuses. It counted what the old committed plans held there too, until the plans went (Task 12).
+/// spec, Decision 4; <see cref="StorageMath.SetAside"/>), and in the main storage what the tasks have booked besides
+/// (<see cref="WorldSnapshot.Booked"/>). Every reader asks the same question of it,
+/// how much a new task could be given now: an order plans from free stock, and a reading that left the set-aside part
+/// in would offer the player material another task gets. An eject alone may take booked stock, which is then lacked. It counted what the old committed plans held there too, until the plans went (Task 12).
 /// </summary>
 public sealed record ItemStock(ItemId Id, long Amount, long Capacity, long Held);
 
@@ -559,7 +559,25 @@ public sealed record WorldSnapshot(
     /// and nothing brings is left out.
     /// </summary>
     public IReadOnlyList<NeedReading> Needs { get; init; } = Array.Empty<NeedReading>();
+
+    /// <summary>
+    /// What each task was handed of storage's stock, in the order they get it (tasks book their material spec, Decision 2).
+    /// A task that was handed nothing is left out.
+    /// </summary>
+    public IReadOnlyList<BookedReading> Booked { get; init; } = Array.Empty<BookedReading>();
+
+    /// <summary>
+    /// What each task asked for and was not handed, in the same order, an entry an input in its recipe's order. Beside
+    /// <see cref="Booked"/> because it cannot be worked out from it: how many runs a task still asks for is the kernel's to say.
+    /// </summary>
+    public IReadOnlyList<LackedReading> Lacked { get; init; } = Array.Empty<LackedReading>();
 }
+
+/// <summary>What one task was handed of one item. <paramref name="Order"/> is null for a task a facility's program made.</summary>
+public sealed record BookedReading(ItemId Item, long Amount, ExecutorId Room, SchematicId Recipe, OrderId? Order);
+
+/// <summary>What one task lacks of one item. <paramref name="Order"/> is null for a task a facility's program made.</summary>
+public sealed record LackedReading(ItemId Item, long Amount, ExecutorId Room, SchematicId Recipe, OrderId? Order);
 
 /// <summary>
 /// One item's need: <paramref name="Needed"/> is what tasks ask for and storage could not give them, <paramref name="Coming"/>

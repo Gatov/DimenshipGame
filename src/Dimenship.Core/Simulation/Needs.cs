@@ -143,12 +143,13 @@ internal sealed class Needs
 
     /// <summary>
     /// Every need as the snapshot carries it: each item some task lacks or that is coming, the reactor goods first in
-    /// <see cref="ReactorGoods"/>' order and then the rest in the catalog's.
+    /// <see cref="ReactorGoods"/>' order and then the rest in the catalog's. The hand-out is the snapshot's own, so what it
+    /// says is needed and what it says each task lacks are one walk.
     /// </summary>
-    public IReadOnlyList<NeedReading> All()
+    public IReadOnlyList<NeedReading> All(Handout? asked = null)
     {
+        var handout = asked ?? _bookings.Walk();
         var all = new List<NeedReading>();
-        var handout = _bookings.Walk();
         foreach (var item in ReactorGoods.Concat(_catalog.Items.Select(i => i.Id).Except(ReactorGoods)))
         {
             var lacking = handout.Tasks.Where(t => t.Lacks(item) > 0).ToList();

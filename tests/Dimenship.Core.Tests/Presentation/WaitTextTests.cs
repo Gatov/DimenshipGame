@@ -317,6 +317,46 @@ public class WaitTextTests
         Assert.That(After1(engine, DefaultVessel.FactoryB), Is.EqualTo("NEEDS 8 COMPONENTS · FACTORY ALPHA WILL MAKE THEM"));
     }
 
+    // ---- The way out -----------------------------------------------------------------------------
+
+    private static string? WayOut(SimulationEngine engine, ExecutorId room) => WaitText.WayOut(engine.Snapshot, Shipped.Catalog, room);
+
+    /// <summary>The stop a starting program makes has two ways out, and the screen names both (tasks book their material spec, Decision 4).</summary>
+    [Test]
+    public void AFactoryStoppedForPartsNobodyMakes_IsToldTheTwoWaysOut()
+    {
+        var engine = OrderEngine.WithHold(new ItemAmount(DefaultVessel.BasicMetals, 2_000 * Kg));
+        OrderEngine.Order(engine, Bulkhead, 1_000);
+        engine.Advance(1);
+
+        Assert.That(WayOut(engine, DefaultVessel.FactoryA), Is.EqualTo("QUEUE COMPONENTS ABOVE THIS, OR RUN A PROGRAM THAT MAKES IT"));
+        Assert.That(WayOut(engine, DefaultVessel.ReactorA), Is.Null, "it waits for nothing");
+    }
+
+    [Test]
+    public void AShortageAFactoryCannotEnd_HasNoWayOutHere()
+    {
+        var engine = OrderEngine.WithHold(new ItemAmount(DefaultVessel.Component, 4_000));
+        OrderEngine.Order(engine, Bulkhead, 1_000);
+        engine.Advance(1);
+
+        Assert.That(OrderEngine.Room(engine, DefaultVessel.ReactorA).Wait, Is.EqualTo(RoomWait.MissingMaterial), "fixture: it lacks Matter Mix");
+        Assert.That(WayOut(engine, DefaultVessel.ReactorA), Is.Null);
+        Assert.That(WayOut(engine, DefaultVessel.FactoryA), Is.Null, "a reactor makes metal, and no factory does");
+    }
+
+    [Test]
+    public void PartsSomebodyIsMaking_NeedNoWayOut()
+    {
+        var engine = OrderEngine.WithFactoryBeta(new ItemAmount(DefaultVessel.BasicMetals, 2_000 * Kg));
+        OrderEngine.MakesNeededComponents(engine, DefaultVessel.FactoryB);
+        OrderEngine.Order(engine, Bulkhead, 1_000, OrderEngine.AssembleBulkheads, DefaultVessel.FactoryA);
+        engine.Advance(1);
+
+        Assert.That(OrderEngine.Room(engine, DefaultVessel.FactoryA).Wait, Is.EqualTo(RoomWait.MissingMaterial), "fixture");
+        Assert.That(WayOut(engine, DefaultVessel.FactoryA), Is.Null);
+    }
+
     // ---- What a plan takes ----------------------------------------------------------------------
 
     private static string Takes(ItemId item, long asked, long inStorage, bool made = false) =>

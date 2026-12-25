@@ -143,6 +143,25 @@ public static class WaitText
         snapshot.Hold is { } hold ? WaitSubject.OfStorage(hold) : null;
 
     /// <summary>
+    /// How to get a factory going that waits for a part nobody makes, or null (tasks book their material spec, Decision 4):
+    /// <c>QUEUE COMPONENTS ABOVE THIS, OR RUN A PROGRAM THAT MAKES IT</c>. A starting program stops there on purpose, and
+    /// the wait line alone says what is wrong and not that both ways out are the player's. Null for what no factory
+    /// makes by an unlocked recipe: rock is mined, and metal is a reactor's. A recipe only asked for by name does not count,
+    /// or a vessel out of rock would be told to queue metal it has no scrap for.
+    /// </summary>
+    public static string? WayOut(WorldSnapshot snapshot, ContentCatalog catalog, ExecutorId room)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(catalog);
+        return snapshot.Executor(room)?.Room is { Wait: RoomWait.MissingMaterial, Missing: { } missing, Help.Kind: HelpKind.Nobody }
+            && catalog.Item(missing.Item) is { } item
+            && catalog.Schematics.ForOutput(item.Id).Any(r =>
+                !r.ByRequestOnly && r.RequiredFacilityType == FacilityType.Factory && snapshot.UnlockedRecipes.Contains(r.Id))
+                ? $"QUEUE {Plural(item)} ABOVE THIS, OR RUN A PROGRAM THAT MAKES IT"
+                : null;
+    }
+
+    /// <summary>
     /// <c>FACTORY BETA'S PROGRAM TAKES NO QUEUED WORK</c>, or null when it takes some: the order list's reason for an
     /// order waiting on it, and the plan's warning before one is placed there.
     /// </summary>
