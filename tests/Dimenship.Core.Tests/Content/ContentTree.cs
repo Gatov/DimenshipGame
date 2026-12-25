@@ -69,7 +69,17 @@ internal static class ContentTree
     public const string Programs = "catalog/programs.json";
     public const string Strata = "catalog/strata.json";
     public const string Targets = "catalog/targets.json";
+    public const string Fittings = "catalog/fittings.json";
+    public const string Purposes = "catalog/purposes.json";
     public const string Scenario = "scenarios/vessel.json";
+
+    /// <summary>
+    /// The frame every bot's item authors, for a test that makes one of the tree's items a bot: one tool socket, and free. Two
+    /// bots need two letters.
+    /// </summary>
+    public static string Frame(char letter = 'A') =>
+        $"\"frame\": {{ \"letter\": \"{letter}\", \"volume\": 1000, \"mass\": 1000, \"power\": 0, \"cost\": [], \"work\": 1, \"energy\": 0, " +
+        "\"sockets\": [ { \"name\": \"tool\", \"kind\": \"tool\" } ] }";
 
     /// <summary>What a bot that works a rock field authors on its item, for a test that makes one of the tree's items such a bot.</summary>
     public const string Mining = "\"mining\": { \"carries\": 2000, \"cutsPerTick\": 500, \"thrust\": 10000, \"turnTicks\": 4 }";
@@ -97,7 +107,7 @@ internal static class ContentTree
                   "catalog": [
                     "items.json", "schematics.json", "facilities.json", "transports.json",
                     "storages.json", "sinks.json", "reactors.json", "programs.json", "strata.json",
-                    "targets.json"
+                    "targets.json", "fittings.json", "purposes.json"
                   ],
                   "scenarios": [ "vessel.json" ]
                 }
@@ -205,6 +215,8 @@ internal static class ContentTree
                 { "targetKinds": [
                     { "id": "rock", "label": "Rock", "properties": [ { "id": "load", "label": "load", "type": "number", "unit": "kg" } ] } ] }
                 """)
+            .Write(Fittings, """{ "fittings": [] }""")
+            .Write(Purposes, """{ "purposes": [] }""")
             .Write(Scenario, """
                 {
                   "id": "vessel",

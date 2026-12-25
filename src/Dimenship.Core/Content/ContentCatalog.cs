@@ -59,6 +59,19 @@ public sealed record ContentCatalog(
 
     public TargetKind? TargetKind(TargetKindId id) => TargetKinds.FirstOrDefault(k => k.Id == id);
 
+    /// <summary>
+    /// What goes in a bot's sockets (<c>catalog/fittings.json</c>, bot equipment spec, Decision 1), in file order. An init
+    /// property as <see cref="TargetKinds"/> is, and for its reason.
+    /// </summary>
+    public IReadOnlyList<FittingDefinition> Fittings { get; init; } = Array.Empty<FittingDefinition>();
+
+    /// <summary>The work a bot's tool can be for (<c>catalog/purposes.json</c>), in file order.</summary>
+    public IReadOnlyList<PurposeDefinition> Purposes { get; init; } = Array.Empty<PurposeDefinition>();
+
+    public FittingDefinition? Fitting(FittingId id) => Fittings.FirstOrDefault(f => f.Id == id);
+
+    public PurposeDefinition? Purpose(PurposeId id) => Purposes.FirstOrDefault(p => p.Id == id);
+
     public FacilityArchetype? Facility(FacilityArchetypeId id)
     {
         foreach (var archetype in Facilities)

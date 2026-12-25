@@ -46,14 +46,26 @@ namespace Dimenship.Core.Content;
 /// <para>
 /// <paramref name="Letters"/> begins the name a new bot of the kind is given (<see cref="BotDesignation"/>), a bot's and only a
 /// bot's: its frame's capital and then its tool's, if it has one, so <c>HM</c> is a hauler that mines. It is required, and no
-/// other kind's, because a name is how the player tells what a bot was built as. It stands on the item until frames and
-/// tools are in the game.
+/// other kind's, because a name is how the player tells what a bot was built as. It stands on the item until a name is made
+/// from the bot's frame and tool.
+/// </para>
+/// <para>
+/// <paramref name="Frame"/> is what a bot is built on (bot equipment spec, Decision 1), set exactly on a bot, so
+/// <paramref name="Bot"/> and it never disagree.
 /// </para>
 /// </summary>
 public sealed record ItemDefinition(
     ItemId Id, string Label, long HoldCapacity, ItemUnit Unit, bool Bot = false, long? PieceWeight = null,
-    IReadOnlyList<TargetKindId>? Targets = null, BotMining? Mining = null, string? Letters = null)
+    IReadOnlyList<TargetKindId>? Targets = null, BotMining? Mining = null, string? Letters = null,
+    FrameDefinition? Frame = null)
 {
+    /// <summary>
+    /// The label in a sentence, <c>a Hauler</c> or <c>an Extraction Bot</c>, and <paramref name="capital"/> where it opens
+    /// one. Here so that no two refusals choose the article by rules of their own.
+    /// </summary>
+    internal string WithArticle(bool capital = false) =>
+        $"{(capital ? "A" : "a")}{("aeiouAEIOU".Contains(Label[0]) ? "n" : "")} {Label}";
+
     /// <summary>
     /// What <paramref name="quantity"/> milli-units of the item weigh, in milli-kilograms: the quantity
     /// itself for a weighed item, and the pieces times <see cref="PieceWeight"/> for a counted one,

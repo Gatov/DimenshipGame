@@ -144,7 +144,8 @@ public class ScrapContentTests
         // to storage: a counted scrap would make 820 kg into 820 pieces, and a bot scrap would have no
         // storage that takes it.
         var result = ContentTree.Valid()
-            .Edit(ContentTree.Items, "\"bot\": false, \"unit\": \"kg\" },", fields + " },")
+            .Edit(ContentTree.Items, "\"bot\": false, \"unit\": \"kg\" },",
+                fields + (fields.Contains("\"bot\": true") ? $", {ContentTree.Frame('O')}" : "") + " },")
             .Load();
 
         Assert.That(

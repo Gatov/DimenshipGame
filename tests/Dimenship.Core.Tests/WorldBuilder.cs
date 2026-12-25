@@ -40,6 +40,8 @@ internal sealed class WorldBuilder
     private readonly List<TransportArchetype> _transportArchetypes = new();
     private readonly List<PowerSinkDefinition> _sinks = new();
     private readonly List<StratumDefinition> _strata = new();
+    private readonly List<FittingDefinition> _fittings = new();
+    private readonly List<PurposeDefinition> _purposes = new();
 
     /// <summary>The kinds of target, <c>rock</c> with its <c>load</c> as shipped, so a field test needs no kinds of its own.</summary>
     private readonly List<TargetKind> _targetKinds = new()
@@ -85,7 +87,7 @@ internal sealed class WorldBuilder
 
     public WorldBuilder Item(
         ItemId id, long holdCapacity = 1_000_000, bool bot = false, ItemUnit? unit = null,
-        IReadOnlyList<TargetKindId>? targets = null, BotMining? mining = null)
+        IReadOnlyList<TargetKindId>? targets = null, BotMining? mining = null, FrameDefinition? frame = null, string? label = null)
     {
         // Kilograms, as the shipped materials are, except what is counted: a bot, and an item some
         // facility names as its construction unit (settled in Catalog(), since the facility is added
@@ -96,9 +98,57 @@ internal sealed class WorldBuilder
             _unitsChosen.Add(id);
         }
 
+        // Every bot has a frame, as the loader requires, so a test that says nothing of one still has a bot that can be fitted.
+        var letter = char.ToUpperInvariant(id.Value[0]);
         _items.Add(new ItemDefinition(
-            id, id.Value, holdCapacity, unit ?? (bot ? ItemUnit.Count : ItemUnit.Kilogram), bot, Targets: targets, Mining: mining,
-            Letters: bot ? char.ToUpperInvariant(id.Value[0]).ToString() : null));
+            id, label ?? id.Value, holdCapacity, unit ?? (bot ? ItemUnit.Count : ItemUnit.Kilogram), bot, Targets: targets, Mining: mining,
+            Letters: bot ? letter.ToString() : null, Frame: bot ? frame ?? Frame(letter) : null));
+        return this;
+    }
+
+    /// <summary>
+    /// A frame with the shipped frames' five sockets, which costs nothing unless a test says otherwise. Volume and mass are
+    /// the Hauler's, so shipped-sized fittings go in it.
+    /// </summary>
+    public static FrameDefinition Frame(
+        char letter, long volume = 2_400_000, long mass = 1_400_000, long power = 0, long work = 100, long energy = 0,
+        params ItemAmount[] cost) =>
+        new(letter, volume, mass, power, cost, new WorkAmount(work), new EnergyAmount(energy), new[]
+        {
+            new SocketDefinition("tool", SocketKind.Tool),
+            new SocketDefinition("thruster", SocketKind.Thruster),
+            new SocketDefinition("power", SocketKind.Power),
+            new SocketDefinition("sensor", SocketKind.Sensor),
+            new SocketDefinition("defense", SocketKind.Defense),
+        });
+
+    /// <summary>A tool that draws nothing and costs nothing unless a test says otherwise.</summary>
+    public static FittingDefinition Tool(
+        FittingId id, PurposeId purpose, long cutsPerTick = 0, long volume = 1000, long mass = 1000, long power = 0,
+        params ItemAmount[] cost) =>
+        Fitted(id, SocketKind.Tool, volume, mass, power, cost) with { Tool = new ToolPart(purpose, cutsPerTick) };
+
+    public static FittingDefinition Thruster(
+        FittingId id, long force, long turnTicks = 1, long volume = 1000, long mass = 1000, long power = 0,
+        params ItemAmount[] cost) =>
+        Fitted(id, SocketKind.Thruster, volume, mass, power, cost) with { Thruster = new ThrusterPart(force, turnTicks) };
+
+    public static FittingDefinition Core(
+        FittingId id, long power, long volume = 1000, long mass = 1000, params ItemAmount[] cost) =>
+        Fitted(id, SocketKind.Power, volume, mass, power, cost);
+
+    private static FittingDefinition Fitted(FittingId id, SocketKind kind, long volume, long mass, long power, ItemAmount[] cost) =>
+        new(id, id.Value, kind, volume, mass, power, cost, new WorkAmount(100), new EnergyAmount(0), null, null);
+
+    public WorldBuilder Fitting(FittingDefinition fitting)
+    {
+        _fittings.Add(fitting);
+        return this;
+    }
+
+    public WorldBuilder Purpose(PurposeDefinition purpose)
+    {
+        _purposes.Add(purpose);
         return this;
     }
 
@@ -265,6 +315,8 @@ internal sealed class WorldBuilder
             Programs())
         {
             TargetKinds = _targetKinds,
+            Fittings = _fittings,
+            Purposes = _purposes,
         };
 
     /// <summary>

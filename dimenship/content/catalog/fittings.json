@@ -1,0 +1,98 @@
+{
+  "notes": "What goes in a bot's sockets (docs/superpowers/specs/2026-12-25-bot-equipment-and-robotics-design.md, Decisions 1 and 3). A fitting is no item: nothing makes one to stock, so its 'cost', 'work' and 'energy' are what it adds to the job that builds or refits the bot, and one taken out leaves as Scrap as heavy as its cost, which is why every cost is in items that weigh something. 'kind' is the kind of socket it goes in. 'volume' and 'mass' are milli-kilograms, at most 1000000000 each; volume is counted in the load it takes the place of, so what the fittings leave of the frame's is the bot's hold. 'power' is in thousandths of what a screen shows: a core supplies it and anything else draws it, written below 0. A tool, and only a tool, has 'tool': the 'purpose' it is for (catalog/purposes.json) and what it 'cutsPerTick' in milli-units, 0 for one that cuts nothing. A thruster, and only a thruster, has 'thruster': its 'force' in kg mm per tick squared, at most 1000000000000, and the 'turnTicks' of a flight. A bot's acceleration is force x 1000 / mass, rounded down, in mm per tick squared, and its load is not counted. The Hauler with the laser, the standard thruster and the core Mk1 costs and flies as the Extraction Bot's recipe and 'mining' say, and the Surveyor with the camera alone as the Evidence Bot's recipe (Decision 12): a retune of either keeps both sums. No sensor or defense fitting ships.",
+  "fittings": [
+    {
+      "id": "mining_laser_mk1",
+      "label": "Mining Laser Mk1",
+      "kind": "tool",
+      "volume": 200000,
+      "mass": 180000,
+      "power": -220000,
+      "cost": [ { "item": "basic_metals", "quantity": 60000 } ],
+      "work": 400,
+      "energy": 1200,
+      "tool": { "purpose": "mining", "cutsPerTick": 200000 }
+    },
+    {
+      "id": "high_res_evidence_camera",
+      "label": "High-Res Evidence Camera",
+      "kind": "tool",
+      "volume": 100000,
+      "mass": 80000,
+      "power": -150000,
+      "cost": [ { "item": "technical_materials", "quantity": 20000 } ],
+      "work": 900,
+      "energy": 2700,
+      "tool": { "purpose": "evidence", "cutsPerTick": 0 }
+    },
+    {
+      "id": "compact_thruster",
+      "label": "Compact Thruster",
+      "kind": "thruster",
+      "volume": 200000,
+      "mass": 140000,
+      "power": -120000,
+      "cost": [ { "item": "basic_metals", "quantity": 30000 } ],
+      "work": 200,
+      "energy": 600,
+      "thruster": { "force": 10000000, "turnTicks": 3 }
+    },
+    {
+      "id": "standard_thruster",
+      "label": "Standard Thruster",
+      "kind": "thruster",
+      "volume": 400000,
+      "mass": 270000,
+      "power": -210000,
+      "cost": [ { "item": "basic_metals", "quantity": 50000 } ],
+      "work": 300,
+      "energy": 900,
+      "thruster": { "force": 20000000, "turnTicks": 4 }
+    },
+    {
+      "id": "heavy_thruster",
+      "label": "Heavy Thruster",
+      "kind": "thruster",
+      "volume": 800000,
+      "mass": 500000,
+      "power": -340000,
+      "cost": [ { "item": "basic_metals", "quantity": 110000 } ],
+      "work": 600,
+      "energy": 1800,
+      "thruster": { "force": 44000000, "turnTicks": 5 }
+    },
+    {
+      "id": "power_core_mk1",
+      "label": "Power Core Mk1",
+      "kind": "power",
+      "volume": 200000,
+      "mass": 150000,
+      "power": 600000,
+      "cost": [ { "item": "basic_metals", "quantity": 30000 } ],
+      "work": 200,
+      "energy": 600
+    },
+    {
+      "id": "power_core_mk2",
+      "label": "Power Core Mk2",
+      "kind": "power",
+      "volume": 300000,
+      "mass": 210000,
+      "power": 1100000,
+      "cost": [ { "item": "basic_metals", "quantity": 40000 }, { "item": "technical_materials", "quantity": 8000 } ],
+      "work": 400,
+      "energy": 1200
+    },
+    {
+      "id": "endurance_cell",
+      "label": "Endurance Cell",
+      "kind": "power",
+      "volume": 250000,
+      "mass": 320000,
+      "power": 800000,
+      "cost": [ { "item": "basic_metals", "quantity": 50000 } ],
+      "work": 300,
+      "energy": 900
+    }
+  ]
+}

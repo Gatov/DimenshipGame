@@ -75,6 +75,9 @@ public sealed record ItemDto
     /// <summary>The kinds of target a bot's program may name. Optional, and only on a bot.</summary>
     public IReadOnlyList<string>? Targets { get; init; }
 
+    /// <summary>What the bot is built on. Required on a bot, and only on a bot.</summary>
+    public FrameDto? Frame { get; init; }
+
     public string? Notes { get; init; }
 }
 
@@ -580,4 +583,129 @@ public sealed record TargetPropertyDto
     public string? Unit { get; init; }
 
     public IReadOnlyList<string>? Values { get; init; }
+}
+
+/// <summary>A bot's frame. Volume and mass are milli-kilograms, and every field is required.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record FrameDto
+{
+    public string? Letter { get; init; }
+
+    public long? Volume { get; init; }
+
+    public long? Mass { get; init; }
+
+    public long? Power { get; init; }
+
+    public IReadOnlyList<ItemAmountDto>? Cost { get; init; }
+
+    public long? Work { get; init; }
+
+    public long? Energy { get; init; }
+
+    public IReadOnlyList<SocketDto>? Sockets { get; init; }
+}
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record SocketDto
+{
+    public string? Name { get; init; }
+
+    public string? Kind { get; init; }
+}
+
+/// <summary><c>catalog/fittings.json</c>: what goes in a bot's sockets (bot equipment spec, Decision 1).</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record FittingsFile
+{
+    public IReadOnlyList<FittingDto>? Fittings { get; init; }
+
+    public string? Notes { get; init; }
+}
+
+/// <summary>One fitting: a <c>tool</c> has a <c>tool</c> field, a <c>thruster</c> a <c>thruster</c>, and no other kind has either.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record FittingDto
+{
+    public string? Id { get; init; }
+
+    public string? Label { get; init; }
+
+    public string? Kind { get; init; }
+
+    public long? Volume { get; init; }
+
+    public long? Mass { get; init; }
+
+    public long? Power { get; init; }
+
+    public IReadOnlyList<ItemAmountDto>? Cost { get; init; }
+
+    public long? Work { get; init; }
+
+    public long? Energy { get; init; }
+
+    public ToolDto? Tool { get; init; }
+
+    public ThrusterDto? Thruster { get; init; }
+
+    public string? Notes { get; init; }
+}
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record ToolDto
+{
+    public string? Purpose { get; init; }
+
+    public long? CutsPerTick { get; init; }
+}
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record ThrusterDto
+{
+    public long? Force { get; init; }
+
+    public long? TurnTicks { get; init; }
+}
+
+/// <summary><c>catalog/purposes.json</c>: the work a tool does (bot equipment spec, Decision 1).</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record PurposesFile
+{
+    public IReadOnlyList<PurposeDto>? Purposes { get; init; }
+
+    public string? Notes { get; init; }
+}
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record PurposeDto
+{
+    public string? Id { get; init; }
+
+    public string? Label { get; init; }
+
+    public string? Letter { get; init; }
+
+    public IReadOnlyList<string>? Targets { get; init; }
+
+    public IReadOnlyList<BasicSetDto>? BasicSets { get; init; }
+
+    public string? Notes { get; init; }
+}
+
+/// <summary>The basic set of one frame: the sockets it fills, and no others.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record BasicSetDto
+{
+    public string? Frame { get; init; }
+
+    public IReadOnlyList<SocketFittingDto>? Fittings { get; init; }
+}
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record SocketFittingDto
+{
+    public string? Socket { get; init; }
+
+    public string? Fitting { get; init; }
 }

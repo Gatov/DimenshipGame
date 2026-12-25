@@ -87,10 +87,10 @@ public class UnfinishedLoaderTests
             .Edit(
                 ContentTree.Items,
                 """{ "id": "alloy", "label": "Alloy", "holdCapacity": 500000, "bot": false, "unit": "kg" }""",
-                """
+                $$"""
                 { "id": "alloy", "label": "Alloy", "holdCapacity": 500000, "bot": false, "unit": "kg" },
                 { "id": "plate", "label": "Plate", "holdCapacity": 100000, "bot": false, "unit": "kg" },
-                { "id": "drone", "label": "Drone", "holdCapacity": 100000, "bot": true, "letters": "D", "unit": "count" }
+                { "id": "drone", "label": "Drone", "holdCapacity": 100000, "bot": true, "letters": "D", {{ContentTree.Frame('D')}}, "unit": "count" }
                 """)
             .Write(ContentTree.Schematics, """
                 {

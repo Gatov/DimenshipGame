@@ -144,7 +144,7 @@ public sealed partial class SimulationEngine
 
     /// <summary><c>'Basic' is no program for an Extraction Bot.</c></summary>
     internal static string NotFor(FacilityProgram program, ItemDefinition bot) =>
-        $"'{program.Label}' is no program for {("aeiouAEIOU".Contains(bot.Label[0]) ? "an" : "a")} {bot.Label}.";
+        $"'{program.Label}' is no program for {bot.WithArticle()}.";
 
     private FacilityProgram RequireProgram(ProgramId id) =>
         State.ProgramOf(Catalog, id) ?? throw new ArgumentException($"There is no program '{id}'.");

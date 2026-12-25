@@ -89,6 +89,16 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `tag` with its `values` and no unit. `distance` and `locks` are the engine's for every kind and a kind declaring either
   is refused. A bot's item lists the kinds its programs may target in `targets`, refused on anything but a bot and for
   an unknown kind. Only `rock` ships, with its `load`.
+- **Frames, fittings and purposes are content** (bot equipment spec, `2026-12-25-bot-equipment-and-robotics-design.md`,
+  Decisions 1 and 3; the loader's half is `JsonContentSource.Bots.cs`). A bot's item requires a `frame`, refused on anything else:
+  its letter, volume, mass, power, cost, work, energy and `sockets`, each a `name` and a `kind`, at most one tool and one thruster.
+  `catalog/fittings.json` holds what goes in them: `tool` is authored exactly on a tool and `thruster` exactly on a thruster, and
+  no fitting is an item. `catalog/purposes.json` holds the work a tool is for: its letter, its `targets` (required, may be empty)
+  and at least one basic set, at most one a frame, held to `BotBuilds.Fault` as a player's build is. A cost is in items that weigh
+  something and are no bot, and a catalog with fittings needs a Scrap item. Caps are `BotPartLimits`' and
+  `FieldRules.LongestTicks`, so no sum of a reading wraps. A catalog with no bots leaves both files' lists empty. **Nothing in
+  play reads these yet**: until later tasks of that plan, `mining`, `letters`, `targets` and the two bot recipes are what counts,
+  and `ShippedBotTests` holds the basic sets to them.
 - **The hangar and the bot tier are content** (launch holoscreen spec, Decisions 1 and 2). `storages.json`
   ships a `hangar` archetype (`capacityPermille` 30: six bots, the arithmetic is in its notes), the
   default vessel a placed `hangar` node under the Launch Pads and between them (one for the vessel, not

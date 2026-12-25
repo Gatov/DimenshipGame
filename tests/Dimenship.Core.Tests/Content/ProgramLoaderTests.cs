@@ -111,12 +111,12 @@ public class ProgramLoaderTests
             Is.True);
     }
 
-    private const string BotItems = """
+    private static readonly string BotItems = $$"""
         {
           "items": [
             { "id": "ore", "label": "Ore", "holdCapacity": 1000000, "bot": false, "unit": "kg" },
             { "id": "alloy", "label": "Alloy", "holdCapacity": 500000, "bot": false, "unit": "kg" },
-            { "id": "digger", "label": "Digger", "holdCapacity": 200000, "bot": true, "letters": "D", "unit": "count", "targets": [ "rock" ] }
+            { "id": "digger", "label": "Digger", "holdCapacity": 200000, "bot": true, "letters": "D", {{ContentTree.Frame('D')}}, "unit": "count", "targets": [ "rock" ] }
           ]
         }
         """;

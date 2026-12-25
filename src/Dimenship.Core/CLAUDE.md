@@ -62,6 +62,10 @@ Five specs hold the rules and their reasons: `docs/superpowers/specs/2026-12-16-
 - **A bot of a kind some program is for always keeps one** (Decision 3), from its enrolment (`WorldState.NewBotProgramOf`).
   `SetBotProgram` changes it, only while the bot is in a hangar; `SetNewBotProgram` changes what the next one starts on and no bot
   aboard. A program a bot keeps cannot be deleted. The Evidence Bot keeps none.
+- **What a build can do is `BotReading.Of`'s to say, and nothing stores it** (`2026-12-25-bot-equipment-and-robotics-design.md`,
+  Decisions 1 to 3). `BotBuild` is a frame and every socket it declares, named and never numbered, compared by value;
+  `BotBuilds.Fault` refuses only what cannot be fitted, and `BotReading.Lack` says why a bot that may be built can do no work.
+  What a bot is for is its tool's purpose, never its frame. No bot has a build yet, so nothing in play asks.
 
 ## Projections
 
@@ -477,7 +481,8 @@ central decisions are ones an implementer would otherwise make differently and w
   machine — a refit is a set of ordinary tasks, and every intermediate state is "a part is in a
   storage". A robot keeps an entry for every socket its frame declares, empty ones too, and **names a socket, never
   numbers it**: a frame's sockets will be put in a new order one day, and a saved position would then move every
-  fitting without a word. No robot or socket is declared in the kernel yet (#108).
+  fitting without a word. The bot equipment spec keeps that rule and drops the storages: a build is a list of ids
+  (`BotBuild`), and no socket is a storage.
 - **Salvage reverses the build schematic; never author a recycle schematic.** A recycle names the
   build schematic and a direction, and returns its inputs scaled by a permille recovery fraction.
   Authoring a separate recycle recipe duplicates the inputs into a record that can drift from them,

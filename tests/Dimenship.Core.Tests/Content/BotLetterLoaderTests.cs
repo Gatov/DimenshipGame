@@ -12,7 +12,7 @@ public class BotLetterLoaderTests
     private const string AlloyItem = "\"holdCapacity\": 500000, \"bot\": false";
 
     private static MemoryContentFileSystem BotAlloy(string letters) =>
-        ContentTree.Valid().Edit(ContentTree.Items, AlloyItem, $"\"holdCapacity\": 500000, \"bot\": true{letters}");
+        ContentTree.Valid().Edit(ContentTree.Items, AlloyItem, $"\"holdCapacity\": 500000, \"bot\": true, {ContentTree.Frame()}{letters}");
 
     private static string Report(ContentLoadResult result) =>
         string.Join("\n", result.Errors.Select(e => e.ToString()));
@@ -57,7 +57,7 @@ public class BotLetterLoaderTests
             BotAlloy(", \"letters\": \"HM\"")
                 .Edit(
                     ContentTree.Items, "\"holdCapacity\": 1000000, \"bot\": false",
-                    "\"holdCapacity\": 1000000, \"bot\": true, \"letters\": \"HM\"")
+                    $"\"holdCapacity\": 1000000, \"bot\": true, \"letters\": \"HM\", {ContentTree.Frame('O')}")
                 .Load(),
             "items[1].letters", "'ore' already");
 
