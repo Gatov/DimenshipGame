@@ -1,5 +1,5 @@
 {
-  "saveVersion": 15,
+  "saveVersion": 16,
   "contentVersion": "0.3.0",
   "savedAtTick": 146,
   "state": {
@@ -4865,6 +4865,11 @@
     "missions": {
       "nextMissionId": 0,
       "missions": []
+    },
+    "bots": {
+      "nextBotId": 0,
+      "serials": [],
+      "bots": []
     },
     "alerts": {
       "nextAlertId": 0,

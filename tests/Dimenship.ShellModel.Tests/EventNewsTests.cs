@@ -84,6 +84,18 @@ public class EventNewsTests
     }
 
     [Test]
+    public void ABotReachingTheHangar_IsNews_ByItsName()
+    {
+        var vessel = new Vessel();
+        Missions.LaunchFromDockA(vessel);
+        var snapshot = vessel.Engine.Snapshot;
+
+        var enrolled = snapshot.RecentEvents.Single(e => e.Code == EventCode.BotEnrolled);
+        Assert.That(EventNews.IsNews(enrolled), Is.True);
+        Assert.That(EventNews.Sentence(enrolled, snapshot, Vessel.Catalog), Is.EqualTo("M4-B3 JOINED THE HANGAR"));
+    }
+
+    [Test]
     public void AFinishedRoomOrder_IsNews_InWords_ByItsGoal()
     {
         // The room programs' order (Task 10): its event carries the order's id and no item, so the

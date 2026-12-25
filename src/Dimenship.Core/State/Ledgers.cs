@@ -251,6 +251,13 @@ public sealed class Mission
     public List<int> Bays { get; } = new();
 
     /// <summary>
+    /// Which bots fly, one per bay and in bay order beside <see cref="Bays"/> (bots are individuals spec, Decision 1).
+    /// They stay named when the trip is over, so a finished trip can still say who flew it; where each one is now is
+    /// the bot's own to say (<see cref="Bot.Hangar"/>, <see cref="Bot.Mission"/>). Empty at a site that asks for no bot.
+    /// </summary>
+    public List<BotId> Bots { get; } = new();
+
+    /// <summary>
     /// The pad's hold, where the yield lands. The bots land in the pad's hangar instead, found from
     /// the dock and not stored here, because the dock already saves its hangar.
     /// </summary>
@@ -286,6 +293,66 @@ public sealed class MissionLedger
     public List<Mission> Missions { get; } = new();
 
     public MissionId Mint() => new(++NextMissionId);
+}
+
+/// <summary>
+/// One bot: who it is, what it keeps, and where it is (bots are individuals spec, Decision 1). Its name is not here,
+/// because the catalog's letter for its kind and its serial answer it (<see cref="BotNames.Of"/>), and a letter changed in
+/// content must reach a campaign under way.
+/// </summary>
+public sealed class Bot
+{
+    public required BotId Id { get; init; }
+
+    /// <summary>What it is: the bot item it was assembled as, which is still what storage and a manifest hold.</summary>
+    public required ItemId Kind { get; init; }
+
+    /// <summary>Which of its kind it is, counted from 1 in the order they were enrolled and never used twice.</summary>
+    public required long Serial { get; init; }
+
+    /// <summary>
+    /// The program it keeps: a reference, not a copy, so bots may share one and an edit reaches them all. Null for a kind
+    /// no program is for, such as the Evidence Bot.
+    /// </summary>
+    public ProgramId? Program { get; set; }
+
+    /// <summary>The hangar it stands in, or null while it is away. Exactly one of this and <see cref="Mission"/> is set.</summary>
+    public StorageId? Hangar { get; set; }
+
+    /// <summary>The trip under way it is on, from the launch to the landing, or null while it is home.</summary>
+    public MissionId? Mission { get; set; }
+}
+
+/// <summary>
+/// Every bot the vessel has, in the order they were enrolled, and the counters that mint their ids and serials.
+/// <para>
+/// The material stays in storage: a whole bot in a hangar is 1,000 milli-units of its item, as it was before bots had
+/// names, and this says who each of them is. The two hold one fact twice on purpose, because a hangar's volume, a line's
+/// cargo and an order's goal are all counted in items; <b>the bots here whose hangar is a storage are the whole bots of
+/// that storage's stock</b>, after every tick and every command, and a save that breaks it is refused.
+/// </para>
+/// </summary>
+public sealed class BotRoster
+{
+    /// <summary>The last id given out. Ids are never used again, as a mission's are not.</summary>
+    public long NextBotId { get; set; }
+
+    /// <summary>The last serial given out in each kind. Kept, not counted from the roster, so a name is never used twice.</summary>
+    public Dictionary<ItemId, long> NextSerial { get; } = new();
+
+    public List<Bot> Bots { get; } = new();
+
+    /// <summary>Names the next bot of a kind and puts it on the roster, standing in <paramref name="hangar"/>.</summary>
+    public Bot Enrol(ItemId kind, StorageId hangar, ProgramId? program)
+    {
+        var serial = NextSerial.GetValueOrDefault(kind) + 1;
+        NextSerial[kind] = serial;
+        var bot = new Bot { Id = new BotId(++NextBotId), Kind = kind, Serial = serial, Program = program, Hangar = hangar };
+        Bots.Add(bot);
+        return bot;
+    }
+
+    public Bot? Find(BotId id) => Bots.Find(b => b.Id == id);
 }
 
 /// <summary>

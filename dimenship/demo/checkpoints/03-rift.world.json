@@ -1,5 +1,5 @@
 {
-  "saveVersion": 15,
+  "saveVersion": 16,
   "contentVersion": "0.3.0",
   "savedAtTick": 265,
   "state": {
@@ -4966,12 +4966,30 @@
       "nextMissionId": 0,
       "missions": []
     },
+    "bots": {
+      "nextBotId": 1,
+      "serials": [
+        {
+          "kind": "extraction_bot",
+          "last": 1
+        }
+      ],
+      "bots": [
+        {
+          "id": 1,
+          "kind": "extraction_bot",
+          "serial": 1,
+          "program": "nearest_rock",
+          "hangar": "hangar"
+        }
+      ]
+    },
     "alerts": {
       "nextAlertId": 0,
       "alerts": []
     },
     "journal": {
-      "totalEmitted": 24,
+      "totalEmitted": 25,
       "events": [
         {
           "tick": 1,
@@ -5180,6 +5198,13 @@
           "data": {
             "task": 7
           }
+        },
+        {
+          "tick": 265,
+          "category": "Logistics",
+          "code": "BotEnrolled",
+          "subject": "1",
+          "data": {}
         },
         {
           "tick": 265,

@@ -4,6 +4,7 @@ using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.State.Save;
 using Dimenship.Core.Tests.Content;
+using Dimenship.Core.Tests.Simulation;
 using NUnit.Framework;
 
 namespace Dimenship.Core.Tests.State;
@@ -124,7 +125,9 @@ public class WorldSaveTests
         lines.AddRange(snapshot.Orders.Select(o => $"order {o.Id} {o.State} {o.Delivered}"));
         lines.AddRange(snapshot.Missions.Select(m =>
             $"mission {m.Id} {m.Site} {m.Dock} {m.Kind} {m.Phase} {m.DepartedAtTick}->{m.PhaseEndsAtTick} "
-            + $"{m.Destination} [{string.Join(",", m.Manifest.Select(a => $"{a.Item}={a.Quantity}"))}]"));
+            + $"{m.Destination} [{string.Join(",", m.Manifest.Select(a => $"{a.Item}={a.Quantity}"))}] "
+            + $"bots=[{string.Join(",", m.Bots)}]"));
+        lines.AddRange(snapshot.Bots.Select(b => $"bot {b.Id} {b.Kind} {b.Serial} {b.Name} {b.Program} {b.Hangar} {b.Mission}"));
 
         lines.Add($"story locks={snapshot.StoryLocks} flags=[{string.Join(",", snapshot.StoryFlags)}]");
 
@@ -347,12 +350,11 @@ public class WorldSaveTests
     /// sent to the Shallow Rift. Seeded in state rather than built and ordered, which takes 421
     /// ticks and proves nothing a save test needs.
     /// </summary>
-    private static SimulationEngine Launched(int bots = 1)
+    private static SimulationEngine Launched(int bots = 1, int home = 0)
     {
         var state = Shipped.ReadyState();
         state.Vessel.Facilities.Single(f => f.Id == DefaultVessel.DockA).Built = true;
-        state.Vessel.Storages.Single(s => s.Id == DefaultVessel.Hangar).Stock
-            .Add(new StoredItem(DefaultVessel.ExtractionBot, bots * 1_000L));
+        Roster.Put(state, Shipped.Catalog, DefaultVessel.Hangar, DefaultVessel.ExtractionBot, bots + home);
         var engine = new SimulationEngine(Shipped.Catalog, state);
         engine.Launch(DefaultVessel.DockA, DefaultVessel.ShallowRift, bots);
         return engine;
@@ -454,6 +456,109 @@ public class WorldSaveTests
             "both bots are home in the hangar");
         Assert.That(loaded.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix), Is.EqualTo(mixBefore + 8_000_000));
         Assert.That(WorldSave.Write(catalog, loaded.State), Is.EqualTo(WorldSave.Write(catalog, original.State)));
+    }
+
+    /// <summary>
+    /// A bot rides its line in halves, so a save can fall between them. The half in the hangar is stock and names nobody;
+    /// the loaded world must enrol the bot on the tick the other half lands, with the serial it would have had, or the
+    /// same play saved and not saved would call one bot by two names.
+    /// </summary>
+    [Test]
+    public void ASaveWithABotHalfWayAlongTheLine_EnrolsItOnTheSameTick_UnderTheSameName()
+    {
+        var builder = BotRosterTests.Vessel(home: 1_000, made: (FieldVessel.Miner, 1_000));
+        var catalog = builder.Catalog();
+        var straight = builder.Engine();
+        while (straight.Available(FieldVessel.Hangar, FieldVessel.Miner) != 1_500)
+        {
+            Assert.That(straight.State.Clock.Tick, Is.LessThan(50), "fixture: half a bot never arrived");
+            straight.Advance(1);
+        }
+
+        var read = WorldSave.Read(WorldSave.Write(catalog, straight.State), catalog, new[] { builder.Scenario() });
+        Assert.That(read.Errors, Is.Empty);
+        var loaded = new SimulationEngine(catalog, read.State!);
+        Assert.That(loaded.Snapshot.Bots, Has.Count.EqualTo(1), "half a bot is nobody");
+
+        straight.Advance(1);
+        loaded.Advance(1);
+
+        Assert.That(loaded.Snapshot.Bots.Select(b => b.Name), Is.EqualTo(new[] { "E4-B3", "E8-T0" }));
+        Assert.That(loaded.Snapshot.Bots, Is.EqualTo(straight.Snapshot.Bots));
+        Assert.That(WorldSave.Write(catalog, loaded.State), Is.EqualTo(WorldSave.Write(catalog, straight.State)));
+    }
+
+    /// <summary>
+    /// The roster's rule at a load (bots are individuals spec, Decision 1): what play could not have left is refused by
+    /// path, since a roster that disagreed with the hangar would launch a bot nobody holds or hold one nobody can send.
+    /// The fixture has bot 1 away on mission 1 and bot 2 in the hangar.
+    /// </summary>
+    [TestCase("a bot whose hangar holds none", "vessel.storages[hangar].stock")]
+    [TestCase("a whole bot nobody is named for", "vessel.storages[hangar].stock")]
+    [TestCase("a bot in a hangar and on a mission", "bots.bots[1]")]
+    [TestCase("a bot in no place", "bots.bots[1]")]
+    [TestCase("a bot in a storage that is no hangar", "bots.bots[1].hangar")]
+    [TestCase("a bot on a mission that does not name it", "bots.bots[0].mission")]
+    [TestCase("a bot on a mission that is over", "bots.bots[0].mission")]
+    [TestCase("a bot on no mission there is", "bots.bots[0].mission")]
+    [TestCase("a mission naming a bot at home", "missions.missions[0].bots")]
+    [TestCase("a mission naming a bot there is not", "missions.missions[0].bots")]
+    [TestCase("a mission naming one bot twice", "missions.missions[0].bots")]
+    [TestCase("a mission naming nobody", "missions.missions[0].bots")]
+    [TestCase("two bots of one id", "bots.bots[1].id")]
+    [TestCase("a bot past the last id given", "bots.bots[1].id")]
+    [TestCase("two bots of one name", "bots.bots[1].serial")]
+    [TestCase("a serial past the last given", "bots.bots[1].serial")]
+    [TestCase("a bot of a kind that is no bot", "bots.bots[1].kind")]
+    [TestCase("serials of a kind that is no bot", "bots.serials[0].kind")]
+    [TestCase("serials of one kind twice", "bots.serials[1].kind")]
+    [TestCase("a bot on another kind's program", "bots.bots[1].program")]
+    [TestCase("a bot on a program there is not", "bots.bots[1].program")]
+    [TestCase("a miner keeping no program", "bots.bots[1].program")]
+    public void ARosterNoPlayCouldLeave_IsReportedByPath(string edit, string path)
+    {
+        var catalog = Shipped.Catalog;
+        var engine = Launched(home: 1);
+        var tree = System.Text.Json.Nodes.JsonNode.Parse(WorldSave.Write(catalog, engine.State))!;
+        var state = tree["state"]!;
+        var hangarAt = engine.State.Vessel.Storages.ToList().FindIndex(s => s.Id == DefaultVessel.Hangar);
+        var stock = state["vessel"]!["storages"]![hangarAt]!["stock"]!.AsArray();
+        var bots = state["bots"]!["bots"]!.AsArray();
+        var serials = state["bots"]!["serials"]!.AsArray();
+        var mission = state["missions"]!["missions"]![0]!;
+        System.Text.Json.Nodes.JsonArray Ids(params long[] ids) => new(ids.Select(i => (System.Text.Json.Nodes.JsonNode)i).ToArray());
+
+        switch (edit)
+        {
+            case "a bot whose hangar holds none": stock.Single()!["amount"] = 0; break;
+            case "a whole bot nobody is named for": stock.Single()!["amount"] = 2_000; break;
+            case "a bot in a hangar and on a mission": bots[1]!["mission"] = 1; break;
+            case "a bot in no place": bots[1]!.AsObject().Remove("hangar"); break;
+            case "a bot in a storage that is no hangar": bots[1]!["hangar"] = DefaultVessel.DockAHold.Value; break;
+            case "a bot on a mission that does not name it": mission["bots"] = Ids(2); break;
+            case "a bot on a mission that is over": mission["phase"] = "Delivered"; break;
+            case "a bot on no mission there is": bots[0]!["mission"] = 9; break;
+            case "a mission naming a bot at home": mission["bots"] = Ids(2); break;
+            case "a mission naming a bot there is not": mission["bots"] = Ids(9); break;
+            case "a mission naming one bot twice": mission["bots"] = Ids(1, 1); break;
+            case "a mission naming nobody": mission["bots"] = Ids(); break;
+            case "two bots of one id": bots[1]!["id"] = 1; break;
+            case "a bot past the last id given": bots[1]!["id"] = 3; break;
+            case "two bots of one name": bots[1]!["serial"] = 1; break;
+            case "a serial past the last given": bots[1]!["serial"] = 3; break;
+            case "a bot of a kind that is no bot": bots[1]!["kind"] = DefaultVessel.MatterMix.Value; break;
+            case "serials of a kind that is no bot": serials[0]!["kind"] = DefaultVessel.MatterMix.Value; break;
+            case "serials of one kind twice": serials.Add(System.Text.Json.Nodes.JsonNode.Parse(serials[0]!.ToJsonString())); break;
+            case "a bot on another kind's program": bots[1]!["program"] = FullLoad.Value; break;
+            case "a bot on a program there is not": bots[1]!["program"] = "user:9"; break;
+            case "a miner keeping no program": bots[1]!.AsObject().Remove("program"); break;
+            default: throw new ArgumentOutOfRangeException(nameof(edit), edit, null);
+        }
+
+        var result = WorldSave.Read(tree.ToJsonString(), catalog, Scenarios);
+
+        Assert.That(result.Succeeded, Is.False, edit);
+        Assert.That(result.Errors.Select(e => e.Path), Has.Member(path.Replace("[hangar]", $"[{hangarAt}]")), string.Join("\n", result.Errors));
     }
 
     [Test]
@@ -1268,7 +1373,7 @@ public class WorldSaveTests
         // The owner's decision: the room programs change what a room and an order are, and a version 6
         // world has plans, claims and queues no order could be made from. Nothing upgrades it.
         var catalog = Shipped.Catalog;
-        Assert.That(WorldSave.CurrentVersion, Is.EqualTo(15));
+        Assert.That(WorldSave.CurrentVersion, Is.EqualTo(16));
         var written = WorldSave.Write(catalog, Busy().State)
             .Replace($"\"saveVersion\": {WorldSave.CurrentVersion}", "\"saveVersion\": 6");
 
@@ -1280,7 +1385,7 @@ public class WorldSaveTests
         Assert.That(refusal.Path, Is.EqualTo("saveVersion"));
         Assert.That(
             refusal.Message,
-            Is.EqualTo("This save is version 6. This build plays by new production rules and reads version 15 only."));
+            Is.EqualTo("This save is version 6. This build plays by new production rules and reads version 16 only."));
     }
 
     /// <summary>
@@ -1300,7 +1405,7 @@ public class WorldSaveTests
 
         Assert.That(result.Errors.Select(e => (e.Path, e.Message)), Is.EqualTo(new[]
         {
-            ("saveVersion", "This save is version 11. This build plays by new production rules and reads version 15 only."),
+            ("saveVersion", "This save is version 11. This build plays by new production rules and reads version 16 only."),
         }));
     }
 
@@ -1322,7 +1427,7 @@ public class WorldSaveTests
         Assert.That(result.State, Is.Null);
         Assert.That(result.Errors.Select(e => (e.Path, e.Message)), Is.EqualTo(new[]
         {
-            ("saveVersion", "This save is version 12. This build plays by new production rules and reads version 15 only."),
+            ("saveVersion", "This save is version 12. This build plays by new production rules and reads version 16 only."),
         }));
     }
 
@@ -1334,6 +1439,7 @@ public class WorldSaveTests
     [TestCase(11)]
     [TestCase(13)]
     [TestCase(14)]
+    [TestCase(15)]
     public void AnyOlderSave_IsRefused_InTheSameWords(int version)
     {
         var catalog = Shipped.Catalog;
@@ -1347,7 +1453,7 @@ public class WorldSaveTests
             Is.EqualTo(new[]
             {
                 ("saveVersion",
-                    $"This save is version {version}. This build plays by new production rules and reads version 15 only."),
+                    $"This save is version {version}. This build plays by new production rules and reads version 16 only."),
             }));
     }
 
@@ -1655,6 +1761,11 @@ public class WorldSaveTests
         };
         mission.Manifest.Add(new ItemAmount(DefaultVessel.ExtractionBot, 1_000));
         state.Missions.Missions.Add(mission);
+        Roster.Put(state, Shipped.Catalog, DefaultVessel.Hangar, DefaultVessel.ExtractionBot, 1);
+        var away = state.Bots.Enrol(DefaultVessel.ExtractionBot, DefaultVessel.Hangar, new ProgramId("nearest_rock"));
+        away.Hangar = null;
+        away.Mission = mission.Id;
+        mission.Bots.Add(away.Id);
 
         state.Alerts.Alerts.Add(new Alert
         {
@@ -1686,6 +1797,8 @@ public class WorldSaveTests
         Assert.That(shapes, Has.Member("state.alerts.alerts[].rootCause"), "the fixture has no alert");
         Assert.That(shapes, Has.Member("state.missions.missions[].manifest[].item"), "the fixture has no mission");
         Assert.That(shapes, Has.Member("state.missions.missions[].fieldSeed"), "the fixture has no field trip");
+        Assert.That(shapes, Has.Member("state.bots.bots[].hangar"), "the fixture has no bot at home");
+        Assert.That(shapes, Has.Member("state.bots.bots[].mission"), "the fixture has no bot away");
         Assert.That(shapes, Has.Member("state.storyLocks"), "the save does not write the story locks");
         Assert.That(shapes, Has.Member("state.storyFlags"), "the save does not write the story flags");
         Assert.That(shapes, Has.Member("state.vessel.facilities[].space.fitted"), "the save does not write a facility's space");

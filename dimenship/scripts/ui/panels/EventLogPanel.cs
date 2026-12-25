@@ -427,6 +427,7 @@ public sealed partial class EventLogPanel : PanelBase
             EventCode.FacilityBuilt => ("BUILT", ShellPalette.StateOk),
             EventCode.SpaceReady => ("SPACE", ShellPalette.StateOk),
             EventCode.ExpeditionReturned => ("BACK ", ShellPalette.StateOk),
+            EventCode.BotEnrolled => ("BOT  ", ShellPalette.StateOk),
             EventCode.ExpeditionLaunched => ("LAUNC", ShellPalette.TextPrimary),
             EventCode.ExpeditionCancelled => ("CANCL", ShellPalette.TextPrimary),
             EventCode.StoryFlagRecorded => ("STORY", ShellPalette.TextPrimary),

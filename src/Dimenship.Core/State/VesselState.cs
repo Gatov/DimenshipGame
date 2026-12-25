@@ -24,6 +24,20 @@ public sealed class StorageInstance
 
     /// <summary>Declaration order, which is the order every projection is built in.</summary>
     public List<StoredItem> Stock { get; } = new();
+
+    /// <summary>How many whole units of an item stand here. A part of one, a bot half off its line, is not counted.</summary>
+    public long WholeUnitsOf(ItemId item)
+    {
+        foreach (var stored in Stock)
+        {
+            if (stored.Item == item)
+            {
+                return stored.Amount / Units.MilliPerUnit;
+            }
+        }
+
+        return 0;
+    }
 }
 
 /// <summary>

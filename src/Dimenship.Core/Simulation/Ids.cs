@@ -403,4 +403,11 @@ public enum EventCode
     /// <see cref="EventCategory.Planning"/>; the subject is <c>order</c>, and it carries <c>order</c>.
     /// </summary>
     OrderCompleted,
+
+    /// <summary>
+    /// A whole bot reached a hangar and was given its name. Category <see cref="EventCategory.Logistics"/>; the subject is
+    /// the bot's id and not its name, because the journal is saved and state holds no value the catalog can answer. A bot a
+    /// campaign opens with, or one home from a trip, writes none.
+    /// </summary>
+    BotEnrolled,
 }

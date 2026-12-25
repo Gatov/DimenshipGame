@@ -202,6 +202,10 @@ public sealed partial class SimulationEngine
             StepHauler(hauler);
         }
 
+        // A bot's second half may have come off its line just now. It is named before anything else reads the hangar, so no
+        // snapshot shows a whole bot nobody is.
+        EnrolBots();
+
         // Facilities Built before commissioning this tick. Newly commissioned ones produce from
         // the next tick — the determinism contract with delivery: unit arrives → Built same tick,
         // work starts after.

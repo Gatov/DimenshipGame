@@ -100,7 +100,8 @@ public class SnapshotBuilderTests
         Assert.That(preparing, Is.EqualTo(new MissionState(
             recorded.Id, Rift, Pad, MissionKind.Mining, MissionPhase.Preparing, recorded.DepartedAtTick,
             recorded.ArrivesAtTick, preparing.Manifest, preparing.Bays, PadHold,
-            SiteWork.Of(engine.Catalog.Stratum(Rift)!, null), null, preparing.Crew)));
+            SiteWork.Of(engine.Catalog.Stratum(Rift)!, null), null, preparing.Crew) { Bots = preparing.Bots }));
+        Assert.That(preparing.Bots, Is.EqualTo(recorded.Bots).And.Count.EqualTo(1));
         Assert.That(preparing.Manifest, Is.EqualTo(new[] { new ItemAmount(Bot, 1_000) }));
         Assert.That(preparing.Bays, Is.EqualTo(new[] { 1 }));
         Assert.That(preparing.Crew, Is.Empty, "a site whose bots run no program flies no crew programs");

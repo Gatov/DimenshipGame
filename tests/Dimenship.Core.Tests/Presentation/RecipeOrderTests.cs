@@ -5,6 +5,7 @@ using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Tests.Content;
+using Dimenship.Core.Tests.Simulation;
 using NUnit.Framework;
 
 namespace Dimenship.Core.Tests.Presentation;
@@ -173,7 +174,7 @@ public class RecipeOrderTests
         // (Ruling F-1). It is refused at the order now, which is a state the player can recover from.
         var engine = Shipped.Engine();
         var bot = DefaultVessel.ExtractionBot;
-        engine.State.Vessel.Storages.Single(s => s.Id == DefaultVessel.Hangar).Stock.Add(new StoredItem(bot, 6_000));
+        Roster.Put(engine.State, Shipped.Catalog, DefaultVessel.Hangar, bot, 6);
 
         var plan = engine.PlanOrder(RecipeOrder.For(Shipped.Catalog, engine.Snapshot, bot)!.Request);
         var result = engine.Execute(new PlaceOrder(plan));

@@ -11,6 +11,18 @@ public readonly record struct MissionId(long Value)
         Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
 }
 
+/// <summary>
+/// Identifier for one bot, for as long as the campaign lasts (bots are individuals spec, Decision 1). Minted by
+/// <see cref="BotRoster"/>, which saves its counter for the reason <see cref="MissionId"/> gives. It is not the bot's
+/// serial, which counts within a kind and is what the bot's name is made from: two kinds share serials, and no two bots
+/// share an id.
+/// </summary>
+public readonly record struct BotId(long Value)
+{
+    public override string ToString() =>
+        Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+}
+
 /// <inheritdoc cref="MissionId"/>
 public readonly record struct AlertId(long Value)
 {

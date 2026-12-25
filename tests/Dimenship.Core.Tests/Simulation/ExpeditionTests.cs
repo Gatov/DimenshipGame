@@ -389,6 +389,7 @@ public class ExpeditionTests
         Assert.That(engine.Snapshot.RecentEvents.Any(e => e.Code == EventCode.ExpeditionReturned), Is.False);
 
         hangar.Stock[hangar.Stock.FindIndex(x => x.Item == Bot)] = new StoredItem(Bot, 0);
+        engine.State.Bots.Bots.RemoveAll(b => b.Hangar == Hangar);
         engine.Advance(1);
 
         Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Delivered));
@@ -727,8 +728,7 @@ public class ExpeditionTests
     {
         var state = Shipped.State();
         state.Vessel.Facilities.Single(f => f.Id == DefaultVessel.DockA).Built = true;
-        state.Vessel.Storages.Single(s => s.Id == DefaultVessel.Hangar).Stock
-            .Add(new StoredItem(bot ?? DefaultVessel.ExtractionBot, count * 1_000L));
+        Roster.Put(state, Shipped.Catalog, DefaultVessel.Hangar, bot ?? DefaultVessel.ExtractionBot, count);
         return new SimulationEngine(Shipped.Catalog, state);
     }
 

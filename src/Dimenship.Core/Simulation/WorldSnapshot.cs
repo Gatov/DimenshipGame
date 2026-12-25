@@ -502,6 +502,9 @@ public sealed record WorldSnapshot(
     /// </summary>
     public IReadOnlyDictionary<ItemId, ProgramId> LaunchPrograms { get; init; } = new Dictionary<ItemId, ProgramId>();
 
+    /// <summary>Every bot the vessel has, home and away, in the order they were enrolled, which is the order a screen lists them in.</summary>
+    public IReadOnlyList<BotState> Bots { get; init; } = Array.Empty<BotState>();
+
     /// <summary>
     /// The recipes the campaign has opened, in the catalog's order. Carried because which those are is state, and a
     /// screen offering a program's products has to leave out the ones no facility can make yet.
@@ -648,7 +651,22 @@ public sealed record MissionState(
     SiteWork? Work,
     FieldRun? Run = null,
     IReadOnlyList<FacilityProgram>? Crew = null,
-    ulong? FieldSeed = null);
+    ulong? FieldSeed = null)
+{
+    /// <summary>
+    /// Which bots fly, in bay order beside <see cref="Bays"/>, and who flew once the trip is over
+    /// (<see cref="Mission.Bots"/>). Known from the launch, and empty at a site that asks for no bot.
+    /// </summary>
+    public IReadOnlyList<BotId> Bots { get; init; } = Array.Empty<BotId>();
+}
+
+/// <summary>
+/// One bot as the shell sees it (<see cref="Bot"/>), with its name worked out: <see cref="BotNames.Of"/> over the catalog's
+/// letter for its kind and its serial. Named here once, because a screen that made the name for itself would go on calling a
+/// bot by the old letter's name after a change to either.
+/// </summary>
+public sealed record BotState(
+    BotId Id, ItemId Kind, long Serial, string Name, ProgramId? Program, StorageId? Hangar, MissionId? Mission);
 
 /// <summary>
 /// A live alert as the shell sees it, in the order raised. <paramref name="RelatedSubjectId"/> is

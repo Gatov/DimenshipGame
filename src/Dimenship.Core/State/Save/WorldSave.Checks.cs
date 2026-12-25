@@ -29,6 +29,7 @@ public static partial class WorldSave
         CheckSinks(state, catalog, errors);
         CheckTasks(state, catalog, errors);
         CheckMissions(state, catalog, errors);
+        CheckRoster(state, catalog, errors);
         CheckLaunchPrograms(state, catalog, errors);
     }
 
@@ -641,6 +642,18 @@ public static partial class WorldSave
                     $"names bays {string.Join(", ", mission.Bays)} for a crew of {crewCount}; each bot needs its own bay of 1 to {craftBays}, going up."));
             }
 
+            // Who flies is said twice, by the trip and by each bot, so the two must say the same while it is under way. A
+            // trip that is over keeps its names for its report, and its bots are wherever they are now.
+            var named = mission.Bots.Select(state.Bots.Find).ToList();
+            if (mission.Bots.Count != bots || mission.Bots.Distinct().Count() != mission.Bots.Count)
+            {
+                errors.Add(new SaveError($"{at}.bots", $"names bots {string.Join(", ", mission.Bots)} for a crew of {bots}, one each."));
+            }
+            else if (named.Any(b => b is null || (mission.IsUnderWay && b.Mission != mission.Id)))
+            {
+                errors.Add(new SaveError($"{at}.bots", $"names bots {string.Join(", ", mission.Bots)}, and the roster does not have each of them on it."));
+            }
+
             for (var j = 0; j < mission.Crew.Count; j++)
             {
                 var flown = mission.Crew[j];
@@ -651,6 +664,106 @@ public static partial class WorldSave
                     errors.Add(new SaveError($"{at}.crew[{j}].for", $"is for {flown.For}, which is not the bot this trip carries."));
                 }
             }
+        }
+    }
+
+    /// <summary>
+    /// The roster's rule (bots are individuals spec, Decision 1): each bot is one of a kind of bot, has an id and a serial
+    /// no other has and the counters have given out, stands in one place, and keeps a program for its kind if there is one;
+    /// and the bots in a hangar are the whole bots of its stock. Broken either way round it would be found much later: a
+    /// bot too many is one a launch withdraws nothing for, and a bot too few would be enrolled on the first tick under a
+    /// new name.
+    /// </summary>
+    private static void CheckRoster(WorldState state, ContentCatalog catalog, List<SaveError> errors)
+    {
+        var roster = state.Bots;
+        var counted = roster.NextSerial.OrderBy(pair => pair.Key.Value, StringComparer.Ordinal).ToList();
+        for (var i = 0; i < counted.Count; i++)
+        {
+            if (catalog.Item(counted[i].Key) is not { Bot: true })
+            {
+                errors.Add(new SaveError($"bots.serials[{i}].kind", $"no bot '{counted[i].Key}' in the catalog loaded."));
+            }
+        }
+
+        var hangars = state.Vessel.Facilities.Select(f => f.Hangar).OfType<StorageId>().ToHashSet();
+        var ids = new HashSet<BotId>();
+        var serials = new HashSet<(ItemId, long)>();
+        for (var i = 0; i < roster.Bots.Count; i++)
+        {
+            var bot = roster.Bots[i];
+            var at = $"bots.bots[{i}]";
+            if (bot.Id.Value < 1 || bot.Id.Value > roster.NextBotId || !ids.Add(bot.Id))
+            {
+                errors.Add(new SaveError($"{at}.id", $"is {bot.Id}; each bot has its own, of 1 to {roster.NextBotId}."));
+            }
+
+            var last = roster.NextSerial.GetValueOrDefault(bot.Kind);
+            if (bot.Serial < 1 || bot.Serial > last || !serials.Add((bot.Kind, bot.Serial)))
+            {
+                errors.Add(new SaveError($"{at}.serial", $"is {bot.Serial}; each '{bot.Kind}' has its own, of 1 to {last}."));
+            }
+
+            if (catalog.Item(bot.Kind) is not { Bot: true })
+            {
+                errors.Add(new SaveError($"{at}.kind", $"no bot '{bot.Kind}' in the catalog loaded."));
+            }
+            else
+            {
+                CheckBotProgram(state, catalog, bot, at, errors);
+            }
+
+            if (bot.Hangar is null == bot.Mission is null)
+            {
+                errors.Add(new SaveError(at, "is in a hangar or on a mission, and in exactly one of them."));
+            }
+            else if (bot.Hangar is { } hangar && !hangars.Contains(hangar))
+            {
+                errors.Add(new SaveError($"{at}.hangar", $"names '{hangar}', which is no pad's hangar."));
+            }
+            else if (bot.Mission is { } id && !state.Missions.Missions.Any(m => m.Id == id && m.IsUnderWay && m.Bots.Contains(bot.Id)))
+            {
+                errors.Add(new SaveError($"{at}.mission", $"names mission {id}, which is not under way with bot {bot.Id} aboard."));
+            }
+        }
+
+        for (var i = 0; i < state.Vessel.Storages.Count; i++)
+        {
+            var storage = state.Vessel.Storages[i];
+            if (!hangars.Contains(storage.Id))
+            {
+                continue;
+            }
+
+            foreach (var kind in catalog.Items.Where(item => item.Bot))
+            {
+                var whole = storage.WholeUnitsOf(kind.Id);
+                var named = roster.Bots.Count(b => b.Hangar == storage.Id && b.Kind == kind.Id);
+                if (whole != named)
+                {
+                    errors.Add(new SaveError($"vessel.storages[{i}].stock", $"holds {whole} whole '{kind.Id}', and the roster names {named} there."));
+                }
+            }
+        }
+    }
+
+    private static void CheckBotProgram(WorldState state, ContentCatalog catalog, Bot bot, string at, List<SaveError> errors)
+    {
+        var kind = Programs.ProgramFor.OfBot(bot.Kind);
+        if (bot.Program is not { } id)
+        {
+            if (catalog.FirstProgramFor(kind) is not null)
+            {
+                errors.Add(new SaveError($"{at}.program", $"is required: a bot of '{bot.Kind}' always keeps a program."));
+            }
+        }
+        else if (state.ProgramOf(catalog, id) is not { } program)
+        {
+            errors.Add(new SaveError($"{at}.program", id.IsWritten ? $"no program '{id}' in this save." : $"no program '{id}' in the catalog loaded."));
+        }
+        else if (program.For != kind)
+        {
+            errors.Add(new SaveError($"{at}.program", $"program '{id}' is for {program.For}, and '{bot.Kind}' is not one."));
         }
     }
 

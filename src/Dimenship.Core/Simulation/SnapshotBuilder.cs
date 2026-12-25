@@ -221,6 +221,7 @@ internal sealed class SnapshotBuilder
             Orders = Orders(deliveries),
             Programs = _state.AllPrograms(_catalog),
             LaunchPrograms = LaunchPrograms(),
+            Bots = _state.Bots.Bots.Select(Reading).ToList(),
             UnlockedRecipes = _catalog.Schematics.All.Select(r => r.Id).Where(_state.Progress.UnlockedSchematics.Contains).ToList(),
             Hold = _state.Vessel.Hold,
             Scrap = _catalog.Scrap,
@@ -254,8 +255,15 @@ internal sealed class SnapshotBuilder
                 : null,
             mission.Manifest.ToList(), mission.Bays.ToList(), mission.Destination,
             seen ? _resolve.WorkOf(mission) : null, seen ? _resolve.RunOf(mission) : null,
-            mission.Crew.ToList(), mission.FieldSeed);
+            mission.Crew.ToList(), mission.FieldSeed)
+        {
+            Bots = mission.Bots.ToList(),
+        };
     }
+
+    /// <summary>A bot with its name. The loader holds every bot to a letter and a load refuses a bot of a lost kind, so there is always one.</summary>
+    private BotState Reading(Bot bot) => new(
+        bot.Id, bot.Kind, bot.Serial, BotNames.Of(_catalog.Item(bot.Kind)!.Letter!.Value, bot.Serial), bot.Program, bot.Hangar, bot.Mission);
 
     /// <summary>
     /// The program each type of bot with any program launches on, resolved (<see cref="WorldState.LaunchProgramOf"/>),

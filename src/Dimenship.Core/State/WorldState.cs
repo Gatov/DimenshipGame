@@ -104,6 +104,43 @@ public sealed class WorldState
     public ProgramId? LaunchProgramOf(ContentCatalog catalog, ItemId bot) =>
         LaunchPrograms.TryGetValue(bot, out var set) ? set : catalog.FirstProgramFor(ProgramFor.OfBot(bot))?.Id;
 
+    /// <summary>Who each of the vessel's bots is (bots are individuals spec, Decision 1).</summary>
+    public BotRoster Bots { get; } = new();
+
+    /// <summary>
+    /// Enrols every whole bot standing in a hangar that the roster does not name yet, and answers them: the one way onto
+    /// the roster, for a scenario's opening stock and a bot off the line alike. A bot becomes somebody when a whole one is
+    /// in a hangar and not when it is assembled, because its line carries it in halves and a half is nobody. Hangars go in
+    /// the vessel's order and kinds in the catalog's, so two worlds that played the same name their bots the same.
+    /// </summary>
+    internal IReadOnlyList<Bot> EnrolArrivals(ContentCatalog catalog)
+    {
+        List<Bot>? enrolled = null;
+        foreach (var storage in Vessel.Storages)
+        {
+            if (!Vessel.Facilities.Any(f => f.Hangar == storage.Id))
+            {
+                continue;
+            }
+
+            foreach (var item in catalog.Items)
+            {
+                if (!item.Bot)
+                {
+                    continue;
+                }
+
+                var whole = storage.WholeUnitsOf(item.Id);
+                for (var named = Bots.Bots.Count(b => b.Hangar == storage.Id && b.Kind == item.Id); named < whole; named++)
+                {
+                    (enrolled ??= new List<Bot>()).Add(Bots.Enrol(item.Id, storage.Id, LaunchProgramOf(catalog, item.Id)));
+                }
+            }
+        }
+
+        return enrolled ?? (IReadOnlyList<Bot>)Array.Empty<Bot>();
+    }
+
     /// <summary>Every program there is, the catalog's first and then the player's: the one order they are listed in.</summary>
     public IReadOnlyList<FacilityProgram> AllPrograms(ContentCatalog catalog) =>
         Programs.Written.Count == 0 ? catalog.Programs : catalog.Programs.Concat(Programs.Written).ToList();

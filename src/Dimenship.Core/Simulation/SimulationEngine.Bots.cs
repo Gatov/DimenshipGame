@@ -1,0 +1,70 @@
+using Dimenship.Core.Production;
+using Dimenship.Core.State;
+
+namespace Dimenship.Core.Simulation;
+
+/// <summary>
+/// The vessel's bots as individuals (bots are individuals spec, Decision 1): naming the ones that arrive, and moving them
+/// between the hangar and a trip together with their stock. Storage holds the bots as a quantity and the roster holds who
+/// they are, so <b>every write to a hangar's stock goes with its write here</b>: a landing that moved the stock alone would
+/// leave whole bots nobody is named for, and the next tick would enrol them again under new names.
+/// </summary>
+public sealed partial class SimulationEngine
+{
+    private void EnrolBots()
+    {
+        foreach (var bot in State.EnrolArrivals(Catalog))
+        {
+            Emit(EventCategory.Logistics, EventCode.BotEnrolled, bot.Id.ToString(), SimEvent.NoData);
+        }
+    }
+
+    /// <summary>
+    /// The first free bots in a hangar, in roster order, as many of each kind as <paramref name="crew"/> asks for. Changes
+    /// nothing, so it can run before the launch's first write.
+    /// </summary>
+    private IReadOnlyList<Bot> FreeBots(StorageId hangar, IReadOnlyList<ItemAmount> crew)
+    {
+        var free = new List<Bot>();
+        foreach (var amount in crew)
+        {
+            if (Catalog.Item(amount.Item) is not { Bot: true })
+            {
+                continue;
+            }
+
+            var count = (int)(amount.Quantity / Units.MilliPerUnit);
+            var found = State.Bots.Bots.Where(b => b.Hangar == hangar && b.Kind == amount.Item).Take(count).ToList();
+            free.AddRange(found.Count == count
+                ? found
+                : throw new InvalidOperationException($"'{hangar}' holds bots of '{amount.Item}' the roster does not name."));
+        }
+
+        return free;
+    }
+
+    /// <summary>Puts bots aboard a trip, out of the hangar, in the bays' order.</summary>
+    private static void Board(Mission mission, IReadOnlyList<Bot> bots)
+    {
+        foreach (var bot in bots)
+        {
+            bot.Hangar = null;
+            bot.Mission = mission.Id;
+            mission.Bots.Add(bot.Id);
+        }
+    }
+
+    /// <summary>
+    /// Brings a trip's bots home to the hangar their stock was put back in, the same bots with the names and programs they
+    /// left with. The mission keeps their ids, since a finished trip still says who flew it.
+    /// </summary>
+    private void Disembark(Mission mission, StorageId hangar)
+    {
+        foreach (var id in mission.Bots)
+        {
+            var bot = State.Bots.Find(id) ?? throw new InvalidOperationException($"Mission {mission.Id} carries no bot {id} of the roster's.");
+            bot.Mission = null;
+            bot.Hangar = hangar;
+        }
+    }
+}

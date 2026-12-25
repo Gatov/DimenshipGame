@@ -59,6 +59,9 @@ public sealed record WorldStateDto
 
     public MissionsDto? Missions { get; init; }
 
+    /// <summary>Who each of the vessel's bots is (version 16).</summary>
+    public BotsDto? Bots { get; init; }
+
     public AlertsDto? Alerts { get; init; }
 
     public JournalDto? Journal { get; init; }
@@ -594,6 +597,9 @@ public sealed record MissionDto
     /// <summary>The bay each bot flew from, going up, one per bot (version 10). Required.</summary>
     public IReadOnlyList<int>? Bays { get; init; }
 
+    /// <summary>Which bots flew, by id, in bay order (version 16). Required, and empty at a site that asks for no bot.</summary>
+    public IReadOnlyList<long>? Bots { get; init; }
+
     public string? Destination { get; init; }
 
     /// <summary>
@@ -609,6 +615,48 @@ public sealed record MissionsDto
     public long? NextMissionId { get; init; }
 
     public IReadOnlyList<MissionDto>? Missions { get; init; }
+}
+
+/// <summary>
+/// One bot (version 16). Its name is not saved: the catalog's letter and the serial answer it. A save that has both a
+/// <c>hangar</c> and a <c>mission</c>, or neither, is refused, and so is one with no <c>program</c> for a kind the catalog
+/// has programs for.
+/// </summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record BotDto
+{
+    public long? Id { get; init; }
+
+    public string? Kind { get; init; }
+
+    public long? Serial { get; init; }
+
+    public string? Program { get; init; }
+
+    public string? Hangar { get; init; }
+
+    public long? Mission { get; init; }
+}
+
+/// <summary>The last serial given out in one kind of bot (version 16).</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record BotSerialDto
+{
+    public string? Kind { get; init; }
+
+    public long? Last { get; init; }
+}
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record BotsDto
+{
+    public long? NextBotId { get; init; }
+
+    /// <summary>Sorted by kind, so two saves of one world are byte-identical.</summary>
+    public IReadOnlyList<BotSerialDto>? Serials { get; init; }
+
+    /// <summary>In the order they were enrolled, which is the order a launch takes them in.</summary>
+    public IReadOnlyList<BotDto>? Bots { get; init; }
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]

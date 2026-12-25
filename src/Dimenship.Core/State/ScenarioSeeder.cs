@@ -183,6 +183,9 @@ public static class ScenarioSeeder
             Line(state, authored.Executor)?.Queue.Add(task.Id);
         }
 
+        // The bots a campaign opens with are named before its first tick and with no event: they were always aboard, and a
+        // roster empty until the clock ran would show a paused new game a hangar of nobody.
+        state.EnrolArrivals(catalog);
         return state;
     }
 

@@ -101,6 +101,7 @@ public static partial class WorldSave
         }
 
         RestoreMissions(missionsDto, state, read, errors);
+        RestoreBots(read.Branch(dto.Bots, "bots"), state, read, errors);
         RestoreAlerts(alertsDto, state, read);
         RestoreJournal(journalDto, state, read);
 
@@ -792,8 +793,44 @@ public static partial class WorldSave
             }
 
             mission.Bays.AddRange(read.List(m.Bays, $"{at}.bays"));
+            mission.Bots.AddRange(read.List(m.Bots, $"{at}.bots").Select(b => new BotId(b)));
 
             state.Missions.Missions.Add(mission);
+        }
+    }
+
+    /// <summary>The roster as it was saved. Whether it agrees with the hangars, the trips and the catalog is the drift check's to say.</summary>
+    private static void RestoreBots(BotsDto? saved, WorldState state, SaveFields read, List<SaveError> errors)
+    {
+        if (saved is null)
+        {
+            return;
+        }
+
+        state.Bots.NextBotId = read.Value(saved.NextBotId, "bots.nextBotId");
+        var serials = read.List(saved.Serials, "bots.serials");
+        for (var i = 0; i < serials.Count; i++)
+        {
+            var kind = new ItemId(read.Text(serials[i].Kind, $"bots.serials[{i}].kind"));
+            if (!state.Bots.NextSerial.TryAdd(kind, read.Value(serials[i].Last, $"bots.serials[{i}].last")))
+            {
+                errors.Add(new SaveError($"bots.serials[{i}].kind", $"'{kind}' is counted twice."));
+            }
+        }
+
+        var bots = read.List(saved.Bots, "bots.bots");
+        for (var i = 0; i < bots.Count; i++)
+        {
+            var at = $"bots.bots[{i}]";
+            state.Bots.Bots.Add(new Bot
+            {
+                Id = new BotId(read.Value(bots[i].Id, $"{at}.id")),
+                Kind = new ItemId(read.Text(bots[i].Kind, $"{at}.kind")),
+                Serial = read.Value(bots[i].Serial, $"{at}.serial"),
+                Program = bots[i].Program is { } program ? new ProgramId(program) : null,
+                Hangar = bots[i].Hangar is { } hangar ? new StorageId(hangar) : null,
+                Mission = bots[i].Mission is { } mission ? new MissionId(mission) : null,
+            });
         }
     }
 

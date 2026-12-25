@@ -5,6 +5,7 @@ using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.State.Save;
 using Dimenship.Core.Tests.Content;
+using Dimenship.Core.Tests.Simulation;
 using NUnit.Framework;
 using static Dimenship.Core.Tests.Content.DefaultVessel;
 using static Dimenship.Core.Tests.Orders.OrderEngine;
@@ -400,7 +401,7 @@ public class DeliveryTests
         // A six-place hangar: three bots, two of them launched, so one inside and two away.
         var state = Shipped.State();
         state.Vessel.Facilities.Single(f => f.Id == DockA).Built = true;
-        state.Vessel.Storages.Single(s => s.Id == Hangar).Stock.Add(new StoredItem(ExtractionBot, 3_000));
+        Roster.Put(state, Shipped.Catalog, Hangar, ExtractionBot, 3);
         var engine = new SimulationEngine(Shipped.Catalog, state);
         Accept(engine, new LaunchExpedition(DockA, ShallowRift, Bots: 2));
         var stale = engine.PlanOrder(new OrderRequest(new ItemAmount(ExtractionBot, 1_000)));
@@ -604,7 +605,7 @@ public class DeliveryTests
         {
             var state = Shipped.State();
             state.Vessel.Facilities.Single(f => f.Id == DockA).Built = true;
-            state.Vessel.Storages.Single(s => s.Id == Hangar).Stock.Add(new StoredItem(ExtractionBot, 1_000));
+            Roster.Put(state, Shipped.Catalog, Hangar, ExtractionBot, 1);
             state.Vessel.Storages.Single(s => s.Id == DockAHold).Stock.Add(new StoredItem(MatterMix, mixInHold));
             var engine = new SimulationEngine(Shipped.Catalog, state);
             Order(engine, BasicMetals, 50_000, SeparateBasic, ReactorA);

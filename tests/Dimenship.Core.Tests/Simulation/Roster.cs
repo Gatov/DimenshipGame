@@ -1,0 +1,86 @@
+using Dimenship.Core.Content;
+using Dimenship.Core.Programs;
+using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
+using NUnit.Framework;
+
+namespace Dimenship.Core.Tests.Simulation;
+
+/// <summary>
+/// Test support for the roster of bots: a way to put bots into a hangar without assembling them, and the roster's rule
+/// worked out apart from the kernel, for tests that play and look after every tick.
+/// </summary>
+internal static class Roster
+{
+    /// <summary>
+    /// Puts <paramref name="count"/> whole bots in a hangar and enrols them, as a scenario that opened with them would.
+    /// Stock written by hand and not enrolled would be a hangar whose bots nobody can name until the next tick.
+    /// </summary>
+    public static void Put(WorldState state, ContentCatalog catalog, StorageId hangar, ItemId kind, int count)
+    {
+        var stock = state.Vessel.Storages.Single(s => s.Id == hangar).Stock;
+        var at = stock.FindIndex(s => s.Item == kind);
+        if (at < 0)
+        {
+            stock.Add(new StoredItem(kind, count * 1_000L));
+        }
+        else
+        {
+            stock[at] = new StoredItem(kind, stock[at].Amount + count * 1_000L);
+        }
+
+        state.EnrolArrivals(catalog);
+    }
+
+    /// <summary>
+    /// The rule the roster is held by (bots are individuals spec, Decision 1), and what a bot must always be: the roster's
+    /// bots in a hangar are the whole bots of its stock, every bot is in one place, one away is on a trip under way that
+    /// names it, no two share an id or a name, and one of a kind some program is for keeps a program for it.
+    /// </summary>
+    public static string? Fault(SimulationEngine engine)
+    {
+        var state = engine.State;
+        var catalog = engine.Catalog;
+        var hangars = state.Vessel.Facilities.Select(f => f.Hangar).OfType<StorageId>().Distinct();
+        foreach (var hangar in hangars)
+        {
+            foreach (var kind in catalog.Items.Where(i => i.Bot))
+            {
+                var whole = state.Vessel.Storages.Single(s => s.Id == hangar).Stock.Where(s => s.Item == kind.Id).Sum(s => s.Amount) / 1_000;
+                var named = state.Bots.Bots.Count(b => b.Kind == kind.Id && b.Hangar == hangar);
+                if (whole != named)
+                {
+                    return $"{hangar} holds {whole} whole {kind.Id} and the roster names {named} there";
+                }
+            }
+        }
+
+        foreach (var bot in state.Bots.Bots)
+        {
+            if (bot.Hangar is null == bot.Mission is null)
+            {
+                return $"bot {bot.Id} is in hangar '{bot.Hangar}' and on mission '{bot.Mission}'";
+            }
+
+            if (bot.Mission is { } id
+                && !state.Missions.Missions.Any(m => m.Id == id && m.IsUnderWay && m.Bots.Count(b => b == bot.Id) == 1))
+            {
+                return $"bot {bot.Id} is on mission {id}, which is not under way with it";
+            }
+
+            var kept = bot.Program is { } program ? state.ProgramOf(catalog, program) : null;
+            if (catalog.Programs.Any(p => p.For == ProgramFor.OfBot(bot.Kind)) && kept?.For != ProgramFor.OfBot(bot.Kind))
+            {
+                return $"bot {bot.Id} keeps '{bot.Program}', no program for it";
+            }
+        }
+
+        var names = state.Bots.Bots.Select(b => BotNames.Of(catalog.Item(b.Kind)!.Letter!.Value, b.Serial)).ToList();
+        return names.Distinct().Count() != names.Count || state.Bots.Bots.Select(b => b.Id).Distinct().Count() != names.Count
+            ? "two bots share a name or an id"
+            : null;
+    }
+
+    public static void AssertHolds(SimulationEngine engine) =>
+        Assert.That(Fault(engine), Is.Null, $"at tick {engine.State.Clock.Tick}");
+}

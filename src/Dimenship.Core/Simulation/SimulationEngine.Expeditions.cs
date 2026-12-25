@@ -71,6 +71,7 @@ public sealed partial class SimulationEngine
         var (pad, hangar, stratum, crew) = RequireLaunchable(dock, site, bots);
         var flown = RequirePrograms(stratum, bots, programs);
         var from = RequireBays(pad, stratum, bots, bays);
+        var aboard = FreeBots(hangar, crew);
         var now = State.Clock.Tick;
 
         foreach (var required in crew)
@@ -93,6 +94,7 @@ public sealed partial class SimulationEngine
         mission.Manifest.AddRange(crew);
         mission.Crew.AddRange(flown);
         mission.Bays.AddRange(from);
+        Board(mission, aboard);
         State.Missions.Missions.Add(mission);
 
         Emit(EventCategory.Logistics, EventCode.ExpeditionLaunched, pad.Id.Value,
@@ -307,6 +309,7 @@ public sealed partial class SimulationEngine
             _storage.Deposit(hangar, amount.Item, amount.Quantity);
         }
 
+        Disembark(cancelled, hangar);
         cancelled.Phase = MissionPhase.Cancelled;
         Emit(EventCategory.Logistics, EventCode.ExpeditionCancelled, cancelled.Dock.Value,
             new Dictionary<string, long> { ["mission"] = cancelled.Id.Value });
@@ -438,6 +441,11 @@ public sealed partial class SimulationEngine
         foreach (var landed in bots)
         {
             _storage.Deposit(hangar!.Value, landed.Item, landed.Quantity);
+        }
+
+        if (hangar is { } home)
+        {
+            Disembark(mission, home);
         }
 
         foreach (var landed in yield)
