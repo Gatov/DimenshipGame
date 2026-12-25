@@ -7,10 +7,11 @@ namespace Dimenship.Core.Simulation;
 
 /// <summary>
 /// The live world as order planning reads it (<see cref="IOrderWorld"/>): storage as it stands, the
-/// built rooms with the work their jobs have listed, the lines, the hangar and the orders already
-/// counting on stock (room programs spec, Decisions 1 to 7). Built over the state and the engine's
-/// stateless collaborators and never handed the engine, so a plan cannot depend on when in a tick it
-/// was asked for. The old planner's view of the world stood beside it until the plans went (room
+/// built rooms with the work their jobs have listed, the lines, the hangar and what the orders already
+/// placed have booked (room programs spec, Decisions 1 to 7; tasks book their material spec, Decision 8). Built over the
+/// state and the engine's stateless collaborators and never handed the engine, so a plan cannot depend on when in a tick it
+/// was asked for. <paramref name="somebodyMakes"/> is <see cref="RoomHelp.WouldBeMade"/>, given as a question because that
+/// reading is itself built over this one. The old planner's view of the world stood beside it until the plans went (room
 /// programs plan, Task 12).
 /// <para>
 /// Every list is walked in declaration order, and the orders in rank order, because planning breaks
@@ -22,7 +23,9 @@ internal sealed class EngineOrderWorld(
     WorldState state,
     Resolver resolve,
     StorageMath storages,
-    ItemAcceptance acceptance)
+    ItemAcceptance acceptance,
+    Bookings bookings,
+    Func<ItemId, bool> somebodyMakes)
     : IOrderWorld
 {
     public SchematicCatalog Schematics => catalog.Schematics;
@@ -71,6 +74,12 @@ internal sealed class EngineOrderWorld(
     /// <inheritdoc />
     /// <remarks>Physically present less what a call or a delivery has set aside and not loaded yet (<see cref="StorageMath.Free"/>).</remarks>
     public long Free(ItemId item) => storages.Free(Storage, item);
+
+    /// <inheritdoc />
+    public long Unbooked(ItemId item) => bookings.Walk().Unbooked(item);
+
+    /// <inheritdoc />
+    public bool SomebodyMakes(ItemId item) => somebodyMakes(item);
 
     public bool IsUnlocked(SchematicId schematic) => state.Progress.UnlockedSchematics.Contains(schematic);
 
@@ -293,60 +302,6 @@ internal sealed class EngineOrderWorld(
 
             return Math.Max(0, storages.CapacityOf(hangar, bot.Id) - taken);
         }
-    }
-
-    /// <inheritdoc />
-    /// <remarks>
-    /// Per unfinished order, in rank order, held ones too (a held order still means to use its stock):
-    /// what its jobs' runs not yet started still need of the item, less the kits its rooms have
-    /// already called for them (in the room or on their way), plus its goal not yet delivered, less what
-    /// its own jobs will still make and what its deliveries are carrying. An order whose sum is not
-    /// above nothing counts on nothing and is left out.
-    /// </remarks>
-    public IReadOnlyList<(OrderId Order, long Quantity)> CountedOn(ItemId item)
-    {
-        var counted = new List<(OrderId, long)>();
-        foreach (var order in state.Orders.Ranked)
-        {
-            var quantity = order.Goal.Item == item ? order.Goal.Quantity - order.Delivered : 0;
-            foreach (var job in RoomList.UnfinishedJobs(state, order))
-            {
-                var schematic = catalog.Schematics.Get(job.Produce.Schematic);
-                var notStarted = RunsLeft(job) - (job.RunActive ? 1 : 0);
-                var called = RoomList.KitsCalledNotStarted(state, job);
-                foreach (var input in schematic.Inputs)
-                {
-                    if (input.Item == item)
-                    {
-                        quantity += Math.Max(0, notStarted - called) * input.Quantity;
-                    }
-                }
-
-                if (schematic.Output.Item == item)
-                {
-                    quantity -= RunsLeft(job) * schematic.Output.Quantity;
-                }
-            }
-
-            foreach (var task in state.Tasks.All)
-            {
-                if (!task.IsFinished
-                    && task.Purpose == HaulPurpose.Delivery
-                    && task.ForOrder == order.Id
-                    && task.Script.Action is Transfer { Quantity: { } delivering } transfer
-                    && transfer.Item == item)
-                {
-                    quantity -= Math.Max(0, delivering - task.MovedQuantity);
-                }
-            }
-
-            if (quantity > 0)
-            {
-                counted.Add((order.Id, quantity));
-            }
-        }
-
-        return counted;
     }
 
     /// <inheritdoc />

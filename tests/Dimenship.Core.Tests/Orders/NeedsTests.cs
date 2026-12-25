@@ -37,13 +37,13 @@ public class NeedsTests
         Assert.That(engine.Snapshot.Needs, Is.Empty);
 
         Order(engine, Bulkhead, 2_000);
-        Assert.That(StillToMake(engine), Is.EqualTo(1_180_000));
-        Assert.That(engine.Snapshot.Needs, Is.EqualTo(new[] { new NeedReading(BasicMetals, 1_180_000, 0, 1, 0) }));
+        Assert.That(StillToMake(engine), Is.EqualTo(1_100_000));
+        Assert.That(engine.Snapshot.Needs, Is.EqualTo(new[] { new NeedReading(BasicMetals, 1_100_000, 0, 1, 0) }));
 
         Order(engine, Bulkhead, 2_000);
-        Assert.That(StillToMake(engine), Is.EqualTo(2_860_000));
-        Assert.That(Over(engine).StillToMake(BasicMetals, null, Promised(BasicMetals, 2_860_000)), Is.Zero, "what another reactor has promised");
-        Assert.That(engine.Snapshot.Needs, Is.EqualTo(new[] { new NeedReading(BasicMetals, 2_860_000, 0, 2, 0) }));
+        Assert.That(StillToMake(engine), Is.EqualTo(2_700_000));
+        Assert.That(Over(engine).StillToMake(BasicMetals, null, Promised(BasicMetals, 2_700_000)), Is.Zero, "what another reactor has promised");
+        Assert.That(engine.Snapshot.Needs, Is.EqualTo(new[] { new NeedReading(BasicMetals, 2_700_000, 0, 2, 0) }));
     }
 
     /// <summary>
@@ -98,7 +98,7 @@ public class NeedsTests
         engine.HoldOrder(order.Id);
         Assert.That(StillToMake(engine), Is.Zero);
         engine.ReleaseOrder(order.Id);
-        Assert.That(StillToMake(engine), Is.EqualTo(1_180_000));
+        Assert.That(StillToMake(engine), Is.EqualTo(1_100_000));
     }
 
     /// <summary>Storage holds exactly one kit's metal, so a kit counted as taken after it left storage would read as 800 kg short.</summary>

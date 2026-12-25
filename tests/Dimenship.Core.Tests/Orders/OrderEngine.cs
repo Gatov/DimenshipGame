@@ -46,6 +46,24 @@ internal static class OrderEngine
     }
 
     /// <summary>
+    /// Queues by hand, above it, every part a goal lacks that a factory makes, and then the goal, which it answers: an order
+    /// plans no parts (tasks book their material spec, Decision 1). What a reactor makes is left to the reactors' programs.
+    /// </summary>
+    public static Order OrderWithParts(SimulationEngine engine, ItemId item, long quantity, SchematicId? recipe = null)
+    {
+        foreach (var part in engine.PlanOrder(new OrderRequest(new ItemAmount(item, quantity), Recipe: recipe)).Takes)
+        {
+            var maker = engine.Catalog.Schematics.ForOutput(part.Item).FirstOrDefault();
+            if (part.Lacked > 0 && maker?.RequiredFacilityType == FacilityType.Factory)
+            {
+                OrderWithParts(engine, part.Item, part.Lacked, maker.Id);
+            }
+        }
+
+        return Order(engine, item, quantity, recipe);
+    }
+
+    /// <summary>
     /// Sets a room's program through the command, asserting it is accepted. With Basic and a batch other than
     /// its own one, the room runs a written copy of Basic with that number (<see cref="OrderedBatch"/>).
     /// </summary>

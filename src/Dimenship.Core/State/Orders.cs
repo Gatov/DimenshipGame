@@ -20,12 +20,11 @@ public enum OrderState
 }
 
 /// <summary>
-/// An order the player approved: a goal, where it goes, and the jobs that make it, each a
-/// <see cref="Production.TaskInstance"/> whose room never changes (room programs spec, Decisions 1 to
-/// 3 and 7). It replaced the old committed plan, which went with the old rules (room programs plan,
-/// Task 12).
+/// An order the player approved: a goal, where it goes, and the one job that makes it, a
+/// <see cref="Production.TaskInstance"/> whose room never changes (tasks book their material spec, Decision 1; room
+/// programs spec, Decisions 2, 3 and 7). What the job lacks is no part of the order: it is the vessel's need.
 /// <para>
-/// <b>An order is never edited</b> (Decision 9, the owner): its goal, its jobs and their rooms are
+/// <b>An order is never edited</b> (Decision 9, the owner): its goal, its job and that job's room are
 /// fixed when it is placed, so everything here but its state, its hold and what it has delivered is
 /// init-only. A player who planned badly cancels and orders again, and an order that could be amended
 /// in place would be the convenience the owner chose against.
@@ -52,9 +51,9 @@ public sealed class Order
     public required long PlacedAtTick { get; init; }
 
     /// <summary>
-    /// Its jobs, makers first, as planned: whatever a job needs is made by a job above it. Each is a
-    /// <c>Produce</c> task with a run count, in the task registry and in no executor's queue, so the old
-    /// rules, which work only on queues, never run one.
+    /// Its job, or none for an order that makes nothing; never more than one, which the save refuses. It is a
+    /// <c>Produce</c> task with a run count, in the task registry and in no executor's queue: a room finds it through
+    /// the order.
     /// </summary>
     public required IReadOnlyList<TaskId> Jobs { get; init; }
 
@@ -62,8 +61,8 @@ public sealed class Order
 
     /// <summary>
     /// A held order is passed over (Decision 2): a run in progress finishes, and the rest of its batch
-    /// goes back. It still counts on stock (<c>IOrderWorld.CountedOn</c>) and still holds its rank, or
-    /// every pause would read as stock nobody needs and as a place the order has given up.
+    /// goes back. It books nothing (tasks book their material spec, Decision 2) but still holds its rank, or
+    /// every pause would read as a place the order has given up.
     /// </summary>
     public bool Held { get; internal set; }
 

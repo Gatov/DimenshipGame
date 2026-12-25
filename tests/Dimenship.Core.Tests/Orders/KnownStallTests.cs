@@ -28,13 +28,7 @@ public class KnownStallTests
         Assert.That(result, Is.TypeOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
     }
 
-    private static Order Place(SimulationEngine engine, ItemId item, long quantity)
-    {
-        var plan = engine.PlanOrder(new OrderRequest(new ItemAmount(item, quantity)));
-        Assert.That(plan.Refusal, Is.Null, $"fixture: {item} {quantity} is refused");
-        Accept(engine, new PlaceOrder(plan));
-        return engine.State.Orders.All[^1];
-    }
+    private static Order Place(SimulationEngine engine, ItemId item, long quantity) => OrderWithParts(engine, item, quantity);
 
     /// <summary>
     /// A cancel weighed: the material changes by exactly the factory run it scraps (its inputs out,
@@ -140,7 +134,7 @@ public class KnownStallTests
         Assert.That(made, Is.Not.Empty, "fixture: the first order made something");
 
         var plan = engine.PlanOrder(new OrderRequest(new ItemAmount(Module, 1_500)));
-        Assert.That(plan.Uses.Select(u => u.Item).Intersect(made), Is.Not.Empty, "the new plan uses what was made");
+        Assert.That(plan.Takes.Where(t => t.InStorage > 0).Select(t => t.Item).Intersect(made), Is.Not.Empty, "the new plan uses what was made");
         Accept(engine, new PlaceOrder(plan));
         var again = engine.State.Orders.All[^1];
 
@@ -186,7 +180,7 @@ public class KnownStallTests
     {
         var engine = Shipped.StockedEngine();
         Program(engine, FactoryA, Basic, 3);
-        var order = Order(engine, Bulkhead, 3_000, AssembleBulkheads, FactoryA);
+        var order = OrderWithParts(engine, Bulkhead, 3_000, AssembleBulkheads);
         var job = Job(engine, order, order.Jobs.Count - 1);
         var ledger = new MaterialLedger(engine);
         ledger.AdvanceUntil(() => job.RunActive, 2_000, "the first bulkhead run starts");
@@ -232,7 +226,7 @@ public class KnownStallTests
     {
         var engine = Shipped.StockedEngine();
         Program(engine, FactoryA, Basic, 3);
-        var order = Order(engine, Bulkhead, 4_000, AssembleBulkheads, FactoryA);
+        var order = OrderWithParts(engine, Bulkhead, 4_000, AssembleBulkheads);
         var job = Job(engine, order, order.Jobs.Count - 1);
         var ledger = new MaterialLedger(engine);
         ledger.AdvanceUntil(() => job.RunActive, 2_000, "the first bulkhead run starts");
@@ -255,13 +249,13 @@ public class KnownStallTests
     {
         var engine = Shipped.StockedEngine();
         Program(engine, FactoryA, Basic, 3);
-        var order = Order(engine, Bulkhead, 3_000, AssembleBulkheads, FactoryA);
+        var order = OrderWithParts(engine, Bulkhead, 3_000, AssembleBulkheads);
         var job = Job(engine, order, order.Jobs.Count - 1);
         var ledger = new MaterialLedger(engine);
         ledger.AdvanceUntil(() => job.RunActive, 2_000, "the first bulkhead run starts");
 
         Cancel(engine, ledger, order);
-        var again = Order(engine, Bulkhead, 2_000, AssembleBulkheads, FactoryA);
+        var again = OrderWithParts(engine, Bulkhead, 2_000, AssembleBulkheads);
 
         ledger.AdvanceUntil(() => again.IsFinished, 5_000, "the new order finishes");
         Assert.That(again.State, Is.EqualTo(OrderState.Complete));
@@ -356,8 +350,8 @@ public class KnownStallTests
         var engine = Shipped.StockedEngine();
         var scrap = engine.Catalog.Scrap!.Value;
         var plan = engine.PlanOrder(new OrderRequest(new ItemAmount(scrap, 5_000)));
-        Assert.That((plan.Refusal, plan.Jobs.Count), Is.EqualTo(((string?)null, 0)));
-        Assert.That(plan.Shortages, Is.EquivalentTo(new[] { new Shortage(scrap, 5_000) }));
+        Assert.That((plan.Refusal, plan.Job), Is.EqualTo(((string?)null, (PlannedJob?)null)));
+        Assert.That(plan.Takes, Is.EqualTo(new[] { new Ingredient(scrap, 5_000, 0, false) }));
         Accept(engine, new PlaceOrder(plan));
         var order = engine.State.Orders.All[^1];
 

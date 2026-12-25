@@ -126,7 +126,7 @@ public class MakeHereModelTests
     }
 
     [Test]
-    public void TheGoodItselfIsMadeHere_WhateverRoomItsPartsAreMadeIn()
+    public void TheOrder_IsThisFacilitysAlone_AndItsPartsAreListedAndNotPlanned()
     {
         var vessel = new Vessel(Vessel.ReadyHull);
         vessel.Commission(FactoryB);
@@ -135,8 +135,8 @@ public class MakeHereModelTests
 
         var plan = model.Plan!;
         Assert.That(plan.Refusal, Is.Null, "fixture");
-        Assert.That(plan.Jobs, Has.Count.EqualTo(2), "fixture: its components come first");
-        Assert.That(plan.Jobs[^1].Room, Is.EqualTo(FactoryB));
+        Assert.That(plan.Job!.Room, Is.EqualTo(FactoryB));
+        Assert.That(plan.Takes.Single(t => t.Item == Component), Is.EqualTo(new Ingredient(Component, 160_000, 0, false)));
     }
 
     [Test]
@@ -169,8 +169,8 @@ public class MakeHereModelTests
         var model = vessel.MakeHere();
         Ask(vessel, model, ReactorA, FacilityType.MatterReactor, BasicMetals, 72_000, RecycleScrap);
 
-        Assert.That(model.Plan!.Jobs.Single().Schematic, Is.EqualTo(RecycleScrap));
-        Assert.That(model.Plan.Shortages.Select(s => s.Item), Is.EqualTo(new[] { Scrap }), "the vessel has no Scrap yet");
+        Assert.That(model.Plan!.Job!.Schematic, Is.EqualTo(RecycleScrap));
+        Assert.That(model.Plan.Takes, Is.EqualTo(new[] { new Ingredient(Scrap, 80_000, 0, false) }), "the vessel has no Scrap yet");
     }
 
     [Test]
@@ -218,7 +218,7 @@ public class MakeHereModelTests
 
         Assert.That(model.Place(), Is.Null, "the plan changed under the press");
         Assert.That((model.Replanned, model.Queuing.Active), Is.EqualTo((true, false)));
-        Assert.That(model.Plan!.Raws.Single(r => r.Item == BasicMetals).Source, Is.EqualTo(RawSource.Reactors), "the new plan is shown");
+        Assert.That(model.Plan!.Takes.Single(), Is.EqualTo(new Ingredient(BasicMetals, 80_000, 0, true)), "the new plan is shown");
         Assert.That(vessel.OrderCount, Is.Zero);
 
         Assert.That(model.Place(), Is.InstanceOf<CommandAccepted>(), "the second press places what was shown");

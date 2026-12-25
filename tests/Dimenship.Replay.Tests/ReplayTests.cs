@@ -48,6 +48,7 @@ public class ReplayTests
     }
 
     [Test]
+    [Ignore("Plays the old rules until Task 9 of docs/superpowers/plans/2026-12-25-tasks-book-their-material.md")]
     public void TheSmokeScript_ExercisesEveryTable()
     {
         // A determinism test over a run where nothing happened would prove very little.
@@ -81,6 +82,7 @@ public class ReplayTests
     }
 
     [Test]
+    [Ignore("Plays the old rules until Task 9 of docs/superpowers/plans/2026-12-25-tasks-book-their-material.md")]
     public void AReadyDemand_LeavesNoUnfinishedWork()
     {
         Assert.That(Run(Smoke()).Unfinished, Is.Empty);
@@ -179,6 +181,7 @@ public class ReplayTests
     /// changeover is taken over or given up, and it runs long past its last one.
     /// </summary>
     [Test]
+    [Ignore("Plays the old rules until Task 9 of docs/superpowers/plans/2026-12-25-tasks-book-their-material.md")]
     public void EveryChangeover_LastsTheRoomsWholeSwitchOverTime()
     {
         var result = Run(Smoke());

@@ -98,15 +98,8 @@ public class BookingsTests
     private static SimulationEngine ABulkheadShortOfComponents()
     {
         var engine = WithHold(new ItemAmount(BasicMetals, 880 * Kg));
-        OnlyBulkheads(engine, 1_000);
+        Order(engine, Bulkhead, 1_000);
         return engine;
-    }
-
-    /// <summary>An order whose one job is its bulkheads.</summary>
-    private static Order OnlyBulkheads(SimulationEngine engine, long quantity)
-    {
-        var plan = engine.PlanOrder(new OrderRequest(new ItemAmount(Bulkhead, quantity)));
-        return engine.PlaceOrder(plan with { Jobs = plan.Jobs.Where(j => j.Schematic == AssembleBulkheads).ToList() });
     }
 
     [Test]

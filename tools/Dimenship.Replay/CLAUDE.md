@@ -18,7 +18,7 @@ scheduling ticket reports against. It references `Dimenship.Core` only.
   destination delivers into the slot's own buffer, as BUILD does. Without that the unit lands in the hold,
   the order still completes, and the facility never builds. A plan the planner refuses, or a placing the
   kernel refuses, is reported `refused:` with its sentence and counts for nothing. Readiness runs from
-  placing to `OrderCompleted`; the shortfall is the plan's shortages, what only mining could bring.
+  placing to `OrderCompleted`; the shortfall is what the plan lacked and nobody was making.
 - The engine is stepped **one tick at a time** and events are drained against
   `TotalEventsEmitted` every tick, because the journal and task registry are bounded. A tick that
   emitted more than the journal holds throws instead of reporting from a partial record.

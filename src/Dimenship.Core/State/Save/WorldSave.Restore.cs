@@ -159,6 +159,11 @@ public static partial class WorldSave
                     $"{at}.delivered", $"is {order.Delivered}, outside nothing to the goal of {order.Goal.Quantity}."));
             }
 
+            if (order.Jobs.Count > 1)
+            {
+                errors.Add(new SaveError($"{at}.jobs", $"lists {order.Jobs.Count} jobs; an order is one job."));
+            }
+
             foreach (var job in order.Jobs)
             {
                 if (state.Tasks.Task(job) is not { Script.Action: Produce { Runs: not null } })

@@ -370,34 +370,6 @@ public class RoomReportTests
     }
 
     [Test]
-    public void AnOrderStoppedInOneRoom_AsksForThePlayer_ThoughAnotherOfItsRoomsWorksForAnotherOrder()
-    {
-        // Factory Beta presses the bulkheads' Components and is stopped; Factory Alpha, whose turn has not come,
-        // is busy with an order of its own, and nothing it finishes moves this one.
-        var engine = OrderEngine.WithFactoryBeta(new ItemAmount(DefaultVessel.BasicMetals, 20_000_000));
-        OrderEngine.Order(engine, DefaultVessel.Component, 160_000, DefaultVessel.PressComponents, DefaultVessel.FactoryA);
-        var plan = engine.PlanOrder(new OrderRequest(new ItemAmount(OrderEngine.Bulkhead, 4_000),
-            Rooms: new Dictionary<SchematicId, ExecutorId>
-            {
-                [DefaultVessel.PressComponents] = DefaultVessel.FactoryB,
-                [new SchematicId("assemble_bulkheads")] = DefaultVessel.FactoryA,
-            }));
-        var stopped = ((CommandAccepted)engine.Execute(new PlaceOrder(plan))).Order!.Value;
-        engine.Advance(1);
-        var snapshot = engine.Snapshot with
-        {
-            Executors = engine.Snapshot.Executors
-                .Select(e => e.Id == DefaultVessel.FactoryB ? e with { Room = e.Room! with { Wait = RoomWait.MissingMaterial } } : e)
-                .ToList(),
-        };
-
-        var row = OrderList.For(snapshot, Shipped.Catalog).Single(r => r.Id == stopped);
-        Assert.That(row.Jobs.Select(j => (j.Room, j.Now)),
-            Is.EqualTo(new[] { (DefaultVessel.FactoryB, true), (DefaultVessel.FactoryA, false) }), "fixture");
-        Assert.That(row.Tone, Is.EqualTo(Tone.Attention));
-    }
-
-    [Test]
     public void OrdersAtARoom_AreThoseWithUnfinishedWorkThere_InRankOrder()
     {
         var engine = Shipped.Engine();

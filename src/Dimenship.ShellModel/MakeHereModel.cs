@@ -11,7 +11,7 @@ namespace Dimenship.ShellModel;
 /// it, with no widget in sight.
 /// <para>
 /// <b>The order names this facility and this recipe</b>, so it makes the whole amount here whatever storage holds.
-/// What it needs first, the planner takes from storage or puts in rooms of its own choosing. There is no draft: the
+/// What it needs first is the player's to queue or a program's to make. There is no draft: the
 /// plan is made again on every <see cref="Refresh"/>, against storage as it stands.
 /// </para>
 /// <para>
@@ -201,18 +201,13 @@ public sealed class MakeHereModel : IParked
     }
 
     /// <summary>
-    /// Whether two plans read the same to the player: the same jobs (recipe, runs, room), shortages, raw
-    /// materials and where they come from, stock used and who else counts on it, overfill warning and refusal.
+    /// Whether two plans read the same to the player: the same job (recipe, runs, room), what it takes and where that
+    /// comes from, overfill warning and refusal.
     /// The estimate is left out: it moves with every tick a room works, and the form does not show it.
     /// </summary>
     private static bool ReadsTheSame(OrderPlan shown, OrderPlan fresh) =>
         shown.Refusal == fresh.Refusal
         && shown.WillOverfillStorage == fresh.WillOverfillStorage
-        && shown.Jobs.Select(j => (j.Schematic, j.Runs, j.Room)).SequenceEqual(fresh.Jobs.Select(j => (j.Schematic, j.Runs, j.Room)))
-        && shown.Shortages.SequenceEqual(fresh.Shortages)
-        && shown.Raws.SequenceEqual(fresh.Raws)
-        && shown.Uses.Count == fresh.Uses.Count
-        && shown.Uses.Zip(fresh.Uses).All(pair =>
-            pair.First.Item == pair.Second.Item && pair.First.Quantity == pair.Second.Quantity
-            && pair.First.AlsoCountedOnBy.SequenceEqual(pair.Second.AlsoCountedOnBy));
+        && (shown.Job?.Schematic, shown.Job?.Runs, shown.Job?.Room) == (fresh.Job?.Schematic, fresh.Job?.Runs, fresh.Job?.Room)
+        && shown.Takes.SequenceEqual(fresh.Takes);
 }

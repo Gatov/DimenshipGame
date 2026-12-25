@@ -71,8 +71,7 @@ public class BuildQuoteTests
         Assert.That(quote.Slot, Is.EqualTo(DefaultVessel.FactoryB));
         Assert.That(quote.Unit, Is.EqualTo(DefaultVessel.FactoryConstructionUnit));
         Assert.That(quote.MadeAt, Is.EqualTo(DefaultVessel.FactoryA));
-        Assert.That(quote.FromHold, Is.EqualTo(new[] { new ItemAmount(DefaultVessel.BasicMetals, 10_000_000) }));
-        Assert.That(quote.Short, Is.Empty);
+        Assert.That(quote.Takes, Is.EqualTo(new[] { new Ingredient(DefaultVessel.BasicMetals, 10_000_000, 10_000_000, false) }));
         Assert.That(quote.Notes, Is.Empty);
         Assert.That(quote.Refusal, Is.Null);
         Assert.That(quote.Committable, Is.True);
@@ -84,34 +83,21 @@ public class BuildQuoteTests
     {
         var quote = Quote(World(metal: 100), SlotStorage, Slot, Unit);
 
-        Assert.That(quote.Short.Select(s => s.Item), Is.EqualTo(new[] { Metal }));
-        Assert.That(quote.Short.Single().Quantity, Is.GreaterThan(0));
+        Assert.That(quote.Takes, Is.EqualTo(new[] { new Ingredient(Metal, 400, 100, false) }));
         Assert.That(quote.Committable, Is.True, "a shortage waits; it never blocks approval");
     }
 
+    /// <summary>
+    /// A part's own materials are the cost of the part's order and not of this one: quoted here, a player who queues the
+    /// part would read them twice.
+    /// </summary>
     [Test]
-    public void AUnitWhoseInputIsMadeInThePlan_CostsTheRawMaterial_NotTheIntermediate()
+    public void AUnitWhosePartIsMadeAboard_IsQuotedWithThePart_AndNotWhatThePartIsMadeOf()
     {
-        // Ordinary intermediates travel producer, hold, consumer. The intermediate's call out of the
-        // hold is the order moving its own output, not a cost, and quoting it charged the build twice.
         var quote = Quote(SmeltsItsMetal(FacilityType.Factory), SlotStorage, Slot, Unit);
 
-        Assert.That(quote.FromHold, Is.EqualTo(new[] { new ItemAmount(new ItemId("ore_raw"), 2000) }));
-        Assert.That(quote.MadeAt, Is.EqualTo(Factory));
-        Assert.That(quote.Raws, Is.Empty, "no reactor makes any of it");
-    }
-
-    [Test]
-    public void AUnitWhoseInputAReactorMakes_IsQuotedWithItsRaws_AsThePlanLists()
-    {
-        var quote = Quote(SmeltsItsMetal(FacilityType.MatterReactor), SlotStorage, Slot, Unit);
-
-        Assert.That(quote.Raws, Is.EqualTo(new[]
-        {
-            new RawNeed(Metal, 400, 0, RawSource.Reactors),
-            new RawNeed(new ItemId("ore_raw"), 2000, 2000, RawSource.InStorage),
-        }));
-        Assert.That((quote.FromHold, quote.MadeAt), Is.EqualTo((Array.Empty<ItemAmount>(), (ExecutorId?)Factory)), "the order takes nothing by itself");
+        Assert.That(quote.Takes, Is.EqualTo(new[] { new Ingredient(Metal, 400, 0, false) }));
+        Assert.That(quote.Committable, Is.True);
     }
 
     /// <summary>The unit's metal smelted aboard from ore in the hold, in a room of <paramref name="kind"/>.</summary>
@@ -168,7 +154,7 @@ public class BuildQuoteTests
 
         var quote = Quote(engine, SlotStorage, Slot, Unit);
 
-        Assert.That(quote.FromHold, Is.EqualTo(new[] { new ItemAmount(Unit, 1000) }));
+        Assert.That(quote.Takes, Is.EqualTo(new[] { new Ingredient(Unit, 1000, 1000, false) }));
         Assert.That(quote.MadeAt, Is.Null);
     }
 

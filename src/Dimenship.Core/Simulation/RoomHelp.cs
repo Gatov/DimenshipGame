@@ -60,6 +60,14 @@ internal sealed class RoomHelp(
     }
 
     /// <summary>
+    /// Whether an item would come if an order not placed yet lacked it: somebody makes it already, or some room's program
+    /// has a line that would answer the need. Asked for a plan, which reads <c>NOBODY IS MAKING IT</c> otherwise: without
+    /// the second half every order for metal would say so, over a reactor that starts on it the moment the order is placed.
+    /// </summary>
+    public bool WouldBeMade(ItemId item) =>
+        SomebodyMakes(null, item) || state.Vessel.Facilities.Any(f => WouldMake(f, null, item));
+
+    /// <summary>
     /// What help each room that lacks material can expect, for the snapshot. <paramref name="readings"/> is what the
     /// next call comes to, for two things the state does not hold: a reactor whose source has landed since it was asked
     /// lacks nothing any more, and a room that looked for several sources says which.
@@ -300,9 +308,9 @@ internal sealed class RoomHelp(
     /// order's parts are no need and that line would never answer them (facility programs spec, Decision 5):
     /// saying it would is a promise nothing keeps.
     /// </summary>
-    private bool WouldMake(FacilityInstance room, FacilityInstance waiting, ItemId item) =>
+    private bool WouldMake(FacilityInstance room, FacilityInstance? waiting, ItemId item) =>
         room.Built && resolve.IsRoom(room) && room != waiting && !IsStuck(room)
-        && (resolve.IsReactor(room) || waiting.Standing.Count > 0)
+        && (resolve.IsReactor(room) || waiting is { Standing.Count: > 0 })
         && calls.Answers(room, item);
 
     /// <summary>

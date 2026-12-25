@@ -5,25 +5,14 @@ namespace Dimenship.Core.Presentation;
 /// <summary>What an unbuilt slot's build would meet now, in one word; see <see cref="BuildVerdict"/>.</summary>
 public enum BuildVerdictKind
 {
-    /// <summary>BUILD would be accepted, and nothing it takes is missing.</summary>
+    /// <summary>BUILD would be accepted, and everything it takes is in storage or being made.</summary>
     Ready,
 
-    /// <summary>BUILD would be accepted, and the order would wait for an item storage lacks.</summary>
+    /// <summary>BUILD would be accepted, and the order would wait for an item nobody is making.</summary>
     Short,
-
-    /// <summary>BUILD would be accepted, and a raw material only mining brings is missing (<see cref="Orders.RawSource.MineOnly"/>).</summary>
-    NeedsMining,
 
     /// <summary>BUILD would be refused.</summary>
     Refused,
-
-    /// <summary>
-    /// BUILD would be accepted, and a raw material is missing that a miner brings or the reactors make, slowly, from
-    /// what the vessel gathers by itself (<see cref="Orders.RawSource.MineOrWait"/>). Apart from
-    /// <see cref="NeedsMining"/> because the inspector's raw row for the same quote says MINE MORE, OR WAIT, and a card
-    /// saying MINING ONLY would send the player on a trip the reactors make unnecessary. Appended last.
-    /// </summary>
-    MineOrWait,
 }
 
 /// <summary>
@@ -32,8 +21,8 @@ public enum BuildVerdictKind
 /// decision, and until this the answer was in the inspector alone, so comparing three slots took three selections.
 /// <para>
 /// The first that holds wins. A refusal, because it is all that blocks: a refused build that is also short reads
-/// refused, never short. Then a shortage, before mining (only mining, then mine or wait), because a shortage is what the order waits on while mining
-/// is only how the rest arrives. A raw material the reactors simply make is no shortage (<see cref="RawNeed.NeedsMining"/>),
+/// refused, never short. Then the first ingredient lacked that nobody is making, because that is what the player has to
+/// see to. One lacked and being made is no shortage: the order gets it by itself,
 /// and the quote's <see cref="BuildQuote.Notes"/> do not move the verdict: they are warnings the inspector shows, and a
 /// card that turned amber for <c>WILL OVERFILL STORAGE</c> would cry wolf on a build that goes ahead.
 /// </para>
@@ -49,19 +38,8 @@ public sealed record BuildVerdict(BuildVerdictKind Kind, ItemId? Item)
             return new BuildVerdict(BuildVerdictKind.Refused, null);
         }
 
-        if (quote.Short.Count > 0)
-        {
-            return new BuildVerdict(BuildVerdictKind.Short, quote.Short[0].Item);
-        }
-
-        // Mining only before mine-or-wait, whatever their order: the first is the one the player must act on.
-        if (quote.Raws.FirstOrDefault(r => r.Source == Orders.RawSource.MineOnly) is { } mined)
-        {
-            return new BuildVerdict(BuildVerdictKind.NeedsMining, mined.Item);
-        }
-
-        return quote.Raws.FirstOrDefault(r => r.Source == Orders.RawSource.MineOrWait) is { } either
-            ? new BuildVerdict(BuildVerdictKind.MineOrWait, either.Item)
+        return quote.Takes.FirstOrDefault(t => t is { Lacked: > 0, BeingMade: false }) is { } lacked
+            ? new BuildVerdict(BuildVerdictKind.Short, lacked.Item)
             : new BuildVerdict(BuildVerdictKind.Ready, null);
     }
 }

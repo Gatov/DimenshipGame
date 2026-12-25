@@ -79,7 +79,8 @@ public sealed partial class SimulationEngine
         Acceptance = ItemAcceptance.For(
             catalog, state.Vessel.Facilities.Select(f => (f.LocalStorage, Archetype(f).Type, f.Hangar)));
         _storage = new StorageMath(catalog, state, _resolve, Acceptance);
-        _orders = new EngineOrderWorld(catalog, state, _resolve, _storage, Acceptance);
+        _orders = new EngineOrderWorld(
+            catalog, state, _resolve, _storage, Acceptance, new Bookings(catalog, state, _storage), item => _help!.WouldBeMade(item));
         _needs = new Needs(catalog, state, _storage);
         _calls = new RoomCall(catalog, state, _storage, _orders, _needs);
         _help = new RoomHelp(catalog, state, _resolve, _storage, _orders, _calls);

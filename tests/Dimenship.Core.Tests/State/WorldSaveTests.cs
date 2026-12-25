@@ -714,6 +714,22 @@ public class WorldSaveTests
             string.Join("\n", result.Errors));
     }
 
+    /// <summary>An order is one job in one facility; a second would be a part it does not know it waits for.</summary>
+    [Test]
+    public void AnOrderOfTwoJobs_IsRefused()
+    {
+        var engine = Shipped.ReadyEngine();
+        WithOrders(engine);
+        var tree = System.Text.Json.Nodes.JsonNode.Parse(WorldSave.Write(Shipped.Catalog, engine.State))!;
+        var orders = tree["state"]!["orders"]!["orders"]!;
+        orders[0]!["jobs"]!.AsArray().Add(orders[2]!["jobs"]![0]!.GetValue<long>());
+        orders[2]!["jobs"] = new System.Text.Json.Nodes.JsonArray();
+
+        var result = WorldSave.Read(tree.ToJsonString(), Shipped.Catalog, Scenarios);
+
+        Assert.That(result.Errors.Select(e => e.ToString()), Has.Some.Contains("orders.orders[0].jobs").And.Some.Contains("an order is one job"));
+    }
+
     [TestCase("a program's task of 0 batches", "vessel.facilities[factory_b].programTasks[0].batches")]
     [TestCase("a program's task of 100 batches", "vessel.facilities[factory_b].programTasks[0].batches")]
     [TestCase("two program's tasks of one recipe", "vessel.facilities[factory_b].programTasks[1]")]

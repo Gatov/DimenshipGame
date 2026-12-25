@@ -442,7 +442,7 @@ public class DeliveryTests
 
         Assert.That(Hauls(engine, HaulPurpose.Delivery).Where(d => d.ForOrder == order.Id), Is.Empty,
             "a delivery that loaded nothing is cut to nothing and forgotten");
-        Assert.That(engine.PlanOrder(new OrderRequest(new ItemAmount(Bulkhead, 10_000))).Uses.Single(u => u.Item == Bulkhead).Quantity,
+        Assert.That(engine.PlanOrder(new OrderRequest(new ItemAmount(Bulkhead, 10_000))).Takes.Single(t => t.Item == Bulkhead).InStorage,
             Is.EqualTo(10_000), "what it had set aside is free again");
         ledger.Advance(20);
         Assert.That((order.Delivered, Space(engine, ReactorB).Fitted, InHold(engine, Bulkhead)), Is.EqualTo((0L, 0L, 10_000L)));

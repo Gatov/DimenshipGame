@@ -299,8 +299,6 @@ public sealed partial class ExecutorCard : NodeCard
     {
         BuildVerdictKind.Ready => (null, "READY TO BUILD", ShellPalette.StateOk),
         BuildVerdictKind.Short => (ItemIcon(verdict.Item), "SHORT", ShellPalette.StateWarn),
-        BuildVerdictKind.NeedsMining => (ItemIcon(verdict.Item), "MINING ONLY", ShellPalette.StateWarn),
-        BuildVerdictKind.MineOrWait => (ItemIcon(verdict.Item), "MINE OR WAIT", ShellPalette.StateWarn),
         _ => (new StageIcon("status", "blocked"), "CANNOT BUILD", ShellPalette.StateFault),
     };
 

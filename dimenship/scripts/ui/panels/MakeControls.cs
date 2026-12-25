@@ -223,7 +223,7 @@ public sealed partial class MakeControls : VBoxContainer
     }
 
     /// <summary>
-    /// What the order takes and what else it makes, from the plan the button places (Decision 2), one wrapping line
+    /// What the order takes and where that comes from, from the plan the button places (Decision 2), one wrapping line
     /// each. The labels are reused while the count holds.
     /// </summary>
     private void RenderTakes(WorldSnapshot snapshot, ExecutorId facility)
@@ -264,34 +264,17 @@ public sealed partial class MakeControls : VBoxContainer
     {
         if (_model.Plan is { } plan)
         {
-            foreach (var raw in plan.Raws)
+            foreach (var taken in plan.Takes)
             {
-                yield return (raw.Item,
-                    $"{Labels.Amount(raw.Item, raw.Needed)} · {WaitText.Raw(raw, plan, _catalog)}",
-                    raw.NeedsMining ? ShellPalette.StateWarn : ShellPalette.TextDim);
-            }
-
-            // A raw material's line already says what storage has of it.
-            foreach (var use in plan.Uses.Where(u => plan.Raws.All(r => r.Item != u.Item)))
-            {
-                yield return (use.Item, $"{Labels.Amount(use.Item, use.Quantity)} · IN STORAGE", ShellPalette.TextDim);
-            }
-
-            foreach (var shortage in plan.Shortages)
-            {
-                yield return (shortage.Item, Labels.WaitsFor(shortage.Item, shortage.Quantity), ShellPalette.StateWarn);
+                yield return (taken.Item,
+                    $"{Labels.Amount(taken.Item, taken.Asked)} · {WaitText.Takes(taken, _catalog)}",
+                    taken is { Lacked: > 0, BeingMade: false } ? ShellPalette.StateWarn : ShellPalette.TextDim);
             }
 
             // What the order's runs lose, summed (issue #98): only a reactor's job loses anything it can say.
-            if (RecipeLoss.Total(plan.Jobs, _catalog) is { } lost)
+            if (RecipeLoss.Total(plan.Job, _catalog) is { } lost)
             {
                 yield return (null, lost, ShellPalette.TextDim);
-            }
-
-            foreach (var job in plan.Jobs.Where(j => j.Room != facility))
-            {
-                var output = _catalog.Schematics.Get(job.Schematic).Output;
-                yield return (output.Item, $"ALSO MAKES {Labels.Pieces(job.Runs * output.Quantity, output.Item)} · {snapshot.LabelOf(job.Room).ToUpperInvariant()}", ShellPalette.TextDim);
             }
 
             foreach (var warning in WaitText.Warnings(plan, snapshot, _catalog))

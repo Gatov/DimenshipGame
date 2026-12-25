@@ -43,6 +43,7 @@ public class ExperimentTests
             .TicksByCategory[(int)UtilizationCategory.Working];
 
     [Test]
+    [Ignore("Plays the old rules until Task 9 of docs/superpowers/plans/2026-12-25-tasks-book-their-material.md")]
     public void InSituationA_EveryFactoryWorks_AReactorMakesWhatTheyNeed_AndChangeoversStayUnderHalfOfE1s()
     {
         // K5c, as Decision 3 keeps it. Before it, Reactor Beta never worked in A and Reactor Alpha

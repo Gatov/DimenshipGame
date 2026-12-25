@@ -67,7 +67,7 @@ public class OrderProjectionsTests
     {
         var engine = Shipped.Engine();
         var plan = PlanToBuild(engine, DefaultVessel.DockA);
-        var first = plan.Jobs[0];
+        var first = plan.Job!;
         var made = engine.Catalog.Schematics.Get(first.Schematic).Output;
         var other = OrderEngine.Order(engine, made.Item, made.Quantity, first.Schematic, first.Room);
         for (var tick = 0; tick < 30 && !OrderEngine.Hauls(engine, HaulPurpose.Call).Any(h => h.LoadedQuantity > 0); tick++)
@@ -105,11 +105,9 @@ public class OrderProjectionsTests
 
         Assert.That(quote.Slot, Is.EqualTo(DefaultVessel.DockA));
         Assert.That(quote.Unit, Is.EqualTo(DefaultVessel.MissionDockConstructionUnit));
-        Assert.That(quote.MadeAt, Is.EqualTo(plan.Jobs[^1].Room));
-        Assert.That(quote.FromHold, Is.EqualTo(plan.Uses.Select(u => new ItemAmount(u.Item, u.Quantity))));
-        Assert.That(quote.Raws, Is.Not.Empty, "fixture: it takes metal");
-        Assert.That(quote.RawWords, Is.EqualTo(plan.Raws.Select(r => WaitText.Raw(r, plan, engine.Catalog))));
-        Assert.That(quote.Short, Is.Empty);
+        Assert.That(quote.MadeAt, Is.EqualTo(plan.Job!.Room));
+        Assert.That(quote.Takes, Is.EqualTo(plan.Takes));
+        Assert.That(quote.TakesWords, Is.EqualTo(new[] { "IN STORAGE" }), "the opening has the pad's metal");
         Assert.That(quote.Notes, Is.Empty);
         Assert.That(quote.Committable, Is.True);
         Assert.That(quote.EstimatedTicks, Is.EqualTo(plan.EstimatedTicks));

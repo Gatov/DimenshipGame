@@ -51,7 +51,7 @@ public static class ReplayReport
 
         Line(text, "## Demands");
         Line(text);
-        Line(text, "Quantities in milli-units. Readiness is ticks from placing the order to its completion. Shortfall is what the plan said only mining could bring.");
+        Line(text, "Quantities in milli-units. Readiness is ticks from placing the order to its completion. Shortfall is what the plan lacked and nobody was making.");
         Line(text);
         Line(text, "| Demand | Item | Goal | At | Placed | Ready | Readiness | Delivered | Shortfall |");
         Line(text, "| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");

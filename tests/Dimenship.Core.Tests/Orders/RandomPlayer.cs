@@ -1136,8 +1136,8 @@ internal sealed class RandomPlayer
         var accepted = result is CommandAccepted;
         var expected = accepted ? change ?? new Dictionary<ItemId, long>() : new Dictionary<ItemId, long>();
         var said = command is PlaceOrder { Plan: var plan }
-            ? $"place {plan.Request.Goal} to {plan.Request.Destination?.ToString() ?? "storage"}, jobs [{string.Join(", ", plan.Jobs.Select(j => $"{j.Schematic}x{j.Runs}@{j.Room}"))}]"
-              + (plan.Shortages.Count > 0 ? $", short [{string.Join(", ", plan.Shortages.Select(x => $"{x.Item} {x.Quantity}"))}]" : "")
+            ? $"place {plan.Request.Goal} to {plan.Request.Destination?.ToString() ?? "storage"}, job [{(plan.Job is { } j ? $"{j.Schematic}x{j.Runs}@{j.Room}" : "none")}]"
+              + (plan.Takes.Any(t => t.Lacked > 0) ? $", lacks [{string.Join(", ", plan.Takes.Where(t => t.Lacked > 0).Select(t => $"{t.Item} {t.Lacked}"))}]" : "")
             : command.ToString();
         _actions.Add($"t{State.Clock.Tick} {said} -> {(accepted ? "accepted" + (result is CommandAccepted { Order: { } o } ? $" #{o}" : "") : "refused: " + ((CommandRefused)result).Reason)}");
         if (accepted && command is HoldOrder or CancelOrder or UnloadPad)
@@ -1411,21 +1411,18 @@ internal sealed class RandomPlayer
         Place(request, _random.Next(5) == 0, out fault);
     }
 
-    /// <summary>Plans and places a request, each job moved to a random built room of its kind when <paramref name="pickRooms"/>.</summary>
+    /// <summary>Plans and places a request, its job moved to a random built room of its kind when <paramref name="pickRooms"/>.</summary>
     private Order? Place(OrderRequest request, bool pickRooms, out string? fault)
     {
         var plan = _engine.PlanOrder(request);
-        if (pickRooms && plan.Refusal is null && plan.Jobs.Count > 0)
+        if (pickRooms && plan is { Refusal: null, Job: { } job })
         {
-            var rooms = new Dictionary<SchematicId, ExecutorId>();
-            foreach (var job in plan.Jobs)
+            var type = Catalog.Schematics.Get(job.Schematic).RequiredFacilityType;
+            var able = State.Vessel.Facilities.Where(f => f.Built && IsRoom(f) && Catalog.Facility(f.Archetype)!.Type == type).ToList();
+            plan = _engine.PlanOrder(request with
             {
-                var type = Catalog.Schematics.Get(job.Schematic).RequiredFacilityType;
-                var able = State.Vessel.Facilities.Where(f => f.Built && IsRoom(f) && Catalog.Facility(f.Archetype)!.Type == type).ToList();
-                rooms[job.Schematic] = able[_random.Next(able.Count)].Id;
-            }
-
-            plan = _engine.PlanOrder(request with { Rooms = rooms });
+                Rooms = new Dictionary<SchematicId, ExecutorId> { [job.Schematic] = able[_random.Next(able.Count)].Id },
+            });
         }
 
         if (plan.Refusal is { } refusal)
@@ -2083,7 +2080,7 @@ internal sealed class RandomPlayer
         // coming (above), is ordered again without the recipe, an ordinary plan, keeping its rooms where
         // the new plan can use them. It must then finish like any order.
         var counted = remedy;
-        if (request.Recipe is not null && plan.Shortages.Any(s => NothingMakes(s.Item)))
+        if (request.Recipe is not null && plan.Takes.Any(t => t.Lacked > 0 && NothingMakes(t.Item)))
         {
             request = request with { Recipe = null };
             plan = _engine.PlanOrder(request);

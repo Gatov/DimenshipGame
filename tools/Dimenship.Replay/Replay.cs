@@ -14,8 +14,8 @@ namespace Dimenship.Replay;
 /// <param name="PlacedAtTick">Null when planning or placing refused it.</param>
 /// <param name="Refusal">The kernel's sentence when it was refused; null when it was placed.</param>
 /// <param name="Shortfall">
-/// What the plan said only mining could bring, summed over its shortages (room programs spec,
-/// Decision 1). The order is placed all the same, and its room waits for the material and says so.
+/// What the plan lacked and nobody was making, summed over what it takes (tasks book their material spec,
+/// Decision 8). The order is placed all the same, and its room waits for the material and says so.
 /// </param>
 /// <param name="ReadyAtTick">
 /// The tick the order completed, or null when it had not by the end of the run. A storage order the
@@ -440,7 +440,7 @@ public static class Replay
 
             var request = new OrderRequest(demand.Goal, destination, demand.Assemble, demand.Recipe);
             var plan = _engine.PlanOrder(request with { Rooms = Picks(demand.Assign) });
-            state.Shortfall = plan.Shortages.Sum(s => s.Quantity);
+            state.Shortfall = plan.Takes.Where(t => !t.BeingMade).Sum(t => t.Lacked);
             if (plan.Refusal is { } refusal)
             {
                 state.Refusal = refusal;
@@ -475,12 +475,10 @@ public static class Replay
             assign?.ToDictionary(a => a.Schematic, a => a.Facility);
 
         /// <summary>
-        /// The jobs a room pick moved: those of the picked plan whose room differs from the planner's
-        /// own choice for the same recipe. A pick of the room the planner chose anyway moves nothing.
+        /// Whether a room pick moved the job, 1 or 0. A pick of the room the planner chose anyway moves nothing.
         /// </summary>
         private static int Moved(OrderPlan unpicked, OrderPlan picked) =>
-            picked.Jobs.Count(job => unpicked.Jobs.FirstOrDefault(j => j.Schematic == job.Schematic) is { } own
-                && own.Room != job.Room);
+            picked.Job is { } job && unpicked.Job is { } own && own.Schematic == job.Schematic && own.Room != job.Room ? 1 : 0;
 
         /// <summary>
         /// Applies one scripted command. Accepted commands are interventions; a refused one is

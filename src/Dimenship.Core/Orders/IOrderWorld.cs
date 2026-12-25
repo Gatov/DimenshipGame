@@ -28,7 +28,7 @@ public sealed record RoomView(
 
 /// <summary>
 /// What <see cref="OrderPlanner"/> reads of the world, and nothing more: storage as it stands, the
-/// rooms, the lines between them, and the orders already counting on stock.
+/// rooms, the lines between them, and what the orders already placed have booked.
 /// <para>
 /// An interface rather than the engine, so planning is a pure function a test drives with a
 /// hand-written vessel and the engine answers in one place (Task 4). Planning that read the state
@@ -53,10 +53,19 @@ public interface IOrderWorld
     IReadOnlyList<RoomView> Rooms { get; }
 
     /// <summary>
-    /// What storage holds of <paramref name="item"/> and has not set aside for a call or a delivery.
-    /// Other orders' counting on it does not lower it (Decision 6): two orders may count on the same stock.
+    /// What storage holds of <paramref name="item"/> and has not set aside for a call or a delivery, whatever tasks have
+    /// booked of it. It is what an order finds of its own goal: a delivery takes such stock without regard to bookings.
     /// </summary>
     long Free(ItemId item);
+
+    /// <summary>
+    /// Free stock no task has booked (tasks book their material spec, Decision 2): what an order placed now, at the
+    /// bottom of the ranking, would be handed for its job.
+    /// </summary>
+    long Unbooked(ItemId item);
+
+    /// <summary>Whether more of an item will come once an order lacks it: somebody is making it, or a program would.</summary>
+    bool SomebodyMakes(ItemId item);
 
     bool IsUnlocked(SchematicId schematic);
 
@@ -93,13 +102,6 @@ public interface IOrderWorld
     /// place would sit in its factory for good, so an order for one is refused instead.
     /// </summary>
     long HangarPlacesLeft { get; }
-
-    /// <summary>
-    /// The unfinished orders that count on storage's <paramref name="item"/>, and how much each still
-    /// does, in rank order, held ones included. Read to name double-booking, never to lower what this
-    /// order may use.
-    /// </summary>
-    IReadOnlyList<(OrderId Order, long Quantity)> CountedOn(ItemId item);
 
     /// <summary>
     /// How full storage would be, in permille of full, with <paramref name="takenOut"/> gone and

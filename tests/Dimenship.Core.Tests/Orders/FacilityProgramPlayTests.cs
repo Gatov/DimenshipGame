@@ -131,17 +131,15 @@ public class FacilityProgramPlayTests
         Assert.That(InHold(engine, Bulkhead), Is.InRange(10_000, 12_000), "two may be on their way when the tenth is counted");
     }
 
-    /// <summary>Four bulkheads ordered from Alpha plan their own sixteen parts; Beta's two lack eight more. Two runs do for both.</summary>
+    /// <summary>Four bulkheads ordered from Alpha take sixteen parts, queued above them; Beta's two lack eight more. Two runs do for both.</summary>
     [Test]
     public void AnOrdersOwnParts_AreMadeOnce()
     {
         var engine = WithFactoryBeta(new ItemAmount(BasicMetals, 20_000 * Kg));
         Program(engine, FactoryA, FullLoad, 1);
         BetaStocksBulkheads(engine, below: 5_000);
-        var plan = engine.PlanOrder(new OrderRequest(
-            new ItemAmount(Bulkhead, 4_000),
-            Rooms: new Dictionary<SchematicId, ExecutorId> { [PressComponents] = FactoryA, [AssembleBulkheads] = FactoryA }));
-        var order = engine.State.Orders.Find(((CommandAccepted)engine.Execute(new PlaceOrder(plan))).Order!.Value)!;
+        Order(engine, Component, 16_000, PressComponents, FactoryA);
+        var order = Order(engine, Bulkhead, 4_000, AssembleBulkheads, FactoryA);
 
         var called = Called(engine, FactoryA, () => order.State == OrderState.Complete && InHold(engine, Bulkhead) >= 6_000, 2_000, "both have theirs");
 
@@ -232,7 +230,7 @@ public class FacilityProgramPlayTests
         Order(engine, Component, 160_000);
         var plan = engine.PlanOrder(new OrderRequest(new ItemAmount(Bulkhead, 4_000)));
 
-        Assert.That(plan.Jobs.Select(j => j.Room), Is.All.EqualTo(FactoryA));
+        Assert.That(plan.Job!.Room, Is.EqualTo(FactoryA));
         Assert.That(WaitText.Warnings(plan, engine.Snapshot, Shipped.Catalog), Has.None.Contains("TAKES NO ORDERED WORK"));
     }
 
@@ -242,14 +240,13 @@ public class FacilityProgramPlayTests
         var engine = WithFactoryBeta(new ItemAmount(BasicMetals, 20_000 * Kg));
         BetaOnlyMakesNeededParts(engine);
         var plan = engine.PlanOrder(new OrderRequest(new ItemAmount(Bulkhead, 4_000),
-            Rooms: new Dictionary<SchematicId, ExecutorId> { [PressComponents] = FactoryB, [AssembleBulkheads] = FactoryA }));
+            Rooms: new Dictionary<SchematicId, ExecutorId> { [AssembleBulkheads] = FactoryB }));
         Assert.That(WaitText.Warnings(plan, engine.Snapshot, Shipped.Catalog), Does.Contain("FACTORY BETA'S PROGRAM TAKES NO ORDERED WORK"));
 
         Assert.That(engine.Execute(new PlaceOrder(plan)), Is.TypeOf<CommandAccepted>());
         engine.Advance(200);
 
         Assert.That(WaitLine(engine, FactoryB), Is.EqualTo("NO RULE TAKES ORDERED WORK"));
-        Assert.That(WaitLine(engine, FactoryA), Does.StartWith("NEEDS").And.EndsWith("NOBODY IS MAKING THEM"), "Beta's ordered parts are nobody's work");
         Assert.That(OrderList.For(engine.Snapshot, Shipped.Catalog).Single().Status, Is.EqualTo("WAITING: FACTORY BETA'S PROGRAM TAKES NO ORDERED WORK"));
     }
 

@@ -111,37 +111,38 @@ public class RecipeOrderTests
     }
 
     [Test]
-    public void Progress_CountsTheOrdersFinishedSteps_AndIsNullBeforeAndAfter()
+    public void Progress_SaysWhetherTheOrdersRoomHasBegun_AndIsNullBeforeAndAfter()
     {
-        // A robot frame is three factory jobs: its components, its modules and itself. What the reactor
-        // makes for them is no step of the order's.
+        // The opening's metal pays for a miner, so its factory calls for it at once.
         var engine = Shipped.Engine();
-        var bot = new ItemId("robot_frame");
-
+        var bot = DefaultVessel.ExtractionBot;
         Assert.That(RecipeOrder.Progress(engine.Snapshot, bot), Is.Null, "before any order");
 
         engine.Execute(new PlaceOrder(engine.PlanOrder(RecipeOrder.For(Shipped.Catalog, engine.Snapshot, bot)!.Request)));
-        var progress = RecipeOrder.Progress(engine.Snapshot, bot);
+        Assert.That(RecipeOrder.Progress(engine.Snapshot, bot), Is.EqualTo(new AssemblyProgress(false, 1)), "no room has called for it yet");
 
-        Assert.That(progress, Is.Not.Null);
-        var first = progress!.Value;
-        Assert.That(first.Done, Is.EqualTo(0));
-        Assert.That(first.Total, Is.GreaterThan(1), "an order is several jobs: the components, the modules, then the frame");
-
-        var seen = new List<int> { first.Done };
+        engine.Advance(1);
         for (var i = 0; i < 3_000 && RecipeOrder.UnderWay(engine.Snapshot, bot); i++)
         {
+            Assert.That(RecipeOrder.Progress(engine.Snapshot, bot), Is.EqualTo(new AssemblyProgress(true, 1)),
+                "its load, its run and its way to the hangar are all assembling");
             engine.Advance(1);
-            if (RecipeOrder.Progress(engine.Snapshot, bot) is { } now && now.Done != seen[^1])
-            {
-                Assert.That(now.Total, Is.EqualTo(first.Total), "the step count holds while the order runs");
-                seen.Add(now.Done);
-            }
         }
 
-        Assert.That(seen, Is.Ordered, "steps only go forward");
-        Assert.That(seen.Count, Is.GreaterThan(1), "the reading moves while the order runs");
         Assert.That(RecipeOrder.Progress(engine.Snapshot, bot), Is.Null, "once the order ends");
+    }
+
+    /// <summary>An order whose parts nobody makes stands still, and must not say otherwise.</summary>
+    [Test]
+    public void Progress_OfAnOrderWhosePartsNobodyMakes_IsNotBegun()
+    {
+        var engine = Shipped.Engine();
+        var frame = DefaultVessel.RobotFrame;
+        engine.Execute(new PlaceOrder(engine.PlanOrder(RecipeOrder.For(Shipped.Catalog, engine.Snapshot, frame)!.Request)));
+
+        engine.Advance(200);
+
+        Assert.That(RecipeOrder.Progress(engine.Snapshot, frame), Is.EqualTo(new AssemblyProgress(false, 1)));
     }
 
     [Test]
@@ -190,35 +191,29 @@ public class RecipeOrderTests
 
     /// <summary>
     /// A second bot can be ordered while the first is being made, so the reading says how many are ordered,
-    /// and its step is that of the order made first, which is the one ranked highest and not the oldest.
+    /// and it is of the order made first, which is the one ranked highest and not the oldest.
     /// </summary>
     [Test]
     public void Progress_WithTwoOnOrder_CountsBoth_AndReadsTheOneRankedFirst()
     {
         var engine = Shipped.Engine();
-        var frame = DefaultVessel.RobotFrame;
+        var bot = DefaultVessel.ExtractionBot;
         OrderId Order() => ((CommandAccepted)engine.Execute(new PlaceOrder(
-            engine.PlanOrder(RecipeOrder.For(Shipped.Catalog, engine.Snapshot, frame)!.Request)))).Order!.Value;
-        var first = Order();
-        for (var i = 0; i < 3_000 && RecipeOrder.Progress(engine.Snapshot, frame)!.Value.Done == 0; i++)
-        {
-            engine.Advance(1);
-        }
-
+            engine.PlanOrder(RecipeOrder.For(Shipped.Catalog, engine.Snapshot, bot)!.Request)))).Order!.Value;
+        Order();
+        engine.Advance(1);
         var second = Order();
-        Assert.That(RecipeOrder.Progress(engine.Snapshot, frame), Is.EqualTo(new AssemblyProgress(1, 3, 2)), "fixture: the first is a step in");
+        Assert.That(RecipeOrder.Progress(engine.Snapshot, bot), Is.EqualTo(new AssemblyProgress(true, 2)), "fixture: the first is begun");
 
         Assert.That(engine.Execute(new RankOrder(second, 0)), Is.InstanceOf<CommandAccepted>());
 
-        var progress = RecipeOrder.Progress(engine.Snapshot, frame)!.Value;
-        Assert.That((progress.Done, progress.Orders), Is.EqualTo((0, 2)), "the order now ranked first has made nothing");
-        Assert.That(engine.Snapshot.Orders.Single(o => o.Id == first).Place, Is.EqualTo(1));
+        Assert.That(RecipeOrder.Progress(engine.Snapshot, bot), Is.EqualTo(new AssemblyProgress(false, 2)), "the order now ranked first has not");
     }
 
-    [TestCase(0, 2, 1, "ASSEMBLING · STEP 1 OF 2")]
-    [TestCase(2, 2, 1, "ASSEMBLING · STEP 2 OF 2")]
-    [TestCase(0, 2, 2, "2 ORDERED · STEP 1 OF 2")]
-    [TestCase(0, 0, 1, "ASSEMBLING")]
-    public void AssemblyProgress_SaysTheStep_AndHowManyAreOrdered(int done, int total, int orders, string words) =>
-        Assert.That(new AssemblyProgress(done, total, orders).Words, Is.EqualTo(words));
+    [TestCase(false, 1, "ORDERED · WAITING")]
+    [TestCase(true, 1, "ASSEMBLING")]
+    [TestCase(false, 2, "2 ORDERED · WAITING")]
+    [TestCase(true, 2, "2 ORDERED · ASSEMBLING")]
+    public void AssemblyProgress_SaysWhetherItHasBegun_AndHowManyAreOrdered(bool begun, int orders, string words) =>
+        Assert.That(new AssemblyProgress(begun, orders).Words, Is.EqualTo(words));
 }

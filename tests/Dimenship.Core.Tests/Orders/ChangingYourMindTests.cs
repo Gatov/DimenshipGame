@@ -312,7 +312,7 @@ public class ChangingYourMindTests
     {
         var engine = WithHold(new ItemAmount(Component, 16_000), new ItemAmount(TechnicalMaterials, 1_000));
         var sent = engine.PlanOrder(new OrderRequest(new ItemAmount(Component, 16_000), ReactorBBuffer));
-        Assert.That((sent.Refusal, sent.Jobs.Count), Is.EqualTo(((string?)null, 0)), "fixture: a delivery of what the hold has");
+        Assert.That((sent.Refusal, sent.Job), Is.EqualTo(((string?)null, (PlannedJob?)null)), "fixture: a delivery of what the hold has");
         Accept(engine, new PlaceOrder(sent));
         Order(engine, Module, 4_000, AssembleModules, FactoryA);
         var alpha = Reading(engine, FactoryA);

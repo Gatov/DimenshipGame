@@ -193,7 +193,7 @@ public sealed partial class SimulationDriver : Node
     public OrderPlan PlanOrder(OrderRequest request) =>
         FaultMessage is null
             ? _engine.PlanOrder(request)
-            : new OrderPlan(request, Array.Empty<PlannedJob>(), Array.Empty<Shortage>(), Array.Empty<StockUse>(), false, 0, FaultMessage);
+            : new OrderPlan(request, null, Array.Empty<Ingredient>(), false, 0, FaultMessage);
 
     /// <summary>
     /// The shell's one door for changing the world other than by time: every player command goes

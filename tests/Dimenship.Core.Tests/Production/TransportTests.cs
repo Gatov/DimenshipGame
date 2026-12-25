@@ -611,7 +611,7 @@ public class TransportTests
         var plan = engine.PlanOrder(new OrderRequest(
             new ItemAmount(DefaultVessel.Component, 80_000),
             Rooms: new Dictionary<SchematicId, ExecutorId> { [DefaultVessel.PressComponents] = DefaultVessel.FactoryA }));
-        Assert.That(plan.Jobs.Single().Room, Is.EqualTo(DefaultVessel.FactoryA), "fixture: Factory Alpha presses");
+        Assert.That(plan.Job!.Room, Is.EqualTo(DefaultVessel.FactoryA), "fixture: Factory Alpha presses");
         engine.Execute(new PlaceOrder(plan));
         var sentHome = false;
 

@@ -547,7 +547,7 @@ public sealed record OrderDto
 
     public long? PlacedAtTick { get; init; }
 
-    /// <summary>Its jobs' task ids, makers first, as placed.</summary>
+    /// <summary>Its job's task id, or none for an order that makes nothing; more than one is refused.</summary>
     public IReadOnlyList<long>? Jobs { get; init; }
 
     /// <summary>By name.</summary>

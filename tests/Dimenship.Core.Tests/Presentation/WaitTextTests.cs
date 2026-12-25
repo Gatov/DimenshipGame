@@ -137,7 +137,7 @@ public class WaitTextTests
         {
             Executors = snapshot.Executors.Append(extractor with { Id = new ExecutorId("extractor_02") }).ToList(),
         };
-        var plan = Plan(new ItemAmount(DefaultVessel.Hydrogen, 210_000_000));
+        var plan = Plan(new ItemAmount(DefaultVessel.Hydrogen, 210_000_000), new Ingredient(DefaultVessel.Hydrogen, 210_000_000, 0, true));
 
         Assert.That(WaitText.Warnings(plan, two, Shipped.Catalog),
             Is.EqualTo(new[] { "NEEDS 210,000 kg VOID DUST · ABOUT 88 HOURS TO GATHER" }), "87.5 hours, rounded");
@@ -314,82 +314,35 @@ public class WaitTextTests
         Assert.That(After1(engine, DefaultVessel.FactoryB), Is.EqualTo("NEEDS 8 COMPONENTS · FACTORY ALPHA WILL MAKE THEM"));
     }
 
-    // ---- A plan's raw materials -------------------------------------------------------------------
+    // ---- What a plan takes ----------------------------------------------------------------------
 
-    private static string Raw(RawNeed raw, params RawNeed[] beside) =>
-        WaitText.Raw(raw, Plan(new ItemAmount(Bulkhead, 1_000)) with { Raws = beside.Append(raw).ToList() }, Shipped.Catalog);
+    private static string Takes(ItemId item, long asked, long inStorage, bool made = false) =>
+        WaitText.Takes(new Ingredient(item, asked, inStorage, made), Shipped.Catalog);
 
     [Test]
-    public void ARawMaterial_SaysWhatStorageHas_AndWhereTheRestComesFrom()
+    public void AnIngredient_SaysItIsInStorage_OrWhatIsLackedAndWhoMakesIt()
     {
-        var metal = new RawNeed(DefaultVessel.BasicMetals, 8_240 * Kg, 2_000 * Kg, RawSource.Reactors);
-        Assert.That(Raw(metal), Is.EqualTo("IN STORAGE 2,000 kg · REACTORS MUST MAKE 6,240 kg"));
-        Assert.That(Raw(new RawNeed(DefaultVessel.MatterMix, 31_250 * Kg, 12_000 * Kg, RawSource.MineOrWait), metal),
-            Is.EqualTo("IN STORAGE 12,000 kg · MINE MORE, OR WAIT ON VOID DUST"));
-        Assert.That(Raw(new RawNeed(DefaultVessel.MatterMix, 7_000 * Kg, 500 * Kg, RawSource.MineOnly)),
-            Is.EqualTo("IN STORAGE 500 kg · MINING ONLY"));
-        Assert.That(Raw(metal with { InStorage = 0 }), Is.EqualTo("NONE IN STORAGE · REACTORS MUST MAKE 8,240 kg"));
-        Assert.That(Raw(new RawNeed(DefaultVessel.BasicMetals, 80 * Kg, 80 * Kg, RawSource.InStorage)), Is.EqualTo("IN STORAGE"));
+        Assert.That(Takes(DefaultVessel.BasicMetals, 1_600 * Kg, 1_600 * Kg), Is.EqualTo("IN STORAGE"));
+        Assert.That(Takes(DefaultVessel.BasicMetals, 1_600 * Kg, 500 * Kg, made: true), Is.EqualTo("NEEDS 1,100 kg BASIC METALS · BEING MADE"));
+        Assert.That(Takes(DefaultVessel.Component, 8_000, 0), Is.EqualTo("NEEDS 8 COMPONENTS · NOBODY IS MAKING THEM"));
+    }
+
+    [Test]
+    public void WhatNothingAboardMakes_SaysMiningOnly_OrThatNothingDoes()
+    {
+        Assert.That(Takes(DefaultVessel.MatterMix, 7_000 * Kg, 500 * Kg), Is.EqualTo("NEEDS 6,500 kg MATTER MIX: MINING ONLY"));
+        Assert.That(Takes(Scrap, 80 * Kg, 0), Is.EqualTo("NEEDS 80 kg SCRAP · NOTHING ABOARD MAKES IT"));
     }
 
     // ---- A plan's warnings ----------------------------------------------------------------------
 
+    /// <summary>Each ingredient has a line of its own (<see cref="WaitText.Takes"/>); said twice, the two would be read as two shortages.</summary>
     [Test]
-    public void APlanShortOfMinedMaterial_SaysOnlyMiningBringsIt()
+    public void WhatAPlanLacks_IsNotRepeatedInItsWarnings()
     {
-        var plan = Plan(new ItemAmount(DefaultVessel.MatterMix, 1_200_000),
-            shortages: new[] { new Shortage(DefaultVessel.MatterMix, 1_200_000) });
-
-        Assert.That(WaitText.Warnings(plan, Shipped.Engine().Snapshot, Shipped.Catalog),
-            Is.EqualTo(new[] { "NEEDS 1,200 kg MATTER MIX: MINING ONLY" }));
-    }
-
-    /// <summary>A plan's raw materials have a section of their own, worded by <see cref="WaitText.Raw"/>; said twice, the two would be read as two shortages.</summary>
-    [Test]
-    public void APlansRawMaterials_AreNotRepeatedInItsWarnings()
-    {
-        var plan = Plan(new ItemAmount(Bulkhead, 5_000)) with
-        {
-            Raws = new[]
-            {
-                new RawNeed(DefaultVessel.BasicMetals, 4_000_000, 150_000, RawSource.Reactors),
-                new RawNeed(DefaultVessel.MatterMix, 20_750_000, 1_500_000, RawSource.MineOrWait),
-            },
-        };
+        var plan = Plan(new ItemAmount(Bulkhead, 5_000), new Ingredient(DefaultVessel.Component, 20_000, 0, false));
 
         Assert.That(WaitText.Warnings(plan, Shipped.Engine().Snapshot, Shipped.Catalog), Is.Empty);
-    }
-
-    [Test]
-    public void APlanShortOfScrap_SaysNothingAboardMakesIt_NotMiningOnly()
-    {
-        var plan = Plan(new ItemAmount(Scrap, 80_000), shortages: new[] { new Shortage(Scrap, 80_000) });
-
-        Assert.That(WaitText.Warnings(plan, Shipped.Engine().Snapshot, Shipped.Catalog),
-            Is.EqualTo(new[] { "NOTHING ABOARD MAKES SCRAP" }));
-    }
-
-    [Test]
-    public void APlanShortOfAnItemARecipeMakes_SaysNobodyIsMakingIt_NotThatNothingAboardDoes()
-    {
-        // The same test as the room's: a recipe in the catalog makes components (pressing), so they can be
-        // made aboard; nothing is making them for this plan. The name once said the recipe was locked,
-        // which the fixture never made it (final fix wave, item 7).
-        var plan = Plan(new ItemAmount(DefaultVessel.Module, 1_000), shortages: new[] { new Shortage(DefaultVessel.Component, 2_000) });
-
-        Assert.That(WaitText.Warnings(plan, Shipped.Engine().Snapshot, Shipped.Catalog),
-            Is.EqualTo(new[] { "NEEDS 2 COMPONENTS · NOBODY IS MAKING THEM" }));
-    }
-
-    [Test]
-    public void APlanUsingStockAnotherOrderCountsOn_NamesThatOrder()
-    {
-        var snapshot = Shipped.Engine().Snapshot with { Orders = new[] { Order(7, 0, Bulkhead) } };
-        var plan = Plan(new ItemAmount(DefaultVessel.Module, 1_000),
-            uses: new[] { new StockUse(DefaultVessel.Component, 2_000, new[] { new OrderId(7) }) });
-
-        Assert.That(WaitText.Warnings(plan, snapshot, Shipped.Catalog),
-            Is.EqualTo(new[] { "USES 2 COMPONENTS FROM STORAGE · BULKHEADS #1 NEEDS THEM TOO" }));
     }
 
     [Test]
@@ -407,12 +360,12 @@ public class WaitTextTests
         // so a huge order read as covered. The extractor makes 20 kg a minute: 210,000 kg is 175 hours.
         var engine = Shipped.Engine();
         engine.Advance(1);
-        var plan = Plan(new ItemAmount(DefaultVessel.Hydrogen, 210_000_000));
+        var plan = Plan(new ItemAmount(DefaultVessel.Hydrogen, 210_000_000), new Ingredient(DefaultVessel.Hydrogen, 210_000_000, 0, true));
 
         Assert.That(WaitText.Warnings(plan, engine.Snapshot, Shipped.Catalog),
             Is.EqualTo(new[] { "NEEDS 210,000 kg VOID DUST · ABOUT 175 HOURS TO GATHER" }));
 
-        var small = Plan(new ItemAmount(DefaultVessel.Hydrogen, 100_000));
+        var small = Plan(new ItemAmount(DefaultVessel.Hydrogen, 100_000), new Ingredient(DefaultVessel.Hydrogen, 100_000, 0, true));
         Assert.That(WaitText.Warnings(small, engine.Snapshot, Shipped.Catalog),
             Is.EqualTo(new[] { "NEEDS 100 kg VOID DUST · ABOUT 5 MINUTES TO GATHER" }), "minutes below two hours");
     }
@@ -538,10 +491,8 @@ public class WaitTextTests
 
     // ---- Support --------------------------------------------------------------------------------
 
-    private static OrderPlan Plan(
-        ItemAmount goal, IReadOnlyList<Shortage>? shortages = null, IReadOnlyList<StockUse>? uses = null) =>
-        new(new OrderRequest(goal), Array.Empty<PlannedJob>(), shortages ?? Array.Empty<Shortage>(),
-            uses ?? Array.Empty<StockUse>(), WillOverfillStorage: false, EstimatedTicks: 0, Refusal: null);
+    private static OrderPlan Plan(ItemAmount goal, params Ingredient[] takes) =>
+        new(new OrderRequest(goal), null, takes, WillOverfillStorage: false, EstimatedTicks: 0, Refusal: null);
 
     private static OrderReading Order(long id, int place, ItemId item) =>
         new(new OrderId(id), new ItemAmount(item, 1_000), null, null, place, OrderState.Active, false, 0, Array.Empty<JobState>());
