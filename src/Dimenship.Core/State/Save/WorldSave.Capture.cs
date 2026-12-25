@@ -64,6 +64,7 @@ public static partial class WorldSave
                 Program = b.Program?.Value,
                 Hangar = b.Hangar?.Value,
                 Mission = b.Mission?.Value,
+                Factory = b.Factory?.Value,
             }).ToList(),
             Homebound = state.Bots.Homebound.Select(h => new HomeboundDto
             {
@@ -343,9 +344,13 @@ public static partial class WorldSave
                 To = transfer.To.Value,
             },
             Assemble assemble => new TaskActionDto { Kind = "assemble", Design = Capture(assemble.Design) },
-            // No order places one yet, and it brings its own fields with the order that does (bot equipment spec, Decision 13).
-            // Thrown rather than left out, because a save short of a job would load as a world that never had it.
-            Refit => throw new NotSupportedException($"A save has no form for the job {action.GetType().Name} yet."),
+            Refit refit => new TaskActionDto
+            {
+                Kind = "refit",
+                Bot = refit.Bot.Value,
+                FromBuild = Capture(refit.From),
+                ToBuild = Capture(refit.To),
+            },
             _ => throw new ArgumentOutOfRangeException(nameof(action), action, "Unknown task action."),
         };
 

@@ -14,9 +14,9 @@ namespace Dimenship.Core.Tests.Orders;
 /// <para>
 /// <b>Every place material can be</b> is counted by <see cref="Weigh"/>: each storage's stock (the
 /// rooms' own included), each belt slot, each run in progress (its inputs left the room when it started
-/// and its output is not down yet, so it is counted as the inputs until it is), the Scrap a cancel left
-/// waiting in a room, and the bots aboard a craft that is away. A tick then changes the tally only by
-/// what the runs that finished in it made (their output in, their inputs out), by what a trip
+/// and its output is not down yet, so it is counted as the inputs until it is, a refit's bot with them), the Scrap a cancel
+/// or a refit left waiting in a room, and the bots aboard a craft that is away. A tick then changes the tally only by
+/// what the runs that finished in it made (their output in, their inputs out, and the Scrap of what a refit took out), by what a trip
 /// landed, by the construction unit a slot commissioned from (one whole unit out), and by the
 /// preparation material a space fitted (out, as much as it fitted); <see cref="Advance"/> asserts
 /// exactly that, every tick. A command's change (an eject, a cancel's scrap) is the test's to check,
@@ -90,6 +90,11 @@ internal sealed class MaterialLedger
                 foreach (var input in JobRecipe.Of(catalog, task.Job).Inputs)
                 {
                     Add(input.Item, input.Quantity);
+                }
+
+                if (JobRecipe.Bot(task.Job) is { } bot)
+                {
+                    Add(bot, 1_000);
                 }
             }
         }
@@ -208,6 +213,16 @@ internal sealed class MaterialLedger
             foreach (var input in schematic.Inputs)
             {
                 Add(input.Item, -made * input.Quantity);
+            }
+
+            // A refit gives back the bot it took in, and what came out of it leaves as Scrap of its material's weight.
+            if (job is Refit refit)
+            {
+                Add(refit.To.Frame, -made * 1_000);
+                foreach (var cost in JobRecipe.ComingOut(refit).SelectMany(f => _engine.Catalog.Fitting(f)!.Cost))
+                {
+                    Add(_engine.Catalog.Scrap!.Value, made * _engine.Catalog.Item(cost.Item)!.WeightOf(cost.Quantity));
+                }
             }
         }
 

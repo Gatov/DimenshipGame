@@ -113,7 +113,10 @@ public class BotBuildTests
         Assert.That((over.Phase, away.Phase), Is.EqualTo((MissionPhase.Delivered, MissionPhase.Working)), "fixture");
         var before = (Over: Reading(engine, over.Id), Away: Reading(engine, away.Id));
 
-        foreach (var bot in engine.State.Bots.Bots)
+        // Loaded before the change, because no play refits a bot that is away and a save that says one was is refused.
+        var loaded = WorldSave.Read(WorldSave.Write(engine.Catalog, engine.State), engine.Catalog, new[] { builder.Scenario() });
+        Assert.That(loaded.Errors, Is.Empty);
+        foreach (var bot in engine.State.Bots.Bots.Concat(loaded.State!.Bots.Bots))
         {
             bot.Build = Other;
         }
@@ -125,9 +128,7 @@ public class BotBuildTests
         });
 
         Unchanged(new SimulationEngine(engine.Catalog, engine.State), "read afresh");
-        var loaded = WorldSave.Read(WorldSave.Write(engine.Catalog, engine.State), engine.Catalog, new[] { builder.Scenario() });
-        Assert.That(loaded.Errors, Is.Empty);
-        var resumed = new SimulationEngine(engine.Catalog, loaded.State!);
+        var resumed = new SimulationEngine(engine.Catalog, loaded.State);
         Unchanged(resumed, "after a load");
 
         // And it comes home as it would have: on the tick, and with the load, of a bot nobody touched.

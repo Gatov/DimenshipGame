@@ -425,8 +425,8 @@ public sealed record AttemptDto
 }
 
 /// <summary>
-/// Discriminated task action on disk. <see cref="Kind"/> is <c>produce</c> or <c>transfer</c>;
-/// the other fields belong to one kind and are null for the other.
+/// Discriminated task action on disk. <see cref="Kind"/> is <c>produce</c>, <c>transfer</c>, <c>assemble</c> or
+/// <c>refit</c>; the other fields belong to one kind and are null for the others.
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record TaskActionDto
@@ -447,6 +447,15 @@ public sealed record TaskActionDto
 
     /// <summary>What an <c>assemble</c> builds, and absent on anything else.</summary>
     public BotDesignDto? Design { get; init; }
+
+    /// <summary>Whose fittings a <c>refit</c> changes, and absent on anything else.</summary>
+    public long? Bot { get; init; }
+
+    /// <summary>What that bot had as the refit was ordered. Not <see cref="From"/>, which is a storage.</summary>
+    public BotBuildDto? FromBuild { get; init; }
+
+    /// <summary>What it is to have.</summary>
+    public BotBuildDto? ToBuild { get; init; }
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -648,6 +657,9 @@ public sealed record BotDto
     public string? Hangar { get; init; }
 
     public long? Mission { get; init; }
+
+    /// <summary>The factory it is being refitted at. Exactly one of this, the hangar and the mission is written.</summary>
+    public string? Factory { get; init; }
 }
 
 /// <summary>A bot's frame, and every socket the frame declares in the frame's order, the empty ones too (version 17).</summary>

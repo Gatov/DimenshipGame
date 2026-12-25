@@ -3,6 +3,7 @@ using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
 using Dimenship.Core.Tests.Content;
 using NUnit.Framework;
 using static Dimenship.Core.Tests.Content.DefaultVessel;
@@ -328,6 +329,45 @@ public class OrderPlannerTests
         Assert.That(plan.Work, Is.EqualTo(new Assemble(new BotDesign(Shipped.BasicSet(Hauler), null))));
         Assert.That(plan.Takes, Is.EqualTo(new[] { new Ingredient(BasicMetals, 300_000, 200_000, false) }));
         Assert.That(plan.Refusal, Is.Null, "metal nobody makes is no refusal");
+    }
+
+    private static readonly BotId Seven = new(7);
+
+    /// <summary>The order that takes the laser out of bot 7, which stands in the hangar.</summary>
+    private static readonly OrderRequest ARefit =
+        new(new(Hauler, 1_000), Hangar, Refit: new BotRefit(Seven, Shipped.BasicSet(Hauler).With("tool", null)));
+
+    private static readonly BotView Home = new("HM-K8", Shipped.BasicSet(Hauler), Hangar, RefitOrdered: false);
+
+    /// <summary>
+    /// Factory Alpha is free and can only build bots, Beta is busy and has a line each way, Gamma can be sent one and not send
+    /// it back.
+    /// </summary>
+    [Test]
+    public void ARefit_GoesOnlyToAFactoryWithALineEachWay()
+    {
+        var world = new FakeOrderWorld().Bot(Seven, Home)
+            .Factory(FactoryA, hangarLine: 500)
+            .Factory(FactoryB, listed: 500, hangarLine: 500).HangarFeeds(FactoryB)
+            .Factory(FactoryC).HangarFeeds(FactoryC);
+
+        var plan = OrderPlanner.Plan(world, ARefit);
+
+        Assert.That((plan.Job!.Room, plan.Refusal, plan.From), Is.EqualTo((FactoryB, (string?)null, Home.Build)));
+        Assert.That(plan.Work, Is.EqualTo(new Refit(Seven, Home.Build, ARefit.Refit!.To)));
+    }
+
+    /// <summary>A refit that only takes a part out carries no material, so the bot's own way there is what one factory is slower by.</summary>
+    [Test]
+    public void ARefit_GoesToTheFactoryThatWouldFinishItFirst_CountingTheBotsWayThere()
+    {
+        var plan = OrderPlanner.Plan(
+            new FakeOrderWorld().Bot(Seven, Home)
+                .Factory(FactoryA, hangarLine: 500).HangarFeeds(FactoryA, rate: 10)
+                .Factory(FactoryB, hangarLine: 500).HangarFeeds(FactoryB),
+            ARefit);
+
+        Assert.That(plan.Job!.Room, Is.EqualTo(FactoryB));
     }
 
     [Test]

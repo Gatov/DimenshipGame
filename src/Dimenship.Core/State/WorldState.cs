@@ -114,8 +114,48 @@ public sealed class WorldState
     public BotRoster Bots { get; } = new();
 
     /// <summary>
-    /// Enrols every whole bot standing in a hangar that the roster does not name yet, as the one made for it, and answers
-    /// them: the way onto the roster in play. A bot becomes somebody when a whole one is
+    /// The refit a bot waits for in its hangar, or is away for, or null. Read off the unfinished orders and kept nowhere, so a
+    /// cancel frees the bot with nothing to undo.
+    /// <para>
+    /// A bot that is home again after its job is done is free, though its order may have a tick or two to go: units of a frame
+    /// are alike, so another one landing first brings this bot home while the order still waits for its own. It may be sent to
+    /// a second refit meanwhile, so the newest of its jobs is the one that speaks for it, whatever the orders' rank.
+    /// </para>
+    /// </summary>
+    public Order? RefitOf(Bot bot)
+    {
+        Order? newest = null;
+        TaskInstance? of = null;
+        foreach (var order in Orders.Ranked)
+        {
+            foreach (var id in order.Jobs)
+            {
+                if (Tasks.Task(id) is { Script.Action: Refit refit } job && refit.Bot == bot.Id && (of is null || job.Id.Value > of.Id.Value))
+                {
+                    (newest, of) = (order, job);
+                }
+            }
+        }
+
+        return of is { IsFinished: false } || bot.Factory is not null ? newest : null;
+    }
+
+    /// <summary>
+    /// How many whole units of a frame stand in a hangar and are not set aside for a call or a delivery: what the roster's
+    /// bots there are held to. A bot leaves the hangar by name the tick a factory loads its refit and its unit goes in halves,
+    /// so by what is merely there it would be counted beside the bot that has gone, or half of it with half of one arriving
+    /// be taken for a whole.
+    /// </summary>
+    internal long FreeWholeUnitsOf(StorageInstance storage, ItemId item)
+    {
+        var there = storage.Stock.Where(s => s.Item == item).Sum(s => s.Amount);
+        return there < Units.MilliPerUnit ? 0 : Math.Max(0, there - StorageMath.SetAside(Tasks, storage.Id, item)) / Units.MilliPerUnit;
+    }
+
+    /// <summary>
+    /// Meets every whole bot standing free in a hangar that the roster does not name there yet
+    /// (<see cref="FreeWholeUnitsOf"/>): a new one is enrolled, as the one made for it, and one of the roster's is home from its
+    /// refit. Answers the new ones only: this is the way onto the roster in play. A bot becomes somebody when a whole one is
     /// in a hangar and not when it is assembled, because its line carries it in halves and a half is nobody. Hangars go in
     /// the vessel's order and frames in the catalog's, and each whole unit takes the oldest entry of its frame
     /// (<see cref="BotRoster.Homebound"/>), so two worlds that played the same name their bots the same.
@@ -141,17 +181,36 @@ public sealed class WorldState
                     continue;
                 }
 
-                var whole = storage.WholeUnitsOf(item.Id);
-                for (var named = Bots.Bots.Count(b => b.Hangar == storage.Id && b.Kind == item.Id); named < whole; named++)
+                // What is there at all is asked first: it settles nearly every tick, and what is free is a walk over every task.
+                var named = Bots.Bots.Count(b => b.Hangar == storage.Id && b.Kind == item.Id);
+                if (storage.WholeUnitsOf(item.Id) <= named)
+                {
+                    continue;
+                }
+
+                for (var whole = FreeWholeUnitsOf(storage, item.Id); named < whole; named++)
                 {
                     var at = Bots.Homebound.FindIndex(h => h.Hangar == storage.Id && h.Frame == item.Id);
-                    if (at < 0 || Bots.Homebound[at].Design is not { } design)
+                    if (at < 0)
                     {
                         throw new InvalidOperationException($"A whole {item.Id} stands in '{storage.Id}' that no order made.");
                     }
 
+                    var owed = Bots.Homebound[at];
                     Bots.Homebound.RemoveAt(at);
-                    (enrolled ??= new List<Bot>()).Add(Enrol(catalog, design, storage.Id));
+                    if (owed.Design is { } design)
+                    {
+                        (enrolled ??= new List<Bot>()).Add(Enrol(catalog, design, storage.Id));
+                    }
+                    else if (owed.Bot is { } id && Bots.Find(id) is { Factory: not null } back)
+                    {
+                        back.Factory = null;
+                        back.Hangar = storage.Id;
+                    }
+                    else
+                    {
+                        throw new InvalidOperationException($"A whole {item.Id} in '{storage.Id}' is owed to bot {owed.Bot}, which is at no factory.");
+                    }
                 }
             }
         }
@@ -173,10 +232,21 @@ public sealed class WorldState
     {
         var purpose = BotReading.Of(catalog, design.Build).Purpose;
         var frame = catalog.Item(design.Build.Frame)!.Frame!;
-        var chosen = purpose is { } work && design.Program is { } named && ProgramOf(catalog, named)?.For == ProgramFor.OfPurpose(work)
-            ? design.Program
+        return Bots.Enrol(
+            design.Build, frame.Letter, purpose is { } letters ? catalog.Purpose(letters)!.Letter : null, hangar,
+            ProgramToKeep(catalog, design.Build, design.Program));
+    }
+
+    /// <summary>
+    /// The program a bot fitted so keeps, as it is enrolled and as it is refitted: <paramref name="wanted"/> while it still
+    /// exists and is for what the bot's tool is now for, else the one new bots of that purpose start on, else none.
+    /// </summary>
+    internal ProgramId? ProgramToKeep(ContentCatalog catalog, BotBuild build, ProgramId? wanted)
+    {
+        var purpose = BotReading.Of(catalog, build).Purpose;
+        return purpose is { } work && wanted is { } named && ProgramOf(catalog, named)?.For == ProgramFor.OfPurpose(work)
+            ? wanted
             : NewBotProgramOf(catalog, purpose);
-        return Bots.Enrol(design.Build, frame.Letter, purpose is { } letters ? catalog.Purpose(letters)!.Letter : null, hangar, chosen);
     }
 
     /// <summary>Every program there is, the catalog's first and then the player's: the one order they are listed in.</summary>

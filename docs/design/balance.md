@@ -91,8 +91,9 @@ A bulkhead is a hull section, so it is the heaviest part: it carries the unfinis
 prices (below) at the trip counts GDD §5.11 was written for. It is one factory run of 8 s (room
 programs design, Decision 8). It was three steps, the metal formed into a Plate Blank, hardened at a
 reactor and finished; the four treatment lines went with the hardening, and with them their standing
-draw of 200 each: the vessel built out draws 9,000 where it drew 9,800, and the unfinished vessel's
-opening 5,950 where it drew 6,350.
+draw of 200 each: the vessel built out drew 9,000 where it had drawn 9,800, and the unfinished vessel's
+opening 5,950 where it had drawn 6,350. The line from the hangar to each factory, by which a bot goes to
+its refit, has since added 100 each: 9,300 built out, of 10,000, and 6,050 at the opening.
 
 ## Scrap
 

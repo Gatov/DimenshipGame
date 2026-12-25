@@ -312,10 +312,19 @@ public sealed class Bot
     public required BotId Id { get; init; }
 
     /// <summary>
-    /// Its frame and what is in each of its sockets (bot equipment spec, Decision 2). The frame is the bot's for good, so a
-    /// build written here has the frame of the one it replaces. What it can do is <see cref="BotReading.Of"/>'s to say.
+    /// Its frame and what is in each of its sockets (bot equipment spec, Decision 2). The frame is the bot's for good, and a
+    /// build on another is refused loudly here: its unit is stock of its frame, so the hangar would hold a bot nobody is named
+    /// for beside one with no stock. What it can do is <see cref="BotReading.Of"/>'s to say.
     /// </summary>
-    public required BotBuild Build { get; set; }
+    public required BotBuild Build
+    {
+        get => _build!;
+        set => _build = _build is null || _build.Frame == value.Frame
+            ? value
+            : throw new InvalidOperationException($"Bot {Id} is a '{_build.Frame}' and cannot be made a '{value.Frame}'.");
+    }
+
+    private BotBuild? _build;
 
     /// <summary>What it is as stock: the frame's item, which is what storage and a manifest hold.</summary>
     public ItemId Kind => Build.Frame;
@@ -344,11 +353,21 @@ public sealed class Bot
     /// </summary>
     public ProgramId? Program { get; set; }
 
-    /// <summary>The hangar it stands in, or null while it is away. Exactly one of this and <see cref="Mission"/> is set.</summary>
+    /// <summary>
+    /// The hangar it stands in, or null while it is away. Exactly one of this, <see cref="Mission"/> and <see cref="Factory"/>
+    /// is set.
+    /// </summary>
     public StorageId? Hangar { get; set; }
 
-    /// <summary>The trip under way it is on, from the launch to the landing, or null while it is home.</summary>
+    /// <summary>The trip under way it is on, from the launch to the landing, or null while it is on none.</summary>
     public MissionId? Mission { get; set; }
+
+    /// <summary>
+    /// The factory it is being refitted at (bot equipment spec, Decision 9), from the tick the factory loads the job until the
+    /// bot stands whole in its hangar again, the way there and the way back with it. Null at any other time: a bot whose refit
+    /// is ordered and not loaded is still in its hangar.
+    /// </summary>
+    public ExecutorId? Factory { get; set; }
 }
 
 /// <summary>
@@ -369,7 +388,7 @@ public sealed record Homebound(StorageId Hangar, ItemId Frame, BotDesign? Design
 /// The material stays in storage: a whole bot in a hangar is 1,000 milli-units of its item, as it was before bots had
 /// names, and this says who each of them is. The two hold one fact twice on purpose, because a hangar's volume, a line's
 /// cargo and an order's goal are all counted in items; <b>the bots here whose hangar is a storage are the whole bots of
-/// that storage's stock</b>, after every tick and every command, and a save that breaks it is refused.
+/// that storage's stock not set aside for a call</b> (<see cref="WorldState.FreeWholeUnitsOf"/>), after every tick and every command, and a save that breaks it is refused.
 /// </para>
 /// </summary>
 public sealed class BotRoster
@@ -387,7 +406,7 @@ public sealed class BotRoster
     public List<Bot> Bots { get; } = new();
 
     /// <summary>
-    /// The bots made and not yet standing whole in their hangar, in the order their runs were finished
+    /// The bots made or refitted and not yet standing whole in their hangar, in the order their runs were finished
     /// (<see cref="State.Homebound"/>). Kept here and not read off the orders, because a unit once made comes home
     /// whatever becomes of its order.
     /// </summary>

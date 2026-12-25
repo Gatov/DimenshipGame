@@ -83,7 +83,7 @@
       "label": "Hangar Line",
       "throughputPerTick": 500,
       "standingPowerDraw": 100,
-      "notes": "A factory's buffer to the hangar. 500 a tick moves one whole bot (1000) in two ticks: a bot is a unit of work made once and carried once, so the line is sized to the bot and not to a stage's flow. It draws half of what other lines do (100): when it was added, three of them at 200 would have taken the vessel built out to 10100, past the scenario's 10000 energy capacity, which is the owner's balance knob and is not moved for a line. The four treatment lines' 800 have gone since, and the draw was left as it was rather than retuned with them."
+      "notes": "A factory's buffer to the hangar, and the hangar to that buffer for a bot sent to be refitted. 500 a tick moves one whole bot (1000) in two ticks: a bot is a unit of work made once, and it goes to a refit whole, so the line is sized to the bot and not to a stage's flow. It draws half of what other lines do (100): when it was added, three of them at 200 would have taken the vessel built out to 10100, past the scenario's 10000 energy capacity, which is the owner's balance knob and is not moved for a line. The four treatment lines' 800 have gone since, and the draw was left as it was rather than retuned with them."
     }
   ]
 }

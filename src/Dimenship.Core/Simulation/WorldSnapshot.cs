@@ -677,6 +677,15 @@ public sealed record BotState(
 {
     /// <summary>What it is as stock (<see cref="Bot.Kind"/>).</summary>
     public ItemId Kind => Build.Frame;
+
+    /// <summary>The factory it is being refitted at, the way there and back with it, or null (<see cref="Bot.Factory"/>).</summary>
+    public ExecutorId? Factory { get; init; }
+
+    /// <summary>
+    /// The refit it waits for in its hangar or is away for, or null (<see cref="WorldState.RefitOf"/>). While it is set and the
+    /// bot is in a hangar, no launch takes the bot.
+    /// </summary>
+    public OrderId? RefitOrder { get; init; }
 }
 
 /// <summary>

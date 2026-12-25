@@ -511,10 +511,16 @@ internal sealed class StorageMath
     /// second room asking the same tick, or planning, reads it as gone; without it two rooms could
     /// call one kit and each receive half.
     /// </summary>
-    public long SetAside(StorageId storage, ItemId item)
+    public long SetAside(StorageId storage, ItemId item) => SetAside(_state.Tasks, storage, item);
+
+    /// <summary>
+    /// The same over a task registry, for the roster, which asks how many whole bots of a hangar are free with no engine
+    /// built (<see cref="WorldState.FreeWholeUnitsOf"/>).
+    /// </summary>
+    internal static long SetAside(TaskRegistry tasks, StorageId storage, ItemId item)
     {
         var aside = 0L;
-        foreach (var task in _state.Tasks.All)
+        foreach (var task in tasks.All)
         {
             if (!task.IsFinished
                 && task.Purpose is HaulPurpose.Call or HaulPurpose.Delivery
@@ -531,7 +537,7 @@ internal sealed class StorageMath
 
     /// <summary>
     /// How much of an item a room's batch still needs: its kits not yet started times the item's
-    /// quantity in the batch's recipe, 0 with no batch. What a room sends home is what it holds beyond
+    /// quantity in the batch's recipe, and the bot a refit is for, 0 with no batch. What a room sends home is what it holds beyond
     /// this (<see cref="SimulationEngine"/>'s <c>SendHome</c>), and what it will send home as cargo lands
     /// (<see cref="GoingHomeOnLanding"/>) is read by the same measure, so the two cannot disagree.
     /// </summary>
@@ -549,6 +555,11 @@ internal sealed class StorageMath
             {
                 needed += (long)(batch.Kits - batch.Started) * input.Quantity;
             }
+        }
+
+        if (JobRecipe.Bot(job.Job) == item)
+        {
+            needed += (batch.Kits - batch.Started) * Units.MilliPerUnit;
         }
 
         return needed;

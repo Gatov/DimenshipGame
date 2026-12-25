@@ -489,6 +489,11 @@ public static partial class WorldSave
                     new StorageId(read.Text(dto.To, $"{path}.action.to")));
             case "assemble":
                 return new Assemble(RestoreDesign(dto!.Design, $"{path}.action.design", read));
+            case "refit":
+                return new Refit(
+                    new BotId(read.Value(dto!.Bot, $"{path}.action.bot")),
+                    RestoreBuild(dto.FromBuild, $"{path}.action.fromBuild", read),
+                    RestoreBuild(dto.ToBuild, $"{path}.action.toBuild", read));
             case null:
                 errors.Add(new SaveError($"{path}.action", "is required."));
                 return null;
@@ -835,6 +840,7 @@ public static partial class WorldSave
                 Program = bots[i].Program is { } program ? new ProgramId(program) : null,
                 Hangar = bots[i].Hangar is { } hangar ? new StorageId(hangar) : null,
                 Mission = bots[i].Mission is { } mission ? new MissionId(mission) : null,
+                Factory = bots[i].Factory is { } factory ? new ExecutorId(factory) : null,
             });
         }
 

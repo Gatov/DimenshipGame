@@ -19,10 +19,17 @@ public static class BotOrder
     /// vessel with no hangar at all there is no destination, and planning refuses it for having no place.
     /// </summary>
     public static OrderRequest New(WorldSnapshot snapshot, BotDesign design) =>
-        new(
-            new ItemAmount(design.Build.Frame, Units.MilliPerUnit),
-            snapshot.Executors.FirstOrDefault(e => e.Type == FacilityType.MissionDock)?.Hangar,
-            Design: design);
+        new(new ItemAmount(design.Build.Frame, Units.MilliPerUnit), Hangar(snapshot), Design: design);
+
+    /// <summary>
+    /// The order to fit <paramref name="bot"/> as <paramref name="to"/> (Decision 9), sent home to the hangar a new bot goes
+    /// to. Whether the bot may be refitted at all, and what it is taken from, is for planning to say.
+    /// </summary>
+    public static OrderRequest Refit(WorldSnapshot snapshot, BotId bot, BotBuild to) =>
+        new(new ItemAmount(to.Frame, Units.MilliPerUnit), Hangar(snapshot), Refit: new BotRefit(bot, to));
+
+    private static StorageId? Hangar(WorldSnapshot snapshot) =>
+        snapshot.Executors.FirstOrDefault(e => e.Type == FacilityType.MissionDock)?.Hangar;
 
     /// <summary>
     /// Whether a new bot whose first tool is for <paramref name="purpose"/> is ordered and not finished. Asked by purpose and

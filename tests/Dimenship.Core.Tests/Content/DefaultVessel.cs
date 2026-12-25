@@ -152,4 +152,13 @@ internal static class DefaultVessel
 
     /// <inheritdoc cref="FactoryAHangar"/>
     public static readonly ExecutorId FactoryCHangar = new("factory_c_hangar");
+
+    /// <summary>The hangar's line back to each factory, by which a bot goes to its refit. Built as the line beside it is.</summary>
+    public static readonly ExecutorId HangarFactoryA = new("hangar_factory_a");
+
+    /// <inheritdoc cref="HangarFactoryA"/>
+    public static readonly ExecutorId HangarFactoryB = new("hangar_factory_b");
+
+    /// <inheritdoc cref="HangarFactoryA"/>
+    public static readonly ExecutorId HangarFactoryC = new("hangar_factory_c");
 }

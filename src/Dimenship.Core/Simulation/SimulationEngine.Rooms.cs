@@ -78,8 +78,8 @@ public sealed partial class SimulationEngine
 
     /// <summary>
     /// Makes what one empty room's program came to. A called batch is one haul per
-    /// input per kit, in kit order, on the fastest built line from storage; its stock is set aside at
-    /// once. A room set up for another recipe
+    /// input per kit, in kit order, on the fastest built line from storage, and one of the bot for a refit;
+    /// its stock is set aside at once. A room set up for another recipe
     /// starts its changeover here, the tick of the call, so the kits travel while it re-tools. With nothing
     /// to call the room says why, and keeps the tasks its program made for the others to read (<see cref="ProgramTask"/>). Why is
     /// read here and not while the call is decided, so a factory sees the batch a reactor before it has just called.
@@ -125,7 +125,29 @@ public sealed partial class SimulationEngine
             }
         }
 
+        if (job.Job is Refit refit)
+        {
+            Send(refit, room, job.Id, order);
+        }
+
         SetUp(room, job, recipe);
+    }
+
+    /// <summary>
+    /// Sends the bot of a refit to the factory that has just loaded the job (bot equipment spec, Decision 9), and writes that it
+    /// is there in the same step: its unit is set aside at once, so left in the hangar by name for one tick it would be a bot
+    /// with no stock. It always stands in the hangar until now, since nothing else may take a bot whose refit is ordered.
+    /// </summary>
+    private void Send(Refit refit, FacilityInstance room, TaskId job, OrderId? order)
+    {
+        if (State.Bots.Find(refit.Bot) is not { Hangar: { } hangar } bot)
+        {
+            throw new InvalidOperationException($"'{room.Id}' has loaded the refit of bot {refit.Bot}, which stands in no hangar.");
+        }
+
+        Haul(HaulLine(hangar, room.LocalStorage)!, HaulPurpose.Call, new ItemAmount(bot.Kind, Units.MilliPerUnit), hangar, room.LocalStorage, job, order);
+        bot.Hangar = null;
+        bot.Factory = room.Id;
     }
 
     /// <summary>The tasks a room's program has just made, in place of all it had (<see cref="FacilityInstance.Standing"/>).</summary>
@@ -425,9 +447,15 @@ public sealed partial class SimulationEngine
                 : null;
     }
 
-    /// <summary>Whether one run's inputs are all in the room, not counting what is already on its way home.</summary>
+    /// <summary>Whether one run's inputs are all in the room, and the bot of a refit whole, not counting what is already on its way home.</summary>
     private bool KitInRoom(FacilityInstance room, TaskInstance job)
     {
+        if (JobRecipe.Bot(job.Job) is { } bot
+            && Available(room.LocalStorage, bot) - _storage.Leaving(room.LocalStorage, bot) < Units.MilliPerUnit)
+        {
+            return false;
+        }
+
         foreach (var input in JobRecipe.Of(Catalog, job.Job).Inputs)
         {
             if (Available(room.LocalStorage, input.Item) - _storage.Leaving(room.LocalStorage, input.Item) < input.Quantity)
@@ -449,6 +477,11 @@ public sealed partial class SimulationEngine
         foreach (var input in JobRecipe.Of(Catalog, job.Job).Inputs)
         {
             _storage.Withdraw(room.LocalStorage, input.Item, input.Quantity);
+        }
+
+        if (JobRecipe.Bot(job.Job) is { } bot)
+        {
+            _storage.Withdraw(room.LocalStorage, bot, Units.MilliPerUnit);
         }
 
         room.Current = job.Id;
@@ -518,6 +551,10 @@ public sealed partial class SimulationEngine
             // The unit is made, whatever becomes of its order, and it is stock from here on: who it is goes with it.
             State.Bots.Homebound.Add(new Homebound(_orders.HangarFor(output.Item)!.Value, output.Item, design, null));
         }
+        else if (job.Job is Refit refit)
+        {
+            Refitted(room, refit);
+        }
 
         job.RunActive = false;
         job.RunAwaitingDeposit = false;
@@ -547,6 +584,29 @@ public sealed partial class SimulationEngine
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Changes a bot whose refit has just been put down (bot equipment spec, Decision 9), at once and whole: its build, the
+    /// program it keeps, what came out of it, and that its unit is on the way home to it. What came out leaves as Scrap as
+    /// heavy as the material it was built from, by the way a cancelled run's does (<see cref="PutDownScrap"/>); a vessel whose
+    /// content names no Scrap has nothing to turn it into.
+    /// </summary>
+    private void Refitted(FacilityInstance room, Refit refit)
+    {
+        var bot = State.Bots.Find(refit.Bot) ?? throw new InvalidOperationException($"'{room.Id}' has refitted bot {refit.Bot}, which is not on the roster.");
+        bot.Build = refit.To;
+        bot.Program = State.ProgramToKeep(Catalog, refit.To, bot.Program);
+        State.Bots.Homebound.Add(new Homebound(_orders.HangarFor(bot.Kind)!.Value, bot.Kind, null, bot.Id));
+        if (Catalog.Scrap is null)
+        {
+            return;
+        }
+
+        foreach (var cost in JobRecipe.ComingOut(refit).SelectMany(fitting => Catalog.Fitting(fitting)!.Cost))
+        {
+            room.PendingScrap += Catalog.Item(cost.Item)!.WeightOf(cost.Quantity);
+        }
     }
 
     /// <summary>

@@ -9,10 +9,12 @@ namespace Dimenship.Core.Simulation;
 /// The vessel's bots as individuals (bots are individuals spec, Decision 1): naming the ones that arrive, and moving them
 /// between the hangar and a trip together with their stock. Storage holds the bots as a quantity and the roster holds who
 /// they are, so <b>every write to a hangar's stock goes with its write here</b>: a landing that moved the stock alone would
-/// leave whole bots nobody is named for, and the next tick would enrol them again under new names.
+/// leave whole bots nobody is named for, and the next tick would enrol them again under new names. A bot sent to its refit
+/// leaves by the call that sets its unit aside (<see cref="Send(Refit, FacilityInstance, TaskId, OrderId?)"/>).
 /// </summary>
 public sealed partial class SimulationEngine
 {
+    /// <summary>Meets the bots that have landed whole. Only a new one is news: one home from its refit was on the roster all along.</summary>
     private void EnrolBots()
     {
         foreach (var bot in State.EnrolArrivals(Catalog))
@@ -74,6 +76,19 @@ public sealed partial class SimulationEngine
     /// <summary><c>H-K8 has no tool.</c></summary>
     private static string NoTool(Bot bot) => $"{bot.Name} has no tool.";
 
+    /// <summary>
+    /// <c>SE-K8 is short of power.</c> Why a site turned a bot of the right tool away, by what it lacks and not by what a timed
+    /// site can lack today, so a site that asks for more does not refuse a bot with the wrong reason.
+    /// </summary>
+    private static string CannotWork(Bot bot, BotReading can, BotLack lack) => lack switch
+    {
+        BotLack.NoTool => NoTool(bot),
+        BotLack.ShortOfPower => $"{bot.Name} is short of power.",
+        BotLack.CannotFly => can.HasThruster ? $"{bot.Name} is too heavy for its thruster." : $"{bot.Name} has no thruster.",
+        BotLack.NoHold => $"{bot.Name} has no room for cargo.",
+        _ => throw new InvalidOperationException($"A site refused bot {bot.Id}, which lacks nothing ({lack})."),
+    };
+
     /// <summary>What a bot is for: its tool's purpose, or null with none in it. Its frame says nothing of it.</summary>
     private PurposeId? PurposeOf(Bot bot) => BotReading.Of(Catalog, bot.Build).Purpose;
 
@@ -98,6 +113,12 @@ public sealed partial class SimulationEngine
                 throw new ArgumentException(NotHome(bot));
             }
 
+            // It is still in the hangar and set aside for a factory, which will find it gone if it flies.
+            if (State.RefitOf(bot) is not null)
+            {
+                throw new ArgumentException($"{bot.Name} is waiting for its refit.");
+            }
+
             // A site that takes no bot turns away every one alike, so it is not the missing tool that is told there.
             var can = BotReading.Of(Catalog, bot.Build);
             if (can.Purpose is null && site.Purpose is not null)
@@ -110,10 +131,9 @@ public sealed partial class SimulationEngine
                 throw new ArgumentException($"{bot.Name} is not what {site.Label} takes.");
             }
 
-            // With a tool for the work, power is all a bot can be short of where there is nowhere to fly and nothing to carry.
             if (!SiteWork.Takes(site, can))
             {
-                throw new ArgumentException($"{bot.Name} is short of power.");
+                throw new ArgumentException(CannotWork(bot, can, can.Lack(atField: site.Field is not null)));
             }
 
             bots.Add(bot);

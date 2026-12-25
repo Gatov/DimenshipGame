@@ -20,17 +20,17 @@ namespace Dimenship.ShellModel.Launch;
 public sealed record LaunchBay(int Number, bool Open, BotId? Bot, string? Note, ProgramId? Program = null);
 
 /// <summary>
-/// One bot in the pad's hangar, by <paramref name="Name"/>, with the program it keeps. <paramref name="Usable"/> says its
-/// tool is for what the chosen site takes, and <see cref="LaunchComposer.NotFor"/> speaks for one that is not; a view that
-/// compared frames would grey a bot that can go. <paramref name="Aboard"/> says it sits in one of this launch's bays. A bot that is away is not in the hangar and has no row.
+/// One bot in the pad's hangar, by <paramref name="Name"/>, with the program it keeps. <paramref name="Aboard"/> says it sits
+/// in one of this launch's bays. A bot that is away is not in the hangar and has no row.
 /// <para>
 /// <paramref name="Lack"/> is why it cannot do the chosen site's work (<see cref="BotLackText"/>), or null. It is null too
 /// for a bot whose tool is for other work, since that and not its thruster is why it stays behind.
-/// <paramref name="Refused"/> says a launch there would turn it away, for its tool or its lack, so a view greys it; a bot
+/// <paramref name="Refused"/> says a launch there would turn it away, for its tool (<see cref="LaunchComposer.NotFor"/>
+/// speaks for one of other work) or its lack, so a view greys it: one that compared frames would grey a bot that can go. A bot
 /// with a lack and not refused goes to its field and stays aboard (bot equipment spec, Decision 6).
 /// </para>
 /// </summary>
-public sealed record HangarBot(BotId Id, string Name, ItemId Kind, ProgramId? Program, bool Usable, bool Aboard, string? Lack, bool Refused);
+public sealed record HangarBot(BotId Id, string Name, ItemId Kind, ProgramId? Program, bool Aboard, string? Lack, bool Refused);
 
 /// <summary>
 /// The trip a launch would fly, phase by phase, in ticks. At a timed site they are the numbers the kernel will step. At a
@@ -281,7 +281,7 @@ public sealed class LaunchComposer
             : Free().Where(b => _aboard[bay - 1] == b.Id || !_aboard.Contains(b.Id)).Select(Row).ToList();
 
     private HangarBot Row(BotState bot) => new(
-        bot.Id, bot.Name, bot.Kind, bot.Program, TakesBots && bot.Purpose == Site.Purpose, _aboard.Contains(bot.Id),
+        bot.Id, bot.Name, bot.Kind, bot.Program, _aboard.Contains(bot.Id),
         LackOf(bot), Refused: !SiteTakes(bot));
 
     /// <summary>Why a bot cannot do the chosen site's work, in words, or null: nothing is wrong, or its tool is for other work.</summary>

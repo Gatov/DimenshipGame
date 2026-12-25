@@ -40,6 +40,11 @@ namespace Dimenship.Core.Orders;
 /// its parts, and nothing aboard counts toward it, since a bot already there is somebody else. A bot that could not work is
 /// planned like any other, because what is asked of it is the launch's to judge.
 /// </para>
+/// <para>
+/// <b>A refit is planned from the bot as it stands</b> (Decision 9): what goes in is the difference from what it has, and the
+/// bot's own way to the factory is counted with the material's, so a factory that could build a new bot and not be sent one
+/// is not offered.
+/// </para>
 /// </summary>
 public static class OrderPlanner
 {
@@ -51,6 +56,18 @@ public static class OrderPlanner
 
     /// <summary>What a design's order is refused with when its goal is anything but one unit of the design's own frame.</summary>
     public const string OneBotOnly = "An order for a design builds one bot.";
+
+    /// <summary>What a refit's order is refused with when its goal is anything but one unit of its bot's frame.</summary>
+    public const string OneRefitOnly = "An order for a refit changes one bot.";
+
+    /// <summary>What a refit to another frame is refused with. A bot of another frame is another bot.</summary>
+    public const string FrameIsFixed = "A bot's frame cannot be changed.";
+
+    /// <summary>
+    /// What a refit is refused with when no factory has a built line from the bot's hangar and one back to it: the bot would
+    /// wait for good, or be made over and never come home.
+    /// </summary>
+    public const string NoWayThereAndBack = "No factory can be reached from the hangar and send a bot back.";
 
     /// <summary>
     /// What an order for something a reactor makes is refused with when it sends it anywhere but storage
@@ -65,15 +82,50 @@ public static class OrderPlanner
         return new Planning(world, request).Run();
     }
 
+    /// <summary>
+    /// Why a bot may not be refitted so, whichever factory does it, in the player's words, or null when it may. Planning and
+    /// placing ask this one question, since a plan is a record anybody may write and the bot may have left under it.
+    /// </summary>
+    internal static string? RefitFault(IOrderWorld world, OrderRequest request, BotRefit refit)
+    {
+        if (world.BotOf(refit.Bot) is not { } bot)
+        {
+            return $"There is no bot {refit.Bot}.";
+        }
+
+        return request.Goal != new ItemAmount(refit.To.Frame, Units.MilliPerUnit) ? OneRefitOnly
+            : bot.Hangar is null ? $"{bot.Name} is not in the hangar."
+            : bot.RefitOrdered ? $"{bot.Name} already has a refit ordered."
+            : bot.Build.Frame != refit.To.Frame ? FrameIsFixed
+            : world.FaultOf(refit.To) ?? (bot.Build == refit.To ? $"{bot.Name} is already built so." : null);
+    }
+
+    /// <summary>
+    /// Whether a bot can go from <paramref name="hangar"/> to a factory working out of <paramref name="buffer"/> and come back:
+    /// a built line each way, and the hangar the one every bot is sent home to.
+    /// </summary>
+    internal static bool CanGoAndReturn(IOrderWorld world, StorageId hangar, StorageId buffer, ItemId frame) =>
+        world.HangarFor(frame) == hangar
+        && world.FastestLine(hangar, buffer) is not null
+        && world.FastestLine(buffer, hangar) is not null;
+
     /// <summary>One planning pass. Built and thrown away per request.</summary>
     private sealed class Planning(IOrderWorld world, OrderRequest request)
     {
+        /// <summary>The hangar the bot of a refit leaves from, or null for any other order.</summary>
+        private StorageId? _leaves;
+
         public OrderPlan Run()
         {
             var goal = request.Goal;
             if (goal.Quantity <= 0)
             {
                 return Refused("An order needs a quantity.");
+            }
+
+            if (request.Refit is { } refit)
+            {
+                return ForRefit(refit);
             }
 
             if (request.Design is { } design)
@@ -158,8 +210,21 @@ public static class OrderPlanner
                 return Refused(fault);
             }
 
-            var plan = Made(world.RecipeOf(design), 1, new List<Ingredient>());
+            var plan = Made(world.RecipeOf(new Assemble(design)), 1, new List<Ingredient>());
             return plan.Refusal is null && world.HangarPlacesLeft < 1 ? plan with { Refusal = NoHangarPlace } : plan;
+        }
+
+        /// <summary>The one job that refits a bot, or why it may not be. It asks no place in the hangar, since the bot keeps its own.</summary>
+        private OrderPlan ForRefit(BotRefit refit)
+        {
+            if (RefitFault(world, request, refit) is { } fault)
+            {
+                return Refused(fault);
+            }
+
+            var bot = world.BotOf(refit.Bot)!;
+            _leaves = bot.Hangar;
+            return Made(world.RecipeOf(new Refit(refit.Bot, bot.Build, refit.To)), 1, new List<Ingredient>()) with { From = bot.Build };
         }
 
         /// <summary>The plan that runs this recipe so many times, in the room that suits it, beside what the order <paramref name="takes"/> already.</summary>
@@ -288,18 +353,19 @@ public static class OrderPlanner
             {
                 refusal = picked is { } asked
                     ? $"{world.NameOf(asked)} cannot {Doing()}."
-                    : $"No room can {Doing()}.";
+                    : request.Refit is not null ? NoWayThereAndBack : $"No room can {Doing()}.";
                 return null;
             }
 
             return new PlannedJob(schematic.Id, runs, chosen.Id, finish);
 
-            string Doing() => request.Design is null ? $"run {RecipeWords(schematic)}" : "build a bot";
+            string Doing() =>
+                request.Refit is not null ? "refit a bot" : request.Design is not null ? "build a bot" : $"run {RecipeWords(schematic)}";
         }
 
         /// <summary>
         /// When <paramref name="room"/> would finish the job, or null when it is not offered: of
-        /// another type, or with no built line from storage or none home.
+        /// another type, or with no built line from storage or none home, or none for the bot of a refit to come by.
         /// </summary>
         private long? Finish(RoomView room, SchematicDefinition schematic, long runs)
         {
@@ -315,6 +381,17 @@ public static class OrderPlanner
                 return null;
             }
 
+            var botIn = 0L;
+            if (_leaves is { } hangar)
+            {
+                if (!CanGoAndReturn(world, hangar, buffer, schematic.Output.Item))
+                {
+                    return null;
+                }
+
+                botIn = IntMath.CeilDiv(Units.MilliPerUnit, Math.Max(1, world.FastestLine(hangar, buffer)!.Value));
+            }
+
             var carriedIn = 0L;
             foreach (var input in schematic.Inputs)
             {
@@ -324,7 +401,7 @@ public static class OrderPlanner
             var paced = Math.Max(
                 runs * IntMath.CeilDiv(schematic.EffortPerRun.Value, Math.Max(1, room.WorkRatePerTick)),
                 Math.Max(
-                    IntMath.CeilDiv(carriedIn, Math.Max(1, feed)),
+                    Math.Max(botIn, IntMath.CeilDiv(carriedIn, Math.Max(1, feed))),
                     IntMath.CeilDiv(schematic.Output.Quantity * runs, Math.Max(1, home))));
             var changeover = room.LastRecipe is { } setUp && setUp != schematic.Id ? room.SwitchOverTicks : 0;
             return room.ListedTicks + changeover + paced;

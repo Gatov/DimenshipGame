@@ -156,10 +156,14 @@ public class JobRecipeTests
         return engine;
     }
 
-    /// <summary>One job for Factory Alpha that no command can place yet, a refit, written into the book as placing would.</summary>
+    /// <summary>
+    /// A refit for Factory Alpha of a bot standing in the hangar, written into the book as placing would, so that a test of the
+    /// recipe's readers asks nothing of the order's own rules.
+    /// </summary>
     private static (SimulationEngine Engine, Order Order) Asked(Refit job, long metal)
     {
         var engine = Pressing(metal);
+        job = job with { Bot = Roster.Put(engine.State, engine.Catalog, Hangar, job.From).Id };
         var task = new TaskInstance
         {
             Id = engine.State.Tasks.Mint(), Script = new TaskScript(job), ExecutorId = FactoryA, EnqueuedAtTick = 0,
@@ -305,9 +309,10 @@ public class JobRecipeTests
             Assert.That(saved.Errors, Is.Empty);
             Assert.That(saved.State!.Tasks.Task(order.Jobs[0])!.Job, Is.EqualTo(Job(engine, order).Job));
 
-            Job(engine, order).Replace(new TaskScript(Refitted(Shipped.BasicSet(Hauler), BotBuilds.Empty(engine.Catalog, Hauler))));
-            Assert.That(() => WorldSave.Write(engine.Catalog, engine.State), Throws.TypeOf<NotSupportedException>().With.Message.Contains(nameof(Refit)),
-                "a refit has no saved form yet, and half of one must not be written");
+            var (asked, refit) = Asked(Refitted(Shipped.BasicSet(Hauler), BotBuilds.Empty(engine.Catalog, Hauler)), metal: 0);
+            var read = WorldSave.Read(WorldSave.Write(asked.Catalog, asked.State), asked.Catalog, Shipped.ReadyScenarios);
+            Assert.That(read.Errors, Is.Empty);
+            Assert.That(read.State!.Tasks.Task(refit.Jobs[0])!.Job, Is.EqualTo(Job(asked, refit).Job), "both builds and the bot, not half of a refit");
         },
         ["RecipeLoss"] = () =>
             Assert.That(RecipeLoss.Total(new PlannedJob(HaulerSetup, 1, FactoryA, 0), Shipped.Catalog), Is.Null, "a bot is no weighed output"),

@@ -1,5 +1,6 @@
 using Dimenship.Core.Programs;
 using Dimenship.Core.Content;
+using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Tests.Simulation;
@@ -343,9 +344,9 @@ public class LaunchComposerTests
 
         Assert.That(composer.Stock, Is.EqualTo(new[]
         {
-            new HangarBot(First, "HM-K8", Hauler, NearestRock, Usable: true, Aboard: true, Lack: null, Refused: false),
-            new HangarBot(Second, "SE-K8", Surveyor, null, Usable: false, Aboard: false, Lack: null, Refused: true),
-            new HangarBot(Third, "HM-B3", Hauler, NearestRock, Usable: true, Aboard: false, Lack: null, Refused: false),
+            new HangarBot(First, "HM-K8", Hauler, NearestRock, Aboard: true, Lack: null, Refused: false),
+            new HangarBot(Second, "SE-K8", Surveyor, null, Aboard: false, Lack: null, Refused: true),
+            new HangarBot(Third, "HM-B3", Hauler, NearestRock, Aboard: false, Lack: null, Refused: false),
         }));
     }
 
@@ -364,8 +365,8 @@ public class LaunchComposerTests
         vessel.Engine.Advance(1);
         var composer = Composer(DockA, vessel);
 
-        Assert.That(composer.Stock.Select(b => (b.Name, b.Usable)),
-            Is.EqualTo(new[] { ("HE-K8", false), ("H-K8", false), ("SM-K8", true), ("HM-K8", true) }));
+        Assert.That(composer.Stock.Select(b => (b.Name, b.Refused)),
+            Is.EqualTo(new[] { ("HE-K8", true), ("H-K8", true), ("SM-K8", false), ("HM-K8", false) }));
         Assert.That(composer.BotsFor(2).Select(b => b.Name), Is.EqualTo(new[] { "HM-K8" }), "bay 1 holds the surveyor");
         Assert.That(composer.ProgramsFor(1).Select(p => p.Id), Is.EqualTo(new[] { NearestRock }), "a program for mining, on either frame");
     }
@@ -425,8 +426,34 @@ public class LaunchComposerTests
     {
         var composer = Composer(DockA, VesselOf(Vessel.Bare(Hauler), Dim));
 
-        Assert.That(composer.Stock.Select(b => (b.Name, b.Usable, b.Lack, b.Refused)),
-            Is.EqualTo(new[] { ("H-K8", false, "NO TOOL", true), ("SE-K8", false, null, true) }));
+        Assert.That(composer.Stock.Select(b => (b.Name, b.Lack, b.Refused)),
+            Is.EqualTo(new[] { ("H-K8", "NO TOOL", true), ("SE-K8", null, true) }));
+    }
+
+    /// <summary>
+    /// A bot whose refit is ordered is still in the hangar, and the kernel launches it no more. The bay lets go of it by
+    /// itself, takes the next that can go, and neither offers it again nor lets it be put there.
+    /// </summary>
+    [Test]
+    public void ABayHoldingABotWhoseRefitIsOrdered_LetsItGo()
+    {
+        var vessel = VesselWith(Hauler, Hauler);
+        var composer = Composer(DockA, vessel);
+        Assert.That(composer.Bays[0].Bot, Is.EqualTo(First), "fixture");
+
+        // Nothing of the kind is aboard, so no factory can load the job and the bot waits in the hangar.
+        var smaller = Runs.MinerBuild.With("power", null).With("thruster", new FittingId("compact_thruster"));
+        var metal = vessel.Engine.State.Vessel.Storages.Single(s => s.Id == vessel.Engine.State.Vessel.Hold).Stock;
+        metal.RemoveAll(s => s.Item == new ItemId("basic_metals"));
+        var placed = vessel.Engine.Execute(new PlaceOrder(vessel.Engine.PlanOrder(BotOrder.Refit(vessel.Engine.Snapshot, First, smaller))));
+        Assert.That(placed, Is.InstanceOf<CommandAccepted>(), (placed as CommandRefused)?.Reason);
+        composer.Refresh(vessel.Engine.Snapshot);
+
+        Assert.That(vessel.Engine.Snapshot.Bots[0].Hangar, Is.EqualTo(Vessel.Hangar), "fixture: it is still there");
+        Assert.That(composer.Bays[0].Bot, Is.EqualTo(Second));
+        Assert.That(composer.BotsFor(1).Select(b => b.Id), Is.EqualTo(new[] { Second }));
+        Assert.That(composer.Fill(1, First), Is.False);
+        Assert.That(composer.Command, Is.EqualTo(RiftLaunch(Second)));
     }
 
     [Test]

@@ -28,6 +28,7 @@ public static partial class WorldSave
         CheckTransports(state, catalog, errors);
         CheckSinks(state, catalog, errors);
         CheckTasks(state, catalog, errors);
+        CheckRefits(state, errors);
         CheckMissions(state, catalog, errors);
         CheckRoster(state, catalog, errors);
         CheckNewBotPrograms(state, catalog, errors);
@@ -480,12 +481,32 @@ public static partial class WorldSave
                         }
 
                         break;
+                    case { Script.Action: Refit { To.Frame: var frame } } task:
+                        if (!CanWork(task.ExecutorId, JobRecipe.MadeIn))
+                        {
+                            errors.Add(new SaveError(
+                                $"orders.orders[{i}].jobs", $"job {job} refits a bot in '{task.ExecutorId}', which is no room that can."));
+                        }
+                        else if (!task.IsFinished && !JoinedToTheHangar(task.ExecutorId))
+                        {
+                            errors.Add(new SaveError(
+                                $"orders.orders[{i}].jobs",
+                                $"job {job} refits a bot in '{task.ExecutorId}', which no built line joins to the hangar both ways."));
+                        }
+
+                        if (order.Goal != new ItemAmount(frame, Units.MilliPerUnit))
+                        {
+                            errors.Add(new SaveError(
+                                $"orders.orders[{i}].goalItem", $"asks for {order.Goal.Quantity} '{order.Goal.Item}', and job {job} refits one '{frame}'."));
+                        }
+
+                        break;
                 }
             }
 
             // No recipe makes a bot, so with no design to build the order would be ranked and waited on for good.
             if (!order.IsFinished && catalog.Item(order.Goal.Item) is { Bot: true }
-                && !order.Jobs.Any(job => state.Tasks.Task(job) is { Script.Action: Assemble }))
+                && !order.Jobs.Any(job => state.Tasks.Task(job) is { Script.Action: Assemble or Refit }))
             {
                 errors.Add(new SaveError($"orders.orders[{i}].jobs", $"build no bot, and the order asks for '{order.Goal.Item}'."));
             }
@@ -496,6 +517,14 @@ public static partial class WorldSave
             && catalog.Facility(room.Archetype) is { } kind
             && EngineOrderWorld.IsRoom(kind)
             && kind.Type == type;
+
+        bool JoinedToTheHangar(ExecutorId id)
+        {
+            var hangar = EngineOrderWorld.HomeHangar(state.Vessel);
+            var buffer = state.Vessel.Facilities.First(f => f.Id == id).LocalStorage;
+            return state.Vessel.Transports.Any(l => l.Built && l.From == hangar && l.To == buffer)
+                && state.Vessel.Transports.Any(l => l.Built && l.From == buffer && l.To == hangar);
+        }
     }
 
     private static void CheckPrograms(WorldState state, ContentCatalog catalog, List<SaveError> errors)
@@ -617,13 +646,82 @@ public static partial class WorldSave
                     // another (WorldState.Enrol).
                     CheckBuild(catalog, assemble.Design.Build, $"tasks.tasks[{i}].action.design.build", errors);
                     break;
-                case Refit:
-                    // No save can hold one yet. Whoever gives it a saved form checks its builds and its bot here; passed over
-                    // in silence, a part the catalog lost would only be met by the factory that asks for it.
-                    throw new NotSupportedException($"The job {task.Script.Action.GetType().Name} is read from a save and not checked.");
+                case Refit refit:
+                    var at = $"tasks.tasks[{i}].action";
+                    CheckBuild(catalog, refit.From, $"{at}.fromBuild", errors);
+                    CheckBuild(catalog, refit.To, $"{at}.toBuild", errors);
+                    if (refit.To.Frame != refit.From.Frame)
+                    {
+                        errors.Add(new SaveError($"{at}.toBuild.frame", $"is '{refit.To.Frame}', and the bot is a '{refit.From.Frame}'."));
+                    }
+
+                    break;
             }
         }
     }
+
+    /// <summary>
+    /// Every refit against its bot (bot equipment spec, Decision 13): the bot is on the roster, has no other refit to come, is
+    /// still fitted as the job says, since what comes out of it is taken from that, and is at the factory once the job is loaded
+    /// and in its hangar until then. A loaded job whose bot is elsewhere would change a bot that is not there, and one waiting
+    /// for a bot that has left would stop the tick that loads it.
+    /// </summary>
+    private static void CheckRefits(WorldState state, List<SaveError> errors)
+    {
+        var refitted = new HashSet<BotId>();
+        for (var i = 0; i < state.Tasks.All.Count; i++)
+        {
+            var task = state.Tasks.All[i];
+            if (task.Script.Action is not Refit refit)
+            {
+                continue;
+            }
+
+            var at = $"tasks.tasks[{i}].action";
+            if (state.Bots.Find(refit.Bot) is not { } bot)
+            {
+                errors.Add(new SaveError($"{at}.bot", $"names bot {refit.Bot}, which is not on the roster."));
+                continue;
+            }
+
+            if (task.IsFinished)
+            {
+                continue;
+            }
+
+            if (!refitted.Add(bot.Id))
+            {
+                errors.Add(new SaveError($"{at}.bot", $"names bot {bot.Id}, which has another refit to come."));
+                continue;
+            }
+
+            if (bot.Build != refit.From)
+            {
+                errors.Add(new SaveError($"{at}.fromBuild", $"is not what bot {bot.Id} is fitted with."));
+            }
+
+            if (LoadedBy(state, task) is { } factory)
+            {
+                if (bot.Factory != factory.Id)
+                {
+                    errors.Add(new SaveError($"{at}.bot", $"names bot {bot.Id}, which is not at '{factory.Id}' with it."));
+                }
+            }
+            else if (bot.Hangar is null)
+            {
+                errors.Add(new SaveError($"{at}.bot", $"is loaded by no factory and names bot {bot.Id}, which is not in a hangar."));
+            }
+        }
+    }
+
+    /// <summary>The facility that has loaded a job and is not done with it, or null.</summary>
+    private static FacilityInstance? LoadedBy(WorldState state, TaskInstance job) =>
+        state.Vessel.Facilities.FirstOrDefault(f => f.Batch?.Job == job.Id);
+
+    /// <summary>The refit of a bot that a factory has loaded and not finished, or null.</summary>
+    private static TaskInstance? RefitUnderWay(WorldState state, BotId bot) =>
+        state.Tasks.All.FirstOrDefault(t =>
+            !t.IsFinished && t.Script.Action is Refit refit && refit.Bot == bot && LoadedBy(state, t) is not null);
 
     private static void CheckMissions(WorldState state, ContentCatalog catalog, List<SaveError> errors)
     {
@@ -720,10 +818,20 @@ public static partial class WorldSave
             for (var j = 0; j < mission.Builds.Count; j++)
             {
                 var build = mission.Builds[j];
-                if (CheckBuild(catalog, build, $"{at}.builds[{j}]", errors)
-                    && named.ElementAtOrDefault(j) is { } flew && flew.Kind != build.Frame)
+                var before = errors.Count;
+                if (!CheckBuild(catalog, build, $"{at}.builds[{j}]", errors) || named.ElementAtOrDefault(j) is not { } flew)
+                {
+                    continue;
+                }
+
+                if (flew.Kind != build.Frame)
                 {
                     errors.Add(new SaveError($"{at}.builds[{j}].frame", $"is '{build.Frame}', and bot {flew.Id} is a '{flew.Kind}'."));
+                }
+                else if (mission.IsUnderWay && errors.Count == before && flew.Build != build)
+                {
+                    // A trip that is over keeps what its bots had then. One under way cannot differ, for no bot away is refitted.
+                    errors.Add(new SaveError($"{at}.builds[{j}]", $"is not what bot {flew.Id} is fitted with, and it has not been home since."));
                 }
             }
 
@@ -747,7 +855,7 @@ public static partial class WorldSave
     /// The roster's rule (bots are individuals spec, Decision 1): each bot is one of a kind of bot, has an id no other has and
     /// a serial no other of its letters has, both given out by the counters, stands in one place, and keeps a program for what
     /// its tool is for if there is one;
-    /// and the bots in a hangar are the whole bots of its stock. Broken either way round it would be found much later: a
+    /// and the bots in a hangar are the whole bots of its stock that no call has set aside. Broken either way round it would be found much later: a
     /// bot too many is one a launch withdraws nothing for, and a bot too few would be enrolled on the first tick under a
     /// new name.
     /// </summary>
@@ -816,9 +924,9 @@ public static partial class WorldSave
                 CheckBotProgram(state, catalog, bot, reading.Purpose, at, errors);
             }
 
-            if (bot.Hangar is null == bot.Mission is null)
+            if ((bot.Hangar is null ? 0 : 1) + (bot.Mission is null ? 0 : 1) + (bot.Factory is null ? 0 : 1) != 1)
             {
-                errors.Add(new SaveError(at, "is in a hangar or on a mission, and in exactly one of them."));
+                errors.Add(new SaveError(at, "is in a hangar, on a mission or at a factory, and in exactly one of them."));
             }
             else if (bot.Hangar is { } hangar && !hangars.Contains(hangar))
             {
@@ -827,6 +935,19 @@ public static partial class WorldSave
             else if (bot.Mission is { } id && !state.Missions.Missions.Any(m => m.Id == id && m.IsUnderWay && m.Bots.Contains(bot.Id)))
             {
                 errors.Add(new SaveError($"{at}.mission", $"names mission {id}, which is not under way with bot {bot.Id} aboard."));
+            }
+            else if (bot.Factory is { } factory)
+            {
+                if (state.Vessel.Facilities.All(f => f.Id != factory))
+                {
+                    errors.Add(new SaveError($"{at}.factory", $"names '{factory}', which the vessel does not have."));
+                }
+                else if (RefitUnderWay(state, bot.Id) is { } refit
+                    ? refit.ExecutorId != factory
+                    : state.Bots.Homebound.All(h => h.Bot != bot.Id))
+                {
+                    errors.Add(new SaveError($"{at}.factory", $"names '{factory}', where no refit of bot {bot.Id} is under way."));
+                }
             }
         }
 
@@ -840,11 +961,11 @@ public static partial class WorldSave
 
             foreach (var kind in catalog.Items.Where(item => item.Bot))
             {
-                var whole = storage.WholeUnitsOf(kind.Id);
+                var whole = state.FreeWholeUnitsOf(storage, kind.Id);
                 var named = roster.Bots.Count(b => b.Hangar == storage.Id && b.Kind == kind.Id);
                 if (whole != named)
                 {
-                    errors.Add(new SaveError($"vessel.storages[{i}].stock", $"holds {whole} whole '{kind.Id}', and the roster names {named} there."));
+                    errors.Add(new SaveError($"vessel.storages[{i}].stock", $"holds {whole} whole '{kind.Id}' free, and the roster names {named} there."));
                 }
             }
         }
@@ -854,11 +975,12 @@ public static partial class WorldSave
 
     /// <summary>
     /// The bots on their way to a hangar: each names one the vessel has, a frame, and who the unit will be; and every unit of a
-    /// frame that stands whole in no hangar is owed to exactly one of them. A unit with no entry would reach the hangar and stop
+    /// frame that stands whole in no hangar is owed to exactly one of them, or is the bot of a refit not begun, on its way to it. A unit with no entry would reach the hangar and stop
     /// the first tick that met it, and an entry with no unit would name the next bot made for somebody else.
     /// </summary>
     private static void CheckHomebound(WorldState state, ContentCatalog catalog, IReadOnlySet<StorageId> hangars, List<SaveError> errors)
     {
+        var home = EngineOrderWorld.HomeHangar(state.Vessel);
         for (var i = 0; i < state.Bots.Homebound.Count; i++)
         {
             var owed = state.Bots.Homebound[i];
@@ -866,6 +988,10 @@ public static partial class WorldSave
             if (!hangars.Contains(owed.Hangar))
             {
                 errors.Add(new SaveError($"{at}.hangar", $"names '{owed.Hangar}', which is no pad's hangar."));
+            }
+            else if (owed.Hangar != home)
+            {
+                errors.Add(new SaveError($"{at}.hangar", $"names '{owed.Hangar}', and a factory sends its bots to '{home}'."));
             }
 
             if (catalog.Item(owed.Frame) is not { Bot: true })
@@ -885,9 +1011,15 @@ public static partial class WorldSave
                     errors.Add(new SaveError($"{at}.frame", $"is '{owed.Frame}', and its design is for '{design.Build.Frame}'."));
                 }
             }
-            else
+            else if (state.Bots.Find(owed.Bot!.Value) is not { Factory: not null } bot
+                || RefitUnderWay(state, bot.Id) is not null
+                || state.Bots.Homebound.Take(i).Any(h => h.Bot == bot.Id))
             {
-                errors.Add(new SaveError($"{at}.bot", $"names bot {owed.Bot}, which no factory has."));
+                errors.Add(new SaveError($"{at}.bot", $"names bot {owed.Bot}, which no factory has done with."));
+            }
+            else if (bot.Kind != owed.Frame)
+            {
+                errors.Add(new SaveError($"{at}.frame", $"is '{owed.Frame}', and bot {bot.Id} is a '{bot.Kind}'."));
             }
         }
 
@@ -895,12 +1027,16 @@ public static partial class WorldSave
         {
             var aboard = state.Vessel.Storages.Sum(s => s.Stock.Where(stored => stored.Item == kind.Id).Sum(stored => stored.Amount))
                 + state.Vessel.Transports.Sum(line => line.Belt.Where(slot => slot?.Item == kind.Id).Sum(slot => slot!.Quantity));
-            var home = state.Vessel.Storages.Where(s => hangars.Contains(s.Id)).Sum(s => s.WholeUnitsOf(kind.Id)) * Units.MilliPerUnit;
-            var owed = state.Bots.Homebound.Count(h => h.Frame == kind.Id);
-            if (aboard - home != owed * Units.MilliPerUnit)
+            var standing = state.Vessel.Storages.Where(s => hangars.Contains(s.Id)).Sum(s => state.FreeWholeUnitsOf(s, kind.Id)) * Units.MilliPerUnit;
+
+            // The run that refits a bot has its unit until it is put down again, as a run has all it took.
+            var owed = state.Bots.Homebound.Count(h => h.Frame == kind.Id)
+                + state.Bots.Bots.Count(b => b.Kind == kind.Id && b.Factory is not null
+                    && RefitUnderWay(state, b.Id) is { RunActive: false, RunAwaitingDeposit: false });
+            if (aboard - standing != owed * Units.MilliPerUnit)
             {
                 errors.Add(new SaveError(
-                    "bots.homebound", $"names {owed} '{kind.Id}' on the way, and {aboard - home} milli-units of it stand in no hangar whole."));
+                    "bots.homebound", $"names {owed} '{kind.Id}' on the way, and {aboard - standing} milli-units of it stand in no hangar whole."));
             }
         }
     }

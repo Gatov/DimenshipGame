@@ -76,7 +76,11 @@ public sealed partial class SimulationEngine
             RequireDeliverable(request.Goal, to);
         }
 
-        if (request.Design is { } design)
+        if (request.Refit is { } refit)
+        {
+            RequireRefittable(refit, plan);
+        }
+        else if (request.Design is { } design)
         {
             RequireBuildable(design, request.Goal, plan.Job);
         }
@@ -183,6 +187,36 @@ public sealed partial class SimulationEngine
         if (_orders.HangarPlacesLeft < 1)
         {
             throw new ArgumentException(OrderPlanner.NoHangarPlace);
+        }
+    }
+
+    /// <summary>
+    /// Checks a refit's order against the world as it is now, by what planning refuses it for
+    /// (<see cref="OrderPlanner.RefitFault"/>): the bot may have been launched, or refitted, since the plan was made. A plan
+    /// made from another build is refused and not planned again, since the player approved what it took.
+    /// </summary>
+    private void RequireRefittable(BotRefit refit, OrderPlan plan)
+    {
+        if (OrderPlanner.RefitFault(_orders, plan.Request, refit) is { } fault)
+        {
+            throw new ArgumentException(fault);
+        }
+
+        if (plan.Job is not { Runs: 1 } job)
+        {
+            throw new ArgumentException(OrderPlanner.OneRefitOnly);
+        }
+
+        var bot = State.Bots.Find(refit.Bot)!;
+        if (plan.From != bot.Build)
+        {
+            throw new ArgumentException($"{bot.Name} has been refitted since this was planned.");
+        }
+
+        RequireRoom(job.Room, JobRecipe.MadeIn, "refit a bot");
+        if (!OrderPlanner.CanGoAndReturn(_orders, bot.Hangar!.Value, _orders.BufferOf(job.Room), bot.Kind))
+        {
+            throw new ArgumentException(OrderPlanner.NoWayThereAndBack);
         }
     }
 

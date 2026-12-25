@@ -182,7 +182,11 @@ internal sealed class EngineOrderWorld(
     public string? FaultOf(BotBuild build) => BotBuilds.Fault(catalog, build);
 
     /// <inheritdoc />
-    public SchematicDefinition RecipeOf(BotDesign design) => JobRecipe.Of(catalog, new Assemble(design));
+    public SchematicDefinition RecipeOf(TaskAction job) => JobRecipe.Of(catalog, job);
+
+    /// <inheritdoc />
+    public BotView? BotOf(BotId id) =>
+        state.Bots.Find(id) is { } bot ? new BotView(bot.Name, bot.Build, bot.Hangar, bot.Hangar is not null && state.RefitOf(bot) is not null) : null;
 
     public string LabelOf(ItemId item) => catalog.Item(item)?.Label ?? item.Value;
 
@@ -191,12 +195,19 @@ internal sealed class EngineOrderWorld(
             ? WorldState.NameOf(catalog, facility)
             : room.Value;
 
-    private StorageId? Hangar => state.Vessel.Facilities.FirstOrDefault(f => f.Hangar is not null)?.Hangar;
+    private StorageId? Hangar => HomeHangar(state.Vessel);
+
+    /// <summary>
+    /// The one hangar every bot a factory has made or refitted is sent to: the first dock's that names one. The save asks it
+    /// too, so it cannot take for possible a bot on its way to a hangar no factory sends to.
+    /// </summary>
+    internal static StorageId? HomeHangar(VesselState vessel) => vessel.Facilities.FirstOrDefault(f => f.Hangar is not null)?.Hangar;
 
     /// <inheritdoc />
     /// <remarks>
-    /// Counted by who each bot is and not by where its stock lies: a bot away on a trip lands here, and one made, in halves on
-    /// a line, stands in no storage whole. Counted in whole bots, which is exact while every frame has one hold capacity, as
+    /// Counted by who each bot is and not by where its stock lies: a bot away on a trip lands here, one at a factory comes back
+    /// here (<see cref="HangarFor"/>), and one made, in halves on a line, stands in no storage whole. Counted
+    /// in whole bots, which is exact while every frame has one hold capacity, as
     /// both shipped frames do; frames of different sizes would need it counted in volume.
     /// </remarks>
     public long HangarPlacesLeft
@@ -209,7 +220,7 @@ internal sealed class EngineOrderWorld(
             }
 
             var away = state.Missions.Missions.Where(m => m.IsUnderWay && storages.HangarOf(m) == hangar).Select(m => m.Id).ToHashSet();
-            var taken = state.Bots.Bots.Count(b => b.Hangar == hangar || (b.Mission is { } trip && away.Contains(trip)))
+            var taken = state.Bots.Bots.Count(b => b.Hangar == hangar || b.Factory is not null || (b.Mission is { } trip && away.Contains(trip)))
                 + state.Bots.Homebound.Count(h => h.Hangar == hangar && h.Design is not null)
                 + DesignsToMake.Count();
             return Math.Max(0, storages.CapacityOf(hangar, bot.Id) / Units.MilliPerUnit - taken);

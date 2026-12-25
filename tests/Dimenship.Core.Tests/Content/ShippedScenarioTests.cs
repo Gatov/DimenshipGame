@@ -60,9 +60,29 @@ public class ShippedScenarioTests
             + state.Vessel.Facilities.Where(f => f.Built).Sum(f => catalog.Facility(f.Archetype)!.StandingPowerDraw)
             + state.Vessel.Transports.Where(t => t.Built).Sum(t => catalog.Transport(t.Archetype)!.StandingPowerDraw);
         // The spec opened at 6,350 with Reactor Alpha's two treatment lines built; they went with the
-        // hardening of blanks (room programs spec, Decision 8), and their 400 with them.
-        Assert.That(standing, Is.EqualTo(5_950), "the standing draw the vessel opens at");
-        Assert.That(state.Vessel.Transports.Count(t => t.Built), Is.EqualTo(8));
+        // hardening of blanks (room programs spec, Decision 8), and their 400 with them. The line from the hangar to
+        // Factory Alpha, by which a bot goes to its refit, draws 100 (bot equipment spec, Decision 9).
+        Assert.That(standing, Is.EqualTo(6_050), "the standing draw the vessel opens at");
+        Assert.That(state.Vessel.Transports.Count(t => t.Built), Is.EqualTo(9));
+    }
+
+    /// <summary>
+    /// Every slot finished and every line laid, the vessel's standing draw is within what it can supply. The loader holds only
+    /// what is built at the start to it, so lines unbuilt in content could take a finished vessel past its capacity, where
+    /// no facility works.
+    /// </summary>
+    [Test]
+    public void TheVesselBuiltOut_DrawsNoMoreThanItCanSupply()
+    {
+        var catalog = Shipped.Catalog;
+        var vessel = Shipped.DefaultVessel;
+
+        var standing =
+            vessel.Sinks.Sum(id => catalog.Sinks.Single(s => s.Id == id).PowerDraw)
+            + vessel.Facilities.Sum(f => catalog.Facility(f.Archetype)!.StandingPowerDraw)
+            + vessel.Routes.Sum(r => catalog.Transport(r.Archetype)!.StandingPowerDraw);
+
+        Assert.That(standing, Is.LessThanOrEqualTo(vessel.EnergyCapacity));
     }
 
     [Test]

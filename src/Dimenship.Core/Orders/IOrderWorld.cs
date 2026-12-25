@@ -1,6 +1,7 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
 
 namespace Dimenship.Core.Orders;
 
@@ -26,6 +27,12 @@ public sealed record RoomView(
     /// <summary>Whether its program has a line that takes queued work (<see cref="Programs.FacilityProgram.TakesOrderedWork"/>).</summary>
     public bool TakesOrderedWork { get; init; } = true;
 }
+
+/// <summary>
+/// A bot as planning a refit sees it (bot equipment spec, Decision 9): what a refusal calls it, what it is fitted with, the
+/// hangar it stands in or null while it is away, and whether it is waiting there for a refit already ordered.
+/// </summary>
+public sealed record BotView(string Name, BotBuild Build, StorageId? Hangar, bool RefitOrdered);
 
 /// <summary>
 /// What <see cref="OrderPlanner"/> reads of the world, and nothing more: storage as it stands, the
@@ -101,12 +108,16 @@ public interface IOrderWorld
     /// <summary>Why a bot may not be built so, in the player's words, or null when it may (<see cref="BotBuilds.Fault(ContentCatalog, BotBuild)"/>).</summary>
     string? FaultOf(BotBuild build);
 
-    /// <summary>What building a design takes and costs (<see cref="JobRecipe.Of"/>). Only for a design with no fault.</summary>
-    SchematicDefinition RecipeOf(BotDesign design);
+    /// <summary>What building or refitting a bot takes and costs (<see cref="JobRecipe.Of"/>). Only for builds with no fault.</summary>
+    SchematicDefinition RecipeOf(TaskAction job);
+
+    /// <summary>A bot of the roster as an order for its refit meets it, or null when there is none of that id.</summary>
+    BotView? BotOf(BotId bot);
 
     /// <summary>
     /// How many more bots the hangar has a place for: what it holds, less every bot whose home it is, less those made and on
-    /// their way, less those ordered and not made (Decision 7). A bot that found no
+    /// their way, less those ordered and not made (Decision 7). One away on a trip or at a factory for its refit keeps its
+    /// place, since it comes back to it. A bot that found no
     /// place would sit in its factory for good, so an order for one is refused instead.
     /// </summary>
     long HangarPlacesLeft { get; }

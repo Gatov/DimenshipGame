@@ -2,6 +2,7 @@ using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
 using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
 using Dimenship.Core.Tests.Content;
 
 namespace Dimenship.Core.Tests.Orders;
@@ -29,6 +30,7 @@ internal sealed class FakeOrderWorld : IOrderWorld
     private readonly HashSet<SchematicId> _locked = new();
     private readonly Dictionary<ItemId, long> _booked = new();
     private readonly HashSet<ItemId> _made = new();
+    private readonly Dictionary<BotId, BotView> _bots = new();
 
     public FakeOrderWorld(SchematicCatalog? schematics = null)
     {
@@ -169,7 +171,23 @@ internal sealed class FakeOrderWorld : IOrderWorld
 
     public string? FaultOf(BotBuild build) => BotBuilds.Fault(Shipped.Catalog, build);
 
-    public SchematicDefinition RecipeOf(BotDesign design) => JobRecipe.Of(Shipped.Catalog, new Assemble(design));
+    public SchematicDefinition RecipeOf(TaskAction job) => JobRecipe.Of(Shipped.Catalog, job);
+
+    public BotView? BotOf(BotId bot) => _bots.GetValueOrDefault(bot);
+
+    /// <summary>A bot on the roster, in the hangar unless the view says otherwise.</summary>
+    public FakeOrderWorld Bot(BotId id, BotView bot)
+    {
+        _bots[id] = bot;
+        return this;
+    }
+
+    /// <summary>A built line from the hangar to a factory, by which a bot goes to its refit.</summary>
+    public FakeOrderWorld HangarFeeds(ExecutorId factory, long rate = 500)
+    {
+        _lines[(Hangar, _buffers[factory])] = rate;
+        return this;
+    }
 
     public StorageId? HangarFor(ItemId item) => Shipped.Catalog.Item(item)?.Bot == true ? Hangar : null;
 

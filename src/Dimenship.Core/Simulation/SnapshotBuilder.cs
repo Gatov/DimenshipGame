@@ -263,7 +263,11 @@ internal sealed class SnapshotBuilder
     }
 
     private BotState Reading(Bot bot) => new(
-        bot.Id, bot.Build, bot.Serial, bot.Name, bot.Program, bot.Hangar, bot.Mission, BotReading.Of(_catalog, bot.Build).Purpose);
+        bot.Id, bot.Build, bot.Serial, bot.Name, bot.Program, bot.Hangar, bot.Mission, BotReading.Of(_catalog, bot.Build).Purpose)
+    {
+        Factory = bot.Factory,
+        RefitOrder = _state.RefitOf(bot)?.Id,
+    };
 
     /// <summary>
     /// The program a new bot of each purpose with any program starts on, resolved (<see cref="WorldState.NewBotProgramOf"/>),
@@ -461,6 +465,11 @@ internal sealed class SnapshotBuilder
             foreach (var input in JobRecipe.Of(_catalog, task.Job).Inputs)
             {
                 inRuns[input.Item] = inRuns.GetValueOrDefault(input.Item) + input.Quantity;
+            }
+
+            if (JobRecipe.Bot(task.Job) is { } bot)
+            {
+                inRuns[bot] = inRuns.GetValueOrDefault(bot) + Units.MilliPerUnit;
             }
         }
 

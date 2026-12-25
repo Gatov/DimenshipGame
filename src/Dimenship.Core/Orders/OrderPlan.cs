@@ -1,5 +1,7 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
 
 namespace Dimenship.Core.Orders;
 
@@ -33,6 +35,10 @@ public readonly record struct OrderId(long Value)
 /// <paramref name="Design"/> asks for a new bot instead (bot equipment spec, Decision 8): the goal is then one unit of the
 /// design's frame, and the one job is to build it. No recipe makes a bot, so a bot's goal without a design is refused.
 /// </para>
+/// <para>
+/// <paramref name="Refit"/> asks instead for a bot of the roster to be fitted otherwise (Decision 9). The goal is one unit
+/// of its frame too, since the unit that leaves the hangar for it is the one that comes back.
+/// </para>
 /// </summary>
 public sealed record OrderRequest(
     ItemAmount Goal,
@@ -40,7 +46,14 @@ public sealed record OrderRequest(
     ExecutorId? AssemblyTarget = null,
     SchematicId? Recipe = null,
     IReadOnlyDictionary<SchematicId, ExecutorId>? Rooms = null,
-    BotDesign? Design = null);
+    BotDesign? Design = null,
+    BotRefit? Refit = null);
+
+/// <summary>
+/// One bot, and every fitting it is to have after one visit to a factory (bot equipment spec, Decision 9). What it has now is
+/// not named: planning reads it off the roster (<see cref="OrderPlan.From"/>), so no caller can state it wrong.
+/// </summary>
+public sealed record BotRefit(BotId Bot, BotBuild To);
 
 /// <summary>
 /// One job of an order: one recipe, a number of runs, and the room that will run them (Decision 1). For a design the recipe
@@ -112,9 +125,18 @@ public sealed record OrderPlan(
     string? Refusal)
 {
     /// <summary>
+    /// What the bot of a refit was fitted with as this was planned, or null for any other plan. What goes in and what comes out
+    /// were counted from it, so placing refuses a plan whose bot has been refitted since.
+    /// </summary>
+    public BotBuild? From { get; init; }
+
+    /// <summary>
     /// The job as the kernel holds it, or null with none. One reading for placing the plan and for a screen that shows what it
     /// takes: <see cref="PlannedJob.Schematic"/> alone would have a bot's looked up among the recipes, which hold none.
     /// </summary>
     public TaskAction? Work =>
-        Job is not { } job ? null : Request.Design is { } design ? new Assemble(design) : new Produce(job.Schematic, job.Runs);
+        Job is not { } job ? null
+        : Request.Refit is { } refit ? From is { } from ? new Refit(refit.Bot, from, refit.To) : null
+        : Request.Design is { } design ? new Assemble(design)
+        : new Produce(job.Schematic, job.Runs);
 }

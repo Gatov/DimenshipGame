@@ -27,7 +27,8 @@ public static class HangarBots
     /// frame, in roster order. No more of a frame than the hangar's free stock of it, for a launch takes no other: a bot set
     /// aside for a delivery is still in the hangar by name, and stock does not say which one it is, so the last ones of its
     /// frame are left out, whatever they are fitted with. A bot that cannot do its work is listed, because a field takes it;
-    /// a timed site does not (<see cref="SiteWork.Takes"/>), and whoever crews a trip there asks that too.
+    /// a timed site does not (<see cref="SiteWork.Takes"/>), and whoever crews a trip there asks that too. A bot waiting for
+    /// its refit is not: it still has its unit of the stock, and a launch refuses it.
     /// </summary>
     public static IReadOnlyList<BotState> Free(WorldSnapshot snapshot, StorageId hangar, PurposeId purpose)
     {
@@ -43,7 +44,7 @@ public static class HangarBots
             }
 
             left[bot.Kind] = units - 1;
-            if (units > 0 && bot.Purpose == purpose)
+            if (units > 0 && bot.Purpose == purpose && bot.RefitOrder is null)
             {
                 free.Add(bot);
             }
