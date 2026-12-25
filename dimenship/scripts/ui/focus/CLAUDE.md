@@ -118,8 +118,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   handler, because the snapshot already carries the flag on every delivery there is one to read.
 - **The hangar is a card on the base graph, docked to the pads by clamps, and the selected card has a
   halo.** `StorageCard` says HANGAR rather than HOLD for exactly the storage some executor names as its
-  hangar (read off the snapshot, so a renamed archetype changes nothing) and lists bots alone, counted
-  (its icon and `×2`), because the snapshot lists every item in every storage and a hangar's first
+  hangar (read off the snapshot, so a renamed archetype changes nothing) and lists its bots by name, each
+  its icon over `HM-K8` in roster order (`HangarBots.In`), and nothing else, because the snapshot lists every item in every storage and a hangar's first
   rows were matter mix, void dust and basic metals at nothing, which it can never hold. A pad is joined
   to its hangar by a **docking clamp**: no transport line and no belt, one structural edge per facility
   that names a hangar (`BaseGraphFocus.Clamps`; its id carries a colon, which no catalog id can),

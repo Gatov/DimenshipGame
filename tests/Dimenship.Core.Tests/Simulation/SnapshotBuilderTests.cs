@@ -93,14 +93,15 @@ public class SnapshotBuilderTests
         var engine = PadVessel().Engine();
         Assert.That(engine.Snapshot.Missions, Is.Empty);
 
-        engine.Execute(new LaunchExpedition(Pad, Rift));
+        engine.Execute(Launches.Of(engine, Pad, Rift));
         var recorded = engine.State.Missions.Missions.Single();
         var preparing = engine.Snapshot.Missions.Single();
 
         Assert.That(preparing, Is.EqualTo(new MissionState(
             recorded.Id, Rift, Pad, MissionKind.Mining, MissionPhase.Preparing, recorded.DepartedAtTick,
             recorded.ArrivesAtTick, preparing.Manifest, preparing.Bays, PadHold,
-            SiteWork.Of(engine.Catalog.Stratum(Rift)!, null), null, preparing.Crew)));
+            SiteWork.Of(engine.Catalog.Stratum(Rift)!, null), null, preparing.Crew) { Bots = preparing.Bots }));
+        Assert.That(preparing.Bots, Is.EqualTo(recorded.Bots).And.Count.EqualTo(1));
         Assert.That(preparing.Manifest, Is.EqualTo(new[] { new ItemAmount(Bot, 1_000) }));
         Assert.That(preparing.Bays, Is.EqualTo(new[] { 1 }));
         Assert.That(preparing.Crew, Is.Empty, "a site whose bots run no program flies no crew programs");
@@ -116,7 +117,7 @@ public class SnapshotBuilderTests
     public void AMissionsPhaseEnd_IsItsArrivalTick_WhileTimed_AndNullOnceDelivered()
     {
         var engine = PadVessel().Engine();
-        engine.Execute(new LaunchExpedition(Pad, Rift));
+        engine.Execute(Launches.Of(engine, Pad, Rift));
         var recorded = engine.State.Missions.Missions.Single();
         var seen = new List<MissionPhase>();
 
@@ -192,7 +193,7 @@ public class SnapshotBuilderTests
     public void ATimedSitesWork_IsKnownFromTheLaunch()
     {
         var engine = PadVessel().Engine();
-        engine.Execute(new LaunchExpedition(Pad, Rift));
+        engine.Execute(Launches.Of(engine, Pad, Rift));
         Assert.That(engine.Snapshot.Missions.Single().Work, Is.EqualTo(SiteWork.Of(engine.Catalog.Stratum(Rift)!, null)));
 
         engine.Execute(new CancelExpedition(engine.Snapshot.Missions.Single().Id));
@@ -204,7 +205,7 @@ public class SnapshotBuilderTests
     public void TheBaysACrewStandsIn_AreKnownFromTheLaunch()
     {
         var engine = FieldVessel.Builder().Engine();
-        engine.Execute(new LaunchExpedition(FieldVessel.Pad, FieldVessel.Rift, 1, null, new[] { 2 }));
+        engine.Execute(Launches.Of(engine, FieldVessel.Pad, FieldVessel.Rift, 1, new[] { 2 }));
 
         Assert.That(engine.Snapshot.Missions.Single().Run, Is.Null);
         Assert.That(engine.Snapshot.Missions.Single().Bays, Is.EqualTo(new[] { 2 }));
@@ -216,7 +217,7 @@ public class SnapshotBuilderTests
         var builder = FieldVessel.Builder();
         var catalog = builder.Catalog();
         var engine = new SimulationEngine(catalog, ScenarioSeeder.Seed(catalog, builder.Scenario(), seed));
-        Assert.That(engine.Execute(new LaunchExpedition(FieldVessel.Pad, FieldVessel.Rift, 2)), Is.InstanceOf<CommandAccepted>());
+        Assert.That(engine.Execute(Launches.Of(engine, FieldVessel.Pad, FieldVessel.Rift, 2)), Is.InstanceOf<CommandAccepted>());
         return engine;
     }
 

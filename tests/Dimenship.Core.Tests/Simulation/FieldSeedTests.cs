@@ -37,13 +37,13 @@ public class FieldSeedTests
         var engine = WithASurvey().Engine();
         var before = Streams(engine);
 
-        Accept(engine, new LaunchExpedition(Pad, Survey));
+        Accept(engine, Launches.Of(engine, Pad, Survey));
         Assert.That(engine.State.Missions.Missions[^1].FieldSeed, Is.Null);
         Assert.That(engine.Snapshot.Missions[^1].FieldSeed, Is.Null);
         Assert.That(Streams(engine), Is.EqualTo(before), "a timed site draws nothing");
         UntilDelivered(engine);
 
-        Accept(engine, new LaunchExpedition(Pad, Rift, 2));
+        Accept(engine, Launches.Of(engine, Pad, Rift, 2));
         Assert.That(engine.State.Missions.Missions[^1].FieldSeed, Is.EqualTo(First), "the first number, for the first field");
         Assert.That(engine.Snapshot.Missions[^1].FieldSeed, Is.EqualTo(First));
         var expected = before.ToArray();
@@ -63,10 +63,10 @@ public class FieldSeedTests
     public void ACancelledLaunch_HasUsedItsNumber()
     {
         var engine = Builder().Engine();
-        Accept(engine, new LaunchExpedition(Pad, Rift));
+        Accept(engine, Launches.Of(engine, Pad, Rift));
         Accept(engine, new CancelExpedition(engine.State.Missions.Missions[^1].Id));
 
-        Accept(engine, new LaunchExpedition(Pad, Rift));
+        Accept(engine, Launches.Of(engine, Pad, Rift));
 
         Assert.That(engine.State.Missions.Missions.Select(m => m.FieldSeed), Is.EqualTo(new ulong?[] { First, Second }));
     }
@@ -80,22 +80,22 @@ public class FieldSeedTests
     {
         var engine = Builder().Engine();
         var before = WorldSave.Write(engine.Catalog, engine.State);
-        var nearest = new ProgramId("nearest_rock");
+        var bot = new BotId(1);
 
         foreach (var refused in new[]
                  {
-                     new LaunchExpedition(Pad, Rift, 3),
-                     new LaunchExpedition(Pad, Rift, 1, new[] { new ProgramId("basic") }),
-                     new LaunchExpedition(Pad, Rift, 2, new[] { nearest }),
-                     new LaunchExpedition(Pad, Rift, 1, new[] { nearest }, new[] { 3 }),
-                     new LaunchExpedition(Pad, Rift, 2, new[] { nearest, nearest }, new[] { 2, 1 }),
+                     Launches.Of(engine, Pad, Rift, 3),
+                     new LaunchExpedition(Pad, Rift, new[] { new BotId(9) }),
+                     new LaunchExpedition(Pad, Rift, new[] { bot, bot }),
+                     new LaunchExpedition(Pad, Rift, new[] { bot }, new[] { 3 }),
+                     Launches.Of(engine, Pad, Rift, 2, new[] { 2, 1 }),
                  })
         {
             Assert.That(engine.Execute(refused), Is.InstanceOf<CommandRefused>());
             Assert.That(WorldSave.Write(engine.Catalog, engine.State), Is.EqualTo(before));
         }
 
-        Accept(engine, new LaunchExpedition(Pad, Rift));
+        Accept(engine, Launches.Of(engine, Pad, Rift));
         Assert.That(engine.State.Missions.Missions.Single().FieldSeed, Is.EqualTo(First));
     }
 
@@ -107,7 +107,7 @@ public class FieldSeedTests
         engine.State.Vessel.Storages.Single(s => s.Id == PadHold).Stock.Add(new StoredItem(MatterMix, 95_000_000));
         var before = Streams(engine);
 
-        Assert.That(engine.Execute(new LaunchExpedition(Pad, Rift)), Is.InstanceOf<CommandRefused>());
+        Assert.That(engine.Execute(Launches.Of(engine, Pad, Rift)), Is.InstanceOf<CommandRefused>());
 
         Assert.That(Streams(engine), Is.EqualTo(before));
     }
@@ -157,7 +157,7 @@ public class FieldSeedTests
             engine.Advance(Trip(FirstWorkOfTwo) - ticks);
             Assert.That(engine.State.Missions.Missions.Single().Phase, Is.EqualTo(MissionPhase.Delivered));
             Assert.That(engine.Available(PadHold, MatterMix), Is.EqualTo(8_000_000));
-            Accept(engine, new LaunchExpedition(Pad, Rift, 2));
+            Accept(engine, Launches.Of(engine, Pad, Rift, 2));
             UntilDelivered(engine);
         }
 
@@ -224,7 +224,7 @@ public class FieldSeedTests
         var builder = Builder();
         var engine = Launched(builder, 0);
         Accept(engine, new CancelExpedition(engine.State.Missions.Missions[^1].Id));
-        Accept(engine, new LaunchExpedition(Pad, Rift));
+        Accept(engine, Launches.Of(engine, Pad, Rift));
         Assert.That(Second, Is.GreaterThan((ulong)long.MaxValue), "fixture");
 
         Assert.That(Reloaded(builder, engine).State.Missions.Missions[^1].FieldSeed, Is.EqualTo(Second));
@@ -233,7 +233,7 @@ public class FieldSeedTests
     private static SimulationEngine Launched(WorldBuilder builder, long ticks)
     {
         var engine = builder.Engine();
-        Accept(engine, new LaunchExpedition(Pad, Rift, 2));
+        Accept(engine, Launches.Of(engine, Pad, Rift, 2));
         engine.Advance(ticks);
         return engine;
     }
@@ -250,7 +250,7 @@ public class FieldSeedTests
     private static IEnumerable<string> Rewritten(WorldBuilder builder, StratumId site, Action<System.Text.Json.Nodes.JsonObject> rewrite)
     {
         var engine = builder.Engine();
-        Accept(engine, new LaunchExpedition(Pad, site));
+        Accept(engine, Launches.Of(engine, Pad, site));
         var tree = System.Text.Json.Nodes.JsonNode.Parse(Written(engine))!;
         rewrite(tree["state"]!["missions"]!["missions"]![0]!.AsObject());
         return WorldSave.Read(tree.ToJsonString(), engine.Catalog, new[] { builder.Scenario() }).Errors.Select(e => e.Path);

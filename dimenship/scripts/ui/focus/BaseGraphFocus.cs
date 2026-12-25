@@ -316,7 +316,7 @@ public sealed partial class BaseGraphFocus : PanelBase
             {
                 _storageRects[storage.Id] = _grid.Rect(at.Column, at.Row, at.Span);
                 Place(
-                    new StorageCard(storage.Id, storage.Label, at.Badge, context.Catalog, at.Span),
+                    new StorageCard(storage.Id, storage.Label, at.Badge, at.Span),
                     (at.Column, at.Row, at.Span),
                     used);
                 continue;
@@ -332,7 +332,7 @@ public sealed partial class BaseGraphFocus : PanelBase
 
             var (cell, badge) = Stray(storage.Id.Value, ref strayColumn, strayRow);
             _storageRects[storage.Id] = _grid.Rect(cell.Column, cell.Row, cell.Span);
-            Place(new StorageCard(storage.Id, storage.Label, badge, context.Catalog), cell, used);
+            Place(new StorageCard(storage.Id, storage.Label, badge), cell, used);
         }
 
         // Authored like every other card, and edgeless: energy is a global pool, so drawing power

@@ -2,6 +2,7 @@ using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.State.Save;
+using Dimenship.Core.Tests.Simulation;
 using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Launch;
 using Dimenship.ShellModel.Story;
@@ -33,7 +34,7 @@ public class LawyerStoryTests
 
     private static MissionId LaunchToTheRift(Vessel vessel)
     {
-        var result = vessel.Engine.Execute(new LaunchExpedition(DockA, Rift));
+        var result = vessel.Engine.Execute(Launches.Of(vessel.Engine, DockA, Rift));
         Assert.That(result, Is.InstanceOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
         return vessel.Engine.Snapshot.Missions.Last().Id;
     }

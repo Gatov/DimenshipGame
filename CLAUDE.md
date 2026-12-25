@@ -173,10 +173,10 @@ The full contract is in `src/Dimenship.Core/CLAUDE.md`; these are the rules any 
   and `RngDomain` is append-only. Pause, speed and catch-up live in `SimulationDriver`, outside it.
 - **Declaration order is the determinism contract.** A helper that reorders content, executors or
   items is hiding a bug. Enums that are saved or ranked are **appended to, never inserted into**.
-- **A tick advances expeditions, then the rooms' calls, then transport, then commissioning, then production, then sending home**, and
+- **A tick advances expeditions, then the rooms' calls, then transport, then the enrolling of bots, then commissioning, then production, then sending home**, and
   `SimulationEngine.Tick` is the one place that order is written.
 - **`(catalog, state)` is sufficient**: advancing 500 ticks, saving, loading and advancing 500 more
-  equals advancing 1,000, byte for byte. Saves are version 15; versions 1 to 14 are refused and nothing upgrades them.
+  equals advancing 1,000, byte for byte. Saves are version 16; versions 1 to 15 are refused and nothing upgrades them.
 - **Anything outside the kernel changes the world through `SimulationEngine.Execute(Command)`**
   (the shell through `ShellActions.Execute`). Every command validates before it mutates, so a
   refusal changes nothing.
@@ -190,6 +190,8 @@ The full contract is in `src/Dimenship.Core/CLAUDE.md`; these are the rules any 
 - **Every task books what it takes, from the top of the ranking down** (`Bookings`), and loads only what was set aside for it.
   What tasks lack, less what is coming, is **need** (`Needs`), which is what joins facilities. Both are worked out each time
   and never saved, so nothing has to be settled by a cancel, a hold, an eject or a load.
+- **A bot is an individual**: the roster (`WorldState.Bots`) says who each whole bot of a hangar's stock is and which program it keeps, and
+  the two always agree. A launch names the bots that fly.
 - **The planner's supply is the main hold's free stock and nothing else** (present less what calls,
   deliveries and booked tasks have set aside). Do not reintroduce netting of buffers, belts or queued output.
 
@@ -294,7 +296,7 @@ Notes:
   fix round, the task and what the code used to do go in the commit message, and in a dated review when they matter.
   A spec's decision number stays, since it points at a document that explains it. This applies to what a change touches:
   do not sweep old comments, which would change thousands of lines for no behaviour and bury the next year of `git blame`.
-- Where something is deliberately absent (programs for bots, the robot domain, mission systems), say
+- Where something is deliberately absent (a bot's equipment, a pad's queue of missions, mission systems), say
   so in the doc comment rather than leaving a gap.
 
 ## Tests

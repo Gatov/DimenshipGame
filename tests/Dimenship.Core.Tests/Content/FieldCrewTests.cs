@@ -162,8 +162,8 @@ public class FieldCrewTests
         var givesUp = Run(SeedSeven, Nearest, Rules(Nearest.Rules[0], IfNoTarget("Find", none), IfNoTarget("Give up", new ReturnToCraft())));
         var waits = Run(SeedSeven, Nearest, Rules(Nearest.Rules[0], IfNoTarget("Find", none)));
 
-        Assert.That(givesUp.Report.Where(n => n.Bay == 2).Select(RunNote.Text), Is.EqualTo(new[] { "BOT 2 NEVER LEFT: RETURN TO CRAFT KEPT IT AT THE CRAFT" }));
-        Assert.That(waits.Report.Where(n => n.Bay == 2).Select(RunNote.Text), Is.EqualTo(new[] { "BOT 2 NEVER LEFT: NO ROCK MATCHED ITS TARGET" }),
+        Assert.That(givesUp.Report.Where(n => n.Bay == 2).Select(FieldVessel.Text), Is.EqualTo(new[] { "HM-B3 NEVER LEFT: RETURN TO CRAFT KEPT IT AT THE CRAFT" }));
+        Assert.That(waits.Report.Where(n => n.Bay == 2).Select(FieldVessel.Text), Is.EqualTo(new[] { "HM-B3 NEVER LEFT: NO ROCK MATCHED ITS TARGET" }),
             "said once, and not again as a wait at the craft");
     }
 
@@ -181,7 +181,7 @@ public class FieldCrewTests
 
         var gone = run.Bots[1].Single(l => l.Kind == LegKind.Hover);
         Assert.That((gone.Rock, gone.End), Is.EqualTo((1, run.Bots[0].First(l => l.Kind == LegKind.Unload).End)));
-        Assert.That(run.Report.Select(RunNote.Text), Does.Contain($"BOT 2 WAITED {gone.End - gone.Start} S AT ROCK 1: NO ROCK MATCHED ITS TARGET"));
+        Assert.That(run.Report.Select(FieldVessel.Text), Does.Contain($"HM-B3 WAITED {gone.End - gone.Start} S AT ROCK 1: NO ROCK MATCHED ITS TARGET"));
     }
 
     /// <summary>
@@ -216,7 +216,7 @@ public class FieldCrewTests
         Assert.That(Short(5), Is.EqualTo("4,000 KG SHORT: NO BOT TARGETED ROCK 5"));
         Assert.That(Short(), Is.EqualTo("4,000 KG SHORT"));
 
-        static string Short(params int[] rocks) => RunNote.Text(new RunNote(RunNoteKind.Short, 0, 0, 0, 0, 4_000_000, rocks));
+        static string Short(params int[] rocks) => FieldVessel.Text(new RunNote(RunNoteKind.Short, 0, 0, 0, 0, 4_000_000, rocks));
     });
 
     // A trip as the kernel asks for it: a site, a dock, a crew and a seed.

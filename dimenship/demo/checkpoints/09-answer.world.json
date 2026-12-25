@@ -1,5 +1,5 @@
 {
-  "saveVersion": 15,
+  "saveVersion": 16,
   "contentVersion": "0.3.0",
   "savedAtTick": 1221,
   "state": {
@@ -5370,6 +5370,9 @@
           "bays": [
             1
           ],
+          "bots": [
+            1
+          ],
           "destination": "dock_a_hold",
           "fieldSeed": 7913505092261015510
         },
@@ -5391,7 +5394,40 @@
           "bays": [
             1
           ],
+          "bots": [
+            2
+          ],
           "destination": "dock_a_hold"
+        }
+      ]
+    },
+    "bots": {
+      "nextBotId": 2,
+      "serials": [
+        {
+          "kind": "evidence_bot",
+          "last": 1
+        },
+        {
+          "kind": "extraction_bot",
+          "last": 1
+        }
+      ],
+      "bots": [
+        {
+          "id": 1,
+          "kind": "extraction_bot",
+          "serial": 1,
+          "name": "HM-K8",
+          "program": "nearest_rock",
+          "hangar": "hangar"
+        },
+        {
+          "id": 2,
+          "kind": "evidence_bot",
+          "serial": 1,
+          "name": "SE-K8",
+          "hangar": "hangar"
         }
       ]
     },
@@ -5400,7 +5436,7 @@
       "alerts": []
     },
     "journal": {
-      "totalEmitted": 96,
+      "totalEmitted": 98,
       "events": [
         {
           "tick": 1,
@@ -5609,6 +5645,13 @@
           "data": {
             "task": 7
           }
+        },
+        {
+          "tick": 265,
+          "category": "Logistics",
+          "code": "BotEnrolled",
+          "subject": "1",
+          "data": {}
         },
         {
           "tick": 265,
@@ -6097,6 +6140,13 @@
         },
         {
           "tick": 971,
+          "category": "Logistics",
+          "code": "BotEnrolled",
+          "subject": "2",
+          "data": {}
+        },
+        {
+          "tick": 971,
           "category": "Planning",
           "code": "OrderCompleted",
           "subject": "order",
@@ -6291,7 +6341,7 @@
         ]
       }
     ],
-    "launchPrograms": [],
+    "newBotPrograms": [],
     "storyLocks": true,
     "storyFlags": [
       "lawyer_request"

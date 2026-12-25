@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 
@@ -27,11 +28,12 @@ public enum MissionLogStep
 }
 
 /// <summary>
-/// One entry: the vessel's <paramref name="Tick"/> it happened at and what it was. <paramref name="Bay"/> and
-/// <paramref name="Leg"/> are a <see cref="MissionLogStep.Bot"/> entry's, and 0 and null on any other. The leg is the
+/// One entry: the vessel's <paramref name="Tick"/> it happened at and what it was. <paramref name="Bay"/>,
+/// <paramref name="Leg"/> and <paramref name="Bot"/>, the name of the bot that flew it, are a
+/// <see cref="MissionLogStep.Bot"/> entry's, and 0 and null on any other. The leg is the
 /// kernel's own, whose ticks count from the arrival and not from the vessel's clock.
 /// </summary>
-public sealed record MissionLogEntry(long Tick, MissionLogStep Step, int Bay = 0, BotLeg? Leg = null);
+public sealed record MissionLogEntry(long Tick, MissionLogStep Step, int Bay = 0, BotLeg? Leg = null, string? Bot = null);
 
 /// <summary>
 /// Everything that happened on one trip, in order: a list of its own, for debugging and analysis (issue #115), apart from
@@ -50,14 +52,16 @@ public sealed record MissionLogEntry(long Tick, MissionLogStep Step, int Bay = 0
 public static class MissionLog
 {
     /// <summary>
-    /// The log of <paramref name="mission"/> to <paramref name="site"/> up to <paramref name="now"/>, the vessel's tick. A
+    /// The log of <paramref name="mission"/> to <paramref name="site"/> up to <paramref name="now"/>'s tick, its bots named
+    /// as that snapshot names them. A
     /// trip still away has only what has happened: its run is known whole from the arrival, and a log that listed all of it
     /// would tell the player how the trip ends.
     /// </summary>
-    public static IReadOnlyList<MissionLogEntry> Of(MissionState mission, StratumDefinition site, long now)
+    public static IReadOnlyList<MissionLogEntry> Of(MissionState mission, StratumDefinition site, WorldSnapshot now)
     {
         ArgumentNullException.ThrowIfNull(mission);
         ArgumentNullException.ThrowIfNull(site);
+        ArgumentNullException.ThrowIfNull(now);
         var tick = mission.DepartedAtTick;
         var log = new List<MissionLogEntry> { new(tick, MissionLogStep.Launched) };
         if (mission.Phase is MissionPhase.Cancelled or MissionPhase.Lost)
@@ -77,7 +81,7 @@ public static class MissionLog
             log.Add(new MissionLogEntry(tick, EndOf(phase)));
             if (phase == MissionPhase.Outbound && mission.Run is { } run)
             {
-                log.AddRange(Bots(run, tick, now));
+                log.AddRange(Bots(run, tick, now.Tick, CrewNames.Of(mission, now)));
             }
         }
 
@@ -85,10 +89,10 @@ public static class MissionLog
     }
 
     /// <summary>The crew's legs begun by <paramref name="now"/>, by tick and then by bay.</summary>
-    private static IEnumerable<MissionLogEntry> Bots(FieldRun run, long arrived, long now) =>
+    private static IEnumerable<MissionLogEntry> Bots(FieldRun run, long arrived, long now, IReadOnlyDictionary<int, string> crew) =>
         run.Bots
             .SelectMany((legs, bot) => legs.Select(leg =>
-                new MissionLogEntry(arrived + leg.Start, MissionLogStep.Bot, run.Bays[bot], leg)))
+                new MissionLogEntry(arrived + leg.Start, MissionLogStep.Bot, run.Bays[bot], leg, crew[run.Bays[bot]])))
             .Where(entry => entry.Tick <= now)
             .OrderBy(entry => entry.Tick)
             .ThenBy(entry => entry.Bay);

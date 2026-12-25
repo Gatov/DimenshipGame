@@ -3,6 +3,7 @@ using Dimenship.Core.Orders;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Tests.Content;
+using Dimenship.Core.Tests.Simulation;
 using NUnit.Framework;
 
 namespace Dimenship.Core.Tests.Production;
@@ -732,7 +733,7 @@ public class TransportTests
         // belt. The return lands on its tick, and the line is never frozen.
         var trip = SimulationEngine.LaunchPreparationTicks + 2 * 10 + 30;
         var engine = PadVessel(oreCapacity: 1_000_000).Transfer(Slag, 1_000, SlagHeap, PadHold, PadIn).Engine();
-        Assert.That(engine.Execute(new LaunchExpedition(Pad, Rift)), Is.InstanceOf<CommandAccepted>());
+        Assert.That(engine.Execute(Launches.Of(engine, Pad, Rift)), Is.InstanceOf<CommandAccepted>());
 
         for (var tick = 1; tick <= trip; tick++)
         {
@@ -766,13 +767,13 @@ public class TransportTests
         Assert.That(engine.Snapshot.Transports.Single().Cargo.Single().Amount, Is.EqualTo(600), "fixture: aboard");
         Assert.That(engine.Available(PadHold, Slag), Is.Zero, "fixture: and none landed");
 
-        var refused = engine.Execute(new LaunchExpedition(Pad, Rift));
+        var refused = engine.Execute(Launches.Of(engine, Pad, Rift));
 
         Assert.That(refused, Is.InstanceOf<CommandRefused>());
         Assert.That(engine.State.Missions.Missions, Is.Empty);
 
         // Without the cargo the same launch is accepted, so it was the cargo that refused it.
         var empty = PadVessel(oreCapacity: 1_000, lengthTicks: 5).Engine();
-        Assert.That(empty.Execute(new LaunchExpedition(Pad, Rift)), Is.InstanceOf<CommandAccepted>());
+        Assert.That(empty.Execute(Launches.Of(empty, Pad, Rift)), Is.InstanceOf<CommandAccepted>());
     }
 }

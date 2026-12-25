@@ -9,9 +9,11 @@
 > for, and speaks only of that facility. Facilities serve each other through need. Controllers over several facilities
 > at once are set aside.
 >
-> *Note, 2026-12-25 (GDD §5.13; not built):* a bot is an individual and keeps one named program, which several bots may
-> share. A mission dock's program launches by naming a past mission as its template, and the bots fly the programs they
-> keep now. A bot always has a program, and giving it another is instant, from Robotics. Read
+> *Note, 2026-12-25 (GDD §5.13):* a bot is an individual and keeps one named program, which several bots may
+> share. A bot always has a program, and giving it another is instant, while the bot is in the hangar. That is built
+> (`docs/superpowers/specs/2026-12-25-bots-are-individuals-design.md`), and a bot is given one from its bay on the launch screen or from
+> the programs view until the Robotics screen is there. Not built: a mission dock's program that launches by naming a past
+> mission as its template, whose bots fly the programs they keep now. Read
 > §4.1's rows for an individual bot and a mission dock in that light.
 
 | Field                    | Decision                                                                                                                                                                        |

@@ -890,7 +890,8 @@ public class RoomTests
         Assert.That(journal.Count(c => c == EventCode.JobStarted), Is.EqualTo(2));
         Assert.That(journal.Count(c => c == EventCode.JobFinished), Is.EqualTo(2));
         Assert.That(journal.Count(c => c == EventCode.OrderCompleted), Is.EqualTo(2));
-        Assert.That(journal, Is.All.AnyOf(EventCode.JobStarted, EventCode.JobFinished, EventCode.OrderCompleted),
+        Assert.That(journal.Count(c => c == EventCode.BotEnrolled), Is.EqualTo(1), "the bot is named as it reaches the hangar");
+        Assert.That(journal, Is.All.AnyOf(EventCode.JobStarted, EventCode.JobFinished, EventCode.OrderCompleted, EventCode.BotEnrolled),
             "a call or a return writes no event");
     }
 

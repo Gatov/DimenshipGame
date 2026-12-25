@@ -4,6 +4,7 @@ using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Tests.Content;
 using Dimenship.Core.Tests.Programs;
+using Dimenship.Core.Tests.Simulation;
 using NUnit.Framework;
 using static Dimenship.Core.Tests.Content.DefaultVessel;
 using static Dimenship.Core.Tests.Orders.OrderEngine;
@@ -39,9 +40,9 @@ public class PadProgramTests
     public void ALandedCraftsYield_ReachesStorage_WithNoCommand()
     {
         var engine = PadHolding(onPad: 0, inStorage: 1_000 * Kg);
-        engine.State.Vessel.Storages.Single(s => s.Id == Hangar).Stock.Add(new StoredItem(ExtractionBot, 1_000));
+        Roster.Put(engine.State, Shipped.Catalog, Hangar, ExtractionBot, 1);
         UnloadsBelow80(engine);
-        Assert.That(engine.Execute(new LaunchExpedition(DockA, ShallowRift)), Is.TypeOf<CommandAccepted>());
+        Assert.That(engine.Execute(Launches.Of(engine, DockA, ShallowRift)), Is.TypeOf<CommandAccepted>());
 
         new MaterialLedger(engine).AdvanceUntil(() => InHold(engine, MatterMix) == 9_000 * Kg, 600, "the yield is in storage");
 

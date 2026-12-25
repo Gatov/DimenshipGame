@@ -26,6 +26,7 @@ public sealed partial class FacilityEditor : HSplitContainer
     private ConfirmRow _deleteRow = null!;
     private Label _runBy = null!;
     private Button _run = null!;
+    private Label _away = null!;
     private Label _note = null!;
     private FacilityCanvas _canvas = null!;
     private HBoxContainer _rules = null!;
@@ -99,8 +100,7 @@ public sealed partial class FacilityEditor : HSplitContainer
 
         var runBy = program is null ? Array.Empty<string>() : ProgramTargets.RunBy(snapshot, program.Id);
         _runBy.Text = _screen.Shown is null ? "NOBODY, NOT APPLIED YET" : runBy.Count == 0 ? "NOBODY" : string.Join(", ", runBy).ToUpperInvariant();
-        // A bay under way flies its own copy, so only a facility or the launch default holds a program here.
-        var held = runBy.Count(by => !by.StartsWith("PAD ", StringComparison.Ordinal)) > 0;
+        var held = _screen.Held;
         _deleteRow.Visible = !_screen.BuiltIn;
         _delete.See(Subject);
         _deleteRow.Refresh(
@@ -110,18 +110,22 @@ public sealed partial class FacilityEditor : HSplitContainer
             disabled: held,
             resting: CommandLook.Secondary,
             confirming: CommandLook.Destructive,
-            tooltip: held ? "A program somebody runs cannot be deleted." : string.Empty);
+            tooltip: !held ? string.Empty
+                : _screen.Bot is null ? "A program somebody runs cannot be deleted." : "A program a bot keeps or starts on cannot be deleted.");
 
         _run.Visible = program is not null && !_screen.TargetRunsShown && (_screen.Target is not null || _screen.Bot is not null);
         _run.Text = _screen.Target is { } target
             ? $"RUN ON {snapshot.LabelOf(target).ToUpperInvariant()}"
-            : ProgramTargets.LaunchDefault;
+            : "GIVE TO ALL";
+        var away = _screen.KeptAway;
+        _away.Text = string.Join("\n", away);
+        _away.Visible = away.Count > 0;
 
         var refused = _screen.Refused;
         _note.Text = refused is not null ? Labels.Refusal(refused)
             : _screen.BuiltIn ? "Built in. The first change you make goes into a copy of your own."
-            : _screen.Bot is not null && _screen.TargetRunsShown ? "Every bay starts on this one. A trip under way flies the program it launched with."
-            : runBy.Count > 1 ? "A change here is a change for each facility that runs it."
+            : _screen.Bot is not null && _screen.TargetRunsShown ? "New bots start on this one, and every one at home keeps it. A trip under way flies the program it launched with."
+            : runBy.Count > 1 ? $"A change here is a change for each {(_screen.Bot is null ? "facility that runs it" : "bot that keeps it")}."
             : string.Empty;
         _note.Visible = _note.Text.Length > 0;
         _note.AddThemeColorOverride("font_color", refused is null ? ShellPalette.TextDim : ShellPalette.StateFault);
@@ -234,7 +238,16 @@ public sealed partial class FacilityEditor : HSplitContainer
         row.AddChild(_runBy);
         _run = Command(string.Empty, () => Press(() => _screen.Run()));
         row.AddChild(_run);
-        return row;
+
+        // Under the button, whom it does not reach: a bot takes a program only in the hangar.
+        var column = new VBoxContainer();
+        column.AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
+        column.AddChild(row);
+        _away = ShellTheme.Text(string.Empty, ShellTheme.Micro);
+        _away.HorizontalAlignment = HorizontalAlignment.Right;
+        _away.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        column.AddChild(_away);
+        return column;
     }
 
     private Control Footer()

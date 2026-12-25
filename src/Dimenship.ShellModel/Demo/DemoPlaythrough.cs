@@ -180,9 +180,9 @@ public static class DemoPlaythrough
         // which is while the site's bot is not free in the hangar (a bot still held for the plan that
         // made it is not), and the screen's CONFIRM LAUNCH stands disabled.
         // The wait's crew trip goes through it too: the screen opens with the crew last sent, one bot,
-        // and the presenter puts the second in bay 2 (bays count from 1). Fill refuses while the second
-        // bot is not free in the hangar, and then nothing is pressed, as CONFIRM LAUNCH would have
-        // launched one.
+        // and the presenter puts the second in bay 2 (bays count from 1), the first bot its picker lists. It
+        // lists none while the second bot is not free in the hangar, and then nothing is pressed, as CONFIRM
+        // LAUNCH would have launched one.
         void Launch(StratumDefinition site, int bots = 1)
         {
             var composer = new LaunchComposer(catalog, engine.Snapshot, Pad);
@@ -195,11 +195,11 @@ public static class DemoPlaythrough
                 throw new InvalidOperationException($"On '{director.Current.Id}' at tick {engine.Snapshot.Tick}, the launch screen would not take the site '{site.Id}': {composer.SiteLock(site.Id) ?? "it is not offered"}.");
             for (var bay = 2; bay <= bots; bay++)
             {
-                if (!composer.Fill(bay, ExtractionBot))
+                if (composer.BotsFor(bay).FirstOrDefault() is not { } bot || !composer.Fill(bay, bot.Id))
                     return;
             }
 
-            if (composer.Command is { } launch && launch.Bots == bots)
+            if (composer.Command is { } launch && launch.Bots.Count == bots)
                 Press(launch);
         }
 
@@ -234,7 +234,7 @@ public static class DemoPlaythrough
         }
 
         // The Extraction Bot picked under BOTS and its target given a stage above SORT BY distance. The first edit copies
-        // the built-in and launches with the copy; the second lesson's is an edit of that copy.
+        // the built-in and gives the miners the copy; the second lesson's is an edit of that copy.
         void TeachMiners(string step, TargetStage stage) => Teach(screen => screen.PickBot(ExtractionBot), (step, e =>
         {
             var (path, target) = ProgramPath.All(e.Rules).First(s => s.Step is SetTarget);

@@ -497,10 +497,13 @@ public sealed record WorldSnapshot(
     public IReadOnlyList<FacilityProgram> Programs { get; init; } = Array.Empty<FacilityProgram>();
 
     /// <summary>
-    /// The program each type of bot launches on (mining bot programs spec, Decision 7): the one the player set, or its
-    /// first shipped one. Only bots some program is for are listed, so the Evidence Bot is not.
+    /// The program a new bot of each kind starts on (bots are individuals spec, Decision 3): the one the player set, or its
+    /// first shipped one. Only kinds some program is for are listed, so the Evidence Bot is not.
     /// </summary>
-    public IReadOnlyDictionary<ItemId, ProgramId> LaunchPrograms { get; init; } = new Dictionary<ItemId, ProgramId>();
+    public IReadOnlyDictionary<ItemId, ProgramId> NewBotPrograms { get; init; } = new Dictionary<ItemId, ProgramId>();
+
+    /// <summary>Every bot the vessel has, home and away, in the order they were enrolled, which is the order a screen lists them in.</summary>
+    public IReadOnlyList<BotState> Bots { get; init; } = Array.Empty<BotState>();
 
     /// <summary>
     /// The recipes the campaign has opened, in the catalog's order. Carried because which those are is state, and a
@@ -621,8 +624,7 @@ public sealed record NeedReading(ItemId Item, long Needed, long Coming, int Orde
 /// </para>
 /// <para>
 /// <paramref name="Crew"/> is the program each bot flies, in bay order, as it was when the craft launched: the
-/// mission's own copy, rules and all, and never the program as it reads now. The Programs screen names a bay by its id
-/// (<c>PAD 1 · BAY 2</c>), and the campaign's lesson asks what the copy did: an id alone let a trip flown before the
+/// mission's own copy, rules and all, and never the program as it reads now. The campaign's lesson asks what the copy did: an id alone let a trip flown before the
 /// player added a locks filter pass for one flown after it, since both name the same program. Empty for a trip whose
 /// bots run none.
 /// </para>
@@ -648,7 +650,21 @@ public sealed record MissionState(
     SiteWork? Work,
     FieldRun? Run = null,
     IReadOnlyList<FacilityProgram>? Crew = null,
-    ulong? FieldSeed = null);
+    ulong? FieldSeed = null)
+{
+    /// <summary>
+    /// Which bots fly, in bay order beside <see cref="Bays"/>, and who flew once the trip is over
+    /// (<see cref="Mission.Bots"/>). Known from the launch, and empty at a site that asks for no bot.
+    /// </summary>
+    public IReadOnlyList<BotId> Bots { get; init; } = Array.Empty<BotId>();
+}
+
+/// <summary>
+/// One bot as the shell sees it (<see cref="Bot"/>). A screen shows its <paramref name="Name"/> as it is, capitals and all,
+/// since the player may have typed it.
+/// </summary>
+public sealed record BotState(
+    BotId Id, ItemId Kind, long Serial, string Name, ProgramId? Program, StorageId? Hangar, MissionId? Mission);
 
 /// <summary>
 /// A live alert as the shell sees it, in the order raised. <paramref name="RelatedSubjectId"/> is

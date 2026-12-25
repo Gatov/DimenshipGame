@@ -1,5 +1,5 @@
 {
-  "saveVersion": 15,
+  "saveVersion": 16,
   "contentVersion": "0.3.0",
   "savedAtTick": 2081,
   "state": {
@@ -5618,6 +5618,9 @@
           "bays": [
             1
           ],
+          "bots": [
+            1
+          ],
           "destination": "dock_a_hold",
           "fieldSeed": 7913505092261015510
         },
@@ -5638,6 +5641,9 @@
           "crew": [],
           "bays": [
             1
+          ],
+          "bots": [
+            2
           ],
           "destination": "dock_a_hold"
         },
@@ -5744,6 +5750,10 @@
           "bays": [
             1,
             2
+          ],
+          "bots": [
+            1,
+            3
           ],
           "destination": "dock_a_hold",
           "fieldSeed": 9562357490077550096
@@ -5862,8 +5872,50 @@
             1,
             2
           ],
+          "bots": [
+            1,
+            3
+          ],
           "destination": "dock_a_hold",
           "fieldSeed": 1145820310250834029
+        }
+      ]
+    },
+    "bots": {
+      "nextBotId": 3,
+      "serials": [
+        {
+          "kind": "evidence_bot",
+          "last": 1
+        },
+        {
+          "kind": "extraction_bot",
+          "last": 2
+        }
+      ],
+      "bots": [
+        {
+          "id": 1,
+          "kind": "extraction_bot",
+          "serial": 1,
+          "name": "HM-K8",
+          "program": "user:2",
+          "hangar": "hangar"
+        },
+        {
+          "id": 2,
+          "kind": "evidence_bot",
+          "serial": 1,
+          "name": "SE-K8",
+          "hangar": "hangar"
+        },
+        {
+          "id": 3,
+          "kind": "extraction_bot",
+          "serial": 2,
+          "name": "HM-B3",
+          "program": "user:2",
+          "hangar": "hangar"
         }
       ]
     },
@@ -5872,7 +5924,7 @@
       "alerts": []
     },
     "journal": {
-      "totalEmitted": 159,
+      "totalEmitted": 162,
       "events": [
         {
           "tick": 1,
@@ -6081,6 +6133,13 @@
           "data": {
             "task": 7
           }
+        },
+        {
+          "tick": 265,
+          "category": "Logistics",
+          "code": "BotEnrolled",
+          "subject": "1",
+          "data": {}
         },
         {
           "tick": 265,
@@ -6569,6 +6628,13 @@
         },
         {
           "tick": 971,
+          "category": "Logistics",
+          "code": "BotEnrolled",
+          "subject": "2",
+          "data": {}
+        },
+        {
+          "tick": 971,
           "category": "Planning",
           "code": "OrderCompleted",
           "subject": "order",
@@ -6864,6 +6930,13 @@
           "data": {
             "task": 84
           }
+        },
+        {
+          "tick": 1418,
+          "category": "Logistics",
+          "code": "BotEnrolled",
+          "subject": "3",
+          "data": {}
         },
         {
           "tick": 1418,
@@ -7378,7 +7451,7 @@
         ]
       }
     ],
-    "launchPrograms": [
+    "newBotPrograms": [
       {
         "bot": "extraction_bot",
         "program": "user:2"

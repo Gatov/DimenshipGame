@@ -35,27 +35,29 @@ public sealed record RunNote(
     IReadOnlyList<int>? Untargeted = null, IReadOnlyList<BotShare>? Shares = null)
 {
     /// <summary>
-    /// The line as the Missions panel shows it: <c>BOTS 1 AND 2 SPLIT ROCK 3: 350 KG EACH</c>. A field's rocks are
-    /// weighed, so an amount reads in kilograms.
+    /// The line as the Missions panel shows it: <c>HM-K8 AND HM-B3 SPLIT ROCK 3: 350 KG EACH</c>. A field's rocks are
+    /// weighed, so an amount reads in kilograms. <paramref name="crew"/> is each bot's name by the bay it flew from
+    /// (<see cref="CrewNames"/>): a note has only the bay, and a bay is not who.
     /// </summary>
-    public static string Text(RunNote note)
+    public static string Text(RunNote note, IReadOnlyDictionary<int, string> crew)
     {
         ArgumentNullException.ThrowIfNull(note);
+        ArgumentNullException.ThrowIfNull(crew);
         return note.Kind switch
         {
-            RunNoteKind.NeverLeft => $"BOT {note.Bay} NEVER LEFT: NO RULE GAVE IT A TARGET",
-            RunNoteKind.HeldCargo => $"BOT {note.Bay} HELD CARGO {note.Ticks} S: NO RULE RETURNS IT",
+            RunNoteKind.NeverLeft => $"{crew[note.Bay]} NEVER LEFT: NO RULE GAVE IT A TARGET",
+            RunNoteKind.HeldCargo => $"{crew[note.Bay]} HELD CARGO {note.Ticks} S: NO RULE RETURNS IT",
             RunNoteKind.Short => note.Untargeted is { Count: > 0 } rocks
                 ? $"{ItemQuantity.Digits(note.Amount)} KG SHORT: NO BOT TARGETED {RocksWords(rocks)}"
                 : $"{ItemQuantity.Digits(note.Amount)} KG SHORT",
             RunNoteKind.HoldFull => "THE HOLD IS FULL",
             RunNoteKind.WorkLimit => "RECALLED AT THE WORK LIMIT",
-            RunNoteKind.KeptAtCraft => $"BOT {note.Bay} NEVER LEFT: RETURN TO CRAFT KEPT IT AT THE CRAFT",
-            RunNoteKind.NeverMatched => $"BOT {note.Bay} NEVER LEFT: NO ROCK MATCHED ITS TARGET",
+            RunNoteKind.KeptAtCraft => $"{crew[note.Bay]} NEVER LEFT: RETURN TO CRAFT KEPT IT AT THE CRAFT",
+            RunNoteKind.NeverMatched => $"{crew[note.Bay]} NEVER LEFT: NO ROCK MATCHED ITS TARGET",
             RunNoteKind.NoRockMatched =>
-                $"BOT {note.Bay} WAITED {note.Ticks} S {(note.Rock == 0 ? "AT THE CRAFT" : $"AT ROCK {note.Rock}")}: NO ROCK MATCHED ITS TARGET",
-            RunNoteKind.Split => SplitWords(note.Rock, note.Shares ?? Array.Empty<BotShare>()),
-            RunNoteKind.FoundGone => $"BOT {note.Bay} FOUND ROCK {note.Rock} GONE: BOT {note.OtherBay} HAD CUT IT",
+                $"{crew[note.Bay]} WAITED {note.Ticks} S {(note.Rock == 0 ? "AT THE CRAFT" : $"AT ROCK {note.Rock}")}: NO ROCK MATCHED ITS TARGET",
+            RunNoteKind.Split => SplitWords(note.Rock, note.Shares ?? Array.Empty<BotShare>(), crew),
+            RunNoteKind.FoundGone => $"{crew[note.Bay]} FOUND ROCK {note.Rock} GONE: {crew[note.OtherBay]} HAD CUT IT",
             _ => throw new ArgumentOutOfRangeException(nameof(note), note.Kind, "A note the report does not word."),
         };
     }
@@ -69,13 +71,13 @@ public sealed record RunNote(
 
     public override int GetHashCode() => HashCode.Combine(Kind, Bay, Rock, OtherBay, Ticks, Amount);
 
-    private static string SplitWords(int rock, IReadOnlyList<BotShare> shares)
+    private static string SplitWords(int rock, IReadOnlyList<BotShare> shares, IReadOnlyDictionary<int, string> crew)
     {
-        var bots = List(shares.Select(s => $"{s.Bay}").ToList());
+        var bots = List(shares.Select(s => crew[s.Bay]).ToList());
         var amounts = shares.Select(s => s.Amount).Distinct().Count() == 1
             ? $"{ItemQuantity.Digits(shares[0].Amount)} KG EACH"
             : $"{List(shares.Select(s => ItemQuantity.Digits(s.Amount)).ToList())} KG";
-        return $"BOTS {bots} SPLIT ROCK {rock}: {amounts}";
+        return $"{bots} SPLIT ROCK {rock}: {amounts}";
     }
 
     /// <summary><c>ROCK 5</c>, <c>ROCKS 5 TO 8</c>, <c>ROCKS 2, 5 TO 6 AND 8</c>: runs of numbers, in order.</summary>
@@ -97,7 +99,7 @@ public sealed record RunNote(
         return rocks.Count == 1 ? $"ROCK {List(runs)}" : $"ROCKS {List(runs)}";
     }
 
-    /// <summary><c>1</c>, <c>1 AND 2</c>, <c>1, 2 AND 3</c>.</summary>
+    /// <summary><c>HM-K8</c>, <c>HM-K8 AND HM-B3</c>, <c>1, 2 AND 3</c>.</summary>
     private static string List(IReadOnlyList<string> words) =>
         words.Count == 1 ? words[0] : $"{string.Join(", ", words.Take(words.Count - 1))} AND {words[^1]}";
 }

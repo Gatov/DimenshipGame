@@ -49,8 +49,8 @@ public sealed partial class TargetList : ScrollContainer
                 _rows.AddChild(target switch
                 {
                     { Bot: { } bot, Runs: null } => new ListRow(target.Name, "UPLOADED", null, screen.OnBot, () => BotPicked(bot)),
-                    { Bot: { } bot, Runs: { } launches } => new ListRow(
-                        target.Name, snapshot.Program(launches)?.Label ?? string.Empty, null, bot == screen.Bot, () => BotPicked(bot)),
+                    { Bot: { } bot, Runs: { } starts } => new ListRow(
+                        target.Name, snapshot.Program(starts)?.Label ?? string.Empty, null, bot == screen.Bot, () => BotPicked(bot)),
                     { Built: false } => new ListRow(target.Name, "NOT BUILT", null, false, null),
                     { Facility: { } facility } => new ListRow(
                         target.Name, target.Runs is { } runs ? snapshot.Program(runs)?.Label ?? string.Empty : string.Empty, null,
@@ -72,7 +72,7 @@ public sealed partial class TargetList : ScrollContainer
         {
             var id = program.Id;
             var note = screen.IsEdited(id) ? "NOT APPLIED" : program.BuiltIn ? "BUILT-IN" : string.Empty;
-            // A bot program's readers already say what they are: LAUNCH DEFAULT, PAD 1 · BAY 2.
+            // A bot program's keepers already say what they are: NEW BOTS, HM-K8.
             var by = string.Join(", ", program.RunBy).ToUpperInvariant();
             var under = program.RunBy.Count == 0 ? null : type.IsBot ? by : $"RUN BY {by}";
             _rows.AddChild(new ListRow(program.Name, note, under, id == screen.Shown, () => Shown(id)));

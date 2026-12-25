@@ -1,7 +1,9 @@
 # Bots Are Individuals
 
 Date: 2026-12-25
-Status: Draft, for the owner's approval
+Status: Approved by the owner, 2026-12-25. Step 1 is built (`docs/reviews/2026-12-25-bots-are-individuals-build-report.md`). It is built in two steps of the owner's order of work: step 1 is everything here but
+the Robotics roster screen (`docs/superpowers/plans/2026-12-25-bots-are-individuals.md`); the screen is step 3, built after its
+layout is settled with the owner by mock-ups.
 
 ## Goal
 
@@ -104,22 +106,34 @@ and where it is, in a named hangar or on a named mission.
 
 An `EventCode` is appended for an enrolment, with the bot as its subject, so the log can say `M3-K7 JOINED THE HANGAR`.
 
-### 2. A name is worked out, never stored
+### 2. A name is made once, and the player may change it
 
-A name is a letter, a digit, a dash, a letter and a digit: `M3-K7`. The first letter is the kind's, written in content
-beside the bot item: `M` for the Extraction Bot, `E` for the Evidence Bot. The other three characters are worked out from
-the serial by a fixed rule that gives every serial of a kind a different name. `O` and `I` are never used. Only the kind
-and the serial are saved.
+*The owner, 2026-12-25, after the approval. The draft worked a name out from the kind's letter and a serial every time it
+was shown, and stored nothing; names written `M3-K7` elsewhere in this document are of that draft and read as examples.*
 
-*Why not stored:* state holds ids and never a label the catalog can answer. The price is that a content edit to a letter
-renames bots in campaigns under way, as an edited label does.
+A new bot's name is the letter of its frame, the letter of its tool as first built, a dash, and two characters that rhyme
+when read aloud: `HM-K8`, then `HM-B3`, `HM-Q2`. `BotDesignation` (`src/Dimenship.Core/Content/BotDesignation.cs`) holds the
+rule and its reasons: sixteen rhyming pairs first, then every other pair of a letter and a digit, then longer names, with
+`I` and `O` used like any other letter. Until frames and tools exist in the game the two letters are written in content
+beside the bot item: `HM` for the Extraction Bot, `SE` for the Evidence Bot.
+
+The name is given when the bot is enrolled, from the kind's serial, passing over a name some bot already has. It is kept on
+the bot and saved, and it never changes by itself, whatever is fitted later. `RenameBot(bot, name)` gives a bot the name the
+player typed, at any time and wherever the bot is, since a name is no part of the machine. It is refused, changing nothing,
+for a name `BotDesignation.Check` faults and for one another bot has (`BotDesignation.Same`, which ignores capitals),
+because a refusal and a report name a bot. Nothing on a screen sends it until the Robotics screen is built.
+
+*Why stored:* a name the player may type is theirs, as a program's label is, and a name worked out again from the
+equipment would change under the player at every refit.
 
 ### 3. A bot keeps its program
 
 - **A bot always has one.** At enrolment it takes the program set for new bots of its kind, which is today's launch
   default under a truer name. A kind no program is for, the Evidence Bot, keeps none and flies its uploaded mission.
-- `SetBotProgram(bot, program)` gives a bot another program for its kind. It is instant, wherever the bot is, and takes
-  effect at the bot's next launch.
+- `SetBotProgram(bot, program)` gives a bot another program for its kind. It is instant and takes no trip, and it is
+  refused unless the bot is in a hangar (`M3-K7 is not in the hangar.`): a bot that is away keeps what it left with until
+  it is home (the owner, 2026-12-25, after the approval; the draft said wherever the bot is). Giving a program to every
+  bot of a kind reaches the bots at home and new ones, and a bot that is away keeps its own, which the screen says.
 - A program some bot keeps cannot be deleted; the refusal names a bot. Deleting the new-bots program clears that setting,
   as deleting a launch default does today.
 - A launch copies each bot's program into the mission, as today, so a trip under way flies what it left with.
@@ -193,7 +207,8 @@ mining bot programs spec that its launch default is now what a new bot starts on
 
 1. Two Extraction Bots built one after the other get two names, and a save and load keeps both.
 2. Two miners go to the Rift in one crew, each on its own program, and the report says what each did by name.
-3. Changing a bot's program while it is away changes nothing of that trip, and its next trip flies the new one.
+3. A bot's program cannot be changed while it is away. Changed at home, its next trip flies the new one, and editing a
+   program that a bot away keeps changes nothing of the trip under way.
 4. A program a bot keeps cannot be deleted, and the refusal names the bot.
 5. A launch naming a bot that is away, or one of the wrong kind, is refused and changes nothing.
 6. Random play at five seeds a vessel never finds the roster and the hangar apart, nor a miner without a program.
@@ -204,7 +219,8 @@ mining bot programs spec that its launch default is now what a new bot starts on
 
 - The fixed rule from a serial to its three characters, and the form of a name once a kind's short names run out.
 - Whether a `Mission` keeps its `Manifest` beside its bots or works it out; if kept, a save check holds them equal.
-- The Robotics screen's layout beyond the sketch, and where it stands beside the composer in the shell's navigation.
+- Nothing of the Robotics screen's layout: the sketch in Decision 5 is a placeholder, and the owner settles the layout by
+  mock-ups before the screen is built.
 - The reworded sentences of the demo.
 
 ## Calls to check
@@ -212,9 +228,11 @@ mining bot programs spec that its launch default is now what a new bot starts on
 Mine, not the owner's words:
 
 1. The roster beside the hangar's count (*Approaches*).
-2. The letter is written beside each kind of bot for now, and all of `3-K7` comes from the serial.
+2. The letter is written beside each kind of bot for now, and all of `3-K7` comes from the serial. *Replaced by the owner, 2026-12-25: Decision 2
+   as it now stands.*
 3. A bot is named when it reaches the hangar, not when the factory finishes it.
-4. Giving a bot another program is instant and needs no trip, even while the bot is away.
+4. Giving a bot another program is instant and needs no trip. *Corrected by the owner, 2026-12-25: only while the bot is
+   in the hangar.*
 5. **The composer stays as the way to order a new bot.** I said the frozen mock would go in this project. It stays, because
    the demo fits the Evidence Bot's camera in it, and replacing it means designing equipment, which is the second project.
 6. The programs view speaks of a kind and Robotics of one bot; RUN on the programs view gives a program to every bot of

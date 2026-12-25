@@ -5,6 +5,7 @@ using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.State.Save;
 using Dimenship.Core.Tests.Content;
+using Dimenship.Core.Tests.Simulation;
 using NUnit.Framework;
 using static Dimenship.Core.Tests.Content.DefaultVessel;
 using static Dimenship.Core.Tests.Orders.OrderEngine;
@@ -400,9 +401,9 @@ public class DeliveryTests
         // A six-place hangar: three bots, two of them launched, so one inside and two away.
         var state = Shipped.State();
         state.Vessel.Facilities.Single(f => f.Id == DockA).Built = true;
-        state.Vessel.Storages.Single(s => s.Id == Hangar).Stock.Add(new StoredItem(ExtractionBot, 3_000));
+        Roster.Put(state, Shipped.Catalog, Hangar, ExtractionBot, 3);
         var engine = new SimulationEngine(Shipped.Catalog, state);
-        Accept(engine, new LaunchExpedition(DockA, ShallowRift, Bots: 2));
+        Accept(engine, Launches.Of(engine, DockA, ShallowRift, 2));
         var stale = engine.PlanOrder(new OrderRequest(new ItemAmount(ExtractionBot, 1_000)));
         Assert.That(stale.Refusal, Is.Null, "fixture: three places are left");
 
@@ -604,17 +605,18 @@ public class DeliveryTests
         {
             var state = Shipped.State();
             state.Vessel.Facilities.Single(f => f.Id == DockA).Built = true;
-            state.Vessel.Storages.Single(s => s.Id == Hangar).Stock.Add(new StoredItem(ExtractionBot, 1_000));
+            Roster.Put(state, Shipped.Catalog, Hangar, ExtractionBot, 1);
             state.Vessel.Storages.Single(s => s.Id == DockAHold).Stock.Add(new StoredItem(MatterMix, mixInHold));
             var engine = new SimulationEngine(Shipped.Catalog, state);
             Order(engine, BasicMetals, 50_000, SeparateBasic, ReactorA);
             return engine;
         }
 
-        Assert.That(Refused(Pad(2_000_001), new LaunchExpedition(DockA, ShallowRift)),
+        var full = Pad(2_000_001);
+        Assert.That(Refused(full, Launches.Of(full, DockA, ShallowRift)),
             Is.EqualTo("'Launch Pad 1' has no room in its hold for what Shallow Rift sends back."));
         var fits = Pad(2_000_000);
-        Accept(fits, new LaunchExpedition(DockA, ShallowRift));
+        Accept(fits, Launches.Of(fits, DockA, ShallowRift));
         Assert.That(fits.State.Missions.Missions.Single().Phase, Is.EqualTo(MissionPhase.Preparing));
     }
 }

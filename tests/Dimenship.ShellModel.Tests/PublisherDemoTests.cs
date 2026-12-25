@@ -3,6 +3,7 @@ using Dimenship.Core.Presentation;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.Tests.Simulation;
 using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Programs;
 using Dimenship.ShellModel.Story;
@@ -122,9 +123,9 @@ public class PublisherDemoTests
         }));
         Assert.That(lesson.Objectives.Select(o => (o.Text, o.Hint, o.Awaited)), Is.EqualTo(new (string, string?, bool)[]
         {
-            ("The Extraction Bot launches with a program of yours", "On Programs, pick Extraction Bot under BOTS and change a block: that makes your copy.", false),
+            ("Every miner keeps a program of yours", "On Programs, pick Extraction Bot under BOTS and change a block: that makes your copy, and the miners in the hangar keep it.", false),
             ("It leaves rocks too small to fill a bot", "Drag WHERE into the target above SORT BY, set it to load >= 1600 kg, then press APPLY.", false),
-            ("Two miners fly it and come home", "LAUNCH with two bots. The bays start on your program.", false),
+            ("Two miners fly it and come home", "LAUNCH with two bots. Each flies the program it keeps.", false),
             ("Mara's reply arrives", null, true),
         }));
 
@@ -164,6 +165,98 @@ public class PublisherDemoTests
         Assert.That(PublisherDemo.LeavesSmallRocks(Vessel.Catalog.Program(new ProgramId("nearest_rock"))!), Is.False);
     }
 
+    /// <summary>Two miners at home and one program the player wrote, which leaves small rocks and nobody keeps yet.</summary>
+    private static (SimulationEngine Engine, ProgramId Written) TwoMinersAndAProgram()
+    {
+        var vessel = new Vessel();
+        vessel.Commission(new ExecutorId("dock_a"));
+        vessel.PutInHangar(Runs.Miner);
+        vessel.PutInHangar(Runs.Miner);
+        vessel.Engine.Advance(1);
+        var rules = new[]
+        {
+            Vessel.Catalog.Program(new ProgramId("nearest_rock"))!.Rules[0],
+            Targeting(new WhereNumber("load", Comparison.GreaterOrEqual, PublisherDemo.BotLoad), new SortBy("distance", SortOrder.Low)).Rules[0],
+        };
+        return (vessel.Engine, ((CommandAccepted)vessel.Engine.Execute(new AddProgram(ProgramFor.OfBot(Runs.Miner), "Mine", rules))).Program!.Value);
+    }
+
+    private static void Give(SimulationEngine engine, long bot, ProgramId program) =>
+        Assert.That(engine.Execute(new SetBotProgram(new BotId(bot), program)), Is.InstanceOf<CommandAccepted>());
+
+    /// <summary>The first three steps of the miners' lesson, as they stand on <paramref name="engine"/>'s vessel.</summary>
+    private static bool[] TheLesson(SimulationEngine engine) => PublisherDemo.Beats.Single(b => b.Id == "tune_miners").Objectives
+        .Take(3).Select(o => o.Done(new DemoState(engine.Snapshot))).ToArray();
+
+    [Test]
+    public void TheMinersLesson_IsDone_WhenEveryMinerAboardKeepsAProgramThePlayerWrote()
+    {
+        var (engine, written) = TwoMinersAndAProgram();
+        Assert.That(engine.Execute(new SetNewBotProgram(Runs.Miner, written)), Is.InstanceOf<CommandAccepted>());
+        Assert.That(TheLesson(engine), Is.EqualTo(new[] { false, false, false }), "what a new bot starts on is flown by neither miner");
+
+        Give(engine, 1, written);
+        Give(engine, 2, written);
+
+        Assert.That(TheLesson(engine), Is.EqualTo(new[] { true, true, false }));
+    }
+
+    [Test]
+    public void OneMinerStillOnNearestRock_LeavesItOpen()
+    {
+        var (engine, written) = TwoMinersAndAProgram();
+
+        Give(engine, 1, written);
+
+        Assert.That(TheLesson(engine), Is.EqualTo(new[] { false, false, false }));
+    }
+
+    /// <summary>Two programs of the player's are as much their own as one, and each has to have learned the lesson.</summary>
+    [Test]
+    public void TwoMinersOnTwoProgramsOfThePlayers_AreTaught_OnceBothAre()
+    {
+        var (engine, written) = TwoMinersAndAProgram();
+        var nearest = ((CommandAccepted)engine.Execute(new CloneProgram(new ProgramId("nearest_rock"), null))).Program!.Value;
+        Give(engine, 1, written);
+        Give(engine, 2, nearest);
+        Assert.That(TheLesson(engine), Is.EqualTo(new[] { true, false, false }));
+
+        Assert.That(engine.Execute(new ChangeProgram(nearest, engine.Snapshot.Program(written)!.Rules)), Is.InstanceOf<CommandAccepted>());
+        Assert.That(TheLesson(engine), Is.EqualTo(new[] { true, true, false }));
+    }
+
+    [Test]
+    public void TheTripObjective_IsDone_WhenTwoBaysFlyThatProgram()
+    {
+        var (engine, written) = TwoMinersAndAProgram();
+        Give(engine, 1, written);
+        Give(engine, 2, written);
+
+        Launches.Send(engine, new ExecutorId("dock_a"), Runs.RiftId);
+        Missions.AdvanceUntilAllHome(engine);
+        Assert.That(TheLesson(engine), Is.EqualTo(new[] { true, true, false }), "one bay is no crew");
+
+        // The next trip's cargo needs the room of the first's.
+        Assert.That(engine.Execute(new UnloadPad(new ExecutorId("dock_a"))), Is.InstanceOf<CommandAccepted>());
+        engine.Advance(600);
+        Launches.Send(engine, new ExecutorId("dock_a"), Runs.RiftId, 2);
+        Missions.AdvanceUntilAllHome(engine);
+        Assert.That(TheLesson(engine), Is.EqualTo(new[] { true, true, true }));
+    }
+
+    /// <summary>A bay starts on nothing now: it flies what its bot keeps, and a sentence that says otherwise teaches a thing that is gone.</summary>
+    [Test]
+    public void NoSentenceOnTheGlass_SpeaksOfALaunchDefault()
+    {
+        var said = PublisherDemo.Beats
+            .SelectMany(b => b.Body.Append(b.Title).Append(b.Hint).Concat(b.Objectives.SelectMany(o => new[] { o.Text, o.Hint })))
+            .OfType<string>().ToList();
+
+        Assert.That(said, Has.None.Contains("launch default").IgnoreCase);
+        Assert.That(said, Has.None.Contains("launches with a program").IgnoreCase);
+        Assert.That(said, Has.None.Contains("bays start").IgnoreCase);
+    }
+
     [Test]
     public void TheShareFieldLesson_IsTheStorysWords()
     {
@@ -176,9 +269,9 @@ public class PublisherDemoTests
         }));
         Assert.That(lesson.Objectives.Select(o => (o.Text, o.Hint)), Is.EqualTo(new (string, string?)[]
         {
-            ("The Extraction Bot launches with a program of yours", "On Programs, pick Extraction Bot under BOTS and change a block: that makes your copy."),
+            ("Every miner keeps a program of yours", "On Programs, pick Extraction Bot under BOTS and change a block: that makes your copy, and the miners in the hangar keep it."),
             ("It prefers a rock nobody has taken", "Drag SORT BY into the target above distance, set it to locks, low first, then press APPLY."),
-            ("Two miners fly it", "LAUNCH with two bots. The bays start on your program."),
+            ("Two miners fly it", "LAUNCH with two bots. Each flies the program it keeps."),
         }));
         Assert.That(lesson.Objectives.Any(o => o.Suggested), Is.False);
 
@@ -229,8 +322,10 @@ public class PublisherDemoTests
         vessel.Engine.Advance(1);
         var nearest = vessel.Engine.Snapshot.Program(new ProgramId("nearest_rock"))!;
         var written = (CommandAccepted)vessel.Engine.Execute(new AddProgram(ProgramFor.OfBot(Runs.Miner), "Mine", nearest.Rules));
-        Assert.That(vessel.Engine.Execute(new SetLaunchProgram(Runs.Miner, written.Program!.Value)), Is.InstanceOf<CommandAccepted>());
-        Assert.That(vessel.Engine.Execute(new LaunchExpedition(new ExecutorId("dock_a"), Runs.RiftId, 2)), Is.InstanceOf<CommandAccepted>());
+        Assert.That(vessel.Engine.Execute(new SetNewBotProgram(Runs.Miner, written.Program!.Value)), Is.InstanceOf<CommandAccepted>());
+        foreach (var miner in vessel.Engine.Snapshot.Bots)
+            Assert.That(vessel.Engine.Execute(new SetBotProgram(miner.Id, written.Program!.Value)), Is.InstanceOf<CommandAccepted>());
+        Assert.That(vessel.Engine.Execute(Launches.Of(vessel.Engine, new ExecutorId("dock_a"), Runs.RiftId, 2)), Is.InstanceOf<CommandAccepted>());
         for (var i = 0; i < 400 && vessel.Engine.Snapshot.Missions.Any(m => m.Phase != MissionPhase.Delivered); i++)
             vessel.Engine.Advance(1);
         Assert.That(vessel.Engine.Snapshot.Missions.Single().Phase, Is.EqualTo(MissionPhase.Delivered));

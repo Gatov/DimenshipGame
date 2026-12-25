@@ -2,6 +2,7 @@ using Dimenship.Core.Content;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.Tests.Simulation;
 using Dimenship.ShellModel.Programs;
 using NUnit.Framework;
 
@@ -231,26 +232,153 @@ public class ProgramScreenTests
 
         var copy = _screen.Shown!.Value;
         Assert.That((copy.IsWritten, Name(copy)), Is.EqualTo((true, "Nearest Rock v2")));
-        Assert.That(_vessel.Engine.Snapshot.LaunchPrograms[Miner], Is.EqualTo(copy));
+        Assert.That(_vessel.Engine.Snapshot.NewBotPrograms[Miner], Is.EqualTo(copy));
         Assert.That(ProgramPath.Step(_vessel.Engine.Snapshot.Program(copy)!.Rules, TargetStep),
             Is.EqualTo(new SetTarget(new TargetKindId("rock"), new TargetStage[] { new WhereNumber("locks", Comparison.LessThan, 1), new SortBy("distance", SortOrder.Low) })));
         Assert.That(_screen.TargetRunsShown, Is.True);
     }
 
+    private ProgramId?[] Kept() => _vessel.Engine.Snapshot.Bots.Select(b => b.Program).ToArray();
+
+    /// <summary>
+    /// A bay flies what its bot keeps, so a copy that reached new bots alone would leave the player's edit flown by nobody.
+    /// </summary>
     [Test]
-    public void LaunchDefault_SetsWhatABayStartsOn()
+    public void EditingAShippedProgram_MovesEveryBotThatKeptIt_AndNewBots_ToTheCopy()
+    {
+        _vessel.PutInHangar(Miner);
+        _vessel.PutInHangar(EvidenceBot);
+        _vessel.PutInHangar(Miner);
+        _vessel.Engine.Advance(1);
+        See();
+        _screen.PickBot(Miner);
+
+        Assert.That(_screen.Edit(e => e.AddRule()), Is.True);
+        See();
+
+        var copy = _screen.Shown!.Value;
+        Assert.That(copy.IsWritten, Is.True);
+        Assert.That(Kept(), Is.EqualTo(new ProgramId?[] { copy, null, copy }));
+        Assert.That(_vessel.Engine.Snapshot.NewBotPrograms[Miner], Is.EqualTo(copy));
+    }
+
+    [Test]
+    public void ABotOnAnotherProgram_IsNotMoved_ByThatEdit()
+    {
+        _vessel.PutInHangar(Miner);
+        _vessel.PutInHangar(Miner);
+        var own = ((CommandAccepted)_vessel.Engine.Execute(new CloneProgram(NearestRock, null))).Program!.Value;
+        _vessel.Engine.Advance(1);
+        Assert.That(_vessel.Engine.Execute(new SetBotProgram(new BotId(2), own)), Is.InstanceOf<CommandAccepted>());
+        See();
+        _screen.PickBot(Miner);
+
+        Assert.That(_screen.Edit(e => e.AddRule()), Is.True);
+
+        Assert.That(Kept(), Is.EqualTo(new ProgramId?[] { _screen.Shown, own }));
+    }
+
+    /// <summary>The owner, 2026-12-25: a bot that is away keeps what it left with until it is home, so the copy passes it by.</summary>
+    [Test]
+    public void ABotThatIsAway_StaysOnTheOriginal_WhenItIsEdited()
+    {
+        _vessel.Commission(new ExecutorId("dock_a"));
+        _vessel.PutInHangar(Miner);
+        _vessel.PutInHangar(Miner);
+        _vessel.Engine.Advance(1);
+        Launches.Send(_vessel.Engine, new ExecutorId("dock_a"), new StratumId("shallow_rift"));
+        See();
+        _screen.PickBot(Miner);
+
+        Assert.That(_screen.Edit(e => e.AddRule()), Is.True);
+
+        Assert.That(_screen.Refused, Is.Null, "nothing was asked that is refused");
+        Assert.That(Kept(), Is.EqualTo(new ProgramId?[] { NearestRock, _screen.Shown }));
+    }
+
+    /// <summary>Two miners and an Evidence Bot at home, the first miner on a copy of its own, and the bots' programs on screen.</summary>
+    private ProgramId MinersOnTwoPrograms()
+    {
+        _vessel.Commission(new ExecutorId("dock_a"));
+        _vessel.PutInHangar(Miner);
+        _vessel.PutInHangar(Miner);
+        _vessel.PutInHangar(EvidenceBot);
+        _vessel.Engine.Advance(1);
+        var own = ((CommandAccepted)_vessel.Engine.Execute(new CloneProgram(NearestRock, null))).Program!.Value;
+        Assert.That(_vessel.Engine.Execute(new SetBotProgram(new BotId(1), own)), Is.InstanceOf<CommandAccepted>());
+        See();
+        _screen.PickBot(Miner);
+        return own;
+    }
+
+    [Test]
+    public void RunOnABotProgram_GivesItToEveryBotOfTheKindAtHome_AndToNewOnes()
+    {
+        var own = MinersOnTwoPrograms();
+        Assert.That(_screen.TargetRunsShown, Is.False, "new bots start on it, and HM-K8 keeps another");
+
+        _screen.Show(own);
+        Assert.That(_screen.TargetRunsShown, Is.False);
+        Assert.That(_screen.Run(), Is.True);
+        See();
+
+        Assert.That(Kept(), Is.EqualTo(new ProgramId?[] { own, own, null }), "the Evidence Bot keeps none");
+        Assert.That(_vessel.Engine.Snapshot.NewBotPrograms[Miner], Is.EqualTo(own));
+        Assert.That(_screen.TargetRunsShown, Is.True);
+        Assert.That(_screen.KeptAway, Is.Empty);
+    }
+
+    [Test]
+    public void ABotThatIsAway_KeepsItsProgram_WhenOneIsGivenToItsKind_AndTheScreenSaysSo()
+    {
+        var own = MinersOnTwoPrograms();
+        Assert.That(_vessel.Engine.Execute(new LaunchExpedition(new ExecutorId("dock_a"), new StratumId("shallow_rift"), new[] { new BotId(2) })),
+            Is.InstanceOf<CommandAccepted>());
+        See();
+        _screen.Show(own);
+
+        Assert.That(_screen.Run(), Is.True);
+        See();
+
+        Assert.That(_screen.Refused, Is.Null, "nothing was asked that is refused");
+        Assert.That(Kept(), Is.EqualTo(new ProgramId?[] { own, NearestRock, null }));
+        Assert.That(_screen.KeptAway, Is.EqualTo(new[] { "HM-B3 IS AWAY AND KEEPS NEAREST ROCK" }));
+        Assert.That(_screen.TargetRunsShown, Is.True, "nobody is left to give it to");
+
+        _screen.Show(NearestRock);
+        Assert.That(_screen.KeptAway, Is.Empty, "it keeps this one");
+    }
+
+    [Test]
+    public void Delete_IsOff_ForAProgramABotKeeps()
+    {
+        var own = MinersOnTwoPrograms();
+        _screen.Show(own);
+        Assert.That(_screen.Held, Is.True);
+
+        _screen.Show(NearestRock);
+        Assert.That(_screen.Run(), Is.True);
+        See();
+        _screen.Show(own);
+
+        Assert.That(_screen.Held, Is.False);
+        Assert.That(_screen.Delete(), Is.True);
+    }
+
+    [Test]
+    public void GivingAProgram_WithNoBotOfTheKind_SetsWhatANewBotStartsOn()
     {
         _screen.PickBot(Miner);
         Assert.That(_screen.Clone(), Is.True);
         See();
         var copy = _screen.Shown!.Value;
-        Assert.That(_vessel.Engine.Snapshot.LaunchPrograms[Miner], Is.EqualTo(copy), "a copy of what it launches with is what it launches with, as a facility's is");
+        Assert.That(_vessel.Engine.Snapshot.NewBotPrograms[Miner], Is.EqualTo(copy), "a copy of what it launches with is what it launches with, as a facility's is");
 
         _screen.Show(NearestRock);
         Assert.That(_screen.TargetRunsShown, Is.False);
         Assert.That(_screen.Run(), Is.True);
         See();
-        Assert.That(_vessel.Engine.Snapshot.LaunchPrograms[Miner], Is.EqualTo(NearestRock));
+        Assert.That(_vessel.Engine.Snapshot.NewBotPrograms[Miner], Is.EqualTo(NearestRock));
         Assert.That(_screen.TargetRunsShown, Is.True);
     }
 

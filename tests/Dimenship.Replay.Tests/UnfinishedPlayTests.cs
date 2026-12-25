@@ -202,6 +202,38 @@ public class UnfinishedPlayTests
             "the first slot is prepared, two trips launched, and the first trip's cargo unloaded");
     }
 
+    /// <summary>
+    /// The policy names who flies (bots are individuals spec, Decision 4): the first free miners in roster order, as many as
+    /// the site takes, so a run says which bots flew and two runs of one script say the same.
+    /// </summary>
+    [Test]
+    public void TheUnfinishedVessel_LaunchesTheFirstFreeBots_InRosterOrder()
+    {
+        var script = Unfinished("first-reactor_b.json") with { EndTick = 4_000 };
+        var watch = new Launches(Policies.Create("attentive")!);
+
+        Replay.Run(Catalog, Content.Scenarios.Single(s => s.Id == script.Scenario), script, watch);
+
+        Assert.That(watch.Seen.Select(l => l.Flew), Is.EqualTo(watch.Seen.Select(l => l.Free.Take(2).ToList())));
+        Assert.That(watch.Seen.Select(l => l.Flew.Count).Distinct(), Is.EquivalentTo(new[] { 1, 2 }), "one miner at first, and then both");
+    }
+
+    /// <summary>Who was free before each launch of the policy's, in roster order, and who flew.</summary>
+    private sealed class Launches(IController inner) : IController
+    {
+        public string Name => inner.Name;
+
+        public List<(IReadOnlyList<BotId> Free, IReadOnlyList<BotId> Flew)> Seen { get; } = new();
+
+        public void Decide(ControllerContext context)
+        {
+            var free = context.Snapshot.Bots.Where(b => b.Hangar is not null && b.Kind.Value == "extraction_bot").Select(b => b.Id).ToList();
+            var before = context.Snapshot.Missions.Count;
+            inner.Decide(context);
+            Seen.AddRange(context.Snapshot.Missions.Skip(before).Select(m => ((IReadOnlyList<BotId>)free, m.Bots)));
+        }
+    }
+
     /// <summary>What the policy ordered, Pad 1's unit and the miners aside.</summary>
     private static IReadOnlyList<ItemAmount> ForItsSpaces(ReplayResult result) => result.ControllerOrders
         .Select(o => o.Demand.Goal).Where(g => g.Item.Value is not ("mission_dock_construction_unit" or "extraction_bot")).ToList();

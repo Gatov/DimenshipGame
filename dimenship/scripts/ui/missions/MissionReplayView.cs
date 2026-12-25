@@ -38,6 +38,9 @@ public sealed partial class MissionReplayView : VBoxContainer
     private readonly Label _time;
 
     private MissionReplay? _replay;
+
+    /// <summary>The vessel as last delivered. Set before any replay is.</summary>
+    private WorldSnapshot _snapshot = null!;
     private string _padWord = "";
 
     /// <summary>The standing the feed last took, which it is handed again only when the phase changes.</summary>
@@ -101,10 +104,12 @@ public sealed partial class MissionReplayView : VBoxContainer
 
     /// <summary>
     /// Shows <paramref name="replay"/> of a trip from the pad <paramref name="padWord"/> names.
-    /// Called with every snapshot; a replay already showing is left where it stands.
+    /// Called with every snapshot; a replay already showing is left where it stands. The snapshot says what the trip's
+    /// bots are called.
     /// </summary>
-    public void Show(string padWord, MissionReplay replay)
+    public void Show(string padWord, MissionReplay replay, WorldSnapshot snapshot)
     {
+        _snapshot = snapshot;
         if (ReferenceEquals(replay, _replay))
         {
             return;
@@ -144,7 +149,7 @@ public sealed partial class MissionReplayView : VBoxContainer
         {
             // No ticker: the pad's latest news is about today and not about the trip on screen.
             _shown = replay.Mission;
-            _feed.Show($"REPLAY · {_padWord}", replay.Mission, latest: null, sentence: null);
+            _feed.Show($"REPLAY · {_padWord}", replay.Mission, MissionMonitorModel.ReportOf(replay.Mission, _snapshot), latest: null, sentence: null);
         }
 
         _feed.Frame(delta, replay.Tick, replay.SubTickPermille, replay.MsPerTick);

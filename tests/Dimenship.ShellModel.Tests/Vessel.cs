@@ -2,6 +2,7 @@ using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.Tests.Simulation;
 using NUnit.Framework;
 
 namespace Dimenship.ShellModel.Tests;
@@ -86,6 +87,12 @@ internal sealed class Vessel
             stock.Add(new StoredItem(item, amount));
         else
             stock[at] = stock[at] with { Amount = stock[at].Amount + amount };
+
+        // A whole bot in a hangar is on the roster, or no launch could say which one flies.
+        var bots = Engine.State.Bots;
+        var whole = Engine.State.Vessel.Storages.Single(s => s.Id == storage).WholeUnitsOf(item);
+        while (storage == Hangar && bots.Bots.Count(b => b.Hangar == Hangar && b.Kind == item) < whole)
+            bots.Enrol(Engine.Catalog.Item(item)!, Hangar, Engine.State.NewBotProgramOf(Engine.Catalog, item));
     }
 
     /// <summary>
@@ -103,7 +110,7 @@ internal sealed class Vessel
         if (Engine.Available(Hangar, evidenceBot) < 1_000)
             PutInHangar(evidenceBot);
 
-        var result = Engine.Execute(new LaunchExpedition(pad, new StratumId("native_day_behind")));
+        var result = Engine.Execute(Launches.Of(Engine, pad, new StratumId("native_day_behind")));
         Assert.That(result, Is.InstanceOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
     }
 

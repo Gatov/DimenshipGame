@@ -26,48 +26,40 @@ namespace Dimenship.Core.Simulation;
 public abstract record Command;
 
 /// <summary>
-/// Sends an expedition from a launch pad to a site: the site's bot leaves the pad's hangar now,
-/// and once the craft has prepared, flown out, worked and flown home it comes back to the hangar
+/// Sends an expedition from a launch pad to a site: the bots named leave the pad's hangar now,
+/// and once the craft has prepared, flown out, worked and flown home they come back to the hangar
 /// and the site's yields to the pad's hold (launch holoscreen spec Decision 7). Each part's room is
 /// held at its own destination from the launch on, so a bot assembled while its brother is away
 /// cannot take the room the returning one needs. Refused, changing nothing, for a facility that is
 /// not a built pad, a site the catalog lacks, a site the story has not reached yet in a campaign
 /// with story locks (<see cref="StoryLock"/>), a pad with a mission still under way, a pad with no
-/// hangar, a crew of <paramref name="Bots"/> outside what the pad and the site allow, a hangar short
-/// of free bots for the whole crew, or a pad's hold without room for what the site sends back.
+/// hangar, a crew outside what the pad and the site allow, a bot this launch cannot take, or a pad's
+/// hold without room for what the site sends back.
 /// <para>
-/// <paramref name="Bots"/> is the crew (launch holoscreen spec, step B): each bay holds one bot of
-/// the site's <c>requires</c>, and the count allowed is 1 up to the least of the site's
-/// <c>botLimit</c> and the pad's <c>craftBays</c>, or exactly 1 at a site that requires no bot. It
-/// defaults to one, so every launch issued before crews existed, the demo's included, is the same
-/// command it was.
-/// </para>
-/// <para>
-/// <paramref name="Programs"/> is what each bay flies at a rock field, in bay order (mining bot programs spec,
-/// Decision 7). Null or empty gives every bay its bot type's launch program; given, there is one per bot, each for the
-/// site's bot type, or the launch is refused before anything changes. A site that is no field takes none.
+/// <paramref name="Bots"/> is who flies, one bot a bay (bots are individuals spec, Decision 4), and each flies the program
+/// it keeps. How many is 1 up to the least of the site's <c>botLimit</c> and the pad's <c>craftBays</c>, and none at a site
+/// that requires no bot. A bot nobody has heard of, one named twice, one not in this pad's hangar and one of a kind the site
+/// does not take is each refused by name. There is no launch of so many bots of a kind: the kernel would have to choose
+/// who, and two miners on two programs are not the same trip.
 /// </para>
 /// <para>
 /// <paramref name="Bays"/> is the bay each bot flies from, counted from 1 and going up, one per bot: a craft whose bay 1
-/// the player left empty sends its one bot from bay 2, and the trip's report and the Programs screen number it by that
-/// bay, as the launch screen did. Null or empty fills bays 1, 2 and so on, which is the same launch as naming them.
+/// the player left empty sends its one bot from bay 2, and the trip is drawn leaving from there. Null or empty fills bays 1, 2 and so on, which is the same launch as naming them.
 /// </para>
 /// </summary>
-public sealed record LaunchExpedition(
-    ExecutorId Dock, StratumId Site, int Bots = 1, IReadOnlyList<ProgramId>? Programs = null, IReadOnlyList<int>? Bays = null)
+public sealed record LaunchExpedition(ExecutorId Dock, StratumId Site, IReadOnlyList<BotId> Bots, IReadOnlyList<int>? Bays = null)
     : Command
 {
     /// <summary>The bays the bots fly from: those named, or 1 up to the crew.</summary>
-    public IReadOnlyList<int> FlownBays => Bays is { Count: > 0 } named ? named : Enumerable.Range(1, Math.Max(0, Bots)).ToList();
+    public IReadOnlyList<int> FlownBays => Bays is { Count: > 0 } named ? named : Enumerable.Range(1, Bots.Count).ToList();
 
     /// <summary>
-    /// Equal by value, the programs by sequence: a record compares a list by reference, so two launches of one crew on
-    /// one program would differ, and the launch screen's command would never equal the one a test or the replay writes.
-    /// No programs and an empty list are one command, as the launch reads them, and so are no bays and bays named in order.
+    /// Equal by value, the bots by sequence: a record compares a list by reference, so two launches of one crew would
+    /// differ, and the launch screen's command would never equal the one a test or the replay writes. No bays and bays
+    /// named in order are one command, as the launch reads them.
     /// </summary>
     public bool Equals(LaunchExpedition? other) =>
-        other is not null && Dock == other.Dock && Site == other.Site && Bots == other.Bots
-        && (Programs ?? Array.Empty<ProgramId>()).SequenceEqual(other.Programs ?? Array.Empty<ProgramId>())
+        other is not null && Dock == other.Dock && Site == other.Site && Bots.SequenceEqual(other.Bots)
         && FlownBays.SequenceEqual(other.FlownBays);
 
     public override int GetHashCode()
@@ -75,10 +67,9 @@ public sealed record LaunchExpedition(
         var hash = new HashCode();
         hash.Add(Dock);
         hash.Add(Site);
-        hash.Add(Bots);
-        foreach (var program in Programs ?? Array.Empty<ProgramId>())
+        foreach (var bot in Bots)
         {
-            hash.Add(program);
+            hash.Add(bot);
         }
 
         foreach (var bay in FlownBays)
@@ -89,21 +80,37 @@ public sealed record LaunchExpedition(
         return hash.ToHashCode();
     }
 
-    /// <summary>Prints the programs and bays, which a record would print as the lists' type names.</summary>
+    /// <summary>Prints the bots and bays, which a record would print as the lists' type names.</summary>
     protected override bool PrintMembers(System.Text.StringBuilder builder)
     {
-        builder.Append($"Dock = {Dock}, Site = {Site}, Bots = {Bots}, Programs = [{string.Join(", ", Programs ?? Array.Empty<ProgramId>())}], ");
-        builder.Append($"Bays = [{string.Join(", ", FlownBays)}]");
+        builder.Append($"Dock = {Dock}, Site = {Site}, Bots = [{string.Join(", ", Bots)}], Bays = [{string.Join(", ", FlownBays)}]");
         return true;
     }
 }
 
 /// <summary>
-/// Sets the program every bay of this type of bot starts on at the launch screen, and that a launch naming no programs
-/// flies (mining bot programs spec, Decision 7). Refused for an item that is no bot, a bot with no programs, and a
-/// program that is not for it.
+/// Sets the program a new bot of this kind starts on, taken as it reaches the hangar (bots are individuals spec, Decision 3;
+/// it was the launch default of the mining bot programs spec, Decision 7). No bot already aboard changes: each keeps what it
+/// has until <see cref="SetBotProgram"/> gives it another. Refused for an item that is no bot, a bot with no programs, and
+/// a program that is not for it.
 /// </summary>
-public sealed record SetLaunchProgram(ItemId Bot, ProgramId Program) : Command;
+public sealed record SetNewBotProgram(ItemId Bot, ProgramId Program) : Command;
+
+/// <summary>
+/// Gives one bot in a hangar another program to keep (bots are individuals spec, Decision 3). Instant, and flown from its
+/// next launch. Refused for a bot that is away, its craft still on the pad included: it keeps what it left with until it is
+/// home, so what the roster says a bot away keeps is the program it is flying. Refused too for a bot the roster does not
+/// have and for a program that is not for its kind, so no bot is ever left without one it can fly.
+/// </summary>
+public sealed record SetBotProgram(BotId Bot, ProgramId Program) : Command;
+
+/// <summary>
+/// Gives a bot the name the player typed (bots are individuals spec, Decision 2), tidied of stray spaces. Taken wherever
+/// the bot is, since a name is no part of the machine, so a trip under way and the reports of old ones read the new name.
+/// Refused for a name <see cref="Content.BotDesignation.Check"/> faults and for one another bot has in any capitals, because
+/// a refusal and a report say which bot by its name alone.
+/// </summary>
+public sealed record RenameBot(BotId Bot, string Name) : Command;
 
 /// <summary>
 /// Calls a launch back while its craft is still preparing on the pad: the bots go back into the

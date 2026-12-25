@@ -9,7 +9,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   Decisions 3 and 12). It renders `LaunchComposer` as `MakeControls` renders `MakeHereModel`: a choice
   sets state, a refresh follows against the latest snapshot, and the view draws what the model says.
   The player picks the mission type, then the site, sees the craft with its bays (placed by `BayLayout`),
-  the hangar's bots on a rail and the trip as a bar (`TripBar`, drawn from the kernel's own phase lengths,
+  the hangar's bots on a rail (two cards whole and the rest scrolled to: the glass grows with what it holds, and a card a bot
+  would push CONFIRM LAUNCH off a small screen) and the trip as a bar (`TripBar`, drawn from the kernel's own phase lengths,
   so a timed site's bar and its trip cannot disagree; a rock field's is the middle sample's), and presses CONFIRM LAUNCH, which issues the composer's `LaunchExpedition`
   through `ShellActions.Execute` and closes on an accepted launch; a refusal stays on the screen in the
   kernel's words. `ShellRoot.OpenLaunch` is `ShellActions.LaunchRequested`, from the pad's LAUNCH and from
@@ -36,20 +37,21 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   The craft's bays are authored on its drawing: `assets/missions/glyphs/craft.json` is a
   `FrameArtSerializer` sidecar, as a loadout frame's is, naming each bay's anchor and its box, and
   `CraftBaysSidecarTests` holds it. **A bay is filled from its own picker** (`LaunchHoloscreen` opens
-  one beside the bay pressed, titled `BAY 2 · CHOOSE A BOT`, and `Pick` calls `Fill(bay, bot)`), an empty
+  one beside the bay pressed, titled `BAY 2 · CHOOSE A BOT`, and `Pick` calls `Fill(bay, bot)`). It lists the free bots of
+  the site's kind by name (`LaunchComposer.BotsFor`, `HM-K8 · EXTRACTION BOT`), and one greyed `NO BOT FREE` row when there is none; an empty
   open bay says `ADD A BOT` when a spare is free and `ASSEMBLE ONE IN ROBOTICS` when none is, a closed one
-  `CLOSED · SITE LIMIT 1`, and a picker row says `NONE IN HANGAR` or `ALL IN BAYS` for a bot it cannot
-  give; an emptied bay and an untouched one read alike (Ruling TB5-2). **A filled bay at a rock field flies a
-  program** (mining bot programs spec, Decision 7): its subline reads `PROGRAM: NEAREST ROCK`, and its picker's last
+  `CLOSED · SITE LIMIT 1`; an emptied bay and an untouched one read alike (Ruling TB5-2). **A filled bay at a rock field flies the
+  program its bot keeps** (bots are individuals spec, Decision 5): its subline reads `PROGRAM: NEAREST ROCK`, and its picker's last
   row, `PROGRAM: …`, after LEAVE EMPTY so the bot rows keep their places, gives way to a second picker on the same
   bay, `BAY 2 · CHOOSE A PROGRAM`, listing the bot type's programs (`LaunchComposer.ProgramsFor`), built in first, the
-  one it flies marked; `Pick` then calls `ChooseProgram`. There is no button under the box: the stage places its
+  one it keeps marked; a pick there **gives the bot that program at once** (`ProgramChange`, a `SetBotProgram`), whether or not the
+  launch is then confirmed. There is no button under the box: the stage places its
   boxes against the craft's drawing and has no room under them. The view's own spare count only
   chooses copy and `Fill` stays the arbiter. The route's ring draws one segment for the work, thick for one
   bot and n thin concentric arcs for n, `TripBar` draws the work as one span (a run's bots keep no common rounds;
   the stage's and the bar's reading is `WORK TYPICALLY m:ss`, and a field site's detail `8,000 KG MATTER MIX` over `6 TO 16 ROCKS`), and it scales to the one-bot trip when
   a crew saves time, leaving the crew's trip with a dashed outline run on to `1 BOT 4:21` (`1 BOT ABOUT 4:21` at a field). The hangar's
-  rows say `IN BAY 1` or `IN BAYS 1, 2`.
+  rows are its bots by name, and one aboard says `IN BAY 1`.
   **A rock field's trip is shown as a range** (seeded rock field spec, Decision 9): the field is unseen until the craft
   arrives, so the readout is `TYPICAL TRIP 3:56 TO 5:17`, the composer's `Estimate.Typical` over the sample fields
   (`TripSamples`), and everything that is one number (the ghost, the saving, the ×5 reading, the bar, the line's time

@@ -1,5 +1,5 @@
 {
-  "saveVersion": 15,
+  "saveVersion": 16,
   "contentVersion": "0.3.0",
   "savedAtTick": 1635,
   "state": {
@@ -5575,6 +5575,9 @@
           "bays": [
             1
           ],
+          "bots": [
+            1
+          ],
           "destination": "dock_a_hold",
           "fieldSeed": 7913505092261015510
         },
@@ -5595,6 +5598,9 @@
           "crew": [],
           "bays": [
             1
+          ],
+          "bots": [
+            2
           ],
           "destination": "dock_a_hold"
         },
@@ -5702,8 +5708,50 @@
             1,
             2
           ],
+          "bots": [
+            1,
+            3
+          ],
           "destination": "dock_a_hold",
           "fieldSeed": 9562357490077550096
+        }
+      ]
+    },
+    "bots": {
+      "nextBotId": 3,
+      "serials": [
+        {
+          "kind": "evidence_bot",
+          "last": 1
+        },
+        {
+          "kind": "extraction_bot",
+          "last": 2
+        }
+      ],
+      "bots": [
+        {
+          "id": 1,
+          "kind": "extraction_bot",
+          "serial": 1,
+          "name": "HM-K8",
+          "program": "nearest_rock",
+          "hangar": "hangar"
+        },
+        {
+          "id": 2,
+          "kind": "evidence_bot",
+          "serial": 1,
+          "name": "SE-K8",
+          "hangar": "hangar"
+        },
+        {
+          "id": 3,
+          "kind": "extraction_bot",
+          "serial": 2,
+          "name": "HM-B3",
+          "program": "nearest_rock",
+          "hangar": "hangar"
         }
       ]
     },
@@ -5712,7 +5760,7 @@
       "alerts": []
     },
     "journal": {
-      "totalEmitted": 129,
+      "totalEmitted": 132,
       "events": [
         {
           "tick": 1,
@@ -5921,6 +5969,13 @@
           "data": {
             "task": 7
           }
+        },
+        {
+          "tick": 265,
+          "category": "Logistics",
+          "code": "BotEnrolled",
+          "subject": "1",
+          "data": {}
         },
         {
           "tick": 265,
@@ -6409,6 +6464,13 @@
         },
         {
           "tick": 971,
+          "category": "Logistics",
+          "code": "BotEnrolled",
+          "subject": "2",
+          "data": {}
+        },
+        {
+          "tick": 971,
           "category": "Planning",
           "code": "OrderCompleted",
           "subject": "order",
@@ -6707,6 +6769,13 @@
         },
         {
           "tick": 1418,
+          "category": "Logistics",
+          "code": "BotEnrolled",
+          "subject": "3",
+          "data": {}
+        },
+        {
+          "tick": 1418,
           "category": "Planning",
           "code": "OrderCompleted",
           "subject": "order",
@@ -6901,7 +6970,7 @@
         ]
       }
     ],
-    "launchPrograms": [],
+    "newBotPrograms": [],
     "storyLocks": true,
     "storyFlags": [
       "lawyer_request"

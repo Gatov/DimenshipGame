@@ -203,9 +203,9 @@ carries 1,600 kg: teach them to leave any rock that holds less.*
 
 | Step | Hint under it |
 |---|---|
-| The Extraction Bot launches with a program of yours | On Programs, pick Extraction Bot under BOTS and change a block: that makes your copy. |
+| Every miner keeps a program of yours | On Programs, pick Extraction Bot under BOTS and change a block: that makes your copy, and the miners in the hangar keep it. |
 | It leaves rocks too small to fill a bot | Drag WHERE into the target above SORT BY, set it to load >= 1600 kg, then press APPLY. |
-| Two miners fly it and come home | LAUNCH with two bots. The bays start on your program. |
+| Two miners fly it and come home | LAUNCH with two bots. Each flies the program it keeps. |
 
 The trip's report then compares: HOME IN 2:29. LAST TRIP WITH 2 BOTS: 3:37. Mara's reply comes on her own clock, and the glass
 waits for the craft.
@@ -352,16 +352,16 @@ mission (#95), are done.** It extends the demo past Mara's reply.
 
    | Step | Hint under it |
    |---|---|
-   | The Extraction Bot launches with a program of yours | On Programs, pick Extraction Bot under BOTS and change a block: that makes your copy. |
+   | Every miner keeps a program of yours | On Programs, pick Extraction Bot under BOTS and change a block: that makes your copy, and the miners in the hangar keep it. |
    | It prefers a rock nobody has taken | Drag SORT BY into the target above distance, set it to locks, low first, then press APPLY. |
-   | Two miners fly it | LAUNCH with two bots. The bays start on your program. |
+   | Two miners fly it | LAUNCH with two bots. Each flies the program it keeps. |
 
    The step teaches the target picker (`docs/superpowers/specs/2026-12-21-target-picker-design.md`): a target is a kind
    and the stages that pick one, and a sort by locks before distance sends the second miner to a free rock. A where that
    skips a taken rock does as well on the Rift and also ticks the step.
 
-   The payoff is the trip's report: the trip flown while Mara checked, on the program that leaves small rocks, says BOTS 1 AND 2
-   SPLIT ROCK 2: 982 AND 800 KG, and the same field flown with this lesson's program has no such line.
+   The payoff is the trip's report: the trip flown while Mara checked, on the program that leaves small rocks, says HM-K8 AND
+   HM-B3 SPLIT ROCK 2: 982 AND 800 KG, and the same field flown with this lesson's program has no such line.
 2. **The ship's AI is upgraded.** She is introduced as a small hologram somewhere on the screen. Section 3.2 drafts her as
    Lyra.
 3. **The upgrade opens Recon and Scavenging.** **Recon** enters a *faster* stratum, where more time has passed, and searches

@@ -12,7 +12,7 @@ namespace Dimenship.ShellModel.Missions;
 /// the log.
 /// <para>
 /// News is what happened that the player did not just do and would want to know: a craft
-/// landed or called back, a facility built, a slot's space made ready, an order done, the story
+/// landed or called back, a bot in the hangar for the first time, a facility built, a slot's space made ready, an order done, the story
 /// moving on, a belt frozen with cargo it cannot put down. Routine work is not: a run, a haul, a
 /// switch-over, a wait for input. An old plan short or left waiting was news too until the plans went
 /// (room programs plan, Task 12). <b>A trip is news once, as it ends</b>: its launch was news too, and once the craft was
@@ -40,6 +40,9 @@ public static class EventNews
         // on. Starting one is not: it is the CONFIRM PREPARE the player has just pressed.
         EventCode.SpaceReady => true,
         EventCode.StoryFlagRecorded => true,
+
+        // The one place a bot's name is said as it is given: from here on the vessel speaks of it by that name.
+        EventCode.BotEnrolled => true,
 
         // A frozen belt is cargo it cannot put down, a fault. A facility with nothing it can start
         // is usually a wait for ore, which its own card already says.
@@ -82,6 +85,8 @@ public static class EventNews
                 return Done(e, snapshot, catalog);
             case EventCode.StoryFlagRecorded:
                 return e.Subject == LawyerRequest.Flag ? "The lawyer asked for evidence" : "The story moved on";
+            case EventCode.BotEnrolled:
+                return $"{Bot(e, snapshot)} JOINED THE HANGAR";
             case EventCode.AllTasksBlocked:
                 var line = snapshot.Transport(new ExecutorId(e.Subject))?.Label ?? e.Subject;
                 return $"{line} is blocked: its cargo cannot be put down";
@@ -89,6 +94,10 @@ public static class EventNews
                 return null;
         }
     }
+
+    /// <summary>The bot an enrolment names, by name: the event carries its id, and the roster never forgets a bot.</summary>
+    private static string Bot(SimEvent e, WorldSnapshot snapshot) =>
+        snapshot.Bots.FirstOrDefault(b => b.Id.ToString() == e.Subject)?.Name ?? "A bot";
 
     private static string Executor(string id, WorldSnapshot snapshot) =>
         snapshot.LabelOf(new ExecutorId(id));

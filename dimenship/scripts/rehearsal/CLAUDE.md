@@ -27,7 +27,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   **A block is dragged the same way** (`PresenterHands.Drag`, for the pad lesson's `IF this carries cargo` and `UNLOAD this`, and the miners' `WHERE`, let go on the
   upper half of SORT BY so it lands above). For the drop it puts the computer's own cursor there and back, since the engine reads the place on
   the block from that cursor and not from a pushed event. Its motions carry the held
-  button and a `Relative`, because Godot starts a drag on accumulated relative motion and not on position. The evidence bot's beat fits the camera
+  button and a `Relative`, because Godot starts a drag on accumulated relative motion and not on position. A bay's picker lists bots by name, so its row is found by the kind after the name
+  (`PickInBayPicker`), and which of two alike it takes is the roster's order. The evidence bot's beat fits the camera
   through the side panel and presses `← OVERVIEW` before ASSEMBLE, which is hidden while a socket is open. A list on a block is opened with a click and
   answered with the arrows and Enter, because its menu is a window of its own, and a number is typed over (`TypeOver`). During the first
   Rift trip it visits the EVENTS card and comes back by the trip's card. From `prepare` on nothing

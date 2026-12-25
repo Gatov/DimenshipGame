@@ -37,6 +37,31 @@ public class DemoPlaythroughTests
     }
 
     /// <summary>
+    /// The miners' lesson costs the presses it had: one edit on the Programs screen, APPLY and one launch. The miners are home
+    /// when it begins, so the copy reaches both; one away would keep the shipped program and leave the lesson open.
+    /// </summary>
+    [Test]
+    public void TheDemo_PlaysThrough_WithThePressesItHad()
+    {
+        var engine = new Vessel(Vessel.Campaign).Engine;
+        IReadOnlyList<BotState>? miners = null;
+
+        DemoPlaythrough.Run(engine, Vessel.Catalog, PublisherDemo.CreateDirector(),
+            e =>
+            {
+                if (e.BeatId == "tune_miners")
+                    miners = engine.Snapshot.Bots.Where(b => b.Kind == Runs.Miner).ToList();
+            });
+
+        Assert.That(miners!.Select(b => (b.Hangar?.Value, b.Program?.Value)), Is.EqualTo(new[] { ("hangar", "nearest_rock"), ("hangar", "nearest_rock") }));
+        var played = engine.Snapshot;
+        var written = played.Programs.Where(p => p.Id.IsWritten && p.For == ProgramFor.OfBot(Runs.Miner)).Select(p => p.Id).ToList();
+        Assert.That(written, Has.Count.EqualTo(1), "one copy, made by the first edit");
+        Assert.That(played.Bots.Where(b => b.Kind == Runs.Miner).Select(b => b.Program), Is.All.EqualTo(written[0]));
+        Assert.That(CrewsOf(played), Has.Count.EqualTo(2), "one trip before the lesson and one after it");
+    }
+
+    /// <summary>
     /// The evidence mission is uploaded and always succeeds: one trip to the corridor, home, and the
     /// recording is next. A second trip would mean some beat still waits on a fix nobody can make.
     /// </summary>
@@ -89,7 +114,7 @@ public class DemoPlaythroughTests
     [Test]
     public void TheMinersLesson_PaysOffOnTheNextTrip_AndTheReportSaysSo()
     {
-        var crews = CrewsOfTheDemo();
+        var crews = CrewsOf(PlayedDemo());
 
         Assert.That(crews.Select(m => TripClock.TripLength(Runs.Rift, m.Work!)), Is.EqualTo(new[] { 217L, 149L }));
         Assert.That(MissionMonitorModel.Compared(crews[1], Runs.Rift, crews), Is.EqualTo("HOME IN 2:29. LAST TRIP WITH 2 BOTS: 3:37"), "the story quotes it");
@@ -106,7 +131,8 @@ public class DemoPlaythroughTests
     [Test]
     public void TheCampaignsLesson_PaysOff()
     {
-        var last = CrewsOfTheDemo()[1];
+        var played = PlayedDemo();
+        var last = CrewsOf(played)[1];
         var program = last.Crew![0];
         var target = ProgramPath.All(program.Rules).Single(s => s.Step is SetTarget);
         var stages = ((SetTarget)target.Step).Stages.Prepend(new SortBy("locks", SortOrder.Low)).ToList();
@@ -114,17 +140,20 @@ public class DemoPlaythroughTests
 
         Assert.That(PublisherDemo.PrefersFreeRocks(program), Is.False);
         Assert.That(PublisherDemo.PrefersFreeRocks(taught), Is.True, "the program the lesson's middle step ticks");
-        Assert.That(last.Run!.Report.Select(RunNote.Text), Does.Contain("BOTS 1 AND 2 SPLIT ROCK 2: 982 AND 800 KG"), "story section 3.6 quotes it");
+        Assert.That(MissionMonitorModel.ReportOf(last, played), Does.Contain("HM-K8 AND HM-B3 SPLIT ROCK 2: 982 AND 800 KG"), "story section 3.6 quotes it");
         Assert.That(Runs.Of(2, taught, last.FieldSeed!.Value).Report.Where(n => n.Kind == RunNoteKind.Split), Is.Empty);
     }
 
-    /// <summary>The demo's two trips with two bots, in the order they flew: on Nearest Rock, then on the lesson's program.</summary>
-    private static IReadOnlyList<MissionState> CrewsOfTheDemo()
+    private static WorldSnapshot PlayedDemo()
     {
         var engine = new Vessel(Vessel.Campaign).Engine;
         DemoPlaythrough.Run(engine, Vessel.Catalog, PublisherDemo.CreateDirector());
-        return engine.Snapshot.Missions.Where(m => m.Site == Runs.RiftId && m.Bays.Count == 2).ToList();
+        return engine.Snapshot;
     }
+
+    /// <summary>The demo's two trips with two bots, in the order they flew: on Nearest Rock, then on the lesson's program.</summary>
+    private static IReadOnlyList<MissionState> CrewsOf(WorldSnapshot played) =>
+        played.Missions.Where(m => m.Site == Runs.RiftId && m.Bays.Count == 2).ToList();
 
     /// <summary>Mara keeps her own time: the demo reaches her reply on the tick it comes, whatever was done sooner.</summary>
     [Test]

@@ -12,7 +12,7 @@ public class MissionLogTests
     {
         var snapshot = vessel.Engine.Snapshot;
         var mission = snapshot.Missions[^1];
-        return MissionLog.Of(mission, Vessel.Catalog.Stratum(mission.Site)!, snapshot.Tick);
+        return MissionLog.Of(mission, Vessel.Catalog.Stratum(mission.Site)!, snapshot);
     }
 
     /// <summary>
@@ -54,6 +54,18 @@ public class MissionLogTests
         Assert.That(log.Where(e => e.Step == MissionLogStep.Bot).Select(e => e.Leg), Is.EquivalentTo(run.Bots.SelectMany(legs => legs)));
         Assert.That(log.Any(e => e.Leg?.Kind == LegKind.Cut), Is.True, "fixture: the trip cut something");
         Assert.That(log[^1].Tick, Is.EqualTo(vessel.Engine.Snapshot.Tick), "docked on the tick the craft landed");
+    }
+
+    /// <summary>The bay is not enough to say who: the same bay is another bot's on the next trip.</summary>
+    [Test]
+    public void ALogEntry_CarriesTheBotsName()
+    {
+        var vessel = new Vessel();
+        Missions.HomeFromTheRift(vessel);
+
+        var name = vessel.Engine.Snapshot.Bots.Single(b => b.Kind == Runs.Miner).Name;
+        Assert.That(LogOf(vessel).Where(e => e.Step == MissionLogStep.Bot).Select(e => (e.Bay, e.Bot)).Distinct(), Is.EqualTo(new[] { (1, name) }));
+        Assert.That(LogOf(vessel).Where(e => e.Step != MissionLogStep.Bot).Select(e => e.Bot), Is.All.Null, "the craft's own steps are nobody's");
     }
 
     [Test]

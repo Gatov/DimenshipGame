@@ -37,8 +37,9 @@ then Finished), and `PublisherDemo.Beats` is the demo's thirteen beats (`2026-12
 pad runs in the snapshot, and played by `DemoPlaythrough` through `ProgramScreen`, so a step the screen refuses fails the run; and
 `tune_miners`, DIRECTIVE 8, from `2026-12-24-demo-teaches-the-miners-design.md`: the bots' target leaves rocks under a bot's
 load, `PublisherDemo.LeavesSmallRocks`, and the same crew of two flies home in 2:29 where it took 3:37),
-and after them the campaign's `share_field`, DIRECTIVE 9 (mining bot programs spec, Decision 10: the Extraction Bot
-launches with a program of the player's whose target skips a taken rock, and two bots fly it), in a straight line: each
+and after them the campaign's `share_field`, DIRECTIVE 9 (mining bot programs spec, Decision 10: every miner aboard keeps
+a program of the player's whose target skips a taken rock, and two bots fly it; both lessons ask it of the roster, `OwnMinerPrograms`,
+and not of what a new bot starts on), in a straight line: each
 is entered once, so a beat's index is all a checkpoint needs to name it. **The publisher's demo ends at the reply**
 (`PublisherDemo.DemoEnds`, `DemoBeatCount` thirteen, `DemoIsOver`): the overlay's glance reads finished there, so the
 rehearsal's autopilot stops, the checkpoints are the thirteen, and `DemoPlaythrough.Run` stops there unless asked for the
@@ -150,8 +151,8 @@ moment alone (the dust is `CuttingDust`). `SinceArrival` is `WorkAt` running on 
 puff thins by, and `FieldRun.GoneAt` the tick it went at. `TripHeader.Progress` words a field trip's progress (`MissionProgress.Of(mission, permille)`, a
 `RunProgress`) for the pad's card and the Missions feed's header alike: `LANDED 2,400 kg · ABOARD 800 kg`, what is in the craft
 and what its bots carry; the feed's cargo bar shows
-what has landed of the most the trip could land (`FieldRun.Hold`, the craft's hold at the Rift). `MissionMonitorModel.ReportOf(mission)` is the run's report, one line a `RunNote`
-(`BOTS 1 AND 2 SPLIT ROCK 3: 350 KG EACH`, `BOT 2 FOUND ROCK 4 GONE: BOT 1 HAD CUT IT`, `THE HOLD IS FULL`), and only once the trip is `Delivered`.
+what has landed of the most the trip could land (`FieldRun.Hold`, the craft's hold at the Rift). `MissionMonitorModel.ReportOf(mission, snapshot)` is the run's report, one line a `RunNote`, its bots named by `CrewNames`
+(`HM-K8 AND HM-B3 SPLIT ROCK 3: 350 KG EACH`, `HM-B3 FOUND ROCK 4 GONE: HM-K8 HAD CUT IT`, `THE HOLD IS FULL`), and only once the trip is `Delivered`.
 The craft does not fly; it moves by dimensional shift, so it appears at its station (`landing`) and
 leaves it in place, and no scene has an approach corridor or an `approach` place any more. Its glyph
 is a hexagonal hull with no nose or tail, never rotated, on a 128-unit canvas (`MissionGlyphs.CraftSide`),
@@ -166,17 +167,17 @@ says `NO BOT NEEDED` and the rest are closed at the kernel's limit of 1, so no c
 the kernel does not hold), the hangar's bots as the pad sees them (`HangarBot`, free stock only, because a launch
 takes free stock and a count that included a bot set aside for a delivery would offer one the kernel then
 refuses), the `TripEstimate` and the phases the kernel will step, and the one `LaunchExpedition` a LAUNCH press
-issues, carrying `Crew`, the bays that hold a bot. **Each bay flies a program** (mining bot programs spec, Decision 7):
-`LaunchBay.Program` starts on the bot's launch default and `ChooseProgram(bay, id)` takes one of `ProgramsFor(bay)`,
-the bot type's programs; a choice is forgotten when its bay is emptied or takes another bot, and with the kind or
-site. The command names the bays that hold a bot (`Bays`), so a bot left alone in bay 2 flies from bay 2 and the report,
-RUN BY and the scene's dock all say bay 2. At a field the estimate is the range the bays would make over twenty fixed sample fields (`TripSamples.Fly`, seeds 1
+issues, naming the bots aboard and their bays. **Each bay holds one named bot and flies the program that bot keeps** (bots are
+individuals spec, Decisions 4 and 5): `BotsFor(bay)` are the free ones it may take, and `ProgramChange(bay, id)` is the `SetBotProgram`
+that gives its bot another of `ProgramsFor(bay)`, sent at once and remembered by the bot and not by the bay. A bay starts on the bot
+that last flew from it to a site of this kind off this pad, when that bot is home, and else on the first free one in roster order;
+the crew's size is the last trip's. The command names the bays that hold a bot (`Bays`), so a bot left alone in bay 2 flies from bay 2, and the report's names and
+the scene's dock are that bay's. At a field the estimate is the range the bays would make over twenty fixed sample fields (`TripSamples.Fly`, seeds 1
 to 20, the kernel's own `FieldRun.Of` over each bot aboard on its bay's program; the 3rd, 11th and 18th length, seeded
 rock field spec, Decision 9): the trip's own field is drawn at the launch, so its length is not known before and is not
 promised. `Estimate.Typical` is the range, and `Work`, `Total`, `OneBotTotal`, `Saving` and `SAVES NO TIME` read the
-middles. **A crew is flown once** (`_flown`, keyed by site, each bay's bot and number, and its program's text, never a
-snapshot's object), because the screen reads the estimate on every snapshot; a kept range is the same object, which is how the tests tell. The command carries each bay's program in bay order (`Programs`); a
-timed site's bots run none. `OneBotTotal` is the same trip flown by one bot on the first bay's program, so `Saving` is
+middles. **A crew is flown once** (`_flown`, keyed by site, each bay's bot and number, and its bot's program's text, never a
+snapshot's object), because the screen reads the estimate on every snapshot; a kept range is the same object, which is how the tests tell. A timed site's bots run no program. `OneBotTotal` is the same trip flown by one bot on the first bay's program, so `Saving` is
 what the crew buys (79 ticks for two on Nearest Rock between the middles, which the screen draws as the ghost of the one-bot
 trip and as `3:02 −1:19`, U+2212). The estimate keeps no rounds: a run's bots keep no common step. **It adds no launch rule of its own**: `Command` is formed
 whenever a bay holds the site's bot, and a refusal is the kernel's, worded by the kernel, because a
@@ -243,21 +244,21 @@ A pad's blocks begin with `if this carries cargo`, its own hold's answer (`Fact.
 Storage and not the pad. Each block carrying the step it drops, and the controls on a step (`Slots`, changed by `With`, both by
 the one order `Uses` writes), offering products and sources of unlocked recipes only (`WorldSnapshot.UnlockedRecipes`)
 but always what the program already names. **`ProgramScreen`** is the screen's state, kept by the shell across a view change:
-the facility or bot type picked (`PickBot(bot)`: a bot with programs is `Bot`, and RUN, worded LAUNCH DEFAULT, sends
-`SetLaunchProgram`; one with none, the Evidence Bot, is `OnBot` with nothing to edit), the program shown (two
+the facility or bot type picked (`PickBot(bot)`: a bot with programs is `Bot`, and RUN, worded GIVE TO ALL, sends
+`SetNewBotProgram` and a `SetBotProgram` for each bot of the kind in a hangar that keeps another; `KeptAway` names the ones away,
+which are sent nothing; one with none, the Evidence Bot, is `OnBot` with nothing to edit), the program shown (two
 choices, since showing a program changes no facility), and a draft per program, with at most one new program per
 kind; a new bot program starts with GO HOME, `if this carries cargo / return to craft / exit`, and an empty FIND; a
 facility's with CHOOSE A JOB and LOAD FOR IT (`load what job needs`), a pad's with an empty UNLOAD. `Edit` on a
 built-in program tries the change first, then sends `CloneProgram` and makes it on the copy, so a drop that does not
-fit leaves no copy, and a bot that launched on the original launches on the copy (a second command, since
-`CloneProgram` names a facility; CLONE does the same); `Apply` keeps the undo
+fit leaves no copy, and every bot at home that kept the original keeps the copy, as new bots do if they started on it (commands after the clone's, since
+`CloneProgram` names a facility; CLONE does the same); a bot away stays on the original; `Apply` keeps the undo
 (`ProgramEditor.Applied`); `JobStep` is null on a changed draft, whose lines the facility has not read. The view calls
 `See` with every snapshot. **`ProgramTargets`** lists what runs a program: the facilities, then under BOTS each bot
-type some program is for (the Extraction Bot, `Bot` set and `Runs` its launch default), then the Evidence Bot (`Runs`
+type some program is for (the Extraction Bot, `Bot` set and `Runs` what a new one starts on), then the Evidence Bot (`Runs`
 null, only to say its mission is uploaded: `Missions/EvidenceMission`); and the programs of a type with who runs
 each, unbuilt slots included, since the kernel refuses to delete a program for those too, and for a bot program
-`LAUNCH DEFAULT` and `PAD 1 · BAY 2` for each bay of a trip under way flying it (`MissionState.Crew`, numbered by the
-mission's own `Bays`, which are known before the run is).
+`NEW BOTS` and the name of every bot that keeps it, wherever it is.
 
 **`MissionReplay`** (`Missions/`, `2026-12-23-mission-replay-design.md`) plays a delivered mission again: whole milli-ticks
 from the launch, and `Mission`, the record as the snapshot carried it at that moment, which `TripClock` reads like a live

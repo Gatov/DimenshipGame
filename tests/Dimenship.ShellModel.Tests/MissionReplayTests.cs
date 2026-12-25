@@ -2,6 +2,7 @@ using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.State.Save;
+using Dimenship.Core.Tests.Simulation;
 using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Missions;
 using NUnit.Framework;
@@ -113,7 +114,7 @@ public class MissionReplayTests
 
         Assert.That(engine.Execute(new UnloadPad(new ExecutorId("dock_a"))), Is.InstanceOf<CommandAccepted>());
         engine.Advance(1_000);
-        var launch = engine.Execute(new LaunchExpedition(new ExecutorId("dock_a"), Missions.Rift));
+        var launch = engine.Execute(Launches.Of(engine, new ExecutorId("dock_a"), Missions.Rift));
         Assert.That(launch, Is.InstanceOf<CommandAccepted>(), (launch as CommandRefused)?.Reason);
         Missions.AdvanceUntilAllHome(engine);
         Assert.That(engine.Snapshot.Missions[^1].Run!.Rocks, Is.Not.EqualTo(Mission().Run!.Rocks), "another trip, another field");
@@ -226,7 +227,9 @@ public class MissionReplayTests
     [Test]
     public void AtItsEnd_ItStops_ReadsAsDelivered_AndPlayStartsItAgain()
     {
-        var replay = RiftReplay();
+        var vessel = new Vessel();
+        var home = Missions.HomeFromTheRift(vessel);
+        var replay = new MissionReplay(home, SiteOf(home));
         var start = replay.Tick;
 
         replay.Step(10_000_000);
@@ -235,7 +238,9 @@ public class MissionReplayTests
         Assert.That(replay.Playing, Is.False);
         Assert.That(replay.Permille, Is.EqualTo(1000));
         Assert.That(replay.Mission.Phase, Is.EqualTo(MissionPhase.Delivered));
-        Assert.That(MissionMonitorModel.ReportOf(replay.Mission), Is.Not.Empty, "the report shows as after a landing");
+        Assert.That(MissionMonitorModel.ReportOf(replay.Mission, vessel.Engine.Snapshot), Is.Not.Empty, "the report shows as after a landing");
+        Assert.That(MissionMonitorModel.ReportOf(replay.Mission, vessel.Engine.Snapshot),
+            Is.EqualTo(MissionMonitorModel.ReportOf(home, vessel.Engine.Snapshot)), "and names the same bots");
 
         replay.TogglePlay();
 

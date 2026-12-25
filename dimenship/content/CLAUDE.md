@@ -94,7 +94,9 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   default vessel a placed `hangar` node under the Launch Pads and between them (one for the vessel, not
   one per pad, built from the start) and three `hangar_link` lines, one from each factory's buffer. Every
   mission dock's scenario facility names it with `hangar`, and the loader requires one on every dock.
-  `items.json` requires `bot` on every item, and a bot is none of the other tiers. Every other item a recipe uses
+  `items.json` requires `bot` on every item, and a bot is none of the other tiers. A bot requires `letters`,
+  one or two capitals and no other kind's, its frame's and then its tool's, which begin the name a new one is given (`HM-K8`);
+  anything else is refused them. The name is then the bot's own and saved, so editing them renames no bot of a campaign under way. Every other item a recipe uses
   is stored in the hold; there is no `workpiece` field, and the loader refuses one as an unknown field.
   **`items.json` likewise requires `unit` on every item**, exactly `"kg"` (a weighed material: matter mix, void dust,
   basic metals, technical materials and scrap) or `"count"` (everything else, the bots and construction units
@@ -117,7 +119,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
 - `catalog/programs.json` holds the **programs** (`2026-12-18-facility-programs-design.md`), read into
   `ContentCatalog.Programs` in file order as `FacilityProgram` trees (`src/Dimenship.Core/Programs/`). Each is `for`
   one kind of facility (`factory`, `matter_reactor` or `mission_dock`) or one type of bot, named by its item id
-  (`extraction_bot`), and **the first for a kind is what that kind starts on** (a bot's is its launch default until
+  (`extraction_bot`), and **the first for a kind is what that kind starts on** (for a bot's kind, what a new bot starts on until
   the player sets another). A bot's actions are `target` and `return` (`craft`), and its conditions `no_target`,
   `carries_cargo`, `at_craft` and `cargo_fill` (`compare` and `percent`, of what the bot can carry), and no other. A pad's
   are `stock`, `storage_fill` (both Resource Storage, as for every facility) and `carries_cargo`, which asks its own hold. A program is `rules`, which may be empty for any kind; a rule is a

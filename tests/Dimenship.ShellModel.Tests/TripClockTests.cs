@@ -170,7 +170,7 @@ public class TripClockTests
         var cancelled = TheTrip(vessel);
         Assert.That(TripClock.Countdown(cancelled, Site("shallow_rift"), vessel.Engine.Snapshot.Tick), Is.Null);
         Assert.That(TripClock.Of(cancelled, Site("shallow_rift"), vessel.Engine.Snapshot.Tick, 0), Is.Null);
-        Assert.That(MissionMonitorModel.ReportOf(cancelled), Is.Empty);
+        Assert.That(MissionMonitorModel.ReportOf(cancelled, vessel.Engine.Snapshot), Is.Empty);
     }
 
     [Test]

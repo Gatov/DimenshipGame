@@ -48,7 +48,9 @@ public sealed record SaveLoadResult(WorldState? State, IReadOnlyList<SaveError> 
 public static partial class WorldSave
 {
     /// <summary>
-    /// The format's version. Version 15 is the one in which a facility keeps the tasks its program made (tasks book their
+    /// The format's version. Version 16 is the one in which every bot is somebody (bots are individuals spec, Decision 1):
+    /// a version 15 world has bots by the quantity and trips that name nobody, and which of them flew could only be made up.
+    /// Version 15 was the one in which a facility keeps the tasks its program made (tasks book their
     /// material spec, Decision 9), where a version 14 world wrote the one job a room waited to load for, and an order has one
     /// job. Version 14 dropped state nothing used (#108): a version 13 world also wrote a compute budget,
     /// reservations, robots, a mission's robot group, and each facility's efficiency, integrity and installed programs, all
@@ -67,7 +69,7 @@ public static partial class WorldSave
     /// the reactors now make for the same orders, while no released build wrote a player save and the
     /// demo's checkpoints are re-recorded by a tool. A newer save is refused too.
     /// </summary>
-    public const int CurrentVersion = 15;
+    public const int CurrentVersion = 16;
 
     public static string Write(ContentCatalog catalog, WorldState state) =>
         JsonSerializer.Serialize(

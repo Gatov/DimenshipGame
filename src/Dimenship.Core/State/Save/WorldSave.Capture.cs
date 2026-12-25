@@ -46,6 +46,24 @@ public static partial class WorldSave
             NextMissionId = state.Missions.NextMissionId,
             Missions = state.Missions.Missions.Select(Capture).ToList(),
         },
+        Bots = new BotsDto
+        {
+            NextBotId = state.Bots.NextBotId,
+            Serials = state.Bots.NextSerial
+                .OrderBy(pair => pair.Key.Value, StringComparer.Ordinal)
+                .Select(pair => new BotSerialDto { Kind = pair.Key.Value, Last = pair.Value })
+                .ToList(),
+            Bots = state.Bots.Bots.Select(b => new BotDto
+            {
+                Id = b.Id.Value,
+                Kind = b.Kind.Value,
+                Serial = b.Serial,
+                Name = b.Name,
+                Program = b.Program?.Value,
+                Hangar = b.Hangar?.Value,
+                Mission = b.Mission?.Value,
+            }).ToList(),
+        },
         Alerts = new AlertsDto
         {
             NextAlertId = state.Alerts.NextAlertId,
@@ -67,9 +85,9 @@ public static partial class WorldSave
         },
         NextProgramInstanceId = state.Programs.NextInstanceId,
         Programs = state.Programs.Written.Select(ProgramDto).ToList(),
-        LaunchPrograms = state.LaunchPrograms
+        NewBotPrograms = state.NewBotPrograms
             .OrderBy(pair => pair.Key.Value, StringComparer.Ordinal)
-            .Select(pair => new LaunchProgramDto { Bot = pair.Key.Value, Program = pair.Value.Value })
+            .Select(pair => new NewBotProgramDto { Bot = pair.Key.Value, Program = pair.Value.Value })
             .ToList(),
 
         // Written even when empty, and sorted here rather than left to the set's comparer, as
@@ -238,6 +256,7 @@ public static partial class WorldSave
             .ToList(),
         Crew = m.Crew.Select(ProgramDto).ToList(),
         Bays = m.Bays.ToList(),
+        Bots = m.Bots.Select(b => b.Value).ToList(),
         Destination = m.Destination.Value,
         FieldSeed = m.FieldSeed,
     };

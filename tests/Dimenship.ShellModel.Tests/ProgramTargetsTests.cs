@@ -1,6 +1,7 @@
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.Tests.Simulation;
 using Dimenship.ShellModel.Programs;
 using NUnit.Framework;
 
@@ -36,54 +37,39 @@ public class ProgramTargetsTests
         Assert.That(bots[0], Is.EqualTo(new ProgramTarget(null, "Extraction Bot", new ProgramId("nearest_rock"), true, new ItemId("extraction_bot"))));
     }
 
-    /// <summary>A bay is named by its number on the launch screen: one bot sent from bay 2 is BAY 2, not the first bot.</summary>
+    /// <summary>
+    /// Who keeps it, by name and in roster order, wherever each is. A bay under way is not listed: it flies its bot's own
+    /// program, and the bot is named already.
+    /// </summary>
     [Test]
-    public void ABotSentFromBay2_IsRunBy_Bay2()
+    public void ABotProgramsRow_SaysWhoKeepsIt()
     {
         var vessel = new Vessel();
         vessel.Commission(new ExecutorId("dock_a"));
         vessel.PutInHangar(Runs.Miner);
+        vessel.PutInHangar(ProgramTargets.EvidenceBot);
+        vessel.PutInHangar(Runs.Miner);
         vessel.Engine.Advance(1);
-        Assert.That(vessel.Engine.Execute(new LaunchExpedition(new ExecutorId("dock_a"), Runs.RiftId, 1, null, new[] { 2 })),
-            Is.InstanceOf<CommandAccepted>());
+        Launches.Send(vessel.Engine, new ExecutorId("dock_a"), Runs.RiftId);
 
-        // On the way out the run is withheld, and the bay is the launch's own to say; at the site the run says the same.
-        foreach (var (ticks, phase) in new[] { (0L, MissionPhase.Preparing), (15L, MissionPhase.Outbound), (15L, MissionPhase.Working) })
-        {
-            vessel.Engine.Advance(ticks);
-            Assert.That(vessel.Engine.Snapshot.Missions.Single().Phase, Is.EqualTo(phase), "fixture");
-            var rows = ProgramTargets.Programs(vessel.Engine.Snapshot, Dimenship.Core.Programs.ProgramFor.OfBot(Runs.Miner));
-
-            Assert.That(rows.Single().RunBy, Is.EqualTo(new[] { "LAUNCH DEFAULT", "PAD 1 · BAY 2" }), $"{phase}");
-        }
+        Assert.That(Rows(vessel).Single().RunBy, Is.EqualTo(new[] { "NEW BOTS", "HM-K8", "HM-B3" }));
     }
 
     [Test]
-    public void ABotProgram_IsRunBy_TheLaunchDefault_AndEachBayFlyingIt()
+    public void TwoProgramsOfAKind_EachSayTheirOwnKeepers()
     {
-        var vessel = new FieldVesselForTargets();
-        var rows = ProgramTargets.Programs(vessel.Snapshot, Dimenship.Core.Programs.ProgramFor.OfBot(new ItemId("extraction_bot")));
+        var vessel = new Vessel();
+        vessel.PutInHangar(Runs.Miner);
+        vessel.PutInHangar(Runs.Miner);
+        vessel.Engine.Advance(1);
+        var copy = ((CommandAccepted)vessel.Engine.Execute(new CloneProgram(new ProgramId("nearest_rock"), null))).Program!.Value;
+        Assert.That(vessel.Engine.Execute(new SetBotProgram(new BotId(2), copy)), Is.InstanceOf<CommandAccepted>());
 
-        Assert.That(rows.Single().RunBy, Is.EqualTo(new[] { "LAUNCH DEFAULT", "PAD 1 · BAY 1", "PAD 1 · BAY 2" }));
+        Assert.That(Rows(vessel).Select(r => string.Join(", ", r.RunBy)), Is.EqualTo(new[] { "NEW BOTS, HM-K8", "HM-B3" }));
     }
 
-    /// <summary>The shipped vessel with two Extraction Bots on their way to the Rift from Pad 1.</summary>
-    private sealed class FieldVesselForTargets
-    {
-        public FieldVesselForTargets()
-        {
-            var vessel = new Vessel();
-            vessel.Commission(new ExecutorId("dock_a"));
-            vessel.PutInHangar(Runs.Miner);
-            vessel.PutInHangar(Runs.Miner);
-            vessel.Engine.Advance(1);
-            var launch = vessel.Engine.Execute(new LaunchExpedition(new ExecutorId("dock_a"), Runs.RiftId, 2));
-            Assert.That(launch, Is.InstanceOf<CommandAccepted>(), launch.ToString());
-            Snapshot = vessel.Engine.Snapshot;
-        }
-
-        public WorldSnapshot Snapshot { get; }
-    }
+    private static IReadOnlyList<ProgramRow> Rows(Vessel vessel) =>
+        ProgramTargets.Programs(vessel.Engine.Snapshot, Dimenship.Core.Programs.ProgramFor.OfBot(Runs.Miner));
 
     [Test]
     public void ProgramRows_SayWhichAreBuiltIn_AndWhoRunsEach()

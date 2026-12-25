@@ -9,11 +9,11 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
 | Namespace | What lives there |
 | :--- | :--- |
 | `Content/` | The catalog and scenarios: `ContentCatalog`, `Scenario`, `Archetypes`, the JSON loader (`JsonContentSource`) and its file-system seam (`IContentFileSystem`), and where an item may be stored: `ItemAcceptance`, one question over `BotAcceptance`. `StoryLock` is the one question of whether the story has opened a site: `ClosedBy(site, storyLocks, flags)` answers the flag the site still waits for, or null, and `IsOpen` is that being null, so the kernel's launch and the launch composer cannot each decide it. |
-| `Simulation/` | `SimulationEngine`, `WorldSnapshot`, `Ids`, `Quantities`, `Units`, `SimEvent`. The engine is one partial class across files by concern: `SimulationEngine.cs` (state, `Advance`, `Tick`, the forwards to its collaborators) and `.Commands`, `.Orders`, `.Rooms`, `.Hauls`, `.Production`, `.Transport`, `.Power`, `.Space`, `.Expeditions`. A new member goes in the file of its concern; `Tick` stays the one place the phase order is written. Beside it are four internal, stateless collaborators, each built over the catalog and the state and never handed the engine, so none can read its per-tick scratch: `Resolver` (archetypes, rates, queues), `StorageMath` (stock, free stock, room, volume, the writes; a write to a storage the vessel lacks throws), `SnapshotBuilder` (the snapshot, given the tick's deltas as an argument) and `EngineOrderWorld` (the order planner's `IOrderWorld`). Each has direct tests (`Collaborators.Over` builds them with no engine). Six more serve the programs: `RoomWaits` (why a room is not working), `RoomHelp` (whether anybody will bring what it lacks, and for the snapshot who and how, as a `HelpReading`, with `WaitingLoop` for the rooms that wait on each other), `Bookings` (the one hand-out of storage from the top of the ranking down: what each task was handed and lacks, and what nobody booked), `Needs` (what is still to be made of an item, and who asks), `RoomCall` (what a room's program comes to, changing nothing) and `RoomFit` (how many batches fit). `.Programs` holds the commands that write, clone, change, rename and delete the player's programs. |
+| `Simulation/` | `SimulationEngine`, `WorldSnapshot`, `Ids`, `Quantities`, `Units`, `SimEvent`. The engine is one partial class across files by concern: `SimulationEngine.cs` (state, `Advance`, `Tick`, the forwards to its collaborators) and `.Commands`, `.Orders`, `.Rooms`, `.Hauls`, `.Production`, `.Transport`, `.Power`, `.Space`, `.Expeditions`, `.Bots`. A new member goes in the file of its concern; `Tick` stays the one place the phase order is written. Beside it are four internal, stateless collaborators, each built over the catalog and the state and never handed the engine, so none can read its per-tick scratch: `Resolver` (archetypes, rates, queues), `StorageMath` (stock, free stock, room, volume, the writes; a write to a storage the vessel lacks throws), `SnapshotBuilder` (the snapshot, given the tick's deltas as an argument) and `EngineOrderWorld` (the order planner's `IOrderWorld`). Each has direct tests (`Collaborators.Over` builds them with no engine). Six more serve the programs: `RoomWaits` (why a room is not working), `RoomHelp` (whether anybody will bring what it lacks, and for the snapshot who and how, as a `HelpReading`, with `WaitingLoop` for the rooms that wait on each other), `Bookings` (the one hand-out of storage from the top of the ranking down: what each task was handed and lacks, and what nobody booked), `Needs` (what is still to be made of an item, and who asks), `RoomCall` (what a room's program comes to, changing nothing) and `RoomFit` (how many batches fit). `.Programs` holds the commands that write, clone, change, rename and delete the player's programs. |
 | `Production/` | `SchematicDefinition`, `SchematicCatalog`, `ProductionTask`, `TransportTask`. |
 | `Programs/` | The one language every facility's program is written in (`docs/superpowers/specs/2026-12-18-facility-programs-design.md`): `FacilityProgram` (`For` one `FacilityType`, a list of named `ProgramRule`s, each a `Name` and a tree of steps, with no kind: `docs/superpowers/specs/2026-12-21-named-rules-design.md`), the steps (`Branch`, whose `Else` is null for none; `SetJob`, `TakeOrderedWork`, `LoadJob`, `UnloadThis`, and `ExitProgram`), the conditions (`FactHolds`, `NeedIs`, `StockIs`, `StockCovers`, `StorageFillIs`, and a bot's `CargoFillIs`) and `JobSize`. **A program runs once a cycle like statements**: `RuleRunner.Run(program, cycle)` walks every rule in order and hands each action reached to the `IProgramCycle`, which sets what it sets (`Sets`: Job, Load, Unload, Course), so **a later action overwrites an earlier one**, a job of nothing sets no job, and a question reads what the actions above left; `exit` ends the run, and `RunEnd` says so and lists the `StockCovers` that were false on the way (`StockCovers` answers null with no job, which adds none); it names no program id. What a rule may hold is the type's alone (`ProgramCheck.SetsFor`, `SetsOf`, `Fits(condition, ProgramFor)`): nothing may follow an exit in its list, no rule may follow one whose body holds an exit directly, and a rule's name is 1 to `LongestRuleName` (24) letters, digits, spaces and `- ' . , ! ?`, unique in any case (`RuleNameFault`); its heading prints in capitals. `ProgramPath` addresses a step (nothing else takes a path's text apart) and `ProgramPath.Any` walks the steps without writing paths, for what the kernel asks each tick, `RuleText` prints the player's text from the same tree (`LineOfJob` finds, in the lines printed, the one that set a job), `ProgramCheck` says what is wrong with a tree or a name (`MostBatches` 99, `LongestName` 24) for the loader, the save, the commands and the editor alike, and `ProgramNames.ForCopy` names a clone (`F.A` then `F.A v2`, by `NextClone`), except that a copy of a program with no rules is named as a new one (`Program 1`), since the pad's first program, copied from `Empty`, read `EMPTY V2` beside its unload rule. `ProgramFault.IsEmptyList` is a body, then or else left empty: unfinished, not wrong, which the editor draws in the warning colour. The JSON form is in the content notes. `RuleRunner.Compares` is `Comparison`'s one meaning. A program is `For` a `ProgramFor`: a facility type, or a bot type by its item id (mining bot programs spec), whose actions are `SetTarget(TargetKindId Kind, IReadOnlyList<TargetStage> Stages)` and `ReturnToCraft`, and facts `HasNoTarget`, `CarriesCargo` and `AtCraft`; `ProgramCheck` refuses a facility's words in a bot's program and the reverse. A target's stages (`docs/superpowers/specs/2026-12-21-target-picker-design.md`) are `WhereNumber`, `WhereTag` and `SortBy`, steps of their own at `…stages[i]` (`ProgramPath.Stages`); `TargetPicker.Pick(stages, candidates)` filters, sorts top to bottom, breaks ties by the lower number and answers the first or null, a pure function the field run calls; `ProgramCheck.Faults` takes the catalog's `TargetKinds` and refuses an unknown kind, one the bot's item does not list, a property the kind lacks, a tag sorted or compared by order, a where after a sort, more than `MostStages` (6), and locks outside 0 to `MostLocks` (8). |
 | `Orders/` | The order planner (*Orders and rooms*, below): `OrderPlanner.Plan` (pure) over `IOrderWorld`, the `OrderRequest` / `OrderPlan` records, and `RecipeWords`, which words a recipe (`Basic Metals from Matter Mix`) for the planner's refusals, the engine's placing refusals and the shell alike. |
-| `State/` | `WorldState` and its ledgers, `VesselState`, `ScenarioSeeder`, `State/Orders.cs` (`OrderBook`, `Order`, `Batch`) and `State/Save/` (the save DTOs and `WorldSave`). `WorldState.StoryLocks` and `StoryFlags` are the story's two facts the kernel keeps (the Gotchas have the rules). |
+| `State/` | `WorldState` and its ledgers, `VesselState`, `ScenarioSeeder`, `State/Orders.cs` (`OrderBook`, `Order`, `Batch`) and `State/Save/` (the save DTOs and `WorldSave`). `WorldState.StoryLocks` and `StoryFlags` are the story's two facts the kernel keeps (the Gotchas have the rules). `WorldState.Bots` is the roster of the vessel's bots (*Bots*, below). |
 | `Presentation/` | Projections of a snapshot, made and thrown away by the shell (*Projections*, below). |
 
 ## Orders and rooms
@@ -46,6 +46,23 @@ Five specs hold the rules and their reasons: `docs/superpowers/specs/2026-12-16-
 - **The save refuses, by path, whatever play could not have left** (`WorldSave.Restore.cs`, `WorldSave.Checks.cs`). A new field on a job, batch, haul or wait needs its check there.
 - **The tests' witnesses work by their own sums**: `Orders/MaterialLedger` weighs all material every tick, and `Orders/RandomPlayer` plays seeded sessions over it without ever asking `Bookings`, `Needs` or `RoomCall`. Keep it so, or a fault agrees with itself. Stalls the owner chose to keep are in `docs/known-issues.md` and `KnownStallTests`.
 
+## Bots
+
+`docs/superpowers/specs/2026-12-25-bots-are-individuals-design.md` holds the rules and their reasons.
+
+- **The roster and the hangar's stock are two records of one thing, and must agree** (Decision 1): for every hangar and kind,
+  the bots of `WorldState.Bots` there are the whole bots of its stock. Whatever writes one writes the other in the same step
+  (`SimulationEngine.Bots.cs`: `Board` at a launch, `Disembark` at a landing or a cancel). A save that breaks it is drift, and
+  random play checks it after every tick (`Roster.Fault` in the tests).
+- **A bot is enrolled when a whole one stands in a hangar**, once a tick after transport (`WorldState.EnrolArrivals`, which the
+  seeder calls too). On the factory floor and the line it is unnamed stock. Roster order is enrolment order, and nothing sorts it.
+- **A name is made once, at enrolment, and saved** (Decision 2): `Bot.Name`, by `BotDesignation.For` from the kind's `letters` and its
+  serial, passing over any name in use. Only `RenameBot` changes it, wherever the bot is. No two bots have the `Same` name, so a
+  refusal or a report may name a bot by it alone. Nothing on a screen sends `RenameBot` yet.
+- **A bot of a kind some program is for always keeps one** (Decision 3), from its enrolment (`WorldState.NewBotProgramOf`).
+  `SetBotProgram` changes it, only while the bot is in a hangar; `SetNewBotProgram` changes what the next one starts on and no bot
+  aboard. A program a bot keeps cannot be deleted. The Evidence Bot keeps none.
+
 ## Projections
 
 `Presentation/` holds projections of a snapshot, made and thrown away by the shell. Each type's doc comment has its rules, and the record above their exact cases.
@@ -60,6 +77,8 @@ Five specs hold the rules and their reasons: `docs/superpowers/specs/2026-12-16-
 - `WaitText` is a wait in the player's words, and `WaitSubject` what the words are about, both chosen by the same branch. A room's card and its inspector read the one sentence. `WayOut` is the line for a factory stopped at a part nobody makes, and null for any other wait.
 - `RoomReport` and `OrderList` are a room's and the orders' readings. `RoomReport.Queue` is a facility's tasks in the order they get material, its program's among its orders, off `WorldSnapshot.Lacked`; `OrderList` holds the player's orders only. An order reads `DELIVERING` only while the kernel says so (`OrderReading.Delivering`), and `CancelCost` words what a cancel would lose.
 - `ItemTiers` sorts items by what makes and uses them, and is never authored.
+- `HangarBots` is who is in a hangar, and who of a kind is free to fly, in roster order; `CrewNames` is a trip's bots by bay, for
+  every view that says who did what (`RunNote.Text` takes it).
 - `PadMissions` and `PadCargo` are a pad's current mission and its UNLOAD, written once so that no two views filter them differently.
 - `StockLocations` and `HeldStock` say where an item is and who has set it aside, a task that booked it included (`WorldSnapshot.Booked`). Free is `Amount − Held` everywhere.
 - `SpacePreparation` is one slot's space. Its `Owed` is already net of what orders still send, so a covered space offers nothing.
@@ -74,7 +93,7 @@ Five specs hold the rules and their reasons: `docs/superpowers/specs/2026-12-16-
 - **Declaration order is the determinism contract.** Content order, executor order, item order — a
   helper that reorders anything is hiding a bug. `WorldBuilder` in the tests preserves it for this
   reason.
-- **A tick advances expeditions, then the rooms' calls, then transport, then commissioning, then
+- **A tick advances expeditions, then the rooms' calls, then transport, then the enrolling of bots, then commissioning, then
   production (a room on its program takes its own step there), then sending home, in that
   order.** A mission steps one timed phase and, once docked, lands its cargo: a landing is an
   unload, and it comes first for the reason a belt unloads before it advances: cargo an
@@ -159,7 +178,10 @@ rather than reusing it, and `WorldSave` maps between them, one method per part o
   loader, and `TryParse` alone accepts `"42"`.
 - **Sets are written sorted** and ordered collections as arrays, so two saves of one world are
   byte-identical and a diff between saves means something.
-- Saves are **version 15**. An order has exactly one job, and each facility writes `programTasks` (its `Standing`: a recipe and batches, empty when it has none) where it wrote `waiting`; a task of no batches, of more than a program can ask for, a second of one recipe, or one its facility cannot run is refused by path. Version 14 dropped what nothing in the kernel used (#108): the compute budget, reservations, robots,
+- Saves are **version 16**. It added the roster, `bots` (each bot's id, kind, serial, name, program, and a hangar or a mission; and the
+  counters), each mission's `bots`, and `newBotPrograms` where version 10 to 15 had `launchPrograms`. A bot in no place or in two,
+  an id or serial given twice or never given out, a name no command would have left or two bots share, a hangar whose bots are not its stock, and a trip whose bots are
+  not on it, or not the kinds its manifest took, are refused by path (`CheckRoster`). In version 15 an order has exactly one job, and each facility writes `programTasks` (its `Standing`: a recipe and batches, empty when it has none) where it wrote `waiting`; a task of no batches, of more than a program can ask for, a second of one recipe, or one its facility cannot run is refused by path. Version 14 dropped what nothing in the kernel used (#108): the compute budget, reservations, robots,
   the mission's robot group, and a facility's efficiency, integrity and installed programs. **Do not declare state ahead of
   the system that uses it**: each such field is carried through the seeder, the save and the tests for nothing, and the
   version moves anyway when the real one arrives. Version 13 is where a mission to a rock field carries its `fieldSeed` (seeded rock field spec, Decision 1), required
@@ -187,10 +209,10 @@ rather than reusing it, and `WorldSave` maps between them, one method per part o
   while a changed supply line or bare slot is, at `vessel.facilities[i].space`. A space no play could
   leave (fitted past its price, ready short of it, built while not ready, starts fewer than spaces
   started) is reported by path.
-- **Every save before version 15 is refused, and nothing upgrades one** (the owner, 2026-12-16; version 10 by the mining
+- **Every save before version 16 is refused, and nothing upgrades one** (the owner, 2026-12-16; version 10 by the mining
   bot programs spec, 2026-12-20; version 11 by the target picker spec and version 12 by the named rules spec, 2026-12-21; version 13 by the seeded rock
-  field spec, 2026-12-23; version 14 by #108, 2026-12-24; version 15 by the booking spec, 2026-12-25):
-  `This save is version {n}. This build plays by new production rules and reads version 15 only.` A version 6 world is
+  field spec, 2026-12-23; version 14 by #108, 2026-12-24; version 15 by the booking spec and version 16 by the bots spec, 2026-12-25):
+  `This save is version {n}. This build plays by new production rules and reads version 16 only.` A version 6 world is
   plans, claims and queues, and no order, rank or batch can be made from them without guessing, so there
   is no upgrader and no upgrader seam. No released build wrote a player save, and the demo's checkpoints
   are re-recorded by `tools/Dimenship.DemoCheckpoints`. A holding the world cannot back is reported, never clamped.
@@ -305,9 +327,10 @@ rather than reusing it, and `WorldSave` maps between them, one method per part o
   make either unbounded.
 - **An expedition is a launch, four timed phases and an unloading** (publisher demo, Plans 1 and 2;
   `docs/superpowers/specs/2026-12-11-publisher-demo-design.md` D6–D7 and D13; launch holoscreen spec
-  Decisions 2, 7 and 12; step B). `LaunchExpedition(Dock, Site, Bots = 1, Programs = null)` is a C0 command: it takes a
-  site's `requires`, one whole bot, **times the crew**, from the pad's **hangar** and records a `Mission`,
-  which the save already carried. **The crew is the manifest**: it is the bot items' quantity in
+  Decisions 2, 7 and 12; step B). `LaunchExpedition(Dock, Site, Bots, Bays = null)` is a C0 command that **names the bots
+  that fly**, one id a bay (bots are individuals spec, Decision 4; none at a site that takes no bot). A bot not in this pad's hangar, named
+  twice or of another kind than the site takes is refused by its name (`RequireBots`), before anything changes. It takes the
+  site's `requires`, one whole bot, **times the crew**, from the pad's **hangar** and records a `Mission`. **The crew is the manifest**: it is the bot items' quantity in
   `Mission.Manifest` over a unit, and one when it holds none, read by `Resolver.WorkOf`, so no count is
   stored, nothing was added to `WorldState` or the save DTOs, and no save changed: it was written in version 5, before version 6 added the spaces. The manifest is the
   site's `requires` grouped by item and summed (Ruling TB2-1), which for the shipped one-entry sites is
@@ -400,8 +423,8 @@ rather than reusing it, and `WorldSave` maps between them, one method per part o
     each bot's legs (`BotLeg`: Docked, Fly, Hover, Cut, Unload), its place, its cargo, each rock's rest and what has
     landed at any milli-tick (`Place`, `Carried`, `Left`, `LandedAt`), which the drawing reads and never works out again,
     the work, the most it could land (`Hold`), the bay each bot flew from (`Bays`, which number the report's
-    bots), and a `Report` of `RunNote`s worded by `RunNote.Text` (`BOTS 1 AND 2 SPLIT ROCK 3: 350 KG EACH`, `BOT 2 FOUND
-    ROCK 4 GONE: BOT 1 HAD CUT IT`, `THE HOLD IS FULL`, a short trip, the work limit; a bot that never left says what kept
+    bots), and a `Report` of `RunNote`s worded by `RunNote.Text` (`HM-K8 AND HM-B3 SPLIT ROCK 3: 350 KG EACH`, `HM-B3 FOUND
+    ROCK 4 GONE: HM-K8 HAD CUT IT`, `THE HOLD IS FULL`, a short trip, the work limit; a bot that never left says what kept
     it: no target line, `RETURN TO CRAFT KEPT IT AT THE CRAFT`, or a target no rock answered (only when a pick that cycle
     found nothing and nothing else decided it); a bot with no rock to answer its TARGET waits
     `AT ROCK k` or `AT THE CRAFT`, and is reported; and any tick a loaded bot has nothing in hand is `HELD
@@ -414,12 +437,9 @@ rather than reusing it, and `WorldSave` maps between them, one method per part o
     seeded rock field spec, Decision 9), and for good on a trip called back, though the engine knows both from the launch: no
     surface can then give the field or the trip's length away. A timed site's work is content and never withheld. The bays
     are on the mission itself (`MissionState.Bays`), known from the launch, and `FieldSeed` stays on it for the
-    background alone. `LaunchExpedition(Dock, Site, Bots, Programs, Bays)` names one program per bot, each for that bot
-    (refused otherwise, and for a site that is no field), and the bay each flies from, going up, within
-    `SiteWork.MostBots` (none named is bays 1 up; the launch screen names the bays that hold a bot, so a bot left alone in
-    bay 2 is bay 2 in the report and on the Programs screen; `Mission.Bays`, saved); none named flies every bay on the bot's launch default,
-    `WorldState.LaunchProgramOf(catalog, bot)`: the one `SetLaunchProgram` set, else the bot's first shipped program
-    (`nearest_rock`). The shipped Rift grows 6 to 16 rocks of 530 to 4,800 kg, 40 to 300 m out, for a craft hold of 8,000 kg: the
+    background alone. A launch names no program: each bay flies a copy of the one its bot keeps (*Bots*). It names the
+    bay each bot flies from, going up, within `SiteWork.MostBots` (none named is bays 1 up; the launch screen names the bays
+    that hold a bot, so a bot left alone in bay 2 flies from bay 2; `Mission.Bays`, saved). The shipped Rift grows 6 to 16 rocks of 530 to 4,800 kg, 40 to 300 m out, for a craft hold of 8,000 kg: the
     middle trip on Nearest Rock is 257 ticks with one bot and 185 with two, and a new game's first is 267
     (`docs/design/balance.md`). `Presentation/MissionProgress` reads the kilograms a trip has landed and has aboard
     at a moment (`RunProgress`, measured against the run's `Hold`, so a short trip reads short), for the pad card and the
@@ -427,9 +447,9 @@ rather than reusing it, and `WorldSave` maps between them, one method per part o
   - `StratumDefinition.EnergyCost` and `HazardPermille` are **unread on purpose**: a hazard would be
     a roll during the trip, which a mission settled at its launch forbids, and
     the energy model has no stored energy to spend.
-  - **Bots are items until robots are designed.** `extraction_bot` and `evidence_bot` are ordinary
-    stored goods of the bot tier (above), living in the hangar, which ASSEMBLE delivers to;
-    `Mission.Group` stays empty, and no `Robot` is created. What happens at the site
+  - **A bot is stock and an individual at once** (*Bots*). `extraction_bot` and `evidence_bot` are ordinary
+    stored goods of the bot tier (above), living in the hangar, which ASSEMBLE delivers to, and the roster says who they are.
+    `Mission.Bots` keeps who flew after the trip is over, for its report. No bot is lost, worn or refitted yet. What happens at the site
     (the demo's animations, the recording) is authored outside the kernel.
   - A mission naming a site, item, pad or storage that is gone is save drift, reported by path.
   - **Every mission is kept**; views show the ones under way plus the last finished per pad. The

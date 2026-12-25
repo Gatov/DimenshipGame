@@ -59,6 +59,9 @@ public sealed record WorldStateDto
 
     public MissionsDto? Missions { get; init; }
 
+    /// <summary>Who each of the vessel's bots is (version 16).</summary>
+    public BotsDto? Bots { get; init; }
+
     public AlertsDto? Alerts { get; init; }
 
     public JournalDto? Journal { get; init; }
@@ -69,10 +72,10 @@ public sealed record WorldStateDto
     public IReadOnlyList<WrittenProgramDto>? Programs { get; init; }
 
     /// <summary>
-    /// The program each type of bot launches on, where the player set one, sorted by bot (version 10). Required, and
-    /// empty when none was set.
+    /// The program a new bot of each kind starts on, where the player set one, sorted by bot (version 16; until then
+    /// <c>launchPrograms</c>). Required, and empty when none was set.
     /// </summary>
-    public IReadOnlyList<LaunchProgramDto>? LaunchPrograms { get; init; }
+    public IReadOnlyList<NewBotProgramDto>? NewBotPrograms { get; init; }
 
     /// <summary>
     /// Whether the campaign's sites wait for their story flags, as its scenario says. Required; a
@@ -299,9 +302,9 @@ public sealed record WrittenProgramDto
     public IReadOnlyList<RuleDto>? Rules { get; init; }
 }
 
-/// <summary>The program one type of bot launches on (version 10).</summary>
+/// <summary>The program a new bot of one kind starts on (version 10).</summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record LaunchProgramDto
+public sealed record NewBotProgramDto
 {
     public string? Bot { get; init; }
 
@@ -594,6 +597,9 @@ public sealed record MissionDto
     /// <summary>The bay each bot flew from, going up, one per bot (version 10). Required.</summary>
     public IReadOnlyList<int>? Bays { get; init; }
 
+    /// <summary>Which bots flew, by id, in bay order (version 16). Required, and empty at a site that asks for no bot.</summary>
+    public IReadOnlyList<long>? Bots { get; init; }
+
     public string? Destination { get; init; }
 
     /// <summary>
@@ -609,6 +615,50 @@ public sealed record MissionsDto
     public long? NextMissionId { get; init; }
 
     public IReadOnlyList<MissionDto>? Missions { get; init; }
+}
+
+/// <summary>
+/// One bot (version 16). Its name is saved, unlike a label, because the player may have given it. A save that has both a
+/// <c>hangar</c> and a <c>mission</c>, or neither, is refused, and so is one with no <c>program</c> for a kind the catalog
+/// has programs for, and one whose <c>name</c> no command would have left.
+/// </summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record BotDto
+{
+    public long? Id { get; init; }
+
+    public string? Kind { get; init; }
+
+    public long? Serial { get; init; }
+
+    public string? Name { get; init; }
+
+    public string? Program { get; init; }
+
+    public string? Hangar { get; init; }
+
+    public long? Mission { get; init; }
+}
+
+/// <summary>The last serial given out in one kind of bot (version 16).</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record BotSerialDto
+{
+    public string? Kind { get; init; }
+
+    public long? Last { get; init; }
+}
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record BotsDto
+{
+    public long? NextBotId { get; init; }
+
+    /// <summary>Sorted by kind, so two saves of one world are byte-identical.</summary>
+    public IReadOnlyList<BotSerialDto>? Serials { get; init; }
+
+    /// <summary>In the order they were enrolled, which is the order a launch takes them in.</summary>
+    public IReadOnlyList<BotDto>? Bots { get; init; }
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
