@@ -940,7 +940,7 @@ public sealed partial class LaunchHoloscreen : Control
             name.AddThemeColorOverride("font_color", usable ? ShellPalette.TextTitle : ShellPalette.TextDim);
             text.AddChild(name);
 
-            text.AddChild(RowNote(Labels.Item(bot.Kind).ToUpperInvariant()));
+            text.AddChild(RowNote(Labels.Item(bot.Kind)));
             if (status is not null)
             {
                 text.AddChild(RowNote(status));
@@ -985,7 +985,7 @@ public sealed partial class LaunchHoloscreen : Control
             var picture = BotPicture.Of(bot.Kind);
             var kept = bot.Program is { } id ? _snapshot?.Program(id)?.Label.ToUpperInvariant() : null;
             return new PickerChoice(
-                $"{bot.Name} · {Labels.Item(bot.Kind).ToUpperInvariant()}",
+                $"{bot.Name} · {Labels.Item(bot.Kind)}",
                 kept is null ? picture?.Frame.ToUpperInvariant() : $"PROGRAM: {kept}",
                 picture?.Art,
                 Enabled: true,

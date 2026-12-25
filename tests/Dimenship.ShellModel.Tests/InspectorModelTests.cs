@@ -3,6 +3,7 @@ using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
+using Dimenship.Core.Tests.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Shell;
 using Dimenship.ShellModel.Inspector;
@@ -217,6 +218,33 @@ public class InspectorModelTests
         Assert.That(view.Tail[0].Name, Is.EqualTo("ELSEWHERE ABOARD"));
         Assert.That(view.Tail.Single(r => r.Name == "VOID DUST").Value, Is.EqualTo("IN RUNS 20 kg"), "the extractor's first run");
         Assert.That(Show(vessel, GraphNodeKind.Storage, "extractor_buffer").Subject, Is.EqualTo(InspectorSubject.Readings), "only the main hold ejects");
+    }
+
+    /// <summary>A hangar takes nothing but bots, so its contents are who is in it and not every item at nothing.</summary>
+    [Test]
+    public void TheHangar_ListsItsBotsByName_InRosterOrder()
+    {
+        var vessel = new Vessel();
+        Assert.That(Bots(), Is.EqualTo(new[] { ("BOTS", string.Empty), ("—", "EMPTY") }));
+
+        vessel.Commission(new ExecutorId("dock_a"));
+        vessel.PutInHangar(new ItemId("extraction_bot"));
+        vessel.PutInHangar(new ItemId("evidence_bot"));
+        vessel.PutInHangar(new ItemId("extraction_bot"));
+        vessel.Engine.Advance(1);
+        Assert.That(Bots(), Is.EqualTo(new[]
+        {
+            ("BOTS", string.Empty), ("M4-B3", "EXTRACTION BOT"), ("E4-B3", "EVIDENCE BOT"), ("M8-T0", "EXTRACTION BOT"),
+        }));
+
+        Launches.Send(vessel.Engine, new ExecutorId("dock_a"), new StratumId("shallow_rift"));
+        Assert.That(Bots(), Is.EqualTo(new[]
+        {
+            ("BOTS", string.Empty), ("E4-B3", "EVIDENCE BOT"), ("M8-T0", "EXTRACTION BOT"),
+        }), "a bot that is away is not in it");
+
+        IEnumerable<(string, string)> Bots() => Show(vessel, GraphNodeKind.Storage, "hangar").Rows
+            .SkipWhile(r => r.Name != "BOTS").TakeWhile(r => !r.IsHeading || r.Name == "BOTS").Select(r => (r.Name, r.Value));
     }
 
     [Test]

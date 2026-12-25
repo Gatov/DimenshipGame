@@ -41,6 +41,16 @@ public class HangarBotsTests
         Assert.That(Free(engine), Is.EqualTo(new[] { new BotId(1), new BotId(3) }));
     }
 
+    [Test]
+    public void WhoIsIn_IsEveryKind_AndNullForAStorageNoPadLaunchesFrom()
+    {
+        var engine = Crewed();
+        Launches.Send(engine, DefaultVessel.DockA, DefaultVessel.ShallowRift);
+
+        Assert.That(HangarBots.In(engine.Snapshot, DefaultVessel.Hangar)!.Select(b => b.Id), Is.EqualTo(new[] { new BotId(2), new BotId(3), new BotId(4) }));
+        Assert.That(HangarBots.In(engine.Snapshot, DefaultVessel.DockAHold), Is.Null);
+    }
+
     private static IEnumerable<BotId> Free(SimulationEngine engine) =>
         HangarBots.Free(engine.Snapshot, DefaultVessel.Hangar, DefaultVessel.ExtractionBot).Select(b => b.Id);
 

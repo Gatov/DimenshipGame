@@ -11,6 +11,17 @@ namespace Dimenship.Core.Presentation;
 public static class HangarBots
 {
     /// <summary>
+    /// Every bot in <paramref name="storage"/>, of any kind, in roster order, or null for a storage that is no hangar. A
+    /// hangar is the storage a Launch Pad names, read off the pads and not off the storage's archetype, so a renamed
+    /// archetype changes nothing here.
+    /// </summary>
+    public static IReadOnlyList<BotState>? In(WorldSnapshot snapshot, StorageId storage)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        return snapshot.Executors.Any(e => e.Hangar == storage) ? snapshot.Bots.Where(b => b.Hangar == storage).ToList() : null;
+    }
+
+    /// <summary>
     /// The bots of <paramref name="kind"/> in <paramref name="hangar"/> a launch would take, in roster order. No more than
     /// the hangar's free stock, for a launch takes no other: a bot set aside for a delivery is still in the hangar by name,
     /// and stock does not say which one it is, so the last ones are left out.

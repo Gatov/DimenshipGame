@@ -2,13 +2,12 @@ using Dimenship.Core.Programs;
 using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
-using Dimenship.ShellModel.Missions;
 
 namespace Dimenship.ShellModel.Programs;
 
 /// <summary>
 /// One thing that runs a program: a facility, with the program it is on, or a type of bot, <paramref name="Bot"/>,
-/// with the program its bays launch on (mining bot programs spec, Decision 7). A bot with no program for it, the
+/// with the program a new one starts on (bots are individuals spec, Decision 5). A bot with no program for it, the
 /// Evidence Bot, has <paramref name="Runs"/> null: it is here to say that its mission is uploaded, which the kernel
 /// does not know (demo wins Mara over spec, Decision 1).
 /// </summary>
@@ -32,8 +31,8 @@ public static class ProgramTargets
     /// <summary>The bot whose mission is uploaded, so the panel that says so names it from the catalog as its row does.</summary>
     public static readonly ItemId EvidenceBot = new("evidence_bot");
 
-    /// <summary>What a bot program reads as run by when it is what a type of bot launches on.</summary>
-    public const string LaunchDefault = "LAUNCH DEFAULT";
+    /// <summary>What a bot program reads as run by when it is what a new bot of its kind starts on.</summary>
+    public const string NewBots = "NEW BOTS";
 
     /// <summary>
     /// Everything with a program, by type and in the vessel's own order. A facility no program may touch, the
@@ -80,8 +79,9 @@ public static class ProgramTargets
     /// <summary>
     /// The names of everything that runs a program, slots not built yet included, because the kernel keeps a program
     /// for those too and refuses to delete it. The list and the editor beside it both show this one. A bot program is
-    /// run by <see cref="LaunchDefault"/> while a type of bot launches on it, and by each bay of a trip under way
-    /// that flies it, <c>PAD 1 · BAY 2</c>, the pad numbered by its place among the pads as the launch screen numbers it.
+    /// run by <see cref="NewBots"/> while a new bot of the kind starts on it, and by each bot that keeps it, by name and
+    /// wherever it is. The bays of a trip under way are not listed: each flies what its bot keeps, or a copy of what it
+    /// kept, which nothing done here can reach.
     /// </summary>
     public static IReadOnlyList<string> RunBy(WorldSnapshot snapshot, ProgramId program)
     {
@@ -89,24 +89,10 @@ public static class ProgramTargets
         var names = snapshot.Executors.Where(e => e.Program == program).Select(e => e.Label).ToList();
         if (snapshot.NewBotPrograms.Values.Contains(program))
         {
-            names.Add(LaunchDefault);
+            names.Add(NewBots);
         }
 
-        var pads = MissionMonitorModel.PadsOf(snapshot).ToList();
-        foreach (var mission in snapshot.Missions.Where(m => MissionPhases.IsUnderWay(m.Phase)))
-        {
-            // A bay by the number the launch screen gave it: one bot sent from bay 2 is BAY 2. The mission's own and not the
-            // run's, which is withheld until the craft arrives.
-            var crew = mission.Crew ?? Array.Empty<FacilityProgram>();
-            for (var i = 0; i < crew.Count; i++)
-            {
-                if (crew[i].Id == program)
-                {
-                    names.Add($"PAD {pads.IndexOf(mission.Dock) + 1} · BAY {mission.Bays[i]}");
-                }
-            }
-        }
-
+        names.AddRange(snapshot.Bots.Where(b => b.Program == program).Select(b => b.Name));
         return names;
     }
 }

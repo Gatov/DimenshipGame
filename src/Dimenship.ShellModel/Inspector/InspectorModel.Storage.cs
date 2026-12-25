@@ -14,8 +14,15 @@ public sealed partial class InspectorModel
         var rows = new Rows();
         rows.Add("FILL", $"{Units.FormatPermille(storage.FillPermille)} OF ONE HOLD",
             fill: ShellMath.Fill(storage.FillPermille, Core.Content.StorageArchetype.FullHold), icon: new("status", "capacity"));
-        rows.Heading("CONTENTS", QueueIcon);
-        Contents(rows, snapshot, storage.Id);
+        if (HangarBots.In(snapshot, storage.Id) is { } bots)
+        {
+            Bots(rows, snapshot, storage.Id, bots);
+        }
+        else
+        {
+            rows.Heading("CONTENTS", QueueIcon);
+            Contents(rows, snapshot, storage.Id);
+        }
 
         // Only the main hold ejects (EjectStock withdraws from it alone), any item it has.
         var main = storage.Id == snapshot.Hold;
@@ -26,6 +33,27 @@ public sealed partial class InspectorModel
 
         Elsewhere(rows, snapshot, storage);
         return rows.View(main ? InspectorSubject.MainHold : InspectorSubject.Readings, storage.Label, "STORAGE", StorageIcon);
+    }
+
+    /// <summary>
+    /// A hangar's contents: a row a bot, by name and kind (bots are individuals spec, Decision 5). It takes nothing else, so
+    /// the catalog's other items at nothing are not listed, and a count beside the names would say nothing they do not.
+    /// </summary>
+    private void Bots(Rows rows, WorldSnapshot snapshot, StorageId id, IReadOnlyList<BotState> bots)
+    {
+        rows.Heading("BOTS", QueueIcon);
+        if (bots.Count == 0)
+        {
+            rows.Add("—", "EMPTY", RowColour.Faint);
+        }
+
+        foreach (var bot in bots)
+        {
+            rows.Add(bot.Name, _words.Item(bot.Kind), RowColour.Primary, icon: ItemIcon(bot.Kind));
+        }
+
+        Held(rows, snapshot, id);
+        Incoming(rows, snapshot, id);
     }
 
     /// <summary>

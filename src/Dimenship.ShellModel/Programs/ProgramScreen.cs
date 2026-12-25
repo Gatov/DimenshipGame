@@ -49,9 +49,9 @@ public sealed class ProgramScreen : IParked
     public ExecutorId? Target { get; private set; }
 
     /// <summary>
-    /// The type of bot picked whose programs are listed, the Extraction Bot (mining bot programs spec, Decision 7). Its
-    /// program is what a bay starts on at the launch screen, so RUN sets that and an edited built-in's copy takes its
-    /// place there, as a facility's copy does on the facility.
+    /// The type of bot picked whose programs are listed, the Extraction Bot. This screen speaks of a kind and never of one
+    /// bot (bots are individuals spec, Decision 5): RUN gives a program to every bot of the kind at home and to new ones,
+    /// and an edited built-in's copy takes its place with each that kept it, as a facility's copy does on the facility.
     /// </summary>
     public ItemId? Bot { get; private set; }
 
@@ -73,8 +73,27 @@ public sealed class ProgramScreen : IParked
     /// <summary>The name of the new program of this kind waiting to be applied, or null when none is.</summary>
     public string? NewName => Type is { } type && _new.TryGetValue(type, out var draft) ? draft.Name : null;
 
-    /// <summary>Whether the facility picked runs the program shown, or the bot picked launches on it.</summary>
-    public bool TargetRunsShown => Shown is { } shown && (Bot is { } bot ? NewBotProgram(bot) == shown : Facility?.Program == shown);
+    /// <summary>
+    /// Whether the facility picked runs the program shown, or, for a kind of bot, whether giving it would change nothing:
+    /// new bots start on it and every bot of the kind at home keeps it.
+    /// </summary>
+    public bool TargetRunsShown => Shown is { } shown && (Bot is { } kind
+        ? NewBotProgram(kind) == shown && !AtHomeWithout(kind, shown).Any()
+        : Facility?.Program == shown);
+
+    /// <summary>Whether somebody runs the program shown or starts on it, and DELETE is off.</summary>
+    public bool Held => Shown is { } shown && _snapshot is not null && ProgramTargets.RunBy(_snapshot, shown).Count > 0;
+
+    /// <summary>
+    /// The bots of the kind picked that are away and keep another program than the one shown, a line each:
+    /// <c>M8-T0 IS AWAY AND KEEPS NEAREST ROCK</c>. A bot takes a program only in the hangar (the owner, 2026-12-25), so
+    /// RUN passes these by, and without the line it would read as having reached them.
+    /// </summary>
+    public IReadOnlyList<string> KeptAway =>
+        Bot is { } kind && Shown is { } shown && _snapshot is { } snapshot
+            ? snapshot.Bots.Where(b => b.Kind == kind && b.Hangar is null && b.Program is { } kept && kept != shown)
+                .Select(b => $"{b.Name} IS AWAY AND KEEPS {snapshot.Program(b.Program!.Value)?.Label.ToUpperInvariant()}").ToList()
+            : Array.Empty<string>();
 
     /// <summary>
     /// The step the target's job came from (<see cref="ProgramPath"/>), while it runs the program shown and the draft
@@ -142,7 +161,7 @@ public sealed class ProgramScreen : IParked
     }
 
     /// <summary>
-    /// Picks a type of bot and shows the program its bays launch on; a bot no program is for, the Evidence Bot, is
+    /// Picks a type of bot and shows the program a new one starts on; a bot no program is for, the Evidence Bot, is
     /// picked with nothing to show (<see cref="OnBot"/>).
     /// </summary>
     public void PickBot(ItemId bot)
@@ -278,7 +297,10 @@ public sealed class ProgramScreen : IParked
         return true;
     }
 
-    /// <summary>Sets the target to run the program shown, or the bot's bays to start on it (LAUNCH DEFAULT).</summary>
+    /// <summary>
+    /// Sets the target to run the program shown, or gives it to a kind of bot (GIVE TO ALL): to new ones and to each at
+    /// home. A bot that is away is sent nothing (<see cref="KeptAway"/>).
+    /// </summary>
     public bool Run()
     {
         Refused = null;
@@ -287,10 +309,18 @@ public sealed class ProgramScreen : IParked
             return false;
         }
 
-        return Bot is { } bot
-            ? Send(new SetNewBotProgram(bot, shown), out _)
-            : Target is { } target && Send(new SetRoomProgram(target, shown), out _);
+        if (Bot is not { } kind)
+        {
+            return Target is { } target && Send(new SetRoomProgram(target, shown), out _);
+        }
+
+        return Send(new SetNewBotProgram(kind, shown), out _)
+            && AtHomeWithout(kind, shown).ToList().All(bot => Send(new SetBotProgram(bot.Id, shown), out _));
     }
+
+    /// <summary>The bots of <paramref name="kind"/> in a hangar that keep another program than <paramref name="program"/>.</summary>
+    private IEnumerable<BotState> AtHomeWithout(ItemId kind, ProgramId program) =>
+        _snapshot!.Bots.Where(b => b.Kind == kind && b.Hangar is not null && b.Program != program);
 
     /// <summary>Copies the program shown, as the vessel has it, and shows the copy.</summary>
     public bool Clone()
@@ -359,7 +389,7 @@ public sealed class ProgramScreen : IParked
         return true;
     }
 
-    /// <summary>Back to what the facility runs, or the bot launches on.</summary>
+    /// <summary>Back to what the facility runs, or a new bot starts on.</summary>
     private void Back()
     {
         if (Bot is { } bot)

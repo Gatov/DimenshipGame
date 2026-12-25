@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Dimenship.Core.Content;
+using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Shell;
 using Godot;
@@ -8,7 +9,7 @@ using Godot;
 namespace Dimenship.Ui;
 
 /// <summary>
-/// One storage: how full it is, and the first few things in it.
+/// One storage: how full it is, and the first few things in it. A hangar's are its bots, by name.
 /// <para>
 /// A storage that spans columns is a hub the facilities using it stand against, and it draws in a
 /// wide form: its header and fill at the left, in the width one cell's card has, and its contents
@@ -30,7 +31,6 @@ public sealed partial class StorageCard : NodeCard
 
     private readonly StorageId _id;
     private readonly int _span;
-    private readonly ContentCatalog _catalog;
     private readonly List<IconRow> _items = new();
 
     // The wide form's cells, an item's icon over its quantity. Empty in the narrow form, whose rows
@@ -43,11 +43,10 @@ public sealed partial class StorageCard : NodeCard
 
     private CardMeter _fill = null!;
 
-    public StorageCard(StorageId id, string label, string badge, ContentCatalog catalog, int span = 1)
+    public StorageCard(StorageId id, string label, string badge, int span = 1)
         : base(new GraphSelection(GraphNodeKind.Storage, id.Value), label, badge, "storage")
     {
         _id = id;
-        _catalog = catalog;
         _span = span;
     }
 
@@ -115,32 +114,33 @@ public sealed partial class StorageCard : NodeCard
             return;
         }
 
-        // A hangar is the storage a Launch Pad names, read off the snapshot rather than off the
-        // storage's archetype id, so the card says HANGAR for exactly the storage a pad launches
-        // from and a renamed archetype changes nothing here.
-        var hangar = snapshot.Executors.Any(executor => executor.Hangar == _id);
+        // The card says HANGAR for exactly the storage a pad launches from.
+        var bots = HangarBots.In(snapshot, _id);
 
         // The fraction the kernel enforces room against, rather than a sum over unlike items: a
         // hold a third full of metals and a half full of technical materials is five sixths full,
         // and the number saying so is the one the transport lines are blocked by.
         Status(
-            hangar ? "HANGAR" : "HOLD",
+            bots is not null ? "HANGAR" : "HOLD",
             $"{Units.FormatPermille(storage.FillPermille)} FULL",
             storage.FillPermille > 0 ? ShellPalette.TextTitle : ShellPalette.TextDim);
 
         _fill.Set(ShellMath.Fill(storage.FillPermille, StorageArchetype.FullHold));
 
-        // Items come in world item order and that order is stable, so row i is always the same
-        // item and a row never changes what it is describing between snapshots. A hangar lists
-        // its bots alone: the snapshot lists every item in every storage, and a hangar's first
-        // three rows were matter mix, void dust and basic metals at nothing, which it can never hold.
-        var items = hangar ? storage.Items.Where(item => _catalog.Item(item.Id) is { Bot: true }).ToList() : storage.Items;
+        // A hangar lists its bots by name, in roster order (bots are individuals spec, Decision 5): a count of a kind says
+        // nothing of who is home. Anything else lists its items, which come in world item order and that order is stable, so
+        // row i is always the same item and a row never changes what it is describing between snapshots. An item's quantity
+        // is the short one the resource strip above reads in, so one stock is not written two ways a few hundred pixels
+        // apart.
+        var rows = bots is not null
+            ? bots.Select(bot => (Item: bot.Kind, Text: bot.Name, Tip: $"{bot.Name} · {Labels.Item(bot.Kind)}")).ToList()
+            : storage.Items.Select(item => (Item: item.Id, Text: Labels.ShortQuantity(item.Id, item.Amount), Tip: Labels.Item(item.Id))).ToList();
 
         // The names leave the card for its tooltip, in the order the cells show them and without an
         // amount: Godot does not redraw a tooltip already showing, so an amount there would stand
         // frozen beside the live one on the card.
-        var shown = System.Math.Min(items.Count, VisibleItems);
-        var names = string.Join("\n", items.Take(shown).Select(item => Labels.Item(item.Id)));
+        var shown = System.Math.Min(rows.Count, VisibleItems);
+        var names = string.Join("\n", rows.Take(shown).Select(row => row.Tip));
         if (names != _names)
         {
             _names = names;
@@ -149,7 +149,7 @@ public sealed partial class StorageCard : NodeCard
 
         for (var i = 0; i < VisibleItems; i++)
         {
-            if (i >= items.Count)
+            if (i >= rows.Count)
             {
                 if (Wide)
                 {
@@ -164,19 +164,14 @@ public sealed partial class StorageCard : NodeCard
                 continue;
             }
 
-            // The short quantity the resource strip above reads in, so one stock is not written two
-            // ways a few hundred pixels apart. The item's own unit does the rest: ore reads in kg and
-            // a hangar's bot as ×2, with no test for a hangar here. A part-made bot, which nothing
-            // makes, would still show its fraction instead of rounding to a bot that is not there.
-            var item = items[i];
             if (Wide)
             {
-                _icons[i].SetIcon("item", item.Id.Value);
-                _amounts[i].Text = Labels.ShortQuantity(item.Id, item.Amount);
+                _icons[i].SetIcon("item", rows[i].Item.Value);
+                _amounts[i].Text = rows[i].Text;
                 continue;
             }
 
-            _items[i].Set(item.Id.Value, Labels.ShortQuantity(item.Id, item.Amount));
+            _items[i].Set(rows[i].Item.Value, rows[i].Text);
         }
     }
 }
