@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-Status: Draft
+Status: Built, 2026-12-25 (`docs/reviews/2026-12-25-bots-are-individuals-build-report.md`)
 
 **Goal:** Every bot is one machine with a name and a program it keeps, a launch names the bots that fly, and the screens that exist today show bots by name.
 

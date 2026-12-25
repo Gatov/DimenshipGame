@@ -1,7 +1,7 @@
 # Bots Are Individuals
 
 Date: 2026-12-25
-Status: Approved by the owner, 2026-12-25. It is built in two steps of the owner's order of work: step 1 is everything here but
+Status: Approved by the owner, 2026-12-25. Step 1 is built (`docs/reviews/2026-12-25-bots-are-individuals-build-report.md`). It is built in two steps of the owner's order of work: step 1 is everything here but
 the Robotics roster screen (`docs/superpowers/plans/2026-12-25-bots-are-individuals.md`); the screen is step 3, built after its
 layout is settled with the owner by mock-ups.
 

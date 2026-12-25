@@ -34,7 +34,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   button is `Beat.CloseText` (SUBMIT TO MARA, which `StoryPlate` shows in place of CONTINUE; a lead is
   confirmed and never chosen), and acknowledging a `Beat.SubmitsLead` beat makes the director remember the
   tick (`DemoDirector.LeadSubmittedAt`, in `DirectorMemory` and the checkpoint file). DIRECTIVE 7
-  (`prepare`) is the second bot and the crew's trip, and DIRECTIVE 8 (`tune_miners`) is their program, the same crew's
+  (`prepare`) is the second bot and the crew's trip, and DIRECTIVE 8 (`tune_miners`) is the program every miner keeps, the same crew's
   second trip and `PublisherDemo.ReplyArrived`, `ReplyLagTicks` (860: the playthrough's gap plus `PresenterTicks`, measured on the
   playthrough) after the press. That line is the one **awaited** objective (`Objective.Awaited`): it is the clock's and not the
   player's. No beat has a **suggested** objective now (`Objective.Suggested`, which the checklist draws faint and worded
