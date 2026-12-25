@@ -21,6 +21,12 @@ internal static class FieldVessel
     public static readonly StratumId Rift = new("rift");
     public const long Transit = 20;
 
+    /// <summary>Who flies bays 1 to 3 where a test reads a report in words.</summary>
+    private static readonly IReadOnlyDictionary<int, string> Crew = new Dictionary<int, string> { [1] = "M4-B3", [2] = "M8-T0", [3] = "M1-C7" };
+
+    /// <summary>A line of a report, flown by <see cref="Crew"/>.</summary>
+    public static string Text(RunNote note) => RunNote.Text(note, Crew);
+
     /// <summary>What the Extraction Bot can do: 1,600 kg carried, 200 kg cut a tick, 10 m a tick every tick, 4 ticks of turning.</summary>
     public static readonly BotMining Mining = new(1_600_000, 200_000, 10_000, 4);
 

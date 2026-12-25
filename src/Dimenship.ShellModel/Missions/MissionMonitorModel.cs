@@ -107,17 +107,22 @@ public sealed class MissionMonitorModel : IParked
 
     /// <summary>
     /// What a landed field trip says about itself (mining bot programs spec, Decision 6): the run's report, one line a
-    /// note in the report's order (<see cref="RunNote.Text"/>), such as <c>BOTS 1 AND 2 SPLIT ROCK 3: 350 KG
+    /// note in the report's order (<see cref="RunNote.Text"/>), such as <c>M4-B3 AND M8-T0 SPLIT ROCK 3: 350 KG
     /// EACH</c>. Empty until the craft is home and unloaded, because the lines explain a trip the player has watched end,
     /// and a line read while the bots still fly would answer a question nobody has asked yet; empty for a trip with no
-    /// run. The notes need no catalog: a field's rocks are weighed, and bays and rocks are numbers.
+    /// run. The notes need no catalog: a field's rocks are weighed, and the bots' names are
+    /// <paramref name="snapshot"/>'s, which is the vessel as it is now, for a replay too.
     /// </summary>
-    public static IReadOnlyList<string> ReportOf(MissionState mission)
+    public static IReadOnlyList<string> ReportOf(MissionState mission, WorldSnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(mission);
-        return mission.Phase == MissionPhase.Delivered && mission.Run is { } run
-            ? run.Report.Select(RunNote.Text).ToList()
-            : Array.Empty<string>();
+        if (mission.Phase != MissionPhase.Delivered || mission.Run is not { } run)
+        {
+            return Array.Empty<string>();
+        }
+
+        var crew = CrewNames.Of(mission, snapshot);
+        return run.Report.Select(note => RunNote.Text(note, crew)).ToList();
     }
 
     /// <summary>

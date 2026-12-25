@@ -439,7 +439,20 @@ public class MissionMonitorModelTests
     private static MissionState RiftTrip(MissionPhase phase, int bots) =>
         new(new MissionId(1), Runs.RiftId, DockA, MissionKind.Mining, phase, 0, null,
             new[] { new ItemAmount(Runs.Miner, bots * 1_000L) }, Enumerable.Range(1, bots).ToList(), new StorageId("dock_a_hold"),
-            Dimenship.Core.Content.SiteWork.Of(Runs.Rift, Runs.Of(bots)), Runs.Of(bots));
+            Dimenship.Core.Content.SiteWork.Of(Runs.Rift, Runs.Of(bots)), Runs.Of(bots))
+        {
+            Bots = Enumerable.Range(1, bots).Select(id => new BotId(id)).ToList(),
+        };
+
+    /// <summary>A vessel with that many miners, which <see cref="RiftTrip"/>'s crew are.</summary>
+    private static WorldSnapshot Crewed(int bots)
+    {
+        var vessel = new Vessel();
+        for (var i = 0; i < bots; i++)
+            vessel.PutInHangar(Runs.Miner);
+        vessel.Engine.Advance(1);
+        return vessel.Engine.Snapshot;
+    }
 
     [TestCase(MissionPhase.Preparing)]
     [TestCase(MissionPhase.Outbound)]
@@ -448,17 +461,17 @@ public class MissionMonitorModelTests
     [TestCase(MissionPhase.Unloading)]
     public void TheReport_IsEmpty_WhileTheCraftIsAway(MissionPhase phase)
     {
-        Assert.That(MissionMonitorModel.ReportOf(RiftTrip(phase, 2)), Is.Empty);
+        Assert.That(MissionMonitorModel.ReportOf(RiftTrip(phase, 2), Crewed(2)), Is.Empty);
     }
 
     [Test]
-    public void TheReport_SaysWhatADefaultCrewLost_AfterItLands()
+    public void AReportLine_NamesTheBot_WhereItSaidItsBay()
     {
-        Assert.That(MissionMonitorModel.ReportOf(RiftTrip(MissionPhase.Delivered, 2)), Is.EqualTo(new[]
+        Assert.That(MissionMonitorModel.ReportOf(RiftTrip(MissionPhase.Delivered, 2), Crewed(2)), Is.EqualTo(new[]
         {
-            "BOT 1 FOUND ROCK 1 GONE: BOT 2 HAD CUT IT",
-            "BOT 2 FOUND ROCK 3 GONE: BOT 1 HAD CUT IT",
-            "BOT 1 FOUND ROCK 4 GONE: BOT 2 HAD CUT IT",
+            "M4-B3 FOUND ROCK 1 GONE: M8-T0 HAD CUT IT",
+            "M8-T0 FOUND ROCK 3 GONE: M4-B3 HAD CUT IT",
+            "M4-B3 FOUND ROCK 4 GONE: M8-T0 HAD CUT IT",
             "THE HOLD IS FULL",
         }));
     }
@@ -490,7 +503,7 @@ public class MissionMonitorModelTests
     [Test]
     public void ATripWithNoRun_HasNoReport()
     {
-        Assert.That(MissionMonitorModel.ReportOf(RiftTrip(MissionPhase.Delivered, 1) with { Run = null }), Is.Empty);
+        Assert.That(MissionMonitorModel.ReportOf(RiftTrip(MissionPhase.Delivered, 1) with { Run = null }, Crewed(1)), Is.Empty);
     }
 
     /// <summary>A vessel whose first Rift trip is home, that trip, and a monitor on its log.</summary>

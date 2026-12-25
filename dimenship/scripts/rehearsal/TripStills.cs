@@ -73,7 +73,7 @@ public sealed partial class TripStills : Control
                 new MissionId(1), Site, new ExecutorId("dock_a"), default, phase, ends - length - site.TransitTicks, ends,
                 Array.Empty<ItemAmount>(), new[] { 1 }, new StorageId("main_hold"), work);
             var milli = ((ends - length) * 1000) + (length * permille);
-            feed.Show("DOCK A", mission, null, null);
+            feed.Show("DOCK A", mission, Array.Empty<string>(), null, null);
             for (var i = 0; i < 12; i++)
             {
                 feed.Frame(0.1, milli / 1000, (int)(milli % 1000), 0);

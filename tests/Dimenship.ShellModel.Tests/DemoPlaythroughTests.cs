@@ -89,7 +89,7 @@ public class DemoPlaythroughTests
     [Test]
     public void TheMinersLesson_PaysOffOnTheNextTrip_AndTheReportSaysSo()
     {
-        var crews = CrewsOfTheDemo();
+        var crews = CrewsOf(PlayedDemo());
 
         Assert.That(crews.Select(m => TripClock.TripLength(Runs.Rift, m.Work!)), Is.EqualTo(new[] { 217L, 149L }));
         Assert.That(MissionMonitorModel.Compared(crews[1], Runs.Rift, crews), Is.EqualTo("HOME IN 2:29. LAST TRIP WITH 2 BOTS: 3:37"), "the story quotes it");
@@ -106,7 +106,8 @@ public class DemoPlaythroughTests
     [Test]
     public void TheCampaignsLesson_PaysOff()
     {
-        var last = CrewsOfTheDemo()[1];
+        var played = PlayedDemo();
+        var last = CrewsOf(played)[1];
         var program = last.Crew![0];
         var target = ProgramPath.All(program.Rules).Single(s => s.Step is SetTarget);
         var stages = ((SetTarget)target.Step).Stages.Prepend(new SortBy("locks", SortOrder.Low)).ToList();
@@ -114,17 +115,20 @@ public class DemoPlaythroughTests
 
         Assert.That(PublisherDemo.PrefersFreeRocks(program), Is.False);
         Assert.That(PublisherDemo.PrefersFreeRocks(taught), Is.True, "the program the lesson's middle step ticks");
-        Assert.That(last.Run!.Report.Select(RunNote.Text), Does.Contain("BOTS 1 AND 2 SPLIT ROCK 2: 982 AND 800 KG"), "story section 3.6 quotes it");
+        Assert.That(MissionMonitorModel.ReportOf(last, played), Does.Contain("M4-B3 AND M8-T0 SPLIT ROCK 2: 982 AND 800 KG"), "story section 3.6 quotes it");
         Assert.That(Runs.Of(2, taught, last.FieldSeed!.Value).Report.Where(n => n.Kind == RunNoteKind.Split), Is.Empty);
     }
 
-    /// <summary>The demo's two trips with two bots, in the order they flew: on Nearest Rock, then on the lesson's program.</summary>
-    private static IReadOnlyList<MissionState> CrewsOfTheDemo()
+    private static WorldSnapshot PlayedDemo()
     {
         var engine = new Vessel(Vessel.Campaign).Engine;
         DemoPlaythrough.Run(engine, Vessel.Catalog, PublisherDemo.CreateDirector());
-        return engine.Snapshot.Missions.Where(m => m.Site == Runs.RiftId && m.Bays.Count == 2).ToList();
+        return engine.Snapshot;
     }
+
+    /// <summary>The demo's two trips with two bots, in the order they flew: on Nearest Rock, then on the lesson's program.</summary>
+    private static IReadOnlyList<MissionState> CrewsOf(WorldSnapshot played) =>
+        played.Missions.Where(m => m.Site == Runs.RiftId && m.Bays.Count == 2).ToList();
 
     /// <summary>Mara keeps her own time: the demo reaches her reply on the tick it comes, whatever was done sooner.</summary>
     [Test]

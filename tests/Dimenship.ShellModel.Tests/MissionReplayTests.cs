@@ -227,7 +227,9 @@ public class MissionReplayTests
     [Test]
     public void AtItsEnd_ItStops_ReadsAsDelivered_AndPlayStartsItAgain()
     {
-        var replay = RiftReplay();
+        var vessel = new Vessel();
+        var home = Missions.HomeFromTheRift(vessel);
+        var replay = new MissionReplay(home, SiteOf(home));
         var start = replay.Tick;
 
         replay.Step(10_000_000);
@@ -236,7 +238,9 @@ public class MissionReplayTests
         Assert.That(replay.Playing, Is.False);
         Assert.That(replay.Permille, Is.EqualTo(1000));
         Assert.That(replay.Mission.Phase, Is.EqualTo(MissionPhase.Delivered));
-        Assert.That(MissionMonitorModel.ReportOf(replay.Mission), Is.Not.Empty, "the report shows as after a landing");
+        Assert.That(MissionMonitorModel.ReportOf(replay.Mission, vessel.Engine.Snapshot), Is.Not.Empty, "the report shows as after a landing");
+        Assert.That(MissionMonitorModel.ReportOf(replay.Mission, vessel.Engine.Snapshot),
+            Is.EqualTo(MissionMonitorModel.ReportOf(home, vessel.Engine.Snapshot)), "and names the same bots");
 
         replay.TogglePlay();
 

@@ -219,16 +219,24 @@ public sealed partial class MissionMonitorPanel : PanelBase
         {
             _feed.Visible = false;
             _log.Visible = false;
-            _replay.Show(PadWord(replay.Mission.Dock), replay);
+            _replay.Show(PadWord(replay.Mission.Dock), replay, snapshot);
         }
         else if (mainKey.Pad is { } pad && featured?.Mission is { } mission)
         {
             _log.Visible = false;
             _feed.Visible = true;
             var news = LatestNaming(snapshot, pad);
-            _feed.Show(PadWord(pad), mission, news,
-                news is null ? null : EventNews.Sentence(news, snapshot, _context.Catalog, about: pad),
-                _context.Catalog.Stratum(mission.Site) is { } site ? MissionMonitorModel.Compared(mission, site, snapshot.Missions) : null);
+            var report = MissionMonitorModel.ReportOf(mission, snapshot);
+
+            // How it did against the trip before stands first. A replay has no such line, since the pad's later trips are not
+            // what it was flown against.
+            if (_context.Catalog.Stratum(mission.Site) is { } site && MissionMonitorModel.Compared(mission, site, snapshot.Missions) is { } comparison)
+            {
+                report = report.Prepend(comparison).ToList();
+            }
+
+            _feed.Show(PadWord(pad), mission, report, news,
+                news is null ? null : EventNews.Sentence(news, snapshot, _context.Catalog, about: pad));
         }
         else
         {

@@ -233,10 +233,10 @@ public sealed partial class MissionFeedView : Control
     /// <paramref name="sentence"/>'s words. Called per snapshot; a mission it has not shown before is
     /// bound afresh, which snaps the camera and traces the scene on. The one it is showing is not bound again when its
     /// craft arrives and its run is known: the scene takes the field where it stands (<see cref="MissionScene.Reveal"/>).
-    /// <paramref name="comparison"/> is <see cref="MissionMonitorModel.Compared"/>'s line, which stands first in a landed
-    /// trip's report; a replay has none, since the pad's later trips are not what it was flown against.
+    /// <paramref name="report"/> is the trip's report, a line each (<see cref="MissionMonitorModel.ReportOf"/>). It is handed
+    /// over in words because the bots' names in it are the snapshot's, which this view does not see.
     /// </summary>
-    public void Show(string padWord, MissionState mission, SimEvent? latest, string? sentence, string? comparison = null)
+    public void Show(string padWord, MissionState mission, IReadOnlyList<string> report, SimEvent? latest, string? sentence)
     {
         _padWord = padWord;
 
@@ -250,8 +250,7 @@ public sealed partial class MissionFeedView : Control
         }
 
         _mission = mission;
-        var report = MissionMonitorModel.ReportOf(mission);
-        ShowReport(comparison is null ? report : report.Prepend(comparison).ToList());
+        ShowReport(report);
 
         if (!ReferenceEquals(latest, _lastEvent))
         {
