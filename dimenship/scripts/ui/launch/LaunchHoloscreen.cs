@@ -75,6 +75,9 @@ public sealed partial class LaunchHoloscreen : Control
     /// <summary>A bot's picture in the hangar's rows: about the mockup's, wide because the frames are.</summary>
     private static readonly Vector2 BotThumb = new(80, 50);
 
+    /// <summary>How many of the hangar's bots the rail shows whole before the rest are scrolled to (<see cref="StockHeight"/>).</summary>
+    private const int StockCards = 2;
+
     /// <summary>A site's scene in its rail entry: a window as wide as the scenes are.</summary>
     private static readonly Vector2 SiteThumb = new(64, 52);
 
@@ -101,6 +104,7 @@ public sealed partial class LaunchHoloscreen : Control
     private Label _siteCaption = null!;
     private VeiledRow _middle = null!;
     private VBoxContainer _siteList = null!;
+    private ScrollContainer _stockScroll = null!;
     private VBoxContainer _stockList = null!;
     private FlightPlanStage _stage = null!;
     private Label _tripTotal = null!;
@@ -457,9 +461,11 @@ public sealed partial class LaunchHoloscreen : Control
         // mockup's does, and does not stop a third of the way down beside it.
         rail.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
         rail.AddChild(RailCaption("IN HANGAR"));
-        _stockList = new VBoxContainer();
+        _stockScroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        rail.AddChild(_stockScroll);
+        _stockList = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _stockList.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
-        rail.AddChild(_stockList);
+        _stockScroll.AddChild(_stockList);
 
         _stage = new FlightPlanStage { BayChosen = OpenPicker, Bays = _composer.Bays.Count };
         middle.AddChild(_stage);
@@ -946,6 +952,31 @@ public sealed partial class LaunchHoloscreen : Control
                 text.AddChild(RowNote(status));
             }
         }
+
+        _stockScroll.CustomMinimumSize = new Vector2(0, StockHeight());
+    }
+
+    /// <summary>
+    /// How tall the hangar's list stands: all of it while it is short, else its first cards and half the next, which shows
+    /// that there are more to scroll to. The glass is as tall as what it holds (<see cref="Place"/>), so a list that grew
+    /// a card for each bot would push CONFIRM LAUNCH off the foot of a small screen.
+    /// </summary>
+    private float StockHeight()
+    {
+        var height = 0f;
+        for (var i = 0; i < _stockList.GetChildCount(); i++)
+        {
+            var card = _stockList.GetChild<Control>(i).GetCombinedMinimumSize().Y;
+            var gap = i == 0 ? 0 : ShellPalette.SpaceSm;
+            if (i == StockCards)
+            {
+                return height + gap + (card / 2);
+            }
+
+            height += gap + card;
+        }
+
+        return height;
     }
 
     /// <summary>The reason a bot cannot go (NOT FOR MINING), or the bay that holds it (IN BAY 1), or nothing.</summary>

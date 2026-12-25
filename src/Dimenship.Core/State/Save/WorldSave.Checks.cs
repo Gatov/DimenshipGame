@@ -653,6 +653,12 @@ public static partial class WorldSave
             {
                 errors.Add(new SaveError($"{at}.bots", $"names bots {string.Join(", ", mission.Bots)}, and the roster does not have each of them on it."));
             }
+            else if (mission.Manifest.Where(a => catalog.Item(a.Item) is { Bot: true })
+                     .Any(a => named.Count(b => b!.Kind == a.Item) != a.Quantity / Units.MilliPerUnit))
+            {
+                // The manifest is what a landing puts in the hangar's stock, and the names are who it puts on the roster there.
+                errors.Add(new SaveError($"{at}.bots", $"names bots {string.Join(", ", mission.Bots)}, which are not the kinds this trip took."));
+            }
 
             for (var j = 0; j < mission.Crew.Count; j++)
             {
@@ -677,12 +683,24 @@ public static partial class WorldSave
     private static void CheckRoster(WorldState state, ContentCatalog catalog, List<SaveError> errors)
     {
         var roster = state.Bots;
+
+        // A count below nothing would give the next bot a serial or an id below 1, which nothing may have.
+        if (roster.NextBotId < 0)
+        {
+            errors.Add(new SaveError("bots.nextBotId", $"is {roster.NextBotId}; it counts the bots there have been."));
+        }
+
         var counted = roster.NextSerial.OrderBy(pair => pair.Key.Value, StringComparer.Ordinal).ToList();
         for (var i = 0; i < counted.Count; i++)
         {
             if (catalog.Item(counted[i].Key) is not { Bot: true })
             {
                 errors.Add(new SaveError($"bots.serials[{i}].kind", $"no bot '{counted[i].Key}' in the catalog loaded."));
+            }
+
+            if (counted[i].Value < 0)
+            {
+                errors.Add(new SaveError($"bots.serials[{i}].last", $"is {counted[i].Value}; it counts the bots of its kind there have been."));
             }
         }
 

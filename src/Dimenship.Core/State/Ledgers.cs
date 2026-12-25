@@ -247,7 +247,7 @@ public sealed class Mission
 
     /// <summary>
     /// The bay each bot flew from, counted from 1, going up, one per bot: the numbers the launch screen gave them, which
-    /// the trip's report and the Programs screen keep (a craft whose bay 1 was left empty flies its bot from bay 2).
+    /// the trip's run and its drawing keep (a craft whose bay 1 was left empty flies its bot from bay 2).
     /// </summary>
     public List<int> Bays { get; } = new();
 

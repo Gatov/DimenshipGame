@@ -4,8 +4,8 @@ namespace Dimenship.Core.Presentation;
 
 /// <summary>
 /// Who flew each bay of a trip, by name. A run knows its bots by bay, for it is worked out from programs and a seed alone,
-/// and the same bay is another bot's on the next trip: whoever words a trip asks here, so the report, the log and the
-/// Programs screen name one bot alike. Read off the snapshot each time and kept by nobody.
+/// and the same bay is another bot's on the next trip: whoever words a trip asks here, so the report and the
+/// panel name one bot alike. Read off the snapshot each time and kept by nobody.
 /// </summary>
 public static class CrewNames
 {

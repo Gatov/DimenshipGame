@@ -624,8 +624,7 @@ public sealed record NeedReading(ItemId Item, long Needed, long Coming, int Orde
 /// </para>
 /// <para>
 /// <paramref name="Crew"/> is the program each bot flies, in bay order, as it was when the craft launched: the
-/// mission's own copy, rules and all, and never the program as it reads now. The Programs screen names a bay by its id
-/// (<c>PAD 1 · BAY 2</c>), and the campaign's lesson asks what the copy did: an id alone let a trip flown before the
+/// mission's own copy, rules and all, and never the program as it reads now. The campaign's lesson asks what the copy did: an id alone let a trip flown before the
 /// player added a locks filter pass for one flown after it, since both name the same program. Empty for a trip whose
 /// bots run none.
 /// </para>

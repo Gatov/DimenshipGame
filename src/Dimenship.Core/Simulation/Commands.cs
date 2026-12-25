@@ -44,8 +44,7 @@ public abstract record Command;
 /// </para>
 /// <para>
 /// <paramref name="Bays"/> is the bay each bot flies from, counted from 1 and going up, one per bot: a craft whose bay 1
-/// the player left empty sends its one bot from bay 2, and the Programs screen numbers it by that bay, as the launch screen
-/// did. Null or empty fills bays 1, 2 and so on, which is the same launch as naming them.
+/// the player left empty sends its one bot from bay 2, and the trip is drawn leaving from there. Null or empty fills bays 1, 2 and so on, which is the same launch as naming them.
 /// </para>
 /// </summary>
 public sealed record LaunchExpedition(ExecutorId Dock, StratumId Site, IReadOnlyList<BotId> Bots, IReadOnlyList<int>? Bays = null)

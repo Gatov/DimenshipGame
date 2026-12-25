@@ -10,7 +10,7 @@ the player's to change: `3c8ffbc` (the documents), `52a7c9d` (the naming rule, b
 ## The short of it
 
 Every bot has a name and keeps a program, a launch names the bots that fly, and the screens there are name them. Nothing in the spec
-turned out impossible to build as written. The quick and Medium tests pass in Release, 2,951 of them, with none skipped or ignored. No
+turned out impossible to build as written. The quick and Medium tests pass in Release, 2,954 of them, with none skipped or ignored. No
 checkpoint of the demo moved to another tick.
 
 **The Robotics roster screen is not built.** It is step 3 of the owner's order, after its layout is settled by mock-ups. Until then a bot
@@ -100,3 +100,21 @@ No test is skipped or ignored. Each of these went because what it pinned is no l
 - The `Slow` tests: two thousand seeds a vessel of random play, the sixteen unfinished vessel runs and the campaign played to its end.
   Random play now also gives bots programs, on random numbers of its own, so a recorded seed places the orders it did until a trip differs.
 - The export, the rehearsal and Godot itself.
+
+## What the last review found
+
+A fresh reader went over the whole branch against the spec. All five points of the plan's Review Focus held. Fixed in the commit after
+Task 8b:
+
+- **A damaged save could load and then crash.** A trip whose named bot was of another kind than the trip took, and a count of bots below
+  nothing, are now refused by path. Three new cases of `ARosterNoPlayCouldLeave_IsReportedByPath` failed first.
+- **A full hangar could push CONFIRM LAUNCH off a small screen**, because the launch screen's rail had a card for each bot. It now shows two
+  whole and half the next, and scrolls to the rest. This has no test and has not been seen; look at it with six bots at 150% scale.
+- Six comments still said what the Programs screen or the journal no longer does.
+
+Left for the owner to decide:
+
+- **A miner that was away when the player made their copy keeps the old program when it lands**, so *Every miner keeps a program of yours*
+  stays open. GIVE TO ALL settles it, and no sentence of the lesson says so. The demo is not affected: both miners are home then.
+- **A scenario may author a haul out of a hangar, which the roster would not follow.** No shipped scenario does. The loader could refuse it
+  until a bot's trip to a factory is designed.

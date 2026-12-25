@@ -180,8 +180,8 @@ rather than reusing it, and `WorldSave` maps between them, one method per part o
   byte-identical and a diff between saves means something.
 - Saves are **version 16**. It added the roster, `bots` (each bot's id, kind, serial, name, program, and a hangar or a mission; and the
   counters), each mission's `bots`, and `newBotPrograms` where version 10 to 15 had `launchPrograms`. A bot in no place or in two,
-  an id or serial given twice or never given out, a name no command would have left or two bots share, a hangar whose bots are not its stock, and a trip under way that the roster does
-  not agree with are refused by path (`CheckRoster`). In version 15 an order has exactly one job, and each facility writes `programTasks` (its `Standing`: a recipe and batches, empty when it has none) where it wrote `waiting`; a task of no batches, of more than a program can ask for, a second of one recipe, or one its facility cannot run is refused by path. Version 14 dropped what nothing in the kernel used (#108): the compute budget, reservations, robots,
+  an id or serial given twice or never given out, a name no command would have left or two bots share, a hangar whose bots are not its stock, and a trip whose bots are
+  not on it, or not the kinds its manifest took, are refused by path (`CheckRoster`). In version 15 an order has exactly one job, and each facility writes `programTasks` (its `Standing`: a recipe and batches, empty when it has none) where it wrote `waiting`; a task of no batches, of more than a program can ask for, a second of one recipe, or one its facility cannot run is refused by path. Version 14 dropped what nothing in the kernel used (#108): the compute budget, reservations, robots,
   the mission's robot group, and a facility's efficiency, integrity and installed programs. **Do not declare state ahead of
   the system that uses it**: each such field is carried through the seeder, the save and the tests for nothing, and the
   version moves anyway when the real one arrives. Version 13 is where a mission to a rock field carries its `fieldSeed` (seeded rock field spec, Decision 1), required

@@ -406,7 +406,7 @@ public enum EventCode
 
     /// <summary>
     /// A whole bot reached a hangar and was given its name. Category <see cref="EventCategory.Logistics"/>; the subject is
-    /// the bot's id and not its name, because the journal is saved and state holds no value the catalog can answer. A bot a
+    /// the bot's id and not its name, because the player may rename it and the log should then say who it is now. A bot a
     /// campaign opens with, or one home from a trip, writes none.
     /// </summary>
     BotEnrolled,

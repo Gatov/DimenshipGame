@@ -314,7 +314,7 @@ public sealed class LaunchComposer
             }
 
             // The bays are the ones that hold a bot, so a craft whose bay 1 the player left empty sends its bot from bay 2,
-            // and the Programs screen numbers it as this screen does.
+            // and the trip is drawn leaving from there.
             var filled = Enumerable.Range(0, _craftBays).Where(i => _aboard[i] is not null).ToList();
             return new LaunchExpedition(
                 Pad, Site.Id, filled.Select(i => _aboard[i]!.Value).ToList(), filled.Select(i => i + 1).ToList());

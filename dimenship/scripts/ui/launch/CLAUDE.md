@@ -9,7 +9,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   Decisions 3 and 12). It renders `LaunchComposer` as `MakeControls` renders `MakeHereModel`: a choice
   sets state, a refresh follows against the latest snapshot, and the view draws what the model says.
   The player picks the mission type, then the site, sees the craft with its bays (placed by `BayLayout`),
-  the hangar's bots on a rail and the trip as a bar (`TripBar`, drawn from the kernel's own phase lengths,
+  the hangar's bots on a rail (two cards whole and the rest scrolled to: the glass grows with what it holds, and a card a bot
+  would push CONFIRM LAUNCH off a small screen) and the trip as a bar (`TripBar`, drawn from the kernel's own phase lengths,
   so a timed site's bar and its trip cannot disagree; a rock field's is the middle sample's), and presses CONFIRM LAUNCH, which issues the composer's `LaunchExpedition`
   through `ShellActions.Execute` and closes on an accepted launch; a refusal stays on the screen in the
   kernel's words. `ShellRoot.OpenLaunch` is `ShellActions.LaunchRequested`, from the pad's LAUNCH and from

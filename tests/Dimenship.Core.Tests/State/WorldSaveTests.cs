@@ -505,6 +505,9 @@ public class WorldSaveTests
     [TestCase("a mission naming a bot there is not", "missions.missions[0].bots")]
     [TestCase("a mission naming one bot twice", "missions.missions[0].bots")]
     [TestCase("a mission naming nobody", "missions.missions[0].bots")]
+    [TestCase("a mission naming a bot of a kind it did not take", "missions.missions[0].bots")]
+    [TestCase("a count of serials below nothing", "bots.serials[0].last")]
+    [TestCase("a count of ids below nothing", "bots.nextBotId")]
     [TestCase("two bots of one id", "bots.bots[1].id")]
     [TestCase("a bot past the last id given", "bots.bots[1].id")]
     [TestCase("two bots of one serial", "bots.bots[1].serial")]
@@ -546,6 +549,13 @@ public class WorldSaveTests
             case "a mission naming a bot there is not": mission["bots"] = Ids(9); break;
             case "a mission naming one bot twice": mission["bots"] = Ids(1, 1); break;
             case "a mission naming nobody": mission["bots"] = Ids(); break;
+            case "a mission naming a bot of a kind it did not take":
+                bots[0]!["kind"] = DefaultVessel.EvidenceBot.Value;
+                bots[0]!.AsObject().Remove("program");
+                serials.Add(System.Text.Json.Nodes.JsonNode.Parse($$"""{ "kind": "{{DefaultVessel.EvidenceBot.Value}}", "last": 1 }"""));
+                break;
+            case "a count of serials below nothing": serials[0]!["last"] = -5; break;
+            case "a count of ids below nothing": state["bots"]!["nextBotId"] = -5; break;
             case "two bots of one id": bots[1]!["id"] = 1; break;
             case "a bot past the last id given": bots[1]!["id"] = 3; break;
             case "two bots of one serial": bots[1]!["serial"] = 1; break;
