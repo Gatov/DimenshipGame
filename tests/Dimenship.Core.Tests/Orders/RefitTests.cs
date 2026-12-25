@@ -135,27 +135,62 @@ public class RefitTests
             Is.EqualTo((30_000L, 492_000L, 80_000L)));
     }
 
+    /// <summary>What a reactor told to recycle says it lacks, and whether some is coming.</summary>
+    private static (RoomWait, ItemId?, bool) Recycler(SimulationEngine engine) =>
+        (Room(engine, ReactorA).Wait, Room(engine, ReactorA).Missing?.Item, Room(engine, ReactorA).SomebodyIsMakingIt);
+
     /// <summary>
-    /// A run in hand is on its way to storage whatever it leaves, and a refit leaves Scrap beside its bot. Said not to be, a
-    /// reactor short of Scrap would send the player to find some that is a moment from arriving.
+    /// A refit leaves Scrap beside its bot, and once the bot has left the hangar the refit can be neither held nor cancelled, so
+    /// the Scrap is sure to come. Said not to be, a reactor short of it would send the player to find some that needs nothing.
+    /// While the bot is still in the hangar a cancel may yet end it, and a refit on hold brings nothing.
     /// </summary>
     [Test]
-    public void WhileARefitTakesAPartOut_ARoomShortOfScrap_SaysSomeIsComing()
+    public void FromTheBotsLeavingForARefitThatTakesAPartOut_ARoomShortOfScrap_SaysSomeIsComing()
     {
         var engine = Vessel();
         var bot = Put(engine, Miner);
         var recycling = Order(engine, BasicMetals, 72_000, new SchematicId("recycle_scrap"), ReactorA);
         engine.Advance(1);
-        (RoomWait, ItemId?, bool) Reactor() => (Room(engine, ReactorA).Wait, Room(engine, ReactorA).Missing?.Item, Room(engine, ReactorA).SomebodyIsMakingIt);
-        Assert.That(Reactor(), Is.EqualTo((RoomWait.MissingMaterial, engine.Catalog.Scrap, false)), "fixture: there is none and nobody makes any");
+        Assert.That(Recycler(engine), Is.EqualTo((RoomWait.MissingMaterial, engine.Catalog.Scrap, false)), "fixture: there is none and nobody makes any");
 
-        var job = Job(engine, Refitted(engine, bot, Quick));
-        Until(engine, () => job.RunActive);
+        var order = Refitted(engine, bot, Quick);
+        Accept(engine, new HoldOrder(order.Id));
         engine.Advance(1);
-        Assert.That(job.RunActive, Is.True, "fixture: the refit takes more than a tick");
+        Assert.That(Recycler(engine).Item3, Is.False, "the bot is in its hangar");
+        Accept(engine, new ReleaseOrder(order.Id));
+        Until(engine, () => bot.Factory is not null);
+        engine.Advance(1);
+        Assert.That(Job(engine, order).RunActive, Is.False, "fixture: the bot is still on its way");
 
-        Assert.That(Reactor(), Is.EqualTo((RoomWait.MissingMaterial, engine.Catalog.Scrap, true)));
-        Until(engine, () => recycling.IsFinished);
+        var asked = 0;
+        Until(engine, () => recycling.IsFinished, () =>
+        {
+            if (Recycler(engine) is (RoomWait.MissingMaterial, _, var coming))
+            {
+                Assert.That(coming, Is.True, $"at tick {engine.State.Clock.Tick}");
+                asked++;
+            }
+        });
+        Assert.That(asked, Is.GreaterThan(1), "fixture: it waited the while");
+    }
+
+    /// <summary>A part may cost nothing, and then nothing is left of it.</summary>
+    [Test]
+    public void ARefitWhosePartTakenOutCostNothing_PromisesNoScrap_AndLeavesNone()
+    {
+        var catalog = Shipped.Catalog with
+        {
+            Fittings = Shipped.Catalog.Fittings.Select(f => f.Id.Value == "standard_thruster" ? f with { Cost = Array.Empty<ItemAmount>() } : f).ToList(),
+        };
+        var engine = new SimulationEngine(catalog, Vessel().State);
+        var bot = Put(engine, Miner);
+        Order(engine, BasicMetals, 72_000, new SchematicId("recycle_scrap"), ReactorA);
+        var order = Refitted(engine, bot, Miner.With("thruster", new FittingId("heavy_thruster")));
+
+        Until(engine, () => order.IsFinished, () =>
+            Assert.That(Recycler(engine), Is.EqualTo((RoomWait.MissingMaterial, engine.Catalog.Scrap, false)), $"at tick {engine.State.Clock.Tick}"));
+
+        Assert.That(InHold(engine, catalog.Scrap!.Value), Is.Zero);
     }
 
     [Test]

@@ -132,6 +132,30 @@ public class EngineOrderWorldTests
         Assert.That(CanMineNow(), Is.False);
     }
 
+    /// <summary>
+    /// The vessel's only miner, from the order that will make it no miner. It is set aside, so no trip will bring what a plan on
+    /// Matter Mix would wait for. On hold as well, since a held refit lets go of its bot only by a cancel, and then it is a miner again.
+    /// </summary>
+    [Test]
+    public void CanMine_IsFalse_WhileARefitWillMakeOfItsOnlyMinerABotThatCannotMine_HeldOrNot()
+    {
+        var builder = MiningVessel().Transport(new ExecutorId("hangar_factory"), Hangar, FactoryBuffer, throughputPerTick: 1_000);
+        var engine = builder.Engine();
+        var mines = WorldBuilder.MinerBuild(Miner);
+        var bot = Roster.Put(engine.State, engine.Catalog, Hangar, mines);
+        bool CanMineNow() => Collaborators.Over(engine.Catalog, engine.State).Orders().CanMine;
+        Assert.That(CanMineNow(), Is.True, "fixture");
+
+        var placed = engine.Execute(new PlaceOrder(engine.PlanOrder(BotOrder.Refit(engine.Snapshot, bot.Id, mines.With("thruster", null)))));
+        Assert.That(placed, Is.TypeOf<CommandAccepted>(), (placed as CommandRefused)?.Reason);
+        var order = ((CommandAccepted)placed).Order!.Value;
+        Assert.That(CanMineNow(), Is.False);
+        Assert.That(engine.Execute(new HoldOrder(order)), Is.TypeOf<CommandAccepted>());
+        Assert.That(CanMineNow(), Is.False, "on hold");
+        Assert.That(engine.Execute(new CancelOrder(order)), Is.TypeOf<CommandAccepted>());
+        Assert.That(CanMineNow(), Is.True, "called off");
+    }
+
     [Test]
     public void CanMine_IsTrue_WithAMinerAwayOnATripUnderWay_AndFalseOnceTheTripIsOver()
     {

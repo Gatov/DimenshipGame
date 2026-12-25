@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Presentation;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -345,11 +346,34 @@ public class ProgramScreenTests
 
         Assert.That(_screen.Refused, Is.Null, "nothing was asked that is refused");
         Assert.That(Kept(), Is.EqualTo(new ProgramId?[] { own, NearestRock, null }));
-        Assert.That(_screen.KeptAway, Is.EqualTo(new[] { "HM-B3 IS AWAY AND KEEPS NEAREST ROCK" }));
+        Assert.That(_screen.KeptAway, Is.EqualTo(new[] { "HM-B3 IS AWAY · PAD 1 AND KEEPS NEAREST ROCK" }));
         Assert.That(_screen.TargetRunsShown, Is.True, "nobody is left to give it to");
 
         _screen.Show(NearestRock);
         Assert.That(_screen.KeptAway, Is.Empty, "it keeps this one");
+    }
+
+    /// <summary>Where a bot is reads as it does on Robotics: one at a factory is on no trip.</summary>
+    [Test]
+    public void ABotAtAFactory_IsSaidToBeThere_AndToKeepItsProgram()
+    {
+        var own = MinersOnTwoPrograms();
+        var engine = _vessel.Engine;
+        _vessel.Put(engine.State.Vessel.Hold, new ItemId("basic_metals"), 1_000_000);
+        var second = new BotId(2);
+        var to = engine.State.Bots.Find(second)!.Build.With("thruster", new FittingId("compact_thruster"));
+        Assert.That(engine.Execute(new PlaceOrder(engine.PlanOrder(BotOrder.Refit(engine.Snapshot, second, to)))), Is.InstanceOf<CommandAccepted>());
+        _screen.Show(own);
+        for (var tick = 0; engine.State.Bots.Find(second)!.Factory is null; tick++)
+        {
+            Assert.That(tick, Is.LessThan(1_000), "fixture: it never left");
+            See();
+            Assert.That(_screen.KeptAway, Is.Empty, "it waits in the hangar, and can still be given one");
+            engine.Advance(1);
+        }
+
+        See();
+        Assert.That(_screen.KeptAway, Is.EqualTo(new[] { "HM-B3 IS AT FACTORY AND KEEPS NEAREST ROCK" }));
     }
 
     /// <summary>What a bot is for is its tool's, so a surveyor with a laser is given the miners' program and a hauler with a camera none.</summary>

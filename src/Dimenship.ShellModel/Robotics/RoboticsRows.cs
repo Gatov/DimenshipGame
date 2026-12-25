@@ -201,8 +201,8 @@ public sealed record OrderButton(string Text, string Confirm, bool Enabled, bool
 /// <paramref name="Refusal"/> why the order cannot be placed or was not, in the kernel's words.
 /// </para>
 /// <para>
-/// <paramref name="Notes"/> say what will happen, and <paramref name="Warnings"/> what may go wrong, the kernel's of its plan
-/// (<see cref="WaitText.Warnings"/>). Apart, because a warning is drawn in the colour it has at MAKE HERE and a note is not: in
+/// <paramref name="Notes"/> say what will happen, what an ordered refit changes among it (<see cref="SocketBoxes.Changes"/>), and
+/// <paramref name="Warnings"/> what may go wrong, the kernel's of its plan (<see cref="WaitText.Warnings"/>). Apart, because a warning is drawn in the colour it has at MAKE HERE and a note is not: in
 /// one list, a factory that will never start the bot read as an aside about scrap.
 /// </para>
 /// </summary>

@@ -4,6 +4,7 @@ using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Shell;
+using Dimenship.ShellModel.Robotics;
 
 namespace Dimenship.ShellModel.Programs;
 
@@ -85,14 +86,14 @@ public sealed class ProgramScreen : IParked
     public bool Held => Shown is { } shown && _snapshot is not null && ProgramTargets.RunBy(_snapshot, shown).Count > 0;
 
     /// <summary>
-    /// The bots of the purpose picked that are away and keep another program than the one shown, a line each:
-    /// <c>HM-B3 IS AWAY AND KEEPS NEAREST ROCK</c>. A bot takes a program only in the hangar (the owner, 2026-12-25), so
-    /// RUN passes these by, and without the line it would read as having reached them.
+    /// The bots of the purpose picked that are in no hangar and keep another program than the one shown, a line each, by where
+    /// Robotics says each is: <c>HM-B3 IS AWAY · PAD 1 AND KEEPS NEAREST ROCK</c>. A bot takes a program only in the hangar (the
+    /// owner, 2026-12-25), so RUN passes these by, and without the line it would read as having reached them.
     /// </summary>
     public IReadOnlyList<string> KeptAway =>
         Purpose is { } purpose && Shown is { } shown && _snapshot is { } snapshot
             ? snapshot.Bots.Where(b => b.Purpose == purpose && b.Hangar is null && b.Program is { } kept && kept != shown)
-                .Select(b => $"{b.Name} IS AWAY AND KEEPS {snapshot.Program(b.Program!.Value)?.Label.ToUpperInvariant()}").ToList()
+                .Select(b => $"{b.Name} IS {BotPlace.Of(b, snapshot)} AND KEEPS {snapshot.Program(b.Program!.Value)?.Label.ToUpperInvariant()}").ToList()
             : Array.Empty<string>();
 
     /// <summary>

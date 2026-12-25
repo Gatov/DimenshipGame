@@ -619,6 +619,45 @@ public class PublisherDemoTests
     }
 
     /// <summary>
+    /// The two ways on from a Surveyor made with no camera. The beat ends when an evidence bot stands in its hangar, by either:
+    /// the next one tells the player to launch it, and one still on its way home from the factory cannot be launched.
+    /// </summary>
+    [TestCase(false)]
+    [TestCase(true)]
+    public void ASurveyorMadeWithNoCamera_IsMadeUpFor_ByANewBot_OrByARefit(bool refitted)
+    {
+        var (vessel, robotics) = AtRobotics();
+        vessel.PutInHangar(Vessel.Bare(SurveyorFrame));
+        vessel.Tick();
+        robotics.See(vessel.Engine.Snapshot);
+        Assert.That(TheEvidenceBeat(vessel, robotics), Is.EqualTo(new[] { false, false }), "fixture");
+        if (!refitted)
+        {
+            robotics.NewBot();
+            robotics.UseFrame(SurveyorFrame);
+        }
+
+        robotics.PickSocket("tool");
+        Assert.That(robotics.Take(Camera), Is.True);
+        robotics.Press();
+        Assert.That(robotics.Press(), Is.True, robotics.Card?.Strip.Refusal);
+
+        bool Ready() => vessel.Engine.Snapshot.Bots.Any(b => b.Purpose == Runs.Evidence && b.Hangar is not null);
+        var changedAndAway = 0;
+        for (var ticks = 0; !Ready(); ticks++, vessel.Tick())
+        {
+            Assert.That(ticks, Is.LessThan(FastForward.Cap), "it never came");
+            var fitted = vessel.Engine.Snapshot.Bots.Any(b => b.Purpose == Runs.Evidence);
+            Assert.That(TheEvidenceBeat(vessel, robotics), Is.EqualTo(new[] { !refitted || fitted, false }), $"{ticks} ticks after the order");
+            changedAndAway += fitted ? 1 : 0;
+        }
+
+        Assert.That(changedAndAway > 0, Is.EqualTo(refitted), "fixture: a refitted bot has its camera before it is home");
+        Assert.That(TheEvidenceBeat(vessel, robotics), Is.EqualTo(new[] { true, true }));
+        Assert.That(vessel.Engine.Snapshot.Bots.Count, Is.EqualTo(refitted ? 1 : 2));
+    }
+
+    /// <summary>
     /// Either frame can be built for either work, so a miner on a Surveyor is a miner to every beat, and a camera on a Hauler
     /// makes no extraction bot.
     /// </summary>

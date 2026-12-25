@@ -87,8 +87,12 @@ internal sealed class EngineOrderWorld(
     /// <inheritdoc />
     /// <remarks>
     /// The miners are found by rule, never named: every bot built to do the work of some site with a yield, home or away, made
-    /// and on its way, or still to be made, or refitted into one, by an unfinished job. One that cannot do it, short of power or with no thruster, is
+    /// and on its way, or still to be made by an unfinished job. One that cannot do it, short of power or with no thruster, is
     /// no miner: counted, it would have metal planned from Matter Mix it can never bring.
+    /// <para>
+    /// A bot whose refit is ordered counts as what the refit will make of it, on hold or not. No trip takes it until then, and
+    /// a held refit lets go of it only by a cancel, which leaves no unfinished job to read.
+    /// </para>
     /// <para>
     /// Story locks are not read (<see cref="StoryLock.ClosedBy"/>). That is harmless on shipped content,
     /// where the one story-locked site yields nothing and so names no miner. If a yielding site were
@@ -106,10 +110,10 @@ internal sealed class EngineOrderWorld(
                 return false;
             }
 
-            return state.Bots.Bots.Select(b => b.Build)
+            var refits = state.Tasks.All.Where(t => !t.IsFinished).Select(t => t.Script.Action).OfType<Refit>().ToList();
+            return state.Bots.Bots.Select(b => refits.Find(r => r.Bot == b.Id)?.To ?? b.Build)
                 .Concat(state.Bots.Homebound.Select(h => h.Design?.Build).OfType<BotBuild>())
                 .Concat(DesignsToMake.Select(d => d.Build))
-                .Concat(state.Tasks.All.Where(t => !t.IsFinished).Select(t => t.Script.Action).OfType<Refit>().Select(r => r.To))
                 .Any(Mines);
 
             bool Mines(BotBuild build) =>

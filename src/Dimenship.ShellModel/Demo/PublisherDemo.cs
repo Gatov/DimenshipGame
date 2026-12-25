@@ -272,8 +272,9 @@ public static class PublisherDemo
 
     /// <summary>
     /// Whether an evidence bot has its camera (bot equipment spec, Decision 12): in the draft on the Robotics screen, in a bot
-    /// ordered, or in one the vessel has. All three, because the second press of ASSEMBLE takes the draft away and the bot
-    /// joins the roster only once it is home, and a line that lost its tick between them would tell the player to fit it again.
+    /// ordered, or in one the vessel has, wherever it is. The draft is what ticks the line as the player fits the camera, and a
+    /// tick is kept from then on (<see cref="DemoDirector.Observe"/>). The order and the bot are for a director that starts or is
+    /// restored with ASSEMBLE already pressed: there is no draft then, and the line would ask for a camera that is in.
     /// <para>
     /// A function of its own and not the objective's, because the <paramref name="draft"/> is the screen's and no snapshot has
     /// it. By the tool's purpose, as every line that asks for a bot is, so a camera on either frame will do.
@@ -285,7 +286,7 @@ public static class PublisherDemo
         ArgumentNullException.ThrowIfNull(snapshot);
         return (draft is not null && BotReading.Of(catalog, draft.Build).Purpose == Evidence)
             || BotOrder.UnderWay(snapshot, catalog, Evidence)
-            || Assembled(snapshot, Evidence);
+            || snapshot.Bots.Any(b => b.Purpose == Evidence);
     }
 
     private static Beat Plate(string id, string[] body, params string[] art) =>
@@ -407,12 +408,13 @@ public static class PublisherDemo
         snapshot.Storage(new StorageId(storage))?.Items.FirstOrDefault(i => i.Id.Value == item)?.Amount ?? 0;
 
     /// <summary>
-    /// A bot for <paramref name="purpose"/> is assembled once the roster has one, wherever it is by then. A bot joins the roster
-    /// when it is whole in its hangar, so one still in the factory or on the line does not count: the next beat would open on a
-    /// bot the hangar cannot launch. And it lasts, since a bot away keeps its place. Fast-forward stops on the tick a line first
-    /// holds, and a clock still running can pass that tick before the director is shown it.
+    /// A bot for <paramref name="purpose"/> is assembled once the roster has one, at home or on a trip. One still in the factory
+    /// or on the line does not count, or the next beat would open on a bot the hangar cannot launch: a new one joins the roster
+    /// only when it is whole in its hangar, and one a refit has just made fit for the work is still at its factory. And it lasts,
+    /// since a bot on a trip keeps its place. Fast-forward stops on the tick a line first holds, and a clock still running can
+    /// pass that tick before the director is shown it.
     /// </summary>
-    private static bool Assembled(WorldSnapshot snapshot, PurposeId purpose) => snapshot.Bots.Any(b => b.Purpose == purpose);
+    private static bool Assembled(WorldSnapshot snapshot, PurposeId purpose) => snapshot.Bots.Any(b => b.Purpose == purpose && b.Factory is null);
 
     private static bool InHangar(WorldSnapshot snapshot, PurposeId purpose) =>
         snapshot.Bots.Any(b => b.Purpose == purpose && b.Hangar is not null);

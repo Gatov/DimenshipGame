@@ -598,15 +598,7 @@ public sealed partial class SimulationEngine
         bot.Build = refit.To;
         bot.Program = State.ProgramToKeep(Catalog, refit.To, bot.Program);
         State.Bots.Homebound.Add(new Homebound(_orders.HangarFor(bot.Kind)!.Value, bot.Kind, null, bot.Id));
-        if (Catalog.Scrap is null)
-        {
-            return;
-        }
-
-        foreach (var cost in JobRecipe.ComingOut(refit).SelectMany(fitting => Catalog.Fitting(fitting)!.Cost))
-        {
-            room.PendingScrap += Catalog.Item(cost.Item)!.WeightOf(cost.Quantity);
-        }
+        room.PendingScrap += JobRecipe.ScrapOf(Catalog, refit);
     }
 
     /// <summary>

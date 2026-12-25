@@ -923,8 +923,8 @@ internal sealed class RandomPlayer
     /// <summary>
     /// Whether some of an item is already made and will reach storage by itself (finding 8's fix, spec
     /// Decision 6's "help is coming"), worked out here from the world: Scrap waiting in a room, a return or
-    /// unloading to storage not fully landed, a room's run in hand or waiting to be put down (a refit's for the Scrap it leaves),
-    /// cargo aboard a call that its room will send home as it lands (<see cref="WillSendHome"/>), or goods
+    /// unloading to storage not fully landed, a room's run in hand or waiting to be put down, the Scrap a refit will leave once
+    /// its bot was seen to go, cargo aboard a call that its room will send home as it lands (<see cref="WillSendHome"/>), or goods
     /// in a room that it will send home at the end of the tick, before any return carries them
     /// (<see cref="SendsHomeNow"/>, fix round 3).
     /// With <see cref="SomebodyMakes"/> it is what the room check holds a room's reading to; the remedies
@@ -936,6 +936,7 @@ internal sealed class RandomPlayer
             && (((t.Purpose == HaulPurpose.Return || t.Purpose == HaulPurpose.Unload)
                  && t.Transfer.Item == item && t.Transfer.To == Hold && t.MovedQuantity < (t.Transfer.Quantity ?? 0))
                 || (t.IsJob && (t.RunActive || t.RunAwaitingDeposit) && t.Runs is not null && MadeByARun(t, item) > 0)
+                || (t is { IsJob: true, Job: Refit { Bot: var bot } } && _witness.IsAwayAtAFactory(bot) && item == Catalog.Scrap && ScrapLeftBy(t) > 0)
                 || (t.Purpose == HaulPurpose.Call && t.Transfer.Item == item && t.LoadedQuantity > t.MovedQuantity
                     && WillSendHome(t))))
         || State.Vessel.Facilities.Any(f => f.Built && IsRoom(f) && SendsHomeNow(f, item));

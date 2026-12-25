@@ -301,6 +301,28 @@ public class OrderProjectionsTests
             Is.EqualTo(1_000));
     }
 
+    /// <summary>
+    /// A refit's goal is a unit of the frame, as a new bot's is. Named by it, the list says the metal is for a bot being made
+    /// while the order's own card says whose refit it is.
+    /// </summary>
+    [Test]
+    public void StockARefitBooked_IsHeldForThatBotsRefit_AndANewBotsForItsOrder()
+    {
+        var engine = OrderEngine.WithHold(new ItemAmount(DefaultVessel.BasicMetals, 1_000_000));
+        var miner = Shipped.BasicSet("mining", DefaultVessel.Hauler);
+        var bot = Roster.Put(engine.State, engine.Catalog, DefaultVessel.Hangar, miner);
+        Place(engine, engine.PlanOrder(BotOrder.Refit(engine.Snapshot, bot.Id, miner.With("thruster", new FittingId("compact_thruster")))));
+        Place(engine, engine.PlanOrder(BotOrder.New(engine.Snapshot, new BotDesign(miner, null))));
+
+        var held = HeldStock.For(engine.Snapshot, engine.Catalog, DefaultVessel.ResourceStorage);
+
+        SumsToTheHeldFigure(engine.Snapshot, held);
+        Assert.That(held, Is.EqualTo(new[]
+        {
+            new HeldRow(DefaultVessel.BasicMetals, 30_000, $"{bot.Name} · REFIT"), new HeldRow(DefaultVessel.BasicMetals, 300_000, "HAULERS #2"),
+        }));
+    }
+
     [Test]
     public void StockSetAsideForADelivery_IsListedAsToBeSent_AndSumsToTheHeldFigure()
     {

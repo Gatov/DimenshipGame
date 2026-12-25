@@ -5,6 +5,7 @@ using Dimenship.Core.Production;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.State.Save;
 using Dimenship.Core.Tests.Simulation;
 using Dimenship.Shell;
 using Dimenship.ShellModel.Robotics;
@@ -558,13 +559,15 @@ public class RoboticsScreenTests
 
         Assert.That((Card.Strip.Headline, Card.Strip.Button), Is.EqualTo(($"{name} IS WAITING FOR REFIT", (OrderButton?)null)));
         Assert.That((Card.Strip.Order!.Id, Card.Strip.Order.Held, Card.Strip.Order.Locked), Is.EqualTo((order, false, (string?)null)));
-        Assert.That(Box("thruster").Mark, Is.Null, "it is planned no more, and not fitted yet");
+        Assert.That(Card.Strip.Notes, Is.EqualTo(new[] { "THRUSTER: STANDARD THRUSTER → COMPACT THRUSTER" }));
+        Assert.That((Box("thruster").Content, Box("thruster").Mark), Is.EqualTo(("Standard Thruster", (string?)null)), "it is planned no more, and not fitted yet");
         _screen.PickSocket("power");
         Assert.That((_screen.Choices.Count, _screen.Take(CoreMk2), _screen.AutoFits.Count), Is.EqualTo((0, false, 0)));
 
         Accept(new HoldOrder(order));
-        Assert.That(Card.Strip.Order!.Held, Is.True);
+        Assert.That((Card.Strip.Order!.Held, Card.Strip.Notes.Count), Is.EqualTo((true, 1)));
         Accept(new CancelOrder(order));
+        Assert.That(Card.Strip.Notes, Is.Empty);
         Assert.That((Card.Strip.Headline, Card.Strip.Order, Card.Where), Is.EqualTo((RoboticsScreen.NothingPlanned, (OrderRow?)null, "IN HANGAR")));
 
         _screen.Advance(QueuingHold.HoldMs);
@@ -574,6 +577,69 @@ public class RoboticsScreenTests
         Assert.That(Card.Strip.Order!.Locked, Is.EqualTo($"{name} HAS LEFT FOR ITS REFIT"));
         Assert.That(Card.Strip.Headline, Is.EqualTo($"{name} IS AT FACTORY"));
         Assert.That(Engine.Execute(new CancelOrder(Card.Strip.Order.Id)), Is.InstanceOf<CommandRefused>());
+    }
+
+    /// <summary>A part may cost nothing, and then no Scrap comes of taking it out.</summary>
+    [Test]
+    public void APlanThatTakesOutAPartThatCostNothing_PromisesNoScrap()
+    {
+        Open(Runs.MinerBuild);
+        var catalog = Vessel.Catalog with
+        {
+            Fittings = Vessel.Catalog.Fittings.Select(f => f.Id == Standard ? f with { Cost = Array.Empty<ItemAmount>() } : f).ToList(),
+        };
+        var engine = new SimulationEngine(catalog, Engine.State);
+        _screen = new RoboticsScreen(catalog, engine.Execute, engine.PlanOrder);
+        _screen.See(engine.Snapshot);
+
+        Fit("thruster", Compact);
+        Assert.That(Card.Strip.Notes, Is.Empty);
+        Fit("power", CoreMk2);
+        Assert.That(Card.Strip.Notes, Is.EqualTo(new[] { RoboticsScreen.LeavesAsScrap }), "the core cost something");
+    }
+
+    /// <summary>
+    /// Read off the order and the bot and not off the plan the player made, which is gone with the second press: so each of two
+    /// bots has its own, and it is there on a screen opened over a loaded world. The factory changes the bot before it is home,
+    /// and from then on there is nothing left to say.
+    /// </summary>
+    [Test]
+    public void AnOrderedRefit_SaysWhatItChanges_ForEachBot_AfterALoad_AndUntilTheFactoryHasDoneIt()
+    {
+        Open(Runs.MinerBuild, Runs.MinerBuild.With("power", null));
+        _vessel.Put(Engine.State.Vessel.Hold, new ItemId("technical_materials"), 100_000);
+        Fit("thruster", Heavy);
+        Fit("power", null);
+        Order();
+        _screen.Advance(QueuingHold.HoldMs);
+        _screen.Pick(Second);
+        Fit("power", CoreMk2);
+        Order();
+        const string first = "THRUSTER: STANDARD THRUSTER → HEAVY THRUSTER · POWER: POWER CORE MK1 → EMPTY";
+        const string second = "POWER: EMPTY → POWER CORE MK2";
+        Assert.That(Card.Strip.Notes, Is.EqualTo(new[] { second }));
+
+        var read = WorldSave.Read(WorldSave.Write(Vessel.Catalog, Engine.State), Vessel.Catalog, new[] { Vessel.Scenario });
+        Assert.That(read.Errors, Is.Empty, "fixture");
+        var engine = new SimulationEngine(Vessel.Catalog, read.State!);
+        var opened = new RoboticsScreen(Vessel.Catalog, engine.Execute, engine.PlanOrder);
+        var seen = new HashSet<(BotId, bool Left, bool Changed)>();
+        for (var tick = 0; engine.State.Orders.Ranked.Count > 0; tick++, engine.Advance(1))
+        {
+            Assert.That(tick, Is.LessThan(5_000), "fixture: never done");
+            opened.See(engine.Snapshot);
+            foreach (var (id, says, from) in new[] { (First, first, Runs.MinerBuild), (Second, second, Runs.MinerBuild.With("power", null)) })
+            {
+                opened.Pick(id);
+                var bot = engine.Snapshot.Bots.Single(b => b.Id == id);
+                Assert.That(opened.Card!.Strip.Notes, Is.EqualTo(bot.Build == from ? new[] { says } : Array.Empty<string>()), $"{id}, {tick} ticks on");
+                Assert.That(opened.Card.Boxes.Select(b => b.Fitting), Is.EqualTo(bot.Build.Sockets.Select(s => s.Fitting)), "the boxes are what it carries");
+                seen.Add((id, bot.Factory is not null, bot.Build != from));
+            }
+        }
+
+        Assert.That(seen, Is.SupersetOf(new[] { (First, false, false), (First, true, false), (First, true, true), (Second, true, false), (Second, true, true) }),
+            "fixture: each was seen before it left, at the factory and on its way home");
     }
 
     [Test]

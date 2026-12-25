@@ -535,7 +535,8 @@ public sealed class RoboticsScreen : IParked
         if (!CanBePlanned(bot))
         {
             var order = bot.RefitOrder is { } id ? OrderList.For(snapshot, _catalog).FirstOrDefault(row => row.Id == id) : null;
-            return Plain($"{bot.Name} IS {where}", planned ? new[] { PlanIsKept } : Array.Empty<string>(), order, planned);
+            var notes = new[] { Ordered(snapshot, bot), planned ? PlanIsKept : null }.OfType<string>().ToList();
+            return Plain($"{bot.Name} IS {where}", notes, order, planned);
         }
 
         if (!planned)
@@ -553,6 +554,15 @@ public sealed class RoboticsScreen : IParked
     }
 
     /// <summary>
+    /// What the refit ordered for a bot has still to change, or null: read off the order, since the plan it was made from is gone
+    /// with the press that placed it and was never saved. Null once the factory has changed the bot, though it is not home yet.
+    /// </summary>
+    private string? Ordered(WorldSnapshot snapshot, BotState bot) =>
+        bot.RefitOrder is { } id && snapshot.Order(id)?.Jobs.Select(job => job.Work).OfType<Refit>().FirstOrDefault() is { } refit
+            ? SocketBoxes.Changes(_catalog, bot.Build, refit.To)
+            : null;
+
+    /// <summary>
     /// The strip of something that can be ordered, read off the kernel's plan for it. A hangar with no place is said by the
     /// button and by no line under it; any other refusal is the line, with the button off.
     /// </summary>
@@ -562,7 +572,7 @@ public sealed class RoboticsScreen : IParked
         var plan = _plan(Request()!);
         var full = plan.Refusal == OrderPlanner.NoHangarPlace;
         var notes = said.ToList();
-        if (plan.Work is Refit refit && JobRecipe.ComingOut(refit).Count > 0)
+        if (plan.Work is Refit refit && JobRecipe.ScrapOf(_catalog, refit) > 0)
         {
             notes.Add(LeavesAsScrap);
         }

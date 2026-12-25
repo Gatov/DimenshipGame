@@ -82,6 +82,15 @@ public static class JobRecipe
     /// <summary>The fittings a refit takes out, in socket order.</summary>
     public static IReadOnlyList<FittingId> ComingOut(Refit refit) => InOneOnly(refit.From, refit.To);
 
+    /// <summary>
+    /// The Scrap a refit leaves, as heavy as the material of the fittings it takes out (Decision 9). Nothing where those cost
+    /// nothing, and on content that names no Scrap to turn them into: whoever says that Scrap is coming asks this, and not
+    /// whether a part comes out.
+    /// </summary>
+    public static long ScrapOf(ContentCatalog catalog, Refit refit) => catalog.Scrap is null
+        ? 0
+        : ComingOut(refit).SelectMany(fitting => catalog.Fitting(fitting)!.Cost).Sum(cost => catalog.Item(cost.Item)!.WeightOf(cost.Quantity));
+
     private static IReadOnlyList<FittingId> InOneOnly(BotBuild build, BotBuild other) =>
         build.Sockets.Where(socket => !other.Sockets.Contains(socket)).Select(socket => socket.Fitting).OfType<FittingId>().ToList();
 

@@ -37,6 +37,19 @@ public static class SocketBoxes
                 fitting != At(catalog, own, socket) ? mark : null, fits, socket.Name == picked);
         }).ToList();
 
+    /// <summary>
+    /// What a refit changes, socket by socket in the words of the boxes, on one line: <c>THRUSTER: STANDARD THRUSTER → COMPACT
+    /// THRUSTER · POWER: POWER CORE MK1 → EMPTY</c>. Null between two builds that are alike.
+    /// </summary>
+    public static string? Changes(ContentCatalog catalog, BotBuild now, BotBuild then)
+    {
+        var changes = Of(catalog, now, then, Planned, null).Zip(Of(catalog, then, now, Planned, null))
+            .Where(box => box.First.Mark is not null)
+            .Select(box => $"{box.First.Kind}: {box.First.Content} → {box.Second.Content}".ToUpperInvariant())
+            .ToList();
+        return changes.Count == 0 ? null : string.Join(" · ", changes);
+    }
+
     public static IReadOnlyList<SocketDefinition> Sockets(ContentCatalog catalog, BotBuild build) => catalog.Item(build.Frame)!.Frame!.Sockets;
 
     /// <summary>
