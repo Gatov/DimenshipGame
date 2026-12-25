@@ -157,7 +157,7 @@ public class UnfinishedPlayTests
 
         Assert.That(
             result.ControllerOrders.Take(2).Select(o => (o.Demand.Goal.Item.Value, o.PlacedAtTick)),
-            Is.EqualTo(new[] { ("mission_dock_construction_unit", (long?)0), ("extraction_bot", (long?)0) }),
+            Is.EqualTo(new[] { ("mission_dock_construction_unit", (long?)0), ("hauler", (long?)0) }),
             "Pad 1 and the first miner are ordered at once from the opening hold");
         Assert.That(watch.PadBuiltAt, Is.Not.Null.And.LessThanOrEqualTo(600), "Pad 1 is built within 600 ticks");
         Assert.That(watch.Trips, Is.Not.Empty, "the first miner has flown within 600 ticks");
@@ -185,7 +185,7 @@ public class UnfinishedPlayTests
             Is.EqualTo(new[]
             {
                 ("mission_dock_construction_unit", (long?)0, (long?)146),
-                ("extraction_bot", 0, 222),
+                ("hauler", 0, 222),
             }),
             "Pad 1 and the first miner are ordered at once from the opening hold");
         Assert.That(watch.PadBuiltAt, Is.EqualTo(146), "Pad 1 is built the tick its unit lands");
@@ -227,7 +227,7 @@ public class UnfinishedPlayTests
 
         public void Decide(ControllerContext context)
         {
-            var free = context.Snapshot.Bots.Where(b => b.Hangar is not null && b.Kind.Value == "extraction_bot").Select(b => b.Id).ToList();
+            var free = context.Snapshot.Bots.Where(b => b.Hangar is not null && b.Kind.Value == "hauler").Select(b => b.Id).ToList();
             var before = context.Snapshot.Missions.Count;
             inner.Decide(context);
             Seen.AddRange(context.Snapshot.Missions.Skip(before).Select(m => ((IReadOnlyList<BotId>)free, m.Bots)));
@@ -236,7 +236,7 @@ public class UnfinishedPlayTests
 
     /// <summary>What the policy ordered, Pad 1's unit and the miners aside.</summary>
     private static IReadOnlyList<ItemAmount> ForItsSpaces(ReplayResult result) => result.ControllerOrders
-        .Select(o => o.Demand.Goal).Where(g => g.Item.Value is not ("mission_dock_construction_unit" or "extraction_bot")).ToList();
+        .Select(o => o.Demand.Goal).Where(g => g.Item.Value is not ("mission_dock_construction_unit" or "hauler")).ToList();
 
     /// <summary>
     /// The way out of the stop, taken before it is met (tasks book their material spec, Decision 4): each ORDER BULKHEADS
@@ -335,7 +335,7 @@ public class UnfinishedPlayTests
             Catalog, Content.Scenarios.Single(s => s.Id == script.Scenario), script, watch);
 
         Assert.That(result.ControllerOrders[0].Demand.Goal.Item.Value, Is.EqualTo("component"));
-        var miner = result.ControllerOrders.FirstOrDefault(o => o.Demand.Goal.Item.Value == "extraction_bot" && o.ReadyAtTick is not null);
+        var miner = result.ControllerOrders.FirstOrDefault(o => o.Demand.Goal.Item.Value == "hauler" && o.ReadyAtTick is not null);
         Assert.That(miner, Is.Not.Null, ReplayReport.Format(result));
         Assert.That(
             result.ControllerOrders.Select(o => o.Demand.Goal.Item.Value), Does.Not.Contain("basic_metals"),

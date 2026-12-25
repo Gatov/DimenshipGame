@@ -454,7 +454,7 @@ public class PublisherDemoTests
         var rift = Vessel.Catalog.Strata.Single(s => s.Id.Value == "shallow_rift");
         MissionState Trip(long id, long departed, int bots, MissionPhase phase) =>
             new(new MissionId(id), rift.Id, new ExecutorId("dock_a"), MissionKind.Mining, phase, departed, null,
-                new[] { new ItemAmount(new ItemId("extraction_bot"), bots * 1_000L) }, Enumerable.Range(1, bots).ToList(), new StorageId("dock_a_hold"),
+                new[] { new ItemAmount(new ItemId("hauler"), bots * 1_000L) }, Enumerable.Range(1, bots).ToList(), new StorageId("dock_a_hold"),
                 SiteWork.Of(rift, Runs.Of(bots)), Runs.Of(bots));
         const long lead = 900;
         DemoState With(params MissionState[] missions) =>
@@ -525,7 +525,7 @@ public class PublisherDemoTests
         Assert.That(director.Observe(vessel.Engine.Snapshot, cameraFitted: true), Is.False, "the bot is still to make");
         Assert.That(director.Ticks, Is.EqualTo(new[] { true, false }));
 
-        vessel.PutInHangar(new ItemId("evidence_bot"));
+        vessel.PutInHangar(new ItemId("surveyor"));
         vessel.Tick();
         Assert.That(director.Observe(vessel.Engine.Snapshot, cameraFitted: true), Is.True);
         Assert.That(director.Current.Id, Is.EqualTo("watch"));
@@ -572,7 +572,7 @@ public class PublisherDemoTests
         var objective = PublisherDemo.Beats.Single(b => b.Id == "rift").Objectives[0];
         Assert.That(objective.Done(new DemoState(vessel.Engine.Snapshot)), Is.False, "no bot yet");
 
-        vessel.PutInHangar(new ItemId("extraction_bot"));
+        vessel.PutInHangar(new ItemId("hauler"));
         vessel.Engine.Advance(1);
 
         Assert.That(objective.Done(new DemoState(vessel.Engine.Snapshot)), Is.True);
@@ -658,8 +658,8 @@ public class PublisherDemoTests
     /// bot to reach the hold (4.4 s at x5 in the live rehearsal, none at a fixed 30 fps, where no
     /// tick landed in that frame).
     /// </summary>
-    [TestCase("extraction_bot", "extraction_bot")]
-    [TestCase("evidence_bot", "evidence_bot")]
+    [TestCase("extraction_bot", "hauler")]
+    [TestCase("evidence_bot", "surveyor")]
     public void ABotBeatsObjective_StillHolds_TheTickAfterItFirstHolds(string beatId, string bot)
     {
         var engine = new Vessel().Engine;

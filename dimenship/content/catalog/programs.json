@@ -32,7 +32,7 @@
               { "if": "stock_for", "item": "hydrogen", "batches": 1, "then": [
                 { "load": "item", "item": "hydrogen" } ] } ] } ] } ] } ] } ] },
     { "id": "empty", "label": "Empty", "for": "mission_dock", "rules": [] },
-    { "id": "nearest_rock", "label": "Nearest Rock", "for": "extraction_bot", "rules": [
+    { "id": "nearest_rock", "label": "Nearest Rock", "for": "hauler", "rules": [
       { "name": "Go home", "body": [
         { "if": "carries_cargo", "then": [ { "return": "craft" }, { "exit": "here" } ] } ] },
       { "name": "Find", "body": [

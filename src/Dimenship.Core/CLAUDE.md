@@ -447,7 +447,7 @@ rather than reusing it, and `WorldSave` maps between them, one method per part o
   - `StratumDefinition.EnergyCost` and `HazardPermille` are **unread on purpose**: a hazard would be
     a roll during the trip, which a mission settled at its launch forbids, and
     the energy model has no stored energy to spend.
-  - **A bot is stock and an individual at once** (*Bots*). `extraction_bot` and `evidence_bot` are ordinary
+  - **A bot is stock and an individual at once** (*Bots*). `hauler` and `surveyor` are ordinary
     stored goods of the bot tier (above), living in the hangar, which ASSEMBLE delivers to, and the roster says who they are.
     `Mission.Bots` keeps who flew after the trip is over, for its report. No bot is lost, worn or refitted yet. What happens at the site
     (the demo's animations, the recording) is authored outside the kernel.

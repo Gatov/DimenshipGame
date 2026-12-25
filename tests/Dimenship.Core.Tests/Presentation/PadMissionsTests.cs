@@ -42,7 +42,7 @@ public class PadMissionsTests
     [Test]
     public void APadsMissionUnderWay_IsListed_AndAFinishedOneIsLast()
     {
-        var engine = PadWithABot(DefaultVessel.DockA, DefaultVessel.ExtractionBot);
+        var engine = PadWithABot(DefaultVessel.DockA, DefaultVessel.Hauler);
         Launch(engine, DefaultVessel.DockA, DefaultVessel.ShallowRift);
 
         var first = PadMissions.For(engine.Snapshot, DefaultVessel.DockA);
@@ -69,7 +69,7 @@ public class PadMissionsTests
     [Test]
     public void ACancelledMission_CountsAsFinished()
     {
-        var engine = PadWithABot(DefaultVessel.DockA, DefaultVessel.ExtractionBot);
+        var engine = PadWithABot(DefaultVessel.DockA, DefaultVessel.Hauler);
         Launch(engine, DefaultVessel.DockA, DefaultVessel.ShallowRift);
         var id = PadMissions.For(engine.Snapshot, DefaultVessel.DockA).UnderWay!.Id;
 
@@ -87,7 +87,7 @@ public class PadMissionsTests
         var engine = Shipped.StockedEngine(); // two pads are 12,000 kg of metal, twice the opening's
         ShippedPads.Build(engine, DefaultVessel.DockA);
         ShippedPads.Build(engine, DefaultVessel.DockB);
-        ShippedPads.AssembleBot(engine, DefaultVessel.ExtractionBot);
+        ShippedPads.AssembleBot(engine, DefaultVessel.Hauler);
         Launch(engine, DefaultVessel.DockA, DefaultVessel.ShallowRift);
 
         var other = PadMissions.For(engine.Snapshot, DefaultVessel.DockB);

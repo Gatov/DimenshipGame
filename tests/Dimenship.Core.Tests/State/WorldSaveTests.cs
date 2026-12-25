@@ -354,7 +354,7 @@ public class WorldSaveTests
     {
         var state = Shipped.ReadyState();
         state.Vessel.Facilities.Single(f => f.Id == DefaultVessel.DockA).Built = true;
-        Roster.Put(state, Shipped.Catalog, DefaultVessel.Hangar, DefaultVessel.ExtractionBot, bots + home);
+        Roster.Put(state, Shipped.Catalog, DefaultVessel.Hangar, DefaultVessel.Hauler, bots + home);
         var engine = new SimulationEngine(Shipped.Catalog, state);
         Launches.Send(engine, DefaultVessel.DockA, DefaultVessel.ShallowRift, bots);
         return engine;
@@ -414,7 +414,7 @@ public class WorldSaveTests
         }
 
         Assert.That(loaded.State.Clock.Tick, Is.EqualTo(original.State.Clock.Tick), "on the same tick");
-        Assert.That(loaded.Available(DefaultVessel.Hangar, DefaultVessel.ExtractionBot), Is.EqualTo(1_000),
+        Assert.That(loaded.Available(DefaultVessel.Hangar, DefaultVessel.Hauler), Is.EqualTo(1_000),
             "the bot is home in the hangar");
         Assert.That(loaded.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix), Is.EqualTo(mixBefore + 8_000_000),
             "and the yield in the pad's hold");
@@ -452,7 +452,7 @@ public class WorldSaveTests
         Assert.That(loaded.State.Clock.Tick, Is.EqualTo(192), "two bots, not one");
         Assert.That(loaded.Snapshot.Missions.Single().Run!.Bots, Has.Count.EqualTo(2), "the crew is read back off the manifest");
         Assert.That(loaded.Snapshot.Missions.Single().Work!.WorkTicks, Is.EqualTo(142), "two bots on Nearest Rock");
-        Assert.That(loaded.Available(DefaultVessel.Hangar, DefaultVessel.ExtractionBot), Is.EqualTo(2_000),
+        Assert.That(loaded.Available(DefaultVessel.Hangar, DefaultVessel.Hauler), Is.EqualTo(2_000),
             "both bots are home in the hangar");
         Assert.That(loaded.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix), Is.EqualTo(mixBefore + 8_000_000));
         Assert.That(WorldSave.Write(catalog, loaded.State), Is.EqualTo(WorldSave.Write(catalog, original.State)));
@@ -483,7 +483,7 @@ public class WorldSaveTests
         straight.Advance(1);
         loaded.Advance(1);
 
-        Assert.That(loaded.Snapshot.Bots.Select(b => b.Name), Is.EqualTo(new[] { "E-K8", "E-B3" }));
+        Assert.That(loaded.Snapshot.Bots.Select(b => b.Name), Is.EqualTo(new[] { "H-K8", "H-B3" }));
         Assert.That(loaded.Snapshot.Bots, Is.EqualTo(straight.Snapshot.Bots));
         Assert.That(WorldSave.Write(catalog, loaded.State), Is.EqualTo(WorldSave.Write(catalog, straight.State)));
     }
@@ -550,9 +550,9 @@ public class WorldSaveTests
             case "a mission naming one bot twice": mission["bots"] = Ids(1, 1); break;
             case "a mission naming nobody": mission["bots"] = Ids(); break;
             case "a mission naming a bot of a kind it did not take":
-                bots[0]!["kind"] = DefaultVessel.EvidenceBot.Value;
+                bots[0]!["kind"] = DefaultVessel.Surveyor.Value;
                 bots[0]!.AsObject().Remove("program");
-                serials.Add(System.Text.Json.Nodes.JsonNode.Parse($$"""{ "kind": "{{DefaultVessel.EvidenceBot.Value}}", "last": 1 }"""));
+                serials.Add(System.Text.Json.Nodes.JsonNode.Parse($$"""{ "kind": "{{DefaultVessel.Surveyor.Value}}", "last": 1 }"""));
                 break;
             case "a count of serials below nothing": serials[0]!["last"] = -5; break;
             case "a count of ids below nothing": state["bots"]!["nextBotId"] = -5; break;
@@ -1777,10 +1777,10 @@ public class WorldSaveTests
             Destination = DefaultVessel.DockAHold,
             FieldSeed = 7,
         };
-        mission.Manifest.Add(new ItemAmount(DefaultVessel.ExtractionBot, 1_000));
+        mission.Manifest.Add(new ItemAmount(DefaultVessel.Hauler, 1_000));
         state.Missions.Missions.Add(mission);
-        Roster.Put(state, Shipped.Catalog, DefaultVessel.Hangar, DefaultVessel.ExtractionBot, 1);
-        var away = state.Bots.Enrol(Shipped.Catalog.Item(DefaultVessel.ExtractionBot)!, DefaultVessel.Hangar, new ProgramId("nearest_rock"));
+        Roster.Put(state, Shipped.Catalog, DefaultVessel.Hangar, DefaultVessel.Hauler, 1);
+        var away = state.Bots.Enrol(Shipped.Catalog.Item(DefaultVessel.Hauler)!, DefaultVessel.Hangar, new ProgramId("nearest_rock"));
         away.Hangar = null;
         away.Mission = mission.Id;
         mission.Bots.Add(away.Id);

@@ -9,7 +9,7 @@ namespace Dimenship.Core.Programs;
 /// screen lists beside it all follow from this one value.
 /// <para>
 /// A value of its own and not a <see cref="FacilityType"/> member for bots, because a bot is an item and not a
-/// facility: an enum member <c>ExtractionBot</c> would be a facility type no archetype has, and the second bot
+/// facility: an enum member <c>Hauler</c> would be a facility type no archetype has, and the second bot
 /// type with programs would need another. It converts from <see cref="FacilityType"/> so the facilities' code
 /// still says <c>program.For == FacilityType.Factory</c>.
 /// </para>

@@ -131,7 +131,7 @@ public class NamedRuleTests
     [Test]
     public void AJobInABotsProgram_IsRefused() =>
         Assert.That(
-            Faults(ProgramFor.OfBot(DefaultVessel.ExtractionBot), Rule("A", Components)).Select(f => (f.Path, f.Message)),
+            Faults(ProgramFor.OfBot(DefaultVessel.Hauler), Rule("A", Components)).Select(f => (f.Path, f.Message)),
             Is.EqualTo(new[] { ("rules[0].body[0]", "There is no JOB line for a bot.") }));
 
     [Test]

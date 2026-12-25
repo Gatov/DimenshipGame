@@ -228,9 +228,9 @@ public class InspectorModelTests
         Assert.That(Bots(), Is.EqualTo(new[] { ("BOTS", string.Empty), ("—", "EMPTY") }));
 
         vessel.Commission(new ExecutorId("dock_a"));
-        vessel.PutInHangar(new ItemId("extraction_bot"));
-        vessel.PutInHangar(new ItemId("evidence_bot"));
-        vessel.PutInHangar(new ItemId("extraction_bot"));
+        vessel.PutInHangar(new ItemId("hauler"));
+        vessel.PutInHangar(new ItemId("surveyor"));
+        vessel.PutInHangar(new ItemId("hauler"));
         vessel.Engine.Advance(1);
         Assert.That(Bots(), Is.EqualTo(new[]
         {

@@ -226,16 +226,16 @@ public class OrderCommandTests
         // Six places. A plan for six bots, then one bot placed: the six no longer fit, and the hangar
         // is read again at placing rather than trusted from the plan.
         var engine = Shipped.Engine();
-        var six = engine.PlanOrder(new OrderRequest(new ItemAmount(ExtractionBot, 6_000)));
+        var six = engine.PlanOrder(new OrderRequest(new ItemAmount(Hauler, 6_000)));
         Assert.That(six.Refusal, Is.Null, "fixture: six bots fit an empty hangar");
-        Place(engine, new OrderRequest(new ItemAmount(ExtractionBot, 1_000)));
+        Place(engine, new OrderRequest(new ItemAmount(Hauler, 1_000)));
 
         var result = engine.Execute(new PlaceOrder(six));
 
         Assert.That(result, Is.TypeOf<CommandRefused>());
         Assert.That(((CommandRefused)result).Reason, Is.EqualTo(OrderPlanner.NoHangarPlace));
         Assert.That(engine.State.Orders.All, Has.Count.EqualTo(1));
-        Assert.That(engine.PlanOrder(new OrderRequest(new ItemAmount(ExtractionBot, 5_000))).Refusal, Is.Null);
+        Assert.That(engine.PlanOrder(new OrderRequest(new ItemAmount(Hauler, 5_000))).Refusal, Is.Null);
     }
 
     [Test]

@@ -42,7 +42,7 @@ public class TargetKindLoaderTests
 
     [Test]
     public void TheExtractionBot_TargetsRock() =>
-        Assert.That(Shipped.Catalog.Item(DefaultVessel.ExtractionBot)!.Targets, Is.EqualTo(new[] { Rock }));
+        Assert.That(Shipped.Catalog.Item(DefaultVessel.Hauler)!.Targets, Is.EqualTo(new[] { Rock }));
 
     [Test]
     public void TheRift_IsAFieldOfRock() =>

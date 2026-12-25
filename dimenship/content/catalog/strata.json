@@ -5,7 +5,7 @@
       "id": "shallow_rift",
       "label": "Shallow Rift",
       "kind": "mining",
-      "requires": [ { "item": "extraction_bot", "quantity": 1000 } ],
+      "requires": [ { "item": "hauler", "quantity": 1000 } ],
       "yields": [ { "item": "matter_mix", "quantity": 16000000 } ],
       "transitTicks": 20,
       "field": {
@@ -31,7 +31,7 @@
       "id": "native_day_behind",
       "label": "Native Strata · a day behind",
       "kind": "investigation",
-      "requires": [ { "item": "evidence_bot", "quantity": 1000 } ],
+      "requires": [ { "item": "surveyor", "quantity": 1000 } ],
       "yields": [],
       "transitTicks": 20,
       "workTicks": 200,

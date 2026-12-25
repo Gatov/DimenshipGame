@@ -67,7 +67,7 @@ public class ExpeditionTests
     private static readonly ItemId Rock = new("rock");
 
     /// <summary>The bot a belt is mined by: named as shipped, so the test builder's Nearest Rock is its program.</summary>
-    private static readonly ItemId Miner = new("extraction_bot");
+    private static readonly ItemId Miner = new("hauler");
 
     /// <summary>
     /// A vessel with a small field site, of two or three rocks holding 500 kg at the least, from a pad whose craft holds
@@ -330,12 +330,12 @@ public class ExpeditionTests
     {
         var state = Shipped.State();
         state.Vessel.Facilities.Single(f => f.Id == DefaultVessel.DockA).Built = true;
-        Roster.Put(state, Shipped.Catalog, DefaultVessel.Hangar, DefaultVessel.EvidenceBot, 1);
-        Roster.Put(state, Shipped.Catalog, DefaultVessel.Hangar, DefaultVessel.ExtractionBot, 1);
+        Roster.Put(state, Shipped.Catalog, DefaultVessel.Hangar, DefaultVessel.Surveyor, 1);
+        Roster.Put(state, Shipped.Catalog, DefaultVessel.Hangar, DefaultVessel.Hauler, 1);
         var engine = new SimulationEngine(Shipped.Catalog, state);
 
         AssertShippedRefused(engine, new LaunchExpedition(DefaultVessel.DockA, DefaultVessel.ShallowRift, new[] { new BotId(1) }),
-            "SE-K8 is not what Shallow Rift takes.", DefaultVessel.EvidenceBot);
+            "SE-K8 is not what Shallow Rift takes.", DefaultVessel.Surveyor);
         AssertShippedRefused(engine, new LaunchExpedition(DefaultVessel.DockA, DefaultVessel.NativeDayBehind, new[] { new BotId(2) }),
             "HM-K8 is not what Native Strata · a day behind takes.");
     }
@@ -357,7 +357,7 @@ public class ExpeditionTests
     [Test]
     public void AnEvidenceBot_IsLaunchedByName_AndTheCrewOfProgramsIsEmpty()
     {
-        var engine = ShippedPadWithBots(2, DefaultVessel.EvidenceBot);
+        var engine = ShippedPadWithBots(2, DefaultVessel.Surveyor);
 
         var result = engine.Execute(new LaunchExpedition(DefaultVessel.DockA, DefaultVessel.NativeDayBehind, new[] { new BotId(2) }));
 
@@ -727,9 +727,9 @@ public class ExpeditionTests
         var result = engine.Execute(Launches.Of(engine, DefaultVessel.DockA, DefaultVessel.ShallowRift, 2));
 
         Assert.That(result, Is.InstanceOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
-        Assert.That(engine.Available(DefaultVessel.Hangar, DefaultVessel.ExtractionBot), Is.Zero, "both bots left the hangar");
+        Assert.That(engine.Available(DefaultVessel.Hangar, DefaultVessel.Hauler), Is.Zero, "both bots left the hangar");
         var mission = engine.State.Missions.Missions.Single();
-        Assert.That(mission.Manifest, Is.EqualTo(new[] { new ItemAmount(DefaultVessel.ExtractionBot, 2_000) }),
+        Assert.That(mission.Manifest, Is.EqualTo(new[] { new ItemAmount(DefaultVessel.Hauler, 2_000) }),
             "one entry for the item, carrying the whole crew");
         Assert.That(engine.Snapshot.Missions.Single().Bays, Is.EqualTo(new[] { 1, 2 }));
 
@@ -741,7 +741,7 @@ public class ExpeditionTests
         engine.Advance(1);
         Assert.That(engine.State.Clock.Tick, Is.EqualTo(launchedAt + trip));
         Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Delivered));
-        Assert.That(engine.Available(DefaultVessel.Hangar, DefaultVessel.ExtractionBot), Is.EqualTo(2_000), "both bots are home");
+        Assert.That(engine.Available(DefaultVessel.Hangar, DefaultVessel.Hauler), Is.EqualTo(2_000), "both bots are home");
         Assert.That(engine.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix), Is.EqualTo(mixBefore + 8_000_000),
             "the yield is the site's, whatever the crew");
     }
@@ -758,10 +758,10 @@ public class ExpeditionTests
     [Test]
     public void LaunchingTwoToTheArchive_IsRefused()
     {
-        var engine = ShippedPadWithBots(2, DefaultVessel.EvidenceBot);
+        var engine = ShippedPadWithBots(2, DefaultVessel.Surveyor);
 
         AssertShippedRefused(engine, Launches.Of(engine, DefaultVessel.DockA, DefaultVessel.NativeDayBehind, 2),
-            "'Launch Pad 1' can send only 1 bot to Native Strata · a day behind.", DefaultVessel.EvidenceBot);
+            "'Launch Pad 1' can send only 1 bot to Native Strata · a day behind.", DefaultVessel.Surveyor);
     }
 
     [Test]
@@ -833,13 +833,13 @@ public class ExpeditionTests
     {
         var state = Shipped.State();
         state.Vessel.Facilities.Single(f => f.Id == DefaultVessel.DockA).Built = true;
-        Roster.Put(state, Shipped.Catalog, DefaultVessel.Hangar, bot ?? DefaultVessel.ExtractionBot, count);
+        Roster.Put(state, Shipped.Catalog, DefaultVessel.Hangar, bot ?? DefaultVessel.Hauler, count);
         return new SimulationEngine(Shipped.Catalog, state);
     }
 
     private static void AssertShippedRefused(SimulationEngine engine, Command command, string sentence, ItemId? bot = null)
     {
-        var item = bot ?? DefaultVessel.ExtractionBot;
+        var item = bot ?? DefaultVessel.Hauler;
         var stock = engine.Available(DefaultVessel.Hangar, item);
         var before = engine.Snapshot;
 

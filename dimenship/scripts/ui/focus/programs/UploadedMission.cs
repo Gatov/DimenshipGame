@@ -20,7 +20,7 @@ public sealed partial class UploadedMission : CenterContainer
         column.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         AddChild(column);
 
-        var name = ShellTheme.Text(Labels.Item(ProgramTargets.EvidenceBot), ShellTheme.Caption);
+        var name = ShellTheme.Text(Labels.Item(ProgramTargets.Surveyor), ShellTheme.Caption);
         name.HorizontalAlignment = HorizontalAlignment.Center;
         column.AddChild(name);
 

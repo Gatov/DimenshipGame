@@ -24,6 +24,6 @@ public sealed record BotPicture(string Frame, string Art)
     /// <summary><paramref name="bot"/>'s picture, or null for a bot nobody has drawn, which then shows none.</summary>
     public static BotPicture? Of(ItemId bot) =>
         bot == CameraFit.Bot ? Surveyor
-        : bot.Value == "extraction_bot" ? Hauler
+        : bot.Value == "hauler" ? Hauler
         : null;
 }

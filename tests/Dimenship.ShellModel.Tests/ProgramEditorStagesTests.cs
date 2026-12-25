@@ -23,7 +23,7 @@ internal static class StagesCatalog
     public static readonly ContentCatalog Catalog = Vessel.Catalog with
     {
         Items = Vessel.Catalog.Items
-            .Select(i => i.Id.Value == "extraction_bot" ? i with { Targets = new[] { new TargetKindId("rock"), ScrapPile.Id } } : i)
+            .Select(i => i.Id.Value == "hauler" ? i with { Targets = new[] { new TargetKindId("rock"), ScrapPile.Id } } : i)
             .ToList(),
         TargetKinds = Vessel.Catalog.TargetKinds.Append(ScrapPile).ToList(),
     };
@@ -127,7 +127,7 @@ public class ProgramEditorStagesTests
             Is.EqualTo(new WhereNumber("distance", Comparison.GreaterOrEqual, 0)),
             "a where switched to a number lets every thing through until the player sets it (final review, Minor 2)");
 
-        var bot = ProgramFor.OfBot(new ItemId("extraction_bot"));
+        var bot = ProgramFor.OfBot(new ItemId("hauler"));
         var slots = ProgramBlocks.Slots(new WhereTag("size", Comparison.Equal, "small"), bot, new Vessel().Engine.Snapshot, StagesCatalog.Catalog, pile);
         Assert.That(slots.Select(s => s.Use), Is.EqualTo(new[] { SlotUse.Property, SlotUse.Comparison, SlotUse.Tag }));
         Assert.That(slots[1].Options.Select(o => o.Label), Is.EqualTo(new[] { "=", "!=" }));
@@ -137,7 +137,7 @@ public class ProgramEditorStagesTests
     [Test]
     public void ASort_IsOfferedNumbersOnly()
     {
-        var bot = ProgramFor.OfBot(new ItemId("extraction_bot"));
+        var bot = ProgramFor.OfBot(new ItemId("hauler"));
         var slots = ProgramBlocks.Slots(new SortBy("distance", SortOrder.Low), bot, new Vessel().Engine.Snapshot, StagesCatalog.Catalog, StagesCatalog.ScrapPile);
 
         Assert.That(slots[0].Options.Select(o => o.Id), Is.EqualTo(new[] { "distance", "locks", "mass" }));

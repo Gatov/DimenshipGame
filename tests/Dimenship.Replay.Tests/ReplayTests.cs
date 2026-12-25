@@ -644,7 +644,7 @@ public class ReplayTests
     [TestCase("""{ "item": "hydrogen" }""", "stock[0].quantity", "positive")]
     [TestCase("""{ "item": "hydrogen", "quantity": 0 }""", "stock[0].quantity", "positive")]
     [TestCase("""{ "item": "hydrogen", "quantity": -5 }""", "stock[0].quantity", "positive")]
-    [TestCase("""{ "item": "extraction_bot", "quantity": 1000 }""", "stock[0].item", "extraction_bot")]
+    [TestCase("""{ "item": "hauler", "quantity": 1000 }""", "stock[0].item", "hauler")]
     [TestCase("""{ "item": "hydrogen", "quantity": 99999999000 }""", "stock[0]", "holds at most")]
     public void ABadStockEntry_IsReportedByPath(string entry, string path, string reason)
     {

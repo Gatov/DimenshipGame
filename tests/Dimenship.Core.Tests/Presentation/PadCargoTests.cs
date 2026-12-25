@@ -20,7 +20,7 @@ public class PadCargoTests
     {
         var engine = Shipped.Engine();
         ShippedPads.Build(engine, DefaultVessel.DockA);
-        ShippedPads.AssembleBot(engine, DefaultVessel.ExtractionBot);
+        ShippedPads.AssembleBot(engine, DefaultVessel.Hauler);
         engine.Execute(Launches.Of(engine, DefaultVessel.DockA, DefaultVessel.ShallowRift));
         engine.Advance(SimulationEngine.LaunchPreparationTicks + 2 * 60 + 360);
         return engine;

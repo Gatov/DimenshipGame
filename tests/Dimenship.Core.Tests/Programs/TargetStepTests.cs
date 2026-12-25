@@ -16,10 +16,10 @@ namespace Dimenship.Core.Tests.Programs;
 /// </summary>
 public sealed class TargetStepTests
 {
-    private static readonly ItemId ExtractionBot = new("extraction_bot");
+    private static readonly ItemId Hauler = new("hauler");
     private static readonly TargetKindId Rock = new("rock");
     private static readonly TargetKindId Enemy = new("enemy");
-    private static readonly ProgramFor Bot = ProgramFor.OfBot(ExtractionBot);
+    private static readonly ProgramFor Bot = ProgramFor.OfBot(Hauler);
 
     private static readonly IReadOnlyList<TargetKind> Kinds = Shipped.Catalog.TargetKinds.Append(new TargetKind(Enemy, "Enemy", new[]
     {
@@ -27,7 +27,7 @@ public sealed class TargetStepTests
     })).ToList();
 
     private static readonly IReadOnlyList<ItemDefinition> Items = Shipped.Catalog.Items
-        .Select(i => i.Id == ExtractionBot ? i with { Targets = new[] { Rock, Enemy } } : i).ToList();
+        .Select(i => i.Id == Hauler ? i with { Targets = new[] { Rock, Enemy } } : i).ToList();
 
     private static IReadOnlyList<ProgramRule> Targeting(TargetKindId kind, params TargetStage[] stages) =>
         new[] { new ProgramRule("Find", new RuleStep[] { new SetTarget(kind, stages) }) };

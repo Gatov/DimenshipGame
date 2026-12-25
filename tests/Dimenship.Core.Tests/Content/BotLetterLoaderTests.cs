@@ -66,6 +66,6 @@ public class BotLetterLoaderTests
     {
         var letters = Shipped.Catalog.Items.Where(i => i.Bot).ToDictionary(i => i.Id.Value, i => i.Letters);
 
-        Assert.That(letters, Is.EquivalentTo(new Dictionary<string, string?> { ["extraction_bot"] = "HM", ["evidence_bot"] = "SE" }));
+        Assert.That(letters, Is.EquivalentTo(new Dictionary<string, string?> { ["hauler"] = "HM", ["surveyor"] = "SE" }));
     }
 }

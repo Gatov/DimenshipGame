@@ -587,7 +587,7 @@ public class ChangingYourMindTests
     public void CancellingAMinerRun_LeavesExactly300KilogramsOfScrap()
     {
         var engine = WithHold(new ItemAmount(BasicMetals, 1_000_000));
-        var order = Order(engine, ExtractionBot, 1_000);
+        var order = Order(engine, Hauler, 1_000);
         var job = Job(engine, order);
         while (!job.RunActive && engine.State.Clock.Tick < 200)
         {
@@ -599,7 +599,7 @@ public class ChangingYourMindTests
         Assert.That(Room(engine, FactoryA).PendingScrap, Is.EqualTo(300_000));
         var ledger = new MaterialLedger(engine);
         ledger.AdvanceUntil(() => Settled(engine), 200, "the scrap goes to storage");
-        Assert.That((InHold(engine, Scrap), InHold(engine, BasicMetals), engine.Available(Hangar, ExtractionBot)),
+        Assert.That((InHold(engine, Scrap), InHold(engine, BasicMetals), engine.Available(Hangar, Hauler)),
             Is.EqualTo((300_000L, 700_000L, 0L)));
     }
 
@@ -637,20 +637,20 @@ public class ChangingYourMindTests
         // on its way to the hangar.
         var engine = WithHold(new ItemAmount(BasicMetals, 1_000_000));
         Program(engine, FactoryA, Basic, 2);
-        var order = Order(engine, ExtractionBot, 2_000);
+        var order = Order(engine, Hauler, 2_000);
         var job = Job(engine, order);
         var ledger = new MaterialLedger(engine);
         ledger.AdvanceUntil(() => job.CompletedRuns == 1 && job.RunActive, 500, "the second run starts");
-        Assert.That(engine.Available(Hangar, ExtractionBot), Is.Zero, "fixture: the first bot is not home yet");
+        Assert.That(engine.Available(Hangar, Hauler), Is.Zero, "fixture: the first bot is not home yet");
 
         Accept(engine, new CancelOrder(order.Id));
 
-        Assert.That(engine.PlanOrder(new OrderRequest(new ItemAmount(ExtractionBot, 6_000))).Refusal, Is.EqualTo(OrderPlanner.NoHangarPlace),
+        Assert.That(engine.PlanOrder(new OrderRequest(new ItemAmount(Hauler, 6_000))).Refusal, Is.EqualTo(OrderPlanner.NoHangarPlace),
             "the finished bot still takes its place");
         ledger.Rebase();
         ledger.AdvanceUntil(() => Settled(engine), 300, "the bot and the scrap go home");
 
-        Assert.That((engine.Available(Hangar, ExtractionBot), InHold(engine, Scrap), InHold(engine, BasicMetals)),
+        Assert.That((engine.Available(Hangar, Hauler), InHold(engine, Scrap), InHold(engine, BasicMetals)),
             Is.EqualTo((1_000L, 300_000L, 400_000L)));
         Assert.That(order.Delivered, Is.EqualTo(1_000), "the bot that arrived is counted");
     }
@@ -809,7 +809,7 @@ public class ChangingYourMindTests
     public void ACommandThatTouchesNeitherRoom_LeavesTheirReadingsAsTheTickDid()
     {
         var engine = FactoriesShortOfComponents();
-        var bot = Order(engine, ExtractionBot, 1_000, AssembleExtractionBot, FactoryA);
+        var bot = Order(engine, Hauler, 1_000, AssembleExtractionBot, FactoryA);
         engine.Advance(1);
         Accept(engine, new CancelOrder(bot.Id));
         var alpha = Room(engine, FactoryA);

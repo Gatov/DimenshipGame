@@ -128,7 +128,7 @@ public class HangarLoaderTests
 
         var hangar = vessel.Storages.Single(s => s.Id == DefaultVessel.Hangar);
         var archetype = Shipped.Catalog.Storage(hangar.Archetype)!;
-        var bot = Shipped.Catalog.Item(DefaultVessel.ExtractionBot)!;
+        var bot = Shipped.Catalog.Item(DefaultVessel.Hauler)!;
         Assert.That(bot.HoldCapacity * archetype.CapacityPermille / 1000, Is.EqualTo(6000));
         Assert.That(hangar.Placement, Is.Not.Null, "the hangar belongs to no card, so it needs its own cell");
     }

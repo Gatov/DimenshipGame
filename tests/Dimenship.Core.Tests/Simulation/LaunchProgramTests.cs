@@ -75,11 +75,11 @@ public class LaunchProgramTests
     {
         var engine = Shipped.Engine();
 
-        Assert.That(engine.Execute(new SetNewBotProgram(DefaultVessel.EvidenceBot, new ProgramId("nearest_rock"))),
+        Assert.That(engine.Execute(new SetNewBotProgram(DefaultVessel.Surveyor, new ProgramId("nearest_rock"))),
             Is.InstanceOf<CommandRefused>());
         Assert.That(engine.Execute(new SetNewBotProgram(DefaultVessel.MatterMix, new ProgramId("nearest_rock"))),
             Is.InstanceOf<CommandRefused>());
-        Assert.That(engine.Snapshot.NewBotPrograms.Keys, Is.EqualTo(new[] { DefaultVessel.ExtractionBot }));
+        Assert.That(engine.Snapshot.NewBotPrograms.Keys, Is.EqualTo(new[] { DefaultVessel.Hauler }));
     }
 
 

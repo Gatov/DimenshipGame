@@ -30,7 +30,7 @@ public class ItemTiersTests
             Is.EqualTo(new[]
             {
                 "basic_metals", "technical_materials", "component", "module", "robot_frame", "bulkhead",
-                "extraction_bot", "evidence_bot",
+                "hauler", "surveyor",
             }));
     }
 
@@ -75,7 +75,7 @@ public class ItemTiersTests
     {
         Assert.That(
             ItemTiers.MadeGoods(Shipped.Catalog).Select(item => item.Value),
-            Is.EqualTo(new[] { "component", "module", "robot_frame", "bulkhead", "extraction_bot", "evidence_bot" }));
+            Is.EqualTo(new[] { "component", "module", "robot_frame", "bulkhead", "hauler", "surveyor" }));
     }
 
     [Test]

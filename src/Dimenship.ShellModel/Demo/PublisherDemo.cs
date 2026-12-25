@@ -66,8 +66,8 @@ public static class PublisherDemo
     private const string Dock = "dock_a";
     private const string DockHold = "dock_a_hold";
     private const string Hangar = "hangar";
-    private const string ExtractionBot = "extraction_bot";
-    private const string EvidenceBot = "evidence_bot";
+    private const string Hauler = "hauler";
+    private const string Surveyor = "surveyor";
     private const string ShallowRift = "shallow_rift";
     private const string NativeDayBehind = "native_day_behind";
     private const string MatterMix = "matter_mix";
@@ -130,7 +130,7 @@ public static class PublisherDemo
 
         Directive(2, "extraction_bot", "Assemble an extraction bot",
             new[] { "A mining trip needs a bot to do the mining. Have the factory make an extraction bot." },
-            new[] { new Objective("An extraction bot is assembled", d => Assembled(d.Snapshot, ExtractionBot)) },
+            new[] { new Objective("An extraction bot is assembled", d => Assembled(d.Snapshot, Hauler)) },
             "Open Robotics, select Extraction Bot and press ASSEMBLE.",
             "loadouts/frames/hauler_frame.svg"),
 
@@ -142,7 +142,7 @@ public static class PublisherDemo
             },
             new[]
             {
-                new Objective("The bot is in the hangar", d => Stock(d.Snapshot, Hangar, ExtractionBot) >= 1_000),
+                new Objective("The bot is in the hangar", d => Stock(d.Snapshot, Hangar, Hauler) >= 1_000),
                 new Objective("Launched to the Shallow Rift", d => d.Snapshot.Missions.Any(m => m.Site.Value == ShallowRift)),
                 new Objective("The craft is home", d => RiftDelivered(d.Snapshot)),
                 new Objective("The Matter Mix is in the hold", d => RiftDelivered(d.Snapshot) && Stock(d.Snapshot, DockHold, MatterMix) == 0),
@@ -171,7 +171,7 @@ public static class PublisherDemo
             new[]
             {
                 new Objective("The camera is fitted", d => d.CameraFitted),
-                new Objective("An evidence bot is assembled", d => Assembled(d.Snapshot, EvidenceBot)),
+                new Objective("An evidence bot is assembled", d => Assembled(d.Snapshot, Surveyor)),
             },
             "Open Robotics, select Evidence Bot, click its Tool socket and fit the High-Res Evidence Camera. Then go back with OVERVIEW and press ASSEMBLE.",
             "loadouts/frames/surveyor_frame.svg"),
@@ -180,7 +180,7 @@ public static class PublisherDemo
             new[] { "A stratum a day behind home still has the night Varn died to come. Send the evidence bot to watch the corridor outside his lab, and bring the craft home. The bot will hang there as one more ceiling light from 01:59 to 02:29." },
             new[]
             {
-                new Objective("The evidence bot is in the hangar", d => Stock(d.Snapshot, Hangar, EvidenceBot) >= 1_000),
+                new Objective("The evidence bot is in the hangar", d => Stock(d.Snapshot, Hangar, Surveyor) >= 1_000),
                 new Objective("Launched to the Native Strata · a day behind", d => CorridorTrips(d.Snapshot).Any()),
                 new Objective("The craft is home", d => CorridorTrips(d.Snapshot).Any(m => m.Phase == MissionPhase.Delivered)),
             },
@@ -293,7 +293,7 @@ public static class PublisherDemo
     /// </summary>
     private static IReadOnlyList<FacilityProgram> OwnMinerPrograms(WorldSnapshot snapshot)
     {
-        var kept = snapshot.Bots.Where(b => b.Kind.Value == ExtractionBot).Select(b => b.Program).Distinct().ToList();
+        var kept = snapshot.Bots.Where(b => b.Kind.Value == Hauler).Select(b => b.Program).Distinct().ToList();
         return kept.All(id => id is { IsWritten: true })
             ? kept.Select(id => snapshot.Program(id!.Value)).OfType<FacilityProgram>().ToList()
             : Array.Empty<FacilityProgram>();
@@ -429,7 +429,7 @@ public static class PublisherDemo
     /// </summary>
     private static bool SecondBotAssembled(WorldSnapshot snapshot)
     {
-        var bot = new ItemId(ExtractionBot);
+        var bot = new ItemId(Hauler);
         return BotsAboard(snapshot, bot) >= 2_000 && !RecipeOrder.UnderWay(snapshot, bot);
     }
 
@@ -455,7 +455,7 @@ public static class PublisherDemo
         leadSubmittedAt is not { } submitted
             ? Enumerable.Empty<MissionState>()
             : snapshot.Missions.Where(m => m.Site.Value == ShallowRift && m.DepartedAtTick >= submitted
-                && m.Manifest.Where(a => a.Item.Value == ExtractionBot).Sum(a => a.Quantity) >= 2_000);
+                && m.Manifest.Where(a => a.Item.Value == Hauler).Sum(a => a.Quantity) >= 2_000);
 
     private static bool RiftDelivered(WorldSnapshot snapshot) =>
         snapshot.Missions.Any(m => m.Site.Value == ShallowRift && m.Phase == MissionPhase.Delivered);

@@ -45,8 +45,8 @@ public static class DemoPlaythrough
     private static readonly StorageId PadHold = new("dock_a_hold");
     private static readonly StratumId Rift = new("shallow_rift");
     private static readonly StratumId DayBehind = new("native_day_behind");
-    private static readonly ItemId ExtractionBot = new("extraction_bot");
-    private static readonly ItemId EvidenceBot = ProgramTargets.EvidenceBot;
+    private static readonly ItemId Hauler = new("hauler");
+    private static readonly ItemId Surveyor = ProgramTargets.Surveyor;
 
     /// <summary>
     /// The most ticks one run plays: two hours, well past the presenter's path of under one, so a
@@ -107,7 +107,7 @@ public static class DemoPlaythrough
 
         // The evidence bot's tool, as the shell holds it: what the world opens with, then what the presenter fits.
         var tool = CameraFit.OpensWith(engine.Snapshot);
-        bool CameraFitted() => CameraFit.Allows(EvidenceBot, tool);
+        bool CameraFitted() => CameraFit.Allows(Surveyor, tool);
 
         // One director call, and the record of whatever it moved.
         void Step(Action call)
@@ -235,7 +235,7 @@ public static class DemoPlaythrough
 
         // The Extraction Bot picked under BOTS and its target given a stage above SORT BY distance. The first edit copies
         // the built-in and gives the miners the copy; the second lesson's is an edit of that copy.
-        void TeachMiners(string step, TargetStage stage) => Teach(screen => screen.PickBot(ExtractionBot), (step, e =>
+        void TeachMiners(string step, TargetStage stage) => Teach(screen => screen.PickBot(Hauler), (step, e =>
         {
             var (path, target) = ProgramPath.All(e.Rules).First(s => s.Step is SetTarget);
             var above = ((SetTarget)target).Stages.TakeWhile(s => s is not SortBy).Count();
@@ -268,8 +268,8 @@ public static class DemoPlaythrough
                         Order(ConstructionOrder.For(catalog, pad)!.Request);
                         break;
 
-                    case "extraction_bot" when !director.Ticks[0] && !RecipeOrder.UnderWay(snapshot, ExtractionBot):
-                        Order(RecipeOrder.For(catalog, snapshot, ExtractionBot)!.Request);
+                    case "extraction_bot" when !director.Ticks[0] && !RecipeOrder.UnderWay(snapshot, Hauler):
+                        Order(RecipeOrder.For(catalog, snapshot, Hauler)!.Request);
                         break;
 
                     // The camera first, or Robotics would not take the ASSEMBLE. It costs no tick, and the bot is the second objective.
@@ -278,8 +278,8 @@ public static class DemoPlaythrough
                         Settle();
                         continue;
 
-                    case "evidence_bot" when !director.Ticks[1] && !RecipeOrder.UnderWay(snapshot, EvidenceBot):
-                        Order(RecipeOrder.For(catalog, snapshot, EvidenceBot)!.Request);
+                    case "evidence_bot" when !director.Ticks[1] && !RecipeOrder.UnderWay(snapshot, Surveyor):
+                        Order(RecipeOrder.For(catalog, snapshot, Surveyor)!.Request);
                         break;
 
                     case "rift" when !snapshot.Missions.Any(m => m.Site == Rift):
@@ -302,9 +302,9 @@ public static class DemoPlaythrough
                     // While Mara checks: a second extraction bot, then both to the Rift. Nothing unloads them
                     // here: the pad's own program does, which is what the lesson was for.
                     case "prepare" when CrewTrip(snapshot) is null
-                                        && PublisherDemo.BotsAboard(snapshot, ExtractionBot) < 2_000:
-                        if (!RecipeOrder.UnderWay(snapshot, ExtractionBot))
-                            Order(RecipeOrder.For(catalog, snapshot, ExtractionBot)!.Request);
+                                        && PublisherDemo.BotsAboard(snapshot, Hauler) < 2_000:
+                        if (!RecipeOrder.UnderWay(snapshot, Hauler))
+                            Order(RecipeOrder.For(catalog, snapshot, Hauler)!.Request);
                         break;
 
                     case "prepare" when CrewTrip(snapshot) is null:

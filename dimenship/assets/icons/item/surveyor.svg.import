@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bimvn2r4mfec4"
-path="res://.godot/imported/extraction_bot.svg-4b87c4c2762b7a43500dd77bdfbdfe16.ctex"
+uid="uid://cpur24n6w7nx"
+path="res://.godot/imported/surveyor.svg-7c474d729dbd1796ef8295e5bcec9acd.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/item/extraction_bot.svg"
-dest_files=["res://.godot/imported/extraction_bot.svg-4b87c4c2762b7a43500dd77bdfbdfe16.ctex"]
+source_file="res://assets/icons/item/surveyor.svg"
+dest_files=["res://.godot/imported/surveyor.svg-7c474d729dbd1796ef8295e5bcec9acd.ctex"]
 
 [params]
 

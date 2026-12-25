@@ -38,7 +38,7 @@ public class CommandTests
 
         // An order the planner refuses is answered without a throw, so it takes the other path out.
         Assert.That(
-            engine.Execute(PlaceOrder(engine, DefaultVessel.ExtractionBot, 7_000)).Accepted,
+            engine.Execute(PlaceOrder(engine, DefaultVessel.Hauler, 7_000)).Accepted,
             Is.False, "fixture: seven bots, for a hangar with six places");
         Assert.That(engine.Snapshot, Is.SameAs(before), "a refusal by the planner");
     }

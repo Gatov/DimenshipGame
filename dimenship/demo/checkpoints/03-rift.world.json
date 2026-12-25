@@ -45,7 +45,7 @@
           "nameOverride": "Hangar",
           "stock": [
             {
-              "item": "extraction_bot",
+              "item": "hauler",
               "amount": 1000
             }
           ]
@@ -96,7 +96,7 @@
               "amount": 0
             },
             {
-              "item": "extraction_bot",
+              "item": "hauler",
               "amount": 0
             }
           ]
@@ -4948,7 +4948,7 @@
         },
         {
           "id": 2,
-          "goalItem": "extraction_bot",
+          "goalItem": "hauler",
           "goalQuantity": 1000,
           "destination": "hangar",
           "placedAtTick": 146,
@@ -4970,14 +4970,14 @@
       "nextBotId": 1,
       "serials": [
         {
-          "kind": "extraction_bot",
+          "kind": "hauler",
           "last": 1
         }
       ],
       "bots": [
         {
           "id": 1,
-          "kind": "extraction_bot",
+          "kind": "hauler",
           "serial": 1,
           "name": "HM-K8",
           "program": "nearest_rock",

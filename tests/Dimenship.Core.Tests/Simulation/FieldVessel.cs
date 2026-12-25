@@ -8,12 +8,12 @@ namespace Dimenship.Core.Tests.Simulation;
 /// <summary>
 /// A small vessel with the shipped Shallow Rift's fields and the shipped bot's numbers (seeded rock field spec, Decisions
 /// 2 and 3): one built pad with an 8,000 kg craft hold and two bays, a hangar of Extraction Bots, and a site 20 ticks away.
-/// The bot is named <c>extraction_bot</c>, so the test builder's Nearest Rock is its launch program, as shipped, and the
+/// The bot is named <c>hauler</c>, so the test builder's Nearest Rock is its launch program, as shipped, and the
 /// world starts on the default seed, so its launches meet the fields the shipped vessel's do.
 /// </summary>
 internal static class FieldVessel
 {
-    public static readonly ItemId Miner = new("extraction_bot");
+    public static readonly ItemId Miner = new("hauler");
     public static readonly ItemId MatterMix = new("matter_mix");
     public static readonly StorageId PadHold = new("pad_hold");
     public static readonly StorageId Hangar = new("hangar");

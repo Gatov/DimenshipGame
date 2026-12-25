@@ -119,7 +119,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
 - `catalog/programs.json` holds the **programs** (`2026-12-18-facility-programs-design.md`), read into
   `ContentCatalog.Programs` in file order as `FacilityProgram` trees (`src/Dimenship.Core/Programs/`). Each is `for`
   one kind of facility (`factory`, `matter_reactor` or `mission_dock`) or one type of bot, named by its item id
-  (`extraction_bot`), and **the first for a kind is what that kind starts on** (for a bot's kind, what a new bot starts on until
+  (`hauler`), and **the first for a kind is what that kind starts on** (for a bot's kind, what a new bot starts on until
   the player sets another). A bot's actions are `target` and `return` (`craft`), and its conditions `no_target`,
   `carries_cargo`, `at_craft` and `cargo_fill` (`compare` and `percent`, of what the bot can carry), and no other. A pad's
   are `stock`, `storage_fill` (both Resource Storage, as for every facility) and `carries_cargo`, which asks its own hold. A program is `rules`, which may be empty for any kind; a rule is a

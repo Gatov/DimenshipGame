@@ -25,7 +25,7 @@ public class ProgramTargetsTests
             Is.EquivalentTo(snapshot.Executors.Where(e => e.Program is not null).Select(e => e.Id)), "every facility with a program, and no extractor");
         Assert.That(groups[0].Targets.Select(t => t.Built), Does.Contain(true).And.Contain(false));
         Assert.That(groups[0].Targets[0].Runs, Is.EqualTo(new ProgramId("basic")));
-        Assert.That(groups[3].Targets.Last(), Is.EqualTo(new ProgramTarget(null, "Evidence Bot", null, true, new ItemId("evidence_bot"))));
+        Assert.That(groups[3].Targets.Last(), Is.EqualTo(new ProgramTarget(null, "Evidence Bot", null, true, new ItemId("surveyor"))));
     }
 
     [Test]
@@ -34,7 +34,7 @@ public class ProgramTargetsTests
         var bots = ProgramTargets.Of(new Vessel().Engine.Snapshot, Vessel.Catalog).Single(g => g.Title == "BOTS").Targets;
 
         Assert.That(bots.Select(b => b.Name), Is.EqualTo(new[] { "Extraction Bot", "Evidence Bot" }));
-        Assert.That(bots[0], Is.EqualTo(new ProgramTarget(null, "Extraction Bot", new ProgramId("nearest_rock"), true, new ItemId("extraction_bot"))));
+        Assert.That(bots[0], Is.EqualTo(new ProgramTarget(null, "Extraction Bot", new ProgramId("nearest_rock"), true, new ItemId("hauler"))));
     }
 
     /// <summary>
@@ -47,7 +47,7 @@ public class ProgramTargetsTests
         var vessel = new Vessel();
         vessel.Commission(new ExecutorId("dock_a"));
         vessel.PutInHangar(Runs.Miner);
-        vessel.PutInHangar(ProgramTargets.EvidenceBot);
+        vessel.PutInHangar(ProgramTargets.Surveyor);
         vessel.PutInHangar(Runs.Miner);
         vessel.Engine.Advance(1);
         Launches.Send(vessel.Engine, new ExecutorId("dock_a"), Runs.RiftId);

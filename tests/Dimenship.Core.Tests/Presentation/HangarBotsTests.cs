@@ -32,7 +32,7 @@ public class HangarBotsTests
         engine.State.Tasks.Add(new TaskInstance
         {
             Id = engine.State.Tasks.Mint(),
-            Script = new TaskScript(new Transfer(DefaultVessel.ExtractionBot, 1_000, DefaultVessel.Hangar, DefaultVessel.DockAHold)),
+            Script = new TaskScript(new Transfer(DefaultVessel.Hauler, 1_000, DefaultVessel.Hangar, DefaultVessel.DockAHold)),
             ExecutorId = new ExecutorId("anywhere"),
             Purpose = HaulPurpose.Delivery,
         });
@@ -52,16 +52,16 @@ public class HangarBotsTests
     }
 
     private static IEnumerable<BotId> Free(SimulationEngine engine) =>
-        HangarBots.Free(engine.Snapshot, DefaultVessel.Hangar, DefaultVessel.ExtractionBot).Select(b => b.Id);
+        HangarBots.Free(engine.Snapshot, DefaultVessel.Hangar, DefaultVessel.Hauler).Select(b => b.Id);
 
     /// <summary>Launch Pad 1 built, and a miner, an Evidence Bot and two miners in the hangar.</summary>
     private static SimulationEngine Crewed()
     {
         var state = Shipped.State();
         state.Vessel.Facilities.Single(f => f.Id == DefaultVessel.DockA).Built = true;
-        Roster.Put(state, Shipped.Catalog, DefaultVessel.Hangar, DefaultVessel.ExtractionBot, 1);
-        Roster.Put(state, Shipped.Catalog, DefaultVessel.Hangar, DefaultVessel.EvidenceBot, 1);
-        Roster.Put(state, Shipped.Catalog, DefaultVessel.Hangar, DefaultVessel.ExtractionBot, 2);
+        Roster.Put(state, Shipped.Catalog, DefaultVessel.Hangar, DefaultVessel.Hauler, 1);
+        Roster.Put(state, Shipped.Catalog, DefaultVessel.Hangar, DefaultVessel.Surveyor, 1);
+        Roster.Put(state, Shipped.Catalog, DefaultVessel.Hangar, DefaultVessel.Hauler, 2);
         return new SimulationEngine(Shipped.Catalog, state);
     }
 }

@@ -20,14 +20,14 @@ public class LawyerStoryTests
     private static readonly ExecutorId DockA = new("dock_a");
     private static readonly StratumId Rift = new("shallow_rift");
     private static readonly StratumId DayBehind = new("native_day_behind");
-    private static readonly ItemId ExtractionBot = new("extraction_bot");
+    private static readonly ItemId Hauler = new("hauler");
 
     /// <summary>A built pad with an extraction bot in the hangar, on a new game of <paramref name="scenario"/>.</summary>
     private static Vessel Crewed(Scenario scenario)
     {
         var vessel = new Vessel(scenario);
         vessel.Commission(DockA);
-        vessel.PutInHangar(ExtractionBot);
+        vessel.PutInHangar(Hauler);
         vessel.Engine.Advance(1);
         return vessel;
     }

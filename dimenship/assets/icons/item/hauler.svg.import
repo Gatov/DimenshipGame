@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cpur24n6w7nx"
-path="res://.godot/imported/evidence_bot.svg-87ca188408e29485f6b1c8ede82a805e.ctex"
+uid="uid://bimvn2r4mfec4"
+path="res://.godot/imported/hauler.svg-5012d17c265c5553532834394ae22f90.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/item/evidence_bot.svg"
-dest_files=["res://.godot/imported/evidence_bot.svg-87ca188408e29485f6b1c8ede82a805e.ctex"]
+source_file="res://assets/icons/item/hauler.svg"
+dest_files=["res://.godot/imported/hauler.svg-5012d17c265c5553532834394ae22f90.ctex"]
 
 [params]
 

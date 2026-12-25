@@ -273,7 +273,7 @@ public class KnownStallTests
     public void ACancelWhileARunWaitsToBePutDown_KeepsTheRun_AndABotItsHangarPlace()
     {
         var engine = WithHold(new ItemAmount(BasicMetals, 1_000_000));
-        var order = Order(engine, ExtractionBot, 1_000);
+        var order = Order(engine, Hauler, 1_000);
         var job = Job(engine, order);
         var ledger = new MaterialLedger(engine);
         ledger.AdvanceUntil(() => job.RunActive, 500, "the bot's run starts");
@@ -308,12 +308,12 @@ public class KnownStallTests
 
         Assert.That((job.IsFinished, job.RunAwaitingDeposit, Room(engine, FactoryA).PendingScrap), Is.EqualTo((false, true, 0L)),
             "a run waiting to be put down is not scrapped");
-        Assert.That(engine.PlanOrder(new OrderRequest(new ItemAmount(ExtractionBot, 6_000))).Refusal, Is.EqualTo(OrderPlanner.NoHangarPlace),
+        Assert.That(engine.PlanOrder(new OrderRequest(new ItemAmount(Hauler, 6_000))).Refusal, Is.EqualTo(OrderPlanner.NoHangarPlace),
             "the bot still waiting in the factory keeps its hangar place");
 
-        ledger.AdvanceUntil(() => Settled(engine) && engine.Available(Hangar, ExtractionBot) == 1_000, 2_000, "the bot reaches the hangar");
+        ledger.AdvanceUntil(() => Settled(engine) && engine.Available(Hangar, Hauler) == 1_000, 2_000, "the bot reaches the hangar");
         Assert.That((job.IsFinished, job.CompletedRuns, order.Delivered), Is.EqualTo((true, 1, 1_000L)));
-        Assert.That(engine.PlanOrder(new OrderRequest(new ItemAmount(ExtractionBot, 5_000))).Refusal, Is.Null,
+        Assert.That(engine.PlanOrder(new OrderRequest(new ItemAmount(Hauler, 5_000))).Refusal, Is.Null,
             "five places are left beside the bot that arrived");
     }
 

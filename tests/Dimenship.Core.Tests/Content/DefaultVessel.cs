@@ -65,10 +65,10 @@ internal static class DefaultVessel
     /// The publisher demo's two bots. Ordinary stored items, not robots: no robot exists in the
     /// kernel yet, so a bot is something a factory makes and a Launch Pad sends, and nothing more.
     /// </summary>
-    public static readonly ItemId ExtractionBot = new("extraction_bot");
+    public static readonly ItemId Hauler = new("hauler");
 
-    /// <inheritdoc cref="ExtractionBot"/>
-    public static readonly ItemId EvidenceBot = new("evidence_bot");
+    /// <inheritdoc cref="Hauler"/>
+    public static readonly ItemId Surveyor = new("surveyor");
 
     /// <summary>What each bot is assembled by: one factory run from the opening Basic Metals.</summary>
     public static readonly SchematicId AssembleExtractionBot = new("assemble_extraction_bot");

@@ -67,7 +67,7 @@ public class RecipeSupplyTests
         var engine = Shipped.Engine();
         ShippedPads.Build(engine, DefaultVessel.DockA);
 
-        var metal = Line(ShippedSupply(engine, DefaultVessel.ExtractionBot), DefaultVessel.BasicMetals);
+        var metal = Line(ShippedSupply(engine, DefaultVessel.Hauler), DefaultVessel.BasicMetals);
 
         Assert.That(metal.Source, Is.EqualTo(InputSource.Made), "200 kg held, and the opening rock makes the rest");
     }
@@ -92,6 +92,6 @@ public class RecipeSupplyTests
 
         Assert.That(Metal(), Is.EqualTo(InputSource.Made), "the extractor brings void dust, and the order finishes by itself");
 
-        InputSource Metal() => Line(ShippedSupply(engine, DefaultVessel.ExtractionBot), DefaultVessel.BasicMetals).Source;
+        InputSource Metal() => Line(ShippedSupply(engine, DefaultVessel.Hauler), DefaultVessel.BasicMetals).Source;
     }
 }

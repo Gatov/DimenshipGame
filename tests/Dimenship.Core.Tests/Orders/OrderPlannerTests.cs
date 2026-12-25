@@ -293,10 +293,10 @@ public class OrderPlannerTests
             new FakeOrderWorld().With(BasicMetals, 300_000)
                 .Factory(FactoryA)
                 .Factory(FactoryB, listed: 500, hangarLine: 500),
-            new(new(ExtractionBot, 1_000)));
+            new(new(Hauler, 1_000)));
         var withoutLine = OrderPlanner.Plan(
             new FakeOrderWorld().With(BasicMetals, 300_000).Factory(FactoryA),
-            new(new(ExtractionBot, 1_000)));
+            new(new(Hauler, 1_000)));
 
         Assert.That(withLine.Job!.Room, Is.EqualTo(FactoryB));
         Assert.That(withLine.Refusal, Is.Null);
@@ -307,9 +307,9 @@ public class OrderPlannerTests
     public void ABot_WithNoPlaceInTheHangar_IsRefused()
     {
         var two = OrderPlanner.Plan(
-            World().With(BasicMetals, 600_000).HangarPlaces(1_000), new(new(ExtractionBot, 2_000)));
+            World().With(BasicMetals, 600_000).HangarPlaces(1_000), new(new(Hauler, 2_000)));
         var one = OrderPlanner.Plan(
-            World().With(BasicMetals, 600_000).HangarPlaces(1_000), new(new(ExtractionBot, 1_000)));
+            World().With(BasicMetals, 600_000).HangarPlaces(1_000), new(new(Hauler, 1_000)));
 
         Assert.That(two.Refusal, Is.EqualTo("The hangar has no place for another bot."));
         Assert.That(one.Refusal, Is.Null);

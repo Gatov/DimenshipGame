@@ -54,7 +54,7 @@ internal static class Missions
     {
         var director = OnTheRiftBeat(vessel);
         var engine = vessel.Engine;
-        Assert.That(engine.Free(Vessel.Hangar, new ItemId("extraction_bot")), Is.EqualTo(1_000),
+        Assert.That(engine.Free(Vessel.Hangar, new ItemId("hauler")), Is.EqualTo(1_000),
             "the demo's ASSEMBLE put the bot in the hangar");
 
         var launch = engine.Execute(Launches.Of(engine, new ExecutorId("dock_a"), Rift));
@@ -73,7 +73,7 @@ internal static class Missions
         var pad = new ExecutorId("dock_b");
 
         vessel.Commission(pad);
-        vessel.PutInHangar(new ItemId("extraction_bot"));
+        vessel.PutInHangar(new ItemId("hauler"));
 
         var launch = vessel.Engine.Execute(Launches.Of(vessel.Engine, pad, Rift));
         Assert.That(launch, Is.Not.InstanceOf<CommandRefused>(), (launch as CommandRefused)?.Reason);

@@ -247,7 +247,7 @@ public class RandomPlayChecksTests
     {
         var engine = Shipped.StockedEngine();
         var hangar = engine.State.Vessel.Facilities.Select(f => f.Hangar).OfType<StorageId>().First();
-        Roster.Put(engine.State, engine.Catalog, hangar, DefaultVessel.ExtractionBot, 1);
+        Roster.Put(engine.State, engine.Catalog, hangar, DefaultVessel.Hauler, 1);
         Assert.That(Roster.Fault(engine), Is.Null, "fixture: a bot that came as a delivery does");
         var bot = engine.State.Bots.Bots[^1];
 

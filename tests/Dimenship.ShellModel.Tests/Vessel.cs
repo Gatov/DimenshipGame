@@ -104,7 +104,7 @@ internal sealed class Vessel
     public void LaunchToTheDayBehind()
     {
         var pad = new ExecutorId("dock_a");
-        var evidenceBot = new ItemId("evidence_bot");
+        var evidenceBot = new ItemId("surveyor");
 
         Commission(pad);
         if (Engine.Available(Hangar, evidenceBot) < 1_000)

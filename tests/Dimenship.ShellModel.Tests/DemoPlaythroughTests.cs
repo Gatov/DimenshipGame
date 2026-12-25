@@ -219,8 +219,8 @@ public class DemoPlaythroughTests
             {
                 if (e.BeatId is "rift" or "watch")
                     open.Add((e.BeatId,
-                        RecipeOrder.UnderWay(e.Engine.Snapshot, new ItemId("extraction_bot")),
-                        RecipeOrder.UnderWay(e.Engine.Snapshot, new ItemId("evidence_bot"))));
+                        RecipeOrder.UnderWay(e.Engine.Snapshot, new ItemId("hauler")),
+                        RecipeOrder.UnderWay(e.Engine.Snapshot, new ItemId("surveyor"))));
             });
 
         Assert.That(open, Is.EqualTo(new[] { ("rift", false, false), ("watch", false, false) }));
@@ -243,8 +243,8 @@ public class DemoPlaythroughTests
             + engine.Snapshot.Missions.Where(m => MissionPhases.IsUnderWay(m.Phase))
                 .Sum(m => m.Manifest.Where(a => a.Item.Value == bot).Sum(a => a.Quantity));
 
-        Assert.That(Made("extraction_bot"), Is.EqualTo(2_000));
-        Assert.That(Made("evidence_bot"), Is.EqualTo(1_000));
+        Assert.That(Made("hauler"), Is.EqualTo(2_000));
+        Assert.That(Made("surveyor"), Is.EqualTo(1_000));
     }
 
     /// <summary>What the lesson is for: the later Rift trips' cargo goes home with nobody pressing UNLOAD.</summary>

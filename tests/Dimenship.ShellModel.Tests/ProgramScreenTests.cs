@@ -21,8 +21,8 @@ public class ProgramScreenTests
 
     private const string Jobs = "rules[0].body[0].then";
 
-    private static readonly ItemId EvidenceBot = new("evidence_bot");
-    private static readonly ItemId Miner = new("extraction_bot");
+    private static readonly ItemId Surveyor = new("surveyor");
+    private static readonly ItemId Miner = new("hauler");
     private static readonly ProgramId NearestRock = new("nearest_rock");
 
     /// <summary>Find's <c>if this has no target</c>, whose step the filter goes on.</summary>
@@ -116,7 +116,7 @@ public class ProgramScreenTests
         See();
         var edited = _screen.Shown!.Value;
         _screen.Show(Basic);
-        _screen.PickBot(EvidenceBot);
+        _screen.PickBot(Surveyor);
         _screen.Pick(Alpha);
         Assert.That(_screen.Shown, Is.EqualTo(edited));
         Assert.That(ProgramPath.Step(_screen.Draft!.Rules, $"{Jobs}[1]"), Is.EqualTo(Stock));
@@ -200,7 +200,7 @@ public class ProgramScreenTests
     [Test]
     public void TheBot_HasNoFacilitysProgram()
     {
-        _screen.PickBot(EvidenceBot);
+        _screen.PickBot(Surveyor);
         Assert.That((_screen.OnBot, _screen.Target, _screen.Type, _screen.Draft), Is.EqualTo((true, (ExecutorId?)null, (ProgramFor?)null, (ProgramEditor?)null)));
         See();
         Assert.That(_screen.OnBot, Is.True, "a snapshot does not take the player off it");
@@ -247,7 +247,7 @@ public class ProgramScreenTests
     public void EditingAShippedProgram_MovesEveryBotThatKeptIt_AndNewBots_ToTheCopy()
     {
         _vessel.PutInHangar(Miner);
-        _vessel.PutInHangar(EvidenceBot);
+        _vessel.PutInHangar(Surveyor);
         _vessel.PutInHangar(Miner);
         _vessel.Engine.Advance(1);
         See();
@@ -302,7 +302,7 @@ public class ProgramScreenTests
         _vessel.Commission(new ExecutorId("dock_a"));
         _vessel.PutInHangar(Miner);
         _vessel.PutInHangar(Miner);
-        _vessel.PutInHangar(EvidenceBot);
+        _vessel.PutInHangar(Surveyor);
         _vessel.Engine.Advance(1);
         var own = ((CommandAccepted)_vessel.Engine.Execute(new CloneProgram(NearestRock, null))).Program!.Value;
         Assert.That(_vessel.Engine.Execute(new SetBotProgram(new BotId(1), own)), Is.InstanceOf<CommandAccepted>());
@@ -397,7 +397,7 @@ public class ProgramScreenTests
     [Test]
     public void TheEvidenceBot_StillHasNothingToEdit()
     {
-        _screen.PickBot(EvidenceBot);
+        _screen.PickBot(Surveyor);
 
         Assert.That((_screen.OnBot, _screen.Draft, _screen.Type), Is.EqualTo((true, (ProgramEditor?)null, (ProgramFor?)null)));
         Assert.That((_screen.Run(), _screen.Clone(), _screen.Apply()), Is.EqualTo((false, false, false)));

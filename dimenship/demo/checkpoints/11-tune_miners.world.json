@@ -49,11 +49,11 @@
           "nameOverride": "Hangar",
           "stock": [
             {
-              "item": "extraction_bot",
+              "item": "hauler",
               "amount": 2000
             },
             {
-              "item": "evidence_bot",
+              "item": "surveyor",
               "amount": 1000
             }
           ]
@@ -108,7 +108,7 @@
               "amount": 0
             },
             {
-              "item": "extraction_bot",
+              "item": "hauler",
               "amount": 0
             },
             {
@@ -116,7 +116,7 @@
               "amount": 0
             },
             {
-              "item": "evidence_bot",
+              "item": "surveyor",
               "amount": 0
             }
           ]
@@ -5471,7 +5471,7 @@
         },
         {
           "id": 2,
-          "goalItem": "extraction_bot",
+          "goalItem": "hauler",
           "goalQuantity": 1000,
           "destination": "hangar",
           "placedAtTick": 146,
@@ -5484,7 +5484,7 @@
         },
         {
           "id": 3,
-          "goalItem": "evidence_bot",
+          "goalItem": "surveyor",
           "goalQuantity": 1000,
           "destination": "hangar",
           "placedAtTick": 549,
@@ -5497,7 +5497,7 @@
         },
         {
           "id": 4,
-          "goalItem": "extraction_bot",
+          "goalItem": "hauler",
           "goalQuantity": 1000,
           "destination": "hangar",
           "placedAtTick": 1221,
@@ -5524,7 +5524,7 @@
           "arrivesAtTick": 532,
           "manifest": [
             {
-              "item": "extraction_bot",
+              "item": "hauler",
               "quantity": 1000
             }
           ],
@@ -5532,7 +5532,7 @@
             {
               "id": "nearest_rock",
               "label": "Nearest Rock",
-              "for": "extraction_bot",
+              "for": "hauler",
               "rules": [
                 {
                   "name": "Go home",
@@ -5591,7 +5591,7 @@
           "arrivesAtTick": 1221,
           "manifest": [
             {
-              "item": "evidence_bot",
+              "item": "surveyor",
               "quantity": 1000
             }
           ],
@@ -5614,7 +5614,7 @@
           "arrivesAtTick": 1635,
           "manifest": [
             {
-              "item": "extraction_bot",
+              "item": "hauler",
               "quantity": 2000
             }
           ],
@@ -5622,7 +5622,7 @@
             {
               "id": "nearest_rock",
               "label": "Nearest Rock",
-              "for": "extraction_bot",
+              "for": "hauler",
               "rules": [
                 {
                   "name": "Go home",
@@ -5664,7 +5664,7 @@
             {
               "id": "nearest_rock",
               "label": "Nearest Rock",
-              "for": "extraction_bot",
+              "for": "hauler",
               "rules": [
                 {
                   "name": "Go home",
@@ -5721,18 +5721,18 @@
       "nextBotId": 3,
       "serials": [
         {
-          "kind": "evidence_bot",
-          "last": 1
+          "kind": "hauler",
+          "last": 2
         },
         {
-          "kind": "extraction_bot",
-          "last": 2
+          "kind": "surveyor",
+          "last": 1
         }
       ],
       "bots": [
         {
           "id": 1,
-          "kind": "extraction_bot",
+          "kind": "hauler",
           "serial": 1,
           "name": "HM-K8",
           "program": "nearest_rock",
@@ -5740,14 +5740,14 @@
         },
         {
           "id": 2,
-          "kind": "evidence_bot",
+          "kind": "surveyor",
           "serial": 1,
           "name": "SE-K8",
           "hangar": "hangar"
         },
         {
           "id": 3,
-          "kind": "extraction_bot",
+          "kind": "hauler",
           "serial": 2,
           "name": "HM-B3",
           "program": "nearest_rock",

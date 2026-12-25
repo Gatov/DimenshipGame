@@ -35,9 +35,9 @@ public class BotNameTests
     public void ANewBot_IsNamedFromItsKindsLettersAndARhymingPair()
     {
         var engine = Shipped.StockedEngine();
-        Put(engine, DefaultVessel.ExtractionBot);
-        Put(engine, DefaultVessel.ExtractionBot);
-        Put(engine, DefaultVessel.EvidenceBot);
+        Put(engine, DefaultVessel.Hauler);
+        Put(engine, DefaultVessel.Hauler);
+        Put(engine, DefaultVessel.Surveyor);
 
         Assert.That(Names(engine), Is.EqualTo(new[] { "HM-K8", "HM-B3", "SE-K8" }));
     }
@@ -46,8 +46,8 @@ public class BotNameTests
     public void ABotsName_IsKeptAcrossASaveAndALoad()
     {
         var engine = Shipped.StockedEngine();
-        Put(engine, DefaultVessel.ExtractionBot);
-        Put(engine, DefaultVessel.ExtractionBot);
+        Put(engine, DefaultVessel.Hauler);
+        Put(engine, DefaultVessel.Hauler);
         Rename(engine, Second, "Kitty");
 
         var loaded = WorldSave.Read(WorldSave.Write(engine.Catalog, engine.State), engine.Catalog, Shipped.ReadyScenarios);
@@ -107,10 +107,10 @@ public class BotNameTests
     public void ANewBot_PassesOverANameThePlayerGaveAnotherBot()
     {
         var engine = Shipped.StockedEngine();
-        Put(engine, DefaultVessel.ExtractionBot);
+        Put(engine, DefaultVessel.Hauler);
         Rename(engine, First, "hm-b3");
 
-        Put(engine, DefaultVessel.ExtractionBot);
+        Put(engine, DefaultVessel.Hauler);
 
         Assert.That(Names(engine), Is.EqualTo(new[] { "hm-b3", "HM-Q2" }));
     }
@@ -129,6 +129,6 @@ public class BotNameTests
         engine.Advance(FieldVessel.Trip(FieldVessel.FirstWorkOfTwo));
         var mission = engine.Snapshot.Missions.Single();
         var crew = CrewNames.Of(mission, engine.Snapshot);
-        Assert.That(mission.Run!.Report.Select(note => RunNote.Text(note, crew)), Has.Some.Contains("Kitty AND E-B3 SPLIT ROCK"));
+        Assert.That(mission.Run!.Report.Select(note => RunNote.Text(note, crew)), Has.Some.Contains("Kitty AND H-B3 SPLIT ROCK"));
     }
 }

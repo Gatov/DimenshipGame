@@ -49,11 +49,11 @@
           "nameOverride": "Hangar",
           "stock": [
             {
-              "item": "extraction_bot",
+              "item": "hauler",
               "amount": 1000
             },
             {
-              "item": "evidence_bot",
+              "item": "surveyor",
               "amount": 1000
             }
           ]
@@ -108,7 +108,7 @@
               "amount": 0
             },
             {
-              "item": "extraction_bot",
+              "item": "hauler",
               "amount": 0
             },
             {
@@ -116,7 +116,7 @@
               "amount": 0
             },
             {
-              "item": "evidence_bot",
+              "item": "surveyor",
               "amount": 0
             }
           ]
@@ -5279,7 +5279,7 @@
         },
         {
           "id": 2,
-          "goalItem": "extraction_bot",
+          "goalItem": "hauler",
           "goalQuantity": 1000,
           "destination": "hangar",
           "placedAtTick": 146,
@@ -5292,7 +5292,7 @@
         },
         {
           "id": 3,
-          "goalItem": "evidence_bot",
+          "goalItem": "surveyor",
           "goalQuantity": 1000,
           "destination": "hangar",
           "placedAtTick": 549,
@@ -5319,7 +5319,7 @@
           "arrivesAtTick": 532,
           "manifest": [
             {
-              "item": "extraction_bot",
+              "item": "hauler",
               "quantity": 1000
             }
           ],
@@ -5327,7 +5327,7 @@
             {
               "id": "nearest_rock",
               "label": "Nearest Rock",
-              "for": "extraction_bot",
+              "for": "hauler",
               "rules": [
                 {
                   "name": "Go home",
@@ -5386,7 +5386,7 @@
           "arrivesAtTick": 1221,
           "manifest": [
             {
-              "item": "evidence_bot",
+              "item": "surveyor",
               "quantity": 1000
             }
           ],
@@ -5405,18 +5405,18 @@
       "nextBotId": 2,
       "serials": [
         {
-          "kind": "evidence_bot",
+          "kind": "hauler",
           "last": 1
         },
         {
-          "kind": "extraction_bot",
+          "kind": "surveyor",
           "last": 1
         }
       ],
       "bots": [
         {
           "id": 1,
-          "kind": "extraction_bot",
+          "kind": "hauler",
           "serial": 1,
           "name": "HM-K8",
           "program": "nearest_rock",
@@ -5424,7 +5424,7 @@
         },
         {
           "id": 2,
-          "kind": "evidence_bot",
+          "kind": "surveyor",
           "serial": 1,
           "name": "SE-K8",
           "hangar": "hangar"

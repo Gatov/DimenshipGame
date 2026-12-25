@@ -29,7 +29,7 @@ public sealed record ProgramRow(ProgramId Id, string Name, bool BuiltIn, IReadOn
 public static class ProgramTargets
 {
     /// <summary>The bot whose mission is uploaded, so the panel that says so names it from the catalog as its row does.</summary>
-    public static readonly ItemId EvidenceBot = new("evidence_bot");
+    public static readonly ItemId Surveyor = new("surveyor");
 
     /// <summary>What a bot program reads as run by when it is what a new bot of its kind starts on.</summary>
     public const string NewBots = "NEW BOTS";
@@ -51,9 +51,9 @@ public static class ProgramTargets
         };
         var bots = catalog.Items.Where(i => snapshot.NewBotPrograms.ContainsKey(i.Id))
             .Select(i => new ProgramTarget(null, i.Label, snapshot.NewBotPrograms[i.Id], true, i.Id)).ToList();
-        if (catalog.Item(EvidenceBot) is { } evidence)
+        if (catalog.Item(Surveyor) is { } evidence)
         {
-            bots.Add(new ProgramTarget(null, evidence.Label, null, true, EvidenceBot));
+            bots.Add(new ProgramTarget(null, evidence.Label, null, true, Surveyor));
         }
 
         if (bots.Count > 0)

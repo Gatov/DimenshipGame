@@ -29,8 +29,8 @@ public static class LoadoutLibrary
 {
     public static List<LoadoutDraft> Create() => new()
     {
-        ExtractionBot(),
-        EvidenceBot(),
+        Hauler(),
+        Surveyor(),
         SurveyPattern(),
         DeepProspector(),
         SalvageHauler(),
@@ -55,16 +55,16 @@ public static class LoadoutLibrary
     }
 
     /// <summary>
-    /// The mining bot: the shipped <c>extraction_bot</c> on the Hauler frame, a space miner that cuts
+    /// The mining bot: the shipped <c>hauler</c> on the Hauler frame, a space miner that cuts
     /// rock with its laser and draws the spall in with its collector. Every socket filled and +170
     /// in the budget, so its verdict is <c>COMPLETE</c>.
     /// </summary>
-    private static LoadoutDraft ExtractionBot() => new()
+    private static LoadoutDraft Hauler() => new()
     {
         Name = "Extraction Bot",
         Description = "Mines the Shallow Rift. Built by the factory from its recipe.",
         FrameId = LoadoutCatalog.Hauler,
-        Recipe = "extraction_bot",
+        Recipe = "hauler",
         Fitted = new List<string?>
         {
             "mining_laser_mk1",
@@ -76,12 +76,12 @@ public static class LoadoutLibrary
     };
 
     /// <summary>
-    /// The investigation bot: the shipped <c>evidence_bot</c> on the Surveyor frame. Every socket
+    /// The investigation bot: the shipped <c>surveyor</c> on the Surveyor frame. Every socket
     /// filled and +210 in the budget, so its verdict is <c>COMPLETE</c> with the gripper it arrives with too, and
     /// ASSEMBLE has to say what is missing. The view puts the session's fit in its tool socket
     /// (<see cref="EvidenceSocket"/>).
     /// </summary>
-    private static LoadoutDraft EvidenceBot() => new()
+    private static LoadoutDraft Surveyor() => new()
     {
         Name = "Evidence Bot",
         Description = "Hangs from a ceiling as one more light and films what passes. Built by the factory from its recipe.",

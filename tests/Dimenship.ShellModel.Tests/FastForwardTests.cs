@@ -11,13 +11,13 @@ namespace Dimenship.ShellModel.Tests;
 public class FastForwardTests
 {
     private static readonly StratumId Rift = new("shallow_rift");
-    private static readonly ItemId ExtractionBot = new("extraction_bot");
+    private static readonly ItemId Hauler = new("hauler");
 
     private sealed class Reached : Exception;
 
     /// <summary>ASSEMBLE's order for one extraction bot, as the Loadouts mock places it.</summary>
     private static Command AssembleABot(SimulationEngine engine) =>
-        new PlaceOrder(engine.PlanOrder(RecipeOrder.For(Vessel.Catalog, engine.Snapshot, ExtractionBot)!.Request));
+        new PlaceOrder(engine.PlanOrder(RecipeOrder.For(Vessel.Catalog, engine.Snapshot, Hauler)!.Request));
 
     private static bool AnOrderActive(WorldSnapshot snapshot) => snapshot.Orders.Any(o => o.State == OrderState.Active);
 
@@ -174,7 +174,7 @@ public class FastForwardTests
 
         var ticks = FastForward.Run(() => engine.Snapshot, () => engine.Advance(1), _ => false);
 
-        Assert.That(RecipeOrder.UnderWay(engine.Snapshot, ExtractionBot), Is.False);
+        Assert.That(RecipeOrder.UnderWay(engine.Snapshot, Hauler), Is.False);
         Assert.That(ticks, Is.GreaterThan(0).And.LessThan(FastForward.Cap));
         Assert.That(engine.Snapshot.Tick, Is.EqualTo(ticks));
 
@@ -182,7 +182,7 @@ public class FastForwardTests
         var replay = new Vessel().Engine;
         replay.Execute(AssembleABot(replay));
         replay.Advance(ticks - 1);
-        Assert.That(RecipeOrder.UnderWay(replay.Snapshot, ExtractionBot), Is.True);
+        Assert.That(RecipeOrder.UnderWay(replay.Snapshot, Hauler), Is.True);
     }
 
     [Test]

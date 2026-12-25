@@ -176,7 +176,7 @@ public class FieldSiteLoaderTests
                 _ => new[] { new ProgramRule("Find", new RuleStep[] { new Branch(new FactHolds(Fact.CarriesCargo), new RuleStep[] { never }, nearest.Rules[1].Body) }) },
             },
         };
-        var bot = new ItemId("extraction_bot");
+        var bot = new ItemId("hauler");
         var catalog = new WorldBuilder().Item(bot, bot: true, mining: new BotMining(load, load, thrust, wait)).Catalog();
         var rocks = rules.Grow(1);
 

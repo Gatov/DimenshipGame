@@ -16,8 +16,8 @@ namespace Dimenship.ShellModel.Tests;
 /// </summary>
 public class HangarFullTests
 {
-    private static readonly ItemId ExtractionBot = new("extraction_bot");
-    private static readonly ItemId EvidenceBot = new("evidence_bot");
+    private static readonly ItemId Hauler = new("hauler");
+    private static readonly ItemId Surveyor = new("surveyor");
     private static readonly ExecutorId FactoryAHangar = new("factory_a_hangar");
 
     private static OrderPlan PlanOneMore(Vessel vessel, ItemId bot) =>
@@ -33,15 +33,15 @@ public class HangarFullTests
         vessel.LaunchToTheDayBehind();
         for (var i = 0; i < 4; i++)
         {
-            vessel.PutInHangar(ExtractionBot);
+            vessel.PutInHangar(Hauler);
         }
 
         // One away and four aboard: the sixth fits, which is an order that fits going through as
         // it always did.
-        Assert.That(Assemble(vessel, ExtractionBot), Is.InstanceOf<CommandAccepted>(), "the sixth bot");
+        Assert.That(Assemble(vessel, Hauler), Is.InstanceOf<CommandAccepted>(), "the sixth bot");
 
         // The seventh, of either kind, is refused while the sixth is still being made.
-        foreach (var bot in new[] { ExtractionBot, EvidenceBot })
+        foreach (var bot in new[] { Hauler, Surveyor })
         {
             var refused = Assemble(vessel, bot);
             Assert.That(refused, Is.InstanceOf<CommandRefused>(), bot.Value);
@@ -52,7 +52,7 @@ public class HangarFullTests
 
         // The sixth bot lands and the craft comes home: six bots in the hangar, nothing waiting on
         // the line at any tick, and the seventh still refused.
-        for (var i = 0; i < 3_000 && !(vessel.Engine.Available(Vessel.Hangar, ExtractionBot) == 5_000
+        for (var i = 0; i < 3_000 && !(vessel.Engine.Available(Vessel.Hangar, Hauler) == 5_000
                  && vessel.Engine.Snapshot.Missions.All(m => m.Phase == MissionPhase.Delivered)); i++)
         {
             vessel.Engine.Advance(1);
@@ -61,9 +61,9 @@ public class HangarFullTests
                 Is.Not.EqualTo(ExecutorStatus.AllQueuedTasksBlocked), $"tick {vessel.Engine.Snapshot.Tick}");
         }
 
-        Assert.That(vessel.Engine.Available(Vessel.Hangar, ExtractionBot), Is.EqualTo(5_000));
-        Assert.That(vessel.Engine.Available(Vessel.Hangar, EvidenceBot), Is.EqualTo(1_000), "the craft's bot came home");
-        Assert.That(Assemble(vessel, EvidenceBot), Is.InstanceOf<CommandRefused>());
+        Assert.That(vessel.Engine.Available(Vessel.Hangar, Hauler), Is.EqualTo(5_000));
+        Assert.That(vessel.Engine.Available(Vessel.Hangar, Surveyor), Is.EqualTo(1_000), "the craft's bot came home");
+        Assert.That(Assemble(vessel, Surveyor), Is.InstanceOf<CommandRefused>());
         Assert.That(vessel.OrderCount, Is.EqualTo(1));
     }
 
@@ -77,14 +77,14 @@ public class HangarFullTests
         vessel.Commission(new ExecutorId("dock_a"));
         for (var i = 0; i < 6; i++)
         {
-            vessel.PutInHangar(ExtractionBot);
+            vessel.PutInHangar(Hauler);
         }
 
         var launch = vessel.Engine.Execute(Launches.Of(vessel.Engine, new ExecutorId("dock_a"), new StratumId("shallow_rift"), 2));
         Assert.That(launch, Is.InstanceOf<CommandAccepted>(), (launch as CommandRefused)?.Reason);
-        Assert.That(vessel.Engine.Available(Vessel.Hangar, ExtractionBot), Is.EqualTo(4_000), "fixture: four aboard, two away");
+        Assert.That(vessel.Engine.Available(Vessel.Hangar, Hauler), Is.EqualTo(4_000), "fixture: four aboard, two away");
 
-        Assert.That(PlanOneMore(vessel, ExtractionBot).Refusal, Is.EqualTo(OrderPlanner.NoHangarPlace));
+        Assert.That(PlanOneMore(vessel, Hauler).Refusal, Is.EqualTo(OrderPlanner.NoHangarPlace));
     }
 
     [Test]
@@ -96,13 +96,13 @@ public class HangarFullTests
         vessel.Commission(new ExecutorId("dock_a"));
         for (var i = 0; i < 5; i++)
         {
-            vessel.PutInHangar(ExtractionBot);
+            vessel.PutInHangar(Hauler);
         }
 
         var launch = vessel.Engine.Execute(Launches.Of(vessel.Engine, new ExecutorId("dock_a"), new StratumId("shallow_rift"), 2));
         Assert.That(launch, Is.InstanceOf<CommandAccepted>(), (launch as CommandRefused)?.Reason);
-        Assert.That(vessel.Engine.Available(Vessel.Hangar, ExtractionBot), Is.EqualTo(3_000), "fixture: three aboard, two away");
+        Assert.That(vessel.Engine.Available(Vessel.Hangar, Hauler), Is.EqualTo(3_000), "fixture: three aboard, two away");
 
-        Assert.That(PlanOneMore(vessel, ExtractionBot).Refusal, Is.Null);
+        Assert.That(PlanOneMore(vessel, Hauler).Refusal, Is.Null);
     }
 }

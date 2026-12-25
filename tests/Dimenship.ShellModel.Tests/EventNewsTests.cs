@@ -77,7 +77,7 @@ public class EventNewsTests
         Assert.That(EventNews.Sentence(built, snapshot, Vessel.Catalog), Is.EqualTo("Launch Pad 1 is built"));
 
         // The demo places orders (Task 10): the bot's is done by its own event, which names the order.
-        var bot = snapshot.Orders.Single(o => o.Goal.Item.Value == "extraction_bot").Id.Value;
+        var bot = snapshot.Orders.Single(o => o.Goal.Item.Value == "hauler").Id.Value;
         var done = snapshot.RecentEvents.Last(e => e.Code == EventCode.OrderCompleted && e.Data["order"] == bot);
         Assert.That(EventNews.IsNews(done), Is.True);
         Assert.That(EventNews.Sentence(done, snapshot, Vessel.Catalog), Is.EqualTo("Order done: ×1 Extraction Bot"));

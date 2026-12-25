@@ -21,7 +21,7 @@ public class ShippedExpeditionTests
     {
         var engine = Shipped.Engine();
         var built = ShippedPads.Build(engine, DefaultVessel.DockA);
-        var botReady = ShippedPads.AssembleBot(engine, DefaultVessel.ExtractionBot);
+        var botReady = ShippedPads.AssembleBot(engine, DefaultVessel.Hauler);
 
         TestContext.Out.WriteLine($"pad built at tick {built}; extraction bot free in the hangar at tick {botReady}");
 
@@ -33,9 +33,9 @@ public class ShippedExpeditionTests
 
         var mission = engine.State.Missions.Missions.Single();
         Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Delivered));
-        Assert.That(engine.Available(DefaultVessel.Hangar, DefaultVessel.ExtractionBot), Is.EqualTo(1_000),
+        Assert.That(engine.Available(DefaultVessel.Hangar, DefaultVessel.Hauler), Is.EqualTo(1_000),
             "the bot comes home to the hangar");
-        Assert.That(engine.Available(DefaultVessel.DockAHold, DefaultVessel.ExtractionBot), Is.Zero);
+        Assert.That(engine.Available(DefaultVessel.DockAHold, DefaultVessel.Hauler), Is.Zero);
         Assert.That(engine.Available(DefaultVessel.DockAHold, DefaultVessel.MatterMix), Is.EqualTo(mixBefore + 8_000_000),
             "and the yield to the pad's hold");
         Assert.That(engine.State.Clock.Tick, Is.LessThanOrEqualTo(Bound));
@@ -59,14 +59,14 @@ public class ShippedExpeditionTests
 
         Assert.That(rift.Label, Is.EqualTo("Shallow Rift"));
         Assert.That(rift.Kind, Is.EqualTo(MissionKind.Mining));
-        Assert.That(rift.Requires, Is.EqualTo(new[] { new ItemAmount(DefaultVessel.ExtractionBot, 1_000) }));
+        Assert.That(rift.Requires, Is.EqualTo(new[] { new ItemAmount(DefaultVessel.Hauler, 1_000) }));
         Assert.That(rift.Yields, Is.EqualTo(new[] { new ItemAmount(DefaultVessel.MatterMix, 16_000_000) }),
             "the least a field holds, twice what a hold carries home");
         Assert.That(rift.TransitTicks, Is.EqualTo(20));
         Assert.That(rift.Field!.Sizes, Is.EqualTo(FieldVessel.Field.Sizes));
         Assert.That(rift.Field with { Sizes = FieldVessel.Field.Sizes }, Is.EqualTo(FieldVessel.Field));
         Assert.That(rift.WorkTicks, Is.Null);
-        Assert.That(Shipped.Catalog.Item(DefaultVessel.ExtractionBot)!.Mining, Is.EqualTo(FieldVessel.Mining));
+        Assert.That(Shipped.Catalog.Item(DefaultVessel.Hauler)!.Mining, Is.EqualTo(FieldVessel.Mining));
         Assert.That(DockCraftHold, Is.EqualTo(8_000_000), "a full hold is what a trip landed before the field");
     }
 
@@ -77,7 +77,7 @@ public class ShippedExpeditionTests
 
         Assert.That(archive.Label, Is.EqualTo("Native Strata · a day behind"));
         Assert.That(archive.Kind, Is.EqualTo(MissionKind.Investigation));
-        Assert.That(archive.Requires, Is.EqualTo(new[] { new ItemAmount(DefaultVessel.EvidenceBot, 1_000) }));
+        Assert.That(archive.Requires, Is.EqualTo(new[] { new ItemAmount(DefaultVessel.Surveyor, 1_000) }));
         Assert.That(archive.Yields, Is.Empty);
         Assert.That(archive.TransitTicks, Is.EqualTo(20));
         Assert.That(archive.WorkTicks, Is.EqualTo(200));
@@ -117,7 +117,7 @@ public class ShippedExpeditionTests
     {
         var engine = PadWithBots(2);
         var written = engine.Execute(new AddProgram(
-            Core.Programs.ProgramFor.OfBot(DefaultVessel.ExtractionBot), "Spread Out", FieldVessel.SpreadOut));
+            Core.Programs.ProgramFor.OfBot(DefaultVessel.Hauler), "Spread Out", FieldVessel.SpreadOut));
         Roster.Keep(engine, ((CommandAccepted)written).Program!.Value);
 
         Assert.That(TripOf(engine, Launches.Of(engine, DefaultVessel.DockA, DefaultVessel.ShallowRift, 2)), Is.EqualTo(176));
@@ -142,10 +142,10 @@ public class ShippedExpeditionTests
         ShippedPads.Build(engine, DefaultVessel.DockA);
         for (var made = 1; made <= bots; made++)
         {
-            var order = RecipeOrder.For(engine.Catalog, engine.Snapshot, DefaultVessel.ExtractionBot)!.Request;
+            var order = RecipeOrder.For(engine.Catalog, engine.Snapshot, DefaultVessel.Hauler)!.Request;
             Assert.That(engine.Execute(new PlaceOrder(engine.PlanOrder(order))), Is.InstanceOf<CommandAccepted>());
             var want = made * 1_000L;
-            ShippedPads.AdvanceUntil(engine, () => engine.Free(DefaultVessel.Hangar, DefaultVessel.ExtractionBot) == want);
+            ShippedPads.AdvanceUntil(engine, () => engine.Free(DefaultVessel.Hangar, DefaultVessel.Hauler) == want);
         }
 
         return engine;
@@ -166,9 +166,9 @@ public class ShippedExpeditionTests
 
         foreach (var (schematic, bot, inputs) in new[]
                  {
-                     (DefaultVessel.AssembleExtractionBot, DefaultVessel.ExtractionBot,
+                     (DefaultVessel.AssembleExtractionBot, DefaultVessel.Hauler,
                          new[] { new ItemAmount(DefaultVessel.BasicMetals, 300_000) }),
-                     (DefaultVessel.AssembleEvidenceBot, DefaultVessel.EvidenceBot,
+                     (DefaultVessel.AssembleEvidenceBot, DefaultVessel.Surveyor,
                          new[]
                          {
                              new ItemAmount(DefaultVessel.BasicMetals, 65_000),

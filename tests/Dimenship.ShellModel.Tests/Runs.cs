@@ -12,7 +12,7 @@ namespace Dimenship.ShellModel.Tests;
 internal static class Runs
 {
     public static readonly StratumId RiftId = new("shallow_rift");
-    public static readonly ItemId Miner = new("extraction_bot");
+    public static readonly ItemId Miner = new("hauler");
 
     public static StratumDefinition Rift => Vessel.Catalog.Stratum(RiftId)!;
 

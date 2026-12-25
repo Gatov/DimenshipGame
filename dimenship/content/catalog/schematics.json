@@ -106,7 +106,7 @@
     },
     {
       "id": "assemble_extraction_bot",
-      "output": { "item": "extraction_bot", "quantity": 1000 },
+      "output": { "item": "hauler", "quantity": 1000 },
       "inputs": [ { "item": "basic_metals", "quantity": 300000 } ],
       "effortPerRun": 1600,
       "energyPerRun": 4800,
@@ -115,7 +115,7 @@
     },
     {
       "id": "assemble_evidence_bot",
-      "output": { "item": "evidence_bot", "quantity": 1000 },
+      "output": { "item": "surveyor", "quantity": 1000 },
       "inputs": [
         { "item": "basic_metals", "quantity": 65000 },
         { "item": "technical_materials", "quantity": 35000 }

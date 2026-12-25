@@ -103,7 +103,7 @@ public class BotRosterTests
         AdvanceUntil(engine, () => engine.Available(Hangar, Miner) > 0);
 
         Assert.That(engine.Available(Hangar, Miner), Is.EqualTo(2_000), "fixture: both on one tick");
-        Assert.That(Named(engine), Is.EqualTo(new[] { ("extraction_bot", 1L), ("extraction_bot", 2L), ("watcher", 1L) }));
+        Assert.That(Named(engine), Is.EqualTo(new[] { ("hauler", 1L), ("hauler", 2L), ("watcher", 1L) }));
         Assert.That(engine.State.Bots.Bots.Select(b => b.Id.Value), Is.EqualTo(new[] { 1L, 2L, 3L }));
     }
 
@@ -112,7 +112,7 @@ public class BotRosterTests
     {
         var engine = Vessel(home: 2_500).Engine();
 
-        Assert.That(Named(engine), Is.EqualTo(new[] { ("extraction_bot", 1L), ("extraction_bot", 2L) }), "the half is no bot yet");
+        Assert.That(Named(engine), Is.EqualTo(new[] { ("hauler", 1L), ("hauler", 2L) }), "the half is no bot yet");
         Assert.That(engine.State.Bots.Bots.Select(b => b.Program), Is.All.EqualTo(Nearest));
         Assert.That(engine.Snapshot.RecentEvents, Is.Empty, "they were always aboard");
     }
@@ -201,7 +201,7 @@ public class BotRosterTests
             engine.Advance(1);
         }
 
-        Assert.That(Named(engine), Is.EquivalentTo(new[] { ("extraction_bot", 1L), ("extraction_bot", 2L), ("extraction_bot", 3L), ("watcher", 1L) }));
+        Assert.That(Named(engine), Is.EquivalentTo(new[] { ("hauler", 1L), ("hauler", 2L), ("hauler", 3L), ("watcher", 1L) }));
     }
 
     [Test]
@@ -236,8 +236,8 @@ public class BotRosterTests
 
         Assert.That(engine.Snapshot.Bots, Is.EqualTo(new[]
         {
-            new BotState(new BotId(1), Miner, 1, "E-K8", Nearest, null, engine.State.Missions.Missions.Single().Id),
-            new BotState(new BotId(2), Miner, 2, "E-B3", Nearest, Hangar, null),
+            new BotState(new BotId(1), Miner, 1, "H-K8", Nearest, null, engine.State.Missions.Missions.Single().Id),
+            new BotState(new BotId(2), Miner, 2, "H-B3", Nearest, Hangar, null),
         }));
     }
 }

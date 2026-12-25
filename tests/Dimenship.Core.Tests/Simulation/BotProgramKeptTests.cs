@@ -81,7 +81,7 @@ public class BotProgramKeptTests
         Accept(engine, Launches.Of(engine, Pad, Rift, 1));
         engine.Advance(ticks);
 
-        AssertRefused(engine, new SetBotProgram(First, spread), "E-K8 is not in the hangar.");
+        AssertRefused(engine, new SetBotProgram(First, spread), "H-K8 is not in the hangar.");
         Accept(engine, new SetBotProgram(Second, spread));
 
         UntilDelivered(engine);
@@ -129,12 +129,12 @@ public class BotProgramKeptTests
         Accept(engine, new SetBotProgram(Second, spread));
         Accept(engine, new SetNewBotProgram(Miner, spread));
 
-        AssertRefused(engine, new DeleteProgram(spread), "'Spread Out' is kept by E-B3.");
+        AssertRefused(engine, new DeleteProgram(spread), "'Spread Out' is kept by H-B3.");
         Assert.That(engine.Snapshot.NewBotPrograms[Miner], Is.EqualTo(spread), "and new bots still start on it");
 
         // Away as at home: the copy it flies is its trip's, and what it keeps is its own.
         Accept(engine, Launches.Of(engine, Pad, Rift, 2));
-        AssertRefused(engine, new DeleteProgram(spread), "'Spread Out' is kept by E-B3.");
+        AssertRefused(engine, new DeleteProgram(spread), "'Spread Out' is kept by H-B3.");
         UntilDelivered(engine);
 
         Accept(engine, new SetBotProgram(Second, NearestRock));
@@ -160,7 +160,7 @@ public class BotProgramKeptTests
         var engine = Builder().Engine();
 
         AssertRefused(engine, new SetBotProgram(new BotId(9), NearestRock), "There is no bot 9.");
-        AssertRefused(engine, new SetBotProgram(First, new ProgramId("basic")), "'Basic' is no program for an extraction_bot.");
+        AssertRefused(engine, new SetBotProgram(First, new ProgramId("basic")), "'Basic' is no program for a hauler.");
         AssertRefused(engine, new SetBotProgram(First, new ProgramId("user:7")), "There is no program 'user:7'.");
     }
 
@@ -168,7 +168,7 @@ public class BotProgramKeptTests
     public void ABotOfAKindWithNoPrograms_TakesNone()
     {
         var state = Shipped.State();
-        Roster.Put(state, Shipped.Catalog, DefaultVessel.Hangar, DefaultVessel.EvidenceBot, 1);
+        Roster.Put(state, Shipped.Catalog, DefaultVessel.Hangar, DefaultVessel.Surveyor, 1);
         var engine = new SimulationEngine(Shipped.Catalog, state);
 
         AssertRefused(engine, new SetBotProgram(First, NearestRock), "'Nearest Rock' is no program for an Evidence Bot.");
