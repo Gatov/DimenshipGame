@@ -159,11 +159,11 @@ public sealed partial class OrderCards : VBoxContainer
             _open = null;
         }
 
-        // The armed CANCEL follows what its second press would do: gone with its order, and disarmed when
-        // the order's Scrap warning would change.
+        // The armed CANCEL follows what its second press would do: gone with its order, or once the order can no longer be
+        // cancelled, and disarmed when the order's Scrap warning would change.
         if (_cancelGate.ArmedFor(out var armed))
         {
-            if (!live.Contains(armed.Order))
+            if (_rows.All(r => r.Id != armed.Order || r.Locked is not null))
             {
                 _cancelGate.Disarm();
             }
@@ -362,6 +362,7 @@ public sealed partial class OrderCards : VBoxContainer
         {
             row.Slot is { } slot ? $"FOR {slot.ToUpperInvariant()}" : null,
             status ? row.Status : null,
+            open ? row.Locked : null,
             _tasks.FirstOrDefault(t => t.Order == row.Id) is { Standing.Length: > 0 } task ? task.Standing : null,
         }.OfType<string>());
         card.About.Visible = card.About.Text.Length > 0;
@@ -384,12 +385,16 @@ public sealed partial class OrderCards : VBoxContainer
         card.Up.Disabled = OrderMoves.Past(_among, row.Id, -1) is null;
         card.Down.Disabled = OrderMoves.Past(_among, row.Id, +1) is null;
         card.Hold.Text = row.Held ? "RELEASE" : "HOLD";
+        card.Hold.Disabled = row.Locked is not null;
+        card.Hold.TooltipText = row.Locked ?? string.Empty;
         card.Cancel.Refresh(
             "CANCEL ORDER",
             "CONFIRM CANCEL",
             armed,
             cost: armed ? OrderList.CancelCost(snapshot, _context.Catalog, row.Id) : null,
-            resting: CommandLook.Secondary);
+            disabled: row.Locked is not null,
+            resting: CommandLook.Secondary,
+            tooltip: row.Locked);
     }
 
     /// <summary>

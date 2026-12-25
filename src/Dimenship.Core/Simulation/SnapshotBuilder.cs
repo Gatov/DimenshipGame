@@ -387,6 +387,7 @@ internal sealed class SnapshotBuilder
             {
                 Delivering = delivery.Delivering,
                 Help = delivery.Help,
+                BotAway = _state.BotAwayFor(order)?.Id,
             });
         }
 

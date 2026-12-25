@@ -325,11 +325,13 @@ public sealed partial class SimulationEngine
     /// (<see cref="CutDeliveries"/>): what is aboard reaches the slot and counts, and what is still in
     /// storage is free again. An order no room has called for yet is held as well, since
     /// holding is one of the three answers Decision 2 gives a room that waits for material; holding one
-    /// already held is refused, because it would change nothing the player asked to change.
+    /// already held is refused, because it would change nothing the player asked to change. So is a refit whose bot
+    /// has left (<see cref="RequireBotNotAway"/>).
     /// </summary>
     internal void HoldOrder(OrderId id)
     {
         var order = Unfinished(id);
+        RequireBotNotAway(order, "held");
         if (order.Held)
         {
             throw new ArgumentException($"Order '{id}' is already held.");
@@ -370,10 +372,15 @@ public sealed partial class SimulationEngine
     /// Nothing softens it beyond Decision 9: the run being made is not finished as a courtesy, and its
     /// inputs are not given back, because changing your mind is meant to cost something.
     /// </para>
+    /// <para>
+    /// A refit is cancelled only while its bot is in the hangar (<see cref="RequireBotNotAway"/>), so no batch, haul or run
+    /// that has a bot in it is ever let go here.
+    /// </para>
     /// </summary>
     internal void CancelOrder(OrderId id)
     {
         var order = Unfinished(id);
+        RequireBotNotAway(order, "cancelled");
         LetGoOfBatches(order, scrapRuns: true);
         CutDeliveries(order.Id);
         foreach (var jobId in order.Jobs)
@@ -434,6 +441,18 @@ public sealed partial class SimulationEngine
         }
 
         return order;
+    }
+
+    /// <summary>
+    /// Refuses to stop a refit whose bot has left the hangar for it (bot equipment spec, Decision 9). Let through, it would
+    /// leave the bot half way down a line, or in a factory whose job has let go of it, and nothing turns a bot back.
+    /// </summary>
+    private void RequireBotNotAway(Order order, string done)
+    {
+        if (State.BotAwayFor(order) is { } bot)
+        {
+            throw new ArgumentException($"{bot.Name} has left for its refit, which can no longer be {done}.");
+        }
     }
 
     /// <summary>

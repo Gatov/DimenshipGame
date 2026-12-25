@@ -329,6 +329,13 @@ public sealed record OrderReading(
     /// (<see cref="RoomHelp.OfOrder"/>). Null for every other order.
     /// </summary>
     public HelpReading? Help { get; init; }
+
+    /// <summary>
+    /// The bot of an unfinished refit that has left the hangar for it, or null, as for every other order
+    /// (<see cref="WorldState.BotAwayFor"/>). While it is set a hold and a cancel are refused, so a view that offered either
+    /// would offer a press that does nothing.
+    /// </summary>
+    public BotId? BotAway { get; init; }
 }
 
 /// <summary>

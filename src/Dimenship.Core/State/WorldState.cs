@@ -141,6 +141,34 @@ public sealed class WorldState
     }
 
     /// <summary>
+    /// The bot an unfinished order's refit has taken out of the hangar, or null: the one check of whether the order may be held
+    /// or cancelled (bot equipment spec, Decision 9), asked by both commands, the snapshot and the save, or a card would offer
+    /// what the kernel refuses.
+    /// <para>
+    /// A bot is away for the newest of its refits and no other, whether or not that one is finished. An older order may still
+    /// wait for its own unit after another one has brought the bot home, and stopping it then strands nobody.
+    /// </para>
+    /// </summary>
+    public Bot? BotAwayFor(Order order)
+    {
+        if (order.IsFinished)
+        {
+            return null;
+        }
+
+        foreach (var id in order.Jobs)
+        {
+            if (Tasks.Task(id) is { Script.Action: Refit refit } && Bots.Find(refit.Bot) is { Factory: not null } bot
+                && !Tasks.All.Any(t => t.Id.Value > id.Value && t.Script.Action is Refit later && later.Bot == bot.Id))
+            {
+                return bot;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// How many whole units of a frame stand in a hangar and are not set aside for a call or a delivery: what the roster's
     /// bots there are held to. A bot leaves the hangar by name the tick a factory loads its refit and its unit goes in halves,
     /// so by what is merely there it would be counted beside the bot that has gone, or half of it with half of one arriving

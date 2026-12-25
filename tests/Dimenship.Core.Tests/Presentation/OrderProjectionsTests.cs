@@ -1,3 +1,4 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
 using Dimenship.Core.Production;
 using Dimenship.Core.Programs;
@@ -7,6 +8,7 @@ using Dimenship.Core.State;
 using Dimenship.Core.Tests.Content;
 using Dimenship.Core.Tests.Orders;
 using Dimenship.Core.Tests.Programs;
+using Dimenship.Core.Tests.Simulation;
 using NUnit.Framework;
 
 namespace Dimenship.Core.Tests.Presentation;
@@ -460,6 +462,39 @@ public class OrderProjectionsTests
 
         Assert.That(OrderList.CancelCost(engine.Snapshot, Shipped.Catalog, order.Id), Is.Null);
         Assert.That(CancelAndCompare(engine, order.Id), Is.EqualTo((false, false)));
+    }
+
+    /// <summary>
+    /// The row reads the kernel's own check, so the buttons go off on the tick the bot leaves and come back on the tick a press
+    /// would be taken again. Nor does it say that a cancel would scrap the run, since there can be none.
+    /// </summary>
+    [Test]
+    public void TheOrdersRow_SaysWhyHoldAndCancelAreOff_WhileTheBotIsAway()
+    {
+        var engine = OrderEngine.WithHold(
+            new ItemAmount(DefaultVessel.BasicMetals, 1_000_000), new ItemAmount(DefaultVessel.TechnicalMaterials, 100_000));
+        var miner = Shipped.BasicSet("mining", DefaultVessel.Hauler);
+        var bot = Roster.Put(engine.State, engine.Catalog, DefaultVessel.Hangar, miner);
+        var refit = Place(engine, engine.PlanOrder(BotOrder.Refit(engine.Snapshot, bot.Id, miner.With("power", new FittingId("power_core_mk2")))));
+        var made = Place(engine, engine.PlanOrder(BotOrder.New(engine.Snapshot, OrderEngine.Design("mining", DefaultVessel.Hauler))));
+        OrderRow Row(OrderId id) => OrderList.For(engine.Snapshot, engine.Catalog).Single(r => r.Id == id);
+        Assert.That(Row(refit).Locked, Is.Null, "the bot has not left");
+
+        var scrapping = 0;
+        AdvanceUntil(engine, s =>
+        {
+            if (s.Order(refit)!.State != OrderState.Active)
+            {
+                return true;
+            }
+
+            Assert.That(Row(refit).Locked, Is.EqualTo(bot.Hangar is null ? "HM-K8 HAS LEFT FOR ITS REFIT" : null));
+            Assert.That(Row(made).Locked, Is.Null);
+            Assert.That(OrderList.CancelCost(s, engine.Catalog, refit), Is.Null);
+            scrapping += OrderEngine.Room(engine, DefaultVessel.FactoryA).Current is not null ? 1 : 0;
+            return false;
+        });
+        Assert.That(scrapping, Is.GreaterThan(0), "fixture: its run was seen");
     }
 
     private static void SumsToTheHeldFigure(WorldSnapshot snapshot, IReadOnlyList<HeldRow> held)

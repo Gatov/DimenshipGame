@@ -205,6 +205,154 @@ public class RefitTests
     }
 
     [Test]
+    public void ACancelBeforeTheLoad_FreesTheBotAtOnce_AndCostsNothing()
+    {
+        var engine = Vessel(metal: 100_000);
+        var bot = Put(engine, Miner);
+        var order = Refitted(engine, bot, Quick);
+
+        Accept(engine, new CancelOrder(order.Id));
+
+        Assert.That((order.State, engine.Snapshot.Bots[0].RefitOrder), Is.EqualTo((OrderState.Cancelled, (OrderId?)null)));
+        Assert.That(Launch(engine, bot), Is.TypeOf<CommandAccepted>(), "on the same tick");
+        Until(engine, () => bot.Hangar is not null);
+        Assert.That((bot.Build, InHold(engine, BasicMetals), InHold(engine, Shipped.Catalog.Scrap!.Value)), Is.EqualTo((Miner, 100_000L, 0L)));
+    }
+
+    [Test]
+    public void AHeldRefit_KeepsItsBotSetAside_BooksNoMaterial_AndIsNotLoaded()
+    {
+        var engine = Vessel();
+        var bot = Put(engine, Miner);
+        var order = Refitted(engine, bot, Quick);
+        Assert.That(engine.Snapshot.Booked.Any(b => b.Order == order.Id), "fixture: it books its material until it is held");
+
+        Accept(engine, new HoldOrder(order.Id));
+
+        Assert.That(engine.Snapshot.Booked.Where(b => b.Order == order.Id), Is.Empty);
+        Until(engine, () => engine.State.Clock.Tick >= 100, () =>
+        {
+            Assert.That((bot.Hangar, bot.Factory), Is.EqualTo(((StorageId?)Hangar, (ExecutorId?)null)));
+            Assert.That((engine.Snapshot.Bots[0].RefitOrder, engine.Snapshot.Order(order.Id)!.BotAway), Is.EqualTo(((OrderId?)order.Id, (BotId?)null)));
+        });
+        AssertRefusal(Launch(engine, bot), "HM-K8 is waiting for its refit.");
+        Assert.That(PlanRefit(engine, bot.Id, Miner.With("tool", null)).Refusal, Is.EqualTo("HM-K8 already has a refit ordered."));
+    }
+
+    [Test]
+    public void AHeldRefit_IsLoaded_OnceReleased_AndCanBeCancelledInstead()
+    {
+        var engine = Vessel();
+        var bots = new[] { Put(engine, Miner), Put(engine, Miner) };
+        var orders = bots.Select(bot => Refitted(engine, bot, Quick)).ToArray();
+        foreach (var order in orders)
+        {
+            Accept(engine, new HoldOrder(order.Id));
+        }
+
+        Until(engine, () => engine.State.Clock.Tick >= 20);
+        Accept(engine, new CancelOrder(orders[1].Id));
+        Assert.That(Launch(engine, bots[1]), Is.TypeOf<CommandAccepted>(), "cancelling is how the player has the bot back");
+
+        Accept(engine, new ReleaseOrder(orders[0].Id));
+        engine.Advance(1);
+        Assert.That(bots[0].Factory, Is.Not.Null);
+        Until(engine, () => orders[0].IsFinished);
+        Assert.That((orders[0].State, bots[0].Build, bots[0].Hangar), Is.EqualTo((OrderState.Complete, Quick, (StorageId?)Hangar)));
+    }
+
+    /// <summary>
+    /// A hold or a cancel let through while the bot is away would let the job go and leave the bot at a factory that has no
+    /// further business with it, with nobody to send it home.
+    /// </summary>
+    [Test]
+    public void OnceTheBotHasLeft_HoldAndCancelAreRefused_ByItsName_AndChangeNothing()
+    {
+        var engine = Vessel();
+        var bot = Put(engine, Miner);
+        var order = Refitted(engine, bot, Quick, FactoryA);
+        var job = Job(engine, order);
+        Assert.That(engine.Snapshot.Order(order.Id)!.BotAway, Is.Null, "it has not left yet");
+
+        var stages = new HashSet<string>();
+        Until(engine, () => bot.Hangar is not null && order.IsFinished, () =>
+        {
+            Assert.That(engine.Snapshot.Order(order.Id)!.BotAway, Is.EqualTo(bot.Hangar is null ? bot.Id : (BotId?)null));
+            if (bot.Hangar is not null)
+            {
+                return;
+            }
+
+            stages.Add(job.IsFinished ? "on the way back" : job.RunActive ? "in the run" : "on the way out");
+            var (before, snapshot) = (WorldSave.Write(engine.Catalog, engine.State), engine.Snapshot);
+            AssertRefusal(engine.Execute(new HoldOrder(order.Id)), "HM-K8 has left for its refit, which can no longer be held.");
+            AssertRefusal(engine.Execute(new CancelOrder(order.Id)), "HM-K8 has left for its refit, which can no longer be cancelled.");
+            Assert.That(engine.Snapshot, Is.SameAs(snapshot));
+            Assert.That(WorldSave.Write(engine.Catalog, engine.State), Is.EqualTo(before));
+        });
+
+        Assert.That(stages, Is.EquivalentTo(new[] { "on the way out", "in the run", "on the way back" }));
+        Assert.That((order.State, bot.Build), Is.EqualTo((OrderState.Complete, Quick)));
+    }
+
+    /// <summary>
+    /// Its own refit is over when a bot is home on another's unit, though the order waits for its own. Sent to a second refit,
+    /// it is away for that one alone: the first stays the player's to hold, and a world that holds it is no drift.
+    /// </summary>
+    [Test]
+    public void AnEarlierRefitOfTheSameBot_WaitingForItsUnit_CanStillBeHeld_AndSaved()
+    {
+        var (engine, bot, first) = HomeOnAnothersUnit(longer: 20);
+        var second = Refitted(engine, bot, Miner, FactoryA);
+        Until(engine, () => bot.Factory is not null);
+
+        Assert.That(new[] { first, second }.Select(o => engine.Snapshot.Order(o.Id)!.BotAway), Is.EqualTo(new BotId?[] { null, bot.Id }));
+        Accept(engine, new HoldOrder(first.Id));
+        AssertRefusal(engine.Execute(new HoldOrder(second.Id)), "HM-K8 has left for its refit, which can no longer be held.");
+
+        Assert.That(WorldSave.Read(WorldSave.Write(engine.Catalog, engine.State), engine.Catalog, Shipped.ReadyScenarios).Errors, Is.Empty);
+        Until(engine, () => engine.State.Orders.Ranked.Count == 0);
+        Assert.That((bot.Hangar, bot.Build), Is.EqualTo(((StorageId?)Hangar, Miner)));
+    }
+
+    [Test]
+    public void ARefitWithNoPowerForItsRun_WaitsAtTheFactory_AndFinishesWhenThereIsSome()
+    {
+        var engine = Vessel();
+        var bot = Put(engine, Miner);
+        var order = Refitted(engine, bot, Quick, FactoryA);
+        var job = Job(engine, order);
+        Until(engine, () => job.RunActive);
+        var power = engine.State.Vessel.Energy.Capacity;
+        engine.State.Vessel.Energy.Capacity = 0;
+
+        var until = engine.State.Clock.Tick + 200;
+        Until(engine, () => engine.State.Clock.Tick >= until, () =>
+            Assert.That((bot.Factory, job.RunActive, bot.Build), Is.EqualTo(((ExecutorId?)FactoryA, true, Miner))));
+        Assert.That(WaitLine(engine, FactoryA), Is.EqualTo("NO POWER"));
+        AssertRefusal(engine.Execute(new CancelOrder(order.Id)), "HM-K8 has left for its refit, which can no longer be cancelled.");
+
+        engine.State.Vessel.Energy.Capacity = power;
+        Until(engine, () => order.IsFinished);
+        Assert.That((bot.Hangar, bot.Build), Is.EqualTo(((StorageId?)Hangar, Quick)));
+    }
+
+    [Test]
+    public void ANewBotsOrder_IsHeldAndCancelledAsBefore()
+    {
+        var engine = Vessel(metal: 600_000);
+        var order = Order(engine, Design("mining", Hauler), FactoryA);
+        Until(engine, () => Job(engine, order).RunActive);
+
+        Assert.That(engine.Snapshot.Order(order.Id)!.BotAway, Is.Null);
+        Accept(engine, new HoldOrder(order.Id));
+        Accept(engine, new ReleaseOrder(order.Id));
+        Accept(engine, new CancelOrder(order.Id));
+
+        Assert.That((order.State, Room(engine, FactoryA).PendingScrap), Is.EqualTo((OrderState.Cancelled, 300_000L)));
+    }
+
+    [Test]
     public void ItIsRefused_AwayFromTheHangar_WithARefitOrdered_WithNothingToChange_OverItsVolume_AndWithNoLineBothWays()
     {
         var engine = Vessel(metal: 0);

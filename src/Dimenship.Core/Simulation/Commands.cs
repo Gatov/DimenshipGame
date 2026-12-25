@@ -211,7 +211,7 @@ public sealed record DeleteProgram(ProgramId Program) : Command;
 /// progress finishes, the rest of its batch goes back to storage, and nothing is lost (Decision 9).
 /// An order that no room has called for yet is held all the same, which is how a player passes over an
 /// order that waits for material (Decision 2). Refused for an order that is unknown, finished or
-/// already held.
+/// already held, and for a refit whose bot has left the hangar.
 /// </summary>
 public sealed record HoldOrder(OrderId Order) : Command;
 
@@ -225,7 +225,8 @@ public sealed record ReleaseOrder(OrderId Order) : Command;
 /// Cancels an unfinished order, which is how an order is changed: it is never edited (Decision 9).
 /// Materials not yet used go back to storage, finished goods go home (a bot to the hangar), and a
 /// factory's run being made stops and becomes Scrap weighing its inputs; a reactor's run finishes.
-/// Refused for an order that is unknown or already finished, a cancelled one included.
+/// Refused for an order that is unknown or already finished, a cancelled one included, and for a refit whose bot has left
+/// the hangar.
 /// </summary>
 public sealed record CancelOrder(OrderId Order) : Command;
 

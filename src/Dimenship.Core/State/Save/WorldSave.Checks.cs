@@ -664,7 +664,7 @@ public static partial class WorldSave
     /// Every refit against its bot (bot equipment spec, Decision 13): the bot is on the roster, has no other refit to come, is
     /// still fitted as the job says, since what comes out of it is taken from that, and is at the factory once the job is loaded
     /// and in its hangar until then. A loaded job whose bot is elsewhere would change a bot that is not there, and one waiting
-    /// for a bot that has left would stop the tick that loads it.
+    /// for a bot that has left would stop the tick that loads it. Nor is one held once its bot has left, as no command would have it.
     /// </summary>
     private static void CheckRefits(WorldState state, List<SaveError> errors)
     {
@@ -710,6 +710,14 @@ public static partial class WorldSave
             else if (bot.Hangar is null)
             {
                 errors.Add(new SaveError($"{at}.bot", $"is loaded by no factory and names bot {bot.Id}, which is not in a hangar."));
+            }
+        }
+
+        for (var i = 0; i < state.Orders.All.Count; i++)
+        {
+            if (state.Orders.All[i] is { Held: true } order && state.BotAwayFor(order) is { } away)
+            {
+                errors.Add(new SaveError($"orders.orders[{i}].held", $"holds a refit whose bot {away.Id} has left the hangar."));
             }
         }
     }

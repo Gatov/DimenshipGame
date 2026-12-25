@@ -2258,6 +2258,15 @@ public class WorldSaveTests
             }
         });
 
+    /// <summary>
+    /// Nothing holds a refit whose bot has left, and loaded it would be a factory with a job no room may go on with and a bot in
+    /// it. Before the run is done and after it alike, since the order is the player's to hold only once the bot is home.
+    /// </summary>
+    [Test]
+    public void ASaveHoldingARefitWhoseBotHasLeft_IsDrift([Values] bool done) =>
+        AssertRefitDrift(done, "orders.orders[0].held", "holds a refit whose bot 1 has left the hangar",
+            state => state["orders"]!["orders"]![0]!["held"] = true);
+
     private static void AssertRefitDrift(bool done, string path, string says, Action<System.Text.Json.Nodes.JsonNode> edit)
     {
         var engine = WithARefitUnderWay(done);
