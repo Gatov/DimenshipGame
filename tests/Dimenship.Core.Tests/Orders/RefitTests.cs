@@ -135,6 +135,29 @@ public class RefitTests
             Is.EqualTo((30_000L, 492_000L, 80_000L)));
     }
 
+    /// <summary>
+    /// A run in hand is on its way to storage whatever it leaves, and a refit leaves Scrap beside its bot. Said not to be, a
+    /// reactor short of Scrap would send the player to find some that is a moment from arriving.
+    /// </summary>
+    [Test]
+    public void WhileARefitTakesAPartOut_ARoomShortOfScrap_SaysSomeIsComing()
+    {
+        var engine = Vessel();
+        var bot = Put(engine, Miner);
+        var recycling = Order(engine, BasicMetals, 72_000, new SchematicId("recycle_scrap"), ReactorA);
+        engine.Advance(1);
+        (RoomWait, ItemId?, bool) Reactor() => (Room(engine, ReactorA).Wait, Room(engine, ReactorA).Missing?.Item, Room(engine, ReactorA).SomebodyIsMakingIt);
+        Assert.That(Reactor(), Is.EqualTo((RoomWait.MissingMaterial, engine.Catalog.Scrap, false)), "fixture: there is none and nobody makes any");
+
+        var job = Job(engine, Refitted(engine, bot, Quick));
+        Until(engine, () => job.RunActive);
+        engine.Advance(1);
+        Assert.That(job.RunActive, Is.True, "fixture: the refit takes more than a tick");
+
+        Assert.That(Reactor(), Is.EqualTo((RoomWait.MissingMaterial, engine.Catalog.Scrap, true)));
+        Until(engine, () => recycling.IsFinished);
+    }
+
     [Test]
     public void ARefitThatOnlyTakesAPartOut_TakesOneTick_AndComesHome()
     {

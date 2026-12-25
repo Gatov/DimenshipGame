@@ -455,12 +455,14 @@ internal sealed class RoomHelp(
 
     /// <summary>
     /// Whether a room has a run of an item in hand or waiting to be put down: an order's whatever its state (a cancelled
-    /// order's last run is finished, and its goods go home), or one its own program chose.
+    /// order's last run is finished, and its goods go home), or one its own program chose. A refit's run leaves Scrap beside
+    /// its bot, for the parts it takes out.
     /// </summary>
     private bool HasRunInHand(ItemId item) => state.Tasks.All.Any(task =>
         !task.IsFinished && task.IsJob && (task.RunActive || task.RunAwaitingDeposit)
         && task.Runs is not null
-        && JobRecipe.Of(catalog, task.Job).Output.Item == item);
+        && (JobRecipe.Of(catalog, task.Job).Output.Item == item
+            || (item == catalog.Scrap && task.Job is Refit refit && JobRecipe.ComingOut(refit).Count > 0)));
 
     /// <summary>
     /// The factory that will make what a room waits for and has not begun: the first other built one whose
