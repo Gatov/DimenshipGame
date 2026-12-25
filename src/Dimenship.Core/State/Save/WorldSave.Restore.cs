@@ -794,6 +794,7 @@ public static partial class WorldSave
 
             mission.Bays.AddRange(read.List(m.Bays, $"{at}.bays"));
             mission.Bots.AddRange(read.List(m.Bots, $"{at}.bots").Select(b => new BotId(b)));
+            mission.Builds.AddRange(read.List(m.Builds, $"{at}.builds").Select((b, j) => RestoreBuild(b, $"{at}.builds[{j}]", read)));
 
             state.Missions.Missions.Add(mission);
         }
@@ -825,7 +826,7 @@ public static partial class WorldSave
             state.Bots.Bots.Add(new Bot
             {
                 Id = new BotId(read.Value(bots[i].Id, $"{at}.id")),
-                Kind = new ItemId(read.Text(bots[i].Kind, $"{at}.kind")),
+                Build = RestoreBuild(bots[i].Build, $"{at}.build", read),
                 Serial = read.Value(bots[i].Serial, $"{at}.serial"),
                 Name = read.Text(bots[i].Name, $"{at}.name"),
                 Program = bots[i].Program is { } program ? new ProgramId(program) : null,
@@ -833,6 +834,19 @@ public static partial class WorldSave
                 Mission = bots[i].Mission is { } mission ? new MissionId(mission) : null,
             });
         }
+    }
+
+    /// <summary>A build as it was saved. Whether its frame has those sockets, and they those fittings, is the drift check's to say.</summary>
+    private static BotBuild RestoreBuild(BotBuildDto? saved, string at, SaveFields read)
+    {
+        var build = read.Branch(saved, at);
+        return new BotBuild(
+            new ItemId(build is null ? string.Empty : read.Text(build.Frame, $"{at}.frame")),
+            build is null
+                ? Array.Empty<SocketFitting>()
+                : read.List(build.Sockets, $"{at}.sockets").Select((s, i) => new SocketFitting(
+                    read.Text(s.Socket, $"{at}.sockets[{i}].socket"),
+                    s.Fitting is { } fitting ? new FittingId(fitting) : null)).ToList());
     }
 
     private static void RestoreAlerts(AlertsDto? alertsDto, WorldState state, SaveFields read)

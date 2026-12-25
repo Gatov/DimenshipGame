@@ -513,9 +513,9 @@ public sealed class LaunchComposer
     }
 
     /// <summary>
-    /// The crew in the bays as the kernel will fly it, in bay order: each bot aboard on the program it keeps. An empty
-    /// craft is one bot of the site's kind on the program a new one starts on, as the estimate counts it; empty at a timed
-    /// site and for a bot no program is for.
+    /// The crew in the bays as the kernel will fly it, in bay order: each bot aboard, fitted as it is, on the program it
+    /// keeps. An empty craft is one bot of the site's kind with the basic set for the site's work, on the program a new one
+    /// starts on, as the estimate counts it; empty at a timed site and for a bot no program is for.
     /// </summary>
     private IReadOnlyList<CrewMember> Flown()
     {
@@ -529,28 +529,37 @@ public sealed class LaunchComposer
         {
             if (Aboard(i) is { } aboard && ProgramOf(i) is { } program)
             {
-                crew.Add(new CrewMember(aboard.Kind, program, i + 1));
+                crew.Add(new CrewMember(aboard.Build, program, i + 1));
             }
         }
 
-        if (crew.Count == 0 && _snapshot.NewBotPrograms.TryGetValue(bot, out var id) && _snapshot.Program(id) is { } first)
+        if (crew.Count == 0 && _snapshot.NewBotPrograms.TryGetValue(bot, out var id) && _snapshot.Program(id) is { } first
+            && BasicSet(bot) is { } build)
         {
-            crew.Add(new CrewMember(bot, first));
+            crew.Add(new CrewMember(build, first));
         }
 
         return crew;
     }
 
     /// <summary>
-    /// <see cref="TripSamples.Fly"/> for <paramref name="crew"/> at the chosen site, flown once for each site, crew and
-    /// program text. The key holds the text and not the program's object, because a snapshot hands out new objects on
+    /// The basic set on <paramref name="frame"/> of the first purpose whose programs target what the chosen field holds: the
+    /// site says what the work is, and the frame only what it is done on. Null when no purpose has one.
+    /// </summary>
+    private BotBuild? BasicSet(ItemId frame) =>
+        _catalog.Purposes.Where(p => Site.Field is { } field && p.Targets.Contains(field.Kind))
+            .SelectMany(p => p.BasicSets).FirstOrDefault(s => s.Frame == frame);
+
+    /// <summary>
+    /// <see cref="TripSamples.Fly"/> for <paramref name="crew"/> at the chosen site, flown once for each site, crew, what
+    /// each bot is fitted with and program text. The key holds the text and not the program's object, because a snapshot hands out new objects on
     /// ticks that change nothing and the player can edit a program's rules under the same id while the screen is up. It
     /// holds the bay too, since a bot's dock is part of how far it flies.
     /// </summary>
     private TripRange Typical(IReadOnlyList<CrewMember> crew)
     {
         var key = string.Join('\n', crew
-            .Select(m => $"{m.Bot} {m.Bay}\n{string.Join('\n', RuleText.Lines(m.Program, _catalog).Select(l => l.Text))}")
+            .Select(m => $"{m.Build.Frame} {string.Join(' ', m.Build.Sockets.Select(s => $"{s.Socket}={s.Fitting}"))} {m.Bay}\n{string.Join('\n', RuleText.Lines(m.Program, _catalog).Select(l => l.Text))}")
             .Prepend(Site.Id.ToString()));
         if (!_flown.TryGetValue(key, out var range))
         {

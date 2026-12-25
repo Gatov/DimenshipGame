@@ -87,7 +87,7 @@ internal sealed class WorldBuilder
 
     public WorldBuilder Item(
         ItemId id, long holdCapacity = 1_000_000, bool bot = false, ItemUnit? unit = null,
-        IReadOnlyList<TargetKindId>? targets = null, BotMining? mining = null, FrameDefinition? frame = null, string? label = null)
+        IReadOnlyList<TargetKindId>? targets = null, FrameDefinition? frame = null, string? label = null)
     {
         // Kilograms, as the shipped materials are, except what is counted: a bot, and an item some
         // facility names as its construction unit (settled in Catalog(), since the facility is added
@@ -101,10 +101,43 @@ internal sealed class WorldBuilder
         // Every bot has a frame, as the loader requires, so a test that says nothing of one still has a bot that can be fitted.
         var letter = char.ToUpperInvariant(id.Value[0]);
         _items.Add(new ItemDefinition(
-            id, label ?? id.Value, holdCapacity, unit ?? (bot ? ItemUnit.Count : ItemUnit.Kilogram), bot, Targets: targets, Mining: mining,
+            id, label ?? id.Value, holdCapacity, unit ?? (bot ? ItemUnit.Count : ItemUnit.Kilogram), bot, Targets: targets,
             Letters: bot ? letter.ToString() : null, Frame: bot ? frame ?? Frame(letter) : null));
         return this;
     }
+
+    /// <summary>
+    /// A bot that works a rock field and can do exactly these numbers, with the fittings that make it so and a basic set of the
+    /// one <c>mining</c> purpose, so that one enrolled is fitted (<see cref="MinerBuild"/>). A trip's numbers are worked out
+    /// from parts, and a test that wants a round one should not have to author the sum.
+    /// </summary>
+    public WorldBuilder Miner(
+        ItemId id, long carries, long cutsPerTick, long acceleration, long turnTicks, long holdCapacity = 1_000_000)
+    {
+        // Two fittings of a kilogram each in the space the load leaves, and three kilograms in all for the force to move.
+        var rock = new[] { new TargetKindId("rock") };
+        Item(id, holdCapacity, bot: true, targets: rock,
+            frame: Frame(char.ToUpperInvariant(id.Value[0]), volume: carries + 2_000, mass: 1_000));
+        var purpose = new PurposeId("mining");
+        Fitting(Tool(LaserOf(id), purpose, cutsPerTick));
+        Fitting(Thruster(ThrusterOf(id), force: acceleration * 3, turnTicks));
+
+        var at = _purposes.FindIndex(p => p.Id == purpose);
+        if (at < 0)
+        {
+            return Purpose(new PurposeDefinition(purpose, "Mining", 'M', rock, new[] { MinerBuild(id) }));
+        }
+
+        _purposes[at] = _purposes[at] with { BasicSets = _purposes[at].BasicSets.Append(MinerBuild(id)).ToList() };
+        return this;
+    }
+
+    /// <summary>What a bot of <see cref="Miner"/>'s is fitted with.</summary>
+    public static BotBuild MinerBuild(ItemId id) => BotBuilds.Empty(id, Frame('A')).With("tool", LaserOf(id)).With("thruster", ThrusterOf(id));
+
+    private static FittingId LaserOf(ItemId id) => new($"{id.Value}_laser");
+
+    private static FittingId ThrusterOf(ItemId id) => new($"{id.Value}_thruster");
 
     /// <summary>
     /// A frame with the shipped frames' five sockets, which costs nothing unless a test says otherwise. Volume and mass are

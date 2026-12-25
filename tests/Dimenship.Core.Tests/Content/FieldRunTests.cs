@@ -24,11 +24,9 @@ public class FieldRunTests
 
     private static readonly FieldRules Rift = FieldVessel.Field;
 
-    private static readonly BotMining Mining = FieldVessel.Mining;
-
     private static readonly ContentCatalog Catalog = new WorldBuilder()
-        .Item(FieldVessel.Miner, bot: true, mining: Mining)
-        .Item(SlowBot, bot: true, mining: Mining with { Thrust = 1_000 })
+        .Miner(FieldVessel.Miner, Carries, FieldVessel.CutsPerTick, FieldVessel.Acceleration, FieldVessel.TurnTicks)
+        .Miner(SlowBot, Carries, FieldVessel.CutsPerTick, acceleration: 1_000, FieldVessel.TurnTicks)
         .Item(FieldVessel.MatterMix)
         .Catalog();
 
@@ -70,7 +68,7 @@ public class FieldRunTests
         new(name, new RuleStep[] { SpecPrograms.If(new FactHolds(Fact.HasNoTarget), new RuleStep[] { new SetTarget(kind, stages) }) });
 
     private static FieldRun Run(IReadOnlyList<FieldRock> rocks, params FacilityProgram[] programs) =>
-        Run(rocks, Hold, programs.Select(p => new CrewMember(FieldVessel.Miner, p)).ToArray());
+        Run(rocks, Hold, programs.Select(p => new CrewMember(FieldVessel.MinerBuild, p)).ToArray());
 
     private static FieldRun Run(IReadOnlyList<FieldRock> rocks, long hold, params CrewMember[] crew) =>
         FieldRun.Of(Rift, rocks, FieldVessel.MatterMix, hold, crew, Catalog);
@@ -219,7 +217,7 @@ public class FieldRunTests
                 var landed = run.LandedAt(now);
                 if (carried.Any(c => c is < 0 or > Carries) || left.Any(l => l < 0) || landed + carried.Sum() > Hold
                     || total - left.Sum() != landed + carried.Sum()
-                    || carried.Zip(before).Any(c => c.First - c.Second > Mining.CutsPerTick))
+                    || carried.Zip(before).Any(c => c.First - c.Second > FieldVessel.CutsPerTick))
                 {
                     Assert.Fail($"{trip}, tick {tick}: carried {string.Join(" and ", carried)}, landed {landed}, rocks lost {total - left.Sum()}");
                 }
@@ -253,7 +251,7 @@ public class FieldRunTests
                     if (leg.Kind == LegKind.Cut)
                     {
                         var (ticks, taken) = (leg.End - leg.Start, leg.CargoAfter - leg.CargoBefore);
-                        Assert.That(taken, Is.InRange((ticks - 1) * Mining.CutsPerTick, ticks * Mining.CutsPerTick), $"{trip}, bay {bay}: {leg}");
+                        Assert.That(taken, Is.InRange((ticks - 1) * FieldVessel.CutsPerTick, ticks * FieldVessel.CutsPerTick), $"{trip}, bay {bay}: {leg}");
                         Assert.That(at.DistanceTo(run.Rocks[leg.Rock - 1].At), Is.InRange(Rift.Stand - 2, Rift.Stand), $"{trip}, bay {bay}: {leg}");
                     }
                 }
@@ -447,7 +445,7 @@ public class FieldRunTests
     {
         var early = Rift with { WorkLimit = 13 };
 
-        var run = FieldRun.Of(early, new[] { FieldVessel.RockAt(100, 4_800) }, FieldVessel.MatterMix, Hold, new[] { new CrewMember(FieldVessel.Miner, Nearest) }, Catalog);
+        var run = FieldRun.Of(early, new[] { FieldVessel.RockAt(100, 4_800) }, FieldVessel.MatterMix, Hold, new[] { new CrewMember(FieldVessel.MinerBuild, Nearest) }, Catalog);
 
         Assert.That(run.Bots[0][1], Is.EqualTo(
             new BotLeg(LegKind.Cut, 10, 13, 1, new FieldPoint(80_000, 0), new FieldPoint(80_000, 0), 0, 600_000)));
@@ -458,7 +456,7 @@ public class FieldRunTests
     [Test]
     public void ABotWhoseRockIsGone_ArrivesFirst_AndChoosesThere()
     {
-        var run = Run(new[] { FieldVessel.RockAt(60, 400), FieldVessel.RockAt(120, 1_600) }, Hold, new CrewMember(FieldVessel.Miner, Nearest), new CrewMember(SlowBot, Nearest));
+        var run = Run(new[] { FieldVessel.RockAt(60, 400), FieldVessel.RockAt(120, 1_600) }, Hold, new CrewMember(FieldVessel.MinerBuild, Nearest), new CrewMember(WorldBuilder.MinerBuild(SlowBot), Nearest));
 
         var gone = run.Bots[0].First(l => l.Kind == LegKind.Cut).End;
         var (there, on) = (run.Bots[1][0], run.Bots[1][1]);
@@ -476,7 +474,7 @@ public class FieldRunTests
     [Test]
     public void ABotRecalledInFlight_FinishesIt_ThenComesHome()
     {
-        var run = Run(new[] { FieldVessel.RockAt(60, 1_600) }, 400_000, new CrewMember(FieldVessel.Miner, Nearest), new CrewMember(SlowBot, Nearest));
+        var run = Run(new[] { FieldVessel.RockAt(60, 1_600) }, 400_000, new CrewMember(FieldVessel.MinerBuild, Nearest), new CrewMember(WorldBuilder.MinerBuild(SlowBot), Nearest));
 
         var spoken = run.Bots[0].First(l => l.Kind == LegKind.Cut).End;
         var legs = run.Bots[1];
@@ -678,7 +676,7 @@ public class FieldRunTests
     [Test]
     public void ABotAloneInBayTwo_FliesFromItsOwnDock()
     {
-        var run = Run(Rift.Grow(7), Hold, new CrewMember(FieldVessel.Miner, Program(Nearest.Rules[0]), Bay: 2));
+        var run = Run(Rift.Grow(7), Hold, new CrewMember(FieldVessel.MinerBuild, Program(Nearest.Rules[0]), Bay: 2));
 
         Assert.That(run.Bays, Is.EqualTo(new[] { 2 }));
         Assert.That(run.Report[0].Bay, Is.EqualTo(2));
@@ -701,8 +699,10 @@ public class FieldRunTests
     public void ACrewThatCannotFly_IsRefused() => Assert.Multiple(() =>
     {
         var rocks = Rift.Grow(7);
-        Assert.That(() => Run(rocks, Hold, new CrewMember(FieldVessel.MatterMix, Nearest)), Throws.ArgumentException, "an item that does not mine");
-        Assert.That(() => Run(rocks, Hold, new CrewMember(FieldVessel.Miner, Nearest, 2), new CrewMember(FieldVessel.Miner, Nearest, 1)), Throws.ArgumentException, "bays out of order");
+        Assert.That(() => Run(rocks, Hold, new CrewMember(new BotBuild(FieldVessel.MatterMix, Array.Empty<SocketFitting>()), Nearest)), Throws.ArgumentException, "an item that is no frame");
+        Assert.That(() => Run(rocks, Hold, new CrewMember(FieldVessel.MinerBuild.With("tool", null), Nearest)), Throws.ArgumentException, "a bot with no tool");
+        Assert.That(() => Run(rocks, Hold, new CrewMember(FieldVessel.MinerBuild.With("thruster", null), Nearest)), Throws.ArgumentException, "a bot that cannot fly");
+        Assert.That(() => Run(rocks, Hold, new CrewMember(FieldVessel.MinerBuild, Nearest, 2), new CrewMember(FieldVessel.MinerBuild, Nearest, 1)), Throws.ArgumentException, "bays out of order");
         Assert.That(() => Run(rocks, Enumerable.Repeat(Nearest, 9).ToArray()), Throws.ArgumentException, "more bots than places at a rock");
     });
 }

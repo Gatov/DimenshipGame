@@ -1,5 +1,5 @@
 {
-  "saveVersion": 16,
+  "saveVersion": 17,
   "contentVersion": "0.3.0",
   "savedAtTick": 265,
   "state": {
@@ -4977,7 +4977,29 @@
       "bots": [
         {
           "id": 1,
-          "kind": "hauler",
+          "build": {
+            "frame": "hauler",
+            "sockets": [
+              {
+                "socket": "tool",
+                "fitting": "mining_laser_mk1"
+              },
+              {
+                "socket": "thruster",
+                "fitting": "standard_thruster"
+              },
+              {
+                "socket": "power",
+                "fitting": "power_core_mk1"
+              },
+              {
+                "socket": "sensor"
+              },
+              {
+                "socket": "defense"
+              }
+            ]
+          },
           "serial": 1,
           "name": "HM-K8",
           "program": "nearest_rock",

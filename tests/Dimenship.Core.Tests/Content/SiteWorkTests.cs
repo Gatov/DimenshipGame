@@ -35,7 +35,7 @@ public class SiteWorkTests
     public void AFieldSite_IsItsRun()
     {
         var run = FieldRun.Of(Rift, Dock(2),
-            new[] { new CrewMember(FieldVessel.Miner, Field.Program(new ProgramId("nearest_rock"))!) }, Field, seed: 7);
+            new[] { new CrewMember(FieldVessel.MinerBuild, Field.Program(new ProgramId("nearest_rock"))!) }, Field, seed: 7);
 
         Assert.That(SiteWork.Of(Rift, run), Is.EqualTo(new SiteWork(211, MatterMix, 8_000_000)));
     }

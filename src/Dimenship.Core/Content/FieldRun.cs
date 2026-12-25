@@ -5,9 +5,11 @@ namespace Dimenship.Core.Content;
 
 /// <summary>
 /// One bot of a crew, the program it flies (mining bot programs spec, Decision 7) and the bay it flies from, counted from
-/// 1. A bay of 0 is the next in order, so a crew named with no bays fills bays 1, 2 and so on.
+/// 1. A bay of 0 is the next in order, so a crew named with no bays fills bays 1, 2 and so on. The bot is given by its
+/// build and not by who it is: a trip is worked out again whenever it is read, and a bot looked up by then may have been
+/// refitted since (bot equipment spec, Decision 7).
 /// </summary>
-public sealed record CrewMember(ItemId Bot, FacilityProgram Program, int Bay = 0);
+public sealed record CrewMember(BotBuild Build, FacilityProgram Program, int Bay = 0);
 
 /// <summary>What a bot is doing over one leg of a field trip.</summary>
 public enum LegKind
@@ -77,10 +79,10 @@ public sealed class FieldRun : IEquatable<FieldRun>
     private const long MilliTick = 1000;
 
     /// <summary>What each bot can do, which its legs are read with.</summary>
-    private readonly IReadOnlyList<BotMining> _mining;
+    private readonly IReadOnlyList<BotReading> _readings;
 
     internal FieldRun(
-        long workTicks, ItemId item, long landed, long hold, IReadOnlyList<FieldRock> rocks, IReadOnlyList<BotMining> mining,
+        long workTicks, ItemId item, long landed, long hold, IReadOnlyList<FieldRock> rocks, IReadOnlyList<BotReading> readings,
         IReadOnlyList<IReadOnlyList<BotLeg>> bots, IReadOnlyList<int> bays, IReadOnlyList<RunNote> report)
     {
         WorkTicks = workTicks;
@@ -88,7 +90,7 @@ public sealed class FieldRun : IEquatable<FieldRun>
         Landed = landed;
         Hold = hold;
         Rocks = rocks;
-        _mining = mining;
+        _readings = readings;
         Bots = bots;
         Bays = bays;
         Report = report;
@@ -163,16 +165,24 @@ public sealed class FieldRun : IEquatable<FieldRun>
             throw new ArgumentException($"A crew's bays go up in bay order; these are {string.Join(", ", bays)}.", nameof(crew));
         }
 
-        var mining = crew.Select(member => catalog.Item(member.Bot)?.Mining
-            ?? throw new ArgumentException($"'{member.Bot}' does not mine; a bot that works a field needs to.", nameof(crew))).ToList();
+        var readings = crew.Select(member => BotReading.Of(catalog, member.Build)).ToList();
+        for (var i = 0; i < readings.Count; i++)
+        {
+            // Such a bot would divide a flight by no thrust, or stand at a rock cutting nothing to the work limit.
+            if (readings[i].Lack(atField: true) != BotLack.None || readings[i].CutsPerTick < 1)
+            {
+                throw new ArgumentException($"The '{crew[i].Build.Frame}' in bay {bays[i]} is not fitted to work a field.", nameof(crew));
+            }
+        }
+
         if (crew.Count == 0)
         {
             return new FieldRun(
-                0, item, 0, Math.Min(rocks.Sum(r => r.Load), hold), rocks, mining, Array.Empty<IReadOnlyList<BotLeg>>(), bays,
+                0, item, 0, Math.Min(rocks.Sum(r => r.Load), hold), rocks, readings, Array.Empty<IReadOnlyList<BotLeg>>(), bays,
                 Array.Empty<RunNote>());
         }
 
-        return new FieldTrip(rules, rocks, hold, crew, bays, mining).Fly(item);
+        return new FieldTrip(rules, rocks, hold, crew, bays, readings).Fly(item);
     }
 
     /// <summary>The leg a bot is on. <paramref name="bot"/> is its place in <see cref="Bots"/>, from 0, and not its bay.</summary>
@@ -203,7 +213,7 @@ public sealed class FieldRun : IEquatable<FieldRun>
     {
         var leg = LegAt(bot, milliTick);
         return leg.Kind == LegKind.Fly
-            ? Flight.Place(leg.From, leg.To, leg.End - leg.Start, _mining[bot].TurnTicks, milliTick - leg.Start * MilliTick)
+            ? Flight.Place(leg.From, leg.To, leg.End - leg.Start, _readings[bot].TurnTicks, milliTick - leg.Start * MilliTick)
             : leg.To;
     }
 
@@ -211,10 +221,10 @@ public sealed class FieldRun : IEquatable<FieldRun>
     /// The ticks a bot spends turning on each of its flights. For the drawing, which asks <see cref="Flight"/> for the
     /// stages of the flights in <see cref="Bots"/> and could not without the number this run was flown with.
     /// </summary>
-    public long TurnTicks(int bot) => _mining[bot].TurnTicks;
+    public long TurnTicks(int bot) => _readings[bot].TurnTicks;
 
     /// <summary>The most a bot carries, in milli-units, which its cargo is measured against.</summary>
-    public long Carries(int bot) => _mining[bot].Carries;
+    public long Carries(int bot) => _readings[bot].Hold;
 
     /// <summary>What a bot carries, in milli-units.</summary>
     public long Carried(int bot, long milliTick)
@@ -282,7 +292,7 @@ public sealed class FieldRun : IEquatable<FieldRun>
         && Landed == other.Landed
         && Hold == other.Hold
         && Rocks.SequenceEqual(other.Rocks)
-        && _mining.SequenceEqual(other._mining)
+        && _readings.SequenceEqual(other._readings)
         && Bots.Count == other.Bots.Count
         && Bots.Zip(other.Bots).All(pair => pair.First.SequenceEqual(pair.Second))
         && Bays.SequenceEqual(other.Bays)
@@ -325,7 +335,7 @@ public sealed class FieldRun : IEquatable<FieldRun>
         }
 
         var into = Math.Clamp(milliTick - leg.Start * MilliTick, 0, (leg.End - leg.Start) * MilliTick);
-        var rate = _mining[bot].CutsPerTick;
+        var rate = _readings[bot].CutsPerTick;
         var all = leg.CargoAfter - leg.CargoBefore;
         var whole = Math.Min(all, rate * (into / MilliTick));
         return whole + Math.Min(rate, all - whole) * (into % MilliTick) / MilliTick;

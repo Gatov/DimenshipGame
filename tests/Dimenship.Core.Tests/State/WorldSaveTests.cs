@@ -516,7 +516,7 @@ public class WorldSaveTests
     [TestCase("a name the rules fault", "bots.bots[1].name")]
     [TestCase("a name with a space no command would keep", "bots.bots[1].name")]
     [TestCase("a serial past the last given", "bots.bots[1].serial")]
-    [TestCase("a bot of a kind that is no bot", "bots.bots[1].kind")]
+    [TestCase("a bot of a kind that is no bot", "bots.bots[1].build.frame")]
     [TestCase("serials of a kind that is no bot", "bots.serials[0].kind")]
     [TestCase("serials of one kind twice", "bots.serials[1].kind")]
     [TestCase("a bot on another kind's program", "bots.bots[1].program")]
@@ -550,7 +550,7 @@ public class WorldSaveTests
             case "a mission naming one bot twice": mission["bots"] = Ids(1, 1); break;
             case "a mission naming nobody": mission["bots"] = Ids(); break;
             case "a mission naming a bot of a kind it did not take":
-                bots[0]!["kind"] = DefaultVessel.Surveyor.Value;
+                bots[0]!["build"]!["frame"] = DefaultVessel.Surveyor.Value;
                 bots[0]!.AsObject().Remove("program");
                 serials.Add(System.Text.Json.Nodes.JsonNode.Parse($$"""{ "kind": "{{DefaultVessel.Surveyor.Value}}", "last": 1 }"""));
                 break;
@@ -564,7 +564,7 @@ public class WorldSaveTests
             case "a name the rules fault": bots[1]!["name"] = "Kitty!"; break;
             case "a name with a space no command would keep": bots[1]!["name"] = "Kitty "; break;
             case "a serial past the last given": bots[1]!["serial"] = 3; break;
-            case "a bot of a kind that is no bot": bots[1]!["kind"] = DefaultVessel.MatterMix.Value; break;
+            case "a bot of a kind that is no bot": bots[1]!["build"]!["frame"] = DefaultVessel.MatterMix.Value; break;
             case "serials of a kind that is no bot": serials[0]!["kind"] = DefaultVessel.MatterMix.Value; break;
             case "serials of one kind twice": serials.Add(System.Text.Json.Nodes.JsonNode.Parse(serials[0]!.ToJsonString())); break;
             case "a bot on another kind's program": bots[1]!["program"] = FullLoad.Value; break;
@@ -578,6 +578,71 @@ public class WorldSaveTests
         Assert.That(result.Succeeded, Is.False, edit);
         Assert.That(result.Errors.Select(e => e.Path), Has.Member(path.Replace("[hangar]", $"[{hangarAt}]")), string.Join("\n", result.Errors));
     }
+
+    /// <summary>
+    /// A build is held to the rule a player's is, at the part that breaks it, on the roster and on a mission alike: a lost
+    /// fitting would fly a lighter bot than the one that was built, and a build too few one bot fewer than the trip has.
+    /// </summary>
+    [TestCase("a fitting the catalog lost", "sockets[0].fitting", "gone_laser")]
+    [TestCase("a fitting in a socket of another kind", "sockets[1].fitting", "does not go in a thruster socket")]
+    [TestCase("a socket the frame lacks", "sockets", "The sockets listed are not")]
+    [TestCase("a socket missing", "sockets", "The sockets listed are not")]
+    [TestCase("a socket out of its order", "sockets", "The sockets listed are not")]
+    [TestCase("a build over its volume", "", "of space")]
+    public void ABuildNoPlayCouldLeave_IsReportedByPath(string edit, string path, string says)
+    {
+        // A frame no larger than its fittings is content's to say, so the volume case shrinks the Hauler and leaves the save.
+        var catalog = Shipped.Catalog;
+        var loaded = edit != "a build over its volume" ? catalog : catalog with
+        {
+            Items = catalog.Items.Select(i => i.Id == DefaultVessel.Hauler ? i with { Frame = i.Frame! with { Volume = 1_000 } } : i).ToList(),
+        };
+        foreach (var (name, build) in new (string, Func<System.Text.Json.Nodes.JsonNode, System.Text.Json.Nodes.JsonNode>)[]
+        {
+            ("bots.bots[1].build", state => state["bots"]!["bots"]![1]!["build"]!),
+            ("missions.missions[0].builds[0]", state => state["missions"]!["missions"]![0]!["builds"]![0]!),
+        })
+        {
+            var tree = System.Text.Json.Nodes.JsonNode.Parse(WorldSave.Write(catalog, Launched(home: 1).State))!;
+            var sockets = build(tree["state"]!)["sockets"]!.AsArray();
+            switch (edit)
+            {
+                case "a fitting the catalog lost": sockets[0]!["fitting"] = "gone_laser"; break;
+                case "a fitting in a socket of another kind": sockets[1]!["fitting"] = sockets[0]!["fitting"]!.GetValue<string>(); break;
+                case "a socket the frame lacks": sockets[0]!["socket"] = "tail"; break;
+                case "a socket missing": sockets.RemoveAt(sockets.Count - 1); break;
+                case "a socket out of its order":
+                    var first = sockets[0]!;
+                    sockets.RemoveAt(0);
+                    sockets.Add(first);
+                    break;
+                case "a build over its volume": break;
+                default: throw new ArgumentOutOfRangeException(nameof(edit), edit, null);
+            }
+
+            var result = WorldSave.Read(tree.ToJsonString(), loaded, Scenarios);
+
+            Assert.That(result.Succeeded, Is.False, $"{edit} at {name}");
+            var at = path.Length == 0 ? name : $"{name}.{path}";
+            var said = result.Errors.Where(e => e.Path == at).ToList();
+            Assert.That(said, Has.Count.EqualTo(1), $"{edit} at {name}:\n{string.Join("\n", result.Errors)}");
+            Assert.That(said[0].Message, Does.Contain(says));
+            if (loaded == catalog)
+            {
+                Assert.That(result.Errors, Has.Count.EqualTo(1), $"one thing is wrong:\n{string.Join("\n", result.Errors)}");
+            }
+        }
+    }
+
+    [Test]
+    public void AMissionWithFewerBuildsThanBots_IsReportedAsDrift() =>
+        AssertMissionDrift(m => m["builds"] = new System.Text.Json.Nodes.JsonArray(), "missions.missions[0].builds", "0 builds for a crew of 1");
+
+    /// <summary>A bot keeps its frame for good, so a build on another frame was never the bot's that the mission names.</summary>
+    [Test]
+    public void AMissionsBuild_OnAnotherFrameThanItsBots_IsReportedAsDrift() =>
+        AssertMissionDrift(
+            m => m["builds"]![0]!["frame"] = DefaultVessel.Surveyor.Value, "missions.missions[0].builds[0].frame", DefaultVessel.Surveyor.Value);
 
     [Test]
     public void AMissionNamingASiteTheCatalogLost_IsReportedAsDrift()
@@ -1391,7 +1456,7 @@ public class WorldSaveTests
         // The owner's decision: the room programs change what a room and an order are, and a version 6
         // world has plans, claims and queues no order could be made from. Nothing upgrades it.
         var catalog = Shipped.Catalog;
-        Assert.That(WorldSave.CurrentVersion, Is.EqualTo(16));
+        Assert.That(WorldSave.CurrentVersion, Is.EqualTo(17));
         var written = WorldSave.Write(catalog, Busy().State)
             .Replace($"\"saveVersion\": {WorldSave.CurrentVersion}", "\"saveVersion\": 6");
 
@@ -1403,7 +1468,7 @@ public class WorldSaveTests
         Assert.That(refusal.Path, Is.EqualTo("saveVersion"));
         Assert.That(
             refusal.Message,
-            Is.EqualTo("This save is version 6. This build plays by new production rules and reads version 16 only."));
+            Is.EqualTo("This save is version 6. This build plays by new production rules and reads version 17 only."));
     }
 
     /// <summary>
@@ -1423,7 +1488,31 @@ public class WorldSaveTests
 
         Assert.That(result.Errors.Select(e => (e.Path, e.Message)), Is.EqualTo(new[]
         {
-            ("saveVersion", "This save is version 11. This build plays by new production rules and reads version 16 only."),
+            ("saveVersion", "This save is version 11. This build plays by new production rules and reads version 17 only."),
+        }));
+    }
+
+    /// <summary>
+    /// A version 16 bot is a kind and no more, so what it is fitted with could only be made up. It says <c>kind</c> where this
+    /// version says <c>build</c>, and is refused for its version and not for that word.
+    /// </summary>
+    [Test]
+    public void ASaveOfVersion16_IsRefused()
+    {
+        var catalog = Shipped.Catalog;
+        var tree = System.Text.Json.Nodes.JsonNode.Parse(WorldSave.Write(catalog, Launched().State))!;
+        tree["saveVersion"] = 16;
+        var bot = tree["state"]!["bots"]!["bots"]![0]!.AsObject();
+        bot.Remove("build");
+        bot["kind"] = DefaultVessel.Hauler.Value;
+        tree["state"]!["missions"]!["missions"]![0]!.AsObject().Remove("builds");
+
+        var result = WorldSave.Read(tree.ToJsonString(), catalog, Scenarios);
+
+        Assert.That(result.State, Is.Null);
+        Assert.That(result.Errors.Select(e => (e.Path, e.Message)), Is.EqualTo(new[]
+        {
+            ("saveVersion", "This save is version 16. This build plays by new production rules and reads version 17 only."),
         }));
     }
 
@@ -1445,7 +1534,7 @@ public class WorldSaveTests
         Assert.That(result.State, Is.Null);
         Assert.That(result.Errors.Select(e => (e.Path, e.Message)), Is.EqualTo(new[]
         {
-            ("saveVersion", "This save is version 12. This build plays by new production rules and reads version 16 only."),
+            ("saveVersion", "This save is version 12. This build plays by new production rules and reads version 17 only."),
         }));
     }
 
@@ -1458,6 +1547,7 @@ public class WorldSaveTests
     [TestCase(13)]
     [TestCase(14)]
     [TestCase(15)]
+    [TestCase(16)]
     public void AnyOlderSave_IsRefused_InTheSameWords(int version)
     {
         var catalog = Shipped.Catalog;
@@ -1471,7 +1561,7 @@ public class WorldSaveTests
             Is.EqualTo(new[]
             {
                 ("saveVersion",
-                    $"This save is version {version}. This build plays by new production rules and reads version 16 only."),
+                    $"This save is version {version}. This build plays by new production rules and reads version 17 only."),
             }));
     }
 
@@ -1749,6 +1839,8 @@ public class WorldSaveTests
         "state.tasks.tasks[].forOrder",
         "state.orders.orders[].destination",
         "state.orders.orders[].assemblyTarget",
+        "state.bots.bots[].build.sockets[].fitting",
+        "state.missions.missions[].builds[].sockets[].fitting",
         "state.alerts.alerts[].rootCause",
         "state.alerts.alerts[].relatedSubjectId",
     };
@@ -1780,10 +1872,12 @@ public class WorldSaveTests
         mission.Manifest.Add(new ItemAmount(DefaultVessel.Hauler, 1_000));
         state.Missions.Missions.Add(mission);
         Roster.Put(state, Shipped.Catalog, DefaultVessel.Hangar, DefaultVessel.Hauler, 1);
-        var away = state.Bots.Enrol(Shipped.Catalog.Item(DefaultVessel.Hauler)!, DefaultVessel.Hangar, new ProgramId("nearest_rock"));
+        var away = state.Bots.Enrol(
+            Shipped.Catalog.Item(DefaultVessel.Hauler)!, Shipped.BasicSet(DefaultVessel.Hauler), DefaultVessel.Hangar, new ProgramId("nearest_rock"));
         away.Hangar = null;
         away.Mission = mission.Id;
         mission.Bots.Add(away.Id);
+        mission.Builds.Add(away.Build);
 
         state.Alerts.Alerts.Add(new Alert
         {
@@ -1815,6 +1909,7 @@ public class WorldSaveTests
         Assert.That(shapes, Has.Member("state.alerts.alerts[].rootCause"), "the fixture has no alert");
         Assert.That(shapes, Has.Member("state.missions.missions[].manifest[].item"), "the fixture has no mission");
         Assert.That(shapes, Has.Member("state.missions.missions[].fieldSeed"), "the fixture has no field trip");
+        Assert.That(shapes, Has.Member("state.missions.missions[].builds[].sockets[].socket"), "the fixture has no build on a mission");
         Assert.That(shapes, Has.Member("state.bots.bots[].hangar"), "the fixture has no bot at home");
         Assert.That(shapes, Has.Member("state.bots.bots[].mission"), "the fixture has no bot away");
         Assert.That(shapes, Has.Member("state.storyLocks"), "the save does not write the story locks");

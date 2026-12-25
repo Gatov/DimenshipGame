@@ -600,6 +600,9 @@ public sealed record MissionDto
     /// <summary>Which bots flew, by id, in bay order (version 16). Required, and empty at a site that asks for no bot.</summary>
     public IReadOnlyList<long>? Bots { get; init; }
 
+    /// <summary>What each of those bots carried as it left, in the same order (version 17). Required, and empty with them.</summary>
+    public IReadOnlyList<BotBuildDto>? Builds { get; init; }
+
     public string? Destination { get; init; }
 
     /// <summary>
@@ -627,7 +630,8 @@ public sealed record BotDto
 {
     public long? Id { get; init; }
 
-    public string? Kind { get; init; }
+    /// <summary>Its frame, which is its item, and its fittings (version 17, where version 16 wrote the item alone as <c>kind</c>).</summary>
+    public BotBuildDto? Build { get; init; }
 
     public long? Serial { get; init; }
 
@@ -638,6 +642,24 @@ public sealed record BotDto
     public string? Hangar { get; init; }
 
     public long? Mission { get; init; }
+}
+
+/// <summary>A bot's frame, and every socket the frame declares in the frame's order, the empty ones too (version 17).</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record BotBuildDto
+{
+    public string? Frame { get; init; }
+
+    public IReadOnlyList<SocketFittingDto>? Sockets { get; init; }
+}
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record SocketFittingDto
+{
+    public string? Socket { get; init; }
+
+    /// <summary>Absent for an empty socket, which is a value: the socket itself is always written.</summary>
+    public string? Fitting { get; init; }
 }
 
 /// <summary>The last serial given out in one kind of bot (version 16).</summary>

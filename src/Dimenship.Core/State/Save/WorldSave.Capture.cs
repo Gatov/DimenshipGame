@@ -1,3 +1,4 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Content.Json;
 using Dimenship.Core.Production;
 
@@ -56,7 +57,7 @@ public static partial class WorldSave
             Bots = state.Bots.Bots.Select(b => new BotDto
             {
                 Id = b.Id.Value,
-                Kind = b.Kind.Value,
+                Build = Capture(b.Build),
                 Serial = b.Serial,
                 Name = b.Name,
                 Program = b.Program?.Value,
@@ -257,8 +258,15 @@ public static partial class WorldSave
         Crew = m.Crew.Select(ProgramDto).ToList(),
         Bays = m.Bays.ToList(),
         Bots = m.Bots.Select(b => b.Value).ToList(),
+        Builds = m.Builds.Select(Capture).ToList(),
         Destination = m.Destination.Value,
         FieldSeed = m.FieldSeed,
+    };
+
+    private static BotBuildDto Capture(BotBuild build) => new()
+    {
+        Frame = build.Frame.Value,
+        Sockets = build.Sockets.Select(s => new SocketFittingDto { Socket = s.Socket, Fitting = s.Fitting?.Value }).ToList(),
     };
 
     private static AlertDto Capture(Alert a) => new()

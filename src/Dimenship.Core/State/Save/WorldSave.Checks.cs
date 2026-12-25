@@ -660,6 +660,23 @@ public static partial class WorldSave
                 errors.Add(new SaveError($"{at}.bots", $"names bots {string.Join(", ", mission.Bots)}, which are not the kinds this trip took."));
             }
 
+            // What each bot carried is all a trip is worked out from, so a build too few would fly one bot fewer and say
+            // nothing. A bot's frame is its own for good, so a build on another frame was never that bot's.
+            if (mission.Builds.Count != mission.Bots.Count)
+            {
+                errors.Add(new SaveError($"{at}.builds", $"holds {mission.Builds.Count} builds for a crew of {mission.Bots.Count}, one each."));
+            }
+
+            for (var j = 0; j < mission.Builds.Count; j++)
+            {
+                var build = mission.Builds[j];
+                if (CheckBuild(catalog, build, $"{at}.builds[{j}]", errors)
+                    && named.ElementAtOrDefault(j) is { } flew && flew.Kind != build.Frame)
+                {
+                    errors.Add(new SaveError($"{at}.builds[{j}].frame", $"is '{build.Frame}', and bot {flew.Id} is a '{flew.Kind}'."));
+                }
+            }
+
             for (var j = 0; j < mission.Crew.Count; j++)
             {
                 var flown = mission.Crew[j];
@@ -732,11 +749,7 @@ public static partial class WorldSave
                 errors.Add(new SaveError($"{at}.name", $"is '{bot.Name}', which bot {namesake.Id} is called too."));
             }
 
-            if (catalog.Item(bot.Kind) is not { Bot: true })
-            {
-                errors.Add(new SaveError($"{at}.kind", $"no bot '{bot.Kind}' in the catalog loaded."));
-            }
-            else
+            if (CheckBuild(catalog, bot.Build, $"{at}.build", errors))
             {
                 CheckBotProgram(state, catalog, bot, at, errors);
             }
@@ -773,6 +786,44 @@ public static partial class WorldSave
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// Holds a build to <see cref="BotBuilds.Fault"/>, the rule a player's is held to, at the part that breaks it: a fitting
+    /// that is lost, or in a socket of another kind, is said at its own socket, and what the fittings come to together at the
+    /// build. Answers whether the frame is one, without which nothing else about the bot can be asked.
+    /// </summary>
+    private static bool CheckBuild(ContentCatalog catalog, BotBuild build, string at, List<SaveError> errors)
+    {
+        if (catalog.Item(build.Frame)?.Frame is not { } frame)
+        {
+            errors.Add(new SaveError($"{at}.frame", $"no bot '{build.Frame}' in the catalog loaded."));
+            return false;
+        }
+
+        if (!build.Sockets.Select(s => s.Socket).SequenceEqual(frame.Sockets.Select(s => s.Name)))
+        {
+            errors.Add(new SaveError($"{at}.sockets", BotBuilds.Fault(catalog, build)!));
+            return true;
+        }
+
+        var empty = BotBuilds.Empty(catalog, build.Frame);
+        var before = errors.Count;
+        for (var i = 0; i < build.Sockets.Count; i++)
+        {
+            if (build.Sockets[i].Fitting is { } fitting && catalog.Fitting(fitting)?.Kind != frame.Sockets[i].Kind)
+            {
+                errors.Add(new SaveError(
+                    $"{at}.sockets[{i}].fitting", BotBuilds.Fault(catalog, empty.With(build.Sockets[i].Socket, fitting))!));
+            }
+        }
+
+        if (errors.Count == before && BotBuilds.Fault(catalog, build) is { } whole)
+        {
+            errors.Add(new SaveError(at, whole));
+        }
+
+        return true;
     }
 
     private static void CheckBotProgram(WorldState state, ContentCatalog catalog, Bot bot, string at, List<SaveError> errors)

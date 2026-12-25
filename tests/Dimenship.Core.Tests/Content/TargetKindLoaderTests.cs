@@ -18,9 +18,9 @@ public class TargetKindLoaderTests
             { "id": "rock", "label": "Rock", "properties": [ { "id": "load", "label": "load", "type": "number", "unit": "kg" } ] } ] }
         """;
 
-    /// <summary>The tree with alloy a bot that mines and targets rock, so a field site may be crewed by it.</summary>
+    /// <summary>The tree with alloy a bot that targets rock, so a field site may be crewed by it.</summary>
     private static MemoryContentFileSystem WithRockBot(string targets = ", \"targets\": [ \"rock\" ]") => ContentTree.Valid()
-        .Edit(ContentTree.Items, "\"holdCapacity\": 500000, \"bot\": false", $"\"holdCapacity\": 500000, \"bot\": true, \"letters\": \"A\", {ContentTree.Frame()}, {ContentTree.Mining}{targets}");
+        .Edit(ContentTree.Items, "\"holdCapacity\": 500000, \"bot\": false", $"\"holdCapacity\": 500000, \"bot\": true, \"letters\": \"A\", {ContentTree.Frame()}{targets}");
 
     private static string FieldSite(string kind = "\"kind\": \"rock\", ") =>
         ContentTree.FieldSite.Replace("\"kind\": \"rock\", ", kind, StringComparison.Ordinal);

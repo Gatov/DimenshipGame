@@ -21,7 +21,7 @@ public class MissionProgressTests
 
     private static FieldRun Run(FacilityProgram program) => FieldRun.Of(
         Catalog.Stratum(FieldVessel.Rift)!, Catalog.Facility(new FacilityArchetypeId("pad_kind")),
-        new[] { new CrewMember(FieldVessel.Miner, program) }, Catalog, seed: 7);
+        new[] { new CrewMember(FieldVessel.MinerBuild, program) }, Catalog, seed: 7);
 
     private static MissionState Mission(MissionPhase phase) => new(
         new MissionId(1), FieldVessel.Rift, FieldVessel.Pad, MissionKind.Mining, phase, 0, null,

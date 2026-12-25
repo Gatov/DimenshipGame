@@ -203,7 +203,7 @@ public class IdleTripTests
 
     /// <summary>The first bay's program first; the bays are 1 and 2.</summary>
     private static FieldRun Crew(params FacilityProgram[] programs) => FieldRun.Of(
-        Runs.Rift, Runs.Dock, programs.Select(p => new CrewMember(Runs.Miner, p)).ToList(), Vessel.Catalog, Runs.AnySeed);
+        Runs.Rift, Runs.Dock, programs.Select(p => new CrewMember(Runs.MinerBuild, p)).ToList(), Vessel.Catalog, Runs.AnySeed);
 
     private static StagePose PoseAt(FieldRun run, MissionTimeline timeline, long milliTick)
     {

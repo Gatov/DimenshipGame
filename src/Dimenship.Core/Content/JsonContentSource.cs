@@ -227,8 +227,8 @@ public sealed partial class JsonContentSource : IContentSource
         var kindList = LinkTargetKinds(targets, paths["targets.json"], errors);
         var itemList = LinkFrames(
             items, paths["items.json"], LinkItems(items, paths["items.json"], kindList, errors, out var scrap), errors);
-        var declaredPurposes = (purposes.Purposes ?? Array.Empty<PurposeDto>()).Select(p => p.Id).OfType<string>().ToHashSet();
-        var fittingList = LinkFittings(fittings, paths["fittings.json"], itemList, declaredPurposes, scrap, errors);
+        var fittingList = LinkFittings(
+            fittings, paths["fittings.json"], itemList, purposes.Purposes ?? Array.Empty<PurposeDto>(), scrap, errors);
         var purposeList = LinkPurposes(purposes, paths["purposes.json"], itemList, fittingList, kindList, errors);
         var known = new HashSet<ItemId>();
         foreach (var item in itemList)
@@ -494,26 +494,6 @@ public sealed partial class JsonContentSource : IContentSource
                 }
             }
 
-            // A bot's, for a rock field; nothing else goes to one.
-            BotMining? mining = null;
-            if (dto.Mining is { } mines)
-            {
-                if (bot == false)
-                {
-                    errors.Add(new ContentError(path, $"{at}.mining", "is for a bot; nothing else mines."));
-                }
-
-                var carries = Positive(mines.Carries, path, $"{at}.mining.carries", errors);
-                var cuts = Positive(mines.CutsPerTick, path, $"{at}.mining.cutsPerTick", errors);
-                var thrust = Positive(mines.Thrust, path, $"{at}.mining.thrust", errors);
-                var turn = NonNegative(mines.TurnTicks, path, $"{at}.mining.turnTicks", errors);
-                AtMost(turn, FieldRules.LongestTicks, "ticks; a flight turns for at most", path, $"{at}.mining.turnTicks", errors);
-
-                // A stronger one has nothing left to save on a field this wide, and one near the top of a long wraps the flight's sums.
-                AtMost(thrust, FieldRules.LongestDistance, "mm; a thrust is at most", path, $"{at}.mining.thrust", errors);
-                mining = new BotMining(carries ?? 0, cuts ?? 0, thrust ?? 0, turn ?? 0);
-            }
-
             // The kinds a bot's program may target; nothing else picks a target.
             List<TargetKindId>? targets = null;
             if (dto.Targets is { } named)
@@ -572,7 +552,7 @@ public sealed partial class JsonContentSource : IContentSource
             }
 
             result.Add(new ItemDefinition(
-                new ItemId(id), label, capacity.Value, unit.Value, bot.Value, dto.PieceWeight, targets, mining, letters));
+                new ItemId(id), label, capacity.Value, unit.Value, bot.Value, dto.PieceWeight, targets, letters));
         }
 
         return result;
@@ -1058,16 +1038,7 @@ public sealed partial class JsonContentSource : IContentSource
                 workValid = false;
             }
 
-            // A field's trip is flights and cuts, by the bot's own numbers.
-            if (field is not null && requires is [var crew] && bots.Contains(crew.Item)
-                && itemList.FirstOrDefault(i => i.Id == crew.Item) is { Mining: null })
-            {
-                errors.Add(new ContentError(path, $"{at}.requires[0]",
-                    $"'{crew.Item}' has no mining; a bot that goes to a field site cuts rocks, and its item says how."));
-                workValid = false;
-            }
-
-            // And picks its rocks by a program for its kind: a bot that cannot target them would fly nowhere.
+            // A field's bot picks its rocks by a program for its kind: one that cannot target them would fly nowhere.
             if (field is not null && requires is [var miner] && bots.Contains(miner.Item)
                 && itemList.FirstOrDefault(i => i.Id == miner.Item) is { } minerItem && !(minerItem.Targets?.Contains(field.Kind) ?? false))
             {

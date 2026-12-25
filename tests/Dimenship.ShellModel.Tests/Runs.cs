@@ -14,6 +14,9 @@ internal static class Runs
     public static readonly StratumId RiftId = new("shallow_rift");
     public static readonly ItemId Miner = new("hauler");
 
+    /// <summary>What a new miner is fitted with: the mining purpose's basic set for its frame.</summary>
+    public static BotBuild MinerBuild { get; } = Vessel.Catalog.Purpose(new PurposeId("mining"))!.BasicSets.Single(s => s.Frame == Miner);
+
     public static StratumDefinition Rift => Vessel.Catalog.Stratum(RiftId)!;
 
     public static FacilityArchetype Dock => Vessel.Catalog.Facility(new FacilityArchetypeId("mission_dock"))!;
@@ -56,7 +59,7 @@ internal static class Runs
 
     /// <summary>The Rift flown by <paramref name="bots"/> bots on <paramref name="program"/>.</summary>
     public static FieldRun Of(int bots, FacilityProgram program, ulong seed = AnySeed) =>
-        FieldRun.Of(Rift, Dock, Enumerable.Repeat(new CrewMember(Miner, program), bots).ToList(), Vessel.Catalog, seed);
+        FieldRun.Of(Rift, Dock, Enumerable.Repeat(new CrewMember(MinerBuild, program), bots).ToList(), Vessel.Catalog, seed);
 
     /// <summary>
     /// A moment of <paramref name="run"/>'s work as the panel has it, from the clock's own two readings

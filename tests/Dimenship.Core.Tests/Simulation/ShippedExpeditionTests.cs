@@ -66,7 +66,9 @@ public class ShippedExpeditionTests
         Assert.That(rift.Field!.Sizes, Is.EqualTo(FieldVessel.Field.Sizes));
         Assert.That(rift.Field with { Sizes = FieldVessel.Field.Sizes }, Is.EqualTo(FieldVessel.Field));
         Assert.That(rift.WorkTicks, Is.Null);
-        Assert.That(Shipped.Catalog.Item(DefaultVessel.Hauler)!.Mining, Is.EqualTo(FieldVessel.Mining));
+        var bot = BotReading.Of(Shipped.Catalog, Shipped.BasicSet(DefaultVessel.Hauler));
+        Assert.That((bot.Hold, bot.CutsPerTick, bot.Acceleration, bot.TurnTicks),
+            Is.EqualTo((FieldVessel.Carries, FieldVessel.CutsPerTick, FieldVessel.Acceleration, FieldVessel.TurnTicks)));
         Assert.That(DockCraftHold, Is.EqualTo(8_000_000), "a full hold is what a trip landed before the field");
     }
 
@@ -132,7 +134,7 @@ public class ShippedExpeditionTests
         site.Field is null
             ? site.WorkTicks!.Value
             : FieldRun.Of(site, DockArchetype,
-                Enumerable.Repeat(new CrewMember(site.Requires[0].Item, Shipped.Catalog.Program(new ProgramId("nearest_rock"))!), bots).ToList(),
+                Enumerable.Repeat(new CrewMember(Shipped.BasicSet(site.Requires[0].Item), Shipped.Catalog.Program(new ProgramId("nearest_rock"))!), bots).ToList(),
                 Shipped.Catalog, seed: 1).WorkTicks;
 
     /// <summary>A new campaign with the first pad built and this many Extraction Bots free in the hangar.</summary>

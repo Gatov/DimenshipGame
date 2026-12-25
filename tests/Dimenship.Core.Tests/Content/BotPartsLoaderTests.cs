@@ -223,19 +223,53 @@ public class BotPartsLoaderTests
         AssertFittingRefused("\"power\": 80", $"\"power\": {power}", "fittings[2].power", "1000000000");
     }
 
+    [TestCase("\"cutsPerTick\": 250", "\"cutsPerTick\": null", "fittings[0].tool.cutsPerTick")]
+    [TestCase("\"force\": 7000, ", "", "fittings[1].thruster.force")]
+    [TestCase(", \"turnTicks\": 3", "", "fittings[1].thruster.turnTicks")]
+    public void AToolsOrAThrustersNumber_LeftOut_IsRefused(string find, string replace, string path) =>
+        AssertFittingRefused(find, replace, path, "is required");
+
+    /// <summary>A laser that cuts nothing would hold its bot at a rock to the work limit; a camera cuts nothing and has no rock.</summary>
+    [Test]
+    public void AToolThatCutsNothing_IsRefused_WhereItsPurposeHasTargets()
+    {
+        AssertFittingRefused("\"cutsPerTick\": 250", "\"cutsPerTick\": 0", "fittings[0].tool.cutsPerTick", "'digging' has targets");
+
+        var camera = Valid()
+            .Edit(ContentTree.Fittings, "\"cutsPerTick\": 250", "\"cutsPerTick\": 0")
+            .Edit(ContentTree.Purposes, "[ \"rock\" ]", "[]").Load();
+        Assert.That(camera.Errors, Is.Empty, Report(camera));
+    }
+
+    /// <summary>
+    /// The cap on what a bot's item once said it flew at, held by the lightest bot the thruster could fly. The tree's frame
+    /// and jet weigh 2.6 kg together, and a reading rounds down.
+    /// </summary>
+    [Test]
+    public void AThruster_ThatFliesABareFramePastTheMostAFlightTakes_IsRefused()
+    {
+        var most = Valid().Edit(ContentTree.Fittings, "\"force\": 7000", "\"force\": 1300002").Load();
+        Assert.That(most.Errors, Is.Empty, Report(most));
+        Assert.That(
+            BotReading.Of(most.Catalog!, BotBuilds.Empty(most.Catalog!, new("alloy")).With("tail", new FittingId("jet"))).Acceleration,
+            Is.EqualTo(FieldRules.LongestDistance));
+
+        AssertFittingRefused("\"force\": 7000", "\"force\": 1300003", "fittings[1].thruster.force", "an Alloy at 500001 mm");
+    }
+
     [Test]
     public void TheLargestNumbersTheLoaderTakes_AreReadWithoutWrapping()
     {
         var result = Valid()
             .Edit(ContentTree.Items, "\"volume\": 5000", "\"volume\": 1000000000")
-            .Edit(ContentTree.Items, "\"mass\": 2000", "\"mass\": 1")
-            .Edit(ContentTree.Fittings, "\"mass\": 600", "\"mass\": 1")
+            .Edit(ContentTree.Items, "\"mass\": 2000", "\"mass\": 1000000000")
+            .Edit(ContentTree.Fittings, "\"mass\": 600", "\"mass\": 1000000000")
             .Edit(ContentTree.Fittings, "\"force\": 7000", "\"force\": 1000000000000")
             .Load();
 
         Assert.That(result.Errors, Is.Empty, Report(result));
         var build = BotBuilds.Empty(result.Catalog!, new("alloy")).With("tail", new FittingId("jet"));
-        Assert.That(BotReading.Of(result.Catalog!, build).Acceleration, Is.EqualTo(500_000_000_000_000));
+        Assert.That(BotReading.Of(result.Catalog!, build).Acceleration, Is.EqualTo(500_000));
     }
 
     [TestCase("alloy", "is a bot")]

@@ -140,7 +140,7 @@ public class PublisherDemoTests
     [Test]
     public void TheMinersLesson_SpeaksOfTheLoadABotCarries()
     {
-        Assert.That(PublisherDemo.BotLoad, Is.EqualTo(Vessel.Catalog.Item(Runs.Miner)!.Mining!.Carries));
+        Assert.That(PublisherDemo.BotLoad, Is.EqualTo(BotReading.Of(Vessel.Catalog, Runs.MinerBuild).Hold));
         Assert.That(PublisherDemo.LargestRock, Is.EqualTo(Runs.Rift.Field!.Sizes.Max()));
     }
 

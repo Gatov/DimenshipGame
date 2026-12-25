@@ -39,11 +39,6 @@ namespace Dimenship.Core.Content;
 /// program that hunts enemies it has no way to find.
 /// </para>
 /// <para>
-/// <paramref name="Mining"/> is what a bot that works a rock field can do, null for an item that does not mine (seeded
-/// rock field spec, Decision 3). It is the bot type's and not a fitting's while loadouts are a mock. The loader requires it
-/// on a bot a rock field site is crewed by, because a bot that cuts nothing would fly there and land nothing.
-/// </para>
-/// <para>
 /// <paramref name="Letters"/> begins the name a new bot of the kind is given (<see cref="BotDesignation"/>), a bot's and only a
 /// bot's: its frame's capital and then its tool's, if it has one, so <c>HM</c> is a hauler that mines. It is required, and no
 /// other kind's, because a name is how the player tells what a bot was built as. It stands on the item until a name is made
@@ -56,7 +51,7 @@ namespace Dimenship.Core.Content;
 /// </summary>
 public sealed record ItemDefinition(
     ItemId Id, string Label, long HoldCapacity, ItemUnit Unit, bool Bot = false, long? PieceWeight = null,
-    IReadOnlyList<TargetKindId>? Targets = null, BotMining? Mining = null, string? Letters = null,
+    IReadOnlyList<TargetKindId>? Targets = null, string? Letters = null,
     FrameDefinition? Frame = null)
 {
     /// <summary>
@@ -81,14 +76,6 @@ public sealed record ItemDefinition(
                 $"'{Id}' is counted and has no piece weight, so it cannot be weighed."),
     };
 }
-
-/// <summary>
-/// What a mining bot can do (seeded rock field spec, Decision 3): the most it <see cref="Carries"/>, and how much of a rock
-/// it cuts in a tick, in milli-units; its <see cref="Thrust"/> in millimetres per tick, every tick, and the ticks of a
-/// flight it spends turning. On the bot and not on the site, because the job belongs to the equipment: a better bot is
-/// then a better item, and no site has to say what each kind of bot does there.
-/// </summary>
-public sealed record BotMining(long Carries, long CutsPerTick, long Thrust, long TurnTicks);
 
 /// <summary>
 /// What an item is measured in. <see cref="Kilogram"/> is a material, weighed; <see cref="Count"/> is

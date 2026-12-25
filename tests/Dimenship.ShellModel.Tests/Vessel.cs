@@ -78,6 +78,10 @@ internal sealed class Vessel
     /// </summary>
     public void PutInHangar(ItemId bot) => Put(Hangar, bot, 1_000);
 
+    /// <summary>What a bot put in the hangar is fitted with: a hauler to mine and a surveyor to gather evidence, as one made is.</summary>
+    private static BotBuild BuildOf(ItemId bot) =>
+        Catalog.Purpose(new PurposeId(bot == Runs.Miner ? "mining" : "evidence"))!.BasicSets.Single(s => s.Frame == bot);
+
     /// <summary>Adds goods to a storage, written into state.</summary>
     public void Put(StorageId storage, ItemId item, long amount)
     {
@@ -92,7 +96,7 @@ internal sealed class Vessel
         var bots = Engine.State.Bots;
         var whole = Engine.State.Vessel.Storages.Single(s => s.Id == storage).WholeUnitsOf(item);
         while (storage == Hangar && bots.Bots.Count(b => b.Hangar == Hangar && b.Kind == item) < whole)
-            bots.Enrol(Engine.Catalog.Item(item)!, Hangar, Engine.State.NewBotProgramOf(Engine.Catalog, item));
+            bots.Enrol(Engine.Catalog.Item(item)!, BuildOf(item), Hangar, Engine.State.NewBotProgramOf(Engine.Catalog, item));
     }
 
     /// <summary>

@@ -81,9 +81,6 @@ internal static class ContentTree
         $"\"frame\": {{ \"letter\": \"{letter}\", \"volume\": 1000, \"mass\": 1000, \"power\": 0, \"cost\": [], \"work\": 1, \"energy\": 0, " +
         "\"sockets\": [ { \"name\": \"tool\", \"kind\": \"tool\" } ] }";
 
-    /// <summary>What a bot that works a rock field authors on its item, for a test that makes one of the tree's items such a bot.</summary>
-    public const string Mining = "\"mining\": { \"carries\": 2000, \"cutsPerTick\": 500, \"thrust\": 10000, \"turnTicks\": 4 }";
-
     /// <summary>
     /// A strata file of one rock field, the least one the loader takes: worked by an <c>alloy</c> bot for <c>ore</c>, two or
     /// three rocks of 1 to 3 kg holding 4 kg at the least, in an area with room for four.

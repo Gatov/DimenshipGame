@@ -65,7 +65,12 @@ Five specs hold the rules and their reasons: `docs/superpowers/specs/2026-12-16-
 - **What a build can do is `BotReading.Of`'s to say, and nothing stores it** (`2026-12-25-bot-equipment-and-robotics-design.md`,
   Decisions 1 to 3). `BotBuild` is a frame and every socket it declares, named and never numbered, compared by value;
   `BotBuilds.Fault` refuses only what cannot be fitted, and `BotReading.Lack` says why a bot that may be built can do no work.
-  What a bot is for is its tool's purpose, never its frame. No bot has a build yet, so nothing in play asks.
+  What a bot is for is its tool's purpose, never its frame.
+- **A mission keeps what its bots carried** (the same spec, Decision 7): `Board` copies each `Bot.Build` into `Mission.Builds`, one a
+  bot. `Resolver.RunOf` flies a trip from those and never asks the roster, so a trip under way, a report and a replay read the
+  same after a bot is changed. A build is replaced and never edited in place. The roster still answers who flew, for a name.
+- **A bot is enrolled with a basic set by a stand-in** (`WorldState.StandInPurpose`), which reads a purpose off the frame, as no
+  code may. Task 7 of that plan deletes it, when an order names the design.
 
 ## Projections
 
@@ -182,7 +187,10 @@ rather than reusing it, and `WorldSave` maps between them, one method per part o
   loader, and `TryParse` alone accepts `"42"`.
 - **Sets are written sorted** and ordered collections as arrays, so two saves of one world are
   byte-identical and a diff between saves means something.
-- Saves are **version 16**. It added the roster, `bots` (each bot's id, kind, serial, name, program, and a hangar or a mission; and the
+- Saves are **version 17**. Each bot has its `build` (`frame`, and `sockets` in the frame's order, an empty one without its `fitting`) where
+  version 16 had `kind`, and each mission its `builds`, one a bot. A lost fitting, one in a socket of another kind, sockets that are not the
+  frame's, a build over its volume, builds that are not one a bot and a build on another frame than its bot's are refused by path
+  (`CheckBuild`, `CheckMissions`). Version 16 added the roster, `bots` (each bot's id, serial, name, program, and a hangar or a mission; and the
   counters), each mission's `bots`, and `newBotPrograms` where version 10 to 15 had `launchPrograms`. A bot in no place or in two,
   an id or serial given twice or never given out, a name no command would have left or two bots share, a hangar whose bots are not its stock, and a trip whose bots are
   not on it, or not the kinds its manifest took, are refused by path (`CheckRoster`). In version 15 an order has exactly one job, and each facility writes `programTasks` (its `Standing`: a recipe and batches, empty when it has none) where it wrote `waiting`; a task of no batches, of more than a program can ask for, a second of one recipe, or one its facility cannot run is refused by path. Version 14 dropped what nothing in the kernel used (#108): the compute budget, reservations, robots,
@@ -213,10 +221,11 @@ rather than reusing it, and `WorldSave` maps between them, one method per part o
   while a changed supply line or bare slot is, at `vessel.facilities[i].space`. A space no play could
   leave (fitted past its price, ready short of it, built while not ready, starts fewer than spaces
   started) is reported by path.
-- **Every save before version 16 is refused, and nothing upgrades one** (the owner, 2026-12-16; version 10 by the mining
+- **Every save before version 17 is refused, and nothing upgrades one** (the owner, 2026-12-16; version 10 by the mining
   bot programs spec, 2026-12-20; version 11 by the target picker spec and version 12 by the named rules spec, 2026-12-21; version 13 by the seeded rock
-  field spec, 2026-12-23; version 14 by #108, 2026-12-24; version 15 by the booking spec and version 16 by the bots spec, 2026-12-25):
-  `This save is version {n}. This build plays by new production rules and reads version 16 only.` A version 6 world is
+  field spec, 2026-12-23; version 14 by #108, 2026-12-24; version 15 by the booking spec, version 16 by the bots spec
+  and version 17 by the bot equipment spec, 2026-12-25):
+  `This save is version {n}. This build plays by new production rules and reads version 17 only.` A version 6 world is
   plans, claims and queues, and no order, rank or batch can be made from them without guessing, so there
   is no upgrader and no upgrader seam. No released build wrote a player save, and the demo's checkpoints
   are re-recorded by `tools/Dimenship.DemoCheckpoints`. A holding the world cannot back is reported, never clamped.
@@ -334,7 +343,7 @@ rather than reusing it, and `WorldSave` maps between them, one method per part o
   Decisions 2, 7 and 12; step B). `LaunchExpedition(Dock, Site, Bots, Bays = null)` is a C0 command that **names the bots
   that fly**, one id a bay (bots are individuals spec, Decision 4; none at a site that takes no bot). A bot not in this pad's hangar, named
   twice or of another kind than the site takes is refused by its name (`RequireBots`), before anything changes. It takes the
-  site's `requires`, one whole bot, **times the crew**, from the pad's **hangar** and records a `Mission`. **The crew is the manifest**: it is the bot items' quantity in
+  site's `requires`, one whole bot, **times the crew**, from the pad's **hangar** and records a `Mission`. **The crew's size is the manifest's**: it is the bot items' quantity in
   `Mission.Manifest` over a unit, and one when it holds none, read by `Resolver.WorkOf`, so no count is
   stored, nothing was added to `WorldState` or the save DTOs, and no save changed: it was written in version 5, before version 6 added the spaces. The manifest is the
   site's `requires` grouped by item and summed (Ruling TB2-1), which for the shipped one-entry sites is

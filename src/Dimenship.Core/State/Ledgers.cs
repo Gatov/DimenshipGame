@@ -259,6 +259,14 @@ public sealed class Mission
     public List<BotId> Bots { get; } = new();
 
     /// <summary>
+    /// What each bot carried as it left, one a bot and parallel to <see cref="Bots"/> (bot equipment spec, Decision 7). A
+    /// trip under way, its report and its replay are worked out again whenever they are read, and from this alone: read off
+    /// the roster, a refit would change what a past trip is said to have done. Which bot flew is the roster's to answer, and
+    /// what it could do is this one's. A site that is no field has it too, though nothing there reads it.
+    /// </summary>
+    public List<BotBuild> Builds { get; } = new();
+
+    /// <summary>
     /// The pad's hold, where the yield lands. The bots land in the pad's hangar instead, found from
     /// the dock and not stored here, because the dock already saves its hangar.
     /// </summary>
@@ -303,8 +311,14 @@ public sealed class Bot
 {
     public required BotId Id { get; init; }
 
-    /// <summary>What it is: the bot item it was assembled as, which is still what storage and a manifest hold.</summary>
-    public required ItemId Kind { get; init; }
+    /// <summary>
+    /// Its frame and what is in each of its sockets (bot equipment spec, Decision 2). The frame is the bot's for good, so a
+    /// build written here has the frame of the one it replaces. What it can do is <see cref="BotReading.Of"/>'s to say.
+    /// </summary>
+    public required BotBuild Build { get; set; }
+
+    /// <summary>What it is as stock: the frame's item, which is what storage and a manifest hold.</summary>
+    public ItemId Kind => Build.Frame;
 
     /// <summary>Which of its kind it is, counted from 1 in the order they were enrolled and never used twice.</summary>
     public required long Serial { get; init; }
@@ -356,16 +370,16 @@ public sealed class BotRoster
     public Bot? Named(string name, BotId? except = null) => Bots.Find(b => b.Id != except && BotDesignation.Same(b.Name, name));
 
     /// <summary>
-    /// Names the next bot of a kind and puts it on the roster, standing in <paramref name="hangar"/>. The kind is a bot of the
-    /// catalog, which the loader holds to its letters.
+    /// Names the next bot of a kind and puts it on the roster with its <paramref name="build"/>, standing in
+    /// <paramref name="hangar"/>. The kind is the build's frame, a bot of the catalog, which the loader holds to its letters.
     /// </summary>
-    public Bot Enrol(ItemDefinition kind, StorageId hangar, ProgramId? program)
+    public Bot Enrol(ItemDefinition kind, BotBuild build, StorageId hangar, ProgramId? program)
     {
         var serial = NextSerial.GetValueOrDefault(kind.Id) + 1;
         NextSerial[kind.Id] = serial;
         var letters = kind.Letters!;
         var name = BotDesignation.For(letters[0], letters.Length > 1 ? letters[1] : null, serial, candidate => Named(candidate) is not null);
-        var bot = new Bot { Id = new BotId(++NextBotId), Kind = kind.Id, Serial = serial, Name = name, Program = program, Hangar = hangar };
+        var bot = new Bot { Id = new BotId(++NextBotId), Build = build, Serial = serial, Name = name, Program = program, Hangar = hangar };
         Bots.Add(bot);
         return bot;
     }

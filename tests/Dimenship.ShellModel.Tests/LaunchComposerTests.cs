@@ -866,7 +866,13 @@ public class LaunchComposerTests
         flown = Draw();
         var edited = engine.Execute(new ChangeProgram(spread, new[] { Runs.SpreadOut.Rules[1] }));
         Assert.That(edited, Is.InstanceOf<CommandAccepted>(), (edited as CommandRefused)?.Reason);
-        FlownAgain("the same program, another text");
+        flown = FlownAgain("the same program, another text");
+
+        // The estimate is of the bots aboard as they are fitted, so a refit is another crew and never the range kept for the last one.
+        var refitted = engine.State.Bots.Find(composer.Bays[0].Bot!.Value)!;
+        refitted.Build = refitted.Build.With("thruster", new FittingId("compact_thruster"));
+        engine.Advance(1);
+        Assert.That(FlownAgain("the same bot, another build"), Is.Not.EqualTo(flown));
     }
 
     [Test]
@@ -905,7 +911,7 @@ public class LaunchComposerTests
 
         var program = spread ? Runs.SpreadOut : Runs.NearestRock;
         Assert.That(composer.Estimate.Typical, Is.EqualTo(TripSamples.Fly(
-            composer.Site, composer.Dock, Enumerable.Repeat(new CrewMember(Hauler, program), bots).ToList(), Vessel.Catalog)));
+            composer.Site, composer.Dock, Enumerable.Repeat(new CrewMember(Runs.MinerBuild, program), bots).ToList(), Vessel.Catalog)));
         Assert.That(vessel.Engine.Execute(composer.Command!), Is.InstanceOf<CommandAccepted>());
         RunHome(vessel);
 

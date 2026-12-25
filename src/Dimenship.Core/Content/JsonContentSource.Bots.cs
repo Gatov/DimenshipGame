@@ -122,11 +122,11 @@ public sealed partial class JsonContentSource
     }
 
     /// <summary>
-    /// The fittings in file order. <paramref name="purposes"/> are the ids <c>purposes.json</c> declares and not the ones that
+    /// The fittings in file order. <paramref name="purposes"/> are the ones <c>purposes.json</c> declares and not the ones that
     /// linked, so a purpose refused there is not also said to be missing here.
     /// </summary>
     private static IReadOnlyList<FittingDefinition> LinkFittings(
-        FittingsFile file, string path, IReadOnlyList<ItemDefinition> items, IReadOnlySet<string> purposes, ItemId? scrap,
+        FittingsFile file, string path, IReadOnlyList<ItemDefinition> items, IReadOnlyList<PurposeDto> purposes, ItemId? scrap,
         List<ContentError> errors)
     {
         var result = new List<FittingDefinition>();
@@ -153,6 +153,7 @@ public sealed partial class JsonContentSource
             var energy = NonNegative(dto.Energy, path, $"{at}.energy", errors);
             var tool = Tool(dto.Tool, kind, purposes, path, $"{at}.tool", errors);
             var thruster = Thruster(dto.Thruster, kind, path, $"{at}.thruster", errors);
+            CheckAcceleration(thruster, mass, items, path, $"{at}.thruster.force", errors);
             if (errors.Count > before)
             {
                 continue;
@@ -167,7 +168,7 @@ public sealed partial class JsonContentSource
     }
 
     private static ToolPart? Tool(
-        ToolDto? dto, SocketKind? kind, IReadOnlySet<string> purposes, string path, string at, List<ContentError> errors)
+        ToolDto? dto, SocketKind? kind, IReadOnlyList<PurposeDto> purposes, string path, string at, List<ContentError> errors)
     {
         if (!Belongs(dto is not null, kind, SocketKind.Tool, "tool", path, at, errors))
         {
@@ -175,13 +176,20 @@ public sealed partial class JsonContentSource
         }
 
         var purpose = Required(dto!.Purpose, path, $"{at}.purpose", errors);
-        if (purpose is not null && !purposes.Contains(purpose))
+        var named = purposes.FirstOrDefault(p => p.Id is not null && p.Id == purpose);
+        if (purpose is not null && named is null)
         {
             errors.Add(new ContentError(path, $"{at}.purpose", $"no purpose '{purpose}' in purposes.json."));
         }
 
         // Zero for a tool that cuts nothing, a camera, and still written, so that a laser is never one by an omission.
         var cuts = NonNegative(dto.CutsPerTick, path, $"{at}.cutsPerTick", errors);
+        if (cuts == 0 && named?.Targets is { Count: > 0 })
+        {
+            errors.Add(new ContentError(
+                path, $"{at}.cutsPerTick", $"is 0, and '{purpose}' has targets; its bot would stand at one to the work limit and take nothing."));
+        }
+
         return purpose is null || cuts is null ? null : new ToolPart(new PurposeId(purpose), cuts.Value);
     }
 
@@ -197,6 +205,31 @@ public sealed partial class JsonContentSource
         var turn = Positive(dto.TurnTicks, path, $"{at}.turnTicks", errors);
         AtMost(turn, FieldRules.LongestTicks, "ticks; a flight turns for at most", path, $"{at}.turnTicks", errors);
         return force is null || turn is null ? null : new ThrusterPart(force.Value, turn.Value);
+    }
+
+    /// <summary>
+    /// No thruster may fly any frame it fits past <see cref="FieldRules.LongestDistance"/> a tick, every tick, with nothing
+    /// else fitted, which is as light as a bot that flies can be. A stronger one has nothing left to save on a field that
+    /// wide, and <see cref="Flight"/>'s sums, which multiply the acceleration by a time squared, hold only up to there.
+    /// </summary>
+    private static void CheckAcceleration(
+        ThrusterPart? thruster, long? mass, IReadOnlyList<ItemDefinition> items, string path, string at, List<ContentError> errors)
+    {
+        if (thruster is not { Force: > 0 and <= BotPartLimits.MostForce } || mass is not (> 0 and <= BotPartLimits.MostKilograms))
+        {
+            return;
+        }
+
+        foreach (var item in items)
+        {
+            if (item.Frame is { } frame && frame.Sockets.Any(s => s.Kind == SocketKind.Thruster)
+                && BotReading.Accelerates(thruster.Force, frame.Mass + mass.Value) is var acceleration and > FieldRules.LongestDistance)
+            {
+                errors.Add(new ContentError(
+                    path, at, $"is {thruster.Force}, which flies {item.WithArticle()} at {acceleration} mm per tick²; a bot flies at most at {FieldRules.LongestDistance}."));
+                return;
+            }
+        }
     }
 
     /// <summary>

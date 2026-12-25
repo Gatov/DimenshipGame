@@ -75,7 +75,7 @@ public class ExpeditionTests
     /// </summary>
     private static WorldBuilder BeltVessel(long? craftHold, long slag = 0) =>
         new WorldBuilder()
-            .Item(Miner, holdCapacity: 1_000_000, bot: true, mining: new BotMining(100_000, 50_000, 10_000, 1))
+            .Miner(Miner, carries: 100_000, cutsPerTick: 50_000, acceleration: 10_000, turnTicks: 1)
             .Item(Rock, holdCapacity: 1_000_000)
             .Item(Slag, holdCapacity: 1_000_000)
             .Storage(Hold)
@@ -95,7 +95,7 @@ public class ExpeditionTests
         var catalog = engine.Catalog;
         var dock = catalog.Facility(engine.State.Vessel.Facilities.Single(f => f.Id == Pad).Archetype)!;
         Assert.That(dock.CraftHold, Is.EqualTo(craftHold), "fixture");
-        return FieldRun.Of(catalog.Stratum(Belt)!, dock, new[] { new CrewMember(Miner, mission.Crew.Single()) }, catalog, mission.FieldSeed!.Value).WorkTicks;
+        return FieldRun.Of(catalog.Stratum(Belt)!, dock, new[] { new CrewMember(WorldBuilder.MinerBuild(Miner), mission.Crew.Single()) }, catalog, mission.FieldSeed!.Value).WorkTicks;
     }
 
     [Test]

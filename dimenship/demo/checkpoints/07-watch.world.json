@@ -1,5 +1,5 @@
 {
-  "saveVersion": 16,
+  "saveVersion": 17,
   "contentVersion": "0.3.0",
   "savedAtTick": 971,
   "state": {
@@ -5305,6 +5305,31 @@
           "bots": [
             1
           ],
+          "builds": [
+            {
+              "frame": "hauler",
+              "sockets": [
+                {
+                  "socket": "tool",
+                  "fitting": "mining_laser_mk1"
+                },
+                {
+                  "socket": "thruster",
+                  "fitting": "standard_thruster"
+                },
+                {
+                  "socket": "power",
+                  "fitting": "power_core_mk1"
+                },
+                {
+                  "socket": "sensor"
+                },
+                {
+                  "socket": "defense"
+                }
+              ]
+            }
+          ],
           "destination": "dock_a_hold",
           "fieldSeed": 7913505092261015510
         }
@@ -5325,7 +5350,29 @@
       "bots": [
         {
           "id": 1,
-          "kind": "hauler",
+          "build": {
+            "frame": "hauler",
+            "sockets": [
+              {
+                "socket": "tool",
+                "fitting": "mining_laser_mk1"
+              },
+              {
+                "socket": "thruster",
+                "fitting": "standard_thruster"
+              },
+              {
+                "socket": "power",
+                "fitting": "power_core_mk1"
+              },
+              {
+                "socket": "sensor"
+              },
+              {
+                "socket": "defense"
+              }
+            ]
+          },
           "serial": 1,
           "name": "HM-K8",
           "program": "nearest_rock",
@@ -5333,7 +5380,27 @@
         },
         {
           "id": 2,
-          "kind": "surveyor",
+          "build": {
+            "frame": "surveyor",
+            "sockets": [
+              {
+                "socket": "tool",
+                "fitting": "high_res_evidence_camera"
+              },
+              {
+                "socket": "thruster"
+              },
+              {
+                "socket": "power"
+              },
+              {
+                "socket": "sensor"
+              },
+              {
+                "socket": "defense"
+              }
+            ]
+          },
           "serial": 1,
           "name": "SE-K8",
           "hangar": "hangar"

@@ -657,6 +657,12 @@ public sealed record MissionState(
     /// (<see cref="Mission.Bots"/>). Known from the launch, and empty at a site that asks for no bot.
     /// </summary>
     public IReadOnlyList<BotId> Bots { get; init; } = Array.Empty<BotId>();
+
+    /// <summary>
+    /// What each of <see cref="Bots"/> carried as it left (<see cref="Mission.Builds"/>). Whoever shows what a bot of this
+    /// trip was reads it here and never off <see cref="WorldSnapshot.Bots"/>, which says what the bot is now.
+    /// </summary>
+    public IReadOnlyList<BotBuild> Builds { get; init; } = Array.Empty<BotBuild>();
 }
 
 /// <summary>
@@ -664,7 +670,11 @@ public sealed record MissionState(
 /// since the player may have typed it.
 /// </summary>
 public sealed record BotState(
-    BotId Id, ItemId Kind, long Serial, string Name, ProgramId? Program, StorageId? Hangar, MissionId? Mission);
+    BotId Id, BotBuild Build, long Serial, string Name, ProgramId? Program, StorageId? Hangar, MissionId? Mission)
+{
+    /// <summary>What it is as stock (<see cref="Bot.Kind"/>).</summary>
+    public ItemId Kind => Build.Frame;
+}
 
 /// <summary>
 /// A live alert as the shell sees it, in the order raised. <paramref name="RelatedSubjectId"/> is

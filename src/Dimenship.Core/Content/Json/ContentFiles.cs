@@ -69,9 +69,6 @@ public sealed record ItemDto
     /// <summary>Optional, false when absent: at most one item is Scrap.</summary>
     public bool? Scrap { get; init; }
 
-    /// <summary>What a mining bot can do. Required on a bot a rock field site is crewed by, and only on a bot.</summary>
-    public BotMiningDto? Mining { get; init; }
-
     /// <summary>The kinds of target a bot's program may name. Optional, and only on a bot.</summary>
     public IReadOnlyList<string>? Targets { get; init; }
 
@@ -79,20 +76,6 @@ public sealed record ItemDto
     public FrameDto? Frame { get; init; }
 
     public string? Notes { get; init; }
-}
-
-/// <summary>What a mining bot can do: milli-units, millimetres and ticks. Every number is required.</summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record BotMiningDto
-{
-    public long? Carries { get; init; }
-
-    public long? CutsPerTick { get; init; }
-
-    /// <summary>Millimetres per tick, every tick.</summary>
-    public long? Thrust { get; init; }
-
-    public long? TurnTicks { get; init; }
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]

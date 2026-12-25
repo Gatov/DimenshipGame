@@ -72,9 +72,12 @@ public sealed record BotReading(
 
         return new BotReading(
             frame.Volume, used, frame.Volume - used, mass,
-            thruster is null ? 0 : thruster.Force * 1000 / mass,
+            thruster is null ? 0 : Accelerates(thruster.Force, mass),
             thruster?.TurnTicks ?? 0, tool?.CutsPerTick ?? 0, power, tool?.Purpose, thruster is not null);
     }
+
+    /// <summary>What a force gives a mass, in mm per tick per tick, rounded down: one sum for the reading and for the loader's cap on it.</summary>
+    internal static long Accelerates(long force, long mass) => force * 1000 / mass;
 
     /// <summary>
     /// The first thing that keeps the bot from its work, or <see cref="BotLack.None"/>. A thruster and a hold are asked for

@@ -70,11 +70,11 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   fewest and most rocks, how near, how far and how far to either side they lie, the least gap between two, how far off a
   bot stands, `unloadTicks` and `workLimit`. **The loader refuses rules it cannot always grow a field by, and numbers a trip
   could not be worked out with**, so no launch can fail for its seed or stop the game: whole kilograms throughout, a rock at
-  most 1,000,000 kg, at most 64 rocks, distances and thrust at most 500,000 mm, a stand of 1,000 mm or more, an unloading and a
+  most 1,000,000 kg, at most 64 rocks, distances at most 500,000 mm, a stand of 1,000 mm or more, an unloading and a
   flight's turning at most 3,600 ticks and the work limit at most 900, past which the drawn moment is no longer exact
   (`FieldRules`' constants). `requires` may be an empty array but never omitted, except at a field, which is worked by one bot and
-  refuses an empty one. A field has exactly one yield, which names its item, and the bot that crews it authors `mining` in
-  `items.json`: what it carries, what it cuts a tick, the ticks it turns on a flight and its thrust. The Rift's fields hold
+  refuses an empty one. A field has exactly one yield, which names its item, and what its bots carry, cut and fly at
+  is worked out from their fittings (`BotReading`). The Rift's fields hold
   at least 16,000 kg, twice the craft hold, so a trip ends when the hold is full
   and never by running out of rocks. A `mission_dock` archetype requires a positive `craftHold` (the most its
   craft brings back, and where a field trip stops) and no other archetype may carry one. **A `mission_dock` likewise requires a positive `craftBays`** (launch holoscreen spec step B: how
@@ -96,9 +96,10 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   no fitting is an item. `catalog/purposes.json` holds the work a tool is for: its letter, its `targets` (required, may be empty)
   and at least one basic set, at most one a frame, held to `BotBuilds.Fault` as a player's build is. A cost is in items that weigh
   something and are no bot, and a catalog with fittings needs a Scrap item. Caps are `BotPartLimits`' and
-  `FieldRules.LongestTicks`, so no sum of a reading wraps. A catalog with no bots leaves both files' lists empty. **Nothing in
-  play reads these yet**: until later tasks of that plan, `mining`, `letters`, `targets` and the two bot recipes are what counts,
-  and `ShippedBotTests` holds the basic sets to them.
+  `FieldRules.LongestTicks`, so no sum of a reading wraps. **A tool whose purpose has targets cuts at least 1**, or its bot would stand at a rock to the work
+  limit, and **no thruster may fly a frame, bare but for itself, past `FieldRules.LongestDistance`** a tick squared, which is as far as `Flight`'s sums hold. A catalog with no bots leaves both files' lists empty. **What a
+  bot can do is read from these and nowhere else**: an item's `mining` is refused as an unknown field. Until later tasks of that
+  plan its `letters`, its `targets` and the two bot recipes still count, and `ShippedBotTests` holds the basic sets to the recipes.
 - **The hangar and the bot tier are content** (launch holoscreen spec, Decisions 1 and 2). `storages.json`
   ships a `hangar` archetype (`capacityPermille` 30: six bots, the arithmetic is in its notes), the
   default vessel a placed `hangar` node under the Launch Pads and between them (one for the vessel, not
@@ -185,7 +186,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   the day behind, 50 s at `MissionPace.DemoSpeed`, and at the Rift as many as the trip's field and programs make it.
   `EveryTimedTrip_PlaysInThirtyFiveToFiftyFiveSeconds_AtTheDemoSpeed` holds a timed site to 35 to
   55 s, `TheTypicalTrip_…` the middle of 200 fields (260 ticks with one bot, 188 with two; 257 and 185 over 2,000) and `TheDemosOwnTrips_…` the
-  fields a new game meets first and second (267, then 217 with two), so a retune of `strata.json` or of the bot's `mining`
+  fields a new game meets first and second (267, then 217 with two), so a retune of `strata.json` or of the mining set's fittings
   changes them, and the checkpoints are then re-recorded. `DemoSpeed` must stay one of `SimulationDriver.Speeds`, which ShellModel cannot see.
   A timeline is laid out in permille of the work span, never in seconds, so a retune stretches the
   animation with the trip and the craft still lands as it ends.

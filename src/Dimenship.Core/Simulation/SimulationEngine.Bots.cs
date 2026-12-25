@@ -98,7 +98,10 @@ public sealed partial class SimulationEngine
         return bots;
     }
 
-    /// <summary>Puts bots aboard a trip, out of the hangar, in the bays' order.</summary>
+    /// <summary>
+    /// Puts bots aboard a trip, out of the hangar, in the bays' order, and writes down what each carries: a build is never
+    /// changed but replaced, so the mission's is the one that left whatever is fitted to the bot after.
+    /// </summary>
     private static void Board(Mission mission, IReadOnlyList<Bot> bots)
     {
         foreach (var bot in bots)
@@ -106,6 +109,7 @@ public sealed partial class SimulationEngine
             bot.Hangar = null;
             bot.Mission = mission.Id;
             mission.Bots.Add(bot.Id);
+            mission.Builds.Add(bot.Build);
         }
     }
 

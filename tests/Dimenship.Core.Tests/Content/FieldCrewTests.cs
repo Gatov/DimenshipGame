@@ -48,7 +48,7 @@ public class FieldCrewTests
     private static FieldRun Run(IReadOnlyList<FieldRock> rocks, params FacilityProgram[] programs) => Run(FieldVessel.Field, rocks, Hold, programs);
 
     private static FieldRun Run(FieldRules rules, IReadOnlyList<FieldRock> rocks, long hold, params FacilityProgram[] programs) =>
-        FieldRun.Of(rules, rocks, FieldVessel.MatterMix, hold, programs.Select(p => new CrewMember(FieldVessel.Miner, p)).ToList(), Catalog);
+        FieldRun.Of(rules, rocks, FieldVessel.MatterMix, hold, programs.Select(p => new CrewMember(FieldVessel.MinerBuild, p)).ToList(), Catalog);
 
     private static IEnumerable<int> RocksCut(FieldRun run, int bot = 0) =>
         run.Bots[bot].Where(l => l.Kind == LegKind.Cut).Select(l => l.Rock);
@@ -224,7 +224,7 @@ public class FieldCrewTests
     [Test]
     public void ASitesTrip_IsItsSeedsField_FlownByItsCrew()
     {
-        var crew = new[] { new CrewMember(FieldVessel.Miner, Nearest), new CrewMember(FieldVessel.Miner, Nearest) };
+        var crew = new[] { new CrewMember(FieldVessel.MinerBuild, Nearest), new CrewMember(FieldVessel.MinerBuild, Nearest) };
 
         var run = FieldRun.Of(Rift, Dock(Hold), crew, Catalog, seed: 7);
 
@@ -251,7 +251,7 @@ public class FieldCrewTests
     {
         Assert.That(SeedSeven.Sum(r => r.Load), Is.GreaterThan(16_000_000), "fixture: a field richer than the least");
 
-        var run = FieldRun.Of(Rift, Dock(null), new[] { new CrewMember(FieldVessel.Miner, Nearest) }, Catalog, seed: 7);
+        var run = FieldRun.Of(Rift, Dock(null), new[] { new CrewMember(FieldVessel.MinerBuild, Nearest) }, Catalog, seed: 7);
 
         Assert.That((run.Landed, run.Hold), Is.EqualTo((16_000_000L, 16_000_000L)));
     }

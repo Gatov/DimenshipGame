@@ -28,7 +28,16 @@ internal static class FieldVessel
     public static string Text(RunNote note) => RunNote.Text(note, Crew);
 
     /// <summary>What the Extraction Bot can do: 1,600 kg carried, 200 kg cut a tick, 10 m a tick every tick, 4 ticks of turning.</summary>
-    public static readonly BotMining Mining = new(1_600_000, 200_000, 10_000, 4);
+    public const long Carries = 1_600_000;
+
+    public const long CutsPerTick = 200_000;
+
+    public const long Acceleration = 10_000;
+
+    public const long TurnTicks = 4;
+
+    /// <summary>What every bot of <see cref="Builder"/>'s hangar is fitted with.</summary>
+    public static readonly BotBuild MinerBuild = WorldBuilder.MinerBuild(Miner);
 
     /// <summary>The Rift's rules. <c>ShippedExpeditionTests</c> holds the shipped content to these.</summary>
     public static readonly FieldRules Field = new(
@@ -57,7 +66,7 @@ internal static class FieldVessel
 
     public static WorldBuilder Builder(long bots = 2_000) =>
         new WorldBuilder()
-            .Item(Miner, holdCapacity: 1_000_000, bot: true, mining: Mining, targets: new[] { new TargetKindId("rock") })
+            .Miner(Miner, Carries, CutsPerTick, Acceleration, TurnTicks)
             .Item(MatterMix, holdCapacity: 100_000_000)
             .Storage(WorldBuilder.Hold)
             .Storage(PadHold)

@@ -7,8 +7,8 @@ namespace Dimenship.Core.Tests.Content;
 
 /// <summary>
 /// The frames, fittings and basic sets that ship (bot equipment spec, Decision 12): the two bots the demo builds cost and fly
-/// as they did when each was an item with a recipe. Compared with that recipe and the item's mining record for as long as the
-/// content still has them, and with the numbers themselves, which outlast both.
+/// as they did when each was an item with a recipe. Compared with that recipe for as long as
+/// the content still has it, and with the numbers themselves, which outlast it.
 /// </summary>
 public class ShippedBotTests
 {
@@ -55,9 +55,6 @@ public class ShippedBotTests
             (reading.Hold, reading.CutsPerTick, reading.Acceleration, reading.TurnTicks),
             Is.EqualTo((1_600_000L, 200_000L, 10_000L, 4L)));
         Assert.That(reading.Power, Is.EqualTo(170_000));
-
-        var today = Catalog.Item(DefaultVessel.Hauler)!.Mining!;
-        Assert.That(new BotMining(reading.Hold, reading.CutsPerTick, reading.Acceleration, reading.TurnTicks), Is.EqualTo(today));
     }
 
     [Test]

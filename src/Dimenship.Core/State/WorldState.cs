@@ -133,13 +133,27 @@ public sealed class WorldState
                 var whole = storage.WholeUnitsOf(item.Id);
                 for (var named = Bots.Bots.Count(b => b.Hangar == storage.Id && b.Kind == item.Id); named < whole; named++)
                 {
-                    (enrolled ??= new List<Bot>()).Add(Bots.Enrol(item, storage.Id, NewBotProgramOf(catalog, item.Id)));
+                    (enrolled ??= new List<Bot>()).Add(Bots.Enrol(item, StandInBuild(catalog, item), storage.Id, NewBotProgramOf(catalog, item.Id)));
                 }
             }
         }
 
         return enrolled ?? (IReadOnlyList<Bot>)Array.Empty<Bot>();
     }
+
+    /// <summary>What a bot of <paramref name="kind"/> is fitted with as it is enrolled: its stand-in purpose's basic set, or nothing.</summary>
+    private static BotBuild StandInBuild(ContentCatalog catalog, ItemDefinition kind) =>
+        StandInPurpose(catalog, kind)?.BasicSets.First(s => s.Frame == kind.Id) ?? BotBuilds.Empty(catalog, kind.Id);
+
+    /// <summary>
+    /// <b>Task 7 of the bot equipment plan deletes this</b>, when an order names a design and a bot is enrolled with it. Until
+    /// then nothing says what an arriving bot was built to be, and this reads it off the frame, which no code may do: the
+    /// purpose that targets what the bot's item lists and has a basic set for its frame. Shipped, that is mining for the
+    /// Hauler and evidence for the Surveyor. Null where the catalog has none, and the bot is then an empty frame.
+    /// </summary>
+    private static PurposeDefinition? StandInPurpose(ContentCatalog catalog, ItemDefinition kind) =>
+        catalog.Purposes.FirstOrDefault(p => p.BasicSets.Any(s => s.Frame == kind.Id)
+            && p.Targets.SequenceEqual(kind.Targets ?? Array.Empty<TargetKindId>()));
 
     /// <summary>Every program there is, the catalog's first and then the player's: the one order they are listed in.</summary>
     public IReadOnlyList<FacilityProgram> AllPrograms(ContentCatalog catalog) =>
