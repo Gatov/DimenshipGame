@@ -736,13 +736,19 @@ public class RoboticsScreenTests
 
     /// <summary>A factory whose program has no line for orders would leave the bot unbuilt for good, which the plan warns of.</summary>
     [Test]
-    public void AFactoryThatTakesNoQueuedWork_IsWarnedOf()
+    public void AFactoryThatTakesNoQueuedWork_IsWarnedOf_ApartFromTheNotes()
     {
-        Open();
+        Open(Runs.MinerBuild);
         var idle = ((CommandAccepted)Engine.Execute(new AddProgram(FacilityType.Factory, "Idle", Array.Empty<ProgramRule>()))).Program!.Value;
         Accept(new SetRoomProgram(new ExecutorId("factory_a"), idle));
-        _screen.NewBot();
+        var warning = new[] { "FACTORY ALPHA'S PROGRAM TAKES NO QUEUED WORK" };
 
-        Assert.That(Card.Strip.Notes, Is.EqualTo(new[] { "FACTORY ALPHA'S PROGRAM TAKES NO QUEUED WORK" }));
+        Fit("thruster", Compact);
+        Assert.That(Card.Strip.Notes, Is.EqualTo(new[] { RoboticsScreen.LeavesAsScrap }));
+        Assert.That(Card.Strip.Warnings, Is.EqualTo(warning));
+
+        _screen.NewBot();
+        Assert.That(Card.Strip.Notes, Is.Empty);
+        Assert.That(Card.Strip.Warnings, Is.EqualTo(warning));
     }
 }

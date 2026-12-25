@@ -17,13 +17,16 @@ namespace Dimenship.Ui;
 /// press is raised to <see cref="RoboticsFocus"/>.
 /// <para>
 /// It scrolls, because the drawing has a smallest size it is readable at and a draft's card has two rows more than a bot's.
+/// <b>The strip stands under what scrolls and not in it</b>: at the foot of the scrolled card, a small window hid the order's
+/// button and why it was refused.
 /// </para>
 /// </summary>
-public sealed partial class BotCardView : ScrollContainer
+public sealed partial class BotCardView : VBoxContainer
 {
     private readonly ShellContext _context;
 
     private VBoxContainer _column = null!;
+    private VBoxContainer _foot = null!;
     private Label _none = null!;
     private Label _name = null!;
     private LineEdit _rename = null!;
@@ -77,15 +80,21 @@ public sealed partial class BotCardView : ScrollContainer
 
     public override void _Ready()
     {
-        HorizontalScrollMode = ScrollMode.Disabled;
         SizeFlagsHorizontal = SizeFlags.ExpandFill;
         SizeFlagsVertical = SizeFlags.ExpandFill;
+        AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
+
+        var scroll = new ScrollContainer
+        {
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+        };
+        AddChild(scroll);
 
         // One child, which a scroll container lays out alone.
-        var gutter = new MarginContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
-        gutter.AddThemeConstantOverride("margin_left", ShellPalette.SpaceMd);
-        gutter.AddThemeConstantOverride("margin_right", ShellPalette.SpaceMd);
-        AddChild(gutter);
+        var gutter = Gutter();
+        gutter.SizeFlagsVertical = SizeFlags.ExpandFill;
+        scroll.AddChild(gutter);
 
         _none = ShellTheme.Text(FittingWords.NoBots, ShellTheme.Note);
         _none.SizeFlagsVertical = SizeFlags.ShrinkBegin;
@@ -102,9 +111,15 @@ public sealed partial class BotCardView : ScrollContainer
         _column.AddChild(Stage);
         _readings = new ReadingsStrip();
         _column.AddChild(_readings);
-        _column.AddChild(ShellTheme.Divider());
+
+        var under = Gutter();
+        AddChild(under);
+        _foot = new VBoxContainer();
+        _foot.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
+        under.AddChild(_foot);
+        _foot.AddChild(ShellTheme.Divider());
         _strip = new CardStripView(_context) { Pressed = Order, BackPressed = BackPressed, Cleared = PlanCleared };
-        _column.AddChild(_strip);
+        _foot.AddChild(_strip);
     }
 
     /// <param name="refused">The last press the kernel refused, shown beside the control it was of.</param>
@@ -121,6 +136,7 @@ public sealed partial class BotCardView : ScrollContainer
         _card = card;
         _purposes = autoFits;
         _column.Visible = card is not null;
+        _foot.Visible = card is not null;
         _none.Visible = card is null;
         if (card is null)
         {
@@ -189,13 +205,7 @@ public sealed partial class BotCardView : ScrollContainer
         _where = ShellTheme.Text(string.Empty, ShellTheme.Caption);
         _where.VerticalAlignment = VerticalAlignment.Center;
         row.AddChild(_where);
-        _autoFit = Menu("AUTO FIT", popup =>
-        {
-            for (var i = 0; i < _purposes.Count; i++)
-            {
-                popup.AddItem(_purposes[i].Label, i);
-            }
-        }, id => AutoFitted(_purposes[id].Id), () => _purposes.Count);
+        _autoFit = Menu("AUTO FIT", () => _purposes, (popup, purpose, id) => popup.AddItem(purpose.Label, id), purpose => AutoFitted(purpose.Id));
         row.AddChild(_autoFit);
         _discard = Small("DISCARD", () => Discarded());
         row.AddChild(_discard);
@@ -218,15 +228,11 @@ public sealed partial class BotCardView : ScrollContainer
         row.AddChild(ShellTheme.Text("PROGRAM", ShellTheme.Caption));
         _program = ShellTheme.Text(string.Empty, ShellTheme.Prose);
         row.AddChild(_program);
-        _change = Menu("CHANGE", popup =>
+        _change = Menu("CHANGE", () => _card?.Program.Choices ?? Array.Empty<ProgramChoice>(), (popup, choice, id) =>
         {
-            var choices = _card?.Program.Choices ?? Array.Empty<ProgramChoice>();
-            for (var i = 0; i < choices.Count; i++)
-            {
-                popup.AddRadioCheckItem(choices[i].Name, i);
-                popup.SetItemChecked(i, choices[i].Kept);
-            }
-        }, id => ProgramGiven(_card!.Program.Choices[id].Id), () => _card?.Program.Choices.Count ?? 0);
+            popup.AddRadioCheckItem(choice.Name, id);
+            popup.SetItemChecked(id, choice.Kept);
+        }, choice => ProgramGiven(choice.Id));
         row.AddChild(_change);
         _why = ShellTheme.Text(string.Empty, ShellTheme.Note);
         row.AddChild(_why);
@@ -277,6 +283,14 @@ public sealed partial class BotCardView : ScrollContainer
         return row;
     }
 
+    private static MarginContainer Gutter()
+    {
+        var gutter = new MarginContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        gutter.AddThemeConstantOverride("margin_left", ShellPalette.SpaceMd);
+        gutter.AddThemeConstantOverride("margin_right", ShellPalette.SpaceMd);
+        return gutter;
+    }
+
     private static Button Small(string text, Action pressed)
     {
         var button = new Button { Text = text };
@@ -286,26 +300,26 @@ public sealed partial class BotCardView : ScrollContainer
     }
 
     /// <summary>
-    /// A button that asks which, in a list filled as it opens, so a snapshot never remakes one under the pointer. The card can
-    /// change while the list is open, so an answer past <paramref name="count"/> is dropped.
+    /// A button that asks which, in a list filled as it opens, so a snapshot never remakes one under the pointer. The answer is
+    /// looked up in the choices the list was filled from: the card can change while it is open, and the same place in the
+    /// new choices can be another one.
     /// </summary>
-    private MenuButton Menu(string text, Action<PopupMenu> fill, Action<int> chosen, Func<int> count)
+    private MenuButton Menu<T>(string text, Func<IReadOnlyList<T>> choices, Action<PopupMenu, T, int> add, Action<T> chosen)
     {
         var menu = new MenuButton { Text = text, Icon = IconSlot.Load("control", "chevron_down"), Flat = false };
         ShellTheme.ApplyGlass(menu);
+        var offered = choices();
         menu.AboutToPopup += () =>
         {
             EndRename();
+            offered = choices();
             menu.GetPopup().Clear();
-            fill(menu.GetPopup());
-        };
-        menu.GetPopup().IdPressed += id =>
-        {
-            if (id < count())
+            for (var i = 0; i < offered.Count; i++)
             {
-                chosen((int)id);
+                add(menu.GetPopup(), offered[i], i);
             }
         };
+        menu.GetPopup().IdPressed += id => chosen(offered[(int)id]);
         return menu;
     }
 }

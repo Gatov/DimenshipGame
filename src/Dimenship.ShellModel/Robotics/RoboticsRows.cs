@@ -145,10 +145,15 @@ public sealed record OrderButton(string Text, string Confirm, bool Enabled, bool
 /// is that row's own to say (<see cref="OrderRow.Locked"/>). <paramref name="Button"/> is null with nothing to order, and
 /// <paramref name="Refusal"/> why the order cannot be placed or was not, in the kernel's words.
 /// </para>
+/// <para>
+/// <paramref name="Notes"/> say what will happen, and <paramref name="Warnings"/> what may go wrong, the kernel's of its plan
+/// (<see cref="WaitText.Warnings"/>). Apart, because a warning is drawn in the colour it has at MAKE HERE and a note is not: in
+/// one list, a factory that will never start the bot read as an aside about scrap.
+/// </para>
 /// </summary>
 public sealed record CardStrip(
-    string Headline, IReadOnlyList<SupplyLine> Takes, IReadOnlyList<string> Notes, string? Refusal, OrderButton? Button, OrderRow? Order,
-    bool CanClear);
+    string Headline, IReadOnlyList<SupplyLine> Takes, IReadOnlyList<string> Notes, IReadOnlyList<string> Warnings, string? Refusal,
+    OrderButton? Button, OrderRow? Order, bool CanClear);
 
 /// <summary>
 /// Everything the card shows, of a bot or of the draft (<paramref name="Bot"/> null). The boxes, the figures and

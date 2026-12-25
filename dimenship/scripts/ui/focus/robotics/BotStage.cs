@@ -97,12 +97,13 @@ public sealed partial class BotStage : Control
         {
             var box = boxes[i];
             _boxes[i].Refresh(
-                box.Fits && box.Fitting is null ? null : box.Content,
+                box.Fitting is null ? null : box.Content,
                 subline: null,
                 box.Fitting is { } fitting ? LineArtThumb.AssetsRoot + BotArt.Fitting(fitting) : null,
                 enabled: box.Fits,
                 selected: box.Picked,
-                mark: box.Mark);
+                mark: box.Mark,
+                nothing: box.Content);
             _boxes[i].TooltipText = box.Content;
         }
 

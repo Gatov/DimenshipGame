@@ -53,6 +53,7 @@ public sealed partial class FittingBox : PanelContainer
     private bool _enabled = true;
     private bool _selected;
     private string? _mark;
+    private string? _nothing;
 
     private Label _kind = null!;
     private Label _nameLabel = null!;
@@ -168,9 +169,11 @@ public sealed partial class FittingBox : PanelContainer
     /// <see cref="LineArtThumb.Create"/>), or <c>EMPTY</c> over a dashed <c>+</c> when the name is
     /// null, with <paramref name="subline"/> under it on a box that has one. A box that is not
     /// <paramref name="enabled"/> is closed: dashed, dim, and deaf to presses. <paramref name="mark"/> is a word
-    /// after the title in the waiting colour, for a box whose content is planned and not yet so.
+    /// after the title in the waiting colour, for a box whose content is planned and not yet so. <paramref name="nothing"/>
+    /// is what stands in the name's place without one, for a screen whose model has its own words for it.
     /// </summary>
-    public void Refresh(string? name, string? subline, string? art, bool enabled, bool selected, string? mark = null)
+    public void Refresh(
+        string? name, string? subline, string? art, bool enabled, bool selected, string? mark = null, string? nothing = null)
     {
         _name = name;
         _sublineText = subline;
@@ -178,6 +181,7 @@ public sealed partial class FittingBox : PanelContainer
         _enabled = enabled;
         _selected = selected;
         _mark = mark;
+        _nothing = nothing;
 
         FocusMode = enabled ? FocusModeEnum.All : FocusModeEnum.None;
 
@@ -237,7 +241,7 @@ public sealed partial class FittingBox : PanelContainer
         _kind.Text = _mark is null ? _title : $"{_title} · {_mark}";
         ShellTheme.Tint(_kind, _mark is null ? ShellPalette.TextDim : ShellPalette.StateWarn);
 
-        _nameLabel.Text = _name ?? (_enabled ? "EMPTY" : "CLOSED");
+        _nameLabel.Text = _name ?? _nothing ?? (_enabled ? "EMPTY" : "CLOSED");
         _nameLabel.AddThemeColorOverride(
             "font_color", _name is null || !_enabled ? ShellPalette.TextDim : ShellPalette.TextTitle);
 

@@ -548,7 +548,7 @@ public sealed class RoboticsScreen : IParked
             "SEND TO FACTORY", "CONFIRM SEND", lack, canClear: true);
 
         static CardStrip Plain(string headline, IReadOnlyList<string> notes, OrderRow? order, bool canClear) =>
-            new(headline, Array.Empty<SupplyLine>(), notes, null, null, order, canClear);
+            new(headline, Array.Empty<SupplyLine>(), notes, Array.Empty<string>(), null, null, order, canClear);
     }
 
     /// <summary>
@@ -566,12 +566,11 @@ public sealed class RoboticsScreen : IParked
             notes.Add(LeavesAsScrap);
         }
 
-        notes.AddRange(WaitText.Warnings(plan, snapshot, _catalog));
         var button = new OrderButton(
             Queuing.Active ? "QUEUING" : full ? "HANGAR FULL" : text, confirm,
             Enabled: !Queuing.Active && plan.Refusal is null, _gate.Armed, _gate.Armed ? lack : null);
         var refusal = Refused is { Command: PlaceOrder } refused ? refused.Reason : full ? null : plan.Refusal;
-        return new CardStrip(headline, Supplies(plan), notes, refusal, button, null, canClear);
+        return new CardStrip(headline, Supplies(plan), notes, WaitText.Warnings(plan, snapshot, _catalog), refusal, button, null, canClear);
     }
 
     /// <summary>What the plan takes, a line each. A plan refused before its material was counted has none, and reads no cost as held.</summary>

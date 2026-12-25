@@ -16,8 +16,8 @@ public sealed partial class CardStripView : VBoxContainer
     private const int ButtonWidth = 300;
 
     /// <summary>
-    /// The button and two lines under it, kept whether or not they are there. The strip stands at the foot of the card, so one
-    /// that grew as the button armed would lift the button from under the second press.
+    /// The button and two lines under it, kept whether or not they are there. The strip's foot stands still and the button's
+    /// place is measured from it, so one that grew as the button armed would lift it from under the second press.
     /// </summary>
     private const int ButtonHeight = ShellPalette.ActionButtonHeight + 40;
 
@@ -30,6 +30,7 @@ public sealed partial class CardStripView : VBoxContainer
     private Button _clear = null!;
     private VBoxContainer _takes = null!;
     private Label _notes = null!;
+    private Label _warnings = null!;
     private Label _refusal = null!;
     private ConfirmRow _button = null!;
     private OrderCards _order = null!;
@@ -62,15 +63,20 @@ public sealed partial class CardStripView : VBoxContainer
         words.AddChild(_takes);
         _notes = Wrapped(ShellTheme.Micro);
         words.AddChild(_notes);
+        _warnings = Wrapped(ShellTheme.Caption);
+        _warnings.AddThemeColorOverride("font_color", ShellPalette.StateWarn);
+        words.AddChild(_warnings);
         _refusal = ShellTheme.RefusalLine();
         words.AddChild(_refusal);
 
-        _clear = new Button { Text = "CLEAR", SizeFlagsVertical = SizeFlags.ShrinkBegin };
+        // Both at the foot of the row. The lines beside them come and go, a refusal among them, which the arming press takes
+        // away: hung from the top, the button would then drop as the strip above its foot grew shorter.
+        _clear = new Button { Text = "CLEAR", SizeFlagsVertical = SizeFlags.ShrinkEnd };
         ShellTheme.ApplySecondary(_clear);
         Ladder.OnPress(_clear, () => Cleared());
         row.AddChild(_clear);
 
-        _button = new ConfirmRow { CustomMinimumSize = new Vector2(ButtonWidth, ButtonHeight), SizeFlagsVertical = SizeFlags.ShrinkBegin };
+        _button = new ConfirmRow { CustomMinimumSize = new Vector2(ButtonWidth, ButtonHeight), SizeFlagsVertical = SizeFlags.ShrinkEnd };
         _button.Pressed += () => Pressed();
         _button.BackPressed += () => BackPressed();
         row.AddChild(_button);
@@ -105,13 +111,15 @@ public sealed partial class CardStripView : VBoxContainer
             var (line, take) = (_takes.GetChild(i), strip.Takes[i]);
             line.GetChild<IconSlot>(0).SetIcon("item", take.Item.Value);
             var words = line.GetChild<Label>(1);
-            words.Text = $"{Labels.Item(take.Item)} {take.Amount} · {take.Words}".ToUpperInvariant();
+            words.Text = $"{Labels.Item(take.Item).ToUpperInvariant()} {take.Amount} · {take.Words}";
             ShellTheme.Tint(words, take.Source == InputSource.Short ? ShellPalette.StateWarn : ShellPalette.TextDim);
         }
 
         _takes.Visible = strip.Takes.Count > 0;
         _notes.Text = string.Join("\n", strip.Notes);
         _notes.Visible = strip.Notes.Count > 0;
+        _warnings.Text = string.Join("\n", strip.Warnings);
+        _warnings.Visible = strip.Warnings.Count > 0;
         _refusal.Text = strip.Refusal is { } refusal ? Labels.Refusal(refusal) : string.Empty;
         _refusal.Visible = strip.Refusal is not null;
 

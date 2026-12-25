@@ -18,17 +18,13 @@ public sealed partial class PickerRow : PanelContainer
 {
     private const int ImageSize = 40;
 
-    /// <summary>
-    /// A wide picture, for a frame's drawing (a glass row's bot, a side panel's frame), which in a 40px
-    /// square was a speck.
-    /// </summary>
+    /// <summary>A glass row's picture, wide because it is a bot's frame drawing, which in a 40px square was a speck.</summary>
     private static readonly Vector2 WideImage = new(72, 44);
 
     private readonly PickerChoice _choice;
     private readonly bool _sublineOnHover;
     private readonly bool _glass;
     private readonly bool _wrap;
-    private readonly bool _wide;
 
     private Label? _subline;
     private bool _hot;
@@ -39,10 +35,8 @@ public sealed partial class PickerRow : PanelContainer
     /// wide as its longest row, but the side zone cannot, and a name or a stat change cut short there
     /// is a reading lost.
     /// </param>
-    /// <param name="wide">Whether the picture is a frame's wide drawing; a glass row's always is.</param>
-    public PickerRow(PickerChoice choice, bool sublineOnHover, bool glass, bool wrap = false, bool wide = false)
+    public PickerRow(PickerChoice choice, bool sublineOnHover, bool glass, bool wrap = false)
     {
-        _wide = wide;
         _choice = choice;
         _sublineOnHover = sublineOnHover;
         _glass = glass;
@@ -113,7 +107,7 @@ public sealed partial class PickerRow : PanelContainer
         AddChild(row);
 
         // A bot the bay cannot take is greyed, its picture drawn in the faint text colour.
-        var area = _glass || _wide ? WideImage : new Vector2(ImageSize, ImageSize);
+        var area = _glass ? WideImage : new Vector2(ImageSize, ImageSize);
         Control image = _choice.Art is null
             ? new IconSlot("control", "close", ImageSize, ShellPalette.TextDim)
             : LineArtThumb.Create(
