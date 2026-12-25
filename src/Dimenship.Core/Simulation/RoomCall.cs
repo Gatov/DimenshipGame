@@ -31,7 +31,8 @@ internal enum CallRefusal
 /// one, and why nothing is called when nothing is.
 /// <para>
 /// <paramref name="Product"/> is null when no job was chosen, and <paramref name="Recipe"/> while the source is
-/// not known. <paramref name="Standing"/> is the tasks to keep for the others to read (<see cref="ProgramTask"/>).
+/// not known. <paramref name="Standing"/> is every task the program's lines made this time that nothing is called for
+/// (<see cref="ProgramTask"/>): the room's whole list from now on, so one whose line was not reached is gone.
 /// <paramref name="Unmet"/> is what one load from each source the load lines looked for would take, in the order
 /// they looked, when none was found: any one would do. <paramref name="Missing"/> is the first input storage is
 /// short of, and by how much, for what is asked of the others: one batch of ordered work, or all of a job the
@@ -136,7 +137,7 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
         var end = RuleRunner.Run(ProgramOf(room), readings);
         if (readings.Job is not { } job)
         {
-            return Nothing;
+            return new(null, null, 0, null, readings.Tasks, Array.Empty<ItemAmount>(), CallRefusal.NothingToDo);
         }
 
         var recipe = job.Recipe;
@@ -183,7 +184,12 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
             : 0;
         return called == 0
             ? Refuse(CallRefusal.CannotCall, FirstShort(recipe))
-            : new RoomDecision(job.Product, recipe, called, job.Ordered, Array.Empty<ProgramTask>(), Array.Empty<ItemAmount>(), CallRefusal.None);
+            : new RoomDecision(job.Product, recipe, called, job.Ordered, Unstarted(), Array.Empty<ItemAmount>(), CallRefusal.None);
+
+        // The loaded task goes whole, however little it brought: what the rest would have made is need again (Decision 5).
+        // It is the job line's, whatever recipe the load named.
+        IReadOnlyList<ProgramTask> Unstarted() =>
+            job.Ordered is null ? readings.Tasks.Where(t => t.Recipe != job.Recipe?.Id).ToList() : readings.Tasks;
 
         // A room no built line reaches, which content gives no planned room, lacks all of its first input: none can arrive.
         ItemAmount? FirstShort(SchematicDefinition made)
@@ -201,9 +207,7 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
         }
 
         RoomDecision Refuse(CallRefusal why, ItemAmount? missing = null, IReadOnlyList<ItemAmount>? unmet = null) => new(
-            job.Product, recipe, 0, job.Ordered,
-            job.Ordered is null && recipe is not null ? new[] { new ProgramTask(recipe.Id, job.Wanted(recipe)) } : Array.Empty<ProgramTask>(),
-            unmet ?? Array.Empty<ItemAmount>(), why, missing);
+            job.Product, recipe, 0, job.Ordered, readings.Tasks, unmet ?? Array.Empty<ItemAmount>(), why, missing);
     }
 
     /// <summary>
@@ -290,9 +294,6 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
                 : Size.Batches;
     }
 
-    private static RoomDecision Nothing { get; } =
-        new(null, null, 0, null, Array.Empty<ProgramTask>(), Array.Empty<ItemAmount>(), CallRefusal.NothingToDo);
-
     /// <summary>
     /// What one job line comes to, or null for nothing, which the cycle sets as the job, overwriting the one before
     /// (named rules spec, Decision 3). A <c>min(need, n)</c> of something not needed is nothing to do and is settled
@@ -359,7 +360,7 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
             $"Room '{room.Id}' runs program '{room.Program}', which neither the catalog nor the campaign holds.");
 
     /// <summary>
-    /// An empty room's cycle: its readings, and what the actions reached have set so far (named rules spec, Decision 3).
+    /// An empty room's cycle: its readings, the tasks its lines have made, and what the actions reached have set so far (named rules spec, Decision 3).
     /// Each action overwrites what it sets, so what stands at the end of the run is what the last one reached said; a
     /// question about the job reads the job set so far, so <c>job needs material</c> above every job line is false. The
     /// load is only recorded, and applies to the job that stands at the end: a load line above the job line loads for it.
@@ -369,9 +370,16 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
     {
         private (ItemId Item, long Amount)? _need;
         private Handout? _handout;
-        private IReadOnlyList<ProgramTask> _tasks = Array.Empty<ProgramTask>();
+        private readonly List<ProgramTask> _tasks = new();
 
         public Chosen? Job { get; private set; }
+
+        /// <summary>
+        /// The tasks this cycle's job lines made, in the order they were reached. A job line further down overwrites
+        /// <see cref="Job"/> and leaves the earlier line's task here, which is how a factory holds Modules it cannot start
+        /// while it works on their Components.
+        /// </summary>
+        public IReadOnlyList<ProgramTask> Tasks => _tasks;
 
         public LoadJob? Load { get; private set; }
 
@@ -385,11 +393,11 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
             {
                 case SetJob or TakeOrderedWork:
                     Job = call.Choose(room, action, this);
-                    _tasks = Job is { Ordered: null, Recipe: { } recipe } job
-                        ? new[] { new ProgramTask(recipe.Id, job.Wanted(recipe)) }
-                        : Array.Empty<ProgramTask>();
-                    _handout = null;
-                    _need = null;
+                    if (Job is { Ordered: null, Recipe: { } recipe })
+                    {
+                        Keep(new ProgramTask(recipe.Id, Job.Wanted(recipe)));
+                    }
+
                     break;
                 case LoadJob load:
                     Load = load;
@@ -400,6 +408,23 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
                 default:
                     throw new InvalidOperationException($"A {action.GetType().Name} is no action of a facility.");
             }
+        }
+
+        // One task a recipe: a second line for the same product resizes the task the first made.
+        private void Keep(ProgramTask task)
+        {
+            var at = _tasks.FindIndex(t => t.Recipe == task.Recipe);
+            if (at < 0)
+            {
+                _tasks.Add(task);
+            }
+            else
+            {
+                _tasks[at] = task;
+            }
+
+            _handout = null;
+            _need = null;
         }
 
         public bool Holds(Fact fact) => fact switch
@@ -428,7 +453,7 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
         }
 
         /// <summary>
-        /// The stock as handed out now, with the task this cycle's job line made in place of those the room had. One walk for
+        /// The stock as handed out now, with the tasks this cycle's job lines made in place of those the room had. One walk for
         /// all that is asked between two job lines: every empty room asks it several times a tick.
         /// </summary>
         private Handout Handout => _handout ??= call.Walk(tally, (room.Id, _tasks));
