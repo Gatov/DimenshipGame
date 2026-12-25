@@ -342,9 +342,9 @@ public class LaunchComposerTests
 
         Assert.That(composer.Stock, Is.EqualTo(new[]
         {
-            new HangarBot(First, "HM-K8", Hauler, NearestRock, Usable: true, Aboard: true),
-            new HangarBot(Second, "SE-K8", Surveyor, null, Usable: false, Aboard: false),
-            new HangarBot(Third, "HM-B3", Hauler, NearestRock, Usable: true, Aboard: false),
+            new HangarBot(First, "HM-K8", Hauler, NearestRock, Usable: true, Aboard: true, Lack: null, Refused: false),
+            new HangarBot(Second, "SE-K8", Surveyor, null, Usable: false, Aboard: false, Lack: null, Refused: true),
+            new HangarBot(Third, "HM-B3", Hauler, NearestRock, Usable: true, Aboard: false, Lack: null, Refused: false),
         }));
     }
 
@@ -380,6 +380,90 @@ public class LaunchComposerTests
 
         Assert.That(composer.BotsFor(1).Select(b => b.Name), Is.EqualTo(new[] { "HM-B3" }),
             "neither the Evidence Bot nor the miner that is away");
+    }
+
+    // Bots that cannot work (bot equipment spec, Decision 6).
+
+    private static readonly BotBuild Grounded = Runs.MinerBuild.With("thruster", null);
+
+    /// <summary>The camera and a thruster, which the Surveyor's own power does not run.</summary>
+    private static readonly BotBuild Dim = Runs.Set(Runs.Evidence, Surveyor).With("thruster", new FittingId("standard_thruster"));
+
+    private static Vessel VesselOf(params BotBuild[] bots)
+    {
+        var vessel = VesselWith();
+        foreach (var bot in bots)
+            vessel.PutInHangar(bot);
+        vessel.Engine.Advance(1);
+        return vessel;
+    }
+
+    [Test]
+    public void ThePicker_ListsABotThatCannotWork_WithItsReason_AndGreysItAtATimedSite()
+    {
+        var vessel = VesselOf(Runs.MinerBuild, Grounded, Dim, Runs.Set(Runs.Evidence, Surveyor));
+        var composer = Composer(DockA, vessel);
+
+        Assert.That(composer.BotsFor(1).Select(b => (b.Name, b.Lack, b.Refused)),
+            Is.EqualTo(new[] { ("HM-K8", null, false), ("HM-B3", "NO THRUSTER", false) }));
+        Assert.That(composer.Fill(1, Second), Is.True, "a field takes it");
+        Assert.That(composer.Bays[0], Is.EqualTo(new LaunchBay(1, true, Second, "NO THRUSTER", NearestRock)));
+        Assert.That(vessel.Engine.Execute(composer.Command!), Is.InstanceOf<CommandAccepted>());
+
+        composer.ChooseKind(MissionKind.Investigation);
+
+        Assert.That(composer.BotsFor(1).Select(b => (b.Name, b.Lack, b.Refused)),
+            Is.EqualTo(new[] { ("SE-K8", "SHORT OF POWER", true), ("SE-B3", null, false) }),
+            "and the one with no thruster lacks nothing at a site with nowhere to fly to");
+        Assert.That(composer.Fill(1, Third), Is.False);
+    }
+
+    /// <summary>The reason a row gives is about the site chosen: a camera's bot is not for mining, whatever else it is without.</summary>
+    [Test]
+    public void TheStock_SaysNoTool_AndNothingOfABotForOtherWork()
+    {
+        var composer = Composer(DockA, VesselOf(Vessel.Bare(Hauler), Dim));
+
+        Assert.That(composer.Stock.Select(b => (b.Name, b.Usable, b.Lack, b.Refused)),
+            Is.EqualTo(new[] { ("H-K8", false, "NO TOOL", true), ("SE-K8", false, null, true) }));
+    }
+
+    [Test]
+    public void ABay_IsNotFilledByItself_WithABotTheSiteWouldRefuse()
+    {
+        var vessel = VesselOf(Dim);
+        var composer = Composer(DockA, vessel);
+        composer.ChooseKind(MissionKind.Investigation);
+
+        Assert.That(composer.Bays[0], Is.EqualTo(new LaunchBay(1, true, null, LaunchComposer.AssembleOne)));
+        Assert.That(composer.Command, Is.Null);
+
+        vessel.PutInHangar(Surveyor);
+        vessel.Engine.Advance(1);
+        composer.Refresh(vessel.Engine.Snapshot);
+
+        Assert.That(composer.Command!.Bots, Is.EqualTo(new[] { Second }), "the first the site would take");
+    }
+
+    [Test]
+    public void TheEstimate_ReadsEachBaysOwnBuild()
+    {
+        var light = Runs.Set(Runs.Mining, Surveyor);
+        var composer = Composer(DockA, VesselOf(Runs.MinerBuild, light, Grounded));
+        TripRange Flown(params (BotBuild Build, int Bay)[] crew) => TripSamples.Fly(
+            Runs.Rift, Runs.Dock, crew.Select(m => new CrewMember(m.Build, Runs.NearestRock, m.Bay)).ToList(), Vessel.Catalog);
+
+        composer.Fill(2, Second);
+        Assert.That(composer.Estimate.Typical, Is.EqualTo(Flown((Runs.MinerBuild, 1), (light, 2))));
+
+        composer.Fill(1, Third);
+        var alone = Flown((light, 2));
+        Assert.That(composer.Estimate.Typical, Is.EqualTo(alone), "the bot in bay 2 does it all");
+        Assert.That(composer.Estimate.Saving, Is.Zero, "one bot works, so there is nothing for it to save against");
+        Assert.That(composer.Bays.Select(b => b.Note), Is.EqualTo(new[] { "NO THRUSTER", null }), "and it is not the one that saves no time");
+
+        composer.Fill(2, null);
+        Assert.That(composer.Estimate, Is.EqualTo(new TripEstimate(10, 20, 0, 20, 50, new TripRange(50, 50, 50), Sampled: true)), "the way there and back");
     }
 
     [Test]

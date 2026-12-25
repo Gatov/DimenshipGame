@@ -693,12 +693,12 @@ public sealed partial class LaunchHoloscreen : Control
     }
 
     /// <summary>
-    /// How many bots fly, for the ring's lanes: one entry, the crew aboard at a rock field (one when the bays are empty,
-    /// as the estimate counts it), whose bots fly the whole work at once on their programs; a timed site is one lane,
+    /// How many bots fly, for the ring's lanes: one entry, the crew aboard at a rock field that can work there (one when
+    /// nobody can or the bays are empty, as the estimate counts it), whose bots fly the whole work at once on their programs; a timed site is one lane,
     /// the whole ring. The ring once drew a field's even rounds; a run has none.
     /// </summary>
     private IReadOnlyList<int> Lanes(StratumDefinition site) =>
-        new[] { site.Field is null ? 1 : Math.Max(1, _composer.Crew) };
+        new[] { site.Field is null ? 1 : Math.Max(1, _stock.Count(bot => bot.Aboard && bot.Lack is null)) };
 
     /// <summary>"CRAFT · PAD 1 · 2 BAYS", or "… · 1 OF 2 BAYS FILLED" once a bot is aboard, as the 4-bay mockup counts them.</summary>
     private string CraftCaption()
@@ -716,7 +716,8 @@ public sealed partial class LaunchHoloscreen : Control
 
 
     /// <summary>
-    /// A bay as its box draws it: its bot by name (with SAVES NO TIME under it when the bot adds no round), or
+    /// A bay as its box draws it: its bot by name (with SAVES NO TIME under it when the bot adds no round, and what it lacks,
+    /// NO THRUSTER, when it will stay aboard), or
     /// why it is closed, or, empty, what would fill it: ADD A BOT while a spare bot of the site's type
     /// is free, and ASSEMBLE ONE IN ROBOTICS while none is. LEAVE EMPTY is the picker's choice and not
     /// a face, because a bay the player emptied is still a bay a press can fill.
@@ -731,7 +732,7 @@ public sealed partial class LaunchHoloscreen : Control
         if (_stock.FirstOrDefault(row => row.Id == bay.Bot) is not { } bot)
         {
             return new BayFace(
-                null, bay.Note ?? (_composer.BotsFor(bay.Number).Count > 0 ? "ADD A BOT" : LaunchComposer.AssembleOne), null, true);
+                null, bay.Note ?? (_composer.BotsFor(bay.Number).Any(b => !b.Refused) ? "ADD A BOT" : LaunchComposer.AssembleOne), null, true);
         }
 
         var picture = BotPicture.Of(bot.Kind);
@@ -921,7 +922,7 @@ public sealed partial class LaunchHoloscreen : Control
 
         foreach (var (bot, status) in rail)
         {
-            var usable = bot.Usable;
+            var usable = !bot.Refused;
 
             // A glass card per bot, as the mockup's hangar draws them, and a picture a player can
             // tell a hauler from a rover by.
@@ -979,11 +980,14 @@ public sealed partial class LaunchHoloscreen : Control
         return height;
     }
 
-    /// <summary>The reason a bot cannot go (NOT FOR MINING), or the bay that holds it (IN BAY 1), or nothing.</summary>
+    /// <summary>
+    /// The reason a bot cannot go (NO TOOL, SHORT OF POWER, or NOT FOR MINING when its tool is for other work), or the bay that
+    /// holds it (IN BAY 1), whose box says what it lacks, or what would keep it aboard, or nothing.
+    /// </summary>
     private string? StockStatus(HangarBot bot) =>
-        !bot.Usable ? LaunchComposer.NotFor(_composer.Kind)
+        bot.Refused ? bot.Lack ?? LaunchComposer.NotFor(_composer.Kind)
         : _bays.FirstOrDefault(bay => bay.Bot == bot.Id) is { } bay ? $"IN BAY {bay.Number}"
-        : null;
+        : bot.Lack;
 
     /// <summary>
     /// A line of a hangar row, one fact per line and clipped, never wrapped: a wrapped label reports
@@ -1000,7 +1004,8 @@ public sealed partial class LaunchHoloscreen : Control
 
     /// <summary>
     /// The open picker's rows, for its bay: the bots it may take, by name and kind (bots are individuals spec, Decision 5),
-    /// each over the program it keeps, then LEAVE EMPTY. With none to take, one greyed row says so and what would help.
+    /// each over the program it keeps, or over the reason it cannot do its work, and greyed where the site refuses it for that
+    /// (bot equipment spec, Decision 6), then LEAVE EMPTY. With none to list, one greyed row says so and what would help.
     /// </summary>
     private IReadOnlyList<PickerChoice> Choices()
     {
@@ -1017,9 +1022,9 @@ public sealed partial class LaunchHoloscreen : Control
             var kept = bot.Program is { } id ? _snapshot?.Program(id)?.Label.ToUpperInvariant() : null;
             return new PickerChoice(
                 $"{bot.Name} · {Labels.Item(bot.Kind)}",
-                kept is null ? picture?.Frame.ToUpperInvariant() : $"PROGRAM: {kept}",
+                bot.Lack ?? (kept is null ? picture?.Frame.ToUpperInvariant() : $"PROGRAM: {kept}"),
                 picture?.Art,
-                Enabled: true,
+                Enabled: !bot.Refused,
                 Note: null,
                 Chip: null,
                 Current: bay?.Bot == bot.Id);

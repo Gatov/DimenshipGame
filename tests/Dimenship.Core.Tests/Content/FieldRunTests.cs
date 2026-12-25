@@ -695,13 +695,17 @@ public class FieldRunTests
         Assert.That(Run(Rift.Grow(8), Nearest, Nearest), Is.Not.EqualTo(run));
     }
 
+    /// <summary>What no launch could have sent. A bot that is only fitted wrong is not here: it stays aboard (<see cref="FieldCrewTests"/>).</summary>
     [Test]
-    public void ACrewThatCannotFly_IsRefused() => Assert.Multiple(() =>
+    public void ACrewNoLaunchCouldSend_IsRefused() => Assert.Multiple(() =>
     {
         var rocks = Rift.Grow(7);
         Assert.That(() => Run(rocks, Hold, new CrewMember(new BotBuild(FieldVessel.MatterMix, Array.Empty<SocketFitting>()), Nearest)), Throws.ArgumentException, "an item that is no frame");
-        Assert.That(() => Run(rocks, Hold, new CrewMember(FieldVessel.MinerBuild.With("tool", null), Nearest)), Throws.ArgumentException, "a bot with no tool");
-        Assert.That(() => Run(rocks, Hold, new CrewMember(FieldVessel.MinerBuild.With("thruster", null), Nearest)), Throws.ArgumentException, "a bot that cannot fly");
+        var blunt = new FittingId("blunt");
+        var parts = FieldVessel.Builder().Fitting(WorldBuilder.Tool(blunt, FieldVessel.Mining, cutsPerTick: 0)).Catalog();
+        Assert.That(
+            () => FieldRun.Of(Rift, rocks, FieldVessel.MatterMix, Hold, new[] { new CrewMember(FieldVessel.MinerBuild.With("tool", blunt), Nearest) }, parts),
+            Throws.ArgumentException, "a tool that cuts nothing, which the loader refuses");
         Assert.That(() => Run(rocks, Hold, new CrewMember(FieldVessel.MinerBuild, Nearest, 2), new CrewMember(FieldVessel.MinerBuild, Nearest, 1)), Throws.ArgumentException, "bays out of order");
         Assert.That(() => Run(rocks, Enumerable.Repeat(Nearest, 9).ToArray()), Throws.ArgumentException, "more bots than places at a rock");
     });

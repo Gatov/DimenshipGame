@@ -19,6 +19,11 @@ public enum RunNoteKind
 
     /// <summary>A bot came to a rock another had cut out while it flew, or took the last of as it began.</summary>
     FoundGone,
+
+    /// <summary>
+    /// A bot whose build cannot work a field, so that no program could have sent it out (bot equipment spec, Decision 6).
+    /// </summary>
+    StayedAboard,
 }
 
 /// <summary>What the bot of one bay took of a rock it split with others, in milli-units, in the cut that ended it.</summary>
@@ -29,10 +34,13 @@ public readonly record struct BotShare(int Bay, long Amount);
 /// ended. Bays and rocks are numbered from 1; a number a note does not use is 0. <see cref="Untargeted"/> is a short
 /// trip's rocks no bot ever targeted and <see cref="Shares"/> a split rock's shares in bay order, and each is null on
 /// any other note. A split's <see cref="Bay"/> is the first of its bays, which is where it stands in the report.
+/// <see cref="Lack"/> is why a bot stayed aboard, and <see cref="Reading"/> what it could do as it flew: one lack is told in
+/// two ways (<see cref="BotLackText"/>), and a report that looked the bot up would tell of what it is fitted with now. A
+/// report is worked out again with its run and never saved.
 /// </summary>
 public sealed record RunNote(
     RunNoteKind Kind, int Bay = 0, int Rock = 0, int OtherBay = 0, long Ticks = 0, long Amount = 0,
-    IReadOnlyList<int>? Untargeted = null, IReadOnlyList<BotShare>? Shares = null)
+    IReadOnlyList<int>? Untargeted = null, IReadOnlyList<BotShare>? Shares = null, BotLack Lack = BotLack.None, BotReading? Reading = null)
 {
     /// <summary>
     /// The line as the Missions panel shows it: <c>HM-K8 AND HM-B3 SPLIT ROCK 3: 350 KG EACH</c>. A field's rocks are
@@ -58,6 +66,7 @@ public sealed record RunNote(
                 $"{crew[note.Bay]} WAITED {note.Ticks} S {(note.Rock == 0 ? "AT THE CRAFT" : $"AT ROCK {note.Rock}")}: NO ROCK MATCHED ITS TARGET",
             RunNoteKind.Split => SplitWords(note.Rock, note.Shares ?? Array.Empty<BotShare>(), crew),
             RunNoteKind.FoundGone => $"{crew[note.Bay]} FOUND ROCK {note.Rock} GONE: {crew[note.OtherBay]} HAD CUT IT",
+            RunNoteKind.StayedAboard => $"{crew[note.Bay]} STAYED ABOARD: {BotLackText.Of(note.Lack, note.Reading!)}",
             _ => throw new ArgumentOutOfRangeException(nameof(note), note.Kind, "A note the report does not word."),
         };
     }
@@ -65,11 +74,11 @@ public sealed record RunNote(
     /// <summary>Equal when every number is equal and the rocks and shares listed are the same, so two runs compare.</summary>
     public bool Equals(RunNote? other) =>
         other is not null && Kind == other.Kind && Bay == other.Bay && Rock == other.Rock && OtherBay == other.OtherBay
-        && Ticks == other.Ticks && Amount == other.Amount
+        && Ticks == other.Ticks && Amount == other.Amount && Lack == other.Lack && Reading == other.Reading
         && (Untargeted ?? Array.Empty<int>()).SequenceEqual(other.Untargeted ?? Array.Empty<int>())
         && (Shares ?? Array.Empty<BotShare>()).SequenceEqual(other.Shares ?? Array.Empty<BotShare>());
 
-    public override int GetHashCode() => HashCode.Combine(Kind, Bay, Rock, OtherBay, Ticks, Amount);
+    public override int GetHashCode() => HashCode.Combine(Kind, Bay, Rock, OtherBay, Ticks, Amount, Lack);
 
     private static string SplitWords(int rock, IReadOnlyList<BotShare> shares, IReadOnlyDictionary<int, string> crew)
     {

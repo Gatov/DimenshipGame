@@ -47,6 +47,11 @@ public sealed record BotLeg(
 /// read one answer, a save need store only the seed and the crew's programs, and the same launch is the same trip.
 /// <see cref="FieldTrip"/> has the rules by which it is flown.
 /// <para>
+/// A bot whose build cannot work a field is of the crew all the same (bot equipment spec, Decision 6): it is docked in its
+/// bay from the first tick to the last, its program is never asked, and the report says why. Refused here, it would stop the
+/// vessel on the tick its craft arrived, and a save of that trip could never be loaded.
+/// </para>
+/// <para>
 /// Beside the legs it answers for any moment in milli-ticks: where a bot is, what it carries, what is left of a rock and
 /// what has landed. The answers are worked out from the legs and not recorded a tick at a time, which they can be because
 /// a cut takes the bot's full rate on every tick but its last. They move evenly inside a tick and meet the kernel's own
@@ -168,10 +173,11 @@ public sealed class FieldRun : IEquatable<FieldRun>
         var readings = crew.Select(member => BotReading.Of(catalog, member.Build)).ToList();
         for (var i = 0; i < readings.Count; i++)
         {
-            // Such a bot would divide a flight by no thrust, or stand at a rock cutting nothing to the work limit.
-            if (readings[i].Lack(atField: true) != BotLack.None || readings[i].CutsPerTick < 1)
+            // It would stand at a rock taking nothing to the work limit. The loader lets no tool for a purpose with targets cut
+            // nothing, so this is no lack of the player's making and has no line in a report.
+            if (readings[i].Lack(atField: true) == BotLack.None && readings[i].CutsPerTick < 1)
             {
-                throw new ArgumentException($"The '{crew[i].Build.Frame}' in bay {bays[i]} is not fitted to work a field.", nameof(crew));
+                throw new ArgumentException($"The tool of the '{crew[i].Build.Frame}' in bay {bays[i]} cuts nothing.", nameof(crew));
             }
         }
 

@@ -12,7 +12,8 @@ namespace Dimenship.ShellModel.Launch;
 /// <summary>
 /// One bay of the launch holoscreen, numbered from 1. <paramref name="Open"/> false is a bay the
 /// trip cannot use, and <paramref name="Note"/> says why; an open bay's note says why it is empty
-/// when it is, and is null when it holds <paramref name="Bot"/>. <paramref name="Program"/> is the program the bot aboard
+/// when it is, and, when it holds <paramref name="Bot"/>, why that bot will stay aboard or that it saves no time, or null.
+/// <paramref name="Program"/> is the program the bot aboard
 /// keeps, which is what it will fly (bots are individuals spec, Decision 3); null for an empty bay, for a bot that keeps
 /// none and at a site where bots run none.
 /// </summary>
@@ -22,16 +23,22 @@ public sealed record LaunchBay(int Number, bool Open, BotId? Bot, string? Note, 
 /// One bot in the pad's hangar, by <paramref name="Name"/>, with the program it keeps. <paramref name="Usable"/> says its
 /// tool is for what the chosen site takes, and <see cref="LaunchComposer.NotFor"/> speaks for one that is not; a view that
 /// compared frames would grey a bot that can go. <paramref name="Aboard"/> says it sits in one of this launch's bays. A bot that is away is not in the hangar and has no row.
+/// <para>
+/// <paramref name="Lack"/> is why it cannot do the chosen site's work (<see cref="BotLackText"/>), or null. It is null too
+/// for a bot whose tool is for other work, since that and not its thruster is why it stays behind.
+/// <paramref name="Refused"/> says a launch there would turn it away, for its tool or its lack, so a view greys it; a bot
+/// with a lack and not refused goes to its field and stays aboard (bot equipment spec, Decision 6).
+/// </para>
 /// </summary>
-public sealed record HangarBot(BotId Id, string Name, ItemId Kind, ProgramId? Program, bool Usable, bool Aboard);
+public sealed record HangarBot(BotId Id, string Name, ItemId Kind, ProgramId? Program, bool Usable, bool Aboard, string? Lack, bool Refused);
 
 /// <summary>
 /// The trip a launch would fly, phase by phase, in ticks. At a timed site they are the numbers the kernel will step. At a
 /// rock field nobody can say how long the work is before the craft has seen the field, so <see cref="Typical"/> is the
 /// range the bays' crew makes over the sample fields (<see cref="TripSamples"/>), and <see cref="Work"/>,
 /// <see cref="Total"/>, <see cref="OneBotTotal"/> and <see cref="Saving"/> are the middles of their ranges.
-/// <see cref="OneBotTotal"/> is the same trip flown by the first bay's bot alone, the ghost a bigger crew is
-/// measured against, so <see cref="Saving"/> is what the crew in the bays buys and is 0 for one bot.
+/// <see cref="OneBotTotal"/> is the same trip flown by the first bay's bot alone, or by the first that can work where that one
+/// would stay aboard, since a trip nobody works is the shortest there is. It is the ghost a bigger crew is measured against, so <see cref="Saving"/> is what the crew in the bays buys and is 0 for one bot.
 /// <see cref="Sampled"/> is true at a rock field, where a view has to word every number of the work as usual and not as
 /// promised; the range cannot say so itself, because a crew with nothing to cut makes one length of every field.
 /// </summary>
@@ -68,7 +75,7 @@ public readonly record struct TripEstimate(long Prep, long Out, long Work, long 
 /// <para>
 /// It adds no launch rule of its own beyond the limits the content states: a bay past the least of
 /// the site's <c>botLimit</c> and the pad's <c>craftBays</c> is closed, because a bay the content
-/// forbids is not a choice to offer. <see cref="Command"/> is formed whenever a bay holds the site's
+/// forbids is not a choice to offer; and a bot is greyed by <see cref="SiteWork.Takes"/>, the kernel's own question. <see cref="Command"/> is formed whenever a bay holds the site's
 /// bot, and a refusal is the kernel's, worded by the kernel (the spec's anti-goal): a composer that
 /// re-derived the launch's checks would one day disagree with them, and the screen would then hide a
 /// launch the kernel takes or offer one it refuses.
@@ -94,7 +101,7 @@ public readonly record struct TripEstimate(long Prep, long Out, long Work, long 
 /// </summary>
 public sealed class LaunchComposer
 {
-    /// <summary>An open bay's note when no bot of the site's type is free for it.</summary>
+    /// <summary>An open bay's note when no bot the site takes is free for it.</summary>
     public const string AssembleOne = "ASSEMBLE ONE IN ROBOTICS";
 
     /// <summary>The first bay's note at a site that takes no bot, where the launch still goes.</summary>
@@ -218,7 +225,7 @@ public sealed class LaunchComposer
         get
         {
             var limit = OpenBays;
-            var spare = Free().Count - Crew;
+            var spare = Takeable().Count - Crew;
             var bays = new List<LaunchBay>(_craftBays);
             var ordinal = 0;
             for (var i = 0; i < _craftBays; i++)
@@ -236,6 +243,10 @@ public sealed class LaunchComposer
                 {
                     var missing = _choices[i] != BayChoice.Emptied && spare < 1;
                     bays.Add(new LaunchBay(number, true, null, missing ? AssembleOne : null));
+                }
+                else if (LackOf(Aboard(i)!) is { } lack)
+                {
+                    bays.Add(new LaunchBay(number, true, aboard, lack, ProgramOf(i)?.Id));
                 }
                 else
                 {
@@ -259,8 +270,10 @@ public sealed class LaunchComposer
     public IReadOnlyList<HangarBot> Stock => _snapshot.Bots.Where(b => b.Hangar == Hangar).Select(Row).ToList();
 
     /// <summary>
-    /// The bots bay <paramref name="bay"/> (from 1) may take, in roster order: for the site's purpose, free in the hangar, and in
-    /// no other bay. The bay's own bot stands in its list. Empty for a bay the trip cannot use.
+    /// The bots bay <paramref name="bay"/>'s picker lists (bays from 1), in roster order: for the site's purpose, free in the
+    /// hangar, and in no other bay. The bay's own bot stands in its list. One the site would refuse is listed too, marked
+    /// <see cref="HangarBot.Refused"/>, so the player reads why it cannot go instead of missing it; <see cref="Fill"/> will not
+    /// take it. Empty for a bay the trip cannot use.
     /// </summary>
     public IReadOnlyList<HangarBot> BotsFor(int bay) =>
         bay < 1 || bay > OpenBays
@@ -268,7 +281,23 @@ public sealed class LaunchComposer
             : Free().Where(b => _aboard[bay - 1] == b.Id || !_aboard.Contains(b.Id)).Select(Row).ToList();
 
     private HangarBot Row(BotState bot) => new(
-        bot.Id, bot.Name, bot.Kind, bot.Program, TakesBots && bot.Purpose == Site.Purpose, _aboard.Contains(bot.Id));
+        bot.Id, bot.Name, bot.Kind, bot.Program, TakesBots && bot.Purpose == Site.Purpose, _aboard.Contains(bot.Id),
+        LackOf(bot), Refused: !SiteTakes(bot));
+
+    /// <summary>Why a bot cannot do the chosen site's work, in words, or null: nothing is wrong, or its tool is for other work.</summary>
+    private string? LackOf(BotState bot)
+    {
+        if (!TakesBots || (bot.Purpose is { } purpose && purpose != Site.Purpose))
+        {
+            return null;
+        }
+
+        var reading = BotReading.Of(_catalog, bot.Build);
+        var lack = reading.Lack(atField: Site.Field is not null);
+        return lack == BotLack.None ? null : BotLackText.Of(lack, reading);
+    }
+
+    private bool SiteTakes(BotState bot) => SiteWork.Takes(Site, BotReading.Of(_catalog, bot.Build));
 
     /// <summary>
     /// The trip the crew in the bays would fly, over the sample fields at a rock field, beside the one-bot trip. An
@@ -282,7 +311,8 @@ public sealed class LaunchComposer
             var typical = Typical(crew);
             return new TripEstimate(
                 SimulationEngine.LaunchPreparationTicks, Site.TransitTicks, typical.Middle - TripClock.TripLength(Site, SiteWork.None),
-                Site.TransitTicks, Typical(crew.Take(1).ToList()).Middle, typical, Sampled: Site.Field is not null);
+                Site.TransitTicks, Typical((Workers(crew) is { Count: > 0 } workers ? workers : crew).Take(1).ToList()).Middle, typical,
+                Sampled: Site.Field is not null);
         }
     }
 
@@ -403,7 +433,7 @@ public sealed class LaunchComposer
 
     /// <summary>
     /// Puts <paramref name="bot"/> in bay <paramref name="bay"/> (from 1), or empties it when null
-    /// (LEAVE EMPTY). A closed bay and a bot not in <see cref="BotsFor"/> are refused: false, and nothing
+    /// (LEAVE EMPTY). A closed bay, a bot not in <see cref="BotsFor"/> and one the site would refuse are refused: false, and nothing
     /// changes, so the screen can never show bays the launch would not fly.
     /// </summary>
     public bool Fill(int bay, BotId? bot)
@@ -421,7 +451,7 @@ public sealed class LaunchComposer
             return true;
         }
 
-        if (BotsFor(bay).All(b => b.Id != bot))
+        if (BotsFor(bay).All(b => b.Id != bot || b.Refused))
         {
             return false;
         }
@@ -445,7 +475,7 @@ public sealed class LaunchComposer
 
     private void Settle()
     {
-        var free = Free().Select(b => b.Id).ToList();
+        var free = Takeable().Select(b => b.Id).ToList();
         var auto = Math.Min(Remembered(), OpenBays);
         var wanted = Enumerable.Range(0, OpenBays)
             .Where(i => _choices[i] == BayChoice.Filled || (_choices[i] == BayChoice.Auto && i < auto))
@@ -471,7 +501,10 @@ public sealed class LaunchComposer
         Seat(_ => free.Count > 0 ? free[0] : null);
     }
 
-    /// <summary>The bots for the site's purpose a launch could take from the hangar now, in roster order.</summary>
+    /// <summary>Those of <see cref="Free"/> a launch to the site would take, which are the ones a bay may be filled with.</summary>
+    private IReadOnlyList<BotState> Takeable() => Free().Where(SiteTakes).ToList();
+
+    /// <summary>The bots for the site's purpose that are free in the hangar now, in roster order, the ones that cannot work too.</summary>
     private IReadOnlyList<BotState> Free() =>
         Site.Purpose is { } purpose ? HangarBots.Free(_snapshot, Hangar, purpose) : Array.Empty<BotState>();
 
@@ -500,15 +533,20 @@ public sealed class LaunchComposer
     private int Remembered() => TripsOfTheKind().FirstOrDefault()?.Bays.Count ?? 1;
 
     /// <summary>
-    /// Whether the <paramref name="ordinal"/>th bot aboard leaves the trip no shorter than the trip without it: the
-    /// middle sample of the first <paramref name="ordinal"/> bays' bots on their programs against that of the first one
-    /// fewer, or a timed site, whose work is the same for any crew.
+    /// Whether the <paramref name="ordinal"/>th bot aboard that can work leaves the trip no shorter than the trip without it:
+    /// the middle sample of the first <paramref name="ordinal"/> of them on their programs against that of the first one
+    /// fewer, or a timed site, whose work is the same for any crew. A bot that stays aboard is not counted, or the one that
+    /// does all the work beside it would be said to save no time.
     /// </summary>
     private bool AddsNoRound(int ordinal)
     {
-        var crew = Flown();
+        var crew = Workers(Flown());
         return Typical(crew.Take(ordinal).ToList()).Middle >= Typical(crew.Take(ordinal - 1).ToList()).Middle;
     }
+
+    /// <summary>Those of a field's <paramref name="crew"/> that can work there, in bay order.</summary>
+    private IReadOnlyList<CrewMember> Workers(IReadOnlyList<CrewMember> crew) =>
+        crew.Where(m => BotReading.Of(_catalog, m.Build).Lack(atField: true) == BotLack.None).ToList();
 
     /// <summary>
     /// The crew in the bays as the kernel will fly it, in bay order: each bot aboard, fitted as it is, on the program it

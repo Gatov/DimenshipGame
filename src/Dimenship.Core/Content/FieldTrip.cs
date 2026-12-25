@@ -19,6 +19,10 @@ namespace Dimenship.Core.Content;
 /// stays for either to come back to. No tick takes more than the hold has room for beside everything landed and carried,
 /// so what is cut always fits, and a trip ends whatever the programs say: from the recall on none of them is run.
 /// </para>
+/// <para>
+/// A bot that cannot work a field stands at its dock and decides nothing. It is kept in the crew, and not left out and put
+/// back after, so that its bay, its place and its one leg are any docked bot's and nothing that reads a run asks which it is.
+/// </para>
 /// </summary>
 internal sealed class FieldTrip
 {
@@ -104,6 +108,12 @@ internal sealed class FieldTrip
 
     private void Decide(Bot bot, long tick)
     {
+        if (bot.Lack != BotLack.None)
+        {
+            Idle(bot, tick);
+            return;
+        }
+
         if (bot.Target is { } held && _left[held] == 0)
         {
             bot.Target = null;
@@ -451,7 +461,9 @@ internal sealed class FieldTrip
             {
                 // A bot that never left says why once, by the rule that kept it, and not again as a wait at the craft.
                 _notes.RemoveAll(n => n.Note.Kind == RunNoteKind.NoRockMatched && n.Note.Bay == bot.Bay);
-                _notes.Add((0, new RunNote(bot.Stayed, bot.Bay)));
+                _notes.Add((0, bot.Lack == BotLack.None
+                    ? new RunNote(bot.Stayed, bot.Bay)
+                    : new RunNote(RunNoteKind.StayedAboard, bot.Bay, Lack: bot.Lack, Reading: bot.Reading)));
             }
         }
 
@@ -491,6 +503,9 @@ internal sealed class FieldTrip
 
         /// <summary>What it can do, by the build it flew with.</summary>
         public BotReading Reading { get; } = reading;
+
+        /// <summary>What keeps it from working the field, so that it stays aboard, or none.</summary>
+        public BotLack Lack { get; } = reading.Lack(atField: true);
 
         public IReadOnlyList<BotLeg> Legs => _legs;
 

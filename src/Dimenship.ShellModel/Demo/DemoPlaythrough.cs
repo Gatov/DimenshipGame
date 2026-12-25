@@ -196,7 +196,7 @@ public static class DemoPlaythrough
                 throw new InvalidOperationException($"On '{director.Current.Id}' at tick {engine.Snapshot.Tick}, the launch screen would not take the site '{site.Id}': {composer.SiteLock(site.Id) ?? "it is not offered"}.");
             for (var bay = 2; bay <= bots; bay++)
             {
-                if (composer.BotsFor(bay).FirstOrDefault() is not { } bot || !composer.Fill(bay, bot.Id))
+                if (composer.BotsFor(bay).FirstOrDefault(b => !b.Refused) is not { } bot || !composer.Fill(bay, bot.Id))
                     return;
             }
 

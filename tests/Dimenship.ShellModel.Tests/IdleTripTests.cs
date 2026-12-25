@@ -34,7 +34,15 @@ public class IdleTripTests
         }),
     };
 
-    private static IReadOnlyList<ProgramRule> RulesOf(string program) => program == "empty" ? Array.Empty<ProgramRule>() : NoSuchRock;
+    /// <summary>Not a program but a build: bots on Nearest Rock with nothing to fly by, which stay aboard all the same.</summary>
+    private const string NoThruster = "no thruster";
+
+    private static IReadOnlyList<ProgramRule> RulesOf(string program) => program switch
+    {
+        "empty" => Array.Empty<ProgramRule>(),
+        NoThruster => Runs.NearestRock.Rules,
+        _ => NoSuchRock,
+    };
 
     private static FacilityProgram Program(string program) => new(new ProgramId("user:9"), "Idle", ProgramFor.OfPurpose(Runs.Mining), RulesOf(program));
 
@@ -49,7 +57,7 @@ public class IdleTripTests
         Accepted(vessel.Engine.Execute(new AddProgram(ProgramFor.OfPurpose(Runs.Mining), "Idle", RulesOf(program))));
         Accepted(vessel.Engine.Execute(new SetNewBotProgram(Runs.Mining, vessel.Engine.State.Programs.Written[^1].Id)));
         for (var i = 0; i < bots; i++)
-            vessel.PutInHangar(Runs.Miner);
+            vessel.PutInHangar(program == NoThruster ? Runs.MinerBuild.With("thruster", null) : Runs.MinerBuild);
         vessel.Engine.Advance(1);
         return vessel;
     }
@@ -63,6 +71,8 @@ public class IdleTripTests
     [TestCase("no such rock", 2)]
     [TestCase("empty", 1)]
     [TestCase("empty", 2)]
+    [TestCase(NoThruster, 1)]
+    [TestCase(NoThruster, 2)]
     public void ATripThatNeedsNoWork_IsReadAtEveryMoment_OutAndHome(string program, int bots)
     {
         var vessel = WithIdle(program, bots);
@@ -124,6 +134,8 @@ public class IdleTripTests
     [TestCase("no such rock", 2)]
     [TestCase("empty", 1)]
     [TestCase("empty", 2)]
+    [TestCase(NoThruster, 1)]
+    [TestCase(NoThruster, 2)]
     public void ATripThatNeededNoWork_IsReplayedFromEndToEnd(string program, int bots)
     {
         var vessel = WithIdle(program, bots);
@@ -189,6 +201,8 @@ public class IdleTripTests
     [TestCase("no such rock", 2)]
     [TestCase("empty", 1)]
     [TestCase("empty", 2)]
+    [TestCase(NoThruster, 1)]
+    [TestCase(NoThruster, 2)]
     public void TheLaunchScreensEstimate_OfACrewThatFindsNothing_IsTheWayThereAndBack(string program, int bots)
     {
         var vessel = WithIdle(program, bots);

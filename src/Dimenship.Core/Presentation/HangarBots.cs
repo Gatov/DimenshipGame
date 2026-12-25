@@ -23,10 +23,11 @@ public static class HangarBots
     }
 
     /// <summary>
-    /// The bots in <paramref name="hangar"/> whose tool is for <paramref name="purpose"/> and a launch would take, of every
+    /// The bots in <paramref name="hangar"/> whose tool is for <paramref name="purpose"/> and that are free to go, of every
     /// frame, in roster order. No more of a frame than the hangar's free stock of it, for a launch takes no other: a bot set
     /// aside for a delivery is still in the hangar by name, and stock does not say which one it is, so the last ones of its
-    /// frame are left out, whatever they are fitted with.
+    /// frame are left out, whatever they are fitted with. A bot that cannot do its work is listed, because a field takes it;
+    /// a timed site does not (<see cref="SiteWork.Takes"/>), and whoever crews a trip there asks that too.
     /// </summary>
     public static IReadOnlyList<BotState> Free(WorldSnapshot snapshot, StorageId hangar, PurposeId purpose)
     {

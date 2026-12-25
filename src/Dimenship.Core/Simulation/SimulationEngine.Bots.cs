@@ -79,7 +79,7 @@ public sealed partial class SimulationEngine
 
     /// <summary>
     /// The bots a launch names, in its order, each one the pad can send to <paramref name="site"/> from
-    /// <paramref name="hangar"/> (bots are individuals spec, Decision 4). Changes nothing, so it can run before the launch's
+    /// <paramref name="hangar"/> (bots are individuals spec, Decision 4; <see cref="SiteWork.Takes"/>). Changes nothing, so it can run before the launch's
     /// first write, and a refusal names the bot, since the player chose that very one.
     /// </summary>
     private IReadOnlyList<Bot> RequireBots(IReadOnlyList<BotId> named, StorageId hangar, StratumDefinition site)
@@ -99,15 +99,21 @@ public sealed partial class SimulationEngine
             }
 
             // A site that takes no bot turns away every one alike, so it is not the missing tool that is told there.
-            var purpose = PurposeOf(bot);
-            if (purpose is null && site.Purpose is not null)
+            var can = BotReading.Of(Catalog, bot.Build);
+            if (can.Purpose is null && site.Purpose is not null)
             {
                 throw new ArgumentException(NoTool(bot));
             }
 
-            if (site.Purpose is null || purpose != site.Purpose)
+            if (site.Purpose is null || can.Purpose != site.Purpose)
             {
                 throw new ArgumentException($"{bot.Name} is not what {site.Label} takes.");
+            }
+
+            // With a tool for the work, power is all a bot can be short of where there is nowhere to fly and nothing to carry.
+            if (!SiteWork.Takes(site, can))
+            {
+                throw new ArgumentException($"{bot.Name} is short of power.");
             }
 
             bots.Add(bot);
