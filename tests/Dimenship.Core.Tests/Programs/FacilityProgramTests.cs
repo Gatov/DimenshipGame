@@ -95,6 +95,48 @@ internal static class SpecPrograms
         Job(products.Select(product => new SetJob(product, Batches(2))).ToArray());
 
     /// <summary>
+    /// The spec's own program (tasks book their material spec, Decision 6): it makes what its queued work lacks, a part at a
+    /// time, the deepest last. A program a player can write; no shipped one holds these lines.
+    /// </summary>
+    public static ProgramRule[] MakesItsParts => PartsOf(5);
+
+    /// <summary>The same with another most a job: 1 makes the parts of one run before those of the next.</summary>
+    public static ProgramRule[] PartsOf(int batches) => new[]
+    {
+        QueuedWorkFirst,
+        new ProgramRule("Modules", new RuleStep[] { If(LacksMaterial, new RuleStep[] { MakesNeeded(DefaultVessel.Module, batches) }) }),
+        new ProgramRule("Components", new RuleStep[] { If(LacksMaterial, new RuleStep[] { MakesNeeded(DefaultVessel.Component, batches) }) }),
+        LoadWhatJobNeeds,
+    };
+
+    /// <summary>The same, and with nothing of its own to do it answers what the others lack.</summary>
+    public static ProgramRule[] AnswersNeeds => new[]
+    {
+        QueuedWorkFirst,
+        new ProgramRule("Modules", new RuleStep[]
+        {
+            If(LacksMaterial, new RuleStep[] { MakesNeeded(DefaultVessel.Module, 5) }),
+            If(new FactHolds(Fact.HasNoJob), new RuleStep[] { MakesNeeded(DefaultVessel.Module, 5) }),
+        }),
+        new ProgramRule("Components", new RuleStep[]
+        {
+            If(LacksMaterial, new RuleStep[] { MakesNeeded(DefaultVessel.Component, 5) }),
+            If(new FactHolds(Fact.HasNoJob), new RuleStep[] { MakesNeeded(DefaultVessel.Component, 5) }),
+        }),
+        LoadWhatJobNeeds,
+    };
+
+    private static FactHolds LacksMaterial => new(Fact.JobLacksMaterial);
+
+    private static ProgramRule QueuedWorkFirst => new("Queue", new RuleStep[]
+    {
+        If(new FactHolds(Fact.HasNoJob), new RuleStep[] { If(new FactHolds(Fact.HasOrderedWork), new RuleStep[] { new TakeOrderedWork(Batches(1)) }) }),
+    });
+
+    /// <summary>A line that answers a need, and no more than is needed.</summary>
+    public static Branch MakesNeeded(ItemId item, int batches) => If(Needed(item), new RuleStep[] { new SetJob(item, UpToNeed(batches)) });
+
+    /// <summary>
     /// A load line that is never reached, because storage is never more than full, so its room stands on
     /// <see cref="RoomWait.NoLoadRule"/>. Leaving the line out would read the same for that room and be another world for
     /// the rest: a program that cannot load what it makes is never counted as help, whatever its room last said.
@@ -177,6 +219,23 @@ public class FacilityProgramTests
             "    load Matter Mix for job",
             "  else if storage has Void Dust for 1 batch",
             "    load Void Dust for job",
+        }));
+
+    [Test]
+    public void AProgramThatMakesItsParts_ReadsAsTheDesignWritesIt() =>
+        Assert.That(Text(new FacilityProgram(new("parts"), "Makes its parts", FacilityType.Factory, SpecPrograms.MakesItsParts)).Skip(4), Is.EqualTo(new[]
+        {
+            "MODULES",
+            "if job lacks material",
+            "  if need Robot Modules > 0",
+            "    job = Robot Modules, min(need, 5)",
+            "COMPONENTS",
+            "if job lacks material",
+            "  if need Components > 0",
+            "    job = Components, min(need, 5)",
+            "LOAD FOR IT",
+            "if job needs material",
+            "  load what job needs",
         }));
 
     [Test]
@@ -366,6 +425,10 @@ public class FacilityProgramTests
             Assert.That(Faults(program.For.Facility!.Value, program.Rules.ToArray()), Is.Empty, program.Label);
         }
 
+        Assert.That(Faults(FacilityType.Factory, SpecPrograms.MakesItsParts), Is.Empty, "a factory may ask what its job lacks");
+        Assert.That(
+            Faults(FacilityType.MatterReactor, SpecPrograms.Load(SpecPrograms.If(new FactHolds(Fact.JobLacksMaterial), new RuleStep[] { new ExitProgram() }))),
+            Is.Empty, "and so may a reactor");
         Assert.That(Faults(FacilityType.Factory), Is.Empty, "a factory's program may have no rules");
         Assert.That(Faults(FacilityType.MatterReactor), Is.Empty, "a reactor's program may have no rules");
         Assert.That(
@@ -394,6 +457,7 @@ public class FacilityProgramTests
         yield return Case("a name taken", "rules[1].name", factory, SpecPrograms.LoadWhatJobNeeds, SpecPrograms.LoadWhatJobNeeds);
         yield return Case("a step after an exit", "rules[0].body[1]", factory, SpecPrograms.Job(new ExitProgram(), press));
         yield return Case("a fact in a pad's", "rules[0].body[0].if", pad, Unload(new FactHolds(Fact.HasNoJob)));
+        yield return Case("what the job lacks in a pad's", "rules[0].body[0].if", pad, Unload(new FactHolds(Fact.JobLacksMaterial)));
         yield return Case("need in a pad's", "rules[0].body[0].if", pad, Unload(SpecPrograms.Needed(DefaultVessel.Component)));
         yield return Case("stock for batches in a pad's", "rules[0].body[0].if", pad, Unload(new StockCovers(DefaultVessel.MatterMix, 1)));
         yield return Case("a product it cannot make", "rules[0].body[0].item", factory,

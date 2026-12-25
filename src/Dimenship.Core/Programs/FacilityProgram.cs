@@ -174,6 +174,13 @@ public enum Fact
 
     /// <summary>A bot is docked at its craft.</summary>
     AtCraft,
+
+    /// <summary>
+    /// There is a job, and what is set aside for its task is less than one run (tasks book their material spec, Decision 6).
+    /// One run and not the whole task, because one run is what a load needs to start: a facility with several queued makes
+    /// the one it has the parts for before the parts of the rest.
+    /// </summary>
+    JobLacksMaterial,
 }
 
 /// <summary>

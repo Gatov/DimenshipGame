@@ -39,7 +39,7 @@ public class ProgramBlocksTests
             Assert.That(ProgramCheck.Faults(type, rules, Vessel.Catalog.Items, Vessel.Catalog.Schematics.All, Vessel.Catalog.TargetKinds), Is.Empty, $"{type}: {block.Keyword} {block.Words}");
         }
 
-        Assert.That(Types.Select(t => ProgramBlocks.For(t, snapshot, Vessel.Catalog).Count), Is.EqualTo(new[] { 13, 13, 5, 9 }));
+        Assert.That(Types.Select(t => ProgramBlocks.For(t, snapshot, Vessel.Catalog).Count), Is.EqualTo(new[] { 14, 14, 5, 9 }));
     }
 
     [Test]

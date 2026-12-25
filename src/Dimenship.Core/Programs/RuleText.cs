@@ -121,6 +121,7 @@ public static class RuleText
         FactHolds { Fact: Fact.HasNoJob } => "this has no job",
         FactHolds { Fact: Fact.HasOrderedWork } => "this has ordered work",
         FactHolds { Fact: Fact.JobNeedsMaterial } => "job needs material",
+        FactHolds { Fact: Fact.JobLacksMaterial } => "job lacks material",
         FactHolds { Fact: Fact.JobIsOrderedWork } => "job is ordered work",
         FactHolds { Fact: Fact.HasNoTarget } => "this has no target",
         FactHolds { Fact: Fact.CarriesCargo } => "this carries cargo",

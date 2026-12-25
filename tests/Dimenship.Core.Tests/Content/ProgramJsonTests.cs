@@ -30,7 +30,7 @@ public class ProgramJsonTests
         foreach (var rules in new[]
                  {
                      SpecPrograms.Basic.Rules, SpecPrograms.FullLoad.Rules, SpecPrograms.BasicReactor.Rules, SpecPrograms.Empty.Rules,
-                     SpecPrograms.UnloadBelow80.Rules, new[] { Everything },
+                     SpecPrograms.UnloadBelow80.Rules, SpecPrograms.MakesItsParts, new[] { Everything },
                  })
         {
             var text = JsonSerializer.Serialize(ProgramJson.Write(rules), Options);

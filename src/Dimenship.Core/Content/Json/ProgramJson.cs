@@ -107,7 +107,8 @@ public static class ProgramJson
     private static readonly (string Name, Fact Value)[] Facts =
     {
         ("no_job", Fact.HasNoJob), ("ordered_work", Fact.HasOrderedWork),
-        ("job_needs_material", Fact.JobNeedsMaterial), ("job_is_ordered_work", Fact.JobIsOrderedWork),
+        ("job_needs_material", Fact.JobNeedsMaterial), ("job_lacks_material", Fact.JobLacksMaterial),
+        ("job_is_ordered_work", Fact.JobIsOrderedWork),
         ("no_target", Fact.HasNoTarget), ("carries_cargo", Fact.CarriesCargo), ("at_craft", Fact.AtCraft),
     };
 

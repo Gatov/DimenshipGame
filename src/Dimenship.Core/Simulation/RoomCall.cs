@@ -432,6 +432,7 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
             Fact.HasNoJob => room.Batch is null && room.PendingScrap == 0 && Job is null,
             Fact.HasOrderedWork => ordered is not null,
             Fact.JobNeedsMaterial => Job is not null,
+            Fact.JobLacksMaterial => OfJob is { RunsCovered: 0 },
             Fact.JobIsOrderedWork => Job?.Ordered is not null,
             Fact.CarriesCargo => call.CarriesCargo(room),
             _ => throw new ArgumentOutOfRangeException(nameof(fact), fact, "A fact no room answers."),

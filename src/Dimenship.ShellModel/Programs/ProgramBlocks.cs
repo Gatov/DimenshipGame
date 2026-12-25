@@ -146,6 +146,7 @@ public static class ProgramBlocks
         }
 
         Ask("job needs material", new FactHolds(Fact.JobNeedsMaterial));
+        Ask("job lacks material", new FactHolds(Fact.JobLacksMaterial));
         Ask("job is ordered work", new FactHolds(Fact.JobIsOrderedWork));
         if (takes.Count > 0)
         {

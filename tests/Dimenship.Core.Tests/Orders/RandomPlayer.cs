@@ -889,6 +889,7 @@ internal sealed class RandomPlayer
             Fact.HasOrderedWork => ordered is not null,
             Fact.JobNeedsMaterial => Job is not null,
             Fact.JobIsOrderedWork => Job?.Ordered is not null,
+            Fact.JobLacksMaterial => throw new NotSupportedException("The player's own sums do not answer it yet."),
             _ => throw new ArgumentOutOfRangeException(nameof(fact), fact, null),
         };
 
