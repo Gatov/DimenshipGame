@@ -128,6 +128,9 @@ the Shallow Rift (the game's first site).*
 - **A trip's field is settled the moment it is launched, and nothing during a trip is left to chance.** The same field,
   crew and programs always end the same way, the report says why, and no reload changes it. *Settled (the owner,
   2026-12-23).*
+- **A trip sent again reaches a stratum like the last one, and not the same one.** So a mission flown again by its
+  earlier plan finds the site set out a little differently, which is why its rocks are new. This also keeps §7 whole: a
+  second visit to the very same stratum would see the same thing. *Settled (the owner, 2026-12-25; GDD §5.13).*
 - **A field holds more than one trip can carry.** A trip ends when the craft's hold is full, never because the rocks ran
   out. *Settled.*
 - **The Shallow Rift is safe.** It never costs a bot, so it is where a player learns and recovers. *Draft (GDD §5.12).*
@@ -386,6 +389,8 @@ For the team. A writer can skip this section.
 
 ## 11. Revision notes
 
+- 2026-12-25: §2.6: a trip sent again reaches a stratum like the last one and not the same one
+  (GDD §5.13, a pad's program launching by a past mission as its template).
 - 2026-12-24: §4.3 and §10: a machine's log crosses while it is away and a recording comes home with the craft
   (`docs/superpowers/specs/2026-12-24-demo-teaches-the-miners-design.md`, Decision 5).
 - 2026-12-23: §2.6, the summary table and §10: a mining site's rocks are new for every trip, and "No dice" says what is

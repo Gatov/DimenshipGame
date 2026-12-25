@@ -27,7 +27,7 @@
 2. v0.8 Design Decision
 3. Preserved Identity
 4. Core Gameplay Loop
-5. Vessel SCADA Schematic (5.8 Production Facilities and Material Flow, 5.9 Passive Systems and Emergency Recovery, 5.10 Equipment, Salvage and Facility Upgrades, 5.11 The Unfinished Vessel, 5.12 The Craft and Its Pad)
+5. Vessel SCADA Schematic (5.8 Production Facilities and Material Flow, 5.9 Passive Systems and Emergency Recovery, 5.10 Equipment, Salvage and Facility Upgrades, 5.11 The Unfinished Vessel, 5.12 The Craft and Its Pad, 5.13 Bots Are Individuals)
 6. Base Layer Without Base-Building
 7. Core Systems Impact
 8. UX / UI Information Architecture
@@ -337,6 +337,21 @@ A Mission Dock and its craft are one facility. The craft is the part of the pad 
 > **Recovery after a loss**  
 > Losing the last extraction bot must not break the recovery invariant of §5.9. Proposed: separating a replacement's metal from void dust alone should take about one operational hour. With the shipped emergency separation recipe and its kilogram prices it takes 75 to 90 game minutes, measured from a pad and an empty hold (`ShippedBalanceTests.WithAPadAndNothingElse_OneOrder_MakesAMiner_In75To90GameMinutes`, which holds that range; `docs/design/balance.md`, Void dust, the way back).
 
+### 5.13 Bots Are Individuals
+
+Settled by the owner on 2026-12-25, and not built: the kernel still holds a bot as a count of an item in the hangar. The work comes in three parts, in this order: bots become individuals and Robotics becomes the place a bot is looked after; then equipment that can be swapped; then a pad's queue of missions and a program that launches.
+
+- **Every bot is one machine with a name.** A name reads `M3-K7`. Its first letter is the bot's purpose: `M` mines, `E` gathers evidence. It is written beside each kind of bot until a bot has equipment, and then it follows the tool. The rest is worked out from the bot's serial number, so no two bots share a name. A name is fixed for the bot's life.
+- **A bot keeps its program.** A program is a named object, and several bots may keep the same one. Changing a program changes how every bot that keeps it flies from its next launch; a trip under way flies the copy it left with. A program some bot keeps cannot be deleted. A bot has its program from the moment it joins the hangar: a new bot starts on the program set for new bots of its kind. Giving a bot another program is instant, wherever the bot is, and takes no trip.
+- **Robotics is where a bot is looked after.** The player picks one of their bots there and changes its program or, in the second part, its equipment, and orders a new bot. The screen is rebuilt for this; the loadout composer that stands there now is a mock.
+- **Equipment is swapped at a factory.** The second part. Every swap the player chooses for a bot is one order on a factory, which books the material of the new parts as any task does. The bot travels there through the lines and back to the hangar when the work is done, and is away meanwhile, so a mission that names it is Waiting. The old part comes out as Scrap, which a reactor recycles; this stands in, for now, for the salvage of §5.10. Changing several parts in one visit costs one trip, so it pays to plan a bot's changes together.
+- **A mission names its bots.** The player chooses the very bots that fly, bay by bay. A mission that needs a variety of bots, such as scavenging, which may include combat, is composed this way.
+- **A queued mission waits for its own bots.** A pad keeps a queue of missions. One whose bot is out on another trip, or in repair, is **Waiting**, and flies when the bot is free. One whose bot is gone, scrapped or destroyed, is **Grounded**: it cannot fly until the player changes its crew or cancels it.
+- **A program launches by a past mission.** A pad's program names a past mission as its template: the same site, and the same bots in the same bays, flown again as a new mission. The bots fly the programs they keep now, not the ones that mission flew with, so a program made better makes every repeat better. Such a launch waits for its bots as a queued mission does, Waiting or Grounded. The craft reaches a stratum like the one before and not the same one, so what it finds is set out a little differently (World Rules §2.6).
+- **Need is about storage only.** A mission short of a bot asks nobody for one, and nothing builds a bot unless the player orders it (§5.8).
+- **A bot's purpose is the player's to give.** For now every bot of a kind is built alike, as content designs it, and the player makes two miners different by the programs they keep. Giving two miners a different build, a larger hold or a lighter frame, is done by the player too, by swapping its equipment, and comes with the second part. The game ships no ready-made variants of a bot.
+- **What this is for, in the end.** Two mining bots that are not alike. One has a large hold and is slower, and its program takes the large rocks. The other is light and fast with a small hold, and its program flies around collecting the small ones. They may carry the same tool; the rest of their build differs, and each keeps its own program.
+
 ## 6. Base Layer Without Base-Building
 
 Dimenship still has a base layer: the dimensional vessel. The updated design removes placement routine and room-construction gameplay while preserving infrastructure progression, logistics, facility upgrades, capacity problems, and operational readiness. The player should feel that the vessel is becoming more capable, but the expression of that growth is through systems and telemetry rather than spatial decoration.
@@ -366,7 +381,7 @@ Energy is the global constraint. The schematic should make energy attribution re
 
 ### 7.4 Robots, Groups, and Loadouts
 
-The schematic should show robot readiness only at a summary level: Robotics Bay queue, repair pressure, Mission Dock availability, deployment route status, and blocked refit reasons. Detailed loadout editing and doctrine management remain in the Robotics screen.
+The schematic should show robot readiness only at a summary level: Robotics Bay queue, repair pressure, Mission Dock availability, deployment route status, and blocked refit reasons. Detailed loadout editing and doctrine management remain in the Robotics screen. A robot is an individual with a name and a program of its own (§5.13), so readiness is said of bots by name wherever a mission waits for one.
 
 ### 7.5 Reports and Logs
 
@@ -528,6 +543,7 @@ The simulation core should remain a pure C# .NET 10 library independent from the
 
 ## 15. Revision Notes
 
+- v0.9.4: new §5.13, §7.4, §14 and the glossary: **bots are individuals** (the owner, 2026-12-25; not built). Every bot has a name of its own (`M3-K7`, the first letter from its tool) and keeps one named program, which bots may share. A mission names the bots that fly it; a queued mission whose bot is out is Waiting, and one whose bot is gone is Grounded. Need stays about storage, so nothing builds a bot unasked. A pad's program launches by naming a past mission as its template, and its bots fly the programs they keep now. A bot's purpose is the player's to give: by its program now, and by its equipment in the second of three parts, swapped at a factory in one order a visit, the old part leaving as Scrap; the game ships no ready-made variants. Robotics is rebuilt as the place a bot is looked after, and giving a bot another program takes no trip. Glossary: added Bot, Designation, and Waiting and Grounded.
 - v0.9.4: §5.8 and the glossary: **a task books its material** (`docs/superpowers/specs/2026-12-25-tasks-book-their-material-design.md`, 2026-12-25). An order is one task in one facility and plans no parts; storage's stock is handed to tasks from the top of the ranking down, and what they lack is need; a program's job line makes a task that lasts while the line asks for it. The starting factory programs make only what is queued, so a factory stops at a part nobody makes until the player queues it or writes a program. Two orders no longer count on one stock. Glossary: Order, Job, Need, Rank and Set Aside changed; Ordered Work is Queued Work; added Booking.
 - v0.9.4: §5.8, §5.12 and the glossary: **every trip to a rock field finds a new one** (`docs/superpowers/specs/2026-12-23-seeded-rock-field-design.md`, 2026-12-23). A field is grown from a seed the launch draws; bots fly with real thrust, cut dust until they are full or the rock is gone, share rocks, and can ask how full they are. "No dice" says exactly what is settled, and when. Glossary: added Field; Target and Locks.
 - v0.9.4: §1, §5.12, §7.3, §14 and the glossary: **how the world works moved to `docs/design/world-rules.md`** (2026-12-22). §5.12 keeps what the game does with the craft; the pull's physics, its two returns and the tether's energy are there, with why nearness to home costs energy. The glossary's Craft is pulled back to its own pad, no longer to the place it left.
@@ -603,6 +619,9 @@ The simulation core should remain a pure C# .NET 10 library independent from the
 | Order | The player's task: so many runs of one recipe in one facility, and where the goods go. It plans no parts. Never edited: it is held, cancelled or ordered again. | Production. |
 | Job | What a facility is making now, or waits to load for: a product and a number of batches. It starts with its load and, once loaded, is finished. | Production. |
 | Queued Work | What orders ask of a facility, by rank. A program takes it, all or some batches at a time, as the facility's job. Until 2026-12-25, *ordered work*. | Production. |
+| Bot | One machine with a name of its own, a tool that gives its purpose, and the program it keeps. Held in the hangar, sent on missions by name, and never interchangeable with another of its kind (§5.13). Not built: the kernel still counts bots by kind. | Missions; the hangar. |
+| Designation | A bot's name, such as `M3-K7`: a letter for its purpose, taken from its tool, and the rest worked out from its serial number. Fixed for the bot's life. | Telling bots apart. |
+| Waiting, Grounded | The two states of a queued mission that cannot fly yet. Waiting: one of its bots is out or in repair, and it flies when the bot is free. Grounded: one of its bots is gone, and it needs a new crew or a cancel. | A pad's queue of missions. |
 | Booking | What a task does by existing: it takes what it needs of storage's stock, after the tasks above it. Worked out each time and never kept, so it is always as the ranking and the storage stand. | Storage; order rank. |
 | Need | What every task lacks of an item once storage is handed out, less what is being made or on its way. | How facilities serve each other. |
 | Load | Calling a job's materials from Resource Storage, once for a job. It cuts the job to what it brought. | Programs. |
