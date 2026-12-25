@@ -10,9 +10,21 @@ namespace Dimenship.Core.Simulation;
 /// <paramref name="Order"/> and <paramref name="Job"/> are null for a task a facility's program made.
 /// </summary>
 internal sealed record TaskBooking(
-    ExecutorId Room, SchematicDefinition Recipe, long Runs, Order? Order, TaskInstance? Job, IReadOnlyList<ItemAmount> Handed)
+    ExecutorId Room, SchematicDefinition Recipe, long Runs, Order? Order, TaskInstance? Job, IReadOnlyList<ItemAmount> Inputs)
 {
     public bool ByProgram => Order is null;
+
+    /// <summary>What was set aside of an item; 0 for one it does not take.</summary>
+    public long Handed(ItemId item)
+    {
+        var handed = 0L;
+        foreach (var input in Inputs)
+        {
+            handed += input.Item == item ? input.Quantity : 0;
+        }
+
+        return handed;
+    }
 
     /// <summary>What it asks for of an item and was not handed; 0 for an item it does not take.</summary>
     public long Lacks(ItemId item)
@@ -22,7 +34,7 @@ internal sealed record TaskBooking(
         {
             if (Recipe.Inputs[i].Item == item)
             {
-                lacks = Bookings.Sum(lacks, Bookings.Times(Runs, Recipe.Inputs[i].Quantity) - Handed[i].Quantity);
+                lacks = Bookings.Sum(lacks, Bookings.Times(Runs, Recipe.Inputs[i].Quantity) - Inputs[i].Quantity);
             }
         }
 
@@ -37,7 +49,7 @@ internal sealed record TaskBooking(
             var covered = Runs;
             for (var i = 0; i < Recipe.Inputs.Count; i++)
             {
-                covered = Math.Min(covered, Handed[i].Quantity / Recipe.Inputs[i].Quantity);
+                covered = Math.Min(covered, Inputs[i].Quantity / Recipe.Inputs[i].Quantity);
             }
 
             return covered;

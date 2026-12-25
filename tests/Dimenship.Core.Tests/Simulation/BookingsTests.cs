@@ -23,7 +23,7 @@ public class BookingsTests
 
     private static Bookings Over(SimulationEngine engine) => Collaborators.Over(engine.Catalog, engine.State).Bookings();
 
-    private static long Handed(TaskBooking booking, ItemId item) => booking.Handed.Single(h => h.Item == item).Quantity;
+    private static long Handed(TaskBooking booking, ItemId item) => booking.Handed(item);
 
     private static IReadOnlyList<(SchematicId Recipe, bool ByProgram)> InTurn(IReadOnlyList<TaskBooking> tasks) =>
         tasks.Select(b => (b.Recipe.Id, b.ByProgram)).ToList();

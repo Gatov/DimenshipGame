@@ -330,8 +330,7 @@ public class RandomPlayChecksTests
     }
 
     /// <summary>
-    /// The player breaks a ring of two though a third factory stands idle with a line for Components. It took that line
-    /// for help and waited for good, and an order planned parts are no need that any program's line answers (issue #116).
+    /// The player breaks a ring of two though a third factory stands idle beside it, whose program answers no need.
     /// </summary>
     [Test]
     public void ThePlayer_BreaksARingOfTwoFactories_BesideAThirdThatStandsIdle()
@@ -339,6 +338,7 @@ public class RandomPlayChecksTests
         var engine = OrderEngine.WithFactoryBeta(
             new ItemAmount(DefaultVessel.BasicMetals, 20_000_000), new ItemAmount(DefaultVessel.Component, 8_000));
         OrderEngine.Room(engine, DefaultVessel.FactoryC).Built = true;
+        OrderEngine.TakesQueuedWorkOnly(engine, DefaultVessel.FactoryA, DefaultVessel.FactoryB, DefaultVessel.FactoryC);
         OrderEngine.Order(engine, OrderEngine.Bulkhead, 1_000, OrderEngine.AssembleBulkheads, DefaultVessel.FactoryA);
         OrderEngine.Order(engine, OrderEngine.Bulkhead, 1_000, OrderEngine.AssembleBulkheads, DefaultVessel.FactoryB);
         engine.State.Vessel.Storages.Single(s => s.Id == DefaultVessel.ResourceStorage).Stock.RemoveAll(s => s.Item == DefaultVessel.Component);
@@ -346,7 +346,7 @@ public class RandomPlayChecksTests
         OrderEngine.Order(engine, DefaultVessel.Component, 16_000, DefaultVessel.PressComponents, DefaultVessel.FactoryB);
         engine.Advance(2);
         Assert.That(OrderEngine.WaitLine(engine, DefaultVessel.FactoryA), Does.EndWith("ARE WAITING ON EACH OTHER"), "fixture");
-        Assert.That(OrderEngine.Room(engine, DefaultVessel.FactoryC).Wait, Is.EqualTo(RoomWait.NoOrders), "fixture: idle, on a program with a line for Components");
+        Assert.That(OrderEngine.Room(engine, DefaultVessel.FactoryC).Wait, Is.EqualTo(RoomWait.NoOrders), "fixture: idle");
 
         Assert.That(RandomPlayer.FinishOrders(engine), Is.Null);
     }

@@ -169,6 +169,26 @@ internal static class OrderEngine
         return new SimulationEngine(Shipped.Catalog, state);
     }
 
+    /// <summary>Sets factories on a program that makes what is queued and answers no need.</summary>
+    public static void TakesQueuedWorkOnly(SimulationEngine engine, params ExecutorId[] factories)
+    {
+        var program = Run(engine, factories[0], "Queued work only",
+            SpecPrograms.Job(SpecPrograms.If(new FactHolds(Fact.HasOrderedWork), new RuleStep[] { new TakeOrderedWork(SpecPrograms.Batches(1)) })),
+            SpecPrograms.LoadWhatJobNeeds);
+        foreach (var factory in factories.Skip(1))
+        {
+            Program(engine, factory, program);
+        }
+    }
+
+    /// <summary>Sets a factory on a program that makes the Components others need and takes nothing queued: a factory given over to one thing.</summary>
+    public static void MakesNeededComponents(SimulationEngine engine, ExecutorId factory) =>
+        Run(engine, factory, "Parts only",
+            SpecPrograms.Job(SpecPrograms.If(
+                SpecPrograms.Needed(DefaultVessel.Component),
+                new RuleStep[] { new SetJob(DefaultVessel.Component, SpecPrograms.UpToNeed(5)) })),
+            SpecPrograms.LoadWhatJobNeeds);
+
     /// <summary>Both factories built, with metals to spare and no component aboard: a module waits for nothing else.</summary>
     public static SimulationEngine FactoriesShortOfComponents() =>
         WithFactoryBeta(

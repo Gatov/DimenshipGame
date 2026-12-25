@@ -144,6 +144,7 @@ public class RoomTests
         // Factory Beta's order is ranked first, though Factory Alpha is declared first. Reactors do not
         // go by the rank: they call first, in declaration order (ReactorTests).
         var engine = WithFactoryBeta(new ItemAmount(Component, 16_000), new ItemAmount(TechnicalMaterials, 2_000));
+        TakesQueuedWorkOnly(engine, FactoryA, FactoryB);
         var first = Order(engine, Module, 4_000, AssembleModules, FactoryB);
         var second = Order(engine, Module, 4_000, AssembleModules, FactoryA);
 
@@ -695,7 +696,7 @@ public class RoomTests
     public void ARoomThatTakesNoOrderedWork_IsStillHelp_ForWhatItsOwnLinesMake()
     {
         var engine = FactoriesShortOfComponents();
-        FacilityProgramPlayTests.BetaOnlyMakesNeededParts(engine);
+        OrderEngine.MakesNeededComponents(engine, DefaultVessel.FactoryB);
         Order(engine, Component, 16_000, PressComponents, FactoryB);
         engine.Advance(1);
         Assert.That(Room(engine, FactoryB).Wait, Is.EqualTo(RoomWait.NoOrderedWorkRule), "fixture");

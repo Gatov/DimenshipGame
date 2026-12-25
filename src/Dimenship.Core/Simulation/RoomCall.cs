@@ -123,7 +123,7 @@ internal sealed class CallTally
 /// can pay for, and never more than fit.
 /// </para>
 /// </summary>
-internal sealed class RoomCall(ContentCatalog catalog, WorldState state, StorageMath storages, EngineOrderWorld orders, Needs needs)
+internal sealed class RoomCall(ContentCatalog catalog, WorldState state, StorageMath storages, EngineOrderWorld orders, Needs needs, Bookings bookings)
 {
     /// <summary>
     /// What <paramref name="room"/> would call now. <paramref name="firstOrdered"/> is the first unfinished job
@@ -171,7 +171,7 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
             return Refuse(CallRefusal.Locked);
         }
 
-        var batches = (long)Wanted(recipe);
+        var batches = (long)job.Wanted(recipe);
         foreach (var input in recipe.Inputs)
         {
             batches = Math.Min(batches, Math.Max(0, readings.Stock(input.Item)) / input.Quantity);
@@ -185,12 +185,6 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
             ? Refuse(CallRefusal.CannotCall, FirstShort(recipe))
             : new RoomDecision(job.Product, recipe, called, job.Ordered, Array.Empty<ProgramTask>(), Array.Empty<ItemAmount>(), CallRefusal.None);
 
-        int Wanted(SchematicDefinition made) => job.Size.Kind == SizeKind.UpToNeed
-            ? (int)Math.Min(job.Size.Batches, IntMath.CeilDiv(readings.Need(job.Product), made.Output.Quantity))
-            : job.Ordered is { } ordered
-                ? job.Size.OfOrdered(RoomList.RunsLeft(ordered))
-                : job.Size.Batches;
-
         // A room no built line reaches, which content gives no planned room, lacks all of its first input: none can arrive.
         ItemAmount? FirstShort(SchematicDefinition made)
         {
@@ -199,7 +193,7 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
                 var free = reached ? readings.Stock(input.Item) : 0;
                 if (free < input.Quantity)
                 {
-                    return input with { Quantity = (job.Ordered is null ? Wanted(made) : 1L) * input.Quantity - free };
+                    return input with { Quantity = (job.Ordered is null ? job.Wanted(made) : 1L) * input.Quantity - free };
                 }
             }
 
@@ -208,7 +202,7 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
 
         RoomDecision Refuse(CallRefusal why, ItemAmount? missing = null, IReadOnlyList<ItemAmount>? unmet = null) => new(
             job.Product, recipe, 0, job.Ordered,
-            job.Ordered is null && recipe is not null ? new[] { new ProgramTask(recipe.Id, Wanted(recipe)) } : Array.Empty<ProgramTask>(),
+            job.Ordered is null && recipe is not null ? new[] { new ProgramTask(recipe.Id, job.Wanted(recipe)) } : Array.Empty<ProgramTask>(),
             unmet ?? Array.Empty<ItemAmount>(), why, missing);
     }
 
@@ -281,8 +275,20 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
     public bool HasJobLineFor(FacilityInstance room, ItemId item) =>
         ProgramPath.Any(ProgramOf(room).Rules, step => step is SetJob job && job.Product == item);
 
-    /// <summary>A job chosen and not loaded for: what, how much, and the recipe when there is no choice of one.</summary>
-    private sealed record Chosen(ItemId Product, JobSize Size, TaskInstance? Ordered, SchematicDefinition? Recipe, FacilityInstance Room);
+    /// <summary>
+    /// A job chosen and not loaded for: what, how much, and the recipe when there is no choice of one. <paramref name="Need"/>
+    /// is what was still to be made when its line was reached, read once: its own task books material from then on.
+    /// </summary>
+    private sealed record Chosen(
+        ItemId Product, JobSize Size, long Need, TaskInstance? Ordered, SchematicDefinition? Recipe, FacilityInstance Room)
+    {
+        /// <summary>The runs its line asks for, by one of the recipes that make it.</summary>
+        public int Wanted(SchematicDefinition made) => Size.Kind == SizeKind.UpToNeed
+            ? (int)Math.Min(Size.Batches, IntMath.CeilDiv(Need, made.Output.Quantity))
+            : Ordered is { } ordered
+                ? Size.OfOrdered(RoomList.RunsLeft(ordered))
+                : Size.Batches;
+    }
 
     private static RoomDecision Nothing { get; } =
         new(null, null, 0, null, Array.Empty<ProgramTask>(), Array.Empty<ItemAmount>(), CallRefusal.NothingToDo);
@@ -303,15 +309,16 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
                 }
 
                 var asked = catalog.Schematics.Get(ordered.Produce.Schematic);
-                return new Chosen(asked.Output.Item, take.Size, ordered, asked, room);
+                return new Chosen(asked.Output.Item, take.Size, 0, ordered, asked, room);
             case SetJob set:
-                if (set.Size.Kind == SizeKind.UpToNeed && readings.Need(set.Product) <= 0)
+                var need = set.Size.Kind == SizeKind.UpToNeed ? readings.Need(set.Product) : 0;
+                if (set.Size.Kind == SizeKind.UpToNeed && need <= 0)
                 {
                     return null;
                 }
 
                 var ways = RecipesFor(room, set.Product).Where(r => !r.ByRequestOnly).ToList();
-                return new Chosen(set.Product, set.Size, null, ways.Count == 1 ? ways[0] : null, room);
+                return new Chosen(set.Product, set.Size, need, null, ways.Count == 1 ? ways[0] : null, room);
             default:
                 throw new InvalidOperationException($"A {line.GetType().Name} sets no job.");
         }
@@ -361,6 +368,8 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
     private sealed class Readings(RoomCall call, FacilityInstance room, TaskInstance? ordered, CallTally tally) : IProgramCycle
     {
         private (ItemId Item, long Amount)? _need;
+        private Handout? _handout;
+        private IReadOnlyList<ProgramTask> _tasks = Array.Empty<ProgramTask>();
 
         public Chosen? Job { get; private set; }
 
@@ -376,6 +385,11 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
             {
                 case SetJob or TakeOrderedWork:
                     Job = call.Choose(room, action, this);
+                    _tasks = Job is { Ordered: null, Recipe: { } recipe } job
+                        ? new[] { new ProgramTask(recipe.Id, job.Wanted(recipe)) }
+                        : Array.Empty<ProgramTask>();
+                    _handout = null;
+                    _need = null;
                     break;
                 case LoadJob load:
                     Load = load;
@@ -407,13 +421,31 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
         {
             if (_need is not { } last || last.Item != item)
             {
-                _need = last = (item, call.StillToMake(item, room.Id, tally));
+                _need = last = (item, call.StillToMake(item, room.Id, tally, Handout));
             }
 
             return last.Amount;
         }
 
-        public long Stock(ItemId item) => call.Free(item) - tally.Taken(item);
+        /// <summary>
+        /// The stock as handed out now, with the task this cycle's job line made in place of those the room had. One walk for
+        /// all that is asked between two job lines: every empty room asks it several times a tick.
+        /// </summary>
+        private Handout Handout => _handout ??= call.Walk(tally, (room.Id, _tasks));
+
+        /// <summary>
+        /// What this room could be given of an item (Decision 2): what no task booked, and what its job's own task did. What
+        /// a load brings is counted from it, so no load takes what is set aside for another.
+        /// </summary>
+        public long Stock(ItemId item) => Handout.Unbooked(item) + (OfJob?.Handed(item) ?? 0);
+
+        /// <summary>What was set aside for the job's task, or null with no job or none booked: its source is not named yet.</summary>
+        private TaskBooking? OfJob => Job switch
+        {
+            { Ordered: { } ordered } => Handout.Of(ordered),
+            { Recipe: { } recipe } => Handout.Of(room.Id, recipe.Id),
+            _ => null,
+        };
 
         public int StoragePercentFull => call.PercentFull;
 
@@ -424,9 +456,10 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
             : InputOf(call.RecipeTaking(job, item), item) is { } input && Stock(item) >= batches * input.Quantity;
     }
 
-    private long StillToMake(ItemId item, ExecutorId asking, CallTally tally) => needs.StillToMake(item, asking, tally);
+    private long StillToMake(ItemId item, ExecutorId asking, CallTally tally, Handout handout) =>
+        needs.StillToMake(item, asking, tally, handout);
 
-    private long Free(ItemId item) => orders.Free(item);
+    private Handout Walk(CallTally tally, (ExecutorId, IReadOnlyList<ProgramTask>) standing) => bookings.Walk(tally, standing);
 
     private int PercentFull => (int)(storages.FillPermille(state.Vessel.Hold) / 10);
 }

@@ -136,7 +136,7 @@ public class MakeHereModelTests
         var plan = model.Plan!;
         Assert.That(plan.Refusal, Is.Null, "fixture");
         Assert.That(plan.Job!.Room, Is.EqualTo(FactoryB));
-        Assert.That(plan.Takes.Single(t => t.Item == Component), Is.EqualTo(new Ingredient(Component, 160_000, 0, false)));
+        Assert.That(plan.Takes.Single(t => t.Item == Component), Is.EqualTo(new Ingredient(Component, 160_000, 0, true)));
     }
 
     [Test]

@@ -304,13 +304,11 @@ internal sealed class RoomHelp(
 
     /// <summary>
     /// Whether another room's program will come to an item <paramref name="waiting"/> lacks: it has a line for it
-    /// and nothing stops it. A factory part counts only for a job the waiting room's own program chose, because an
-    /// order's parts are no need and that line would never answer them (facility programs spec, Decision 5):
-    /// saying it would is a promise nothing keeps.
+    /// and nothing stops it. What an order waits for counts as what a program's task does: both are need, which is what
+    /// the line answers (tasks book their material spec, Decision 3).
     /// </summary>
     private bool WouldMake(FacilityInstance room, FacilityInstance? waiting, ItemId item) =>
         room.Built && resolve.IsRoom(room) && room != waiting && !IsStuck(room)
-        && (resolve.IsReactor(room) || waiting is { Standing.Count: > 0 })
         && calls.Answers(room, item);
 
     /// <summary>
@@ -390,12 +388,11 @@ internal sealed class RoomHelp(
     /// <summary>
     /// The factory that will make what a room waits for and has not begun: the first other built one whose
     /// program has a line for it, while it is on something else. Null when some of it is already being made or on
-    /// its way, when that factory is free and so takes it up at the next call, and for ordered work, whose parts
-    /// are no need and which no line answers (Decision 5).
+    /// its way, or when that factory is free and so takes it up at the next call.
     /// </summary>
     private ExecutorId? WhoWillMakeIt(FacilityInstance room)
     {
-        if (room is not { Wait: RoomWait.MissingMaterial, SomebodyIsMakingIt: true, Standing.Count: > 0, Missing: { } missing }
+        if (room is not { Wait: RoomWait.MissingMaterial, SomebodyIsMakingIt: true, Missing: { } missing }
             || IsBeingMadeForANeed(missing.Item) || OnItsWayToStorage(missing.Item))
         {
             return null;

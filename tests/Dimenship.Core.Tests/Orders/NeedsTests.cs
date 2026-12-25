@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Orders;
 using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
@@ -11,7 +12,7 @@ using static Dimenship.Core.Tests.Orders.OrderEngine;
 namespace Dimenship.Core.Tests.Orders;
 
 /// <summary>
-/// What every order together still needs made (reactor program spec, Decision 2), read off worlds the
+/// What tasks lack and nothing is bringing (tasks book their material spec, Decision 3), read off worlds the
 /// engine reached. A bulkhead is one factory run of 800 kg of Basic Metals and four Components, and a press
 /// run of sixteen Components takes 80 kg.
 /// </summary>
@@ -38,34 +39,40 @@ public class NeedsTests
 
         Order(engine, Bulkhead, 2_000);
         Assert.That(StillToMake(engine), Is.EqualTo(1_100_000));
-        Assert.That(engine.Snapshot.Needs, Is.EqualTo(new[] { new NeedReading(BasicMetals, 1_100_000, 0, 1, 0) }));
+        Assert.That(engine.Snapshot.Needs, Is.EqualTo(new[]
+        {
+            new NeedReading(BasicMetals, 1_100_000, 0, 1, 0), new NeedReading(Component, 8_000, 0, 1, 0),
+        }));
 
         Order(engine, Bulkhead, 2_000);
         Assert.That(StillToMake(engine), Is.EqualTo(2_700_000));
         Assert.That(Over(engine).StillToMake(BasicMetals, null, Promised(BasicMetals, 2_700_000)), Is.Zero, "what another reactor has promised");
-        Assert.That(engine.Snapshot.Needs, Is.EqualTo(new[] { new NeedReading(BasicMetals, 2_700_000, 0, 2, 0) }));
+        Assert.That(engine.Snapshot.Needs, Is.EqualTo(new[]
+        {
+            new NeedReading(BasicMetals, 2_700_000, 0, 2, 0), new NeedReading(Component, 16_000, 0, 2, 0),
+        }));
     }
 
     /// <summary>
-    /// An order has spoken for all that goes home from a room on its batch, so parts in such a room answer nobody else.
-    /// A call is decided before any batch is made, and has to say so of a room it is about to give one.
+    /// What an order makes for storage is anybody's until something books it, and what it makes for a slot is nobody
+    /// else's (Decision 3). A call is decided before any batch is made, and has to say the same of a room it is about to give one.
     /// </summary>
-    [Test]
-    public void PartsGoingHome_AnswerNobodyElse_OnceTheCallGivesTheirRoomToAnOrder()
+    [TestCase(false, 1_000)]
+    [TestCase(true, 0)]
+    public void AnOrdersGoods_AreComing_UnlessTheyLeaveStorage(bool elsewhere, long coming)
     {
-        var engine = WithFactoryBeta(new ItemAmount(BasicMetals, 500_000));
-        var job = Job(engine, Order(engine, Component, 16_000, PressComponents, FactoryA));
-        engine.State.Vessel.Storages.Single(s => s.Id == FactoryABuffer).Stock.Add(new StoredItem(Component, 10_000));
-        Room(engine, FactoryB).Standing.Add(new ProgramTask(AssembleModules, 2));
+        var engine = WithFactoryBeta(new ItemAmount(BasicMetals, 6_000_000));
+        var plan = engine.PlanOrder(new OrderRequest(new ItemAmount(Bulkhead, 1_000), elsewhere ? FactoryBBuffer : null));
+        var job = Job(engine, engine.State.Orders.Find(((CommandAccepted)engine.Execute(new PlaceOrder(plan))).Order!.Value)!);
         var needs = Over(engine);
+        Assert.That(needs.Coming(Bulkhead), Is.Zero, "not until its run is loaded");
         var tally = new CallTally();
-        Assert.That(needs.StillToMake(Component, null, tally), Is.EqualTo(22_000), "fixture: 32 wanted, 10 going home");
 
-        tally.Call(Room(engine, FactoryA), Calls(job));
+        tally.Call(Room(engine, job.ExecutorId), Calls(job));
 
-        var decided = needs.StillToMake(Component, null, tally);
-        PressComponentsInAlpha(engine, job);
-        Assert.That((decided, needs.StillToMake(Component, null)), Is.EqualTo((32_000L, 32_000L)), "decided, and made");
+        var decided = needs.Coming(Bulkhead, null, tally);
+        Room(engine, job.ExecutorId).Batch = new Batch { Job = job.Id, Kits = 1 };
+        Assert.That((decided, needs.Coming(Bulkhead)), Is.EqualTo((coming, coming)), "decided, and made");
     }
 
     /// <summary>Two runs of 80 kg are ordered and 100 kg is there. A kit takes its metal and its run's asking together, decided or made.</summary>
@@ -187,42 +194,49 @@ public class NeedsTests
         Room(engine, FactoryA).Batch = new Batch { Job = job.Id, Kits = 1 };
     }
 
+    /// <summary>Its own facility sees it too: a line further down its program is how it makes the parts itself.</summary>
     [Test]
-    public void WhatAWaitingJobLacks_IsNeededByEveryFacilityButItself()
+    public void WhatAProgramsTaskLacks_IsNeeded_ByItsOwnFacilityToo()
     {
         var engine = BetaWaitsForBulkheads(new ItemAmount(Component, 3_000));
         var needs = Over(engine);
 
-        Assert.That(needs.StillToMake(Component, FactoryA), Is.EqualTo(5_000));
-        Assert.That(needs.StillToMake(Component, FactoryB), Is.Zero, "a facility does not see its own shortage");
-        Assert.That(needs.StillToMake(Component, null), Is.EqualTo(5_000));
+        Assert.That((needs.StillToMake(Component, FactoryA), needs.StillToMake(Component, FactoryB), needs.StillToMake(Component, null)),
+            Is.EqualTo((5_000L, 5_000L, 5_000L)));
         Assert.That(needs.All(), Is.EqualTo(new[]
         {
             new NeedReading(BasicMetals, 1_600_000, 0, 0, 1), new NeedReading(Component, 5_000, 0, 0, 1),
+            new NeedReading(Bulkhead, 0, 2_000, 0, 0),
         }));
     }
 
+    /// <summary>
+    /// A task a program made answers the need before it starts, for everybody but the facility it is in: that one would
+    /// read no need, drop it, and make it again a tick later.
+    /// </summary>
     [Test]
-    public void PartsNobodyOrdered_AreComingForANeed_AndPartsForAnOrderAreNot()
+    public void AProgramsTaskNotStarted_IsComing_ForEverybodyButItsOwnFacility()
     {
         var engine = BetaWaitsForBulkheads(new ItemAmount(Component, 3_000));
-        PressComponentsInAlpha(engine, ordered: null);
-        Assert.That(Over(engine).StillToMake(Component, FactoryC), Is.Zero);
+        Room(engine, FactoryA).Standing.Add(new ProgramTask(PressComponents, 1));
+        var needs = Over(engine);
 
-        engine = BetaWaitsForBulkheads(new ItemAmount(Component, 3_000));
-        var order = Order(engine, Component, 16_000, PressComponents, FactoryA);
-        Room(engine, FactoryB).Standing.Add(new ProgramTask(AssembleBulkheads, 2));
-        PressComponentsInAlpha(engine, Job(engine, order));
-        Assert.That(Over(engine).StillToMake(Component, FactoryC), Is.EqualTo(5_000));
+        Assert.That((needs.StillToMake(Component, FactoryB), needs.StillToMake(Component, FactoryA)), Is.EqualTo((0L, 5_000L)));
     }
 
-    [Test]
-    public void AnOrdersOwnParts_AreNoNeed()
+    /// <summary>One run answers the need whoever it is for, once it is loaded.</summary>
+    [TestCase(true)]
+    [TestCase(false)]
+    public void PartsBeingMade_AreComing_WhoeverOrderedThem(bool ordered)
     {
-        var engine = WithFactoryBeta(new ItemAmount(BasicMetals, 8_000_000));
-        Order(engine, Bulkhead, 4_000);
+        var engine = WithFactoryBeta(new ItemAmount(Component, 3_000));
+        var order = ordered ? Order(engine, Component, 16_000, PressComponents, FactoryA) : null;
+        Room(engine, FactoryB).Standing.Add(new ProgramTask(AssembleBulkheads, 2));
+        Assert.That(Over(engine).StillToMake(Component, FactoryC), Is.EqualTo(5_000), "not until its run is loaded");
 
-        Assert.That(Over(engine).StillToMake(Component, FactoryB), Is.Zero);
+        PressComponentsInAlpha(engine, order is null ? null : Job(engine, order));
+
+        Assert.That(Over(engine).StillToMake(Component, FactoryC), Is.Zero);
     }
 
     [Test]
@@ -232,7 +246,10 @@ public class NeedsTests
         Order(engine, Bulkhead, 1_000);
         Room(engine, FactoryB).Standing.Add(new ProgramTask(AssembleBulkheads, 2));
 
-        Assert.That(Over(engine).All(), Is.EqualTo(new[] { new NeedReading(BasicMetals, 2_400_000, 0, 1, 1) }));
+        Assert.That(Over(engine).All(), Is.EqualTo(new[]
+        {
+            new NeedReading(BasicMetals, 2_400_000, 0, 1, 1), new NeedReading(Bulkhead, 0, 2_000, 0, 0),
+        }));
     }
 
     [Test]

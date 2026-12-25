@@ -151,27 +151,26 @@ public class FacilityProgramPlayTests
     {
         var engine = WithFactoryBeta(new ItemAmount(BasicMetals, 20_000 * Kg));
         BetaStocksBulkheads(engine, below: 10_000);
-        Run(engine, FactoryA, "Orders only",
-            SpecPrograms.Job(SpecPrograms.If(new FactHolds(Fact.HasOrderedWork), new RuleStep[] { new TakeOrderedWork(SpecPrograms.Batches(1)) })),
-            SpecPrograms.LoadWhatJobNeeds);
+        TakesQueuedWorkOnly(engine, FactoryA);
 
         engine.Advance(20);
 
         Assert.That(Says(engine, FactoryB), Is.EqualTo((RoomWait.MissingMaterial, (ItemAmount?)new ItemAmount(Component, 8_000), false)));
     }
 
-    /// <summary>An order's parts are no need, so Alpha's line for Components would never answer them, and saying it would is a promise nothing keeps.</summary>
+    /// <summary>What an order waits for is need like any other, so a line for Components in the factory beside it answers it.</summary>
     [Test]
-    public void OrderedWorkShortOfAPart_IsPromisedNothing()
+    public void OrderedWorkShortOfAPart_IsAnsweredByAnothersLine()
     {
         var engine = WithFactoryBeta(new ItemAmount(BasicMetals, 20_000 * Kg), new ItemAmount(Component, 4_000));
+        MakesNeededComponents(engine, FactoryA);
         Order(engine, Bulkhead, 1_000, AssembleBulkheads, FactoryB);
         engine.Execute(new EjectStock(Component, 4_000));
 
-        engine.Advance(20);
+        engine.Advance(1);
 
-        Assert.That(Says(engine, FactoryB), Is.EqualTo((RoomWait.MissingMaterial, (ItemAmount?)new ItemAmount(Component, 4_000), false)));
-        Assert.That(Room(engine, FactoryA).Batch, Is.Null);
+        Assert.That(Says(engine, FactoryB), Is.EqualTo((RoomWait.MissingMaterial, (ItemAmount?)new ItemAmount(Component, 4_000), true)));
+        Assert.That(BatchOf(engine, FactoryA), Is.EqualTo(((string?)"press_components", (int?)1)));
     }
 
     [Test]
@@ -214,17 +213,11 @@ public class FacilityProgramPlayTests
             Is.EqualTo(((Batch?)null, RoomWait.NoOrderedWorkRule, (TaskId?)null)), "it has ordered work and says why it does none");
     }
 
-    /// <summary>Beta makes parts others need and takes nothing ordered: a factory given over to one thing.</summary>
-    internal static void BetaOnlyMakesNeededParts(SimulationEngine engine) =>
-        Run(engine, FactoryB, "Parts only",
-            SpecPrograms.Job(SpecPrograms.If(SpecPrograms.Needed(Component), new RuleStep[] { new SetJob(Component, SpecPrograms.UpToNeed(5)) })),
-            SpecPrograms.LoadWhatJobNeeds);
-
     [Test]
     public void AnOrder_IsPlannedOntoAFactoryThatTakesOrderedWork()
     {
         var engine = WithFactoryBeta(new ItemAmount(BasicMetals, 20_000 * Kg), new ItemAmount(Component, 100_000));
-        BetaOnlyMakesNeededParts(engine);
+        MakesNeededComponents(engine, FactoryB);
 
         // Alpha has work listed and Beta none, so Beta would be chosen by when it ends.
         Order(engine, Component, 160_000);
@@ -238,7 +231,7 @@ public class FacilityProgramPlayTests
     public void OrderedWorkAProgramNeverTakes_IsSaidByTheFacility_TheOrderAndThePlan()
     {
         var engine = WithFactoryBeta(new ItemAmount(BasicMetals, 20_000 * Kg));
-        BetaOnlyMakesNeededParts(engine);
+        MakesNeededComponents(engine, FactoryB);
         var plan = engine.PlanOrder(new OrderRequest(new ItemAmount(Bulkhead, 4_000),
             Rooms: new Dictionary<SchematicId, ExecutorId> { [AssembleBulkheads] = FactoryB }));
         Assert.That(WaitText.Warnings(plan, engine.Snapshot, Shipped.Catalog), Does.Contain("FACTORY BETA'S PROGRAM TAKES NO ORDERED WORK"));

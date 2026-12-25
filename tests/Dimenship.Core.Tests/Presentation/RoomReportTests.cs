@@ -185,7 +185,7 @@ public class RoomReportTests
 
         Assert.That(report.Needs, Is.EqualTo(new[]
         {
-            new RoomNeedRow(DefaultVessel.BasicMetals, 800_000, 500_000, 2, 0, null),
+            new RoomNeedRow(DefaultVessel.BasicMetals, 800_000, 500_000, 1, 0, null),
             new RoomNeedRow(DefaultVessel.TechnicalMaterials, 35_000, 0, 1, 0, DefaultVessel.BasicMetals),
         }));
         Assert.That(report.CurrentLine, Is.EqualTo(3));
@@ -218,7 +218,11 @@ public class RoomReportTests
         var alpha = RoomReport.For(engine.Snapshot, Shipped.Catalog, DefaultVessel.FactoryA)!;
         var reactor = RoomReport.For(engine.Snapshot, Shipped.Catalog, DefaultVessel.ReactorA)!;
 
-        Assert.That(alpha.Needs, Is.EqualTo(new[] { new RoomNeedRow(DefaultVessel.Component, 7_000, 0, 0, 1, null) }));
+        Assert.That(alpha.Needs, Is.EqualTo(new[]
+        {
+            new RoomNeedRow(DefaultVessel.Component, 7_000, 16_000, 0, 1, null),
+            new RoomNeedRow(OrderEngine.Bulkhead, 0, 2_000, 0, 0, null),
+        }), "one press run answers it, and Beta's bulkheads are on their way to storage");
         Assert.That(reactor.Needs.Select(n => (n.Item, n.Orders, n.Facilities)), Does.Contain((DefaultVessel.BasicMetals, 0, 2)),
             "Beta's bulkheads, and the Components Alpha would press for them");
     }

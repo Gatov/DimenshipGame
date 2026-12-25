@@ -554,19 +554,18 @@ public sealed record WorldSnapshot(
     public ItemId? Scrap { get; init; }
 
     /// <summary>
-    /// What every order together still needs the reactors to make, and what of it is already coming
-    /// (reactor program spec, Decision 2): the kernel's own sum, so a screen that says why a reactor is
-    /// working cannot add it up another way. An item with nothing needed and nothing coming is left out.
+    /// What tasks together lack, and what of it is already coming (tasks book their material spec, Decision 3): the
+    /// kernel's own sum, so a screen that says why a facility is working cannot add it up another way. An item nothing lacks
+    /// and nothing brings is left out.
     /// </summary>
     public IReadOnlyList<NeedReading> Needs { get; init; } = Array.Empty<NeedReading>();
 }
 
 /// <summary>
-/// One item's need: <paramref name="Needed"/> is what is asked for beyond what storage has free,
-/// <paramref name="Coming"/> what is being made for it or on its way to storage, <paramref name="Orders"/>
-/// how many orders, held ones left out, still take some, and <paramref name="Facilities"/> how many
-/// facilities wait for some for a job their own program chose. A program's <c>need</c> is the first less the
-/// second, and for a facility itself waiting it leaves out its own share.
+/// One item's need: <paramref name="Needed"/> is what tasks ask for and storage could not give them, <paramref name="Coming"/>
+/// what is being made of it, will be by a task a program made, or is on its way to storage, <paramref name="Orders"/> how many
+/// orders lack some, held ones left out, and <paramref name="Facilities"/> how many facilities do for a task their own program
+/// made. A program's <c>need</c> is the first less the second, except that the facility's own tasks do not count as coming.
 /// </summary>
 public sealed record NeedReading(ItemId Item, long Needed, long Coming, int Orders, int Facilities);
 
