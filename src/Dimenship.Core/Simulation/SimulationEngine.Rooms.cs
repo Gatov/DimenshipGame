@@ -347,7 +347,7 @@ public sealed partial class SimulationEngine
             return;
         }
 
-        foreach (var input in Catalog.Schematics.Get(run.Produce.Schematic).Inputs)
+        foreach (var input in JobRecipe.Of(Catalog, run.Job).Inputs)
         {
             room.PendingScrap += Catalog.Item(input.Item)!.WeightOf(input.Quantity);
         }
@@ -393,7 +393,7 @@ public sealed partial class SimulationEngine
             {
                 if (room.SwitchTarget is { } target && State.Tasks.Task(target) is { } job)
                 {
-                    room.Configured = job.Produce.Schematic;
+                    room.Configured = JobRecipe.SetupOf(job.Job);
                 }
 
                 room.SwitchTarget = null;
@@ -428,7 +428,7 @@ public sealed partial class SimulationEngine
     /// <summary>Whether one run's inputs are all in the room, not counting what is already on its way home.</summary>
     private bool KitInRoom(FacilityInstance room, TaskInstance job)
     {
-        foreach (var input in Catalog.Schematics.Get(job.Produce.Schematic).Inputs)
+        foreach (var input in JobRecipe.Of(Catalog, job.Job).Inputs)
         {
             if (Available(room.LocalStorage, input.Item) - _storage.Leaving(room.LocalStorage, input.Item) < input.Quantity)
             {
@@ -446,7 +446,7 @@ public sealed partial class SimulationEngine
     /// </summary>
     private RoomWait? StartRun(FacilityInstance room, TaskInstance job, Batch batch)
     {
-        foreach (var input in Catalog.Schematics.Get(job.Produce.Schematic).Inputs)
+        foreach (var input in JobRecipe.Of(Catalog, job.Job).Inputs)
         {
             _storage.Withdraw(room.LocalStorage, input.Item, input.Quantity);
         }
@@ -469,7 +469,7 @@ public sealed partial class SimulationEngine
                 Emit(EventCategory.Production, EventCode.JobStarted, room.Id.Value, new Dictionary<string, long>
                 {
                     ["task"] = job.Id.Value,
-                    ["runs"] = job.Produce.Runs ?? 0,
+                    ["runs"] = job.Runs ?? 0,
                 });
             }
         }
@@ -483,7 +483,7 @@ public sealed partial class SimulationEngine
     /// </summary>
     private RoomWait? WorkRun(FacilityInstance room, TaskInstance job)
     {
-        var effort = Catalog.Schematics.Get(job.Produce.Schematic).EffortPerRun.Value;
+        var effort = JobRecipe.Of(Catalog, job.Job).EffortPerRun.Value;
         var charge = RunCharge(room, job, out var work, out var targetTotal);
         if (PowerRefused(job, charge) is not null)
         {
@@ -504,7 +504,7 @@ public sealed partial class SimulationEngine
     /// </summary>
     private bool PutDown(FacilityInstance room, TaskInstance job)
     {
-        var output = Catalog.Schematics.Get(job.Produce.Schematic).Output;
+        var output = JobRecipe.Of(Catalog, job.Job).Output;
         if (!_storage.Fits(room.LocalStorage, new[] { output }, countAboard: true))
         {
             job.RunAwaitingDeposit = true;
@@ -521,7 +521,7 @@ public sealed partial class SimulationEngine
         job.RecordAttempt(State.Clock.Tick, TaskAttemptOutcome.RunCompleted, null);
         room.Current = null;
 
-        if (job.Produce.Runs is { } runs && job.CompletedRuns >= runs)
+        if (job.Runs is { } runs && job.CompletedRuns >= runs)
         {
             job.State = TaskState.Complete;
             job.CompletedAtTick = State.Clock.Tick;

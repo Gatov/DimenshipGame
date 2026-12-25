@@ -290,9 +290,11 @@ public sealed record RoomState(
 }
 
 /// <summary>
-/// One job of an order as the shell reads it: its recipe, its room, its runs and the runs made.
+/// One job of an order as the shell reads it: what its room is set up for to do it, its room, its runs and the runs made.
+/// <paramref name="Work"/> is the job itself, which a reader of what it takes or makes needs (<see cref="JobRecipe.Of"/>):
+/// <paramref name="Schematic"/> alone does not say, since two bots of one frame share a setup.
 /// </summary>
-public sealed record JobState(TaskId Id, SchematicId Schematic, ExecutorId Room, int Runs, int Made);
+public sealed record JobState(TaskId Id, SchematicId Schematic, ExecutorId Room, int Runs, int Made, TaskAction Work);
 
 /// <summary>
 /// One order as the shell reads it (room programs spec, Decisions 1, 2 and 7). <paramref name="Place"/>

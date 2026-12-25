@@ -333,6 +333,9 @@ public static partial class WorldSave
                 From = transfer.From.Value,
                 To = transfer.To.Value,
             },
+            // No order places one yet, and each brings its own fields with the order that does (bot equipment spec, Decision 13).
+            // Thrown rather than left out, because a save short of a job would load as a world that never had it.
+            Assemble or Refit => throw new NotSupportedException($"A save has no form for the job {action.GetType().Name} yet."),
             _ => throw new ArgumentOutOfRangeException(nameof(action), action, "Unknown task action."),
         };
 

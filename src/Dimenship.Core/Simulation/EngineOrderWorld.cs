@@ -77,7 +77,12 @@ internal sealed class EngineOrderWorld(
     /// <inheritdoc />
     public Supply SupplyOf(ItemId item, long lacked, ExecutorId? room) => supplyOf(item, lacked, room);
 
-    public bool IsUnlocked(SchematicId schematic) => state.Progress.UnlockedSchematics.Contains(schematic);
+    /// <summary>
+    /// Whether a room may be set up for this. A frame's setup is no recipe and nothing locks it: a bot is built from its parts
+    /// (bot equipment spec, Decision 8), and read as a locked recipe its order would wait for good.
+    /// </summary>
+    public bool IsUnlocked(SchematicId schematic) =>
+        JobRecipe.FrameOf(schematic) is not null || state.Progress.UnlockedSchematics.Contains(schematic);
 
     /// <inheritdoc />
     /// <remarks>
@@ -120,9 +125,9 @@ internal sealed class EngineOrderWorld(
 
             foreach (var task in state.Tasks.All)
             {
-                if (!task.IsFinished && task.IsProduce
-                    && (task.Produce.Runs is null || task.Produce.Runs > task.CompletedRuns)
-                    && miners.Contains(catalog.Schematics.Get(task.Produce.Schematic).Output.Item))
+                if (!task.IsFinished && task.IsJob
+                    && (task.Runs is null || task.Runs > task.CompletedRuns)
+                    && miners.Contains(JobRecipe.Of(catalog, task.Job).Output.Item))
                 {
                     return true;
                 }
@@ -257,11 +262,11 @@ internal sealed class EngineOrderWorld(
                 // A run a cancel let finish, made and not yet put down: its order has left the rank,
                 // so no run left counts it below, and the bot is still coming.
                 if (facility.Current is { } current
-                    && state.Tasks.Task(current) is { IsProduce: true } run
+                    && state.Tasks.Task(current) is { IsJob: true } run
                     && (run.RunActive || run.RunAwaitingDeposit)
                     && state.Orders.Owning(run.Id) is { IsFinished: true })
                 {
-                    var output = catalog.Schematics.Get(run.Produce.Schematic).Output;
+                    var output = JobRecipe.Of(catalog, run.Job).Output;
                     if (acceptance.IsBot(output.Item))
                     {
                         taken += output.Quantity;
@@ -281,7 +286,7 @@ internal sealed class EngineOrderWorld(
             {
                 foreach (var job in RoomList.UnfinishedJobs(state, order))
                 {
-                    var output = catalog.Schematics.Get(job.Produce.Schematic).Output;
+                    var output = JobRecipe.Of(catalog, job.Job).Output;
                     if (acceptance.IsBot(output.Item))
                     {
                         taken += RunsLeft(job) * output.Quantity;
@@ -357,7 +362,7 @@ internal sealed class EngineOrderWorld(
         var listed = 0L;
         foreach (var job in RoomJobs(room))
         {
-            var effort = catalog.Schematics.Get(job.Produce.Schematic).EffortPerRun.Value;
+            var effort = JobRecipe.Of(catalog, job.Job).EffortPerRun.Value;
             listed += RunsLeft(job) * IntMath.CeilDiv(effort, rate);
         }
 
@@ -373,7 +378,7 @@ internal sealed class EngineOrderWorld(
         var last = room.Configured;
         foreach (var job in RoomJobs(room))
         {
-            last = job.Produce.Schematic;
+            last = JobRecipe.SetupOf(job.Job);
         }
 
         return last;

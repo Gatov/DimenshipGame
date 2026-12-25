@@ -209,13 +209,13 @@ internal sealed class StorageMath
         foreach (var facility in WorkingOutOf(storage))
         {
             if (!facility.Built
-                || _resolve.CurrentOf(facility) is not { IsProduce: true } task
+                || _resolve.CurrentOf(facility) is not { IsJob: true } task
                 || !(task.RunActive || task.RunAwaitingDeposit))
             {
                 continue;
             }
 
-            var output = _catalog.Schematics.Get(task.Produce.Schematic).Output;
+            var output = JobRecipe.Of(_catalog, task.Job).Output;
             AddTo(pending, output.Item, output.Quantity);
         }
 
@@ -543,7 +543,7 @@ internal sealed class StorageMath
         }
 
         var needed = 0L;
-        foreach (var input in _catalog.Schematics.Get(job.Produce.Schematic).Inputs)
+        foreach (var input in JobRecipe.Of(_catalog, job.Job).Inputs)
         {
             if (input.Item == item)
             {

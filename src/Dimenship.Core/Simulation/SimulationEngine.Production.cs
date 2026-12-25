@@ -138,7 +138,7 @@ public sealed partial class SimulationEngine
     /// </summary>
     private bool CanStart(FacilityInstance executor, TaskInstance task, out PostponeReason reason)
     {
-        var schematic = Catalog.Schematics.Get(task.Produce.Schematic);
+        var schematic = JobRecipe.Of(Catalog, task.Job);
         var storage = executor.LocalStorage;
 
         foreach (var input in schematic.Inputs)
@@ -162,7 +162,7 @@ public sealed partial class SimulationEngine
 
     private void StartRun(FacilityInstance executor, TaskInstance task)
     {
-        var schematic = Catalog.Schematics.Get(task.Produce.Schematic);
+        var schematic = JobRecipe.Of(Catalog, task.Job);
         var storage = executor.LocalStorage;
 
         foreach (var input in schematic.Inputs)
@@ -185,7 +185,7 @@ public sealed partial class SimulationEngine
             ["task"] = task.Id.Value,
             ["run"] = task.CompletedRuns + 1,
         };
-        if (task.Produce.Runs is { } requestedRuns)
+        if (task.Runs is { } requestedRuns)
         {
             started["of"] = requestedRuns;
         }
@@ -197,7 +197,7 @@ public sealed partial class SimulationEngine
 
     private void AdvanceRun(FacilityInstance executor, TaskInstance task)
     {
-        var effort = Catalog.Schematics.Get(task.Produce.Schematic).EffortPerRun.Value;
+        var effort = JobRecipe.Of(Catalog, task.Job).EffortPerRun.Value;
         var charge = RunCharge(executor, task, out var work, out var targetTotal);
 
         if (PowerRefused(task, charge) is { } left)
@@ -268,7 +268,7 @@ public sealed partial class SimulationEngine
     /// </summary>
     private long RunCharge(FacilityInstance executor, TaskInstance task, out long work, out long targetTotal)
     {
-        var schematic = Catalog.Schematics.Get(task.Produce.Schematic);
+        var schematic = JobRecipe.Of(Catalog, task.Job);
         var effort = schematic.EffortPerRun.Value;
         work = Math.Min(WorkRate(executor), effort - task.WorkDoneThisRun);
         targetTotal = schematic.EnergyPerRun.Value * (task.WorkDoneThisRun + work) / effort;
@@ -277,7 +277,7 @@ public sealed partial class SimulationEngine
 
     private bool TryDeposit(FacilityInstance executor, TaskInstance task)
     {
-        var schematic = Catalog.Schematics.Get(task.Produce.Schematic);
+        var schematic = JobRecipe.Of(Catalog, task.Job);
         var storage = executor.LocalStorage;
 
         // The occupancy the buffer will read once this output and every cargo aboard has landed,
@@ -312,14 +312,14 @@ public sealed partial class SimulationEngine
             ["task"] = task.Id.Value,
             ["done"] = task.CompletedRuns,
         };
-        if (task.Produce.Runs is { } requestedRuns)
+        if (task.Runs is { } requestedRuns)
         {
             done["of"] = requestedRuns;
         }
 
         Emit(EventCategory.Production, EventCode.RunCompleted, executor.Id.Value, done);
 
-        if (task.Produce.Runs is { } target && task.CompletedRuns >= target)
+        if (task.Runs is { } target && task.CompletedRuns >= target)
         {
             task.State = TaskState.Complete;
             task.CompletedAtTick = State.Clock.Tick;
@@ -375,7 +375,7 @@ public sealed partial class SimulationEngine
         // not tell, since a reactor's batch for a need has none.
         if (task.RecordAttempt(State.Clock.Tick, TaskAttemptOutcome.Postponed, reason)
             && task.Purpose == HaulPurpose.None
-            && task.Script.Action is not Produce { Runs: not null })
+            && !(task.IsJob && task.Runs is not null))
         {
             Emit(category, PostponeReasons.EventCodeOf(reason), executor.Value, data ?? SimEvent.NoData);
         }

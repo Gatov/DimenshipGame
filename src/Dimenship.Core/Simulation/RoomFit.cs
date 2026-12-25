@@ -136,5 +136,5 @@ internal static class RoomList
     }
 
     /// <summary>A job's runs not yet finished, the one in progress included.</summary>
-    public static int RunsLeft(TaskInstance job) => Math.Max(0, (job.Produce.Runs ?? 0) - job.CompletedRuns);
+    public static int RunsLeft(TaskInstance job) => Math.Max(0, (job.Runs ?? 0) - job.CompletedRuns);
 }

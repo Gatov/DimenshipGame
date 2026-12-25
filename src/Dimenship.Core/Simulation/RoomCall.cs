@@ -314,7 +314,7 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Storage
                     return null;
                 }
 
-                var asked = catalog.Schematics.Get(ordered.Produce.Schematic);
+                var asked = JobRecipe.Of(catalog, ordered.Job);
                 return new Chosen(asked.Output.Item, take.Size, 0, ordered, asked, room);
             case SetJob set:
                 var need = set.Size.Kind == SizeKind.UpToNeed ? readings.Need(set.Product) : 0;

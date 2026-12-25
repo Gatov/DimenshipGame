@@ -237,7 +237,7 @@ public sealed partial class SimulationEngine
 
         foreach (var id in order.Jobs)
         {
-            if (State.Tasks.Task(id) is { } job && job.CompletedRuns < (job.Produce.Runs ?? 0))
+            if (State.Tasks.Task(id) is { } job && job.CompletedRuns < (job.Runs ?? 0))
             {
                 return false;
             }

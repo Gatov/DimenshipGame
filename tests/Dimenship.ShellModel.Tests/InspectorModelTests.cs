@@ -1,6 +1,7 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
+using Dimenship.Core.Production;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.Tests.Simulation;
@@ -127,6 +128,35 @@ public class InspectorModelTests
             new ItemAmount(new ItemId("robot_frame"), 1_000), Recipe: frames, Rooms: new Dictionary<SchematicId, ExecutorId> { [frames] = FactoryA }))));
         Assert.That(placed, Is.InstanceOf<CommandAccepted>(), (placed as CommandRefused)?.Reason);
         return ((CommandAccepted)placed).Order!.Value;
+    }
+
+    /// <summary>
+    /// A factory set up for a frame is set up for no recipe, and shows the frame's name and icon; its queue shows what the job
+    /// makes. No order places such a job yet, so the snapshot is written as one would leave it.
+    /// </summary>
+    [Test]
+    public void AFactorySetUpForAFrame_ShowsTheFrame_AndItsQueueWhatTheJobMakes()
+    {
+        var vessel = new Vessel();
+        OrderAFrame(vessel);
+        var hauler = new ItemId("hauler");
+        var setup = JobRecipe.SetupOf(hauler);
+        var design = new Assemble(new BotDesign(BotBuilds.Empty(Vessel.Catalog, hauler), null));
+        var snapshot = vessel.Engine.Snapshot;
+        var order = snapshot.Orders.Single();
+        snapshot = snapshot with
+        {
+            Executors = snapshot.Executors.Select(e => e.Id == FactoryA
+                ? e with { Configured = setup, SwitchingTo = JobRecipe.SetupOf(new ItemId("surveyor")), SwitchOverTicksRemaining = 5 } : e).ToList(),
+            Orders = new[] { order with { Jobs = new[] { order.Jobs.Single() with { Schematic = setup, Work = design } } } },
+        };
+
+        var view = new InspectorModel(Vessel.Catalog, Vessel.Scenario, vessel.Engine.PlanOrder)
+            .For(snapshot, new GraphSelection(GraphNodeKind.Executor, FactoryA.Value));
+
+        Assert.That((Row(view, "SETUP").Value, Row(view, "SETUP").Icon), Is.EqualTo(("HAULER → SURVEYOR", (StageIcon?)new StageIcon("item", "hauler"))));
+        Assert.That(view.Queue.Single().What, Is.EqualTo("HAULER ×1"));
+        Assert.That(new CatalogWords(Vessel.Catalog).Recipe(new SchematicId("separate_basic")), Is.EqualTo("BASIC METALS from MATTER MIX"), "a recipe reads as it did");
     }
 
     /// <summary>

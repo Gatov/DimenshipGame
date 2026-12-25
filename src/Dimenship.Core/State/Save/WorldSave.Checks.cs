@@ -33,6 +33,28 @@ public static partial class WorldSave
         CheckNewBotPrograms(state, catalog, errors);
     }
 
+    /// <summary>
+    /// What is wrong with what a facility was saved set up for, or null: a recipe of the catalog, or a frame of it for a room
+    /// that builds bots (<see cref="JobRecipe.SetupOf(ItemId)"/>). A frame anywhere else would name a job that room can never
+    /// have had.
+    /// </summary>
+    private static string? SetupDrift(ContentCatalog catalog, FacilityInstance facility, SchematicId configured)
+    {
+        if (JobRecipe.FrameOf(configured) is not { } frame)
+        {
+            return catalog.Schematics.TryGet(configured, out _) ? null : $"no schematic '{configured}' in the catalog loaded.";
+        }
+
+        if (catalog.Item(frame)?.Frame is null)
+        {
+            return $"no frame '{frame}' in the catalog loaded.";
+        }
+
+        return catalog.Facility(facility.Archetype) is { } kind && !(EngineOrderWorld.IsRoom(kind) && kind.Type == JobRecipe.MadeIn)
+            ? $"'{facility.Id}' is set up for the frame '{frame}', which it cannot build on."
+            : null;
+    }
+
     /// <summary>What is wrong with the program a facility was saved on, or null when it is one of its own kind.</summary>
     private static string? ProgramDrift(ContentCatalog catalog, WorldState state, FacilityInstance facility)
     {
@@ -343,12 +365,9 @@ public static partial class WorldSave
                     $"'{facility.Id}' names a hangar '{hangar}' the vessel has no storage for."));
             }
 
-            if (facility.Configured is { } configured
-                && !catalog.Schematics.TryGet(configured, out _))
+            if (facility.Configured is { } configured && SetupDrift(catalog, facility, configured) is { } lost)
             {
-                errors.Add(new SaveError(
-                    $"vessel.facilities[{i}].configured",
-                    $"no schematic '{configured}' in the catalog loaded."));
+                errors.Add(new SaveError($"vessel.facilities[{i}].configured", lost));
             }
 
             // A program the catalog lost, or one of another kind, is listed, never swapped for the kind's
@@ -571,6 +590,10 @@ public static partial class WorldSave
                         $"tasks.tasks[{i}].action.item",
                         $"no item '{transfer.Item}' in the catalog loaded."));
                     break;
+                case Assemble or Refit:
+                    // No save can hold one yet. Whoever gives them a saved form checks its frame, fittings and program here;
+                    // passed over in silence, a part the catalog lost would only be met by the factory that asks for it.
+                    throw new NotSupportedException($"The job {task.Script.Action.GetType().Name} is read from a save and not checked.");
             }
         }
     }

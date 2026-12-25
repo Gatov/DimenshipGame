@@ -1,5 +1,6 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Presentation;
+using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Shell;
@@ -38,7 +39,7 @@ public sealed partial class InspectorModel
     /// </summary>
     private QueueLine Line(QueueRow row)
     {
-        var output = catalog.Schematics.Get(row.Recipe).Output;
+        var output = JobRecipe.Of(catalog, row.Work).Output;
         var standing = new[]
         {
             row.ByProgram ? "BY PROGRAM" : null,
@@ -72,7 +73,7 @@ public sealed partial class InspectorModel
         // The output's icon beside the recipe in words: the card draws the recipe in icons alone, and
         // this is where the player learns which icon is which.
         rows.Add("SETUP", StandingWords.Setup(condition, _words),
-            icon: condition.Setup is { } setup && catalog.Schematics.TryGet(setup, out var made) ? ItemIcon(made.Output.Item) : null);
+            icon: condition.Setup is { } setup && MadeBy(setup) is { } made ? ItemIcon(made) : null);
         PowerDraw(rows, executor);
 
         if (condition.Standing == ExecutorStanding.ChangingOver)
@@ -106,6 +107,9 @@ public sealed partial class InspectorModel
         Contents(rows, snapshot, executor.LocalStorage);
         return room ? InspectorSubject.Room : InspectorSubject.Readings;
     }
+
+    private ItemId? MadeBy(SchematicId setup) =>
+        JobRecipe.FrameOf(setup) ?? (catalog.Schematics.TryGet(setup, out var recipe) ? recipe.Output.Item : null);
 
     /// <summary>
     /// STATUS, from the projection the card reads (U3), so the two never disagree about whether a facility is waiting or

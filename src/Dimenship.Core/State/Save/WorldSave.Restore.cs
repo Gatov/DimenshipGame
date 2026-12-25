@@ -110,7 +110,7 @@ public static partial class WorldSave
 
     /// <summary>
     /// Restores the orders, and reports every way the book and the tasks could disagree rather than
-    /// mending one: a job that names no production task with a run count, one in a queue, or another
+    /// mending one: a job that names no facility's job with a run count, one in a queue, or another
     /// order's job; a rank that is not exactly the unfinished orders once each; a batch for a job no
     /// order in that room has and that is not the batch's own (<see cref="IsForBatchAlone"/>), or holding more
     /// kits than its job has runs left; a haul naming an order or job that is gone, or riding no line; a
@@ -167,9 +167,9 @@ public static partial class WorldSave
 
             foreach (var job in order.Jobs)
             {
-                if (state.Tasks.Task(job) is not { Script.Action: Produce { Runs: not null } })
+                if (state.Tasks.Task(job) is not { IsJob: true } task || task.Runs is null)
                 {
-                    errors.Add(new SaveError($"{at}.jobs", $"job {job} names no production task with a run count."));
+                    errors.Add(new SaveError($"{at}.jobs", $"job {job} names no facility's job with a run count."));
                 }
                 else if (state.Tasks.Retired.Contains(job))
                 {
@@ -268,7 +268,7 @@ public static partial class WorldSave
                 errors.Add(new SaveError($"tasks.tasks[{i}].forJob", $"names no order's job {forJob}."));
             }
 
-            if (task.Script.Action is Produce && state.Orders.Owning(task.Id) is null && !batchJobs.Contains(task.Id)
+            if (task.IsJob && state.Orders.Owning(task.Id) is null && !batchJobs.Contains(task.Id)
                 && !state.Tasks.Retired.Contains(task.Id) && Queued(state, task.Id) is null)
             {
                 errors.Add(new SaveError(
@@ -713,7 +713,7 @@ public static partial class WorldSave
 
             // A haul is a transfer the kernel made. A purpose on a run would make a job read as a call
             // or a return, and set stock aside, or send it home, that no haul is carrying.
-            if (task.Purpose != HaulPurpose.None && action is Produce)
+            if (task.Purpose != HaulPurpose.None && task.IsJob)
             {
                 errors.Add(new SaveError($"{at}.purpose", $"is {task.Purpose}, and only a transfer is a haul."));
             }

@@ -246,7 +246,7 @@ internal sealed class RoomHelp(
     /// <summary>What a room's batch makes, its kits still travelling or not, or null for a room with none.</summary>
     private ItemId? Making(FacilityInstance room) =>
         room.Batch is { } batch && state.Tasks.Task(batch.Job) is { } job
-            ? catalog.Schematics.Get(job.Produce.Schematic).Output.Item
+            ? JobRecipe.Of(catalog, job.Job).Output.Item
             : null;
 
     /// <summary>
@@ -351,7 +351,7 @@ internal sealed class RoomHelp(
                 if (state.Tasks.Task(id) is { IsFinished: false } job
                     && job.ExecutorId == room.Id
                     && RoomList.RunsLeft(job) > 0
-                    && catalog.Schematics.Get(job.Produce.Schematic).Output.Item == item)
+                    && JobRecipe.Of(catalog, job.Job).Output.Item == item)
                 {
                     return true;
                 }
@@ -458,9 +458,9 @@ internal sealed class RoomHelp(
     /// order's last run is finished, and its goods go home), or one its own program chose.
     /// </summary>
     private bool HasRunInHand(ItemId item) => state.Tasks.All.Any(task =>
-        !task.IsFinished && task.IsProduce && (task.RunActive || task.RunAwaitingDeposit)
-        && task.Produce.Runs is not null
-        && catalog.Schematics.Get(task.Produce.Schematic).Output.Item == item);
+        !task.IsFinished && task.IsJob && (task.RunActive || task.RunAwaitingDeposit)
+        && task.Runs is not null
+        && JobRecipe.Of(catalog, task.Job).Output.Item == item);
 
     /// <summary>
     /// The factory that will make what a room waits for and has not begun: the first other built one whose

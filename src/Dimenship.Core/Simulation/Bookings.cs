@@ -157,7 +157,7 @@ internal sealed class Bookings(ContentCatalog catalog, WorldState state, Storage
                 var runs = NotCalled(job, tally);
                 if (runs > 0)
                 {
-                    Visit(new Asking(job.ExecutorId, catalog.Schematics.Get(job.Produce.Schematic), runs, order, job));
+                    Visit(new Asking(job.ExecutorId, JobRecipe.Of(catalog, job.Job), runs, order, job));
                 }
             }
         }

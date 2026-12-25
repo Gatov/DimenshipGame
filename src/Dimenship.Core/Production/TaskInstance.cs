@@ -149,6 +149,18 @@ public sealed class TaskInstance
 
     public bool IsFinished => State == TaskState.Complete;
 
+    /// <summary>
+    /// True when this task is work for a facility: a production, a new bot or a refit, and so anything but a transfer. Asked
+    /// this way round, so that a job of a new kind is not passed over by every sum that means all the work there is.
+    /// </summary>
+    public bool IsJob => !IsTransfer;
+
+    /// <summary>What the facility is to do, for <see cref="JobRecipe"/>. Only valid on a job.</summary>
+    public TaskAction Job => IsJob ? Script.Action : throw new InvalidOperationException($"Task {Id} is a haul and no job.");
+
+    /// <summary>How many runs the job is, null for a standing order, which has no end. One for a bot's. Only valid on a job.</summary>
+    public int? Runs => Job is Produce produce ? produce.Runs : 1;
+
     /// <summary>The produce action. Only valid on a production task — callers have already dispatched.</summary>
     public Produce Produce => (Produce)Script.Action;
 

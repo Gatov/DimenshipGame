@@ -40,7 +40,8 @@ internal sealed class RoomWaits(WorldState state, Resolver resolve, StorageMath 
     public bool TakesOverChangeover(FacilityInstance room, SchematicDefinition schematic) =>
         room.SwitchOverRemaining > 0
         && room.SwitchTarget is { } target
-        && state.Tasks.Task(target)?.Produce.Schematic == schematic.Id;
+        && state.Tasks.Task(target) is { } job
+        && JobRecipe.SetupOf(job.Job) == schematic.Id;
 
     /// <summary>A room set up for another recipe, which a call for this one starts a changeover in.</summary>
     public bool NeedsChangeover(FacilityInstance room, SchematicDefinition schematic) =>

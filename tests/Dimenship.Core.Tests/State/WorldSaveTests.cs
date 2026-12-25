@@ -895,6 +895,36 @@ public class WorldSaveTests
         Assert.That(result.Errors[0].Message, Does.Contain(message));
     }
 
+    /// <summary>What a factory is left set up for when it built or refitted a bot, which no recipe names.</summary>
+    [Test]
+    public void AFactorySetUpForAFrame_SurvivesASave()
+    {
+        var engine = Shipped.ReadyEngine();
+        var factory = engine.State.Vessel.Facilities.Single(f => f.Id == DefaultVessel.FactoryA);
+        factory.Configured = JobRecipe.SetupOf(DefaultVessel.Hauler);
+
+        var loaded = Load(WorldSave.Write(Shipped.Catalog, engine.State), Shipped.Catalog);
+
+        Assert.That(loaded.Vessel.Facilities.Single(f => f.Id == factory.Id).Configured, Is.EqualTo(factory.Configured));
+    }
+
+    [TestCase("factory_a", "frame:component", "no frame 'component'")]
+    [TestCase("factory_a", "frame:gone", "no frame 'gone'")]
+    [TestCase("reactor_a", "frame:hauler", "which it cannot build on")]
+    [TestCase("dock_a", "frame:hauler", "which it cannot build on")]
+    [TestCase("factory_a", "gone", "no schematic 'gone'")]
+    public void AFacilitySetUpForWhatItCannotMake_IsDrift(string facility, string setup, string message)
+    {
+        var engine = Shipped.ReadyEngine();
+        var index = engine.State.Vessel.Facilities.FindIndex(f => f.Id.Value == facility);
+        engine.State.Vessel.Facilities[index].Configured = new SchematicId(setup);
+
+        var result = WorldSave.Read(WorldSave.Write(Shipped.Catalog, engine.State), Shipped.Catalog, Scenarios);
+
+        Assert.That(result.Errors.Select(e => e.Path), Is.EqualTo(new[] { $"vessel.facilities[{index}].configured" }));
+        Assert.That(result.Errors[0].Message, Does.Contain(message));
+    }
+
     [Test]
     public void OrdersRanksProgramsBatchesAndHauls_SurviveASave()
     {

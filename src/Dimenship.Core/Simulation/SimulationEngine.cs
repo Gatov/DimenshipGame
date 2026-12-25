@@ -319,7 +319,7 @@ public sealed partial class SimulationEngine
     /// Whether the player may plan with a schematic: the world's unlock set, which changes during play
     /// and differs between two players of one build, so it is state and not catalog.
     /// </summary>
-    public bool IsUnlocked(SchematicId schematic) => State.Progress.UnlockedSchematics.Contains(schematic);
+    public bool IsUnlocked(SchematicId schematic) => _orders.IsUnlocked(schematic);
 
     /// <summary>
     /// Free stock in the main storage (<see cref="StorageMath.Free"/>): present, less what a call or a

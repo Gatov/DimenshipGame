@@ -1,6 +1,7 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
+using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 
@@ -74,10 +75,11 @@ public readonly record struct CatalogWords(ContentCatalog Catalog)
     /// <summary>
     /// A recipe in the player's words, upper-cased: <c>BASIC METALS FROM MATTER MIX</c>. The kernel's own
     /// rule (<see cref="RecipeWords"/>), which its refusals use too, so an order's job lines and a
-    /// refusal naming the same recipe read alike. An id the catalog lacks falls back to the id.
+    /// refusal naming the same recipe read alike. A factory set up for a frame reads the frame's label, <c>HAULER</c>,
+    /// and an id the catalog lacks falls back to the id.
     /// </summary>
     public string Recipe(SchematicId id) =>
         Catalog.Schematics.TryGet(id, out var schematic)
             ? RecipeWords.Of(schematic, Item)
-            : id.Value.ToUpperInvariant();
+            : JobRecipe.Label(Catalog, id).ToUpperInvariant();
 }

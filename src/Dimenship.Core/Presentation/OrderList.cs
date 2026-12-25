@@ -1,5 +1,6 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
+using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 
@@ -184,9 +185,8 @@ public static class OrderList
         }
 
         var last = order.Jobs[^1];
-        var made = catalog.Schematics.TryGet(last.Schematic, out var schematic) && schematic.Output.Item == order.Goal.Item
-            ? (long)last.Made * schematic.Output.Quantity
-            : 0;
+        var output = JobRecipe.Of(catalog, last.Work).Output;
+        var made = output.Item == order.Goal.Item ? last.Made * output.Quantity : 0;
         return Math.Min(made, order.Goal.Quantity);
     }
 
