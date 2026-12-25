@@ -234,7 +234,7 @@ public static class DemoPlaythrough
         }
 
         // The Extraction Bot picked under BOTS and its target given a stage above SORT BY distance. The first edit copies
-        // the built-in and launches with the copy; the second lesson's is an edit of that copy.
+        // the built-in and gives the miners the copy; the second lesson's is an edit of that copy.
         void TeachMiners(string step, TargetStage stage) => Teach(screen => screen.PickBot(ExtractionBot), (step, e =>
         {
             var (path, target) = ProgramPath.All(e.Rules).First(s => s.Step is SetTarget);

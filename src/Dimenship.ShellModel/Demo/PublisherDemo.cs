@@ -82,10 +82,10 @@ public static class PublisherDemo
     // The miners' two lessons, the demo's (demo teaches the miners spec, Decision 3) and the campaign's after the reply
     // (mining bot programs spec, Decision 10), which share their first hint and their last. Shown as the pad lesson's
     // are: each under its step, and all of a lesson's behind HINT.
-    private const string OwnMinerHint = "On Programs, pick Extraction Bot under BOTS and change a block: that makes your copy.";
+    private const string OwnMinerHint = "On Programs, pick Extraction Bot under BOTS and change a block: that makes your copy, and the miners in the hangar keep it.";
     private const string LoadHint = "Drag WHERE into the target above SORT BY, set it to load >= 1600 kg, then press APPLY.";
     private const string LocksHint = "Drag SORT BY into the target above distance, set it to locks, low first, then press APPLY.";
-    private const string TwoMinersHint = "LAUNCH with two bots. The bays start on your program.";
+    private const string TwoMinersHint = "LAUNCH with two bots. Each flies the program it keeps.";
 
     /// <summary>
     /// The last beat the publisher's demo shows: Mara's reply. The campaign goes on to <c>share_field</c>, the lesson
@@ -209,8 +209,8 @@ public static class PublisherDemo
             new[] { "Two miners should have been quicker than that. They go for the nearest rock, however small, and fly home half empty. A bot carries 1,600 kg: teach them to leave any rock that holds less." },
             new[]
             {
-                new Objective("The Extraction Bot launches with a program of yours", d => OwnMinerProgram(d.Snapshot) is not null, Hint: OwnMinerHint),
-                new Objective("It leaves rocks too small to fill a bot", d => OwnMinerProgram(d.Snapshot) is { } program && LeavesSmallRocks(program), Hint: LoadHint),
+                new Objective("Every miner keeps a program of yours", d => OwnMinerPrograms(d.Snapshot).Count > 0, Hint: OwnMinerHint),
+                new Objective("It leaves rocks too small to fill a bot", d => MinersTaught(d.Snapshot, LeavesSmallRocks), Hint: LoadHint),
                 new Objective("Two miners fly it and come home", d => FullLoadTrips(d.Snapshot).Any(m => m.Phase == MissionPhase.Delivered), Hint: TwoMinersHint),
                 new Objective("Mara's reply arrives", ReplyArrived, Awaited: true),
             },
@@ -224,8 +224,8 @@ public static class PublisherDemo
             new[] { "The miners leave the small rocks now, but both still go for the same one. When it runs out under them they split what is left, and each flies home part empty. One should look for a rock nobody has taken." },
             new[]
             {
-                new Objective("The Extraction Bot launches with a program of yours", d => OwnMinerProgram(d.Snapshot) is not null, Hint: OwnMinerHint),
-                new Objective("It prefers a rock nobody has taken", d => OwnMinerProgram(d.Snapshot) is { } program && PrefersFreeRocks(program), Hint: LocksHint),
+                new Objective("Every miner keeps a program of yours", d => OwnMinerPrograms(d.Snapshot).Count > 0, Hint: OwnMinerHint),
+                new Objective("It prefers a rock nobody has taken", d => MinersTaught(d.Snapshot, PrefersFreeRocks), Hint: LocksHint),
                 new Objective("Two miners fly it", d => SharedFieldTrips(d.Snapshot).Any(m => m.Phase == MissionPhase.Delivered), Hint: TwoMinersHint),
             },
             $"{OwnMinerHint} {LocksHint} {TwoMinersHint}",
@@ -286,9 +286,22 @@ public static class PublisherDemo
     /// <summary>A director for the demo: the one place the shell, the playthrough and the recorder get theirs, so none of them can walk another list.</summary>
     public static DemoDirector CreateDirector() => new(Beats);
 
-    /// <summary>The program the Extraction Bot launches with, if the player wrote it; one written and not set is null.</summary>
-    private static FacilityProgram? OwnMinerProgram(WorldSnapshot snapshot) =>
-        snapshot.NewBotPrograms.TryGetValue(new ItemId(ExtractionBot), out var id) && id.IsWritten ? snapshot.Program(id) : null;
+    /// <summary>
+    /// The programs the miners aboard keep, when every one of them keeps one the player wrote (bots are individuals spec,
+    /// Decision 7), and none while any keeps a shipped one or there is no miner. Wherever each is: a miner away on the
+    /// shipped program has still to be taught. What a new bot starts on does not count, because nobody flies it yet.
+    /// </summary>
+    private static IReadOnlyList<FacilityProgram> OwnMinerPrograms(WorldSnapshot snapshot)
+    {
+        var kept = snapshot.Bots.Where(b => b.Kind.Value == ExtractionBot).Select(b => b.Program).Distinct().ToList();
+        return kept.All(id => id is { IsWritten: true })
+            ? kept.Select(id => snapshot.Program(id!.Value)).OfType<FacilityProgram>().ToList()
+            : Array.Empty<FacilityProgram>();
+    }
+
+    /// <summary>Whether every miner aboard keeps a program of the player's that has learned the <paramref name="lesson"/>.</summary>
+    private static bool MinersTaught(WorldSnapshot snapshot, Func<FacilityProgram, bool> lesson) =>
+        OwnMinerPrograms(snapshot) is { Count: > 0 } programs && programs.All(lesson);
 
     /// <summary>
     /// Whether a program's TARGET prefers a rock nobody has taken (target picker spec, Decision 4): a <c>target</c>
@@ -331,14 +344,15 @@ public static class PublisherDemo
     internal static IEnumerable<MissionState> SharedFieldTrips(WorldSnapshot snapshot) => TripsOn(snapshot, PrefersFreeRocks);
 
     /// <summary>
-    /// Two Extraction Bots to the Shallow Rift, both on the program the bot launches with now, which a lesson's second step
+    /// Two Extraction Bots to the Shallow Rift, both on a program the miners keep now, which a lesson's second step
     /// has made one it has <paramref name="taught"/>. A trip flown before that program was written cannot name it, and one
     /// flown on it before the player's edit flew a copy without it, so each bay's copy must have the lesson in it too: no
     /// earlier trip counts.
     /// </summary>
     private static IEnumerable<MissionState> TripsOn(WorldSnapshot snapshot, Func<FacilityProgram, bool> taught) =>
-        OwnMinerProgram(snapshot) is { } program && taught(program)
-            ? snapshot.Missions.Where(m => m.Site.Value == ShallowRift && m.Crew is { Count: 2 } crew && crew.All(c => c.Id == program.Id && taught(c)))
+        MinersTaught(snapshot, taught)
+            ? snapshot.Missions.Where(m => m.Site.Value == ShallowRift && m.Crew is { Count: 2 } crew
+                && crew.All(c => OwnMinerPrograms(snapshot).Any(p => p.Id == c.Id) && taught(c)))
             : Enumerable.Empty<MissionState>();
 
     /// <summary>The trips to the corridor, wherever each has got to. The demo flies one.</summary>

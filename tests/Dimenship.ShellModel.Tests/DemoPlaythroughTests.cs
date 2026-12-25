@@ -37,6 +37,31 @@ public class DemoPlaythroughTests
     }
 
     /// <summary>
+    /// The miners' lesson costs the presses it had: one edit on the Programs screen, APPLY and one launch. The miners are home
+    /// when it begins, so the copy reaches both; one away would keep the shipped program and leave the lesson open.
+    /// </summary>
+    [Test]
+    public void TheDemo_PlaysThrough_WithThePressesItHad()
+    {
+        var engine = new Vessel(Vessel.Campaign).Engine;
+        IReadOnlyList<BotState>? miners = null;
+
+        DemoPlaythrough.Run(engine, Vessel.Catalog, PublisherDemo.CreateDirector(),
+            e =>
+            {
+                if (e.BeatId == "tune_miners")
+                    miners = engine.Snapshot.Bots.Where(b => b.Kind == Runs.Miner).ToList();
+            });
+
+        Assert.That(miners!.Select(b => (b.Hangar?.Value, b.Program?.Value)), Is.EqualTo(new[] { ("hangar", "nearest_rock"), ("hangar", "nearest_rock") }));
+        var played = engine.Snapshot;
+        var written = played.Programs.Where(p => p.Id.IsWritten && p.For == ProgramFor.OfBot(Runs.Miner)).Select(p => p.Id).ToList();
+        Assert.That(written, Has.Count.EqualTo(1), "one copy, made by the first edit");
+        Assert.That(played.Bots.Where(b => b.Kind == Runs.Miner).Select(b => b.Program), Is.All.EqualTo(written[0]));
+        Assert.That(CrewsOf(played), Has.Count.EqualTo(2), "one trip before the lesson and one after it");
+    }
+
+    /// <summary>
     /// The evidence mission is uploaded and always succeeds: one trip to the corridor, home, and the
     /// recording is next. A second trip would mean some beat still waits on a fix nobody can make.
     /// </summary>
