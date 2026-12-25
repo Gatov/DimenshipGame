@@ -58,33 +58,53 @@ public class BotProgramKeptTests
     }
 
     [Test]
-    public void ABot_IsGivenAnotherProgram_AtOnce_WhileItIsAway()
+    public void ABotInTheHangar_IsGivenAnotherProgram_AtOnce()
     {
         var engine = Builder().Engine();
         var spread = Write(engine, "Spread Out", SpreadOut);
-        Accept(engine, new LaunchExpedition(Pad, Rift, 1));
-        engine.Advance(SimulationEngine.LaunchPreparationTicks + 1);
 
         Accept(engine, new SetBotProgram(First, spread));
 
         Assert.That(engine.Snapshot.Bots.Select(b => b.Program), Is.EqualTo(new[] { spread, NearestRock }));
     }
 
+    /// <summary>
+    /// The owner, 2026-12-25: a bot that is away keeps what it left with until it is home. It is away from the launch on,
+    /// while its craft prepares on the pad too, and its brother in the hangar is not.
+    /// </summary>
+    [TestCase(1)]
+    [TestCase(SimulationEngine.LaunchPreparationTicks + 1)]
+    public void ABotThatIsAway_CannotBeGivenAnotherProgram_AndTheRefusalNamesIt(long ticks)
+    {
+        var engine = Builder().Engine();
+        var spread = Write(engine, "Spread Out", SpreadOut);
+        Accept(engine, new LaunchExpedition(Pad, Rift, 1));
+        engine.Advance(ticks);
+
+        AssertRefused(engine, new SetBotProgram(First, spread), "E4-B3 is not in the hangar.");
+        Accept(engine, new SetBotProgram(Second, spread));
+
+        UntilDelivered(engine);
+        Accept(engine, new SetBotProgram(First, spread));
+    }
+
     [Test]
-    public void ATripUnderWay_FliesTheProgramItLeftWith_AndTheNextTrip_TheNewOne()
+    public void ATripUnderWay_FliesTheProgramItLeftWith_AndAProgramGivenAtHome_FliesOnTheNextTrip()
     {
         var engine = Builder().Engine();
         var twin = Builder().Engine();
         var spread = Write(engine, "Spread Out", SpreadOut);
+        var own = Write(engine, "Its Own", engine.Catalog.Program(NearestRock)!.Rules);
+        Accept(engine, new SetBotProgram(First, own));
         Accept(engine, new LaunchExpedition(Pad, Rift, 1));
         Accept(twin, new LaunchExpedition(Pad, Rift, 1));
         engine.Advance(1);
         twin.Advance(1);
 
-        Accept(engine, new SetBotProgram(First, spread));
+        Accept(engine, new ChangeProgram(own, Array.Empty<ProgramRule>()));
 
-        Assert.That(engine.State.Missions.Missions[0].Crew.Single().Id, Is.EqualTo(NearestRock));
         Assert.That(UntilDelivered(engine), Is.EqualTo(UntilDelivered(twin)), "the trip away is the one that left");
+        Accept(engine, new SetBotProgram(First, spread));
         Accept(engine, new LaunchExpedition(Pad, Rift, 1));
         Assert.That(engine.State.Missions.Missions[1].Crew.Single().Id, Is.EqualTo(spread));
     }
@@ -115,6 +135,7 @@ public class BotProgramKeptTests
         // Away as at home: the copy it flies is its trip's, and what it keeps is its own.
         Accept(engine, new LaunchExpedition(Pad, Rift, 2));
         AssertRefused(engine, new DeleteProgram(spread), "'Spread Out' is kept by E8-T0.");
+        UntilDelivered(engine);
 
         Accept(engine, new SetBotProgram(Second, NearestRock));
         Accept(engine, new DeleteProgram(spread));

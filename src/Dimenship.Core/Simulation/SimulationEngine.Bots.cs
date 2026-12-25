@@ -25,6 +25,11 @@ public sealed partial class SimulationEngine
     internal void SetBotProgram(BotId id, ProgramId program)
     {
         var bot = State.Bots.Find(id) ?? throw new ArgumentException($"There is no bot {id}.");
+        if (bot.Hangar is null)
+        {
+            throw new ArgumentException(NotHome(bot));
+        }
+
         var given = RequireProgram(program);
         if (given.For != ProgramFor.OfBot(bot.Kind))
         {
@@ -35,6 +40,9 @@ public sealed partial class SimulationEngine
         Snapshot = AfterCommand();
     }
 
+
+    /// <summary><c>M4-B3 is not in the hangar.</c></summary>
+    private string NotHome(Bot bot) => $"{WorldState.NameOf(Catalog, bot)} is not in the hangar.";
 
     /// <summary>
     /// The first free bots in a hangar, in roster order, as many of each kind as <paramref name="crew"/> asks for. Changes

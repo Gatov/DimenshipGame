@@ -107,8 +107,9 @@ public sealed record LaunchExpedition(
 public sealed record SetNewBotProgram(ItemId Bot, ProgramId Program) : Command;
 
 /// <summary>
-/// Gives one bot another program to keep (bots are individuals spec, Decision 3). Instant wherever the bot is, and flown
-/// from its next launch: a trip under way carries its own copy of what it left with. Refused for a bot the roster does not
+/// Gives one bot in a hangar another program to keep (bots are individuals spec, Decision 3). Instant, and flown from its
+/// next launch. Refused for a bot that is away, its craft still on the pad included: it keeps what it left with until it is
+/// home, so what the roster says a bot away keeps is the program it is flying. Refused too for a bot the roster does not
 /// have and for a program that is not for its kind, so no bot is ever left without one it can fly.
 /// </summary>
 public sealed record SetBotProgram(BotId Bot, ProgramId Program) : Command;
