@@ -70,7 +70,7 @@ internal static class DefaultVessel
     /// <inheritdoc cref="Hauler"/>
     public static readonly ItemId Surveyor = new("surveyor");
 
-    /// <summary>The demo's mining site: send an Extraction Bot, get it back with Matter Mix.</summary>
+    /// <summary>The demo's mining site: send a miner, get it back with Matter Mix.</summary>
     public static readonly StratumId ShallowRift = new("shallow_rift");
 
     /// <summary>The demo's investigation site: send the Evidence Bot, get it back. Its finding is

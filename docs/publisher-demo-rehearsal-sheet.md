@@ -34,7 +34,7 @@ Without `--presenter`, Campaign is the player's game: F5 to F8 do nothing, and i
 
 ## Beat by beat
 
-The **Beat** number is this sheet's and the rehearsal report's. **On screen** is what the glass says, which is what you will be looking at: the directives count 1 to 8 and skip the plates and chats, so from the lawyer on the two numbers differ. The targets add up to 10:00 and come from the autopilot's rehearsals.
+The **Beat** number is this sheet's and the rehearsal report's. **On screen** is what the glass says, which is what you will be looking at: the directives count 1 to 8 and skip the plates and chats, so from the lawyer on the two numbers differ. The targets add up to 10:00 and come from the autopilot's rehearsals. **Beats 2, 6 and 8 have new presses since 2026-12-25 that nobody has rehearsed,** by hand or by the autopilot, and their targets are from the presses before them: play all three before you show the demo.
 
 | Beat | On screen | Target | What you do | Where F8 saves the wait |
 | --- | --- | --- | --- | --- |

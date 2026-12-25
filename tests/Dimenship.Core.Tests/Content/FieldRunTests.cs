@@ -9,7 +9,7 @@ namespace Dimenship.Core.Tests.Content;
 
 /// <summary>
 /// A crew working a field of rocks it shares and leaves half cut (seeded rock field spec, Decisions 3 to 8), on the
-/// Rift's rules and the Extraction Bot's numbers: 1,600 kg carried, 200 kg cut a tick, 10 m a tick every tick, 4 ticks
+/// Rift's rules and the numbers of the Hauler's mining set: 1,600 kg carried, 200 kg cut a tick, 10 m a tick every tick, 4 ticks
 /// of turning, and a hold of 8,000 kg. The pinned results are the plan's, from a model of the rules apart from this code.
 /// </summary>
 public class FieldRunTests

@@ -47,6 +47,10 @@ change planned; the player's answer is given with each. The room programs' rando
   first to land brings home the bot whose work was done first. So a bot can stand in the hangar while its refit's order still waits for the
   other unit, for as long as that one takes. The bot is free and has its new parts, and the order finishes by itself. It takes two factories
   (`RefitTests.AnEarlierRefitOfTheSameBot_WaitingForItsUnit_CanStillBeHeld_AndSaved`).
+- **What the vessel needs of Scrap leaves out the Scrap already on its way from a room.** `Needs.Coming` counts neither what a refit
+  under way will leave nor what a cancelled run left waiting in its room, so a program that reads `need Scrap` may ask for some that is
+  coming. Nothing is made twice for it, since no recipe makes Scrap, and a room short of Scrap does say that some is coming
+  (`RoomHelp`).
 - **A delivery to a slot takes booked stock of its goal.** The task that booked it lacks it until the order's own goods are made. It
   needs a recipe that takes a Bulkhead or a construction unit, and none does today (booking spec, *What came out differently*).
 - **Two factories can each say the other is making a part neither makes** (#114). A room is told `BEING MADE` when

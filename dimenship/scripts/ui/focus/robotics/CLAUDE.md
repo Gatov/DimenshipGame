@@ -24,5 +24,5 @@ and tested in `src/Dimenship.ShellModel/Robotics/`; read their notes in `src/Dim
   `<frame>.svg` by itself; the hauler's is the miner's.
 - **The strip is pinned under the scrolled card, and its button hangs from the strip's foot** (`BotCardView`, `CardStripView`).
   In the scroll it would be out of sight at a large UI scale, and hung from the top it would move as the arming press takes a
-  refusal away.
+  refusal away. The strip's notes wrap, so what an ordered refit changes is drawn whole, however many sockets it names.
 - **The side panel is lent, never registered** (`ShellActions.SideLent` / `SideReclaimed`), so no saved layout names it.

@@ -83,7 +83,9 @@ and `2026-12-25-bot-equipment-and-robotics-design.md` ("the equipment spec").
   a bot ordered as goods is refused, and no program can make one.
 - **A refit is one job in one factory too** (equipment spec, Decision 9; `OrderPlanner.RefitFault` lists what is refused). It takes the new parts from storage
   and the bot from the hangar, so its factory needs a built line each way (`CanGoAndReturn`). The bot is set aside from the order on
-  (`WorldState.RefitOf`) and no launch takes it. What comes out leaves as Scrap.
+  (`WorldState.RefitOf`) and no launch takes it, and a plan that asks whether the vessel can mine reads it as what the refit will make of it
+  (`CanMine`), held or not. What comes out leaves as Scrap, by the weight of its material (`JobRecipe.ScrapOf`), and help is coming from the
+  bot's leaving on (`RoomHelp`), since nothing stops the refit after that.
 - **Once the bot has left for its refit, the order can be neither held nor cancelled** (`WorldState.BotAwayFor`, which both commands, the
   snapshot and the save ask), or the bot would be left half way down a line. It speaks of the bot's **newest** refit only: units of a
   frame are alike, so an older order may still wait for its own after another has brought the bot home, and stopping that one strands nobody.

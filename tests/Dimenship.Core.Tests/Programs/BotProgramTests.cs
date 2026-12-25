@@ -12,7 +12,7 @@ namespace Dimenship.Core.Tests.Programs;
 
 /// <summary>
 /// A bot's program in the facilities' language (mining bot programs spec, Decision 2): target and return lines,
-/// the words they take, and the default the Extraction Bot ships with.
+/// the words they take, and the default a miner ships with.
 /// </summary>
 public sealed class BotProgramTests
 {

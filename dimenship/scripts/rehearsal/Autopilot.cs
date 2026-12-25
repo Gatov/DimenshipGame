@@ -46,8 +46,8 @@ public partial class Autopilot : Node
 {
     /// <summary>
     /// A wait for the game to answer a move gives up after this much frame time: longer when the pace watches its
-    /// waits at ×5 (<see cref="PresenterPace.WatchesWaits"/>), since the Evidence Bot's, which F8 skips, is about
-    /// 142 s at that speed.
+    /// waits at ×5 (<see cref="PresenterPace.WatchesWaits"/>), since it sees the evidence bot's assembly
+    /// through, which F8 skips.
     /// </summary>
     private long WaitTimeoutMs => _pace.WatchesWaits ? 360_000 : 120_000;
 
@@ -737,7 +737,7 @@ public partial class Autopilot : Node
     /// <summary>
     /// At a pace that watches its waits, presses ×5 whenever the autopilot is waiting on the game and the clock runs
     /// at anything else. The driver drops to ×1 when an order finishes (<c>SimulationDriver.CheckOrderCompleted</c>),
-    /// and the Evidence Bot's wait is several orders long, so one press at its start would leave most of it at ×1.
+    /// and the evidence bot's wait is several orders long, so one press at its start would leave most of it at ×1.
     /// Never while the autopilot reads or acts, which a presenter does at whatever speed the clock has.
     /// </summary>
     private async Task HoldDemoSpeed()

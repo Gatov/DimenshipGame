@@ -337,7 +337,7 @@ public static class PublisherDemo
                     && RuleRunner.Compares(0, locks.Compare, locks.Amount)
                     && !Enumerable.Range(1, ProgramCheck.MostLocks).Any(n => RuleRunner.Compares(n, locks.Compare, locks.Amount)))));
 
-    /// <summary>What an Extraction Bot carries, in milli-kg: the load the miners' lesson speaks of. A test holds it to the catalog's.</summary>
+    /// <summary>What a miner on the Hauler's basic set carries, in milli-kg: the load the miners' lesson speaks of. A test holds it to the catalog's.</summary>
     public const long BotLoad = 1_600_000;
 
     /// <summary>The heaviest rock a field grows, three loads. A target that passes even this one over would find nothing to cut.</summary>
@@ -363,7 +363,7 @@ public static class PublisherDemo
     internal static IEnumerable<MissionState> SharedFieldTrips(WorldSnapshot snapshot) => TripsOn(snapshot, PrefersFreeRocks);
 
     /// <summary>
-    /// Two Extraction Bots to the Shallow Rift, both on a program the miners keep now, which a lesson's second step
+    /// Two miners to the Shallow Rift, both on a program the miners keep now, which a lesson's second step
     /// has made one it has <paramref name="taught"/>. A trip flown before that program was written cannot name it, and one
     /// flown on it before the player's edit flew a copy without it, so each bay's copy must have the lesson in it too: no
     /// earlier trip counts.

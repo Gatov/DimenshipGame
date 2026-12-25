@@ -352,7 +352,7 @@ public class WorldSaveTests
     }
 
     /// <summary>
-    /// The shipped vessel with Launch Pad 1 built, an Extraction Bot in the hangar, and that bot
+    /// The shipped vessel with Launch Pad 1 built, a miner in the hangar, and that bot
     /// sent to the Shallow Rift. Seeded in state rather than built and ordered, which takes 421
     /// ticks and proves nothing a save test needs.
     /// </summary>

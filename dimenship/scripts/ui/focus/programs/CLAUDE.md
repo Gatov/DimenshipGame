@@ -18,7 +18,7 @@ and tested in `src/Dimenship.ShellModel/Programs/` (`ProgramScreen`, `ProgramEdi
   program with a bot's blocks only (`ProgramBlocks.For` over a `ProgramFor`). A program's row says who keeps it
   (`NEW BOTS, HM-K8, HM-B3`), and DELETE is off while anybody does (`ProgramScreen.Held`). RUN reads `GIVE TO ALL`: new bots and
   every bot in a hangar. **A bot that is away is sent nothing**, since the kernel would refuse it, and the line under the button says
-  so (`KeptAway`: `HM-B3 IS AWAY AND KEEPS NEAREST ROCK`). One bot alone is given another program on its card on Robotics or from its bay on the launch
+  so, by where Robotics says it is (`KeptAway`: `HM-B3 IS AWAY · PAD 1 AND KEEPS NEAREST ROCK`). One bot alone is given another program on its card on Robotics or from its bay on the launch
   screen.
 - **`Story missions` is in the list and has nothing to edit** (`docs/superpowers/specs/2026-12-19-demo-wins-mara-over-design.md`,
   Decision 1): its row says UPLOADED, it has no second list, and `UploadedMission` stands where the editor would, with

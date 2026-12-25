@@ -10,7 +10,7 @@ namespace Dimenship.Core.Tests.Simulation;
 
 /// <summary>
 /// The demo's extraction loop on the shipped vessel, from a new campaign: build the first Launch
-/// Pad, assemble an Extraction Bot into the hangar and send it to the Shallow Rift. Bounded at one operational hour,
+/// Pad, assemble a miner into the hangar and send it to the Shallow Rift. Bounded at one operational hour,
 /// because a demo beat that takes longer than that at the fastest speed is not a beat.
 /// </summary>
 public class ShippedExpeditionTests
@@ -138,7 +138,7 @@ public class ShippedExpeditionTests
                 Enumerable.Repeat(new CrewMember(Shipped.Catalog.Purpose(site.Purpose!.Value)!.BasicSets[0], Shipped.Catalog.Program(new ProgramId("nearest_rock"))!), bots).ToList(),
                 Shipped.Catalog, seed: 1).WorkTicks;
 
-    /// <summary>A new campaign with the first pad built and this many Extraction Bots free in the hangar.</summary>
+    /// <summary>A new campaign with the first pad built and this many miners free in the hangar.</summary>
     private static SimulationEngine PadWithBots(int bots)
     {
         var engine = Shipped.Engine();

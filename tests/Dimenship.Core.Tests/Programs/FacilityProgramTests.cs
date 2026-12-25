@@ -56,7 +56,7 @@ internal static class SpecPrograms
 
     public static readonly FacilityProgram Empty = new(new("empty"), "Empty", FacilityType.MissionDock, Array.Empty<ProgramRule>());
 
-    /// <summary>The Extraction Bot's default (mining bot programs spec, <i>The two programs</i>).</summary>
+    /// <summary>A miner's default (mining bot programs spec, <i>The two programs</i>).</summary>
     public static readonly FacilityProgram NearestRock = new(new("nearest_rock"), "Nearest Rock", ProgramFor.OfPurpose(new PurposeId("mining")), new[]
     {
         new ProgramRule("Go home", new RuleStep[] { If(new FactHolds(Fact.CarriesCargo), new RuleStep[] { new ReturnToCraft(), new ExitProgram() }) }),

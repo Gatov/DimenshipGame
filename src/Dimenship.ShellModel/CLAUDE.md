@@ -46,7 +46,7 @@ rehearsal's autopilot stops, the checkpoints are the thirteen, and `DemoPlaythro
 campaign (`campaign: true`), which edits the bot's target on `ProgramScreen` and launches two through the composer. `DemoState` is
 the snapshot and the two things the kernel cannot say: the tick the lead went to Mara (`LeadSubmittedAt`) and whether a camera is
 fitted (`PublisherDemo.CameraFitted`, handed to `Observe` and `WouldTick` by the caller), since a bot still on the Robotics screen is in no snapshot. It is true of
-the draft, of a bot ordered and of a bot on the roster, so the line ticks as the camera goes in and stays ticked for a checkpoint and a jump. **Every
+the draft, of a bot ordered and of a bot on the roster: the draft ticks the line as the camera goes in, and the other two are for a director that starts or is restored with ASSEMBLE already pressed. **Every
 evidence trip is the one authored trip**, `DemoTimelines.DayBehind`: the bot hides as a ceiling light, records the cleaner and
 comes home, every time, in a demo, a campaign and Sandbox alike. No screen asks for a program for that bot, and there is no
 outcome to resolve; the mission programs, the corridor's walk and the patrol that once laid the trip out are gone. An objective latches, so a
@@ -54,8 +54,8 @@ checklist never un-ticks work the player did, and **an objective must also last 
 rule for any new beat**: F8 stops on the tick one first holds, and a running clock may advance once
 more before the shell hands the director a snapshot, so a condition true for a single tick is one the
 director misses and the beat then stands still. **A bot beat's objective is a bot of that purpose on the
-roster**, wherever it is by then: a bot joins the roster only whole and in its hangar, so the next beat cannot open on one
-the hangar cannot launch, and one that has left keeps its place, so the line lasts. It is asked by what the tool is for and never by the frame. **A step may carry a hint of its own** (`Objective.Hint`), shown while
+roster and at no factory**: a new bot joins the roster only whole and in its hangar, and one a refit has just made fit for the work is left out until it is home, so the
+next beat cannot open on one the hangar cannot launch. One on a trip keeps its place, so the line lasts. It is asked by what the tool is for and never by the frame. **A step may carry a hint of its own** (`Objective.Hint`), shown while
 the beat is tracked and only for the first open step (`Beat.HintedObjective`); `Beat.Hint` goes with the briefing. The director observes only; it changes the world
 through nothing but `Execute`. `Beat.Art` is the list of line-art paths a beat shows, relative to
 `res://assets/` and in drawing order; a plate pairs art `i` with sentence
@@ -242,8 +242,8 @@ Storage and not the pad. Each block carrying the step it drops, and the controls
 the one order `Uses` writes), offering products and sources of unlocked recipes only (`WorldSnapshot.UnlockedRecipes`)
 but always what the program already names. **`ProgramScreen`** is the screen's state, kept by the shell across a view change:
 the facility or the bots' purpose picked (`PickPurpose(purpose)`: one with programs is `Purpose`, and RUN, worded GIVE TO ALL, sends
-`SetNewBotProgram` and a `SetBotProgram` for each bot of the purpose in a hangar that keeps another; `KeptAway` names the ones away,
-which are sent nothing; one with none, the story's missions, is `OnBot` with nothing to edit), the program shown (two
+`SetNewBotProgram` and a `SetBotProgram` for each bot of the purpose in a hangar that keeps another; `KeptAway` names the ones in none,
+which are sent nothing, and says where each is by `BotPlace.Of`, as Robotics does; one with none, the story's missions, is `OnBot` with nothing to edit), the program shown (two
 choices, since showing a program changes no facility), and a draft per program, with at most one new program per
 kind; a new bot program starts with GO HOME, `if this carries cargo / return to craft / exit`, and an empty FIND; a
 facility's with CHOOSE A JOB and LOAD FOR IT (`load what job needs`), a pad's with an empty UNLOAD. `Edit` on a
@@ -269,6 +269,9 @@ state: the bot picked, one draft, the refits planned, the socket picked, and the
   gets no snapshot while its screen is closed, so whoever closes it calls `Back()`, or the next single press would send a bot off.
 - **The roster lists the vessel's bots, then the unfinished orders for new ones, then the draft.** An order cancelled once its bot is made is over and its bot is not
   met yet, so that bot shows no row until it lands in the hangar.
+- **An ordered refit says what it has still to change** (`SocketBoxes.Changes`), in the strip's notes, read off the order against the bot's
+  build and not off the plan, which goes with the press. So it is there after a load, and gone once the factory has changed the bot, who is
+  not home yet. The boxes stay what the bot carries.
 - `EventNews` words a refit's end by its bot (`HM-K8 was refitted`), since the order's goal is a unit of the frame as a new bot's is.
 
 **`MissionReplay`** (`Missions/`, `2026-12-23-mission-replay-design.md`) plays a delivered mission again: whole milli-ticks
