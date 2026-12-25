@@ -219,8 +219,12 @@ As Basic, with                            (as today)
 True when a job has been set this cycle and what is set aside for its task is less than one whole run. It is the
 program's way to "detect that the task is impossible to complete and take the next need".
 
-It asks about one run, not the whole task, because one run is what a load needs to start. So a factory with two Frames
-queued makes the parts for one, makes that Frame, and then makes the parts for the next.
+It asks about one run, not the whole task, because one run is what a load needs to start: with the Modules of one Frame
+aboard and two Frames queued, that Frame is made before any more parts.
+
+How many parts are made at once is the line's to say, not this question's. Need counts what the whole of every task lacks
+(Decision 3), so with two Frames queued `min(need, 5)` presses the parts of both together, and `min(need, 1)` presses those of
+one and begins the second Frame's while the first one's Modules travel home.
 
 A program the player can write, and the one the tests run (no shipped program holds these lines):
 
@@ -374,10 +378,9 @@ owner says so.
 
 ## What came out differently
 
-- **Decision 6 says of two queued Frames that a factory "makes the parts for one, makes that Frame, and then makes the parts
-  for the next". Its own program does not.** Need is what the whole order lacks (Decision 3), so `min(need, 5)` presses the parts
-  of both at once. With `min(need, 1)` the factory begins the second Frame's Components while the first one's Modules travel
-  home. Every rule was kept and the sentence was not (`MakesItsPartsTests.WithTwoFramesQueued_TheLineSaysHowManyPartsAreMadeAtOnce`).
+- **Decision 6 once said that with two Frames queued a factory makes the parts for one, that Frame, and then the parts for the
+  next.** Decision 3 never allowed it, and the owner dropped the sentence on 2026-12-25. Decision 6 now says what happens: the
+  line's size decides how many parts are made at once (`MakesItsPartsTests.WithTwoFramesQueued_TheLineSaysHowManyPartsAreMadeAtOnce`).
 - **A program's task is listed above the one it is for.** Decision 7's picture draws it below, and its sentence says the order
   tasks get material in. The sentence is built: the Frame drawn above its own parts would read as served first.
 - **An order's card in the queue says what it lacks and not `BEING MADE`.** One amount may be coming and two orders lack it. The

@@ -8,7 +8,7 @@ commit for what the review of the whole branch found
 
 ## The short of it
 
-It is built as the spec has it, but for one sentence of Decision 6 that its own rules contradict (below). The quick and
+It is built as the spec has it. One sentence of Decision 6 that its own rules contradicted has been dropped (below). The quick and
 Medium tests pass in Release, 2,813 of them, with none skipped or ignored. No time in the demo's playthrough moved.
 
 **Nobody has seen the screens.** Godot was not started, so the queue's new rows, the way out under WAIT and the ingredient
@@ -29,12 +29,12 @@ lines in MAKE HERE and BUILD are only known to compile and to be fed the right w
 
 ## What could not be built as written
 
-**Decision 6 says that with two Frames queued, a factory on its program makes the parts of one, that Frame, and then the
-parts of the next. It does not.** Need is what the whole order lacks (Decision 3), so with `min(need, 5)` it presses the
-parts of both Frames at once. With `min(need, 1)` it begins the second Frame's Components while the first one's Modules
-travel home. No rule was changed to make the sentence true. The test plays both
-(`MakesItsPartsTests.WithTwoFramesQueued_TheLineSaysHowManyPartsAreMadeAtOnce`). **For the owner:** either the sentence goes,
-or need should count only the next run of a task, which is a change to Decision 3.
+**Decision 6 said that with two Frames queued, a factory makes the parts of one, that Frame, and then the parts of the
+next.** Need counts what the whole of every task lacks (Decision 3), so it cannot. **Settled by the owner, 2026-12-25:** the
+sentence is gone from the spec and Decision 3 stands. The line's size decides how many parts are made at once: with
+`min(need, 5)` the parts of both Frames are pressed together, and with `min(need, 1)` those of one, the second Frame's being
+begun while the first one's Modules travel home. The test plays both
+(`MakesItsPartsTests.WithTwoFramesQueued_TheLineSaysHowManyPartsAreMadeAtOnce`).
 
 Two smaller readings are worth a look:
 
