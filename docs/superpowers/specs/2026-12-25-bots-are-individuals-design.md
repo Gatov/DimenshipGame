@@ -1,7 +1,9 @@
 # Bots Are Individuals
 
 Date: 2026-12-25
-Status: Draft, for the owner's approval
+Status: Approved by the owner, 2026-12-25. It is built in two steps of the owner's order of work: step 1 is everything here but
+the Robotics roster screen (`docs/superpowers/plans/2026-12-25-bots-are-individuals.md`); the screen is step 3, built after its
+layout is settled with the owner by mock-ups.
 
 ## Goal
 
@@ -204,7 +206,8 @@ mining bot programs spec that its launch default is now what a new bot starts on
 
 - The fixed rule from a serial to its three characters, and the form of a name once a kind's short names run out.
 - Whether a `Mission` keeps its `Manifest` beside its bots or works it out; if kept, a save check holds them equal.
-- The Robotics screen's layout beyond the sketch, and where it stands beside the composer in the shell's navigation.
+- Nothing of the Robotics screen's layout: the sketch in Decision 5 is a placeholder, and the owner settles the layout by
+  mock-ups before the screen is built.
 - The reworded sentences of the demo.
 
 ## Calls to check
