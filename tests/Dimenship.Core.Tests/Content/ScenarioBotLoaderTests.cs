@@ -83,6 +83,16 @@ public class ScenarioBotLoaderTests
             Tree().Edit(ContentTree.Scenario, find, find[..find.IndexOf('[')] + "[ { \"item\": \"digger\", \"quantity\": 1000 } ]"),
             path, "'digger' is a bot");
 
+    /// <summary>A hangar is a crew room and takes bots only, so goods opening in one would sit where no line takes them home.</summary>
+    [Test]
+    public void GoodsInAHangarsOpeningStock_AreRefused() =>
+        AssertOnlyError(
+            Tree().Edit(
+                ContentTree.Scenario,
+                "\"nameOverride\": \"Hangar\",\n      \"initial\": []",
+                "\"nameOverride\": \"Hangar\",\n      \"initial\": [ { \"item\": \"ore\", \"quantity\": 1000 } ]"),
+            "storages[1].initial", "does not accept 'ore'");
+
     [TestCase("""{ "hangar": "hangar", "frame": "digger" }""")]
     [TestCase("""{ "hangar": "hangar", "frame": "digger", "purpose": "mining", "fittings": { "tool": "drill" } }""")]
     public void ABotNamingNeitherAPurposeNorFittings_OrBoth_IsRefused(string bot) => AssertOnlyError(Tree(bot), "bots[0]", "not both");

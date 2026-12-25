@@ -173,17 +173,26 @@ public class DesignOrderTests
         Assert.That(changedFor, Is.EqualTo(new[] { orders[0].Jobs[0], orders[2].Jobs[0] }));
     }
 
+    /// <summary>
+    /// Two units of one frame are the same stock, so only the order their runs finished in says which bot the first of them
+    /// is. Both are on the way at once here, or each would find its own entry the only one.
+    /// </summary>
     [Test]
     public void TwoDesignsOfOneFrame_AreEnrolled_InTheOrderTheyWereFinished()
     {
         var engine = Vessel();
-        var slow = Order(engine, Design("mining", Hauler), FactoryA);
-        var quick = Order(engine, new BotDesign(BareHauler, null), FactoryB);
+        var slow = Design("mining", Hauler, NearestRock);
+        var quick = new BotDesign(slow.Build.With("thruster", new FittingId("compact_thruster")), Written(engine, "Spread Out"));
+        Order(engine, slow, FactoryA);
+        Order(engine, quick, FactoryB);
 
-        Until(engine, () => slow.IsFinished && quick.IsFinished);
+        Until(engine, () => engine.State.Bots.Homebound.Count == 2 || engine.State.Bots.Bots.Count > 0);
+        Assert.That(engine.State.Bots.Homebound.Select(h => h.Design), Is.EqualTo(new[] { quick, slow }),
+            "fixture: both on the way, and the one ordered last made first");
 
-        Assert.That(engine.State.Bots.Bots.Select(b => b.Build), Is.EqualTo(new[] { BareHauler, Shipped.BasicSet("mining", Hauler) }),
-            "the bare frame was ordered last and made first");
+        Until(engine, () => engine.State.Bots.Bots.Count == 2);
+
+        Assert.That(engine.State.Bots.Bots.Select(b => new BotDesign(b.Build, b.Program)), Is.EqualTo(new[] { quick, slow }));
     }
 
     [Test]

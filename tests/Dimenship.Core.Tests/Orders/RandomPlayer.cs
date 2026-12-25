@@ -130,8 +130,8 @@ internal sealed class RandomPlayer
     /// Whether the player also sends the bots out and unloads what they bring. Its other launches are a random site from a
     /// random pad, so few that a session seldom has a trip; the orders' gate keeps those few, as its seeds were recorded.
     /// Such a session starts with Launch Pad 1 built, because random orders hardly ever finish a pad, and on the unfinished
-    /// vessel with one miner aboard, because there random orders finish a bot in one session of ten. On the stocked vessel
-    /// every bot it sends is one the factories built.
+    /// vessel with one miner aboard, because few sessions there make a bot that can fly a trip: an order makes one bot, and a
+    /// random design may be a bare frame or carry a camera. On the stocked vessel every bot it sends is one the factories built.
     /// </summary>
     private readonly bool _sendsBots;
     private readonly List<string> _actions = new();

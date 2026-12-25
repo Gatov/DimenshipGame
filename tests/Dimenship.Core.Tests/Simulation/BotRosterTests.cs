@@ -115,6 +115,17 @@ public class BotRosterTests
         Assert.That(engine.Snapshot.RecentEvents, Is.Empty, "they were always aboard");
     }
 
+    /// <summary>A frame in the hangar that no order made is a fault, and is not named as a bot with no fittings, which would hide it.</summary>
+    [Test]
+    public void AUnitNobodyIsOwed_StopsTheTickThatFindsIt()
+    {
+        var engine = Vessel().Engine();
+        engine.State.Vessel.Storages.Single(s => s.Id == Hangar).Stock.Add(new StoredItem(Miner, 1_000));
+
+        Assert.That(() => engine.Advance(1), Throws.InvalidOperationException.With.Message.Contains("that no order made"));
+        Assert.That(engine.State.Bots.Bots, Is.Empty);
+    }
+
     [Test]
     public void TwoHangars_EnrolInTheVesselsOrder()
     {
