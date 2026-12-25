@@ -2,7 +2,8 @@
 
 Date: 2026-12-25
 Status: Draft. The owner agreed its contents in conversation on 2026-12-25 ("nothing is wrong, write the design") and asked
-for it to be planned. The calls its author made alone are listed at the end, for the owner to check.
+for it to be planned. The calls its author made alone are listed at the end, for the owner to check. Decision 9 was amended
+the same day, on the owner's word: a refit is held or cancelled only while its bot is in the hangar.
 
 ## Goal
 
@@ -44,6 +45,8 @@ may go on assuming that a kind of bot is a kind of work.
   - "add button 'Auto Fit' which asks the purpose and fits the equipment for this (one basic set for now, but we can change
     it to some other logic later). The supported purposes are mining rocks and the current story missions."
   - The demo keeps its camera fitted by hand.
+  - After the plan was written: "Probably we shouldn't let refitting a bot that is not in a hangar. That would be easier for
+    the moment, right?", and then yes to the rule that a refit is held or cancelled only while its bot is in the hangar.
 - `docs/design/game-design.md` §5.13 (the direction), §5.10 (equipment and salvage; this project stands in for its
   salvage with Scrap, as §5.13 says).
 - `docs/superpowers/specs/2026-12-25-bots-are-individuals-design.md`, built: the roster, the name, the program a bot
@@ -233,12 +236,14 @@ refit would change what a past trip is said to have done, because a trip's run i
   line, and the bot is in its hangar again when a whole unit stands there.
 - **A bot whose tool changed purpose** keeps its program if the program is for the new purpose, and otherwise takes the
   program set for new bots of that purpose, or none.
-- **Hold** loses nothing, and the bot stays set aside while its refit is held: only a cancel frees it. A held order
-  books no material, as any held order; the bot is the one thing it keeps, because a refit released while its bot was
-  away would stop the factory. A hold after the load sends the bot home with the build it had, to wait there set aside
-  and travel again when the released order is loaded.
-- **Cancel** before the load frees the bot. Cancel after the load sends the bot home with the build it had, and what the
-  run had taken of material becomes Scrap as any cancelled run's does. A cancel never scraps the bot.
+- **A refit can be held or cancelled only while its bot is in the hangar.** Once the factory has loaded the job, a hold and a
+  cancel are each refused (`HM-K8 has left for its refit, which can no longer be cancelled.`), the refit finishes, and the
+  bot comes home changed. *Why:* the owner chose the simpler rule for now. No bot turns back
+  half way, travels twice for one order, or stands in a factory whose job has let go of it. The material is loaded with
+  the bot, so what can still delay it is power. Turning a bot back can be added later.
+- **Hold** before the load keeps the bot set aside, and only a cancel frees it. A held order books no material, as any held
+  order; the bot is the one thing it keeps, because a refit released while its bot was away would stop the factory.
+- **Cancel** before the load frees the bot at once and costs nothing.
 
 *Why Scrap, and why by what the part was built from:* the owner chose Scrap for now, and Scrap recycles at a loss, so a
 part made and taken out again never gives back more than went in (GDD §5.10's conservation rule).
@@ -285,7 +290,7 @@ a model in `Dimenship.ShellModel`, tested there; the Godot views draw what they 
 - **A bot that exists** gathers its changes as a planned refit. The strip names how many, what they take, what is short,
   and that the parts taken out leave as Scrap. SEND TO FACTORY, then CONFIRM SEND, places the order; CLEAR drops the
   plan. Nothing can be planned for a bot that is not in a hangar, and the strip says where it is. A bot whose refit is
-  ordered shows the order's card, where it is cancelled.
+  ordered shows the order's card, where it is held or cancelled until the bot leaves the hangar.
 - **NEW BOT** adds a draft at the foot of the roster and opens it on the card. Its first row is the frames and, under
   them, `COPY OF` with every bot the player has, wherever it is. A frame starts with every box empty. A copy starts with
   the bot's frame, fittings and program. Choosing another frame for a copy keeps each fitting whose socket the new frame
@@ -322,13 +327,13 @@ a model in `Dimenship.ShellModel`, tested there; the Godot views draw what they 
 Version 17; 16 and older are refused. It gains each bot's frame and fittings, a bot's refit, each mission's record of
 what its bots carried, and what an unfinished order for a design or a refit names. It refuses, by path, whatever play
 could not have left: a fitting in a socket of another kind or one the frame lacks, a frame that is not the bot's item, a
-build over its volume, a bot at a factory with no refit under way, a refit naming no bot of the roster, and a hangar
+build over its volume, a bot at a factory with no refit under way, a held refit whose bot is not in the hangar, a refit naming no bot of the roster, and a hangar
 whose units and bots owed do not agree with the orders that owe them.
 
 ## Tests and tools
 
-- The kernel's witnesses keep working by their own sums: random play also orders designs and refits, cancels them at
-  every stage, and checks after every tick that the roster, the hangars' stock and the units on the lines agree, and that
+- The kernel's witnesses keep working by their own sums: random play also orders designs and refits, holds and cancels
+  them at every stage, which must be refused exactly when a refit's bot has left the hangar, and checks after every tick that the roster, the hangars' stock and the units on the lines agree, and that
   no material appears.
 - The replay tool's unfinished vessel and its scripts order a bot by frame and purpose.
 - Every loader rule has its test against the loader, one thing broken at a time.
@@ -350,7 +355,8 @@ drafts each gain a note at their head naming what replaced them; `docs/publisher
    has a socket there and the screen names what it lost.
 4. A planned refit of two changes is one order. The bot leaves the hangar when the factory loads, cannot be launched
    from the order on, comes home with both changes, and the parts taken out arrive in storage as Scrap.
-5. Cancelling a refit at any moment leaves the bot whole, with the build it had, and loses no bot.
+5. A refit cancelled while its bot is in the hangar frees the bot at once, unchanged. After that a hold and a cancel are
+   refused by the bot's name, and the bot comes home with its new build. No bot is ever lost.
 6. A trip flown before a refit reads the same after it.
 7. Fittings larger than the frame are refused. A bot with no thruster is built, launched to a field, and stays aboard
    with a line that says why. A camera bot short of power is refused by the corridor, by name.
@@ -386,5 +392,6 @@ The author's own, each cheap to change before the plan is built.
 10. **Only one draft of a new bot is kept**, and it is lost with the session.
 11. **A timed site refuses a bot that cannot work**, where a field takes it. The owner allowed a bot that does not work
     to be built; this keeps the story's trip from being flown by one.
-12. **A held refit keeps its bot set aside.** The player gets the bot back by cancelling.
+12. **A held refit keeps its bot set aside.** The player gets the bot back by cancelling, which a held refit always allows,
+    since its bot has not left.
 13. **A factory is set up for a frame**, so the demo's three bots each pay the changeover they pay today.
