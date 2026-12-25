@@ -202,10 +202,10 @@ public sealed partial class RoomSection : InspectorSection
     {
         base.Refresh(snapshot, view);
         var executor = snapshot.Executor(new ExecutorId(_context.CurrentSelection!.Value.Id))!;
-        _make.Visible = _make.Refresh(snapshot, executor);
+        _make.Visible = _make.Refresh(snapshot, executor, view.Queue);
 
         // The WAIT line takes the colour of STATUS, the first row: both word one wait.
-        _room.Refresh(snapshot, executor.Id, RoomReport.For(snapshot, _context.Catalog, executor.Id)!, Conditions.Colour(view.Rows[0].Colour));
+        _room.Refresh(snapshot, executor.Id, RoomReport.For(snapshot, _context.Catalog, executor.Id)!, Conditions.Colour(view.Rows[0].Colour), view.WayOut);
     }
 
     public override void Reset() => _make.Reset();

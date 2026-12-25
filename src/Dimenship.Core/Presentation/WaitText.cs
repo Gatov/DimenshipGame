@@ -214,6 +214,13 @@ public static class WaitText
         return warnings;
     }
 
+    /// <summary>What a task asks for and has not been handed, <c>NEEDS 16 COMPONENTS</c>: its row in a queue says no more than this.</summary>
+    public static string Needs(ItemAmount lacked, ContentCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        return $"NEEDS {(catalog.Item(lacked.Item) is { } item ? Amount(item, lacked.Quantity) : lacked.Item.Value.ToUpperInvariant())}";
+    }
+
     /// <summary>
     /// Where one ingredient of a plan comes from, beside its amount (tasks book their material spec, Decision 8):
     /// <c>IN STORAGE</c> when unbooked stock covers it, or what is lacked and whether anybody makes it,
@@ -228,7 +235,7 @@ public static class WaitText
             return "IN STORAGE";
         }
 
-        return $"NEEDS {Amount(item, ingredient.Lacked)}"
+        return Needs(new ItemAmount(item.Id, ingredient.Lacked), catalog)
             + (ingredient.BeingMade ? " · BEING MADE" : Nobody(catalog, item, ingredient.Lacked));
     }
 

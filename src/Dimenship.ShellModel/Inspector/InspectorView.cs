@@ -29,7 +29,25 @@ public sealed record InspectorView(
 
     /// <summary>The order an unbuilt slot waits on, whose card stands in the place of its <see cref="Action"/>.</summary>
     public OrderId? Order { get; init; }
+
+    /// <summary>A room's tasks in the order they get material, those its program made among them. Empty for anything else.</summary>
+    public IReadOnlyList<QueueLine> Queue { get; init; } = Array.Empty<QueueLine>();
+
+    /// <summary>How to get a room going that waits for a part nobody makes (<c>WaitText.WayOut</c>), or null.</summary>
+    public string? WayOut { get; init; }
 }
+
+/// <summary>
+/// One task in a facility's queue (<c>docs/superpowers/specs/2026-12-25-tasks-book-their-material-design.md</c>, Decision 7).
+/// An order's is drawn as its card, which <paramref name="Standing"/> goes on. One a program made is a reading and has nothing
+/// to press: only its program can take it back, and a button that did nothing would say otherwise.
+/// </summary>
+/// <param name="Order">The order the task is of, or null for one the program made.</param>
+/// <param name="What">What is still to make of it: <c>ROBOT MODULE ×4</c>.</param>
+/// <param name="Standing">
+/// <c>BY PROGRAM · NEEDS 16 COMPONENTS</c> or <c>BY PROGRAM · NOW</c>; for an order's, what it lacks, or empty.
+/// </param>
+public sealed record QueueLine(OrderId? Order, string What, string Standing);
 
 /// <summary>What is selected, by the controls it needs. A subject is a section of the panel, and each section is one.</summary>
 public enum InspectorSubject

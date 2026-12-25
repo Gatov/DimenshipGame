@@ -1,5 +1,6 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
+using Dimenship.Core.Presentation;
 using Dimenship.Core.Production;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
@@ -137,6 +138,19 @@ public class MakeHereModelTests
         Assert.That(plan.Refusal, Is.Null, "fixture");
         Assert.That(plan.Job!.Room, Is.EqualTo(FactoryB));
         Assert.That(plan.Takes.Single(t => t.Item == Component), Is.EqualTo(new Ingredient(Component, 160_000, 0, false)));
+    }
+
+    /// <summary>What nobody is making is said before the press and never stops it: the part may be queued after.</summary>
+    [Test]
+    public void APartNobodyIsMaking_IsSaidInTheForm_AndTheOrderIsStillPlaced()
+    {
+        var vessel = new Vessel();
+        var model = vessel.MakeHere();
+        Ask(vessel, model, FactoryA, FacilityType.Factory, Bulkhead, 1_000);
+
+        var needed = model.Plan!.Takes.Single(t => t.Item == Component);
+        Assert.That(WaitText.Takes(needed, Vessel.Catalog), Is.EqualTo("NEEDS 4 COMPONENTS · NOBODY IS MAKING THEM"));
+        Assert.That(model.Place(), Is.InstanceOf<CommandAccepted>());
     }
 
     [Test]

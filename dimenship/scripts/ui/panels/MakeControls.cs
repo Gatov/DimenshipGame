@@ -8,12 +8,13 @@ using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Shell;
 using Dimenship.ShellModel;
+using Dimenship.ShellModel.Inspector;
 using Godot;
 
 namespace Dimenship.Ui;
 
 /// <summary>
-/// What a factory or a reactor is asked to make, and the orders with work left in it
+/// What a factory or a reactor is asked to make, and the tasks it has
 /// (<c>docs/superpowers/specs/2026-12-22-facility-queues-design.md</c>, Decisions 1 to 3): a picker, an amount, what
 /// the order takes, MAKE HERE, and the queue the press adds to. Production was ordered on a tab of its own, from
 /// where neither the vessel nor the facility's own work could be seen.
@@ -35,6 +36,7 @@ public sealed partial class MakeControls : VBoxContainer
     private readonly OrderCards _queue;
 
     private WorldSnapshot? _snapshot;
+    private IReadOnlyList<QueueLine> _tasks = Array.Empty<QueueLine>();
     private IReadOnlyList<MakeTarget> _offered = Array.Empty<MakeTarget>();
     private MakeTarget? _stepped;
 
@@ -96,12 +98,13 @@ public sealed partial class MakeControls : VBoxContainer
     public override void _Ready() => SetProcess(_model.Queuing.Active);
 
     /// <summary>
-    /// Brings the form and the queue in line with <paramref name="executor"/>. False, and nothing drawn, for a
-    /// facility whose kind makes nothing to order.
+    /// Brings the form and the queue, <paramref name="tasks"/>, in line with <paramref name="executor"/>. False, and nothing
+    /// drawn, for a facility whose kind makes nothing to order.
     /// </summary>
-    public bool Refresh(WorldSnapshot snapshot, ExecutorState executor)
+    public bool Refresh(WorldSnapshot snapshot, ExecutorState executor, IReadOnlyList<QueueLine> tasks)
     {
         _snapshot = snapshot;
+        _tasks = tasks;
         if (_model.Show(snapshot, executor.Id, executor.Type))
         {
             // A selection made without the pointer on the graph (the status bar's) leaves the box its focus, and a
@@ -176,7 +179,7 @@ public sealed partial class MakeControls : VBoxContainer
         _make.Disabled = queuing || _model.Plan is not { Refusal: null };
 
         var here = OrderList.At(OrderList.For(snapshot, _catalog), facility);
-        _queue.Refresh(snapshot, here, facility, _model.Queuing.Order);
+        _queue.Refresh(snapshot, here, facility, _model.Queuing.Order, tasks: _tasks);
     }
 
     /// <summary>

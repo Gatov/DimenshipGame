@@ -199,7 +199,7 @@ public sealed partial class ExecutorCard : NodeCard
         _detail.SetTint(verdictColour);
 
         TooltipText = progress is null
-            ? StandingWords.Explain(condition)
+            ? StandingWords.Explain(condition, WaitText.WayOut(snapshot, _catalog, executor.Id))
             : space.State == SpaceState.Preparing && snapshot.PreparationMaterial is { } material
                 ? $"Its space is being prepared. {Labels.Plural(material)} are fitted as they arrive, and it can be built once the last is in."
                 : quote?.Refusal is { } refusal ? $"Not built. BUILD is refused now: {refusal}"
@@ -254,7 +254,7 @@ public sealed partial class ExecutorCard : NodeCard
     /// to do about it, FIX PROGRAM, because which line is missing is too long for the card. A reactor that several sources would serve has none
     /// either: the first one's icon and amount alone sent the player to mine while the extractor was already
     /// bringing void dust. The whole sentence stays in the tooltip
-    /// (<see cref="StandingWords.Explain(ExecutorCondition)"/>) and in the inspector.
+    /// (<see cref="StandingWords.Explain(ExecutorCondition, string?)"/>) and in the inspector.
     /// <para>
     /// Whether anyone is making what is missing is not shown here: that reading is private to
     /// <c>WaitText</c>, and issue #94 makes it public and gives it a mark of its own.
