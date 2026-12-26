@@ -2,6 +2,7 @@ using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.ShellModel.Computing;
 
 namespace Dimenship.ShellModel.Inspector;
 
@@ -35,6 +36,12 @@ public sealed record InspectorView(
 
     /// <summary>How to get a room going that waits for a part nobody makes (<c>WaitText.WayOut</c>), or null.</summary>
     public string? WayOut { get; init; }
+
+    /// <summary>
+    /// What the vessel's computer says, for <see cref="InspectorSubject.Computing"/>, and null for anything else. It is
+    /// no list of rows: its figures are drawn as tiles and its services as boxes with a button each, which a row cannot be.
+    /// </summary>
+    public ComputingReport? Computing { get; init; }
 }
 
 /// <summary>
@@ -72,6 +79,9 @@ public enum InspectorSubject
     /// something no longer there.
     /// </summary>
     Readings,
+
+    /// <summary>The vessel's computer: two figures and a button a service (<see cref="InspectorView.Computing"/>).</summary>
+    Computing,
 }
 
 /// <summary>
