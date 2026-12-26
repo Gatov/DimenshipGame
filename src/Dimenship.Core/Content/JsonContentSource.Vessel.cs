@@ -46,7 +46,8 @@ public sealed partial class JsonContentSource
             Facilities();
             CheckStoragesHaveOnePlace();
             var power = Power();
-            CheckCells(power);
+            var computing = Computing();
+            CheckCells(power, computing?.Placement);
             Routes();
             CheckClamps();
             var sinks = Sinks();
@@ -75,6 +76,7 @@ public sealed partial class JsonContentSource
                 Intro = intro,
                 StoryLocks = file.StoryLocks ?? false,
                 Bots = _bots,
+                Computing = computing,
             };
         }
 
@@ -304,13 +306,39 @@ public sealed partial class JsonContentSource
             return power;
         }
 
+        /// <summary>
+        /// The vessel's computer, or null when the scenario has none or the entry was refused. Both figures are
+        /// required once the entry is there: a card with one of its two readings blank would look finished.
+        /// </summary>
+        private ScenarioComputing? Computing()
+        {
+            if (file.Computing is not { } dto)
+            {
+                return null;
+            }
+
+            var placement = Placement(
+                new PlacementDto { Column = dto.Column, Row = dto.Row, Badge = dto.Badge }, path, "computing", errors);
+            var compute = Positive(dto.Compute, path, "computing.compute", errors);
+            var draw = Positive(dto.PowerDraw, path, "computing.powerDraw", errors);
+
+            return placement is null || compute is null || draw is null
+                ? null
+                : new ScenarioComputing(placement, compute.Value, draw.Value);
+        }
+
         /// <summary>No two cards share a cell.</summary>
-        private void CheckCells(NodePlacement? power)
+        private void CheckCells(NodePlacement? power, NodePlacement? computing)
         {
             var cells = new Dictionary<(int Column, int Row), string>();
             if (power is not null)
             {
                 Occupy(cells, power, "power", path, errors);
+            }
+
+            if (computing is not null)
+            {
+                Occupy(cells, computing, "computing", path, errors);
             }
 
             foreach (var facility in _facilities)

@@ -78,7 +78,7 @@ public ScenarioComputing? Computing { get; init; }
 public NodePlacement? Computing { get; init; }
 
 // ContentFiles.cs, unmapped members disallowed as on every DTO:
-public sealed record ComputingDto { int? Column; int? Row; string? Badge; long? Compute; long? PowerDraw; string? Notes; }
+public sealed record ComputingDto { int? Column; int? Row; string? Badge; long? Compute; long? PowerDraw; }
 // on ScenarioFile:
 public ComputingDto? Computing { get; init; }
 ```
