@@ -42,6 +42,13 @@ public sealed record BaseGraphLayout(
     NodePlacement Power)
 {
     /// <summary>
+    /// The cell of the vessel's computer, or null on a vessel that has none. An init property with a default, so a
+    /// layout written out in a test need not name a card it does not draw. Edgeless, as power is: no line carries
+    /// anything to or from it.
+    /// </summary>
+    public NodePlacement? Computing { get; init; }
+
+    /// <summary>
     /// The layout of one world: every authored slot the scenario holds, including ones nothing has
     /// been built in yet.
     /// <para>
@@ -82,6 +89,9 @@ public sealed record BaseGraphLayout(
             }
         }
 
-        return new BaseGraphLayout(producers, storages, scenario.Power);
+        return new BaseGraphLayout(producers, storages, scenario.Power)
+        {
+            Computing = scenario.Computing?.Placement,
+        };
     }
 }

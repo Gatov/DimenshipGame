@@ -18,11 +18,12 @@ public class BaseGraphLayoutTests
     private static readonly Core.Content.Scenario Vessel = Shipped.DefaultVessel;
     private static readonly BaseGraphLayout Layout = BaseGraphLayout.For(Vessel);
 
-    /// <summary>Every card the graph draws: facilities, placed storages, and the power core.</summary>
+    /// <summary>Every card the graph draws: facilities, placed storages, the power core and the computer.</summary>
     private static IReadOnlyList<NodePlacement> Placements =>
         Layout.Producers.Values
             .Concat(Layout.Storages.Values)
             .Append(Layout.Power)
+            .Append(Layout.Computing!)
             .ToList();
 
     /// <summary>The vessel's facilities paired with the buffer each of them works.</summary>

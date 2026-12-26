@@ -3,6 +3,7 @@ using System.Linq;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Shell;
+using Dimenship.ShellModel.Computing;
 using Godot;
 
 namespace Dimenship.Ui;
@@ -276,6 +277,12 @@ public sealed partial class BaseGraphFocus : PanelBase
             .Append(_placements.Power)
             .ToList();
 
+        // The computer's cell counts towards the grid like any card's, on a vessel that has one.
+        if (_placements.Computing is { } computer)
+        {
+            placed.Add(computer);
+        }
+
         foreach (var cell in placed)
         {
             maxRow = Mathf.Max(maxRow, cell.Row);
@@ -341,6 +348,14 @@ public sealed partial class BaseGraphFocus : PanelBase
             new PowerCard(_placements.Power.Badge),
             (_placements.Power.Column, _placements.Power.Row, _placements.Power.Span),
             used);
+
+        // Edgeless for another reason than power's: nothing is carried to or from the computer at all. Its card still
+        // goes through Place, so the router keeps every line clear of it as of any card. The layout and the report are
+        // both read off the one scenario, so a cell without a report is a vessel that has no computer.
+        if (_placements.Computing is { } computerCell && ComputingReport.For(context.Scenario) is { } report)
+        {
+            Place(new ComputingCard(report, computerCell.Badge), (computerCell.Column, computerCell.Row, computerCell.Span), used);
+        }
 
         // The cards' own extent plus the lane margin either side of the origin: the left and top
         // margins are Origin, and the routes grow the right and bottom if any runs beyond a card.

@@ -4,6 +4,7 @@ using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Shell;
+using Dimenship.ShellModel.Computing;
 
 namespace Dimenship.ShellModel.Inspector;
 
@@ -51,6 +52,9 @@ public sealed partial class InspectorModel(ContentCatalog catalog, Scenario scen
             GraphNodeKind.Transport when snapshot.Transport(new ExecutorId(selected.Id)) is { } line => Line(snapshot, line),
             GraphNodeKind.Storage when snapshot.Storage(new StorageId(selected.Id)) is { } storage => Storage(snapshot, storage),
             GraphNodeKind.Power => Power(snapshot.Energy),
+
+            // A vessel with no computer has nothing to show for a selection that names one, and says so below.
+            GraphNodeKind.Computing when ComputingReport.For(scenario) is { } report => Computer(report),
             _ => null,
         };
         return view ?? Gone(selected.Id);
@@ -86,6 +90,16 @@ public sealed partial class InspectorModel(ContentCatalog catalog, Scenario scen
             energy.StarvedTicks > 0 ? RowColour.Fault : RowColour.Faint, icon: new("status", "alert"));
         return rows.View(InspectorSubject.Readings, "Power", "ENERGY POOL", new("facility", "power"));
     }
+
+    /// <summary>
+    /// The computer has no rows: everything it shows is in its report, which the section draws as tiles and boxes.
+    /// </summary>
+    private static InspectorView Computer(ComputingReport report) =>
+        new(InspectorSubject.Computing, ComputingReport.Title, ComputingReport.Subtitle, ComputingServices.Icon,
+            Array.Empty<InspectorRow>(), Array.Empty<InspectorRow>())
+        {
+            Computing = report,
+        };
 
     private static StageIcon ItemIcon(ItemId item) => new("item", item.Value);
 

@@ -47,6 +47,25 @@ public sealed record PlacementDto
     public int? Span { get; init; }
 }
 
+/// <summary>
+/// A scenario's <c>computing</c> entry: the cell of the vessel's computer and the two figures its card shows. A cell
+/// written out rather than a <see cref="PlacementDto"/>, so a <c>span</c> is an unknown field here: the card's rows
+/// are laid out for one cell.
+/// </summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record ComputingDto
+{
+    public int? Column { get; init; }
+
+    public int? Row { get; init; }
+
+    public string? Badge { get; init; }
+
+    public long? Compute { get; init; }
+
+    public long? PowerDraw { get; init; }
+}
+
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ItemDto
 {
@@ -482,6 +501,9 @@ public sealed record ScenarioFile
     public IReadOnlyList<ScenarioRouteDto>? Routes { get; init; }
 
     public PlacementDto? Power { get; init; }
+
+    /// <summary>Optional: the vessel's computer. A vessel field, so never beside <c>basedOn</c>.</summary>
+    public ComputingDto? Computing { get; init; }
 
     public IReadOnlyList<string>? Sinks { get; init; }
 

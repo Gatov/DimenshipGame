@@ -49,6 +49,7 @@ public sealed partial class FacilityInspectorPanel : PanelBase
         _sections[InspectorSubject.Room] = new RoomSection(context);
         _sections[InspectorSubject.MainHold] = new MainHoldSection(context);
         _sections[InspectorSubject.Readings] = new InspectorSection();
+        _sections[InspectorSubject.Computing] = new ComputingSection();
         foreach (var section in _sections.Values)
         {
             _column.AddChild(section);

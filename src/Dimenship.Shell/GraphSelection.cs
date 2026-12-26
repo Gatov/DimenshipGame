@@ -14,6 +14,12 @@ public enum GraphNodeKind
 
     /// <summary>The vessel's energy pool. Pinned and edgeless — energy is global.</summary>
     Power,
+
+    /// <summary>
+    /// The vessel's computer. Edgeless as power is, and one of a kind, so its selection's id names no instance.
+    /// Appended: the kinds are compared and never saved, but nothing is gained by renumbering them.
+    /// </summary>
+    Computing,
 }
 
 /// <summary>

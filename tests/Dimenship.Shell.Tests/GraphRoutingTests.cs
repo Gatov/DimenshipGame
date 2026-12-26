@@ -16,7 +16,7 @@ public class GraphRoutingTests
     /// </summary>
     private static readonly GraphGrid Grid = GraphGrid.For(new[]
     {
-        (0, 0, 1), (1, 0, 1), (2, 0, 1), (4, 0, 1),
+        (0, 0, 1), (1, 0, 1), (2, 0, 1), (3, 0, 1), (4, 0, 1),
         (0, 1, 5),
         (0, 2, 1), (1, 2, 1), (2, 2, 1), (3, 2, 1), (4, 2, 1),
         (0, 3, 5),
@@ -27,6 +27,7 @@ public class GraphRoutingTests
     private static readonly (int X, int Y, int W, int H) ReactorAlpha = Grid.Rect(0, 0);
     private static readonly (int X, int Y, int W, int H) ReactorBeta = Grid.Rect(1, 0);
     private static readonly (int X, int Y, int W, int H) Extractor = Grid.Rect(2, 0);
+    private static readonly (int X, int Y, int W, int H) Computing = Grid.Rect(3, 0);
     private static readonly (int X, int Y, int W, int H) Power = Grid.Rect(4, 0);
     private static readonly (int X, int Y, int W, int H) FactoryAlpha = Grid.Rect(0, 2);
     private static readonly (int X, int Y, int W, int H) FactoryBeta = Grid.Rect(1, 2);
@@ -34,10 +35,13 @@ public class GraphRoutingTests
     private static readonly (int X, int Y, int W, int H) PadOne = Grid.Rect(3, 2);
     private static readonly (int X, int Y, int W, int H) PadTwo = Grid.Rect(4, 2);
 
-    /// <summary>Every card on the shipped vessel, the power core included: it has no edge and is still a wall.</summary>
+    /// <summary>
+    /// Every card on the shipped vessel, the power core and the computer included: neither has an edge and both are
+    /// still walls.
+    /// </summary>
     private static readonly (int X, int Y, int W, int H)[] Cards =
     {
-        Power, Extractor, Storage, ReactorAlpha, ReactorBeta, FactoryAlpha, FactoryBeta, FactoryGamma,
+        Power, Computing, Extractor, Storage, ReactorAlpha, ReactorBeta, FactoryAlpha, FactoryBeta, FactoryGamma,
         PadOne, PadTwo, Hangar,
     };
 
@@ -280,6 +284,18 @@ public class GraphRoutingTests
         }
 
         Assert.That(stubs, Is.EqualTo(14), "every hub link and both clamps");
+    }
+
+    /// <summary>
+    /// The computer took the one free cell of the top row, and a card is a wall to the router: every route is drawn
+    /// as it was with the cell empty, so nothing on the graph moved the day the card arrived.
+    /// </summary>
+    [Test]
+    public void OnTheShippedVessel_TheComputersCard_MovesNoRoute()
+    {
+        var without = GraphRouting.Route(Edges, Cards.Where(card => card != Computing).ToArray());
+
+        Assert.That(Vessel(), Is.EqualTo(without));
     }
 
     [Test]

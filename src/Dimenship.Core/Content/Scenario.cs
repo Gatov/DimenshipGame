@@ -79,6 +79,14 @@ public sealed record Scenario(
     public IReadOnlyList<ScenarioBot> Bots { get; init; } = Array.Empty<ScenarioBot>();
 
     /// <summary>
+    /// The vessel's computer, or null when it has none
+    /// (<c>docs/superpowers/specs/2026-12-26-central-computing-card-design.md</c>, Decision 2). The kernel never reads it:
+    /// it is carried for the shell's card and panel, as <see cref="Intro"/> is for the campaign's opening. An init
+    /// property with a default for the reason <see cref="StoryLocks"/> is.
+    /// </summary>
+    public ScenarioComputing? Computing { get; init; }
+
+    /// <summary>
     /// A copy of this scenario whose main hold (<see cref="Hold"/>) opens with <paramref name="stock"/>
     /// in place of whatever it opened with, and every other storage as it was, for a caller that
     /// holds a linked scenario and wants a different hold: a replay script whose scheduling question
@@ -111,6 +119,19 @@ public sealed record Scenario(
     /// </summary>
     public Scenario WithReadyHull() => this with { Unfinished = null };
 }
+
+/// <summary>
+/// The vessel's computer as a scenario authors it: the cell of its card, and the two figures the card shows, in
+/// milli-units as every quantity is (<c>64000</c> is 64 PFLOPS, <c>500</c> is 0.5 MW).
+/// <para>
+/// <paramref name="PowerDraw"/> is shown and never drawn: it is no part of the vessel's energy balance, and no tick
+/// reads it. A real draw is a named sink in the scenario's <c>sinks</c>, and when the computer gets one this figure
+/// leaves the record, or the card would show a number the Power Core's draw does not hold. The figures sit on the
+/// scenario and not in the shell because they are content: an author changes them without touching code, and a
+/// second vessel may carry another machine.
+/// </para>
+/// </summary>
+public sealed record ScenarioComputing(NodePlacement Placement, long Compute, long PowerDraw);
 
 /// <summary>
 /// One bot standing in a hangar as a campaign opens, and what is fitted to it. Its unit is counted into the hangar's stock by

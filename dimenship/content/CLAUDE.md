@@ -176,6 +176,11 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `hangar`, are refused when the narrow card's column lies outside the span, because the shell joins
   those two by a straight stub and the stub would miss. Two rows apart is not held. So a facility
   added at a new column fails the load until both spans are lengthened, which is the reminder.
+- **A scenario's `computing` is the vessel's computer, and the kernel never reads it** (optional; a vessel field, so
+  refused beside `basedOn`): `column`, `row` and `badge` as any card's, with no `span`, and `compute` and `powerDraw`,
+  both required, whole and positive, in milli-units. Its cell is held to the "both sit at" rule. `powerDraw` is shown
+  and not drawn: a real draw is a sink in `sinks`, and the figure leaves the entry the day one is named
+  (`docs/superpowers/specs/2026-12-26-central-computing-card-design.md`, Decisions 2 and 3).
 - Adding an item, facility, schematic or scenario means editing JSON in `dimenship/content/`, not
   C#. The vessel is content; there is no longer a hand-written `WorldDefinition` to construct one
   from.

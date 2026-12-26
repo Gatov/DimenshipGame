@@ -1588,6 +1588,7 @@ public sealed partial class JsonContentSource : IContentSource
         ("facilities", file.Facilities is not null),
         ("routes", file.Routes is not null),
         ("power", file.Power is not null),
+        ("computing", file.Computing is not null),
         ("sinks", file.Sinks is not null),
         ("unlockedSchematics", file.UnlockedSchematics is not null),
         ("initialTransfers", file.InitialTransfers is not null),

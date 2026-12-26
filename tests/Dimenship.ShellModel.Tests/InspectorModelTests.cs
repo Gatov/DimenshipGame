@@ -7,6 +7,7 @@ using Dimenship.Core.Simulation;
 using Dimenship.Core.Tests.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Shell;
+using Dimenship.ShellModel.Computing;
 using Dimenship.ShellModel.Inspector;
 using NUnit.Framework;
 
@@ -33,6 +34,40 @@ public class InspectorModelTests
 
         Assert.That(view.Subject, Is.EqualTo(InspectorSubject.Orders));
         Assert.That(view.Rows, Is.Empty);
+    }
+
+    [Test]
+    public void TheComputer_ShowsItsReport_AndNoRows()
+    {
+        var view = Show(new Vessel(), GraphNodeKind.Computing, ComputingServices.NodeId);
+
+        Assert.That(view.Subject, Is.EqualTo(InspectorSubject.Computing));
+        Assert.That((view.Title, view.Subtitle), Is.EqualTo(("Central Computing", "VESSEL COMPUTER")));
+        Assert.That(view.Icon, Is.EqualTo(new StageIcon("facility", "computing")));
+        Assert.That(view.Rows, Is.Empty);
+        Assert.That(view.Tail, Is.Empty);
+        Assert.That(view.Computing, Is.EqualTo(ComputingReport.For(Vessel.Scenario)));
+        Assert.That(view.Computing, Is.Not.Null);
+    }
+
+    /// <summary>A selection outlives the world it was made in, so one may name a computer this vessel does not have.</summary>
+    [Test]
+    public void AComputerTheVesselDoesNotHave_IsNoLongerPresent()
+    {
+        var vessel = new Vessel();
+        var view = new InspectorModel(Vessel.Catalog, Vessel.Scenario with { Computing = null }, vessel.Engine.PlanOrder)
+            .For(vessel.Engine.Snapshot, new GraphSelection(GraphNodeKind.Computing, ComputingServices.NodeId));
+
+        Assert.That(view.Subject, Is.EqualTo(InspectorSubject.Readings));
+        Assert.That(view.Computing, Is.Null);
+        Assert.That(view.Rows.Single().Value, Is.EqualTo("NO LONGER PRESENT"));
+    }
+
+    [Test]
+    public void AnythingButTheComputer_CarriesNoComputingReport()
+    {
+        Assert.That(Show(new Vessel(), GraphNodeKind.Power, "power").Computing, Is.Null);
+        Assert.That(Facility(new Vessel(), "factory_a").Computing, Is.Null);
     }
 
     [Test]
