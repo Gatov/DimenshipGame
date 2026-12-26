@@ -16,6 +16,8 @@ and a half times their size. Every figure is a placeholder: 64 PFLOPS and 0.5 MW
 | `A-instrument.png` | A on the base graph, its side panel, and the panel after SIMULATE is pressed. |
 | `B-nameplate.png` | B on the base graph, its side panel, and the panel once Simulation exists. |
 | `C-console.png` | C on the base graph, its side panel, and the projector glass a press raises. |
+| `built-1920.png` | B as built, from the game: a new Sandbox at 1920 by 1080 with the card selected. |
+| `built-1536.png` | The same at 1536 by 864. |
 
 ## A: Instrument
 

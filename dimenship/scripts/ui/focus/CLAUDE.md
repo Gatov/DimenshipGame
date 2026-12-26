@@ -133,6 +133,12 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   pulse again. A selection made anywhere reaches the graph through `PanelBase.OnSelectionChanged`,
   because every selection goes through `ShellRoot`'s one handler. An unbuilt card keeps its dashed
   outline inside the halo.
+- **The vessel's computer is a card with no edge and nothing live on it** (`ComputingCard`;
+  `docs/superpowers/specs/2026-12-26-central-computing-card-design.md`, Decision 4). It is placed from the scenario's
+  `computing` cell, on a vessel that has one, and is a wall to the router like any card. Every word on it is
+  `ComputingReport`'s, read off the scenario and never off a snapshot, so it has no meter and no gauge and never
+  fades. A header and three rows: its power figure and one row a service. A fourth row is the cell's last
+  (`ProgramButton`, above, has the sum).
 - **A factory's two hangar lines are one drawn edge with a head at each end**, as any opposing pair is: a new bot rides one, and a refit
   rides both.
 - **An unbuilt slot reads as unbuilt without a second colour.** `UnbuiltModulate` above is still the
