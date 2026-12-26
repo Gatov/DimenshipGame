@@ -293,6 +293,8 @@ public class RandomPlaySession
     [TestCase(PlayedVessel.Unfinished, RandomPlaySession.FirstHundred)]
     [TestCase(PlayedVessel.Stocked, "45,48,53,71,105,115,128,132,134,135,136,154,161,166,179,206,207,219,285,294,307,313,330,355,356,373,375,380,381,402,443,460,477,478,493,497,584,1273,1741")]
     [TestCase(PlayedVessel.Unfinished, "102,146,185,228,256,271,400,411,448,450,485,496,502,526,543,584,722,816,911,924,984,1054,1060,1273,1330,1382,1488,1598,1661,1680,1731,1741,1793,1914,1944")]
+    [TestCase(PlayedVessel.Stocked, "45,117,348,381,389,395,615,647,791,888,1240,1257,1265,1466,1515,1551,1665,1740,1813")]
+    [TestCase(PlayedVessel.Unfinished, "386,540,823,855,882,1185,1393,1428,1821,1855")]
     public void PlayThese(PlayedVessel vessel, string seeds)
     {
         var results = new System.Collections.Concurrent.ConcurrentDictionary<int, RandomPlayResult>();

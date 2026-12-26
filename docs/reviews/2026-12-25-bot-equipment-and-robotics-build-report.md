@@ -14,8 +14,8 @@ are each one order in one factory. All thirteen decisions are built.
 The quick and Medium tests pass in Release, 3,285 of them, with none skipped or ignored. No checkpoint of the demo moved to another tick.
 
 **The screen has been seen running, but not as it stands now.** One look in the game found six faults. They are fixed, and the fixes have
-not been seen. **The demo's new presses have never been played in the game**, by hand or by the autopilot. A rehearsal is needed before
-the demo is shown.
+not been seen. The autopilot has since played the demo's new presses in the exported build, and nobody has played them by hand
+(*After the merge*, below).
 
 A review of the whole branch then found eighteen small things, six of them in what the game does. They are fixed (*The final fixes*, below).
 
@@ -104,7 +104,7 @@ starts on the program of the bot it copies.
 | 6 | An old trip reads the same after a refit | `BotBuildTests.ATripUnderWay_AFinishedReport_AndAReplay_AreUnchanged_WhenTheBotsBuildIsChangedAfter` |
 | 7 | Too large is refused; no thruster stays aboard and says why; the corridor refuses a bot short of power | `BotReadingTests.FittingsLargerThanTheFrame_AreAFault_GivingBothNumbers`, `DesignOrderTests.ADesignThatCannotWork_IsAccepted`, `FieldCrewTests.ABotThatCannotWork_StaysInItsBay_AndTheReportSaysWhy`, `ExpeditionTests.TheCorridor_RefusesAnEvidenceBotShortOfPower_ByName` |
 | 8 | A save at any moment of a refit plays on to the same bytes | `RefitTests.ASaveAtEveryTickOfARefit_PlaysOnToTheSameBytes`, `RefitTests.HalfABotLeaving_AndHalfABotArriving_AreNotOne`, `WorldSaveTests.ARefitNoPlayCouldLeave_IsReportedByPath` |
-| 9 | The demo plays through by its new presses, no tick moved | `DemoPlaythroughTests.TheDemo_PlaysThrough_WithNoCheckpointsTickMoved`, and by the new presses `DemoPlaythroughTests.TheFirstMiner_IsBuiltBy_NewBot_Hauler_AutoFitMining_Assemble`, `DemoPlaythroughTests.TheEvidenceBot_IsASurveyor_WithTheCameraFittedByHand` and `DemoPlaythroughTests.TheSecondMiner_IsACopyOfTheFirst`. It is played through the models. **The rehearsal of the exported build was not run.** |
+| 9 | The demo plays through by its new presses, no tick moved | `DemoPlaythroughTests.TheDemo_PlaysThrough_WithNoCheckpointsTickMoved`, and by the new presses `DemoPlaythroughTests.TheFirstMiner_IsBuiltBy_NewBot_Hauler_AutoFitMining_Assemble`, `DemoPlaythroughTests.TheEvidenceBot_IsASurveyor_WithTheCameraFittedByHand` and `DemoPlaythroughTests.TheSecondMiner_IsACopyOfTheFirst`. It is played through the models, and since the merge by the autopilot in the exported build (*After the merge*). |
 
 `tests/Dimenship.Core.Tests/Orders/BotWitness.cs` keeps its own account of where every bot is during random play and never asks the roster,
 so a fault in the roster cannot hide itself. The loader's rules are in `BotPartsLoaderTests` and `ScenarioBotLoaderTests`, and the drawings'
@@ -177,13 +177,37 @@ starts at the bot's leaving. Random play is now saved and loaded at every stage 
 One weakness was seen and left. Beat 8's `A second extraction bot is assembled` counts a miner that is still at a factory, as the bot beats
 did. It takes a player who refits a camera bot into the second miner, and the beat waits for the trip all the same.
 
+## After the merge: the rehearsal and the Slow tests
+
+Run on 2026-12-26 on `master` at `713f42b`, the merge of this branch.
+
+**The rehearsal.** The build was exported and its thirteen checkpoints loaded. The autopilot played the demo to its end twice, in 6:31 each
+time, with every beat inside its target. Every new press worked, AUTO FIT's menu among them, and the log had no errors. Each run ended with
+three findings, all of one kind: a briefing took 1.1 s to appear, over the 0.9 s limit. The build of 24 December (`77252bf`), which was
+clean then, had the same findings that night, so they are the computer's that night and not this change's. What slowed it was not found.
+
+**The Slow tests.** ShellModel's one and Replay's sixteen passed. Both of the kernel's failed:
+
+| Vessel | Sessions | Failed | Seeds |
+| :--- | :--- | :--- | :--- |
+| Stocked | 2,000 | 19 | 45, 117, 348, 381, 389, 395, 615, 647, 791, 888, 1240, 1257, 1265, 1466, 1515, 1551, 1665, 1740, 1813 |
+| Unfinished | 2,000 | 10 | 386, 540, 823, 855, 882, 1185, 1393, 1428, 1821, 1855 |
+
+- **Twenty-six were the test's mistake.** They reported material that appeared or vanished, and none had. The book keeps 128 finished orders and then
+  drops the oldest, whose job goes with it, and `MaterialLedger` took any job that had gone to have made every run it had left. A cancelled
+  one had not. The mistake is older than this change: at `bd070d0`, six of the same twenty-nine seeds give the same false alarm. It is
+  corrected (`MaterialLedgerTests.ACancelledOrderTheBookDrops_MadeNothingInThatTick`), and all twenty-six then finish.
+- **Three had orders left after 200,000 ticks**: Stocked 348 and 888, and Unfinished 1855. Each finishes with one press the player has, or
+  with a little more time (`docs/known-issues.md`). They finished at `bd070d0`, but a seed plays another game there, so that does not say
+  whether this change made such games likelier. They still fail.
+
+The 2,000 seeds have not been played again with the corrected check, which takes about seven hours. The twenty-nine can be replayed with
+`RandomPlaySession.PlayThese`.
+
 ## What was not run
 
-- **The export and the rehearsal.** The autopilot presses the new controls, and that code has only been compiled. AUTO FIT's menu is the
-  likeliest place for it to stop, as it opens a kind of menu the autopilot has not opened before.
-- **The Slow tests,** with one exception: `TheCampaign_TeachesSpreadOut_AfterMarasReply`, the only one in the ShellModel suite, was run once
-  by mistake, and passed. No Slow test plays the sessions that build and refit bots.
 - **The CI workflow,** which runs only when somebody asks for it.
+- **A Slow test of sessions that build and refit bots.** There is none; the Medium tests play them.
 
 ## What has been seen
 
@@ -197,7 +221,7 @@ errors.
 
 - The fixes of the six faults that look found (`e660fb7`): a clipped edge under the DEFENSE box, CLEAR standing lower than its neighbour, a
   planned part called fitted, a narrow rename field, an empty card's wrong hint, and an acceleration with three decimals.
-- Anything of the demo's change (`20f950e`).
+- Anything of the demo's change (`20f950e`), by eye. The autopilot has played it since.
 - The line that says what an ordered refit changes. It is one of the strip's notes, which wrap.
 - PROGRAM's CHANGE and its list, a refused name, HANGAR FULL, 125% interface scale, a saved layout that had Robotics open, and a refit's
   title in a factory's queue in the inspector.
