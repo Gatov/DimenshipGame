@@ -1,8 +1,8 @@
 # The Vessel Has a Central Computing Card: Design
 
 Date: 2026-12-26
-Status: Approved by the owner, 2026-12-26, who chose variant B, Nameplate, from a mockup of three the same day. The
-plan is `docs/superpowers/plans/2026-12-26-central-computing-card.md`. Four decisions below are marked **my call**:
+Status: Built, 2026-12-26. Approved by the owner the same day, who chose variant B, Nameplate, from a mockup of three.
+The plan is `docs/superpowers/plans/2026-12-26-central-computing-card.md`, and its *As built* says what differs. Four decisions below are marked **my call**:
 they were proposed by the session that wrote this, and the owner approved the spec with them in it.
 
 ## Goal

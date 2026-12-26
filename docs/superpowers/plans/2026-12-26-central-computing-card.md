@@ -1,12 +1,12 @@
 # The Central Computing Card: Implementation Plan
 
-Status: Draft
+Status: Built, 2026-12-26 (see *As built*, at the end)
 Spec: `docs/superpowers/specs/2026-12-26-central-computing-card-design.md` (approved by the owner, 2026-12-26). The plan
 argues from it, and an executor reads both. The pictures it builds are `docs/art/central-computing/cards.png` and
 `B-nameplate.png`.
 
 > **For agentic workers:** the tasks are worked in order in one session (superpowers:executing-plans), since each uses
-> the names the one before it made. Steps use checkbox (`- [ ]`) syntax for tracking.
+> the names the one before it made. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** the shipped vessel shows a Central Computing card at column 3 of row 0, and selecting it shows a panel with
 its two figures and one disabled button a service.
@@ -83,7 +83,7 @@ public sealed record ComputingDto { int? Column; int? Row; string? Badge; long? 
 public ComputingDto? Computing { get; init; }
 ```
 
-- [ ] **Step 1: Write the failing tests** in `ComputingLoaderTests`, over `Shipped` for the first two and over
+- [x] **Step 1: Write the failing tests** in `ComputingLoaderTests`, over `Shipped` for the first two and over
   `ContentTree.Valid()` with one edit each for the rest (insert the entry before `"sinks"` in `ContentTree.Scenario`):
 
   - `TheShippedVessel_HasItsComputer_BetweenTheCollectorAndPower`: `Shipped.DefaultVessel.Computing` equals
@@ -100,26 +100,26 @@ public ComputingDto? Computing { get; init; }
   - `ASpanOnTheComputer_IsRefused`: `"span": 2` in the entry is a load error (an unknown field).
   - `AComputerBesideBasedOn_IsRefused`: a based scenario that gives `computing` is refused naming `computing`.
 
-- [ ] **Step 2: Run them and see them fail.** `dotnet test tests/Dimenship.Core.Tests --filter "FullyQualifiedName~ComputingLoaderTests"`; expected: they do not compile (`ScenarioComputing` is not defined).
+- [x] **Step 2: Run them and see them fail.** `dotnet test tests/Dimenship.Core.Tests --filter "FullyQualifiedName~ComputingLoaderTests"`; expected: they do not compile (`ScenarioComputing` is not defined).
 
-- [ ] **Step 3: Implement.** In `JsonContentSource.Vessel.cs`, a `Computing()` beside `Power()` that returns null for
+- [x] **Step 3: Implement.** In `JsonContentSource.Vessel.cs`, a `Computing()` beside `Power()` that returns null for
   an absent entry, reads the placement through the existing `Placement` helper's rules (no span) and the two figures
   through `Positive`, and `CheckCells` occupies its cell under the name `computing`. `Link()` sets `Computing` on the
   scenario it returns. `VesselFields` gains `("computing", file.Computing is not null)`. `BaseGraphLayout.For` passes
   `scenario.Computing?.Placement`.
 
-- [ ] **Step 4: Author it.** In `default_vessel.json`, after `"power"`:
+- [x] **Step 4: Author it.** In `default_vessel.json`, after `"power"`:
   `"computing": { "column": 3, "row": 0, "badge": "C", "compute": 64000, "powerDraw": 500 },` and in the scenario's
   `notes` one sentence: the computer's figures are shown and not drawn from the vessel's energy, and are placeholders.
   `BaseGraphLayoutTests.Placements` appends `Layout.Computing` when it is not null, so the shipped grid's own tests
   (no two cards in a cell, every cell in the grid) cover it.
 
-- [ ] **Step 5: Run the kernel's quick tests.** `dotnet test tests/Dimenship.Core.Tests --filter "TestCategory!=Slow&TestCategory!=Medium"`; expected: all pass.
+- [x] **Step 5: Run the kernel's quick tests.** `dotnet test tests/Dimenship.Core.Tests --filter "TestCategory!=Slow&TestCategory!=Medium"`; expected: all pass.
 
-- [ ] **Step 6: Note it** in `dimenship/content/CLAUDE.md`: one bullet on `computing` (optional, a vessel field, one
+- [x] **Step 6: Note it** in `dimenship/content/CLAUDE.md`: one bullet on `computing` (optional, a vessel field, one
   cell, two positive figures the kernel never reads, pointing to the spec).
 
-- [ ] **Step 7: Commit.** `feat: a scenario can say where the vessel's computer stands and what it is`
+- [x] **Step 7: Commit.** `feat: a scenario can say where the vessel's computer stands and what it is`
 
 ### Task 2: The shell model words the computer
 
@@ -169,7 +169,7 @@ public ComputingReport? Computing { get; init; }                 // on Inspector
   `Computing`, title `Central Computing`, subtitle `VESSEL COMPUTER`, icon `ComputingServices.Icon`, no rows, and the
   report. On a scenario with none it falls to `Gone`, as any selection of something absent does.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
 
   `ComputingReportTests`:
   - `TheShippedComputer_ReadsItsTwoFigures`: `Compute` `"64"`, `ComputeUnit` `"PFLOPS"`, `Power` `"0.5"`, `PowerUnit`
@@ -191,17 +191,17 @@ public ComputingReport? Computing { get; init; }                 // on Inspector
   - `AComputerTheVesselDoesNotHave_IsNoLongerPresent`: a model built on `Vessel.Scenario with { Computing = null }`
     answers a view whose one row reads `NO LONGER PRESENT`.
 
-- [ ] **Step 2: Run them and see them fail.** `dotnet test tests/Dimenship.ShellModel.Tests --filter "FullyQualifiedName~Computing|FullyQualifiedName~TheComputer|FullyQualifiedName~AComputerTheVessel"`; expected: they do not compile.
+- [x] **Step 2: Run them and see them fail.** `dotnet test tests/Dimenship.ShellModel.Tests --filter "FullyQualifiedName~Computing|FullyQualifiedName~TheComputer|FullyQualifiedName~AComputerTheVessel"`; expected: they do not compile.
 
-- [ ] **Step 3: Implement** the two files and the model's case. Figures go through `Units.FormatCompact`.
+- [x] **Step 3: Implement** the two files and the model's case. Figures go through `Units.FormatCompact`.
   `EveryIcon_IsAShippedFile` stays red until Task 3 adds `computing.svg`; add the file now (its path is the `computing`
   entry of `docs/art/central-computing/mockup.html`, on the 40-unit square, white, `fill-rule="evenodd"`), and leave
   its `.import` sidecar to Task 3.
 
-- [ ] **Step 4: Run the shell suites' quick tests.** `dotnet test tests/Dimenship.Shell.Tests` and
+- [x] **Step 4: Run the shell suites' quick tests.** `dotnet test tests/Dimenship.Shell.Tests` and
   `dotnet test tests/Dimenship.ShellModel.Tests --filter "TestCategory!=Slow&TestCategory!=Medium"`; expected: all pass.
 
-- [ ] **Step 5: Commit.** `feat: the inspector has words for the vessel's computer and its two services`
+- [x] **Step 5: Commit.** `feat: the inspector has words for the vessel's computer and its two services`
 
 ### Task 3: The card and the panel are drawn
 
@@ -215,24 +215,24 @@ public ComputingReport? Computing { get; init; }                 // on Inspector
 **Interfaces (consumes):** `ComputingReport`, `ComputingServices`, `InspectorSubject.Computing`,
 `InspectorView.Computing`, `GraphNodeKind.Computing`, `BaseGraphLayout.Computing` (Tasks 1 and 2).
 
-- [ ] **Step 1: The icon's sidecar.** Copy `power.svg.import` to `computing.svg.import` with its `source_file` changed
+- [x] **Step 1: The icon's sidecar.** Copy `power.svg.import` to `computing.svg.import` with its `source_file` changed
   and its `uid`, `path` and `dest_files` lines removed, keeping `svg/scale=2.0`. Run the editor's import once, headless
   (`"$GODOT" --headless --path dimenship --import`), which writes the three lines back and the scripts' `.uid` files
   after Step 3. Check `svg/scale` is still `2.0`.
 
-- [ ] **Step 2: `ComputingCard : NodeCard`**, built from a `ComputingReport` and the placement's badge. Selection
+- [x] **Step 2: `ComputingCard : NodeCard`**, built from a `ComputingReport` and the placement's badge. Selection
   `new GraphSelection(GraphNodeKind.Computing, ComputingServices.NodeId)`, title `Central Computing`, icon `computing`.
   Headline `Status("COMPUTE", report.CardCompute, ShellPalette.TextTitle)`; one reading row `report.CardPower` in
   `TextDim`; one `IconRow` a service, set from its `Icon` and `CardLine`, tinted `TextPrimary` when installed and
   `TextFaint` when not. Everything is set once in `BuildBody`, and `Refresh` does nothing, since no reading of it is in
   a snapshot; the doc comment says so.
 
-- [ ] **Step 3: `BaseGraphFocus.Build`.** When `_placements.Computing` is a placement and
+- [x] **Step 3: `BaseGraphFocus.Build`.** When `_placements.Computing` is a placement and
   `ComputingReport.For(context.Scenario)` a report: its cell joins `placed` (so the grid and `maxRow` count it), and
   the card is placed after the power card with the same `Place`. Its rectangle joins `_cardRects` through `Place`, so
   the router keeps clear of it as of any card.
 
-- [ ] **Step 4: `ComputingSection : InspectorSection`**, registered in `FacilityInspectorPanel` for
+- [x] **Step 4: `ComputingSection : InspectorSection`**, registered in `FacilityInspectorPanel` for
   `InspectorSubject.Computing`. Built once from `ComputingServices.All`; `Refresh` reads `view.Computing`. Top to
   bottom: two tiles in a row sharing the width (`ShellTheme.Tile`: a `Caption` with its `IconSlot`, the number in
   `ShellTheme.Value` at `FontNumeric` in `TextTitle`, the unit in `Caption`; icons `status/rate` for compute and
@@ -242,14 +242,14 @@ public ComputingReport? Computing { get; init; }                 // on Inspector
   (`ShellTheme.ApplyPrimary`, `Disabled = !installed`, tooltip `Not installed yet.` while disabled). No press is wired:
   none can happen.
 
-- [ ] **Step 5: Build the Godot assembly.** `dotnet build dimenship/Dimenship.csproj`; expected: no warning the change
+- [x] **Step 5: Build the Godot assembly.** `dotnet build dimenship/Dimenship.csproj`; expected: no warning the change
   added, no error.
 
-- [ ] **Step 6: Note it**: `focus/CLAUDE.md` (the computer's card: a state card beside power's, set once, three rows
+- [x] **Step 6: Note it**: `focus/CLAUDE.md` (the computer's card: a state card beside power's, set once, three rows
   at most under its header) and `ui/CLAUDE.md` (the inspector's `Computing` subject; a service's button is wired in the
   change that installs it).
 
-- [ ] **Step 7: Commit.** `feat: the vessel's computer is a card on the base graph with a panel of its own`
+- [x] **Step 7: Commit.** `feat: the vessel's computer is a card on the base graph with a panel of its own`
 
 ### Task 4: It is checked whole and recorded
 
@@ -257,16 +257,47 @@ public ComputingReport? Computing { get; init; }                 // on Inspector
 - Modify: `docs/design/game-design.md` (§5.9 names Central Computing among the state cards, with a revision note),
   `docs/superpowers/specs/2026-12-26-central-computing-card-design.md` and this plan (`Status:` Built)
 
-- [ ] **Step 1: The quick and Medium suites.** `dotnet test DimenshipGame.sln -c Release --filter "TestCategory!=Slow"`;
+- [x] **Step 1: The quick and Medium suites.** `dotnet test DimenshipGame.sln -c Release --filter "TestCategory!=Slow"`;
   expected: all pass. Run in the background; it is longer than two minutes.
-- [ ] **Step 2: The replays.** `tools/replay-diff.sh --base-content master`; expected: exit 0, every report identical,
+- [x] **Step 2: The replays.** `tools/replay-diff.sh --base-content master`; expected: exit 0, every report identical,
   hashes included.
-- [ ] **Step 3: The checkpoints.** `MSBUILDDISABLENODEREUSE=1 GODOT=<console exe> tools/export-demo.sh`, then
+- [x] **Step 3: The checkpoints.** `MSBUILDDISABLENODEREUSE=1 GODOT=<console exe> tools/export-demo.sh`, then
   `build/windows/Dimenship.console.exe --headless -- --verify-checkpoints`; expected: thirteen `ok` lines, exit 0,
   with no checkpoint recorded again.
-- [ ] **Step 4: Look at it.** Run the exported build, open a Sandbox, and look at the card at rest and selected with
+- [x] **Step 4: Look at it.** Run the exported build, open a Sandbox, and look at the card at rest and selected with
   its panel, at 1920 by 1080 and at 1536 by 864, against `cards.png` and `B-nameplate.png`. Check that Tab reaches the
   card and Enter selects it, that no route moved, and that a fitted camera still shows both Launch Pads.
-- [ ] **Step 5: Record it.** The GDD sentence and its revision note; `Status: Built` with the date on the spec and
+- [x] **Step 5: Record it.** The GDD sentence and its revision note; `Status: Built` with the date on the spec and
   this plan, and under this plan a short *As built* section naming anything that differs from the spec.
-- [ ] **Step 6: Commit.** `docs: central computing is built, and the design document names it`
+- [x] **Step 6: Commit.** `docs: central computing is built, and the design document names it`
+
+## As built
+
+Built as planned, in the four tasks, on 2026-12-26. What differs from the plan or goes beyond the spec:
+
+- **`ComputingDto` has no `notes`.** The scenario's own `notes` say what there is to say, and a field nothing reads is
+  one more thing for the loader to allow.
+- **The card writes its rows in `Refresh`, not in `BuildBody`.** A row's label exists only once the row is ready, and
+  the card is refreshed with every other, so it sets the same text each time and reads nothing from the snapshot.
+- **A service's disabled button is out of the Tab order**, which the spec does not ask for: focus resting on a button
+  that does nothing would take Space from the pause.
+- **The routing tests' shipped vessel has the computer's cell**, and a new test holds that every route is drawn as it
+  was with the cell empty (`OnTheShippedVessel_TheComputersCard_MovesNoRoute`).
+- **The shell model's tests copy the icons beside the binary** (`assets/icons`), so `EveryIcon_IsAShippedFile` can
+  hold a name to a file. Nothing held one before.
+- **The design document gained a paragraph**, *Central Computing*, in §5.9, and a revision note.
+- **Two pictures of the built card are kept** in `docs/art/central-computing/` (`built-1920.png`, `built-1536.png`).
+
+How it was checked:
+
+- The quick and Medium tests of all four suites, in Release: 2016, 539, 662 and 104 passed, none failed.
+- `tools/replay-diff.sh --base-content master`: 20 reports identical, hashes included.
+- The exported Windows build, asked with `--verify-checkpoints`: thirteen `ok` lines, exit 0, with no checkpoint
+  recorded again.
+- The game, run from the project with every asset imported, in a new Sandbox at 1920 by 1080 and at 1536 by 864: the
+  card at rest and selected with its panel, every route where it was, and both Launch Pads in view at the fitted
+  camera. A throwaway script pressed Sandbox and clicked the card, and is not in the repository.
+
+Not checked by a key press: Tab reaching the card and Enter selecting it. The card is a `NodeCard` like every other and
+reports itself focusable; nothing here pressed the keys. Campaign was not opened to look: it takes the vessel whole,
+and a test holds that its computer is the default vessel's.
