@@ -150,7 +150,8 @@ public static class WaitText
     /// <c>QUEUE COMPONENTS ABOVE THIS, OR RUN A PROGRAM THAT MAKES IT</c>. A starting program stops there on purpose, and
     /// the wait line alone says what is wrong and not that both ways out are the player's. Null for what no factory
     /// makes by an unlocked recipe: rock is mined, and metal is a reactor's. A recipe only asked for by name does not count,
-    /// or a vessel out of rock would be told to queue metal it has no scrap for.
+    /// or a vessel out of rock would be told to queue metal it has no scrap for. A facility whose program takes no queued
+    /// work is told of the program alone, since nothing queued in it would ever begin.
     /// </summary>
     public static string? WayOut(WorldSnapshot snapshot, ContentCatalog catalog, ExecutorId room)
     {
@@ -160,7 +161,9 @@ public static class WaitText
             && catalog.Item(missing.Item) is { } item
             && catalog.Schematics.ForOutput(item.Id).Any(r =>
                 !r.ByRequestOnly && r.RequiredFacilityType == FacilityType.Factory && snapshot.UnlockedRecipes.Contains(r.Id))
-                ? $"QUEUE {Plural(item)} ABOVE THIS, OR RUN A PROGRAM THAT MAKES IT"
+                ? TakesNoOrderedWork(snapshot, room) is null
+                    ? $"QUEUE {Plural(item)} ABOVE THIS, OR RUN A PROGRAM THAT MAKES IT"
+                    : "RUN A PROGRAM THAT MAKES IT"
                 : null;
     }
 

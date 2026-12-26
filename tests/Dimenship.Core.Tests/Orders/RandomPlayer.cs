@@ -1324,13 +1324,35 @@ internal sealed class RandomPlayer
     /// <summary>
     /// Whether somebody makes what a room lacks: a built passive source, another room with it in work
     /// (<see cref="HasInWork"/>), or another room's program that would come to it (<see cref="AnswersTheNeed"/>) and that
-    /// waits on nothing the player must bring.
+    /// waits on nothing the player must bring, and not on a room that waits on it (<see cref="WaitsOnlyOn"/>).
     /// </summary>
     private bool SomebodyMakes(ExecutorId? waiting, ItemId item)
     {
         var asking = State.Vessel.Facilities.FirstOrDefault(f => f.Id == waiting);
         return MadePassively(item) || State.Vessel.Facilities.Where(f => f.Built && IsRoom(f)).Any(f => HasInWork(f, asking, item)
-            || (AnswersTheNeed(f, asking, item) && (f.Wait != RoomWait.MissingMaterial || f.SomebodyIsMakingIt)));
+            || (AnswersTheNeed(f, asking, item) && (f.Wait != RoomWait.MissingMaterial || f.SomebodyIsMakingIt)
+                && !WaitsOnlyOn(f, new[] { asking! })));
+    }
+
+    /// <summary>
+    /// Whether a room short of material can have it from nobody but the rooms that wait on it, <paramref name="behind"/> being
+    /// those, each waiting on the next and the last on this one (#114). Read off what the rooms say they lack, where the
+    /// kernel asks their programs.
+    /// </summary>
+    private bool WaitsOnlyOn(FacilityInstance room, IReadOnlyList<FacilityInstance> behind)
+    {
+        if (room.Wait != RoomWait.MissingMaterial || room.Missing is not { } missing)
+        {
+            return false;
+        }
+
+        var waiting = behind.Append(room).ToList();
+        var others = State.Vessel.Facilities.Where(f => f.Built && IsRoom(f) && !waiting.Contains(f)).ToList();
+        var looked = ReadingOf(room).AnyOf is { Count: > 0 } anyOf ? anyOf : new[] { missing.Item };
+        return !looked.Any(i => MadePassively(i) || OnItsWayToStorage(i)
+            || waiting.Any(f => f.Batch is { } batch && State.Orders.Owning(batch.Job) is null && RecipeOf(State.Tasks.Task(batch.Job)!).Output.Item == i)
+            || others.Any(f => HasInWork(f, room, i)
+                || (AnswersTheNeed(f, room, i) && (f.Wait != RoomWait.MissingMaterial || f.SomebodyIsMakingIt) && !WaitsOnlyOn(f, waiting))));
     }
 
     /// <summary>

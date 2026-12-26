@@ -222,6 +222,13 @@ This spec pins it with a test in `KnownStallTests` and an entry in `docs/known-i
 settles the rule. The likely one: a room counts as help only if something that is not itself waiting stands behind it.
 With all the help in one class, that is one edit.
 
+**Settled 2026-12-26 (the owner, #114), by that rule.** An empty room that waits for material is help only when that
+material is coming, and not from a room that waits on it, however long the round (`RoomHelp.WouldMake`). Both then say
+`NOBODY IS MAKING THEM`. Naming them as a loop was the other choice, and was not taken: `ARE WAITING ON EACH OTHER` is for
+ordered jobs, which the player can move or cancel, and here only a program can end the wait. For the same reason a factory
+whose program takes no queued work is told only `RUN A PROGRAM THAT MAKES IT`. A room with a batch in hand still counts by its
+lines, and so does an ordered job in a room that waits, as before. Nothing any room does has changed.
+
 ## Order of work
 
 #104 (one descriptor per wait) goes first (the owner, 2026-12-23). It turns `IsStuck` and the plain words into a table

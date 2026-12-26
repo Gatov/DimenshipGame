@@ -2,6 +2,7 @@ using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
 using Dimenship.Core.Tests.Content;
 using Dimenship.Core.Tests.Programs;
 using NUnit.Framework;
@@ -79,6 +80,79 @@ public class PromisedHelpTests
 
         Assert.That(Room(engine, FactoryB).Batch, Is.Null, "fixture: it sees no need");
         Assert.That(WaitLine(engine, FactoryA), Is.EqualTo("NEEDS 4 ROBOT MODULES · NOBODY IS MAKING THEM"));
+    }
+
+    /// <summary>
+    /// Two factories whose last line wants Modules, over a line for the Components they both lack (#114). Each has a line
+    /// that would make them and neither comes to it, so neither is help. They take no queued work either, so the player is
+    /// not told to queue anything.
+    /// </summary>
+    [TestCase(0, TestName = "TwoFactoriesWaitingForTheSamePart_AreNoHelpToEachOther_Paused")]
+    [TestCase(1, TestName = "TwoFactoriesWaitingForTheSamePart_AreNoHelpToEachOther_AfterATick")]
+    [TestCase(2_000, TestName = "TwoFactoriesWaitingForTheSamePart_AreNoHelpToEachOther_ForGood")]
+    public void TwoFactoriesWaitingForTheSamePart_AreNoHelpToEachOther(int ticks)
+    {
+        var engine = FactoriesShortOfComponents();
+        var both = Run(engine, FactoryA, "Both", SpecPrograms.MakesEach(Component, Module), SpecPrograms.LoadWhatJobNeeds);
+        Program(engine, FactoryB, both);
+
+        engine.Advance(ticks);
+
+        Assert.That(
+            (WaitLine(engine, FactoryA), WaitLine(engine, FactoryB)),
+            Is.EqualTo(("NEEDS 32 COMPONENTS · NOBODY IS MAKING THEM", "NEEDS 32 COMPONENTS · NOBODY IS MAKING THEM")));
+        Assert.That(WaitText.WayOut(engine.Snapshot, engine.Catalog, FactoryA), Is.EqualTo("RUN A PROGRAM THAT MAKES IT"));
+        Assert.That(InHold(engine, Component), Is.Zero, "nobody made any");
+    }
+
+    /// <summary>
+    /// The same round a longer way: Alpha waits for the Components Beta has a line for, and Beta for the Modules Alpha is
+    /// on. Asked only whether the other waits for the same part, each still passes for help.
+    /// </summary>
+    [Test]
+    public void TwoFactoriesWaitingForEachOthersParts_AreNoHelpToEachOther()
+    {
+        var engine = FactoriesShortOfComponents();
+        Run(engine, FactoryA, "Modules", SpecPrograms.MakesEach(Module), SpecPrograms.LoadWhatJobNeeds);
+        Run(engine, FactoryB, "Frames last", SpecPrograms.MakesEach(Component, RobotFrame), SpecPrograms.LoadWhatJobNeeds);
+
+        engine.Advance(2_000);
+
+        Assert.That((InHold(engine, Component), InHold(engine, Module)), Is.EqualTo((0L, 0L)), "fixture: neither makes any");
+        Assert.That(
+            (WaitLine(engine, FactoryA), WaitLine(engine, FactoryB)),
+            Is.EqualTo(("NEEDS 32 COMPONENTS · NOBODY IS MAKING THEM", "NEEDS 8 ROBOT MODULES · NOBODY IS MAKING THEM")));
+    }
+
+    /// <summary>One of the two given a program that makes the part is help again, and the part is made.</summary>
+    [Test]
+    public void AProgramThatMakesThePart_GetsTheTwoGoing()
+    {
+        var engine = FactoriesShortOfComponents();
+        var both = Run(engine, FactoryA, "Both", SpecPrograms.MakesEach(Component, Module), SpecPrograms.LoadWhatJobNeeds);
+        Program(engine, FactoryB, both);
+        engine.Advance(50);
+
+        Run(engine, FactoryB, "Components", SpecPrograms.MakesEach(Component), SpecPrograms.LoadWhatJobNeeds);
+        engine.Advance(2);
+        Assert.That(WaitLine(engine, FactoryA), Is.EqualTo("NEEDS 32 COMPONENTS · BEING MADE"));
+
+        engine.Advance(500);
+        Assert.That(InHold(engine, Module), Is.Positive);
+    }
+
+    /// <summary>A factory that waits itself is help all the same when something that is not waiting stands behind it.</summary>
+    [Test]
+    public void AFactoryWaitingForMetalAReactorMakes_IsHelp()
+    {
+        var engine = WithFactoryBeta(new ItemAmount(MatterMix, 5_000_000), new ItemAmount(TechnicalMaterials, 10_000));
+        Run(engine, FactoryB, "Answers needs", SpecPrograms.AnswersNeeds);
+        Order(engine, RobotFrame, 1_000, AssembleFrames, FactoryA);
+
+        engine.Advance(2);
+
+        Assert.That(Room(engine, FactoryB).Wait, Is.EqualTo(RoomWait.MissingMaterial), "fixture: it has no metal yet");
+        Assert.That(WaitLine(engine, FactoryA), Is.EqualTo("NEEDS 4 ROBOT MODULES · BEING MADE"));
     }
 
     [Test]
