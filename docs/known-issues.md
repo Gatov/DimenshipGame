@@ -56,11 +56,12 @@ change planned; the player's answer is given with each. The room programs' rando
   (`RoomHelp`).
 - **A delivery to a slot takes booked stock of its goal.** The task that booked it lacks it until the order's own goods are made. It
   needs a recipe that takes a Bulkhead or a construction unit, and none does today (booking spec, *What came out differently*).
-- **Two factories can each say the other is making a part neither makes** (#114). A room is told `BEING MADE` when
-  another factory's program has a line for the part, and not asked whether that factory waits for the same part. It
-  takes two factories on programs the player wrote, each with a line for the part and a later line that overwrites it
-  (`KnownStallTests.TwoFactoriesPromisingEachOtherTheSameParts_BothReadBeingMade_AndNobodyMakesAny`). Give one
-  factory a program that makes the part and nothing else. #114 will change what the two say, and nothing they do.
+- **Two factories can each wait for a part only the other has a line for** (#114). It takes programs the player wrote, whose
+  last line overwrites the line for the part and which never ask `job lacks material`. Neither makes any, and that is the
+  programs working as written. **What they say was closed 2026-12-26**: each said `BEING MADE`, and now both say
+  `NOBODY IS MAKING THEM` (`PromisedHelpTests.TwoFactoriesWaitingForTheSamePart_AreNoHelpToEachOther`, and
+  `.TwoFactoriesWaitingForEachOthersParts_AreNoHelpToEachOther` for a longer round). Give one factory a program that makes the
+  part, or have both ask what their job lacks.
 - **A stock order for metal keeps the source it was placed with** (found by the review of 2026-12-18). Ordered
   with no Matter Mix aboard it is planned on hydrogen, and stays on hydrogen after a trip lands rock. Cancel it and
   order again. **Closed 2026-12-18** (the owner): the composer offers each source by name and the order keeps the one

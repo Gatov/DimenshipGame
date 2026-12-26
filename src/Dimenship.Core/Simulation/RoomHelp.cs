@@ -24,7 +24,7 @@ internal sealed class RoomHelp(
     /// coming"), which is whether some of it will reach storage without the player: a built passive
     /// source set up for it (the extractor's void dust); an unfinished order not held with a job left that
     /// makes it; a room's batch of it that is no order's; a room whose program has a line for it and that is not
-    /// itself stuck, nor idle over it (<see cref="WouldMake"/>), which comes to it once what its program puts first is made; or some of it already made and on its way to
+    /// itself stuck, nor idle over it, nor waiting on the room that asks (<see cref="WouldMake"/>), which comes to it once what its program puts first is made; or some of it already made and on its way to
     /// storage (<see cref="OnItsWayToStorage"/>).
     /// Any amount counts, as any job with a run left does: when what lands is not enough, the reading
     /// turns false by itself. A held order's jobs are passed over, so it is making nothing until it is
@@ -47,17 +47,29 @@ internal sealed class RoomHelp(
     /// rooms say whether help is coming by one predicate.
     /// </para>
     /// </summary>
-    public bool SomebodyMakes(FacilityInstance? waiting, ItemId item)
+    public bool SomebodyMakes(FacilityInstance? waiting, ItemId item) => SomebodyMakes(waiting, item, new HashSet<ExecutorId>());
+
+    /// <param name="standing">
+    /// The rooms that wait, each on the next, down to the one asking, and <paramref name="waiting"/> joins them while it asks.
+    /// None is help to another: what it would make comes after what it waits for.
+    /// </param>
+    private bool SomebodyMakes(FacilityInstance? waiting, ItemId item, HashSet<ExecutorId> standing)
     {
-        if (orders.IsMadePassively(item))
+        if (orders.IsMadePassively(item) || IsBeingMadeForANeed(item) || OnItsWayToStorage(item))
         {
             return true;
         }
 
-        return state.Vessel.Facilities.Any(f => f != waiting && HasOrderedWorkFor(f, item))
-            || IsBeingMadeForANeed(item)
-            || (waiting is not null && state.Vessel.Facilities.Any(f => WouldMake(f, waiting, item)))
-            || OnItsWayToStorage(item);
+        if (waiting is null)
+        {
+            return state.Vessel.Facilities.Any(f => HasOrderedWorkFor(f, item));
+        }
+
+        standing.Add(waiting.Id);
+        var made = state.Vessel.Facilities.Any(f =>
+            !standing.Contains(f.Id) && (HasOrderedWorkFor(f, item) || WouldMake(f, item, standing)));
+        standing.Remove(waiting.Id);
+        return made;
     }
 
     /// <summary>
@@ -366,7 +378,7 @@ internal sealed class RoomHelp(
         Making(f) == item && state.Orders.Owning(f.Batch!.Job) is null);
 
     /// <summary>
-    /// Whether another room's program will come to an item <paramref name="waiting"/> lacks: it has a line for it
+    /// Whether a room's program will come to an item another lacks: it has a line for it
     /// and nothing stops it. What an order waits for counts as what a program's task does: both are need, which is what
     /// the line answers (tasks book their material spec, Decision 3).
     /// <para>
@@ -375,12 +387,33 @@ internal sealed class RoomHelp(
     /// starts. Counted as help, the waiting room said BEING MADE for good beside a factory with nothing to do. A task
     /// standing in it for the item is one it means to make.
     /// </para>
+    /// <para>
+    /// An empty room that waits for material itself is help only when that is coming, and not from a room that waits on it
+    /// (<paramref name="standing"/>). Two factories whose last line wants Modules, over a line for the Components both lack,
+    /// each took the other for help and said BEING MADE for good (issue #114).
+    /// </para>
     /// </summary>
-    private bool WouldMake(FacilityInstance room, FacilityInstance waiting, ItemId item) =>
-        room.Built && resolve.IsRoom(room) && room != waiting && !IsStuck(room)
-        && calls.Answers(room, item)
-        && (!IsEmpty(room) || Decide(room).Refusal != CallRefusal.NothingToDo
-            || room.Standing.Any(t => catalog.Schematics.Get(t.Recipe).Output.Item == item));
+    private bool WouldMake(FacilityInstance room, ItemId item, HashSet<ExecutorId> standing)
+    {
+        if (!room.Built || !resolve.IsRoom(room) || IsStuck(room) || !calls.Answers(room, item))
+        {
+            return false;
+        }
+
+        if (!IsEmpty(room))
+        {
+            return true;
+        }
+
+        var decision = Decide(room);
+        return decision.Refusal switch
+        {
+            CallRefusal.NothingToDo => room.Standing.Any(t => catalog.Schematics.Get(t.Recipe).Output.Item == item),
+            CallRefusal.CannotCall when decision.Unmet.Count > 0 => decision.Unmet.Any(u => SomebodyMakes(room, u.Item, standing)),
+            CallRefusal.CannotCall when decision.Missing is { } missing => SomebodyMakes(room, missing.Item, standing),
+            _ => true,
+        };
+    }
 
     private static bool IsEmpty(FacilityInstance room) => room.Batch is null && room.PendingScrap == 0;
 
@@ -483,7 +516,8 @@ internal sealed class RoomHelp(
             return null;
         }
 
-        var answering = state.Vessel.Facilities.FirstOrDefault(f => !resolve.IsReactor(f) && WouldMake(f, room, missing.Item));
+        var standing = new HashSet<ExecutorId> { room.Id };
+        var answering = state.Vessel.Facilities.FirstOrDefault(f => f != room && !resolve.IsReactor(f) && WouldMake(f, missing.Item, standing));
         return answering is { Batch: not null } ? answering.Id : null;
     }
 }
