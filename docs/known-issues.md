@@ -14,7 +14,10 @@ change planned; the player's answer is given with each. The room programs' rando
 
 - **Two orders that need each other's output wait on each other** (finding 1). A room never skips its first
   job, so two rooms whose first jobs each wait for the other's later job stand still. The screen names the
-  loop (`ARE WAITING ON EACH OTHER`). Cancel one and order it again.
+  loop (`ARE WAITING ON EACH OTHER`). Cancel one and order it again, or move the order for the part to the top.
+  Random play met it with three factories that waited on each other for Components (Stocked seed 888, 2026-12-26). The game
+  named the loop and the simulated player did nothing about it for the 200,000 ticks a session has to finish in. With the
+  Components order moved to the top, every order was finished about 1,200 ticks later.
 - **Very large hydrogen-fed orders take days** (finding 3). **Closed 2026-12-18** (reactor program spec): no
   order is tied to hydrogen. A reactor uses it while storage has no Matter Mix and goes back to rock after at
   most ten runs. A vessel that cannot mine is still slow.
@@ -71,6 +74,13 @@ change planned; the player's answer is given with each. The room programs' rando
   Random play met it in eleven of its 4,000 sessions on the rules before booking, each with open orders that took more metal than
   storage can hold, and all eleven finished once the player wrote such a program (2026-12-24, #116). Those sessions have not been
   played again on the new rules.
+- **A reactor that makes needed metal before its queue can wait for material its queue has booked** (Stocked seed 348,
+  2026-12-26). On a program of the player's with that order of lines, the queued orders have the Matter Mix and the hydrogen
+  set aside, so the metal line finds neither, and the queue below it is not reached. Storage was nearly full of construction
+  units, and the simulated player kept ejecting hydrogen, so no more came to help. Give the reactor a program that takes its
+  queue first: every order was then finished about 4,600 ticks later.
+- **A nearly full storage makes the last orders very slow.** Unfinished seed 1855 (2026-12-26) finished by itself 545 ticks
+  after the 200,000 a random-play session is given, so the Slow test calls it a failure. Nothing in it stood still for good.
 - **A program that keeps a stock takes material from the orders beside it** (Stocked seed 1849). **Closed 2026-12-25**: its
   task books after every order. It gets nothing while the orders above it lack the same material.
 - **An order for Scrap that nothing makes waits** (finding 5). Only a cancel makes Scrap. The plan says
@@ -107,7 +117,8 @@ change planned; the player's answer is given with each. The room programs' rando
   in the tick between two runs that changes, the card disarms, and the player presses twice again.
 - **The export command wrote the build and then did not exit.** On the room programs' last export
   (`tools/export-demo.sh` at 4e51f38) Godot wrote the whole build and then stayed running until its 15-minute
-  limit ended it; the build was complete and its fourteen checkpoints loaded. Seen once; not investigated.
+  limit ended it; the build was complete and its fourteen checkpoints loaded. Seen again on 2026-12-26, waiting on idle
+  MSBuild processes. With `MSBUILDDISABLENODEREUSE=1` set, the next export ended by itself in 11 seconds.
 - **`schematics.json` still says "a priority" in a note**, though there is no priority. Content is not edited in
   this wave; the note is the owner's to reword with the next content change.
 - **Formulas written twice, which can drift apart.** Each is right today and is checked by tests, but each lives
