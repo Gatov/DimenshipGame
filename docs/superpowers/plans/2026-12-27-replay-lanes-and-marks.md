@@ -1,6 +1,6 @@
 # A Replay's Lanes and Marks: Implementation Plan
 
-Status: Draft, 2026-12-27. The owner asked for step 2 to be planned and built in one go.
+Status: Built, 2026-12-27. *As built*, at the end, says what differs. The owner asked for step 2 to be planned and built in one go.
 Spec: `docs/superpowers/specs/2026-12-27-trip-simulation-and-analysis-design.md` (approved by the owner, 2026-12-27),
 Decisions 13 to 15. The plan argues from it, and an executor reads both. Issue #135. Step 1 (#134) is built, and its
 plan's *As built* section (`docs/superpowers/plans/2026-12-27-trip-simulation.md`) says what the code is today. Step 3
@@ -351,19 +351,111 @@ with `Compared` as its one leading line. `ReportOf` and `Report` stay, and each 
 - Modify: `docs/design/mission-monitor.md` (§9), `docs/design/game-design.md` (§5.12, version line and revision
   note), the spec's and this plan's `Status:`
 
-- [ ] **Step 1: Write the documents:** what a lane is, its six kinds of span and the order that decides one, what a
+- [x] **Step 1: Write the documents:** what a lane is, its six kinds of span and the order that decides one, what a
   mark is, and what `REPLAYED UNDER NEWER RULES` means and does not catch.
-- [ ] **Step 2: The suites, in Release, the Medium tests included:**
+- [x] **Step 2: The suites, in Release, the Medium tests included:**
   `dotnet test DimenshipGame.sln -c Release --filter "TestCategory!=Slow"`; expected: all pass.
-- [ ] **Step 3: No rule changed:** `git diff --stat origin/master -- src/Dimenship.Core` names `RunNote.cs`,
+- [x] **Step 3: No rule changed:** `git diff --stat origin/master -- src/Dimenship.Core` names `RunNote.cs`,
   `FieldTrip.cs`, `WorldSnapshot.cs`, `SnapshotBuilder.cs` and `CLAUDE.md` and no other file, and
   `tools/replay-diff.sh origin/master` exits 0 with every report identical.
-- [ ] **Step 4: The demo:** `GODOT=<console exe> tools/export-demo.sh`, then
+- [x] **Step 4: The demo:** `GODOT=<console exe> tools/export-demo.sh`, then
   `build/windows/Dimenship.console.exe --headless -- --verify-checkpoints`; expected: thirteen `ok` lines, exit 0, with
   no file under `dimenship/demo/checkpoints` changed. Then `tools/rehearse.sh build/rehearsal/run`; expected: exit 0.
   The demo replays a trip, so its replay now has lanes: look at that beat's picture in the rehearsal's output and say
   what it shows.
-- [ ] **Step 5: A fresh reviewer reads the whole branch** against the spec and this plan; fix what it finds that is a
+- [x] **Step 5: A fresh reviewer reads the whole branch** against the spec and this plan; fix what it finds that is a
   fault, each with a test that fails first, and run Steps 2 to 4 again.
-- [ ] **Step 6: Add an *As built* section** to this plan with what differs, set both `Status:` lines, and commit:
+- [x] **Step 6: Add an *As built* section** to this plan with what differs, set both `Status:` lines, and commit:
   `docs: a replay's lanes and marks are built, and their plan says how they were checked`.
+
+## As built
+
+Built in the seven tasks on 2026-12-27, on the branch `claude/replay-lanes-3ecaca`. Under `src/Dimenship.Core` only
+`RunNote.cs`, `FieldTrip.cs`, `WorldSnapshot.cs`, `SnapshotBuilder.cs` and `CLAUDE.md` changed. The save is still version
+17, no command was added, no report line's words changed and no checkpoint was recorded again. What differs from the
+plan, or goes beyond the spec:
+
+**The owner's choice (Task 0).** Look A, Tone, and no word changed. The owner added that a combat mode, not yet
+designed, is to use the lanes. So a `LaneKind` names a `LaneTone` and a word in one table (`LaneLook.ToneOf`,
+`ReplayWords.Of`), the view draws tones and knows no kind, the legend lists the kinds the lanes hold (`ReplayLanes.Kinds`),
+and a mark is one pip whatever its line is about.
+
+**The lanes (Tasks 3 and 4).**
+
+- **`ReplayLanes.Of` answers null unless the trip is `Delivered`**, where the plan said a trip that has a run. A trip
+  still away has a run that holds what its bots have yet to do, and a replay's `Mission` is the trip at the moment on
+  screen. The view makes the lanes from `MissionReplay.Trip`, the trip the replay was opened on.
+- **Two waits of one bay cannot touch as the kernel flies today**: a wait ends on a tick the bot does not wait. No
+  fixture shows "two waits are never merged"; the code keeps each piece's wait apart as the plan decided, and the tests
+  hold it only by counting one waiting span a line.
+- A `where` on load compares milli-units, so the tests' programs read the bot's hold as it is. Tests only.
+
+**The view (Task 5).**
+
+- **Where things stand is a rule with tests, `Dimenship.Shell`'s `ReplayLaneLayout`**, which the plan left to the view:
+  a lane's height and gap, the height the lanes take or give up whole (`HeightIn`, the scene keeps 96 units), a tick's
+  place between the scrub's two ends, what a pointer is on, and the legend. `ReplayLanesView` gained `Between(left,
+  right)` beside the plan's `Show`, `Moment` and `Pressed`: the replay view hands it the scrub's ends each frame.
+- **`MissionReplay` gained `Hold()`, `TicksFromLaunch` and `Trip`**, each with a test. `TogglePlay` on a mark's press
+  would start a paused replay.
+- **The picture and the lanes share a plain `Control` the replay view lays out**, and are not children of its box. In a
+  box the lanes' height was a minimum of the console's, and they could never be given up.
+- **The feed's two strip limits are reckoned over the picture and the lanes together** (`MissionFeedView.Beside`).
+  Found by looking: at the console's usual height the lanes left the picture 195 units, the cargo strip went and the
+  report with it, and a replay had no line to press. The cost is that at a replay's end the strips cover 100 of 195
+  units of picture where they covered 100 of 231. The mockups drew a strip at 18 units; it is 20.
+- **`MissionFeedView.Show` takes `ReportLine`s from every caller.** A pad's live feed and `TripStills` hand lines with
+  no moment, so no overload can make a live feed's line a link.
+- **The lanes are made once as a replay opens.** A bot renamed while its replay stands keeps its old name in the lanes
+  and the report until the replay is opened again.
+- **Names beside thin lanes are drawn at 9** (`ShellPalette.FontLaneCompact`), the one text under the micro size.
+- **A legend that does not all fit is not drawn.** See the review, below, for what that cost before its fix.
+- **The look at it was taken by a driver inside the game**, at the demo's `tune_miners` checkpoint in a presenter's
+  Campaign, pressing with pushed pointer events and reading the view's state, and not by hand in a new Sandbox, which
+  has no bot and no trip until both are built and flown. The driver was never committed. The pictures are
+  `docs/art/trip-simulation/lanes-built-*`, described in `notes.md` there; they carry the demo's tracker in the side
+  column. A wait was seen in a simulation (a virtual bot on a program that takes only free rocks it can carry whole),
+  since no flown trip of that save waits. `REPLAYED UNDER NEWER RULES` was seen by retuning the Rift's transit from 20
+  ticks to 24 for one run and putting it back. **Eight bots were not seen in the game**: the craft has two bays, and
+  thin lanes stand on `ReplayLaneLayoutTests` alone.
+
+**The demo (Task 6, Step 4).** The step says the demo replays a trip, so its replay would show lanes in the
+rehearsal's picture. It does not: no beat and no step of the autopilot opens a replay, which only the log's `REPLAY`
+link does, and a rehearsal saves no picture without `--movie`. The rehearsal's clean run says that the demo and its
+live feed are as they were. The lanes in a demo shell are in the pictures above.
+
+**The review.** One fresh reviewer read the whole branch against the spec and this plan. It found no fault in the
+kernel's change, the lanes' reading of a run or the five points of the review focus, and one fault that mattered:
+
+- **The legend was missing on most replays.** Its room was the width of the row's clock and buttons, since the scrub is
+  the one control of the row that stretches. A two-bot trip with three kinds fitted by a few units; a flown trip with a
+  wait, and every one-bot replay, had no legend at any size of window. Task 5 had recorded this as the cost of "a
+  narrow view with many buttons", which was backwards. Fixed: the scrub gives up what the legend lacks
+  (`ReplayLaneLayout.LegendWidth`, `LegendSpare`; an empty control after the scrub), down to 240 units of scrub. A
+  one-bot replay at 1536 by 864 gives 153 of 1,012 units (`lanes-built-10`).
+- Two tests were short. No test flew a bot its own `return to craft` kept home, which the review focus names; it is now
+  a case of the bot that never left. The test of a stand that runs to the recall could not fail for its own reason; it
+  now holds each recalled bot's last stand to the tick its flight home begins and each such wait to its line's length,
+  and was seen to fail with the wait's end moved a tick.
+- Smaller points fixed with it: a report line's press is accepted before it is raised; the comment on the feed's
+  strip limit; three sentences that told a look's history.
+
+**Left for later**, each small and named by the review:
+
+- A press held still on a lane of a playing replay lets time run on, where the scrub bar holds it.
+- A mark is pressed anywhere on its lane's height within 5 units of its place, so on a lane thick with marks a press
+  meant to scrub can pause. The pip's drawn reach is a number beside `ReplayLaneLayout.MarkReach`.
+- A release while the lanes have no width could leave a scrub armed.
+- The tooltip works out the span under the pointer in the view, where the repository's rule puts it in a tested model.
+- `CrewNames.Of` reads a bot by `Single` and is now also called as a replay opens. It predates this change and throws
+  once bots can be scrapped.
+
+**Checked**, on the branch with the review's fix in it:
+
+- `dotnet test DimenshipGame.sln -c Release --filter "TestCategory!=Slow"`: Shell 553, ShellModel 772, Replay 104 and
+  Core 2,025 passed, none failed.
+- `git diff --stat origin/master -- src/Dimenship.Core` names the five files above and no other.
+- `tools/replay-diff.sh origin/master`: exit 0, 20 reports identical, none differ.
+- The exported build's `--verify-checkpoints`: thirteen `ok` lines, exit 0, and no file under `dimenship/demo/checkpoints` changed.
+- `tools/rehearse.sh build/rehearsal/run`: exit 0, `Result: CLEAN`, the demo played through in 6:06.
+- The Slow suites were not run.
