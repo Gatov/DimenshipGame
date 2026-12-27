@@ -175,7 +175,7 @@ The body is Decision 4's paragraph, word for word. The briefing's hint is the fi
   throws `InvalidOperationException` with its reason, as a refused command does.
 - a new optional parameter `bool tools = true`; false skips both, for the test that the beat ends without them.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `PublisherDemoTests`: `TuneMiners_HasSixSteps_TwoOfThemSuggested`, `ASimulationOfTheTaughtCrew_TriesTheLesson`,
     `ASimulationWithOneCopyOnTheShippedProgram_DoesNot`, `ASimulationOfTheCrewAsFlown_DoesNot`,
     `TheBriefingsHint_IsEveryStepsHint_InOrder`.
@@ -185,11 +185,11 @@ The body is Decision 4's paragraph, word for word. The briefing's hint is the fi
     first mark is `HM-K8 AND HM-B3 SPLIT ROCK 1: 500 AND 200 KG`; `WithNeitherToolUsed_TheBeatStillEnds` (`tools: false`,
     the last transition is still `reply -> share_field`); `TheToolsChangeNoTick` (the world's tick at every transition
     is the same with `tools` true and false).
-- [ ] **Step 2:** Run them; they fail.
-- [ ] **Step 3:** Implement. Every existing test of the playthrough's ticks (`1221`, `1635`, `1799`,
+- [x] **Step 2:** Run them; they fail.
+- [x] **Step 3:** Implement. Every existing test of the playthrough's ticks (`1221`, `1635`, `1799`,
   `ThePlaythrough_BringsTheTaughtCrewHome_BeforeMarasReply`) must pass unchanged: the tools take no game time here.
-- [ ] **Step 4:** Quick tests pass; then `dotnet test tests/Dimenship.ShellModel.Tests -c Release --filter "TestCategory!=Slow"`.
-- [ ] **Step 5:** Commit: `feat: the miners' lesson offers the trip's replay and a simulation, and the playthrough plays both`.
+- [x] **Step 4:** Quick tests pass; then `dotnet test tests/Dimenship.ShellModel.Tests -c Release --filter "TestCategory!=Slow"`.
+- [x] **Step 5:** Commit: `feat: the miners' lesson offers the trip's replay and a simulation, and the playthrough plays both`.
 
 ### Task 4: The shell hands the facts over, and the checklist draws every hint that stands
 

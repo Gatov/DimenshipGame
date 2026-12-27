@@ -358,4 +358,88 @@ public class DemoPlaythroughTests
             Is.EqualTo(new[] { MissionPhase.Delivered, MissionPhase.Delivered, MissionPhase.Delivered }));
         Assert.That(engine.Snapshot.Storages.Single(s => s.Id.Value == "dock_a_hold").Items.Where(i => i.Id.Value == "matter_mix").Sum(i => i.Amount), Is.Zero);
     }
+
+    /// <summary>The demo's run with what it pressed on the miners' lesson and the order its steps first showed done.</summary>
+    private static (IReadOnlyList<string> Transitions, List<string> Presses, List<int> Order, WorldSnapshot Played) TheLesson(bool tools)
+    {
+        var engine = new Vessel(Vessel.Campaign).Engine;
+        var presses = new List<string>();
+        var order = new List<int>();
+        var transitions = DemoPlaythrough.Run(engine, Vessel.Catalog, PublisherDemo.CreateDirector(),
+            beforeObserve: (director, state) =>
+            {
+                if (director.Current.Id != "tune_miners")
+                    return;
+                for (var i = 0; i < director.Current.Objectives.Count; i++)
+                {
+                    if (!order.Contains(i) && director.Current.Objectives[i].Done(state))
+                        order.Add(i);
+                }
+            },
+            pressed: (on, press) =>
+            {
+                if (on == "tune_miners")
+                    presses.Add(press);
+            },
+            tools: tools);
+        return (transitions, presses, order, engine.Snapshot);
+    }
+
+    /// <summary>
+    /// Why, change, try, fly (demo shows why spec, Decision 1), each through the model its screen stands on, so a step a
+    /// model refuses fails the run and the demo cannot be finished here by a path no player has.
+    /// </summary>
+    [Test]
+    public void ThePlaythrough_AsksTheTwoBotTripWhy_AndTriesTheLessonOnItsField()
+    {
+        var (_, presses, order, _) = TheLesson(tools: true);
+
+        Assert.That(presses, Is.EqualTo(new[]
+        {
+            "REPLAY", "PICK", "leave rocks under a bot's load", "apply the program", "SIMULATE", "RUN SIMULATION",
+        }));
+        Assert.That(order, Is.EqualTo(new[] { 0, 1, 2, 3, 4, 5 }), "why, own, leaves, try, fly, and then her reply");
+    }
+
+    /// <summary>
+    /// The words the presenter says on the setup, held against the demo's own trips beside 3:37 and 2:29: a content
+    /// change moves all three by hand. Asked as the playthrough asks, of a setup opened on the first two-bot trip while
+    /// its bots keep the taught program.
+    /// </summary>
+    [Test]
+    public void TheSimulationOnTheTwoBotTripsField_ReadsShorterThanFlown()
+    {
+        var played = PlayedDemo();
+        var slow = CrewsOf(played)[0];
+
+        var setup = new SimulationComposer(Vessel.Catalog, played, new SimulationSetup(), slow.Id);
+        var lanes = MissionMonitorModel.LanesOf(slow, Runs.Rift, played)!;
+
+        Assert.That(setup.Trip!.Crew.Select(c => c.Program), Is.All.Matches<FacilityProgram>(PublisherDemo.LeavesSmallRocks), "fixture: the copies fly what the bots keep");
+        Assert.That(setup.Trip.Compared, Is.EqualTo("SIMULATED 2:50 · AS FLOWN 3:37 · LANDED 8,000 KG · AS FLOWN 8,000 KG"));
+        Assert.That(setup.Readout, Is.EqualTo("THIS FIELD 2:50 · AS FLOWN 3:37"), "what the presenter reads on the setup");
+        Assert.That(lanes.Bots[0].Marks[0].Text, Is.EqualTo("HM-K8 AND HM-B3 SPLIT ROCK 1: 500 AND 200 KG"), "the mark the presenter presses");
+        Assert.That(lanes.Bots.SelectMany(lane => lane.Marks).Min(mark => mark.At), Is.EqualTo(lanes.Bots[0].Marks[0].At), "and it is the trip's first");
+    }
+
+    [Test]
+    public void WithNeitherToolUsed_TheBeatStillEnds()
+    {
+        var (transitions, presses, order, _) = TheLesson(tools: false);
+
+        Assert.That(presses, Is.EqualTo(new[] { "leave rocks under a bot's load", "apply the program" }));
+        Assert.That(order, Is.EqualTo(new[] { 1, 2, 4, 5 }), "neither suggestion was ever done");
+        Assert.That(transitions[^1], Does.EndWith("reply -> share_field"));
+    }
+
+    /// <summary>A replay and a simulation send no command, so the world's tick at every transition is the same with and without them.</summary>
+    [Test]
+    public void TheToolsChangeNoTick()
+    {
+        var with = TheLesson(tools: true);
+        var without = TheLesson(tools: false);
+
+        Assert.That(with.Transitions, Is.EqualTo(without.Transitions));
+        Assert.That(with.Played.Missions.Select(m => (m.DepartedAtTick, m.DockedAtTick)), Is.EqualTo(without.Played.Missions.Select(m => (m.DepartedAtTick, m.DockedAtTick))));
+    }
 }
