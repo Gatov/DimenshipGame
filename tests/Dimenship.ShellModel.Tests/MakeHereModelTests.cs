@@ -123,7 +123,7 @@ public class MakeHereModelTests
         Assert.That(model.Place(), Is.InstanceOf<CommandAccepted>());
 
         var job = vessel.Engine.Snapshot.Orders.Single().Jobs.Single();
-        Assert.That((job.Room, job.Runs), Is.EqualTo((FactoryA, 1)));
+        Assert.That((job.Room, job.Lots), Is.EqualTo((FactoryA, 1)));
     }
 
     [Test]

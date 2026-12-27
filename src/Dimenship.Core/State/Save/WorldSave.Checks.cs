@@ -298,7 +298,7 @@ public static partial class WorldSave
 
         var standingOnly = facility.Queue.Count == 0
             || (facility.Queue.Count == 1
-                && state.Tasks.Task(facility.Queue[0]) is { Script.Action: Produce { Runs: null } produce }
+                && state.Tasks.Task(facility.Queue[0]) is { Script.Action: Produce { Lots: null } produce }
                 && produce.Schematic == facility.Configured);
         if (!standingOnly)
         {

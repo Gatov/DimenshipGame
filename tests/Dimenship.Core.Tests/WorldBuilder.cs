@@ -59,6 +59,7 @@ internal sealed class WorldBuilder
     /// <summary>What a machine's run delivers until its recipes are all known, which is when the catalog is built.</summary>
     private const long DearestRecipe = -1;
 
+    private ItemId? _scrap;
     private long _energyCapacity = 1_000_000;
     private int _cell;
     private bool _storyLocks;
@@ -80,6 +81,13 @@ internal sealed class WorldBuilder
     {
         _storyLocks = true;
         return this;
+    }
+
+    /// <summary>What a cancel turns a run into. With none, a run being made is finished instead.</summary>
+    public WorldBuilder Scrap(ItemId item)
+    {
+        _scrap = item;
+        return Item(item);
     }
 
     public WorldBuilder Energy(long capacity)
@@ -378,6 +386,7 @@ internal sealed class WorldBuilder
             TargetKinds = _targetKinds,
             Fittings = _fittings,
             Purposes = _purposes,
+            Scrap = _scrap,
         };
 
     /// <summary>

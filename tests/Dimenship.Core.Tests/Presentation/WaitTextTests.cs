@@ -492,7 +492,7 @@ public class WaitTextTests
 
         Assert.That(named.Kind, Is.EqualTo(WaitSubjectKind.Facility));
         Assert.That(reactor.Type, Is.EqualTo(FacilityType.MatterReactor));
-        Assert.That(reactor.Room!.Kits, Is.GreaterThan(0));
+        Assert.That(reactor.Room!.Lots, Is.GreaterThan(0));
     }
 
     [Test]

@@ -215,7 +215,7 @@ internal sealed class StorageMath
                 continue;
             }
 
-            var output = JobRecipe.Of(_catalog, task.Job).Output;
+            var output = JobRecipe.Made(_catalog, task);
             AddTo(pending, output.Item, output.Quantity);
         }
 
@@ -536,7 +536,7 @@ internal sealed class StorageMath
     }
 
     /// <summary>
-    /// How much of an item a room's batch still needs: its kits not yet started times the item's
+    /// How much of an item a room's batch still needs: its lots not yet started times the item's
     /// quantity in the batch's recipe, and the bot a refit is for, 0 with no batch. What a room sends home is what it holds beyond
     /// this (<see cref="SimulationEngine"/>'s <c>SendHome</c>), and what it will send home as cargo lands
     /// (<see cref="GoingHomeOnLanding"/>) is read by the same measure, so the two cannot disagree.
@@ -553,13 +553,13 @@ internal sealed class StorageMath
         {
             if (input.Item == item)
             {
-                needed += (long)(batch.Kits - batch.Started) * input.Quantity;
+                needed += (long)(batch.Lots - batch.StartedLots) * input.Quantity;
             }
         }
 
         if (JobRecipe.Bot(job.Job) == item)
         {
-            needed += (batch.Kits - batch.Started) * Units.MilliPerUnit;
+            needed += (batch.Lots - batch.StartedLots) * Units.MilliPerUnit;
         }
 
         return needed;
@@ -983,16 +983,16 @@ internal sealed class StorageMath
     }
 
     /// <summary>
-    /// Whether one run of <paramref name="schematic"/> may start in <paramref name="storage"/>: its
+    /// Whether one run of so many lots of <paramref name="schematic"/> may start in <paramref name="storage"/>: its
     /// output can be held there at all, and the storage, with every cargo bound for it landed, the
     /// run's inputs withdrawn and its output put down, is not over full. Room is checked before
     /// anything is consumed, so a producer that cannot place its output never shreds its input for
     /// nothing; and the inputs count as gone, because checking the output beside inputs still in the
     /// storage would deadlock a full buffer whose run frees more than it makes. It is the run rule of a
-    /// facility that is not a room (a passive source and its standing order); a room calls only kits
-    /// that fit beside one output (<c>RoomFit.Fits</c>), so it never asks.
+    /// facility that is not a room (a passive source and its standing order); a room calls only what
+    /// fits beside its first output (<c>RoomFit.Fits</c>), so it never asks.
     /// </summary>
-    public bool RunFits(StorageId storage, SchematicDefinition schematic)
+    public bool RunFits(StorageId storage, SchematicDefinition schematic, int lots)
     {
         if (!_storages.TryGetValue(storage, out var instance) || !CanHold(storage, schematic.Output.Item))
         {
@@ -1002,10 +1002,10 @@ internal sealed class StorageMath
         var change = new List<(ItemId Item, long Delta)>(schematic.Inputs.Count + 1);
         foreach (var input in schematic.Inputs)
         {
-            change.Add((input.Item, -input.Quantity));
+            change.Add((input.Item, -lots * input.Quantity));
         }
 
-        change.Add((schematic.Output.Item, schematic.Output.Quantity));
+        change.Add((schematic.Output.Item, lots * schematic.Output.Quantity));
         return OccupancyAfter(instance, change, countAboard: true) <= StorageArchetype.FullVolume;
     }
 

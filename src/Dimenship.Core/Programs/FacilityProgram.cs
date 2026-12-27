@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 
@@ -145,10 +146,13 @@ public enum SizeKind
 public readonly record struct JobSize(SizeKind Kind, int Batches)
 {
     /// <summary>
-    /// How many batches of queued work this is, of the runs the order has <paramref name="left"/>. The call and the
-    /// inspector both ask it, so the job a room waits to load reads as many batches as it will call for.
+    /// How many lots of queued work this is, of those the order has <paramref name="left"/>. The call and the
+    /// inspector both ask it, so the job a room waits to load reads as much as it will call for.
     /// </summary>
-    public int OfOrdered(int left) => Kind == SizeKind.All ? left : Math.Min(Batches, left);
+    public int OfOrdered(int left, RunShape shape) => Kind == SizeKind.All ? left : Math.Min(Lots(shape), left);
+
+    /// <summary>The lots of so many full runs, held at the most a job can have: a run may be of any number.</summary>
+    public int Lots(RunShape shape) => (int)Math.Min(int.MaxValue, (long)Batches * shape.FullRun);
 }
 
 /// <summary>What a facility can say of itself that is true or false with nothing to name (Decision 6).</summary>

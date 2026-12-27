@@ -439,7 +439,7 @@ public sealed partial class OrderCards : VBoxContainer
             var name = word ?? Labels.Job(job.Schematic);
             what.Text = room is null ? name : $"{name} · {room.ToUpperInvariant()}";
             what.TooltipText = word ?? Labels.Recipe(job.Schematic);
-            line.GetChild<Label>(1).Text = $"{job.Made}/{job.Runs} RUNS";
+            line.GetChild<Label>(1).Text = $"{job.Made}/{job.Lots} RUNS";
             line.GetChild<Label>(2).Visible = job.Now;
         }
     }

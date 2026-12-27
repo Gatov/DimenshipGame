@@ -104,7 +104,7 @@ public class SimulationEngineTests
             // The out-haul announces the transfer it could not pick up and nothing else: an empty
             // belt is not the line blocking, so it raises no blocked event to go with it.
             "1|Logistics|PostponeInsufficientSource|extractor_out|",
-            "1|Production|RunStarted|extractor_01|run=1,task=1",
+            "1|Production|RunStarted|extractor_01|amount=20000,task=1",
         }));
     }
 

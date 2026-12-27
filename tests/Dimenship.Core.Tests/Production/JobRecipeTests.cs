@@ -119,7 +119,7 @@ public class JobRecipeTests
     {
         var hauler = Shipped.BasicSet(Hauler);
         var (engine, order) = Asked(Refitted(hauler, hauler.With("tool", null)), metal: 0);
-        Until(engine, () => Job(engine, order).CompletedRuns == 1);
+        Until(engine, () => Job(engine, order).LotsDone == 1);
 
         Assert.That(Job(engine, order).History.Select(a => a.Outcome),
             Is.EqualTo(new[] { TaskAttemptOutcome.Started, TaskAttemptOutcome.RunCompleted, TaskAttemptOutcome.Completed }));
@@ -224,7 +224,7 @@ public class JobRecipeTests
         {
             var (engine, order) = AskedForAHauler();
             engine.Advance(1);
-            Assert.That((Room(engine, FactoryA).Batch!.Job, Room(engine, FactoryA).Batch!.Kits), Is.EqualTo((order.Jobs[0], 1)));
+            Assert.That((Room(engine, FactoryA).Batch!.Job, Room(engine, FactoryA).Batch!.Lots), Is.EqualTo((order.Jobs[0], 1)));
             Assert.That(Hauls(engine, HaulPurpose.Call).Select(h => new ItemAmount(h.Transfer.Item, h.Transfer.Quantity!.Value)),
                 Is.EqualTo(new[] { HaulersMetal }));
         },
@@ -284,12 +284,12 @@ public class JobRecipeTests
         ["SimulationEngine.Production, Rooms and Hauls"] = () =>
         {
             var (engine, order) = MakingAHauler();
-            Assert.That(engine.State.Journal.Events.Single(e => e.Code == EventCode.JobStarted).Data["runs"], Is.EqualTo(1));
+            Assert.That(engine.State.Journal.Events.Single(e => e.Code == EventCode.JobStarted).Data["amount"], Is.EqualTo(1_000));
             var ticks = engine.Snapshot.Executor(FactoryA)!.RunTicksTotal;
             engine.Advance(ticks - 2);
-            Assert.That(Job(engine, order).CompletedRuns, Is.EqualTo(0));
+            Assert.That(Job(engine, order).LotsDone, Is.EqualTo(0));
             engine.Advance(1);
-            Assert.That((Job(engine, order).CompletedRuns, Job(engine, order).IsFinished), Is.EqualTo((1, true)));
+            Assert.That((Job(engine, order).LotsDone, Job(engine, order).IsFinished), Is.EqualTo((1, true)));
 
             Until(engine, () => order.IsFinished);
             Assert.That((InHold(engine, BasicMetals), engine.Available(Hangar, Hauler)), Is.EqualTo((700_000L, 1_000L)));
@@ -333,7 +333,7 @@ public class JobRecipeTests
         {
             var (engine, _) = MakingAHauler();
             var row = OrderList.For(engine.Snapshot, engine.Catalog).Single();
-            Assert.That((row.Status, row.Done, row.Jobs.Single().Schematic, row.Jobs.Single().Runs, row.Jobs.Single().Now),
+            Assert.That((row.Status, row.Done, row.Jobs.Single().Schematic, row.Jobs.Single().Lots, row.Jobs.Single().Now),
                 Is.EqualTo(("MAKING", 0L, HaulerSetup, 1, true)));
 
             // To storage an order counts what its job made, which it works out from the job.

@@ -70,7 +70,8 @@ public sealed class TaskInstance
 
     public TaskState State { get; internal set; } = TaskState.NotStarted;
 
-    public int CompletedRuns { get; internal set; }
+    /// <summary>The lots made and put down. Those of the run in hand are <see cref="RunLots"/>.</summary>
+    public int LotsDone { get; internal set; }
 
     /// <summary>True from the moment a run's inputs are consumed until its output is deposited.</summary>
     public bool RunActive { get; internal set; }
@@ -80,6 +81,13 @@ public sealed class TaskInstance
     /// neither the work nor the consumed inputs are lost — until room appears.
     /// </summary>
     public bool RunAwaitingDeposit { get; internal set; }
+
+    /// <summary>
+    /// The lots of the run in hand, from the withdrawal of its inputs until its output is put down, and 0 between runs. State
+    /// and saved, because a run may be short: worked out again from what is left of the job, a run that started as 4 would
+    /// be read as a full one the moment the job was cut or the machine changed, and put down goods nothing was taken for.
+    /// </summary>
+    public int RunLots { get; internal set; }
 
     /// <summary>Ticks of the run in progress that were worked. A tick refused power is none. Resets when a run is deposited.</summary>
     public long TicksDoneThisRun { get; internal set; }
@@ -158,8 +166,8 @@ public sealed class TaskInstance
     /// <summary>What the facility is to do, for <see cref="JobRecipe"/>. Only valid on a job.</summary>
     public TaskAction Job => IsJob ? Script.Action : throw new InvalidOperationException($"Task {Id} is a haul and no job.");
 
-    /// <summary>How many runs the job is, null for a standing order, which has no end. One for a bot's. Only valid on a job.</summary>
-    public int? Runs => Job is Produce produce ? produce.Runs : 1;
+    /// <summary>How many lots the job is, null for a standing order, which has no end. One for a bot's. Only valid on a job.</summary>
+    public int? Lots => Job is Produce produce ? produce.Lots : 1;
 
     /// <summary>The transfer action. Only valid on a haul — callers have already dispatched.</summary>
     public Transfer Transfer => (Transfer)Script.Action;

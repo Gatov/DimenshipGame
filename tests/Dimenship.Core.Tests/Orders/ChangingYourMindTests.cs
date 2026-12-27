@@ -74,7 +74,7 @@ public class ChangingYourMindTests
         Accept(engine, new HoldOrder(order.Id));
 
         Assert.That(MaterialLedger.Change(before, MaterialLedger.Weigh(engine)), Is.Empty, "a hold moves nothing by itself");
-        Assert.That((room.Batch!.Kits, room.Batch.Started), Is.EqualTo((1, 1)), "the batch is cut to the run in progress");
+        Assert.That((room.Batch!.Lots, room.Batch.StartedLots), Is.EqualTo((1, 1)), "the batch is cut to the run in progress");
         Assert.That(Hauls(engine, HaulPurpose.Call).Select(c => c.Transfer.Quantity - c.LoadedQuantity), Is.All.Zero,
             "every call is cut to what it has loaded");
         Assert.That(job.RunActive, Is.True, "the run in progress goes on");
@@ -82,7 +82,7 @@ public class ChangingYourMindTests
         ledger.Rebase();
         ledger.AdvanceUntil(() => Settled(engine), 200, "the rest of the batch goes home");
 
-        Assert.That((job.CompletedRuns, job.IsFinished), Is.EqualTo((1, false)));
+        Assert.That((job.LotsDone, job.IsFinished), Is.EqualTo((1, false)));
         Assert.That((order.State, order.Held), Is.EqualTo((OrderState.Active, true)));
         Assert.That(InHold(engine, MatterMix), Is.EqualTo(mix - Kit), "every kit not started came back");
         Assert.That(InHold(engine, BasicMetals), Is.EqualTo(metals + 50_000));
@@ -107,7 +107,7 @@ public class ChangingYourMindTests
         Assert.That(Room(engine, ReactorA).Batch!.Job, Is.EqualTo(job.Id));
         Assert.That(Hauls(engine, HaulPurpose.Call), Has.Count.EqualTo(3), "a stock order is called in batches of up to ten");
         RunUntilComplete(engine, order.Id, 300);
-        Assert.That(job.CompletedRuns, Is.EqualTo(3));
+        Assert.That(job.LotsDone, Is.EqualTo(3));
     }
 
     [Test]
@@ -123,7 +123,7 @@ public class ChangingYourMindTests
         Assert.That(Room(engine, ReactorA).Batch!.Job, Is.EqualTo(second.Jobs.Single()));
         RunUntilComplete(engine, second.Id, 300);
         engine.Advance(20);
-        Assert.That((first.State, Job(engine, first).CompletedRuns, Job(engine, first).FirstStartedAtTick),
+        Assert.That((first.State, Job(engine, first).LotsDone, Job(engine, first).FirstStartedAtTick),
             Is.EqualTo((OrderState.Active, 0, (long?)null)));
         Assert.That(engine.Snapshot.Executors.Single(e => e.Id == ReactorA).Room!.Wait, Is.EqualTo(RoomWait.OrdersHeld));
     }
@@ -168,7 +168,7 @@ public class ChangingYourMindTests
             var ledger = new MaterialLedger(engine);
             ledger.Advance(at);
             var scrapped = job.RunActive && !job.RunAwaitingDeposit;
-            var made = job.CompletedRuns + (job.RunAwaitingDeposit ? 1 : 0);
+            var made = job.LotsDone + (job.RunAwaitingDeposit ? 1 : 0);
 
             var before = MaterialLedger.Weigh(engine);
             Accept(engine, new CancelOrder(order.Id));
@@ -188,7 +188,7 @@ public class ChangingYourMindTests
                 (InHold(engine, BasicMetals), InHold(engine, Component), InHold(engine, Bulkhead), InHold(engine, Scrap)),
                 Is.EqualTo((Metals - 800_000L * started, Components - 4_000L * started, 1_000L * made, scrapped ? 820_000L : 0L)),
                 $"tick {at}: {made} made, {(scrapped ? "one" : "none")} scrapped");
-            Assert.That((job.IsFinished, job.CompletedRuns), Is.EqualTo((true, made)), $"tick {at}");
+            Assert.That((job.IsFinished, job.LotsDone), Is.EqualTo((true, made)), $"tick {at}");
             ledger.Advance(1);
             Assert.That(engine.Snapshot.Executors.Single(e => e.Id == FactoryA).Room!.Wait, Is.EqualTo(RoomWait.NoOrders), $"tick {at}");
         }
@@ -429,7 +429,7 @@ public class ChangingYourMindTests
                 .Select(s => $"{s.Item}={s.Amount}");
             moments[executor.Id] = new RoomMoment(
                 reading.Wait, reading.Missing, reading.SomebodyIsMakingIt, room.SwitchOverRemaining, room.PendingScrap,
-                $"{room.Current}/{current?.RunActive}/{current?.RunAwaitingDeposit}/{current?.CompletedRuns}/{room.Batch?.Started ?? 0}",
+                $"{room.Current}/{current?.RunActive}/{current?.RunAwaitingDeposit}/{current?.LotsDone}/{room.Batch?.StartedLots ?? 0}",
                 string.Join(",", buffer),
                 inputs,
                 inputs.ToDictionary(i => i, i => InHold(engine, i)));
@@ -497,7 +497,7 @@ public class ChangingYourMindTests
                     new ItemAmount(Component, 200_000));
                 Program(engine, FactoryA, Basic, 99);
                 var job = Job(engine, Order(engine, Bulkhead, 26_000, AssembleBulkheads, FactoryA));
-                Until(engine, () => job.CompletedRuns >= 3 && Room(engine, FactoryA).Wait == RoomWait.WaitingForDelivery, "three bulkheads made");
+                Until(engine, () => job.LotsDone >= 3 && Room(engine, FactoryA).Wait == RoomWait.WaitingForDelivery, "three bulkheads made");
                 KeepStorageFull(engine);
                 Add(engine, FactoryABuffer, Bulkhead, engine.Room(FactoryABuffer, Bulkhead));
                 for (var tick = 0; tick < 30; tick++)
@@ -623,7 +623,7 @@ public class ChangingYourMindTests
         ledger.Rebase();
         ledger.AdvanceUntil(() => Settled(engine), 200, "the run finishes and everything goes home");
 
-        Assert.That((job.IsFinished, job.CompletedRuns), Is.EqualTo((true, 1)));
+        Assert.That((job.IsFinished, job.LotsDone), Is.EqualTo((true, 1)));
         Assert.That((InHold(engine, MatterMix), InHold(engine, BasicMetals), InHold(engine, Scrap)),
             Is.EqualTo((mix - Kit, metals + 50_000, 0L)));
         Assert.That(engine.State.Journal.Events.Count(e => e.Code == EventCode.JobFinished), Is.Zero,
@@ -638,7 +638,7 @@ public class ChangingYourMindTests
         var order = Order(engine, Design("mining", Hauler));
         var job = Job(engine, order);
         var ledger = new MaterialLedger(engine);
-        ledger.AdvanceUntil(() => job.CompletedRuns == 1, 500, "the bot is made");
+        ledger.AdvanceUntil(() => job.LotsDone == 1, 500, "the bot is made");
         Assert.That(engine.Available(Hangar, Hauler), Is.Zero, "fixture: it is not home yet");
 
         Accept(engine, new CancelOrder(order.Id));
@@ -671,7 +671,7 @@ public class ChangingYourMindTests
             engine.Advance(1);
         }
 
-        while (!(job.CompletedRuns == 1 && job.RunActive) && engine.State.Clock.Tick < 1_000)
+        while (!(job.LotsDone == 1 && job.RunActive) && engine.State.Clock.Tick < 1_000)
         {
             KeepStorageFull(engine);
             engine.Advance(1);
@@ -789,7 +789,7 @@ public class ChangingYourMindTests
     {
         var engine = WithHold(new ItemAmount(Scrap, 800_000));
         var order = Order(engine, BasicMetals, 720_000, RecycleScrap, ReactorA);
-        Assert.That(Job(engine, order).Runs, Is.EqualTo(10), "fixture: 72 kg a run");
+        Assert.That(Job(engine, order).Lots, Is.EqualTo(10), "fixture: 72 kg a run");
         var ledger = new MaterialLedger(engine);
 
         ledger.AdvanceUntil(() => order.State == OrderState.Complete, 1_000, "the order completes");

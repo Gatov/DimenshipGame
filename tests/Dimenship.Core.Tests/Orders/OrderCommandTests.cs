@@ -375,7 +375,7 @@ public class OrderCommandTests
 
         var plan = engine.PlanOrder(Press());
 
-        Assert.That((plan.Job!.Schematic, plan.Job.Runs), Is.EqualTo((PressComponents, 1)));
+        Assert.That((plan.Job!.Schematic, plan.Job.Lots), Is.EqualTo((PressComponents, 1)));
         Assert.That(plan.Takes, Is.EqualTo(new[] { new Ingredient(BasicMetals, 80_000, 0, true) }), "the reactor's program answers the need it will be");
     }
 

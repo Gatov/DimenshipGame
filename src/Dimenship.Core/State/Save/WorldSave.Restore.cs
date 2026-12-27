@@ -110,7 +110,7 @@ public static partial class WorldSave
 
     /// <summary>
     /// Restores the orders, and reports every way the book and the tasks could disagree rather than
-    /// mending one: a job that names no facility's job with a run count, one in a queue, or another
+    /// mending one: a job that names no facility's job for an amount, one in a queue, or another
     /// order's job; a rank that is not exactly the unfinished orders once each; a batch for a job no
     /// order in that room has and that is not the batch's own (<see cref="IsForBatchAlone"/>), or holding more
     /// kits than its job has runs left; a haul naming an order or job that is gone, or riding no line; a
@@ -167,9 +167,9 @@ public static partial class WorldSave
 
             foreach (var job in order.Jobs)
             {
-                if (state.Tasks.Task(job) is not { IsJob: true } task || task.Runs is null)
+                if (state.Tasks.Task(job) is not { IsJob: true } task || task.Lots is null)
                 {
-                    errors.Add(new SaveError($"{at}.jobs", $"job {job} names no facility's job with a run count."));
+                    errors.Add(new SaveError($"{at}.jobs", $"job {job} names no facility's job for an amount."));
                 }
                 else if (state.Tasks.Retired.Contains(job))
                 {
@@ -207,7 +207,7 @@ public static partial class WorldSave
         CheckOwnedWork(state, errors);
     }
 
-    /// <summary>Every batch is for a job of its own room, and holds no more kits than that job has runs left.</summary>
+    /// <summary>Every batch is for a job of its own room, and is for no more than that job has left to make.</summary>
     private static void CheckBatches(WorldState state, List<SaveError> errors)
     {
         for (var i = 0; i < state.Vessel.Facilities.Count; i++)
@@ -226,18 +226,18 @@ public static partial class WorldSave
                 continue;
             }
 
-            // The kits a room still holds for its job, unstarted or in the run in hand, are at most the
-            // job's runs left (final fix wave, item 6): a call never takes more than the runs left, and each
-            // finished run takes one from both. More would be material called for runs nobody ordered.
-            // Kits alone are not the measure: they never shrink as runs finish, so a batch of three for a job
-            // of three would read as too many once one run was done.
-            var inHand = facility.Current == job.Id && (job.RunActive || job.RunAwaitingDeposit) ? 1 : 0;
-            var runsLeft = RoomList.RunsLeft(job);
-            if (batch.Kits - batch.Started + inHand > runsLeft)
+            // What a room still holds material for, unstarted or in the run in hand, is at most what the job has
+            // left (final fix wave, item 6): a call never takes more than that, and each finished run takes its
+            // lots from both. More would be material called for goods nobody ordered.
+            // The batch's lots alone are not the measure: they never shrink as runs finish, so a batch of three for
+            // a job of three would read as too many once one run was done.
+            var inHand = facility.Current == job.Id ? job.RunLots : 0;
+            var left = RoomList.LotsLeft(job);
+            if (batch.Lots - batch.StartedLots + inHand > left)
             {
                 errors.Add(new SaveError(
-                    $"vessel.facilities[{i}].batch.kits",
-                    $"holds {batch.Kits - batch.Started + inHand} kits for job {batch.Job} unstarted or in hand, and the job has {runsLeft} left to run."));
+                    $"vessel.facilities[{i}].batch.lots",
+                    $"holds material for {batch.Lots - batch.StartedLots + inHand} of job {batch.Job} unstarted or in hand, and the job has {left} left to make."));
             }
         }
     }
@@ -279,12 +279,12 @@ public static partial class WorldSave
 
     /// <summary>
     /// Whether a job is one a room's program made for this batch alone: a
-    /// production of exactly the kits called, in no queue and not finished with. One of other runs could
-    /// never end with its batch, and would be forgotten with runs still to make. That its room can run it
+    /// production of exactly the lots called for, in no queue and not finished with. One of another amount could
+    /// never end with its batch, and would be forgotten with some still to make. That its room can run it
     /// needs the catalog, and is checked with the drift.
     /// </summary>
     private static bool IsForBatchAlone(WorldState state, TaskInstance job, Batch batch) =>
-        job.Script.Action is Produce { Runs: { } runs } && runs == batch.Kits
+        job.Script.Action is Produce { Lots: { } lots } && lots == batch.Lots
         && !state.Tasks.Retired.Contains(job.Id) && Queued(state, job.Id) is null;
 
     /// <summary>
@@ -365,7 +365,7 @@ public static partial class WorldSave
     /// <summary>
     /// Reports a room no play could leave (room programs spec, Decisions 2, 4 and 9), by path, rather
     /// than loading it: a program's task of no batches or a second of one recipe, a batch
-    /// with kits or runs started below nothing or more runs started than kits called, scrap below
+    /// with lots called for or started below nothing or more started than called for, scrap below
     /// nothing, a <c>missing</c> named beside a wait that is not missing material, missing material with
     /// nothing named, and <c>somebodyIsMakingIt</c> with nothing missing named. Each would have a room
     /// call, send home or say something the rules never could: a room that misses material always
@@ -377,10 +377,9 @@ public static partial class WorldSave
         for (var i = 0; i < facility.Standing.Count; i++)
         {
             var task = facility.Standing[i];
-            if (saved.ProgramTasks![i].Batches is not null && task.Batches is < 1 or > Programs.ProgramCheck.MostBatches)
+            if (saved.ProgramTasks![i].Lots is not null && task.Lots < 1)
             {
-                errors.Add(new SaveError(
-                    $"{at}.programTasks[{i}].batches", $"is {task.Batches}; a task is 1 to {Programs.ProgramCheck.MostBatches} batches."));
+                errors.Add(new SaveError($"{at}.programTasks[{i}].lots", $"is {task.Lots}; a task is to make something."));
             }
 
             if (facility.Standing.FindIndex(t => t.Recipe == task.Recipe) < i)
@@ -391,15 +390,15 @@ public static partial class WorldSave
 
         if (facility.Batch is { } batch && saved.Batch is { } savedBatch)
         {
-            if (savedBatch.Kits is not null && batch.Kits < 0)
+            if (savedBatch.Lots is not null && batch.Lots < 0)
             {
-                errors.Add(new SaveError($"{at}.batch.kits", $"is {batch.Kits}; a batch calls no fewer than no kits."));
+                errors.Add(new SaveError($"{at}.batch.lots", $"is {batch.Lots}; a batch is never for less than nothing."));
             }
 
-            if (savedBatch.Started is not null && savedBatch.Kits is not null && (batch.Started < 0 || batch.Started > batch.Kits))
+            if (savedBatch.StartedLots is not null && savedBatch.Lots is not null && (batch.StartedLots < 0 || batch.StartedLots > batch.Lots))
             {
                 errors.Add(new SaveError(
-                    $"{at}.batch.started", $"is {batch.Started}; runs are started from the {batch.Kits} kits called, and no fewer than none."));
+                    $"{at}.batch.startedLots", $"is {batch.StartedLots}; runs are started from the {batch.Lots} lots called for, and no fewer than none."));
             }
         }
 
@@ -480,7 +479,7 @@ public static partial class WorldSave
         switch (dto?.Kind)
         {
             case "produce":
-                return new Produce(new SchematicId(read.Text(dto!.Schematic, $"{path}.action.schematic")), dto.Runs);
+                return new Produce(new SchematicId(read.Text(dto!.Schematic, $"{path}.action.schematic")), dto.Lots);
             case "transfer":
                 return new Transfer(
                     new ItemId(read.Text(dto!.Item, $"{path}.action.item")),
@@ -558,8 +557,8 @@ public static partial class WorldSave
                     ? new Batch
                     {
                         Job = new TaskId(read.Value(batch.Job, $"{at}.batch.job")),
-                        Kits = read.Value(batch.Kits, $"{at}.batch.kits"),
-                        Started = read.Value(batch.Started, $"{at}.batch.started"),
+                        Lots = read.Value(batch.Lots, $"{at}.batch.lots"),
+                        StartedLots = read.Value(batch.StartedLots, $"{at}.batch.startedLots"),
                     }
                     : null,
                 PendingScrap = read.Value(f.PendingScrap, $"{at}.pendingScrap"),
@@ -577,7 +576,7 @@ public static partial class WorldSave
             {
                 facility.Standing.Add(new ProgramTask(
                     new SchematicId(read.Text(tasks[j].Recipe, $"{at}.programTasks[{j}].recipe")),
-                    read.Value(tasks[j].Batches, $"{at}.programTasks[{j}].batches")));
+                    read.Value(tasks[j].Lots, $"{at}.programTasks[{j}].lots")));
             }
 
             CheckRoom(facility, f, at, errors);
@@ -700,7 +699,8 @@ public static partial class WorldSave
                 Script = new TaskScript(action),
                 ExecutorId = new ExecutorId(read.Text(t.Executor, $"{at}.executor")),
                 State = read.Enum<TaskState>(t.State, $"{at}.state"),
-                CompletedRuns = read.Value(t.CompletedRuns, $"{at}.completedRuns"),
+                LotsDone = read.Value(t.LotsDone, $"{at}.lotsDone"),
+                RunLots = read.Value(t.RunLots, $"{at}.runLots"),
                 RunActive = read.Value(t.RunActive, $"{at}.runActive"),
                 RunAwaitingDeposit = read.Value(t.RunAwaitingDeposit, $"{at}.runAwaitingDeposit"),
                 TicksDoneThisRun = read.Value(t.TicksDoneThisRun, $"{at}.ticksDoneThisRun"),
@@ -722,6 +722,15 @@ public static partial class WorldSave
             if (task.Purpose != HaulPurpose.None && task.IsJob)
             {
                 errors.Add(new SaveError($"{at}.purpose", $"is {task.Purpose}, and only a transfer is a haul."));
+            }
+
+            // A run's lots are what its material was taken for and what it puts down. One of none would take the time and
+            // make nothing, and lots with no run in hand would be counted as coming for ever. A run above today's full
+            // one is let through: a machine whose content has changed since finishes what it started.
+            if (t.RunLots is not null && (task.RunActive || task.RunAwaitingDeposit ? task.RunLots < 1 : task.RunLots != 0))
+            {
+                errors.Add(new SaveError(
+                    $"{at}.runLots", $"is {task.RunLots}, and the task has {(task.RunActive || task.RunAwaitingDeposit ? "a" : "no")} run in hand."));
             }
 
             task.RestoreHistory(Restore(t.History, $"{at}.history", read));

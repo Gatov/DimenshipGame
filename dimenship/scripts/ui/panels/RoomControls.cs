@@ -184,7 +184,7 @@ public sealed partial class RoomControls : VBoxContainer
 
     /// <summary>A job as its row reads it: <c>COMPONENTS 2 / 5</c>, or the product alone while its source is not chosen.</summary>
     private static string JobText(RoomJobNow job) =>
-        $"{Labels.Goods(job.Product)}{(job.Batches > 0 ? $" {job.Made} / {job.Batches}" : string.Empty)}";
+        $"{Labels.Goods(job.Product)}{(job.Lots > 0 ? $" {job.Made} / {job.Lots}" : string.Empty)}";
 
     /// <summary>
     /// One need as two lines: how much for how many orders and facilities, then what of it is coming or what is made first.

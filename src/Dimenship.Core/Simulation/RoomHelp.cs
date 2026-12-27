@@ -362,7 +362,7 @@ internal sealed class RoomHelp(
             {
                 if (state.Tasks.Task(id) is { IsFinished: false } job
                     && job.ExecutorId == room.Id
-                    && RoomList.RunsLeft(job) > 0
+                    && RoomList.LotsLeft(job) > 0
                     && JobRecipe.Of(catalog, job.Job).Output.Item == item)
                 {
                     return true;
@@ -492,7 +492,7 @@ internal sealed class RoomHelp(
     /// </summary>
     private bool HasRunInHand(ItemId item) => state.Tasks.All.Any(task =>
         !task.IsFinished && task.IsJob && (task.RunActive || task.RunAwaitingDeposit)
-        && task.Runs is not null
+        && task.Lots is not null
         && JobRecipe.Of(catalog, task.Job).Output.Item == item);
 
     /// <summary>

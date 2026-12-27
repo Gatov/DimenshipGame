@@ -45,7 +45,7 @@ internal sealed class Needs
         catalog.Schematics.ForOutput(item).Any(s => !s.ByRequestOnly && s.RequiredFacilityType == FacilityType.MatterReactor);
 
     /// <summary>
-    /// What is already being made of an item, or on its way to storage: every room's batch at its runs not
+    /// What is already being made of an item, or on its way to storage: every room's batch at its lots not
     /// yet put down; returns and unloadings into storage, less what has landed; and what
     /// a room will send home, from its stock at the end of this tick and from cargo aboard as it lands. Each
     /// unit is in one of those places and no other: a run put down leaves the batch and enters the room's
@@ -80,12 +80,12 @@ internal sealed class Needs
                 foreach (var task in Bookings.StandingOf(room, tally, null))
                 {
                     var output = _catalog.Schematics.Get(task.Recipe).Output;
-                    coming += output.Item == item ? (long)task.Batches * output.Quantity : 0;
+                    coming += output.Item == item ? (long)task.Lots * output.Quantity : 0;
                 }
             }
 
             var decided = tally?.Of(room.Id);
-            if ((decided is { Batches: > 0, Ordered: { } ordered } && SpokenFor(_state.Orders.Owning(ordered.Id), item))
+            if ((decided is { Lots: > 0, Ordered: { } ordered } && SpokenFor(_state.Orders.Owning(ordered.Id), item))
                 || (room.Batch is { } called && SpokenFor(_state.Orders.Owning(called.Job), item)))
             {
                 continue;
@@ -95,13 +95,13 @@ internal sealed class Needs
                 && JobRecipe.Of(_catalog, job.Job) is { } making
                 && making.Output.Item == item)
             {
-                var inHand = room.Current == job.Id && (job.RunActive || job.RunAwaitingDeposit) ? 1 : 0;
-                coming += (long)(batch.Kits - batch.Started + inHand) * making.Output.Quantity;
+                var inHand = room.Current == job.Id ? job.RunLots : 0;
+                coming += (long)(batch.Lots - batch.StartedLots + inHand) * making.Output.Quantity;
             }
 
-            if (decided is { Batches: > 0, Recipe.Output: var made } && made.Item == item)
+            if (decided is { Lots: > 0, Recipe.Output: var made } && made.Item == item)
             {
-                coming += (long)decided.Batches * made.Quantity;
+                coming += (long)decided.Lots * made.Quantity;
             }
 
             coming += _storage.SendingHome(room, item) + _storage.GoingHomeOnLanding(room, item);

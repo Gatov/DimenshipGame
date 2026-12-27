@@ -124,7 +124,7 @@ internal sealed class SnapshotBuilder
                 executor.BlockReason,
                 Reading(executor.Utilization),
                 _resolve.CurrentOf(executor) is { RunActive: true } running
-                    ? JobRecipe.Of(_catalog, running.Job).Output
+                    ? JobRecipe.Made(_catalog, running)
                     : null,
                 executor.SwitchTarget is { } target && executor.SwitchOverRemaining > 0 && _state.Tasks.Task(target) is { } loading
                     ? JobRecipe.SetupOf(loading.Job)
@@ -177,7 +177,7 @@ internal sealed class SnapshotBuilder
                 task.State,
                 task.LastReason,
                 task.PostponedAtTick,
-                task.CompletedRuns,
+                task.LotsDone,
                 task.MovedQuantity,
                 task.LoadedQuantity,
                 task.EnqueuedAtTick,
@@ -342,7 +342,7 @@ internal sealed class SnapshotBuilder
         var job = facility.Batch?.Job
             ?? (decision is null ? firsts.GetValueOrDefault(facility.Id).Job?.Id : decision.Ordered?.Id);
         var recipe = job is { } on && _state.Tasks.Task(on) is { } task ? JobRecipe.Of(_catalog, task.Job) : decision?.Recipe;
-        var inHand = _resolve.CurrentOf(facility) is { RunActive: true } or { RunAwaitingDeposit: true } ? 1 : 0;
+        var inHand = _resolve.CurrentOf(facility)?.RunLots ?? 0;
         var found = reading?.OnceCalled;
         return new RoomState(
             facility.Program ?? throw new InvalidOperationException($"Room '{facility.Id}' runs no program."),
@@ -350,8 +350,8 @@ internal sealed class SnapshotBuilder
             found is null && facility.SomebodyIsMakingIt, job)
         {
             PendingScrap = facility.PendingScrap,
-            Kits = facility.Batch?.Kits ?? 0,
-            Made = facility.Batch is { } batch ? batch.Started - inHand : 0,
+            Lots = facility.Batch?.Lots ?? 0,
+            Made = facility.Batch is { } batch ? batch.StartedLots - inHand : 0,
             Recipe = recipe?.Id,
             Product = recipe?.Output.Item ?? decision?.Product,
             Standing = facility.Standing.Count == 0 ? Array.Empty<ProgramTask>() : facility.Standing.ToList(),
@@ -376,7 +376,7 @@ internal sealed class SnapshotBuilder
             {
                 if (_state.Tasks.Task(id) is { } job)
                 {
-                    jobs.Add(new JobState(id, JobRecipe.SetupOf(job.Job), job.ExecutorId, job.Runs ?? 0, job.CompletedRuns, job.Job));
+                    jobs.Add(new JobState(id, JobRecipe.SetupOf(job.Job), job.ExecutorId, job.Lots ?? 0, job.LotsDone, job.Job));
                 }
             }
 
@@ -466,7 +466,7 @@ internal sealed class SnapshotBuilder
 
             foreach (var input in JobRecipe.Of(_catalog, task.Job).Inputs)
             {
-                inRuns[input.Item] = inRuns.GetValueOrDefault(input.Item) + input.Quantity;
+                inRuns[input.Item] = inRuns.GetValueOrDefault(input.Item) + task.RunLots * input.Quantity;
             }
 
             if (JobRecipe.Bot(task.Job) is { } bot)
@@ -509,7 +509,7 @@ internal sealed class SnapshotBuilder
             return 0;
         }
 
-        return Math.Max(0, _resolve.Shape(executor, task.Job).TicksOf(1) - task.TicksDoneThisRun);
+        return Math.Max(0, _resolve.Shape(executor, task.Job).TicksOf(task.RunLots) - task.TicksDoneThisRun);
     }
 
     /// <summary>
@@ -525,7 +525,7 @@ internal sealed class SnapshotBuilder
             return 0;
         }
 
-        return _resolve.Shape(executor, task.Job).TicksOf(1);
+        return _resolve.Shape(executor, task.Job).TicksOf(task.RunLots);
     }
 
     /// <summary>

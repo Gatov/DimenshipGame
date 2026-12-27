@@ -7,13 +7,13 @@ using Dimenship.Core.State;
 namespace Dimenship.Core.Presentation;
 
 /// <summary>
-/// One job of an order as the order list shows it: its recipe, its room by label, the runs made of
-/// its runs, and whether its room is working on it now.
+/// One job of an order as the order list shows it: its recipe, its room by label, how much of
+/// it is made in lots, and whether its room is working on it now.
 /// </summary>
-public sealed record OrderJobRow(SchematicId Schematic, ExecutorId Room, string RoomLabel, int Made, int Runs, bool Now)
+public sealed record OrderJobRow(SchematicId Schematic, ExecutorId Room, string RoomLabel, int Made, int Lots, bool Now)
 {
-    /// <summary>Whether its room still has runs of it to make: a job made has left that room's queue.</summary>
-    public bool Unfinished => Made < Runs;
+    /// <summary>Whether its room still has some of it to make: a job made has left that room's queue.</summary>
+    public bool Unfinished => Made < Lots;
 }
 
 /// <summary>
@@ -156,7 +156,7 @@ public static class OrderList
                 job.Room,
                 snapshot.LabelOf(job.Room),
                 job.Made,
-                job.Runs,
+                job.Lots,
                 IsNow(snapshot, job)))
             .ToList();
         var (status, tone) = Status(snapshot, catalog, order, jobs);
@@ -180,7 +180,7 @@ public static class OrderList
 
     /// <summary>Whether the job's room is on it: its batch is for it, or it is its first job.</summary>
     private static bool IsNow(WorldSnapshot snapshot, JobState job) =>
-        job.Made < job.Runs && snapshot.Executor(job.Room)?.Room?.Job == job.Id;
+        job.Made < job.Lots && snapshot.Executor(job.Room)?.Room?.Job == job.Id;
 
     private static long Done(WorldSnapshot snapshot, ContentCatalog catalog, OrderReading order)
     {

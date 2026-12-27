@@ -208,6 +208,6 @@ public sealed class MakeHereModel : IParked
     private static bool ReadsTheSame(OrderPlan shown, OrderPlan fresh) =>
         shown.Refusal == fresh.Refusal
         && shown.WillOverfillStorage == fresh.WillOverfillStorage
-        && (shown.Job?.Schematic, shown.Job?.Runs, shown.Job?.Room) == (fresh.Job?.Schematic, fresh.Job?.Runs, fresh.Job?.Room)
+        && (shown.Job?.Schematic, shown.Job?.Lots, shown.Job?.Room) == (fresh.Job?.Schematic, fresh.Job?.Lots, fresh.Job?.Room)
         && shown.Takes.SequenceEqual(fresh.Takes);
 }

@@ -163,7 +163,7 @@ public class ProductionExecutorTests
         engine.Advance(20);
 
         var task = engine.Snapshot.Tasks.Where(t => t.Action is Produce).Single();
-        Assert.That(task.CompletedRuns, Is.EqualTo(6), "six runs' worth of ore was all there was");
+        Assert.That(task.LotsDone, Is.EqualTo(6), "six runs' worth of ore was all there was");
         Assert.That(task.State, Is.EqualTo(TaskState.Postponed));
         Assert.That(task.LastReason, Is.EqualTo(PostponeReason.InsufficientInputMaterial));
         Assert.That(task.PostponedAtTick, Is.EqualTo(20), "and it is still trying");
@@ -244,7 +244,7 @@ public class ProductionExecutorTests
         var held = engine.Snapshot.Tasks.Where(t => t.Action is Produce).Single();
         Assert.That(held.State, Is.EqualTo(TaskState.Postponed));
         Assert.That(held.LastReason, Is.EqualTo(PostponeReason.DestinationFull));
-        Assert.That(held.CompletedRuns, Is.EqualTo(0));
+        Assert.That(held.LotsDone, Is.EqualTo(0));
         Assert.That(engine.Available(Hold, Ore), Is.EqualTo(990), "its inputs are still spent, not refunded");
 
         var hold = engine.State.Vessel.Storages.Single(s => s.Id == Hold);
@@ -252,7 +252,7 @@ public class ProductionExecutorTests
         engine.Advance(1);
 
         Assert.That(engine.Available(Hold, Alloy), Is.EqualTo(2), "it landed once there was room");
-        Assert.That(engine.Snapshot.Tasks.Where(t => t.Action is Produce).Single().CompletedRuns, Is.EqualTo(1));
+        Assert.That(engine.Snapshot.Tasks.Where(t => t.Action is Produce).Single().LotsDone, Is.EqualTo(1));
     }
 
     [Test]

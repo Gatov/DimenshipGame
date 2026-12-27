@@ -113,10 +113,11 @@ public sealed partial class SimulationEngine
             return;
         }
 
-        if (CanStart(executor, standing, out var reason))
+        var lots = NextRunOf(executor, standing);
+        if (CanStart(executor, standing, lots, out var reason))
         {
             executor.Current = standing.Id;
-            StartRun(executor, standing);
+            StartRun(executor, standing, lots);
             return;
         }
 
@@ -131,26 +132,33 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>
-    /// Whether a run can start now: every input in the facility's buffer, and room there for its output
+    /// The lots of the next run of a standing order, always a full one until one with an end comes to its last: nobody asks a
+    /// passive source for an amount, so there is none to keep to.
+    /// </summary>
+    private int NextRunOf(FacilityInstance executor, TaskInstance standing) =>
+        _resolve.Shape(executor, standing.Job).NextRun((standing.Lots ?? long.MaxValue) - standing.LotsDone);
+
+    /// <summary>
+    /// Whether a run of so many lots can start now: every input in the facility's buffer, and room there for its output
     /// beside the stock and every cargo aboard a line bound for it, so a run that starts can always put
     /// its output down. Room is checked before anything is consumed: a facility that cannot place its
     /// output must not shred its input for nothing.
     /// </summary>
-    private bool CanStart(FacilityInstance executor, TaskInstance task, out PostponeReason reason)
+    private bool CanStart(FacilityInstance executor, TaskInstance task, int lots, out PostponeReason reason)
     {
         var schematic = JobRecipe.Of(Catalog, task.Job);
         var storage = executor.LocalStorage;
 
         foreach (var input in schematic.Inputs)
         {
-            if (Available(storage, input.Item) < input.Quantity)
+            if (Available(storage, input.Item) < lots * input.Quantity)
             {
                 reason = PostponeReason.InsufficientInputMaterial;
                 return false;
             }
         }
 
-        if (!_storage.RunFits(storage, schematic))
+        if (!_storage.RunFits(storage, schematic, lots))
         {
             reason = PostponeReason.DestinationFull;
             return false;
@@ -160,18 +168,19 @@ public sealed partial class SimulationEngine
         return true;
     }
 
-    private void StartRun(FacilityInstance executor, TaskInstance task)
+    private void StartRun(FacilityInstance executor, TaskInstance task, int lots)
     {
         var schematic = JobRecipe.Of(Catalog, task.Job);
         var storage = executor.LocalStorage;
 
         foreach (var input in schematic.Inputs)
         {
-            _storage.Withdraw(storage, input.Item, input.Quantity);
+            _storage.Withdraw(storage, input.Item, lots * input.Quantity);
         }
 
         executor.Current = task.Id;
         task.RunActive = true;
+        task.RunLots = lots;
         task.TicksDoneThisRun = 0;
         task.EnergyChargedThisRun = 0;
         task.State = TaskState.Running;
@@ -183,11 +192,11 @@ public sealed partial class SimulationEngine
         var started = new Dictionary<string, long>
         {
             ["task"] = task.Id.Value,
-            ["run"] = task.CompletedRuns + 1,
+            ["amount"] = lots * schematic.Output.Quantity,
         };
-        if (task.Runs is { } requestedRuns)
+        if (task.Lots is { } asked)
         {
-            started["of"] = requestedRuns;
+            started["of"] = asked * schematic.Output.Quantity;
         }
 
         Emit(EventCategory.Production, EventCode.RunStarted, executor.Id.Value, started);
@@ -265,15 +274,15 @@ public sealed partial class SimulationEngine
     /// rounding remainder settles itself (<see cref="RunShape.ChargedBy"/>).
     /// </summary>
     private long RunCharge(FacilityInstance executor, TaskInstance task) =>
-        _resolve.Shape(executor, task.Job).ChargedBy(1, task.TicksDoneThisRun + 1) - task.EnergyChargedThisRun;
+        _resolve.Shape(executor, task.Job).ChargedBy(task.RunLots, task.TicksDoneThisRun + 1) - task.EnergyChargedThisRun;
 
     /// <summary>Whether every tick of the run in progress is done, so that its output can be put down.</summary>
     private bool RunIsWorked(FacilityInstance executor, TaskInstance task) =>
-        task.TicksDoneThisRun >= _resolve.Shape(executor, task.Job).TicksOf(1);
+        task.TicksDoneThisRun >= _resolve.Shape(executor, task.Job).TicksOf(task.RunLots);
 
     private bool TryDeposit(FacilityInstance executor, TaskInstance task)
     {
-        var schematic = JobRecipe.Of(Catalog, task.Job);
+        var output = JobRecipe.Made(Catalog, task);
         var storage = executor.LocalStorage;
 
         // The occupancy the buffer will read once this output and every cargo aboard has landed,
@@ -283,39 +292,42 @@ public sealed partial class SimulationEngine
         // in; comparing a quantity with a floored room instead would refuse by a rounding unit
         // exactly where the start check, flooring each holding once, said yes.
         if (_storage.Find(storage) is null
-            || !_storage.Fits(storage, new[] { schematic.Output }, countAboard: true))
+            || !_storage.Fits(storage, new[] { output }, countAboard: true))
         {
             task.RunAwaitingDeposit = true;
             Postpone(executor, task, PostponeReason.DestinationFull, new Dictionary<string, long>
             {
-                ["room"] = Room(storage, schematic.Output.Item),
-                ["need"] = schematic.Output.Quantity,
+                ["room"] = Room(storage, output.Item),
+                ["need"] = output.Quantity,
             });
             executor.Status = ExecutorStatus.AllQueuedTasksBlocked;
             return false;
         }
 
-        _storage.Deposit(storage, schematic.Output.Item, schematic.Output.Quantity);
+        _storage.Deposit(storage, output.Item, output.Quantity);
+        task.LotsDone += task.RunLots;
         task.RunActive = false;
         task.RunAwaitingDeposit = false;
+        task.RunLots = 0;
         task.TicksDoneThisRun = 0;
         task.EnergyChargedThisRun = 0;
-        task.CompletedRuns++;
         task.RecordAttempt(State.Clock.Tick, TaskAttemptOutcome.RunCompleted, null);
 
+        // In what it makes and not in lots, which are no word of the player's: the log prints these as they are.
+        var lot = JobRecipe.Of(Catalog, task.Job).Output.Quantity;
         var done = new Dictionary<string, long>
         {
             ["task"] = task.Id.Value,
-            ["done"] = task.CompletedRuns,
+            ["done"] = task.LotsDone * lot,
         };
-        if (task.Runs is { } requestedRuns)
+        if (task.Lots is { } asked)
         {
-            done["of"] = requestedRuns;
+            done["of"] = asked * lot;
         }
 
         Emit(EventCategory.Production, EventCode.RunCompleted, executor.Id.Value, done);
 
-        if (task.Runs is { } target && task.CompletedRuns >= target)
+        if (task.Lots is { } target && task.LotsDone >= target)
         {
             task.State = TaskState.Complete;
             task.CompletedAtTick = State.Clock.Tick;
@@ -365,13 +377,13 @@ public sealed partial class SimulationEngine
         // not a thousand, and emitting it every tick would bury everything else in the console. A
         // room's haul or job says why it waits on its own row and on its room, and writes no event:
         // the room programs journal a job started, a job finished and an order complete, and nothing
-        // per haul or run (room programs spec, Decision 11). A job is no haul, so it is excluded by its run
-        // count, which a room's job always has and a standing order never: without that a room with no
+        // per haul or run (room programs spec, Decision 11). A job is no haul, so it is excluded by its
+        // amount, which a room's job always has and a standing order never: without that a room with no
         // power, or a run it cannot put down, wrote a postpone event (fix round 1, item 7). Its order would
         // not tell, since a reactor's batch for a need has none.
         if (task.RecordAttempt(State.Clock.Tick, TaskAttemptOutcome.Postponed, reason)
             && task.Purpose == HaulPurpose.None
-            && !(task.IsJob && task.Runs is not null))
+            && !(task.IsJob && task.Lots is not null))
         {
             Emit(category, PostponeReasons.EventCodeOf(reason), executor.Value, data ?? SimEvent.NoData);
         }

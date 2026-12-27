@@ -33,7 +33,7 @@ public class RoomReportTests
         Assert.That(report.Wait, Is.EqualTo("WAITING FOR DELIVERY"));
         Assert.That(
             Queue(engine).Select(o => (o.Id, o.Place, Job: o.Jobs.Single(), o.Held))
-                .Select(o => (o.Id, o.Place, o.Job.Schematic, o.Job.Made, o.Job.Runs, o.Job.Now, o.Held)),
+                .Select(o => (o.Id, o.Place, o.Job.Schematic, o.Job.Made, o.Job.Lots, o.Job.Now, o.Held)),
             Is.EqualTo(new[]
             {
                 (first.Id, 0, DefaultVessel.PressComponents, 0, 2, true, false),
@@ -143,7 +143,7 @@ public class RoomReportTests
         var placed = (CommandAccepted)engine.Execute(new PlaceOrder(engine.PlanOrder(request)));
         var id = placed.Order!.Value;
 
-        AdvanceUntil(engine, s => s.Orders.Single(o => o.Id == id) is { State: OrderState.Active } o && o.Jobs.All(j => j.Made >= j.Runs));
+        AdvanceUntil(engine, s => s.Orders.Single(o => o.Id == id) is { State: OrderState.Active } o && o.Jobs.All(j => j.Made >= j.Lots));
         Assert.That(OrderList.For(engine.Snapshot, Shipped.Catalog).Single(r => r.Id == id).Status,
             Is.EqualTo("WAITING: NONE IN STORAGE · ON THE WAY"));
 
@@ -425,7 +425,7 @@ public class RoomReportTests
 
         Assert.That(At(), Is.EqualTo(new[] { first.Id, third.Id }), "the reactor's order has nothing here");
 
-        AdvanceUntil(engine, s => s.Orders.Single(o => o.Id == first.Id).Jobs.All(j => j.Made >= j.Runs));
+        AdvanceUntil(engine, s => s.Orders.Single(o => o.Id == first.Id).Jobs.All(j => j.Made >= j.Lots));
 
         Assert.That(At(), Is.EqualTo(new[] { third.Id }), "an order whose work here is made has left the queue");
     }

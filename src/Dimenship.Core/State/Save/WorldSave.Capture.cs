@@ -167,9 +167,9 @@ public static partial class WorldSave
         Utilization = Capture(f.Utilization),
         Program = f.Program?.Value,
         Batch = f.Batch is { } batch
-            ? new BatchDto { Job = batch.Job.Value, Kits = batch.Kits, Started = batch.Started }
+            ? new BatchDto { Job = batch.Job.Value, Lots = batch.Lots, StartedLots = batch.StartedLots }
             : null,
-        ProgramTasks = f.Standing.Select(t => new ProgramTaskDto { Recipe = t.Recipe.Value, Batches = t.Batches }).ToList(),
+        ProgramTasks = f.Standing.Select(t => new ProgramTaskDto { Recipe = t.Recipe.Value, Lots = t.Lots }).ToList(),
         PendingScrap = f.PendingScrap,
         Wait = f.Wait.ToString(),
         Missing = f.Missing is { } missing
@@ -219,7 +219,8 @@ public static partial class WorldSave
         Executor = t.ExecutorId.Value,
         Action = Capture(t.Script.Action),
         State = t.State.ToString(),
-        CompletedRuns = t.CompletedRuns,
+        LotsDone = t.LotsDone,
+        RunLots = t.RunLots,
         RunActive = t.RunActive,
         RunAwaitingDeposit = t.RunAwaitingDeposit,
         TicksDoneThisRun = t.TicksDoneThisRun,
@@ -332,7 +333,7 @@ public static partial class WorldSave
             {
                 Kind = "produce",
                 Schematic = produce.Schematic.Value,
-                Runs = produce.Runs,
+                Lots = produce.Lots,
             },
             Transfer transfer => new TaskActionDto
             {

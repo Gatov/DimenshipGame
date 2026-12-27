@@ -286,7 +286,7 @@ internal sealed class EngineOrderWorld(
     }
 
     /// <summary>
-    /// The ticks of work a room's unfinished jobs still have, by remaining runs: the work listed for
+    /// The ticks of work a room's unfinished jobs still have, by the runs their remaining lots take: the work listed for
     /// it, whatever their orders' rank, held orders included, because a room reaches every job in its
     /// list sooner or later.
     /// </summary>
@@ -295,7 +295,7 @@ internal sealed class EngineOrderWorld(
         var listed = 0L;
         foreach (var job in RoomJobs(room))
         {
-            listed += RunsLeft(job) * resolve.Shape(room, job.Job).TicksOf(1);
+            listed += resolve.Shape(room, job.Job).TicksFor(LotsLeft(job));
         }
 
         return listed;
@@ -331,6 +331,6 @@ internal sealed class EngineOrderWorld(
         }
     }
 
-    /// <summary>A job's runs not yet finished, in a long, because they are multiplied by quantities here.</summary>
-    private static long RunsLeft(TaskInstance job) => RoomList.RunsLeft(job);
+    /// <summary>A job's lots not yet made, in a long, because they are multiplied by quantities here.</summary>
+    private static long LotsLeft(TaskInstance job) => RoomList.LotsLeft(job);
 }

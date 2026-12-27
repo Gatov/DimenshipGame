@@ -39,6 +39,16 @@ public static class JobRecipe
     };
 
     /// <summary>
+    /// What the run in hand puts down: its lots of the job's output. A reader that took the recipe's own output for it would
+    /// see one lot arrive where sixteen do.
+    /// </summary>
+    internal static ItemAmount Made(ContentCatalog catalog, TaskInstance run)
+    {
+        var lot = Of(catalog, run.Job).Output;
+        return lot with { Quantity = run.RunLots * lot.Quantity };
+    }
+
+    /// <summary>
     /// The frame a refit takes, one unit, or null for any other job. It is no input of the worked-out recipe: inputs are
     /// handed out from the main storage, where no bot is kept, so as an input it would be lacked for good.
     /// </summary>

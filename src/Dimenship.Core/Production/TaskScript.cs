@@ -11,11 +11,13 @@ namespace Dimenship.Core.Production;
 public abstract record TaskAction;
 
 /// <summary>
-/// Run a schematic a number of times, or indefinitely when <paramref name="Runs"/> is null.
+/// Make so many lots of a schematic, or go on for ever when <paramref name="Lots"/> is null. Lots and not runs (batch size
+/// spec, Decision 4): how many runs they take is the machine's to say, and a job counted in runs would make another amount
+/// the day its machine is upgraded.
 /// Named for the verb rather than <c>ProduceAction</c>: the type lives in
 /// <see cref="Dimenship.Core.Production"/> where nothing else claims the word.
 /// </summary>
-public sealed record Produce(SchematicId Schematic, int? Runs) : TaskAction;
+public sealed record Produce(SchematicId Schematic, int? Lots) : TaskAction;
 
 /// <summary>
 /// What a new bot is to be (bot equipment spec, Decision 8): its frame and fittings, and the program it starts on, or null for

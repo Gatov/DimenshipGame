@@ -88,7 +88,7 @@ public class BookingPlayTests
         Deposit(engine, BasicMetals, Kit);
         engine.Advance(1);
 
-        Assert.That((Room(engine, FactoryA).Batch, Room(engine, FactoryB).Batch?.Kits), Is.EqualTo(((Core.State.Batch?)null, (int?)1)));
+        Assert.That((Room(engine, FactoryA).Batch, Room(engine, FactoryB).Batch?.Lots), Is.EqualTo(((Core.State.Batch?)null, (int?)1)));
     }
 
     /// <summary>A booking is no lock: only a call or a delivery protects stock from EJECT (Decision 2).</summary>

@@ -236,7 +236,7 @@ public class KnownStallTests
         Accept(engine, new ReleaseOrder(order.Id));
 
         ledger.AdvanceUntil(() => order.IsFinished, 5_000, "the order finishes");
-        Assert.That((order.State, job.CompletedRuns, InHold(engine, Bulkhead) - bulkheads), Is.EqualTo((OrderState.Complete, 4, 4_000L)));
+        Assert.That((order.State, job.LotsDone, InHold(engine, Bulkhead) - bulkheads), Is.EqualTo((OrderState.Complete, 4, 4_000L)));
         ledger.AdvanceUntil(() => Settled(engine), 500, "everything goes home");
     }
 
@@ -312,7 +312,7 @@ public class KnownStallTests
             "the bot still waiting in the factory keeps its hangar place");
 
         ledger.AdvanceUntil(() => Settled(engine) && engine.Available(Hangar, Hauler) == 1_000, 2_000, "the bot reaches the hangar");
-        Assert.That((job.IsFinished, job.CompletedRuns, order.Delivered), Is.EqualTo((true, 1, 1_000L)));
+        Assert.That((job.IsFinished, job.LotsDone, order.Delivered), Is.EqualTo((true, 1, 1_000L)));
         Assert.That(HangarPlaces(engine), Is.EqualTo(5),
             "five places are left beside the bot that arrived");
     }
@@ -476,7 +476,7 @@ public class KnownStallTests
         var job = Job(engine, order, order.Jobs.Count - 1);
         Assert.That((JobRecipe.SetupOf(job.Job), job.ExecutorId), Is.EqualTo((AssembleModules, FactoryA)), "fixture: one module run in Factory Alpha");
         var ledger = new MaterialLedger(engine);
-        ledger.AdvanceUntil(() => job.CompletedRuns == 1, 2_000, "the run finishes");
+        ledger.AdvanceUntil(() => job.LotsDone == 1, 2_000, "the run finishes");
 
         var hold = engine.State.Vessel.Storages.Single(s => s.Id == ResourceStorage);
         var at = hold.Stock.FindIndex(s => s.Item == Module);
@@ -515,7 +515,7 @@ public class KnownStallTests
         var order = Place(engine, Module, 4_000);
         var job = Job(engine, order, order.Jobs.Count - 1);
         var ledger = new MaterialLedger(engine);
-        ledger.AdvanceUntil(() => job.CompletedRuns == 1, 2_000, "the run finishes");
+        ledger.AdvanceUntil(() => job.LotsDone == 1, 2_000, "the run finishes");
 
         var hold = engine.State.Vessel.Storages.Single(s => s.Id == ResourceStorage);
         var at = hold.Stock.FindIndex(s => s.Item == Module);

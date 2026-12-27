@@ -404,10 +404,10 @@ public class RandomPlayChecksTests
         Assert.That(reactor.Batch, Is.Not.Null, "fixture: the reactor answers the factory's need");
         Assert.That(RandomPlayer.CheckBatches(engine), Is.Null, "fixture: with the batch the kernel called");
 
-        reactor.Batch!.Kits += 1;
+        reactor.Batch!.Lots += 1;
         Assert.That(RandomPlayer.CheckBatches(engine), Does.Contain("reactor_a called").And.Contain("for a need of"));
 
-        reactor.Batch.Kits = 99;
+        reactor.Batch.Lots = 99;
         Assert.That(RandomPlayer.CheckBatches(engine), Does.Contain("which no line of its program asks for"));
     }
 
@@ -425,7 +425,7 @@ public class RandomPlayChecksTests
         Assert.That(RandomPlayer.CheckBatchesOfATick(engine), Is.Null);
 
         var kits = new[] { DefaultVessel.FactoryA, DefaultVessel.FactoryB, DefaultVessel.FactoryC }
-            .Select(f => OrderEngine.Room(engine, f).Batch?.Kits);
+            .Select(f => OrderEngine.Room(engine, f).Batch?.Lots);
         Assert.That(kits, Is.EqualTo(new int?[] { 1, 1, 1 }), "fixture: Beta made for Gamma's need, and Gamma then loaded for one");
         Assert.That(OrderEngine.Room(engine, DefaultVessel.FactoryC).Standing, Is.Empty, "fixture");
     }
@@ -436,7 +436,7 @@ public class RandomPlayChecksTests
     {
         var engine = LastPartsOfThree();
 
-        Assert.That(RandomPlayer.CheckBatchesOfATick(engine, () => OrderEngine.Room(engine, DefaultVessel.FactoryB).Batch!.Kits += 1),
+        Assert.That(RandomPlayer.CheckBatchesOfATick(engine, () => OrderEngine.Room(engine, DefaultVessel.FactoryB).Batch!.Lots += 1),
             Is.EqualTo("factory_b called 2 batches of component for a need of 4000"));
     }
 

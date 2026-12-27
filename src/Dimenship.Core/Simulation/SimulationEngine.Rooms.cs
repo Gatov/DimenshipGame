@@ -8,7 +8,7 @@ namespace Dimenship.Core.Simulation;
 
 /// <summary>
 /// The room programs at work (room programs spec, Decisions 2, 4, 5, 6, 10 and 11): a room calls a
-/// batch of whole kits from storage when it is empty, makes them one run at a time as each kit lands,
+/// batch from storage when it is empty, makes it one run at a time as each run's material lands,
 /// and sends home whatever its batch no longer needs. Three phases of the tick, each written here and
 /// placed in <see cref="Tick"/>: the call after expeditions and before transport, the room's own step
 /// in production's place, and sending home once every room has worked.
@@ -107,7 +107,7 @@ public sealed partial class SimulationEngine
             job = new TaskInstance
             {
                 Id = State.Tasks.Mint(),
-                Script = new TaskScript(new Produce(recipe.Id, decision.Batches)),
+                Script = new TaskScript(new Produce(recipe.Id, decision.Lots)),
                 ExecutorId = room.Id,
                 EnqueuedAtTick = State.Clock.Tick,
             };
@@ -116,12 +116,17 @@ public sealed partial class SimulationEngine
 
         var line = HaulLine(State.Vessel.Hold, room.LocalStorage)!;
         var order = State.Orders.Owning(job.Id)?.Id;
-        room.Batch = new Batch { Job = job.Id, Kits = decision.Batches };
-        for (var kit = 0; kit < decision.Batches; kit++)
+        room.Batch = new Batch { Job = job.Id, Lots = decision.Lots };
+
+        // A haul an input a run, so a run's material lands together and the first starts while the rest travels. One a lot
+        // would do the same and be hundreds of hauls.
+        var shape = _resolve.Shape(room, job.Job);
+        for (int left = decision.Lots, run; left > 0; left -= run)
         {
+            run = shape.NextRun(left);
             foreach (var input in recipe.Inputs)
             {
-                Haul(line, HaulPurpose.Call, input, State.Vessel.Hold, room.LocalStorage, job.Id, order);
+                Haul(line, HaulPurpose.Call, input with { Quantity = run * input.Quantity }, State.Vessel.Hold, room.LocalStorage, job.Id, order);
             }
         }
 
@@ -317,7 +322,7 @@ public sealed partial class SimulationEngine
 
     /// <summary>
     /// Every room making a batch for one of <paramref name="order"/>'s jobs stops calling the rest of it
-    /// (Decision 9's hold and cancel share this): the batch's kits drop to the runs started, the one in
+    /// (Decision 9's hold and cancel share this): the batch drops to the lots started, those of the run in
     /// progress included, and each of its calls is cut to what it has loaded (<see cref="CutCalls"/>).
     /// A cancel then scraps a factory's run being made (<see cref="ScrapRun"/>). A batch with no run left
     /// in hand is let go at once, so the room is empty from the next call and never reads as waiting
@@ -338,7 +343,7 @@ public sealed partial class SimulationEngine
                 continue;
             }
 
-            batch.Kits = batch.Started;
+            batch.Lots = batch.StartedLots;
             CutCalls(batch.Job);
             if (scrapRuns)
             {
@@ -371,10 +376,11 @@ public sealed partial class SimulationEngine
 
         foreach (var input in JobRecipe.Of(Catalog, run.Job).Inputs)
         {
-            room.PendingScrap += Catalog.Item(input.Item)!.WeightOf(input.Quantity);
+            room.PendingScrap += Catalog.Item(input.Item)!.WeightOf(run.RunLots * input.Quantity);
         }
 
         run.RunActive = false;
+        run.RunLots = 0;
         run.TicksDoneThisRun = 0;
         run.EnergyChargedThisRun = 0;
         room.Current = null;
@@ -400,9 +406,8 @@ public sealed partial class SimulationEngine
 
     /// <summary>
     /// A room's own step, in production's place: a changeover counts down; Scrap a cancel left is put
-    /// down (<see cref="PutDownScrap"/>); a run whose output would not fit tries again to put it down; a run in progress works; and otherwise the next kit of its batch,
-    /// once it is all in the room, starts a run and works it the same tick. A run's kit is the whole of
-    /// one run's inputs present and not already sent home. It answers the wait only the step can know, since a run that
+    /// down (<see cref="PutDownScrap"/>); a run whose output would not fit tries again to put it down; a run in progress works; and otherwise the next run of its batch
+    /// starts once all it takes is in the room, not counting what is already sent home, and is worked the same tick. It answers the wait only the step can know, since a run that
     /// finished or had no power leaves nothing in the state to know it by, or null when it did nothing and why is read
     /// off the room as it stands (<see cref="RoomWaits.Stood"/>).
     /// </summary>
@@ -441,14 +446,15 @@ public sealed partial class SimulationEngine
         }
 
         room.Current = null;
-        return room.Batch is { } batch && batch.Started < batch.Kits
-            && State.Tasks.Task(batch.Job) is { } next && KitInRoom(room, next)
-                ? StartRun(room, next, batch)
+        return room.Batch is { } batch && batch.StartedLots < batch.Lots
+            && State.Tasks.Task(batch.Job) is { } next
+            && _resolve.Shape(room, next.Job).NextRun(batch.Lots - batch.StartedLots) is var lots && IsInRoom(room, next, lots)
+                ? StartRun(room, next, batch, lots)
                 : null;
     }
 
-    /// <summary>Whether one run's inputs are all in the room, and the bot of a refit whole, not counting what is already on its way home.</summary>
-    private bool KitInRoom(FacilityInstance room, TaskInstance job)
+    /// <summary>Whether the inputs of a run of so many lots are all in the room, and the bot of a refit whole, not counting what is already on its way home.</summary>
+    private bool IsInRoom(FacilityInstance room, TaskInstance job, int lots)
     {
         if (JobRecipe.Bot(job.Job) is { } bot
             && Available(room.LocalStorage, bot) - _storage.Leaving(room.LocalStorage, bot) < Units.MilliPerUnit)
@@ -458,7 +464,7 @@ public sealed partial class SimulationEngine
 
         foreach (var input in JobRecipe.Of(Catalog, job.Job).Inputs)
         {
-            if (Available(room.LocalStorage, input.Item) - _storage.Leaving(room.LocalStorage, input.Item) < input.Quantity)
+            if (Available(room.LocalStorage, input.Item) - _storage.Leaving(room.LocalStorage, input.Item) < lots * input.Quantity)
             {
                 return false;
             }
@@ -468,15 +474,15 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>
-    /// Starts a run of a room's job from the kit in the room, and works it this tick. The first run of
+    /// Starts a run of so many lots of a room's job from what is in the room, and works it this tick. The first run of
     /// an order's job is the one event a job's start writes; a batch no order owns writes none, here
     /// or when it is made, because it is no job the player gave anyone and one would come every few minutes.
     /// </summary>
-    private RoomWait? StartRun(FacilityInstance room, TaskInstance job, Batch batch)
+    private RoomWait? StartRun(FacilityInstance room, TaskInstance job, Batch batch, int lots)
     {
         foreach (var input in JobRecipe.Of(Catalog, job.Job).Inputs)
         {
-            _storage.Withdraw(room.LocalStorage, input.Item, input.Quantity);
+            _storage.Withdraw(room.LocalStorage, input.Item, lots * input.Quantity);
         }
 
         if (JobRecipe.Bot(job.Job) is { } bot)
@@ -486,13 +492,14 @@ public sealed partial class SimulationEngine
 
         room.Current = job.Id;
         job.RunActive = true;
+        job.RunLots = lots;
         job.TicksDoneThisRun = 0;
         job.EnergyChargedThisRun = 0;
         job.State = TaskState.Running;
         job.LastReason = null;
         job.PostponedAtTick = null;
         job.RecordAttempt(State.Clock.Tick, TaskAttemptOutcome.Started, null);
-        batch.Started++;
+        batch.StartedLots += lots;
 
         if (job.FirstStartedAtTick is null)
         {
@@ -502,7 +509,7 @@ public sealed partial class SimulationEngine
                 Emit(EventCategory.Production, EventCode.JobStarted, room.Id.Value, new Dictionary<string, long>
                 {
                     ["task"] = job.Id.Value,
-                    ["runs"] = job.Runs ?? 0,
+                    ["amount"] = (job.Lots ?? 0) * JobRecipe.Of(Catalog, job.Job).Output.Quantity,
                 });
             }
         }
@@ -536,7 +543,7 @@ public sealed partial class SimulationEngine
     /// </summary>
     private bool PutDown(FacilityInstance room, TaskInstance job)
     {
-        var output = JobRecipe.Of(Catalog, job.Job).Output;
+        var output = JobRecipe.Made(Catalog, job);
         if (!_storage.Fits(room.LocalStorage, new[] { output }, countAboard: true))
         {
             job.RunAwaitingDeposit = true;
@@ -555,15 +562,16 @@ public sealed partial class SimulationEngine
             Refitted(room, refit);
         }
 
+        job.LotsDone += job.RunLots;
         job.RunActive = false;
         job.RunAwaitingDeposit = false;
+        job.RunLots = 0;
         job.TicksDoneThisRun = 0;
         job.EnergyChargedThisRun = 0;
-        job.CompletedRuns++;
         job.RecordAttempt(State.Clock.Tick, TaskAttemptOutcome.RunCompleted, null);
         room.Current = null;
 
-        if (job.Runs is { } runs && job.CompletedRuns >= runs)
+        if (job.Lots is { } lots && job.LotsDone >= lots)
         {
             job.State = TaskState.Complete;
             job.CompletedAtTick = State.Clock.Tick;
@@ -636,7 +644,7 @@ public sealed partial class SimulationEngine
                 }
             }
 
-            if (batch is not null && batch.Started >= batch.Kits
+            if (batch is not null && batch.StartedLots >= batch.Lots
                 && CurrentOf(room) is not { RunActive: true } and not { RunAwaitingDeposit: true })
             {
                 room.Batch = null;

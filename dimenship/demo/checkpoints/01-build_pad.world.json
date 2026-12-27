@@ -4708,7 +4708,8 @@
             "schematic": "extract_hydrogen"
           },
           "state": "NotStarted",
-          "completedRuns": 0,
+          "lotsDone": 0,
+          "runLots": 0,
           "runActive": false,
           "runAwaitingDeposit": false,
           "ticksDoneThisRun": 0,
@@ -4729,7 +4730,8 @@
             "to": "resource_storage"
           },
           "state": "NotStarted",
-          "completedRuns": 0,
+          "lotsDone": 0,
+          "runLots": 0,
           "runActive": false,
           "runAwaitingDeposit": false,
           "ticksDoneThisRun": 0,

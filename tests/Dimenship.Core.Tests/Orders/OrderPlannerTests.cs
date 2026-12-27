@@ -29,7 +29,7 @@ public class OrderPlannerTests
     private static FakeOrderWorld World() => FakeOrderWorld.AsTheVesselOpens();
 
     private static (string Schematic, int Runs)? JobOf(OrderPlan plan) =>
-        plan.Job is { } job ? (job.Schematic.Value, job.Runs) : null;
+        plan.Job is { } job ? (job.Schematic.Value, job.Lots) : null;
 
     [Test]
     public void AnOrderForBulkheads_IsOneJob_AndPlansNoComponents()
@@ -376,7 +376,7 @@ public class OrderPlannerTests
         // One aboard is somebody else, so nothing of the goal is taken from stock.
         var plan = OrderPlanner.Plan(World().With(Hauler, 1_000).With(BasicMetals, 300_000), AMiner());
 
-        Assert.That(plan.Job!.Runs, Is.EqualTo(1));
+        Assert.That(plan.Job!.Lots, Is.EqualTo(1));
         Assert.That(plan.Takes.Select(t => t.Item), Is.EqualTo(new[] { BasicMetals }));
     }
 
@@ -441,7 +441,7 @@ public class OrderPlannerTests
         var plan = OrderPlanner.Plan(
             World(), new(new(Bulkhead, long.MaxValue), Recipe: recipe is null ? null : new SchematicId(recipe)));
 
-        Assert.That(plan.Refusal, Is.EqualTo("Bulkhead from Basic Metals and Component would need more runs than one job can hold."));
+        Assert.That(plan.Refusal, Is.EqualTo("Bulkhead from Basic Metals and Component is more than one job can hold."));
         Assert.That(plan.Job, Is.Null);
     }
 

@@ -49,6 +49,6 @@ internal sealed record Collaborators(
     public RoomHelp Help()
     {
         var orders = Orders();
-        return new RoomHelp(Catalog, State, Resolve, Storage, orders, new RoomCall(Catalog, State, Storage, orders, Needs, Bookings()));
+        return new RoomHelp(Catalog, State, Resolve, Storage, orders, new RoomCall(Catalog, State, Resolve, Storage, orders, Needs, Bookings()));
     }
 }

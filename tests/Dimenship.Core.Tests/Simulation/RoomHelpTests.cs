@@ -80,7 +80,7 @@ public class RoomHelpTests
     /// <summary>A batch no order owns.</summary>
     private void Makes(ExecutorId room, SchematicId recipe) => Batch(room, Task(new Produce(recipe, 1), room));
 
-    private void Batch(ExecutorId room, TaskInstance job) => Room(room).Batch = new Batch { Job = job.Id, Kits = 1 };
+    private void Batch(ExecutorId room, TaskInstance job) => Room(room).Batch = new Batch { Job = job.Id, Lots = 1 };
 
     private void GoesHome(ItemId item, HaulPurpose purpose = HaulPurpose.Return) =>
         Task(new Transfer(item, 1_000, Room(FactoryC).LocalStorage, _state.Vessel.Hold), FactoryC, purpose);

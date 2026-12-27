@@ -709,7 +709,7 @@ public static class Replay
 
                 foreach (var job in order.Jobs)
                 {
-                    if (job.Made >= job.Runs)
+                    if (job.Made >= job.Lots)
                     {
                         continue;
                     }
@@ -719,7 +719,7 @@ public static class Replay
                         : order.Held ? "held"
                         : room?.Job == job.Id ? Says(room) : "waits its turn";
                     open.Add(new UnfinishedTask(
-                        demand.Id, job.Id, job.Room, $"{job.Schematic} {N(job.Made)}/{N(job.Runs)} runs", says));
+                        demand.Id, job.Id, job.Room, $"{job.Schematic} {N(job.Made)}/{N(job.Lots)} runs", says));
                 }
 
                 var sentOn = order.AssemblyTarget is not null

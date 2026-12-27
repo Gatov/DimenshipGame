@@ -34,9 +34,9 @@ public class FacilityProgramPlayTests
         return (read.Wait, read.Missing, read.SomebodyIsMakingIt);
     }
 
-    private static (string? Recipe, int? Kits) BatchOf(SimulationEngine engine, ExecutorId room) =>
+    private static (string? Recipe, int? Lots) BatchOf(SimulationEngine engine, ExecutorId room) =>
         Room(engine, room).Batch is { } batch
-            ? (JobRecipe.SetupOf(engine.State.Tasks.Task(batch.Job)!.Job).Value, batch.Kits)
+            ? (JobRecipe.SetupOf(engine.State.Tasks.Task(batch.Job)!.Job).Value, batch.Lots)
             : (null, null);
 
     /// <summary>Beta keeps bulkheads in storage: <c>if storage has Bulkheads &lt; below / job = Bulkheads, 2</c>.</summary>
@@ -50,7 +50,7 @@ public class FacilityProgramPlayTests
             SpecPrograms.LoadWhatJobNeeds);
 
     /// <summary>Advances until <paramref name="done"/>, writing down each batch a room calls.</summary>
-    private static List<(string? Recipe, int? Kits)> Called(SimulationEngine engine, ExecutorId room, Func<bool> done, long limit, string what)
+    private static List<(string? Recipe, int? Lots)> Called(SimulationEngine engine, ExecutorId room, Func<bool> done, long limit, string what)
     {
         var called = new List<(string?, int?)>();
         Batch? last = null;
@@ -144,7 +144,7 @@ public class FacilityProgramPlayTests
 
         var called = Called(engine, FactoryA, () => order.State == OrderState.Complete && InHold(engine, Bulkhead) >= 6_000, 2_000, "both have theirs");
 
-        Assert.That(called.Where(c => c.Recipe == "press_components").Sum(c => c.Kits), Is.EqualTo(2));
+        Assert.That(called.Where(c => c.Recipe == "press_components").Sum(c => c.Lots), Is.EqualTo(2));
     }
 
     [Test]

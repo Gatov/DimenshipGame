@@ -82,7 +82,7 @@ public sealed partial class SimulationEngine
         var bookings = new Bookings(catalog, state, _storage);
         _orders = new EngineOrderWorld(catalog, state, _resolve, _storage, Acceptance, bookings, (item, lacked, room) => _help!.WouldBeMade(item, lacked, room));
         _needs = new Needs(catalog, state, _storage, bookings);
-        _calls = new RoomCall(catalog, state, _storage, _orders, _needs, bookings);
+        _calls = new RoomCall(catalog, state, _resolve, _storage, _orders, _needs, bookings);
         _help = new RoomHelp(catalog, state, _resolve, _storage, _orders, _calls);
         _waits = new RoomWaits(state, _resolve, _storage, _orders, _help);
         _snapshots = new SnapshotBuilder(catalog, state, _resolve, _storage, _needs, bookings);

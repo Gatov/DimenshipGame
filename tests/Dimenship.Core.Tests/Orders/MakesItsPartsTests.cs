@@ -22,7 +22,7 @@ public class MakesItsPartsTests
     }
 
     /// <summary>What each of these factories called for until something is done, in the order they called.</summary>
-    private static List<(ExecutorId Room, SchematicId Recipe, int Kits)> Called(SimulationEngine engine, Func<bool> done, params ExecutorId[] rooms)
+    private static List<(ExecutorId Room, SchematicId Recipe, int Lots)> Called(SimulationEngine engine, Func<bool> done, params ExecutorId[] rooms)
     {
         var called = new List<(ExecutorId, SchematicId, int)>();
         var last = new Dictionary<ExecutorId, Batch?>();
@@ -34,7 +34,7 @@ public class MakesItsPartsTests
                     if (Room(engine, room).Batch is { } batch && !ReferenceEquals(batch, last.GetValueOrDefault(room)))
                     {
                         last[room] = batch;
-                        called.Add((room, JobRecipe.SetupOf(engine.State.Tasks.Task(batch.Job)!.Job), batch.Kits));
+                        called.Add((room, JobRecipe.SetupOf(engine.State.Tasks.Task(batch.Job)!.Job), batch.Lots));
                     }
                 }
 
@@ -76,7 +76,7 @@ public class MakesItsPartsTests
             var engine = WithMetalForFrames(2);
             Run(engine, FactoryA, "Makes its parts", SpecPrograms.PartsOf(most));
             var frames = Order(engine, RobotFrame, 2_000, AssembleFrames, FactoryA);
-            return Called(engine, () => frames.IsFinished, FactoryA).Select(c => (c.Recipe, c.Kits)).ToList();
+            return Called(engine, () => frames.IsFinished, FactoryA).Select(c => (c.Recipe, c.Lots)).ToList();
         }
     }
 
@@ -137,8 +137,8 @@ public class MakesItsPartsTests
 
         var called = Called(engine, () => frame.IsFinished, FactoryA, FactoryB);
 
-        Assert.That(called.Where(c => c.Recipe == PressComponents).Sum(c => c.Kits), Is.EqualTo(1), "Components");
-        Assert.That(called.Where(c => c.Recipe == AssembleModules).Sum(c => c.Kits), Is.EqualTo(1), "Modules");
+        Assert.That(called.Where(c => c.Recipe == PressComponents).Sum(c => c.Lots), Is.EqualTo(1), "Components");
+        Assert.That(called.Where(c => c.Recipe == AssembleModules).Sum(c => c.Lots), Is.EqualTo(1), "Modules");
     }
 
     /// <summary>The stop the starting programs keep on purpose (Decision 4).</summary>

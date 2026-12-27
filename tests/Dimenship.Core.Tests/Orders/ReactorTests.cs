@@ -33,7 +33,7 @@ public class ReactorTests
         Room(engine, reactor).Batch is { } batch ? JobRecipe.SetupOf(engine.State.Tasks.Task(batch.Job)!.Job) : null;
 
     /// <summary>Advances until <paramref name="done"/>, writing down each batch Reactor Alpha calls: its recipe and its kits.</summary>
-    private static List<(string Recipe, int Kits)> Called(SimulationEngine engine, Func<bool> done, long limit, string what)
+    private static List<(string Recipe, int Lots)> Called(SimulationEngine engine, Func<bool> done, long limit, string what)
     {
         var called = new List<(string, int)>();
         Batch? last = null;
@@ -43,7 +43,7 @@ public class ReactorTests
                 if (Alpha(engine).Batch is { } batch && !ReferenceEquals(batch, last))
                 {
                     last = batch;
-                    called.Add((BatchRecipe(engine, ReactorA)!.Value.Value, batch.Kits));
+                    called.Add((BatchRecipe(engine, ReactorA)!.Value.Value, batch.Lots));
                 }
 
                 return done();
@@ -76,7 +76,7 @@ public class ReactorTests
 
         var ledger = new MaterialLedger(engine);
         ledger.Advance(1);
-        Assert.That((Alpha(engine).Batch?.Kits, Room(engine, ReactorB).Batch?.Kits), Is.EqualTo(((int?)10, (int?)10)), "1,600 kg is 32 runs, ten at a time");
+        Assert.That((Alpha(engine).Batch?.Lots, Room(engine, ReactorB).Batch?.Lots), Is.EqualTo(((int?)10, (int?)10)), "1,600 kg is 32 runs, ten at a time");
 
         ledger.AdvanceUntil(() => order.State == OrderState.Complete, 2_000, "the order completes");
         ledger.Advance(300);
@@ -93,7 +93,7 @@ public class ReactorTests
 
         new MaterialLedger(engine).Advance(1);
 
-        Assert.That((BatchRecipe(engine, ReactorA), Alpha(engine).Batch?.Kits), Is.EqualTo(((SchematicId?)SeparateBasic, (int?)1)));
+        Assert.That((BatchRecipe(engine, ReactorA), Alpha(engine).Batch?.Lots), Is.EqualTo(((SchematicId?)SeparateBasic, (int?)1)));
     }
 
     [Test]
@@ -102,7 +102,7 @@ public class ReactorTests
         var engine = WithHold(new ItemAmount(Hydrogen, 5_000 * Kg), new ItemAmount(Component, 4_000));
         var order = Order(engine, Bulkhead, 1_000);
         new MaterialLedger(engine).Advance(1);
-        Assert.That((BatchRecipe(engine, ReactorA), Alpha(engine).Batch?.Kits), Is.EqualTo(((SchematicId?)SynthesizeBasic, (int?)10)));
+        Assert.That((BatchRecipe(engine, ReactorA), Alpha(engine).Batch?.Lots), Is.EqualTo(((SchematicId?)SynthesizeBasic, (int?)10)));
 
         Deposit(engine, MatterMix, 10_000 * Kg);
         var called = Called(engine, () => order.State == OrderState.Complete, 2_000, "the order completes");
@@ -120,7 +120,7 @@ public class ReactorTests
 
         new MaterialLedger(engine).Advance(1);
 
-        Assert.That((BatchRecipe(engine, ReactorA)?.Value, Alpha(engine).Batch?.Kits), Is.EqualTo((recipe, (int?)kits)));
+        Assert.That((BatchRecipe(engine, ReactorA)?.Value, Alpha(engine).Batch?.Lots), Is.EqualTo((recipe, (int?)kits)));
     }
 
     [Test]
@@ -186,7 +186,7 @@ public class ReactorTests
         Assert.That(engine.State.Orders.Owning(job), Is.Null);
 
         Assert.That(engine.Execute(new CancelOrder(order.Id)), Is.TypeOf<CommandAccepted>());
-        Assert.That(Alpha(engine).Batch?.Kits, Is.EqualTo(10), "the batch goes on");
+        Assert.That(Alpha(engine).Batch?.Lots, Is.EqualTo(10), "the batch goes on");
         ledger.AdvanceUntil(() => Alpha(engine).Batch is null, 500, "the batch is finished");
         ledger.AdvanceUntil(() => InHold(engine, BasicMetals) == 500 * Kg, 200, "and its metal reaches storage");
 
@@ -277,7 +277,7 @@ public class ReactorTests
             var engine = WithHold(new ItemAmount(Component, 8_000), new ItemAmount(MatterMix, 20_000 * Kg));
             Order(engine, Bulkhead, 2_000);
             engine.Advance(60);
-            Assert.That(Alpha(engine).Batch, Is.Not.Null.With.Property("Started").GreaterThan(0), "fixture: mid-batch");
+            Assert.That(Alpha(engine).Batch, Is.Not.Null.With.Property("StartedLots").GreaterThan(0), "fixture: mid-batch");
             return engine;
         }
 
@@ -312,7 +312,7 @@ public class ReactorTests
         }
         else
         {
-            job.Replace(new TaskScript((Produce)job.Job with { Runs = 17 }));
+            job.Replace(new TaskScript((Produce)job.Job with { Lots = 17 }));
         }
 
         var read = WorldSave.Read(WorldSave.Write(Shipped.Catalog, engine.State), Shipped.Catalog, Shipped.ReadyScenarios);

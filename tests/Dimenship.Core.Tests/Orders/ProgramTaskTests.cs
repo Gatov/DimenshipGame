@@ -127,7 +127,7 @@ public class ProgramTaskTests
 
         engine.Advance(1);
 
-        Assert.That((Room(engine, FactoryA).Batch?.Kits, Room(engine, FactoryA).Standing.Count), Is.EqualTo(((int?)1, 0)));
+        Assert.That((Room(engine, FactoryA).Batch?.Lots, Room(engine, FactoryA).Standing.Count), Is.EqualTo(((int?)1, 0)));
         Assert.That(engine.Snapshot.Needs.Single(n => n.Item == Component), Is.EqualTo(new NeedReading(Component, 32_000, 16_000, 1, 0)));
     }
 

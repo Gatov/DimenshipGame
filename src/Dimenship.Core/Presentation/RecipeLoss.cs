@@ -62,7 +62,7 @@ public static class RecipeLoss
     /// </summary>
     public static string? Total(PlannedJob? job, ContentCatalog catalog) =>
         job is not null && catalog.Schematics.TryGet(job.Schematic, out var recipe) && Of(recipe, catalog) is { } lost
-            ? $"{ItemQuantity.Kilograms(lost * job.Runs)} LOST"
+            ? $"{ItemQuantity.Kilograms(lost * job.Lots)} LOST"
             : null;
 
     private static bool Weighed(ItemAmount amount, ContentCatalog catalog) =>
