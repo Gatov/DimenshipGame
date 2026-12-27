@@ -309,9 +309,9 @@ public Vector2? PlaceOfMark(int lane, int mark);
 
 ## Left for the owner
 
-- Confirm the rows of Task 6, Step 2.
+- ~~Confirm the rows of Task 6, Step 2.~~ Settled 2026-12-27: asked whether row 9 stays at 1:30 or takes 1:45, the
+  owner kept 1:30, and with it the intro's 0:30 and the wait as built.
 - Play beat 9 by hand, with beats 2, 6 and 8.
-- Say whether row 9 stays at 1:30 or takes 1:45 (*As built*, the numbers).
 - The briefing's body and the presenter's lines are drafts: change the words in `PublisherDemo.cs` and the sheet.
 - The unexplained stop in this beat's launch step is another piece of work, not started.
 - The fallback video, after the beat has been played by hand.
@@ -363,15 +363,16 @@ ticks, 70 rounded up: `PresenterTicks` 250 to 320, `ReplyLagTicks` 860 to 930 (1
 and 18 s, 1:30 rounded up, and the 15 s came off row 0. Only `12-reply.world.json` moved among the checkpoints (its
 tick 2081 to 2151).
 
-**The rows proposed, for the owner to confirm:** 0 Intro **0:30** (was 0:45), 1 0:30, 2 0:45, 3 1:15, 4 0:45, 5 0:30,
+**The rows, as the owner kept them on 2026-12-27:** 0 Intro **0:30** (was 0:45), 1 0:30, 2 0:45, 3 1:15, 4 0:45, 5 0:30,
 6 0:30, 7 1:45, 8 1:15, 9 Teach the miners **1:30** (was 1:15), 10 0:45. Sum 10:00.
 
-**One thing to weigh.** The final build ran row 9 in 1:14 in all three rehearsals, 4 s over `beat9-a`, with the same
+**What the owner weighed.** The final build ran row 9 in 1:14 in all three rehearsals, 4 s over `beat9-a`, with the same
 0:30 of waiting. The cause was not traced. The builder's guess: in `beat9-a` Mara's reply came as the taught crew
 landed, so the glass rose before the autopilot's pause on the report, and the longer wait now leaves that pause in the
 beat, which is what Decision 6 asks for. At 1:14 the row has 16 s of room and not the 18 the spec names. The same rules
 on 1:14 give a wait 90 ticks longer in place of 70 and a row of 1:45, with rows 0 and 2 at 0:30. The spec says the rows
-come from two rehearsals; these come from one, as Step 1 names it, with the three after it as the check.
+come from two rehearsals; these come from one, as Step 1 names it, with the three after it as the check. Asked which,
+the owner kept 1:30: the row stands with 16 s of room, and `PresenterTicks` and `ReplyLagTicks` stay at 320 and 930.
 
 ### What was run
 
