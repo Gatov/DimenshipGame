@@ -404,16 +404,14 @@ public sealed record StagePose(CraftShift Craft, Leg? Bot, TimelineEventKind? Do
     /// <remarks>
     /// The rock, because a miner works 20 metres off it, a quarter of the Rift's window, and a camera that minded the miner
     /// alone could stand with the rock under the header; the others, because two bots at one rock are one thing to watch
-    /// and may stand on opposite sides of it. Into the caller's own list, since a camera asks every frame.
+    /// and may stand on opposite sides of it. Into the caller's own list, since a camera asks every frame. With a lane
+    /// <paramref name="picked"/>, the same beside that lane's bot (<see cref="FollowedOn"/>).
     /// </remarks>
-    public void KeptInView(List<Leg> beside) => KeptInView(beside, null);
-
-    /// <summary>The same beside the bot of the lane <paramref name="picked"/> (<see cref="FollowedOn"/>).</summary>
-    public void KeptInView(List<Leg> beside, int? picked)
+    public void KeptInView(List<Leg> beside, int? picked = null)
     {
         ArgumentNullException.ThrowIfNull(beside);
         beside.Clear();
-        var followed = Picked(picked) ?? FollowedLane;
+        var followed = LaneOn(picked);
         if (CutBy(followed) is not { } rock)
             return;
 

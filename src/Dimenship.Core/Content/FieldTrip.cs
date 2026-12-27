@@ -52,11 +52,11 @@ internal sealed class FieldTrip
 
     /// <summary>Everything landed and carried, which only grows.</summary>
     private long _spokenFor;
-    private Recall _recall;
+    private RecallCause? _recall;
 
     public FieldTrip(
         FieldRules rules, IReadOnlyList<FieldRock> rocks, long hold, IReadOnlyList<CrewMember> crew, IReadOnlyList<int> bays,
-        IReadOnlyList<BotReading> readings, TraceRecorder? trace = null)
+        IReadOnlyList<BotReading> readings, TraceRecorder? trace)
     {
         _trace = trace;
         _trace?.Begin(crew.Count);
@@ -69,19 +69,11 @@ internal sealed class FieldTrip
         _targeted = new bool[_left.Length];
     }
 
-    private enum Recall
-    {
-        None,
-        HoldFull,
-        Cleared,
-        WorkLimit,
-    }
-
     public FieldRun Fly(ItemId item)
     {
         for (var tick = 0L; ; tick++)
         {
-            if (_recall == Recall.None && RecallAt(tick) is var recall and not Recall.None)
+            if (_recall is null && RecallAt(tick) is { } recall)
             {
                 _recall = recall;
                 foreach (var bot in _bots.Where(b => b.Doing == LegKind.Cut))
@@ -108,11 +100,11 @@ internal sealed class FieldTrip
         }
     }
 
-    private Recall RecallAt(long tick) =>
-        _spokenFor >= _hold ? Recall.HoldFull
-        : Array.TrueForAll(_left, l => l == 0) ? Recall.Cleared
-        : tick >= _rules.WorkLimit ? Recall.WorkLimit
-        : Recall.None;
+    private RecallCause? RecallAt(long tick) =>
+        _spokenFor >= _hold ? RecallCause.HoldFull
+        : Array.TrueForAll(_left, l => l == 0) ? RecallCause.Cleared
+        : tick >= _rules.WorkLimit ? RecallCause.WorkLimit
+        : null;
 
     private void Decide(Bot bot, long tick)
     {
@@ -131,7 +123,7 @@ internal sealed class FieldTrip
         // A recall comes first and overrides the program (named rules spec, Decision 6): no rule runs, so none picks a
         // rock the bot will never fly to and marks it targeted, which the short trip's list would then leave out.
         var cycle = new BotCycle(this, bot);
-        if (_recall == Recall.None)
+        if (_recall is null)
         {
             RuleRunner.Run(bot.Program, cycle, _trace is null ? null : cycle);
             if (bot.Target is { } picked)
@@ -140,9 +132,9 @@ internal sealed class FieldTrip
             }
         }
 
-        if (_recall != Recall.None)
+        if (_recall is { } recalled)
         {
-            _trace?.Record(Index(bot), new TraceEntry(tick, TraceCause.Recalled, Recall: Cause(_recall)));
+            _trace?.Record(Index(bot), new TraceEntry(tick, TraceCause.Recalled, Recall: recalled));
             GoHome(bot, tick);
         }
         else if (cycle.GoHome)
@@ -154,11 +146,11 @@ internal sealed class FieldTrip
         {
             if (cycle.PickedBy is { } action)
             {
-                bot.PickedAt = _trace?.Record(Index(bot), new TraceEntry(tick, TraceCause.Picked, rock, action, cycle.Picked)) ?? tick;
+                _trace?.Record(Index(bot), new TraceEntry(tick, TraceCause.Picked, rock, action, cycle.Picked));
             }
             else
             {
-                _trace?.Record(Index(bot), new TraceEntry(tick, TraceCause.Kept, rock, PickedAt: bot.PickedAt));
+                _trace?.Keep(Index(bot), tick, rock);
             }
 
             EndNoMatch(bot, tick);
@@ -203,14 +195,6 @@ internal sealed class FieldTrip
     /// </summary>
     private int Index(Bot bot) => Array.IndexOf(_bots, bot);
 
-    private static RecallCause Cause(Recall recall) => recall switch
-    {
-        Recall.HoldFull => RecallCause.HoldFull,
-        Recall.Cleared => RecallCause.Cleared,
-        Recall.WorkLimit => RecallCause.WorkLimit,
-        _ => throw new InvalidOperationException("No recall stands."),
-    };
-
     /// <summary>One step of the way home: the flight, then the unload, then nothing.</summary>
     private void GoHome(Bot bot, long tick)
     {
@@ -228,7 +212,7 @@ internal sealed class FieldTrip
         }
         else
         {
-            if (_recall == Recall.None)
+            if (_recall is null)
             {
                 bot.Stayed = RunNoteKind.KeptAtCraft;
             }
@@ -518,13 +502,13 @@ internal sealed class FieldTrip
         }
 
         var report = _notes.OrderBy(n => n.Tick).ThenBy(n => n.Note.Bay).Select(n => n.Note).ToList();
-        if (_recall == Recall.WorkLimit)
+        if (_recall == RecallCause.WorkLimit)
         {
             report.Add(new RunNote(RunNoteKind.WorkLimit));
         }
 
         var most = Math.Min(_rocks.Sum(r => r.Load), _hold);
-        if (_recall == Recall.HoldFull)
+        if (_recall == RecallCause.HoldFull)
         {
             report.Add(new RunNote(RunNoteKind.HoldFull));
         }
@@ -582,9 +566,6 @@ internal sealed class FieldTrip
         public bool HasCut => Doing == LegKind.Cut && Cargo > CargoBefore;
 
         public int? Target { get; set; }
-
-        /// <summary>The tick of the trace's entry for the pick that chose its target. Written only while a trace is asked for.</summary>
-        public long PickedAt { get; set; }
 
         public bool EverLeft { get; set; }
 

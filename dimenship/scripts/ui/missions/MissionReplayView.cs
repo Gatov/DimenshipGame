@@ -325,7 +325,7 @@ public sealed partial class MissionReplayView : VBoxContainer
             _sentence.TooltipText = said.Sentence;
         }
 
-        _feed.ShowWeighed(said.Rows, said.Tones);
+        _feed.ShowWeighed(said.Rows);
         _lanesView.Mark(said.Marked);
     }
 

@@ -414,7 +414,8 @@ picture's foot. No word of the table was changed.
   as outside the work.
 - **A target kept names the tick of the trace's entry for its pick** (`PickedAt`). A pick made again the same way is
   not written twice, so that tick is the earlier entry's. Two picks are the same when they choose the same rock and
-  refuse the same rocks at the same stages; the order of the other rocks is not compared.
+  refuse the same rocks at the same stages; the order of the other rocks is not compared. The recorder finds the pick
+  itself (`TraceRecorder.Keep`, from the bot's last entry), so the trip's `Bot` holds nothing of the trace.
 - **`FieldTrace.At` throws** for a negative tick and for a bot outside the crew. The plan did not say.
 - **An untraced trip builds no trace entry**: the branches record through `_trace?.Record(...)`. The first build
   handed a new entry to a helper that dropped it, which the review caught against this plan's own words.
@@ -435,11 +436,12 @@ picture's foot. No word of the table was changed.
 - **A pick among one rock reads `first of 1`**, as the table has it.
 - **A return under an `else if` names that `if`'s own condition** (`{RULE}: if {condition}`). The table has no row
   for it.
-- **Each row has a tone** (`ReplayReasons.Tones`, `RowTone`: the heading, the rock chosen, one left behind it, one
-  refused), beside the plan's `Rows`. Variant A's picture lights the rows by what became of each rock, and a view
-  that found the chosen one by reading `1ST` would decide what words mean.
+- **Each row has a tone** (`RowTone`: the heading, the rock chosen, one left behind it, one refused), beside the
+  plan's `Rows`. `ReplayReasons.Listed` gives the rows as one list of words and tone (`ReasonRow`), which is what a
+  view is handed, and `Rows` and `Tones` are its halves. Variant A's picture lights the rows by what became of each
+  rock, and a view that found the chosen one by reading `1ST` would decide what words mean.
 - **`ReasonWords.More`** (`+ 9 MORE ROCKS`) is a word the table did not hold. Variant A's picture shows it where the
-  rows do not all fit.
+  rows do not all fit. Which cell it stands in is `ReplayReasons.Shown`'s to say, with a test.
 
 **The model (Task 5).**
 
@@ -448,7 +450,7 @@ picture's foot. No word of the table was changed.
   named.
 - **`PickLane` for a lane the trip has not leaves an earlier pick as it was.**
 - **`MissionMonitorModel.Said` answers what stands under the lanes** (`ReplaySaid`: the lane, the sentence, the rows
-  and their tones, the name to light). The plan had the view read `Reasons` and `PickedLane`; the review found the
+  with a tone each, the name to light). The plan had the view read `Reasons` and `PickedLane`; the review found the
   view deciding four things no test reached, and they moved here with a test each.
 
 **The view (Task 6).**
@@ -472,17 +474,38 @@ found no way for tracing to change a trip and nothing critical. Fixed from it: t
 an untraced trip builds no entry, forty drawn programs and an `else if` joined the sentence's tests (both passed as
 written), and three wrong pointers in comments.
 
+**The cleanup.** After the review the branch was read four more times, for what it wrote twice, what could be
+simpler, what it wastes and what stands at the wrong depth. Nothing a trip does or a replay shows changed:
+
+- The rows and their tones are one list from the model to the view, where they were two carried side by side and the
+  weighing was worded twice a tick. The count cell moved from the view to `ReplayReasons.Shown`.
+- The feed is laid out again only when the rows' strip changes height. The heading's tick changes with every tick of
+  a playing replay, and each change laid the whole feed out.
+- `ReplayLanes.SpanAt` is the one reading of the span under a tick, for a pointer's tip and the sentence.
+- A rock's reading cut from a line with no comparison in it is refused, where it was taken from wherever it fell.
+- In the kernel, `TargetPicker.Pick` and `Weigh` ask one question of a stage and order by one rule, where each wrote
+  both out; the trip's private recall states are `RecallCause`, which mirrored them; and a kept target's pick is the
+  recorder's to find.
+- Test fixtures written out twice in one project are one.
+
+Left as they are: the drawn-program generator stands in both test projects, which share no code and draw
+differently; `MissionReplayView` still asks `Said` once a tick behind a key of its own, and still reckons where the
+line stands from `HeightIn`; a cycle's recorder fields stay on `BotCycle`, six references a decision on a trip
+nobody traces; and the wording of a row is not kept between ticks.
+
 **How it was checked**, on the final code:
 
-- `dotnet test DimenshipGame.sln -c Release --filter "TestCategory!=Slow"`: Core 2064, Shell 560, ShellModel 819,
+- `dotnet test DimenshipGame.sln -c Release --filter "TestCategory!=Slow"`: Core 2064, Shell 560, ShellModel 820,
   Replay 104 passed, none failed.
 - `tools/replay-diff.sh origin/master`: 20 identical, 0 differ, exit 0.
 - `git diff --stat origin/master -- src/Dimenship.Core` names the six files above and no other.
 - The exported build's `--verify-checkpoints`: thirteen `ok`, exit 0, with nothing recorded again.
-- `tools/rehearse.sh`: run twice on that build. The first stopped INCOMPLETE in `tune_miners` at 5:15 (`could not
-  see the launch screen settle (not on screen)`), with no finding and no exception from the code this step changed;
-  the second, of the same build, was CLEAN in 6:06, as the run before the review's fixes had been. Why the first
-  stopped was not found. The replay is not opened by the rehearsal.
+- `tools/rehearse.sh`: CLEAN in 6:06. Of the four runs across this step, one stopped INCOMPLETE: the first of two on
+  the build before the cleanup, in `tune_miners` at 5:15 (`could not see the launch screen settle (not on screen)`),
+  with no finding and no exception from the code this step changed. The second run of that same build was CLEAN.
+  Why the one stopped was not found. The replay is not opened by the rehearsal.
+- The verbose rows were looked at again in the built game after the cleanup, at a pick, at a kept target, at the
+  shortest console and in a narrow window, and stand as in the kept pictures.
 - The Slow suites were not run.
 
 **Left for later, or for the owner.**
@@ -492,10 +515,9 @@ written), and three wrong pointers in comments.
 - Whether `RuleText` may gain a public amount.
 - A bot the report counts as waiting for the whole work reads `WAITING AT THE CRAFT · THE CRAFT RECALLED IT: …` once
   the craft recalls it. Both parts are true and the sentence reads oddly.
-- At VERBOSE the rows' heading changes every tick, so the feed lays itself out once a tick.
 - `PointerWide`, `PointerGap` and `SentenceLead` are layout numbers kept in the views.
 - A bot's name shows it can be pressed by the cursor alone.
 - No test flies a program edited with `ChangeProgram` since the trip; the mechanism is the one the test of a program
   given since the trip holds.
 - The rehearsal that stopped also logged `Invalid polygon data, triangulation failed` once from
-  `CovertStage.Under._Draw`, the evidence trip's stage, which this step did not touch. Neither clean run logged it.
+  `CovertStage.Under._Draw`, the evidence trip's stage, which this step did not touch. No clean run logged it.

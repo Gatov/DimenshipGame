@@ -245,6 +245,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
     `ShellContext.Verbose` read each frame), where the report stands at a trip's end; the two never share the place,
     since rows are of the work and the report of a trip that is home. They take room from the picture alone, a
     column at a time (`ReplayLaneLayout.Verbose`), and where they do not all fit the last cell counts the rocks left
-    out (`ReasonWords.More`). They are drawn as strings on one control and build no label. A row is lit by its
-    `RowTone` (`ReplayReasons.Tones`): the rock chosen as bright as the heading, the refused dim.
+    out: which cells are drawn is `ReplayReasons.Shown`, and the view chooses none. They are drawn as strings on one
+    control and build no label. A row is lit by its `RowTone` (`ReasonRow.Tone`): the rock chosen as bright as the
+    heading, the refused dim. **The feed is laid out again only when the rows' strip changes height**
+    (`WeighedRows.Take`): the heading's tick changes with every tick of a playing replay.
   - A live feed, a card and the corridor's replay have no lanes, so none of this, and `MissionScene.Picked` stays null.

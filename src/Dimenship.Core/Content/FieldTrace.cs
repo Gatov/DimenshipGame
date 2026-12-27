@@ -160,20 +160,32 @@ internal sealed class TraceRecorder
     /// <summary>A trip of this many bots begins.</summary>
     public void Begin(int bots) => _bots = Enumerable.Range(0, bots).Select(_ => new List<TraceEntry>()).ToArray();
 
-    /// <summary>
-    /// Keeps the entry unless it is the bot's last decision made again, and answers the tick of the entry then in force:
-    /// what a target kept later names as its pick, so that it always names an entry that is here.
-    /// </summary>
-    public long Record(int bot, TraceEntry entry)
+    /// <summary>Keeps the entry unless it is the bot's last decision made again.</summary>
+    public void Record(int bot, TraceEntry entry)
     {
         var entries = _bots[bot];
-        if (entries.Count > 0 && Same(entries[^1], entry))
+        if (entries.Count == 0 || !Same(entries[^1], entry))
         {
-            return entries[^1].At;
+            entries.Add(entry);
         }
+    }
 
-        entries.Add(entry);
-        return entry.At;
+    /// <summary>
+    /// A bot keeps the target it has, <paramref name="rock"/>. The pick it names is found here and not carried by the
+    /// trip: a target is set by a pick and by nothing else, and every decision since has kept it, so the bot's last
+    /// entry is that pick or a keeping of it, and the tick named is always an entry that is here. Anything else last
+    /// is a target nobody picked, which is refused, since its rows would be another decision's.
+    /// </summary>
+    public void Keep(int bot, long tick, int rock)
+    {
+        var last = _bots[bot][^1];
+        var pickedAt = last.Cause switch
+        {
+            TraceCause.Picked => last.At,
+            TraceCause.Kept => last.PickedAt!.Value,
+            _ => throw new InvalidOperationException($"A target kept at tick {tick} after {last.Cause}, which chose none."),
+        };
+        Record(bot, new TraceEntry(tick, TraceCause.Kept, rock, PickedAt: pickedAt));
     }
 
     private static bool Same(TraceEntry a, TraceEntry b) =>

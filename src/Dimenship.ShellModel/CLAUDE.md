@@ -315,8 +315,10 @@ does, as one sentence, `{NAME} · {DOING} · {CAUSE}`, and at VERBOSE the rows o
   sentence never explains a trip that did not happen. The words come from the crew's own copies of the programs.
 - **Every word is in `ReasonWords`**, which takes no decision, and a rule's line is `RuleText`'s, never written again:
   a rock's reading is cut from the line `RuleText` prints for a where on that property.
-- **`Tones` says what each row is** (`RowTone`: the heading, the rock chosen, one left behind it, one refused), so a
-  view lights a row without reading its words.
+- **`Listed` is the rows with what each is** (`ReasonRow`: its words and a `RowTone`, the heading, the rock chosen,
+  one left behind it, one refused), so a view lights a row without reading its words; `Rows` and `Tones` are its two
+  halves. `Shown` is the cells a view draws of them as `ReplayLaneLayout.Verbose` stands them, the one that counts
+  the rocks left out included.
 - **Outside the work there is no sentence and no row**: the tick the work ends on is outside it. A row's ticks count
   from the launch, as the replay's clock and its marks do.
 - **The reasons are `MissionMonitorModel.Reasons`**, made with `Lanes` in `Open` (from the crew the mission kept,

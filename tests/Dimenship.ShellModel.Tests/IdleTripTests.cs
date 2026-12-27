@@ -249,13 +249,20 @@ public class IdleTripTests
 
     private static Leg At(string place) => new(place, place, 0);
 
-    /// <summary>What the camera keeps in view beside the one it follows.</summary>
-    private static List<Leg> Kept(StagePose pose)
+    /// <summary>What the camera keeps in view beside the one it follows, or beside the bot of a lane picked.</summary>
+    private static List<Leg> Kept(StagePose pose, int? lane = null)
     {
         var kept = new List<Leg> { At("left from the last frame") };
-        pose.KeptInView(kept);
+        pose.KeptInView(kept, lane);
         return kept;
     }
+
+    private static CrewPose Idle(string dock) => new(At(dock), TimelineEventKind.Hold, null);
+
+    private static CrewPose Cuts(string stand, string rock) => new(At(stand), TimelineEventKind.Cut, new Facing(rock, null, 0, false));
+
+    private static StagePose Pose(CrewPose? first, params CrewPose?[] further) =>
+        new(new CraftShift(CraftPresence.Present, 0), first?.Where, first?.Doing, first?.Facing, further.Length == 0 ? null : further);
 
     /// <summary>
     /// The camera follows the first miner that is out: the first while it is, one with work in hand at its dock included, and
@@ -264,11 +271,6 @@ public class IdleTripTests
     [Test]
     public void TheFirstMinerThatIsOut_IsTheOneFollowed()
     {
-        CrewPose Idle(string dock) => new(At(dock), TimelineEventKind.Hold, null);
-        CrewPose Cuts(string stand, string rock) => new(At(stand), TimelineEventKind.Cut, new Facing(rock, null, 0, false));
-        StagePose Pose(CrewPose? first, params CrewPose?[] further) =>
-            new(new CraftShift(CraftPresence.Present, 0), first?.Where, first?.Doing, first?.Facing, further.Length == 0 ? null : further);
-
         var second = Cuts("stand_2", "rock_2");
         Assert.That(Pose(Cuts("stand_1", "rock_1"), second).Followed, Is.EqualTo(At("stand_1")));
         Assert.That(Kept(Pose(Cuts("stand_1", "rock_1"), second)), Is.EqualTo(new[] { At("rock_1") }), "the other is at another rock");
@@ -289,20 +291,6 @@ public class IdleTripTests
         Assert.That(Kept(Pose(null, new CrewPose?[] { null })), Is.Empty);
     }
 
-    private static CrewPose IdleAt(string dock) => new(At(dock), TimelineEventKind.Hold, null);
-
-    private static CrewPose CutsAt(string stand, string rock) => new(At(stand), TimelineEventKind.Cut, new Facing(rock, null, 0, false));
-
-    private static StagePose PoseOf(CrewPose? first, params CrewPose?[] further) =>
-        new(new CraftShift(CraftPresence.Present, 0), first?.Where, first?.Doing, first?.Facing, further.Length == 0 ? null : further);
-
-    private static List<Leg> Kept(StagePose pose, int? lane)
-    {
-        var kept = new List<Leg> { At("left from the last frame") };
-        pose.KeptInView(kept, lane);
-        return kept;
-    }
-
     /// <summary>
     /// A replay's sentence is about the bot the player picked, so the viewer stays on that bot: idle at its dock while
     /// another mines, and at the craft while it is aboard. A sentence about a bot off the picture explains nothing.
@@ -310,16 +298,16 @@ public class IdleTripTests
     [Test]
     public void TheViewerFollowsTheLanePicked_WhateverItsBotDoes()
     {
-        var first = CutsAt("stand_1", "rock_1");
-        var third = CutsAt("stand_3", "rock_1");
+        var first = Cuts("stand_1", "rock_1");
+        var third = Cuts("stand_3", "rock_1");
 
-        Assert.That(PoseOf(first, IdleAt("dock_2")).FollowedOn(1), Is.EqualTo(At("dock_2")), "idle at its dock, and still the one");
-        Assert.That(Kept(PoseOf(first, IdleAt("dock_2")), 1), Is.Empty, "it cuts nothing");
-        Assert.That(PoseOf(first, null, third).FollowedOn(1), Is.Null, "aboard: the craft is where it is");
-        Assert.That(Kept(PoseOf(first, null, third), 1), Is.Empty);
-        Assert.That(PoseOf(first, null, third).FollowedOn(2), Is.EqualTo(At("stand_3")));
-        Assert.That(Kept(PoseOf(first, null, third), 2), Is.EqualTo(new[] { At("rock_1"), At("stand_1") }), "its rock, and who shares it");
-        Assert.That(PoseOf(IdleAt("dock"), CutsAt("stand_2", "rock_2")).FollowedOn(0), Is.EqualTo(At("dock")));
+        Assert.That(Pose(first, Idle("dock_2")).FollowedOn(1), Is.EqualTo(At("dock_2")), "idle at its dock, and still the one");
+        Assert.That(Kept(Pose(first, Idle("dock_2")), 1), Is.Empty, "it cuts nothing");
+        Assert.That(Pose(first, null, third).FollowedOn(1), Is.Null, "aboard: the craft is where it is");
+        Assert.That(Kept(Pose(first, null, third), 1), Is.Empty);
+        Assert.That(Pose(first, null, third).FollowedOn(2), Is.EqualTo(At("stand_3")));
+        Assert.That(Kept(Pose(first, null, third), 2), Is.EqualTo(new[] { At("rock_1"), At("stand_1") }), "its rock, and who shares it");
+        Assert.That(Pose(Idle("dock"), Cuts("stand_2", "rock_2")).FollowedOn(0), Is.EqualTo(At("dock")));
     }
 
     /// <summary>
@@ -329,16 +317,16 @@ public class IdleTripTests
     [Test]
     public void TheLaneAViewerIsOn_IsTheOnePicked_AndWithNoneTheOneItFollows()
     {
-        var out2 = PoseOf(IdleAt("dock"), CutsAt("stand_2", "rock_2"));
+        var out2 = Pose(Idle("dock"), Cuts("stand_2", "rock_2"));
 
         Assert.That(out2.LaneOn(null), Is.EqualTo(1), "the first that is out");
         Assert.That(out2.LaneOn(0), Is.Zero, "picked, though it idles");
         Assert.That(out2.LaneOn(9), Is.EqualTo(1), "a lane the trip has not is no pick");
         Assert.That(out2.LaneOn(-1), Is.EqualTo(1));
-        Assert.That(PoseOf(null, null, CutsAt("stand_3", "rock_2")).LaneOn(null), Is.EqualTo(2));
-        Assert.That(PoseOf(IdleAt("dock")).LaneOn(null), Is.Zero, "none out: the first");
+        Assert.That(Pose(null, null, Cuts("stand_3", "rock_2")).LaneOn(null), Is.EqualTo(2));
+        Assert.That(Pose(Idle("dock")).LaneOn(null), Is.Zero, "none out: the first");
 
-        foreach (var pose in new[] { out2, PoseOf(null, null, CutsAt("stand_3", "rock_2")), PoseOf(IdleAt("dock")) })
+        foreach (var pose in new[] { out2, Pose(null, null, Cuts("stand_3", "rock_2")), Pose(Idle("dock")) })
         {
             for (int? lane = -1; lane < 4; lane++)
             {
@@ -352,11 +340,11 @@ public class IdleTripTests
     {
         var poses = new[]
         {
-            PoseOf(CutsAt("stand_1", "rock_1"), CutsAt("stand_2", "rock_1")),
-            PoseOf(IdleAt("dock"), CutsAt("stand_2", "rock_2")),
-            PoseOf(null, null, CutsAt("stand_3", "rock_2")),
-            PoseOf(IdleAt("dock")),
-            PoseOf(null, new CrewPose?[] { null }),
+            Pose(Cuts("stand_1", "rock_1"), Cuts("stand_2", "rock_1")),
+            Pose(Idle("dock"), Cuts("stand_2", "rock_2")),
+            Pose(null, null, Cuts("stand_3", "rock_2")),
+            Pose(Idle("dock")),
+            Pose(null, new CrewPose?[] { null }),
         };
 
         foreach (var pose in poses)

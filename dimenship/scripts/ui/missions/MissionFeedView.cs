@@ -319,12 +319,13 @@ public sealed partial class MissionFeedView : Control
 
     /// <summary>
     /// Shows <paramref name="rows"/> over the picture's foot, the heading first and then a rock each
-    /// (<see cref="ReplayReasons.Rows"/>), each lit by its tone (<see cref="ReplayReasons.Tones"/>), or takes them
-    /// away when there are none. Asked every frame by a replay, so unchanged rows are left as they stand.
+    /// (<see cref="ReplayReasons.Listed"/>), each lit by its tone, or takes them away when there are none. Asked every
+    /// frame by a replay, so unchanged rows are left as they stand, and the feed is laid out again only when their
+    /// strip changes height: the heading's tick changes with every tick of a playing replay, and nothing else does.
     /// </summary>
-    public void ShowWeighed(IReadOnlyList<string> rows, IReadOnlyList<RowTone> tones)
+    public void ShowWeighed(IReadOnlyList<ReasonRow> rows)
     {
-        if (_weighed.Take(rows, tones))
+        if (_weighed.Take(rows))
         {
             Relayout();
         }
@@ -740,12 +741,15 @@ public sealed partial class MissionFeedView : Control
     {
         private static readonly StyleBoxFlat Back = ShellTheme.Scrim();
 
-        private IReadOnlyList<string> _rows = Array.Empty<string>();
-        private IReadOnlyList<RowTone> _tones = Array.Empty<RowTone>();
-        private VerboseRows _plan;
+        private IReadOnlyList<ReasonRow> _rows = Array.Empty<ReasonRow>();
 
-        /// <summary>The widest row, measured once for the rows held; -1 until then.</summary>
-        private float _widest = -1f;
+        /// <summary>The room last given by <see cref="Fit"/>, which rows taken since are planned in.</summary>
+        private float _width;
+        private float _room;
+
+        /// <summary>How the rows held stand in that room, and the cells that makes of them (<see cref="ReplayReasons.Shown"/>).</summary>
+        private VerboseRows _plan;
+        private IReadOnlyList<ReasonRow> _cells = Array.Empty<ReasonRow>();
 
         public WeighedRows()
         {
@@ -753,30 +757,21 @@ public sealed partial class MissionFeedView : Control
             ClipContents = true;
         }
 
-        public override void _Notification(int what)
-        {
-            if (what == NotificationThemeChanged)
-            {
-                _widest = -1f;
-            }
-        }
-
         /// <summary>
-        /// Takes <paramref name="rows"/> to show, a tone each; false when they are the ones held. A row's tone is
-        /// what became of its rock, which its words say too, so rows that read the same are lit the same.
+        /// Takes <paramref name="rows"/> to show and stands them in the room last given; true when their strip is
+        /// another height for it, which is when the feed around it has to be laid out again.
         /// </summary>
-        public bool Take(IReadOnlyList<string> rows, IReadOnlyList<RowTone> tones)
+        public bool Take(IReadOnlyList<ReasonRow> rows)
         {
             if (rows.SequenceEqual(_rows))
             {
                 return false;
             }
 
+            var high = _plan.Rows;
             _rows = rows;
-            _tones = tones;
-            _widest = -1f;
-            QueueRedraw();
-            return true;
+            Plan();
+            return _plan.Rows != high;
         }
 
         /// <summary>
@@ -785,32 +780,31 @@ public sealed partial class MissionFeedView : Control
         /// </summary>
         public float Fit(float width, float room)
         {
+            _width = width;
+            _room = room;
+            Plan();
+            return ReplayLaneLayout.VerboseHeight(_plan.Rows);
+        }
+
+        /// <summary>A column is as wide as the widest row, and one wider than the view is one column, cut.</summary>
+        private void Plan()
+        {
             var plan = default(VerboseRows);
             if (_rows.Count > 0)
             {
-                if (_widest < 0f)
-                {
-                    var font = GetThemeDefaultFont();
-                    _widest = _rows.Max(row => font.GetStringSize(row, HorizontalAlignment.Left, -1, ShellPalette.FontMicro).X);
-                }
-
-                // A row wider than the view is one column and cut, never a reason for none.
-                var column = Mathf.Min(_widest, Mathf.Max(1f, width - (2 * ReplayLaneLayout.VerboseInsetX)));
-                plan = ReplayLaneLayout.Verbose(_rows.Count, column, width, room);
+                var font = GetThemeDefaultFont();
+                var widest = _rows.Max(row => font.GetStringSize(row.Text, HorizontalAlignment.Left, -1, ShellPalette.FontMicro).X);
+                plan = ReplayLaneLayout.Verbose(_rows.Count, widest, _width, _room);
             }
 
-            if (plan != _plan)
-            {
-                _plan = plan;
-                QueueRedraw();
-            }
-
-            return ReplayLaneLayout.VerboseHeight(plan.Shown > 0 ? plan.Rows : 0);
+            _plan = plan;
+            _cells = ReplayReasons.Shown(_rows, plan);
+            QueueRedraw();
         }
 
         public override void _Draw()
         {
-            if (_plan.Shown == 0)
+            if (_cells.Count == 0)
             {
                 return;
             }
@@ -821,16 +815,12 @@ public sealed partial class MissionFeedView : Control
             var size = ShellPalette.FontMicro;
             var wide = (Size.X - (2 * ReplayLaneLayout.VerboseInsetX) - ((_plan.Columns - 1) * ReplayLaneLayout.VerboseGap)) / _plan.Columns;
             var baseline = (ReplayLaneLayout.VerboseLine + font.GetAscent(size) - font.GetDescent(size)) / 2f;
-            for (var i = 0; i < _plan.Shown; i++)
+            for (var i = 0; i < _cells.Count; i++)
             {
-                // The count of rows left out is about the list, as the heading is, and reads as it does.
-                var counts = i >= _plan.Kept;
                 var at = new Vector2(
                     ReplayLaneLayout.VerboseInsetX + ((i / _plan.Rows) * (wide + ReplayLaneLayout.VerboseGap)),
                     ReplayLaneLayout.VerboseInsetY + ((i % _plan.Rows) * ReplayLaneLayout.VerboseLine) + baseline);
-                DrawString(
-                    font, at, counts ? ReasonWords.More(_plan.More) : _rows[i], HorizontalAlignment.Left, Mathf.Max(1f, wide), size,
-                    Colour(counts || i >= _tones.Count ? RowTone.Heading : _tones[i]));
+                DrawString(font, at, _cells[i].Text, HorizontalAlignment.Left, Mathf.Max(1f, wide), size, Colour(_cells[i].Tone));
             }
         }
 

@@ -1,6 +1,7 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Programs;
+using Dimenship.Shell;
 
 namespace Dimenship.ShellModel.Missions;
 
@@ -87,7 +88,7 @@ public sealed class ReplayReasons
     /// the first row alone. None outside the work.
     /// </summary>
     public IReadOnlyList<string> Rows(int lane, long ticksFromLaunch) =>
-        Weighed(lane, ticksFromLaunch).Select(row => row.Text).ToList();
+        Listed(lane, ticksFromLaunch).Select(row => row.Text).ToList();
 
     /// <summary>
     /// What each of <see cref="Rows"/>' rows is, in their order, for a view to light them by: the heading, the rock
@@ -95,11 +96,15 @@ public sealed class ReplayReasons
     /// that was chosen, and a view that told them apart by their words would decide what the words mean.
     /// </summary>
     public IReadOnlyList<RowTone> Tones(int lane, long ticksFromLaunch) =>
-        Weighed(lane, ticksFromLaunch).Select(row => row.Tone).ToList();
+        Listed(lane, ticksFromLaunch).Select(row => row.Tone).ToList();
 
-    private List<(string Text, RowTone Tone)> Weighed(int lane, long ticksFromLaunch)
+    /// <summary>
+    /// <see cref="Rows"/> and <see cref="Tones"/> as the one list they are halves of, which is what a view is handed:
+    /// two lists side by side must be kept to one length by whoever carries them, and each is the weighing worded again.
+    /// </summary>
+    public IReadOnlyList<ReasonRow> Listed(int lane, long ticksFromLaunch)
     {
-        var rows = new List<(string, RowTone)>();
+        var rows = new List<ReasonRow>();
         if (!InTheWork(lane, ticksFromLaunch))
         {
             return rows;
@@ -107,13 +112,13 @@ public sealed class ReplayReasons
 
         var entry = _trace.At(lane, ticksFromLaunch - _lanes.WorkStart);
         var pick = PickOf(lane, entry);
-        rows.Add((
+        rows.Add(new ReasonRow(
             ReasonWords.Decided(
                 ticksFromLaunch, _lanes.WorkStart + entry.At, entry.Cause == TraceCause.Kept ? _lanes.WorkStart + pick.At : null),
             RowTone.Heading));
         if (pick.Weighed is { } weighed && Target(lane, pick) is { } target)
         {
-            rows.AddRange(weighed.Candidates.Select(rock => (
+            rows.AddRange(weighed.Candidates.Select(rock => new ReasonRow(
                 ReasonWords.Row(
                     rock.Number,
                     Properties().Where(p => rock.Numbers.ContainsKey(p.Id)).Select(p => Reading(p, rock.Numbers[p.Id])),
@@ -124,13 +129,30 @@ public sealed class ReplayReasons
         return rows;
     }
 
+    /// <summary>
+    /// The cells a view draws of <paramref name="rows"/> where they stand as <paramref name="plan"/> has them
+    /// (<see cref="ReplayLaneLayout.Verbose"/>): the rows kept, and after them, where some were left out, one cell that
+    /// counts those and reads as the heading does, being about the list and not a rock. None for a plan with no room.
+    /// </summary>
+    public static IReadOnlyList<ReasonRow> Shown(IReadOnlyList<ReasonRow> rows, VerboseRows plan)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        var cells = rows.Take(plan.Kept).ToList();
+        if (plan.More > 0)
+        {
+            cells.Add(new ReasonRow(ReasonWords.More(plan.More), RowTone.Heading));
+        }
+
+        return cells;
+    }
+
     private bool InTheWork(int lane, long tick) =>
         lane >= 0 && lane < _lanes.Bots.Count && tick >= _lanes.WorkStart && tick < _lanes.WorkEnd;
 
     /// <summary>The lane's span under the tick, worded with where the run's leg there leads or stands.</summary>
     private string Doing(int lane, long tick, long work)
     {
-        var kind = _lanes.Bots[lane].Spans.First(span => span.Start <= tick && tick < span.End).Kind;
+        var kind = _lanes.SpanAt(lane, tick)!.Kind;
         var rock = _trace.Run.LegAt(lane, work * MilliTick).Rock;
         return kind switch
         {
@@ -209,14 +231,21 @@ public sealed class ReplayReasons
     /// A number of a rock as the program's text writes one of that property, so <c>120 m</c> here is the <c>120 m</c> of
     /// a <c>where distance</c> line. It is taken from the line <see cref="RuleText"/> prints for a where on the property,
     /// after its comparison: the kernel's text keeps its amounts to itself, and a formatter here would be a second one.
+    /// A line with no comparison in it is refused, since a cut taken from wherever it fell would show as a reading.
     /// </summary>
     private string Reading(TargetProperty property, long value)
     {
         var line = Words(new WhereNumber(property.Id, Comparison.Equal, value));
         var symbol = $" {RuleText.Symbol(Comparison.Equal)} ";
-        return ReasonWords.Reading(property, value, line[(line.IndexOf(symbol, StringComparison.Ordinal) + symbol.Length)..]);
+        var at = line.IndexOf(symbol, StringComparison.Ordinal);
+        return at < 0
+            ? throw new InvalidOperationException($"The line of a where on {property.Id} has no comparison to read its amount after: '{line}'.")
+            : ReasonWords.Reading(property, value, line[(at + symbol.Length)..]);
     }
 }
+
+/// <summary>One of a replay's verbose rows (<see cref="ReplayReasons.Listed"/>): its words, and what it is.</summary>
+public readonly record struct ReasonRow(string Text, RowTone Tone);
 
 /// <summary>
 /// What one of a replay's verbose rows is (<see cref="ReplayReasons.Tones"/>): the heading that gives the ticks, the

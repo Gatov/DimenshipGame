@@ -4,6 +4,7 @@ using Dimenship.Core.Simulation;
 using Dimenship.Core.Tests.Programs;
 using Dimenship.Core.Tests.Simulation;
 using NUnit.Framework;
+using static Dimenship.Core.Tests.Content.FieldRunTests;
 
 namespace Dimenship.Core.Tests.Content;
 
@@ -18,21 +19,11 @@ public class FieldTraceTests
 
     private static readonly TargetKindId RockKind = new("rock");
     private static readonly FieldRules Rift = FieldVessel.Field;
-    private static readonly ContentCatalog Catalog = FieldRunTests.Catalog;
     private static readonly FacilityProgram Nearest = SpecPrograms.NearestRock;
     private static readonly SortBy NearestFirst = new("distance", SortOrder.Low);
     private static readonly WhereNumber Untaken = new("locks", Comparison.LessThan, 1);
-    private static readonly RuleStep[] HomeAndExit = { new ReturnToCraft(), new ExitProgram() };
-
     /// <summary>Nearest Rock among the rocks no other bot has.</summary>
     private static readonly FacilityProgram SpreadOut = Program(FieldVessel.SpreadOut.ToArray());
-
-    private static FacilityProgram Program(params ProgramRule[] rules) => Nearest with { Rules = rules };
-
-    private static ProgramRule Find(string name, TargetKindId kind, params TargetStage[] stages) =>
-        new(name, new RuleStep[] { SpecPrograms.If(new FactHolds(Fact.HasNoTarget), new RuleStep[] { new SetTarget(kind, stages) }) });
-
-    private static ProgramRule Find(params TargetStage[] stages) => Find("Find", RockKind, stages);
 
     private static FieldTrace Trace(IReadOnlyList<FieldRock> rocks, params FacilityProgram[] programs) => Trace(Rift, rocks, Hold, programs);
 

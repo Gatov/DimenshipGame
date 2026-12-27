@@ -3,6 +3,7 @@ using Dimenship.Core.Content;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Shell;
 using Dimenship.ShellModel.Missions;
 using NUnit.Framework;
 
@@ -498,6 +499,9 @@ public sealed class ReplayReasonsTests
 
         var first = trip.Reasons.Tones(0, trip.Start);
         Assert.That(first, Has.Count.EqualTo(trip.Rows(0, 0).Count), "a tone a row");
+        Assert.That(
+            trip.Reasons.Listed(0, trip.Start).Select(row => (row.Text, row.Tone)), Is.EqualTo(trip.Rows(0, 0).Zip(first)),
+            "one list, which the rows and the tones are each a half of");
         Assert.That(first[0], Is.EqualTo(RowTone.Heading));
         Assert.That(first[taken], Is.EqualTo(RowTone.Chosen));
         Assert.That(first.Count(tone => tone == RowTone.Chosen), Is.EqualTo(1));
@@ -548,6 +552,26 @@ public sealed class ReplayReasonsTests
     {
         Assert.That(ReasonWords.More(9), Is.EqualTo("+ 9 MORE ROCKS"));
         Assert.That(ReasonWords.More(1), Is.EqualTo("+ 1 MORE ROCK"));
+    }
+
+    /// <summary>
+    /// Which cell is the count, and that it reads as the heading does, is said where a test reaches it: a view that
+    /// chose the cell would be the one place the rows' order is decided with nothing to hold it.
+    /// </summary>
+    [Test]
+    public void WhereTheRowsDoNotAllFit_TheCellAfterThoseKept_CountsTheRest_AndReadsAsTheHeading()
+    {
+        var rows = new[]
+        {
+            new ReasonRow("TICK 9", RowTone.Heading), new ReasonRow("ROCK 1", RowTone.Chosen), new ReasonRow("ROCK 2", RowTone.Left),
+            new ReasonRow("ROCK 3", RowTone.Refused), new ReasonRow("ROCK 4", RowTone.Left),
+        };
+
+        Assert.That(
+            ReplayReasons.Shown(rows, new VerboseRows(Columns: 1, Rows: 3, Kept: 2, More: 3)),
+            Is.EqualTo(new[] { rows[0], rows[1], new ReasonRow("+ 3 MORE ROCKS", RowTone.Heading) }));
+        Assert.That(ReplayReasons.Shown(rows, new VerboseRows(Columns: 2, Rows: 3, Kept: 5, More: 0)), Is.EqualTo(rows), "all of them, and no count");
+        Assert.That(ReplayReasons.Shown(rows, default), Is.Empty, "no room for the heading and a count is no row at all");
     }
 
     [Test]

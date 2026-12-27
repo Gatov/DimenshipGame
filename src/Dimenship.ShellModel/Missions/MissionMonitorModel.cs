@@ -310,12 +310,10 @@ public sealed class MissionMonitorModel : IParked
 
         var lane = PickedLane ?? followed ?? 0;
         var sentence = Reasons?.Sentence(lane, ticksFromLaunch) ?? "";
-        var listed = verbose && Reasons is not null;
         return new ReplaySaid(
             lane,
             sentence,
-            listed ? Reasons!.Rows(lane, ticksFromLaunch) : Array.Empty<string>(),
-            listed ? Reasons!.Tones(lane, ticksFromLaunch) : Array.Empty<RowTone>(),
+            verbose && Reasons is not null ? Reasons.Listed(lane, ticksFromLaunch) : Array.Empty<ReasonRow>(),
             PickedLane ?? (sentence.Length > 0 ? lane : null));
     }
 
@@ -719,8 +717,8 @@ public sealed class MissionMonitorModel : IParked
 /// about, the sentence (empty outside the work), the rows of the rocks its pick weighed with a tone each (none below
 /// the log's verbose level), and the lane whose name is lit, null for none.
 /// </summary>
-public sealed record ReplaySaid(int Lane, string Sentence, IReadOnlyList<string> Rows, IReadOnlyList<RowTone> Tones, int? Marked)
+public sealed record ReplaySaid(int Lane, string Sentence, IReadOnlyList<ReasonRow> Rows, int? Marked)
 {
     /// <summary>Nothing to say and nobody to mark: no replay, no lanes on screen, or a trip with no reasons and no pick.</summary>
-    public static ReplaySaid Nothing { get; } = new(0, "", Array.Empty<string>(), Array.Empty<RowTone>(), null);
+    public static ReplaySaid Nothing { get; } = new(0, "", Array.Empty<ReasonRow>(), null);
 }

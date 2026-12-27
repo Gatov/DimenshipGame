@@ -75,11 +75,7 @@ public static class RuleRunner
 
                     break;
                 default:
-                    if (list is not null)
-                    {
-                        watch?.Reaching(ProgramPath.At(list, i));
-                    }
-
+                    watch?.Reaching(ProgramPath.At(list!, i));
                     cycle.Do(step);
                     break;
             }

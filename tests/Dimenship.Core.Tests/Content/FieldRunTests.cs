@@ -30,7 +30,7 @@ public class FieldRunTests
         .Item(FieldVessel.MatterMix)
         .Catalog();
 
-    private static readonly RuleStep[] HomeAndExit = { new ReturnToCraft(), new ExitProgram() };
+    internal static readonly RuleStep[] HomeAndExit = { new ReturnToCraft(), new ExitProgram() };
 
     private static readonly FacilityProgram Nearest = SpecPrograms.NearestRock;
 
@@ -61,14 +61,14 @@ public class FieldRunTests
     internal static IReadOnlyList<FacilityProgram> OwnPrograms =>
         new[] { Nearest, Fill, Free, NoReturn, OnlyBig }.Concat(AwkwardPrograms().Select(c => (FacilityProgram)c.Arguments[0]!)).ToList();
 
-    private static FacilityProgram Program(params ProgramRule[] rules) => Nearest with { Rules = rules };
+    internal static FacilityProgram Program(params ProgramRule[] rules) => Nearest with { Rules = rules };
 
     private static ProgramRule FillsFirst(int percent) =>
         new("Go home", new RuleStep[] { SpecPrograms.If(new CargoFillIs(Comparison.GreaterOrEqual, percent), HomeAndExit) });
 
-    private static ProgramRule Find(params TargetStage[] stages) => Find("Find", RockKind, stages);
+    internal static ProgramRule Find(params TargetStage[] stages) => Find("Find", RockKind, stages);
 
-    private static ProgramRule Find(string name, TargetKindId kind, params TargetStage[] stages) =>
+    internal static ProgramRule Find(string name, TargetKindId kind, params TargetStage[] stages) =>
         new(name, new RuleStep[] { SpecPrograms.If(new FactHolds(Fact.HasNoTarget), new RuleStep[] { new SetTarget(kind, stages) }) });
 
     private static FieldRun Run(IReadOnlyList<FieldRock> rocks, params FacilityProgram[] programs) =>

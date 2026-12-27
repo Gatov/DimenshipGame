@@ -901,15 +901,7 @@ public class MissionMonitorModelTests
     [Test]
     public void AProgramGivenSinceTheTrip_ChangesNothingOfItsReasons()
     {
-        var vessel = new Vessel();
-        var dock = new ExecutorId("dock_a");
-        vessel.Commission(dock);
-        vessel.PutInHangar(Runs.MinerBuild);
-        vessel.PutInHangar(Runs.MinerBuild);
-        vessel.Engine.Advance(1);
-        Launches.Send(vessel.Engine, dock, Runs.RiftId, 2);
-        Missions.AdvanceUntilAllHome(vessel.Engine);
-        var home = vessel.Engine.Snapshot.Missions.Single();
+        var (vessel, _, home) = AfterATripOfTwo();
         Assert.That(home.Crew, Is.All.EqualTo(Runs.NearestRock), "fixture: both flew the program a new bot starts on");
         var before = NewModel();
         before.Open(home, Vessel.Catalog, vessel.Engine.Snapshot);
@@ -1013,7 +1005,7 @@ public class MissionMonitorModelTests
 
         var said = model.Said(followed: 0, tick, lanesShown: false, verbose: true);
 
-        Assert.That((said.Sentence, said.Rows.Count, said.Tones.Count, said.Marked), Is.EqualTo(("", 0, 0, (int?)null)));
+        Assert.That((said.Sentence, said.Rows.Count, said.Marked), Is.EqualTo(("", 0, (int?)null)));
     }
 
     [Test]
@@ -1025,12 +1017,12 @@ public class MissionMonitorModelTests
         var tick = model.Lanes!.WorkStart;
 
         var plain = model.Said(followed: 1, tick, lanesShown: true, verbose: false);
-        Assert.That((plain.Rows.Count, plain.Tones.Count), Is.EqualTo((0, 0)));
+        Assert.That(plain.Rows, Is.Empty);
         Assert.That(plain.Sentence, Is.Not.Empty);
 
         var verbose = model.Said(followed: 1, tick, lanesShown: true, verbose: true);
-        Assert.That(verbose.Rows, Is.EqualTo(reasons.Rows(1, tick)));
-        Assert.That(verbose.Tones, Is.EqualTo(reasons.Tones(1, tick)));
+        Assert.That(verbose.Rows, Is.EqualTo(reasons.Listed(1, tick)));
+        Assert.That(verbose.Rows.Select(row => row.Tone), Is.EqualTo(reasons.Tones(1, tick)));
         Assert.That(verbose.Sentence, Is.EqualTo(plain.Sentence));
     }
 
