@@ -452,23 +452,23 @@ public static ComputingReport? For(Scenario scenario, WorldSnapshot snapshot, Co
 - Produces: `ShellActions.SimulationRequested` (`Action<MissionId?>`, null for the latest field);
   `MissionMonitorPanel.OpenSimulation(SimulatedTrip)`.
 
-- [ ] **Step 1: `ShellRoot.OpenSimulation(MissionId? trip)`**, beside `OpenLaunch`. It opens nothing when
+- [x] **Step 1: `ShellRoot.OpenSimulation(MissionId? trip)`**, beside `OpenLaunch`. It opens nothing when
   `Modals.MayOpen(ModalLayer.Launch)` is false or no field is on offer. It builds a `SimulationComposer` over
   `_context.Parked.Get<SimulationSetup>()` and a `LaunchHoloscreen` over it, **named `SimulationSetup` and not
   `LaunchHoloscreen`**, because the rehearsal's autopilot finds the launch screen by that name. On `Simulated` it closes
   the screen, opens the console on the Missions panel as `MissionRequested` does, and calls the panel's
   `OpenSimulation`. A world replaced while it is up closes it with the world (review focus 3).
-- [ ] **Step 2: The screen in its simulation form**, drawn only when the setup is a `SimulationComposer`: the marks of
+- [x] **Step 2: The screen in its simulation form**, drawn only when the setup is a `SimulationComposer`: the marks of
   the chosen variant; the field picker where the site's detail stands, listing `Fields` by `Words`; every bot named
   through `SimulationWords.Copy`, with `Where` under it on the rail and in a picker row; `Readout` where the typical
   trip stands; one button a `ProgramGift`, disabled with `Refused` as its tooltip, sending `Command` through
   `ShellActions.Execute` and showing a refusal in the kernel's words; and confirm raising `Simulated` with `Trip`.
-- [ ] **Step 3: The doors.** `ComputingSection` refreshes each service's button, tooltip and chip from the view's
+- [x] **Step 3: The doors.** `ComputingSection` refreshes each service's button, tooltip and chip from the view's
   report (they were built once from the table) and SIMULATE calls `SimulationRequested(null)`; `ComputingCard` draws
   the service's line from the same report. `EventLogPanel` adds a `SIMULATE` link after `REPLAY` on a row whose
   `Simulate` is true, with a link target the handler can tell from a replay's.
-- [ ] **Step 4: Build:** `dotnet build dimenship/Dimenship.csproj`; expected: no errors.
-- [ ] **Step 5: Look at it**, in a new Sandbox at 1536 by 864, and save a picture of each to `docs/art/trip-simulation/`:
+- [x] **Step 4: Build:** `dotnet build dimenship/Dimenship.csproj`; expected: no errors.
+- [x] **Step 5: Look at it**, in a new Sandbox at 1536 by 864, and save a picture of each to `docs/art/trip-simulation/`:
   1. Before any trip: SIMULATE is disabled, its chip reads `NO FIELD YET` and its tooltip the reason.
   2. With one Rift trip home: SIMULATE opens the setup on that field, filled as flown, and the readout reads the same
      length twice.
@@ -477,8 +477,8 @@ public static ComputingReport? For(Scenario scenario, WorldSnapshot snapshot, Co
      button appears, disabled while the bot is away.
   5. The log's `missions` filter shows `REPLAY` and `SIMULATE` on the trip that is home, and neither on one away.
   6. A real pad's LAUNCH still opens the launch screen, which nothing marks as a simulation.
-- [ ] **Step 6: Note it** in the two `CLAUDE.md` files: one bullet each, the invariant and a pointer to the spec.
-- [ ] **Step 7: Commit:** `feat: SIMULATE opens a launch screen that sends nothing, from the computer and from a trip`
+- [x] **Step 6: Note it** in the two `CLAUDE.md` files: one bullet each, the invariant and a pointer to the spec.
+- [x] **Step 7: Commit:** `feat: SIMULATE opens a launch screen that sends nothing, from the computer and from a trip`
 
 ### Task 7: A simulation plays, and says what it is
 

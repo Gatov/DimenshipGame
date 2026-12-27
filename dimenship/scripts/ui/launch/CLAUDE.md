@@ -63,3 +63,15 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   **A four-bay craft must also move bays 1 and 2's boxes** in `craft.json`, because bays 3 and 4 stand a
   column starboard of them and the shipped boxes would put that column over the hull. It is held on
   `ModalLayer.Launch` (the modal stack, in `dimenship/scripts/ui/CLAUDE.md`).
+- **Over a `SimulationComposer` the screen is a simulation's setup, and every mark of one is drawn only then**
+  (`docs/superpowers/specs/2026-12-27-trip-simulation-and-analysis-design.md`, Decisions 7, 8 and 10; variant B of
+  `docs/art/trip-simulation/`, the owner's choice). The screen draws an `ILaunchSetup` and holds no word about
+  launching, the hangar or assembling: those are the setup's `Words`. The simulation's node is named `SimulationSetup`,
+  **never `LaunchHoloscreen`**, which is how the rehearsal finds a launch. Its glass has a dashed edge
+  (`ProjectorGlass.Draw(dashed:)`), a lit band under the title says `SIMULATION` and that nothing is sent, and every bot
+  wears `ShellTheme.LitChip(SimulationWords.Virtual)` in its bay, its picker row and the rail, where it also says where
+  the real bot is. The rail lists the past trips whose field may be flown, the readout is `THIS FIELD` beside
+  `AS FLOWN`, and the bar's dashed stretch is the trip as flown where that was the longer (`TripBar.Show(beside:)`). A
+  program pick sends nothing; a GIVE button (`ProgramGift`) is the one command, disabled with its reason while the
+  kernel would refuse it; RUN SIMULATION raises `Simulated` and sends none. The site's window shows no rocks, though
+  the field is known: the scene draws a field only for a trip at a moment.

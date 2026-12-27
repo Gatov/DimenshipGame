@@ -109,6 +109,15 @@ public sealed class ShellActions
     /// </summary>
     public required Action<MissionId> MissionRequested { get; init; }
 
+    /// <summary>
+    /// Open the simulation's setup (trip simulation spec, Decision 11): on the field of the trip given, filled as that
+    /// trip flew, or with null on the setup the player last left, which is the latest field the first time. The
+    /// computer's SIMULATE and a simulation's CHANGE CREW send null; a past trip's SIMULATE names the trip. It does
+    /// nothing while another modal surface is up or while no trip has come home from a rock field, and it sends no
+    /// command: a simulation changes nothing.
+    /// </summary>
+    public required Action<MissionId?> SimulationRequested { get; init; }
+
     /// <summary>Focus views selectable by Ctrl+1..Ctrl+N, in registration order.</summary>
     public IReadOnlyList<PanelId> FocusOrder { get; set; } = Array.Empty<PanelId>();
 

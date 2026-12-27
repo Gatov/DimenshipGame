@@ -116,7 +116,10 @@ public sealed class PastFieldsTests
             $"{ItemQuantity.Digits(home.Run.Rocks.Sum(r => r.Load))} KG",
             $"FLOWN IN {TripClock.Text(TripClock.TripLength(Runs.Rift, home.Work!))}",
         });
-        Assert.That(Of(vessel).Single().Words, Is.EqualTo(words));
+        var field = Of(vessel).Single();
+        Assert.That(field.Words, Is.EqualTo(words));
+        Assert.That(field.Name, Is.EqualTo($"{Units.FormatSimTime(home.DepartedAtTick)} · PAD 1"), "a picker's first line");
+        Assert.That($"{field.Name} · {field.Found}", Is.EqualTo(words), "and its second is the rest");
     }
 
     /// <summary>A save can outlive its pad's place in the vessel; the field its trip found is still one the player saw.</summary>

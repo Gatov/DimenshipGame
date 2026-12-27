@@ -296,6 +296,16 @@ public sealed class SimulationComposer : ILaunchSetup
     public string? Readout => Trip is { } trip ? SimulationWords.Readout(trip.Ticks, Field.FlownTicks) : null;
 
     /// <summary>
+    /// The line over the trip bar: the crew, its work and what it lands beside what the flown trip landed
+    /// (<see cref="SimulationWords.Line"/>), or null with nobody aboard, when there is no trip to speak of.
+    /// </summary>
+    public string? Line =>
+        Trip is { } trip ? SimulationWords.Line(trip.Crew.Count, Estimate.Work, trip.Run.Landed, Field.Flown.Landed) : null;
+
+    /// <summary>The site's name over its drawing, with the trip whose field it is (<see cref="SimulationWords.FieldOf"/>).</summary>
+    public string SiteTitle => SimulationWords.FieldOf(Site.Label, Units.FormatSimTime(Field.Trip.DepartedAtTick));
+
+    /// <summary>
     /// The trip itself, phase by phase (Decision 8): the field is known, so the range is one length three times and
     /// nothing is a sample. No one-bot trip is set beside it, since the comparison a simulation makes is with the trip as
     /// flown. With nobody aboard it is the craft's own flight there and back.
@@ -348,13 +358,13 @@ public sealed class SimulationComposer : ILaunchSetup
             return new LaunchWords(
                 Confirm: SimulationWords.Run,
                 Consequence: _ => SimulationWords.NothingIsSent,
-                AddABot: SimulationWords.AddACopy,
-                NoneToAdd: any ? SimulationWords.OneBotOneBay : SimulationWords.NoBotToCopy,
+                AddABot: SimulationWords.AddAVirtualBot,
+                NoneToAdd: any ? SimulationWords.OneBotOneBay : SimulationWords.NoBotForTheField,
                 NoBotFree: SimulationWords.NoBotLeft,
                 Headline: SimulationWords.Headline,
                 Stock: SimulationWords.YourBots,
-                NoStock: SimulationWords.NoBotToCopy,
-                NothingAboard: SimulationWords.NoCopyAboard);
+                NoStock: SimulationWords.NoBotForTheField,
+                NothingAboard: SimulationWords.NoBotAboard);
         }
     }
 

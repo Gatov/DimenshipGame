@@ -92,6 +92,16 @@ public sealed partial class MissionMonitorPanel : PanelBase
         }
     }
 
+    /// <summary>
+    /// Plays a simulated trip in the main space, as a replay is played (trip simulation spec, Decisions 9 and 12). The
+    /// trip is in no snapshot, so it is handed over whole, and the model keeps it for as long as it plays.
+    /// </summary>
+    public void OpenSimulation(SimulatedTrip trip)
+    {
+        Model.OpenSimulation(trip);
+        Redraw();
+    }
+
     public override void _Ready()
     {
         _row = new HBoxContainer();

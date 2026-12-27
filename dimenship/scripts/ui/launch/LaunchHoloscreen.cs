@@ -32,6 +32,17 @@ namespace Dimenship.Ui;
 /// (<see cref="ILaunchSetup.Words"/>), so a setup that sends nothing is never drawn with a launch's promise.
 /// </para>
 /// <para>
+/// <b>Over a <see cref="SimulationComposer"/> it is the simulation's setup</b> (the same spec, Decisions 7, 8, 10 and
+/// 11; the marks are variant B of <c>docs/art/trip-simulation/</c>, the owner's choice). The node is then named
+/// <c>SimulationSetup</c>, since the rehearsal finds a launch by this class's name; the glass's edge is dashed; a lit
+/// band under the title says SIMULATION and that nothing is sent; every bot wears a lit <c>VIRTUAL</c> chip, in its bay,
+/// its picker row and the list, where it also says where the real bot is; the rail lists the past trips whose field may
+/// be flown; the readout is the trip itself beside the trip as flown; a program pick sends nothing; and the confirming
+/// press raises <see cref="Simulated"/> and sends no command. The one command it can send is a GIVE button's
+/// (<see cref="ProgramGift"/>), disabled with its reason while the kernel would refuse it. Every one of these is drawn
+/// only when the setup is that class, so a launch can wear none of them.
+/// </para>
+/// <para>
 /// The composer is built afresh on each opening and refreshed on every snapshot, so a bot that
 /// leaves the hangar while the screen is open (the other pad launched it) empties the bay and takes
 /// the command away, and CONFIRM cannot launch a stale crew. <see cref="LaunchComposer.Sites"/>,
@@ -81,7 +92,7 @@ public sealed partial class LaunchHoloscreen : Control
     /// <summary>A bot's picture in the hangar's rows: about the mockup's, wide because the frames are.</summary>
     private static readonly Vector2 BotThumb = new(80, 50);
 
-    /// <summary>How many of the hangar's bots the rail shows whole before the rest are scrolled to (<see cref="StockHeight"/>).</summary>
+    /// <summary>How many of the hangar's bots the rail shows whole before the rest are scrolled to (<see cref="ListHeight"/>).</summary>
     private const int StockCards = 2;
 
     /// <summary>A site's scene in its rail entry: a window as wide as the scenes are.</summary>
@@ -94,6 +105,20 @@ public sealed partial class LaunchHoloscreen : Control
     private readonly Control _frame;
     private readonly bool _whole;
     private readonly ILaunchSetup _setup;
+
+    /// <summary>The setup when it is a simulation's, and null for a launch: what every mark of a simulation asks.</summary>
+    private readonly SimulationComposer? _simulation;
+
+    /// <summary>How many past trips the rail shows whole before the rest are scrolled to.</summary>
+    private const int FieldRows = 2;
+
+    private Label _fieldCaption = null!;
+    private ScrollContainer _fieldScroll = null!;
+    private VBoxContainer _fieldList = null!;
+    private readonly List<(MissionId Trip, Button Button)> _fieldButtons = new();
+    private HBoxContainer _gifts = null!;
+    private IReadOnlyList<(string Label, string? Refused)> _shownGifts = Array.Empty<(string, string?)>();
+    private IReadOnlyList<ProgramGift> _offeredGifts = Array.Empty<ProgramGift>();
 
     private ColorRect _scrim = null!;
     private GlassSlab _slab = null!;
@@ -155,10 +180,18 @@ public sealed partial class LaunchHoloscreen : Control
         _context = context;
         _frame = frame;
         _whole = whole;
-        Name = "LaunchHoloscreen";
-
         _setup = setup;
+        _simulation = setup as SimulationComposer;
+
+        // The rehearsal's autopilot finds the launch screen by this name, so a simulation's setup must not bear it.
+        Name = _simulation is null ? "LaunchHoloscreen" : "SimulationSetup";
     }
+
+    /// <summary>
+    /// RUN SIMULATION was pressed, with the trip the bays' virtual bots fly. The caller closes the screen and plays it;
+    /// nothing has been sent and nothing changed.
+    /// </summary>
+    public event Action<SimulatedTrip>? Simulated;
 
     /// <summary>The screen has gone: CANCEL, Esc, a launch or the caller. The caller gives the keyboard back.</summary>
     public event Action? Closed;
@@ -206,7 +239,7 @@ public sealed partial class LaunchHoloscreen : Control
 
         _panel = new PanelContainer { MouseFilter = MouseFilterEnum.Stop };
         _panel.AddThemeStyleboxOverride("panel", ShellTheme.Projector());
-        _panel.Draw += () => ProjectorGlass.Draw(_panel, new Rect2(Vector2.Zero, _panel.Size));
+        _panel.Draw += () => ProjectorGlass.Draw(_panel, new Rect2(Vector2.Zero, _panel.Size), dashed: _simulation is not null);
         AddChild(_panel);
 
         _column = new VBoxContainer();
@@ -423,7 +456,28 @@ public sealed partial class LaunchHoloscreen : Control
         };
         _column.AddChild(rule);
 
-        return new Control[] { kickerRow, _headline, rule };
+        if (_simulation is null)
+        {
+            return new Control[] { kickerRow, _headline, rule };
+        }
+
+        // The band: the one lit row of the glass, so that neither the word nor the sentence can be read past.
+        var band = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
+        band.AddThemeStyleboxOverride("panel", ShellTheme.Lit(chip: false));
+        _column.AddChild(band);
+
+        var words = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        words.AddThemeConstantOverride("separation", ShellPalette.SpaceLg);
+        band.AddChild(words);
+        words.AddChild(ShellTheme.LitText(SimulationWords.Mark, ShellTheme.Strong));
+
+        var sentence = ShellTheme.LitText(SimulationWords.NothingIsSent, ShellTheme.Prose);
+        sentence.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        sentence.VerticalAlignment = VerticalAlignment.Center;
+        sentence.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        words.AddChild(sentence);
+
+        return new Control[] { kickerRow, _headline, rule, band };
     }
 
     private Control BuildMiddle()
@@ -462,6 +516,19 @@ public sealed partial class LaunchHoloscreen : Control
         _siteList = new VBoxContainer();
         _siteList.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         rail.AddChild(_siteList);
+
+        if (_simulation is not null)
+        {
+            // Where a launch's site says how many rocks a field may have, a simulation lists the fields that were found.
+            rail.AddChild(Spacer());
+            _fieldCaption = RailCaption("");
+            rail.AddChild(_fieldCaption);
+            _fieldScroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+            rail.AddChild(_fieldScroll);
+            _fieldList = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            _fieldList.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
+            _fieldScroll.AddChild(_fieldList);
+        }
 
         // The hangar stands at the foot of the rail, so the rail runs the stage's height as the
         // mockup's does, and does not stop a third of the way down beside it.
@@ -565,6 +632,11 @@ public sealed partial class LaunchHoloscreen : Control
         _refusal.Visible = false;
         row.AddChild(_refusal);
 
+        // A simulation's GIVE buttons, left of the way out: the one real command the screen can send.
+        _gifts = new HBoxContainer { Visible = false };
+        _gifts.AddThemeConstantOverride("separation", ShellPalette.SpaceLg);
+        row.AddChild(_gifts);
+
         _cancel = new Button { Text = "CANCEL" };
         ShellTheme.ApplySecondary(_cancel);
         _cancel.Pressed += Close;
@@ -612,10 +684,16 @@ public sealed partial class LaunchHoloscreen : Control
             Mark(button, kind == _setup.Kind);
         }
 
-        if (_shownKind != _setup.Kind)
+        // Another kind lists other sites; a simulation's one site is its field's, and another field may be elsewhere.
+        if (_shownKind != _setup.Kind || !sites.Select(s => s.Id).SequenceEqual(_siteButtons.Select(b => b.Site)))
         {
             _shownKind = _setup.Kind;
             RebuildSites(sites);
+        }
+
+        if (_simulation is { } simulation)
+        {
+            RenderFields(simulation);
         }
 
         foreach (var (id, button, detail) in _siteButtons)
@@ -641,7 +719,9 @@ public sealed partial class LaunchHoloscreen : Control
             RebuildStock(rail);
         }
 
-        _stage.Show(_bays.Select(Face).ToList(), site, estimate, Lanes(site), CraftCaption(), PickerOpen ? _pickerBay : -1);
+        _stage.Show(
+            _bays.Select(Face).ToList(), site, estimate, Lanes(site), CraftCaption(), PickerOpen ? _pickerBay : -1,
+            _simulation?.SiteTitle);
         if (PickerOpen)
         {
             _picker!.Refresh(Choices());
@@ -665,7 +745,27 @@ public sealed partial class LaunchHoloscreen : Control
         _note.ThemeTypeVariation = _setup.MissionNote is null ? ShellTheme.Note : ShellTheme.Tag;
         _tripFast.Text = $"{usually}{TripClock.Text(estimate.Total / MissionPace.DemoSpeed)} AT ×{MissionPace.DemoSpeed}";
         _tripLine.Text = TripLine(site, estimate);
-        _tripBar.Show(estimate);
+        if (_simulation is { } flown)
+        {
+            // The field is known, so the trip is one length and the trip as flown stands beside it (Decision 8). With
+            // nobody aboard there is no trip, and no length is given for the craft's own flight there and back.
+            var trip = flown.Trip;
+            var asFlown = SimulationWords.AsFlown(flown.Field.FlownTicks);
+            _tripCaption.Text = SimulationWords.ThisField;
+            _tripTotal.Text = trip is null ? "–:––" : TripClock.Text(trip.Ticks);
+            _tripSaving.Visible = true;
+            _tripSaving.Text = asFlown;
+            _tripFast.Visible = trip is not null;
+
+            // The band says what the consequence line would, so the line is left to a refusal.
+            _note.Text = "";
+            _tripBar.Show(estimate, trip is null ? null : (flown.Field.FlownTicks, asFlown));
+            RenderGifts(flown);
+        }
+        else
+        {
+            _tripBar.Show(estimate);
+        }
 
         var ready = _setup.Ready;
         _confirm.Disabled = !ready;
@@ -676,6 +776,11 @@ public sealed partial class LaunchHoloscreen : Control
     /// <summary>"2 BOTS · TYPICALLY 2:12 AMONG THE ROCKS · HAUL 8,000 KG MATTER MIX", or a timed site's time on site.</summary>
     private string TripLine(StratumDefinition site, TripEstimate estimate)
     {
+        if (_simulation is { } simulation)
+        {
+            return simulation.Line ?? _setup.Words.NothingAboard;
+        }
+
         var bots = _bays.Count(bay => bay.Bot is not null);
         if (bots == 0 && _bays.Any(bay => bay.Open))
         {
@@ -710,10 +815,12 @@ public sealed partial class LaunchHoloscreen : Control
     /// <summary>"CRAFT · PAD 1 · 2 BAYS", or "… · 1 OF 2 BAYS FILLED" once a bot is aboard, as the 4-bay mockup counts them.</summary>
     private string CraftCaption()
     {
+        // A simulation's craft is the one that flew the field, which may be away or gone: it says whose it is.
         var crew = _setup.Crew;
+        var whose = _simulation is null ? _setup.PadName : SimulationWords.FlewIt(_setup.PadName);
         return crew == 0
-            ? $"CRAFT · {_setup.PadName} · {_bays.Count} BAYS"
-            : $"CRAFT · {_setup.PadName} · {crew} OF {_bays.Count} BAYS FILLED";
+            ? $"CRAFT · {whose} · {_bays.Count} BAYS"
+            : $"CRAFT · {whose} · {crew} OF {_bays.Count} BAYS FILLED";
     }
 
     /// <summary>
@@ -743,8 +850,12 @@ public sealed partial class LaunchHoloscreen : Control
             bot.Name,
             bay.Note ?? (program is null ? picture?.Frame.ToUpperInvariant() : $"PROGRAM: {program}"),
             picture?.Art,
-            true);
+            true,
+            Chip);
     }
+
+    /// <summary>The chip every bot of a simulation wears, and none of a launch.</summary>
+    private string? Chip => _simulation is null ? null : SimulationWords.Virtual;
 
     /// <summary>The program bay <paramref name="bay"/>'s bot flies, upper-cased, or null for one that flies none.</summary>
     private string? ProgramName(LaunchBay bay) =>
@@ -901,7 +1012,10 @@ public sealed partial class LaunchHoloscreen : Control
         if (site.Field is { } field)
         {
             var most = SiteWork.MostYields(site, _setup.Dock).FirstOrDefault();
-            return $"{Labels.ShortQuantity(most.Item, most.Quantity)} {Labels.Item(most.Item)}\n{field.Fewest} TO {field.Most} ROCKS";
+            var rocks = _simulation is { } simulation
+                ? SimulationWords.RocksAsFound(simulation.Field.Rocks)
+                : $"{field.Fewest} TO {field.Most} ROCKS";
+            return $"{Labels.ShortQuantity(most.Item, most.Quantity)} {Labels.Item(most.Item)}\n{rocks}";
         }
 
         return site.Yields.Count == 0
@@ -947,31 +1061,43 @@ public sealed partial class LaunchHoloscreen : Control
 
             var name = ShellTheme.Text(bot.Name, ShellTheme.Tag);
             name.AddThemeColorOverride("font_color", usable ? ShellPalette.TextTitle : ShellPalette.TextDim);
-            text.AddChild(name);
+            if (Chip is { } chip)
+            {
+                var named = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+                named.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
+                named.AddChild(name);
+                named.AddChild(ShellTheme.LitChip(chip));
+                text.AddChild(named);
+            }
+            else
+            {
+                text.AddChild(name);
+            }
 
-            text.AddChild(RowNote(Labels.Item(bot.Kind)));
+            // Where the real bot is, for a setup that lists bots wherever they are: HAULER · AWAY · PAD 1.
+            text.AddChild(RowNote(bot.Where is null ? Labels.Item(bot.Kind) : $"{Labels.Item(bot.Kind)} · {bot.Where}"));
             if (status is not null)
             {
                 text.AddChild(RowNote(status));
             }
         }
 
-        _stockScroll.CustomMinimumSize = new Vector2(0, StockHeight());
+        _stockScroll.CustomMinimumSize = new Vector2(0, ListHeight(_stockList, StockCards));
     }
 
     /// <summary>
-    /// How tall the hangar's list stands: all of it while it is short, else its first cards and half the next, which shows
-    /// that there are more to scroll to. The glass is as tall as what it holds (<see cref="Place"/>), so a list that grew
+    /// How tall a list of the rail stands (the hangar's bots, a simulation's past trips): all of it while it is short, else
+    /// its first <paramref name="whole"/> cards and half the next, which shows that there are more to scroll to. The glass is as tall as what it holds (<see cref="Place"/>), so a list that grew
     /// a card for each bot would push CONFIRM LAUNCH off the foot of a small screen.
     /// </summary>
-    private float StockHeight()
+    private static float ListHeight(VBoxContainer list, int whole)
     {
         var height = 0f;
-        for (var i = 0; i < _stockList.GetChildCount(); i++)
+        for (var i = 0; i < list.GetChildCount(); i++)
         {
-            var card = _stockList.GetChild<Control>(i).GetCombinedMinimumSize().Y;
+            var card = list.GetChild<Control>(i).GetCombinedMinimumSize().Y;
             var gap = i == 0 ? 0 : ShellPalette.SpaceSm;
-            if (i == StockCards)
+            if (i == whole)
             {
                 return height + gap + (card / 2);
             }
@@ -980,6 +1106,124 @@ public sealed partial class LaunchHoloscreen : Control
         }
 
         return height;
+    }
+
+    /// <summary>
+    /// The rail's list of past trips, each a field that may be flown, the chosen one bracketed. Rebuilt when the trips
+    /// on offer change, which is when one comes home while the screen is up; a press flies that trip's field with the
+    /// crew kept, and the stage is built again when that field's craft has another number of bays.
+    /// </summary>
+    private void RenderFields(SimulationComposer simulation)
+    {
+        var fields = simulation.Fields;
+        if (!fields.Select(f => f.Trip.Id).SequenceEqual(_fieldButtons.Select(b => b.Trip)))
+        {
+            foreach (var child in _fieldList.GetChildren())
+            {
+                _fieldList.RemoveChild(child);
+                child.QueueFree();
+            }
+
+            _fieldButtons.Clear();
+            _fieldCaption.Text = SimulationWords.Fields(fields.Count);
+            foreach (var field in fields)
+            {
+                var trip = field.Trip.Id;
+                var room = RowNote(field.Found);
+                var button = RailButton(field.Name, below: (int)room.GetThemeFont("font").GetHeight(ShellPalette.FontMicro) + ShellPalette.SpaceXs);
+                button.ClipText = true;
+                button.TooltipText = field.Words;
+                button.AddChild(room);
+                button.Resized += () =>
+                {
+                    var height = room.GetCombinedMinimumSize().Y;
+                    room.Position = new Vector2(ShellPalette.SpaceMd, button.Size.Y - ShellPalette.SpaceSm - height);
+                    room.Size = new Vector2(Mathf.Max(0, button.Size.X - (2 * ShellPalette.SpaceMd)), height);
+                };
+                button.Pressed += () => ChooseField(trip);
+                _fieldList.AddChild(button);
+                _fieldButtons.Add((trip, button));
+            }
+
+            _fieldScroll.CustomMinimumSize = new Vector2(0, ListHeight(_fieldList, FieldRows));
+        }
+
+        foreach (var (trip, button) in _fieldButtons)
+        {
+            Mark(button, trip == simulation.Field.Trip.Id);
+        }
+    }
+
+    private void ChooseField(MissionId trip)
+    {
+        if (_simulation is not { } simulation)
+        {
+            return;
+        }
+
+        if (trip != simulation.Field.Trip.Id && simulation.ChooseField(trip))
+        {
+            ClearRefusal();
+            _picker?.Close();
+            if (simulation.Bays.Count != _stage.Bays)
+            {
+                // The stage draws a box a bay and is told how many once, as it is built.
+                var at = _stage.GetIndex();
+                _middle.RemoveChild(_stage);
+                _stage.QueueFree();
+                _stage = new FlightPlanStage { BayChosen = OpenPicker, Bays = simulation.Bays.Count };
+                _middle.AddChild(_stage);
+                _middle.MoveChild(_stage, at);
+            }
+        }
+
+        Render();
+    }
+
+    /// <summary>
+    /// One button a gift, built again only when what they say changes. A gift the kernel would refuse is disabled with
+    /// the reason as its tooltip and out of the Tab order, so no press is made to no effect; the others send the one
+    /// real command a simulation leads to, and a refusal is the kernel's, shown where a launch's is.
+    /// </summary>
+    private void RenderGifts(SimulationComposer simulation)
+    {
+        _offeredGifts = simulation.Gifts;
+        var shown = _offeredGifts.Select(g => (g.Label, g.Refused)).ToList();
+        if (shown.SequenceEqual(_shownGifts))
+        {
+            return;
+        }
+
+        _shownGifts = shown;
+        foreach (var child in _gifts.GetChildren())
+        {
+            _gifts.RemoveChild(child);
+            child.QueueFree();
+        }
+
+        for (var i = 0; i < _offeredGifts.Count; i++)
+        {
+            var index = i;
+            var gift = _offeredGifts[i];
+            var button = new Button { Text = gift.Label, Disabled = gift.Refused is not null, TooltipText = gift.Refused ?? "" };
+            ShellTheme.ApplySecondary(button);
+            if (gift.Refused is not null)
+            {
+                button.FocusMode = FocusModeEnum.None;
+            }
+
+            // By place and not by the gift built into the button: the command sent is the one the model gives now.
+            button.Pressed += () =>
+            {
+                if (index < _offeredGifts.Count)
+                {
+                    Send(_offeredGifts[index].Command);
+                }
+            };
+            _gifts.AddChild(button);
+        }
+
+        _gifts.Visible = _offeredGifts.Count > 0;
     }
 
     /// <summary>
@@ -1027,8 +1271,8 @@ public sealed partial class LaunchHoloscreen : Control
                 bot.Lack ?? (kept is null ? picture?.Frame.ToUpperInvariant() : $"PROGRAM: {kept}"),
                 picture?.Art,
                 Enabled: !bot.Refused,
-                Note: null,
-                Chip: null,
+                Note: bot.Where,
+                Chip: Chip,
                 Current: bay?.Bot == bot.Id);
         }).ToList();
         if (choices.Count == 0)
@@ -1059,13 +1303,30 @@ public sealed partial class LaunchHoloscreen : Control
     /// The program picker's rows for <paramref name="bay"/>: those for what its bot is for, the shipped ones first, the one it
     /// flies marked (mining bot programs spec, Decision 7).
     /// </summary>
-    private IReadOnlyList<PickerChoice> ProgramChoices(LaunchBay? bay) =>
-        bay is null
-            ? Array.Empty<PickerChoice>()
-            : _setup.ProgramsFor(bay.Number)
-                .Select(p => new PickerChoice(
-                    p.Name.ToUpperInvariant(), p.BuiltIn ? "BUILT IN" : "WRITTEN ABOARD", null, true, null, null, p.Id == bay.Program))
-                .ToList();
+    private IReadOnlyList<PickerChoice> ProgramChoices(LaunchBay? bay)
+    {
+        if (bay is null)
+        {
+            return Array.Empty<PickerChoice>();
+        }
+
+        // A simulation's pick is the virtual bot's alone, so a row says which program the real bot keeps and which
+        // one flies: a launch's pick is the bot's own, and its one mark says both.
+        var real = _simulation is null ? null : _stock.FirstOrDefault(bot => bot.Id == bay.Bot);
+        return _setup.ProgramsFor(bay.Number)
+            .Select(p => new PickerChoice(
+                p.Name.ToUpperInvariant(),
+                p.BuiltIn ? "BUILT IN" : "WRITTEN ABOARD",
+                null,
+                true,
+                real is null ? null
+                    : p.Id == real.Program ? SimulationWords.Keeps(real.Name)
+                    : p.Id == bay.Program ? SimulationWords.VirtualBotFlies
+                    : null,
+                null,
+                p.Id == bay.Program))
+            .ToList();
+    }
 
     private bool PickerOpen => _picker is not null && IsInstanceValid(_picker) && !_picker.IsQueuedForDeletion();
 
@@ -1084,7 +1345,9 @@ public sealed partial class LaunchHoloscreen : Control
 
         _pickerBay = bay;
         _pickingProgram = program;
-        var title = program ? $"BAY {bay + 1} · CHOOSE A PROGRAM" : $"BAY {bay + 1} · CHOOSE A BOT";
+        var title = !program ? $"BAY {bay + 1} · CHOOSE A BOT"
+            : _simulation is null ? $"BAY {bay + 1} · CHOOSE A PROGRAM"
+            : SimulationWords.ProgramPickerTitle(bay + 1);
         var picker = new FittingPicker(title, Choices(), glass: true)
         {
             Picked = index => Pick(index),
@@ -1188,6 +1451,17 @@ public sealed partial class LaunchHoloscreen : Control
     /// </summary>
     private void Confirm()
     {
+        if (_simulation is { } simulation)
+        {
+            // Nothing is sent: the trip is handed to whoever opened the screen, which closes it and plays the trip.
+            if (simulation.Trip is { } trip)
+            {
+                Simulated?.Invoke(trip);
+            }
+
+            return;
+        }
+
         if (_setup is not LaunchComposer { Command: { } command })
         {
             return;

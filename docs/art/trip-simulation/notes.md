@@ -97,3 +97,23 @@ placeholder.
 - The list's caption `YOUR BOTS`, where a launch reads `IN HANGAR`.
 - A program picker's notes, `HM-K8 KEEPS THIS` and `THE COPY FLIES THIS`.
 - The craft's caption `CRAFT · AS PAD 1 FLEW IT`, which says whose craft the bays are.
+
+## As built (Task 6)
+
+The game itself, a new Sandbox at 1536 by 864 with two mining bots, HM-K8 and HM-B3. The chip reads `VIRTUAL`.
+
+- `built-1-no-field-yet.png`: before any trip. SIMULATE is disabled, its chip reads `NO FIELD YET`, the card's line is
+  faint. The button's tooltip is `Fly a trip to a rock field first.`, which a picture of the window does not catch.
+- `built-2-setup-as-flown.png`: one trip home. SIMULATE opens the setup on that trip's field with the crew it flew, and
+  the readout is the same length twice, `3:12` and `AS FLOWN 3:12`.
+- `built-3-bots-away.png`: both bots launched again. The setup still offers both, each `VIRTUAL` and `AWAY · PAD 1`,
+  in the rail and in a bay's picker.
+- `built-4-another-program.png`: a program of the player's picked for bay 1's virtual bot. The readout is `2:42` beside
+  `AS FLOWN 3:12`, the bar's dashed stretch is the trip as flown, and `GIVE NEAREST ROCK V2 TO HM-K8` stands disabled
+  while the bot is away.
+- `built-4b-robotics-keeps-its-own.png`: Robotics after that simulation was run. HM-K8's program is still Nearest Rock.
+  The Missions panel under it plays the simulation, not yet marked: Task 7 marks it.
+- `built-5-log-links.png`: the log's `missions` list. The trip that is home carries `REPLAY` and `SIMULATE`, the one
+  away `WATCH` alone.
+- `built-6-a-real-launch.png`: a pad's LAUNCH, unchanged: no band, no chip, a solid edge.
+

@@ -701,7 +701,7 @@ public abstract partial class NodeCard : Control
     protected sealed partial class IconRow : HBoxContainer
     {
         private readonly string _domain;
-        private readonly Color _color;
+        private Color _color;
         private readonly bool _reading;
 
         private IconSlot _icon = null!;
@@ -737,6 +737,19 @@ public abstract partial class NodeCard : Control
             _text.AddThemeColorOverride("font_color", _color);
             _text.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
             AddChild(_text);
+        }
+
+        /// <summary>The row in another colour, icon and text alike, for a row whose standing can change.</summary>
+        public void Tint(Color color)
+        {
+            if (color == _color)
+            {
+                return;
+            }
+
+            _color = color;
+            _icon.SetTint(color);
+            _text.AddThemeColorOverride("font_color", color);
         }
 
         /// <summary>

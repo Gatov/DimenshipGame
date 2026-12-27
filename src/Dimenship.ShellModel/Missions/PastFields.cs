@@ -41,8 +41,13 @@ public sealed record PastField(MissionState Trip, StratumDefinition Site, Facili
     /// <summary>
     /// The field in one line, for a picker: when its trip left, from which pad, what it found and how long it was flown.
     /// </summary>
-    public string Words =>
-        $"{Units.FormatSimTime(Trip.DepartedAtTick)} · {PadName} · {Rocks} ROCKS · {ItemQuantity.Digits(Total)} KG · FLOWN IN {TripClock.Text(FlownTicks)}";
+    public string Words => $"{Name} · {Found}";
+
+    /// <summary>The first half of <see cref="Words"/>, which names the field by its trip: <c>T+04:31:02 · PAD 1</c>.</summary>
+    public string Name => $"{Units.FormatSimTime(Trip.DepartedAtTick)} · {PadName}";
+
+    /// <summary>The second half: what the trip found and how long it was flown, <c>9 ROCKS · 14,200 KG · FLOWN IN 3:37</c>.</summary>
+    public string Found => $"{Rocks} ROCKS · {ItemQuantity.Digits(Total)} KG · FLOWN IN {TripClock.Text(FlownTicks)}";
 }
 
 /// <summary>

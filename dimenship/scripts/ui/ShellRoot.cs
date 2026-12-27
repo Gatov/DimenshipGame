@@ -405,6 +405,7 @@ public sealed partial class ShellRoot : Control
         },
 
         LaunchRequested = OpenLaunch,
+        SimulationRequested = OpenSimulation,
 
         MissionRequested = mission =>
         {
@@ -675,6 +676,56 @@ public sealed partial class ShellRoot : Control
         {
             _launch = null;
             keys.Dispose();
+        };
+        _launch = screen;
+        AddChild(screen);
+        screen.Deliver(snapshot);
+    }
+
+    /// <summary>
+    /// Opens the simulation's setup (trip simulation spec, Decisions 7, 11 and 12): the launch holoscreen over a
+    /// <see cref="SimulationComposer"/>, on the field of <paramref name="trip"/> or, with null, as the player last left
+    /// it. No pad is asked and no craft need be home. Nothing happens while another modal surface is up, or for a trip
+    /// that offers no field, or before any does: the doors are disabled then, and this is the net.
+    /// <para>
+    /// It stands where a launch's screen does and is held in the same field, so whatever closes a launch's screen with
+    /// its world (a presenter's jump) closes this one, and the two can never both be up. What the player set is parked
+    /// (<see cref="SimulationSetup"/>) and goes with the world.
+    /// </para>
+    /// <para>
+    /// RUN SIMULATION closes it and plays the trip in the Missions panel, opening the console on that panel as a trip's
+    /// link in the log does. No command is sent on the way.
+    /// </para>
+    /// </summary>
+    private void OpenSimulation(MissionId? trip)
+    {
+        if (!_actions.Modals.MayOpen(ModalLayer.Launch) || _lastSnapshot is not { } snapshot)
+        {
+            return;
+        }
+
+        var catalog = _context.Catalog;
+        if (trip is { } asked ? PastFields.Of(asked, snapshot, catalog) is null : PastFields.Of(snapshot, catalog).Count == 0)
+        {
+            return;
+        }
+
+        var keys = _actions.Modals.Open(ModalLayer.Launch);
+        var screen = new LaunchHoloscreen(
+            _context,
+            new SimulationComposer(catalog, snapshot, _context.Parked.Get<SimulationSetup>(), trip),
+            _consoleSplit,
+            Settings.Current.Graphics.ReduceMotion);
+        screen.Closed += () =>
+        {
+            _launch = null;
+            keys.Dispose();
+        };
+        screen.Simulated += flown =>
+        {
+            screen.Close();
+            _layout.OpenConsoleOn(MissionMonitorId);
+            (_console.Current as MissionMonitorPanel)?.OpenSimulation(flown);
         };
         _launch = screen;
         AddChild(screen);

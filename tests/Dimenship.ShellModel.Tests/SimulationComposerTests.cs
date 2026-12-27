@@ -95,6 +95,13 @@ public sealed class SimulationComposerTests
         Assert.That(composer.Crew, Is.EqualTo(2));
         Assert.That(composer.Trip!.Run, Is.EqualTo(composer.Field.Flown), "nothing has changed since: the simulation and the world agree");
         Assert.That(composer.Readout, Is.EqualTo(SimulationWords.Readout(composer.Field.FlownTicks, composer.Field.FlownTicks)));
+        Assert.That(
+            composer.Line,
+            Is.EqualTo(SimulationWords.Line(2, composer.Estimate.Work, composer.Field.Flown.Landed, composer.Field.Flown.Landed)),
+            "and it lands what the trip landed");
+        Assert.That(
+            composer.SiteTitle,
+            Is.EqualTo(SimulationWords.FieldOf(Runs.Rift.Label, Units.FormatSimTime(latest.DepartedAtTick))));
     }
 
     [Test]
@@ -150,8 +157,8 @@ public sealed class SimulationComposerTests
         Assert.That(new[] { words.Consequence(1), words.Consequence(2) }, Is.All.EqualTo(SimulationWords.NothingIsSent));
         Assert.That(words.Headline, Is.EqualTo(SimulationWords.Headline));
         Assert.That(words.Stock, Is.EqualTo(SimulationWords.YourBots));
-        Assert.That(words.AddABot, Is.EqualTo(SimulationWords.AddACopy));
-        Assert.That(words.NothingAboard, Is.EqualTo(SimulationWords.NoCopyAboard));
+        Assert.That(words.AddABot, Is.EqualTo(SimulationWords.AddAVirtualBot));
+        Assert.That(words.NothingAboard, Is.EqualTo(SimulationWords.NoBotAboard));
         Assert.That(
             new[] { words.Confirm, words.Consequence(1), words.AddABot, words.NoneToAdd, words.NoBotFree, words.Headline, words.Stock, words.NoStock, words.NothingAboard },
             Has.None.Matches<string>(w => w.Contains("LAUNCH", StringComparison.OrdinalIgnoreCase) || w.Contains("HANGAR", StringComparison.OrdinalIgnoreCase)),
@@ -336,6 +343,7 @@ public sealed class SimulationComposerTests
         Assert.That(composer.Ready, Is.False);
         Assert.That(composer.Trip, Is.Null);
         Assert.That(composer.Readout, Is.Null);
+        Assert.That(composer.Line, Is.Null);
         Assert.That(composer.Gifts, Is.Empty);
         Assert.That(composer.Estimate.Work, Is.Zero, "the craft's own flight, which the trip bar still draws");
         Assert.That(composer.Bays.Select(b => (b.Open, b.Bot, b.Note)), Is.All.EqualTo((true, (BotId?)null, (string?)null)));

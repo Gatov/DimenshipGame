@@ -74,7 +74,7 @@ public class ComputingReportTests
             Is.EqualTo(new[]
             {
                 ("Simulation", new StageIcon("status", "active"),
-                    "Fly a copy of your crew over a field a past trip found. Nothing aboard changes.", "SIMULATE"),
+                    "Fly virtual copies of your bots over a field a past trip found. Nothing aboard changes.", "SIMULATE"),
                 ("Research", new StageIcon("control", "search"), "Nothing to research yet.", "RESEARCH"),
             }));
     }

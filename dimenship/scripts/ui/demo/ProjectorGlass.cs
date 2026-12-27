@@ -53,7 +53,10 @@ public static class ProjectorGlass
     /// The whole glass on a settled rect: the pane and its emitter. Called from the panel's own
     /// draw, in its own space, so <paramref name="rect"/> is <c>(0, 0, size)</c>.
     /// </summary>
-    public static void Draw(CanvasItem canvas, Rect2 rect)
+    /// <param name="dashed">
+    /// The pane's edge in dashes, the shell's sign for what is not real: a simulation's glass, which sends nothing.
+    /// </param>
+    public static void Draw(CanvasItem canvas, Rect2 rect, bool dashed = false)
     {
         var corners = new[]
         {
@@ -63,7 +66,7 @@ public static class ProjectorGlass
             new Vector2(rect.Position.X, rect.End.Y),
         };
 
-        DrawPane(canvas, corners);
+        DrawPane(canvas, corners, dashed);
         DrawEmitter(canvas, corners[3], corners[2]);
     }
 
@@ -71,7 +74,7 @@ public static class ProjectorGlass
     /// The pane on four corners: top-left, top-right, bottom-right, bottom-left, as
     /// <c>GlassMotion.Slab</c> answers them. The cone of light is drawn into it from its bottom edge.
     /// </summary>
-    public static void DrawPane(CanvasItem canvas, Vector2[] corners)
+    public static void DrawPane(CanvasItem canvas, Vector2[] corners, bool dashed = false)
     {
         var (topLeft, topRight, bottomRight, bottomLeft) = (corners[0], corners[1], corners[2], corners[3]);
 
@@ -117,7 +120,14 @@ public static class ProjectorGlass
         var outline = new[] { topLeft, topRight, bottomRight, bottomLeft, topLeft };
         canvas.DrawPolyline(outline, ShellPalette.GlassGlow, 9f, antialiased: true);
         canvas.DrawPolyline(outline, ShellPalette.GlassGlow, 4f, antialiased: true);
-        canvas.DrawPolyline(outline, ShellPalette.Projection, 1.5f, antialiased: true);
+        if (dashed)
+        {
+            ShellTheme.DrawDashedPolyline(canvas, outline, ShellPalette.Projection, 1.5f);
+        }
+        else
+        {
+            canvas.DrawPolyline(outline, ShellPalette.Projection, 1.5f, antialiased: true);
+        }
 
         // The top rim, where the light leaves the glass: the brightest line on it.
         var inset = (topRight - topLeft).Normalized() * ShellPalette.SpaceLg;

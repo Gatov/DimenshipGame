@@ -145,7 +145,12 @@ public sealed partial class PickerRow : PanelContainer
         name.AddThemeColorOverride("font_color", Lit ? ShellPalette.TextTitle : ShellPalette.TextDim);
         line.AddChild(name);
 
-        if (_choice.Chip is not null)
+        if (_choice.Chip is not null && _glass)
+        {
+            // On the glass a chip is a lit mark, as a bay's is: the same bot wears the same chip in its row and its bay.
+            line.AddChild(ShellTheme.LitChip(_choice.Chip));
+        }
+        else if (_choice.Chip is not null)
         {
             var chip = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
             chip.AddThemeStyleboxOverride("panel", ShellTheme.Chip(active: _choice.Current));

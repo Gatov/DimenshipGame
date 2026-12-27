@@ -354,7 +354,10 @@ public sealed partial class BaseGraphFocus : PanelBase
         // both read off the one scenario, so a cell without a report is a vessel that has no computer.
         if (_placements.Computing is { } computerCell && ComputingReport.For(context.Scenario, snapshot, context.Catalog) is { } report)
         {
-            Place(new ComputingCard(report, computerCell.Badge), (computerCell.Column, computerCell.Row, computerCell.Span), used);
+            Place(
+                new ComputingCard(report, computerCell.Badge, s => ComputingReport.For(context.Scenario, s, context.Catalog)),
+                (computerCell.Column, computerCell.Row, computerCell.Span),
+                used);
         }
 
         // The cards' own extent plus the lane margin either side of the origin: the left and top

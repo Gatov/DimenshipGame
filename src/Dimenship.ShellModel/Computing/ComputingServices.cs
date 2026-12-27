@@ -67,7 +67,7 @@ public static class ComputingServices
         new(
             "Simulation",
             new StageIcon("status", "active"),
-            "Fly a copy of your crew over a field a past trip found. Nothing aboard changes.",
+            "Fly virtual copies of your bots over a field a past trip found. Nothing aboard changes.",
             SimulationWords.Simulate,
             Installed: true),
         new(
