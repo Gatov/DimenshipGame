@@ -1,0 +1,417 @@
+using System.Globalization;
+using Dimenship.Core.Content;
+using Dimenship.Core.Programs;
+using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
+using Dimenship.ShellModel.Missions;
+using NUnit.Framework;
+
+namespace Dimenship.ShellModel.Tests;
+
+/// <summary>
+/// What a bot is doing and the rule behind it, as one sentence (trip simulation spec, Decisions 16 and 17), on trips of
+/// the shipped Rift flown by the kernel. Each row of the words table has a program built to bring it about, and its test
+/// writes the whole sentence from the run alone: the rock a leg leads to, the rocks with anything left at that tick.
+/// No test names a seed for what a field holds; each reads the field it flew.
+/// </summary>
+[TestFixture]
+public sealed class ReplayReasonsTests
+{
+    private const string Dot = " · ";
+
+    private static readonly TargetKindId Rock = new("rock");
+    private static readonly SortBy NearestFirst = new("distance", SortOrder.Low);
+    private static readonly WhereNumber Untaken = new("locks", Comparison.LessThan, 1);
+
+    private static FacilityProgram Program(params ProgramRule[] rules) =>
+        new(new ProgramId("user:9"), "Test", ProgramFor.OfPurpose(Runs.Mining), rules);
+
+    private static ProgramRule Rule(string name, params RuleStep[] body) => new(name, body);
+
+    private static Branch If(RuleCondition condition, RuleStep[] then, RuleStep[]? otherwise = null) => new(condition, then, otherwise);
+
+    private static ProgramRule Find(params TargetStage[] stages) => Find(Rock, stages);
+
+    private static ProgramRule Find(TargetKindId kind, params TargetStage[] stages) =>
+        Rule("Find", If(new FactHolds(Fact.HasNoTarget), new RuleStep[] { new SetTarget(kind, stages) }));
+
+    private static ProgramRule HomeWhen(RuleCondition condition) =>
+        Rule("Go home", If(condition, new RuleStep[] { new ReturnToCraft(), new ExitProgram() }));
+
+    /// <summary>Goes home only when full: the spec's <c>if cargo is &gt;= 100 % full</c>.</summary>
+    private static readonly FacilityProgram Fill = Program(HomeWhen(new CargoFillIs(Comparison.GreaterOrEqual, 100)), Find(NearestFirst));
+
+    /// <summary>Never goes home, so it stands full at its rock until the work limit recalls it.</summary>
+    private static readonly FacilityProgram NeverHome = Program(Find(NearestFirst));
+
+    private static readonly FacilityProgram NoRules = Program();
+
+    /// <summary>Goes for a rock nobody has and never goes home: with its rock cut out and the others taken, it waits where it is.</summary>
+    private static readonly FacilityProgram NeverHomeUntaken = Program(Find(Untaken, NearestFirst));
+
+    /// <summary>The Rift with a field of exactly this many rocks, however little they hold.</summary>
+    private static StratumDefinition Small(int rocks) =>
+        Runs.Rift with { Field = Runs.Rift.Field! with { Fewest = rocks, Most = rocks, LeastTotal = rocks * 1_000_000L } };
+
+    private static CrewMember[] Crew(params FacilityProgram[] programs) => programs.Select(p => new CrewMember(Runs.MinerBuild, p)).ToArray();
+
+    /// <summary>A trip that is home with its lanes and its reasons, the bots named <c>HM-1</c>, <c>HM-2</c> by bay.</summary>
+    private sealed record Trip(FieldRun Run, ReplayLanes Lanes, ReplayReasons Reasons, IReadOnlyList<CrewMember> Crew)
+    {
+        public long Start => Lanes.WorkStart;
+
+        public string Say(int lane, long workTick) => Reasons.Sentence(lane, Start + workTick);
+
+        public IReadOnlyList<string> Rows(int lane, long workTick) => Reasons.Rows(lane, Start + workTick);
+
+        /// <summary>The rocks with anything left as a tick of the work begins, which is what a pick on it weighs.</summary>
+        public IReadOnlyList<int> Left(long workTick) =>
+            Enumerable.Range(1, Run.Rocks.Count).Where(k => Run.Left(k, workTick * 1000) > 0).ToList();
+
+        public BotLeg First(int bot, Func<BotLeg, bool> which) => Run.Bots[bot].First(which);
+    }
+
+    private static MissionState Delivered(FieldRun run, StratumDefinition site) => new(
+        new MissionId(7), site.Id, new ExecutorId("dock_a"), MissionKind.Mining, MissionPhase.Delivered,
+        DepartedAtTick: 40, PhaseEndsAtTick: null, Manifest: Array.Empty<ItemAmount>(), Bays: run.Bays.ToList(),
+        Destination: new StorageId("pad_a_hold"), Work: SiteWork.Of(site, run), Run: run);
+
+    private static Trip Fly(ulong seed, params CrewMember[] crew) => Fly(Runs.Rift, seed, crew);
+
+    private static Trip Fly(StratumDefinition site, ulong seed, params CrewMember[] crew)
+    {
+        var run = FieldRun.Of(site, Runs.Dock, crew, Vessel.Catalog, seed);
+        var lanes = ReplayLanes.Of(Delivered(run, site), site, run.Bays.ToDictionary(bay => bay, bay => $"HM-{bay}"))
+            ?? throw new AssertionException("A trip with a run has lanes.");
+        var reasons = ReplayReasons.Of(lanes, run, site, Runs.Dock, crew, Vessel.Catalog, seed)
+            ?? throw new AssertionException("A trip flown by these rules has reasons.");
+        return new Trip(run, lanes, reasons, crew);
+    }
+
+    private static string Count(int rocks) => rocks == 1 ? "the only rock left" : $"all {rocks} rocks left";
+
+    private static string Whole(long milli) => (milli / 1000).ToString("N0", CultureInfo.InvariantCulture);
+
+    [Test]
+    public void AFlightToTheNearestOfSeveral_NamesTheSort_AndHowManyItChoseAmong()
+    {
+        var trip = Fly(1, Crew(Runs.NearestRock));
+        var flight = trip.Run.Bots[0][0];
+
+        Assert.That(flight.Kind, Is.EqualTo(LegKind.Fly));
+        Assert.That(trip.Say(0, 0), Is.EqualTo($"HM-1 · FLYING TO ROCK {flight.Rock} · FIND: sort by distance low first, first of {trip.Run.Rocks.Count}"));
+    }
+
+    [Test]
+    public void APickWithNoSort_NamesTheTarget()
+    {
+        var trip = Fly(1, Crew(Program(Find())));
+
+        Assert.That(trip.Say(0, 0), Is.EqualTo($"HM-1 · FLYING TO ROCK 1 · FIND: target = rock, first of {trip.Run.Rocks.Count}"));
+    }
+
+    /// <summary>
+    /// A field of fewer rocks than the crew has bots, each skipping a taken rock: the last bot to decide finds every rock
+    /// taken, on the first tick. The Rift itself always has more rocks than a crew, so the field is made small here.
+    /// </summary>
+    [Test]
+    public void AWaitOneStageCaused_NamesThatStage_AndTheRocksItRefused()
+    {
+        var two = Fly(Small(2), 1, Crew(Runs.SpreadOut, Runs.SpreadOut, Runs.SpreadOut));
+        var one = Fly(Small(1), 1, Crew(Runs.SpreadOut, Runs.SpreadOut));
+
+        Assert.That(two.Run.Rocks, Has.Count.EqualTo(2));
+        Assert.That(two.Say(2, 0), Is.EqualTo("HM-3 · WAITING AT THE CRAFT · FIND: where locks < 1 refused all 2 rocks left"));
+        Assert.That(one.Say(1, 0), Is.EqualTo("HM-2 · WAITING AT THE CRAFT · FIND: where locks < 1 refused the only rock left"));
+    }
+
+    /// <summary>A bot that waits away from the craft says at which rock, wherever a crew of three on some field comes to wait at one.</summary>
+    [Test]
+    public void AWaitAtARock_SaysWhichRock()
+    {
+        var found = 0;
+        for (ulong seed = 1; seed <= 12; seed++)
+        {
+            var trip = Fly(Small(2), seed, Crew(NeverHomeUntaken, NeverHomeUntaken, NeverHomeUntaken));
+            for (var lane = 0; lane < 3; lane++)
+            {
+                foreach (var wait in trip.Lanes.Bots[lane].Spans.Where(s => s.Kind == LaneKind.Waiting))
+                {
+                    var work = wait.Start - trip.Start;
+                    if (trip.Run.LegAt(lane, work * 1000).Rock is var rock and not 0)
+                    {
+                        Assert.That(
+                            trip.Reasons.Sentence(lane, wait.Start),
+                            Is.EqualTo($"HM-{lane + 1} · WAITING AT ROCK {rock} · FIND: where locks < 1 refused {Count(trip.Left(work).Count)}"),
+                            $"seed {seed}, lane {lane}, tick {wait.Start}");
+                        found++;
+                    }
+                }
+            }
+        }
+
+        Assert.That(found, Is.Positive, "no bot waited at a rock on any of twelve fields");
+    }
+
+    /// <summary>Wants a rock somebody has that is bigger than any: the one its partner took fails the second where, the rest the first.</summary>
+    [Test]
+    public void AWaitSeveralStagesCaused_SaysItsFilters()
+    {
+        var program = Program(Find(new WhereNumber("locks", Comparison.GreaterThan, 0), new WhereNumber("load", Comparison.GreaterThan, 9_000_000)));
+
+        var trip = Fly(1, Crew(Runs.NearestRock, program));
+
+        Assert.That(trip.Say(1, 0), Is.EqualTo($"HM-2 · WAITING AT THE CRAFT · FIND: its filters refused all {trip.Run.Rocks.Count} rocks left"));
+    }
+
+    [Test]
+    public void ATargetOfAKindTheFieldHasNoneOf_SaysItMatchesNothing()
+    {
+        var trip = Fly(1, Crew(Runs.NearestRock, Program(Find(new TargetKindId("wreck"), NearestFirst))));
+
+        Assert.That(trip.Say(1, 0), Is.EqualTo("HM-2 · WAITING AT THE CRAFT · FIND: target = wreck matches nothing here"));
+    }
+
+    [Test]
+    public void AKeptTarget_ReadsAsThePickThatChoseIt()
+    {
+        var trip = Fly(1, Crew(Runs.NearestRock));
+        var cut = trip.First(0, l => l.Kind == LegKind.Cut);
+
+        var picked = $"FIND: sort by distance low first, first of {trip.Run.Rocks.Count}";
+        Assert.That(trip.Say(0, cut.Start), Is.EqualTo($"HM-1 · CUTTING ROCK {cut.Rock} · {picked}"));
+        Assert.That(trip.Say(0, cut.End - 1), Is.EqualTo($"HM-1 · CUTTING ROCK {cut.Rock} · {picked}"));
+        Assert.That(trip.Rows(0, cut.Start)[0], Is.EqualTo($"TICK {trip.Start + cut.Start} · DECIDED AT TICK {trip.Start + cut.Start} · PICKED AT TICK {trip.Start}"));
+        Assert.That(trip.Rows(0, cut.Start).Skip(1), Is.EqualTo(trip.Rows(0, 0).Skip(1)), "the rocks as the pick weighed them");
+    }
+
+    [Test]
+    public void AFlightHomeUnderAnIf_NamesItsCondition()
+    {
+        var full = Fly(1, Crew(Fill));
+        var shipped = Fly(1, Crew(Runs.NearestRock));
+
+        Assert.That(
+            full.Say(0, full.First(0, l => l.Kind == LegKind.Fly && l.Rock == 0).Start),
+            Is.EqualTo("HM-1 · FLYING HOME · GO HOME: if cargo is >= 100 % full"));
+        Assert.That(
+            shipped.Say(0, shipped.First(0, l => l.Kind == LegKind.Fly && l.Rock == 0).Start),
+            Is.EqualTo("HM-1 · FLYING HOME · GO HOME: if this carries cargo"));
+        Assert.That(
+            shipped.Say(0, shipped.First(0, l => l.Kind == LegKind.Unload).Start),
+            Is.EqualTo("HM-1 · UNLOADING · GO HOME: if this carries cargo"));
+    }
+
+    [Test]
+    public void AFlightHomeUnderAnElse_SaysElse_AndTheIfItFollows()
+    {
+        var program = Program(
+            Find(NearestFirst),
+            Rule("Home", If(new CargoFillIs(Comparison.LessThan, 100), new RuleStep[] { new ExitProgram() }, new RuleStep[] { new ReturnToCraft() })));
+
+        var trip = Fly(1, Crew(program));
+
+        Assert.That(
+            trip.Say(0, trip.First(0, l => l.Kind == LegKind.Fly && l.Rock == 0).Start),
+            Is.EqualTo("HM-1 · FLYING HOME · HOME: else, after if cargo is < 100 % full"));
+    }
+
+    [Test]
+    public void AReturnUnderNoIf_IsNamedByItsRule()
+    {
+        var trip = Fly(1, Crew(Runs.NearestRock, Program(Rule("Back", new ReturnToCraft()))));
+
+        Assert.That(trip.Say(1, 0), Is.EqualTo("HM-2 · IDLE AT THE CRAFT · BACK: return to craft"));
+    }
+
+    [Test]
+    public void ABotNoRuleGaveATarget_SaysSo()
+    {
+        var trip = Fly(1, Crew(Runs.NearestRock, NoRules));
+
+        Assert.That(trip.Say(1, 0), Is.EqualTo("HM-2 · IDLE AT THE CRAFT · NO RULE GAVE IT A TARGET"));
+    }
+
+    [Test]
+    public void AFlightHomeOnTheRecall_SaysWhichRecall()
+    {
+        // The Rift holds twice the craft's hold, so the shipped program's trip ends by a full hold, and a bot that never
+        // goes home stands at its rock to the limit. No field of a site is ever cut out before its hold is full, since a
+        // field holds at least what a trip may land, so the third recall is asked of the words alone.
+        var cases = new[]
+        {
+            (Fly(1, Crew(Runs.NearestRock)), "THE HOLD IS FULL"),
+            (Fly(1, Crew(NeverHome)), "THE WORK LIMIT IS REACHED"),
+        };
+
+        foreach (var (trip, why) in cases)
+        {
+            var home = trip.Run.Bots[0].Last(l => l.Kind == LegKind.Fly);
+            Assert.That(home.Rock, Is.Zero);
+            Assert.That(trip.Say(0, home.Start), Is.EqualTo($"HM-1 · FLYING HOME · THE CRAFT RECALLED IT: {why}"));
+            Assert.That(trip.Rows(0, home.Start), Has.Count.EqualTo(1));
+        }
+
+        Assert.That(ReasonWords.Recalled(RecallCause.Cleared), Is.EqualTo("THE CRAFT RECALLED IT: THE FIELD IS CLEARED"));
+    }
+
+    [Test]
+    public void ABotStandingLoadedAtItsRock_HoldsCargoThere_ByThePickItKeeps()
+    {
+        var trip = Fly(1, Crew(NeverHome));
+        var stand = trip.First(0, l => l.Kind == LegKind.Hover && l.CargoBefore > 0);
+
+        Assert.That(
+            trip.Say(0, stand.Start),
+            Is.EqualTo($"HM-1 · HOLDING CARGO AT ROCK {stand.Rock} · FIND: sort by distance low first, first of {trip.Run.Rocks.Count}"));
+    }
+
+    [Test]
+    public void ABotThatCannotWork_SaysWhatItLacks()
+    {
+        var grounded = new CrewMember(Runs.MinerBuild.With("thruster", null), Runs.NearestRock);
+
+        var trip = Fly(1, grounded, new CrewMember(Runs.MinerBuild, Runs.NearestRock));
+
+        Assert.That(trip.Say(0, 0), Is.EqualTo("HM-1 · IDLE AT THE CRAFT · IT CANNOT WORK THE FIELD: NO THRUSTER"));
+        Assert.That(trip.Rows(0, 0), Is.EqualTo(new[] { $"TICK {trip.Start} · DECIDED AT TICK {trip.Start}" }));
+    }
+
+    private static IEnumerable<Trip> Trips()
+    {
+        var grounded = new CrewMember(Runs.MinerBuild.With("thruster", null), Runs.NearestRock);
+        var crews = new[]
+        {
+            Crew(Runs.NearestRock), Crew(Runs.NearestRock, Runs.NearestRock), Crew(Runs.SpreadOut, Runs.SpreadOut, Runs.SpreadOut),
+            Crew(Fill, Runs.FreeFirst), Crew(NeverHome, NeverHome), Crew(Runs.NearestRock, NoRules),
+            new[] { grounded, new CrewMember(Runs.MinerBuild, Runs.NearestRock) },
+        };
+        return crews.SelectMany(crew => Enumerable.Range(1, 6).Select(seed => Fly((ulong)seed, crew)));
+    }
+
+    [Test]
+    public void ThereIsASentence_AtEveryTickOfTheWork_ForEveryBot()
+    {
+        foreach (var trip in Trips())
+        {
+            for (var lane = 0; lane < trip.Lanes.Bots.Count; lane++)
+            {
+                for (var tick = trip.Lanes.WorkStart; tick < trip.Lanes.WorkEnd; tick++)
+                {
+                    var parts = trip.Reasons.Sentence(lane, tick).Split(Dot);
+                    Assert.That(parts, Has.Length.EqualTo(3), $"lane {lane}, tick {tick}");
+                    Assert.That(parts, Has.None.Empty);
+                    Assert.That(parts[0], Is.EqualTo(trip.Lanes.Bots[lane].Name));
+                    Assert.That(trip.Reasons.Rows(lane, tick)[0], Does.StartWith($"TICK {tick} · DECIDED AT TICK "));
+                }
+            }
+        }
+    }
+
+    [Test]
+    public void TheDoing_IsTheWordOfTheLanesSpan()
+    {
+        foreach (var trip in Trips())
+        {
+            for (var lane = 0; lane < trip.Lanes.Bots.Count; lane++)
+            {
+                foreach (var span in trip.Lanes.Bots[lane].Spans)
+                {
+                    for (var tick = span.Start; tick < span.End; tick++)
+                    {
+                        Assert.That(trip.Reasons.Sentence(lane, tick).Split(Dot)[1], Does.StartWith(ReplayWords.Of(span.Kind)), $"lane {lane}, tick {tick}");
+                    }
+                }
+            }
+        }
+    }
+
+    [Test]
+    public void OutsideTheWork_ThereIsNone()
+    {
+        var trip = Fly(1, Crew(Runs.NearestRock, Runs.NearestRock));
+        var lanes = trip.Lanes;
+
+        foreach (var tick in new[] { -1, 0, lanes.WorkStart - 1, lanes.WorkEnd, lanes.WorkEnd + 1, lanes.Length, lanes.Length + 1 })
+        {
+            Assert.That(trip.Reasons.Sentence(0, tick), Is.Empty, $"tick {tick}");
+            Assert.That(trip.Reasons.Rows(0, tick), Is.Empty, $"tick {tick}");
+        }
+
+        Assert.That(trip.Reasons.Sentence(0, lanes.WorkStart), Is.Not.Empty, "the first tick of the work");
+        Assert.That(trip.Reasons.Sentence(0, lanes.WorkEnd - 1), Is.Not.Empty, "its last");
+        Assert.That(trip.Reasons.Sentence(-1, lanes.WorkStart), Is.Empty, "no such lane");
+        Assert.That(trip.Reasons.Sentence(2, lanes.WorkStart), Is.Empty);
+        Assert.That(trip.Reasons.Rows(2, lanes.WorkStart), Is.Empty);
+    }
+
+    [Test]
+    public void TheRows_HoldEveryRockThePickWeighed_ItsNumbers_AndWhatRefusedItOrItsPlace()
+    {
+        var trip = Fly(1, Crew(Runs.NearestRock, Runs.SpreadOut));
+        var rocks = trip.Run.Rocks;
+        var taken = trip.Run.Bots[0][0].Rock;
+
+        // Bot 1 picks at its dock with nobody targeting anything: every rock is placed by its distance, ties by number.
+        var first = trip.Rows(0, 0);
+        var dock = trip.Run.Place(0, 0);
+        var order = Enumerable.Range(1, rocks.Count).OrderBy(k => dock.DistanceTo(rocks[k - 1].At)).ThenBy(k => k).ToList();
+        string[] ordinals = { "1ST", "2ND", "3RD", "4TH", "5TH", "6TH", "7TH", "8TH", "9TH", "10TH", "11TH", "12TH", "13TH", "14TH", "15TH", "16TH" };
+        Assert.That(first[0], Is.EqualTo($"TICK {trip.Start} · DECIDED AT TICK {trip.Start}"));
+        Assert.That(first.Skip(1), Is.EqualTo(Enumerable.Range(1, rocks.Count).Select(k =>
+            $"ROCK {k} · {Whole(dock.DistanceTo(rocks[k - 1].At))} M · 0 LOCKS · {Whole(rocks[k - 1].Load)} KG · {ordinals[order.IndexOf(k)]}")));
+        Assert.That(order[0], Is.EqualTo(taken));
+
+        // Bot 2 picks the same tick, after bot 1: that rock has a lock, and its where refuses it.
+        var second = trip.Rows(1, 0);
+        var away = trip.Run.Place(1, 0);
+        Assert.That(second[taken], Is.EqualTo(
+            $"ROCK {taken} · {Whole(away.DistanceTo(rocks[taken - 1].At))} M · 1 LOCK · {Whole(rocks[taken - 1].Load)} KG · REFUSED BY where locks < 1"));
+        Assert.That(second.Skip(1).Count(row => row.EndsWith(" · 1ST", StringComparison.Ordinal)), Is.EqualTo(1));
+        Assert.That(second, Has.Count.EqualTo(rocks.Count + 1));
+    }
+
+    [Test]
+    public void ACauseWithNoPick_HasTheOneRow()
+    {
+        var trip = Fly(1, Crew(Runs.NearestRock));
+        var home = trip.First(0, l => l.Kind == LegKind.Fly && l.Rock == 0);
+
+        Assert.That(trip.Rows(0, home.Start + 1), Is.EqualTo(new[] { $"TICK {trip.Start + home.Start + 1} · DECIDED AT TICK {trip.Start + home.Start}" }));
+    }
+
+    /// <summary>A rule named as no shipped rule is: the words can only have come from the crew's own copy.</summary>
+    [Test]
+    public void TheSentence_ReadsTheProgramTheTripFlew()
+    {
+        var program = Program(Rule("Zanzibar", If(new FactHolds(Fact.HasNoTarget), new RuleStep[] { new SetTarget(Rock, new TargetStage[] { new SortBy("load", SortOrder.High) }) })));
+        Assert.That(Vessel.Catalog.Programs.SelectMany(p => p.Rules).Select(r => r.Name), Has.None.EqualTo("Zanzibar").IgnoreCase);
+
+        var trip = Fly(1, Crew(program));
+
+        Assert.That(trip.Say(0, 0), Does.EndWith($"ZANZIBAR: sort by load high first, first of {trip.Run.Rocks.Count}"));
+    }
+
+    [Test]
+    public void ARunThatIsNotTheTraces_HasNoReasons()
+    {
+        var crew = Crew(Runs.NearestRock);
+        var trip = Fly(1, crew);
+        var other = FieldRun.Of(Runs.Rift, Runs.Dock, crew, Vessel.Catalog, 2);
+        Assert.That(other, Is.Not.EqualTo(trip.Run));
+
+        Assert.That(ReplayReasons.Of(trip.Lanes, other, Runs.Rift, Runs.Dock, crew, Vessel.Catalog, 1), Is.Null, "another field's run");
+        Assert.That(ReplayReasons.Of(trip.Lanes, trip.Run, Runs.Rift, Runs.Dock, Crew(Fill), Vessel.Catalog, 1), Is.Null, "another crew's programs");
+        Assert.That(ReplayReasons.Of(trip.Lanes, trip.Run, Runs.Rift, Runs.Dock, crew, Vessel.Catalog, 1), Is.Not.Null);
+    }
+
+    [Test]
+    public void ATripWithNoLanes_HasNoReasons()
+    {
+        var nobody = Array.Empty<CrewMember>();
+        var run = FieldRun.Of(Runs.Rift, Runs.Dock, nobody, Vessel.Catalog, 1);
+        var lanes = ReplayLanes.Of(Delivered(run, Runs.Rift), Runs.Rift, new Dictionary<int, string>())!;
+
+        Assert.That(ReplayReasons.Of(lanes, run, Runs.Rift, Runs.Dock, nobody, Vessel.Catalog, 1), Is.Null);
+    }
+}
