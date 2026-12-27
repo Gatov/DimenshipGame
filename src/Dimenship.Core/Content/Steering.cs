@@ -32,7 +32,7 @@ public readonly record struct Flier(FieldPoint At, FieldVelocity Velocity)
 
 /// <summary>
 /// The second way of flying (<c>docs/superpowers/specs/2026-12-27-bots-fight-a-drone-swarm-design.md</c>, Decision 11): a
-/// flier steps a tick at a time, bending its velocity toward the one it wants by no more than its acceleration.
+/// flier steps a tick at a time, changing its velocity by no more than its acceleration and what a drag takes.
 /// <see cref="Flight"/> stays the way a flight from rest to rest is flown, which is planned whole and suits a rock that
 /// does not move; a target that moves and circles back leaves nothing to plan.
 /// <para>
@@ -63,7 +63,7 @@ public static class Steering
     private const long MilliTick = 1000;
 
     /// <summary>
-    /// The top speed of a flier: what it reaches from rest in so many ticks, and never over <see cref="FastestSpeed"/>.
+    /// The top speed of a flier: so many ticks of its acceleration, and never over <see cref="FastestSpeed"/>.
     /// One number of the site gives every flier's, so a heavier bot is slower to turn and slower flat out.
     /// </summary>
     public static long TopSpeed(long acceleration, long sprintTicks)
@@ -113,24 +113,35 @@ public static class Steering
     }
 
     /// <summary>
-    /// The flier one tick later, going round its target at a range: across the line to the target, and toward or away by
-    /// what closes the gap to the range. The range is the best one of the flier's weapon, and the weapon alone sets it.
+    /// The flier one tick later, going round its target at a range. The range is the best one of the flier's weapon, and
+    /// the weapon alone sets it.
     /// <para>
-    /// It circles no faster than it can hold the circle. Half its acceleration bends it round and half is left to
-    /// correct it, so a tight circle is a slow one; at its top speed a fast flier asked for a short range would overshoot
-    /// it for ever. Nor does it go further in a tick than the range, however hard it accelerates: a step longer than the
-    /// circle is wide has no place on the circle to end at, and the flier would go back and forth through its target. The
-    /// speed toward the target is the one that puts the next tick's place on the circle, since a straight step across the
-    /// line ends outside it and the flier would settle a little too far out.
+    /// The thrusters are at full on every tick, and a drag takes a share of the velocity, the acceleration over the top
+    /// speed. Thrust held straight therefore ends at the top speed. On a circle part of the thrust goes into turning, less
+    /// is left to push against the drag, and the flier slows by itself: a smaller circle is a slower one, and nothing here
+    /// chooses a speed for it. Without the drag a flier that never brakes could never slow down, and would be thrown off
+    /// every tight circle. <see cref="Reach"/> still flies by other rules: it chooses its speed, brakes for its place and
+    /// has no drag.
     /// </para>
     /// <para>
-    /// It does not brake as it closes, as <see cref="Reach"/> does. A flier whose top speed is many times its
-    /// acceleration therefore dives inside its range, and past its target, before it settles.
+    /// Where the thrust points is all that is chosen. If a full thrust can put the flier on the circle this tick, it does,
+    /// at the place further round. From further out the flier makes for the edge of the circle and not its middle. From
+    /// too deep inside it pushes straight away from its target as it now stands: pushing away from where it would have
+    /// coasted to sends two fast fliers that circle each other through one another.
+    /// </para>
+    /// <para>
+    /// It does not brake for its range, so a flier whose top speed is many times its acceleration comes inside the range as
+    /// it arrives, and at the extreme passes its target, before it settles.
+    /// </para>
+    /// <para>
+    /// A range shorter than one tick's thrust is the one exception. A full thrust from a place on so small a circle ends
+    /// beyond it or on its far side, and the flier would jump through its target every tick. There, and only there, it goes
+    /// round at the range each tick, a sixth of the way, and thrusts no harder than that takes.
     /// </para>
     /// <para>
     /// It goes round the side it is already going, or a flier would turn back on itself as its target passed, and
     /// anticlockwise when it is going straight at its target or standing (as the scene draws it, with Y running down). On
-    /// its target there is no line to go across, and it moves off along X.
+    /// its target there is no line to go by, and it thrusts along X.
     /// </para>
     /// <para>
     /// <paramref name="target"/> is where the target is at the start of the tick. Of two fliers that circle each other
@@ -149,24 +160,86 @@ public static class Steering
 
         checked
         {
+            var velocity = flier.Velocity;
+            var coast = new FieldVelocity(
+                velocity.X - velocity.X * acceleration / topSpeed,
+                velocity.Y - velocity.Y * acceleration / topSpeed);
+
             var (x, y) = (target.X - flier.At.X, target.Y - flier.At.Y);
             var distance = FieldPoint.Root(x * x + y * y);
-            if (distance == 0)
+            var side = x * velocity.Y - y * velocity.X < 0 ? -1 : 1;
+            var thrust = distance == 0
+                ? new FieldVelocity(acceleration, 0)
+                : range < acceleration
+                    ? ShortThrust(coast, x, y, distance, side, range, acceleration, topSpeed)
+                    : FullThrust(velocity, coast, x, y, distance, side, range, acceleration, topSpeed);
+
+            var after = Held(coast.X + thrust.X, coast.Y + thrust.Y, topSpeed);
+            return new Flier(new FieldPoint(flier.At.X + after.X, flier.At.Y + after.Y), after);
+        }
+    }
+
+    /// <summary>
+    /// A full thrust, pointed for the circle. <paramref name="x"/> and <paramref name="y"/> are the line to the target.
+    /// The thrust is split along and across the line to the target from where the flier would coast to: the places a full
+    /// thrust can reach are a circle round that one, and where it cuts the circle at the range is where the flier goes.
+    /// </summary>
+    private static FieldVelocity FullThrust(
+        FieldVelocity velocity,
+        FieldVelocity coast,
+        long x,
+        long y,
+        long distance,
+        int side,
+        long range,
+        long acceleration,
+        long topSpeed)
+    {
+        checked
+        {
+            var (fromX, fromY) = (x - coast.X, y - coast.Y);
+            var left = FieldPoint.Root(fromX * fromX + fromY * fromY);
+
+            // Too deep inside to reach the circle. This also takes the flier that would coast exactly onto its target,
+            // which has no line from there to split a thrust along.
+            if (left + acceleration <= range)
             {
-                return Moved(flier, topSpeed, 0, acceleration, topSpeed);
+                return new FieldVelocity(-x * acceleration / distance, -y * acceleration / distance);
             }
 
-            var round = Math.Min(topSpeed, Math.Min(range, FieldPoint.Root(acceleration * range / 2)));
-            var closing = Math.Clamp(
-                (distance * distance + round * round - range * range) / (2 * distance), -topSpeed, topSpeed);
-            var across = Math.Abs(closing) >= round ? 0 : FieldPoint.Root(round * round - closing * closing);
-            var side = x * flier.Velocity.Y - y * flier.Velocity.X < 0 ? -1 : 1;
-            return Moved(
-                flier,
-                (x * closing - side * y * across) / distance,
-                (y * closing + side * x * across) / distance,
-                acceleration,
-                topSpeed);
+            var inward = (left * left + acceleration * acceleration - range * range) / (2 * left);
+            if (distance > range)
+            {
+                // No faster toward the target than flying at the circle's edge would take it, and never less than the
+                // circle itself turns it inward, or a flier just outside its range would drift off.
+                var speed = velocity.Speed;
+                var edge = Math.Max(
+                    topSpeed * FieldPoint.Root(distance * distance - range * range) / distance,
+                    speed * speed / (2 * range));
+                inward = Math.Min(inward, edge - (coast.X * x + coast.Y * y) / distance);
+            }
+
+            inward = Math.Clamp(inward, -acceleration, acceleration);
+            var onward = side * FieldPoint.Root(acceleration * acceleration - inward * inward);
+            return new FieldVelocity(
+                (fromX * inward - fromY * onward) / left, (fromY * inward + fromX * onward) / left);
+        }
+    }
+
+    /// <summary>
+    /// The thrust round a circle smaller than one tick's thrust: what turns the coasting velocity into one of the range a
+    /// tick that ends on the circle, and a full one where that is not enough, as it is on the whole way in.
+    /// </summary>
+    private static FieldVelocity ShortThrust(
+        FieldVelocity coast, long x, long y, long distance, int side, long range, long acceleration, long topSpeed)
+    {
+        checked
+        {
+            var closing = Math.Min(topSpeed, distance / 2);
+            var across = closing >= range ? 0 : side * FieldPoint.Root(range * range - closing * closing);
+            var wantedX = (x * closing - y * across) / distance;
+            var wantedY = (y * closing + x * across) / distance;
+            return Held(wantedX - coast.X, wantedY - coast.Y, acceleration);
         }
     }
 
@@ -184,7 +257,7 @@ public static class Steering
             before.At.Y + (after.At.Y - before.At.Y) * moment / MilliTick));
     }
 
-    /// <summary>The flier a tick on: its velocity turned toward the one wanted, and its place moved by the new one.</summary>
+    /// <summary>The flier a tick on: its velocity turned toward the one wanted, and its place moved by it.</summary>
     private static Flier Moved(Flier flier, long wantedX, long wantedY, long acceleration, long topSpeed)
     {
         var velocity = Toward(flier.Velocity, wantedX, wantedY, acceleration, topSpeed);
@@ -200,16 +273,18 @@ public static class Steering
     {
         checked
         {
-            var (x, y) = (wantedX - now.X, wantedY - now.Y);
-            var change = FieldPoint.Root(x * x + y * y);
-            if (change > acceleration)
-            {
-                (x, y) = (x * acceleration / change, y * acceleration / change);
-            }
+            var change = Held(wantedX - now.X, wantedY - now.Y, acceleration);
+            return Held(now.X + change.X, now.Y + change.Y, topSpeed);
+        }
+    }
 
-            (x, y) = (now.X + x, now.Y + y);
-            var speed = FieldPoint.Root(x * x + y * y);
-            return speed > topSpeed ? new(x * topSpeed / speed, y * topSpeed / speed) : new(x, y);
+    /// <summary>A velocity, or a change of one, cut down to a length where it is over it, its direction kept.</summary>
+    private static FieldVelocity Held(long x, long y, long most)
+    {
+        checked
+        {
+            var length = FieldPoint.Root(x * x + y * y);
+            return length > most ? new(x * most / length, y * most / length) : new(x, y);
         }
     }
 

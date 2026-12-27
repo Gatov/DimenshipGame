@@ -250,12 +250,19 @@ This is a second way of flying beside `Flight`, in whole numbers:
 
 - A flier has a place and a velocity. Each tick it turns its velocity toward the one it wants, by no more than its
   acceleration, and moves.
-- The velocity it wants is across the line to the target, plus a part toward or away that closes the gap to the best
-  range. "Across" is the line to the target turned a quarter, so no angle is ever worked out.
-- A flier has a top speed that follows from its acceleration by one number of the site. A heavier bot is slower to
-  turn and slower flat out.
+- Round a target the thrusters are at full on every tick, and all that is chosen is where they point: across the line to
+  the target, plus a part toward or away that puts it on the circle at the best range. "Across" is the line to the
+  target turned a quarter, so no angle is ever worked out.
+- A drag takes a share of the velocity each tick, and that is what sets the top speed, which follows from the
+  acceleration by one number of the site. A heavier bot is slower to turn and slower flat out.
+- On a circle part of the thrust goes into turning, less is left to push against the drag, and the flier slows by
+  itself. **A tighter circle is a slower one**, and nothing chooses a speed for it.
+- **It does not brake for its range.** It flies itself into the circle with the thrusters on, so a flier whose top speed is
+  many times its acceleration comes inside the range as it arrives, before it settles.
+- One exception: round a circle smaller than a single tick's thrust, a flier thrusts no harder than the circle takes, or it
+  would jump through its target every tick.
 
-The weapon sets the distance. The program does not, in this build.
+The weapon sets the distance, and the thrusters are always at full. The program sets neither, in this build.
 
 At a site with a swarm every flight is steered, the flight home and the flight to scrap included: the flier wants a
 velocity toward the place, slowing so as to come to rest there. A bot that turns for home keeps the velocity it has and
@@ -265,6 +272,11 @@ retreat is a commitment. ***My call.***
 
 *Why:* the owner's "circle the opponent on the preferred distance". With Decision 3 the circling matters from the
 first build, and range and speed decide a duel: a faster bot with a longer weapon stays outside the other's reach.
+The thrust and the drag are the owner's too, ruled on 2026-12-27 while steering was built: "thrusters produce some force,
+when you circle, the smaller circle will cause the speed to drop because of the physics. So, bot tries to use full power
+of thrusters (unless the program is different) to circle the target on a preferred distance", and "instead of braking, it
+tries to enter the circling orbit without dropping thrusters". That this means a drag is ***my call***: without one, a
+flier that never brakes could never slow down.
 
 #### 12. A fighter that is engaged runs its program every tick
 
@@ -424,8 +436,8 @@ Each step is a ticket, with a plan of its own in `docs/superpowers/plans/`.
   data, which opens the Simulation for fights and the reasons in a replay, and a new hull design. A find is a piece of
   the ship with a tag, which a program can ask for by name. "Matter Mix with its own make-up" for each site is promised
   by the GDD and not built, and richer material waits for it or for #128.
-- **Words a fight may want next:** a line that sets the distance to keep, one that drops a target, the kind `friend`,
-  and what an enemy is aiming at.
+- **Words a fight may want next:** a line that sets the distance to keep, one that holds the thrusters under full, one that
+  drops a target, the kind `friend`, and what an enemy is aiming at.
 - **Sensors.** How far a bot sees, in the socket that still has nothing to fit.
 - **Wear that is kept**, so that dented armour costs something.
 - **Where a fight sits in the story**, and Recon, which finds the ships (Story §3.6).

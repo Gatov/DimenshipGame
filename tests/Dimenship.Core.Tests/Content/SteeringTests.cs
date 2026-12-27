@@ -55,25 +55,55 @@ public class SteeringTests
     }
 
     [Test]
-    public void AFlier_NeverTurnsItsVelocityByMoreThanItsAcceleration_NorFliesFasterThanItsTopSpeed()
+    public void AFlierReachingAPlace_NeverTurnsItsVelocityByMoreThanItsAcceleration_NorFliesFasterThanItsTopSpeed()
     {
-        var bending = new Flier(new(0, 0), new(0, 30_000));
-        HeldToItsLimits(bending, Fly(bending, 12, f => Steering.Reach(f, new(150_000, 40_000), Thrust, Top)));
-
-        var standing = Flier.AtRest(new(0, 0));
-        HeldToItsLimits(standing, Fly(standing, 300, Round));
-
-        static void HeldToItsLimits(Flier before, List<Flier> flown)
+        var before = new Flier(new(0, 0), new(0, 30_000));
+        foreach (var after in Fly(before, 12, f => Steering.Reach(f, new(150_000, 40_000), Thrust, Top)))
         {
-            foreach (var after in flown)
-            {
-                var change = new FieldVelocity(
-                    after.Velocity.X - before.Velocity.X, after.Velocity.Y - before.Velocity.Y);
-                Assert.That(change.Speed, Is.LessThanOrEqualTo(Thrust));
-                Assert.That(after.Velocity.Speed, Is.LessThanOrEqualTo(Top));
-                before = after;
-            }
+            var change = new FieldVelocity(after.Velocity.X - before.Velocity.X, after.Velocity.Y - before.Velocity.Y);
+            Assert.That(change.Speed, Is.LessThanOrEqualTo(Thrust));
+            Assert.That(after.Velocity.Speed, Is.LessThanOrEqualTo(Top));
+            before = after;
         }
+    }
+
+    [Test]
+    public void ACirclingFlier_KeepsItsThrustersAtFull_OnEveryTick([Values(1, 3, 8)] long sprint)
+    {
+        var top = Steering.TopSpeed(Thrust, sprint);
+        var before = Flier.AtRest(new(0, 0));
+        foreach (var after in Fly(before, 300, f => Steering.Circle(f, Target, 100_000, Thrust, top)))
+        {
+            Assert.That(after.Velocity.Speed, Is.LessThanOrEqualTo(top));
+
+            // What the drag leaves is the velocity less its share; the rest of the change is the thrust.
+            var thrust = new FieldVelocity(
+                after.Velocity.X - before.Velocity.X + before.Velocity.X * Thrust / top,
+                after.Velocity.Y - before.Velocity.Y + before.Velocity.Y * Thrust / top);
+            Assert.That(thrust.Speed, Is.InRange(Thrust - 3, Thrust), $"{before} {after}");
+            before = after;
+        }
+    }
+
+    [Test]
+    public void ThrustHeldStraight_EndsAtTheTopSpeed_AndNeverOverIt()
+    {
+        var flown = Fly(Flier.AtRest(new(0, 0)), 60, f => Steering.Circle(f, new(3_000_000, 0), 1_000, Thrust, Top));
+        Assert.That(flown.Take(3).Select(f => f.Velocity.X), Is.EqualTo(new long[] { 10_000, 16_667, 21_112 }));
+        Assert.That(flown.Select(f => f.Velocity.Speed), Is.All.LessThanOrEqualTo(Top));
+        Assert.That(flown[^1].Velocity.X, Is.InRange(Top - 5, Top));
+    }
+
+    [Test]
+    public void ASmallerCircle_IsASlowerOne()
+    {
+        long SpeedAt(long range) =>
+            Fly(Flier.AtRest(new(0, 0)), 300, f => Steering.Circle(f, Target, range, Thrust, Top))[^1].Velocity.Speed;
+
+        Assert.That(SpeedAt(300_000), Is.InRange(29_170, 29_190));
+        Assert.That(SpeedAt(100_000), Is.InRange(25_445, 25_465));
+        Assert.That(SpeedAt(60_000), Is.InRange(22_210, 22_230));
+        Assert.That(SpeedAt(20_000), Is.InRange(14_615, 14_635));
     }
 
     [Test]
@@ -129,14 +159,13 @@ public class SteeringTests
     }
 
     [Test]
-    public void AFlierFarFromItsTarget_FliesStraightAtIt_ThenTurnsAcrossItsLine()
+    public void AFlierFarFromItsTarget_MakesForTheEdgeOfItsCircle_AndNotItsMiddle()
     {
         var flown = Fly(Flier.AtRest(new(0, 0)), 8, Round);
 
-        Assert.That(flown[4], Is.EqualTo(new Flier(new(120_000, 0), new(30_000, 0))));
-        Assert.That(flown[5], Is.EqualTo(new Flier(new(148_461, 0), new(28_461, 0))));
-        Assert.That(flown[6], Is.EqualTo(new Flier(new(169_486, 6_685), new(21_025, 6_685))));
-        Assert.That(flown[7].At, Is.EqualTo(new FieldPoint(180_698, 15_291)));
+        Assert.That(flown[0], Is.EqualTo(new Flier(new(10_000, 0), new(10_000, 0))));
+        Assert.That(flown[4], Is.EqualTo(new Flier(new(96_681, 4_792), new(24_827, 4_792))));
+        Assert.That(flown[7], Is.EqualTo(new Flier(new(162_319, 48_086), new(20_443, 17_956))));
     }
 
     [Test]
@@ -160,7 +189,7 @@ public class SteeringTests
     public void AFlier_GoesRoundTheSideItIsAlreadyGoing_AndAnticlockwiseFromRest()
     {
         var clockwise = Steering.Circle(new Flier(new(0, 0), new(0, -5_000)), Target, 100_000, Thrust, Top);
-        Assert.That(clockwise.At, Is.EqualTo(new FieldPoint(9_864, -3_356)));
+        Assert.That(clockwise.At, Is.EqualTo(new FieldPoint(9_999, -3_201)));
 
         Assert.That(Fly(Flier.AtRest(new(0, 0)), 8, Round)[6].At.Y, Is.GreaterThan(0));
     }
@@ -172,32 +201,58 @@ public class SteeringTests
         Assert.That(on, Is.EqualTo(new Flier(new(10_005, 5), new(10_000, 0))));
     }
 
-    [TestCase(5_000, 10_000, 30_000, 4_990, 5_010)]
-    [TestCase(20_000, 10_000, 30_000, 19_990, 20_010)]
-    [TestCase(60_000, 10_000, 30_000, 59_990, 60_010)]
-    [TestCase(300_000, 10_000, 30_000, 299_990, 300_010)]
-    [TestCase(5_000, 44_000, 88_000, 4_990, 5_010)]
-    [TestCase(1_000, 44_000, 88_000, 990, 1_010)]
-    public void ARangeTooTightForTheFliersSpeed_IsHeldBySlowingDown(long range, long thrust, long top, long least, long most)
+    [Test]
+    public void AFlier_HoldsItsRange_HoweverFastItIs(
+        [Values(1, 3, 5, 8, 20)] long sprint, [Values(10_000, 20_000, 60_000, 100_000, 200_000, 300_000)] long range)
     {
-        var settled = Fly(Flier.AtRest(new(0, 0)), 400, f => Steering.Circle(f, Target, range, thrust, top)).Skip(150);
-        Assert.That(settled.Select(f => f.At.DistanceTo(Target)), Is.All.InRange(least, most));
+        var top = Steering.TopSpeed(Thrust, sprint);
+        var settled = Fly(Flier.AtRest(new(0, 0)), 400, f => Steering.Circle(f, Target, range, Thrust, top)).Skip(200);
+        Assert.That(settled.Select(f => f.At.DistanceTo(Target)), Is.All.InRange(range - 5, range + 150));
     }
 
-    [TestCase(5_000, 44_000)]
-    [TestCase(1_000, 10_000)]
-    [TestCase(1, 500_000)]
-    public void AFlierAtTheTightestRange_GoesRoundItsTarget_AndNeverThroughIt(long range, long thrust)
+    [TestCase(5_000, 10_000, 3)]
+    [TestCase(9_999, 10_000, 3)]
+    [TestCase(10_000, 10_000, 3)]
+    [TestCase(9_999, 10_000, 1)]
+    [TestCase(10_000, 10_000, 20)]
+    [TestCase(5_000, 44_000, 2)]
+    [TestCase(1_000, 44_000, 2)]
+    [TestCase(1_000, 500_000, 2)]
+    public void ARangeShorterThanATicksThrust_IsStillCircled_AllTheWayRound_AndNeverThroughTheTarget(
+        long range, long thrust, long sprint)
     {
-        var settled = Fly(Flier.AtRest(new(0, 0)), 400, f => Steering.Circle(f, Target, range, thrust, 2 * thrust))
-            .Skip(150).ToArray();
+        var top = Steering.TopSpeed(thrust, sprint);
+        var settled = Fly(Flier.AtRest(new(0, 0)), 400, f => Steering.Circle(f, Target, range, thrust, top))
+            .Skip(200).ToArray();
 
+        Assert.That(settled.Select(f => f.At.DistanceTo(Target)), Is.All.InRange(range - 3, range + 3));
+        Assert.That(settled.Select(f => (f.At.X >= Target.X, f.At.Y >= Target.Y)).Distinct().Count(), Is.EqualTo(4));
         foreach (var (before, after) in settled.Zip(settled.Skip(1)))
         {
             // Less than a quarter turn a tick: the lines to two places on opposite sides of the target give less than 0.
             var turned = (before.At.X - Target.X) * (after.At.X - Target.X) + before.At.Y * after.At.Y;
             Assert.That(turned, Is.GreaterThanOrEqualTo(0), $"{before} {after}");
         }
+    }
+
+    [TestCase(3, 99_999)]
+    [TestCase(5, 91_835)]
+    [TestCase(8, 61_391)]
+    public void AFastFlier_ComesInsideItsRangeAsItArrives_BecauseItDoesNotBrake(long sprint, long nearest)
+    {
+        var target = new FieldPoint(400_000, 0);
+        var top = Steering.TopSpeed(Thrust, sprint);
+        var flown = Fly(Flier.AtRest(new(0, 0)), 300, f => Steering.Circle(f, target, 100_000, Thrust, top));
+        Assert.That(flown.Min(f => f.At.DistanceTo(target)), Is.EqualTo(nearest));
+    }
+
+    [Test]
+    public void AFlierCoastingExactlyOntoItsTarget_IsStillGivenAThrust()
+    {
+        // The drag takes a third of 15,000, and the 10,000 left ends on the target.
+        var flier = new Flier(new(0, 0), new(15_000, 0));
+        var after = Steering.Circle(flier, new(10_000, 0), Thrust, Thrust, Top);
+        Assert.That(after.At.DistanceTo(new(10_000, 0)), Is.EqualTo(Thrust));
     }
 
     [Test]
@@ -219,34 +274,39 @@ public class SteeringTests
         Assert.That(GapAfter(40_000), Is.GreaterThan(1_000_000));
     }
 
-    [Test]
-    public void OfTwoThatWantDifferentDistances_TheFasterGetsNearerItsOwn()
+    [TestCase(3, 12_000, 10_000, 119_000, 123_000)]
+    [TestCase(3, 20_000, 10_000, 133_000, 137_000)]
+    [TestCase(3, 10_000, 12_000, 72_000, 76_000)]
+    [TestCase(3, 10_000, 20_000, 55_000, 59_000)]
+    [TestCase(5, 12_000, 10_000, 132_000, 136_000)]
+    [TestCase(5, 10_000, 12_000, 70_000, 74_000)]
+    public void OfTwoThatWantDifferentDistances_TheFasterGetsNearerItsOwn(
+        long sprint, long longThrust, long shortThrust, long least, long most)
     {
-        long GapAfter(long longThrust, long shortThrust)
+        // One wants 150,000 and the other 50,000, so whichever is faster has the gap on its side of 100,000.
+        var (a, b) = (Flier.AtRest(new(0, 0)), Flier.AtRest(new(300_000, 0)));
+        for (var tick = 0; tick < 600; tick++)
         {
-            var (a, b) = (Flier.AtRest(new(0, 0)), Flier.AtRest(new(300_000, 0)));
-            for (var tick = 0; tick < 300; tick++)
+            (a, b) = (
+                Steering.Circle(a, b.At, 150_000, longThrust, Steering.TopSpeed(longThrust, sprint)),
+                Steering.Circle(b, a.At, 50_000, shortThrust, Steering.TopSpeed(shortThrust, sprint)));
+            if (tick >= 200)
             {
-                (a, b) = (
-                    Steering.Circle(a, b.At, 150_000, longThrust, Steering.TopSpeed(longThrust, 3)),
-                    Steering.Circle(b, a.At, 50_000, shortThrust, Steering.TopSpeed(shortThrust, 3)));
+                Assert.That(a.At.DistanceTo(b.At), Is.InRange(least, most), $"tick {tick}");
             }
-
-            return a.At.DistanceTo(b.At);
         }
-
-        Assert.That(GapAfter(longThrust: 12_000, shortThrust: 10_000), Is.InRange(118_000, 122_000));
-        Assert.That(GapAfter(longThrust: 10_000, shortThrust: 12_000), Is.InRange(84_000, 87_500));
     }
 
-    [Test]
-    public void AMirroredFlier_FliesTheMirroredPath()
+    [TestCase(50_000)]
+    [TestCase(5_000)]
+    public void AMirroredFlier_FliesTheMirroredPath(long range)
     {
-        var (up, down) = (new Flier(new(10_000, 20_000), new(3_000, -4_000)), new Flier(new(10_000, -20_000), new(3_000, 4_000)));
+        var up = new Flier(new(10_000, 20_000), new(3_000, -4_000));
+        var down = new Flier(new(10_000, -20_000), new(3_000, 4_000));
         for (var tick = 0; tick < 100; tick++)
         {
-            up = Steering.Circle(up, new(90_000, 5_000), 50_000, Thrust, Top);
-            down = Steering.Circle(down, new(90_000, -5_000), 50_000, Thrust, Top);
+            up = Steering.Circle(up, new(90_000, 5_000), range, Thrust, Top);
+            down = Steering.Circle(down, new(90_000, -5_000), range, Thrust, Top);
             Assert.That(down, Is.EqualTo(new Flier(new(up.At.X, -up.At.Y), new(up.Velocity.X, -up.Velocity.Y))));
         }
     }
@@ -287,7 +347,17 @@ public class SteeringTests
                 flier = Steering.Circle(flier, target, FieldRules.LongestDistance, FieldRules.LongestDistance, Steering.FastestSpeed);
             }
         });
-        Assert.That(flier.At.DistanceTo(target), Is.InRange(1_000_000, 1_100_000));
+        Assert.That(flier.At.DistanceTo(target), Is.InRange(1_500_000, 1_600_000));
+    }
+
+    [TestCase(1)]
+    [TestCase(FieldRules.LongestDistance)]
+    public void AFlierThreeMillionMetresFromItsTarget_IsStillReckoned(long range)
+    {
+        var flier = new Flier(new(0, 0), new(-707_000, -707_000));
+        var after = Steering.Circle(
+            flier, new(2_121_000_000, 2_121_000_000), range, FieldRules.LongestDistance, Steering.FastestSpeed);
+        Assert.That(after.Velocity.X, Is.InRange(40, 60), "the drag takes half and a full thrust back is a little more");
     }
 
     [Test]

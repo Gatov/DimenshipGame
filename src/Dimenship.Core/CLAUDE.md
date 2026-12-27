@@ -494,7 +494,8 @@ rather than reusing it, and `WorldSave` maps between them, one method per part o
     its `Run` equals `FieldRun.Of`'s, by test; it is on no run, snapshot or save, and an untraced trip writes none of it.
   - **A flier that steers is `Steering`'s alone** (`docs/superpowers/specs/2026-12-27-bots-fight-a-drone-swarm-design.md`,
     Decision 11): round a target at a range (`Circle`), or to a place where it comes to rest (`Reach`), a tick at a time,
-    and `Between` is its place between two ticks for the drawing. Every sum is checked, so a number too large throws and
+    and `Between` is its place between two ticks for the drawing. `Circle` keeps the thrusters at full under a drag and never
+    brakes, so its speed on a circle is a result and nothing sets it; `Reach` chooses its speed and has no drag. Every sum is checked, so a number too large throws and
     never wraps. `Flight` stays the way a rest-to-rest flight is flown, and nothing calls `Steering` until a field has a swarm.
   - `StratumDefinition.EnergyCost` and `HazardPermille` are **unread on purpose**: a hazard would be
     a roll during the trip, which a mission settled at its launch forbids, and
