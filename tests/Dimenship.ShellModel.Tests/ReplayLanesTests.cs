@@ -345,7 +345,7 @@ public sealed class ReplayLanesTests
                 {
                     var note = run.Report.Single(n => n.Kind == RunNoteKind.NoRockMatched && n.Bay == lane.Bay && n.At + n.Ticks == stand.End);
                     Assert.That(last.End - last.Start, Is.EqualTo(note.Ticks), "a wait the recall ended is as long as its line says");
-                    Assert.That(lane.Marks.Count(mark => mark.At == last.Start && mark.Kind == RunNoteKind.NoRockMatched), Is.EqualTo(1));
+                    Assert.That(lane.Marks.Count(mark => mark.At == last.Start && mark.Text == RunNote.Text(note, Names(run))), Is.EqualTo(1));
                     waited++;
                 }
             }
@@ -377,7 +377,7 @@ public sealed class ReplayLanesTests
                 }
 
                 seen.Add(note.Kind);
-                var mark = new LaneMark(lanes.WorkStart + at, note.Kind, i, RunNote.Text(note, names));
+                var mark = new LaneMark(lanes.WorkStart + at, i, RunNote.Text(note, names));
                 Assert.That(lanes.Bots.SelectMany(lane => lane.Marks.Where(m => m.Line == i).Select(m => (lane.Bay, Mark: m))),
                     Is.EqualTo(new[] { (note.Bay, mark) }), mark.Text);
                 Assert.That(lanes.Report[i], Is.EqualTo(new ReportLine(mark.Text, mark.At)), "the line leads where its mark stands");
@@ -409,7 +409,7 @@ public sealed class ReplayLanesTests
                 }
 
                 splits++;
-                var mark = new LaneMark(lanes.WorkStart + note.At!.Value, RunNoteKind.Split, i, RunNote.Text(note, Names(run)));
+                var mark = new LaneMark(lanes.WorkStart + note.At!.Value, i, RunNote.Text(note, Names(run)));
                 Assert.That(note.Shares!.Count, Is.GreaterThan(1), "fixture: a split is shared");
                 Assert.That(lanes.Bots.Where(lane => lane.Marks.Contains(mark)).Select(lane => lane.Bay), Is.EqualTo(note.Shares.Select(s => s.Bay)));
                 Assert.That(lanes.Bots.Sum(lane => lane.Marks.Count(m => m.Line == i)), Is.EqualTo(note.Shares.Count), "and on no other lane");
@@ -513,6 +513,78 @@ public sealed class ReplayLanesTests
         Assert.That(ReplayWords.Mark, Is.EqualTo("A LINE OF THE REPORT"));
         Assert.That(ReplayWords.NewerRules, Is.EqualTo("REPLAYED UNDER NEWER RULES"));
         Assert.That(ReplayWords.NewerRulesTip, Is.EqualTo("The rules have changed since this trip flew. This is the trip as they fly it today."));
+    }
+
+    /// <summary>
+    /// What a pointer on a lane reads is the lanes' to say and no view's: a transit outside the work, on any lane and
+    /// between two, and inside it the span the tick is in, by its kind and its whole length.
+    /// </summary>
+    [Test]
+    public void APointerOnALane_ReadsTheSpanItsTickIsIn_AndATransitOutsideTheWork()
+    {
+        foreach (var run in Trips)
+        {
+            var lanes = Lanes(run);
+
+            for (var i = -1; i < lanes.Bots.Count; i++)
+            {
+                Assert.That(lanes.Tip(i, 0), Is.EqualTo(ReplayWords.Transit));
+                Assert.That(lanes.Tip(i, lanes.WorkStart - 1), Is.EqualTo(ReplayWords.Transit));
+                Assert.That(lanes.Tip(i, lanes.WorkEnd), Is.EqualTo(ReplayWords.Transit), "a span ends before its last tick's end");
+                Assert.That(lanes.Tip(i, lanes.Length), Is.EqualTo(ReplayWords.Transit));
+                Assert.That(lanes.Tip(i, -1), Is.Empty);
+                Assert.That(lanes.Tip(i, lanes.Length + 1), Is.Empty);
+            }
+
+            for (var i = 0; i < lanes.Bots.Count; i++)
+            {
+                foreach (var span in lanes.Bots[i].Spans.Where(s => s.End > s.Start))
+                {
+                    var words = ReplayWords.Span(span.Kind, span.End - span.Start);
+                    Assert.That(lanes.Tip(i, span.Start), Is.EqualTo(words));
+                    Assert.That(lanes.Tip(i, span.End - 1), Is.EqualTo(words));
+                }
+            }
+
+            if (lanes.WorkEnd > lanes.WorkStart)
+            {
+                Assert.That(lanes.Tip(-1, lanes.WorkStart), Is.Empty, "between two lanes, in the work, there is nothing to read");
+                Assert.That(lanes.Tip(lanes.Bots.Count, lanes.WorkStart), Is.Empty);
+            }
+        }
+    }
+
+    /// <summary>After a seek to mid-trip the report is not on screen, so a mark must say every line that stands on it.</summary>
+    [Test]
+    public void AMarksTip_IsEveryLineOfItsLaneAtThatTick()
+    {
+        var several = 0;
+        foreach (var run in Trips)
+        {
+            var lanes = Lanes(run);
+            for (var i = 0; i < lanes.Bots.Count; i++)
+            {
+                foreach (var at in lanes.Bots[i].Marks.Select(m => m.At).Distinct())
+                {
+                    var lines = lanes.Bots[i].Marks.Where(m => m.At == at).Select(m => m.Text).ToList();
+                    Assert.That(lanes.MarkTip(i, at), Is.EqualTo(string.Join("\n", lines)));
+                    several += lines.Count > 1 ? 1 : 0;
+                }
+
+                Assert.That(lanes.MarkTip(i, -5), Is.Empty, "no mark, no words");
+            }
+        }
+
+        Assert.That(several, Is.GreaterThan(0), "fixture: some tick of some lane has two lines");
+    }
+
+    [Test]
+    public void APlainLine_LeadsNowhere()
+    {
+        Assert.That(ReportLine.Plain(new[] { "THE HOLD IS FULL", "HOME IN 2:29" }), Is.EqualTo(new[]
+        {
+            new ReportLine("THE HOLD IS FULL", null), new ReportLine("HOME IN 2:29", null),
+        }));
     }
 
     /// <summary>

@@ -94,13 +94,6 @@ public sealed class MissionReplay
     /// </summary>
     public bool UnderNewerRules => _trip.DockedAtTick is { } docked && docked - _trip.DepartedAtTick != Length;
 
-    /// <summary>
-    /// The trip being played, home, as the replay was opened on it. <see cref="Mission"/> is that trip at the moment on
-    /// screen, in flight for most of a replay, so whatever is about the whole trip (its lanes, its report's moments)
-    /// is asked of this one.
-    /// </summary>
-    public MissionState Trip => _trip;
-
     /// <summary>How many whole ticks after the launch this moment is: what <see cref="SeekTick"/> takes.</summary>
     public long TicksFromLaunch => _at / 1000;
 

@@ -516,9 +516,9 @@ public class MissionMonitorModelTests
         return (vessel, model, home);
     }
 
-    private static MissionReplay OpenReplay(MissionMonitorModel model, MissionState home)
+    private static MissionReplay OpenReplay(MissionMonitorModel model, MissionState home, Vessel vessel)
     {
-        model.Open(home, Vessel.Catalog);
+        model.Open(home, Vessel.Catalog, vessel.Engine.Snapshot);
         Assert.That(model.Replay, Is.Not.Null);
         Assert.That(model.OnScreen, Is.Null, "the featured feed is under it");
         return model.Replay!;
@@ -530,13 +530,13 @@ public class MissionMonitorModelTests
         var (vessel, model, home) = AfterATrip();
         Missions.LaunchFromDockB(vessel);
         var away = vessel.Engine.Snapshot.Missions[^1];
-        var replay = OpenReplay(model, home);
+        var replay = OpenReplay(model, home, vessel);
         model.Observe(vessel.Engine.Snapshot);
 
-        model.Open(away with { Phase = MissionPhase.Cancelled }, Vessel.Catalog);
+        model.Open(away with { Phase = MissionPhase.Cancelled }, Vessel.Catalog, vessel.Engine.Snapshot);
         Assert.That(model.Replay, Is.SameAs(replay));
 
-        model.Open(away, Vessel.Catalog);
+        model.Open(away, Vessel.Catalog, vessel.Engine.Snapshot);
         Assert.That(model.Replay, Is.Null);
         Assert.That(model.OnScreen, Is.EqualTo(new FeedKey(DockB)));
     }
@@ -545,7 +545,7 @@ public class MissionMonitorModelTests
     public void ALaunchDuringAReplay_WaitsAsACard_AndTakesNothing()
     {
         var (vessel, model, home) = AfterATrip();
-        var replay = OpenReplay(model, home);
+        var replay = OpenReplay(model, home, vessel);
 
         Missions.LaunchFromDockB(vessel);
         model.Observe(vessel.Engine.Snapshot);
@@ -566,7 +566,7 @@ public class MissionMonitorModelTests
     public void NewsBehindAReplay_IsUnseenUntilTheReplayClosesOnTheLog()
     {
         var (vessel, model, home) = AfterATrip();
-        OpenReplay(model, home);
+        OpenReplay(model, home, vessel);
         Missions.LaunchFromDockB(vessel);
         AdvanceUntilAllHome(vessel, model);
 
@@ -587,7 +587,7 @@ public class MissionMonitorModelTests
         Assert.That(model.Featured, Is.EqualTo(new FeedKey(DockB)));
         Assert.That(model.FeaturedUnderWay, Is.True);
 
-        var replay = OpenReplay(model, home);
+        var replay = OpenReplay(model, home, vessel);
         Assert.That(model.FeaturedUnderWay, Is.False, "the trip is not on screen");
         AdvanceUntilAllHome(vessel, model);
 
@@ -603,7 +603,7 @@ public class MissionMonitorModelTests
     public void FeaturingAFeed_ClosesTheReplay_AndSelectingAPadWithNone_DoesNot()
     {
         var (vessel, model, home) = AfterATrip();
-        var replay = OpenReplay(model, home);
+        var replay = OpenReplay(model, home, vessel);
 
         model.Select(DockB);
         Assert.That(model.Replay, Is.SameAs(replay), "a pad with no trip has no feed to put in its place");
@@ -611,7 +611,7 @@ public class MissionMonitorModelTests
         model.Choose(FeedKey.Events);
         Assert.That(model.Replay, Is.Null);
 
-        OpenReplay(model, home);
+        OpenReplay(model, home, vessel);
         Missions.LaunchFromDockB(vessel);
         model.Observe(vessel.Engine.Snapshot);
         model.Select(DockB);
@@ -634,7 +634,7 @@ public class MissionMonitorModelTests
 
         Assert.That(model.Simulation, Is.Null);
 
-        model.OpenSimulation(trip);
+        model.OpenSimulation(trip, vessel.Engine.Snapshot);
 
         Assert.That(model.Simulation, Is.SameAs(trip));
         Assert.That(model.Replay!.Mission.Id, Is.EqualTo(SimulatedTrip.Id), "it plays the copies' trip, which is no mission of the world's");
@@ -646,7 +646,7 @@ public class MissionMonitorModelTests
     public void FeaturingAFeed_ClosesASimulation()
     {
         var (vessel, model, _) = AfterATrip();
-        model.OpenSimulation(Simulated(vessel));
+        model.OpenSimulation(Simulated(vessel), vessel.Engine.Snapshot);
 
         model.Choose(FeedKey.Events);
 
@@ -659,12 +659,12 @@ public class MissionMonitorModelTests
     public void OpeningATripsReplay_ClosesASimulation()
     {
         var (vessel, model, home) = AfterATrip();
-        model.OpenSimulation(Simulated(vessel));
+        model.OpenSimulation(Simulated(vessel), vessel.Engine.Snapshot);
 
-        model.Open(home with { Phase = MissionPhase.Cancelled }, Vessel.Catalog);
+        model.Open(home with { Phase = MissionPhase.Cancelled }, Vessel.Catalog, vessel.Engine.Snapshot);
         Assert.That(model.Simulation, Is.Not.Null, "a trip with nothing to show changes nothing");
 
-        model.Open(home, Vessel.Catalog);
+        model.Open(home, Vessel.Catalog, vessel.Engine.Snapshot);
 
         Assert.That(model.Simulation, Is.Null);
         Assert.That(model.Replay!.Mission.Id, Is.EqualTo(home.Id));
@@ -674,7 +674,7 @@ public class MissionMonitorModelTests
     public void Close_ClosesASimulation()
     {
         var (vessel, model, _) = AfterATrip();
-        model.OpenSimulation(Simulated(vessel));
+        model.OpenSimulation(Simulated(vessel), vessel.Engine.Snapshot);
 
         model.CloseReplay();
 
@@ -684,9 +684,9 @@ public class MissionMonitorModelTests
     [Test]
     public void ARealReplay_IsNoSimulation()
     {
-        var (_, model, home) = AfterATrip();
+        var (vessel, model, home) = AfterATrip();
 
-        OpenReplay(model, home);
+        OpenReplay(model, home, vessel);
 
         Assert.That(model.Simulation, Is.Null);
     }
@@ -695,14 +695,58 @@ public class MissionMonitorModelTests
     public void ASecondSimulation_TakesTheFirstsPlace()
     {
         var (vessel, model, _) = AfterATrip();
-        model.OpenSimulation(Simulated(vessel));
+        model.OpenSimulation(Simulated(vessel), vessel.Engine.Snapshot);
         var first = model.Replay;
         var second = Simulated(vessel);
 
-        model.OpenSimulation(second);
+        model.OpenSimulation(second, vessel.Engine.Snapshot);
 
         Assert.That(model.Simulation, Is.SameAs(second));
         Assert.That(model.Replay, Is.Not.SameAs(first), "from its launch again");
+    }
+
+    /// <summary>
+    /// The lanes are the model's, made with the replay and named once: a view that made its own could pair a replay
+    /// with another trip's lanes, and would name the bots again on every mount.
+    /// </summary>
+    [Test]
+    public void AReplayOpens_WithItsTripsLanes_AndKeepsThemWhateverTheMoment()
+    {
+        var (vessel, model, home) = AfterATrip();
+        var snapshot = vessel.Engine.Snapshot;
+        Assert.That(model.Lanes, Is.Null);
+
+        var replay = OpenReplay(model, home, vessel);
+        var lanes = model.Lanes;
+
+        Assert.That(lanes, Is.Not.Null);
+        Assert.That(lanes!.Report.Select(line => line.Text), Is.EqualTo(MissionMonitorModel.ReportOf(home, snapshot)));
+        Assert.That(lanes.Length, Is.EqualTo(replay.Length));
+
+        replay.Seek(500);
+        Assert.That(replay.Mission.Phase, Is.EqualTo(MissionPhase.Working), "fixture: mid-flight on screen, where the trip shown has no lanes");
+        Assert.That(model.Lanes, Is.SameAs(lanes), "the lanes are the whole trip's");
+
+        model.CloseReplay();
+        Assert.That(model.Lanes, Is.Null);
+    }
+
+    [Test]
+    public void ASimulationOpens_WithItsOwnLanes_AndARealReplayTakesTheirPlace()
+    {
+        var (vessel, model, home) = AfterATrip();
+        var trip = Simulated(vessel);
+
+        model.OpenSimulation(trip, vessel.Engine.Snapshot);
+
+        Assert.That(model.Lanes!.Report.Select(line => line.Text), Is.EqualTo(trip.Report(vessel.Engine.Snapshot)));
+        Assert.That(model.Lanes.Report[0], Is.EqualTo(new ReportLine(trip.Compared, null)), "the comparison leads, about no moment");
+
+        OpenReplay(model, home, vessel);
+        Assert.That(model.Lanes!.Report.Select(line => line.Text), Is.EqualTo(MissionMonitorModel.ReportOf(home, vessel.Engine.Snapshot)));
+
+        model.Choose(FeedKey.Events);
+        Assert.That(model.Lanes, Is.Null, "the lanes go with the replay");
     }
 
     [Test]

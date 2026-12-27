@@ -62,7 +62,10 @@ public sealed partial class MissionReplayView : VBoxContainer
     private readonly Control _body;
     private readonly ReplayLanesView _lanesView;
 
-    /// <summary>The lanes of the trip being played, or null for one with none: a site with no field, the corridor's.</summary>
+    /// <summary>
+    /// The lanes of the trip being played, as the model made them when the replay opened, or null for one with none: a
+    /// site with no field, the corridor's.
+    /// </summary>
     private ReplayLanes? _lanes;
 
     /// <summary>The words of a replay flown under other rules than its trip, in the row every size of the view keeps.</summary>
@@ -92,8 +95,6 @@ public sealed partial class MissionReplayView : VBoxContainer
     /// <summary>The trip SIMULATE opens the setup on: the one being replayed, while its field is on offer.</summary>
     private MissionId? _again;
 
-    /// <summary>The vessel as last delivered. Set before any replay is.</summary>
-    private WorldSnapshot _snapshot = null!;
     private string _padWord = "";
 
     /// <summary>The standing the feed last took, which it is handed again only when the phase changes.</summary>
@@ -108,6 +109,9 @@ public sealed partial class MissionReplayView : VBoxContainer
     /// without it the legend has the width of the clock and the buttons and no more, at any size of window.
     /// </summary>
     private readonly Control _legendRoom;
+
+    /// <summary>The gap between two controls of the row, which the legend's room is reckoned with.</summary>
+    private const int RowGap = ShellPalette.SpaceMd;
 
     /// <summary>
     /// The handle is held: time waits for it. Were the replay left to run, it would pull the handle
@@ -134,7 +138,7 @@ public sealed partial class MissionReplayView : VBoxContainer
         _body.AddChild(_lanesView);
 
         var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
+        row.AddThemeConstantOverride("separation", RowGap);
         AddChild(row);
 
         _play = new Button { CustomMinimumSize = new Vector2(PlayWidth, 0) };
@@ -204,13 +208,12 @@ public sealed partial class MissionReplayView : VBoxContainer
     }
 
     /// <summary>
-    /// Shows <paramref name="replay"/> of a trip from the pad <paramref name="padWord"/> names.
-    /// Called with every snapshot; a replay already showing is left where it stands. The snapshot says what the trip's
-    /// bots are called.
+    /// Shows <paramref name="replay"/> of a trip from the pad <paramref name="padWord"/> names, over its
+    /// <paramref name="lanes"/> (<see cref="MissionMonitorModel.Lanes"/>). Called with every snapshot; a replay already
+    /// showing is left where it stands. The snapshot is the vessel as it is now, which the row's offers are asked of.
     /// </summary>
-    public void Show(string padWord, MissionReplay replay, WorldSnapshot snapshot, SimulatedTrip? simulation)
+    public void Show(string padWord, MissionReplay replay, ReplayLanes? lanes, WorldSnapshot snapshot, SimulatedTrip? simulation)
     {
-        _snapshot = snapshot;
         if (!ReferenceEquals(replay, _replay))
         {
             _replay = replay;
@@ -221,14 +224,8 @@ public sealed partial class MissionReplayView : VBoxContainer
             _dragging = false;
             _feed.Forget();
 
-            // Named as the vessel names its bots now, once: a bot renamed while its replay stands keeps the old name here
-            // until the replay is opened again, as the report already shown does.
-            _lanes = simulation is not null
-                ? simulation.Lanes(snapshot)
-                : _context.Catalog.Stratum(replay.Trip.Site) is { } site
-                    ? MissionMonitorModel.LanesOf(replay.Trip, site, snapshot)
-                    : null;
-            _lanesView.Show(_lanes);
+            _lanes = lanes;
+            _lanesView.Show(lanes);
             _newer.Visible = replay.UnderNewerRules;
             Place();
             Present(replay, 0);
@@ -257,11 +254,12 @@ public sealed partial class MissionReplayView : VBoxContainer
     /// <summary>
     /// Has the scrub give up the room the legend lacks right of <paramref name="end"/>, the scrub's end in the lanes'
     /// own x. The room there and the scrub's width are reckoned as they would be with nothing given, so the answer
-    /// does not move from frame to frame.
+    /// settles and does not chase itself: at once where the scrub alone stretches, and over a few frames while a GIVE
+    /// button shares the row's spare width with it.
     /// </summary>
     private void GiveLegendRoom(float end)
     {
-        var given = _legendRoom.Visible ? _legendRoom.Size.X + _legendRoom.GetParentControl().GetThemeConstant("separation") : 0f;
+        var given = _legendRoom.Visible ? _legendRoom.Size.X + RowGap : 0f;
         var spare = _lanesView.Visible
             ? ReplayLaneLayout.LegendSpare(_lanesView.LegendNeed, _lanesView.Size.X - end - given, _scrub.Size.X + given)
             : 0f;
@@ -365,12 +363,9 @@ public sealed partial class MissionReplayView : VBoxContainer
             // No ticker: the pad's latest news is about today and not about the trip on screen.
             _shown = replay.Mission;
 
-            // The report stands once the craft is home, as a trip's does. With lanes it is theirs, the same lines with
-            // the moment each is about; a trip with none has the plain one. A simulation's is its own either way.
-            var home = replay.Mission.Phase == MissionPhase.Delivered;
-            var report = !home ? Array.Empty<ReportLine>()
-                : _lanes is { } lanes ? lanes.Report
-                : Plain(_simulation is { } flown ? flown.Report(_snapshot) : MissionMonitorModel.ReportOf(replay.Mission, _snapshot));
+            // The report stands once the craft is home, as a trip's does, and is the lanes': the report's lines, each with
+            // the moment it is about. A trip with no lanes has no run and so no report.
+            var report = replay.Mission.Phase == MissionPhase.Delivered && _lanes is { } lanes ? lanes.Report : Array.Empty<ReportLine>();
             if (_simulation is not null)
             {
                 _feed.Show(
@@ -395,9 +390,6 @@ public sealed partial class MissionReplayView : VBoxContainer
         _lanesView.Moment(replay.TicksFromLaunch, replay.SubTickPermille);
         Controls(replay);
     }
-
-    private static IReadOnlyList<ReportLine> Plain(IReadOnlyList<string> lines) =>
-        lines.Select(line => new ReportLine(line, null)).ToList();
 
     private void Controls(MissionReplay replay)
     {

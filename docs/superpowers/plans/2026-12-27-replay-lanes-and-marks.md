@@ -384,7 +384,7 @@ and a mark is one pip whatever its line is about.
 
 - **`ReplayLanes.Of` answers null unless the trip is `Delivered`**, where the plan said a trip that has a run. A trip
   still away has a run that holds what its bots have yet to do, and a replay's `Mission` is the trip at the moment on
-  screen. The view makes the lanes from `MissionReplay.Trip`, the trip the replay was opened on.
+  screen. The lanes are made from the trip the replay was opened on, by the Missions model (the cleanup pass, below).
 - **Two waits of one bay cannot touch as the kernel flies today**: a wait ends on a tick the bot does not wait. No
   fixture shows "two waits are never merged"; the code keeps each piece's wait apart as the plan decided, and the tests
   hold it only by counting one waiting span a line.
@@ -396,7 +396,7 @@ and a mark is one pip whatever its line is about.
   a lane's height and gap, the height the lanes take or give up whole (`HeightIn`, the scene keeps 96 units), a tick's
   place between the scrub's two ends, what a pointer is on, and the legend. `ReplayLanesView` gained `Between(left,
   right)` beside the plan's `Show`, `Moment` and `Pressed`: the replay view hands it the scrub's ends each frame.
-- **`MissionReplay` gained `Hold()`, `TicksFromLaunch` and `Trip`**, each with a test. `TogglePlay` on a mark's press
+- **`MissionReplay` gained `Hold()` and `TicksFromLaunch`**, each with a test. `TogglePlay` on a mark's press
   would start a paused replay.
 - **The picture and the lanes share a plain `Control` the replay view lays out**, and are not children of its box. In a
   box the lanes' height was a minimum of the console's, and they could never be given up.
@@ -446,16 +446,43 @@ kernel's change, the lanes' reading of a run or the five points of the review fo
 - A mark is pressed anywhere on its lane's height within 5 units of its place, so on a lane thick with marks a press
   meant to scrub can pause. The pip's drawn reach is a number beside `ReplayLaneLayout.MarkReach`.
 - A release while the lanes have no width could leave a scrub armed.
-- The tooltip works out the span under the pointer in the view, where the repository's rule puts it in a tested model.
 - `CrewNames.Of` reads a bot by `Single` and is now also called as a replay opens. It predates this change and throws
   once bots can be scrapped.
 
-**Checked**, on the branch with the review's fix in it:
+**The cleanup pass.** Four readers went over the branch's code for what it repeats, what it could say more simply,
+what it does too often and what sits at the wrong depth, and found no large fault. What changed:
 
-- `dotnet test DimenshipGame.sln -c Release --filter "TestCategory!=Slow"`: Shell 553, ShellModel 772, Replay 104 and
+- **The Missions model owns a replay's lanes** (`MissionMonitorModel.Lanes`; `Open` and `OpenSimulation` take the
+  snapshot that names the bots). The view chose between two makers, looked the site up and kept the result, with no
+  test; it is now handed them. `MissionReplay.Trip`, which only that lookup read, is gone, and so is the view's second
+  source of a report, which could not yield a line: a trip with no lanes has no run and so no report.
+- **A mark is `LaneMark(At, Line, Text)`**, where this plan wrote a `RunNoteKind` on it. Nothing drew by it, and it was
+  a kind of mining note on the one record another mode's lanes must share.
+- **What a pointer reads is said in tested code**: `ReplayLanes.Tip` and `MarkTip` for the words,
+  `ReplayLaneLayout.TickUnder` and `InBand` for the place. The view had its own sum from x to a tick, unrounded where
+  a press rounds, and five rules checked by eye.
+- **The moment's line is a control of its own**, moved and not drawn again, and **the legend is measured once** for
+  the lanes shown. A playing replay had drawn every span, name and mark again each frame to move a line a fraction
+  of a pixel, and asked the font for the legend's widths every frame, paused or not.
+- Smaller: the legend's columns are walked by one rule (`Chunk`) in `Legend` and `LegendWidth`; a line that leads
+  nowhere is `ReportLine.Plain` in the three places that made one; the trip's length is `TripClock.TripLength`.
+
+Left as it is, on purpose: a report line's look as a link stays in `MissionFeedView` until a second link wants it in
+`ShellTheme`; the scrub's room for the legend stays a spacer reckoned each frame, which settles over a few frames
+while a GIVE button shares the row's spare width; the tests' programs and crews are not folded into `Runs`; and
+`FieldTrip` still writes a note's tick twice at each of its four sites, since a helper there is a change to the kernel
+for no behaviour.
+
+**Checked**, on the branch with the review's fix and the cleanup pass in it:
+
+- `dotnet test DimenshipGame.sln -c Release --filter "TestCategory!=Slow"`: Shell 555, ShellModel 776, Replay 104 and
   Core 2,025 passed, none failed.
 - `git diff --stat origin/master -- src/Dimenship.Core` names the five files above and no other.
-- `tools/replay-diff.sh origin/master`: exit 0, 20 reports identical, none differ.
+- `tools/replay-diff.sh origin/master`: exit 0, 20 reports identical, none differ. Run before the cleanup pass, which
+  changed nothing under `src/Dimenship.Core` or `tools/`.
 - The exported build's `--verify-checkpoints`: thirteen `ok` lines, exit 0, and no file under `dimenship/demo/checkpoints` changed.
 - `tools/rehearse.sh build/rehearsal/run`: exit 0, `Result: CLEAN`, the demo played through in 6:06.
+- After the cleanup pass the in-game driver was run again: the two-bot replay, a press on a lane, on a mark and on a
+  line of the report, the tooltips of a span, a transit and a mark, a simulation, the narrow window, the corridor and
+  a pad's live feed are as in the pictures, and the moment's line stands where its tick does and moves as it plays.
 - The Slow suites were not run.

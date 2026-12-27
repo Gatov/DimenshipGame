@@ -77,9 +77,10 @@ public sealed record LaneSpan(LaneKind Kind, long Start, long End);
 /// A line of the report about a moment, on the lane of a bot it speaks of. <paramref name="At"/> is in ticks from the
 /// launch, <paramref name="Line"/> the index of its line in <see cref="ReplayLanes.Report"/>, and
 /// <paramref name="Text"/> that line's words, which are the mark's tooltip: after a seek to mid-trip the report is not
-/// on screen, and the mark is then the only place the line can be read.
+/// on screen, and the mark is then the only place the line can be read. It carries nothing of the kernel's note: the
+/// lanes are not mining's alone, and a mark that named a kind of mining note could stand on no other trip's lane.
 /// </summary>
-public sealed record LaneMark(long At, RunNoteKind Kind, int Line, string Text);
+public sealed record LaneMark(long At, int Line, string Text);
 
 /// <summary>One bot's lane: the bay it flew from, its name as the report says it, its spans end to end, and its marks in order.</summary>
 public sealed record BotLane(int Bay, string Name, IReadOnlyList<LaneSpan> Spans, IReadOnlyList<LaneMark> Marks);
@@ -88,7 +89,11 @@ public sealed record BotLane(int Bay, string Name, IReadOnlyList<LaneSpan> Spans
 /// A line of the report as a replay shows it: its words, and the tick from the launch it leads to, or null for a line
 /// about the whole trip, which leads nowhere.
 /// </summary>
-public sealed record ReportLine(string Text, long? At);
+public sealed record ReportLine(string Text, long? At)
+{
+    /// <summary>Lines that lead nowhere: a pad's live feed, which has no moment of a trip to go to, and a line about the whole trip.</summary>
+    public static IReadOnlyList<ReportLine> Plain(IEnumerable<string> lines) => lines.Select(line => new ReportLine(line, null)).ToList();
+}
 
 /// <summary>
 /// A trip that is home, read as a lane for each bot under the replay's scrub bar (trip simulation spec, Decisions 13
@@ -172,7 +177,7 @@ public sealed class ReplayLanes
         var workTicks = TripClock.LengthOf(MissionPhase.Working, site, work);
         var first = leading?.Count ?? 0;
 
-        var report = (leading ?? Array.Empty<string>()).Select(line => new ReportLine(line, null))
+        var report = ReportLine.Plain(leading ?? Array.Empty<string>())
             .Concat(run.Report.Select(note => new ReportLine(RunNote.Text(note, names), workStart + note.At)))
             .ToList();
 
@@ -186,15 +191,45 @@ public sealed class ReplayLanes
                 var note = run.Report[i];
                 if (note.At is { } at && IsAbout(note, bay))
                 {
-                    marks.Add(new LaneMark(workStart + at, note.Kind, first + i, report[first + i].Text));
+                    marks.Add(new LaneMark(workStart + at, first + i, report[first + i].Text));
                 }
             }
 
             bots.Add(new BotLane(bay, names[bay], SpansOf(run.Bots[bot], WaitsOf(run, bay, workTicks), workStart, workTicks), marks));
         }
 
-        return new ReplayLanes(workStart + workTicks + TripClock.LengthOf(MissionPhase.Inbound, site, work), workStart, workStart + workTicks, bots, report);
+        return new ReplayLanes(TripClock.TripLength(site, work), workStart, workStart + workTicks, bots, report);
     }
+
+    /// <summary>
+    /// What a pointer reads at <paramref name="tick"/> from the launch on lane <paramref name="lane"/> (any other number
+    /// between two lanes): a transit's word outside the work, whatever the lane, since the transits are the craft's
+    /// and cross them all; inside it the span the tick is in, by its kind and its whole length; and nothing between
+    /// two lanes or off the trip. Said here because a view's reading of it has no test.
+    /// </summary>
+    public string Tip(int lane, long tick)
+    {
+        if (tick < 0 || tick > Length)
+        {
+            return "";
+        }
+
+        if (tick < WorkStart || tick >= WorkEnd)
+        {
+            return ReplayWords.Transit;
+        }
+
+        return lane >= 0 && lane < Bots.Count && Bots[lane].Spans.FirstOrDefault(span => span.Start <= tick && tick < span.End) is { } under
+            ? ReplayWords.Span(under.Kind, under.End - under.Start)
+            : "";
+    }
+
+    /// <summary>
+    /// What a mark at <paramref name="at"/> on lane <paramref name="lane"/> says: every line of the report that stands
+    /// there, one under the other, since two lines about one tick share one pip.
+    /// </summary>
+    public string MarkTip(int lane, long at) =>
+        string.Join("\n", Bots[lane].Marks.Where(mark => mark.At == at).Select(mark => mark.Text));
 
     /// <summary>A split stands on the lane of every bot that shared the rock; any other line on its own bot's.</summary>
     private static bool IsAbout(RunNote note, int bay) =>

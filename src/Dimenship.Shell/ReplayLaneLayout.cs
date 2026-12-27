@@ -70,7 +70,21 @@ public static class ReplayLaneLayout
 
     /// <summary>The tick a pointer at <paramref name="x"/> means: the nearest whole one, and past either end that end.</summary>
     public static long TickAt(float x, long length, float left, float right) =>
-        right <= left ? 0 : Math.Clamp((long)Math.Round((double)(x - left) / (right - left) * length), 0, length);
+        right <= left ? 0 : Math.Clamp((long)Math.Round(Ticks(x, length, left, right)), 0, length);
+
+    /// <summary>
+    /// The tick a pointer at <paramref name="x"/> is inside, for what it reads there, or -1 off the scrub. A press
+    /// means the nearest tick and a reading the one the pointer is in: a span runs from its first tick to its end, so a
+    /// tooltip rounded as a press is would name the next span over the last half tick of this one.
+    /// </summary>
+    public static long TickUnder(float x, long length, float left, float right) =>
+        right <= left || x < left || x > right ? -1 : Math.Min(length, (long)Math.Floor(Ticks(x, length, left, right)));
+
+    /// <summary>How many ticks of the trip stand left of <paramref name="x"/>, a part of one included. The one sum a press and a reading both start from.</summary>
+    private static double Ticks(float x, long length, float left, float right) => (double)(x - left) / (right - left) * length;
+
+    /// <summary>Whether <paramref name="y"/> is in the band the transits' box crosses: every lane and the gaps between, and neither margin.</summary>
+    public static bool InBand(float y, int lanes) => lanes > 0 && y >= Margin && y < Height(lanes) - Margin;
 
     /// <summary>The lane a pointer at <paramref name="y"/> of the band is on, from 0, or -1 in a margin or a gap.</summary>
     public static int LaneAt(float y, int lanes)
@@ -146,11 +160,10 @@ public static class ReplayLaneLayout
 
         var places = new List<(float X, int Row)>();
         var left = 0f;
-        for (var first = 0; first < widths.Count; first += rows)
+        foreach (var column in widths.Chunk(rows))
         {
-            var column = Enumerable.Range(first, Math.Min(rows, widths.Count - first)).ToList();
-            places.AddRange(column.Select(i => (left, i - first)));
-            left += column.Max(i => widths[i]) + LegendGap;
+            places.AddRange(column.Select((_, row) => (left, row)));
+            left += column.Max() + LegendGap;
         }
 
         return places;
@@ -165,9 +178,9 @@ public static class ReplayLaneLayout
         }
 
         var wide = 0f;
-        for (var first = 0; first < widths.Count; first += rows)
+        foreach (var column in widths.Chunk(rows))
         {
-            wide += Enumerable.Range(first, Math.Min(rows, widths.Count - first)).Max(i => widths[i]) + LegendGap;
+            wide += column.Max() + LegendGap;
         }
 
         return wide - LegendGap;

@@ -83,11 +83,13 @@ over the first and under the last where a mark's pip and the moment's cap stand.
   leave it under `SceneLeast` (96) none is shown. Half the lanes would read as the whole crew.
 - **A tick stands where the scrub bar's handle stands for it** (`X`, `TickAt`): the view hands in the scrub's two ends
   each frame and no width is kept here, so a button coming or going in the row cannot part a mark from the handle.
+  **A press means the nearest tick and a reading the tick the pointer is in** (`TickUnder`, -1 off the scrub): a
+  tooltip rounded as a press is names the next span over the last half tick of this one.
 - **The scrub bar gives the legend the room it lacks** (`LegendWidth`, `LegendSpare`): the legend stands right of the
   scrub, which is the one control of its row that stretches, so its room is otherwise the clock's and the buttons' at
   any size of window, and a one-bot replay or a trip with a wait has no legend. The scrub keeps `ScrubLeast` (240).
   **A legend that still does not all fit is left out whole** (`Legend`), for the same reason as the lanes.
-- `LaneAt`, `MarkLaneAt` and `MarkAt` say what a pointer is on: a mark's pip stands half over its lane's top edge, so
+- `LaneAt`, `InBand`, `MarkLaneAt` and `MarkAt` say what a pointer is on: a mark's pip stands half over its lane's top edge, so
   the room just over a lane is that lane's for a mark, and a pointer within `MarkReach` of a mark means the mark.
 
 **The evidence trip's actors are posed here** (`docs/superpowers/specs/2026-12-17-evidence-drone-design.md`).

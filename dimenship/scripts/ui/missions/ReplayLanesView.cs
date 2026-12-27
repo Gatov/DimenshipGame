@@ -39,11 +39,32 @@ public sealed partial class ReplayLanesView : Control
     /// <summary>The room a transit's words keep to each side, under which the box is drawn without them.</summary>
     private const float TransitInset = 6f;
 
+    /// <summary>The room the legend keeps from the scrub's end, and from the view's right edge.</summary>
+    private const float LegendLead = ShellPalette.SpaceLg;
+    private const float LegendTrail = ShellPalette.SpaceSm;
+
     private ReplayLanes? _lanes;
     private float _left;
     private float _right;
     private long _tick;
     private int _subTickPermille;
+
+    /// <summary>
+    /// The line down every lane at the moment on screen, a control of its own that is moved and never drawn again: a
+    /// playing replay moves it every frame, and drawn with the lanes it had every span, name and mark drawn again
+    /// several times for each pixel it went.
+    /// </summary>
+    private readonly MomentLine _moment = new();
+
+    /// <summary>
+    /// The legend of the lanes shown, measured once for them and again when the theme changes: the replay view asks
+    /// <see cref="LegendNeed"/> every frame, and a font is not asked the width of the same seven words sixty times a
+    /// second.
+    /// </summary>
+    private LegendOf? _legend;
+
+    /// <summary>The legend's entries, a kind each and then the pip's (no tone), the width of each with its swatch, and the room they need.</summary>
+    private sealed record LegendOf((string Word, LaneTone? Tone)[] Entries, float[] Widths, float Need);
 
     /// <summary>The button is down on a lane: moving the pointer scrubs.</summary>
     private bool _scrubbing;
@@ -59,6 +80,15 @@ public sealed partial class ReplayLanesView : Control
         // Not clipped: the first lane's pips stand half over the band's top edge. A name is cut to its room as it is drawn.
         MouseFilter = MouseFilterEnum.Stop;
         Resized += QueueRedraw;
+        AddChild(_moment);
+    }
+
+    public override void _Notification(int what)
+    {
+        if (what == NotificationThemeChanged)
+        {
+            _legend = null;
+        }
     }
 
     /// <summary>Shows <paramref name="lanes"/>, or nothing for a trip that has none.</summary>
@@ -70,7 +100,9 @@ public sealed partial class ReplayLanesView : Control
         }
 
         _lanes = lanes;
+        _legend = null;
         _scrubbing = false;
+        PlaceMoment();
         QueueRedraw();
     }
 
@@ -83,6 +115,7 @@ public sealed partial class ReplayLanesView : Control
         }
 
         (_left, _right) = (left, right);
+        PlaceMoment();
         QueueRedraw();
     }
 
@@ -94,23 +127,24 @@ public sealed partial class ReplayLanesView : Control
     {
         get
         {
-            if (_lanes is not { Bots.Count: > 0 } lanes)
-            {
-                return 0f;
-            }
-
-            var wide = ReplayLaneLayout.LegendWidth(LegendWidths(GetThemeDefaultFont(), lanes), ReplayLaneLayout.LegendRows(lanes.Bots.Count));
-            return wide > 0f ? ShellPalette.SpaceLg + wide + ShellPalette.SpaceSm : 0f;
+            return _lanes is { Bots.Count: > 0 } lanes ? Legend(lanes).Need : 0f;
         }
     }
 
-    /// <summary>The legend's words, a kind each and then the pip's.</summary>
-    private static List<string> LegendWords(ReplayLanes lanes) => lanes.Kinds.Select(ReplayWords.Of).Append(ReplayWords.Mark).ToList();
+    private LegendOf Legend(ReplayLanes lanes)
+    {
+        if (_legend is { } measured)
+        {
+            return measured;
+        }
 
-    /// <summary>The width of each entry of the legend, swatch and word together.</summary>
-    private static List<float> LegendWidths(Font font, ReplayLanes lanes) => LegendWords(lanes)
-        .Select(word => Swatch.X + ShellPalette.SpaceSm + font.GetStringSize(word, HorizontalAlignment.Left, -1, ShellPalette.FontMicro).X)
-        .ToList();
+        var font = GetThemeDefaultFont();
+        var entries = lanes.Kinds.Select(kind => (ReplayWords.Of(kind), (LaneTone?)LaneLook.ToneOf(kind))).Append((ReplayWords.Mark, null)).ToArray();
+        var widths = Array.ConvertAll(
+            entries, entry => Swatch.X + ShellPalette.SpaceSm + font.GetStringSize(entry.Item1, HorizontalAlignment.Left, -1, ShellPalette.FontMicro).X);
+        var wide = ReplayLaneLayout.LegendWidth(widths, ReplayLaneLayout.LegendRows(lanes.Bots.Count));
+        return _legend = new LegendOf(entries, widths, wide > 0f ? LegendLead + wide + LegendTrail : 0f);
+    }
 
     /// <summary>The moment on screen: <paramref name="tick"/> ticks from the launch and a share of the next.</summary>
     public void Moment(long tick, int subTickPermille)
@@ -121,7 +155,19 @@ public sealed partial class ReplayLanesView : Control
         }
 
         (_tick, _subTickPermille) = (tick, subTickPermille);
-        QueueRedraw();
+        PlaceMoment();
+    }
+
+    /// <summary>Stands the moment's line where its tick does, as tall as the band, or hides it with nothing to stand on.</summary>
+    private void PlaceMoment()
+    {
+        var shown = _lanes is { Bots.Count: > 0 } && _right > _left;
+        _moment.Visible = shown;
+        if (shown)
+        {
+            _moment.Position = new Vector2(X(_tick + (_subTickPermille / 1000d)), 0f);
+            _moment.Size = new Vector2(1f, ReplayLaneLayout.Height(_lanes!.Bots.Count));
+        }
     }
 
     private float X(double tick) => ReplayLaneLayout.X(tick, _lanes!.Length, _left, _right);
@@ -180,11 +226,21 @@ public sealed partial class ReplayLanesView : Control
         }
 
         DrawLegend(font, lanes, count, compact);
+    }
 
-        var now = X(_tick + (_subTickPermille / 1000d));
-        var foot = ReplayLaneLayout.Height(count) - 1f;
-        DrawLine(new Vector2(now, 1f), new Vector2(now, foot), ShellPalette.LaneMark, 1f);
-        DrawColoredPolygon([new Vector2(now - 3.5f, 0f), new Vector2(now + 3.5f, 0f), new Vector2(now, 4f)], ShellPalette.LaneMark);
+    /// <summary>The moment's line and the cap over it, drawn once at its own left edge and stood by its place.</summary>
+    private sealed partial class MomentLine : Control
+    {
+        public MomentLine()
+        {
+            MouseFilter = MouseFilterEnum.Ignore;
+        }
+
+        public override void _Draw()
+        {
+            DrawLine(new Vector2(0f, 1f), new Vector2(0f, Size.Y - 1f), ShellPalette.LaneMark, 1f);
+            DrawColoredPolygon([new Vector2(-3.5f, 0f), new Vector2(3.5f, 0f), new Vector2(0f, 4f)], ShellPalette.LaneMark);
+        }
     }
 
     /// <summary>A span's bar, or a legend's swatch of it: the tone's fill, and a hairline round the one that is too dark to see.</summary>
@@ -243,21 +299,20 @@ public sealed partial class ReplayLanesView : Control
     private void DrawLegend(Font font, ReplayLanes lanes, int count, bool compact)
     {
         var size = ShellPalette.FontMicro;
-        var words = LegendWords(lanes);
-        var widths = LegendWidths(font, lanes);
+        var legend = Legend(lanes);
 
-        var left = _right + ShellPalette.SpaceLg;
+        var left = _right + LegendLead;
         var rows = ReplayLaneLayout.LegendRows(count);
-        var places = ReplayLaneLayout.Legend(widths, rows, Size.X - left - ShellPalette.SpaceSm);
-        var top = (ReplayLaneLayout.Height(count) - (Math.Min(rows, words.Count) * ReplayLaneLayout.LegendLine)) / 2f;
+        var places = ReplayLaneLayout.Legend(legend.Widths, rows, Size.X - left - LegendTrail);
+        var top = (ReplayLaneLayout.Height(count) - (Math.Min(rows, legend.Entries.Length) * ReplayLaneLayout.LegendLine)) / 2f;
 
         for (var i = 0; i < places.Count; i++)
         {
             var at = new Vector2(left + places[i].X, top + (places[i].Row * ReplayLaneLayout.LegendLine));
             var swatch = new Rect2(at + new Vector2(0, (ReplayLaneLayout.LegendLine - Swatch.Y) / 2f), Swatch);
-            if (i < lanes.Kinds.Count)
+            if (legend.Entries[i].Tone is { } tone)
             {
-                DrawSwatch(swatch, LaneLook.ToneOf(lanes.Kinds[i]));
+                DrawSwatch(swatch, tone);
             }
             else
             {
@@ -266,7 +321,7 @@ public sealed partial class ReplayLanesView : Control
 
             DrawString(
                 font, new Vector2(at.X + Swatch.X + ShellPalette.SpaceSm, Baseline(font, size, at.Y, ReplayLaneLayout.LegendLine)),
-                words[i], HorizontalAlignment.Left, -1, size, ShellPalette.TextDim);
+                legend.Entries[i].Word, HorizontalAlignment.Left, -1, size, ShellPalette.TextDim);
         }
     }
 
@@ -277,8 +332,8 @@ public sealed partial class ReplayLanesView : Control
     /// <summary>Whether <paramref name="x"/> is over the lanes themselves, and not over the names or the legend.</summary>
     private bool OverLanes(float x) => x >= _left - ReplayLaneLayout.MarkReach && x <= _right + ReplayLaneLayout.MarkReach;
 
-    /// <summary>The mark the pointer means at <paramref name="at"/>, with its lane, or null.</summary>
-    private (BotLane Lane, LaneMark Mark)? MarkAt(Vector2 at)
+    /// <summary>The mark the pointer means at <paramref name="at"/>, with its lane's number, or null.</summary>
+    private (int Lane, LaneMark Mark)? MarkAt(Vector2 at)
     {
         if (_lanes is not { } lanes || !OverLanes(at.X))
         {
@@ -293,12 +348,13 @@ public sealed partial class ReplayLanesView : Control
 
         var marks = lanes.Bots[lane].Marks;
         var mark = ReplayLaneLayout.MarkAt(marks.Select(m => X(m.At)).ToList(), at.X);
-        return mark < 0 ? null : (lanes.Bots[lane], marks[mark]);
+        return mark < 0 ? null : (lane, marks[mark]);
     }
 
     /// <summary>
-    /// A mark's tooltip is its line of the report, and every line where several are about one tick; a span's is its
-    /// kind and its length; a transit's is its word.
+    /// A mark's tooltip is what the lanes say of it (<see cref="ReplayLanes.MarkTip"/>), and any other place's what they
+    /// say of the tick and the lane under the pointer (<see cref="ReplayLanes.Tip"/>). Which tick and which lane that
+    /// is are <see cref="ReplayLaneLayout"/>'s.
     /// </summary>
     public override string _GetTooltip(Vector2 atPosition)
     {
@@ -309,25 +365,12 @@ public sealed partial class ReplayLanesView : Control
 
         if (MarkAt(atPosition) is { } hit)
         {
-            return string.Join("\n", hit.Lane.Marks.Where(mark => mark.At == hit.Mark.At).Select(mark => mark.Text));
+            return lanes.MarkTip(hit.Lane, hit.Mark.At);
         }
 
-        if (atPosition.X < _left || atPosition.X > _right)
-        {
-            return "";
-        }
-
-        var tick = (double)(atPosition.X - _left) / (_right - _left) * lanes.Length;
-        var lane = ReplayLaneLayout.LaneAt(atPosition.Y, lanes.Bots.Count);
-        if (tick < lanes.WorkStart || tick >= lanes.WorkEnd)
-        {
-            return atPosition.Y >= ReplayLaneLayout.Margin && atPosition.Y < ReplayLaneLayout.Height(lanes.Bots.Count) - ReplayLaneLayout.Margin
-                ? ReplayWords.Transit
-                : "";
-        }
-
-        return lane >= 0 && lanes.Bots[lane].Spans.FirstOrDefault(span => tick >= span.Start && tick < span.End) is { } under
-            ? ReplayWords.Span(under.Kind, under.End - under.Start)
+        var tick = ReplayLaneLayout.TickUnder(atPosition.X, lanes.Length, _left, _right);
+        return tick >= 0 && ReplayLaneLayout.InBand(atPosition.Y, lanes.Bots.Count)
+            ? lanes.Tip(ReplayLaneLayout.LaneAt(atPosition.Y, lanes.Bots.Count), tick)
             : "";
     }
 

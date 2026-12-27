@@ -78,6 +78,40 @@ public class ReplayLaneLayoutTests
         Assert.That(ReplayLaneLayout.TickAt(300f, 192, 148f, 148f), Is.Zero, "a scrub of no width has one place");
     }
 
+    /// <summary>
+    /// What a pointer reads is the tick it is inside, where a press means the nearest: a span runs from its first tick
+    /// to its end, so a tooltip rounded as a press is would name the next span over the last half tick of this one.
+    /// </summary>
+    [Test]
+    public void APointerIsInsideATick_AndOffTheScrubItIsInNone()
+    {
+        const long length = 192;
+        const float left = 148f, right = 758f;
+        var tick = (right - left) / length;
+
+        Assert.That(ReplayLaneLayout.TickUnder(left, length, left, right), Is.Zero);
+        Assert.That(ReplayLaneLayout.TickUnder(left + (47.9f * tick), length, left, right), Is.EqualTo(47), "the last of a tick is still that tick");
+        Assert.That(ReplayLaneLayout.TickAt(left + (47.9f * tick), length, left, right), Is.EqualTo(48), "fixture: a press there means the next");
+        Assert.That(ReplayLaneLayout.TickUnder(left + (48.1f * tick), length, left, right), Is.EqualTo(48));
+        Assert.That(ReplayLaneLayout.TickUnder(right, length, left, right), Is.EqualTo(length));
+
+        Assert.That(ReplayLaneLayout.TickUnder(left - 0.5f, length, left, right), Is.EqualTo(-1), "over the names");
+        Assert.That(ReplayLaneLayout.TickUnder(right + 0.5f, length, left, right), Is.EqualTo(-1), "over the legend");
+        Assert.That(ReplayLaneLayout.TickUnder(300f, length, 148f, 148f), Is.EqualTo(-1), "a scrub of no width");
+    }
+
+    /// <summary>The transits' box runs across every lane and the gaps between, inside the band's two margins.</summary>
+    [Test]
+    public void TheBand_IsEveryLaneAndTheGapsBetween_AndNeitherMargin()
+    {
+        Assert.That(ReplayLaneLayout.InBand(3.9f, 2), Is.False, "the margin over the first lane");
+        Assert.That(ReplayLaneLayout.InBand(4f, 2), Is.True);
+        Assert.That(ReplayLaneLayout.InBand(15f, 2), Is.True, "the gap between two");
+        Assert.That(ReplayLaneLayout.InBand(ReplayLaneLayout.Height(2) - ReplayLaneLayout.Margin - 0.1f, 2), Is.True);
+        Assert.That(ReplayLaneLayout.InBand(ReplayLaneLayout.Height(2) - ReplayLaneLayout.Margin, 2), Is.False, "the margin under the last");
+        Assert.That(ReplayLaneLayout.InBand(8f, 0), Is.False);
+    }
+
     [Test]
     public void APointer_IsOnTheLaneItIsOver_AndOnNoneInAGap()
     {

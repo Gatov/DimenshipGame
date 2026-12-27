@@ -414,21 +414,6 @@ public class MissionReplayTests
         Assert.That(replay.TicksFromLaunch, Is.EqualTo(replay.Length));
     }
 
-    /// <summary>The trip a replay was opened on is home at every moment of it, which is what its lanes are made from.</summary>
-    [Test]
-    public void TheTripItPlays_IsTheOneItWasOpenedOn_WhateverTheMoment()
-    {
-        var vessel = new Vessel();
-        var home = Missions.HomeFromTheRift(vessel);
-        var replay = new MissionReplay(home, SiteOf(home));
-
-        replay.Seek(500);
-
-        Assert.That(replay.Mission.Phase, Is.EqualTo(MissionPhase.Working), "fixture: mid-flight on screen");
-        Assert.That(replay.Trip, Is.SameAs(home));
-        Assert.That(MissionMonitorModel.LanesOf(replay.Trip, SiteOf(home), vessel.Engine.Snapshot), Is.Not.Null);
-    }
-
     [Test]
     public void ATripThatIsNotHome_IsRefused()
     {

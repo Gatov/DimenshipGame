@@ -283,8 +283,7 @@ field is grown again from the seed the mission saved (`Mission.FieldSeed`), so t
 trip took says so** (`UnderNewerRules`, against `MissionState.DockedAtTick`; trip simulation spec, Decision 15), and a
 simulation, which docked nowhere, never does. `SeekTick` goes to a tick exactly, for a moment the report names; `Seek`
 is the scrub bar's, and a permille of a long trip is several ticks wide. `Hold` stops it there until PLAY, which is what
-a press on a mark or on a line of the report asks; `TicksFromLaunch` is where it stands in `SeekTick`'s terms, and `Trip`
-the trip it was opened on, home, where `Mission` is that trip at the moment on screen.
+a press on a mark or on a line of the report asks; `TicksFromLaunch` is where it stands in `SeekTick`'s terms.
 
 **`ReplayLanes`** (`Missions/`; trip simulation spec, Decisions 13 and 14) is a trip that is home read as a lane a bot:
 spans of the work end to end, the report's lines about a moment as marks, and the report as `ReportLine`s that lead to
@@ -294,7 +293,12 @@ their tick. `ReplayWords` holds every word of it.
   not count. A standing tick is waiting inside a `NoRockMatched` note's span, else holding with cargo aboard, else idle;
   a bot with a `NeverMatched` note waits for the whole work. One waiting span a note, of exactly its ticks.
 - **`Of` answers null for a trip still away**, whose run holds what its bots have yet to do. A replay's `Mission` is the
-  trip at the moment on screen, so the lanes are made once from the trip the replay was opened on.
+  trip at the moment on screen, so the lanes are made once from the trip the replay was opened on: they are
+  `MissionMonitorModel.Lanes`, set by `Open` and `OpenSimulation` and cleared with `Replay` (`EndReplay`), and a view
+  is handed them.
+- **What a pointer reads on a lane is the lanes' to say** (`Tip`: a transit outside the work, else the span the tick is
+  in; `MarkTip`: every line that stands on a mark). A mark carries its tick, its line's number and its words, and
+  nothing of the kernel's note.
 - **The lanes are not mining's alone** (the owner, 2026-12-27: a combat mode is to use them). A `LaneKind` names a
   `LaneTone` (`LaneLook.ToneOf`) and a word, a view draws tones and knows no kind, and its legend is `Kinds`, the kinds
   the lanes hold. A new mode appends kinds and rows; it opens no view.
