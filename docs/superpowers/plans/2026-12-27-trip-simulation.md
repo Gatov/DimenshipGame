@@ -38,14 +38,20 @@ Central Computing card already carries.
 - One Godot process at a time on this machine, in the background.
 - Quick tests after every task: `dotnet test DimenshipGame.sln --filter "TestCategory!=Slow&TestCategory!=Medium"`.
 
-## The words, until Task 0 changes them
+## The words, as Task 0 left them
+
+The owner chose variant B, banner and chips, on 2026-12-27, and asked for another word than "copy" on the chip. The
+chip reads `VIRTUAL`, which is the building session's call between the owner's two (`SIM`, `VIRTUAL`) and waits for
+their eye. "Copy" stays in type names (`CopyCrew`, `SimulationWords.Copy`) and in the band's sentence. The rows under
+the line were added while building, for the launch screen's words a simulation must not say.
 
 | Constant | Text |
 | :--- | :--- |
 | `Title(site)` | `SIMULATION · SHALLOW RIFT` |
 | `Run` | `RUN SIMULATION` |
-| `NothingIsSent` | `Nothing is sent. Copies of your bots fly a field a past trip found.` |
-| `Copy(name)` | `HM-K8 (COPY)` |
+| `NothingIsSent` | `Nothing is sent. Virtual copies of your bots fly a field a past trip found.` |
+| `Virtual` | `VIRTUAL`, the chip beside a bot's name |
+| `Copy(name)` | `HM-K8 (VIRTUAL)`, in running text, where no chip can stand |
 | `Readout(sim, flown)` | `THIS FIELD 2:29 · AS FLOWN 3:37` |
 | `Compared(...)` | `SIMULATED 2:29 · AS FLOWN 3:37 · LANDED 8,000 KG · AS FLOWN 8,000 KG` |
 | `Source` | `SIMULATED · NO CRAFT WAS SENT` |
@@ -55,6 +61,14 @@ Central Computing card already carries.
 | `IsAway(bot, place)` | `HM-B3 IS AWAY · PAD 1` |
 | `Simulate` | `SIMULATE` |
 | `NoFieldYet` / `NoFieldYetTip` | `NO FIELD YET` / `Fly a trip to a rock field first.` |
+| | |
+| `Headline` | `Try a crew on a field you have seen` |
+| `YourBots` | `YOUR BOTS` |
+| `AddAVirtualBot` | `ADD A VIRTUAL BOT` |
+| `NoBotAboard` | `NO BOT ABOARD · FILL A BAY TO RUN` |
+| `NoBotLeft` / `OneBotOneBay` | `NO BOT LEFT` / `ONE BOT FILLS ONE BAY` |
+| `NoBotForTheField` | `NO BOT FOR THIS FIELD` |
+| `Crew(n)` | `1 VIRTUAL BOT`, `2 VIRTUAL BOTS` |
 
 ## Review focus
 
@@ -82,15 +96,15 @@ task that owns the code.
 
 Not a code task and not test-driven. It is first because Tasks 6 and 7 draw what is chosen here.
 
-- [ ] **Step 1: Draw three variants as pictures**, from an HTML page in the shell's palette, faces and icons, as
+- [x] **Step 1: Draw three variants as pictures**, from an HTML page in the shell's palette, faces and icons, as
   `docs/art/central-computing/mockup.html` did. Each variant shows three views: the setup (the launch screen in its
   simulation form, with the field picker, two bays holding copies, a program picker open, the readout and the button);
   one bay and one picker row close up; and the result playing in the console at 1536 by 864 with its header, the scene
   line, the row of controls with `CHANGE CREW` and a GIVE button, and an empty band where Step 2's lanes will stand.
   The variants differ in how the simulation is told from a launch (frame, tint, title, a watermark) and how a copy is
   told from a bot (a word, a glyph, an outline), not in what the screen holds.
-- [ ] **Step 2: Show them to the owner side by side and ask which.** Stop until the owner answers.
-- [ ] **Step 3: Record the choice** in `notes.md` and in the table above, and commit:
+- [x] **Step 2: Show them to the owner side by side and ask which.** Stop until the owner answers.
+- [x] **Step 3: Record the choice** in `notes.md` and in the table above, and commit:
   `docs: how a simulation is told from a launch, as the owner chose`.
 
 ### Task 1: The fields a simulation may fly

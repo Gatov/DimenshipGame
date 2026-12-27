@@ -1,0 +1,99 @@
+# The trip simulation: mockup notes
+
+Three ways to tell a simulation from a launch and a copy from a bot, drawn on 2026-12-27 for the owner to choose from
+before anything is drawn in the game. They answer Decision 7 of
+`docs/superpowers/specs/2026-12-27-trip-simulation-and-analysis-design.md`, and are Task 0 of
+`docs/superpowers/plans/2026-12-27-trip-simulation.md`.
+
+**The owner's choice, 2026-12-27: B, banner and chips**, with another word on the chip. Their words: "go with the banner
+and chips, but not copy, maybe "sim" ? Or virtual?"
+
+**The chip's word is `VIRTUAL`.** That is the session's call between the owner's two, not the owner's, and waits for
+their eye on the pictures of the built screen. The band already says `SIMULATION`, so the chip says what the bot is,
+and "virtual" is the owner's own word for it ("we make virtual copies"). It is one constant, `SimulationWords.Virtual`.
+
+One word is kept for the thing wherever the player reads it, so "copy" leaves the player's words except in the band's
+sentence, where it has "virtual" before it:
+
+| The pictures read | The game reads |
+| :--- | :--- |
+| the `COPY` chip | `VIRTUAL` |
+| `HM-K8 (COPY)` in running text | `HM-K8 (VIRTUAL)` |
+| `Nothing is sent. Copies of your bots fly a field a past trip found.` | `Nothing is sent. Virtual copies of your bots fly a field a past trip found.` |
+| `2 COPIES` | `2 VIRTUAL BOTS` |
+| `CHOOSE A PROGRAM FOR THE COPY`, `THE COPY FLIES THIS` | `CHOOSE A PROGRAM FOR THE VIRTUAL BOT`, `THE VIRTUAL BOT FLIES THIS` |
+| `A LANE FOR EACH COPY` (Step 2's band) | not drawn in Step 1 |
+
+**The pictures are what the owner chose from and are left as drawn**, with `COPY` on the chip. The pictures of the
+built screen are beside them once Task 6 and Task 7 have taken them.
+
+`mockup.html` draws all of them. Every colour is a `ShellPalette` token and every size a `ShellPalette` size; the
+faces are the shell's three, read from `dimenship/assets/fonts`, so the file is opened from the repository. The craft,
+the Hauler Frame, the miner and the pebbles are the game's own line art, copied in from `dimenship/assets`; `copy`
+(one plate in front of its twin) is the one glyph drawn new, in the manner of `assets/icons/control`. The game is laid
+out in its 1920 by 1080 units and drawn at 0.8, which is how a 1536 by 864 window shows it. `?only=A`, `B` or `C` with
+`&view=setup`, `close` or `result` shows one picture, which is how the pictures were taken. Every number is a
+placeholder.
+
+| Picture | What it shows |
+| :--- | :--- |
+| `compare-setup.png` | The three setups side by side: the launch screen in its simulation form. |
+| `compare-closeup.png` | A launch's bay beside a bay holding a copy, two rows of the bot picker and the program picker, at twice their size, one variant under another. |
+| `compare-result.png` | The simulation playing in the console's Missions panel, and the report it ends with, one variant under another. |
+| `A-setup.png`, `B-setup.png`, `C-setup.png` | Each setup whole, at 1536 by 864. |
+| `A-closeup.png`, `B-closeup.png`, `C-closeup.png` | Each close-up. |
+| `A-result.png`, `B-result.png`, `C-result.png` | Each result in the whole shell, at 1536 by 864, with the report under it. |
+
+## What all three share
+
+- The glass's frame is dashed where a launch's is solid, and so is the frame of the trip as it plays.
+- The title reads `SIMULATION · SHALLOW RIFT` where a launch reads `LAUNCH · PAD 1`.
+- The sentence `Nothing is sent. Copies of your bots fly a field a past trip found.` stands on the screen.
+- The left column gains `FIELD`, a row a past trip (`T+04:31:02 · PAD 1` over `9 ROCKS · 14,200 KG · FLOWN IN 3:37`),
+  and its list of bots is `YOUR BOTS`: every mining bot, with where the real one is (`IN HANGAR`, `AWAY · PAD 1`,
+  `WAITING FOR REFIT`).
+- The site's drawing shows the rocks, since this field has been seen.
+- The reading is exact, with the trip as flown beside it: `2:29` and `AS FLOWN 3:37`, the kilograms the same way, and
+  the flown trip's length as a dashed stretch of the bar.
+- `RUN SIMULATION` where a launch has `CONFIRM LAUNCH`, and beside `CANCEL` the one real command, `GIVE BIG ROCKS FIRST
+  TO HM-K8`, when a copy flies a program its bot does not keep.
+- In the console the header opens with `SIMULATION`, the line that reads `RECONSTRUCTED FROM BOT LOGS` on a trip
+  reads `SIMULATED · NO CRAFT WAS SENT`, the word stands in the row of controls beside `CHANGE CREW` and the `GIVE`
+  button, and the report opens with `SIMULATED 2:29 · AS FLOWN 3:37 · LANDED 8,000 KG · AS FLOWN 8,000 KG`.
+- Running text names a copy as `HM-K8 (COPY)`: the report's lines, a tooltip, the scene line.
+- The empty band under the scene is where Step 2's lanes will stand. Step 1 draws nothing there.
+
+## A: Dashes and words
+
+- **Idea:** the quietest. The screen is the launch screen, and words and dashed outlines say the rest.
+- **The simulation:** the dashed frame, the title, and the sentence beside CANCEL.
+- **A copy:** the word after its name, `HM-K8 (COPY)`, in a box whose outline is dashed where a bot's is solid.
+- **In the console:** `SIMULATION` opens the header and stands in a dashed chip in the row of controls.
+- **It costs** least to build and to read past: at a glance from across a desk it is a launch screen.
+
+## B: Banner and chips
+
+- **Idea:** the loudest. A lit band says `SIMULATION` across the glass, and every copy wears a chip.
+- **The simulation:** a filled band under the title carries the word and the sentence, so neither can be missed or cut.
+- **A copy:** a filled `COPY` chip beside its name, in a bay, a picker row, the list of bots and the scene's readings.
+- **In the console:** a filled chip opens the header and stands in the row of controls.
+- **It costs** a row of the glass's height, and the chip is one more filled thing on a screen whose only filled
+  things are the trip's bar and the chosen entries.
+
+## C: Watermark and twins
+
+- **Idea:** the most ambient. The whole glass is hatched with the word behind it, and a copy is drawn as a twin.
+- **The simulation:** hatching over the glass and the scene, and `SIMULATION` large and faint behind the craft and
+  the rocks.
+- **A copy:** a twin glyph before its name, and its drawing with a second outline behind it.
+- **In the console:** the watermark lies behind the rocks at any size the scene has, and a hatched chip stands in the
+  row of controls.
+- **It costs** most: the hatch dims every line under it, the watermark is hidden where the craft and the site stand,
+  and a twin glyph has to be learned where a word does not.
+
+## Words the mockup adds to the plan's table
+
+- The headline `Try a crew on a field you have seen`, where a launch reads `Send the craft to the Shallow Rift`.
+- The list's caption `YOUR BOTS`, where a launch reads `IN HANGAR`.
+- A program picker's notes, `HM-K8 KEEPS THIS` and `THE COPY FLIES THIS`.
+- The craft's caption `CRAFT · AS PAD 1 FLEW IT`, which says whose craft the bays are.

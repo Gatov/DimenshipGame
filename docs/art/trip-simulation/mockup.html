@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The trip simulation: three ways to mark it</title>
+<!--
+  Throwaway mockup for docs/superpowers/specs/2026-12-27-trip-simulation-and-analysis-design.md, Decision 7,
+  and Task 0 of docs/superpowers/plans/2026-12-27-trip-simulation.md.
+  Every colour is a ShellPalette token and every size a ShellPalette size. The faces are the shell's three, read
+  from dimenship/assets/fonts, so open this file from the repository. The line art (craft, hauler frame, miner,
+  pebbles) is copied in from dimenship/assets, and "copy" is the one glyph drawn new. The game is laid out in its
+  1920 by 1080 units and drawn at 0.8, which is how a 1536 by 864 window shows it.
+  ?only=A|B|C and &view=setup|close|result show one picture, which is how the pictures beside this file were taken.
+-->
+<style>
+  @font-face { font-family: PlexC; font-weight: 600; src: url("../../../dimenship/assets/fonts/IBMPlexSansCondensed-SemiBold.ttf"); }
+  @font-face { font-family: PlexC; font-weight: 400; src: url("../../../dimenship/assets/fonts/IBMPlexSansCondensed-Regular.ttf"); }
+  @font-face { font-family: PlexM; font-weight: 500; src: url("../../../dimenship/assets/fonts/IBMPlexMono-Medium.ttf"); }
+  :root {
+    --bg-base:#0A0D0F; --bg-panel:#12181C; --bg-deep:#0B0F12; --bg-card:#172128; --bg-slot:#080B0D;
+    --border:#1E2A31; --border-card:#2E414D;
+    --text:#8FA3AD; --dim:#6B8EA2; --faint:#4F6B78; --title:#D6E4EC;
+    --ok:#00E5C0; --warn:#FFB000; --fault:#FF4D4D; --accent:#58A6D9; --proj:#9CE6F2; --guide:#2E5A66;
+    --rim:#DCFAFF; --line:rgba(156,230,242,.55); --glassfill:#0F2633A8; --glasslit:#16364AD0;
+    --command:rgba(156,230,242,.14); --scrim:#0A0D0FA6;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #050708; }
+  body { font: 600 13px/1.25 PlexC, sans-serif; color: var(--text); padding: 28px 32px; width: 1600px; }
+  .val { font-family: PlexM, monospace; font-weight: 500; }
+  .prose { font-weight: 400; letter-spacing: 0; }
+  svg { display: block; flex: none; }
+  svg.art * { vector-effect: non-scaling-stroke; }
+
+  /* The page's own words, which are not the game's: another colour and never capitals. */
+  .note { font: 400 15px/1.45 PlexC, sans-serif; color: #B9C4CA; }
+  .note b { color: #FFFFFF; font-weight: 600; }
+  h1 { font: 600 26px/1.2 PlexC, sans-serif; color: #FFFFFF; margin: 0 0 4px; }
+  h2 { font: 600 22px/1.2 PlexC, sans-serif; color: #FFFFFF; margin: 0 0 2px; }
+  h2 span { color: var(--proj); }
+  .tag, .say { font: 600 12px/1 PlexC, sans-serif; color: #050708; background: #B9C4CA; border-radius: 3px; padding: 3px 6px; text-transform: uppercase; letter-spacing: .04em; display: block; width: max-content; margin: 18px 0 8px; }
+  .say { margin: 14px 0 8px 6px; }
+  section { margin-bottom: 44px; }
+  .points { margin: 10px 0 4px; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 28px; }
+  body[data-only] section, body[data-only] .view { display: none; margin: 0; }
+  body[data-only] { padding: 0; width: max-content; }
+  body[data-only] .tag, body[data-only] h2, body[data-only] .points, body[data-only] .lead, body[data-only] section > .note { display: none; }
+
+  /* ---- game units: everything inside .g is laid out at 1920 by 1080 and drawn at 0.8 ---- */
+  .g { zoom: .8; }
+  .g2 { zoom: 1.6; }
+  .micro { font-size: 11px; line-height: 14px; }
+  .cap { font-size: 11px; line-height: 14px; color: var(--dim); }
+  .nt { font-size: 11px; line-height: 14px; color: var(--faint); }
+  .tg { font-size: 11px; line-height: 14px; color: var(--title); }
+  .strong { font-size: 13px; color: var(--title); }
+
+  /* ---- the dimmed shell and the projector glass over it (LaunchHoloscreen, ProjectorGlass) ---- */
+  .shellbg { position: relative; width: 1920px; height: 1080px; background:
+      radial-gradient(900px 500px at 30% 20%, rgba(24,92,120,.16), transparent 70%),
+      radial-gradient(700px 500px at 80% 90%, rgba(38,64,120,.16), transparent 70%), var(--bg-base); overflow: hidden; }
+  .glass { position: absolute; left: 155px; top: 141px; width: 1282px; height: 803px; padding: 24px; display: flex; flex-direction: column; gap: 8px;
+    background: repeating-linear-gradient(to bottom, rgba(156,230,242,.05) 0 1px, transparent 1px 4px), linear-gradient(to bottom, var(--glassfill), var(--glasslit));
+    border: 1px solid var(--proj); border-top-color: var(--rim); box-shadow: 0 0 18px rgba(156,230,242,.16); }
+  .glass::before { content: ""; position: absolute; left: 20%; right: 20%; top: 0; bottom: 0; pointer-events: none;
+    background: linear-gradient(to top, rgba(156,230,242,.10), transparent 85%); clip-path: polygon(0 0, 100% 0, 62% 100%, 38% 100%); }
+  .emitter { position: absolute; left: 207px; top: 951px; width: 1178px; height: 10px; background: #0E1820F2; border: 1px solid var(--guide); }
+  .emitter::after { content: ""; position: absolute; left: 36%; width: 28%; top: -1px; height: 2px; background: var(--proj); }
+  .kick { display: flex; justify-content: space-between; font-size: 13px; color: var(--proj); height: 17px; }
+  .kick .clock { color: var(--dim); }
+  .hl { font: 600 24px/30px PlexC; color: var(--title); }
+  .rule { height: 1px; background: var(--guide); }
+  .mid { position: relative; flex: 1; display: flex; gap: 24px; min-height: 0; }
+  .rail { width: 240px; display: flex; flex-direction: column; gap: 4px; }
+  .entry { position: relative; min-height: 30px; padding: 6px 8px; background: var(--glassfill); border: 1px solid var(--line); color: var(--dim); font-size: 13px; }
+  .entry.on { background: var(--glasslit); color: var(--title); border-color: var(--proj); }
+  /* corner brackets, as ShellTheme.ApplyGlassEntry draws the chosen entry and ApplyProjected a command */
+  .on::after, .brk::after { content: ""; position: absolute; inset: -4px; pointer-events: none;
+    background:
+      linear-gradient(var(--rim),var(--rim)) left top/10px 2px, linear-gradient(var(--rim),var(--rim)) left top/2px 10px,
+      linear-gradient(var(--rim),var(--rim)) right top/10px 2px, linear-gradient(var(--rim),var(--rim)) right top/2px 10px,
+      linear-gradient(var(--rim),var(--rim)) left bottom/10px 2px, linear-gradient(var(--rim),var(--rim)) left bottom/2px 10px,
+      linear-gradient(var(--rim),var(--rim)) right bottom/10px 2px, linear-gradient(var(--rim),var(--rim)) right bottom/2px 10px;
+    background-repeat: no-repeat; }
+  .site { display: flex; gap: 8px; min-height: 68px; padding: 8px; }
+  .site .thumb { width: 64px; height: 52px; border: 1px solid var(--guide); background: radial-gradient(40px 26px at 40% 45%, rgba(24,92,120,.8), transparent 75%), radial-gradient(36px 22px at 75% 70%, rgba(38,64,120,.7), transparent 75%); }
+  .field { padding: 5px 8px; min-height: 40px; }
+  .field .l1 { font: 500 11px/14px PlexM; }
+  .field .l2 { font-size: 11px; line-height: 14px; }
+  .grow { flex: 1; }
+  .botcard { display: flex; gap: 8px; padding: 8px; background: var(--glassfill); border: 1px solid var(--line); min-height: 62px; }
+  .botcard .t { display: flex; flex-direction: column; min-width: 0; }
+
+  .stage { position: relative; flex: 1; }
+  .stage > * { position: absolute; }
+  .bay { width: 184px; height: 152px; padding: 8px; background: var(--glassfill); border: 1px solid var(--line); display: flex; flex-direction: column; }
+  .bay .nm { font-size: 13px; color: var(--title); line-height: 17px; display: flex; gap: 5px; align-items: center; }
+  .bay .pic { flex: 1; display: flex; align-items: center; justify-content: center; position: relative; }
+  .lbl { font-size: 11px; line-height: 14px; color: var(--title); white-space: nowrap; transform: translateX(-50%); }
+  .lbl.v { font-family: PlexM; font-weight: 500; }
+  .picker { width: 300px; background: #0B1D28F2; border: 1px solid var(--proj); padding: 6px; display: flex; flex-direction: column; gap: 4px; z-index: 3; }
+  .picker .ph { display: flex; justify-content: space-between; align-items: center; height: 20px; }
+  .prow { position: relative; display: flex; gap: 10px; align-items: center; padding: 6px 8px; min-height: 56px; border: 1px solid var(--line); background: var(--glassfill); }
+  .prow.cur { border-color: var(--proj); background: var(--glasslit); }
+  .prow .t { flex: 1; min-width: 0; }
+  .prow .nm { font-size: 13px; color: var(--title); display: flex; gap: 5px; align-items: center; }
+  .prow .side { text-align: right; }
+
+  .well { border: 1px solid var(--guide); padding: 12px; display: flex; gap: 24px; height: 76px; }
+  .well .big { font: 500 26px/32px PlexM; color: var(--title); white-space: nowrap; }
+  .well .beside { font: 500 14px/18px PlexM; color: var(--proj); margin-left: 8px; }
+  .well .det { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .bar { position: relative; height: 8px; display: flex; gap: 2px; }
+  .bar i { display: block; height: 100%; background: rgba(156,230,242,.35); }
+  .bar i.work { background: var(--proj); }
+  .bar i.ghost { background: none; border: 1px dashed var(--line); }
+  .barl { display: flex; font: 500 11px/14px PlexM; color: var(--dim); }
+  .cmds { display: flex; gap: 12px; align-items: center; height: 34px; }
+  .btn { position: relative; height: 34px; padding: 0 12px; display: flex; align-items: center; gap: 6px; font-size: 13px; white-space: nowrap; }
+  .btn.sec { border: 1px solid var(--faint); color: var(--text); border-radius: 4px; }
+  .btn.projd { background: var(--command); border: 1px solid var(--proj); color: var(--rim); }
+  .btn.prim { background: var(--accent); color: var(--bg-base); border-radius: 4px; }
+  .btn.plain { background: var(--bg-panel); border: 1px solid var(--border); color: var(--text); border-radius: 4px; height: 26px; font-size: 11px; padding: 0 8px; }
+  .btn.off { background: var(--bg-base); border: 1px solid var(--border); color: var(--faint); border-radius: 4px; }
+  .chipc { background: var(--proj); color: var(--bg-base); border-radius: 4px; padding: 1px 4px; font-size: 11px; line-height: 14px; }
+
+  /* ---- the three ways ---- */
+  /* A: dashes and words. */
+  .vA .glass, .vB .glass, .vC .glass { border: 1px dashed var(--proj); box-shadow: none; }
+  .vA .bay.copy, .vA .prow.copy, .vA .botcard.copy { border-style: dashed; }
+  /* B: a lit band across the glass, and a chip on every copy. */
+  .band { display: none; }
+  .vB .band { display: flex; align-items: center; gap: 16px; height: 26px; margin: 0 -24px; padding: 0 24px; background: var(--proj); color: var(--bg-base); font-size: 14px; }
+  .vB .band .prose { font-size: 13px; }
+  /* C: hatching and a watermark behind the stage, and a twin outline on every copy. */
+  .vC .glass::after, .vC .feed .scene::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(135deg, rgba(156,230,242,.055) 0 2px, transparent 2px 16px); }
+  .mark { display: none; }
+  .vC .mark { display: block; position: absolute; left: 196px; top: 196px; font: 600 150px/1 PlexC; letter-spacing: .06em; color: rgba(46,90,102,.42); white-space: nowrap; pointer-events: none; }
+  .botpic { position: relative; display: block; flex: none; }
+  .botpic svg { position: absolute; left: 0; top: 0; }
+  .botpic .twin { left: 7px; top: -6px; opacity: .55; }
+
+  /* ---- the shell with the console's Missions panel (the result) ---- */
+  .shell { position: relative; width: 1920px; height: 1080px; background:
+      radial-gradient(900px 500px at 30% 60%, rgba(24,92,120,.20), transparent 70%), var(--bg-base); overflow: hidden; }
+  .shell > * { position: absolute; }
+  .zone { background: var(--bg-deep); border: 1px solid var(--border); border-radius: 8px; }
+  .node { position: absolute; width: 220px; height: 128px; background: var(--bg-card); border: 1px solid var(--border-card); border-radius: 8px; padding: 8px; font-size: 14px; color: var(--title); }
+  .node.wide { width: 1292px; height: 72px; }
+  .node.un { background: var(--bg-slot); border-color: var(--border); }
+  .node .s { font-size: 11px; color: var(--dim); font-family: PlexM; font-weight: 500; margin-top: 4px; }
+  .feed { overflow: hidden; background: #060A0D; }
+  .feed .scene { position: absolute; inset: 0; background:
+      radial-gradient(520px 200px at 22% 40%, rgba(24,92,120,.55), transparent 70%),
+      radial-gradient(600px 220px at 70% 70%, rgba(38,64,120,.50), transparent 70%),
+      radial-gradient(300px 120px at 52% 20%, rgba(24,92,120,.35), transparent 70%), #060A0D; }
+  .strip { position: absolute; left: 0; right: 0; background: var(--scrim); padding: 3px 8px; display: flex; gap: 8px; align-items: center; height: 20px; white-space: nowrap; }
+  .strip .x { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+  .rd { position: absolute; font: 500 12px/14px PlexM; color: var(--title); white-space: nowrap; display: flex; gap: 4px; align-items: center; }
+  .lanes { border: 1px dashed var(--border-card); border-radius: 4px; display: flex; align-items: center; padding: 0 8px; }
+  .ctl { display: flex; gap: 8px; align-items: center; }
+  .scrub { flex: 1; height: 4px; background: var(--bg-base); border: 1px solid var(--border); position: relative; }
+  .scrub i { position: absolute; left: 0; top: -1px; bottom: -1px; width: 52%; background: var(--accent); }
+  .scrub b { position: absolute; left: 52%; top: -6px; width: 6px; height: 14px; margin-left: -3px; background: var(--title); border-radius: 2px; }
+  .mcard { background: var(--bg-slot); border: 1px solid var(--border-card); border-radius: 8px; padding: 8px; overflow: hidden; }
+  .simword { font-size: 13px; color: var(--title); letter-spacing: .04em; }
+  .vB .simword { background: var(--proj); color: var(--bg-base); border-radius: 4px; padding: 3px 8px; }
+  .vC .simword { border: 1px dashed var(--proj); padding: 3px 8px; color: var(--proj);
+    background: repeating-linear-gradient(135deg, rgba(156,230,242,.16) 0 2px, transparent 2px 8px); }
+  .vA .simword { border: 1px dashed var(--proj); padding: 3px 8px; color: var(--proj); }
+  .feed.sim::before { content: ""; position: absolute; inset: 0; border: 1px dashed var(--proj); pointer-events: none; z-index: 4; }
+  .fmark { display: none; }
+  .vC .fmark { display: block; position: absolute; left: 240px; top: 40px; font: 600 96px/1 PlexC; letter-spacing: .08em; color: rgba(46,90,102,.34); white-space: nowrap; }
+
+  .pair { display: flex; gap: 40px; align-items: flex-start; }
+  .closeup { background: linear-gradient(to bottom, #0c2230, #123244); padding: 20px 24px; display: flex; gap: 28px; align-items: flex-start; width: max-content; position: relative; }
+  .closeup .col { display: flex; flex-direction: column; gap: 6px; }
+  .closeup .what { font: 400 7.5px/1.3 PlexC; color: #B9C4CA; }
+</style>
+</head>
+<body>
+
+<section id="lead" class="lead">
+  <h1>The trip simulation: three ways to tell it from a launch</h1>
+  <div class="note" style="max-width:1100px">The spec asks that a simulation can never be taken for a launch, nor a copy for a bot (Decision 7). All three variants hold the same screen: the launch screen in its simulation form, and the trip playing in the console as a replay. They differ only in how loudly they say <b>simulation</b> and <b>copy</b>. In all three the frame is dashed, the title reads SIMULATION, a sentence says nothing is sent, and running text (the report, a tooltip) names a copy as <b>HM-K8 (COPY)</b>. Every number is a placeholder.</div>
+</section>
+
+<section id="A"></section>
+<section id="B"></section>
+<section id="C"></section>
+
+<script>
+const ART = {"hauler": {"vb": "0 0 1200 720", "body": "<path d=\"M450 300 H690 L730 332 V408 L690 440 H450 L414 408 V332 Z\"/> <path d=\"M450 314 H686 L716 338 M716 402 L686 426 H450\" stroke-width=\"1\"/> <path d=\"M500 314 V426 M610 314 V426 M660 314 V426\" stroke-width=\"1\"/> <path d=\"M512 330 H598 M512 338 H566 M622 330 H648 M622 412 H648\" stroke-width=\"1\"/> <rect x=\"520\" y=\"352\" width=\"66\" height=\"50\" rx=\"4\"/> <circle cx=\"553\" cy=\"377\" r=\"10\"/> <circle cx=\"553\" cy=\"377\" r=\"4\" stroke-width=\"1\"/> <rect x=\"340\" y=\"326\" width=\"74\" height=\"88\" rx=\"6\"/> <path d=\"M356 326 V414 M398 326 V414\" stroke-width=\"1\"/> <circle cx=\"377\" cy=\"370\" r=\"10\"/> <circle cx=\"377\" cy=\"370\" r=\"4\" stroke-width=\"1\"/> <ellipse cx=\"340\" cy=\"370\" rx=\"14\" ry=\"44\"/> <ellipse cx=\"340\" cy=\"370\" rx=\"9\" ry=\"32\" stroke-width=\"1\"/> <ellipse cx=\"340\" cy=\"370\" rx=\"5\" ry=\"18\" stroke-width=\"1\"/> <path d=\"M470 300 L452 232 M492 300 L474 232 M461 266 H483\" /> <rect x=\"400\" y=\"200\" width=\"88\" height=\"32\" rx=\"10\"/> <path d=\"M420 200 V232 M466 200 V232\" stroke-width=\"1\"/> <ellipse cx=\"400\" cy=\"216\" rx=\"6\" ry=\"16\"/> <path d=\"M470 440 L452 508 M492 440 L474 508 M461 474 H483\"/> <rect x=\"400\" y=\"508\" width=\"88\" height=\"32\" rx=\"10\"/> <path d=\"M420 508 V540 M466 508 V540\" stroke-width=\"1\"/> <ellipse cx=\"400\" cy=\"524\" rx=\"6\" ry=\"16\"/> <path d=\"M560 300 L576 256 H656 L640 300\"/> <path d=\"M576 300 L592 256 M592 300 L608 256 M608 300 L624 256 M624 300 L640 256\" stroke-width=\"1\"/> <path d=\"M684 300 V256\"/> <path d=\"M660 238 H708 Q702 256 684 256 Q666 256 660 238 Z\"/> <path d=\"M664 238 L684 220 L704 238\" stroke-width=\"1\"/> <circle cx=\"684\" cy=\"208\" r=\"10\"/> <circle cx=\"684\" cy=\"208\" r=\"4\" stroke-width=\"1\"/> <rect x=\"434\" y=\"288\" width=\"14\" height=\"12\" rx=\"2\"/> <path d=\"M434 294 H424 M441 288 V278\" stroke-width=\"1\"/> <rect x=\"434\" y=\"440\" width=\"14\" height=\"12\" rx=\"2\"/> <path d=\"M434 446 H424 M441 452 V462\" stroke-width=\"1\"/> <path d=\"M730 336 L920 226 M730 404 L920 514\"/> <path d=\"M730 354 L920 290 M730 386 L920 450\" stroke-width=\"1\"/> <ellipse cx=\"790\" cy=\"370\" rx=\"10\" ry=\"69\" stroke-width=\"1.5\"/> <ellipse cx=\"855\" cy=\"370\" rx=\"16\" ry=\"106\" stroke-width=\"1.5\"/> <ellipse cx=\"920\" cy=\"370\" rx=\"24\" ry=\"144\"/> <ellipse cx=\"920\" cy=\"370\" rx=\"18\" ry=\"134\" stroke-width=\"1\"/> <rect x=\"730\" y=\"361\" width=\"140\" height=\"18\" rx=\"3\"/> <path d=\"M760 356 V384 M790 356 V384 M820 356 V384\" stroke-width=\"1\"/> <path d=\"M870 354 H892 L906 364 V376 L892 386 H870 Z\"/> <circle cx=\"884\" cy=\"370\" r=\"10\"/> <circle cx=\"884\" cy=\"370\" r=\"4\" stroke-width=\"1\"/> <path d=\"M520 440 L532 456 H638 L650 440\"/> <path d=\"M556 440 L562 456 M585 440 V456 M614 440 L608 456\" stroke-width=\"1\"/> <path d=\"M585 456 V460\"/> <circle cx=\"585\" cy=\"470\" r=\"10\"/> <circle cx=\"585\" cy=\"470\" r=\"4\" stroke-width=\"1\"/>"}, "craft": {"vb": "0 0 128 128", "body": "<path d=\"M64 11.8 L109.21 37.9 L109.21 90.1 L64 116.2 L18.79 90.1 L18.79 37.9 Z\" stroke-width=\"3.33\"/> <path d=\"M64 19 L102.97 41.5 L102.97 86.5 L64 109 L25.03 86.5 L25.03 41.5 Z\" stroke-width=\"1.67\"/> <path d=\"M64 31.6 L92.06 47.8 L92.06 80.2 L64 96.4 L35.94 80.2 L35.94 47.8 Z\" stroke-width=\"1\"/> <path d=\"M64 11.8 L64 10 M109.21 37.9 L110.77 37 M109.21 90.1 L110.77 91 M64 116.2 L64 118 M18.79 90.1 L17.23 91 M18.79 37.9 L17.23 37\" stroke-width=\"2\"/> <circle cx=\"64\" cy=\"6.85\" r=\"3.15\" stroke-width=\"2\"/> <circle cx=\"113.49\" cy=\"35.43\" r=\"3.15\" stroke-width=\"2\"/> <circle cx=\"113.49\" cy=\"92.57\" r=\"3.15\" stroke-width=\"2\"/> <circle cx=\"64\" cy=\"121.15\" r=\"3.15\" stroke-width=\"2\"/> <circle cx=\"14.51\" cy=\"92.57\" r=\"3.15\" stroke-width=\"2\"/> <circle cx=\"14.51\" cy=\"35.42\" r=\"3.15\" stroke-width=\"2\"/> <path d=\"M64 43.3 L64 19 M81.93 53.65 L102.97 41.5 M81.93 74.35 L102.97 86.5 M64 84.7 L64 109 M46.07 74.35 L25.03 86.5 M46.07 53.65 L25.03 41.5\" stroke-width=\"1.33\"/> <path d=\"M75.11 26.76 L90.69 35.76 L92.94 31.87 L77.36 22.87 Z M90.69 92.24 L75.11 101.24 L77.36 105.13 L92.94 96.13 Z M52.89 101.24 L37.31 92.24 L35.06 96.13 L50.64 105.13 Z M26.2 73 L26.2 55 L21.7 55 L21.7 73 Z M37.31 35.76 L52.89 26.76 L50.64 22.87 L35.06 31.87 Z\" stroke-width=\"1.67\"/> <path d=\"M101.8 55 L101.8 73 L106.3 73 L106.3 55 Z\" stroke-width=\"1.67\" stroke-dasharray=\"3 2.5\"/> <path d=\"M109.21 55.5 H114.51 L117.51 58.5 M109.21 72.5 H114.51 L117.51 69.5\" stroke-width=\"2.33\"/>"}, "drive": {"vb": "0 0 128 128", "body": "<circle cx=\"64\" cy=\"64\" r=\"20.7\" stroke-width=\"3\"/> <circle cx=\"64\" cy=\"64\" r=\"15.75\" stroke-width=\"1.33\" stroke-dasharray=\"4 3\"/> <path d=\"M68.05 56.99 L71.88 50.36 M72.1 64 L79.75 64 M68.05 71.01 L71.88 77.64 M59.95 71.01 L56.12 77.64 M55.9 64 L48.25 64 M59.95 56.99 L56.12 50.36\" stroke-width=\"1.67\"/> <path d=\"M68.05 56.99 L72.1 64 L68.05 71.01 L59.95 71.01 L55.9 64 L59.95 56.99 Z\" stroke-width=\"2\"/> <circle cx=\"64\" cy=\"64\" r=\"3.15\" stroke-width=\"1.67\"/>"}, "miner": {"vb": "0 0 24 24", "body": "<path d=\"M3 10.125 L5.25 8.625 L6.375 8.625 L5.625 4.5 L9.75 4.5 L9 8.625 L12.75 8.625 L20.25 4.5 L22.125 5.625 L22.125 18.375 L20.25 19.5 L12.75 15.375 L9 15.375 L9.75 19.5 L5.625 19.5 L6.375 15.375 L5.25 15.375 L3 13.875 Z\" fill=\"currentColor\" fill-opacity=\"0.35\"/>"}, "p1": {"vb": "0 0 32 32", "body": "<path d=\"M5 12 L9 6 L17 4 L25 6 L28 12 L27 21 L22 27 L13 28 L6 24 L4 18 Z\"/> <path d=\"M9 6 L14 13 L27 21\" stroke-width=\"1.5\"/> <path d=\"M27 21 L22 18\" stroke-width=\"1.5\"/>"}, "p2": {"vb": "0 0 32 32", "body": "<path d=\"M3 15 L7 10 L15 8 L24 9 L29 13 L28 19 L22 23 L12 24 L5 21 Z\"/> <path d=\"M7 10 L13 15 L22 23\" stroke-width=\"1.5\"/> <path d=\"M22 23 L24 17\" stroke-width=\"1.5\"/>"}, "p3": {"vb": "0 0 32 32", "body": "<path d=\"M6 10 L12 5 L20 5 L26 10 L28 17 L25 24 L18 28 L10 27 L5 21 L4 15 Z\"/> <path d=\"M12 5 L15 14 L25 24\" stroke-width=\"1.5\"/> <path d=\"M5 21 L11 19\" stroke-width=\"1.5\"/>"}, "p4": {"vb": "0 0 32 32", "body": "<path d=\"M4 20 L9 8 L16 3 L22 9 L28 13 L25 23 L17 29 L9 26 Z\"/> <path d=\"M16 3 L15 17 L25 23 M15 17 L9 26\" stroke-width=\"1.5\"/> <path d=\"M28 13 L20 15\" stroke-width=\"1.5\"/>"}, "p5": {"vb": "0 0 32 32", "body": "<path d=\"M5 14 L8 7 L15 4 L21 7 L19 12 L24 14 L28 19 L24 26 L15 28 L8 25 L4 20 Z\"/> <path d=\"M19 12 L16 18 L8 25\" stroke-width=\"1.5\"/> <path d=\"M28 19 L21 20\" stroke-width=\"1.5\"/>"}};
+const C = { text:"#8FA3AD", dim:"#6B8EA2", faint:"#4F6B78", title:"#D6E4EC", accent:"#58A6D9", proj:"#9CE6F2", line:"rgba(156,230,242,.55)", guide:"#2E5A66", base:"#0A0D0F", rim:"#DCFAFF" };
+const art = (name, w, h, colour, sw = 1.3, cls = "") =>
+  `<svg class="art ${cls}" width="${w}" height="${h}" viewBox="${ART[name].vb}" fill="none" stroke="${colour}" color="${colour}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${ART[name].body}</svg>`;
+const P = {
+  play: "M12 8 L32 20 L12 32 Z", pause: "M13 9 H18 V31 H13 Z M22 9 H27 V31 H22 Z",
+  close: "M8 5 L20 17 L32 5 L35 8 L23 20 L35 32 L32 35 L20 23 L8 35 L5 32 L17 20 L5 8 Z",
+  // New, in the manner of the others: one plate standing in front of its twin.
+  copy: "M5 5 H25 V10 H10 V25 H5 Z M14 14 H35 V35 H14 Z M18 18 V31 H31 V18 Z",
+};
+const icon = (name, size, colour) =>
+  `<svg width="${size}" height="${size}" viewBox="0 0 40 40"><path fill="${colour}" fill-rule="evenodd" d="${P[name]}"/></svg>`;
+
+// How each variant names a copy where there is a box to draw in. In running text all three write "(COPY)".
+const nameIn = (v, name) => ({
+  A: `${name} (COPY)`,
+  B: `${name}<span class="chipc">COPY</span>`,
+  C: `${icon("copy", 14, C.proj)}${name}`,
+}[v]);
+const bot = (v, w, h, colour = C.proj) =>
+  `<span class="botpic" style="width:${w}px;height:${h}px">${v === "C" ? art("hauler", w, h, C.line, .8, "twin") : ""}${art("hauler", w, h, colour, w < 100 ? .8 : 1.2)}</span>`;
+
+// ---------- the setup: the launch screen in its simulation form ----------
+const site = (seen) => {
+  const rocks = [[250,96,34,"p1"],[292,150,26,"p3"],[214,170,44,"p2"],[330,206,30,"p4"],[262,226,38,"p5"],[356,128,22,"p1"],[190,238,24,"p3"],[318,268,28,"p2"],[380,180,20,"p4"]];
+  return `<svg width="340" height="340" viewBox="0 0 340 340" style="left:601px;top:97px">
+    <circle cx="170" cy="170" r="165" fill="rgba(11,29,40,.55)" stroke="${C.proj}" stroke-width="3"/>
+    <circle cx="170" cy="170" r="158" fill="none" stroke="${C.line}" stroke-width="1"/>
+    <path d="M18 170 L94 38 H246 L322 170 L246 302 H94 Z" fill="none" stroke="${C.proj}" stroke-width="1.5"/>
+    <circle cx="100" cy="170" r="70" fill="none" stroke="${C.line}" stroke-width="1" stroke-dasharray="6 4"/>
+    <path d="M30 170 H310" stroke="${C.line}" stroke-width="1" stroke-dasharray="1 9"/>
+    ${seen ? rocks.map(([x,y,s,p]) => `<svg x="${x-80-s/2}" y="${y-s/2}" width="${s}" height="${s}" viewBox="0 0 32 32" fill="none" stroke="${C.proj}" stroke-width="2" stroke-linejoin="round">${ART[p].body}</svg>`).join("") : ""}
+  </svg>`;
+};
+const craft = () => `<div style="left:279px;top:152px;width:230px;height:230px">${art("craft", 230, 230, C.proj, 2)}<div style="position:absolute;inset:0">${art("drive", 230, 230, C.line, 1.2)}</div></div>`;
+
+const setup = (v) => `
+<div class="g v${v}"><div class="shellbg">
+  <div class="glass">
+    <div class="kick"><span>SIMULATION · SHALLOW RIFT</span><span class="clock val">T+05:12:40</span></div>
+    <div class="hl">Try a crew on a field you have seen</div>
+    <div class="rule"></div>
+    <div class="band"><span>SIMULATION</span><span class="prose">Nothing is sent. Copies of your bots fly a field a past trip found.</span></div>
+    <div class="mid">
+      <div class="mark">SIMULATION</div>
+      <div class="rail">
+        <div class="cap">MISSION</div>
+        <div class="entry on">MINING</div>
+        <div class="cap" style="margin-top:4px">SITE · 1 OF 1</div>
+        <div class="entry on site"><div class="thumb"></div><div><div>SHALLOW RIFT</div><div class="nt" style="margin-top:6px">8,000 kg MATTER MIX<br>9 ROCKS, AS FOUND</div></div></div>
+        <div class="cap" style="margin-top:4px">FIELD · 2 PAST TRIPS</div>
+        <div class="entry on field"><div class="l1">T+04:31:02 · PAD 1</div><div class="l2 nt" style="color:${C.text}">9 ROCKS · 14,200 KG · FLOWN IN 3:37</div></div>
+        <div class="entry field"><div class="l1">T+04:00:10 · PAD 1</div><div class="l2 nt">7 ROCKS · 9,460 KG · FLOWN IN 4:02</div></div>
+        <div class="grow"></div>
+        <div class="cap">YOUR BOTS</div>
+        <div class="botcard copy"><div>${bot(v, 80, 50)}</div><div class="t"><div class="tg" style="display:flex;gap:5px;align-items:center">${nameIn(v, "HM-K8")}</div><div class="nt">HAULER · IN HANGAR</div><div class="nt">IN BAY 1</div></div></div>
+        <div class="botcard copy"><div>${bot(v, 80, 50)}</div><div class="t"><div class="tg" style="display:flex;gap:5px;align-items:center">${nameIn(v, "HM-B3")}</div><div class="nt">HAULER · AWAY · PAD 1</div><div class="nt">IN BAY 2</div></div></div>
+        <div class="botcard copy" style="height:31px;min-height:0;overflow:hidden;border-bottom:0"><div>${bot(v, 80, 50)}</div><div class="t"><div class="tg" style="display:flex;gap:5px;align-items:center">${nameIn(v, "HM-R5")}</div><div class="nt">HAULER · WAITING FOR REFIT</div></div></div>
+      </div>
+      <div class="stage">
+        <svg width="968" height="530" style="left:0;top:0"><path d="M184 120 H200 L341 190 M184 419 H200 L341 344" fill="none" stroke="${C.line}" stroke-width="1"/>
+          <path d="M509 240 C 560 120, 610 130, 628 190 M628 344 C 610 404, 560 414, 509 294" fill="none" stroke="${C.proj}" stroke-width="1.5" stroke-dasharray="2 6" stroke-linecap="round"/></svg>
+        ${craft()}
+        ${site(true)}
+        <div class="lbl" style="left:771px;top:76px">SHALLOW RIFT · THE FIELD OF T+04:31:02</div>
+        <div class="lbl v" style="left:771px;top:446px">WORK 1:39</div>
+        <div class="lbl v" style="left:592px;top:150px">OUT 0:20</div>
+        <div class="lbl v" style="left:592px;top:372px">BACK 0:20</div>
+        <div class="lbl" style="left:394px;top:400px;color:${C.dim}">CRAFT · AS PAD 1 FLEW IT · 2 OF 2 BAYS FILLED</div>
+        <div class="bay copy" style="left:0;top:44px"><div class="cap">BAY 1</div><div class="nm">${nameIn(v, "HM-K8")}</div><div class="pic">${bot(v, 132, 80)}</div><div class="nt" style="color:${C.proj}">PROGRAM: BIG ROCKS FIRST</div></div>
+        <div class="bay copy" style="left:0;top:343px"><div class="cap">BAY 2</div><div class="nm">${nameIn(v, "HM-B3")}</div><div class="pic">${bot(v, 132, 80)}</div><div class="nt">PROGRAM: NEAREST ROCK</div></div>
+      </div>
+    </div>
+    <div class="well">
+      <div><div class="cap">THIS FIELD</div><div style="display:flex;align-items:baseline"><span class="big">2:29</span><span class="beside">AS FLOWN 3:37</span></div></div>
+      <div class="det">
+        <div style="display:flex;justify-content:space-between"><span class="tg">2 COPIES · 1:39 AMONG THE ROCKS · LANDS 8,000 kg MATTER MIX · AS FLOWN 8,000 kg</span><span class="val micro" style="color:${C.dim}">0:30 AT ×5</span></div>
+        <div class="bar"><i style="width:4.6%"></i><i style="width:9.2%"></i><i class="work" style="width:45.6%"></i><i style="width:9.2%"></i><i class="ghost" style="flex:1"></i></div>
+        <div class="barl"><span style="width:14%">PREP 0:10 · OUT 0:20</span><span style="width:45.6%;text-align:center">WORK 1:39</span><span style="width:9.2%;text-align:right">BACK 0:20</span><span style="flex:1;text-align:right">AS FLOWN 3:37</span></div>
+      </div>
+    </div>
+    <div class="cmds">
+      <span class="nt prose" style="flex:1;font-size:12px;${v === "B" ? "visibility:hidden" : ""}">Nothing is sent. Copies of your bots fly a field a past trip found.</span>
+      <div class="btn sec">GIVE BIG ROCKS FIRST TO HM-K8</div>
+      <div class="btn sec">CANCEL</div>
+      <div class="btn projd brk">RUN SIMULATION</div>
+    </div>
+  </div>
+  <div class="emitter"></div>
+</div></div>`;
+
+// ---------- close up: one bay and one picker row, beside a launch's ----------
+const closeup = (v) => `
+<div class="g2 v${v}"><div class="closeup">
+  <div class="col"><div class="what">A launch, for comparison</div>
+    <div class="bay"><div class="cap">BAY 1</div><div class="nm">HM-K8</div><div class="pic">${art("hauler", 132, 80, C.proj)}</div><div class="nt">PROGRAM: NEAREST ROCK</div></div></div>
+  <div class="col"><div class="what">A bay holding a copy</div>
+    <div class="bay copy"><div class="cap">BAY 2</div><div class="nm">${nameIn(v, "HM-B3")}</div><div class="pic">${bot(v, 132, 80)}</div><div class="nt">PROGRAM: NEAREST ROCK</div></div></div>
+  <div class="col" style="width:350px"><div class="what">A row of the bay's picker: every mining bot, wherever it is</div>
+    <div class="prow copy"><div>${bot(v, 64, 40)}</div><div class="t"><div class="nm">${nameIn(v, "HM-B3")} · HAULER</div><div class="nt">PROGRAM: NEAREST ROCK</div></div><div class="side nt" style="color:${C.text}">AWAY · PAD 1</div></div>
+    <div class="prow copy"><div>${bot(v, 64, 40)}</div><div class="t"><div class="nm">${nameIn(v, "HM-R5")} · HAULER</div><div class="nt">PROGRAM: NEAREST ROCK</div></div><div class="side nt" style="color:${C.text}">WAITING FOR REFIT</div></div></div>
+  <div class="col" style="width:300px"><div class="what">A bay's program picker: the pick is the copy's alone</div>
+    <div class="picker" style="position:static">
+          <div class="ph"><span class="cap" style="color:${C.title}">BAY 1 · CHOOSE A PROGRAM FOR THE COPY</span>${icon("close", 14, C.title)}</div>
+          <div class="prow"><div class="t"><div class="nm">NEAREST ROCK</div><div class="nt">BUILT IN</div></div><div class="side nt">HM-K8 KEEPS THIS</div></div>
+          <div class="prow cur brk"><div class="t"><div class="nm">BIG ROCKS FIRST</div><div class="nt">WRITTEN ABOARD</div></div><div class="side nt" style="color:${C.proj}">THE COPY FLIES THIS</div></div>
+    </div></div>
+</div></div>`;
+
+// ---------- the result: the console's Missions panel at 1536 by 864 ----------
+const rock = (x, y, s, p, kg) => `<svg style="position:absolute;left:${x}px;top:${y}px" width="${s}" height="${s}" viewBox="0 0 32 32" fill="rgba(16,30,38,.92)" stroke="${C.proj}" stroke-width="1.6" stroke-linejoin="round">${ART[p].body}</svg>${kg ? `<div class="rd" style="left:${x - 6}px;top:${y + s + 2}px">${kg}</div>` : ""}`;
+const miner = (v, x, y, name, kg) => `<div style="position:absolute;left:${x}px;top:${y}px">${art("miner", 44, 44, C.proj, 1.6)}</div>
+  <div class="rd" style="left:${x - 8}px;top:${y - 18}px">${v === "C" ? icon("copy", 12, C.proj) : ""}${name}${v === "B" ? '<span class="chipc" style="font:600 10px/12px PlexC">COPY</span>' : v === "A" ? " (COPY)" : ""} ${kg}</div>`;
+const result = (v) => `
+<div class="g v${v}"><div class="shell">
+  <div style="left:8px;top:4px;color:${"#FFB000"};font-size:11px">▮ DIMENSHIP</div>
+  <div style="left:84px;top:4px;font-size:13px;color:${C.text}">⌄ Vessel &nbsp;&nbsp; ⌄ Debug</div>
+  <div style="left:0;top:26px;display:flex;gap:2px"><div class="btn plain" style="color:${C.accent}">Base Graph</div><div class="btn plain">Programs</div><div class="btn plain">Robotics</div></div>
+  <div class="zone" style="left:0;top:54px;width:1592px;height:690px;opacity:.75">
+    <div class="node" style="left:174px;top:104px">MATTER REACTOR ALPHA<div class="s">▶ Production</div></div>
+    <div class="node un" style="left:442px;top:104px"></div>
+    <div class="node" style="left:710px;top:104px">EMERGENCY DUST COLLECTOR<div class="s">▶ Production</div></div>
+    <div class="node" style="left:978px;top:104px">CENTRAL COMPUTING<div class="s">COMPUTE 64 PFLOPS</div><div class="s" style="color:${C.text};font-family:PlexC;font-weight:600">▶ SIMULATION · READY</div></div>
+    <div class="node" style="left:1246px;top:104px">POWER<div class="s">DRAW 6.21 MW</div></div>
+    <div class="node wide" style="left:174px;top:272px">RESOURCE STORAGE<div class="s">HOLD 2% FULL</div></div>
+    <div class="node" style="left:174px;top:384px">FACTORY ALPHA<div class="s">Idle</div></div>
+    <div class="node un" style="left:442px;top:384px"></div><div class="node un" style="left:710px;top:384px"></div>
+    <div class="node" style="left:978px;top:384px">LAUNCH PAD 1<div class="s">▶ Craft away</div><div class="s">WORKING · LANDED 1,200 kg</div></div>
+    <div class="node un" style="left:1246px;top:384px"></div>
+    <div class="node wide" style="left:174px;top:552px">HANGAR<div class="s">HANGAR 17% FULL · HM-K8</div></div>
+  </div>
+  <div class="zone" style="left:1600px;top:54px;width:320px;height:996px;opacity:.75;padding:12px;font-size:14px;color:${C.title}">CENTRAL COMPUTING<div class="cap">VESSEL COMPUTER</div></div>
+  <div style="left:2px;top:756px;font-size:11px;color:${C.title}">MISSIONS</div>
+
+  <!-- the replay view: the feed, the band Step 2's lanes will stand in, and the row of controls -->
+  <div class="feed sim" style="left:6px;top:782px;width:1206px;height:190px">
+    <div class="scene"></div>
+    <div class="fmark">SIMULATION</div>
+    <svg style="position:absolute;left:0;top:0" width="1206" height="190"><circle cx="150" cy="100" r="92" fill="none" stroke="${C.line}" stroke-dasharray="7 9"/><path d="M250 100 H1190" stroke="${C.line}" stroke-dasharray="1 12"/></svg>
+    <div style="position:absolute;left:105px;top:55px">${art("craft", 90, 90, C.proj, 1.6)}</div>
+    ${rock(330, 112, 28, "p3", "1,006 kg")}${rock(486, 70, 40, "p2", "1,788 kg")}${rock(650, 98, 30, "p1", "888 kg")}${rock(780, 36, 26, "p4", "770 kg")}${rock(1016, 76, 54, "p5", "4,222 kg")}
+    <svg style="position:absolute;left:0;top:0" width="1206" height="190"><path d="M462 92 H490 M922 104 H1020" stroke="${C.rim}" stroke-width="1.5"/></svg>
+    ${miner(v, 420, 70, "HM-K8", "400 kg")}${miner(v, 880, 82, "HM-B3", "0 kg")}
+    <div class="strip" style="top:0"><span class="x cap">${v === "B" ? '<span class="chipc" style="margin-right:6px">SIMULATION</span>' : "SIMULATION · "}PAD 1 · SHALLOW RIFT · WORKING · LANDED 2,400 kg · ABOARD 400 kg</span><span class="micro" style="color:${v === "B" ? C.proj : C.text}">SIMULATED · NO CRAFT WAS SENT</span><span class="cap">HOME IN</span><span class="val micro" style="color:${C.title}">1:12</span></div>
+    <div class="strip" style="bottom:0"><span class="cap">CARGO</span><span class="val micro">2,400 kg/8,000 kg</span><span style="width:96px;height:4px;background:${C.base};border:1px solid var(--border)"><i style="display:block;height:100%;width:30%;background:${C.proj}"></i></span></div>
+  </div>
+  <div class="lanes nt" style="left:6px;top:976px;width:1206px;height:30px">A LANE FOR EACH COPY WILL STAND HERE (STEP 2)</div>
+  <div class="ctl" style="left:6px;top:1012px;width:1206px;height:34px">
+    <div class="btn plain" style="width:84px;height:30px">${icon("pause", 14, C.text)}PAUSE</div>
+    <div class="btn plain" style="width:48px;height:30px;justify-content:center">×1</div>
+    <div class="scrub"><i></i><b></b></div>
+    <span class="val micro">T+00:01:17</span>
+    <span class="simword">SIMULATION</span>
+    <div class="btn plain" style="height:30px">CHANGE CREW</div>
+    <div class="btn plain" style="height:30px">GIVE BIG ROCKS FIRST TO HM-K8</div>
+    <div class="btn plain" style="height:30px">${icon("close", 12, C.text)}CLOSE</div>
+  </div>
+  <div class="mcard" style="left:1218px;top:782px;width:180px;height:180px"><div class="cap">PAD 1 · SHALLOW RIFT</div>
+    <svg width="162" height="110" style="margin-top:4px"><rect width="162" height="110" fill="rgba(24,92,120,.3)"/><circle cx="60" cy="60" r="44" fill="none" stroke="${C.line}" stroke-dasharray="5 6"/></svg>
+    <div class="tg" style="margin-top:4px">WORKING · LANDED 1,200 kg</div></div>
+  <div class="mcard" style="left:1404px;top:782px;width:180px;height:180px"><div class="tg">EVENTS</div><div class="val" style="color:${C.title};margin:2px 0">1 NEW</div><div class="micro prose" style="color:var(--ok)">Launch Pad 1's craft left for the Shallow Rift</div></div>
+  <div style="left:6px;top:1058px;font-size:11px;color:${C.text};display:flex;gap:14px"><span>PAUSED</span><span class="val" style="color:${C.dim}">T+05:12:40</span></div>
+</div></div>
+<div class="say">At the end, the report compares it with the trip as flown</div>
+<div class="g v${v}"><div class="feed" style="position:relative;width:1206px;height:58px"><div class="scene"></div>
+  <div class="strip" style="top:0;height:58px;align-items:flex-start;display:grid;grid-template-columns:1fr 1fr;gap:0 8px;padding:6px 8px">
+    <span class="micro" style="color:${C.title}">SIMULATED 2:29 · AS FLOWN 3:37 · LANDED 8,000 KG · AS FLOWN 8,000 KG</span><span class="micro">HM-K8 (COPY) AND HM-B3 (COPY) SPLIT ROCK 1: 1,000 AND 619 KG</span>
+    <span class="micro">HM-B3 (COPY) FOUND ROCK 4 GONE: HM-K8 (COPY) HAD CUT IT</span><span class="micro">THE HOLD IS FULL</span>
+  </div></div></div>`;
+
+const V = {
+  A: { name: "Dashes and words", line: "The quietest: the screen is the launch screen, and words and dashed outlines say the rest.",
+       how: ["<b>The simulation:</b> a dashed frame around the glass and around the playing trip, the title, and the sentence beside CANCEL.",
+             "<b>A copy:</b> the word after its name, HM-K8 (COPY), and a dashed box where a bot's is solid.",
+             "<b>In the console:</b> SIMULATION opens the header and stands in a dashed chip in the row of controls."] },
+  B: { name: "Banner and chips", line: "The loudest: a lit band says SIMULATION across the glass, and every copy wears a chip.",
+       how: ["<b>The simulation:</b> a filled band under the title carries the word and the sentence, so neither can be missed or cut.",
+             "<b>A copy:</b> a filled COPY chip beside its name, in a bay, a picker row, the list of bots and the scene's readings.",
+             "<b>In the console:</b> a filled chip opens the header and stands in the row of controls; the scene line is lit."] },
+  C: { name: "Watermark and twins", line: "The most ambient: the whole glass is hatched with the word behind it, and a copy is drawn as a twin.",
+       how: ["<b>The simulation:</b> hatching over the glass and the scene, and SIMULATION large and faint behind the craft and the rocks.",
+             "<b>A copy:</b> a twin glyph before its name, and its drawing with a second outline behind it.",
+             "<b>In the console:</b> the watermark lies behind the rocks at any size the scene has, and a hatched chip stands in the row of controls."] },
+};
+for (const k of Object.keys(V)) {
+  const v = V[k];
+  document.getElementById(k).innerHTML = `
+    <h2><span>${k}</span> · ${v.name}</h2><div class="note">${v.line}</div>
+    <ul class="points note">${v.how.map(h => `<li>${h}</li>`).join("")}</ul>
+    <div class="view" data-view="setup"><span class="tag">The setup: the launch screen in its simulation form</span>${setup(k)}</div>
+    <div class="view" data-view="close"><span class="tag">Close up, at twice the size</span>${closeup(k)}</div>
+    <div class="view" data-view="result"><span class="tag">The result, playing in the console at 1536 by 864</span>${result(k)}</div>`;
+}
+const q = new URLSearchParams(location.search), only = q.get("only"), view = q.get("view");
+if (only) {
+  document.body.dataset.only = only;
+  document.getElementById(only).style.display = "block";
+  document.querySelectorAll(`#${only} .view`).forEach(e => { if (!view || e.dataset.view === view) e.style.display = "block"; });
+}
+</script>
+</body>
+</html>
