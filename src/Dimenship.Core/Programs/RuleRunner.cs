@@ -7,6 +7,17 @@ namespace Dimenship.Core.Programs;
 public sealed record RunEnd(bool Exited, IReadOnlyList<StockCovers> Unmet);
 
 /// <summary>
+/// Told where each action of a run stands in its program, as a <see cref="ProgramPath"/>, just before the cycle is
+/// handed it (trip simulation spec, Decision 16). A cycle is handed the step and not its place, and two steps of one
+/// program may be equal, a <c>return to craft</c> in each of two rules, so whoever is to say which action set a thing
+/// has to be told the place. An <c>exit</c> is no action and is never told.
+/// </summary>
+public interface IRunWatch
+{
+    void Reaching(string path);
+}
+
+/// <summary>
 /// Runs a program (named rules spec, Decision 2). It walks the tree <see cref="RuleText"/> prints, every rule in order and
 /// each rule's steps like statements, and hands each action it reaches to the cycle, which applies it, so the conditions
 /// below read what it did; an <c>exit</c> ends the run. That is what makes the text the player reads the program that runs.
@@ -19,14 +30,22 @@ public sealed record RunEnd(bool Exited, IReadOnlyList<StockCovers> Unmet);
 public static class RuleRunner
 {
     /// <summary>Runs every rule of the program once, in order, against the cycle, until the end or an <c>exit</c>.</summary>
-    public static RunEnd Run(FacilityProgram program, IProgramCycle cycle)
+    public static RunEnd Run(FacilityProgram program, IProgramCycle cycle) => Run(program, cycle, null);
+
+    /// <summary>
+    /// The same run, with a <paramref name="watch"/> told the path of each action reached. It is the one walk and not a
+    /// second beside it: a watched walk of its own would one day take a branch the run did not. Paths are written only
+    /// while somebody watches, so a room's call and a trip nobody asks about write none.
+    /// </summary>
+    public static RunEnd Run(FacilityProgram program, IProgramCycle cycle, IRunWatch? watch)
     {
         ArgumentNullException.ThrowIfNull(program);
         ArgumentNullException.ThrowIfNull(cycle);
         var unmet = new List<StockCovers>();
-        foreach (var rule in program.Rules)
+        for (var rule = 0; rule < program.Rules.Count; rule++)
         {
-            if (!Run(rule.Body, cycle, unmet))
+            var body = watch is null ? null : ProgramPath.List(ProgramPath.Rule(rule), ProgramPath.Body);
+            if (!Run(program.Rules[rule].Body, cycle, unmet, watch, body))
             {
                 return new RunEnd(true, unmet);
             }
@@ -35,24 +54,32 @@ public static class RuleRunner
         return new RunEnd(false, unmet);
     }
 
-    /// <summary>False when an <c>exit</c> ended the run.</summary>
-    private static bool Run(IReadOnlyList<RuleStep> steps, IProgramCycle cycle, List<StockCovers> unmet)
+    /// <summary>False when an <c>exit</c> ended the run. <paramref name="list"/> is the path of these steps, and null while nobody watches.</summary>
+    private static bool Run(IReadOnlyList<RuleStep> steps, IProgramCycle cycle, List<StockCovers> unmet, IRunWatch? watch, string? list)
     {
-        foreach (var step in steps)
+        for (var i = 0; i < steps.Count; i++)
         {
+            var step = steps[i];
             switch (step)
             {
                 case ExitProgram:
                     return false;
                 case Branch branch:
-                    var taken = Holds(branch.If, cycle, unmet) ? branch.Then : branch.Else;
-                    if (taken is not null && !Run(taken, cycle, unmet))
+                    var holds = Holds(branch.If, cycle, unmet);
+                    var taken = holds ? branch.Then : branch.Else;
+                    var under = list is null ? null : ProgramPath.List(ProgramPath.At(list, i), holds ? ProgramPath.Then : ProgramPath.Else);
+                    if (taken is not null && !Run(taken, cycle, unmet, watch, under))
                     {
                         return false;
                     }
 
                     break;
                 default:
+                    if (list is not null)
+                    {
+                        watch?.Reaching(ProgramPath.At(list, i));
+                    }
+
                     cycle.Do(step);
                     break;
             }

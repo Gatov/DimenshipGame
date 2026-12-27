@@ -187,4 +187,149 @@ public class NamedRuleTests
             RuleText.Lines(Factory(Rule("Hold when full", SpecPrograms.If(new StorageFillIs(Comparison.GreaterThan, 90), new RuleStep[] { new ExitProgram() }))),
                 Shipped.Catalog).Select(l => l.Text),
             Is.EqualTo(new[] { "HOLD WHEN FULL", "if storage is > 90 % full", "  exit" }));
+
+    /// <summary>A watch that keeps what it is told, with the actions the cycle had been handed by then.</summary>
+    private sealed class Watch(Cycle? cycle = null) : IRunWatch
+    {
+        public List<string> Paths { get; } = new();
+
+        /// <summary>How many actions the cycle had done as each path was told: one fewer than its place, if told just before.</summary>
+        public List<int> DoneBefore { get; } = new();
+
+        public void Reaching(string path)
+        {
+            Paths.Add(path);
+            DoneBefore.Add(cycle?.Done.Count ?? 0);
+        }
+    }
+
+    /// <summary>A cycle whose every answer is drawn from a seed, so that over enough seeds a program's every reachable action is reached.</summary>
+    private sealed class DrawnCycle(int seed) : IProgramCycle
+    {
+        private readonly Random _random = new(seed);
+
+        public List<RuleStep> Done { get; } = new();
+
+        public void Do(RuleStep action) => Done.Add(action);
+
+        public bool Holds(Fact fact) => _random.Next(2) == 0;
+
+        public long Need(ItemId item) => _random.Next(3) * 1_000_000L;
+
+        public long Stock(ItemId item) => _random.Next(3) * 1_000_000L;
+
+        public int StoragePercentFull => _random.Next(101);
+
+        public int CargoPercentFull => _random.Next(101);
+
+        public bool? StockCovers(ItemId item, int batches) => _random.Next(2) == 0;
+    }
+
+    /// <summary>A branch taken, one not taken, an else, an else if and an exit, with an action after the exit and a rule below it.</summary>
+    private static FacilityProgram Winding(LoadJob load, UnloadThis unload) => Factory(
+        Rule("Taken", SpecPrograms.If(new FactHolds(Fact.HasNoJob), new RuleStep[] { Components }), Metals),
+        Rule("Not taken", SpecPrograms.If(new FactHolds(Fact.HasNoJob), new RuleStep[] { Metals })),
+        Rule("Else", SpecPrograms.If(new FactHolds(Fact.HasOrderedWork), new RuleStep[] { Metals }, new RuleStep[] { load })),
+        Rule("Else if", SpecPrograms.If(
+            new FactHolds(Fact.HasNoJob),
+            new RuleStep[] { Metals },
+            new RuleStep[] { SpecPrograms.If(new StorageFillIs(Comparison.LessThan, 50), new RuleStep[] { unload }) })),
+        Rule("Exit", Components, new ExitProgram(), Metals),
+        Rule("Below", Metals));
+
+    [Test]
+    public void AWatch_IsToldThePathOfEveryActionReached_InTheOrderReached()
+    {
+        var cycle = new Cycle();
+        var watch = new Watch(cycle);
+
+        RuleRunner.Run(Winding(new LoadJob(null), new UnloadThis()), cycle, watch);
+
+        Assert.That(watch.Paths, Is.EqualTo(new[]
+        {
+            "rules[0].body[0].then[0]", "rules[0].body[1]", "rules[2].body[0].else[0]", "rules[3].body[0].else[0].then[0]", "rules[4].body[0]",
+        }));
+        Assert.That(watch.DoneBefore, Is.EqualTo(new[] { 0, 1, 2, 3, 4 }), "each is told just before the cycle is handed its action");
+    }
+
+    [Test]
+    public void EveryPathTold_IsThePathTheTextPrintsThatStepAt()
+    {
+        var reached = 0;
+        foreach (var program in Shipped.Catalog.Programs.Append(Winding(new LoadJob(null), new UnloadThis())))
+        {
+            for (var seed = 0; seed < 40; seed++)
+            {
+                var cycle = new DrawnCycle(seed);
+                var watch = new Watch();
+
+                RuleRunner.Run(program, cycle, watch);
+
+                Assert.That(watch.Paths, Has.Count.EqualTo(cycle.Done.Count), $"{program.Id}, seed {seed}");
+                for (var i = 0; i < watch.Paths.Count; i++)
+                {
+                    Assert.That(ProgramPath.Step(program.Rules, watch.Paths[i]), Is.SameAs(cycle.Done[i]), $"{program.Id}, seed {seed}, {watch.Paths[i]}");
+                }
+
+                reached += watch.Paths.Count;
+            }
+        }
+
+        Assert.That(reached, Is.GreaterThan(Shipped.Catalog.Programs.Count), "the shipped programs reached actions to be told of");
+    }
+
+    [Test]
+    public void AnActionNotReached_IsNeverTold()
+    {
+        var watch = new Watch();
+
+        RuleRunner.Run(Winding(new LoadJob(null), new UnloadThis()), new Cycle(), watch);
+
+        Assert.That(watch.Paths, Has.None.StartsWith("rules[1]"), "a branch not taken");
+        Assert.That(watch.Paths, Has.None.EqualTo("rules[2].body[0].then[0]"), "the then of a branch whose else was taken");
+        Assert.That(watch.Paths, Has.None.EqualTo("rules[3].body[0].then[0]"));
+    }
+
+    [Test]
+    public void NothingIsToldAfterAnExit()
+    {
+        var watch = new Watch();
+
+        RuleRunner.Run(Winding(new LoadJob(null), new UnloadThis()), new Cycle(), watch);
+
+        Assert.That(watch.Paths[^1], Is.EqualTo("rules[4].body[0]"));
+        Assert.That(watch.Paths, Has.None.EqualTo("rules[4].body[1]"), "an exit is no action, and the cycle is never handed it");
+    }
+
+    [Test]
+    public void AWatchedRun_EndsAsTheUnwatchedOneDoes()
+    {
+        foreach (var program in Shipped.Catalog.Programs.Append(Winding(new LoadJob(null), new UnloadThis())))
+        {
+            for (var seed = 0; seed < 40; seed++)
+            {
+                var plain = new DrawnCycle(seed);
+                var watched = new DrawnCycle(seed);
+
+                var end = RuleRunner.Run(program, plain);
+                var seen = RuleRunner.Run(program, watched, new Watch());
+
+                Assert.That((seen.Exited, seen.Unmet), Is.EqualTo((end.Exited, end.Unmet)), $"{program.Id}, seed {seed}");
+                Assert.That(watched.Done, Is.EqualTo(plain.Done), $"{program.Id}, seed {seed}");
+            }
+        }
+    }
+
+    [Test]
+    public void ARunWithNoWatch_IsTheRunOfTwoArguments()
+    {
+        var plain = new Cycle();
+        var unwatched = new Cycle();
+        var program = Winding(new LoadJob(null), new UnloadThis());
+
+        var end = RuleRunner.Run(program, plain);
+        var same = RuleRunner.Run(program, unwatched, null);
+
+        Assert.That((same.Exited, unwatched.Done), Is.EqualTo((end.Exited, plain.Done)));
+    }
 }
