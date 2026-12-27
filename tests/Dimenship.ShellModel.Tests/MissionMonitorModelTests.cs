@@ -1,3 +1,4 @@
+using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Tests.Simulation;
@@ -891,5 +892,47 @@ public class MissionMonitorModelTests
         model.PickLane(lanes - 1);
         model.PickLane(lanes);
         Assert.That(model.PickedLane, Is.EqualTo(lanes - 1), "a press that picks nobody leaves the pick where it was");
+    }
+
+    /// <summary>
+    /// The crew is the one the mission kept. Read off the bots as they are now, two bots since given a program that
+    /// shares the rocks out would be traced on a trip they never flew, and the replay would have no reasons at all.
+    /// </summary>
+    [Test]
+    public void AProgramGivenSinceTheTrip_ChangesNothingOfItsReasons()
+    {
+        var vessel = new Vessel();
+        var dock = new ExecutorId("dock_a");
+        vessel.Commission(dock);
+        vessel.PutInHangar(Runs.MinerBuild);
+        vessel.PutInHangar(Runs.MinerBuild);
+        vessel.Engine.Advance(1);
+        Launches.Send(vessel.Engine, dock, Runs.RiftId, 2);
+        Missions.AdvanceUntilAllHome(vessel.Engine);
+        var home = vessel.Engine.Snapshot.Missions.Single();
+        Assert.That(home.Crew, Is.All.EqualTo(Runs.NearestRock), "fixture: both flew the program a new bot starts on");
+        var before = NewModel();
+        before.Open(home, Vessel.Catalog, vessel.Engine.Snapshot);
+        var work = before.Lanes!.WorkStart;
+        var said = Enumerable.Range(0, 40).Select(t => before.Reasons!.Sentence(1, work + t)).ToList();
+
+        var spread = ((CommandAccepted)vessel.Engine.Execute(
+            new AddProgram(ProgramFor.OfPurpose(Runs.Mining), "Spread Out", Runs.SpreadOut.Rules))).Program!.Value;
+        foreach (var bot in home.Bots)
+        {
+            var given = vessel.Engine.Execute(new SetBotProgram(bot, spread));
+            Assert.That(given, Is.InstanceOf<CommandAccepted>(), (given as CommandRefused)?.Reason);
+        }
+
+        var field = PastFields.Of(home.Id, vessel.Engine.Snapshot, Vessel.Catalog)!;
+        var asKeptNow = SimulatedTrip.AsFlown(field).Select(c => c with { Program = Runs.SpreadOut }).ToList();
+        Assert.That(SimulatedTrip.Fly(field, asKeptNow, Vessel.Catalog).Run, Is.Not.EqualTo(home.Run),
+            "fixture: on the programs the bots keep now the trip is another, which a trace of them would not match");
+
+        var after = NewModel();
+        after.Open(vessel.Engine.Snapshot.Missions.Single(), Vessel.Catalog, vessel.Engine.Snapshot);
+
+        Assert.That(after.Reasons, Is.Not.Null);
+        Assert.That(Enumerable.Range(0, 40).Select(t => after.Reasons!.Sentence(1, work + t)), Is.EqualTo(said));
     }
 }
