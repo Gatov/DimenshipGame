@@ -1,8 +1,9 @@
 # A Run Makes as Much as Its Machine Has Power For: Design
 
 Date: 2026-12-27
-Status: Draft, for the owner's review. The rule, the wait and hydrogen's place in the rule are the owner's. Decisions marked
-**my call** were proposed by the session that wrote this.
+Status: Approved by the owner, 2026-12-27; not built. The rule, the wait and hydrogen's place in the rule are the owner's. Decisions marked
+**my call** were proposed by the session that wrote this, and the owner asked for the plan with them in it. The plan is
+`docs/superpowers/plans/2026-12-27-batch-size-from-energy.md`.
 
 ## Goal
 
@@ -159,7 +160,7 @@ A size in a program is one of these:
 - **`full runs` is there for two reasons.** A reactor's program does not know its source until it loads, so ten full runs is 500 kg from
   Matter Mix and 50 kg from Void Dust, and the reactor looks for rock again after ten runs, as today. And a program
   written in full runs grows with the machine, while one written in pieces has to be edited. That difference is wanted.
-- **The bounds** are 1 to 99 full runs, as today, and 1 to 99,999 pieces or kilograms (**my call**).
+- **The bounds** are 1 to 99 full runs, as today, and 1 to 1,000,000 pieces or kilograms, which is what a question about an amount may hold already.
 - `1 full run` is the default size of a new `job` block. The block's unit is a choice beside its number (**my call**).
 
 ### 5. Time is fixed, and material and energy follow the amount
@@ -186,7 +187,8 @@ Precisely, with a job of an amount `A` and `F` lots in a full run:
 3. Otherwise as many full runs as are covered and fit are loaded, and the short run at the end is left for later.
 
 - **This is the rule today, read in the new sizes.** Today a run is whole or does not start.
-- **What it says** is what is missing for the first run: `NEEDS 30 kg BASIC METALS · BEING MADE`.
+- **What it says** is what is missing, as today: for queued work what the first run lacks, `NEEDS 30 kg BASIC METALS · BEING MADE`, and for a job
+  its program chose what all of it lacks, since that is what its task books.
 - **Waiting does not stop the vessel.** What a task lacks is need, so a reactor makes the missing metal. Material goes to the
   top of the ranking first, so two tasks never hold half a run each while both wait for the same item.
 - **A program that wants to start small says so**, for instance with `min(need, 4)`.
@@ -248,7 +250,8 @@ should be looked at again when upgrades are designed.
 
 - **MAKE HERE** takes any amount. The amount starts at one full run, and the step buttons move it by one. Under the amount: the material, as today, and
   the runs, `16 + 4 · 2 RUNS · 16 s`. For a job of many runs: `6 x 16 + 4 · 7 RUNS`.
-- **The reason for the maximum** is on the same recipe: `UP TO 16 A RUN · 150 ENERGY EACH`, or `48 ENERGY A KG`.
+- **The reason for the maximum** is on the same recipe: `UP TO 16 A RUN · 150 kJ EACH`, or `48 kJ A KG`. Power
+  is shown in MW and a tick is a second, so content's unit of energy is a kilojoule and needs no conversion.
 - **Progress is pieces and kilograms, not runs**: an order card's `1/2 RUNS` becomes `16/20`.
 - `RecipeLoss`'s `EACH RUN …` line is a full run's.
 - The program editor's size block has a number and a unit, `Components` or `kg` or `full runs`, and shows what a number of full
@@ -256,12 +259,14 @@ should be looked at again when upgrades are designed.
 
 ### 11. The kernel and the save
 
-- **A task, an order's job and a call are counted in lots.** `Produce.Runs`, `ProgramTask.Batches`, `RoomBatch.Kits` and
-  `RoomBatch.Started` become lots, and a task keeps how many lots its run in hand has. How a load divides into runs is worked out at
-  each start (the lesser of a full run and what is left of the load) and never saved.
+- **A task, an order's job and a call are counted in lots.** `Produce.Runs`, `ProgramTask.Batches`, `Batch.Kits` and
+  `Batch.Started` become lots, and a task keeps how many lots its run in hand has. How a load divides into runs is worked out at
+  each start (the lesser of a full run and what is left of the load) and not saved with it.
 - **Everything that multiplied by runs multiplies by lots**: bookings, need, what is coming, the room fit, the scrap of a cancelled run. A cancelled
   run of 4 Components becomes 20 kg of Scrap.
-- **`RoomBatch` keeps its name** and stays what a room has called. The owner's "batch" is what this spec calls a run, because the
+- **A load still travels run by run**: one haul for each input of each run, as a kit does today, so the first run starts when its own
+  material is in. A haul for each lot would put hundreds on a line.
+- **`Batch` keeps its name** and stays what a room has called. The owner's "batch" is what this spec calls a run, because the
   code already uses the other word (**my call**).
 - **Content.** A size in `programs.json` is `amount` or `fullRuns` with its number, or `all`; `up_to_need` takes either. A size that
   still says `batches` is refused by path. `contentVersion` moves.
@@ -288,6 +293,8 @@ should be looked at again when upgrades are designed.
 - Issue #131, whose program says `min(need, 1)` and means 16.
 
 ## Calls to check
+
+The owner asked for the plan without changing any of these, so they stand until one is changed.
 
 1. Work and `WorkRatePermille` go entirely (Decision 1).
 2. A refit takes at least 8 ticks (Decision 3).

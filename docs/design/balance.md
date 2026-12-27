@@ -128,6 +128,26 @@ A bot has no price of its own. It costs what its frame and its fittings cost tog
 demo builds must go on adding up to the prices above, or the opening breaks
 (`DesignOrderTests.TheTwoDesignsTheDemoBuilds_TakeTheMaterialTimeAndPowerTheirRecipesDid`).
 
+## Energy and full runs (decided, not built)
+
+`docs/superpowers/specs/2026-12-27-batch-size-from-energy-design.md` replaces a recipe's fixed run. What a piece costs in material and energy stays, and the
+most a run makes is worked out from it: **2,400 energy a run, in 8 seconds**, for a factory and a reactor.
+
+| | Energy each | Full run |
+|---|---|---|
+| Component | 150 | 16 |
+| Robot Module | 600 | 4 |
+| Robot Frame, Bulkhead | 2,400 | 1 |
+| Construction unit | 4,800 | 1, in 16 seconds |
+| Basic Metals from Matter Mix | 48 a kg | 50 kg |
+| Technical Materials | 1,920 a kg | 1.25 kg |
+| Basic Metals from Void Dust | 480 a kg | 5 kg |
+
+- **2,400 is what a run takes today**, so all but Void Dust's are the runs the game has. Void Dust's is 20 kg in 16 seconds
+  today, at double the draw. It becomes half as fast at the ordinary draw. The owner wants no exception, and tunes later.
+- **Energy is the reason for a small run.** A tiny, delicate product gets a high energy, and its full run follows.
+- **Work goes.** It is a third of the energy everywhere but Void Dust and its collector, so it says nothing of its own.
+
 ## Upgrades (planned, not built)
 
 No upgrade exists in the game. These are targets for whoever builds the first ones. An upgrade costs

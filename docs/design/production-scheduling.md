@@ -59,7 +59,7 @@ Proposed core identifies the preferred direction to test, not an approved implem
 | Additional bottleneck facility | Deferred | Schedule access to another shared processing resource. | First establish whether reactor revisits provide sufficient competition. |
 | Reusable tooling or fixtures | Deferred | Reserve, position, and release scarce equipment. | Alternative to another bottleneck facility; adds ownership and movement rules. |
 | Special fuel for advanced upgrades | Deferred | Trade a supply requirement for production advantages. | Start with time and energy trade-offs before adding another resource chain. |
-| Separate variable-batch system | Dropped as a requirement | — | Grouping fixed runs between costly changeovers supplies the intended trade-off. |
+| Separate variable-batch system | Dropped as a requirement; **reversed 2026-12-27** | Make a few now, or wait and fill the run. | Was dropped because grouping fixed runs between costly changeovers supplies the trade-off. The owner reversed it: a run takes a fixed time and makes up to a maximum worked out from energy (`docs/superpowers/specs/2026-12-27-batch-size-from-energy-design.md`, not built). |
 | Forced facility specialisation | Dropped | — | Roles should emerge from player-selected upgrades and assignments. |
 | Player-operated logistics hubs | Dropped for now | — | Keep the focus on production scheduling and allocation. |
 
@@ -67,7 +67,7 @@ Proposed core identifies the preferred direction to test, not an approved implem
 
 ### Production Campaigns and Setup
 
-Production uses short fixed runs, with a final remainder where supported. The amount produced before a changeover emerges from how long the player keeps compatible work running. No separate batch-size control is required. Exact remainder handling remains an implementation decision.
+Production uses short fixed runs, with a final remainder where supported. The amount produced before a changeover emerges from how long the player keeps compatible work running. No separate batch-size control is required (reversed 2026-12-27, see §3's row). Exact remainder handling remains an implementation decision.
 
 The proposed setup cost follows recipe configuration: two orders for the same part can run consecutively without reconfiguration. Switching to another process costs significant time. Priority must be able to override setup preference at a safe boundary; otherwise an urgent order cannot interrupt a continuously supplied task. Inputs and work already committed to a batch remain accounted for, and cargo in transit remains physically present.
 
