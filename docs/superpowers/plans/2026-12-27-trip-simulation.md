@@ -1,6 +1,6 @@
 # The Trip Simulation: Implementation Plan
 
-Status: Draft, 2026-12-27. Awaiting the owner's review.
+Status: Built, 2026-12-27 (see *As built*, at the end)
 Spec: `docs/superpowers/specs/2026-12-27-trip-simulation-and-analysis-design.md` (approved by the owner, 2026-12-27),
 Decisions 1 to 12. The plan argues from it, and an executor reads both. Issue #134. Steps 2 and 3 of the spec (#135,
 #136) have plans of their own later.
@@ -517,16 +517,103 @@ public static ComputingReport? For(Scenario scenario, WorldSnapshot snapshot, Co
 - Modify: `docs/design/game-design.md` (§5.12, §5.9, glossary, version line and revision note),
   `docs/design/mission-monitor.md` (§9), `src/Dimenship.ShellModel/CLAUDE.md`, the spec's and this plan's `Status:`
 
-- [ ] **Step 1: Write the documents.** §5.12: what a simulation is, that it flies a field a past trip found with copies
+- [x] **Step 1: Write the documents.** §5.12: what a simulation is, that it flies a field a past trip found with copies
   of the player's bots, and that it lands nothing and changes nothing. §5.9: Central Computing's first service is real.
   Glossary: *Simulation*, *Virtual copy*. `src/Dimenship.ShellModel/CLAUDE.md`: `PastFields`, `SimulatedTrip`,
   `SimulationComposer` and `ILaunchSetup`, each as an invariant and a pointer.
-- [ ] **Step 2: The suites, in Release, the Medium tests included:**
+- [x] **Step 2: The suites, in Release, the Medium tests included:**
   `dotnet test DimenshipGame.sln -c Release --filter "TestCategory!=Slow"`; expected: all pass.
-- [ ] **Step 3: No kernel change:** `git diff --stat master -- src/Dimenship.Core` prints nothing, and
+- [x] **Step 3: No kernel change:** `git diff --stat master -- src/Dimenship.Core` prints nothing, and
   `tools/replay-diff.sh master` exits 0.
-- [ ] **Step 4: The demo:** `GODOT=<console exe> tools/export-demo.sh`, then
+- [x] **Step 4: The demo:** `GODOT=<console exe> tools/export-demo.sh`, then
   `build/windows/Dimenship.console.exe --headless -- --verify-checkpoints`; expected: thirteen `ok` lines, exit 0, with
   no checkpoint recorded again. Then `tools/rehearse.sh build/rehearsal/run`; expected: exit 0.
-- [ ] **Step 5: Add an *As built* section** to this plan with what differs, set both `Status:` lines, and commit:
+- [x] **Step 5: Add an *As built* section** to this plan with what differs, set both `Status:` lines, and commit:
   `docs: the trip simulation is built, and its plan says how it was checked`.
+
+---
+
+## As built
+
+Built in the nine tasks on 2026-12-27, on the branch `claude/trip-simulation-cc474a`. No file under
+`src/Dimenship.Core` changed, the save is still version 17, no command was added and no checkpoint was recorded again.
+What differs from the plan, or goes beyond the spec:
+
+**The owner's choice (Task 0).** Variant B, banner and chips. The owner asked for another word than "copy" on the
+chip and left it between SIM and VIRTUAL; the chip reads `VIRTUAL`, which was the choice of the session that started
+the build and waits for the owner's eye. It is one constant, `SimulationWords.Virtual`.
+
+- **One word names the thing wherever the player reads it.** `ADD A VIRTUAL BOT`, `2 VIRTUAL BOTS`,
+  `HM-K8 (VIRTUAL)`, `NO BOT ABOARD · FILL A BAY TO RUN`, `NO BOT FOR THIS FIELD`. "Copy" is left in one sentence, the
+  band's ("Virtual copies of your bots fly a field a past trip found."), in the computer's service sentence, which says
+  the same, and in type names. `SimulationWordsTests` fails on any other word that says COPY.
+- **The glossary's term is *Virtual Bot***, where the spec and this plan said *Virtual copy*, for the same reason.
+
+**The models (Tasks 1 to 5).**
+
+- **`LaunchComposer` keeps `ProgramChange`** and gained `ChooseProgram` beside it, forwarding to it: eight tests call
+  the first for its command, and the plan asked that no test change.
+- **`LaunchWords` has nine members, not five.** The screen also said `Send the craft to the …`, `IN HANGAR`,
+  `NO BOT IN THE HANGAR` and `NO BOT ABOARD · FILL BAY 1 TO LAUNCH`, none of which a simulation may say.
+- **The rail of a simulation lists every roster bot of the site's work, wherever it is, and no other bot.** The plan
+  left `Stock` open; a greyed row for a bot that can never be flown there would only be noise under `YOUR BOTS`.
+- **A gift is refused while the bot's `Hangar` is null**, the kernel's own test in `SetBotProgram`, and names the pad
+  (`HM-K8 IS AWAY · PAD 1`), since `BotPlace.Of` already says AWAY.
+- **`Ready` is "a trip can be flown"**, not "a bay is filled": a bot that keeps no program cannot be flown.
+- **A simulation draws no one-bot ghost.** `Estimate.OneBotTotal` is the trip's own total; what a simulation is
+  compared with is the trip as flown.
+- **Opening on a trip clears the parked bays and picks** and fills them as that trip flew. A pick is kept by bot, so it
+  follows its bot from bay to bay.
+- **`TripLog.CanSimulate(mission, catalog)` takes no snapshot.** Its answer is `PastFields.Offers`, which reads none.
+- **A report's services are one of two lists made once** (`ComputingServices.All`, `BeforeAnyField`): a report is a
+  record the inspector compares, and a list made per report would make every report unequal to the last.
+  `ComputingService.Tip` is the button's tooltip.
+- **More tests than the plan named**: an eighth for `PastFields`, a crew of nobody for `SimulatedTrip`, 30 for
+  `SimulationComposer` where the plan had 18, and `SimulationWordsTests`.
+
+**The setup (Task 6).**
+
+- **The kilograms stand in the line over the trip bar**, `2 VIRTUAL BOTS · 1:52 AMONG THE ROCKS · LANDS 8,000 KG · AS
+  FLOWN 8,000 KG`, as the mockup drew them, and the readout is the two lengths. The words table gave `Readout` no
+  kilograms and Decision 8 asks for them on the setup.
+- **The bar's dashed stretch is the trip as flown only where that was the longer.** A flown trip that was shorter has
+  no length left to draw; its number stands beside the bar either way.
+- **The site's window draws no rocks**, though the mockup drew the field's: the scene draws a field only for a trip at
+  a moment, and a moment of the flown trip would draw its craft and bots too. Left for later.
+- **The screen names its own node** (`SimulationSetup` over a `SimulationComposer`), where the plan had `ShellRoot`
+  name it, so no caller can open a simulation under the launch's name.
+- **A field whose craft has another number of bays rebuilds the stage.** `PastField` gained `Name` and `Found`, the two
+  lines of a rail entry, and the composer `Line` and `SiteTitle`.
+- **The computer's boxes are shown again from the report on every refresh**, and a box nothing answers stays disabled
+  whatever the report says, so RESEARCH cannot become a live button that does nothing.
+- **Words added to the table**: `ThisField`, `AsFlown`, `Line`, `Fields(n)` (`FIELD · 2 PAST TRIPS`),
+  `RocksAsFound(n)`, `FieldOf` (`SHALLOW RIFT · THE FIELD OF T+04:00:00`), `FlewIt` (`AS PAD 1 FLEW IT`),
+  `ProgramPickerTitle`, `Keeps` (`HM-K8 KEEPS THIS`) and `VirtualBotFlies`.
+
+**The replay (Task 7).**
+
+- **The replay's gifts are `ProgramGift.Of(crew, snapshot)`**, new, which the composer's `Gifts` now are too. They are
+  read off the vessel as it is now: a gift given, or one whose program was deleted, is offered no more, and a program
+  edited since the flight is given as it reads now.
+- **The header opens with a filled `SIMULATION` chip and a dashed edge stands round the picture** (variant B). The word
+  is not in the title's text, where a replay reads `REPLAY ·`.
+- **The only bot names a replay shows are its report's**, so those are what read `(VIRTUAL)`.
+- **A GIVE button on the row clips its words** and shares the row's spare width with the scrub, with its full words, or
+  the reason it is disabled, as its tooltip. A refusal of a press there is shown nowhere: the button is disabled
+  whenever the model says the kernel would refuse.
+- **Selecting a pad closes a simulation, as it closes a replay.** A launch waits as a card when it is made without a
+  new selection, from an inspector that already shows the pad.
+
+**How it was checked.**
+
+- **The suites, in Release with the Medium tests**, `dotnet test DimenshipGame.sln -c Release --filter
+  "TestCategory!=Slow"`: Core 2,016, Shell 539, ShellModel 729 and Replay 104 passed, none failed. The Slow tests were
+  not run.
+- **No kernel change.** `git diff --stat` against the branch's base, for `src/Dimenship.Core`, prints nothing. Step 3
+  says `master`; the base used is `origin/master` (5ebe03e), where the branch was cut, because the local `master` was
+  behind it. `tools/replay-diff.sh origin/master`: 20 identical, 0 differ, 0 failed to run, exit 0.
+- **The demo.** The exported build's `--verify-checkpoints` printed thirteen `ok` lines and exited 0, and no file under
+  `dimenship/demo/checkpoints` changed. `tools/rehearse.sh build/rehearsal/run` exited 0.
+- **By eye, in the running game**, at 1536 by 864 and at 940 by 660 with the console at its shortest: the pictures
+  named `built-*` and `sim-*` in `docs/art/trip-simulation/`, each with a line in `notes.md` on what it shows.
+- No timing was measured and no number was tuned.
