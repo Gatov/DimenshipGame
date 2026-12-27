@@ -2,7 +2,7 @@
 
 Date: 2026-12-27
 
-Status: Approved by the owner, 2026-12-27. Not built.
+Status: Approved by the owner, 2026-12-27. Built the same day by `docs/superpowers/plans/2026-12-27-demo-shows-why-and-tries-it.md`, whose *As built* says what differs. The rows of Decision 7 wait for the owner to confirm them.
 
 ## Goal
 

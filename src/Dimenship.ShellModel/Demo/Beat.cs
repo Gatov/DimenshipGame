@@ -44,7 +44,8 @@ public sealed record DemoState(WorldSnapshot Snapshot, long? LeadSubmittedAt = n
 /// A <paramref name="Suggested"/> objective ticks like any other and never holds the beat back: the
 /// director moves on when every objective that is not suggested is ticked. It was how the wait for
 /// Mara's reply offered work worth doing (the 2026-12-14 demo design, Decision 6), until that work became the miners'
-/// lesson, which has to be done to be learnt. No beat has one now.
+/// lesson, which has to be done to be learnt. That lesson has the two there are: a tool it offers, the trip's replay or a
+/// simulation, is suggested, where the lesson itself is required.
 /// </para>
 /// <para>
 /// An <paramref name="Awaited"/> objective comes on the story's own clock and not from anything the player does: Mara's

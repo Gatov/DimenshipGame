@@ -246,7 +246,8 @@ public sealed class MissionMonitorModel : IParked
     /// The simulation <see cref="Replay"/> is playing, and null exactly while it plays a real trip or nothing (trip
     /// simulation spec, Decisions 9 and 12). The panel reads it to mark what it shows as a simulation, so it is set and
     /// cleared with the replay in one place (<see cref="EndReplay"/>): a replay of a real trip left marked would play
-    /// under the word SIMULATION. One is kept and no history, and it goes with this model when the world is replaced.
+    /// under the word SIMULATION. One is shown and none is listed; <see cref="Simulated"/> remembers each run and shows
+    /// none. It goes with this model when the world is replaced.
     /// </summary>
     public SimulatedTrip? Simulation { get; private set; }
 

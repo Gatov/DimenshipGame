@@ -7,6 +7,7 @@ using System.Text;
 using System.Threading.Tasks;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Shell;
 using Dimenship.Ui;
 using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Missions;
@@ -344,8 +345,7 @@ public partial class Autopilot : Node
         }
 
         await Hands.ClickAt(view, mark);
-        var asked = PublisherDemo.Beats.First(beat => beat.Id == "tune_miners").Objectives.ToList().FindIndex(objective => objective.Text.StartsWith("See why", StringComparison.Ordinal));
-        if (!await Hands.Until(() => FindOverlay()?.Glance is { } glance && glance.Ticked(asked), PresenterHands.UiWaitMs))
+        if (!await Hands.Until(() => Ticked("See why"), PresenterHands.UiWaitMs))
         {
             return "the press did not tick the lesson's first step";
         }
@@ -354,18 +354,37 @@ public partial class Autopilot : Node
         return null;
     }
 
-    /// <summary>A press on the first bot's lane two ticks before its first mark: what the bot was doing when it chose.</summary>
+    /// <summary>Whether the step of the miners' lesson whose words start with <paramref name="startsWith"/> has ticked on the checklist.</summary>
+    private bool Ticked(string startsWith) =>
+        FindOverlay()?.Glance is { BeatId: "tune_miners" } glance
+        && glance.Ticked(PublisherDemo.Beats.First(beat => beat.Id == "tune_miners").Objectives.ToList()
+            .FindIndex(objective => objective.Text.StartsWith(startsWith, StringComparison.Ordinal)));
+
+    /// <summary>
+    /// A press on the first bot's lane just left of its first mark: what the bot was doing when it chose. The tick is the
+    /// nearest before the mark whose place the lanes take for the lane and for no mark (<see cref="ReplayLaneLayout.MarkAt"/>,
+    /// the press's own rule), found from the lanes as they stand: a fixed number of ticks is a few pixels in a narrow
+    /// window, and a press that near is a second press on the mark, played and reported as the lane's.
+    /// </summary>
     private async Task<string?> PressBeforeTheMark()
     {
-        if (LanesOnScreen() is not { } view || view.Lanes is not { } lanes || lanes.Bots[0].Marks.Count == 0
-            || view.PlaceOf(0, Math.Max(0, lanes.Bots[0].Marks[0].At - 2)) is not { } place)
+        if (LanesOnScreen() is not { } view || view.Lanes is not { } lanes || lanes.Bots[0].Marks.Count == 0)
         {
             return "the first bot's lane has no mark";
         }
 
-        await Hands.ClickAt(view, place);
-        await Hands.Pause(_pace.ActionMs);
-        return null;
+        var marks = Enumerable.Range(0, lanes.Bots[0].Marks.Count).Select(mark => view.PlaceOfMark(0, mark)!.Value.X).ToList();
+        for (var tick = lanes.Bots[0].Marks[0].At - 1; tick >= lanes.WorkStart; tick--)
+        {
+            if (view.PlaceOf(0, tick) is { } place && ReplayLaneLayout.MarkAt(marks, place.X) < 0)
+            {
+                await Hands.ClickAt(view, place);
+                await Hands.Pause(_pace.ActionMs);
+                return null;
+            }
+        }
+
+        return "no place on the lane left of its first mark is clear of a mark";
     }
 
     /// <summary>
@@ -381,7 +400,10 @@ public partial class Autopilot : Node
             ? null
             : NotOnScreen;
 
-    /// <summary>RUN SIMULATION, and the setup closing on it, which is how a simulation that was run shows.</summary>
+    /// <summary>
+    /// RUN SIMULATION, the setup closing on it, and the lesson's step for it ticking, which is how a simulation that
+    /// tried the lesson shows: a setup that closed over copies on the old program would otherwise pass as the try.
+    /// </summary>
     private async Task<string?> RunSimulation()
     {
         if (await Hands.Until(() => Hands.Button(SimulationWords.Run), PresenterHands.UiWaitMs) is not { } run)
@@ -393,6 +415,11 @@ public partial class Autopilot : Node
         if (!await Hands.Until(() => SimulationSetupScreen() is not { } screen || screen.IsQueuedForDeletion(), PresenterHands.UiWaitMs))
         {
             return "the simulation's setup stayed open";
+        }
+
+        if (!await Hands.Until(() => Ticked("Try it"), PresenterHands.UiWaitMs))
+        {
+            return "the simulation did not tick the lesson's step for it";
         }
 
         await Hands.Pause(_pace.ActionMs);

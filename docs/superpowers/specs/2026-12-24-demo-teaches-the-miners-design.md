@@ -2,7 +2,8 @@
 
 Date: 2026-12-24
 
-Status: Asked for by the owner in chat and built, 2026-12-24. The owner's look at the result is due.
+Status: Asked for by the owner in chat and built, 2026-12-24. The owner's look at the result is due. Beat 9's steps and
+its row of the rehearsal are now `2026-12-27-demo-shows-why-and-tries-it-design.md`'s, which wins where the two disagree.
 
 ## Goal
 

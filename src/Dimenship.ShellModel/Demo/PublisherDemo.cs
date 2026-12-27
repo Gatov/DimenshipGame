@@ -253,26 +253,28 @@ public static class PublisherDemo
     /// <para>
     /// Measured on the playthrough (<see cref="DemoPlaythrough"/>): the lead goes in at tick 1221, the first two-bot trip is
     /// home at 1635 (a second bot assembled, then 217 ticks on Nearest Rock) and the taught crew's at 1799 (the pad's hold
-    /// emptied, then 149 ticks), 578 on. A presenter adds <see cref="PresenterTicks"/> (250), so 578 plus 250 plus 30 to
-    /// spare, rounded up to ten, is 860, which is 172 seconds at the demo's ×5 and nearly all of it fast-forwarded. A
+    /// emptied, then 149 ticks), 578 on. A presenter adds <see cref="PresenterTicks"/> (320), so 578 plus 320 plus 30 to
+    /// spare, rounded up to ten, is 930, which is 186 seconds at the demo's ×5 and nearly all of it fast-forwarded. A
     /// presenter who talks longer gets her reply during the trip: its line ticks, and the glass waits for the craft, since
     /// the trip is a step of the same beat. A content change that moves the gap moves this by hand, and
     /// <c>ThePlaythrough_BringsTheTaughtCrewHome_BeforeMarasReply</c> fails until it does.
     /// </para>
     /// </summary>
-    public const long ReplyLagTicks = 860;
+    public const long ReplyLagTicks = 930;
 
     /// <summary>
     /// The ticks a presenter spends between SUBMIT TO MARA and the taught crew's landing that the playthrough does not: 100
-    /// before the fast-forwarded ASSEMBLE, and 150 on the miners' lesson, which is its briefing, the edit and the launch
-    /// screen at <c>PresenterPace.Calm</c>, about 30 s. Of the first 100, first her answer, <see cref="StoryChats.Answer"/>, which takes 3 s to play and
+    /// before the fast-forwarded ASSEMBLE, and 220 on the miners' lesson. Of those, 150 are its briefing, the edit and the
+    /// launch screen at <c>PresenterPace.Calm</c>, about 30 s, and 70 are the trip's replay, the press on a lane and the
+    /// simulation, which the vessel's clock runs on under: the rehearsal's row for the lesson ran 13 s longer with them
+    /// (demo shows why design, Decision 6), which is 65 ticks at the demo's ×5, rounded up to ten. Of the first 100, first her answer, <see cref="StoryChats.Answer"/>, which takes 3 s to play and
     /// is then read for 5; then the wait's briefing rising and being read, then Robotics, NEW BOT,
     /// the copy, ASSEMBLE and CONFIRM ASSEMBLE, about 10 s more at <c>PresenterPace.Calm</c>, not measured since the copy added a press. The overlay does not
     /// pause the clock, which is still at the demo's ×5 from the corridor trip, so the 18 s are 90
     /// ticks, and ten are spare. The final review found the first tuning had left a presenter's own time out, so
     /// the rehearsal's crew landed a few seconds after Mara's reply.
     /// </summary>
-    public const long PresenterTicks = 250;
+    public const long PresenterTicks = 320;
 
     /// <summary>
     /// Whether Mara has answered: <see cref="ReplyLagTicks"/> have passed since the lead was submitted.

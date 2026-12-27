@@ -36,7 +36,9 @@ then Finished), and `PublisherDemo.Beats` is the demo's thirteen beats (`2026-12
 `automate_pad`, the first program a player writes, from `2026-12-20-first-program-lesson-design.md`: ticked by the program the
 pad runs in the snapshot, and played by `DemoPlaythrough` through `ProgramScreen`, so a step the screen refuses fails the run; and
 `tune_miners`, DIRECTIVE 8, from `2026-12-24-demo-teaches-the-miners-design.md`: the bots' target leaves rocks under a bot's
-load, `PublisherDemo.LeavesSmallRocks`, and the same crew of two flies home in 2:29 where it took 3:37),
+load, `PublisherDemo.LeavesSmallRocks`, and the same crew of two flies home in 2:29 where it took 3:37; **two of its six
+steps are suggested and never hold it back**, a crew's replay asked why and a simulation that tries the lesson,
+`2026-12-27-demo-shows-why-and-tries-it-design.md`, Decision 2, and `DemoPlaythrough` plays both through their models unless told `tools: false`),
 and after them the campaign's `share_field`, DIRECTIVE 9 (mining bot programs spec, Decision 10: every miner aboard keeps
 a program of the player's whose target skips a taken rock, and two bots fly it; both lessons ask it of the roster, `OwnMinerPrograms`,
 and not of what a new bot starts on), in a straight line: each
@@ -44,8 +46,13 @@ is entered once, so a beat's index is all a checkpoint needs to name it. **The p
 (`PublisherDemo.DemoEnds`, `DemoBeatCount` thirteen, `DemoIsOver`): the overlay's glance reads finished there, so the
 rehearsal's autopilot stops, the checkpoints are the thirteen, and `DemoPlaythrough.Run` stops there unless asked for the
 campaign (`campaign: true`), which edits the bot's target on `ProgramScreen` and launches two through the composer. `DemoState` is
-the snapshot and the two things the kernel cannot say: the tick the lead went to Mara (`LeadSubmittedAt`) and whether a camera is
-fitted (`PublisherDemo.CameraFitted`, handed to `Observe` and `WouldTick` by the caller), since a bot still on the Robotics screen is in no snapshot. It is true of
+the snapshot and what the kernel cannot say: the tick the lead went to Mara (`LeadSubmittedAt`) and the shell's facts, one
+`ShellFacts` (`PublisherDemo.Facts`, handed to `Observe` and `WouldTick` by the caller): whether a camera is fitted, since a bot
+still on the Robotics screen is in no snapshot, and whether a crew's replay was asked why and a simulation tried the lesson
+(`MissionMonitorModel.AskedACrewWhy` and `Simulated`, asked of the trip that was run through `TriesTheLesson` and never of what the
+bots keep now), since neither sends a command. **A fact is remembered once true for as long as its world is open**, so the step
+lasts as every step must; a jump opens another world and forgets it, and no save or checkpoint holds one. A new thing only the shell
+knows is a member of `ShellFacts`, never another parameter. The camera is true of
 the draft, of a bot ordered and of a bot on the roster: the draft ticks the line as the camera goes in, and the other two are for a director that starts or is restored with ASSEMBLE already pressed. **Every
 evidence trip is the one authored trip**, `DemoTimelines.DayBehind`: the bot hides as a ceiling light, records the cleaner and
 comes home, every time, in a demo, a campaign and Sandbox alike. No screen asks for a program for that bot, and there is no
@@ -56,7 +63,9 @@ more before the shell hands the director a snapshot, so a condition true for a s
 director misses and the beat then stands still. **A bot beat's objective is a bot of that purpose on the
 roster and at no factory**: a new bot joins the roster only whole and in its hangar, and one a refit has just made fit for the work is left out until it is home, so the
 next beat cannot open on one the hangar cannot launch. One on a trip keeps its place, so the line lasts. It is asked by what the tool is for and never by the frame. **A step may carry a hint of its own** (`Objective.Hint`), shown while
-the beat is tracked and only for the first open step (`Beat.HintedObjective`); `Beat.Hint` goes with the briefing. The director observes only; it changes the world
+the beat is tracked, under the first open step that is not suggested and under each open suggested step straight before it
+(`Beat.HintedObjectives`): a suggested step never hides the hint of the step that must be done, and one left open behind a
+ticked step has no hint. `Beat.Hint` goes with the briefing. The director observes only; it changes the world
 through nothing but `Execute`. `Beat.Art` is the list of line-art paths a beat shows, relative to
 `res://assets/` and in drawing order; a plate pairs art `i` with sentence
 `i`, so the intro's four sentences have four drawings, and `Directive` and `Plate` take it as a
@@ -363,4 +372,6 @@ Decisions 1 to 12) flies virtual copies of the player's bots over a field a past
 - **One word names the thing.** `SimulationWords` holds every word of a simulation; a bot is `VIRTUAL` wherever it is
   named, and `SimulationWordsTests` fails on a word that says COPY outside the band's one sentence.
 - **`MissionMonitorModel.Simulation` is set and cleared with `Replay` in one place** (`EndReplay`), so a real trip's
-  replay never plays under the word SIMULATION. One simulation is kept and no history.
+  replay never plays under the word SIMULATION. One simulation is shown and none is listed. **The model remembers that a
+  crew's replay was asked why and every simulation run** (`AskedACrewWhy`, `Simulated`), for the world and through
+  `EndReplay`, because the demo's director asks both and a step must last once it holds; no view shows either.

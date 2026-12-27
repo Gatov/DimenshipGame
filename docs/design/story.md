@@ -107,7 +107,7 @@ ship: the seventy home minutes between her answer and her reply are a day and a 
 ship minutes. The words carry the clock instead. The times below are when each scene is meant to happen, for the writer,
 and are not shown.
 
-### Beat 0 — the intro (four sentences, four drawings, about 0:45)
+### Beat 0 — the intro (four sentences, four drawings, about 0:30)
 
 | # | Drawing (`dimenship/assets/demo/`) | Sentence |
 |---|---|---|
