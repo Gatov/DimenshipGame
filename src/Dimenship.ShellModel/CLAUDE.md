@@ -306,6 +306,32 @@ their tick. `ReplayWords` holds every word of it.
   its report does (`ReportOf`, `Report`), so the texts of a lanes' report are that report line for line; a simulation's
   comparison leads as a line about no moment.
 
+**`ReplayReasons`** (`Missions/`; trip simulation spec, Decisions 16 and 17) is why each bot of a replay does what it
+does, as one sentence, `{NAME} · {DOING} · {CAUSE}`, and at VERBOSE the rows of the rocks its pick weighed.
+
+- **It works no cause out.** The doing is the lane's span and the run's leg under the tick; the cause is the entry of the
+  kernel's `FieldTrace` in force there. Nothing here reads a program but for the line an entry's path points at.
+- **`Of` answers null unless the run flown while tracing is the run handed in**, and for a trip with no lanes, so a
+  sentence never explains a trip that did not happen. The words come from the crew's own copies of the programs.
+- **Every word is in `ReasonWords`**, which takes no decision, and a rule's line is `RuleText`'s, never written again:
+  a rock's reading is cut from the line `RuleText` prints for a where on that property.
+- **`Listed` is the rows with what each is** (`ReasonRow`: its words and a `RowTone`, the heading, the rock chosen,
+  one left behind it, one refused), so a view lights a row without reading its words; `Rows` and `Tones` are its two
+  halves. `Shown` is the cells a view draws of them as `ReplayLaneLayout.Verbose` stands them, the one that counts
+  the rocks left out included.
+- **Outside the work there is no sentence and no row**: the tick the work ends on is outside it. A row's ticks count
+  from the launch, as the replay's clock and its marks do.
+- **The reasons are `MissionMonitorModel.Reasons`**, made with `Lanes` in `Open` (from the crew the mission kept,
+  `SimulatedTrip.AsFlown`) and `OpenSimulation` (`SimulatedTrip.Reasons`, the copies) and cleared in `EndReplay`.
+  `PickedLane` is the lane the player pressed, null until a press and cleared there too; `PickLane` ignores a lane the
+  trip has not. `StagePose.FollowedOn(lane)` and `KeptInView(beside, lane)` keep a viewer on that bot whatever it does,
+  and `LaneOn(lane)` names the lane it is on, which before any pick is the first bot out and is the bot the sentence
+  is about.
+- **`MissionMonitorModel.Said` is what stands under the lanes at a moment** (`ReplaySaid`): the bot is the pick, else
+  the lane the view says its picture is on; a pick is marked wherever the replay stands and the followed bot only
+  while the line is about it; rows are given at verbose only; and with the lanes given up nothing is said. A view
+  decides none of it.
+
 **`MissionLog`** (`Missions/`) is what happened on one trip, in order: the craft's steps and every bot's legs, each at the
 vessel's tick, for debugging and analysis (#115). It is worked out from the mission's record like a replay, so it is not
 saved, and a trip still away lists only what has happened. No screen shows it yet. The event log says a trip once, as it

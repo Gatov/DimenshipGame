@@ -96,9 +96,29 @@ public sealed class SimulatedTrip
         }
 
         var inBayOrder = crew.OrderBy(c => c.Bay).ToList();
-        var run = FieldRun.Of(
-            field.Site, field.Dock, inBayOrder.Select(c => new CrewMember(c.Build, c.Program, c.Bay)).ToList(), catalog, field.Seed);
+        var run = FieldRun.Of(field.Site, field.Dock, Members(inBayOrder), catalog, field.Seed);
         return new SimulatedTrip(field, inBayOrder, run);
+    }
+
+    /// <summary>
+    /// A crew in bay order as the kernel flies one. The one place a copy becomes a crew member, so the trip flown and the
+    /// trace of it are handed the same crew and their runs can agree.
+    /// </summary>
+    internal static IReadOnlyList<CrewMember> Members(IEnumerable<CopyCrew> inBayOrder) =>
+        inBayOrder.Select(c => new CrewMember(c.Build, c.Program, c.Bay)).ToList();
+
+    /// <summary>
+    /// Why each copy does what it does (<see cref="ReplayReasons"/>), over <paramref name="lanes"/>, which are this
+    /// trip's own (<see cref="Lanes"/>) and name the copies. Traced from the copies that flew, so a sentence reads the
+    /// program a copy flew and never the one its bot keeps. Null for lanes of another number of bots, which is the one
+    /// thing of another trip's lanes this can tell; handed another trip's lanes of the same crew size it would count
+    /// its ticks from that trip's start.
+    /// </summary>
+    public ReplayReasons? Reasons(ReplayLanes lanes, ContentCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(lanes);
+        ArgumentNullException.ThrowIfNull(catalog);
+        return ReplayReasons.Of(lanes, Run, Field.Site, Field.Dock, Members(Crew), catalog, Field.Seed);
     }
 
     /// <summary>

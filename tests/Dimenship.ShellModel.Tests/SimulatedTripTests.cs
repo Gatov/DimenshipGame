@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Tests.Simulation;
@@ -211,5 +212,45 @@ public sealed class SimulatedTripTests
         Assert.That(replay.Mission.Phase, Is.EqualTo(MissionPhase.Delivered));
         Assert.That(replay.Tick, Is.EqualTo(trip.Ticks));
         Assert.That(trip.Report(vessel.Engine.Snapshot).Count(line => line.Contains("STAYED ABOARD")), Is.EqualTo(2), "one line a bay");
+    }
+
+    /// <summary>
+    /// A simulation's reasons are traced from the copies that flew it, so the rule a sentence names is in the program a
+    /// copy flew, which the bot it copies may never have kept.
+    /// </summary>
+    [Test]
+    public void ItsReasons_ReadTheProgramsItsCopiesFlew_AndNameThemAsItsLanesDo()
+    {
+        var vessel = HomeWith(Runs.MinerBuild, Runs.MinerBuild);
+        var field = FieldOf(vessel);
+        var own = new FacilityProgram(
+            new ProgramId("user:9"), "Mine", ProgramFor.OfPurpose(Runs.Mining),
+            new[]
+            {
+                new ProgramRule("Zanzibar", new RuleStep[]
+                {
+                    new Branch(new FactHolds(Fact.HasNoTarget), new RuleStep[] { new SetTarget(new TargetKindId("rock"), new TargetStage[] { new SortBy("load", SortOrder.High) }) }, null),
+                }),
+            });
+        var crew = SimulatedTrip.AsFlown(field);
+        var trip = Fly(field, new[] { crew[1], crew[0] with { Program = own } });
+        var lanes = trip.Lanes(vessel.Engine.Snapshot)!;
+
+        var reasons = trip.Reasons(lanes, Vessel.Catalog);
+
+        Assert.That(reasons, Is.Not.Null);
+        Assert.That(reasons!.Sentence(0, lanes.WorkStart), Does.StartWith(lanes.Bots[0].Name + ReasonWords.Dot).And.Contain("ZANZIBAR: sort by load high first"));
+        Assert.That(reasons.Sentence(1, lanes.WorkStart), Does.StartWith(lanes.Bots[1].Name + ReasonWords.Dot).And.Not.Contain("ZANZIBAR"));
+    }
+
+    [Test]
+    public void AnotherTripsLanes_HaveNoReasonsOfThisOne()
+    {
+        var field = FieldOf(HomeWith(Runs.MinerBuild, Runs.MinerBuild));
+        var vessel = HomeWith(Runs.MinerBuild);
+        var alone = Fly(FieldOf(vessel), SimulatedTrip.AsFlown(FieldOf(vessel)));
+        var two = Fly(field, SimulatedTrip.AsFlown(field));
+
+        Assert.That(two.Reasons(alone.Lanes(vessel.Engine.Snapshot)!, Vessel.Catalog), Is.Null, "a lane for one bot, and two flew");
     }
 }

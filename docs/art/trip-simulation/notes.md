@@ -279,3 +279,125 @@ Eight bots were not seen in the game: the craft has two bays. Thin lanes and the
 `ReplayLaneLayoutTests`. The strips of the feed are 20 units each where the mockup drew 18, which is why the feed now
 reckons its limits over the picture and the lanes together: over the picture alone the cargo strip and the report
 went at this console's height.
+
+
+# Step 3, the sentence: mockup notes
+
+Three places for the sentence that says what the bot picked is doing and which rule made it so, and for the rocks its
+pick weighed at the log's VERBOSE level, drawn on 2026-12-27 for the owner to choose from before anything is drawn in
+the game. They answer Decision 17 of the spec, and are Task 0 of `docs/superpowers/plans/2026-12-27-replay-reasons.md`.
+The replay they stand in is the one Steps 1 and 2 built (the lanes of look A).
+
+`mockup.html` draws them too: `?reasons=A`, `B` or `C` with `&view=usual` or `verbose` shows one picture in the whole
+shell, and `?reasons=compare` with `&view=usual`, `verbose`, `one`, `eight`, `eightv`, `short`, `narrow` or `close`
+shows the three one under another. Every number is a placeholder, and the words are the plan's table as it stands.
+
+`?reasons=side` shows the three beside one another as a page to use and not a picture to take: buttons choose the
+picture, columns or rows and the size, and in columns the three scroll as one. The plan's words table stands under them.
+
+| Picture | What it shows |
+| :--- | :--- |
+| `reasons-compare-close.png` | The foot of the view at twice its size, plain and at VERBOSE, one variant under another. The place to start. |
+| `reasons-compare-usual.png` | A flown trip mid-work at the console's usual height, after a press on the second lane: a wait. |
+| `reasons-compare-verbose.png` | VERBOSE at a pick, with sixteen rocks. |
+| `reasons-compare-one.png` | One bot, VERBOSE, at a wait whose rocks two stages refused. |
+| `reasons-compare-eight.png`, `reasons-compare-eight-verbose.png` | Eight bots, with the console as short as each variant lets it go before the lanes are dropped, plain and at VERBOSE. |
+| `reasons-compare-short.png` | A console shorter than that. |
+| `reasons-compare-narrow.png` | A simulation in a window of 940 by 660, at VERBOSE. A narrow window is the same layout drawn smaller. |
+| `reasons-A-usual.png` and the five like it | Each variant in the whole shell at 1536 by 864, plain and at VERBOSE. |
+
+## The owner's choice, 2026-12-27: A
+
+**The sentence is a line of its own under the lanes, as wide as the view** (variant A), chosen from the page that sets
+the three beside one another (`?reasons=side`). With A as it is drawn come its other two answers, which the owner was
+asked for and did not change: **the bot picked is told by a pointer before its name, and its name is lit**, and **the
+VERBOSE rows stand in columns over the picture's foot**, on a dark strip, where a report stands at a replay's end.
+**No word of the plan's table was changed.** B and C below are kept for what they cost, which is why they were not
+chosen: B loses its sentence before the lanes go, and C takes a quarter of the picture at every size.
+
+## A, as built
+
+`reasons-built-*` are the game itself at 1536 by 864, at the demo's `tune_miners` checkpoint, on the replay of the
+two-bot trip to the Rift and on a simulation of its field. They were taken as step 2's were, by a driver inside the game
+that pressed where a pointer would and saved the frame, and that was never committed.
+
+- `1-two-bots-before-any-press`: the replay mid-work with nothing pressed. The sentence is about HM-K8, the bot the
+  picture follows, and its name is lit behind the pointer.
+- `2-after-a-press-on-the-other-lane`: a press on HM-B3's lane. The replay went to that tick, the pointer and the
+  sentence are HM-B3's, and the picture is on HM-B3 at its rock.
+- `2b-after-a-press-on-the-other-name`: a press on HM-K8's name. The sentence is HM-K8's again and the replay did not
+  move.
+- `3-a-wait-names-the-stage-that-refused`, `3b-a-wait-verbose`: a simulation whose virtual bots fly a program made for
+  the picture, which takes only free rocks of no more than 600 kg. HM-K8's copy runs out of them and waits:
+  `WAITING AT THE CRAFT · FIND: where load <= 600 kg refused all 10 rocks left`. At VERBOSE every rock is a dim row
+  ending in the stage that refused it (3b).
+- `4a-flying-home-under-a-rule`, `4b-flying-home-after-the-recall`: `FLYING HOME · GO HOME: if this carries cargo`, and
+  at the trip's end `FLYING HOME · THE CRAFT RECALLED IT: THE HOLD IS FULL`.
+- `5-a-simulation-names-a-virtual-bot`: the simulation mid-work. The sentence opens `HM-K8 (VIRTUAL)`, as its lane does.
+- `6a-verbose-at-a-pick`, `6b-verbose-at-a-kept-target`: the rows over the picture's foot, a column at a time. The rock
+  chosen reads as bright as the heading and ends `1ST`. A target kept says when it was picked:
+  `TICK 62 · DECIDED AT TICK 62 · PICKED AT TICK 53`.
+- `7a` to `7c`: the shortest console that keeps its lanes, a view of 183 units, plain (7a) and at VERBOSE (7b), where
+  the rows take the picture's foot and nothing of the lanes or the row of controls. A step shorter (7c) the lanes, the
+  sentence and the rows are gone together.
+- `7d-a-narrow-window`, `7e-a-narrow-window-verbose`: the window at 940 by 660.
+- `8a-in-transit-no-sentence`, `8b-at-the-end-the-report-as-before`: outside the work the line is empty and keeps its
+  place, and the report stands where it stood. HM-K8 is still marked in both because it was pressed for picture 2b: a
+  pick stays marked wherever the replay stands, and with nothing pressed no name is lit outside the work.
+- `9a-the-corridors-replay-unchanged`, `9b-a-pads-live-feed-unchanged`: the evidence trip's replay and a pad's live
+  feed, which have no lanes and so nothing of this.
+
+The pictures were taken before the review of the branch moved the view's choices into the Missions model. The same
+driver was run again on the code as it then stood, and every picture came out the same.
+
+**Where the game differs from the drawing.** A press on a bot's name picks it without moving the replay, which the
+drawing did not have. The dots between the sentence's parts are not dimmed. Where the rows do not all fit, the last
+cell reads `+ 9 MORE ROCKS`.
+
+## What all three share
+
+- **One sentence, of three parts**: the bot's name as its lane has it, what it is doing, and the cause. `HM-B3 · WAITING
+  AT ROCK 6 · TARGET: where locks < 1 refused all 4 rocks left`. A virtual bot reads `HM-K8 (VIRTUAL)`.
+- **It is the bot picked's**: the lane pressed, and before any press the bot the camera follows. The lane picked is
+  told from the others, each variant in its own way, and its name is lit in all three.
+- **It is cut short with an ellipsis and never wrapped**, and its place is kept while it is empty (in transit, and at
+  the end), so nothing moves as it comes and goes.
+- **At VERBOSE a first row gives the ticks** (`TICK 68 · DECIDED AT TICK 64`) and then there is one row a rock the pick
+  weighed, in number order: its distance, locks and load, and the stage that refused it or its place among those left.
+  The rock chosen is the brightest row, the others left are lit, and the refused are dim.
+- **The rows take nothing from the lanes or the row of controls.** They stand over the picture or beside it.
+
+## A: A line under the lanes
+
+- **Idea:** the spec's own words. The sentence is a line of its own between the lanes and the row of controls, as wide
+  as the view.
+- **The bot picked:** a pointer before its name.
+- **VERBOSE:** the rows stand in columns over the picture's foot, on a dark strip, where the report stands at a
+  replay's end. Three columns at the usual width, so sixteen rocks are six rows.
+- **It costs** 20 units of the picture's height (16 pixels at 1536 by 864) whenever the lanes show, and so the lanes are
+  given up 20 units sooner: eight bots need a console of 207 pixels where they need 191 today. The line goes with the
+  lanes, so a console shorter than that has no sentence. At VERBOSE the rows cover the lower half of the picture at the
+  usual height, and at the shortest console all of it, where the last cell reads `+ 9 MORE ROCKS`.
+
+## B: In the picture's footer
+
+- **Idea:** the sentence stands in the picture's bottom strip beside `CARGO`, where a pad's live feed has its ticker
+  and a replay has nothing.
+- **The bot picked:** corner brackets round its lane, the shell's sign for the entry chosen.
+- **VERBOSE:** the rows stand over the picture's foot, as in A.
+- **It costs** no height. But the bottom strip is the first thing the feed drops when it is short (its strips take a
+  fifth of the height at most), so the sentence goes before the lanes do: with eight bots at the shortest console there
+  are lanes and no sentence, and the VERBOSE rows have no sentence under them. The sentence is also `CARGO`'s width
+  shorter than in A.
+
+## C: A panel beside the picture
+
+- **Idea:** the sentence is three short lines in a panel right of the picture: who, what, why.
+- **The bot picked:** a lit band behind its whole lane.
+- **VERBOSE:** the rows are a list in the panel, one a line, that scrolls. They never cover the picture.
+- **It costs** 328 units of the picture's width (a quarter of it) at every size, with or without a sentence to show.
+  It is the one variant that still has its sentence when the lanes are given up. A row is cut at the panel's width, so
+  `REFUSED BY where locks < 1` loses its end, and sixteen rocks never show at once. A list that scrolls is a new kind
+  of control in a replay.
+
+Any variant can take another's mark for the bot picked: the three were kept apart so each picture shows one idea.

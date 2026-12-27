@@ -454,6 +454,19 @@ public static class ShellTheme
     }
 
     /// <summary>
+    /// A <see cref="Box"/> for one line of micro text and nothing else, a replay's sentence under its lanes: no inset
+    /// above or below, because every unit of its height is taken from the picture over it.
+    /// </summary>
+    public static StyleBoxFlat LineBox()
+    {
+        var box = Surface(ShellPalette.BgPanel, ShellPalette.RadiusSm);
+        box.SetContentMarginAll(0);
+        box.ContentMarginLeft = ShellPalette.SpaceMd;
+        box.ContentMarginRight = ShellPalette.SpaceMd;
+        return box;
+    }
+
+    /// <summary>
     /// A <see cref="Box"/> with the tighter inset a row of many small readouts needs: the resource
     /// strip's thirteen tiles spent a quarter of their width on <see cref="Box"/>'s padding.
     /// </summary>
