@@ -672,6 +672,19 @@ public sealed record MissionState(
     /// trip was reads it here and never off <see cref="WorldSnapshot.Bots"/>, which says what the bot is now.
     /// </summary>
     public IReadOnlyList<BotBuild> Builds { get; init; } = Array.Empty<BotBuild>();
+
+    /// <summary>
+    /// The tick the craft docked, once it has (<see cref="MissionPhase.Unloading"/>, <see cref="MissionPhase.Delivered"/>);
+    /// null before, and for a trip called back or lost. It is the tick the last timed phase ended
+    /// (<see cref="Mission.ArrivesAtTick"/>), which a docked mission keeps, so nothing new is saved for it; a craft that
+    /// waits for room in the hold docked when it came home, and not when its cargo landed.
+    /// <para>
+    /// It is the one thing a save holds of how long the trip took. <see cref="Run"/> and <see cref="Work"/> are worked
+    /// out again with today's catalog, so after a retune they answer a trip that was never flown; whoever plays a trip
+    /// again compares its length with this to say so (trip simulation spec, Decision 15).
+    /// </para>
+    /// </summary>
+    public long? DockedAtTick { get; init; }
 }
 
 /// <summary>

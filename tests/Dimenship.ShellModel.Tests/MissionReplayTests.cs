@@ -295,6 +295,84 @@ public class MissionReplayTests
     }
 
     [Test]
+    public void AReplayOfATripFlownUnderTodaysRules_SaysNothing()
+    {
+        var vessel = new Vessel();
+        var home = Missions.HomeFromTheRift(vessel);
+
+        var replay = new MissionReplay(home, SiteOf(home));
+
+        Assert.That(home.DockedAtTick, Is.Not.Null, "fixture: the trip says when it docked");
+        Assert.That(replay.Length, Is.EqualTo(home.DockedAtTick - home.DepartedAtTick), "launch to landing, as it flew");
+        Assert.That(replay.UnderNewerRules, Is.False);
+    }
+
+    /// <summary>
+    /// A trip is worked out again with today's catalog, so one flown before a retune replays at another length than it
+    /// took. The docking tick is the one thing the save still holds of the trip as it was.
+    /// </summary>
+    [TestCase(7)]
+    [TestCase(-7)]
+    public void AReplayWhoseLengthDiffersFromItsDocking_SaysSo(int moved)
+    {
+        var home = Missions.HomeFromTheRift(new Vessel());
+        var flownUnderOtherRules = home with { DockedAtTick = home.DockedAtTick + moved };
+
+        var replay = new MissionReplay(flownUnderOtherRules, SiteOf(home));
+
+        Assert.That(replay.UnderNewerRules, Is.True);
+        Assert.That(replay.Length, Is.EqualTo(home.DockedAtTick - home.DepartedAtTick), "and it plays the trip as it flies today");
+    }
+
+    [Test]
+    public void ASimulation_NeverSaysSo()
+    {
+        var vessel = new Vessel();
+        Missions.HomeFromTheRift(vessel);
+        var field = PastFields.Of(vessel.Engine.Snapshot, Vessel.Catalog)[0];
+        var trip = SimulatedTrip.Fly(field, SimulatedTrip.AsFlown(field).Select(c => c with { Program = Runs.SpreadOut }).ToList(), Vessel.Catalog);
+
+        var replay = new MissionReplay(trip.Mission, field.Site);
+
+        Assert.That(trip.Mission.DockedAtTick, Is.Null, "a simulation never docked anywhere");
+        Assert.That(replay.Length, Is.EqualTo(trip.Ticks));
+        Assert.That(replay.UnderNewerRules, Is.False);
+    }
+
+    [Test]
+    public void SeekTick_GoesToThatTickExactly()
+    {
+        var home = Missions.HomeFromTheRift(new Vessel());
+        var replay = new MissionReplay(home, SiteOf(home));
+        replay.Step(777);
+
+        foreach (var ticks in new long[] { 0, 1, 37, replay.Length - 1 })
+        {
+            replay.SeekTick(ticks);
+
+            Assert.That(replay.Tick, Is.EqualTo(home.DepartedAtTick + ticks));
+            Assert.That(replay.SubTickPermille, Is.Zero, $"{ticks} ticks from the launch, and no part of the next");
+            Assert.That(replay.Playing, Is.True, "it keeps playing or standing as it was, as a scrub does");
+        }
+    }
+
+    [Test]
+    public void SeekTick_IsClampedToTheTrip()
+    {
+        var home = Missions.HomeFromTheRift(new Vessel());
+        var replay = new MissionReplay(home, SiteOf(home));
+
+        replay.SeekTick(-5);
+        Assert.That(replay.Tick, Is.EqualTo(home.DepartedAtTick));
+        Assert.That(replay.Permille, Is.Zero);
+
+        replay.SeekTick(replay.Length + 100);
+        Assert.That(replay.AtEnd, Is.True);
+        Assert.That(replay.Tick, Is.EqualTo(home.DepartedAtTick + replay.Length));
+        Assert.That(replay.Playing, Is.False);
+    }
+
+    [Test]
     public void ATripThatIsNotHome_IsRefused()
     {
         var vessel = new Vessel();

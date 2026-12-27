@@ -393,7 +393,9 @@ rather than reusing it, and `WorldSave` maps between them, one method per part o
     each mission one timed phase per tick. A landing moves `Inbound` to `Unloading` and deposits in
     the same tick.
   - **`Mission.ArrivesAtTick` is the tick the current timed phase ends**, and the snapshot reads it
-    as `MissionState.PhaseEndsAtTick` (null outside the four timed phases). The saved name predates
+    as `MissionState.PhaseEndsAtTick` (null outside the four timed phases). A docked mission keeps it, so the
+    snapshot reads the same field as `MissionState.DockedAtTick` in `Unloading` and `Delivered`: the tick the craft came
+    home, which is all a save holds of how long a trip took (trip simulation spec, Decision 15). The saved name predates
     the lifecycle and was kept: no released build wrote a mission, so reinterpreting it needs no
     upgrader. No event is emitted per phase change, because the snapshot already carries the phase
     on every tick.

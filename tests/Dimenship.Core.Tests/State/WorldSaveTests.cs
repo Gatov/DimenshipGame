@@ -127,7 +127,7 @@ public class WorldSaveTests
         lines.AddRange(snapshot.InProcess.Select(i => $"in-process {i.Id} {i.InRuns} {i.OnBelts}"));
         lines.AddRange(snapshot.Orders.Select(o => $"order {o.Id} {o.State} {o.Delivered}"));
         lines.AddRange(snapshot.Missions.Select(m =>
-            $"mission {m.Id} {m.Site} {m.Dock} {m.Kind} {m.Phase} {m.DepartedAtTick}->{m.PhaseEndsAtTick} "
+            $"mission {m.Id} {m.Site} {m.Dock} {m.Kind} {m.Phase} {m.DepartedAtTick}->{m.PhaseEndsAtTick} docked={m.DockedAtTick} "
             + $"{m.Destination} [{string.Join(",", m.Manifest.Select(a => $"{a.Item}={a.Quantity}"))}] "
             + $"bots=[{string.Join(",", m.Bots)}]"));
         lines.AddRange(snapshot.Bots.Select(b => $"bot {b.Id} {b.Kind} {b.Serial} {b.Name} {b.Program} {b.Hangar} {b.Mission}"));

@@ -279,7 +279,10 @@ from the launch, and `Mission`, the record as the snapshot carried it at that mo
 one. Nothing is recorded: `MissionState.Run` already holds the run the kernel works out from the saved crew and programs, so
 **a replay is worked out with today's catalog**, and a retuned site replays an old trip differently (#115). A rock
 field is grown again from the seed the mission saved (`Mission.FieldSeed`), so the rocks of a replay are the trip's. The open replay is
-`MissionMonitorModel.Replay`: while there is one, nothing featured counts as seen.
+`MissionMonitorModel.Replay`: while there is one, nothing featured counts as seen. **A replay whose `Length` is not what the
+trip took says so** (`UnderNewerRules`, against `MissionState.DockedAtTick`; trip simulation spec, Decision 15), and a
+simulation, which docked nowhere, never does. `SeekTick` goes to a tick exactly, for a moment the report names; `Seek`
+is the scrub bar's, and a permille of a long trip is several ticks wide.
 
 **`MissionLog`** (`Missions/`) is what happened on one trip, in order: the craft's steps and every bot's legs, each at the
 vessel's tick, for debugging and analysis (#115). It is worked out from the mission's record like a replay, so it is not

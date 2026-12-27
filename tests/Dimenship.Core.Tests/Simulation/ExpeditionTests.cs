@@ -442,6 +442,86 @@ public class ExpeditionTests
     }
 
     [Test]
+    public void ATripThatIsHome_SaysWhenItDocked()
+    {
+        // The hold is full when the craft docks, so it waits a few ticks before it is delivered: the docking tick is
+        // the tick it came home, and not the tick its cargo found room.
+        var engine = Vessel().Engine();
+        engine.Advance(4);
+        engine.Execute(Launches.Of(engine, Pad, Rift));
+        var mission = engine.State.Missions.Missions.Single();
+        var padHold = engine.State.Vessel.Storages.Single(s => s.Id == PadHold);
+        padHold.Stock.Add(new StoredItem(Slag, 1_000));
+
+        engine.Advance(Trip);
+
+        Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Unloading), "fixture: docked, and waiting for room");
+        Assert.That(engine.Snapshot.Missions.Single().DockedAtTick, Is.EqualTo(4 + Trip));
+
+        padHold.Stock[padHold.Stock.FindIndex(x => x.Item == Slag)] = new StoredItem(Slag, 0);
+        engine.Advance(3);
+
+        Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Delivered));
+        Assert.That(engine.Snapshot.Missions.Single().DockedAtTick, Is.EqualTo(4 + Trip), "the same tick once the cargo has landed");
+    }
+
+    [Test]
+    public void ATripStillOut_SaysNoDockingTick()
+    {
+        var engine = Vessel().Engine();
+        engine.Execute(Launches.Of(engine, Pad, Rift));
+        var seen = new List<MissionPhase>();
+
+        for (var tick = 0; tick < Trip; tick++)
+        {
+            var mission = engine.Snapshot.Missions.Single();
+            seen.Add(mission.Phase);
+            Assert.That(mission.DockedAtTick, Is.Null, $"{mission.Phase}, {tick} ticks after the launch");
+            engine.Advance(1);
+        }
+
+        Assert.That(seen.Distinct(), Is.EqualTo(new[]
+        {
+            MissionPhase.Preparing, MissionPhase.Outbound, MissionPhase.Working, MissionPhase.Inbound,
+        }), "fixture: every phase before the docking was read");
+    }
+
+    [Test]
+    public void ACancelledTrip_SaysNone()
+    {
+        var engine = Vessel().Engine();
+        engine.Execute(Launches.Of(engine, Pad, Rift));
+        engine.Advance(4);
+
+        engine.Execute(new CancelExpedition(engine.State.Missions.Missions.Single().Id));
+        engine.Advance(Trip);
+
+        Assert.That(engine.Snapshot.Missions.Single().Phase, Is.EqualTo(MissionPhase.Cancelled));
+        Assert.That(engine.Snapshot.Missions.Single().DockedAtTick, Is.Null);
+    }
+
+    /// <summary>The docking tick is read off what a mission already saves, so a save holds nothing new for it.</summary>
+    [Test]
+    public void TheDockingTick_SurvivesASave()
+    {
+        var builder = Vessel();
+        var engine = builder.Engine();
+        engine.Advance(4);
+        engine.Execute(Launches.Of(engine, Pad, Rift));
+        engine.Advance(Trip + 20);
+        Assert.That(engine.Snapshot.Missions.Single().Phase, Is.EqualTo(MissionPhase.Delivered), "fixture: home");
+
+        var save = WorldSave.Write(engine.Catalog, engine.State);
+        var read = WorldSave.Read(save, engine.Catalog, new[] { builder.Scenario() });
+        Assert.That(read.Errors, Is.Empty);
+        var loaded = new SimulationEngine(engine.Catalog, read.State!);
+
+        Assert.That(loaded.Snapshot.Missions.Single().DockedAtTick, Is.EqualTo(4 + Trip));
+        Assert.That(WorldSave.CurrentVersion, Is.EqualTo(17));
+        Assert.That(save, Does.Not.Contain("docked").IgnoreCase, "nothing new is saved for it");
+    }
+
+    [Test]
     public void AReturnWithNoRoom_WaitsInUnloading_NotInbound()
     {
         // A full hold of slag, written past the room the return holds back: the ore cannot land,
