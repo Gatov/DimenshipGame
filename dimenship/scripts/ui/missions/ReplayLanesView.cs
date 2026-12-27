@@ -31,7 +31,7 @@ namespace Dimenship.Ui;
 /// the replay there (<see cref="Pressed"/>). It changes nothing itself, the replay included.
 /// </para>
 /// <para>
-/// <b>A press also says which bot it was on</b> (<see cref="LanePicked"/>; Decision 16, variant A of the same folder): on
+/// <b>A press also says which bot it was on</b> (<see cref="LanePicked"/>; Decision 17, variant A of the same folder): on
 /// a lane, on a mark of it, or on its name, which moves nothing, so the player can ask about another bot at the moment
 /// on screen. Which lane the sentence under the lanes is about is its host's to say (<see cref="Mark"/>), and that
 /// lane's name is lit behind a pointer.
@@ -432,7 +432,7 @@ public sealed partial class ReplayLanesView : Control
 
             case InputEventMouseButton { ButtonIndex: MouseButton.Left } button when OverLanes(button.Position.X):
                 // The lane first, so whoever hears the tick already knows whose moment it is. A press in a gap or on a
-                // transit's box between two lanes is on no bot, and goes to the place as before.
+                // transit's box between two lanes is on no bot: the replay goes to the place and nobody is picked.
                 if (MarkAt(button.Position) is { } hit)
                 {
                     LanePicked?.Invoke(hit.Lane);

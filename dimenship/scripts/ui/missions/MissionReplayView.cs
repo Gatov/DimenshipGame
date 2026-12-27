@@ -89,10 +89,11 @@ public sealed partial class MissionReplayView : VBoxContainer
     private const int SentenceLead = 2;
 
     /// <summary>
-    /// What the sentence and the rows were last asked for: the reasons, the lane, the tick and whether the rows were
-    /// wanted. A replay standing still asks nothing again, and one playing asks once a tick and not once a frame.
+    /// What the model was last asked with: the reasons, the pick, the lane the picture is on, the tick, whether the
+    /// lanes show and whether the rows are wanted. A replay standing still asks nothing again, and one playing asks
+    /// once a tick and not once a frame.
     /// </summary>
-    private (ReplayReasons? Reasons, int Lane, long Tick, bool Verbose)? _asked;
+    private (ReplayReasons? Reasons, int? Picked, int? Followed, long Tick, bool Lanes, bool Verbose)? _asked;
 
     /// <summary>The words of a replay flown under other rules than its trip, in the row every size of the view keeps.</summary>
     private readonly PanelContainer _newer;
@@ -301,37 +302,31 @@ public sealed partial class MissionReplayView : VBoxContainer
     }
 
     /// <summary>
-    /// Says what the bot the replay is on is doing and why, marks its name, and at VERBOSE hands the feed the rocks its
-    /// pick weighed. The bot is the one pressed, else the one the picture follows at the moment drawn. Without the
-    /// lanes there is no line to say it in and nothing is asked: rows with no sentence over them would explain a bot
-    /// the view does not name.
+    /// Shows what the model says of this moment (<see cref="MissionMonitorModel.Said"/>): the sentence in its line, the
+    /// name to light on the lanes, and the rows over the picture's foot. Whose sentence it is, which name is lit and
+    /// when there are rows are the model's to decide; this asks again only when what it asks with has changed, since a
+    /// playing replay comes here every frame.
     /// </summary>
     private void Say(MissionReplay replay)
     {
-        var picked = _model?.PickedLane;
-        var reasons = _lanesView.Visible ? _model?.Reasons : null;
-        var lane = picked ?? _feed.LaneOn ?? 0;
-        var asked = (reasons, lane, replay.TicksFromLaunch, _context.Verbose);
-        if (asked != _asked)
+        var asked = (_model?.Reasons, _model?.PickedLane, _feed.LaneOn, replay.TicksFromLaunch, _lanesView.Visible, _context.Verbose);
+        if (asked == _asked)
         {
-            _asked = asked;
-            var said = reasons?.Sentence(lane, replay.TicksFromLaunch) ?? "";
-            if (_said.Text != said)
-            {
-                _said.Text = said;
-
-                // Cut short at the view's width and never wrapped, so the whole of it is here.
-                _sentence.TooltipText = said;
-            }
-
-            var verbose = reasons is not null && _context.Verbose;
-            _feed.ShowWeighed(
-                verbose ? reasons!.Rows(lane, replay.TicksFromLaunch) : Array.Empty<string>(),
-                verbose ? reasons!.Tones(lane, replay.TicksFromLaunch) : Array.Empty<RowTone>());
+            return;
         }
 
-        // A pick is marked for as long as it stands; the bot the picture follows only while there is a sentence about it.
-        _lanesView.Mark(reasons is null ? null : picked ?? (_said.Text.Length > 0 ? lane : null));
+        _asked = asked;
+        var said = _model?.Said(_feed.LaneOn, replay.TicksFromLaunch, _lanesView.Visible, _context.Verbose) ?? ReplaySaid.Nothing;
+        if (_said.Text != said.Sentence)
+        {
+            _said.Text = said.Sentence;
+
+            // Cut short at the view's width and never wrapped, so the whole of it is here.
+            _sentence.TooltipText = said.Sentence;
+        }
+
+        _feed.ShowWeighed(said.Rows, said.Tones);
+        _lanesView.Mark(said.Marked);
     }
 
     /// <summary>

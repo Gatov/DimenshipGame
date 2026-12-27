@@ -227,9 +227,10 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   - `REPLAYED UNDER NEWER RULES` (`MissionReplay.UnderNewerRules`) is a `ShellTheme.DashedChip` in the row where
     SIMULATION stands, its reason the tooltip, and is the scene's line in place of `RECONSTRUCTED FROM BOT LOGS`.
 - **Under a replay's lanes one line says what a bot is doing and which rule made it so** (trip simulation spec,
-  Decisions 16 and 17; variant A of `docs/art/trip-simulation/`, `reasons-built-*` as built). The view words nothing and
-  works no cause out: the sentence and the rows are `MissionMonitorModel.Reasons`' (`ReplayReasons`, every word
-  `ReasonWords`'), asked again only when the tick, the lane or VERBOSE changes.
+  Decisions 16 and 17; variant A of `docs/art/trip-simulation/`, `reasons-built-*` as built). The view words nothing,
+  works no cause out and chooses no bot: `MissionMonitorModel.Said` answers the sentence, the rows, their tones and the
+  name to light (from `ReplayReasons`, every word `ReasonWords`'), and `MissionReplayView.Say` asks it again only when
+  the tick, the pick, the lane the picture is on, VERBOSE or the lanes' showing changes.
   - **The bot is the one pressed, and before any press the one the picture follows** (`MissionMonitorModel.PickedLane`,
     else `StagePose.LaneOn`, through `MissionFeedView.LaneOn`), so the sentence is never about a bot out of sight. Its
     name on its lane is lit behind a pointer (`ReplayLanesView.Mark`): a pick for as long as it stands, the followed

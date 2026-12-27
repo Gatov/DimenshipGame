@@ -325,6 +325,10 @@ does, as one sentence, `{NAME} · {DOING} · {CAUSE}`, and at VERBOSE the rows o
   trip has not. `StagePose.FollowedOn(lane)` and `KeptInView(beside, lane)` keep a viewer on that bot whatever it does,
   and `LaneOn(lane)` names the lane it is on, which before any pick is the first bot out and is the bot the sentence
   is about.
+- **`MissionMonitorModel.Said` is what stands under the lanes at a moment** (`ReplaySaid`): the bot is the pick, else
+  the lane the view says its picture is on; a pick is marked wherever the replay stands and the followed bot only
+  while the line is about it; rows are given at verbose only; and with the lanes given up nothing is said. A view
+  decides none of it.
 
 **`MissionLog`** (`Missions/`) is what happened on one trip, in order: the craft's steps and every bot's legs, each at the
 vessel's tick, for debugging and analysis (#115). It is worked out from the mission's record like a replay, so it is not

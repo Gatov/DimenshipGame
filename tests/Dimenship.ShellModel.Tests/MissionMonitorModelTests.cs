@@ -935,4 +935,117 @@ public class MissionMonitorModelTests
         Assert.That(after.Reasons, Is.Not.Null);
         Assert.That(Enumerable.Range(0, 40).Select(t => after.Reasons!.Sentence(1, work + t)), Is.EqualTo(said));
     }
+
+    private static (Vessel Vessel, MissionMonitorModel Model, MissionState Home) AfterATripOfTwo()
+    {
+        var vessel = new Vessel();
+        var dock = new ExecutorId("dock_a");
+        vessel.Commission(dock);
+        vessel.PutInHangar(Runs.MinerBuild);
+        vessel.PutInHangar(Runs.MinerBuild);
+        vessel.Engine.Advance(1);
+        Launches.Send(vessel.Engine, dock, Runs.RiftId, 2);
+        Missions.AdvanceUntilAllHome(vessel.Engine);
+        var model = NewModel();
+        model.Observe(vessel.Engine.Snapshot);
+        return (vessel, model, vessel.Engine.Snapshot.Missions.Single());
+    }
+
+    /// <summary>
+    /// Whose sentence stands under the lanes is one rule, here and not in the view that shows it: the bot pressed, and
+    /// before any press the bot the picture follows, so the line is never about a bot the player cannot see.
+    /// </summary>
+    [Test]
+    public void TheLineUnderTheLanes_IsAboutTheBotPressed_AndBeforeAnyPressTheOneThePictureFollows()
+    {
+        var (vessel, model, home) = AfterATripOfTwo();
+        OpenReplay(model, home, vessel);
+        var reasons = model.Reasons!;
+        var tick = model.Lanes!.WorkStart + 5;
+        Assert.That(reasons.Sentence(0, tick), Is.Not.EqualTo(reasons.Sentence(1, tick)), "fixture: the two bots read apart");
+
+        Assert.That(model.Said(followed: 1, tick, lanesShown: true, verbose: false).Sentence, Is.EqualTo(reasons.Sentence(1, tick)));
+        Assert.That(model.Said(followed: 0, tick, lanesShown: true, verbose: false).Sentence, Is.EqualTo(reasons.Sentence(0, tick)));
+        Assert.That(model.Said(followed: null, tick, lanesShown: true, verbose: false).Sentence, Is.EqualTo(reasons.Sentence(0, tick)),
+            "a picture that follows nobody speaks of the first bot");
+
+        model.PickLane(1);
+
+        var said = model.Said(followed: 0, tick, lanesShown: true, verbose: false);
+        Assert.That((said.Lane, said.Sentence), Is.EqualTo((1, reasons.Sentence(1, tick))), "the pick, whoever the picture would follow");
+    }
+
+    /// <summary>
+    /// A pick is the player's and stays marked wherever the replay stands. The bot the picture follows was nobody's
+    /// choice, so its name is lit only while the line says something of it: a lit name over an empty line in transit
+    /// would point at nothing.
+    /// </summary>
+    [Test]
+    public void ANameIsMarked_ForAPickWhereverTheReplayStands_AndForTheBotFollowedOnlyWhileTheLineIsAboutIt()
+    {
+        var (vessel, model, home) = AfterATripOfTwo();
+        OpenReplay(model, home, vessel);
+        var lanes = model.Lanes!;
+        var transit = lanes.WorkStart - 1;
+
+        Assert.That(model.Said(followed: 1, lanes.WorkStart, lanesShown: true, verbose: false).Marked, Is.EqualTo(1));
+        var before = model.Said(followed: 1, transit, lanesShown: true, verbose: false);
+        Assert.That((before.Sentence, before.Marked), Is.EqualTo(("", (int?)null)));
+        Assert.That(model.Said(followed: 1, lanes.WorkEnd, lanesShown: true, verbose: false).Marked, Is.Null, "the work's end is outside it");
+
+        model.PickLane(0);
+
+        var after = model.Said(followed: 1, transit, lanesShown: true, verbose: false);
+        Assert.That((after.Sentence, after.Marked), Is.EqualTo(("", (int?)0)));
+    }
+
+    /// <summary>
+    /// The line and the rows go with the lanes. Rows over a picture with no line under it would explain a bot the view
+    /// does not name, and a view that asked for them anyway would pay for words it never shows.
+    /// </summary>
+    [Test]
+    public void WithTheLanesGivenUp_NothingIsSaid_AndNoRowIsGiven()
+    {
+        var (vessel, model, home) = AfterATripOfTwo();
+        OpenReplay(model, home, vessel);
+        var tick = model.Lanes!.WorkStart;
+        Assert.That(model.Said(followed: 0, tick, lanesShown: true, verbose: true).Rows, Is.Not.Empty, "fixture");
+
+        var said = model.Said(followed: 0, tick, lanesShown: false, verbose: true);
+
+        Assert.That((said.Sentence, said.Rows.Count, said.Tones.Count, said.Marked), Is.EqualTo(("", 0, 0, (int?)null)));
+    }
+
+    [Test]
+    public void TheRocksAPickWeighed_AreGivenAtVerboseOnly_ARowAndItsToneEach()
+    {
+        var (vessel, model, home) = AfterATripOfTwo();
+        OpenReplay(model, home, vessel);
+        var reasons = model.Reasons!;
+        var tick = model.Lanes!.WorkStart;
+
+        var plain = model.Said(followed: 1, tick, lanesShown: true, verbose: false);
+        Assert.That((plain.Rows.Count, plain.Tones.Count), Is.EqualTo((0, 0)));
+        Assert.That(plain.Sentence, Is.Not.Empty);
+
+        var verbose = model.Said(followed: 1, tick, lanesShown: true, verbose: true);
+        Assert.That(verbose.Rows, Is.EqualTo(reasons.Rows(1, tick)));
+        Assert.That(verbose.Tones, Is.EqualTo(reasons.Tones(1, tick)));
+        Assert.That(verbose.Sentence, Is.EqualTo(plain.Sentence));
+    }
+
+    /// <summary>The corridor's replay has no lanes and no reasons, and a view asks without looking.</summary>
+    [Test]
+    public void WithNoReasons_OrNothingPlaying_NothingIsSaid_AndNobodyIsMarked()
+    {
+        var (vessel, model, home) = AfterATripOfTwo();
+
+        Assert.That(model.Said(followed: 0, 40, lanesShown: true, verbose: true), Is.EqualTo(ReplaySaid.Nothing));
+
+        OpenReplay(model, home, vessel);
+        model.PickLane(1);
+        model.CloseReplay();
+
+        Assert.That(model.Said(followed: 0, 40, lanesShown: true, verbose: true), Is.EqualTo(ReplaySaid.Nothing));
+    }
 }

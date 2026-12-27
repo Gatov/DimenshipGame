@@ -110,7 +110,9 @@ public sealed class SimulatedTrip
     /// <summary>
     /// Why each copy does what it does (<see cref="ReplayReasons"/>), over <paramref name="lanes"/>, which are this
     /// trip's own (<see cref="Lanes"/>) and name the copies. Traced from the copies that flew, so a sentence reads the
-    /// program a copy flew and never the one its bot keeps. Null for lanes that are another trip's.
+    /// program a copy flew and never the one its bot keeps. Null for lanes of another number of bots, which is the one
+    /// thing of another trip's lanes this can tell; handed another trip's lanes of the same crew size it would count
+    /// its ticks from that trip's start.
     /// </summary>
     public ReplayReasons? Reasons(ReplayLanes lanes, ContentCatalog catalog)
     {

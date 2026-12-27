@@ -90,7 +90,7 @@ over the first and under the last where a mark's pip and the moment's cap stand,
   any size of window, and a one-bot replay or a trip with a wait has no legend. The scrub keeps `ScrubLeast` (240).
   **A legend that still does not all fit is left out whole** (`Legend`), for the same reason as the lanes.
 - **The sentence under the lanes goes with them** (`SentenceLine`, 20, inside `HeightIn`; trip simulation spec,
-  Decision 16, variant A): lanes kept where their sentence did not fit would take its height from the scene.
+  Decision 17, variant A): lanes kept where their sentence did not fit would take its height from the scene.
 - **The verbose rows stand a column at a time over the picture's foot** (`Verbose`, a `VerboseRows`; Decision 17), in as
   many columns as fit and no more rows than they need. **Where they do not all fit, the last cell that does counts
   those left out**, and where not even the heading and that count fit, none is shown: rows cut off with no word read

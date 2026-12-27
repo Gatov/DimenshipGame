@@ -287,6 +287,39 @@ public sealed class MissionMonitorModel : IParked
     }
 
     /// <summary>
+    /// What stands under the replay's lanes at <paramref name="ticksFromLaunch"/> (trip simulation spec, Decision 17):
+    /// whose sentence it is, the sentence, the rows at the log's verbose level, and the name to light.
+    /// <para>
+    /// The bot is <see cref="PickedLane"/>, and before any press <paramref name="followed"/>, the lane the picture is
+    /// on (<c>StagePose.LaneOn</c>), so the line is never about a bot out of sight. A pick stays marked wherever the
+    /// replay stands; the followed bot is marked only while the line is about it, or a lit name would point at an
+    /// empty line through every transit.
+    /// </para>
+    /// <para>
+    /// With <paramref name="lanesShown"/> false the view has given the lanes up, and the line and the rows go with
+    /// them: rows over a picture with no line under it would explain a bot the view does not name. The rule is here
+    /// and not in the view because nothing drawn by Godot is reached by a test.
+    /// </para>
+    /// </summary>
+    public ReplaySaid Said(int? followed, long ticksFromLaunch, bool lanesShown, bool verbose)
+    {
+        if (!lanesShown || (Reasons is null && PickedLane is null))
+        {
+            return ReplaySaid.Nothing;
+        }
+
+        var lane = PickedLane ?? followed ?? 0;
+        var sentence = Reasons?.Sentence(lane, ticksFromLaunch) ?? "";
+        var listed = verbose && Reasons is not null;
+        return new ReplaySaid(
+            lane,
+            sentence,
+            listed ? Reasons!.Rows(lane, ticksFromLaunch) : Array.Empty<string>(),
+            listed ? Reasons!.Tones(lane, ticksFromLaunch) : Array.Empty<RowTone>(),
+            PickedLane ?? (sentence.Length > 0 ? lane : null));
+    }
+
+    /// <summary>
     /// The feed the player is looking at: <see cref="Featured"/>, or null while a replay stands over it.
     /// Every rule about what has been seen asks this and never <see cref="Featured"/>, which through a
     /// replay is only what CLOSE goes back to.
@@ -679,4 +712,15 @@ public sealed class MissionMonitorModel : IParked
     }
 
     private sealed record PadReading(MissionState? UnderWay, MissionState? Finished);
+}
+
+/// <summary>
+/// What a replay shows under its lanes at one moment (<see cref="MissionMonitorModel.Said"/>): the lane its sentence is
+/// about, the sentence (empty outside the work), the rows of the rocks its pick weighed with a tone each (none below
+/// the log's verbose level), and the lane whose name is lit, null for none.
+/// </summary>
+public sealed record ReplaySaid(int Lane, string Sentence, IReadOnlyList<string> Rows, IReadOnlyList<RowTone> Tones, int? Marked)
+{
+    /// <summary>Nothing to say and nobody to mark: no replay, no lanes on screen, or a trip with no reasons and no pick.</summary>
+    public static ReplaySaid Nothing { get; } = new(0, "", Array.Empty<string>(), Array.Empty<RowTone>(), null);
 }

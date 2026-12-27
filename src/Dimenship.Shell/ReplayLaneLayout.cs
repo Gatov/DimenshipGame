@@ -12,7 +12,7 @@ namespace Dimenship.Shell;
 /// is here and not in the view so that it has a test: nothing under <c>dimenship/scripts/</c> is reached by one.
 /// </para>
 /// <para>
-/// <b>Under the lanes stands one line, the sentence about the bot picked</b> (<see cref="SentenceLine"/>; Decision 16,
+/// <b>Under the lanes stands one line, the sentence about the bot picked</b> (<see cref="SentenceLine"/>; Decision 17,
 /// variant A of the same folder, the owner's choice), and at VERBOSE the rocks its pick weighed stand in columns over
 /// the picture's foot (<see cref="Verbose"/>; Decision 17). The sentence has a place wherever the lanes have and goes
 /// with them; the rows take their room from the picture and none from the lanes or the row of controls.
