@@ -46,7 +46,7 @@ public class LaunchPadTests
         Assert.That(plan.Refusal, Is.Null);
         Assert.That(plan.Takes, Is.EqualTo(new[] { new Ingredient(DefaultVessel.BasicMetals, 6_000_000, 6_000_000, false) }),
             "the first order should not be missing anything");
-        Assert.That((plan.Job!.Schematic, plan.Job.Runs, plan.Job.Room),
+        Assert.That((plan.Job!.Schematic, plan.Job.Lots, plan.Job.Room),
             Is.EqualTo((DefaultVessel.AssembleDockUnit, 1, DefaultVessel.FactoryA)));
     }
 

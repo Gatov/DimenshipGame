@@ -173,7 +173,7 @@ public sealed partial class SimulationEngine
     /// </summary>
     private void RequireBuildable(BotDesign design, OrderRequest request, PlannedJob? job)
     {
-        if (job is null || job.Runs != 1 || request.Goal != new ItemAmount(design.Build.Frame, Units.MilliPerUnit))
+        if (job is null || job.Lots != 1 || request.Goal != new ItemAmount(design.Build.Frame, Units.MilliPerUnit))
         {
             throw new ArgumentException(OrderPlanner.OneBotOnly);
         }
@@ -207,7 +207,7 @@ public sealed partial class SimulationEngine
             throw new ArgumentException(fault);
         }
 
-        if (plan.Job is not { Runs: 1 } job)
+        if (plan.Job is not { Lots: 1 } job)
         {
             throw new ArgumentException(OrderPlanner.OneRefitOnly);
         }
@@ -244,9 +244,9 @@ public sealed partial class SimulationEngine
         }
 
         RequireRoom(job.Room, schematic.RequiredFacilityType, $"run {recipe}");
-        if (job.Runs <= 0)
+        if (job.Lots <= 0)
         {
-            throw new ArgumentException($"A job of {recipe} needs a run.");
+            throw new ArgumentException($"A job of {recipe} needs an amount.");
         }
     }
 
@@ -390,7 +390,7 @@ public sealed partial class SimulationEngine
         CutDeliveries(order.Id);
         foreach (var jobId in order.Jobs)
         {
-            if (State.Tasks.Task(jobId) is { IsFinished: false, RunActive: false, RunAwaitingDeposit: false } job)
+            if (State.Tasks.Task(jobId) is { IsFinished: false, RunActive: false } job)
             {
                 job.State = TaskState.Complete;
                 job.CompletedAtTick = State.Clock.Tick;

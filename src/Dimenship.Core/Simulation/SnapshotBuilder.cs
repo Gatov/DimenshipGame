@@ -124,7 +124,7 @@ internal sealed class SnapshotBuilder
                 executor.BlockReason,
                 Reading(executor.Utilization),
                 _resolve.CurrentOf(executor) is { RunActive: true } running
-                    ? JobRecipe.Of(_catalog, running.Job).Output
+                    ? JobRecipe.Made(_catalog, running)
                     : null,
                 executor.SwitchTarget is { } target && executor.SwitchOverRemaining > 0 && _state.Tasks.Task(target) is { } loading
                     ? JobRecipe.SetupOf(loading.Job)
@@ -132,6 +132,7 @@ internal sealed class SnapshotBuilder
                 _resolve.SwitchOverTicks(executor))
             {
                 Hangar = executor.Hangar,
+                Run = _resolve.RunOrNone(executor),
                 Program = executor.Program,
                 Space = SpaceOf(executor),
                 Room = RoomOf(executor, firsts, rooms.GetValueOrDefault(executor.Id), help.GetValueOrDefault(executor.Id)),
@@ -177,7 +178,7 @@ internal sealed class SnapshotBuilder
                 task.State,
                 task.LastReason,
                 task.PostponedAtTick,
-                task.CompletedRuns,
+                task.LotsDone,
                 task.MovedQuantity,
                 task.LoadedQuantity,
                 task.EnqueuedAtTick,
@@ -342,7 +343,7 @@ internal sealed class SnapshotBuilder
         var job = facility.Batch?.Job
             ?? (decision is null ? firsts.GetValueOrDefault(facility.Id).Job?.Id : decision.Ordered?.Id);
         var recipe = job is { } on && _state.Tasks.Task(on) is { } task ? JobRecipe.Of(_catalog, task.Job) : decision?.Recipe;
-        var inHand = _resolve.CurrentOf(facility) is { RunActive: true } or { RunAwaitingDeposit: true } ? 1 : 0;
+        var inHand = _resolve.CurrentOf(facility)?.RunLots ?? 0;
         var found = reading?.OnceCalled;
         return new RoomState(
             facility.Program ?? throw new InvalidOperationException($"Room '{facility.Id}' runs no program."),
@@ -350,8 +351,8 @@ internal sealed class SnapshotBuilder
             found is null && facility.SomebodyIsMakingIt, job)
         {
             PendingScrap = facility.PendingScrap,
-            Kits = facility.Batch?.Kits ?? 0,
-            Made = facility.Batch is { } batch ? batch.Started - inHand : 0,
+            Lots = facility.Batch?.Lots ?? 0,
+            Made = facility.Batch is { } batch ? batch.StartedLots - inHand : 0,
             Recipe = recipe?.Id,
             Product = recipe?.Output.Item ?? decision?.Product,
             Standing = facility.Standing.Count == 0 ? Array.Empty<ProgramTask>() : facility.Standing.ToList(),
@@ -376,7 +377,7 @@ internal sealed class SnapshotBuilder
             {
                 if (_state.Tasks.Task(id) is { } job)
                 {
-                    jobs.Add(new JobState(id, JobRecipe.SetupOf(job.Job), job.ExecutorId, job.Runs ?? 0, job.CompletedRuns, job.Job));
+                    jobs.Add(new JobState(id, JobRecipe.SetupOf(job.Job), job.ExecutorId, job.Lots ?? 0, job.LotsDone, job.Job));
                 }
             }
 
@@ -466,7 +467,7 @@ internal sealed class SnapshotBuilder
 
             foreach (var input in JobRecipe.Of(_catalog, task.Job).Inputs)
             {
-                inRuns[input.Item] = inRuns.GetValueOrDefault(input.Item) + input.Quantity;
+                inRuns[input.Item] = inRuns.GetValueOrDefault(input.Item) + task.RunLots * input.Quantity;
             }
 
             if (JobRecipe.Bot(task.Job) is { } bot)
@@ -498,31 +499,18 @@ internal sealed class SnapshotBuilder
     }
 
     /// <summary>
-    /// Ticks left on the run in progress, derived from the work still to do rather than stored
-    /// separately. One source of truth: a stored countdown and an accumulated work total would
+    /// Ticks left on the run in progress, derived from the ticks already worked rather than stored
+    /// separately. One source of truth: a stored countdown and a count of ticks worked would
     /// drift apart the first time a run was postponed.
     /// </summary>
     private long RunTicksRemaining(FacilityInstance executor)
     {
-        if (_resolve.CurrentOf(executor) is not { RunActive: true } task)
-        {
-            return 0;
-        }
-
-        var effort = JobRecipe.Of(_catalog, task.Job).EffortPerRun.Value;
-        var left = effort - task.WorkDoneThisRun;
-        if (left <= 0)
-        {
-            return 0;
-        }
-
-        var rate = _resolve.WorkRate(executor);
-        return IntMath.CeilDiv(left, rate);
+        return _resolve.CurrentOf(executor) is { RunActive: true } task ? Math.Max(0, RunTicksTotal(executor) - task.TicksDoneThisRun) : 0;
     }
 
     /// <summary>
     /// Ticks a whole run costs, derived the same way and for the same reason. Neither the
-    /// schematic's effort nor the facility's work rate can change while a run is in progress, so
+    /// schematic's energy nor the facility's run can change while a run is in progress, so
     /// this is fixed from the moment the run starts without needing a field to hold it — and a
     /// postponement, which does no work, cannot move it.
     /// </summary>
@@ -533,10 +521,7 @@ internal sealed class SnapshotBuilder
             return 0;
         }
 
-        var effort = JobRecipe.Of(_catalog, task.Job).EffortPerRun.Value;
-        var rate = _resolve.WorkRate(executor);
-
-        return IntMath.CeilDiv(effort, rate);
+        return _resolve.Shape(executor, task.Job).TicksOf(task.RunLots);
     }
 
     /// <summary>

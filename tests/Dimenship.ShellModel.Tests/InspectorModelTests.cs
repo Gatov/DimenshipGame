@@ -225,11 +225,11 @@ public class InspectorModelTests
         var vessel = new Vessel();
         RuleStep IfLacking(ItemId part) => new Branch(new FactHolds(Fact.JobLacksMaterial), new RuleStep[]
         {
-            new Branch(new NeedIs(part, Comparison.GreaterThan, 0), new RuleStep[] { new SetJob(part, new JobSize(SizeKind.UpToNeed, 5)) }, null),
+            new Branch(new NeedIs(part, Comparison.GreaterThan, 0), new RuleStep[] { new SetJob(part, new JobSize(SizeKind.UpToNeed, SizeUnit.FullRuns, 5)) }, null),
         }, null);
         var added = vessel.Engine.Execute(new AddProgram(ProgramFor.Of(FacilityType.Factory), "Parts", new ProgramRule[]
         {
-            new("Queued", new RuleStep[] { new Branch(new FactHolds(Fact.HasNoJob), new RuleStep[] { new TakeOrderedWork(new JobSize(SizeKind.Batches, 1)) }, null) }),
+            new("Queued", new RuleStep[] { new Branch(new FactHolds(Fact.HasNoJob), new RuleStep[] { new TakeOrderedWork(JobSize.FullRuns(1)) }, null) }),
             new("Modules", new[] { IfLacking(new ItemId("module")) }),
             new("Components", new[] { IfLacking(new ItemId("component")) }),
             new("Load", new RuleStep[] { new Branch(new FactHolds(Fact.JobNeedsMaterial), new RuleStep[] { new LoadJob(null) }, null) }),

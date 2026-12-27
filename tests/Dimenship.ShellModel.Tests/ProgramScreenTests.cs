@@ -19,7 +19,7 @@ public class ProgramScreenTests
     private static readonly ExecutorId Alpha = new("factory_a");
     private static readonly ProgramId Basic = new("basic");
     private static readonly ProgramId FullLoad = new("full_load");
-    private static readonly SetJob Stock = new(new ItemId("bulkhead"), new JobSize(SizeKind.Batches, 2));
+    private static readonly SetJob Stock = new(new ItemId("bulkhead"), JobSize.FullRuns(2));
 
     private const string Jobs = "rules[0].body[0].then";
 
@@ -185,7 +185,7 @@ public class ProgramScreenTests
     {
         var stock = new ProgramRule[]
         {
-            new("Choose a job", new RuleStep[] { new SetJob(new ItemId("component"), new JobSize(SizeKind.Batches, 1)) }),
+            new("Choose a job", new RuleStep[] { new SetJob(new ItemId("component"), JobSize.FullRuns(1)) }),
             new("Load for it", new RuleStep[] { new LoadJob(null) }),
         };
         var id = ((CommandAccepted)_vessel.Engine.Execute(new AddProgram(FacilityType.Factory, "Parts", stock))).Program!.Value;

@@ -51,7 +51,7 @@ internal sealed class EngineOrderWorld(
                 rooms.Add(new RoomView(
                     facility.Id,
                     resolve.Archetype(facility).Type,
-                    resolve.WorkRate(facility),
+                    resolve.Run(facility),
                     ListedTicks(facility),
                     LastRecipe(facility),
                     resolve.SwitchOverTicks(facility))
@@ -286,18 +286,16 @@ internal sealed class EngineOrderWorld(
     }
 
     /// <summary>
-    /// The ticks of work a room's unfinished jobs still have, by remaining runs: the work listed for
+    /// The ticks of work a room's unfinished jobs still have, by the runs their remaining lots take: the work listed for
     /// it, whatever their orders' rank, held orders included, because a room reaches every job in its
     /// list sooner or later.
     /// </summary>
     private long ListedTicks(FacilityInstance room)
     {
-        var rate = Math.Max(1, resolve.WorkRate(room));
         var listed = 0L;
         foreach (var job in RoomJobs(room))
         {
-            var effort = JobRecipe.Of(catalog, job.Job).EffortPerRun.Value;
-            listed += RunsLeft(job) * IntMath.CeilDiv(effort, rate);
+            listed += resolve.Shape(room, job.Job).TicksFor(RoomList.LotsLeft(job));
         }
 
         return listed;
@@ -332,7 +330,4 @@ internal sealed class EngineOrderWorld(
             }
         }
     }
-
-    /// <summary>A job's runs not yet finished, in a long, because they are multiplied by quantities here.</summary>
-    private static long RunsLeft(TaskInstance job) => RoomList.RunsLeft(job);
 }

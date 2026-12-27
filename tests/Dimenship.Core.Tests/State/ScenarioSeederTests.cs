@@ -64,7 +64,7 @@ public class ScenarioSeederTests
         var task = state.Tasks.Task(extractor.Queue.Single())!;
 
         Assert.That(JobRecipe.SetupOf(task.Job), Is.EqualTo(DefaultVessel.ExtractHydrogen));
-        Assert.That(task.Runs, Is.Null, "a standing order has no run count");
+        Assert.That(task.Lots, Is.Null, "a standing order has no run count");
     }
 
     [Test]
@@ -72,7 +72,7 @@ public class ScenarioSeederTests
     {
         var state = Shipped.State();
 
-        Assert.That(state.Tasks.All.Where(t => t.IsJob).All(t => t.Runs is null), Is.True);
+        Assert.That(state.Tasks.All.Where(t => t.IsJob).All(t => t.Lots is null), Is.True);
         Assert.That(state.Tasks.All.Where(t => t.IsTransfer).All(t => t.Transfer.Quantity is null), Is.True);
     }
 
@@ -87,16 +87,9 @@ public class ScenarioSeederTests
     }
 
     [Test]
-    public void EveryUpgradePermille_StartsAtOneThousand()
+    public void TheOpeningVessel_HasFiveSlotsUnbuilt()
     {
-        // Nothing moves these yet. They exist so that when something does, it moves one number on
-        // one instance and no schematic, task or run in flight is touched.
         var state = Shipped.State();
-
-        foreach (var facility in state.Vessel.Facilities)
-        {
-            Assert.That(facility.WorkRatePermille, Is.EqualTo(1000), facility.Id.Value);
-        }
 
         Assert.That(
             state.Vessel.Facilities.Count(f => !f.Built), Is.EqualTo(5),

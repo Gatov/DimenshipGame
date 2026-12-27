@@ -17,6 +17,10 @@
 > mission as its template, whose bots fly the programs they keep now. Read
 > §4.1's rows for an individual bot and a mission dock in that light.
 
+> *Note, 2026-12-27 (`docs/superpowers/specs/2026-12-27-batch-size-from-energy-design.md`):* a program's sizes are pieces and
+> kilograms, the unit its questions already used, or a number of full runs. Resource Storage is to have a program of its own that makes tasks
+> out of need, and §7.2's compute cost is to be counted in micro-cores (GDD §5.9); neither is designed.
+
 | Field                    | Decision                                                                                                                                                                        |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Document purpose**     | Define Dimenship programming as a gameplay system: why it exists, how players use it, what it improves, and what design decisions remain.                                       |

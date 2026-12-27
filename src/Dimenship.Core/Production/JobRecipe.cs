@@ -39,6 +39,16 @@ public static class JobRecipe
     };
 
     /// <summary>
+    /// What the run in hand puts down: its lots of the job's output. A reader that took the recipe's own output for it would
+    /// see one lot arrive where sixteen do.
+    /// </summary>
+    internal static ItemAmount Made(ContentCatalog catalog, TaskInstance run)
+    {
+        var lot = Of(catalog, run.Job).Output;
+        return lot with { Quantity = run.RunLots * lot.Quantity };
+    }
+
+    /// <summary>
     /// The frame a refit takes, one unit, or null for any other job. It is no input of the worked-out recipe: inputs are
     /// handed out from the main storage, where no bot is kept, so as an input it would be lacked for good.
     /// </summary>
@@ -76,6 +86,16 @@ public static class JobRecipe
         string ItemLabel(ItemId item) => catalog.Item(item)?.Label ?? item.Value;
     }
 
+    /// <summary>
+    /// How much of a job is made and asked for, in milli-units of its product. The player reads these and never lots, so every
+    /// screen's row of a job starts here.
+    /// </summary>
+    public static (ItemId Product, long Made, long Asked) Progress(ContentCatalog catalog, TaskAction job, long made, long lots)
+    {
+        var lot = Of(catalog, job).Output;
+        return (lot.Item, made * lot.Quantity, lots * lot.Quantity);
+    }
+
     /// <summary>The fittings a refit puts in, in socket order. One already in its socket is not among them.</summary>
     public static IReadOnlyList<FittingId> GoingIn(Refit refit) => InOneOnly(refit.To, refit.From);
 
@@ -101,24 +121,23 @@ public static class JobRecipe
     /// The recipe of one bot. <b>The order of its inputs is part of the determinism contract</b>, since a call makes its hauls
     /// in it: the frame's cost, then each fitting's in socket order, an item met again added where it first stood.
     /// <para>
-    /// The work is never less than one unit, though a refit that only takes parts out has none: the energy a run draws is
-    /// divided by its work (<c>SimulationEngine.RunCharge</c>).
+    /// A refit that only takes parts out takes no energy, and a run of it still takes the factory's time (<see cref="RunShape"/>).
     /// </para>
     /// </summary>
     private static SchematicDefinition WorkedOut(
         ContentCatalog catalog, ItemId item, FrameDefinition? frame, IReadOnlyList<FittingId> fittings)
     {
         var inputs = new List<ItemAmount>();
-        long work = 0, energy = 0;
+        var energy = 0L;
         if (frame is not null)
         {
-            Add(frame.Cost, frame.Work, frame.Energy);
+            Add(frame.Cost, frame.Energy);
         }
 
         foreach (var id in fittings)
         {
             var fitting = catalog.Fitting(id) ?? throw new KeyNotFoundException($"No fitting '{id}' in this catalog.");
-            Add(fitting.Cost, fitting.Work, fitting.Energy);
+            Add(fitting.Cost, fitting.Energy);
         }
 
         return new SchematicDefinition
@@ -126,19 +145,17 @@ public static class JobRecipe
             Id = SetupOf(item),
             Output = new ItemAmount(item, Units.MilliPerUnit),
             Inputs = inputs,
-            EffortPerRun = new WorkAmount(Math.Max(1, work)),
-            EnergyPerRun = new EnergyAmount(energy),
+            Energy = new EnergyAmount(energy),
             RequiredFacilityType = MadeIn,
         };
 
-        void Add(IReadOnlyList<ItemAmount> cost, WorkAmount effort, EnergyAmount drawn)
+        void Add(IReadOnlyList<ItemAmount> cost, EnergyAmount drawn)
         {
             foreach (var amount in cost)
             {
                 StorageMath.AddTo(inputs, amount.Item, amount.Quantity);
             }
 
-            work += effort.Value;
             energy += drawn.Value;
         }
     }

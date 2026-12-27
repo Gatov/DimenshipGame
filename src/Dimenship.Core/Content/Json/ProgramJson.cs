@@ -65,7 +65,10 @@ public sealed record RuleStepDto
     public string? Size { get; init; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public long? Batches { get; init; }
+    public long? FullRuns { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? Runs { get; init; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public long? Percent { get; init; }
@@ -115,7 +118,7 @@ public static class ProgramJson
     private static readonly (string Name, SortOrder Value)[] Orders = { ("low", SortOrder.Low), ("high", SortOrder.High) };
 
     private static readonly (string Name, SizeKind Value)[] Sizes =
-        { ("batches", SizeKind.Batches), ("up_to_need", SizeKind.UpToNeed), ("all", SizeKind.All) };
+        { ("exactly", SizeKind.Exactly), ("up_to_need", SizeKind.UpToNeed), ("all", SizeKind.All) };
 
     private static readonly (string Name, Comparison Value)[] Compares =
         Enum.GetValues<Comparison>().Select(c => (RuleText.Symbol(c), c)).ToArray();
@@ -181,14 +184,19 @@ public static class ProgramJson
         FactHolds fact => new RuleStepDto { If = Name(Facts, fact.Fact) },
         NeedIs need => new RuleStepDto { If = Need, Item = need.Item.Value, Compare = Name(Compares, need.Compare), Amount = need.Amount },
         StockIs stock => new RuleStepDto { If = Stock, Item = stock.Item.Value, Compare = Name(Compares, stock.Compare), Amount = stock.Amount },
-        StockCovers covers => new RuleStepDto { If = StockFor, Item = covers.Item.Value, Batches = covers.Batches },
+        StockCovers covers => new RuleStepDto { If = StockFor, Item = covers.Item.Value, Runs = covers.Runs },
         StorageFillIs fill => new RuleStepDto { If = StorageFill, Compare = Name(Compares, fill.Compare), Percent = fill.Percent },
         CargoFillIs cargo => new RuleStepDto { If = CargoFill, Compare = Name(Compares, cargo.Compare), Percent = cargo.Percent },
         _ => throw new ArgumentOutOfRangeException(nameof(condition), condition, "A condition with no written form."),
     };
 
     private static RuleStepDto Sized(RuleStepDto step, JobSize size) =>
-        step with { Size = Name(Sizes, size.Kind), Batches = size.Kind == SizeKind.All ? null : size.Batches };
+        step with
+        {
+            Size = Name(Sizes, size.Kind),
+            FullRuns = size is { Kind: not SizeKind.All, Unit: SizeUnit.FullRuns } ? size.Number : null,
+            Amount = size is { Kind: not SizeKind.All, Unit: SizeUnit.Amount } ? size.Number : null,
+        };
 
     private static string Name<T>((string Name, T Value)[] words, T value) where T : struct, Enum =>
         words.First(w => EqualityComparer<T>.Default.Equals(w.Value, value)).Name;
@@ -285,8 +293,8 @@ public static class ProgramJson
                         ? dto.If == Need ? new NeedIs(item, compare, amount) : new StockIs(item, compare, amount)
                         : null;
                 case StockFor:
-                    Only(dto, at, dto.If, "item", "batches");
-                    return Item(dto, at) is { } from && Whole(dto.Batches, $"{at}.batches") is { } batches ? new StockCovers(from, batches) : null;
+                    Only(dto, at, dto.If, "item", "runs");
+                    return Item(dto, at) is { } from && Whole(dto.Runs, $"{at}.runs") is { } runs ? new StockCovers(from, runs) : null;
                 case StorageFill or CargoFill:
                     Only(dto, at, dto.If, "compare", "percent");
                     return Compare(dto, at) is { } full && Whole(dto.Percent, $"{at}.percent") is { } percent
@@ -318,12 +326,20 @@ public static class ProgramJson
             var product = dto.Job == Product;
             var kind = Word(Sizes, dto.Size, $"{at}.size");
             var numbered = kind != SizeKind.All;
-            Only(dto, at, dto.Job, new[] { "size", product ? "item" : null, numbered ? "batches" : null }.OfType<string>().ToArray());
             var item = product ? Item(dto, at) : null;
-            var batches = !numbered ? 0 : Whole(dto.Batches, $"{at}.batches");
-            return kind is not { } size || batches is not { } number || (product && item is null) ? null
-                : item is { } made ? new SetJob(made, new JobSize(size, number))
-                : new TakeOrderedWork(new JobSize(size, number));
+
+            // One number in one of two units. Both would leave which counts to whoever reads it, so the second is refused.
+            var unit = dto.Amount is not null && dto.FullRuns is null ? SizeUnit.Amount : SizeUnit.FullRuns;
+            var field = unit == SizeUnit.Amount ? "amount" : "fullRuns";
+            Only(dto, at, dto.Job, new[] { "size", product ? "item" : null, numbered ? field : null }.OfType<string>().ToArray());
+            var number = !numbered ? 0 : Number(unit == SizeUnit.Amount ? dto.Amount : dto.FullRuns, $"{at}.{field}");
+            if (kind is not { } known || number is not { } count || (product && item is null))
+            {
+                return null;
+            }
+
+            var size = new JobSize(known, unit, count);
+            return item is { } made ? new SetJob(made, size) : new TakeOrderedWork(size);
         }
 
         private RuleStep? Load(RuleStepDto dto, string at)
@@ -436,7 +452,7 @@ public static class ProgramJson
             foreach (var (name, value) in new (string, object?)[]
                      {
                          ("item", dto.Item), ("compare", dto.Compare), ("amount", dto.Amount),
-                         ("size", dto.Size), ("batches", dto.Batches), ("percent", dto.Percent),
+                         ("size", dto.Size), ("fullRuns", dto.FullRuns), ("runs", dto.Runs), ("percent", dto.Percent),
                          ("where", dto.Where), ("sort", dto.Sort), ("order", dto.Order), ("tag", dto.Tag), ("stages", dto.Stages),
                      })
             {

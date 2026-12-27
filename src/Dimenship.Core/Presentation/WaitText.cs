@@ -269,7 +269,7 @@ public static class WaitText
 
     /// <summary>What a reactor's batch makes, or null for one with no batch and for anything else.</summary>
     internal static ItemId? Making(ExecutorState executor, ContentCatalog catalog) =>
-        executor is { Type: FacilityType.MatterReactor, Room: { Kits: > 0, Recipe: { } recipe } }
+        executor is { Type: FacilityType.MatterReactor, Room: { Lots: > 0, Recipe: { } recipe } }
         && catalog.Schematics.TryGet(recipe, out var schematic)
             ? schematic.Output.Item
             : null;
@@ -288,8 +288,7 @@ public static class WaitText
 
     /// <summary>
     /// How long the passive sources making the item take to gather <paramref name="quantity"/>, from
-    /// their own rate: one run's output over one run's ticks, read off the run in progress, or off the
-    /// catalog when none is. Null when no rate can be read.
+    /// their own rate: a full run's output over its ticks. Null when no rate can be read.
     /// </summary>
     private static long? TicksToGather(WorldSnapshot snapshot, ContentCatalog catalog, ItemId item, long quantity)
     {
@@ -298,26 +297,20 @@ public static class WaitText
         foreach (var source in PassiveMakers(snapshot, catalog, item))
         {
             var schematic = catalog.Schematics.Get(source.Configured!.Value);
-            var runTicks = source.RunTicksTotal > 0 ? source.RunTicksTotal : CatalogRunTicks(catalog, schematic);
-            if (runTicks <= 0)
+            if (source.Run is not { } run)
             {
                 continue;
             }
 
+            var shape = run.Of(schematic);
+            var runTicks = shape.TicksOf(shape.FullRun);
+
             // Rates summed as fractions over a common denominator: integers only.
-            perTickNumerator = perTickNumerator * runTicks + schematic.Output.Quantity * perTickDenominator;
+            perTickNumerator = perTickNumerator * runTicks + shape.FullRun * schematic.Output.Quantity * perTickDenominator;
             perTickDenominator *= runTicks;
         }
 
         return perTickNumerator <= 0 ? null : IntMath.CeilDiv(quantity * perTickDenominator, perTickNumerator);
-    }
-
-    private static long CatalogRunTicks(ContentCatalog catalog, SchematicDefinition schematic)
-    {
-        var archetype = catalog.Facilities.FirstOrDefault(f => !f.Commandable && f.Type == schematic.RequiredFacilityType);
-        return archetype is null || archetype.WorkRatePerTick <= 0
-            ? 0
-            : IntMath.CeilDiv(schematic.EffortPerRun.Value, archetype.WorkRatePerTick);
     }
 
     /// <summary>About how long, in the largest unit that reads well: minutes below two hours, hours from there.</summary>

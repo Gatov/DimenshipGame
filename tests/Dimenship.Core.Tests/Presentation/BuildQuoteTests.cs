@@ -37,9 +37,9 @@ public class BuildQuoteTests
             .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Metal, metal))
             .Storage(FactoryStorage)
             .Storage(SlotStorage)
-            .Schematic(Assemble, new ItemAmount(Unit, 1000), FacilityType.Factory, effort: 1600,
+            .Schematic(Assemble, new ItemAmount(Unit, 1000), FacilityType.Factory,
                 inputs: new ItemAmount(Metal, 400))
-            .Producer(Factory, FacilityType.Factory, null, storage: FactoryStorage)
+            .Producer(Factory, FacilityType.Factory, null, runTicks: 16, storage: FactoryStorage)
             .Producer(Slot, FacilityType.MissionDock, null,
                 storage: SlotStorage, builtAtStart: false, constructionUnit: Unit)
             .Transport(new ExecutorId("feed"), Hold, FactoryStorage, throughputPerTick: 50)
@@ -115,12 +115,12 @@ public class BuildQuoteTests
             .Storage(FactoryStorage)
             .Storage(SlotStorage)
             .Storage(refineryStorage)
-            .Schematic(smelt, new ItemAmount(Metal, 400), kind, effort: 800,
+            .Schematic(smelt, new ItemAmount(Metal, 400), kind,
                 inputs: new ItemAmount(ore, 2000))
-            .Schematic(Assemble, new ItemAmount(Unit, 1000), FacilityType.Factory, effort: 1600,
+            .Schematic(Assemble, new ItemAmount(Unit, 1000), FacilityType.Factory,
                 inputs: new ItemAmount(Metal, 400))
-            .Producer(refinery, kind, null, storage: refineryStorage)
-            .Producer(Factory, FacilityType.Factory, null, storage: FactoryStorage)
+            .Producer(refinery, kind, null, runTicks: 8, storage: refineryStorage)
+            .Producer(Factory, FacilityType.Factory, null, runTicks: 16, storage: FactoryStorage)
             .Producer(Slot, FacilityType.MissionDock, null,
                 storage: SlotStorage, builtAtStart: false, constructionUnit: Unit)
             .Transport(new ExecutorId("ore_in"), Hold, refineryStorage, throughputPerTick: 50)
@@ -142,9 +142,9 @@ public class BuildQuoteTests
             .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Unit, 1000), new ItemAmount(Metal, 1000))
             .Storage(FactoryStorage)
             .Storage(SlotStorage)
-            .Schematic(Assemble, new ItemAmount(Unit, 1000), FacilityType.Factory, effort: 1600,
+            .Schematic(Assemble, new ItemAmount(Unit, 1000), FacilityType.Factory,
                 inputs: new ItemAmount(Metal, 400))
-            .Producer(Factory, FacilityType.Factory, null, storage: FactoryStorage)
+            .Producer(Factory, FacilityType.Factory, null, runTicks: 16, storage: FactoryStorage)
             .Producer(Slot, FacilityType.MissionDock, null,
                 storage: SlotStorage, builtAtStart: false, constructionUnit: Unit)
             .Transport(new ExecutorId("feed"), Hold, FactoryStorage, throughputPerTick: 50)

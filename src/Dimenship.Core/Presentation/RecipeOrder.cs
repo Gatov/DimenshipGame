@@ -70,7 +70,7 @@ public sealed record RecipeOrder(SchematicDefinition Recipe, OrderRequest Reques
     /// <summary>Whether a facility has begun on every job of an order: it has made some of it, or has called for all it takes.</summary>
     internal static bool Begun(WorldSnapshot snapshot, OrderReading order) =>
         order.Jobs.All(job => job.Made > 0
-            || snapshot.Executor(job.Room)?.Room is { Wait: not RoomWait.MissingMaterial, Kits: > 0 } room && room.Job == job.Id);
+            || snapshot.Executor(job.Room)?.Room is { Wait: not RoomWait.MissingMaterial, Lots: > 0 } room && room.Job == job.Id);
 
     private static IEnumerable<OrderReading> ActiveOrders(WorldSnapshot snapshot, ItemId item) =>
         snapshot.Orders.Where(order => order.State == OrderState.Active && order.Goal.Item == item

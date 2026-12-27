@@ -77,10 +77,74 @@ public class ProgramBlocksTests
         Assert.That((amount.Number, amount.Unit, amount.Max), Is.EqualTo((500L, "kg", 1_000_000L)));
         Assert.That(RuleText.Words(ProgramBlocks.With(step, 2, null, 750), Vessel.Catalog), Is.EqualTo("if storage has Basic Metals < 750 kg"));
 
-        RuleStep job = new SetJob(new("component"), new JobSize(SizeKind.Batches, 5));
-        Assert.That(RuleText.Words(ProgramBlocks.With(job, 2, null, 5000), Vessel.Catalog), Is.EqualTo("job = Components, 99"));
-        var ordered = ProgramBlocks.With(new TakeOrderedWork(new JobSize(SizeKind.All, 0)), 0, nameof(SizeKind.Batches), 0);
-        Assert.That(RuleText.Words(ordered, Vessel.Catalog), Is.EqualTo("job = next queued work, 1"));
+        RuleStep job = new SetJob(new("component"), JobSize.FullRuns(5));
+        Assert.That(RuleText.Words(ProgramBlocks.With(job, 2, null, 5000), Vessel.Catalog), Is.EqualTo("job = Components, 99 full runs"));
+        var ordered = ProgramBlocks.With(new TakeOrderedWork(JobSize.All), 0, nameof(SizeKind.Exactly), 0);
+        Assert.That(RuleText.Words(ordered, Vessel.Catalog), Is.EqualTo("job = next queued work, 1 full run"));
+    }
+
+    private static IReadOnlyList<BlockSlot> Slots(RuleStep step, FacilityType type) =>
+        ProgramBlocks.Slots(step, type, new Vessel().Engine.Snapshot, Vessel.Catalog);
+
+    private static RuleStep InUnit(SetJob job, SizeUnit unit, FacilityType type) => ProgramBlocks.With(
+        job, 3, unit.ToString(), 0, fullRun: ProgramBlocks.FullRunOf(job, type, new Vessel().Engine.Snapshot, Vessel.Catalog));
+
+    /// <summary>The size of a job line is a number and what it counts, and full runs say what they come to.</summary>
+    [Test]
+    public void AJobsSize_IsPickedInFullRuns_OrInTheProductsOwnUnit()
+    {
+        var parts = Slots(new SetJob(new("component"), new JobSize(SizeKind.UpToNeed, SizeUnit.FullRuns, 2)), FacilityType.Factory);
+        Assert.That(parts.Select(s => s.Use), Is.EqualTo(new[] { SlotUse.Item, SlotUse.Size, SlotUse.Number, SlotUse.Unit }));
+        Assert.That(parts[3].Options.Select(o => o.Label), Is.EqualTo(new[] { "full runs", "Components" }));
+        Assert.That((parts[3].Trail, parts[3].Hint), Is.EqualTo((")", "2 full runs = 32")));
+
+        var weighed = Slots(new SetJob(new("technical_materials"), new JobSize(SizeKind.Exactly, SizeUnit.Amount, 40_000)), FacilityType.MatterReactor);
+        Assert.That((weighed[2].Number, weighed[2].Min, weighed[2].Max), Is.EqualTo((40L, 1L, 1_000_000L)));
+        Assert.That((weighed[3].Value, weighed[3].Options[1].Label, weighed[3].Hint), Is.EqualTo((nameof(SizeUnit.Amount), "kg", "")));
+
+        var either = Slots(new SetJob(new("basic_metals"), JobSize.FullRuns(1)), FacilityType.MatterReactor);
+        Assert.That((either[3].Options[0].Label, either[3].Hint), Is.EqualTo(("full run", "")), "from Matter Mix or from Void Dust");
+
+        var queued = Slots(new TakeOrderedWork(JobSize.FullRuns(3)), FacilityType.Factory);
+        Assert.That(queued.Select(s => (s.Use, s.Trail)), Is.EqualTo(new[] { (SlotUse.Size, ""), (SlotUse.Number, "full runs") }));
+    }
+
+    [Test]
+    public void ChangingTheUnit_KeepsWhatIsMeant_WhereAFullRunIsKnown()
+    {
+        var runs = new SetJob(new("component"), new JobSize(SizeKind.UpToNeed, SizeUnit.FullRuns, 2));
+        var pieces = (SetJob)InUnit(runs, SizeUnit.Amount, FacilityType.Factory);
+        Assert.That(pieces.Size, Is.EqualTo(new JobSize(SizeKind.UpToNeed, SizeUnit.Amount, 32_000)));
+        Assert.That(InUnit(pieces, SizeUnit.FullRuns, FacilityType.Factory), Is.EqualTo(runs));
+
+        var few = new SetJob(new("component"), new JobSize(SizeKind.Exactly, SizeUnit.Amount, 20_000));
+        Assert.That(((SetJob)InUnit(few, SizeUnit.FullRuns, FacilityType.Factory)).Size, Is.EqualTo(JobSize.FullRuns(2)), "20 are not made in one");
+
+        var unknown = new SetJob(new("basic_metals"), JobSize.FullRuns(5));
+        Assert.That(((SetJob)InUnit(unknown, SizeUnit.Amount, FacilityType.MatterReactor)).Size,
+            Is.EqualTo(new JobSize(SizeKind.Exactly, SizeUnit.Amount, 1_000)));
+    }
+
+    [Test]
+    public void AnAmount_IsTypedInWholeUnits_AndNeverNone()
+    {
+        var job = new SetJob(new("component"), new JobSize(SizeKind.Exactly, SizeUnit.Amount, 4_000));
+
+        Assert.That(((SetJob)ProgramBlocks.With(job, 2, null, 7)).Size.Number, Is.EqualTo(7_000));
+        Assert.That(((SetJob)ProgramBlocks.With(job, 2, null, 0)).Size.Number, Is.EqualTo(1_000));
+        Assert.That(((SetJob)ProgramBlocks.With(job, 1, nameof(SizeKind.UpToNeed), 0)).Size,
+            Is.EqualTo(new JobSize(SizeKind.UpToNeed, SizeUnit.Amount, 4_000)));
+    }
+
+    /// <summary>Full runs mean the same of any product, and an amount does not.</summary>
+    [Test]
+    public void ChangingTheProduct_KeepsFullRuns_AndDropsAnAmount()
+    {
+        var runs = new SetJob(new("component"), new JobSize(SizeKind.UpToNeed, SizeUnit.FullRuns, 3));
+        var pieces = new SetJob(new("component"), new JobSize(SizeKind.UpToNeed, SizeUnit.Amount, 48_000));
+
+        Assert.That(((SetJob)ProgramBlocks.With(runs, 0, "bulkhead", 0)).Size, Is.EqualTo(runs.Size));
+        Assert.That(((SetJob)ProgramBlocks.With(pieces, 0, "bulkhead", 0)).Size, Is.EqualTo(new JobSize(SizeKind.UpToNeed, SizeUnit.FullRuns, 1)));
     }
 
     [Test]
@@ -88,7 +152,7 @@ public class ProgramBlocksTests
     {
         var vessel = new Vessel();
         IEnumerable<string> Products() => ProgramBlocks
-            .Slots(new SetJob(new("bulkhead"), new JobSize(SizeKind.Batches, 1)), FacilityType.Factory, vessel.Engine.Snapshot, Vessel.Catalog)[0]
+            .Slots(new SetJob(new("bulkhead"), JobSize.FullRuns(1)), FacilityType.Factory, vessel.Engine.Snapshot, Vessel.Catalog)[0]
             .Options.Select(o => o.Id);
 
         Assert.That(Products(), Does.Contain("component").And.Not.Contain("hauler"));
@@ -109,7 +173,7 @@ public class ProgramBlocksTests
         vessel.Engine.State.Progress.UnlockedSchematics.Clear();
         vessel.Tick();
         var slot = ProgramBlocks.Slots(
-            new SetJob(new("component"), new JobSize(SizeKind.Batches, 1)), FacilityType.Factory, vessel.Engine.Snapshot, Vessel.Catalog)[0];
+            new SetJob(new("component"), JobSize.FullRuns(1)), FacilityType.Factory, vessel.Engine.Snapshot, Vessel.Catalog)[0];
         Assert.That(slot.Options.Select(o => (o.Id, o.Label)), Is.EqualTo(new[] { ("component", "Components") }));
     }
 

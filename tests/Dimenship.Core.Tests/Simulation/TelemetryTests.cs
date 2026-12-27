@@ -22,15 +22,15 @@ public class TelemetryTests
     private static readonly SchematicId Smelt = new("smelt");
     private static readonly ExecutorId Reactor = new("reactor");
 
-    private static WorldBuilder Smelter(long ore = 1_000, long effort = 100, long energy = 0) =>
+    private static WorldBuilder Smelter(long ore = 1_000, long runTicks = 1, long energy = 0) =>
         new WorldBuilder()
             .Item(Ore)
             .Item(Alloy)
             .Item(Chip)
             .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Ore, ore))
             .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
-                effort: effort, energy: energy, inputs: new ItemAmount(Ore, 10))
-            .Producer(Reactor, FacilityType.MatterReactor, Smelt, commandable: false);
+                energy: energy, inputs: new ItemAmount(Ore, 10))
+            .Producer(Reactor, FacilityType.MatterReactor, Smelt, runTicks: runTicks, commandable: false);
 
     private static UtilizationReading Reading(SimulationEngine engine) =>
         engine.Snapshot.Executors.Single(e => e.Id == Reactor).Utilization;
@@ -174,7 +174,7 @@ public class TelemetryTests
         var finished = engine.State.Journal.Events.Single(e => e.Code == EventCode.JobFinished);
         // Pinned exactly, as the test it replaced pinned them (fix round 2, item 4): placed on tick 3;
         // both kits called on tick 4 and carried over the one-tick feed, landing on tick 5, where the
-        // first run is made in one tick (effort 100 at work rate 100) and the second on tick 6.
+        // first run is made in one tick and the second on tick 6.
         Assert.That(
             (job.EnqueuedAtTick, job.FirstStartedAtTick, job.CompletedAtTick),
             Is.EqualTo(((long?)3, (long?)5, (long?)6)));
@@ -203,7 +203,7 @@ public class TelemetryTests
     {
         // Working, then starved, across more ticks than the window is wide, so buckets have been
         // recycled. Measured is the divisor, and it is only honest if it is the sum.
-        var engine = Smelter(ore: 1_000, effort: 300).Engine();
+        var engine = Smelter(ore: 1_000, runTicks: 3).Engine();
 
         engine.Advance(UtilizationWindow.DefaultWindowTicks + 137);
 
@@ -290,7 +290,7 @@ public class TelemetryTests
     [Test]
     public void InputsHeldByARun_AreMaterialInProcess_UntilItDeposits()
     {
-        var engine = Smelter(effort: 300).Engine();
+        var engine = Smelter(runTicks: 3).Engine();
 
         engine.Advance(1);
         Assert.That(InProcess(engine, Ore).InRuns, Is.EqualTo(10), "consumed at run start, not yet output");

@@ -75,7 +75,7 @@ public class RoomWaitsTests
     private TaskInstance AlphaCallsAKit()
     {
         var job = Task(new Produce(PressComponents, 1), FactoryA);
-        Alpha.Batch = new Batch { Job = job.Id, Kits = 1 };
+        Alpha.Batch = new Batch { Job = job.Id, Lots = 1 };
         var line = _world.Orders().LineBetween(_state.Vessel.Hold, Alpha.LocalStorage)!;
         Task(new Transfer(BasicMetals, 80_000, _state.Vessel.Hold, Alpha.LocalStorage), line.Id, HaulPurpose.Call, job.Id);
         return job;
@@ -113,7 +113,7 @@ public class RoomWaitsTests
             Is.EqualTo(new RoomSays(RoomWait.MissingMaterial, short32, HelpComing: false)));
 
         var job = Task(new Produce(PressComponents, 1), FactoryB);
-        Room(FactoryB).Batch = new Batch { Job = job.Id, Kits = 1 };
+        Room(FactoryB).Batch = new Batch { Job = job.Id, Lots = 1 };
         Assert.That(
             Asked(Alpha, Refused(CallRefusal.CannotCall, missing: short32)),
             Is.EqualTo(new RoomSays(RoomWait.MissingMaterial, short32, HelpComing: true)));
@@ -154,7 +154,7 @@ public class RoomWaitsTests
         Assert.That(Stands(Alpha), Is.EqualTo(RoomWait.WaitingForDelivery), "a batch");
 
         Alpha.Current = job.Id;
-        job.RunActive = true;
+        job.RunLots = 1;
         Alpha.Wait = RoomWait.NoPower;
         Assert.That(Stands(Alpha), Is.EqualTo(RoomWait.NoPower), "a run in hand keeps what the tick said");
 

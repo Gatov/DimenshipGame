@@ -8,7 +8,7 @@ State a view holds across frames and edits, and the rules about it, where those 
 types and so cannot live in `Dimenship.Shell`. It references Core and Shell and never Godot
 (`ShellModelAssemblyTests` checks it). **`MakeHereModel` is the inspector's MAKE form**
 (`2026-12-22-facility-queues-design.md`): the facility shown, a `MakeTarget` (a recipe, never only an item) and an amount in
-whole runs, kept per kind of facility. Its request names the facility and the recipe, so it makes the whole amount
+lots, kept per kind of facility and starting at one full run. `Runs` says how it divides (`RunWords`, `16 + 4 · 2 RUNS · 16 s`), `Most` what limits a run, and `Step` is a full run, for the arrows. Its request names the facility and the recipe, so it makes the whole amount
 whatever storage holds. The plan is made again from the request on every `Refresh` through `Planner` (the engine's
 `PlanOrder`), and `Place` sends it through `Placer`. **`Place` plans again first**, and when the fresh plan does not read
 the same as the one shown (the job, what it takes and where that comes from, overfill and refusal; the estimate ignored) it shows
@@ -227,6 +227,9 @@ swaps one with the choice above. `Revert` is an edit like any other. `AddRule()`
 `RenameRule(index, name)` answers false and changes nothing for a name `ProgramCheck.RuleNameFault` refuses; a rename is
 an edit, undone like one, and enough to make the draft `Changed`. `Apply`
 is the command, `AddProgram` or `ChangeProgram`, or null, and a rename is its own command outside the draft.
+**A job's size has a number and a unit** (`SlotUse.Number`, `SlotUse.Unit`): `FullRunOf` is the full run it converts by, null where the product has several recipes, and then
+a change of unit starts at 1 and there is no hint.
+
 **`ProgramBlocks`** is what can be dropped for a type (a `ProgramFor`: a facility type or the purpose of a bot's tool; a bot is offered
 its three questions, `target = [kind]` (the kinds its purpose lists, `SlotUse.Kind`; a fresh one comes with `sort by
 distance low first`), `where [property] [cmp] [n]`, `sort by [property] [low|high] first`, `return to craft` and

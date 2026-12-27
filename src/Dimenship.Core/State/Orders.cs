@@ -211,7 +211,7 @@ public sealed class OrderBook
 }
 
 /// <summary>
-/// A task a line of a facility's program made (tasks book their material spec, Decisions 1 and 5): so many batches of a
+/// A task a line of a facility's program made (tasks book their material spec, Decisions 1 and 5): so many lots of a
 /// recipe that nothing has been loaded for yet, and never an order's. A line whose source is not known makes none, since
 /// what it would take is not known.
 /// <para>
@@ -221,25 +221,28 @@ public sealed class OrderBook
 /// go, so it never outlives its reason by more than the batch in hand.
 /// </para>
 /// </summary>
-public sealed record ProgramTask(SchematicId Recipe, int Batches);
+public sealed record ProgramTask(SchematicId Recipe, int Lots);
 
 /// <summary>
-/// What a room has called and is making (room programs spec, Decision 4): the job, the kits called,
-/// and the runs started from them. A room has at most one; no batch, and no scrap waiting to be put
+/// What a room has called and is making (room programs spec, Decision 4): the job, the lots called
+/// for, and those the runs started from them took. A room has at most one; no batch, and no scrap waiting to be put
 /// down, is what <c>room is empty</c> reads.
 /// <para>
-/// State and saved, because the kits called decide what the room still needs and sends home, and a
-/// batch rebuilt from the stock in the room after a load would not know which kits were this job's.
+/// State and saved, because what was called decides what the room still needs and sends home, and a
+/// batch rebuilt from the stock in the room after a load would not know which of it was this job's.
 /// </para>
 /// </summary>
 public sealed class Batch
 {
-    /// <summary>The job the kits were called for. A batch is never for two jobs.</summary>
+    /// <summary>The job the material was called for. A batch is never for two jobs.</summary>
     public required TaskId Job { get; init; }
 
-    /// <summary>Whole kits called, one run's inputs each. A hold or cancel drops it to <see cref="Started"/>.</summary>
-    public required int Kits { get; set; }
+    /// <summary>The lots all of whose inputs were called. A hold or cancel drops it to <see cref="StartedLots"/>.</summary>
+    public required int Lots { get; set; }
 
-    /// <summary>Runs started from these kits, the one in progress included.</summary>
-    public int Started { get; set; }
+    /// <summary>The lots of the runs started, the one in progress included.</summary>
+    public int StartedLots { get; set; }
+
+    /// <summary>The lots called for that no run has begun: their material is in the room or on its way.</summary>
+    public int Unstarted => Lots - StartedLots;
 }

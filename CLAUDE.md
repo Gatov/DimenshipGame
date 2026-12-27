@@ -126,7 +126,7 @@ only), `EveryValueTheSnapshotShows_ComesFromTheCatalogAndTheState`, and
   remainder (R7). The reflection guard reads signatures, so a cast inside a method body is the
   reviewer's to catch. Quantities are **milli-units** (`3600000` = 3,600 units), work is
   in milli-work, energy in the same milli-watt units as capacity and draw.
-- **Ratios are permille**: `WorkRatePermille`, `CapacityPermille`, `ThroughputPermille`, all `1000` =
+- **Ratios are permille**: `CapacityPermille`, `ThroughputPermille`, all `1000` =
   100%. Divide by `1000` (or `StorageArchetype.FullHold`) at the point of use.
 - **One tick is one simulated second.** Scale through `Units.TicksPerMinute` / `TicksPerHour`; never
   hand-roll a `60`.
@@ -176,7 +176,7 @@ The full contract is in `src/Dimenship.Core/CLAUDE.md`; these are the rules any 
 - **A tick advances expeditions, then the rooms' calls, then transport, then the enrolling of bots, then commissioning, then production, then sending home**, and
   `SimulationEngine.Tick` is the one place that order is written.
 - **`(catalog, state)` is sufficient**: advancing 500 ticks, saving, loading and advancing 500 more
-  equals advancing 1,000, byte for byte. Saves are version 17; versions 1 to 16 are refused and nothing upgrades them.
+  equals advancing 1,000, byte for byte. Saves are version 18; versions 1 to 17 are refused and nothing upgrades them.
 - **Anything outside the kernel changes the world through `SimulationEngine.Execute(Command)`**
   (the shell through `ShellActions.Execute`). Every command validates before it mutates, so a
   refusal changes nothing.
@@ -185,6 +185,8 @@ The full contract is in `src/Dimenship.Core/CLAUDE.md`; these are the rules any 
   work orders have for it by rank, or a product of their own, which makes a task that lasts while the line is reached; its
   load lines load for the job that stands. Nothing reads a queue but a passive source (`commandable: false`), on its one
   standing order, and a scenario's standing hauls.
+- **A run takes its machine's time and makes up to a full run**, worked out from energy by `RunShape` and written nowhere. The kernel counts
+  **lots**, the least of a product made at once; the player reads pieces, kilograms and full runs, never lots.
 - **An order is one job in one facility and plans no parts.** A part is the player's to queue or a program's to make. The
   shipped factory programs make none, so a factory stops at a part nobody makes: chosen, not a fault.
 - **Every task books what it takes, from the top of the ranking down** (`Bookings`), and loads only what was set aside for it.
@@ -304,7 +306,7 @@ Notes:
 NUnit 4 (`Microsoft.NET.Test.Sdk` 18.8.1, `NUnit3TestAdapter` 6.2.0), mirroring the source folders.
 
 - Test names read as sentences with underscores between clauses:
-  `RunLasts_CeilingOfEffortOverWorkRate`, `EveryStorage_IsEitherPlaced_OrOneFacilitysBuffer`,
+  `ARun_LastsTheMachinesTime_AndItsOutputLandsAtTheEnd`, `EveryStorage_IsEitherPlaced_OrOneFacilitysBuffer`,
   `PartialExecution_ProducesWhatItCan_Postpones_ThenResumes`.
 - `WorldBuilder` builds a catalog and scenario for kernel tests without the JSON loader — loader
   rules are tested against the loader.

@@ -71,7 +71,7 @@ public class NeedsTests
         tally.Call(Room(engine, job.ExecutorId), Calls(job));
 
         var decided = needs.Coming(Bulkhead, null, tally);
-        Room(engine, job.ExecutorId).Batch = new Batch { Job = job.Id, Kits = 1 };
+        Room(engine, job.ExecutorId).Batch = new Batch { Job = job.Id, Lots = 1 };
         Assert.That((decided, needs.Coming(Bulkhead)), Is.EqualTo((coming, coming)), "decided, and made");
     }
 
@@ -116,7 +116,7 @@ public class NeedsTests
         var order = Order(engine, Bulkhead, 1_000);
         Assert.That(StillToMake(engine), Is.Zero);
 
-        while (Room(engine, FactoryA).Batch is not { Started: > 0 })
+        while (Room(engine, FactoryA).Batch is not { StartedLots: > 0 })
         {
             engine.Advance(1);
             Assert.That(StillToMake(engine), Is.Zero, $"tick {engine.State.Clock.Tick}");
@@ -162,7 +162,7 @@ public class NeedsTests
         var engine = WithHold(new ItemAmount(Component, 4_000));
         var order = Order(engine, Bulkhead, 1_000);
         var job = Job(engine, order, order.Jobs.Count - 1);
-        job.Replace(new TaskScript((Produce)job.Job with { Runs = int.MaxValue }));
+        job.Replace(new TaskScript((Produce)job.Job with { Lots = int.MaxValue }));
 
         Assert.That(StillToMake(engine), Is.EqualTo(int.MaxValue * 800_000L));
     }
@@ -184,14 +184,14 @@ public class NeedsTests
             job = new TaskInstance
             {
                 Id = engine.State.Tasks.Mint(),
-                Script = new TaskScript(new Produce(PressComponents, 1)),
+                Script = new TaskScript(new Produce(PressComponents, 16)),
                 ExecutorId = FactoryA,
                 EnqueuedAtTick = 0,
             };
             engine.State.Tasks.Add(job);
         }
 
-        Room(engine, FactoryA).Batch = new Batch { Job = job.Id, Kits = 1 };
+        Room(engine, FactoryA).Batch = new Batch { Job = job.Id, Lots = 16 };
     }
 
     /// <summary>Its own facility sees it too: a line further down its program is how it makes the parts itself.</summary>
@@ -218,7 +218,7 @@ public class NeedsTests
     public void AProgramsTaskNotStarted_IsComing_ForEverybodyButItsOwnFacility()
     {
         var engine = BetaWaitsForBulkheads(new ItemAmount(Component, 3_000));
-        Room(engine, FactoryA).Standing.Add(new ProgramTask(PressComponents, 1));
+        Room(engine, FactoryA).Standing.Add(new ProgramTask(PressComponents, 16));
         var needs = Over(engine);
 
         Assert.That((needs.StillToMake(Component, FactoryB), needs.StillToMake(Component, FactoryA)), Is.EqualTo((0L, 5_000L)));

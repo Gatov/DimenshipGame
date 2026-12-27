@@ -23,7 +23,7 @@ public class BotPartsLoaderTests
                 { "id": "ore", "label": "Ore", "holdCapacity": 1000000, "bot": false, "unit": "kg", "scrap": true },
                 { "id": "digger", "label": "Digger", "holdCapacity": 500000, "bot": true, "unit": "count",
                   "frame": { "letter": "A", "volume": 5000, "mass": 2000, "power": 10, "cost": [ { "item": "ore", "quantity": 100 } ],
-                             "work": 70, "energy": 0, "sockets": [ { "name": "nose", "kind": "tool" }, { "name": "tail", "kind": "thruster" }, { "name": "belly", "kind": "power" } ] } },
+                             "energy": 1, "sockets": [ { "name": "nose", "kind": "tool" }, { "name": "tail", "kind": "thruster" }, { "name": "belly", "kind": "power" } ] } },
                 { "id": "part", "label": "Part", "holdCapacity": 500000, "bot": false, "unit": "count" },
                 { "id": "alloy", "label": "Alloy", "holdCapacity": 500000, "bot": false, "unit": "kg" }
               ]
@@ -32,11 +32,11 @@ public class BotPartsLoaderTests
         .Write(ContentTree.Fittings, """
             { "fittings": [
                 { "id": "drill", "label": "Drill", "kind": "tool", "volume": 1000, "mass": 500, "power": -20, "cost": [ { "item": "ore", "quantity": 40 } ],
-                  "work": 30, "energy": 90, "tool": { "purpose": "digging", "cutsPerTick": 250 } },
+                  "energy": 90, "tool": { "purpose": "digging", "cutsPerTick": 250 } },
                 { "id": "jet", "label": "Jet", "kind": "thruster", "volume": 1100, "mass": 600, "power": -30, "cost": [],
-                  "work": 20, "energy": 60, "thruster": { "force": 7000, "turnTicks": 3 } },
+                  "energy": 60, "thruster": { "force": 7000, "turnTicks": 3 } },
                 { "id": "cell", "label": "Cell", "kind": "power", "volume": 1200, "mass": 700, "power": 80, "cost": [],
-                  "work": 10, "energy": 0 }
+                  "energy": 1 }
             ] }
             """)
         .Write(ContentTree.Purposes, """
@@ -75,8 +75,8 @@ public class BotPartsLoaderTests
         Assert.That(result.Errors, Is.Empty, Report(result));
         var catalog = result.Catalog!;
         var frame = catalog.Item(new("digger"))!.Frame!;
-        Assert.That((frame.Letter, frame.Volume, frame.Mass, frame.Power, frame.Work, frame.Energy),
-            Is.EqualTo(('A', 5000L, 2000L, 10L, new WorkAmount(70), new EnergyAmount(0))));
+        Assert.That((frame.Letter, frame.Volume, frame.Mass, frame.Power, frame.Energy),
+            Is.EqualTo(('A', 5000L, 2000L, 10L, new EnergyAmount(1))));
         Assert.That(frame.Cost, Is.EqualTo(new[] { new ItemAmount(new("ore"), 100) }));
         Assert.That(frame.Sockets, Is.EqualTo(new[]
         {
@@ -86,8 +86,8 @@ public class BotPartsLoaderTests
 
         Assert.That(catalog.Fittings.Select(f => f.Id.Value), Is.EqualTo(new[] { "drill", "jet", "cell" }));
         var drill = catalog.Fitting(new("drill"))!;
-        Assert.That((drill.Label, drill.Kind, drill.Volume, drill.Mass, drill.Power, drill.Work, drill.Energy),
-            Is.EqualTo(("Drill", SocketKind.Tool, 1000L, 500L, -20L, new WorkAmount(30), new EnergyAmount(90))));
+        Assert.That((drill.Label, drill.Kind, drill.Volume, drill.Mass, drill.Power, drill.Energy),
+            Is.EqualTo(("Drill", SocketKind.Tool, 1000L, 500L, -20L, new EnergyAmount(90))));
         Assert.That(drill.Tool, Is.EqualTo(new ToolPart(new("digging"), 250)));
         Assert.That(drill.Thruster, Is.Null);
         Assert.That(catalog.Fitting(new("jet"))!.Thruster, Is.EqualTo(new ThrusterPart(7000, 3)));
@@ -209,8 +209,8 @@ public class BotPartsLoaderTests
     [Test]
     public void AToolsOrAThrustersNumbers_OnAFittingOfAnotherKind_AreRefused()
     {
-        AssertFittingRefused("\"work\": 10,", "\"work\": 10, \"tool\": { \"purpose\": \"digging\", \"cutsPerTick\": 1 },", "fittings[2].tool", "is for a tool");
-        AssertFittingRefused("\"work\": 10,", "\"work\": 10, \"thruster\": { \"force\": 1, \"turnTicks\": 1 },", "fittings[2].thruster", "is for a thruster");
+        AssertFittingRefused("\"energy\": 1 }", "\"energy\": 1, \"tool\": { \"purpose\": \"digging\", \"cutsPerTick\": 1 } }", "fittings[2].tool", "is for a tool");
+        AssertFittingRefused("\"energy\": 1 }", "\"energy\": 1, \"thruster\": { \"force\": 1, \"turnTicks\": 1 } }", "fittings[2].thruster", "is for a thruster");
     }
 
     [TestCase("\"volume\": 5000", "volume", 1_000_000_000L)]

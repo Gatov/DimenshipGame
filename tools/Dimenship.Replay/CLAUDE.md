@@ -12,7 +12,7 @@ scheduling ticket reports against. It references `Dimenship.Core` only.
   of the others and goes to the hangar. It is parsed and linked like content: unknown fields
   and fractional numbers are refused (a demand's `priority` among them), and errors are collected rather
   than stopping at the first. It may also set, before tick 0, every room's `program` (where it is for the room's kind)
-  and a `batch` (1 to 99), which is how much queued work a factory takes at a time: a batch size is a number in a
+  and a `batch` (1 to 99), which is how many full runs of queued work a factory takes at a time: that is a number in a
   program, so each factory runs a written copy of its own with that number in it (`Replay.SetRooms`). `programs` sets single
   facilities over that, `{ "factory_a": "answers_needs" }`: a catalog program's id, or one of the two the tool holds
   (`ScriptPrograms`, equal to the kernel tests' `SpecPrograms`): `makes_its_parts`, and `answers_needs`, which also makes what other
@@ -74,7 +74,7 @@ scheduling ticket reports against. It references `Dimenship.Core` only.
   `scripts/unfinished/first-*.json` scripts give one per first choice. The policies `attentive`
   and `relaxed` (`UnfinishedPlay`, rest 0 and 600 ticks between an unloaded pad and the next trip)
   build Pad 1, make miners, fly, UNLOAD (`PadCargo.UnloadCommand`), and, once Pad 1 is built, prepare and
-  build the first unbuilt slot of the order (the Components its bulkheads take, in whole runs, and then the bulkheads in one order for the whole remainder, which
+  build the first unbuilt slot of the order (the Components its bulkheads take, and then the bulkheads in one order for the whole remainder, which
   `SpacePreparation.Remainder` offers and withdraws while an order sends it), each move through a shell
   projection. The first space waits for Pad 1 because preparing first spent the opening metals' factory
   time. Two moves are a sensible player's answers to the rules' two visible stops, in the policy's own

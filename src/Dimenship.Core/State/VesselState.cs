@@ -303,10 +303,9 @@ internal interface IExecutorInstance
 /// <summary>
 /// A production facility this vessel has, or has a slot for.
 /// <para>
-/// Work rate, standing draw, switch-over ticks and buffer size are the archetype's and are read
-/// through it at the point of use. The permille field is how an upgrade moves one: effective
-/// work rate is <c>archetype.WorkRatePerTick * WorkRatePermille / 1000</c>, so an upgrade moves one
-/// number and no schematic is touched.
+/// How long a run takes, what it delivers, standing draw, switch-over ticks and buffer size are the archetype's and are read
+/// through it at the point of use (<c>Resolver</c>). Nothing here moves one of them yet: an upgrade will move the run's two
+/// numbers, one of them or both, and no schematic is touched by it.
 /// </para>
 /// </summary>
 public sealed class FacilityInstance : IExecutorInstance
@@ -343,9 +342,6 @@ public sealed class FacilityInstance : IExecutorInstance
     /// facility of every scenario that is not the unfinished one.
     /// </summary>
     public FacilitySpace Space { get; init; } = new();
-
-    /// <summary>1000 = the archetype's rate. Upgrades move this; nothing does yet.</summary>
-    public long WorkRatePermille { get; set; } = 1000;
 
     /// <summary>The schematic the facility is set up for. Retained while idle.</summary>
     public SchematicId? Configured { get; set; }

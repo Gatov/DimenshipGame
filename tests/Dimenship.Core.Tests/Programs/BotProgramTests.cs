@@ -196,6 +196,6 @@ public sealed class BotProgramTests
 
         public int CargoPercentFull => 0;
 
-        public bool? StockCovers(ItemId item, int batches) => false;
+        public bool? StockCovers(ItemId item, int runs) => false;
     }
 }

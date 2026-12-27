@@ -1,3 +1,4 @@
+using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 
@@ -111,6 +112,10 @@ public sealed record PowerSinkDefinition(PowerSinkId Id, string Label, long Powe
 /// row the player is left to wonder about.
 /// </para>
 /// <para>
+/// <see cref="Run"/> is how long a run of this machine takes and what it delivers in one, and null on a mission dock, which
+/// makes nothing (batch size spec, Decision 1). The loader requires it elsewhere and refuses it on a dock.
+/// </para>
+/// <para>
 /// <see cref="CraftHold"/> is a mission dock's, and only a dock's: the most its craft brings back
 /// from a rock field, in milli-units (the mining bot programs spec: a trip stops when it is full). It is the pad's rather than the
 /// site's because the craft is the pad's, as its preparation time is. The loader requires it on a
@@ -130,7 +135,7 @@ public sealed record FacilityArchetype(
     FacilityArchetypeId Id,
     string Label,
     FacilityType Type,
-    long WorkRatePerTick,
+    MachineRun? Run,
     long StandingPowerDraw,
     long SwitchOverTicks,
     long BufferPermille,

@@ -51,7 +51,7 @@ public class DemoPlaythroughTests
         Assert.That(entered, Is.EqualTo(new[]
         {
             ("intro", 0L), ("build_pad", 0L), ("extraction_bot", 146L), ("rift", 265L), ("automate_pad", 548L), ("lawyer", 548L),
-            ("evidence_bot", 548L), ("watch", 971L), ("lead", 1221L), ("answer", 1221L), ("prepare", 1221L), ("tune_miners", 1635L), ("reply", 2081L),
+            ("evidence_bot", 548L), ("watch", 971L), ("lead", 1221L), ("answer", 1221L), ("prepare", 1221L), ("tune_miners", 1640L), ("reply", 2081L),
         }));
     }
 

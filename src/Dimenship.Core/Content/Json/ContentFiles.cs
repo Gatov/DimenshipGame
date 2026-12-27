@@ -5,7 +5,7 @@ namespace Dimenship.Core.Content.Json;
 // The shapes the files on disk actually have: one record per file, one per row.
 //
 // Everything is nullable, including the numbers and the flags, because "absent" has to be a
-// collectable error rather than a silent default. A facility that forgot its work rate must be
+// collectable error rather than a silent default. A facility that forgot its run must be
 // reported, not quietly built at zero. The link phase is where absence becomes a message.
 //
 // Every record disallows unmapped members, which is what makes a misspelled field a load error
@@ -108,9 +108,7 @@ public sealed record SchematicDto
 
     public IReadOnlyList<ItemAmountDto>? Inputs { get; init; }
 
-    public long? EffortPerRun { get; init; }
-
-    public long? EnergyPerRun { get; init; }
+    public long? Energy { get; init; }
 
     public string? RequiredFacilityType { get; init; }
 
@@ -137,7 +135,9 @@ public sealed record FacilityDto
 
     public string? Type { get; init; }
 
-    public long? WorkRatePerTick { get; init; }
+    public long? RunTicks { get; init; }
+
+    public long? RunEnergy { get; init; }
 
     public long? StandingPowerDraw { get; init; }
 
@@ -620,8 +620,6 @@ public sealed record FrameDto
 
     public IReadOnlyList<ItemAmountDto>? Cost { get; init; }
 
-    public long? Work { get; init; }
-
     public long? Energy { get; init; }
 
     public IReadOnlyList<SocketDto>? Sockets { get; init; }
@@ -661,8 +659,6 @@ public sealed record FittingDto
     public long? Power { get; init; }
 
     public IReadOnlyList<ItemAmountDto>? Cost { get; init; }
-
-    public long? Work { get; init; }
 
     public long? Energy { get; init; }
 

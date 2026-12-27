@@ -99,7 +99,7 @@ public static class RuleRunner
             case CargoFillIs cargo:
                 return Compares(readings.CargoPercentFull, cargo.Compare, cargo.Percent);
             case StockCovers covers:
-                switch (readings.StockCovers(covers.Item, covers.Batches))
+                switch (readings.StockCovers(covers.Item, covers.Runs))
                 {
                     case true:
                         return true;

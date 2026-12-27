@@ -45,9 +45,9 @@ public class KnownStallTests
             {
                 foreach (var input in JobRecipe.Of(engine.Catalog, job.Job).Inputs)
                 {
-                    expected[input.Item] = expected.GetValueOrDefault(input.Item) - input.Quantity;
+                    expected[input.Item] = expected.GetValueOrDefault(input.Item) - input.Quantity * job.RunLots;
                     expected[engine.Catalog.Scrap!.Value] = expected.GetValueOrDefault(engine.Catalog.Scrap!.Value)
-                        + engine.Catalog.Item(input.Item)!.WeightOf(input.Quantity);
+                        + engine.Catalog.Item(input.Item)!.WeightOf(input.Quantity * job.RunLots);
                 }
             }
         }
@@ -117,7 +117,8 @@ public class KnownStallTests
     /// part-way, and a module and a half ordered again; the old rules left the new order waiting for good
     /// beside the stock. Under the old rules the cancel came 1,200 ticks in; rooms make five modules far
     /// sooner, so it comes when the modules' own job has started, with Components and Technical Materials
-    /// made. The new order plans from what the first made, which is in storage now, and finishes.
+    /// made. The new order plans from what the first left in storage, and the Components it lacks beside that are ordered
+    /// before it, since a facility makes the amount it was asked for and leaves none to spare.
     /// </summary>
     [Test]
     public void ReorderingAfterACancel_UsesWhatWasMade_AndFinishes()
@@ -135,8 +136,7 @@ public class KnownStallTests
 
         var plan = engine.PlanOrder(new OrderRequest(new ItemAmount(Module, 1_500)));
         Assert.That(plan.Takes.Where(t => t.InStorage > 0).Select(t => t.Item).Intersect(made), Is.Not.Empty, "the new plan uses what was made");
-        Accept(engine, new PlaceOrder(plan));
-        var again = engine.State.Orders.All[^1];
+        var again = Place(engine, Module, 1_500);
 
         ledger.AdvanceUntil(() => again.IsFinished, 20_000, "the new order finishes");
         Assert.That(again.State, Is.EqualTo(OrderState.Complete));
@@ -236,7 +236,7 @@ public class KnownStallTests
         Accept(engine, new ReleaseOrder(order.Id));
 
         ledger.AdvanceUntil(() => order.IsFinished, 5_000, "the order finishes");
-        Assert.That((order.State, job.CompletedRuns, InHold(engine, Bulkhead) - bulkheads), Is.EqualTo((OrderState.Complete, 4, 4_000L)));
+        Assert.That((order.State, job.LotsDone, InHold(engine, Bulkhead) - bulkheads), Is.EqualTo((OrderState.Complete, 4, 4_000L)));
         ledger.AdvanceUntil(() => Settled(engine), 500, "everything goes home");
     }
 
@@ -312,7 +312,7 @@ public class KnownStallTests
             "the bot still waiting in the factory keeps its hangar place");
 
         ledger.AdvanceUntil(() => Settled(engine) && engine.Available(Hangar, Hauler) == 1_000, 2_000, "the bot reaches the hangar");
-        Assert.That((job.IsFinished, job.CompletedRuns, order.Delivered), Is.EqualTo((true, 1, 1_000L)));
+        Assert.That((job.IsFinished, job.LotsDone, order.Delivered), Is.EqualTo((true, 1, 1_000L)));
         Assert.That(HangarPlaces(engine), Is.EqualTo(5),
             "five places are left beside the bot that arrived");
     }
@@ -434,7 +434,7 @@ public class KnownStallTests
         var engine = WithHold(new ItemAmount(BasicMetals, 80_000));
         var press = Order(engine, Component, 16_000, PressComponents, FactoryA);
         var ledger = new MaterialLedger(engine);
-        ledger.AdvanceUntil(() => Job(engine, press).WorkDoneThisRun > 0, 2_000, "the press run starts");
+        ledger.AdvanceUntil(() => Job(engine, press).TicksDoneThisRun > 0, 2_000, "the press run starts");
         Accept(engine, new CancelOrder(press.Id));
         var factory = Room(engine, FactoryA);
         Assert.That(factory.PendingScrap, Is.EqualTo(80_000), "fixture: the run is Scrap waiting in the room");
@@ -476,7 +476,7 @@ public class KnownStallTests
         var job = Job(engine, order, order.Jobs.Count - 1);
         Assert.That((JobRecipe.SetupOf(job.Job), job.ExecutorId), Is.EqualTo((AssembleModules, FactoryA)), "fixture: one module run in Factory Alpha");
         var ledger = new MaterialLedger(engine);
-        ledger.AdvanceUntil(() => job.CompletedRuns == 1, 2_000, "the run finishes");
+        ledger.AdvanceUntil(() => job.LotsDone == 4, 2_000, "the run finishes");
 
         var hold = engine.State.Vessel.Storages.Single(s => s.Id == ResourceStorage);
         var at = hold.Stock.FindIndex(s => s.Item == Module);
@@ -515,7 +515,7 @@ public class KnownStallTests
         var order = Place(engine, Module, 4_000);
         var job = Job(engine, order, order.Jobs.Count - 1);
         var ledger = new MaterialLedger(engine);
-        ledger.AdvanceUntil(() => job.CompletedRuns == 1, 2_000, "the run finishes");
+        ledger.AdvanceUntil(() => job.LotsDone == 4, 2_000, "the run finishes");
 
         var hold = engine.State.Vessel.Storages.Single(s => s.Id == ResourceStorage);
         var at = hold.Stock.FindIndex(s => s.Item == Module);

@@ -240,12 +240,12 @@ public class UnfinishedPlayTests
 
     /// <summary>
     /// The way out of the stop, taken before it is met (tasks book their material spec, Decision 4): each ORDER BULKHEADS
-    /// follows an order for the Components those Bulkheads take, in whole runs, which so ranks above it. Factory Alpha
+    /// follows an order for the Components those Bulkheads take, which so ranks above it. Factory Alpha
     /// is on Basic and makes no part by itself.
     /// </summary>
     [TestCase("attentive")]
     [TestCase("relaxed")]
-    public void TheBulkheads_AreOrderedAfterTheComponentsTheyTake_InWholeRuns(string policy)
+    public void TheBulkheads_AreOrderedAfterTheComponentsTheyTake(string policy)
     {
         var script = Unfinished("first-reactor_b.json") with { EndTick = 600 };
 
@@ -253,8 +253,7 @@ public class UnfinishedPlayTests
 
         var orders = ForItsSpaces(result);
         Assert.That(orders.Select(o => o.Item.Value), Is.EqualTo(new[] { "component", "bulkhead" }));
-        var taken = orders[1].Quantity * 4;
-        Assert.That(orders[0].Quantity, Is.EqualTo((taken + 15_999) / 16_000 * 16_000), "sixteen Components a run");
+        Assert.That(orders[0].Quantity, Is.EqualTo(orders[1].Quantity * 4), "four Components each, and none beside");
         Assert.That(result.ControllerCommands.Select(c => c.Kind), Does.Not.Contain("CancelOrder"));
     }
 

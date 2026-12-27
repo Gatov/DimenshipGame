@@ -71,7 +71,7 @@ public class PromisedHelpTests
         Run(engine, FactoryA, "Queue over modules",
             SpecPrograms.Job(
                 SpecPrograms.MakesNeeded(Module, 5),
-                SpecPrograms.If(new FactHolds(Fact.HasOrderedWork), new RuleStep[] { new TakeOrderedWork(SpecPrograms.Batches(1)) })),
+                SpecPrograms.If(new FactHolds(Fact.HasOrderedWork), new RuleStep[] { new TakeOrderedWork(SpecPrograms.FullRuns(1)) })),
             SpecPrograms.LoadWhatJobNeeds);
         Run(engine, FactoryB, "Answers needs", SpecPrograms.AnswersNeeds);
         Order(engine, RobotFrame, 1_000, AssembleFrames, FactoryA);

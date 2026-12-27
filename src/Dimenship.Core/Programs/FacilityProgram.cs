@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 
@@ -76,7 +77,7 @@ public sealed record Branch(RuleCondition If, IReadOnlyList<RuleStep> Then, IRea
     public Branch? ElseIf => Else is [Branch next] ? next : null;
 }
 
-/// <summary><c>job = product, size</c>: this many batches of the product, whoever wants it.</summary>
+/// <summary><c>job = product, size</c>: this much of the product, whoever wants it.</summary>
 public sealed record SetJob(ItemId Product, JobSize Size) : RuleStep;
 
 /// <summary><c>job = next queued work, size</c>: the first by rank of what orders ask of this facility, never skipped.</summary>
@@ -124,31 +125,66 @@ public sealed record ReturnToCraft : RuleStep;
 /// </summary>
 public sealed record ExitProgram : RuleStep;
 
-/// <summary>How a job's number of batches is said.</summary>
+/// <summary>How a job's size is said. It is written by its word (<see cref="Content.Json.ProgramJson"/>) and never by its number.</summary>
 public enum SizeKind
 {
-    /// <summary>This many.</summary>
-    Batches,
+    /// <summary>This much.</summary>
+    Exactly,
 
-    /// <summary><c>min(need, n)</c>: what is needed, turned into batches and rounded up, and at most this many.</summary>
+    /// <summary><c>min(need, n)</c>: what is needed, and at most this much.</summary>
     UpToNeed,
 
     /// <summary>Everything left of the queued work.</summary>
     All,
 }
 
-/// <summary>
-/// How many batches a job is for. <see cref="Batches"/> is 0 for <see cref="SizeKind.All"/>, which has no
-/// number of its own. A job was once never made past what was needed whatever its program said;
-/// <c>min(need, n)</c> now says it, so no limit here is one the player did not write (Decision 3).
-/// </summary>
-public readonly record struct JobSize(SizeKind Kind, int Batches)
+/// <summary>What a size's number counts (batch size spec, Decision 4).</summary>
+public enum SizeUnit
 {
+    /// <summary>Full runs of the machine on whatever the job is, so the size grows when the machine is upgraded.</summary>
+    FullRuns,
+
+    /// <summary>The product itself, in milli-units: pieces or kilograms. Only a line that names a product can say it.</summary>
+    Amount,
+}
+
+/// <summary>
+/// How much a job is for (batch size spec, Decision 4). <see cref="Number"/> is 0 for <see cref="SizeKind.All"/>, which has no
+/// number of its own, and in <see cref="SizeUnit.FullRuns"/> or milli-units otherwise.
+/// <para>
+/// Both units are wanted. A reactor's program does not know its source until it loads, and ten full runs is another weight from
+/// each, so an amount cannot say "look again after ten runs". And four Components is no number of runs at all. A job was once
+/// never made past what was needed whatever its program said; <c>min(need, n)</c> now says it, so no limit here is one the
+/// player did not write.
+/// </para>
+/// </summary>
+public readonly record struct JobSize(SizeKind Kind, SizeUnit Unit, long Number)
+{
+    /// <summary>All of the queued work.</summary>
+    public static JobSize All => new(SizeKind.All, SizeUnit.FullRuns, 0);
+
+    /// <summary>So many full runs.</summary>
+    public static JobSize FullRuns(int runs) => new(SizeKind.Exactly, SizeUnit.FullRuns, runs);
+
     /// <summary>
-    /// How many batches of queued work this is, of the runs the order has <paramref name="left"/>. The call and the
-    /// inspector both ask it, so the job a room waits to load reads as many batches as it will call for.
+    /// The lots this comes to, by one recipe on one machine, rounded up. <paramref name="need"/> is what is needed of the
+    /// product, and <paramref name="left"/> the lots left of the queued work it is for, or null for a product.
+    /// <para>
+    /// The call, its unmet sources and the inspector all ask it, so the job a facility waits to load reads as much as it will
+    /// call for. Held at the most a job can have, since a full run may be of any number.
+    /// </para>
     /// </summary>
-    public int OfOrdered(int left) => Kind == SizeKind.All ? left : Math.Min(Batches, left);
+    public int Lots(SchematicDefinition recipe, RunShape shape, long need, int? left)
+    {
+        var number = Unit == SizeUnit.FullRuns ? Number * shape.FullRun : recipe.LotsFor(Number);
+        var lots = Kind switch
+        {
+            SizeKind.All => left ?? throw new InvalidOperationException("Only queued work has an all."),
+            SizeKind.UpToNeed => Math.Min(number, recipe.LotsFor(need)),
+            _ => left is { } most ? Math.Min(number, most) : number,
+        };
+        return (int)Math.Min(int.MaxValue, lots);
+    }
 }
 
 /// <summary>What a facility can say of itself that is true or false with nothing to name (Decision 6).</summary>
@@ -199,11 +235,11 @@ public sealed record NeedIs(ItemId Item, Comparison Compare, long Amount) : Rule
 public sealed record StockIs(ItemId Item, Comparison Compare, long Amount) : RuleCondition;
 
 /// <summary>
-/// <c>storage has item for n batches</c> of the job. Its own word and not a <see cref="StockIs"/> with a
-/// number, because how much a batch takes depends on the product: a number that was right for Basic Metals
-/// would be wrong the day the same rule loaded for something else.
+/// <c>storage has item for n runs</c> of the job: for so many full runs, or for all of the job when it is smaller. Its own
+/// word and not a <see cref="StockIs"/> with a number, because how much a run takes depends on the product: a number that was
+/// right for Basic Metals would be wrong the day the same rule loaded for something else.
 /// </summary>
-public sealed record StockCovers(ItemId Item, int Batches) : RuleCondition;
+public sealed record StockCovers(ItemId Item, int Runs) : RuleCondition;
 
 /// <summary><c>storage is &lt; n % full</c>: how full Resource Storage is.</summary>
 public sealed record StorageFillIs(Comparison Compare, int Percent) : RuleCondition;
@@ -236,10 +272,10 @@ public interface IRuleReadings
     int CargoPercentFull { get; }
 
     /// <summary>
-    /// Whether enough is free for this many batches of the job made from the item: false for a job it cannot be made from,
+    /// Whether enough is free for this many full runs of the job made from the item, or for all of it when it is smaller: false for a job it cannot be made from,
     /// and null while there is no job, which reads false and is not something the facility lacks.
     /// </summary>
-    bool? StockCovers(ItemId item, int batches);
+    bool? StockCovers(ItemId item, int runs);
 }
 
 /// <summary>

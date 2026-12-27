@@ -48,7 +48,7 @@ public class SiteWorkTests
     }
 
     private static FacilityArchetype Dock(int? bays) => new(
-        new FacilityArchetypeId("dock"), "Dock", FacilityType.MissionDock, 0, 0, 0, 0, false, null, "A dock.",
+        new FacilityArchetypeId("dock"), "Dock", FacilityType.MissionDock, null, 0, 0, 0, false, null, "A dock.",
         CraftHold: 8_000_000, CraftBays: bays);
 
     [Test]

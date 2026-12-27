@@ -169,7 +169,7 @@ public class ShippedExpeditionTests
         {
             var plan = engine.PlanOrder(BotOrder.New(engine.Snapshot, new BotDesign(set, null)));
 
-            Assert.That((plan.Job!.Runs, plan.Job.Room), Is.EqualTo((1, DefaultVessel.FactoryA)), $"{set.Frame}");
+            Assert.That((plan.Job!.Lots, plan.Job.Room), Is.EqualTo((1, DefaultVessel.FactoryA)), $"{set.Frame}");
             Assert.That(plan.Refusal, Is.Null, $"{set.Frame}");
         }
 

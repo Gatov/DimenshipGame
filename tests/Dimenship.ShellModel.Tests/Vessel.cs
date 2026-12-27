@@ -143,7 +143,7 @@ internal sealed class Vessel
     /// <c>PlanOrder</c>, place with <c>PlaceOrder</c>, unless a test answers for either.
     /// </summary>
     public MakeHereModel MakeHere(Func<OrderRequest, OrderPlan>? planner = null, Func<OrderPlan, CommandResult>? placer = null) =>
-        new((snapshot, kind) => MakeTargets.For(Catalog, snapshot, kind, item => item.Value),
+        new((snapshot, machine) => MakeTargets.For(Catalog, snapshot, machine, item => item.Value),
             planner ?? Engine.PlanOrder,
             placer ?? (plan => Engine.Execute(new PlaceOrder(plan))));
 }

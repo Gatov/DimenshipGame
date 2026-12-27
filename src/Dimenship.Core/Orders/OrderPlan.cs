@@ -56,14 +56,14 @@ public sealed record OrderRequest(
 public sealed record BotRefit(BotId Bot, BotBuild To);
 
 /// <summary>
-/// One job of an order: one recipe, a number of runs, and the room that will run them (Decision 1). For a design the recipe
-/// is the setup of its frame (<see cref="JobRecipe.SetupOf(ItemId)"/>) and the run is one.
+/// One job of an order: one recipe, a number of lots, and the room that will make them (Decision 1). For a design the recipe
+/// is the setup of its frame (<see cref="JobRecipe.SetupOf(ItemId)"/>) and the lot is one.
 /// The room is chosen here and never changes after approval (Decision 3), which is why it is part of
 /// the plan the player sees rather than something the kernel decides later and the player cannot read.
 /// <paramref name="EstimatedTicks"/> is when the job is expected done, counted from now, were everything it takes in
 /// storage: when a part nobody makes will come is not the planner's to guess.
 /// </summary>
-public sealed record PlannedJob(SchematicId Schematic, int Runs, ExecutorId Room, long EstimatedTicks);
+public sealed record PlannedJob(SchematicId Schematic, int Lots, ExecutorId Room, long EstimatedTicks);
 
 /// <summary>
 /// One thing an order takes (tasks book their material spec, Decision 8): how much, how much of that a new order at the
@@ -138,5 +138,5 @@ public sealed record OrderPlan(
         Job is not { } job ? null
         : Request.Refit is { } refit ? From is { } from ? new Refit(refit.Bot, from, refit.To) : null
         : Request.Design is { } design ? new Assemble(design)
-        : new Produce(job.Schematic, job.Runs);
+        : new Produce(job.Schematic, job.Lots);
 }
