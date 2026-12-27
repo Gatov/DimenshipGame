@@ -320,7 +320,7 @@ public class JobRecipeTests
             var (engine, order) = AskedForAHauler(metal: 0);
             Run(engine, FactoryA, "Makes parts under it", Programs.SpecPrograms.MakesItsParts);
             Assert.That(RoomReport.Queue(engine.Snapshot, engine.Catalog, FactoryA),
-                Is.EqualTo(new[] { new QueueRow(order.Id, HaulerSetup, 1, 0, false, false, HaulersMetal, Job(engine, order).Job) }));
+                Is.EqualTo(new[] { new QueueRow(order.Id, HaulerSetup, 1_000, 0, false, false, HaulersMetal, Job(engine, order).Job) }));
             Assert.That(RoomReport.For(engine.Snapshot, engine.Catalog, FactoryA)!.Job!.Product, Is.EqualTo(Hauler));
         },
         ["WaitText"] = () =>
@@ -333,8 +333,8 @@ public class JobRecipeTests
         {
             var (engine, _) = MakingAHauler();
             var row = OrderList.For(engine.Snapshot, engine.Catalog).Single();
-            Assert.That((row.Status, row.Done, row.Jobs.Single().Schematic, row.Jobs.Single().Lots, row.Jobs.Single().Now),
-                Is.EqualTo(("MAKING", 0L, HaulerSetup, 1, true)));
+            Assert.That((row.Status, row.Done, row.Jobs.Single().Schematic, row.Jobs.Single().Asked, row.Jobs.Single().Now),
+                Is.EqualTo(("MAKING", 0L, HaulerSetup, 1_000L, true)));
 
             // To storage an order counts what its job made, which it works out from the job.
             var order = engine.Snapshot.Orders.Single();

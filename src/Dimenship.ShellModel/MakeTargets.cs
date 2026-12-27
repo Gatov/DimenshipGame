@@ -7,11 +7,17 @@ using Dimenship.Core.Simulation;
 namespace Dimenship.ShellModel;
 
 /// <summary>
-/// One thing a facility can be asked to make: the recipe, what it makes, how the picker words it, and what one
-/// run of it makes in milli-units. A target is a recipe and not an item, because the order names it: with only
+/// One thing a facility can be asked to make: the recipe, what it makes, how the picker words it, the least that can be
+/// made of it in milli-units, and what a run of it is on the facility's machine. A target is a recipe and not an item, because the order names it: with only
 /// an item, the planner takes storage's own stock first, and an order for 16 with 20 aboard makes nothing.
 /// </summary>
-public sealed record MakeTarget(SchematicId Recipe, ItemId Item, string Label, long PerRun);
+public sealed record MakeTarget(SchematicId Recipe, ItemDefinition Good, string Label, long Lot, RunShape Shape)
+{
+    public ItemId Item => Good.Id;
+
+    /// <summary>What a full run makes, in milli-units.</summary>
+    public long FullRun => Shape.FullRun * Lot;
+}
 
 /// <summary>
 /// What each kind of facility offers under MAKE
@@ -20,7 +26,7 @@ public sealed record MakeTarget(SchematicId Recipe, ItemId Item, string Label, l
 public static class MakeTargets
 {
     /// <summary>
-    /// The recipes of <paramref name="kind"/> unlocked in the world, in catalog order, which is the order the planner
+    /// The recipes <paramref name="machine"/> runs that are unlocked in the world, in catalog order, which is the order the planner
     /// itself prefers a producer in. The world's (<see cref="WorldSnapshot.UnlockedRecipes"/>) and not the
     /// scenario's opening set, or a recipe unlocked during play would be offered by the Programs view and not here.
     /// <paramref name="label"/> is the shell's item wording, passed in because it lives with the rest of the shell's
@@ -37,11 +43,16 @@ public static class MakeTargets
     /// player has to see which one they are choosing.
     /// </para>
     /// </summary>
-    public static IReadOnlyList<MakeTarget> For(ContentCatalog catalog, WorldSnapshot snapshot, FacilityType kind, Func<ItemId, string> label)
+    public static IReadOnlyList<MakeTarget> For(ContentCatalog catalog, WorldSnapshot snapshot, FacilityArchetypeId machine, Func<ItemId, string> label)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(label);
+
+        if (catalog.Facility(machine) is not { Run: { } run, Type: var kind })
+        {
+            return Array.Empty<MakeTarget>();
+        }
 
         var unlocked = catalog.Schematics.All.Where(r => snapshot.UnlockedRecipes.Contains(r.Id)).ToList();
 
@@ -49,7 +60,12 @@ public static class MakeTargets
             .Where(r => r.RequiredFacilityType == kind
                 && catalog.Item(r.Output.Item) is not { Bot: true }
                 && ItemTiers.Commissions(catalog, r.Output.Item) is null)
-            .Select(r => new MakeTarget(r.Id, r.Output.Item, NamesItsSource(r, unlocked) ? RecipeWords.Of(r, label) : label(r.Output.Item), r.Output.Quantity))
+            .Select(r => new MakeTarget(
+                r.Id,
+                catalog.Item(r.Output.Item)!,
+                NamesItsSource(r, unlocked) ? RecipeWords.Of(r, label) : label(r.Output.Item),
+                r.Output.Quantity,
+                run.Of(r)))
             .ToList();
     }
 

@@ -33,11 +33,11 @@ public class RoomReportTests
         Assert.That(report.Wait, Is.EqualTo("WAITING FOR DELIVERY"));
         Assert.That(
             Queue(engine).Select(o => (o.Id, o.Place, Job: o.Jobs.Single(), o.Held))
-                .Select(o => (o.Id, o.Place, o.Job.Schematic, o.Job.Made, o.Job.Lots, o.Job.Now, o.Held)),
+                .Select(o => (o.Id, o.Place, o.Job.Schematic, o.Job.Made, o.Job.Asked, o.Job.Now, o.Held)),
             Is.EqualTo(new[]
             {
-                (first.Id, 0, DefaultVessel.PressComponents, 0, 32, true, false),
-                (second.Id, 1, DefaultVessel.PressComponents, 0, 16, false, false),
+                (first.Id, 0, DefaultVessel.PressComponents, 0L, 32_000L, true, false),
+                (second.Id, 1, DefaultVessel.PressComponents, 0L, 16_000L, false, false),
             }));
         Assert.That(Ordered(engine, DefaultVessel.FactoryA), Is.EqualTo(2));
     }
@@ -221,10 +221,10 @@ public class RoomReportTests
 
         Assert.That(RoomReport.Queue(engine.Snapshot, Shipped.Catalog, DefaultVessel.FactoryA), Is.EqualTo(new[]
         {
-            new QueueRow(null, DefaultVessel.PressComponents, 16, 0, ByProgram: true, InHand: true, null, new Produce(DefaultVessel.PressComponents, 16)),
-            new QueueRow(null, DefaultVessel.AssembleModules, 4, 0, ByProgram: true, InHand: false, new ItemAmount(DefaultVessel.Component, 16_000),
+            new QueueRow(null, DefaultVessel.PressComponents, 16_000, 0, ByProgram: true, InHand: true, null, new Produce(DefaultVessel.PressComponents, 16)),
+            new QueueRow(null, DefaultVessel.AssembleModules, 4_000, 0, ByProgram: true, InHand: false, new ItemAmount(DefaultVessel.Component, 16_000),
                 new Produce(DefaultVessel.AssembleModules, 4)),
-            new QueueRow(frame.Id, DefaultVessel.AssembleFrames, 1, 0, ByProgram: false, InHand: false, new ItemAmount(DefaultVessel.Module, 4_000),
+            new QueueRow(frame.Id, DefaultVessel.AssembleFrames, 1_000, 0, ByProgram: false, InHand: false, new ItemAmount(DefaultVessel.Module, 4_000),
                 new Produce(DefaultVessel.AssembleFrames, 1)),
         }));
         Assert.That(RoomReport.Queue(engine.Snapshot, Shipped.Catalog, DefaultVessel.ReactorA), Is.Empty);
@@ -276,9 +276,9 @@ public class RoomReportTests
             SpecPrograms.LoadWhatJobNeeds);
         RoomReport Report() => RoomReport.For(engine.Snapshot, Shipped.Catalog, DefaultVessel.FactoryA)!;
 
-        AdvanceUntil(engine, _ => Report().Job is { Made: 32 });
+        AdvanceUntil(engine, _ => Report().Job is { Made: 32_000 });
 
-        Assert.That(Report().Job, Is.EqualTo(new RoomJobNow(DefaultVessel.Component, 32, 80, null, Waiting: false)));
+        Assert.That(Report().Job, Is.EqualTo(new RoomJobNow(DefaultVessel.Component, 32_000, 80_000, null, Waiting: false)));
         Assert.That(Report().ProgramLines[Report().CurrentLine!.Value].Text.Trim(), Is.EqualTo("job = Components, 5 full runs"));
         Assert.That(Ordered(engine, DefaultVessel.FactoryA), Is.Zero);
     }
@@ -294,12 +294,12 @@ public class RoomReportTests
         var alpha = RoomReport.For(engine.Snapshot, Shipped.Catalog, DefaultVessel.FactoryA)!;
         var beta = RoomReport.For(engine.Snapshot, Shipped.Catalog, DefaultVessel.FactoryB)!;
 
-        Assert.That(beta.Job, Is.EqualTo(new RoomJobNow(new ItemId("bulkhead"), 0, 2, null, Waiting: true)));
+        Assert.That(beta.Job, Is.EqualTo(new RoomJobNow(new ItemId("bulkhead"), 0, 2_000, null, Waiting: true)));
         Assert.That(beta.ProgramLines[beta.CurrentLine!.Value].Text.Trim(), Is.EqualTo("job = Bulkheads, 2 full runs"));
-        Assert.That(alpha.Job, Is.EqualTo(new RoomJobNow(DefaultVessel.Component, 0, 32, order.Id, Waiting: true)), "two full runs of the order's 48, as its line says");
+        Assert.That(alpha.Job, Is.EqualTo(new RoomJobNow(DefaultVessel.Component, 0, 32_000, order.Id, Waiting: true)), "two full runs of the order's 48, as its line says");
     }
 
-    /// <summary>With neither Matter Mix nor void dust a reactor's job has no recipe yet, so how many batches it is cannot be said.</summary>
+    /// <summary>With neither Matter Mix nor void dust a reactor's job has no recipe yet, so how much a full run of it makes cannot be said.</summary>
     [Test]
     public void AJobWhoseSourceIsNotFound_SaysNoNumberOfBatches()
     {

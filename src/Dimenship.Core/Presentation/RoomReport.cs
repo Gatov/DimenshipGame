@@ -10,10 +10,10 @@ namespace Dimenship.Core.Presentation;
 /// <summary>
 /// What a facility is doing now, or waits to load for, whoever it is for. <paramref name="Order"/> is null for a
 /// job its own program chose, which is no order's and in no other list: a factory pressing parts another lacked
-/// would show no reason for being at work. <paramref name="Made"/> of <paramref name="Lots"/> are finished;
-/// <paramref name="Lots"/> is 0 while no source is chosen, since what a lot is depends on it.
+/// would show no reason for being at work. <paramref name="Made"/> of <paramref name="Asked"/> is finished, both in milli-units of
+/// the product. <paramref name="Asked"/> is 0 while no source is chosen, since how much a full run makes depends on it.
 /// </summary>
-public sealed record RoomJobNow(ItemId Product, int Made, int Lots, OrderId? Order, bool Waiting);
+public sealed record RoomJobNow(ItemId Product, long Made, long Asked, OrderId? Order, bool Waiting);
 
 /// <summary>
 /// One thing still needed that this kind of facility makes, as its inspector lists it (reactor program spec,
@@ -31,10 +31,10 @@ public sealed record RoomNeedRow(ItemId Item, long Needed, long Coming, int Orde
 /// One task in a facility's queue (tasks book their material spec, Decision 7). <paramref name="Order"/> is null for one its
 /// program made, which <paramref name="ByProgram"/> marks: the player cannot move or cancel it, so it has no buttons.
 /// <paramref name="InHand"/> is the task the facility's batch is for, and <paramref name="Lacks"/> the first input it asks for
-/// and has not been handed. <paramref name="Work"/> is the job itself, for what it takes and makes (<see cref="JobRecipe.Of"/>).
+/// and has not been handed. <paramref name="Made"/> of <paramref name="Asked"/> is made, in milli-units of the product. <paramref name="Work"/> is the job itself, for what it takes and makes (<see cref="JobRecipe.Of"/>).
 /// </summary>
 public sealed record QueueRow(
-    OrderId? Order, SchematicId Recipe, int Lots, int Made, bool ByProgram, bool InHand, ItemAmount? Lacks, TaskAction Work);
+    OrderId? Order, SchematicId Recipe, long Asked, long Made, bool ByProgram, bool InHand, ItemAmount? Lacks, TaskAction Work);
 
 /// <summary>
 /// A room as its inspector shows it (room programs spec, "What the player sees" and Decisions 2, 10
@@ -127,16 +127,15 @@ public sealed record RoomReport(
         var rows = OrderList.Unfinished(snapshot)
             .SelectMany(o => o.Jobs
                 .Where(j => j.Room == room && j.Made < j.Lots)
-                .Select(j => new QueueRow(
-                    o.Id, j.Schematic, j.Lots, j.Made, ByProgram: false, InHand: state.Lots > 0 && state.Job == j.Id, Lacks(j.Schematic, o.Id), j.Work)))
+                .Select(j => Row(o.Id, j.Schematic, j.Lots, j.Made, state.Lots > 0 && state.Job == j.Id, Lacks(j.Schematic, o.Id), j.Work)))
             .ToList();
 
         var made = state.Standing
-            .Select(t => new QueueRow(null, t.Recipe, t.Lots, 0, ByProgram: true, InHand: false, Lacks(t.Recipe, null), new Produce(t.Recipe, t.Lots)))
+            .Select(t => Row(null, t.Recipe, t.Lots, 0, inHand: false, Lacks(t.Recipe, null), new Produce(t.Recipe, t.Lots)))
             .ToList();
         if (state is { Lots: > 0, Recipe: { } running, Job: { } job } && snapshot.Owning(job) is null)
         {
-            made.Insert(0, new QueueRow(null, running, state.Lots, state.Made, ByProgram: true, InHand: true, null, new Produce(running, state.Lots)));
+            made.Insert(0, Row(null, running, state.Lots, state.Made, inHand: true, null, new Produce(running, state.Lots)));
         }
 
         // The tasks that something listed takes go in first, since each may be what another is for: Components for Modules
@@ -151,6 +150,12 @@ public sealed record RoomReport(
         }
 
         return rows;
+
+        QueueRow Row(OrderId? order, SchematicId recipe, int lots, int made, bool inHand, ItemAmount? lacks, TaskAction work)
+        {
+            var lot = JobRecipe.Of(catalog, work).Output.Quantity;
+            return new QueueRow(order, recipe, lots * lot, made * lot, ByProgram: order is null, inHand, lacks, work);
+        }
 
         int TakenAt(QueueRow maker)
         {
@@ -172,20 +177,23 @@ public sealed record RoomReport(
         }
 
         var order = state.Job is { } id ? snapshot.Owning(id) : null;
+        var ordered = order?.Jobs.First(j => j.Id == state.Job);
+        var lot = ordered is not null ? JobRecipe.Of(catalog, ordered.Work).Output.Quantity
+            : state.Recipe is { } running && catalog.Schematics.TryGet(running, out var recipeInHand) ? recipeInHand.Output.Quantity : 0;
         if (state.Lots > 0)
         {
-            return new RoomJobNow(product, state.Made, state.Lots, order?.Id, Waiting: false);
+            return new RoomJobNow(product, state.Made * lot, state.Lots * lot, order?.Id, Waiting: false);
         }
 
         var asked = state.Standing.FirstOrDefault(t => t.Recipe == state.Recipe)?.Lots ?? 0;
-        if (order?.Jobs.First(j => j.Id == state.Job) is { } job && job.Made < job.Lots && program is not null
+        if (ordered is { } job && job.Made < job.Lots && program is not null
             && JobRecipe.Of(catalog, job.Work) is var recipe && catalog.Facility(machine)?.Run?.Of(recipe) is { } shape
             && ProgramPath.All(program.Rules).Select(s => s.Step).OfType<TakeOrderedWork>().FirstOrDefault() is { } take)
         {
             asked = take.Size.Lots(recipe, shape, 0, job.Lots - job.Made);
         }
 
-        return new RoomJobNow(product, 0, asked, order?.Id, Waiting: true);
+        return new RoomJobNow(product, 0, asked * lot, order?.Id, Waiting: true);
     }
 
     /// <summary>

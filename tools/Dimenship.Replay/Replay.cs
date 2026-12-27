@@ -719,7 +719,7 @@ public static class Replay
                         : order.Held ? "held"
                         : room?.Job == job.Id ? Says(room) : "waits its turn";
                     open.Add(new UnfinishedTask(
-                        demand.Id, job.Id, job.Room, $"{job.Schematic} {N(job.Made)}/{N(job.Lots)} runs", says));
+                        demand.Id, job.Id, job.Room, $"{job.Schematic} {OutOf(job)}", says));
                 }
 
                 var sentOn = order.AssemblyTarget is not null
@@ -734,6 +734,13 @@ public static class Replay
             }
 
             return open;
+        }
+
+        /// <summary>How much of a job is made, in pieces or kilograms.</summary>
+        private string OutOf(JobState job)
+        {
+            var lot = JobRecipe.Of(_engine.Catalog, job.Work).Output;
+            return ItemQuantity.OutOf(_engine.Catalog.Item(lot.Item)!, job.Made * lot.Quantity, job.Lots * lot.Quantity);
         }
 
         /// <summary>A room's wait as one line: the wait, and what it lacks and whether help is coming.</summary>

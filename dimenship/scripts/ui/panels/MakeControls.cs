@@ -15,8 +15,8 @@ namespace Dimenship.Ui;
 
 /// <summary>
 /// What a factory or a reactor is asked to make, and the tasks it has
-/// (<c>docs/superpowers/specs/2026-12-22-facility-queues-design.md</c>, Decisions 1 to 3): a picker, an amount, what
-/// the order takes, MAKE HERE, and the queue the press adds to. Production was ordered on a tab of its own, from
+/// (<c>docs/superpowers/specs/2026-12-22-facility-queues-design.md</c>, Decisions 1 to 3): a picker, an amount, the runs
+/// it comes to, what the order takes, MAKE HERE, and the queue the press adds to. Production was ordered on a tab of its own, from
 /// where neither the vessel nor the facility's own work could be seen.
 /// <para>
 /// Every rule is <see cref="MakeHereModel"/>'s, which is parked, since the inspector is freed when the side panel changes. Built
@@ -87,7 +87,7 @@ public sealed partial class MakeControls : VBoxContainer
 
     /// <summary>Of the context alone: the model outlives these controls, and a delegate that held them would keep a freed panel.</summary>
     private static MakeHereModel NewModel(ShellContext context) => new(
-        (snapshot, kind) => MakeTargets.For(context.Catalog, snapshot, kind, Labels.Item),
+        (snapshot, machine) => MakeTargets.For(context.Catalog, snapshot, machine, Labels.Item),
         context.PlanOrder,
         plan => context.Actions.Execute(new PlaceOrder(plan)));
 
@@ -105,7 +105,7 @@ public sealed partial class MakeControls : VBoxContainer
     {
         _snapshot = snapshot;
         _tasks = tasks;
-        if (_model.Show(snapshot, executor.Id, executor.Type))
+        if (_model.Show(snapshot, executor))
         {
             // A selection made without the pointer on the graph (the status bar's) leaves the box its focus, and a
             // box being typed in is not written: it showed the last facility's 48 beside a reactor. What was typed
@@ -185,7 +185,7 @@ public sealed partial class MakeControls : VBoxContainer
     /// <summary>
     /// The picker and the amount. The items are set again only when the kind changes, or a snapshot would close the
     /// list under the pointer, and a refresh leaves the amount alone while the player is typing in it.
-    /// <paramref name="typed"/> is the player's own change, which is always written back: 20 becomes 32.
+    /// <paramref name="typed"/> is the player's own change, which is always written back: 4.5 Components become 5.
     /// </summary>
     private void RenderAsked(bool typed)
     {
@@ -212,10 +212,10 @@ public sealed partial class MakeControls : VBoxContainer
             if (_stepped != asked)
             {
                 _stepped = asked;
-                var run = asked.PerRun / (double)Units.MilliPerUnit;
-                _quantity.Step = asked.PerRun % Units.MilliPerUnit == 0 ? 1 : 0.01;
-                _quantity.MinValue = run;
-                _quantity.CustomArrowStep = run;
+                // As fine as the least that can be made: a step coarser than it would round 0.025 kg up to two of them.
+                _quantity.Step = asked.Lot % Units.MilliPerUnit == 0 ? 1 : asked.Lot % 10 == 0 ? 0.01 : 0.001;
+                _quantity.MinValue = asked.Lot / (double)Units.MilliPerUnit;
+                _quantity.CustomArrowStep = _model.Step / (double)Units.MilliPerUnit;
                 _quantity.Suffix = Labels.UnitSuffix(asked.Item);
             }
 
@@ -226,8 +226,8 @@ public sealed partial class MakeControls : VBoxContainer
     }
 
     /// <summary>
-    /// What the order takes and where that comes from, from the plan the button places (Decision 2), one wrapping line
-    /// each. The labels are reused while the count holds.
+    /// How the amount divides into runs and what limits one (batch size spec, Decision 10), then what the order takes and where
+    /// that comes from, from the plan the button places (Decision 2), one wrapping line each. The labels are reused while the count holds.
     /// </summary>
     private void RenderTakes(WorldSnapshot snapshot, ExecutorId facility)
     {
@@ -265,6 +265,11 @@ public sealed partial class MakeControls : VBoxContainer
 
     private IEnumerable<(ItemId? Item, string Words, Color Colour)> Takes(WorldSnapshot snapshot, ExecutorId facility)
     {
+        foreach (var line in new[] { _model.Runs, _model.Most }.OfType<string>())
+        {
+            yield return (null, line, ShellPalette.TextDim);
+        }
+
         if (_model.Plan is { } plan)
         {
             foreach (var taken in plan.Takes)
@@ -274,7 +279,7 @@ public sealed partial class MakeControls : VBoxContainer
                     taken is { Lacked: > 0, BeingMade: false } ? ShellPalette.StateWarn : ShellPalette.TextDim);
             }
 
-            // What the order's runs lose, summed (issue #98): only a reactor's job loses anything it can say.
+            // What the whole order loses (issue #98): only a reactor's job loses anything it can say.
             if (RecipeLoss.Total(plan.Job, _catalog) is { } lost)
             {
                 yield return (null, lost, ShellPalette.TextDim);

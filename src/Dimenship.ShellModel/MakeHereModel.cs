@@ -1,4 +1,6 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
+using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Shell;
@@ -29,18 +31,18 @@ public sealed class MakeHereModel : IParked
 {
     public static ParkedLifetime Lifetime => ParkedLifetime.World;
 
-    private readonly Func<WorldSnapshot, FacilityType, IReadOnlyList<MakeTarget>> _targets;
+    private readonly Func<WorldSnapshot, FacilityArchetypeId, IReadOnlyList<MakeTarget>> _targets;
     private readonly Func<OrderRequest, OrderPlan> _planner;
     private readonly Func<OrderPlan, CommandResult> _placer;
-    private readonly Dictionary<FacilityType, (SchematicId Recipe, long Runs)> _asked = new();
+    private readonly Dictionary<FacilityType, (SchematicId Recipe, long Lots)> _asked = new();
     private IReadOnlyList<SchematicId> _unlocked = Array.Empty<SchematicId>();
     private FacilityType _kind;
 
-    /// <param name="targets">What a kind of facility can be asked for in the world as a snapshot shows it.</param>
+    /// <param name="targets">What a machine can be asked for in the world as a snapshot shows it.</param>
     /// <param name="planner">Plans a request against the world as it stands.</param>
     /// <param name="placer">Places a plan as a new order.</param>
     public MakeHereModel(
-        Func<WorldSnapshot, FacilityType, IReadOnlyList<MakeTarget>> targets,
+        Func<WorldSnapshot, FacilityArchetypeId, IReadOnlyList<MakeTarget>> targets,
         Func<OrderRequest, OrderPlan> planner,
         Func<OrderPlan, CommandResult> placer)
     {
@@ -68,10 +70,19 @@ public sealed class MakeHereModel : IParked
     public MakeTarget? Target => Index < Targets.Count ? Targets[Index] : null;
 
     /// <summary>
-    /// How much is asked, in milli-units, always whole runs: five components were once ordered and sixteen
-    /// made, with nothing on screen saying so.
+    /// How much is asked, in milli-units, which is what is made: any amount that is no part of a piece. A run that is not
+    /// full wastes the facility's time, and that is the player's choice, which <see cref="Runs"/> shows.
     /// </summary>
-    public long Quantity => Target is { } target ? _asked[_kind].Runs * target.PerRun : 0;
+    public long Quantity => Target is { } target ? _asked[_kind].Lots * target.Lot : 0;
+
+    /// <summary>What an arrow beside the amount moves it by: a full run, since between two of them nothing gets done sooner.</summary>
+    public long Step => Target?.FullRun ?? 0;
+
+    /// <summary>How what is asked divides into runs and how long they take (<see cref="RunWords.Of"/>), or null with nothing to ask for.</summary>
+    public string? Runs => Target is { } target ? RunWords.Of(target.Good, target.Lot, target.Shape, _asked[_kind].Lots) : null;
+
+    /// <summary>The most a run makes and why (<see cref="RunWords.Most"/>), or null with nothing to ask for.</summary>
+    public string? Most => Target is { } target ? RunWords.Most(target.Good, target.Lot, target.Shape) : null;
 
     /// <summary>The plan for what is asked now, made again on every refresh; null before one.</summary>
     public OrderPlan? Plan { get; private set; }
@@ -106,22 +117,23 @@ public sealed class MakeHereModel : IParked
     /// and when a recipe was unlocked, and otherwise stay the same list, which is how the view knows to leave its
     /// picker alone.
     /// </summary>
-    public bool Show(WorldSnapshot snapshot, ExecutorId facility, FacilityType kind)
+    public bool Show(WorldSnapshot snapshot, ExecutorState facility)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
-        var another = Facility != facility;
+        ArgumentNullException.ThrowIfNull(facility);
+        var another = Facility != facility.Id;
         if (!another && _unlocked.SequenceEqual(snapshot.UnlockedRecipes))
         {
             return false;
         }
 
-        Facility = facility;
-        _kind = kind;
+        Facility = facility.Id;
+        _kind = facility.Type;
         _unlocked = snapshot.UnlockedRecipes;
-        Targets = _targets(snapshot, kind);
+        Targets = _targets(snapshot, facility.Archetype);
         if (Targets.Count > 0)
         {
-            _asked.TryAdd(kind, (Targets[0].Recipe, 1));
+            _asked.TryAdd(_kind, (Targets[0].Recipe, Targets[0].Shape.FullRun));
         }
 
         if (!another)
@@ -135,7 +147,7 @@ public sealed class MakeHereModel : IParked
         return true;
     }
 
-    /// <summary>Another target, at one run: the quantity was of the last item, and 48 components are 48 bulkheads only by accident.</summary>
+    /// <summary>Another target, at one full run: the quantity was of the last item, and 48 components are 48 bulkheads only by accident.</summary>
     public void Select(int index)
     {
         if (Targets.Count == 0)
@@ -143,11 +155,12 @@ public sealed class MakeHereModel : IParked
             return;
         }
 
-        _asked[_kind] = (Targets[Math.Clamp(index, 0, Targets.Count - 1)].Recipe, 1);
+        var target = Targets[Math.Clamp(index, 0, Targets.Count - 1)];
+        _asked[_kind] = (target.Recipe, target.Shape.FullRun);
         Changed();
     }
 
-    /// <summary>An amount in milli-units, rounded up to whole runs and never below one.</summary>
+    /// <summary>An amount in milli-units, rounded up to a whole piece, or to the least a recipe makes, and never below one.</summary>
     public void SetQuantity(long milliUnits)
     {
         if (Target is not { } target)
@@ -155,7 +168,7 @@ public sealed class MakeHereModel : IParked
             return;
         }
 
-        _asked[_kind] = (target.Recipe, Math.Max(1, IntMath.CeilDiv(Math.Max(0, milliUnits), target.PerRun)));
+        _asked[_kind] = (target.Recipe, Math.Max(1, IntMath.CeilDiv(Math.Max(0, milliUnits), target.Lot)));
         Changed();
     }
 
@@ -201,7 +214,7 @@ public sealed class MakeHereModel : IParked
     }
 
     /// <summary>
-    /// Whether two plans read the same to the player: the same job (recipe, runs, room), what it takes and where that
+    /// Whether two plans read the same to the player: the same job (recipe, amount, room), what it takes and where that
     /// comes from, overfill warning and refusal.
     /// The estimate is left out: it moves with every tick a room works, and the form does not show it.
     /// </summary>

@@ -7,13 +7,15 @@ using Dimenship.Core.State;
 namespace Dimenship.Core.Presentation;
 
 /// <summary>
-/// One job of an order as the order list shows it: its recipe, its room by label, how much of
-/// it is made in lots, and whether its room is working on it now.
+/// One job of an order as the order list shows it: its recipe, its room by label, how much of <paramref name="Product"/> is
+/// made of what was asked, in milli-units, and whether its room is working on it now. Runs are not counted: three of four
+/// says nothing of an order for 50 whose last run makes 2.
 /// </summary>
-public sealed record OrderJobRow(SchematicId Schematic, ExecutorId Room, string RoomLabel, int Made, int Lots, bool Now)
+public sealed record OrderJobRow(
+    SchematicId Schematic, ItemId Product, ExecutorId Room, string RoomLabel, long Made, long Asked, bool Now)
 {
     /// <summary>Whether its room still has some of it to make: a job made has left that room's queue.</summary>
-    public bool Unfinished => Made < Lots;
+    public bool Unfinished => Made < Asked;
 }
 
 /// <summary>
@@ -151,13 +153,18 @@ public static class OrderList
     private static OrderRow Row(WorldSnapshot snapshot, ContentCatalog catalog, OrderReading order)
     {
         var jobs = order.Jobs
-            .Select(job => new OrderJobRow(
-                job.Schematic,
-                job.Room,
-                snapshot.LabelOf(job.Room),
-                job.Made,
-                job.Lots,
-                IsNow(snapshot, job)))
+            .Select(job =>
+            {
+                var lot = JobRecipe.Of(catalog, job.Work).Output;
+                return new OrderJobRow(
+                    job.Schematic,
+                    lot.Item,
+                    job.Room,
+                    snapshot.LabelOf(job.Room),
+                    job.Made * lot.Quantity,
+                    job.Lots * lot.Quantity,
+                    IsNow(snapshot, job));
+            })
             .ToList();
         var (status, tone) = Status(snapshot, catalog, order, jobs);
 

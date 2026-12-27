@@ -401,8 +401,8 @@ public sealed partial class OrderCards : VBoxContainer
     }
 
     /// <summary>
-    /// Jobs, one line each: what is made and, on an open card, in which facility; how many runs of how many, said
-    /// as runs because the order's progress above counts goods; and <c>← NOW</c> on the one being worked on.
+    /// Jobs, one line each: what is made and, on an open card, in which facility; how much of
+    /// it is made; and <c>← NOW</c> on the one being worked on.
     /// The line wraps, since a facility's name cut short hides whether it is Alpha or Beta. The labels are
     /// reused while the count holds.
     /// </summary>
@@ -421,9 +421,9 @@ public sealed partial class OrderCards : VBoxContainer
                 ThemeTypeVariation = ShellTheme.Caption,
                 MouseFilter = MouseFilterEnum.Pass,
             });
-            var runs = new Label { ThemeTypeVariation = ShellTheme.Value, SizeFlagsVertical = SizeFlags.ShrinkBegin };
-            runs.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
-            line.AddChild(runs);
+            var made = new Label { ThemeTypeVariation = ShellTheme.Value, SizeFlagsVertical = SizeFlags.ShrinkBegin };
+            made.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
+            line.AddChild(made);
             var now = ShellTheme.Text("← NOW", ShellTheme.Caption);
             now.SizeFlagsVertical = SizeFlags.ShrinkBegin;
             now.AddThemeColorOverride("font_color", ShellPalette.StateOk);
@@ -439,7 +439,7 @@ public sealed partial class OrderCards : VBoxContainer
             var name = word ?? Labels.Job(job.Schematic);
             what.Text = room is null ? name : $"{name} · {room.ToUpperInvariant()}";
             what.TooltipText = word ?? Labels.Recipe(job.Schematic);
-            line.GetChild<Label>(1).Text = $"{job.Made}/{job.Lots} RUNS";
+            line.GetChild<Label>(1).Text = Labels.OutOf(job.Product, job.Made, job.Asked);
             line.GetChild<Label>(2).Visible = job.Now;
         }
     }

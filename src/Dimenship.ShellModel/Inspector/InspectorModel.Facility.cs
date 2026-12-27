@@ -48,7 +48,7 @@ public sealed partial class InspectorModel
         };
         return new QueueLine(
             row.Order,
-            $"{_words.Item(output.Item)} {_words.Quantity(output.Item, (row.Lots - row.Made) * output.Quantity)}",
+            $"{_words.Item(output.Item)} {_words.Quantity(output.Item, row.Asked - row.Made)}",
             string.Join(" · ", standing.OfType<string>()));
     }
 

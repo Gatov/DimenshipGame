@@ -45,6 +45,13 @@ public static class ItemQuantity
     public static string Kilograms(long milliKilograms) =>
         Write(ItemUnit.Kilogram, milliKilograms, wholeOnly: false);
 
+    /// <summary>
+    /// How much of an amount is made: <c>16/20</c>, <c>250/1,000 kg</c>. The unit is said once and a count wears no sign, because
+    /// two of either in one short reading are noise.
+    /// </summary>
+    public static string OutOf(ItemDefinition item, long made, long asked) =>
+        $"{Digits(made)}/{Digits(asked)}{(item.Unit == ItemUnit.Kilogram ? " kg" : string.Empty)}";
+
     private static string Write(ItemUnit unit, long milliUnits, bool wholeOnly)
     {
         // Both parts of a negative quantity are negative, so they are negated singly: negating the
