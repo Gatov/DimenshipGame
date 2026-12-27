@@ -292,6 +292,9 @@ The replay they stand in is the one Steps 1 and 2 built (the lanes of look A).
 shell, and `?reasons=compare` with `&view=usual`, `verbose`, `one`, `eight`, `eightv`, `short`, `narrow` or `close`
 shows the three one under another. Every number is a placeholder, and the words are the plan's table as it stands.
 
+`?reasons=side` shows the three beside one another as a page to use and not a picture to take: buttons choose the
+picture, columns or rows and the size, and in columns the three scroll as one. The plan's words table stands under them.
+
 | Picture | What it shows |
 | :--- | :--- |
 | `reasons-compare-close.png` | The foot of the view at twice its size, plain and at VERBOSE, one variant under another. The place to start. |

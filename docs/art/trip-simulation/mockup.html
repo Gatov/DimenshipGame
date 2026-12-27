@@ -263,6 +263,48 @@
   body[data-reasons] { padding: 0; width: max-content; }
   body[data-reasons="compare"] { padding: 20px 24px; }
   body[data-reasons] #reasons { margin: 0; }
+  /* ---- Step 3, the three variants side by side: ?reasons=side, a page to use and not a picture to take ---- */
+  body[data-reasons="side"] { width: auto; padding: 0 0 40px; color-scheme: dark; }
+  .sbar { position: sticky; top: 0; z-index: 20; background: #050708; border-bottom: 1px solid var(--border); padding: 14px 24px 12px; display: flex; flex-direction: column; gap: 10px; }
+  .sbar h1 { font-size: 22px; margin: 0; text-wrap: balance; }
+  .sctl { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; }
+  .sgrp { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .sgrp > b { font: 600 11px/1 PlexC, sans-serif; color: var(--dim); letter-spacing: .06em; margin-right: 4px; }
+  .sbtn { font: 600 12px/1 PlexC, sans-serif; letter-spacing: .03em; color: var(--text); background: var(--bg-panel); border: 1px solid var(--border-card); border-radius: 3px; padding: 6px 9px; cursor: pointer; }
+  .sbtn:hover { color: var(--title); border-color: var(--dim); }
+  .sbtn[aria-pressed="true"] { color: #050708; background: var(--proj); border-color: var(--proj); }
+  .sbtn:focus-visible { outline: 2px solid var(--rim); outline-offset: 2px; }
+  .szoom { font: 500 12px/1 PlexM, monospace; color: var(--title); min-width: 44px; text-align: center; }
+  .sbody { padding: 16px 24px 0; display: flex; flex-direction: column; gap: 16px; }
+  .sgrid { display: grid; gap: 18px 16px; }
+  .sgrid.cols { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+  .sgrid.rows { grid-template-columns: minmax(0, 1fr); }
+  .svar { min-width: 0; display: grid; gap: 8px 16px; }
+  .sgrid.cols .svar { grid-template-columns: minmax(0, 1fr); }
+  .sgrid.rows .svar { grid-template-columns: 280px minmax(0, 1fr); align-items: start; }
+  .sgrid.rows .svar > h2 { grid-column: 1 / -1; }
+  .sgrid.rows .svar > .spane { grid-column: 2; grid-row: 2; }
+  .sgrid.rows .svar > .sfacts { grid-column: 1; grid-row: 2; }
+  .svar h2 { font-size: 18px; margin: 0; }
+  .svar h2 small { font: 400 13px/1 PlexC, sans-serif; color: #B9C4CA; }
+  .spane { min-width: 0; overflow-x: auto; overflow-y: hidden; background: var(--bg-base); border: 1px solid var(--border-card); border-radius: 4px; padding: 6px; cursor: grab; scrollbar-color: var(--border-card) var(--bg-deep); }
+  .spane.drag { cursor: grabbing; user-select: none; }
+  .sfacts { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 5px 10px; font: 400 14px/1.4 PlexC, sans-serif; color: #B9C4CA; }
+  .sfacts dt { font: 600 11px/1.75 PlexC, sans-serif; color: var(--dim); letter-spacing: .06em; }
+  .sfacts dd { margin: 0; }
+  .swords { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px 28px; align-items: start; border-top: 1px solid var(--border); padding-top: 16px; }
+  .swords h2 { font-size: 18px; grid-column: 1 / -1; }
+  .swords table { border-collapse: collapse; width: 100%; font: 400 14px/1.4 PlexC, sans-serif; color: #B9C4CA; }
+  .swords th { text-align: left; font: 600 11px/1.6 PlexC, sans-serif; color: var(--dim); letter-spacing: .06em; padding: 0 12px 4px 0; }
+  .swords td { vertical-align: top; padding: 4px 12px 4px 0; border-top: 1px solid var(--border); }
+  .swords code, .swords pre { font: 500 12px/1.5 PlexM, monospace; color: var(--title); margin: 0; white-space: pre-wrap; }
+  .sask { font: 400 15px/1.45 PlexC, sans-serif; color: #B9C4CA; max-width: 70ch; }
+  .sask b { color: #FFFFFF; font-weight: 600; }
+  @media (max-width: 820px) {
+    .sgrid.cols { grid-template-columns: minmax(0, 1fr); }
+    .sgrid.rows .svar { grid-template-columns: minmax(0, 1fr); }
+    .sgrid.rows .svar > .spane, .sgrid.rows .svar > .sfacts { grid-column: 1; grid-row: auto; }
+  }
 </style>
 </head>
 <body>
@@ -624,7 +666,9 @@ const LV = {
   C: { name: "Hatching", line: "One colour. A kind is a pattern, and a long stand says its own name and length inside its span. Marks are lettered tags, with their key beside the lanes." },
 };
 const closeUp = v => `<div class="g2" style="width:max-content"><div class="rv" style="position:relative;height:${lanesHeight(v, 2) + ROW + 26}px;background:#060A0D">${lanesBand(v, TWO, { now: 100, tip: VIEW.mid.tip })}${lrow(VIEW.mid)}</div></div>`;
-const lq = new URLSearchParams(location.search), lanes = lq.get("lanes"), lview = lq.get("view") || "mid";
+// What the page is asked to show: its query string, or what a host that passes none has set.
+const ASKED = window.MOCKUP_QUERY ?? location.search;
+const lq = new URLSearchParams(ASKED), lanes = lq.get("lanes"), lview = lq.get("view") || "mid";
 const lanesEl = document.getElementById("lanes");
 if (lanes && lanes !== "compare") {
   document.body.dataset.lanes = lanes;
@@ -642,6 +686,7 @@ if (lanes && lanes !== "compare") {
 // ================= Step 3: the sentence (Task 0 of docs/superpowers/plans/2026-12-27-replay-reasons.md) =================
 // ?reasons=A|B|C&view=usual|verbose shows one picture in the whole shell; ?reasons=compare&view=usual|verbose|one|eight|eightv|short|narrow|close
 // the three, one under another. The lanes are the ones built (look A). Every number is a placeholder.
+// ?reasons=side is the three beside one another as a page to use: pick the picture, columns or rows, and the size.
 const ORD = n => n + (n % 10 === 1 && n !== 11 ? "ST" : n % 10 === 2 && n !== 12 ? "ND" : n % 10 === 3 && n !== 13 ? "RD" : "TH");
 const KG = n => n.toLocaleString("en-US");
 const FIELD = (() => { const r = rng(7); return Array.from({ length: 16 }, (_, i) => ({ n: i + 1, m: 20 + Math.floor(r() * 28) * 10, locks: r() < .3 ? 1 : r() < .1 ? 2 : 0, kg: 300 + Math.floor(r() * 40) * 50 })); })();
@@ -712,10 +757,10 @@ const RVAR = {
   B: { name: "In the picture's footer", line: "The sentence stands in the picture's bottom strip beside CARGO, where a live feed has its ticker and a replay has nothing. It costs no height. The bot picked has corner brackets round its lane. At VERBOSE the rocks stand in columns over the picture's foot, as in A." },
   C: { name: "A panel beside the picture", line: "The sentence is three short lines in a panel right of the picture: who, what, why. It costs width and no height. The bot picked has a lit band behind its lane. At VERBOSE the rocks are a list in the panel, one a line, that scrolls." },
 };
-const rq = new URLSearchParams(location.search), reasons = rq.get("reasons"), rview = rq.get("view") || "usual";
+const rq = new URLSearchParams(ASKED), reasons = rq.get("reasons"), rview = rq.get("view") || "usual";
 const reasonsEl = document.getElementById("reasons");
 const closeR = (v, view) => { const band = bandHeight(v, 2), H = 132 + band + ROW + 8; return `<div class="g2" style="width:max-content"><div style="position:relative;width:1206px;height:${H}px;overflow:hidden"><div style="position:absolute;left:0;bottom:0">${reasonsView(v, view)}</div></div></div>`; };
-if (reasons && reasons !== "compare") {
+if (reasons && RVAR[reasons]) {
   document.body.dataset.reasons = reasons;
   reasonsEl.innerHTML = lshell(reasons, rview, rpanel, reasonsHeight);
 } else if (reasons === "compare") {
@@ -725,12 +770,107 @@ if (reasons && reasons !== "compare") {
   reasonsEl.innerHTML = `<h1>A replay's sentence: ${rview === "close" ? "the foot of the view at twice the size, plain and at VERBOSE" : RV[rview].say.toLowerCase()}</h1>` + Object.keys(RVAR).map(k =>
     `<h2 style="margin-top:22px"><span>${k}</span> · ${RVAR[k].name}${rview === "eight" || rview === "eightv" ? ` <span style="color:#B9C4CA;font-size:15px">· console ${Math.round((reasonsHeight(k, rview) + 36) * .8)} px tall at 1536 by 864</span>` : ""}</h2><div class="note" style="max-width:1240px;margin-bottom:8px">${RVAR[k].line}</div>`
     + views.map(w => rview === "close" ? closeR(k, w) + `<div style="height:10px"></div>` : `<div class="${zoom ? "" : "g"}" style="width:max-content;${zoom}">${rpanel(k, w)}</div>`).join("")).join("");
+} else if (reasons === "side") {
+  // The three variants beside one another, to choose from. One state, drawn again on every change: the picture shown,
+  // columns or rows, and how large. In columns the three panes scroll as one, so the same part of each is on screen.
+  document.body.dataset.reasons = "side";
+  const KEYS = Object.keys(RV), ZOOMS = [.4, .5, .65, .8, 1, 1.25, 1.6, 2], WIDE = 1206, NARROW = 940 / 1536;
+  const SHORT = { usual: "A wait", verbose: "A pick, VERBOSE", one: "One bot, VERBOSE", eight: "Eight bots", eightv: "Eight bots, VERBOSE", short: "Console too short", narrow: "Simulation, narrow, VERBOSE" };
+  const FACTS = {
+    A: { pick: "A pointer before its name.", verbose: "Rows in columns over the picture's foot, on a dark strip. Three columns at the usual width, so sixteen rocks are six rows.", cost: "16 pixels of the picture's height at 1536 by 864, whenever the lanes show. The lanes are given up that much sooner, and the sentence goes with them." },
+    B: { pick: "Corner brackets round its lane.", verbose: "Rows over the picture's foot, as in A.", cost: "No height. But the footer is the first strip a short feed drops, so the sentence goes before the lanes do. It is also CARGO's width shorter than A's." },
+    C: { pick: "A lit band behind its whole lane.", verbose: "A list in the panel, one rock a line, that scrolls. It never covers the picture.", cost: "A quarter of the picture's width at every size. It still has its sentence when the lanes are given up. A row is cut at the panel's width, and sixteen rocks never show at once." },
+  };
+  const st = { view: rq.has("view") && KEYS.includes(rview) ? rview : "usual", layout: "cols", zoom: .8, at: 0 };
+  try { const kept = JSON.parse(localStorage.getItem("reasons-side") || "{}"); if (KEYS.includes(kept.view)) st.view = kept.view; if (kept.layout === "rows") { st.layout = "rows"; st.zoom = "fit"; } } catch { /* a page without storage opens as it is */ }
+  const keep = () => { try { localStorage.setItem("reasons-side", JSON.stringify({ view: st.view, layout: st.layout })); } catch { /* nothing to keep it in */ } };
+  const btn = (act, val, text, on) => `<button class="sbtn" type="button" data-act="${act}" data-val="${val}" aria-pressed="${on}">${text}</button>`;
+  const WORDS = `<div class="swords">
+    <h2>The words, as the plan has them</h2>
+    <table><tr><th>Doing</th><th>Reads</th></tr>
+      <tr><td>Flying, to a rock or home</td><td><code>FLYING TO ROCK 5</code> / <code>FLYING HOME</code></td></tr>
+      <tr><td>Cutting</td><td><code>CUTTING ROCK 5</code></td></tr>
+      <tr><td>Unloading</td><td><code>UNLOADING</code></td></tr>
+      <tr><td>Waiting, holding, idle</td><td><code>WAITING AT ROCK 3</code> / <code>HOLDING CARGO AT THE CRAFT</code> / <code>IDLE AT THE CRAFT</code></td></tr>
+    </table>
+    <table><tr><th>Cause</th><th>Reads</th></tr>
+      <tr><td>Picked, with a sort</td><td><code>FIND: sort by distance low first, first of 12</code></td></tr>
+      <tr><td>Picked, no sort</td><td><code>FIND: target = rock, first of 12</code></td></tr>
+      <tr><td>Found nothing, one stage</td><td><code>FIND: where locks &lt; 1 refused all 4 rocks left</code></td></tr>
+      <tr><td>Found nothing, several stages</td><td><code>FIND: its filters refused all 16 rocks left</code></td></tr>
+      <tr><td>A kind the field lacks</td><td><code>FIND: target = wreck matches nothing here</code></td></tr>
+      <tr><td>A target kept</td><td>The words of the pick that chose it</td></tr>
+      <tr><td>Returned, under an if</td><td><code>GO HOME: if cargo is &gt;= 100 % full</code></td></tr>
+      <tr><td>Returned, under an else</td><td><code>HOME: else, after if cargo is &lt; 100 % full</code></td></tr>
+      <tr><td>Returned, under neither</td><td><code>BACK: return to craft</code></td></tr>
+      <tr><td>No target line reached</td><td><code>NO RULE GAVE IT A TARGET</code></td></tr>
+      <tr><td>Recalled</td><td><code>THE CRAFT RECALLED IT: THE HOLD IS FULL</code> / <code>THE FIELD IS CLEARED</code> / <code>THE WORK LIMIT IS REACHED</code></td></tr>
+      <tr><td>Cannot work the field</td><td><code>IT CANNOT WORK THE FIELD: NO THRUSTER</code></td></tr>
+    </table>
+    <table><tr><th>At VERBOSE, under the sentence</th></tr>
+      <tr><td><pre>TICK 142 · DECIDED AT TICK 118 · PICKED AT TICK 96
+ROCK 3 · 120 M · 1 LOCK · 1,400 KG · REFUSED BY where locks &lt; 1
+ROCK 5 · 40 M · 0 LOCKS · 800 KG · 1ST</pre></td></tr>
+      <tr><td>One row a rock the pick weighed, in number order. One rock left reads <code>the only rock left</code>. A pick among one rock reads <code>first of 1</code>.</td></tr>
+    </table>
+  </div>
+  <div class="sask">To choose, tell Claude three things: <b>A, B or C</b>; which mark the picked lane wears (any variant can take another's); and any word above you want changed. The pictures use placeholder numbers and an earlier rule name, TARGET, where the game says FIND.</div>`;
+
+  const draw = () => {
+    const o = RV[st.view], scale = st.view === "narrow" ? NARROW : 1;
+    reasonsEl.innerHTML = `<div class="sbar">
+        <h1>A replay's sentence: A, B and C side by side</h1>
+        <div class="sctl">
+          <div class="sgrp"><b>SHOWING</b>${KEYS.map(k => btn("view", k, SHORT[k], st.view === k)).join("")}</div>
+          <div class="sgrp"><b>LAYOUT</b>${btn("layout", "cols", "Columns", st.layout === "cols")}${btn("layout", "rows", "Rows", st.layout === "rows")}</div>
+          <div class="sgrp"><b>SIZE</b>${btn("zoom", "out", "−", false)}<span class="szoom" id="szoom"></span>${btn("zoom", "in", "+", false)}${btn("zoom", "fit", "Fit width", st.zoom === "fit")}</div>
+          <div class="sgrp"><b>GO TO</b>${btn("go", "0", "Names and sentence", false)}${btn("go", "1", "Right end", false)}</div>
+        </div>
+        <div class="note">${o.say}. Drag a picture sideways, or use its scroll bar: all three move together. Left and right arrow keys change what is showing.</div>
+      </div>
+      <div class="sbody">
+        <div class="sgrid ${st.layout}">${Object.keys(RVAR).map(k => `<div class="svar">
+          <h2><span>${k}</span> · ${RVAR[k].name}${o.least ? ` <small>· console ${Math.round((reasonsHeight(k, st.view) + 36) * .8)} px tall at 1536 by 864</small>` : ""}</h2>
+          <div class="spane" data-v="${k}" tabindex="0" aria-label="Variant ${k}, ${SHORT[st.view]}"></div>
+          <dl class="sfacts"><dt>IDEA</dt><dd>${RVAR[k].line.split(". ").slice(0, 2).join(". ")}.</dd><dt>BOT PICKED</dt><dd>${FACTS[k].pick}</dd><dt>VERBOSE</dt><dd>${FACTS[k].verbose}</dd><dt>COSTS</dt><dd>${FACTS[k].cost}</dd></dl>
+        </div>`).join("")}</div>
+        ${WORDS}
+      </div>`;
+    const panes = [...reasonsEl.querySelectorAll(".spane")];
+    const z = (st.zoom === "fit" ? Math.max(.2, (panes[0].clientWidth - 12) / (WIDE * scale)) : st.zoom) * scale;
+    panes.forEach(p => { const H = reasonsHeight(p.dataset.v, st.view); p.innerHTML = `<div style="zoom:${z};position:relative;width:${WIDE}px;height:${H}px">${reasonsView(p.dataset.v, st.view, "position:absolute;left:0;top:0")}</div>`; });
+    document.getElementById("szoom").textContent = Math.round(z / scale * 100) + "%";
+    const all = (left, but) => panes.forEach(p => { if (p !== but) p.scrollLeft = left * (p.scrollWidth - p.clientWidth); });
+    all(st.at);
+    let lead = null;
+    panes.forEach(p => {
+      p.addEventListener("scroll", () => { if (lead && lead !== p) return; lead = p; const room = p.scrollWidth - p.clientWidth; st.at = room > 0 ? p.scrollLeft / room : 0; all(st.at, p); requestAnimationFrame(() => { lead = null; }); });
+      p.addEventListener("pointerdown", e => { if (e.button !== 0) return; const x = e.clientX, from = p.scrollLeft; p.classList.add("drag"); p.setPointerCapture(e.pointerId);
+        const move = m => { p.scrollLeft = from - (m.clientX - x); }, up = () => { p.classList.remove("drag"); p.removeEventListener("pointermove", move); p.removeEventListener("pointerup", up); p.removeEventListener("pointercancel", up); };
+        p.addEventListener("pointermove", move); p.addEventListener("pointerup", up); p.addEventListener("pointercancel", up); });
+    });
+  };
+  const step = by => { const i = KEYS.indexOf(st.view) + by; if (i >= 0 && i < KEYS.length) { st.view = KEYS[i]; keep(); draw(); } };
+  reasonsEl.addEventListener("click", e => {
+    const b = e.target.closest(".sbtn"); if (!b) return;
+    const { act, val } = b.dataset;
+    if (act === "view") st.view = val;
+    else if (act === "layout") { st.layout = val; st.zoom = val === "rows" ? "fit" : .8; st.at = 0; }
+    else if (act === "go") st.at = +val;
+    else if (val === "fit") st.zoom = "fit";
+    else { const now = st.zoom === "fit" ? parseInt(document.getElementById("szoom").textContent, 10) / 100 : st.zoom; st.zoom = val === "in" ? (ZOOMS.find(s => s > now + .01) ?? now) : ([...ZOOMS].reverse().find(s => s < now - .01) ?? now); }
+    keep(); draw();
+  });
+  addEventListener("keydown", e => { if (e.target.closest("button")) return; if (e.key === "ArrowRight") step(1); else if (e.key === "ArrowLeft") step(-1); });
+  let wide = innerWidth;
+  addEventListener("resize", () => { if (innerWidth !== wide) { wide = innerWidth; if (st.zoom === "fit") draw(); } });
+  draw();
 } else {
   reasonsEl.innerHTML = `<h1>Step 3: one sentence for the bot picked</h1><div class="note" style="max-width:1100px">Three places for the sentence that says what the bot picked is doing and which rule made it so, and for the rocks its pick weighed at the log's VERBOSE level (reasons plan, Task 0). The lanes are the ones built. Every number is a placeholder.</div>`
     + Object.keys(RVAR).map(k => `<h2 style="margin-top:28px"><span>${k}</span> · ${RVAR[k].name}</h2><div class="note" style="max-width:1100px">${RVAR[k].line}</div>` + Object.keys(RV).map(w => `<span class="tag">${RV[w].say}</span><div class="g" style="width:max-content">${rpanel(k, w)}</div>`).join("")).join("");
 }
 
-const q = new URLSearchParams(location.search), only = q.get("only"), view = q.get("view");
+const q = new URLSearchParams(ASKED), only = q.get("only"), view = q.get("view");
 if (only) {
   document.body.dataset.only = only;
   document.getElementById(only).style.display = "block";
