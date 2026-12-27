@@ -57,12 +57,7 @@ public sealed class PresenterHands
     public async Task Click(Control control)
     {
         await ScrollTo(control);
-        var viewport = control.GetViewport();
-        var at = Centre(control);
-
-        await Move(viewport, at, Vector2.Zero, 0);
-        await LeftButton(viewport, at, pressed: true);
-        await LeftButton(viewport, at, pressed: false);
+        await ClickAt(control, control.Size / 2);
     }
 
     /// <summary>

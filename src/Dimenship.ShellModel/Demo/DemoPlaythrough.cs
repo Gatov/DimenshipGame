@@ -133,6 +133,8 @@ public static class DemoPlaythrough
         var missions = new MissionMonitorModel(MissionMonitorModel.PadsOf(engine.Snapshot));
         ShellFacts Facts() => PublisherDemo.Facts(catalog, engine.Snapshot, draft, missions);
 
+        void Pressed(string step) => pressed?.Invoke(director.Current.Id, step);
+
         InvalidOperationException NotTaken(string screen, string step, string? why) =>
             new($"On '{director.Current.Id}' at tick {engine.Snapshot.Tick}, the {screen} screen would not {step}: {why ?? "it changed nothing"}");
 
@@ -240,7 +242,7 @@ public static class DemoPlaythrough
             {
                 if (!done)
                     throw NotTaken("Programs", step, screen.Refused?.Reason);
-                pressed?.Invoke(director.Current.Id, step);
+                Pressed(step);
                 screen.See(engine.Snapshot);
             }
 
@@ -269,7 +271,7 @@ public static class DemoPlaythrough
                     throw NotTaken("Robotics", step, strip?.Refusal ?? (strip?.Button is { Enabled: false } off ? off.Text : null));
                 }
 
-                pressed?.Invoke(director.Current.Id, step);
+                Pressed(step);
                 draft = screen.Draft;
                 screen.See(engine.Snapshot);
                 Settle();
@@ -315,24 +317,26 @@ public static class DemoPlaythrough
             e.Insert(ProgramPath.List(path, ProgramPath.Stages), above, stage);
         }));
 
-        // The trip the miners' lesson asks about and tries again: the latest two-bot trip home from the Rift.
+        // The trip the miners' lesson asks about and tries again: the crew's trip, home.
         MissionState CrewHome(string step) =>
-            engine.Snapshot.Missions.LastOrDefault(m => m.Site == Rift && m.Phase == MissionPhase.Delivered && m.Bays.Count >= 2)
-            ?? throw NotTaken("Missions", step, "no crew is home from the Shallow Rift");
+            CrewTrip(engine.Snapshot) is { Phase: MissionPhase.Delivered } home
+                ? home
+                : throw NotTaken("Missions", step, "no crew is home from the Shallow Rift");
 
         // Why: REPLAY on the trip's line of the log, then a press on a bot's lane. The model takes both or the run stops.
         void AskWhy()
         {
-            missions.Open(CrewHome("open a crew's REPLAY"), catalog, engine.Snapshot);
+            const string open = "open a crew's REPLAY";
+            missions.Open(CrewHome(open), catalog, engine.Snapshot);
             if (missions.Replay is null || missions.Lanes is null)
-                throw NotTaken("Missions", "open a crew's REPLAY", "the trip has no replay with lanes");
-            pressed?.Invoke(director.Current.Id, "REPLAY");
+                throw NotTaken("Missions", open, "the trip has no replay with lanes");
+            Pressed("REPLAY");
             Settle();
 
             missions.PickLane(0);
             if (missions.PickedLane != 0 || !missions.AskedACrewWhy)
                 throw NotTaken("Missions", "pick a bot on the replay's lanes", "the pick was not taken as asking a crew");
-            pressed?.Invoke(director.Current.Id, "PICK");
+            Pressed("PICK");
             Settle();
         }
 
@@ -341,11 +345,11 @@ public static class DemoPlaythrough
         void TryIt()
         {
             var setup = new SimulationComposer(catalog, engine.Snapshot, new SimulationSetup(), CrewHome("open SIMULATE").Id);
-            pressed?.Invoke(director.Current.Id, "SIMULATE");
+            Pressed("SIMULATE");
             if (setup.Trip is not { } trip)
                 throw NotTaken("simulation's setup", "RUN SIMULATION", setup.Words.NothingAboard);
             missions.OpenSimulation(trip, engine.Snapshot, catalog);
-            pressed?.Invoke(director.Current.Id, "RUN SIMULATION");
+            Pressed("RUN SIMULATION");
             Settle();
         }
 

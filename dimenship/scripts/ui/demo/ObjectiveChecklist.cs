@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Dimenship.ShellModel.Demo;
 using Godot;
 
@@ -157,15 +158,10 @@ public sealed partial class ObjectiveChecklist : VBoxContainer
 
     private void ShowHint(IReadOnlyList<bool> ticks)
     {
-        var standing = _bound?.HintedObjectives(ticks) ?? System.Array.Empty<int>();
+        var standing = _bound?.HintedObjectives(ticks);
         for (var i = 0; i < _hints.Count; i++)
         {
-            var stands = false;
-            for (var k = 0; k < standing.Count && !stands; k++)
-            {
-                stands = standing[k] == i;
-            }
-
+            var stands = standing?.Contains(i) == true;
             if (_hints[i] is { } hint && hint.Visible != stands)
             {
                 hint.Visible = stands;

@@ -179,11 +179,7 @@ public class PublisherDemoTests
         vessel.PutInHangar(Runs.Miner);
         vessel.PutInHangar(Runs.Miner);
         vessel.Engine.Advance(1);
-        var rules = new[]
-        {
-            Vessel.Catalog.Program(new ProgramId("nearest_rock"))!.Rules[0],
-            Targeting(new WhereNumber("load", Comparison.GreaterOrEqual, PublisherDemo.BotLoad), new SortBy("distance", SortOrder.Low)).Rules[0],
-        };
+        var rules = TaughtRules(Vessel.Catalog.Program(new ProgramId("nearest_rock"))!);
         return (vessel.Engine, ((CommandAccepted)vessel.Engine.Execute(new AddProgram(ProgramFor.OfPurpose(Runs.Mining), "Mine", rules))).Program!.Value);
     }
 
@@ -1087,13 +1083,13 @@ public class PublisherDemoTests
     }
 
     /// <summary>The shipped program with the lesson's where in its target, as the hints lead to.</summary>
-    private static FacilityProgram Taught => Targeting(new WhereNumber("load", Comparison.GreaterOrEqual, PublisherDemo.BotLoad), new SortBy("distance", SortOrder.Low)) with
+    private static FacilityProgram Taught => Targeting() with { Rules = TaughtRules(Runs.NearestRock) };
+
+    /// <summary>The shipped program's first rule, then a target that leaves rocks under a bot's load: the lesson's program.</summary>
+    private static ProgramRule[] TaughtRules(FacilityProgram shipped) => new[]
     {
-        Rules = new[]
-        {
-            Runs.NearestRock.Rules[0],
-            Targeting(new WhereNumber("load", Comparison.GreaterOrEqual, PublisherDemo.BotLoad), new SortBy("distance", SortOrder.Low)).Rules[0],
-        },
+        shipped.Rules[0],
+        Targeting(new WhereNumber("load", Comparison.GreaterOrEqual, PublisherDemo.BotLoad), new SortBy("distance", SortOrder.Low)).Rules[0],
     };
 
     /// <summary>

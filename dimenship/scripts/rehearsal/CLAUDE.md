@@ -34,9 +34,9 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   Rift trip it visits the EVENTS card and comes back by the trip's card. **The miners' lesson is why, try, fly**
   (`docs/superpowers/specs/2026-12-27-demo-shows-why-and-tries-it-design.md`): the EVENTS card (or nothing where the
   log already stands in the main space, as after a jump), REPLAY on the line of the last trip home, the first mark of
-  the first bot's lane and then the lane at the nearest tick before it that the lanes take for no mark (`ReplayLaneLayout.MarkAt`, never a count of ticks, which is a few pixels in a narrow window); the lesson; SIMULATE, the setup's two times, RUN
+  the first bot's lane and then the lane at the nearest tick before it that the lanes take for no mark (`ReplayLanesView.PlaceBeforeMark`, by the view's own test of a press and never a count of ticks, which is a few pixels in a narrow window); the lesson; SIMULATE, the setup's two times, RUN
   SIMULATION and a look at it; then the launch. **A link in the log and a place on a lane are pressed where the control
-  that draws them says they stand** (`EventLogPanel.LinkPlace`, `ReplayLanesView.PlaceOf` and `PlaceOfMark`, with
+  that draws them says they stand** (`EventLogPanel.LinkPlace`, `ReplayLanesView.PlaceOfMark` and `PlaceBeforeMark`, with
   `PresenterHands.ClickAt`), never by code and never at a place the autopilot reckoned: the log's place is one its label
   has confirmed takes a link's click (`Control.GetCursorShape`), since the engine says where a line stands and not where a
   link does. The press on the mark is held to the lesson's first step ticking, and RUN SIMULATION to its fourth, so a press that asked nothing and a simulation that tried nothing stop the run. **The simulation's setup is waited for

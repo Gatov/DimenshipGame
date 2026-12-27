@@ -7,7 +7,6 @@ using System.Text;
 using System.Threading.Tasks;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
-using Dimenship.Shell;
 using Dimenship.Ui;
 using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Missions;
@@ -290,18 +289,12 @@ public partial class Autopilot : Node
             return null;
         }
 
-        if (await Hands.Until(() => Card(events: true), PresenterHands.UiWaitMs) is not { } card)
-        {
-            return NotOnScreen;
-        }
-
-        await ClickAndPause(card);
-        return null;
+        return await ClickWhen("click the EVENTS card", () => Card(events: true)).Act();
     }
 
     /// <summary>The replay's lanes as they stand on screen, or null while no replay shows any.</summary>
     private ReplayLanesView? LanesOnScreen() =>
-        Hands.All<ReplayLanesView>("Control").FirstOrDefault(view => view.IsVisibleInTree() && view.Lanes is not null);
+        Hands.All<ReplayLanesView>("Control").FirstOrDefault(view => view.IsVisibleInTree() && view.ShowsLanes);
 
     /// <summary>
     /// REPLAY on the line of the last trip home, pressed where the log draws it, and the replay standing with its lanes,
@@ -344,8 +337,9 @@ public partial class Autopilot : Node
             return "the first bot's lane has no mark";
         }
 
+        var asked = ObjectiveOf(MinersLesson, "See why");
         await Hands.ClickAt(view, mark);
-        if (!await Hands.Until(() => Ticked("See why"), PresenterHands.UiWaitMs))
+        if (!await Hands.Until(() => Ticked(MinersLesson, asked), PresenterHands.UiWaitMs))
         {
             return "the press did not tick the lesson's first step";
         }
@@ -354,51 +348,52 @@ public partial class Autopilot : Node
         return null;
     }
 
-    /// <summary>Whether the step of the miners' lesson whose words start with <paramref name="startsWith"/> has ticked on the checklist.</summary>
-    private bool Ticked(string startsWith) =>
-        FindOverlay()?.Glance is { BeatId: "tune_miners" } glance
-        && glance.Ticked(PublisherDemo.Beats.First(beat => beat.Id == "tune_miners").Objectives.ToList()
-            .FindIndex(objective => objective.Text.StartsWith(startsWith, StringComparison.Ordinal)));
+    /// <summary>The miners' lesson, whose two offered steps the autopilot holds its presses to.</summary>
+    private const string MinersLesson = "tune_miners";
+
+    /// <summary>The place on <paramref name="beatId"/>'s checklist of the step whose words start with <paramref name="startsWith"/>, or -1.</summary>
+    private static int ObjectiveOf(string beatId, string startsWith) =>
+        PublisherDemo.Beats.First(beat => beat.Id == beatId).Objectives.ToList()
+            .FindIndex(objective => objective.Text.StartsWith(startsWith, StringComparison.Ordinal));
+
+    /// <summary>Whether step <paramref name="index"/> of <paramref name="beatId"/> has ticked on the checklist on screen. A step the beat has not (-1) never has.</summary>
+    private bool Ticked(string beatId, int index) =>
+        FindOverlay()?.Glance is { } glance && glance.BeatId == beatId && index >= 0 && glance.Ticked(index);
 
     /// <summary>
-    /// A press on the first bot's lane just left of its first mark: what the bot was doing when it chose. The tick is the
-    /// nearest before the mark whose place the lanes take for the lane and for no mark (<see cref="ReplayLaneLayout.MarkAt"/>,
-    /// the press's own rule), found from the lanes as they stand: a fixed number of ticks is a few pixels in a narrow
-    /// window, and a press that near is a second press on the mark, played and reported as the lane's.
+    /// A press on the first bot's lane just left of its first mark: what the bot was doing when it chose. Where that is
+    /// is the lanes' to say (<c>ReplayLanesView.PlaceBeforeMark</c>), by the test they put a press to.
     /// </summary>
     private async Task<string?> PressBeforeTheMark()
     {
-        if (LanesOnScreen() is not { } view || view.Lanes is not { } lanes || lanes.Bots[0].Marks.Count == 0)
+        if (LanesOnScreen() is not { } view || view.PlaceOfMark(0, 0) is null)
         {
             return "the first bot's lane has no mark";
         }
 
-        var marks = Enumerable.Range(0, lanes.Bots[0].Marks.Count).Select(mark => view.PlaceOfMark(0, mark)!.Value.X).ToList();
-        for (var tick = lanes.Bots[0].Marks[0].At - 1; tick >= lanes.WorkStart; tick--)
+        if (view.PlaceBeforeMark(0, 0) is not { } place)
         {
-            if (view.PlaceOf(0, tick) is { } place && ReplayLaneLayout.MarkAt(marks, place.X) < 0)
-            {
-                await Hands.ClickAt(view, place);
-                await Hands.Pause(_pace.ActionMs);
-                return null;
-            }
+            return "no place on the lane left of its first mark is clear of a mark";
         }
 
-        return "no place on the lane left of its first mark is clear of a mark";
+        await Hands.ClickAt(view, place);
+        await Hands.Pause(_pace.ActionMs);
+        return null;
     }
 
     /// <summary>
-    /// The simulation's setup, which is the launch holoscreen under a name of its own, so a wait for it is never
-    /// answered by a launch's screen nor a launch's by it.
+    /// The launch holoscreen that stands under <paramref name="name"/>. A launch's and the simulation's setup are one
+    /// screen under two names, so a wait for either is never answered by the other.
     /// </summary>
-    private LaunchHoloscreen? SimulationSetupScreen() =>
-        GetTree().Root.FindChild("SimulationSetup", true, false) as LaunchHoloscreen;
+    private LaunchHoloscreen? Holoscreen(string name) => GetTree().Root.FindChild(name, true, false) as LaunchHoloscreen;
 
-    /// <summary>The setup is up and has finished rising: a press while it rises only finishes the rise.</summary>
-    private async Task<string?> WaitForSimulationSetup() =>
-        await Hands.Until(() => SimulationSetupScreen() is { Revealing: false }, PresenterHands.UiWaitMs)
-            ? null
-            : NotOnScreen;
+    /// <summary>The screen is up and has finished rising: a press while it rises only finishes the rise. The autopilot's own eyes, not a wait on the game.</summary>
+    private async Task<string?> WaitToSettle(Func<LaunchHoloscreen?> screen) =>
+        await Hands.Until(() => screen() is { Revealing: false }, PresenterHands.UiWaitMs) ? null : NotOnScreen;
+
+    private LaunchHoloscreen? SimulationSetupScreen() => Holoscreen("SimulationSetup");
+
+    private Task<string?> WaitForSimulationSetup() => WaitToSettle(SimulationSetupScreen);
 
     /// <summary>
     /// RUN SIMULATION, the setup closing on it, and the lesson's step for it ticking, which is how a simulation that
@@ -411,13 +406,14 @@ public partial class Autopilot : Node
             return NotOnScreen;
         }
 
+        var tried = ObjectiveOf(MinersLesson, "Try it");
         await Hands.Click(run);
         if (!await Hands.Until(() => SimulationSetupScreen() is not { } screen || screen.IsQueuedForDeletion(), PresenterHands.UiWaitMs))
         {
             return "the simulation's setup stayed open";
         }
 
-        if (!await Hands.Until(() => Ticked("Try it"), PresenterHands.UiWaitMs))
+        if (!await Hands.Until(() => Ticked(MinersLesson, tried), PresenterHands.UiWaitMs))
         {
             return "the simulation did not tick the lesson's step for it";
         }
@@ -712,15 +708,14 @@ public partial class Autopilot : Node
     /// </summary>
     private Task<string?> WaitForObjective(string beatId, string startsWith) => OnTheGame<string?>(async () =>
     {
-        var index = PublisherDemo.Beats.First(b => b.Id == beatId).Objectives.ToList()
-            .FindIndex(o => o.Text.StartsWith(startsWith, StringComparison.Ordinal));
+        var index = ObjectiveOf(beatId, startsWith);
         if (index < 0)
         {
             return $"no objective \"{startsWith}\" in {beatId}";
         }
 
         var startMs = _clockMs;
-        while (FindOverlay()?.Glance is not { } glance || glance.BeatId != beatId || !glance.Ticked(index))
+        while (!Ticked(beatId, index))
         {
             if (FindOverlay()?.Glance is { } moved && moved.BeatId != beatId)
             {
@@ -765,14 +760,9 @@ public partial class Autopilot : Node
         Press("press UNLOAD TO HOLD", "UNLOAD TO HOLD"),
     ];
 
-    private LaunchHoloscreen? LaunchScreen() =>
-        GetTree().Root.FindChild("LaunchHoloscreen", true, false) as LaunchHoloscreen;
+    private LaunchHoloscreen? LaunchScreen() => Holoscreen("LaunchHoloscreen");
 
-    /// <summary>The launch holoscreen is up and has finished rising; the autopilot's own eyes, not a wait on the game.</summary>
-    private async Task<string?> WaitForLaunchScreen() =>
-        await Hands.Until(() => LaunchScreen() is { Revealing: false }, PresenterHands.UiWaitMs)
-            ? null
-            : NotOnScreen;
+    private Task<string?> WaitForLaunchScreen() => WaitToSettle(LaunchScreen);
 
     /// <summary>
     /// CONFIRM LAUNCH, and the screen closing on it, which is how an accepted launch shows. A launch

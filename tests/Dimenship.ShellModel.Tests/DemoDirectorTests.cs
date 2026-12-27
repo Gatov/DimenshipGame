@@ -306,8 +306,7 @@ public class DemoDirectorTests
 
     private static Objective Hinted(string? hint, bool suggested = false) => new("step", _ => false, suggested, hint);
 
-    private static Beat BeatOf(params Objective[] steps) =>
-        new("b", BeatKind.Directive, "K", "T", new[] { "a" }, steps, null, Array.Empty<string>());
+    private static Beat BeatOf(params Objective[] steps) => Tracked("b", steps);
 
     /// <summary>
     /// A suggested step never hides the hint of the step that must be done (demo shows why spec, Decision 2): a player
@@ -394,9 +393,7 @@ public class DemoDirectorTests
 
     private static DemoDirector OnAFact(Func<DemoState, bool> fact) => new(new[]
     {
-        new Beat("work", BeatKind.Directive, "K", "Work", new[] { "b" },
-            new[] { new Objective("the shell's", fact, Suggested: true), new Objective("the world's", _ => false) },
-            null, Array.Empty<string>()),
+        Tracked("work", new Objective("the shell's", fact, Suggested: true), new Objective("the world's", _ => false)),
     });
 
     /// <summary>

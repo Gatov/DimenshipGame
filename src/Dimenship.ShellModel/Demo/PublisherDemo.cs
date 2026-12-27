@@ -315,9 +315,24 @@ public static class PublisherDemo
     /// </para>
     /// </summary>
     public static ShellFacts Facts(ContentCatalog catalog, WorldSnapshot snapshot, BotDesign? draft, MissionMonitorModel? missions) =>
-        new(CameraFitted(catalog, snapshot, draft),
-            missions?.AskedACrewWhy == true,
-            missions?.Simulated.Any(TriesTheLesson) == true);
+        new(CameraFitted(catalog, snapshot, draft), missions?.AskedACrewWhy == true, TriedTheLesson(missions));
+
+    /// <summary>
+    /// Whether any simulation run tried the lesson, the newest asked first. The overlay asks on every frame of every
+    /// beat, so nothing is made to ask it with none run, and once one has tried it the asking usually ends at that one.
+    /// </summary>
+    private static bool TriedTheLesson(MissionMonitorModel? missions)
+    {
+        for (var i = (missions?.Simulated.Count ?? 0) - 1; i >= 0; i--)
+        {
+            if (TriesTheLesson(missions!.Simulated[i]))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>
     /// Whether a simulated trip tried the miners' lesson (demo shows why spec, Decision 2): it has a crew, and every copy

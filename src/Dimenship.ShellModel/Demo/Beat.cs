@@ -136,29 +136,27 @@ public sealed record Beat(
     /// </summary>
     public IReadOnlyList<int> HintedObjectives(IReadOnlyList<bool> ticks)
     {
-        var count = Math.Min(Objectives.Count, ticks.Count);
-        var required = -1;
-        for (var i = 0; i < count && required < 0; i++)
+        var hinted = new List<int>();
+        for (var i = 0; i < Objectives.Count && i < ticks.Count; i++)
         {
-            if (!ticks[i] && !Objectives[i].Suggested)
+            if (ticks[i])
             {
-                required = i;
+                // The open suggestions gathered so far stand behind a ticked step.
+                hinted.Clear();
+                continue;
+            }
+
+            if (Objectives[i].Hint is not null)
+            {
+                hinted.Add(i);
+            }
+
+            if (!Objectives[i].Suggested)
+            {
+                return hinted;
             }
         }
 
-        if (required < 0)
-        {
-            return Array.Empty<int>();
-        }
-
-        // Back from the step that must be done over the open steps before it, which are suggested ones: a required
-        // step open there would have been the first.
-        var first = required;
-        while (first > 0 && !ticks[first - 1])
-        {
-            first--;
-        }
-
-        return Enumerable.Range(first, required - first + 1).Where(i => Objectives[i].Hint is not null).ToList();
+        return Array.Empty<int>();
     }
 }

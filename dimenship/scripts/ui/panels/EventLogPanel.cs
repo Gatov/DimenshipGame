@@ -290,10 +290,18 @@ public sealed partial class EventLogPanel : PanelBase
     /// </summary>
     private static string Link(MissionId id, TripLink link) => link == TripLink.None
         ? ""
-        : Linked(id.Value.ToString(CultureInfo.InvariantCulture), link == TripLink.Watch ? "WATCH" : "REPLAY");
+        : Linked(Target(id), link == TripLink.Watch ? "WATCH" : "REPLAY");
 
     private static string Linked(string target, string word) =>
-        $"  [url={target}][color=#{ShellPalette.Accent.ToHtml(false)}]{word}[/color][/url]";
+        $"  {Opens(target)}[color=#{ShellPalette.Accent.ToHtml(false)}]{word}[/color]{Closes}";
+
+    /// <summary>A trip's own link's target, its bare number.</summary>
+    private static string Target(MissionId id) => id.Value.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>How a link to <paramref name="target"/> opens in the text written, and how every link closes: <see cref="LinkPlace"/> looks for both.</summary>
+    private static string Opens(string target) => $"[url={target}]";
+
+    private const string Closes = "[/url]";
 
     /// <summary>
     /// What a SIMULATE link's target starts with, before its trip's number (trip simulation spec, Decision 11). A trip's
@@ -322,7 +330,7 @@ public sealed partial class EventLogPanel : PanelBase
             return null;
         }
 
-        var opening = $"[url={trip.Value.ToString(CultureInfo.InvariantCulture)}]";
+        var opening = Opens(Target(trip));
         var written = _written.Split('\n');
         var row = Array.FindIndex(written, line => line.Contains(opening, StringComparison.Ordinal));
         var parsed = _output.GetParsedText();
@@ -334,7 +342,7 @@ public sealed partial class EventLogPanel : PanelBase
 
         // The words before the link are the line as written with its tags left out, which is how the label counts them.
         var opens = written[row].IndexOf(opening, StringComparison.Ordinal);
-        var closes = written[row].IndexOf("[/url]", opens, StringComparison.Ordinal);
+        var closes = written[row].IndexOf(Closes, opens, StringComparison.Ordinal);
         if (closes < 0)
         {
             return null;
