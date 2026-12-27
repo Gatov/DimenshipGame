@@ -51,7 +51,7 @@ internal sealed class EngineOrderWorld(
                 rooms.Add(new RoomView(
                     facility.Id,
                     resolve.Archetype(facility).Type,
-                    resolve.Archetype(facility).Run,
+                    resolve.Run(facility),
                     ListedTicks(facility),
                     LastRecipe(facility),
                     resolve.SwitchOverTicks(facility))
@@ -295,7 +295,7 @@ internal sealed class EngineOrderWorld(
         var listed = 0L;
         foreach (var job in RoomJobs(room))
         {
-            listed += resolve.Shape(room, job.Job).TicksFor(LotsLeft(job));
+            listed += resolve.Shape(room, job.Job).TicksFor(RoomList.LotsLeft(job));
         }
 
         return listed;
@@ -330,7 +330,4 @@ internal sealed class EngineOrderWorld(
             }
         }
     }
-
-    /// <summary>A job's lots not yet made, in a long, because they are multiplied by quantities here.</summary>
-    private static long LotsLeft(TaskInstance job) => RoomList.LotsLeft(job);
 }

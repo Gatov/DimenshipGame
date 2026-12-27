@@ -31,7 +31,7 @@ public sealed class MakeHereModel : IParked
 {
     public static ParkedLifetime Lifetime => ParkedLifetime.World;
 
-    private readonly Func<WorldSnapshot, FacilityArchetypeId, IReadOnlyList<MakeTarget>> _targets;
+    private readonly Func<WorldSnapshot, ExecutorState, IReadOnlyList<MakeTarget>> _targets;
     private readonly Func<OrderRequest, OrderPlan> _planner;
     private readonly Func<OrderPlan, CommandResult> _placer;
     private readonly Dictionary<FacilityType, (SchematicId Recipe, long Lots)> _asked = new();
@@ -42,7 +42,7 @@ public sealed class MakeHereModel : IParked
     /// <param name="planner">Plans a request against the world as it stands.</param>
     /// <param name="placer">Places a plan as a new order.</param>
     public MakeHereModel(
-        Func<WorldSnapshot, FacilityArchetypeId, IReadOnlyList<MakeTarget>> targets,
+        Func<WorldSnapshot, ExecutorState, IReadOnlyList<MakeTarget>> targets,
         Func<OrderRequest, OrderPlan> planner,
         Func<OrderPlan, CommandResult> placer)
     {
@@ -130,7 +130,7 @@ public sealed class MakeHereModel : IParked
         Facility = facility.Id;
         _kind = facility.Type;
         _unlocked = snapshot.UnlockedRecipes;
-        Targets = _targets(snapshot, facility.Archetype);
+        Targets = _targets(snapshot, facility);
         if (Targets.Count > 0)
         {
             _asked.TryAdd(_kind, (Targets[0].Recipe, Targets[0].Shape.FullRun));

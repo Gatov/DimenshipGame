@@ -245,7 +245,7 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
     private static void OrderParts(ControllerContext context, Rules rules, ItemAmount goal)
     {
         var recipe = context.Catalog.Schematics.ForOutput(goal.Item).First(s => !s.ByRequestOnly);
-        var lots = (goal.Quantity + recipe.Output.Quantity - 1) / recipe.Output.Quantity;
+        var lots = recipe.LotsFor(goal.Quantity);
         foreach (var input in recipe.Inputs)
         {
             OrderPart(context, rules, input.Item, lots * input.Quantity - context.FreeInHold(input.Item));
@@ -261,8 +261,7 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
             return null;
         }
 
-        var made = recipe.Output.Quantity;
-        return context.Order(new ItemAmount(part, (lacked + made - 1) / made * made), recipe: recipe.Id);
+        return context.Order(new ItemAmount(part, recipe.LotsFor(lacked) * recipe.Output.Quantity), recipe: recipe.Id);
     }
 
     /// <summary>

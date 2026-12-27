@@ -227,7 +227,7 @@ swaps one with the choice above. `Revert` is an edit like any other. `AddRule()`
 `RenameRule(index, name)` answers false and changes nothing for a name `ProgramCheck.RuleNameFault` refuses; a rename is
 an edit, undone like one, and enough to make the draft `Changed`. `Apply`
 is the command, `AddProgram` or `ChangeProgram`, or null, and a rename is its own command outside the draft.
-**A job's size has a number and a unit** (`SlotUse.Batches`, `SlotUse.Unit`): `FullRunOf` is the full run it converts by, null where the product has several recipes, and then
+**A job's size has a number and a unit** (`SlotUse.Number`, `SlotUse.Unit`): `FullRunOf` is the full run it converts by, null where the product has several recipes, and then
 a change of unit starts at 1 and there is no hint.
 
 **`ProgramBlocks`** is what can be dropped for a type (a `ProgramFor`: a facility type or the purpose of a bot's tool; a bot is offered

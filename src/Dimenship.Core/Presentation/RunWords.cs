@@ -28,22 +28,18 @@ public static class RunWords
     public static string Of(ItemDefinition good, long lot, RunShape shape, long lots)
     {
         ArgumentNullException.ThrowIfNull(good);
-        var (full, rest) = (lots / shape.FullRun, lots % shape.FullRun);
-        var runs = full + (rest > 0 ? 1 : 0);
+        var (full, last) = shape.Runs(lots);
+        var runs = full + (last > 0 ? 1 : 0);
         var time = $"{Number(shape.TicksFor(lots))} s";
         if (runs <= 1)
         {
             return $"1 RUN · {time}";
         }
 
-        var each = ItemQuantity.Digits(shape.FullRun * lot);
-        var parts = full == 1 ? each : $"{Number(full)} x {each}";
-        if (rest > 0)
-        {
-            parts += $" + {ItemQuantity.Digits(rest * lot)}";
-        }
-
-        return $"{parts}{(good.Unit == ItemUnit.Kilogram ? " kg" : string.Empty)} · {Number(runs)} RUNS · {time}";
+        var times = full == 1 ? string.Empty : $"{Number(full)} x ";
+        var each = shape.FullRun * lot;
+        var parts = last > 0 ? $"{ItemQuantity.Digits(each)} + {ItemQuantity.Plain(good, last * lot)}" : ItemQuantity.Plain(good, each);
+        return $"{times}{parts} · {Number(runs)} RUNS · {time}";
     }
 
     /// <summary>
@@ -57,10 +53,9 @@ public static class RunWords
     public static string Most(ItemDefinition good, long lot, RunShape shape)
     {
         ArgumentNullException.ThrowIfNull(good);
-        var weighed = good.Unit == ItemUnit.Kilogram;
         var energy = (shape.LotEnergy * Units.MilliPerUnit + lot / 2) / lot;
-        var most = ItemQuantity.Digits(shape.FullRun * lot);
-        return $"UP TO {most}{(weighed ? " kg" : string.Empty)} A RUN · {Number(energy)} kJ {(weighed ? "A KG" : "EACH")}";
+        var most = ItemQuantity.Plain(good, shape.FullRun * lot);
+        return $"UP TO {most} A RUN · {Number(energy)} kJ {(good.Unit == ItemUnit.Kilogram ? "A KG" : "EACH")}";
     }
 
     private static string Number(long value) => value.ToString("N0", CultureInfo.InvariantCulture);

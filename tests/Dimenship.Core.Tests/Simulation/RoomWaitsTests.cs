@@ -154,7 +154,7 @@ public class RoomWaitsTests
         Assert.That(Stands(Alpha), Is.EqualTo(RoomWait.WaitingForDelivery), "a batch");
 
         Alpha.Current = job.Id;
-        job.RunActive = true;
+        job.RunLots = 1;
         Alpha.Wait = RoomWait.NoPower;
         Assert.That(Stands(Alpha), Is.EqualTo(RoomWait.NoPower), "a run in hand keeps what the tick said");
 

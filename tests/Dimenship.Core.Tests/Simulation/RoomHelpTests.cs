@@ -202,7 +202,7 @@ public class RoomHelpTests
     public void AnUnfinishedRunOfACancelledOrder_ReadsBeingMade_NotOnTheWay()
     {
         Lacks(FactoryA, Component);
-        Ordered(FactoryC, PressComponents, state: OrderState.Cancelled).RunActive = true;
+        Ordered(FactoryC, PressComponents, state: OrderState.Cancelled).RunLots = 1;
 
         Assert.That(Help(FactoryA), Is.EqualTo(Says(HelpKind.BeingMade)));
     }
@@ -330,11 +330,11 @@ public class RoomHelpTests
 
         Lacks(FactoryA, BasicMetals);
         var run = Ordered(FactoryC, PressComponents, state: OrderState.Cancelled);
-        run.RunActive = true;
+        run.RunLots = 1;
         Assert.That(Help(ReactorA), Is.EqualTo(Says(HelpKind.BeingMade)), "a run in hand, of whatever order");
 
-        run.RunActive = false;
-        Task(new Produce(PressComponents, null), FactoryC).RunActive = true;
+        run.RunLots = 0;
+        Task(new Produce(PressComponents, null), FactoryC).RunLots = 1;
         Assert.That(Help(ReactorA), Does.StartWith("Loop"), "a run nobody ordered is no help, and only the other broke it");
         GoesHome(Component);
         Assert.That(Help(ReactorA), Is.EqualTo(Says(HelpKind.BeingMade)), "goods going home");

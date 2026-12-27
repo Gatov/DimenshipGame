@@ -471,13 +471,9 @@ public sealed record TaskDto
 
     public int? RunLots { get; init; }
 
-    public bool? RunActive { get; init; }
-
     public bool? RunAwaitingDeposit { get; init; }
 
     public long? TicksDoneThisRun { get; init; }
-
-    public long? EnergyChargedThisRun { get; init; }
 
     public long? MovedQuantity { get; init; }
 

@@ -390,7 +390,7 @@ public sealed partial class SimulationEngine
         CutDeliveries(order.Id);
         foreach (var jobId in order.Jobs)
         {
-            if (State.Tasks.Task(jobId) is { IsFinished: false, RunActive: false, RunAwaitingDeposit: false } job)
+            if (State.Tasks.Task(jobId) is { IsFinished: false, RunActive: false } job)
             {
                 job.State = TaskState.Complete;
                 job.CompletedAtTick = State.Clock.Tick;

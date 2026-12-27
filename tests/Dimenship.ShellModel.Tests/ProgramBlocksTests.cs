@@ -94,7 +94,7 @@ public class ProgramBlocksTests
     public void AJobsSize_IsPickedInFullRuns_OrInTheProductsOwnUnit()
     {
         var parts = Slots(new SetJob(new("component"), new JobSize(SizeKind.UpToNeed, SizeUnit.FullRuns, 2)), FacilityType.Factory);
-        Assert.That(parts.Select(s => s.Use), Is.EqualTo(new[] { SlotUse.Item, SlotUse.Size, SlotUse.Batches, SlotUse.Unit }));
+        Assert.That(parts.Select(s => s.Use), Is.EqualTo(new[] { SlotUse.Item, SlotUse.Size, SlotUse.Number, SlotUse.Unit }));
         Assert.That(parts[3].Options.Select(o => o.Label), Is.EqualTo(new[] { "full runs", "Components" }));
         Assert.That((parts[3].Trail, parts[3].Hint), Is.EqualTo((")", "2 full runs = 32")));
 
@@ -106,7 +106,7 @@ public class ProgramBlocksTests
         Assert.That((either[3].Options[0].Label, either[3].Hint), Is.EqualTo(("full run", "")), "from Matter Mix or from Void Dust");
 
         var queued = Slots(new TakeOrderedWork(JobSize.FullRuns(3)), FacilityType.Factory);
-        Assert.That(queued.Select(s => (s.Use, s.Trail)), Is.EqualTo(new[] { (SlotUse.Size, ""), (SlotUse.Batches, "full runs") }));
+        Assert.That(queued.Select(s => (s.Use, s.Trail)), Is.EqualTo(new[] { (SlotUse.Size, ""), (SlotUse.Number, "full runs") }));
     }
 
     [Test]

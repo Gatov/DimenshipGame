@@ -218,8 +218,9 @@ rather than reusing it, and `WorldSave` maps between them, one method per part o
   loader, and `TryParse` alone accepts `"42"`.
 - **Sets are written sorted** and ordered collections as arrays, so two saves of one world are
   byte-identical and a diff between saves means something.
-- Saves are **version 18**, which counts lots (`lots`, `lotsDone`, `runLots`, `startedLots`; batch size spec) and has `ticksDoneThisRun` where version 17 had work done; a `runLots`
-  above a full run, or with no run in hand, is refused by path. In version 17 each bot has its `build` (`frame`, and `sockets` in the frame's order, an empty one without its `fitting`) where
+- Saves are **version 18**, which counts lots (`lots`, `lotsDone`, `runLots`, `startedLots`; batch size spec) and has `ticksDoneThisRun` where version 17 had work done, and no `runActive`
+  or `energyChargedThisRun`: a run is in hand while `runLots` is above 0, and its draw follows from its ticks. A `runLots` below 0, 0 with a run
+  waiting to be put down, or on a job no facility is on is refused by path; one above a full run is not, since a machine changed in content finishes its run. In version 17 each bot has its `build` (`frame`, and `sockets` in the frame's order, an empty one without its `fitting`) where
   version 16 had `kind`, its `letters`, and a `factory` where it may be instead of a hangar or a mission; serials are counted by `letters`; `newBotPrograms` name a `purpose`, and a
   bot's program is `for` one. `bots.homebound` holds the units on their way to a hangar, and an order's job may be an `assemble` (its `design`) or a `refit` (`bot`, `fromBuild`, `toBuild`).
   Letters are held to their form and never to the catalog's of today, so a letter changed in content refuses no campaign. A homebound unit with no

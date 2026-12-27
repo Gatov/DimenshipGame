@@ -155,14 +155,14 @@ public static class OrderList
         var jobs = order.Jobs
             .Select(job =>
             {
-                var lot = JobRecipe.Of(catalog, job.Work).Output;
+                var (product, made, asked) = JobRecipe.Progress(catalog, job.Work, job.Made, job.Lots);
                 return new OrderJobRow(
                     job.Schematic,
-                    lot.Item,
+                    product,
                     job.Room,
                     snapshot.LabelOf(job.Room),
-                    job.Made * lot.Quantity,
-                    job.Lots * lot.Quantity,
+                    made,
+                    asked,
                     IsNow(snapshot, job));
             })
             .ToList();
@@ -202,9 +202,8 @@ public static class OrderList
         }
 
         var last = order.Jobs[^1];
-        var output = JobRecipe.Of(catalog, last.Work).Output;
-        var made = output.Item == order.Goal.Item ? last.Made * output.Quantity : 0;
-        return Math.Min(made, order.Goal.Quantity);
+        var (product, made, _) = JobRecipe.Progress(catalog, last.Work, last.Made, last.Lots);
+        return product == order.Goal.Item ? Math.Min(made, order.Goal.Quantity) : 0;
     }
 
     /// <summary>Goods bound for a slot, or a bot, whose order counts arrivals where they were sent.</summary>

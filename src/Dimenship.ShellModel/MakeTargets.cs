@@ -26,7 +26,7 @@ public sealed record MakeTarget(SchematicId Recipe, ItemDefinition Good, string 
 public static class MakeTargets
 {
     /// <summary>
-    /// The recipes <paramref name="machine"/> runs that are unlocked in the world, in catalog order, which is the order the planner
+    /// The recipes <paramref name="machine"/> can run that are unlocked in the world, in catalog order, which is the order the planner
     /// itself prefers a producer in. The world's (<see cref="WorldSnapshot.UnlockedRecipes"/>) and not the
     /// scenario's opening set, or a recipe unlocked during play would be offered by the Programs view and not here.
     /// <paramref name="label"/> is the shell's item wording, passed in because it lives with the rest of the shell's
@@ -43,13 +43,13 @@ public static class MakeTargets
     /// player has to see which one they are choosing.
     /// </para>
     /// </summary>
-    public static IReadOnlyList<MakeTarget> For(ContentCatalog catalog, WorldSnapshot snapshot, FacilityArchetypeId machine, Func<ItemId, string> label)
+    public static IReadOnlyList<MakeTarget> For(ContentCatalog catalog, WorldSnapshot snapshot, ExecutorState machine, Func<ItemId, string> label)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(label);
 
-        if (catalog.Facility(machine) is not { Run: { } run, Type: var kind })
+        if (machine.Run is not { } run)
         {
             return Array.Empty<MakeTarget>();
         }
@@ -57,7 +57,7 @@ public static class MakeTargets
         var unlocked = catalog.Schematics.All.Where(r => snapshot.UnlockedRecipes.Contains(r.Id)).ToList();
 
         return unlocked
-            .Where(r => r.RequiredFacilityType == kind
+            .Where(r => r.RequiredFacilityType == machine.Type
                 && catalog.Item(r.Output.Item) is not { Bot: true }
                 && ItemTiers.Commissions(catalog, r.Output.Item) is null)
             .Select(r => new MakeTarget(

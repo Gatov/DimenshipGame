@@ -1045,7 +1045,7 @@ public static partial class WorldSave
             // The run that refits a bot has its unit until it is put down again, as a run has all it took.
             var owed = state.Bots.Homebound.Count(h => h.Frame == kind.Id)
                 + state.Bots.Bots.Count(b => b.Kind == kind.Id && b.Factory is not null
-                    && RefitUnderWay(state, b.Id) is { RunActive: false, RunAwaitingDeposit: false });
+                    && RefitUnderWay(state, b.Id) is { RunActive: false });
             if (aboard - standing != owed * Units.MilliPerUnit)
             {
                 errors.Add(new SaveError(

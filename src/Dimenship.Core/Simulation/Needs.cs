@@ -96,7 +96,7 @@ internal sealed class Needs
                 && making.Output.Item == item)
             {
                 var inHand = room.Current == job.Id ? job.RunLots : 0;
-                coming += (long)(batch.Lots - batch.StartedLots + inHand) * making.Output.Quantity;
+                coming += (long)(batch.Unstarted + inHand) * making.Output.Quantity;
             }
 
             if (decided is { Lots: > 0, Recipe.Output: var made } && made.Item == item)

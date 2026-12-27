@@ -112,8 +112,8 @@ public static partial class WorldSave
     /// Restores the orders, and reports every way the book and the tasks could disagree rather than
     /// mending one: a job that names no facility's job for an amount, one in a queue, or another
     /// order's job; a rank that is not exactly the unfinished orders once each; a batch for a job no
-    /// order in that room has and that is not the batch's own (<see cref="IsForBatchAlone"/>), or holding more
-    /// kits than its job has runs left; a haul naming an order or job that is gone, or riding no line; a
+    /// order in that room has and that is not the batch's own (<see cref="IsForBatchAlone"/>), or holding material for
+    /// more than its job has left; a haul naming an order or job that is gone, or riding no line; a
     /// production nothing names, which no tick would ever run or forget. (A job in no room that can run it needs the catalog, and is
     /// checked with the drift.) Any of them, loaded,
     /// would have a room call kits for work nobody ordered or an order wait on a job that cannot run.
@@ -232,12 +232,13 @@ public static partial class WorldSave
             // The batch's lots alone are not the measure: they never shrink as runs finish, so a batch of three for
             // a job of three would read as too many once one run was done.
             var inHand = facility.Current == job.Id ? job.RunLots : 0;
+            var holds = batch.Unstarted + inHand;
             var left = RoomList.LotsLeft(job);
-            if (batch.Lots - batch.StartedLots + inHand > left)
+            if (holds > left)
             {
                 errors.Add(new SaveError(
                     $"vessel.facilities[{i}].batch.lots",
-                    $"holds material for {batch.Lots - batch.StartedLots + inHand} of job {batch.Job} unstarted or in hand, and the job has {left} left to make."));
+                    $"holds material for {holds} of job {batch.Job} unstarted or in hand, and the job has {left} left to make."));
             }
         }
     }
@@ -266,6 +267,12 @@ public static partial class WorldSave
             if (task.ForJob is { } forJob && state.Orders.Owning(forJob) is null && !batchJobs.Contains(forJob))
             {
                 errors.Add(new SaveError($"tasks.tasks[{i}].forJob", $"names no order's job {forJob}."));
+            }
+
+            // Its goods would be counted as coming and never come.
+            if (task.RunActive && state.Vessel.Facilities.All(f => f.Id != task.ExecutorId || f.Current != task.Id))
+            {
+                errors.Add(new SaveError($"tasks.tasks[{i}].runLots", $"is {task.RunLots}, and no facility is on job {task.Id}."));
             }
 
             if (task.IsJob && state.Orders.Owning(task.Id) is null && !batchJobs.Contains(task.Id)
@@ -701,10 +708,8 @@ public static partial class WorldSave
                 State = read.Enum<TaskState>(t.State, $"{at}.state"),
                 LotsDone = read.Value(t.LotsDone, $"{at}.lotsDone"),
                 RunLots = read.Value(t.RunLots, $"{at}.runLots"),
-                RunActive = read.Value(t.RunActive, $"{at}.runActive"),
                 RunAwaitingDeposit = read.Value(t.RunAwaitingDeposit, $"{at}.runAwaitingDeposit"),
                 TicksDoneThisRun = read.Value(t.TicksDoneThisRun, $"{at}.ticksDoneThisRun"),
-                EnergyChargedThisRun = read.Value(t.EnergyChargedThisRun, $"{at}.energyChargedThisRun"),
                 MovedQuantity = read.Value(t.MovedQuantity, $"{at}.movedQuantity"),
                 LoadedQuantity = read.Value(t.LoadedQuantity, $"{at}.loadedQuantity"),
                 LastReason = read.OptionalEnum<PostponeReason>(t.LastReason, $"{at}.lastReason"),
@@ -724,13 +729,11 @@ public static partial class WorldSave
                 errors.Add(new SaveError($"{at}.purpose", $"is {task.Purpose}, and only a transfer is a haul."));
             }
 
-            // A run's lots are what its material was taken for and what it puts down. One of none would take the time and
-            // make nothing, and lots with no run in hand would be counted as coming for ever. A run above today's full
-            // one is let through: a machine whose content has changed since finishes what it started.
-            if (t.RunLots is not null && (task.RunActive || task.RunAwaitingDeposit ? task.RunLots < 1 : task.RunLots != 0))
+            // A run's lots are what its material was taken for and what it puts down, so one waiting to be put down has some. A
+            // run above today's full one is let through: a machine whose content has changed since finishes what it started.
+            if (task.RunLots < 0 || (task.RunAwaitingDeposit && !task.RunActive))
             {
-                errors.Add(new SaveError(
-                    $"{at}.runLots", $"is {task.RunLots}, and the task has {(task.RunActive || task.RunAwaitingDeposit ? "a" : "no")} run in hand."));
+                errors.Add(new SaveError($"{at}.runLots", $"is {task.RunLots}, which is no run to have in hand."));
             }
 
             task.RestoreHistory(Restore(t.History, $"{at}.history", read));

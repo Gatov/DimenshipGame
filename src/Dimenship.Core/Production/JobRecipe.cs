@@ -86,6 +86,16 @@ public static class JobRecipe
         string ItemLabel(ItemId item) => catalog.Item(item)?.Label ?? item.Value;
     }
 
+    /// <summary>
+    /// How much of a job is made and asked for, in milli-units of its product. The player reads these and never lots, so every
+    /// screen's row of a job starts here.
+    /// </summary>
+    public static (ItemId Product, long Made, long Asked) Progress(ContentCatalog catalog, TaskAction job, long made, long lots)
+    {
+        var lot = Of(catalog, job).Output;
+        return (lot.Item, made * lot.Quantity, lots * lot.Quantity);
+    }
+
     /// <summary>The fittings a refit puts in, in socket order. One already in its socket is not among them.</summary>
     public static IReadOnlyList<FittingId> GoingIn(Refit refit) => InOneOnly(refit.To, refit.From);
 

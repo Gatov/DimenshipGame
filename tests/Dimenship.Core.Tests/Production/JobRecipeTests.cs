@@ -320,7 +320,7 @@ public class JobRecipeTests
             var (engine, order) = AskedForAHauler(metal: 0);
             Run(engine, FactoryA, "Makes parts under it", Programs.SpecPrograms.MakesItsParts);
             Assert.That(RoomReport.Queue(engine.Snapshot, engine.Catalog, FactoryA),
-                Is.EqualTo(new[] { new QueueRow(order.Id, HaulerSetup, 1_000, 0, false, false, HaulersMetal, Job(engine, order).Job) }));
+                Is.EqualTo(new[] { new QueueRow(order.Id, 1_000, 0, false, HaulersMetal, Job(engine, order).Job) }));
             Assert.That(RoomReport.For(engine.Snapshot, engine.Catalog, FactoryA)!.Job!.Product, Is.EqualTo(Hauler));
         },
         ["WaitText"] = () =>

@@ -73,11 +73,14 @@ public sealed class TaskInstance
     /// <summary>The lots made and put down. Those of the run in hand are <see cref="RunLots"/>.</summary>
     public int LotsDone { get; internal set; }
 
-    /// <summary>True from the moment a run's inputs are consumed until its output is deposited.</summary>
-    public bool RunActive { get; internal set; }
+    /// <summary>
+    /// True from the moment a run's inputs are consumed until its output is deposited, a run waiting to be put down included.
+    /// Read off <see cref="RunLots"/> and never kept beside it, since lots with no run in hand would be goods for ever coming.
+    /// </summary>
+    public bool RunActive => RunLots > 0;
 
     /// <summary>
-    /// True when a run has finished its work but its output would not fit. The run is held —
+    /// True when the run in hand has finished its work but its output would not fit. The run is held —
     /// neither the work nor the consumed inputs are lost — until room appears.
     /// </summary>
     public bool RunAwaitingDeposit { get; internal set; }
@@ -89,15 +92,36 @@ public sealed class TaskInstance
     /// </summary>
     public int RunLots { get; internal set; }
 
-    /// <summary>Ticks of the run in progress that were worked. A tick refused power is none. Resets when a run is deposited.</summary>
+    /// <summary>
+    /// Ticks of the run in progress that were worked. A tick refused power is none. Resets when a run is deposited. What the
+    /// run has drawn follows from it (<see cref="RunShape.ChargedBy"/>), so it is kept nowhere.
+    /// </summary>
     public long TicksDoneThisRun { get; internal set; }
 
-    /// <summary>
-    /// Energy charged so far for the run in progress. Tracked cumulatively rather than as a
-    /// per-tick slice so the rounding remainder settles itself on the final tick and a completed
-    /// run has charged exactly the schematic's energy, however its ticks divide it.
-    /// </summary>
-    public long EnergyChargedThisRun { get; internal set; }
+    /// <summary>Takes a run of so many lots in hand, its material withdrawn. The one place a run begins, a room's or a standing order's.</summary>
+    internal void BeginRun(int lots)
+    {
+        RunLots = lots;
+        TicksDoneThisRun = 0;
+        State = TaskState.Running;
+        LastReason = null;
+        PostponedAtTick = null;
+    }
+
+    /// <summary>The run in hand is made and put down: its lots are done.</summary>
+    internal void PutDownRun()
+    {
+        LotsDone += RunLots;
+        DropRun();
+    }
+
+    /// <summary>Leaves no run in hand, and nothing made of it: a run scrapped.</summary>
+    internal void DropRun()
+    {
+        RunLots = 0;
+        RunAwaitingDeposit = false;
+        TicksDoneThisRun = 0;
+    }
 
     /// <summary>
     /// How much of a transfer has arrived at its destination. Progress counts deliveries, not

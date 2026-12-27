@@ -78,7 +78,7 @@ public sealed partial class SimulationEngine
 
     /// <summary>
     /// Makes what one empty room's program came to. A called batch is one haul per
-    /// input per kit, in kit order, on the fastest built line from storage, and one of the bot for a refit;
+    /// input per run, in the order the runs will be made, on the fastest built line from storage, and one of the bot for a refit;
     /// its stock is set aside at once. A room set up for another recipe
     /// starts its changeover here, the tick of the call, so the kits travel while it re-tools. With nothing
     /// to call the room says why, and keeps the tasks its program made for the others to read (<see cref="ProgramTask"/>). Why is
@@ -350,7 +350,7 @@ public sealed partial class SimulationEngine
                 ScrapRun(room);
             }
 
-            if (CurrentOf(room) is not { RunActive: true } and not { RunAwaitingDeposit: true })
+            if (CurrentOf(room) is not { RunActive: true })
             {
                 room.Batch = null;
             }
@@ -379,10 +379,7 @@ public sealed partial class SimulationEngine
             room.PendingScrap += Catalog.Item(input.Item)!.WeightOf(run.RunLots * input.Quantity);
         }
 
-        run.RunActive = false;
-        run.RunLots = 0;
-        run.TicksDoneThisRun = 0;
-        run.EnergyChargedThisRun = 0;
+        run.DropRun();
         room.Current = null;
     }
 
@@ -446,9 +443,9 @@ public sealed partial class SimulationEngine
         }
 
         room.Current = null;
-        return room.Batch is { } batch && batch.StartedLots < batch.Lots
+        return room.Batch is { } batch && batch.Unstarted > 0
             && State.Tasks.Task(batch.Job) is { } next
-            && _resolve.Shape(room, next.Job).NextRun(batch.Lots - batch.StartedLots) is var lots && IsInRoom(room, next, lots)
+            && _resolve.Shape(room, next.Job).NextRun(batch.Unstarted) is var lots && IsInRoom(room, next, lots)
                 ? StartRun(room, next, batch, lots)
                 : null;
     }
@@ -491,13 +488,7 @@ public sealed partial class SimulationEngine
         }
 
         room.Current = job.Id;
-        job.RunActive = true;
-        job.RunLots = lots;
-        job.TicksDoneThisRun = 0;
-        job.EnergyChargedThisRun = 0;
-        job.State = TaskState.Running;
-        job.LastReason = null;
-        job.PostponedAtTick = null;
+        job.BeginRun(lots);
         job.RecordAttempt(State.Clock.Tick, TaskAttemptOutcome.Started, null);
         batch.StartedLots += lots;
 
@@ -523,7 +514,8 @@ public sealed partial class SimulationEngine
     /// </summary>
     private RoomWait? WorkRun(FacilityInstance room, TaskInstance job)
     {
-        var charge = RunCharge(room, job);
+        var shape = _resolve.Shape(room, job.Job);
+        var charge = RunCharge(shape, job);
         if (PowerRefused(job, charge) is not null)
         {
             _starvedThisTick = true;
@@ -532,7 +524,7 @@ public sealed partial class SimulationEngine
         }
 
         Work(room, job, charge);
-        return !RunIsWorked(room, job) || PutDown(room, job) ? RoomWait.None : RoomWait.StorageFull;
+        return !RunIsWorked(shape, job) || PutDown(room, job) ? RoomWait.None : RoomWait.StorageFull;
     }
 
     /// <summary>
@@ -562,12 +554,7 @@ public sealed partial class SimulationEngine
             Refitted(room, refit);
         }
 
-        job.LotsDone += job.RunLots;
-        job.RunActive = false;
-        job.RunAwaitingDeposit = false;
-        job.RunLots = 0;
-        job.TicksDoneThisRun = 0;
-        job.EnergyChargedThisRun = 0;
+        job.PutDownRun();
         job.RecordAttempt(State.Clock.Tick, TaskAttemptOutcome.RunCompleted, null);
         room.Current = null;
 
@@ -644,8 +631,8 @@ public sealed partial class SimulationEngine
                 }
             }
 
-            if (batch is not null && batch.StartedLots >= batch.Lots
-                && CurrentOf(room) is not { RunActive: true } and not { RunAwaitingDeposit: true })
+            if (batch is not null && batch.Unstarted <= 0
+                && CurrentOf(room) is not { RunActive: true })
             {
                 room.Batch = null;
                 if (order is null)

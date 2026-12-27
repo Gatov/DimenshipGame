@@ -148,7 +148,7 @@ public sealed partial class JsonContentSource
             var mass = Kilograms(dto.Mass, "mass", path, $"{at}.mass", errors);
             var power = Power(dto.Power, path, $"{at}.power", errors);
             var cost = Cost(dto.Cost, items, path, $"{at}.cost", errors);
-                var energy = Positive(dto.Energy, path, $"{at}.energy", errors);
+            var energy = Positive(dto.Energy, path, $"{at}.energy", errors);
             var tool = Tool(dto.Tool, kind, purposes, path, $"{at}.tool", errors);
             var thruster = Thruster(dto.Thruster, kind, path, $"{at}.thruster", errors);
             CheckAcceleration(thruster, mass, items, path, $"{at}.thruster.force", errors);

@@ -101,7 +101,7 @@ internal sealed class RoomWaits(WorldState state, Resolver resolve, StorageMath 
         }
 
         // Only after a command: in a tick a run in hand always has another turn.
-        if (resolve.CurrentOf(room) is { RunActive: true } or { RunAwaitingDeposit: true })
+        if (resolve.CurrentOf(room) is { RunActive: true })
         {
             return Said(room);
         }

@@ -220,7 +220,6 @@ public class StorageMathTests
         Assert.That(world.Storage.Pending(Buffer, Ore), Is.Zero, "the inputs are not pending; they are gone");
         Assert.That(world.Storage.Pending(Hold, Alloy), Is.EqualTo(100));
 
-        running.RunActive = false;
         running.RunAwaitingDeposit = true;
         Assert.That(world.Storage.Pending(Buffer, Alloy), Is.EqualTo(100), "a run waiting to deposit is still pending");
 
@@ -278,7 +277,6 @@ public class StorageMathTests
         }
 
         instance.Current = task.Id;
-        task.RunActive = true;
         task.RunLots = 1;
         return task;
     }

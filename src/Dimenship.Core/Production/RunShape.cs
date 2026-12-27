@@ -38,8 +38,7 @@ public readonly record struct RunShape(long LotEnergy, long RunTicks, long RunEn
     /// <summary>The lots of the next run of a job or a load with <paramref name="left"/> to make. The short run comes last.</summary>
     public int NextRun(long left) => (int)Math.Min(FullRun, left);
 
-    /// <summary>What a run of so many lots takes.</summary>
-    public long EnergyOf(int lots) => lots * LotEnergy;
+    private long EnergyOf(int lots) => lots * LotEnergy;
 
     /// <summary>
     /// How long a run takes: the machine's own time, and longer only for one thing that needs more energy than a run delivers.
@@ -54,17 +53,19 @@ public readonly record struct RunShape(long LotEnergy, long RunTicks, long RunEn
     public long ChargedBy(int lots, long ticksDone) => EnergyOf(lots) * ticksDone / TicksOf(lots);
 
     /// <summary>The ticks of work of a whole job, run after run, the short one included.</summary>
-    public long TicksFor(long lots) =>
-        lots / FullRun * TicksOf(FullRun) + (lots % FullRun is > 0 and var rest ? TicksOf((int)rest) : 0);
+    public long TicksFor(long lots)
+    {
+        var (full, last) = Runs(lots);
+        return full * TicksOf(FullRun) + (last > 0 ? TicksOf(last) : 0);
+    }
+
+    /// <summary>How a job divides: its full runs, and the lots of the short one after them, 0 for none.</summary>
+    public (long Full, int Short) Runs(long lots) => (lots / FullRun, (int)(lots % FullRun));
 
     /// <summary>
-    /// How much of a job a load brings (Decision 6): all of it when <paramref name="covered"/> lots of material and room for
-    /// <paramref name="fits"/> allow, and otherwise only whole runs. So a facility asked for 16 with material for 10 brings
+    /// How much of a job a load brings (Decision 6): all of it when there is material for
+    /// <paramref name="covered"/> lots, and otherwise only whole runs. What does not fit is cut by the same rule. So a facility asked for 16 with material for 10 brings
     /// nothing and waits: a run shorter than was asked for would waste its time on a choice no line of the program made.
     /// </summary>
-    public int Load(int asked, long covered, int fits)
-    {
-        var can = Math.Min(covered, fits);
-        return can >= asked ? asked : (int)(can / FullRun * FullRun);
-    }
+    public int Load(int asked, long covered) => covered >= asked ? asked : (int)(covered / FullRun * FullRun);
 }

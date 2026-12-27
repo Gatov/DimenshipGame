@@ -187,8 +187,7 @@ internal sealed class StorageMath
     /// <summary>
     /// How much of an item the runs in progress at a storage will put down there: one run's output,
     /// for each built facility working out of it whose current task has consumed its inputs and not
-    /// yet deposited (<see cref="TaskInstance.RunActive"/> or
-    /// <see cref="TaskInstance.RunAwaitingDeposit"/>). A run's inputs leave the buffer at its start
+    /// yet deposited (<see cref="TaskInstance.RunActive"/>). A run's inputs leave the buffer at its start
     /// and its output arrives only at its end, so between the two the room the output needs is
     /// owed to nothing the stock shows; counting it as pending is what lets the co-input rules
     /// keep that room from a line (spec Decision 2) and makes a run's completion ask for no room
@@ -209,8 +208,7 @@ internal sealed class StorageMath
         foreach (var facility in WorkingOutOf(storage))
         {
             if (!facility.Built
-                || _resolve.CurrentOf(facility) is not { IsJob: true } task
-                || !(task.RunActive || task.RunAwaitingDeposit))
+                || _resolve.CurrentOf(facility) is not { IsJob: true, RunActive: true } task)
             {
                 continue;
             }
@@ -553,13 +551,13 @@ internal sealed class StorageMath
         {
             if (input.Item == item)
             {
-                needed += (long)(batch.Lots - batch.StartedLots) * input.Quantity;
+                needed += (long)batch.Unstarted * input.Quantity;
             }
         }
 
         if (JobRecipe.Bot(job.Job) == item)
         {
-            needed += (batch.Lots - batch.StartedLots) * Units.MilliPerUnit;
+            needed += batch.Unstarted * Units.MilliPerUnit;
         }
 
         return needed;

@@ -40,14 +40,13 @@ public class RunShapeTests
         });
     }
 
-    [TestCase(16, 10, 99, 0, TestName = "ALoad_ForLessThanTheRunAskedFor_BringsNothing")]
-    [TestCase(40, 35, 99, 32, TestName = "ALoad_OfPartOfAJob_BringsWholeRuns")]
-    [TestCase(40, 40, 99, 40, TestName = "ALoad_OfAllOfAJob_BringsTheShortRunToo")]
-    [TestCase(4, 3, 99, 0, TestName = "ALoad_ForASmallJobNotAllThere_BringsNothing")]
-    [TestCase(4, 9, 99, 4, TestName = "ALoad_NeverBringsMoreThanWasAsked")]
-    [TestCase(40, 40, 20, 16, TestName = "ALoad_IsHeldToWhatFits_AsToWhatIsThere")]
-    public void ALoad_BringsAllOfAJob_OrWholeRunsOfIt(int asked, long covered, int fits, int brings) =>
-        Assert.That(Factory(150).Load(asked, covered, fits), Is.EqualTo(brings));
+    [TestCase(16, 10, 0, TestName = "ALoad_ForLessThanTheRunAskedFor_BringsNothing")]
+    [TestCase(40, 35, 32, TestName = "ALoad_OfPartOfAJob_BringsWholeRuns")]
+    [TestCase(40, 40, 40, TestName = "ALoad_OfAllOfAJob_BringsTheShortRunToo")]
+    [TestCase(4, 3, 0, TestName = "ALoad_ForASmallJobNotAllThere_BringsNothing")]
+    [TestCase(4, 9, 4, TestName = "ALoad_NeverBringsMoreThanWasAsked")]
+    public void ALoad_BringsAllOfAJob_OrWholeRunsOfIt(int asked, long covered, int brings) =>
+        Assert.That(Factory(150).Load(asked, covered), Is.EqualTo(brings));
 
     [TestCase(150, 20, 16)]
     [TestCase(150, 100, 56)]

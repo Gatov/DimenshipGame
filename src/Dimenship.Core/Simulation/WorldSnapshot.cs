@@ -135,6 +135,12 @@ public sealed record ExecutorState(
     public StorageId? Hangar { get; init; }
 
     /// <summary>
+    /// The machine's run as it is now, null for a mission dock, which makes nothing. A screen reads it here and never off the
+    /// archetype, so what an upgrade does to it reaches every one of them.
+    /// </summary>
+    public MachineRun? Run { get; init; }
+
+    /// <summary>
     /// The hull around this slot: ready, bare, or being prepared, with what preparing it costs. A
     /// property beside the positional list, as <see cref="Hangar"/> is, and defaulting to a ready
     /// space with nothing to pay, which is every slot of a vessel nobody called unfinished.
@@ -178,7 +184,7 @@ public enum RoomWait
     /// <summary>Re-tooling for its first job's recipe, which the call started.</summary>
     ChangingOver,
 
-    /// <summary>Storage cannot supply one whole kit of its first job; <see cref="RoomState.Missing"/> names the input.</summary>
+    /// <summary>Storage cannot supply the first run of its first job; <see cref="RoomState.Missing"/> names the input.</summary>
     MissingMaterial,
 
     /// <summary>

@@ -197,8 +197,8 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Resolve
 
         var reached = orders.FastestLine(state.Vessel.Hold, room.LocalStorage) is not null;
         var called = reached
-            ? shape.Load(asked, covered, RoomFit.MostThatFit(storages, room, recipe, shape, (int)covered, tally.BoundFor(room.LocalStorage),
-                job.Ordered is { } ordered ? JobRecipe.Bot(ordered.Job) : null))
+            ? RoomFit.MostThatFit(storages, room, recipe, shape, shape.Load(asked, covered), tally.BoundFor(room.LocalStorage),
+                job.Ordered is { } ordered ? JobRecipe.Bot(ordered.Job) : null)
             : 0;
         return called == 0
             ? Refuse(CallRefusal.CannotCall, FirstShort(recipe))

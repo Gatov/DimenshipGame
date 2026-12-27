@@ -297,7 +297,7 @@ public static class WaitText
         foreach (var source in PassiveMakers(snapshot, catalog, item))
         {
             var schematic = catalog.Schematics.Get(source.Configured!.Value);
-            if (catalog.Facility(source.Archetype)?.Run is not { } run)
+            if (source.Run is not { } run)
             {
                 continue;
             }

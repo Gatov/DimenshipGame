@@ -132,6 +132,7 @@ internal sealed class SnapshotBuilder
                 _resolve.SwitchOverTicks(executor))
             {
                 Hangar = executor.Hangar,
+                Run = _resolve.RunOrNone(executor),
                 Program = executor.Program,
                 Space = SpaceOf(executor),
                 Room = RoomOf(executor, firsts, rooms.GetValueOrDefault(executor.Id), help.GetValueOrDefault(executor.Id)),
@@ -504,12 +505,7 @@ internal sealed class SnapshotBuilder
     /// </summary>
     private long RunTicksRemaining(FacilityInstance executor)
     {
-        if (_resolve.CurrentOf(executor) is not { RunActive: true } task)
-        {
-            return 0;
-        }
-
-        return Math.Max(0, _resolve.Shape(executor, task.Job).TicksOf(task.RunLots) - task.TicksDoneThisRun);
+        return _resolve.CurrentOf(executor) is { RunActive: true } task ? Math.Max(0, RunTicksTotal(executor) - task.TicksDoneThisRun) : 0;
     }
 
     /// <summary>

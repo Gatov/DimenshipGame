@@ -27,8 +27,11 @@ public class MakeHereModelTests
     private static readonly SchematicId RecycleScrap = new("recycle_scrap");
     private static readonly SchematicId SynthesizeBasic = new("synthesize_basic");
 
-    private static IReadOnlyList<MakeTarget> Targets(string machine) =>
-        MakeTargets.For(Vessel.Catalog, new Vessel().Engine.Snapshot, new(machine), item => item.Value);
+    private static IReadOnlyList<MakeTarget> Targets(string machine)
+    {
+        var snapshot = new Vessel().Engine.Snapshot;
+        return MakeTargets.For(Vessel.Catalog, snapshot, snapshot.Executors.First(e => e.Archetype.Value == machine), item => item.Value);
+    }
 
     private static ExecutorState Of(Vessel vessel, ExecutorId facility) => vessel.Engine.Snapshot.Executor(facility)!;
 

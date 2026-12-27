@@ -53,18 +53,25 @@ internal static class RoomFit
     }
 
     /// <summary>
-    /// The most lots, up to <paramref name="most"/>, that fit (<see cref="Fits"/>): a search over a
-    /// sum that only grows with the lots, so the answer is exact without trying every count.
+    /// All of <paramref name="most"/> lots when they fit (<see cref="Fits"/>), and otherwise the most whole runs of them that do,
+    /// since a load that is not all of a job is whole runs (<see cref="RunShape.Load"/>): a search over a sum that only grows
+    /// with the lots, so the answer is exact without trying every count. Fitting walks every haul aboard, and a waiting room
+    /// asks each tick, so the search is over runs and never over single lots.
     /// </summary>
     public static int MostThatFit(
         StorageMath storages, FacilityInstance room, SchematicDefinition schematic, RunShape shape, int most, IReadOnlyList<ItemAmount> bound,
         ItemId? bot)
     {
-        int low = 0, high = Math.Max(0, most);
+        if (most <= 0 || Fits(storages, room, schematic, shape, most, bound, bot))
+        {
+            return Math.Max(0, most);
+        }
+
+        int low = 0, high = (most - 1) / shape.FullRun;
         while (low < high)
         {
             var middle = low + (high - low + 1) / 2;
-            if (Fits(storages, room, schematic, shape, middle, bound, bot))
+            if (Fits(storages, room, schematic, shape, middle * shape.FullRun, bound, bot))
             {
                 low = middle;
             }
@@ -74,7 +81,7 @@ internal static class RoomFit
             }
         }
 
-        return low;
+        return low * shape.FullRun;
     }
 }
 
@@ -136,7 +143,7 @@ internal static class RoomList
         {
             if (facility.Batch is { } batch && batch.Job == job.Id)
             {
-                return Math.Max(0, batch.Lots - batch.StartedLots);
+                return Math.Max(0, batch.Unstarted);
             }
         }
 

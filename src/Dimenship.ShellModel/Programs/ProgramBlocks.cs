@@ -23,7 +23,10 @@ public enum SlotUse
     Item,
     Comparison,
     Amount,
-    Batches,
+
+    /// <summary>A count of runs, or the number of a job's size in whichever unit it is said in (<see cref="Unit"/>).</summary>
+    Number,
+
     Percent,
     Size,
 
@@ -277,7 +280,7 @@ public static class ProgramBlocks
             (Branch { If: StockIs stock }, SlotUse.Comparison) => Compare("", stock.Compare),
             (Branch { If: StockIs stock }, _) => Amount(stock.Item, stock.Amount),
             (Branch { If: StockCovers covers }, SlotUse.Item) => Item("storage has", "", covers.Item, Inputs(type, snapshot, catalog)),
-            (Branch { If: StockCovers covers }, _) => Batches("for", covers.Runs == 1 ? "run" : "runs", covers.Runs),
+            (Branch { If: StockCovers covers }, _) => Runs("for", covers.Runs == 1 ? "run" : "runs", covers.Runs),
             (Branch { If: StorageFillIs fill }, SlotUse.Comparison) => Compare("storage is", fill.Compare),
             (Branch { If: StorageFillIs fill }, _) =>
                 new BlockSlot(use, "", "% full", "", fill.Percent, 0, ProgramCheck.MostPercent, null, NoOptions),
@@ -289,9 +292,9 @@ public static class ProgramBlocks
             (SetJob job, SlotUse.Unit) => UnitOf(job),
             (SetJob { Size.Unit: SizeUnit.Amount } job, _) => new BlockSlot(use, "", "", "",
                 job.Size.Number / Units.MilliPerUnit, 1, ProgramCheck.MostAmount / Units.MilliPerUnit, null, NoOptions),
-            (SetJob job, _) => Batches("", "", job.Size.Number),
+            (SetJob job, _) => Runs("", "", job.Size.Number),
             (TakeOrderedWork work, SlotUse.Size) => Size("= next queued work,", work.Size, SizeKind.All),
-            (TakeOrderedWork work, _) => Batches("", FullRuns(work.Size.Number), work.Size.Number),
+            (TakeOrderedWork work, _) => Runs("", RuleText.FullRuns(work.Size.Number), work.Size.Number),
             (LoadJob { Item: { } item }, _) => Item("", "for job", item, Inputs(type, snapshot, catalog)),
             _ => throw new InvalidOperationException($"No control picks the {use} of {step}."),
         }).ToList();
@@ -338,10 +341,10 @@ public static class ProgramBlocks
             var runs = job.Size is { Unit: SizeUnit.FullRuns, Number: var number } ? number : 0;
             return new BlockSlot(
                 SlotUse.Unit, "", job.Size.Kind == SizeKind.UpToNeed ? ")" : "", job.Size.Unit.ToString(), 0, 0, 0, null,
-                new[] { new SlotOption(nameof(SizeUnit.FullRuns), FullRuns(runs)), new SlotOption(nameof(SizeUnit.Amount), own) })
+                new[] { new SlotOption(nameof(SizeUnit.FullRuns), RuleText.FullRuns(runs)), new SlotOption(nameof(SizeUnit.Amount), own) })
             {
                 Hint = runs > 0 && good is not null && FullRunOf(step, program, snapshot, catalog) is { } each
-                    ? $"{runs} {FullRuns(runs)} = {ItemQuantity.Digits(runs * each)}{(good.Unit == ItemUnit.Kilogram ? " kg" : "")}"
+                    ? $"{runs} {RuleText.FullRuns(runs)} = {ItemQuantity.Plain(good, runs * each)}"
                     : string.Empty,
             };
         }
@@ -349,8 +352,8 @@ public static class ProgramBlocks
         static BlockSlot Compare(string lead, Comparison value) =>
             new(SlotUse.Comparison, lead, "", value.ToString(), 0, 0, 0, null, Comparisons);
 
-        static BlockSlot Batches(string lead, string trail, long value) =>
-            new(SlotUse.Batches, lead, trail, "", value, 1, ProgramCheck.MostRuns, null, NoOptions);
+        static BlockSlot Runs(string lead, string trail, long value) =>
+            new(SlotUse.Number, lead, trail, "", value, 1, ProgramCheck.MostRuns, null, NoOptions);
 
         static BlockSlot Size(string lead, JobSize size, SizeKind other) => new(
             SlotUse.Size, lead, "", size.Kind.ToString(), 0, 0, 0, null,
@@ -416,7 +419,7 @@ public static class ProgramBlocks
             (StockIs stock, SlotUse.Comparison) => stock with { Compare = Compared() },
             (StockIs stock, _) => stock with { Amount = MilliUnits() },
             (StockCovers covers, SlotUse.Item) => covers with { Item = Picked() },
-            (StockCovers covers, _) => covers with { Runs = Batches() },
+            (StockCovers covers, _) => covers with { Runs = Runs() },
             (StorageFillIs fill, SlotUse.Comparison) => fill with { Compare = Compared() },
             (StorageFillIs fill, _) => fill with { Percent = Percent() },
             (CargoFillIs fill, SlotUse.Comparison) => fill with { Compare = Compared() },
@@ -446,7 +449,7 @@ public static class ProgramBlocks
         string Named() => value ?? throw new ArgumentNullException(nameof(value));
         Comparison Compared() => Enum.Parse<Comparison>(value ?? throw new ArgumentNullException(nameof(value)));
         long MilliUnits() => Math.Clamp(number, 0, ProgramCheck.MostAmount / Units.MilliPerUnit) * Units.MilliPerUnit;
-        int Batches() => (int)Math.Clamp(number, 1, ProgramCheck.MostRuns);
+        int Runs() => (int)Math.Clamp(number, 1, ProgramCheck.MostRuns);
         int Percent() => (int)Math.Clamp(number, 0, ProgramCheck.MostPercent);
 
         // The same size said in the other unit, rounded up as a load is, and one of it where a full run is not known.
@@ -470,9 +473,9 @@ public static class ProgramBlocks
 
         JobSize Sized(JobSize size)
         {
-            if (use == SlotUse.Batches)
+            if (use == SlotUse.Number)
             {
-                return size with { Number = size.Unit == SizeUnit.Amount ? Math.Max(Units.MilliPerUnit, MilliUnits()) : Batches() };
+                return size with { Number = size.Unit == SizeUnit.Amount ? Math.Max(Units.MilliPerUnit, MilliUnits()) : Runs() };
             }
 
             // "all" has no number, so one picked after it starts at the least there is.
@@ -485,11 +488,11 @@ public static class ProgramBlocks
     private static IReadOnlyList<SlotUse> Uses(RuleStep step) => step switch
     {
         Branch { If: NeedIs or StockIs } => new[] { SlotUse.Item, SlotUse.Comparison, SlotUse.Amount },
-        Branch { If: StockCovers } => new[] { SlotUse.Item, SlotUse.Batches },
+        Branch { If: StockCovers } => new[] { SlotUse.Item, SlotUse.Number },
         Branch { If: StorageFillIs or CargoFillIs } => new[] { SlotUse.Comparison, SlotUse.Percent },
-        SetJob => new[] { SlotUse.Item, SlotUse.Size, SlotUse.Batches, SlotUse.Unit },
+        SetJob => new[] { SlotUse.Item, SlotUse.Size, SlotUse.Number, SlotUse.Unit },
         TakeOrderedWork { Size.Kind: SizeKind.All } => new[] { SlotUse.Size },
-        TakeOrderedWork => new[] { SlotUse.Size, SlotUse.Batches },
+        TakeOrderedWork => new[] { SlotUse.Size, SlotUse.Number },
         LoadJob { Item: not null } => new[] { SlotUse.Item },
         SetTarget => new[] { SlotUse.Kind },
         WhereNumber => new[] { SlotUse.Property, SlotUse.Comparison, SlotUse.Amount },
@@ -497,8 +500,6 @@ public static class ProgramBlocks
         SortBy => new[] { SlotUse.Property, SlotUse.Order },
         _ => Array.Empty<SlotUse>(),
     };
-
-    private static string FullRuns(long number) => number == 1 ? "full run" : "full runs";
 
     /// <summary>How a size is picked, with its number, if it has one, in the control after it.</summary>
     private static string SizeWords(SizeKind kind) => kind switch

@@ -113,7 +113,8 @@ public sealed partial class SimulationEngine
             return;
         }
 
-        var lots = NextRunOf(executor, standing);
+        // Always a full run: nobody asks a passive source for an amount, so there is none to keep to.
+        var lots = _resolve.Shape(executor, standing.Job).FullRun;
         if (CanStart(executor, standing, lots, out var reason))
         {
             executor.Current = standing.Id;
@@ -130,13 +131,6 @@ public sealed partial class SimulationEngine
 
         executor.Status = ExecutorStatus.AllQueuedTasksBlocked;
     }
-
-    /// <summary>
-    /// The lots of the next run of a standing order, always a full one until one with an end comes to its last: nobody asks a
-    /// passive source for an amount, so there is none to keep to.
-    /// </summary>
-    private int NextRunOf(FacilityInstance executor, TaskInstance standing) =>
-        _resolve.Shape(executor, standing.Job).NextRun((standing.Lots ?? long.MaxValue) - standing.LotsDone);
 
     /// <summary>
     /// Whether a run of so many lots can start now: every input in the facility's buffer, and room there for its output
@@ -179,34 +173,23 @@ public sealed partial class SimulationEngine
         }
 
         executor.Current = task.Id;
-        task.RunActive = true;
-        task.RunLots = lots;
-        task.TicksDoneThisRun = 0;
-        task.EnergyChargedThisRun = 0;
-        task.State = TaskState.Running;
-        task.LastReason = null;
-        task.PostponedAtTick = null;
+        task.BeginRun(lots);
         task.FirstStartedAtTick ??= State.Clock.Tick;
         task.RecordAttempt(State.Clock.Tick, TaskAttemptOutcome.Started, null);
 
-        var started = new Dictionary<string, long>
+        Emit(EventCategory.Production, EventCode.RunStarted, executor.Id.Value, new Dictionary<string, long>
         {
             ["task"] = task.Id.Value,
             ["amount"] = lots * schematic.Output.Quantity,
-        };
-        if (task.Lots is { } asked)
-        {
-            started["of"] = asked * schematic.Output.Quantity;
-        }
-
-        Emit(EventCategory.Production, EventCode.RunStarted, executor.Id.Value, started);
+        });
 
         AdvanceRun(executor, task);
     }
 
     private void AdvanceRun(FacilityInstance executor, TaskInstance task)
     {
-        var charge = RunCharge(executor, task);
+        var shape = _resolve.Shape(executor, task.Job);
+        var charge = RunCharge(shape, task);
 
         if (PowerRefused(task, charge) is { } left)
         {
@@ -223,7 +206,7 @@ public sealed partial class SimulationEngine
         Work(executor, task, charge);
         executor.Status = ExecutorStatus.RunningTask;
 
-        if (RunIsWorked(executor, task))
+        if (RunIsWorked(shape, task))
         {
             TryDeposit(executor, task);
         }
@@ -262,7 +245,6 @@ public sealed partial class SimulationEngine
     {
         State.Vessel.Energy.DrawLastTick += charge;
         executor.PowerDrawLastTick += charge;
-        task.EnergyChargedThisRun += charge;
         task.TicksDoneThisRun++;
         task.State = TaskState.Running;
         task.LastReason = null;
@@ -273,12 +255,11 @@ public sealed partial class SimulationEngine
     /// What a run draws in its next tick: all it will have drawn by the end of that tick less what it has drawn already, so the
     /// rounding remainder settles itself (<see cref="RunShape.ChargedBy"/>).
     /// </summary>
-    private long RunCharge(FacilityInstance executor, TaskInstance task) =>
-        _resolve.Shape(executor, task.Job).ChargedBy(task.RunLots, task.TicksDoneThisRun + 1) - task.EnergyChargedThisRun;
+    private static long RunCharge(RunShape shape, TaskInstance task) =>
+        shape.ChargedBy(task.RunLots, task.TicksDoneThisRun + 1) - shape.ChargedBy(task.RunLots, task.TicksDoneThisRun);
 
     /// <summary>Whether every tick of the run in progress is done, so that its output can be put down.</summary>
-    private bool RunIsWorked(FacilityInstance executor, TaskInstance task) =>
-        task.TicksDoneThisRun >= _resolve.Shape(executor, task.Job).TicksOf(task.RunLots);
+    private static bool RunIsWorked(RunShape shape, TaskInstance task) => task.TicksDoneThisRun >= shape.TicksOf(task.RunLots);
 
     private bool TryDeposit(FacilityInstance executor, TaskInstance task)
     {
@@ -305,38 +286,15 @@ public sealed partial class SimulationEngine
         }
 
         _storage.Deposit(storage, output.Item, output.Quantity);
-        task.LotsDone += task.RunLots;
-        task.RunActive = false;
-        task.RunAwaitingDeposit = false;
-        task.RunLots = 0;
-        task.TicksDoneThisRun = 0;
-        task.EnergyChargedThisRun = 0;
+        task.PutDownRun();
         task.RecordAttempt(State.Clock.Tick, TaskAttemptOutcome.RunCompleted, null);
 
         // In what it makes and not in lots, which are no word of the player's: the log prints these as they are.
-        var lot = JobRecipe.Of(Catalog, task.Job).Output.Quantity;
-        var done = new Dictionary<string, long>
+        Emit(EventCategory.Production, EventCode.RunCompleted, executor.Id.Value, new Dictionary<string, long>
         {
             ["task"] = task.Id.Value,
-            ["done"] = task.LotsDone * lot,
-        };
-        if (task.Lots is { } asked)
-        {
-            done["of"] = asked * lot;
-        }
-
-        Emit(EventCategory.Production, EventCode.RunCompleted, executor.Id.Value, done);
-
-        if (task.Lots is { } target && task.LotsDone >= target)
-        {
-            task.State = TaskState.Complete;
-            task.CompletedAtTick = State.Clock.Tick;
-            task.RecordAttempt(State.Clock.Tick, TaskAttemptOutcome.Completed, null);
-            executor.Current = null;
-            Emit(EventCategory.Production, EventCode.TaskCompleted, executor.Id.Value,
-                new Dictionary<string, long> { ["task"] = task.Id.Value });
-            Retire(executor.Queue, task.Id);
-        }
+            ["done"] = task.LotsDone * JobRecipe.Of(Catalog, task.Job).Output.Quantity,
+        });
 
         return true;
     }

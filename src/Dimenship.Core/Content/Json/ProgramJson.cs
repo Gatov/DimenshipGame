@@ -333,9 +333,13 @@ public static class ProgramJson
             var field = unit == SizeUnit.Amount ? "amount" : "fullRuns";
             Only(dto, at, dto.Job, new[] { "size", product ? "item" : null, numbered ? field : null }.OfType<string>().ToArray());
             var number = !numbered ? 0 : Number(unit == SizeUnit.Amount ? dto.Amount : dto.FullRuns, $"{at}.{field}");
-            return kind is not { } size || number is not { } count || (product && item is null) ? null
-                : new JobSize(size, unit, count) is var sized && item is { } made ? new SetJob(made, sized)
-                : new TakeOrderedWork(new JobSize(size, unit, count));
+            if (kind is not { } known || number is not { } count || (product && item is null))
+            {
+                return null;
+            }
+
+            var size = new JobSize(known, unit, count);
+            return item is { } made ? new SetJob(made, size) : new TakeOrderedWork(size);
         }
 
         private RuleStep? Load(RuleStepDto dto, string at)

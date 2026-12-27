@@ -491,7 +491,7 @@ internal sealed class RoomHelp(
     /// order's last run is finished, and its goods go home), or one its own program chose.
     /// </summary>
     private bool HasRunInHand(ItemId item) => state.Tasks.All.Any(task =>
-        !task.IsFinished && task.IsJob && (task.RunActive || task.RunAwaitingDeposit)
+        !task.IsFinished && task.IsJob && task.RunActive
         && task.Lots is not null
         && JobRecipe.Of(catalog, task.Job).Output.Item == item);
 

@@ -182,13 +182,16 @@ public static class RuleText
             ? $"{(amount / Units.MilliPerUnit).ToString("N0", CultureInfo.InvariantCulture)} {unit}"
             : Number(amount);
 
+    /// <summary>What a size in runs is counted in. The program editor words its controls by this too, or its block and the program's text could differ.</summary>
+    public static string FullRuns(long number) => number == 1 ? "full run" : "full runs";
+
     /// <summary>
     /// A job's size in words: <c>1 full run</c>, <c>4</c> or <c>4 kg</c> in the unit of what it makes, <c>min(need, 10 full
     /// runs)</c>, or <c>all</c>.
     /// </summary>
     public static string Words(JobSize size, ItemId? product, ContentCatalog catalog)
     {
-        var number = size.Unit == SizeUnit.FullRuns ? $"{Number(size.Number)} {(size.Number == 1 ? "full run" : "full runs")}"
+        var number = size.Unit == SizeUnit.FullRuns ? $"{Number(size.Number)} {FullRuns(size.Number)}"
             : product is { } made ? Amount(made, size.Number, catalog)
             : Number(size.Number / Units.MilliPerUnit);
         return size.Kind switch

@@ -242,4 +242,7 @@ public sealed class Batch
 
     /// <summary>The lots of the runs started, the one in progress included.</summary>
     public int StartedLots { get; set; }
+
+    /// <summary>The lots called for that no run has begun: their material is in the room or on its way.</summary>
+    public int Unstarted => Lots - StartedLots;
 }

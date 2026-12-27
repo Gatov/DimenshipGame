@@ -739,8 +739,8 @@ public static class Replay
         /// <summary>How much of a job is made, in pieces or kilograms.</summary>
         private string OutOf(JobState job)
         {
-            var lot = JobRecipe.Of(_engine.Catalog, job.Work).Output;
-            return ItemQuantity.OutOf(_engine.Catalog.Item(lot.Item)!, job.Made * lot.Quantity, job.Lots * lot.Quantity);
+            var (product, made, asked) = JobRecipe.Progress(_engine.Catalog, job.Work, job.Made, job.Lots);
+            return ItemQuantity.OutOf(_engine.Catalog.Item(product)!, made, asked);
         }
 
         /// <summary>A room's wait as one line: the wait, and what it lacks and whether help is coming.</summary>
