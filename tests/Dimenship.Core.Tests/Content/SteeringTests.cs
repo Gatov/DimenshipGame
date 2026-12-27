@@ -15,6 +15,9 @@ public class SteeringTests
     private static readonly FieldPoint Target = new(250_000, 0);
     private static readonly FieldVelocity Still = default;
 
+    /// <summary>A distance whose square the sums are shown to take, in millimetres.</summary>
+    private const long FurthestReckoned = 3_000_000_000;
+
     [Test]
     public void AFlierAtRest_ReachesAPlaceAheadOfIt_AndComesToRestThere()
     {
@@ -175,8 +178,7 @@ public class SteeringTests
         var settled = Fly(Flier.AtRest(new(0, 0)), 200, Round).Skip(30).ToArray();
 
         Assert.That(settled.Select(f => f.At.DistanceTo(Target)), Is.All.InRange(99_990, 100_010));
-        var quarters = settled.Select(f => (f.At.X >= Target.X, f.At.Y >= Target.Y)).Distinct().Count();
-        Assert.That(quarters, Is.EqualTo(4));
+        Assert.That(QuartersVisited(settled), Is.EqualTo(4));
     }
 
     [Test]
@@ -227,7 +229,7 @@ public class SteeringTests
             .Skip(200).ToArray();
 
         Assert.That(settled.Select(f => f.At.DistanceTo(Target)), Is.All.InRange(range - 3, range + 3));
-        Assert.That(settled.Select(f => (f.At.X >= Target.X, f.At.Y >= Target.Y)).Distinct().Count(), Is.EqualTo(4));
+        Assert.That(QuartersVisited(settled), Is.EqualTo(4));
         foreach (var (before, after) in settled.Zip(settled.Skip(1)))
         {
             // Less than a quarter turn a tick: the lines to two places on opposite sides of the target give less than 0.
@@ -263,20 +265,20 @@ public class SteeringTests
     public void AFlier_KeepsGoingRoundATargetThatRuns_AndFallsBackOnlyWhereItRunsNearlyAsFast(
         long targetSpeed, long least, long most)
     {
-        Assert.That(GapsChasing(targetSpeed, 60_000, Thrust).Skip(150), Is.All.InRange(least, most));
+        Assert.That(GapsChasing(targetSpeed, 60_000).Skip(150), Is.All.InRange(least, most));
     }
 
     [Test]
     public void AFlier_KeepsGoingRoundATargetThatRuns_AtARangeShorterThanATicksThrust()
     {
-        Assert.That(GapsChasing(10_000, 5_000, Thrust).Skip(150), Is.All.InRange(4_990, 5_010));
+        Assert.That(GapsChasing(10_000, 5_000).Skip(150), Is.All.InRange(4_990, 5_010));
     }
 
     [Test]
     public void ATargetFasterThanTheFliersTopSpeed_IsLost()
     {
         // The drag is against the flier's own velocity. Were it against the target's, a chaser would be towed along.
-        Assert.That(GapsChasing(40_000, 60_000, Thrust)[^1], Is.GreaterThan(5_000_000));
+        Assert.That(GapsChasing(40_000, 60_000)[^1], Is.GreaterThan(5_000_000));
     }
 
     [Test]
@@ -346,13 +348,13 @@ public class SteeringTests
     /// How far a flier is, after each tick, from a target that runs straight. The flier steers by where the target was at
     /// the start of the tick, as in a fight: stepped from where the target has just gone, it would be told the future.
     /// </summary>
-    private static List<long> GapsChasing(long targetSpeed, long range, long thrust)
+    private static List<long> GapsChasing(long targetSpeed, long range)
     {
         var (flier, target) = (Flier.AtRest(new(0, 0)), new FieldPoint(150_000, 0));
         var gaps = new List<long>();
         for (var tick = 0; tick < 700; tick++)
         {
-            flier = Steering.Circle(flier, target, new(targetSpeed, 0), range, thrust, 3 * thrust);
+            flier = Steering.Circle(flier, target, new(targetSpeed, 0), range, Thrust, Top);
             target = new(target.X + targetSpeed, 0);
             gaps.Add(flier.At.DistanceTo(target));
         }
@@ -379,30 +381,39 @@ public class SteeringTests
     public void TheFastestFlier_ChasingTheFastestTarget_ForAWholeTrip_OverflowsNothing()
     {
         var (flier, target) = (Flier.AtRest(new(0, 0)), new FieldPoint(500_000, 0));
-        Assert.DoesNotThrow(() =>
+        for (var tick = 0; tick < FieldRules.LongestWork; tick++)
         {
-            for (var tick = 0; tick < FieldRules.LongestWork; tick++)
-            {
-                flier = Steering.Circle(
-                    flier,
-                    target,
-                    new(Steering.FastestSpeed, 0),
-                    FieldRules.LongestDistance,
-                    FieldRules.LongestDistance,
-                    Steering.FastestSpeed);
-                target = new(target.X + Steering.FastestSpeed, 0);
-            }
-        });
+            flier = Steering.Circle(
+                flier,
+                target,
+                new(Steering.FastestSpeed, 0),
+                FieldRules.LongestDistance,
+                FieldRules.LongestDistance,
+                Steering.FastestSpeed);
+            target = new(target.X + Steering.FastestSpeed, 0);
+        }
+
         Assert.That(flier.At.DistanceTo(target), Is.InRange(1_450_000, 1_550_000));
+    }
+
+    [Test]
+    public void TwoFliers_AreNeverFurtherApartThanTheSumsCanTake()
+    {
+        // Three quarters of what the test below reckons, so that a flight home after the longest work has its room.
+        var apart = 2 * Steering.FastestSpeed * FieldRules.LongestWork + 2 * FieldRules.LongestDistance;
+        Assert.That(apart, Is.LessThan(FurthestReckoned / 4 * 3));
     }
 
     [TestCase(1)]
     [TestCase(FieldRules.LongestDistance)]
     public void AFlierThreeMillionMetresFromItsTarget_IsStillReckoned(long range)
     {
+        const long OnEachAxis = 2_122_000_000;
+        Assert.That(new FieldPoint(OnEachAxis, OnEachAxis).DistanceTo(new(0, 0)), Is.GreaterThan(FurthestReckoned));
+
         var flier = new Flier(new(0, 0), new(-707_000, -707_000));
         var after = Steering.Circle(
-            flier, new(2_121_000_000, 2_121_000_000), Still, range, FieldRules.LongestDistance, Steering.FastestSpeed);
+            flier, new(OnEachAxis, OnEachAxis), Still, range, FieldRules.LongestDistance, Steering.FastestSpeed);
         Assert.That(after.Velocity.X, Is.InRange(40, 60), "the drag takes half and a full thrust back is a little more");
     }
 
@@ -410,29 +421,30 @@ public class SteeringTests
     public void TheFastestFlier_ReachesAPlaceAsFarAsATripCanTakeIt()
     {
         var place = new FieldPoint(900_000_000, -900_000_000);
-        var flier = Flier.AtRest(new(0, 0));
-        var ticks = 0;
-        for (; ticks < 2_000 && !flier.IsAtRestAt(place); ticks++)
-        {
-            flier = Steering.Reach(flier, place, FieldRules.LongestDistance, Steering.FastestSpeed);
-        }
-
-        Assert.That(ticks, Is.EqualTo(1_275));
+        Assert.That(TicksToRest(place, FieldRules.LongestDistance, Steering.FastestSpeed), Is.EqualTo(1_275));
     }
 
     [Test]
     public void TheSlowestFlier_StillArrives()
     {
         var place = new FieldPoint(3_000, -4_000);
+        Assert.That(TicksToRest(place, Steering.LeastAcceleration, Steering.LeastAcceleration), Is.EqualTo(50));
+    }
+
+    private static int TicksToRest(FieldPoint place, long acceleration, long topSpeed)
+    {
         var flier = Flier.AtRest(new(0, 0));
         var ticks = 0;
-        for (; ticks < 200 && !flier.IsAtRestAt(place); ticks++)
+        for (; ticks < 2_000 && !flier.IsAtRestAt(place); ticks++)
         {
-            flier = Steering.Reach(flier, place, Steering.LeastAcceleration, Steering.LeastAcceleration);
+            flier = Steering.Reach(flier, place, acceleration, topSpeed);
         }
 
-        Assert.That(ticks, Is.EqualTo(50));
+        return ticks;
     }
+
+    private static int QuartersVisited(IEnumerable<Flier> flown) =>
+        flown.Select(f => (f.At.X >= Target.X, f.At.Y >= Target.Y)).Distinct().Count();
 
     /// <summary>The flier after each tick, the first tick's first.</summary>
     private static List<Flier> Fly(Flier from, int ticks, Func<Flier, Flier> step)
