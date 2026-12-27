@@ -264,22 +264,22 @@ public sealed record LaunchWords(
 gains `public event Action<SimulatedTrip>? Simulated`, unused until Task 6. At confirm it asks the setup's type: a
 `LaunchComposer` gives its `Command` to execute as now.
 
-- [ ] **Step 1: Write the failing tests** in `LaunchComposerTests`:
+- [x] **Step 1: Write the failing tests** in `LaunchComposerTests`:
   - `ALaunchsWords_AreTheScreensOwn`: `Words.Confirm` is `CONFIRM LAUNCH`, `Words.Consequence(1)` and `(2)` are the two
     sentences `LaunchHoloscreen` holds today (line 714), `AddABot` `ADD A BOT`, `NoneToAdd`
     `LaunchComposer.AssembleOne`, `NoBotFree` `NO BOT FREE`.
   - `ChoosingAProgram_AnswersTheCommandThatGivesIt`: `ChooseProgram(1, id)` equals the old `ProgramChange(1, id)`.
   - `ALaunch_IsReady_WhenItHasACommand`: `Ready` equals `Command is not null` with a bay filled and with none.
   - `ALaunchsBots_SayNoPlace`: every `Stock` and `BotsFor` row has `Where` null.
-- [ ] **Step 2: Run them and see them fail** (`FullyQualifiedName~LaunchComposerTests`).
-- [ ] **Step 3: Implement.** `LaunchComposer : ILaunchSetup`; `ProgramChange` becomes `ChooseProgram`. In
+- [x] **Step 2: Run them and see them fail** (`FullyQualifiedName~LaunchComposerTests`).
+- [x] **Step 3: Implement.** `LaunchComposer : ILaunchSetup`; `ProgramChange` becomes `ChooseProgram`. In
   `LaunchHoloscreen` every `_composer` read goes through the interface, and each string that speaks of launching, the
   hangar or assembling comes from `Words` (lines 663, 714, 735 and 1034 today). `ShellRoot.OpenLaunch` builds the
   composer and hands it over.
-- [ ] **Step 4: Run all four suites' quick tests;** expected: all pass, with no test changed but the ones added.
-- [ ] **Step 5: Look at it.** Open the game in a new Sandbox, open a pad's LAUNCH, fill and empty a bay, pick a program
+- [x] **Step 4: Run all four suites' quick tests;** expected: all pass, with no test changed but the ones added.
+- [x] **Step 5: Look at it.** Open the game in a new Sandbox, open a pad's LAUNCH, fill and empty a bay, pick a program
   and confirm. It reads and behaves as on `master`.
-- [ ] **Step 6: Commit:** `refactor: the launch screen draws a setup it is handed, and holds no words about launching`
+- [x] **Step 6: Commit:** `refactor: the launch screen draws a setup it is handed, and holds no words about launching`
 
 ### Task 4: The simulation's setup
 

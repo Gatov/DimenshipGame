@@ -669,7 +669,8 @@ public sealed partial class ShellRoot : Control
         }
 
         var keys = _actions.Modals.Open(ModalLayer.Launch);
-        var screen = new LaunchHoloscreen(_context, snapshot, pad, _consoleSplit, Settings.Current.Graphics.ReduceMotion);
+        var screen = new LaunchHoloscreen(
+            _context, new LaunchComposer(_context.Catalog, snapshot, pad), _consoleSplit, Settings.Current.Graphics.ReduceMotion);
         screen.Closed += () =>
         {
             _launch = null;

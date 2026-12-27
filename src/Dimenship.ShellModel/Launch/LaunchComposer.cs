@@ -30,8 +30,13 @@ public sealed record LaunchBay(int Number, bool Open, BotId? Bot, string? Note, 
 /// speaks for one of other work) or its lack, so a view greys it: one that compared frames would grey a bot that can go. A bot
 /// with a lack and not refused goes to its field and stays aboard (bot equipment spec, Decision 6).
 /// </para>
+/// <para>
+/// <paramref name="Where"/> is where the bot is, for a setup that lists bots wherever they are (<see cref="ILaunchSetup"/>).
+/// A launch leaves it null: every bot it lists is in its hangar, and a row that said so would say nothing.
+/// </para>
 /// </summary>
-public sealed record HangarBot(BotId Id, string Name, ItemId Kind, ProgramId? Program, bool Aboard, string? Lack, bool Refused);
+public sealed record HangarBot(
+    BotId Id, string Name, ItemId Kind, ProgramId? Program, bool Aboard, string? Lack, bool Refused, string? Where = null);
 
 /// <summary>
 /// The trip a launch would fly, phase by phase, in ticks. At a timed site they are the numbers the kernel will step. At a
@@ -69,7 +74,7 @@ public readonly record struct TripEstimate(long Prep, long Out, long Work, long 
 /// be stored a second way. It holds no float and no clock.
 /// </para>
 /// <para>
-/// A program is the bot's and not the bay's: choosing another in a bay is <see cref="ProgramChange"/>, a command the view
+/// A program is the bot's and not the bay's: choosing another in a bay is <see cref="ChooseProgram"/>, a command the view
 /// sends at once, and the composer reads it back off the snapshot. A program chosen here and sent with the launch would be
 /// a second place that says what a bot flies.
 /// </para>
@@ -100,7 +105,7 @@ public readonly record struct TripEstimate(long Prep, long Out, long Work, long 
 /// whatever else comes home, so a crew never changes seats while the player looks at it.
 /// </para>
 /// </summary>
-public sealed class LaunchComposer
+public sealed class LaunchComposer : ILaunchSetup
 {
     /// <summary>An open bay's note when no bot the site takes is free for it.</summary>
     public const string AssembleOne = "ASSEMBLE ONE IN ROBOTICS";
@@ -192,6 +197,31 @@ public sealed class LaunchComposer
 
     /// <summary>"PAD 1", numbered once here, so the screen's title and its lines cannot number one pad two ways.</summary>
     public string PadName { get; }
+
+    /// <summary>
+    /// What the screen says of a launch. The sentences name the pad and the site chosen now, so they are made on each
+    /// read and held nowhere.
+    /// </summary>
+    public LaunchWords Words
+    {
+        get
+        {
+            // "Pad 1" from "PAD 1", for a sentence.
+            var pad = $"Pad {PadName["PAD ".Length..]}";
+            return new LaunchWords(
+                Confirm: "CONFIRM LAUNCH",
+                Consequence: crew => crew > 1
+                    ? $"On confirm the bots leave the hangar and the craft lifts off from {pad}."
+                    : $"On confirm the bot leaves the hangar and the craft lifts off from {pad}.",
+                AddABot: "ADD A BOT",
+                NoneToAdd: AssembleOne,
+                NoBotFree: "NO BOT FREE",
+                Headline: $"Send the craft to the {Site.Label}",
+                Stock: "IN HANGAR",
+                NoStock: "NO BOT IN THE HANGAR",
+                NothingAboard: "NO BOT ABOARD · FILL BAY 1 TO LAUNCH");
+        }
+    }
 
     /// <summary>What the pad is, for what its craft carries and how many bays it has; null for one the catalog lost.</summary>
     public FacilityArchetype? Dock { get; }
@@ -374,6 +404,15 @@ public sealed class LaunchComposer
     /// </summary>
     public SetBotProgram? ProgramChange(int bay, ProgramId program) =>
         ProgramsFor(bay).Any(p => p.Id == program) ? new SetBotProgram(_aboard[bay - 1]!.Value, program) : null;
+
+    /// <summary>
+    /// A program picked in a bay, as the screen asks any setup: for a launch it is <see cref="ProgramChange"/>, and the
+    /// pick takes hold when the screen has sent the command and the next snapshot says the bot keeps it.
+    /// </summary>
+    public Command? ChooseProgram(int bay, ProgramId program) => ProgramChange(bay, program);
+
+    /// <summary>Whether a CONFIRM LAUNCH press would send anything: there is a <see cref="Command"/>.</summary>
+    public bool Ready => Command is not null;
 
     /// <summary>"NOT FOR MINING": a hangar row's note for a bot the chosen site does not take.</summary>
     public static string NotFor(MissionKind kind) => $"NOT FOR {kind.ToString().ToUpperInvariant()}";

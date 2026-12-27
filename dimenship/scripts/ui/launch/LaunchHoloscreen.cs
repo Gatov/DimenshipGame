@@ -19,11 +19,17 @@ namespace Dimenship.Ui;
 /// the left; the craft with its bays, the route and the site in the middle
 /// (<see cref="FlightPlanStage"/>); the trip along the foot; CANCEL and CONFIRM LAUNCH.
 /// <para>
-/// It renders <see cref="LaunchComposer"/>: a press sets the composer's state, and the screen draws what the composer then says. It
+/// It renders an <see cref="ILaunchSetup"/>, which for a pad's LAUNCH is a <see cref="LaunchComposer"/>: a press sets the
+/// setup's state, and the screen draws what the setup then says. It
 /// adds no launch rule of its own (the spec's anti-goal). CONFIRM LAUNCH is enabled exactly while the
-/// composer has a command, issues it through <see cref="ShellActions.Execute"/>, and a refusal is the
+/// setup is <see cref="ILaunchSetup.Ready"/>, issues the composer's command through <see cref="ShellActions.Execute"/>, and a refusal is the
 /// kernel's, worded by <see cref="Labels.Refusal"/>. Accepted, the screen closes, and the craft is in
 /// the Missions panel preparing.
+/// </para>
+/// <para>
+/// <b>It holds no sentence that speaks of launching, of the hangar or of assembling</b>
+/// (<c>docs/superpowers/specs/2026-12-27-trip-simulation-and-analysis-design.md</c>, Decision 7): those are the setup's
+/// (<see cref="ILaunchSetup.Words"/>), so a setup that sends nothing is never drawn with a launch's promise.
 /// </para>
 /// <para>
 /// The composer is built afresh on each opening and refreshed on every snapshot, so a bot that
@@ -85,10 +91,9 @@ public sealed partial class LaunchHoloscreen : Control
     private const int SiteDetailRoom = 30;
 
     private readonly ShellContext _context;
-    private readonly ExecutorId _pad;
     private readonly Control _frame;
     private readonly bool _whole;
-    private readonly LaunchComposer _composer;
+    private readonly ILaunchSetup _setup;
 
     private ColorRect _scrim = null!;
     private GlassSlab _slab = null!;
@@ -139,19 +144,20 @@ public sealed partial class LaunchHoloscreen : Control
     private bool _closed;
 
     /// <param name="context">The shell's surface: the command door the launch goes through.</param>
-    /// <param name="snapshot">The vessel as the screen opens over it; each later one arrives through <see cref="Deliver"/>.</param>
-    /// <param name="pad">The Launch Pad the screen launches from, which its title names.</param>
+    /// <param name="setup">
+    /// What the screen draws, built over the vessel as the screen opens; each later snapshot arrives through
+    /// <see cref="Deliver"/>. The caller builds it, because which setup it is depends on the door that was pressed.
+    /// </param>
     /// <param name="frame">The control to centre on and fit inside.</param>
     /// <param name="whole">Opens with the reveal already over: the player turned decorative motion down.</param>
-    public LaunchHoloscreen(ShellContext context, WorldSnapshot snapshot, ExecutorId pad, Control frame, bool whole)
+    public LaunchHoloscreen(ShellContext context, ILaunchSetup setup, Control frame, bool whole)
     {
         _context = context;
-        _pad = pad;
         _frame = frame;
         _whole = whole;
         Name = "LaunchHoloscreen";
 
-        _composer = new LaunchComposer(context.Catalog, snapshot, pad);
+        _setup = setup;
     }
 
     /// <summary>The screen has gone: CANCEL, Esc, a launch or the caller. The caller gives the keyboard back.</summary>
@@ -236,7 +242,7 @@ public sealed partial class LaunchHoloscreen : Control
     public void Deliver(WorldSnapshot snapshot)
     {
         _snapshot = snapshot;
-        _composer.Refresh(snapshot);
+        _setup.Refresh(snapshot);
         Render();
     }
 
@@ -395,7 +401,7 @@ public sealed partial class LaunchHoloscreen : Control
         kickerRow.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         _column.AddChild(kickerRow);
 
-        _kicker = ShellTheme.Text(_composer.Title, ShellTheme.Strong);
+        _kicker = ShellTheme.Text(_setup.Title, ShellTheme.Strong);
         _kicker.AddThemeColorOverride("font_color", ShellPalette.Projection);
         kickerRow.AddChild(_kicker);
         kickerRow.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
@@ -437,7 +443,7 @@ public sealed partial class LaunchHoloscreen : Control
         rail.AddChild(_kindList);
 
         // Each type has its button and its locked card, and a refresh shows whichever is true now.
-        foreach (var kind in _composer.Kinds)
+        foreach (var kind in _setup.Kinds)
         {
             var name = kind.ToString().ToUpperInvariant();
             var button = RailButton(name);
@@ -460,14 +466,14 @@ public sealed partial class LaunchHoloscreen : Control
         // The hangar stands at the foot of the rail, so the rail runs the stage's height as the
         // mockup's does, and does not stop a third of the way down beside it.
         rail.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
-        rail.AddChild(RailCaption("IN HANGAR"));
+        rail.AddChild(RailCaption(_setup.Words.Stock));
         _stockScroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         rail.AddChild(_stockScroll);
         _stockList = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _stockList.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         _stockScroll.AddChild(_stockList);
 
-        _stage = new FlightPlanStage { BayChosen = OpenPicker, Bays = _composer.Bays.Count };
+        _stage = new FlightPlanStage { BayChosen = OpenPicker, Bays = _setup.Bays.Count };
         middle.AddChild(_stage);
 
         return middle;
@@ -545,7 +551,7 @@ public sealed partial class LaunchHoloscreen : Control
         row.AddThemeConstantOverride("separation", ShellPalette.SpaceLg);
         _column.AddChild(row);
 
-        _note = ShellTheme.Text(Note(1), ShellTheme.Note);
+        _note = ShellTheme.Text(_setup.Words.Consequence(1), ShellTheme.Note);
         _note.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _note.VerticalAlignment = VerticalAlignment.Center;
         _note.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
@@ -564,7 +570,7 @@ public sealed partial class LaunchHoloscreen : Control
         _cancel.Pressed += Close;
         row.AddChild(_cancel);
 
-        _confirm = new Button { Text = "CONFIRM LAUNCH" };
+        _confirm = new Button { Text = _setup.Words.Confirm };
         ShellTheme.ApplyProjected(_confirm);
         _confirm.Pressed += Confirm;
         row.AddChild(_confirm);
@@ -583,37 +589,38 @@ public sealed partial class LaunchHoloscreen : Control
             return;
         }
 
-        var site = _composer.Site;
-        var sites = _composer.Sites;
-        _bays = _composer.Bays;
-        _stock = _composer.Stock;
-        var estimate = _composer.Estimate;
+        var site = _setup.Site;
+        var sites = _setup.Sites;
+        _bays = _setup.Bays;
+        _stock = _setup.Stock;
+        var estimate = _setup.Estimate;
 
         if (_snapshot is { } snapshot)
         {
             _clock.Text = Units.FormatSimTime(snapshot.Tick);
         }
 
-        _headline.Text = $"Send the craft to the {site.Label}";
+        var words = _setup.Words;
+        _headline.Text = words.Headline;
 
         foreach (var (kind, button, locked, reason) in _kindButtons)
         {
-            var why = _composer.KindLock(kind);
+            var why = _setup.KindLock(kind);
             button.Visible = why is null;
             locked.Visible = why is not null;
             reason.Text = why ?? "";
-            Mark(button, kind == _composer.Kind);
+            Mark(button, kind == _setup.Kind);
         }
 
-        if (_shownKind != _composer.Kind)
+        if (_shownKind != _setup.Kind)
         {
-            _shownKind = _composer.Kind;
+            _shownKind = _setup.Kind;
             RebuildSites(sites);
         }
 
         foreach (var (id, button, detail) in _siteButtons)
         {
-            var why = _composer.SiteLock(id);
+            var why = _setup.SiteLock(id);
             if (button.Disabled != why is not null)
             {
                 button.Disabled = why is not null;
@@ -654,13 +661,13 @@ public sealed partial class LaunchHoloscreen : Control
         _tripSaving.Text = field ? $"ABOUT {saving}" : saving;
         // The mission's line is the one place this screen says what the bot will do, so it is lit, where the line it
         // stands in for is only a reminder.
-        _note.Text = _composer.MissionNote ?? Note(_composer.Crew);
-        _note.ThemeTypeVariation = _composer.MissionNote is null ? ShellTheme.Note : ShellTheme.Tag;
+        _note.Text = _setup.MissionNote ?? words.Consequence(_setup.Crew);
+        _note.ThemeTypeVariation = _setup.MissionNote is null ? ShellTheme.Note : ShellTheme.Tag;
         _tripFast.Text = $"{usually}{TripClock.Text(estimate.Total / MissionPace.DemoSpeed)} AT ×{MissionPace.DemoSpeed}";
         _tripLine.Text = TripLine(site, estimate);
         _tripBar.Show(estimate);
 
-        var ready = _composer.Command is not null;
+        var ready = _setup.Ready;
         _confirm.Disabled = !ready;
         _confirm.FocusMode = ready ? FocusModeEnum.All : FocusModeEnum.None;
         _confirm.Modulate = ready ? Colors.White : ShellPalette.UnbuiltModulate;
@@ -673,7 +680,7 @@ public sealed partial class LaunchHoloscreen : Control
         if (bots == 0 && _bays.Any(bay => bay.Open))
         {
             // Nothing aboard is nothing to promise: no haul, no time on site, only what is missing.
-            return "NO BOT ABOARD · FILL BAY 1 TO LAUNCH";
+            return _setup.Words.NothingAboard;
         }
 
         var crew = bots switch
@@ -687,7 +694,7 @@ public sealed partial class LaunchHoloscreen : Control
             return $"{crew} · {TripClock.Text(estimate.Work)} ON SITE · NOTHING TO HAUL";
         }
 
-        var haul = string.Concat(SiteWork.MostYields(site, _composer.Dock)
+        var haul = string.Concat(SiteWork.MostYields(site, _setup.Dock)
             .Select(y => $" · HAUL {Labels.ShortQuantity(y.Item, y.Quantity)} {Labels.Item(y.Item)}"));
         return $"{crew} · TYPICALLY {TripClock.Text(estimate.Work)} AMONG THE ROCKS{haul}";
     }
@@ -703,17 +710,11 @@ public sealed partial class LaunchHoloscreen : Control
     /// <summary>"CRAFT · PAD 1 · 2 BAYS", or "… · 1 OF 2 BAYS FILLED" once a bot is aboard, as the 4-bay mockup counts them.</summary>
     private string CraftCaption()
     {
-        var crew = _composer.Crew;
+        var crew = _setup.Crew;
         return crew == 0
-            ? $"CRAFT · {_composer.PadName} · {_bays.Count} BAYS"
-            : $"CRAFT · {_composer.PadName} · {crew} OF {_bays.Count} BAYS FILLED";
+            ? $"CRAFT · {_setup.PadName} · {_bays.Count} BAYS"
+            : $"CRAFT · {_setup.PadName} · {crew} OF {_bays.Count} BAYS FILLED";
     }
-
-    /// <summary>The line beside CANCEL, in the crew's number.</summary>
-    private string Note(int crew) => crew > 1
-        ? $"On confirm the bots leave the hangar and the craft lifts off from {Title(_composer.PadName)}."
-        : $"On confirm the bot leaves the hangar and the craft lifts off from {Title(_composer.PadName)}.";
-
 
     /// <summary>
     /// A bay as its box draws it: its bot by name (with SAVES NO TIME under it when the bot adds no round, and what it lacks,
@@ -731,8 +732,9 @@ public sealed partial class LaunchHoloscreen : Control
 
         if (_stock.FirstOrDefault(row => row.Id == bay.Bot) is not { } bot)
         {
+            var words = _setup.Words;
             return new BayFace(
-                null, bay.Note ?? (_composer.BotsFor(bay.Number).Any(b => !b.Refused) ? "ADD A BOT" : LaunchComposer.AssembleOne), null, true);
+                null, bay.Note ?? (_setup.BotsFor(bay.Number).Any(b => !b.Refused) ? words.AddABot : words.NoneToAdd), null, true);
         }
 
         var picture = BotPicture.Of(bot.Kind);
@@ -746,7 +748,7 @@ public sealed partial class LaunchHoloscreen : Control
 
     /// <summary>The program bay <paramref name="bay"/>'s bot flies, upper-cased, or null for one that flies none.</summary>
     private string? ProgramName(LaunchBay bay) =>
-        bay.Program is { } id ? _composer.ProgramsFor(bay.Number).FirstOrDefault(p => p.Id == id)?.Name.ToUpperInvariant() : null;
+        bay.Program is { } id ? _setup.ProgramsFor(bay.Number).FirstOrDefault(p => p.Id == id)?.Name.ToUpperInvariant() : null;
 
     private void RebuildSites(IReadOnlyList<StratumDefinition> sites)
     {
@@ -898,7 +900,7 @@ public sealed partial class LaunchHoloscreen : Control
     {
         if (site.Field is { } field)
         {
-            var most = SiteWork.MostYields(site, _composer.Dock).FirstOrDefault();
+            var most = SiteWork.MostYields(site, _setup.Dock).FirstOrDefault();
             return $"{Labels.ShortQuantity(most.Item, most.Quantity)} {Labels.Item(most.Item)}\n{field.Fewest} TO {field.Most} ROCKS";
         }
 
@@ -917,7 +919,7 @@ public sealed partial class LaunchHoloscreen : Control
 
         if (rail.Count == 0)
         {
-            _stockList.AddChild(RowNote("NO BOT IN THE HANGAR"));
+            _stockList.AddChild(RowNote(_setup.Words.NoStock));
         }
 
         foreach (var (bot, status) in rail)
@@ -985,7 +987,7 @@ public sealed partial class LaunchHoloscreen : Control
     /// holds it (IN BAY 1), whose box says what it lacks, or what would keep it aboard, or nothing.
     /// </summary>
     private string? StockStatus(HangarBot bot) =>
-        bot.Refused ? bot.Lack ?? LaunchComposer.NotFor(_composer.Kind)
+        bot.Refused ? bot.Lack ?? LaunchComposer.NotFor(_setup.Kind)
         : _bays.FirstOrDefault(bay => bay.Bot == bot.Id) is { } bay ? $"IN BAY {bay.Number}"
         : bot.Lack;
 
@@ -1015,7 +1017,7 @@ public sealed partial class LaunchHoloscreen : Control
             return ProgramChoices(bay);
         }
 
-        _offered = _composer.BotsFor(_pickerBay + 1);
+        _offered = _setup.BotsFor(_pickerBay + 1);
         var choices = _offered.Select(bot =>
         {
             var picture = BotPicture.Of(bot.Kind);
@@ -1031,7 +1033,8 @@ public sealed partial class LaunchHoloscreen : Control
         }).ToList();
         if (choices.Count == 0)
         {
-            choices.Add(new PickerChoice("NO BOT FREE", LaunchComposer.AssembleOne, null, false, null, null, false));
+            var words = _setup.Words;
+            choices.Add(new PickerChoice(words.NoBotFree, words.NoneToAdd, null, false, null, null, false));
         }
 
         choices.Add(new PickerChoice(
@@ -1059,7 +1062,7 @@ public sealed partial class LaunchHoloscreen : Control
     private IReadOnlyList<PickerChoice> ProgramChoices(LaunchBay? bay) =>
         bay is null
             ? Array.Empty<PickerChoice>()
-            : _composer.ProgramsFor(bay.Number)
+            : _setup.ProgramsFor(bay.Number)
                 .Select(p => new PickerChoice(
                     p.Name.ToUpperInvariant(), p.BuiltIn ? "BUILT IN" : "WRITTEN ABOARD", null, true, null, null, p.Id == bay.Program))
                 .ToList();
@@ -1111,8 +1114,8 @@ public sealed partial class LaunchHoloscreen : Control
         var bay = _pickerBay;
         if (_pickingProgram)
         {
-            var programs = _composer.ProgramsFor(bay + 1);
-            var change = index < programs.Count ? _composer.ProgramChange(bay + 1, programs[index].Id) : null;
+            var programs = _setup.ProgramsFor(bay + 1);
+            var change = index < programs.Count ? _setup.ChooseProgram(bay + 1, programs[index].Id) : null;
             _picker?.Close();
             Send(change);
             return;
@@ -1128,7 +1131,7 @@ public sealed partial class LaunchHoloscreen : Control
             return;
         }
 
-        _composer.Fill(bay + 1, index < leaveEmpty ? _offered[index].Id : null);
+        _setup.Fill(bay + 1, index < leaveEmpty ? _offered[index].Id : null);
         ClearRefusal();
         _picker?.Close();
         Render();
@@ -1160,7 +1163,7 @@ public sealed partial class LaunchHoloscreen : Control
     {
         // A locked type is refused by the composer and changes nothing; it has no button to press
         // while locked, so this is the net and not the rule.
-        if (kind != _composer.Kind && _composer.ChooseKind(kind))
+        if (kind != _setup.Kind && _setup.ChooseKind(kind))
         {
             ClearRefusal();
         }
@@ -1170,7 +1173,7 @@ public sealed partial class LaunchHoloscreen : Control
 
     private void ChooseSite(StratumId site)
     {
-        if (site != _composer.Site.Id && _composer.ChooseSite(site))
+        if (site != _setup.Site.Id && _setup.ChooseSite(site))
         {
             ClearRefusal();
         }
@@ -1180,11 +1183,12 @@ public sealed partial class LaunchHoloscreen : Control
 
     /// <summary>
     /// Issues the composer's launch. Accepted, the screen closes and the craft is preparing; refused,
-    /// the kernel's reason stands in the note's place until the player changes something.
+    /// the kernel's reason stands in the note's place until the player changes something. The command is asked of the
+    /// launch's own model and of no other setup, since only a launch has one to send.
     /// </summary>
     private void Confirm()
     {
-        if (_composer.Command is not { } command)
+        if (_setup is not LaunchComposer { Command: { } command })
         {
             return;
         }
@@ -1244,9 +1248,6 @@ public sealed partial class LaunchHoloscreen : Control
 
     private static Control Spacer() =>
         new() { CustomMinimumSize = new Vector2(0, ShellPalette.SpaceSm), MouseFilter = MouseFilterEnum.Ignore };
-
-    /// <summary>"Pad 1" from "PAD 1", for a sentence.</summary>
-    private static string Title(string name) => $"Pad {name["PAD ".Length..]}";
 
     /// <summary>
     /// The middle row, which carries the projection-shaded art: the craft, the site and the pictures.
