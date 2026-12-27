@@ -318,7 +318,7 @@ public Vector2? PlaceOfMark(int lane, int mark);
 
 ## As built
 
-Built 2026-12-27 on `claude/demo-beat-9-c1289e`, in six commits, one a task, and a seventh for the cleanup pass the
+Built 2026-12-27 on `claude/demo-beat-9-c1289e`, in six commits, one a task, and two more for the cleanup passes the
 owner asked for afterwards (*The cleanup pass*, below). Nothing is pushed.
 
 ### The gate of Task 5
@@ -439,6 +439,31 @@ ShellModel, 104 Replay, 2,064 Core, none failed); the kernel and content untouch
 checkpoints; and three more rehearsals at 1920x1080, one at a time, into `build/rehearsal/beat9-4` to `-6`: each
 **CLEAN**, 6:23, no finding, row 9 at 1:14 against 1:30. That is seven rehearsals in all on this branch, none stopped
 and none run again for a better result.
+
+**A second pass, the same day.** The owner ran `/simplify` again, on the branch as the first pass left it, with the
+reviewers told what was fixed and what was declined. Efficiency and depth found nothing to change. Reuse and
+simplification found leftovers, fixed in `refactor: the ninth beat's leftovers after its cleanup are said once too`:
+
+- `ReplayLanesView.MidLane` is a pip's place and half a lane down, where `PlaceOf` spelt the lane's top again and
+  answered null for cases its one caller had ruled out. The log's SIMULATE link takes its trip's number from `Target`.
+- `PublisherDemo.TriedTheLesson` is an `Any` behind a count: with none run nothing is made to ask, and newest first
+  saved little, since judging a trip walks its crew's programs either way. The playthrough uses each tool when tools are
+  played, without also asking whether the tool's step is open, which had one answer.
+- In `PublisherDemoTests` the lesson's six texts are listed once, one `BeatOf` serves the file's edited lines, the
+  evidence beat is read through `PublisherDemo.Facts`, and `TaughtRules` names the shipped program itself.
+
+Skipped in the second pass:
+
+- *Ask the log for its last REPLAY line, so the autopilot reads no snapshot.* A line found by its trip does not depend
+  on the log's filter or its order, and the press is already held to the lesson's step ticking. The cost of leaving it
+  is the precedent: `Autopilot.Vessel()` is the rehearsal's one reading of the world.
+- *A memo of whether a simulation tried the lesson.* A second reading of a fact beside `PublisherDemo.Facts`, the one
+  place the overlay, the fast-forward and the playthrough read it, for a saving nobody could measure.
+- *Shared fields for beats two tests build alike, and a helper for a taught crew.* Reading length only.
+
+Checked again on that result, every run reported: the same Release suites (560, 842, 104 and 2,064, none failed), the
+kernel and content untouched, thirteen checkpoints verified, and rehearsals `beat9-7` to `-9`, each **CLEAN**, 6:23,
+no finding, row 9 at 1:14 against 1:30. Ten rehearsals in all on this branch.
 
 ### Left as it is, and why
 
