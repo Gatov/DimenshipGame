@@ -318,7 +318,8 @@ public Vector2? PlaceOfMark(int lane, int mark);
 
 ## As built
 
-Built 2026-12-27 on `claude/demo-beat-9-c1289e`, in six commits, one a task. Nothing is pushed.
+Built 2026-12-27 on `claude/demo-beat-9-c1289e`, in six commits, one a task, and a seventh for the cleanup pass the
+owner asked for afterwards (*The cleanup pass*, below). Nothing is pushed.
 
 ### The gate of Task 5
 
@@ -337,9 +338,10 @@ The owner was not asked. It was proven in the built game before the autopilot us
   made-up intro ran 0:40 against the old 0:45.
 - **"Two bots or more" is the lanes' count** (`Lanes.Bots.Count >= 2`), and **the hints rule is read as** the open
   suggested steps that stand unbroken straight before the first open step that must be done.
-- **`ReplayLanesView.Lanes`** is a read-only member beyond Task 5's interface, so the autopilot reads the mark's tick
-  from the lanes. **The lane's press is the nearest tick before the mark that `ReplayLaneLayout.MarkAt` takes for no
-  mark**, where the plan said two ticks before: two ticks are under a mark's reach in a window narrower than about
+- **`ReplayLanesView.ShowsLanes` and `PlaceBeforeMark`** are read-only members beyond Task 5's interface, and `PlaceOf`
+  is private: the autopilot asks the view where to press and reads no lanes. **The lane's press is the nearest tick
+  before the mark that the lanes take for no mark**, by the view's own test of a press, where the plan said two ticks
+  before: two ticks are under a mark's reach in a window narrower than about
   1,450 pixels, and the press would have been a second press on the mark (the reviewer's finding).
 - **The autopilot clicks no EVENTS card where the log already stands** in the main space, which is how a jump leaves
   the Missions panel, and **reads the driver's snapshot to name the last trip home**, since it cannot read a line.
@@ -385,6 +387,57 @@ come from two rehearsals; these come from one, as Step 1 names it, with the thre
 
 **Not run:** the Slow suites, CI, a rehearsal at any window but 1920x1080 (so the lane's press in a narrow window is
 read and not seen), a rehearsal with `--movie`, and the beat by hand.
+
+### The cleanup pass
+
+After the six tasks the owner asked for a cleanup of the branch's code (`/simplify`). Four reviewers read
+`git diff origin/master...HEAD`, one angle each: reuse, simplification, efficiency, and whether each rule sits at the
+right depth. It was a quality pass: no behaviour, no word on screen, no tick of the playthrough and no checkpoint
+moved. The fixes are one commit, `refactor: the ninth beat's new code says each rule once`.
+
+**Fixed:**
+
+- The place before a mark is the lanes' own answer (`ReplayLanesView.PlaceBeforeMark`, over the view's own test of a
+  press), where the autopilot applied `ReplayLaneLayout.MarkAt` itself. The view hands out no lanes (`ShowsLanes`),
+  spells its "lanes are drawn" guard once (`Shown`) and a pip's place once (`Pip`).
+- The autopilot finds a beat's step and asks whether it has ticked in one place each (`ObjectiveOf`, `Ticked`), shared
+  with `WaitForObjective` and looked up once before a wait; a launch's screen and the simulation's setup are one lookup
+  and one wait (`Holoscreen`, `WaitToSettle`); the EVENTS card is clicked by `ClickWhen`.
+- `PresenterHands.Click` is `ClickAt` at the control's middle after the scroll.
+- `EventLogPanel` writes how a link opens and closes once (`Opens`, `Closes`, `Target`), and `LinkPlace` looks for that.
+- `Beat.HintedObjectives` is one pass. `PublisherDemo.Facts` asks whether a simulation tried the lesson newest first
+  with no enumerator, since the overlay asks every frame. The playthrough's crew trip home is `CrewTrip`'s, and a press
+  is recorded through one local. `ObjectiveChecklist` asks the hinted list whether it holds a step.
+- Two test fixtures reuse what stood beside them (`BeatOf` over `Tracked`, `TaughtRules`).
+
+**Skipped, and why:**
+
+- *Move the search before a mark into `ReplayLaneLayout`, with unit tests.* Outside the branch's files
+  (`src/Dimenship.Shell`). The view's own test of a press now answers, so the rule is no longer held twice; it is still
+  not reached by a unit test.
+- *Move `LinkPlace`'s string reckoning into `Dimenship.Shell`.* A new type and test file outside the diff. A wrong
+  reckoning is already no place, by `GetCursorShape`.
+- *Give the lesson's steps numbered names in `PublisherDemo`.* The autopilot names every step by its first words, and
+  one lookup now serves all three callers; a reworded step stops the run at that press either way.
+- *Name the trip to replay by the model's crew-trip rule.* `PublisherDemo.CrewTrips` needs the tick the lead went to
+  Mara, which is the director's and not the autopilot's to read. The autopilot presses the last trip home's line.
+- *Keep the trips asked why as a list and judge "a crew" in `PublisherDemo`.* `AskedACrewWhy` is Task 1's interface,
+  the spec's wording and three tests'.
+- *Remove `DemoState.CameraFitted`.* Task 2 keeps it on purpose.
+- *Store less of each simulation, or bound the list.* `Simulated` is Task 1's interface and its tests ask for the
+  trips themselves. A few records a session.
+- *Call the checklist's hints only when a tick changed.* A few small objects a snapshot, beside a new snapshot.
+- *One "press and see it close" for CONFIRM LAUNCH and RUN SIMULATION.* The two answer a screen that stays open
+  differently, and the launch's is the kernel's refusal.
+- *Lift the two-miner trip fixture into shared test support.* Four private copies in four test files, three of them
+  outside the diff.
+- *Read the log's link place once in `PressReplay`.* Two reads on one press, in the rehearsal only.
+
+**Checked again on the result,** every run reported: the Release suites without the Slow tests (560 Shell, 842
+ShellModel, 104 Replay, 2,064 Core, none failed); the kernel and content untouched; the export verifying thirteen
+checkpoints; and three more rehearsals at 1920x1080, one at a time, into `build/rehearsal/beat9-4` to `-6`: each
+**CLEAN**, 6:23, no finding, row 9 at 1:14 against 1:30. That is seven rehearsals in all on this branch, none stopped
+and none run again for a better result.
 
 ### Left as it is, and why
 
