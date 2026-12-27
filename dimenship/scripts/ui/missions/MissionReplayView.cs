@@ -1,8 +1,11 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Shell;
+using Dimenship.ShellModel.Launch;
 using Dimenship.ShellModel.Missions;
 using Godot;
 
@@ -19,8 +22,18 @@ namespace Dimenship.Ui;
 /// </para>
 /// <para>
 /// The time is <see cref="MissionReplay"/>'s, run on by this view's frames. The vessel's clock is not
-/// read, so the replay plays while the game is paused, and the controls here change nothing in the
-/// world, which is why they do not go through <see cref="ShellActions"/>.
+/// read, so the replay plays while the game is paused, and the controls that play, pace, scrub and close it change
+/// nothing in the world, which is why they do not go through <see cref="ShellActions"/>.
+/// </para>
+/// <para>
+/// <b>A simulation is played here too, and can never be taken for a trip</b> (trip simulation spec, Decisions 9, 10 and
+/// 12). The feed's header opens with a filled <c>SIMULATION</c> chip, its scene line says no craft was sent, a dashed
+/// edge stands round the picture, and the same chip stands in the row of controls, which no size of the view drops,
+/// where the header goes when the view is short. Its report is the simulation's own, the comparison with the trip as
+/// flown first and every bot named as a virtual one. Beside it stand CHANGE CREW, which opens the setup as it was left,
+/// and a GIVE button for each bot whose virtual copy flew another program than the bot keeps: the one command a
+/// simulation leads to, sent through <see cref="ShellActions.Execute"/>. A real trip's replay offers SIMULATE where its
+/// line in the log does.
 /// </para>
 /// </summary>
 public sealed partial class MissionReplayView : VBoxContainer
@@ -31,13 +44,32 @@ public sealed partial class MissionReplayView : VBoxContainer
     /// <summary>Wide enough for the longest speed, for the same reason.</summary>
     private const int SpeedWidth = 48;
 
+    private readonly ShellContext _context;
     private readonly MissionFeedView _feed;
     private readonly Button _play;
     private readonly Button _speed;
     private readonly HSlider _scrub;
     private readonly Label _time;
 
+    /// <summary>The word that says this is a simulation, in the one row every size of the view keeps.</summary>
+    private readonly PanelContainer _mark;
+
+    private readonly Button _simulate;
+    private readonly Button _changeCrew;
+
+    /// <summary>The GIVE buttons, sharing the row's spare width with the scrub so a long program's name cannot widen the console.</summary>
+    private readonly HBoxContainer _gifts;
+
     private MissionReplay? _replay;
+
+    /// <summary>The simulation <see cref="_replay"/> plays, or null while it plays a trip the vessel flew.</summary>
+    private SimulatedTrip? _simulation;
+
+    /// <summary>The gifts the row shows, so its buttons are built again only when they change.</summary>
+    private IReadOnlyList<ProgramGift> _offered = Array.Empty<ProgramGift>();
+
+    /// <summary>The trip SIMULATE opens the setup on: the one being replayed, while its field is on offer.</summary>
+    private MissionId? _again;
 
     /// <summary>The vessel as last delivered. Set before any replay is.</summary>
     private WorldSnapshot _snapshot = null!;
@@ -58,9 +90,10 @@ public sealed partial class MissionReplayView : VBoxContainer
     /// <summary>The player pressed CLOSE. What stands in the main space next is the panel's to say.</summary>
     public event Action? Closed;
 
-    public MissionReplayView(ContentCatalog catalog)
+    public MissionReplayView(ShellContext context)
     {
-        _feed = new MissionFeedView(catalog) { SizeFlagsVertical = SizeFlags.ExpandFill };
+        _context = context;
+        _feed = new MissionFeedView(context.Catalog) { SizeFlagsVertical = SizeFlags.ExpandFill };
         AddChild(_feed);
 
         var row = new HBoxContainer();
@@ -97,6 +130,29 @@ public sealed partial class MissionReplayView : VBoxContainer
         _time.VerticalAlignment = VerticalAlignment.Center;
         row.AddChild(_time);
 
+        _mark = ShellTheme.LitChip(SimulationWords.Mark);
+        _mark.Visible = false;
+        row.AddChild(_mark);
+
+        _simulate = new Button { Text = SimulationWords.Simulate, Visible = false };
+        _simulate.Pressed += () =>
+        {
+            if (_again is { } trip)
+            {
+                _context.Actions.SimulationRequested(trip);
+            }
+        };
+        row.AddChild(_simulate);
+
+        _changeCrew = new Button { Text = SimulationWords.ChangeCrew, Visible = false };
+        _changeCrew.Pressed += () => _context.Actions.SimulationRequested(null);
+        row.AddChild(_changeCrew);
+
+        // The scrub keeps the larger share of the spare width: it is the control, and a gift is a sentence.
+        _gifts = new HBoxContainer { Visible = false, SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsStretchRatio = 0.6f };
+        _gifts.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
+        row.AddChild(_gifts);
+
         var close = new Button { Text = "CLOSE", Icon = IconSlot.Load("control", "close") };
         close.Pressed += () => Closed?.Invoke();
         row.AddChild(close);
@@ -107,21 +163,74 @@ public sealed partial class MissionReplayView : VBoxContainer
     /// Called with every snapshot; a replay already showing is left where it stands. The snapshot says what the trip's
     /// bots are called.
     /// </summary>
-    public void Show(string padWord, MissionReplay replay, WorldSnapshot snapshot)
+    public void Show(string padWord, MissionReplay replay, WorldSnapshot snapshot, SimulatedTrip? simulation)
     {
         _snapshot = snapshot;
-        if (ReferenceEquals(replay, _replay))
+        if (!ReferenceEquals(replay, _replay))
+        {
+            _replay = replay;
+            _simulation = simulation;
+            _padWord = padWord;
+            _shown = null;
+            _row = null;
+            _dragging = false;
+            _feed.Forget();
+            Present(replay, 0);
+        }
+
+        Offer(replay, snapshot);
+    }
+
+    /// <summary>
+    /// What the row offers beside its controls, asked of the vessel as it is now on every snapshot: a bot comes home, is
+    /// given the program or loses it to a delete while the replay stands, and a gift must follow each.
+    /// </summary>
+    private void Offer(MissionReplay replay, WorldSnapshot snapshot)
+    {
+        var simulation = _simulation;
+        _mark.Visible = simulation is not null;
+        _changeCrew.Visible = simulation is not null;
+
+        // Asked of the trip as the vessel has it: the replay's own record is the trip at the moment on screen, which is
+        // not home until its end. A simulation's record is no trip of the vessel's, so it finds none.
+        _again = simulation is null
+            && snapshot.Missions.FirstOrDefault(m => m.Id == replay.Mission.Id) is { } trip
+            && TripLog.CanSimulate(trip, _context.Catalog)
+                ? trip.Id
+                : null;
+        _simulate.Visible = _again is not null;
+
+        var gifts = simulation is null ? Array.Empty<ProgramGift>() : ProgramGift.Of(simulation.Crew, snapshot);
+        if (gifts.SequenceEqual(_offered))
         {
             return;
         }
 
-        _replay = replay;
-        _padWord = padWord;
-        _shown = null;
-        _row = null;
-        _dragging = false;
-        _feed.Forget();
-        Present(replay, 0);
+        _offered = gifts;
+        ShellTheme.Clear(_gifts);
+        _gifts.Visible = gifts.Count > 0;
+        foreach (var gift in gifts)
+        {
+            var can = gift.Refused is null;
+
+            // Clipped and sharing the spare width, so its full words are its tooltip while it can be pressed, and
+            // the reason it cannot while it cannot.
+            var button = new Button
+            {
+                Text = gift.Label,
+                ClipText = true,
+                TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+                SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                Disabled = !can,
+                TooltipText = gift.Refused ?? gift.Label,
+                FocusMode = can ? FocusModeEnum.All : FocusModeEnum.None,
+            };
+
+            // Disabled while the kernel would refuse it, so a press is taken; the next snapshot drops the button.
+            var command = gift.Command;
+            button.Pressed += () => _context.Actions.Execute(command);
+            _gifts.AddChild(button);
+        }
     }
 
     /// <summary>
@@ -149,7 +258,18 @@ public sealed partial class MissionReplayView : VBoxContainer
         {
             // No ticker: the pad's latest news is about today and not about the trip on screen.
             _shown = replay.Mission;
-            _feed.Show($"REPLAY · {_padWord}", replay.Mission, MissionMonitorModel.ReportOf(replay.Mission, _snapshot), latest: null, sentence: null);
+            if (_simulation is { } simulation)
+            {
+                // Its report is its own, and stands once the copies are home, as a trip's does.
+                var report = replay.Mission.Phase == MissionPhase.Delivered ? simulation.Report(_snapshot) : Array.Empty<string>();
+                _feed.Show(
+                    _padWord, replay.Mission, report, latest: null, sentence: null,
+                    source: SimulationWords.Source, mark: SimulationWords.Mark);
+            }
+            else
+            {
+                _feed.Show($"REPLAY · {_padWord}", replay.Mission, MissionMonitorModel.ReportOf(replay.Mission, _snapshot), latest: null, sentence: null);
+            }
         }
 
         _feed.Frame(delta, replay.Tick, replay.SubTickPermille, replay.MsPerTick);

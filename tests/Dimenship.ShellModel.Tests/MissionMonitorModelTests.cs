@@ -618,4 +618,90 @@ public class MissionMonitorModelTests
         Assert.That(model.Replay, Is.Null);
         Assert.That(model.Featured, Is.EqualTo(new FeedKey(DockB)));
     }
+
+    /// <summary>The trip that is home, flown again by copies of the crew it flew with (trip simulation spec, Decision 9).</summary>
+    private static SimulatedTrip Simulated(Vessel vessel)
+    {
+        var field = PastFields.Of(vessel.Engine.Snapshot, Vessel.Catalog)[0];
+        return SimulatedTrip.Fly(field, SimulatedTrip.AsFlown(field), Vessel.Catalog);
+    }
+
+    [Test]
+    public void ASimulation_HoldsTheMainSpaceAsAReplayDoes()
+    {
+        var (vessel, model, _) = AfterATrip();
+        var trip = Simulated(vessel);
+
+        Assert.That(model.Simulation, Is.Null);
+
+        model.OpenSimulation(trip);
+
+        Assert.That(model.Simulation, Is.SameAs(trip));
+        Assert.That(model.Replay!.Mission.Id, Is.EqualTo(SimulatedTrip.Id), "it plays the copies' trip, which is no mission of the world's");
+        Assert.That(model.Replay.Mission.Run, Is.EqualTo(trip.Run));
+        Assert.That(model.OnScreen, Is.Null, "the featured feed is under it");
+    }
+
+    [Test]
+    public void FeaturingAFeed_ClosesASimulation()
+    {
+        var (vessel, model, _) = AfterATrip();
+        model.OpenSimulation(Simulated(vessel));
+
+        model.Choose(FeedKey.Events);
+
+        Assert.That((model.Simulation, model.Replay), Is.EqualTo(((SimulatedTrip?)null, (MissionReplay?)null)));
+        Assert.That(model.OnScreen, Is.EqualTo(FeedKey.Events));
+    }
+
+    /// <summary>A replay left marked as a simulation would play a real trip under the word SIMULATION.</summary>
+    [Test]
+    public void OpeningATripsReplay_ClosesASimulation()
+    {
+        var (vessel, model, home) = AfterATrip();
+        model.OpenSimulation(Simulated(vessel));
+
+        model.Open(home with { Phase = MissionPhase.Cancelled }, Vessel.Catalog);
+        Assert.That(model.Simulation, Is.Not.Null, "a trip with nothing to show changes nothing");
+
+        model.Open(home, Vessel.Catalog);
+
+        Assert.That(model.Simulation, Is.Null);
+        Assert.That(model.Replay!.Mission.Id, Is.EqualTo(home.Id));
+    }
+
+    [Test]
+    public void Close_ClosesASimulation()
+    {
+        var (vessel, model, _) = AfterATrip();
+        model.OpenSimulation(Simulated(vessel));
+
+        model.CloseReplay();
+
+        Assert.That((model.Simulation, model.Replay), Is.EqualTo(((SimulatedTrip?)null, (MissionReplay?)null)));
+    }
+
+    [Test]
+    public void ARealReplay_IsNoSimulation()
+    {
+        var (_, model, home) = AfterATrip();
+
+        OpenReplay(model, home);
+
+        Assert.That(model.Simulation, Is.Null);
+    }
+
+    [Test]
+    public void ASecondSimulation_TakesTheFirstsPlace()
+    {
+        var (vessel, model, _) = AfterATrip();
+        model.OpenSimulation(Simulated(vessel));
+        var first = model.Replay;
+        var second = Simulated(vessel);
+
+        model.OpenSimulation(second);
+
+        Assert.That(model.Simulation, Is.SameAs(second));
+        Assert.That(model.Replay, Is.Not.SameAs(first), "from its launch again");
+    }
 }

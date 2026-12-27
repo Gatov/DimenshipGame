@@ -183,3 +183,16 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   while the game is paused. Featuring a feed closes it, the demo's `FeatureTrip` included, so in the campaign a launch
   takes the space from a replay and in Sandbox it waits as a card. `EventLogPanel.Write` leaves unchanged text alone:
   setting it scrolls the log and drops the link under the pointer.
+- **A simulation plays as a replay that cannot be taken for a trip**
+  (`docs/superpowers/specs/2026-12-27-trip-simulation-and-analysis-design.md`, Decisions 9, 10 and 12; variant B of
+  `docs/art/trip-simulation/`). The panel hands `MissionReplayView` the model's `Simulation` beside its `Replay`, and
+  everything that marks one is drawn only then: the feed's header opens with a filled `SIMULATION` chip
+  (`MissionFeedView.Show(mark:)`), its scene line reads `SIMULATED · NO CRAFT WAS SENT` (`source:`), a dashed edge
+  stands round the picture, and its report is `SimulatedTrip.Report`, the comparison with the trip as flown first and
+  every bot named as a virtual one. **The same chip stands in the row of controls, which no size of the view drops**;
+  the header goes when the view is short, so the word must not live there alone. The row also carries CHANGE CREW
+  (`ShellActions.SimulationRequested(null)`, the setup as it was left) and a GIVE button a gift (`ProgramGift.Of`,
+  asked again on every snapshot), disabled with the kernel's reason as its tooltip; a GIVE button clips and shares the
+  row's spare width with the scrub, so a long program name cannot widen the console. A real trip's replay offers
+  SIMULATE where its line in the log does (`TripLog.CanSimulate`, asked of the trip as the vessel has it and not of the
+  replay's record, which is not home until its end).

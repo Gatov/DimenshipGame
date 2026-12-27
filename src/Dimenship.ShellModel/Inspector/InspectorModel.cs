@@ -54,7 +54,7 @@ public sealed partial class InspectorModel(ContentCatalog catalog, Scenario scen
             GraphNodeKind.Power => Power(snapshot.Energy),
 
             // A vessel with no computer has nothing to show for a selection that names one, and says so below.
-            GraphNodeKind.Computing when ComputingReport.For(scenario) is { } report => Computer(report),
+            GraphNodeKind.Computing when ComputingReport.For(scenario, snapshot, catalog) is { } report => Computer(report),
             _ => null,
         };
         return view ?? Gone(selected.Id);

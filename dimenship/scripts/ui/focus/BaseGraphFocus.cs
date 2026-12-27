@@ -352,9 +352,12 @@ public sealed partial class BaseGraphFocus : PanelBase
         // Edgeless for another reason than power's: nothing is carried to or from the computer at all. Its card still
         // goes through Place, so the router keeps every line clear of it as of any card. The layout and the report are
         // both read off the one scenario, so a cell without a report is a vessel that has no computer.
-        if (_placements.Computing is { } computerCell && ComputingReport.For(context.Scenario) is { } report)
+        if (_placements.Computing is { } computerCell && ComputingReport.For(context.Scenario, snapshot, context.Catalog) is { } report)
         {
-            Place(new ComputingCard(report, computerCell.Badge), (computerCell.Column, computerCell.Row, computerCell.Span), used);
+            Place(
+                new ComputingCard(report, computerCell.Badge, s => ComputingReport.For(context.Scenario, s, context.Catalog)),
+                (computerCell.Column, computerCell.Row, computerCell.Span),
+                used);
         }
 
         // The cards' own extent plus the lane margin either side of the origin: the left and top

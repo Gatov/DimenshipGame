@@ -40,6 +40,7 @@ public sealed partial class TripBar : Control
     private readonly Label _ghost;
 
     private TripEstimate _estimate;
+    private (long Ticks, string Caption)? _beside;
 
     public TripBar()
     {
@@ -63,25 +64,37 @@ public sealed partial class TripBar : Control
         CustomMinimumSize = new Vector2(0, BarHeight + ShellPalette.SpaceXs + _lead.GetCombinedMinimumSize().Y);
 
     /// <summary>Shows <paramref name="estimate"/>, whose work and ghost say so when they are a sample field's middle and not the trip's own.</summary>
-    public void Show(TripEstimate estimate)
+    /// <param name="beside">
+    /// Another trip to measure this one against, and its caption, in place of the one-bot ghost: a simulation's trip as
+    /// flown (<c>AS FLOWN 3:37</c>). It runs on as the dashed outline only where it is the longer; a shorter one has no
+    /// length left to draw, and the readout beside the bar gives its number either way.
+    /// </param>
+    public void Show(TripEstimate estimate, (long Ticks, string Caption)? beside = null)
     {
-        if (estimate == _estimate)
+        if (estimate == _estimate && beside == _beside)
         {
             return;
         }
 
         _estimate = estimate;
+        _beside = beside;
         _lead.Text = $"PREP {TripClock.Text(estimate.Prep)} · OUT {TripClock.Text(estimate.Out)}";
         _work.Text = estimate.Sampled ? $"WORK TYPICALLY {TripClock.Text(estimate.Work)}" : $"WORK {TripClock.Text(estimate.Work)}";
         _back.Text = $"BACK {TripClock.Text(estimate.Back)}";
         _ghost.Text = estimate.Sampled ? $"1 BOT ABOUT {TripClock.Text(estimate.OneBotTotal)}" : $"1 BOT {TripClock.Text(estimate.OneBotTotal)}";
         _ghost.Visible = estimate.Saving > 0;
+        if (beside is { } other)
+        {
+            _ghost.Text = other.Caption;
+            _ghost.Visible = other.Ticks > estimate.Total;
+        }
+
         Layout();
         QueueRedraw();
     }
 
     /// <summary>The ticks the bar's width stands for: the one-bot trip when the crew beats it, else the trip.</summary>
-    private long Span => System.Math.Max(_estimate.Total, _estimate.OneBotTotal);
+    private long Span => System.Math.Max(_estimate.Total, _beside?.Ticks ?? _estimate.OneBotTotal);
 
     /// <summary>Where the crew's trip ends on the bar, in pixels.</summary>
     private float TripEnd => Size.X * _estimate.Total / Span;
@@ -101,7 +114,7 @@ public sealed partial class TripBar : Control
 
         Segment(ref x, _estimate.Back, ShellPalette.ProjectionGuide);
 
-        if (_estimate.Saving > 0)
+        if (_ghost.Visible)
         {
             var (from, to) = (TripEnd + 0.5f, Size.X - 0.5f);
             ShellTheme.DrawDashedPolyline(

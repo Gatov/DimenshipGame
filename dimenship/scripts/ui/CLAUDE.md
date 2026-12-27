@@ -173,9 +173,19 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   the same projections as icons, and both take their words from `StandingWords`.
 - **The computer's panel is `ComputingSection`, of the subject `Computing`, and has no rows**
   (`docs/superpowers/specs/2026-12-26-central-computing-card-design.md`, Decisions 5 to 7): two tiles, a sentence and
-  a box a service, all from `InspectorView.Computing`. **A service's button is wired in the change that installs it**:
-  until `ComputingService.Installed` it is disabled with the tooltip `Not installed yet.`, out of the Tab order, and
-  `ShellActions` has no handler for it. A test in `ComputingReportTests` holds that no service is installed.
+  a box a service, all from `InspectorView.Computing`. **A service's state is the report's on every refresh, and its
+  button is wired in the change that gives it a press**: while `ComputingService.CanPress` is false, or the box has no
+  handler, it is disabled with `Tip` as its tooltip (`Not installed yet.`, or a hold's reason such as
+  `Fly a trip to a rock field first.`) and out of the Tab order. SIMULATE is `ShellActions.SimulationRequested` of the report's `Field`, the latest;
+  RESEARCH has no handler. The graph's `ComputingCard` reads the report again on each snapshot for the service's line.
+- **A simulation is opened by `ShellActions.SimulationRequested` and sends no command**
+  (`docs/superpowers/specs/2026-12-27-trip-simulation-and-analysis-design.md`, Decisions 7, 11 and 12): null opens the
+  setup as the player left it (a simulation's CHANGE CREW), a trip's id opens it on that trip's field, filled as flown
+  (a trip's SIMULATE, and the computer's, which names the latest). `ShellRoot.OpenSimulation` puts the launch holoscreen over a `SimulationComposer` on `ModalLayer.Launch`
+  and holds it where a launch's screen is held, so whatever closes one with its world closes the other; what the player
+  set is a parked `SimulationSetup`, the world's. RUN SIMULATION closes it and hands the trip to the Missions panel
+  (`MissionMonitorPanel.OpenSimulation`). In the log's `missions` list a row whose `TripRow.Simulate` is true carries
+  `SIMULATE` after `REPLAY`, its target the trip's number after `simulate:`, which a replay's bare number never is.
 - **The inspector builds an unbuilt slot itself** (U4,
   `docs/superpowers/specs/2026-10-11-playable-inspector-and-move-control-design.md`, on orders). It plans `ConstructionOrder.Request` through `ShellContext.PlanOrder`, renders
   `BuildQuote.For(OrderPlan, ...)` (its `Notes` are `WaitText.Warnings`, its refusal the planner's), and on

@@ -10,9 +10,10 @@ using Godot;
 namespace Dimenship.Ui;
 
 /// <summary>
-/// One bay as the stage draws it: a name over the bot's art, or why it is empty or closed.
+/// One bay as the stage draws it: a name over the bot's art, or why it is empty or closed. <paramref name="Chip"/> is a
+/// lit word after the name, for a setup that must mark what a bay holds (a simulation's <c>VIRTUAL</c>).
 /// </summary>
-public sealed record BayFace(string? Name, string? Subline, string? Art, bool Open);
+public sealed record BayFace(string? Name, string? Subline, string? Art, bool Open, string? Chip = null);
 
 /// <summary>
 /// The centre of the launch holoscreen, the flight plan of direction C (launch holoscreen spec,
@@ -198,7 +199,8 @@ public sealed partial class FlightPlanStage : Control
         TripEstimate estimate,
         IReadOnlyList<int> lanes,
         string craftCaption,
-        int selected)
+        int selected,
+        string? siteName = null)
     {
         var relayout = selected != _selected;
         _selected = selected;
@@ -210,17 +212,24 @@ public sealed partial class FlightPlanStage : Control
             if (face != _faces[i] || relayout)
             {
                 _faces[i] = face;
-                _boxes[i].Refresh(face.Name, face.Subline, face.Art, face.Open, i == selected);
+                _boxes[i].Refresh(face.Name, face.Subline, face.Art, face.Open, i == selected, chip: face.Chip);
             }
         }
 
         if (site != _site)
         {
             _site = site;
-            _siteName.Text = site.Label.ToUpperInvariant();
 
             // The site's scene with nobody on it: a preview of where the craft goes, not a trip.
             _scene.Bind(site, new MissionTimeline(Array.Empty<TimelineEvent>()), null);
+            relayout = true;
+        }
+
+        // The site's name, or what the setup calls it: a simulation's says whose field it is.
+        var name = siteName ?? site.Label.ToUpperInvariant();
+        if (name != _siteName.Text)
+        {
+            _siteName.Text = name;
             relayout = true;
         }
 
@@ -235,8 +244,9 @@ public sealed partial class FlightPlanStage : Control
             _estimate = estimate;
             _out.Text = $"OUT {TripClock.Text(estimate.Out)}";
             _back.Text = $"BACK {TripClock.Text(estimate.Back)}";
-            _work.Text = estimate.Sampled
-                ? $"WORK TYPICALLY {TripClock.Text(estimate.Work)}"
+            // A field's work that is not a sample is a field already seen, whose work is known to the second.
+            _work.Text = estimate.Sampled ? $"WORK TYPICALLY {TripClock.Text(estimate.Work)}"
+                : site.Field is not null ? $"WORK {TripClock.Text(estimate.Work)}"
                 : $"ON SITE {TripClock.Text(estimate.Work)}";
             relayout = true;
         }

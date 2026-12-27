@@ -1094,4 +1094,68 @@ public class LaunchComposerTests
 
         Assert.That(vessel.Engine.State.Clock.Tick - launchedAt, Is.EqualTo(composer.Estimate.Total));
     }
+
+    /// <summary>
+    /// The screen draws any setup it is handed (trip simulation spec, Decision 7), so what it says about launching is the
+    /// launch's to give it: these are the words the screen held itself, and a launch must read as it did.
+    /// </summary>
+    [Test]
+    public void ALaunchsWords_AreTheScreensOwn()
+    {
+        ILaunchSetup setup = Composer(DockA);
+        var words = setup.Words;
+
+        Assert.That(words.Confirm, Is.EqualTo("CONFIRM LAUNCH"));
+        Assert.That(words.Consequence(1), Is.EqualTo("On confirm the bot leaves the hangar and the craft lifts off from Pad 1."));
+        Assert.That(words.Consequence(2), Is.EqualTo("On confirm the bots leave the hangar and the craft lifts off from Pad 1."));
+        Assert.That(words.AddABot, Is.EqualTo("ADD A BOT"));
+        Assert.That(words.NoneToAdd, Is.EqualTo(LaunchComposer.AssembleOne));
+        Assert.That(words.NoBotFree, Is.EqualTo("NO BOT FREE"));
+        Assert.That(words.Headline, Is.EqualTo("Send the craft to the Shallow Rift"));
+        Assert.That(words.Stock, Is.EqualTo("IN HANGAR"));
+        Assert.That(words.NoStock, Is.EqualTo("NO BOT IN THE HANGAR"));
+        Assert.That(words.NothingAboard, Is.EqualTo("NO BOT ABOARD · FILL BAY 1 TO LAUNCH"));
+        Assert.That(Composer(DockB).Words.Consequence(1), Does.EndWith("from Pad 2."));
+    }
+
+    [Test]
+    public void ChoosingAProgram_AnswersTheCommandThatGivesIt()
+    {
+        var vessel = VesselWith(Hauler, Hauler);
+        var spread = WriteSpreadOut(vessel);
+        var composer = TwoAboard(vessel);
+        ILaunchSetup setup = composer;
+
+        Assert.That(setup.ChooseProgram(1, spread), Is.EqualTo(new SetBotProgram(First, spread)));
+        Assert.That(setup.ChooseProgram(2, spread), Is.EqualTo(composer.ProgramChange(2, spread)));
+        Assert.That(setup.ChooseProgram(1, new ProgramId("user:99")), Is.Null, "no such program");
+        Assert.That(composer.Bays.Select(b => b.Program), Is.EqualTo(new ProgramId?[] { NearestRock, NearestRock }),
+            "the command is the view's to send: asking for it changes nothing");
+    }
+
+    [Test]
+    public void ALaunch_IsReady_WhenItHasACommand()
+    {
+        var composer = Composer(DockA, VesselWith(Hauler));
+        ILaunchSetup setup = composer;
+
+        Assert.That(composer.Command, Is.Not.Null, "fixture: the bay is filled");
+        Assert.That(setup.Ready, Is.True);
+
+        composer.Fill(1, null);
+
+        Assert.That(composer.Command, Is.Null);
+        Assert.That(setup.Ready, Is.False);
+    }
+
+    /// <summary>A launch's bots are all in its hangar, so a row has no place to say.</summary>
+    [Test]
+    public void ALaunchsBots_SayNoPlace()
+    {
+        ILaunchSetup setup = Composer(DockA, VesselWith(Hauler, Hauler, Surveyor));
+
+        Assert.That(setup.Stock, Has.Count.EqualTo(3), "fixture");
+        Assert.That(setup.BotsFor(2), Is.Not.Empty, "fixture");
+        Assert.That(setup.Stock.Concat(setup.BotsFor(1)).Concat(setup.BotsFor(2)).Select(b => b.Where), Is.All.Null);
+    }
 }

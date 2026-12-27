@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -272,7 +273,9 @@ public sealed partial class EventLogPanel : PanelBase
         var text = new System.Text.StringBuilder();
         foreach (var row in rows)
         {
-            text.AppendLine(Line(row.LaunchedAt, ShellPalette.TextPrimary, row.Sentence) + Link(row.Id, row.Link));
+            text.AppendLine(
+                Line(row.LaunchedAt, ShellPalette.TextPrimary, row.Sentence) + Link(row.Id, row.Link)
+                + (row.Simulate ? Linked($"{SimulatePrefix}{row.Id.Value}", SimulationWords.Simulate) : ""));
         }
 
         return text.ToString();
@@ -287,12 +290,36 @@ public sealed partial class EventLogPanel : PanelBase
     /// </summary>
     private static string Link(MissionId id, TripLink link) => link == TripLink.None
         ? ""
-        : $"  [url={id.Value}][color=#{ShellPalette.Accent.ToHtml(false)}]{(link == TripLink.Watch ? "WATCH" : "REPLAY")}[/color][/url]";
+        : Linked(id.Value.ToString(CultureInfo.InvariantCulture), link == TripLink.Watch ? "WATCH" : "REPLAY");
 
-    /// <summary>A link was pressed. The only links written are <see cref="Link"/>'s, whose target is a mission's number.</summary>
+    private static string Linked(string target, string word) =>
+        $"  [url={target}][color=#{ShellPalette.Accent.ToHtml(false)}]{word}[/color][/url]";
+
+    /// <summary>
+    /// What a SIMULATE link's target starts with, before its trip's number (trip simulation spec, Decision 11). A trip's
+    /// own link is the bare number, so the two cannot be taken for each other: a simulation opened where a replay was
+    /// asked would be a setup screen over a trip the player meant to watch.
+    /// </summary>
+    private const string SimulatePrefix = "simulate:";
+
+    /// <summary>
+    /// A link was pressed. The links written are <see cref="Link"/>'s, whose target is a mission's number, and a trip's
+    /// SIMULATE, whose target is that number after <see cref="SimulatePrefix"/>.
+    /// </summary>
     private void OnLink(Variant meta)
     {
-        if (long.TryParse(meta.AsString(), NumberStyles.None, CultureInfo.InvariantCulture, out var id))
+        var target = meta.AsString();
+        var simulate = target.StartsWith(SimulatePrefix, StringComparison.Ordinal);
+        if (!long.TryParse(simulate ? target[SimulatePrefix.Length..] : target, NumberStyles.None, CultureInfo.InvariantCulture, out var id))
+        {
+            return;
+        }
+
+        if (simulate)
+        {
+            _context?.Actions.SimulationRequested(new MissionId(id));
+        }
+        else
         {
             _context?.Actions.MissionRequested(new MissionId(id));
         }

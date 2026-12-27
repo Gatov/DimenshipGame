@@ -285,3 +285,31 @@ field is grown again from the seed the mission saved (`Mission.FieldSeed`), so t
 vessel's tick, for debugging and analysis (#115). It is worked out from the mission's record like a replay, so it is not
 saved, and a trip still away lists only what has happened. No screen shows it yet. The event log says a trip once, as it
 ends (`EventNews.IsNews`); what happens on the way belongs here and not there.
+
+**The trip simulation** (`Missions/` and `Launch/`; `docs/superpowers/specs/2026-12-27-trip-simulation-and-analysis-design.md`,
+Decisions 1 to 12) flies virtual copies of the player's bots over a field a past trip found.
+
+- **A simulation is worked out outside the world and changes nothing.** `SimulatedTrip.Fly` calls the kernel's public
+  `FieldRun.Of` with a delivered trip's `FieldSeed` and a `CopyCrew` a bay (the bot, its build and a program). It sends no
+  command and needs nothing new of Core. Its `Mission` (id -1, launched at tick 0, delivered) is in no snapshot: it is
+  made so `MissionReplay` and `TripClock` read it as they read a trip. `Report` opens with `Compared`, the trip as flown.
+- **`PastFields.Of` lists the fields on offer**, the delivered trips to a rock field, newest first, each a `PastField`.
+  `PastFields.Offers` is the one question behind the log's SIMULATE link, a replay's SIMULATE and the computer's hold
+  (`TripLog.CanSimulate`, `ComputingReport.For`), so the three cannot disagree about a trip. The computer's SIMULATE
+  opens on `ComputingReport.Field`, the latest (`PastFields.Latest`), filled as flown; only CHANGE CREW reopens the
+  setup as it was left.
+- **The launch screen draws an `ILaunchSetup`**, which `LaunchComposer` and `SimulationComposer` both are. A sentence
+  both have and word differently is in its `LaunchWords`. What only a simulation shows (the field list, the readout
+  beside the trip as flown, the chips) the screen draws only over a `SimulationComposer`, in `SimulationWords`' words.
+- **`SimulationComposer` is built afresh on each opening, over a parked `SimulationSetup`** (the world's: the field, the
+  bot in each bay, a program picked for a bot). Any roster bot of the site's purpose may be copied, wherever it is, as
+  it is fitted now. `ChooseProgram` answers null, because a pick is the copy's alone. The estimate is the trip itself
+  and no range, since the field is known.
+- **`ProgramGift.Of` is the only command a simulation leads to**: one `SetBotProgram` for each bot whose copy flew
+  another program than it keeps, read off the vessel as it is now, with the reason the kernel would refuse it. The
+  setup and the replay both ask it, so a gift given, one whose program is deleted, or one for a bot since refitted
+  for other work is offered by neither.
+- **One word names the thing.** `SimulationWords` holds every word of a simulation; a bot is `VIRTUAL` wherever it is
+  named, and `SimulationWordsTests` fails on a word that says COPY outside the band's one sentence.
+- **`MissionMonitorModel.Simulation` is set and cleared with `Replay` in one place** (`EndReplay`), so a real trip's
+  replay never plays under the word SIMULATION. One simulation is kept and no history.

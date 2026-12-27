@@ -748,6 +748,44 @@ public static class ShellTheme
     }
 
     /// <summary>
+    /// A lit mark on the projector glass: a band or a chip filled with the projection colour, its words dark on it
+    /// (<see cref="LitText"/>). The one filled thing on the glass beside the trip's bar and a chosen entry, so it is kept
+    /// for what must not be missed: that a screen is a simulation and a bot a virtual one (trip simulation spec,
+    /// Decision 7). <paramref name="chip"/> is a word's size; a band takes a row's margins.
+    /// </summary>
+    public static StyleBoxFlat Lit(bool chip)
+    {
+        var box = new StyleBoxFlat { BgColor = ShellPalette.Projection };
+        box.ContentMarginLeft = chip ? ShellPalette.SpaceSm : ShellPalette.SpaceLg;
+        box.ContentMarginRight = box.ContentMarginLeft;
+        box.ContentMarginTop = chip ? 0 : ShellPalette.SpaceXs;
+        box.ContentMarginBottom = box.ContentMarginTop;
+        return box;
+    }
+
+    /// <summary>A word on a <see cref="Lit"/> fill: dark, as a main command's text is on the accent.</summary>
+    public static Label LitText(string text, string style)
+    {
+        var label = Text(text, style);
+        label.AddThemeColorOverride("font_color", ShellPalette.BgBase);
+        label.MouseFilter = Control.MouseFilterEnum.Ignore;
+        return label;
+    }
+
+    /// <summary>A <see cref="Lit"/> chip holding one word, for beside a name.</summary>
+    public static PanelContainer LitChip(string text)
+    {
+        var chip = new PanelContainer
+        {
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+        };
+        chip.AddThemeStyleboxOverride("panel", Lit(chip: true));
+        chip.AddChild(LitText(text, Micro));
+        return chip;
+    }
+
+    /// <summary>
     /// A popover on the projector glass (the launch holoscreen's bay picker): the glass's lit fill,
     /// opaque enough that the craft beneath does not show through its rows, under a full projection
     /// border, square as everything on the glass is. <see cref="Popover"/> is the console's.

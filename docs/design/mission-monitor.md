@@ -194,7 +194,7 @@ The SCADA screen remains the calm diagnostic view. The Mission Monitor becomes t
 
 ## 9. Later Enhancement
 
-- Mission replay is built: any trip that is home can be played again from its line in the event log (`docs/superpowers/specs/2026-12-23-mission-replay-design.md`). Analysing a replay is issue #115.
+- Mission replay is built: any trip that is home can be played again from its line in the event log (`docs/superpowers/specs/2026-12-23-mission-replay-design.md`). A trip can be simulated too (`docs/superpowers/specs/2026-12-27-trip-simulation-and-analysis-design.md`, step 1, built): the vessel's computer flies virtual copies of the player's bots over a field a past trip found, and the result plays here as a replay that says SIMULATION in its header and in its row of controls, with the trip as flown beside it in its report. Analysing a replay, its lanes and the reasons behind a bot's moves, is the rest of issue #115 and is not built.
 - Post-MVP: richer visual variety can be considered later if players actually use and enjoy the Mission Monitor.
 
 ## 10. Recommendation

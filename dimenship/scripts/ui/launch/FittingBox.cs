@@ -60,7 +60,11 @@ public sealed partial class FittingBox : PanelContainer
 
     private Label _kind = null!;
     private Label _nameLabel = null!;
+    private PanelContainer? _chip;
+    private string? _chipText;
+    private string? _chipShown;
     private Label _sublineLabel = null!;
+    private HBoxContainer _nameRow = null!;
     private CenterContainer _artHolder = null!;
     private Control? _image;
     private string? _imagePath;
@@ -138,12 +142,18 @@ public sealed partial class FittingBox : PanelContainer
         };
         column.AddChild(_kind);
 
+        // The name and, on a box that marks what it holds, a chip straight after it.
+        _nameRow = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        _nameRow.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
+        column.AddChild(_nameRow);
+
         _nameLabel = new Label
         {
             MouseFilter = MouseFilterEnum.Ignore,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
             TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
         };
-        column.AddChild(_nameLabel);
+        _nameRow.AddChild(_nameLabel);
 
         _artHolder = new CenterContainer
         {
@@ -175,10 +185,14 @@ public sealed partial class FittingBox : PanelContainer
     /// <paramref name="enabled"/> is closed: dashed, dim, and deaf to presses. <paramref name="mark"/> is a word
     /// after the title in the waiting colour, for a box whose content is planned and not yet so. <paramref name="nothing"/>
     /// is what stands in the name's place without one, for a screen whose model has its own words for it.
+    /// <paramref name="chip"/> is a lit word straight after the name (<see cref="ShellTheme.LitChip"/>), for a box that
+    /// must say what kind of thing it holds; it is drawn only beside a name.
     /// </summary>
     public void Refresh(
-        string? name, string? subline, string? art, bool enabled, bool selected, string? mark = null, string? nothing = null)
+        string? name, string? subline, string? art, bool enabled, bool selected, string? mark = null, string? nothing = null,
+        string? chip = null)
     {
+        _chipText = chip;
         _name = name;
         _sublineText = subline;
         _art = art;
@@ -250,6 +264,25 @@ public sealed partial class FittingBox : PanelContainer
             "font_color", _name is null || !_enabled ? ShellPalette.TextDim : ShellPalette.TextTitle);
 
         _sublineLabel.Text = _sublineText ?? "";
+
+        // A name with a chip keeps its own width, so the chip stands after it and not at the box's far edge; a bot's
+        // name is short, and the box clips what is not.
+        var chip = _name is null ? null : _chipText;
+        if (chip != _chipShown)
+        {
+            _chipShown = chip;
+            _chip?.QueueFree();
+            _chip = null;
+            if (chip is not null)
+            {
+                _chip = ShellTheme.LitChip(chip);
+                _nameRow.AddChild(_chip);
+            }
+
+            _nameLabel.SizeFlagsHorizontal = chip is null ? SizeFlags.ExpandFill : SizeFlags.ShrinkBegin;
+            _nameLabel.TextOverrunBehavior =
+                chip is null ? TextServer.OverrunBehavior.TrimEllipsis : TextServer.OverrunBehavior.NoTrimming;
+        }
 
         _empty.Closed = !_enabled;
         _empty.Visible = _name is null || _art is null;

@@ -1,4 +1,7 @@
+using Dimenship.Core.Simulation;
+using Dimenship.Core.Tests.Simulation;
 using Dimenship.ShellModel.Computing;
+using Dimenship.ShellModel.Missions;
 using NUnit.Framework;
 
 namespace Dimenship.ShellModel.Tests;
@@ -9,7 +12,49 @@ namespace Dimenship.ShellModel.Tests;
 /// </summary>
 public class ComputingReportTests
 {
-    private static ComputingReport Report => ComputingReport.For(Vessel.Scenario)!;
+    /// <summary>The report of a vessel that has flown nothing yet.</summary>
+    private static ComputingReport Report => ReportOf(new Vessel());
+
+    private static ComputingReport ReportOf(Vessel vessel) => ComputingReport.For(Vessel.Scenario, vessel.Engine.Snapshot, Vessel.Catalog)!;
+
+    /// <summary>The shipped vessel with one miner's trip to the Rift under way.</summary>
+    private static Vessel WithATripAway()
+    {
+        var vessel = new Vessel();
+        vessel.Commission(new ExecutorId("dock_a"));
+        vessel.PutInHangar(Runs.MinerBuild);
+        vessel.Engine.Advance(1);
+        Launches.Send(vessel.Engine, new ExecutorId("dock_a"), Runs.RiftId);
+        return vessel;
+    }
+
+    /// <summary>
+    /// SIMULATE on the computer opens on the latest field (trip simulation spec, Decision 11), so the report names the
+    /// trip that found it, and names none while no trip has come home.
+    /// </summary>
+    [Test]
+    public void TheComputersSimulate_OpensOnTheLatestField()
+    {
+        Assert.That(Report.Field, Is.Null);
+
+        var vessel = WithATripAway();
+        Assert.That(ReportOf(vessel).Field, Is.Null, "a trip still away has found no field the player may fly");
+
+        Missions.AdvanceUntilAllHome(vessel.Engine);
+        var first = vessel.Engine.Snapshot.Missions.Single().Id;
+        Assert.That(ReportOf(vessel).Field, Is.EqualTo(first));
+
+        Assert.That(vessel.Engine.Execute(new UnloadPad(new ExecutorId("dock_a"))), Is.InstanceOf<CommandAccepted>());
+        vessel.Engine.Advance(1_000);
+        Launches.Send(vessel.Engine, new ExecutorId("dock_a"), Runs.RiftId);
+        Assert.That(ReportOf(vessel).Field, Is.EqualTo(first), "the second trip is away");
+
+        Missions.AdvanceUntilAllHome(vessel.Engine);
+        var latest = PastFields.Of(vessel.Engine.Snapshot, Vessel.Catalog)[0].Trip.Id;
+        Assert.That(latest, Is.Not.EqualTo(first));
+        Assert.That(ReportOf(vessel).Field, Is.EqualTo(latest));
+        Assert.That(PastFields.Latest(vessel.Engine.Snapshot, Vessel.Catalog), Is.EqualTo(latest));
+    }
 
     [Test]
     public void TheShippedComputer_ReadsItsTwoFigures()
@@ -29,7 +74,7 @@ public class ComputingReportTests
     public void AFigure_ReadsWithoutTrailingZeros_AndNeverAsNothing(long milli, string reads)
     {
         var scenario = Vessel.Scenario with { Computing = Vessel.Scenario.Computing! with { Compute = milli, PowerDraw = milli } };
-        var report = ComputingReport.For(scenario)!;
+        var report = ComputingReport.For(scenario, new Vessel().Engine.Snapshot, Vessel.Catalog)!;
 
         Assert.That((report.Compute, report.Power), Is.EqualTo((reads, reads)));
     }
@@ -45,19 +90,19 @@ public class ComputingReportTests
     [Test]
     public void AScenarioWithNoComputer_HasNoReport()
     {
-        Assert.That(ComputingReport.For(Vessel.Scenario with { Computing = null }), Is.Null);
+        Assert.That(ComputingReport.For(Vessel.Scenario with { Computing = null }, new Vessel().Engine.Snapshot, Vessel.Catalog), Is.Null);
     }
 
     [Test]
     public void TheServices_AreSimulationThenResearch_InTheSpecsWords()
     {
-        Assert.That(Report.Services, Is.SameAs(ComputingServices.All));
+        Assert.That(Report.Services.Select(s => s.Label), Is.EqualTo(ComputingServices.All.Select(s => s.Label)));
         Assert.That(
             ComputingServices.All.Select(s => (s.Label, s.Icon, s.Does, s.Command)),
             Is.EqualTo(new[]
             {
                 ("Simulation", new StageIcon("status", "active"),
-                    "Fly a copy of your crew over a field a past trip found. Nothing aboard changes.", "SIMULATE"),
+                    "Fly virtual copies of your bots over a field a past trip found. Nothing aboard changes.", "SIMULATE"),
                 ("Research", new StageIcon("control", "search"), "Nothing to research yet.", "RESEARCH"),
             }));
     }
@@ -67,25 +112,83 @@ public class ComputingReportTests
     /// that change wires the press in the inspector's section and takes its service out of this test.
     /// </summary>
     [Test]
-    public void NoServiceIsInstalled_UntilItsCommandExists()
+    public void Research_IsNotInstalled_UntilItsCommandExists()
     {
-        foreach (var service in ComputingServices.All)
-        {
-            Assert.That(service.Installed, Is.False, service.Label);
-            Assert.That(service.State, Is.EqualTo("NOT INSTALLED"), service.Label);
-            Assert.That(service.CardLine, Is.EqualTo($"{service.Label.ToUpperInvariant()} · NOT INSTALLED"));
-        }
+        var research = Report.Services.Single(s => s.Label == "Research");
 
+        Assert.That(research.Installed, Is.False);
+        Assert.That(research.CanPress, Is.False);
+        Assert.That(research.State, Is.EqualTo("NOT INSTALLED"));
+        Assert.That(research.CardLine, Is.EqualTo("RESEARCH · NOT INSTALLED"));
+        Assert.That(research.Tip, Is.EqualTo("Not installed yet."));
         Assert.That(ComputingService.NotInstalledTip, Is.EqualTo("Not installed yet."));
+        Assert.That(ReportOf(WithATripHome()).Services.Single(s => s.Label == "Research"), Is.EqualTo(research), "whatever has flown");
+    }
+
+    /// <summary>
+    /// Until a trip has come home from a rock field there is nothing to simulate (trip simulation spec, Decision 11): the
+    /// service is installed and its button is disabled with the reason, since no control may be pressed to no effect.
+    /// </summary>
+    [Test]
+    public void Simulation_IsHeld_UntilATripIsHomeFromAField()
+    {
+        foreach (var vessel in new[] { new Vessel(), WithATripAway() })
+        {
+            var simulation = ReportOf(vessel).Services[0];
+
+            Assert.That(simulation.Label, Is.EqualTo("Simulation"));
+            Assert.That(simulation.Installed, Is.True);
+            Assert.That(simulation.CanPress, Is.False);
+            Assert.That(simulation.State, Is.EqualTo("NO FIELD YET"));
+            Assert.That(simulation.Hold, Is.EqualTo(new ServiceHold("NO FIELD YET", "Fly a trip to a rock field first.")));
+            Assert.That(simulation.Tip, Is.EqualTo("Fly a trip to a rock field first."));
+            Assert.That(simulation.CardLine, Is.EqualTo("SIMULATION · NO FIELD YET"));
+        }
+    }
+
+    [Test]
+    public void Simulation_IsReady_OnceOneIs()
+    {
+        var simulation = ReportOf(WithATripHome()).Services[0];
+
+        Assert.That(simulation.Installed, Is.True);
+        Assert.That(simulation.Hold, Is.Null);
+        Assert.That(simulation.CanPress, Is.True);
+        Assert.That(simulation.State, Is.EqualTo("READY"));
+        Assert.That(simulation.Tip, Is.Null);
+        Assert.That(simulation.CardLine, Is.EqualTo("SIMULATION · READY"));
+    }
+
+    /// <summary>The card and the panel are told the report on every snapshot, so one that has not changed is the same report.</summary>
+    [Test]
+    public void TheReport_IsTheSameWhileNothingChanges()
+    {
+        var vessel = WithATripAway();
+        var before = ReportOf(vessel);
+
+        Assert.That(ReportOf(vessel), Is.EqualTo(before));
+
+        Missions.AdvanceUntilAllHome(vessel.Engine);
+
+        Assert.That(ReportOf(vessel), Is.Not.EqualTo(before));
+        Assert.That(ReportOf(vessel), Is.EqualTo(ReportOf(vessel)));
+    }
+
+    private static Vessel WithATripHome()
+    {
+        var vessel = WithATripAway();
+        Missions.AdvanceUntilAllHome(vessel.Engine);
+        return vessel;
     }
 
     [Test]
     public void AnInstalledService_ReadsReady()
     {
-        var simulation = ComputingServices.All[0] with { Installed = true };
+        var research = ComputingServices.All[1] with { Installed = true };
 
-        Assert.That(simulation.State, Is.EqualTo("READY"));
-        Assert.That(simulation.CardLine, Is.EqualTo("SIMULATION · READY"));
+        Assert.That(research.State, Is.EqualTo("READY"));
+        Assert.That(research.CanPress, Is.True);
+        Assert.That(research.CardLine, Is.EqualTo("RESEARCH · READY"));
     }
 
     /// <summary>A name with no file is drawn as an empty square, which reads as a design choice and is a typo.</summary>

@@ -1,7 +1,11 @@
+using System;
+using System.Linq;
 using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
 using Dimenship.ShellModel;
 using Dimenship.ShellModel.Computing;
 using Dimenship.ShellModel.Inspector;
+using Dimenship.ShellModel.Missions;
 using Godot;
 
 namespace Dimenship.Ui;
@@ -15,9 +19,13 @@ namespace Dimenship.Ui;
 /// among many. Everything it says is <see cref="ComputingReport"/>'s; this draws it.
 /// </para>
 /// <para>
-/// <b>A service that is not installed has a disabled button and no handler.</b> The button is there so the player sees
-/// what the machine will do, and it cannot be pressed, so there is nothing to wire and nothing that could go unanswered.
-/// The change that installs a service adds its handler to <c>ShellActions</c> and connects the press here.
+/// <b>A service that cannot be pressed has a disabled button, and one nothing answers has no handler.</b> The button is
+/// there so the player sees what the machine will do. Whether it can be pressed, its state and the reason it cannot are
+/// the report's, read on every refresh (trip simulation spec, Decision 11): Simulation is held until a trip has come
+/// home from a rock field, and its SIMULATE then opens the setup on the report's <c>Field</c>, the latest, through
+/// <c>ShellActions.SimulationRequested</c>. The
+/// change that gives another service its press adds its handler there and connects it here; until then its button
+/// stays disabled whatever the report says, so no button here is ever pressed to no effect.
 /// </para>
 /// </summary>
 public sealed partial class ComputingSection : InspectorSection
@@ -25,21 +33,32 @@ public sealed partial class ComputingSection : InspectorSection
     private readonly Tile _compute;
     private readonly Tile _power;
     private readonly Label _purpose;
+    private readonly ServiceBox[] _services;
 
-    public ComputingSection()
+    /// <summary>The trip whose field SIMULATE opens on, as the last report had it (<c>ComputingReport.Field</c>).</summary>
+    private MissionId? _field;
+
+    public ComputingSection(ShellContext context)
         : this(
             new Tile(ComputingReport.ComputeCaption, new StageIcon("status", "rate")),
             new Tile(ComputingReport.PowerCaption, new StageIcon("status", "energy")),
-            Wrapped(ShellTheme.Prose))
+            Wrapped(ShellTheme.Prose),
+            ComputingServices.All.Select(service => new ServiceBox(service)).ToArray())
     {
+        // The one service with a press. Research has none, and no handler, until the change that gives it one.
+        foreach (var box in _services.Where(box => box.Command == SimulationWords.Simulate))
+        {
+            box.Pressed = () => context.Actions.SimulationRequested(_field);
+        }
     }
 
-    private ComputingSection(Tile compute, Tile power, Label purpose)
-        : base(under: [Tiles(compute, power), purpose, ShellTheme.Text(ComputingReport.ServicesHeading, ShellTheme.Note), Services()])
+    private ComputingSection(Tile compute, Tile power, Label purpose, ServiceBox[] services)
+        : base(under: [Tiles(compute, power), purpose, ShellTheme.Text(ComputingReport.ServicesHeading, ShellTheme.Note), Services(services)])
     {
         _compute = compute;
         _power = power;
         _purpose = purpose;
+        _services = services;
     }
 
     public override void Refresh(WorldSnapshot snapshot, InspectorView view)
@@ -53,6 +72,13 @@ public sealed partial class ComputingSection : InspectorSection
         _compute.Set(report.Compute, report.ComputeUnit);
         _power.Set(report.Power, report.PowerUnit);
         _purpose.Text = report.Purpose;
+        _field = report.Field;
+
+        // A vessel's services are the table's, in its order, so a box takes the report's entry at its own place.
+        for (var i = 0; i < _services.Length && i < report.Services.Count; i++)
+        {
+            _services[i].Show(report.Services[i]);
+        }
     }
 
     /// <summary>The two tiles side by side, sharing the panel's width, which is fixed: neither may ask for any.</summary>
@@ -66,76 +92,118 @@ public sealed partial class ComputingSection : InspectorSection
     }
 
     /// <summary>
-    /// One box a service, in the table's order. Built once from the table and never from a view, as every section's
+    /// One box a service, in the table's order. The boxes are built once and never from a view, as every section's
     /// controls are: the services are the build's, and a box made again on a snapshot would drop a press in progress.
     /// </summary>
-    private static VBoxContainer Services()
+    private static VBoxContainer Services(ServiceBox[] services)
     {
         var list = new VBoxContainer();
         list.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
-        foreach (var service in ComputingServices.All)
+        foreach (var service in services)
         {
-            list.AddChild(ServiceBox(service));
+            list.AddChild(service);
         }
 
         return list;
     }
 
-    private static PanelContainer ServiceBox(ComputingService service)
+    /// <summary>
+    /// One service: its name and its state beside it, what it does, and its command. What never changes (the name, the
+    /// icon, the sentence, the command's word) is set as it is built; whether it can be pressed, its state and the
+    /// reason it cannot are shown again from the report on every refresh.
+    /// </summary>
+    private sealed partial class ServiceBox : PanelContainer
     {
-        var box = new PanelContainer();
-        box.AddThemeStyleboxOverride("panel", ShellTheme.Box());
+        private readonly PanelContainer _chip;
+        private readonly Label _state;
+        private readonly Button _command;
+        private ComputingService? _shown;
+        private Action? _pressed;
 
-        var column = new VBoxContainer();
-        column.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
-        box.AddChild(column);
-
-        var head = new HBoxContainer();
-        head.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
-        column.AddChild(head);
-        head.AddChild(new IconSlot(service.Icon.Domain, service.Icon.Name, IconSlot.RowSize, ShellPalette.TextDim));
-
-        var name = ShellTheme.Text(service.Label.ToUpperInvariant(), ShellTheme.Strong);
-        name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        head.AddChild(name);
-        head.AddChild(StateChip(service));
-
-        var does = Wrapped(ShellTheme.Prose);
-        does.Text = service.Does;
-        column.AddChild(does);
-
-        // The main command's look whether or not it is installed: a disabled command has no fill in any look, so one
-        // that is not installed reads as a place a command will be, and the same button fills the day it is.
-        var command = new Button { Text = service.Command, Disabled = !service.Installed };
-        ShellTheme.ApplyPrimary(command);
-        if (!service.Installed)
+        public ServiceBox(ComputingService service)
         {
-            command.TooltipText = ComputingService.NotInstalledTip;
+            Command = service.Command;
+            AddThemeStyleboxOverride("panel", ShellTheme.Box());
 
-            // Out of the Tab order: focus resting on a button that does nothing would take Space from the pause.
-            command.FocusMode = FocusModeEnum.None;
+            var column = new VBoxContainer();
+            column.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
+            AddChild(column);
+
+            var head = new HBoxContainer();
+            head.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
+            column.AddChild(head);
+            head.AddChild(new IconSlot(service.Icon.Domain, service.Icon.Name, IconSlot.RowSize, ShellPalette.TextDim));
+
+            var name = ShellTheme.Text(service.Label.ToUpperInvariant(), ShellTheme.Strong);
+            name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+            head.AddChild(name);
+
+            // The service's state beside its name: the accent when it is ready, the quiet chip when it is not.
+            _chip = new PanelContainer { SizeFlagsVertical = SizeFlags.ShrinkCenter };
+            _state = new Label();
+            _chip.AddChild(_state);
+            head.AddChild(_chip);
+
+            var does = Wrapped(ShellTheme.Prose);
+            does.Text = service.Does;
+            column.AddChild(does);
+
+            // The main command's look whether or not it can be pressed: a disabled command has no fill in any look, so
+            // one that cannot reads as a place a command will be, and the same button fills the day it can.
+            _command = new Button { Text = service.Command };
+            ShellTheme.ApplyPrimary(_command);
+            _command.Pressed += () => _pressed?.Invoke();
+            column.AddChild(_command);
+
+            Show(service);
         }
 
-        column.AddChild(command);
-        return box;
-    }
+        /// <summary>The command's word, by which the section knows which service a box is.</summary>
+        public string Command { get; }
 
-    /// <summary>The service's state beside its name: the accent when it is ready, the quiet chip when it is not.</summary>
-    private static PanelContainer StateChip(ComputingService service)
-    {
-        var chip = new PanelContainer { SizeFlagsVertical = SizeFlags.ShrinkCenter };
-        chip.AddThemeStyleboxOverride("panel", ShellTheme.Chip(active: service.Installed));
-
-        var state = ShellTheme.Text(service.State, service.Installed ? ShellTheme.Micro : ShellTheme.Note);
-        if (service.Installed)
+        /// <summary>What the command does. A service nothing answers has none, and its button is never enabled.</summary>
+        public Action? Pressed
         {
-            // Dark on the accent fill, as a main command's text is.
-            ShellTheme.Tint(state, ShellPalette.BgBase);
+            set
+            {
+                _pressed = value;
+                if (_shown is { } shown)
+                {
+                    _shown = null;
+                    Show(shown);
+                }
+            }
         }
 
-        chip.AddChild(state);
-        return chip;
+        public void Show(ComputingService service)
+        {
+            if (service == _shown)
+            {
+                return;
+            }
+
+            _shown = service;
+            var can = service.CanPress && _pressed is not null;
+            _command.Disabled = !can;
+            _command.TooltipText = can ? string.Empty : service.Tip ?? string.Empty;
+
+            // Out of the Tab order while it does nothing: focus resting there would take Space from the pause.
+            _command.FocusMode = can ? FocusModeEnum.All : FocusModeEnum.None;
+
+            _chip.AddThemeStyleboxOverride("panel", ShellTheme.Chip(active: service.CanPress));
+            _state.Text = service.State;
+            _state.ThemeTypeVariation = service.CanPress ? ShellTheme.Micro : ShellTheme.Note;
+            if (service.CanPress)
+            {
+                // Dark on the accent fill, as a main command's text is.
+                ShellTheme.Tint(_state, ShellPalette.BgBase);
+            }
+            else
+            {
+                _state.RemoveThemeColorOverride("font_color");
+            }
+        }
     }
 
     /// <summary>A label that wraps and never asks for width, since the side zone is as wide as its content's minimum.</summary>

@@ -73,13 +73,27 @@ public sealed partial class MissionFeedView : Control
     private readonly Label _title;
 
     /// <summary>
+    /// What kind of showing this is when it is no trip of the vessel's: a filled chip that opens the header, and a dashed
+    /// edge round the whole picture (trip simulation spec, Decision 9; variant B of <c>docs/art/trip-simulation/</c>).
+    /// Hidden and undrawn for every trip the vessel flew, live or played again. The header goes when the view is too
+    /// short for it, so whoever shows a mark keeps the word somewhere that does not: the replay's row of controls.
+    /// </summary>
+    private readonly PanelContainer _mark;
+    private readonly Label _markWord;
+    private readonly Control _edge;
+    private string? _marked;
+
+    /// <summary>
     /// What the picture is (demo teaches the miners spec, Decision 5; World Rules §4.3): no picture crosses from a site, so
     /// the scene is drawn from what the bots' logs say, and the feed says so for as long as it draws one. Beside the title
     /// and in the quiet role, because it explains the drawing and is no news of the trip.
     /// </summary>
     public const string Source = "RECONSTRUCTED FROM BOT LOGS";
 
-    /// <summary>The narrowest view, in pixels, whose header has room for <see cref="Source"/> without cutting the title short.</summary>
+    /// <summary>
+    /// The narrowest view, in pixels, whose header has room for <see cref="Source"/> without cutting the title short. A
+    /// marked view is that much wider before it shows the line (<see cref="SourceRoom"/>), since the mark stands first.
+    /// </summary>
     private const int SourceWidth = 640;
 
     private readonly Label _source;
@@ -159,6 +173,11 @@ public sealed partial class MissionFeedView : Control
         var top = Row();
         _header.AddChild(top);
 
+        _mark = ShellTheme.LitChip("");
+        _markWord = _mark.GetChild<Label>(0);
+        _mark.Visible = false;
+        top.AddChild(_mark);
+
         _title = Line(ShellTheme.Caption);
         _title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         top.AddChild(_title);
@@ -203,7 +222,30 @@ public sealed partial class MissionFeedView : Control
         AddChild(_header);
         AddChild(_report);
         AddChild(_footer);
+
+        // Last, so the edge is drawn over the scene and the strips alike.
+        _edge = new Control { MouseFilter = MouseFilterEnum.Ignore };
+        _edge.Draw += DrawEdge;
+        AddChild(_edge);
     }
+
+    /// <summary>The dashed edge of a marked view, half a line in from the view's own so none of it is clipped.</summary>
+    private void DrawEdge()
+    {
+        if (_marked is null)
+        {
+            return;
+        }
+
+        const float line = 1.5f;
+        var a = new Vector2(line / 2f, line / 2f);
+        var b = _edge.Size - a;
+        ShellTheme.DrawDashedPolyline(
+            _edge, [a, new Vector2(b.X, a.Y), b, new Vector2(a.X, b.Y), a], ShellPalette.Projection, line);
+    }
+
+    /// <summary>The width from which the scene line is shown.</summary>
+    private float SourceRoom => SourceWidth + (_mark.Visible ? _mark.GetCombinedMinimumSize().X + ShellPalette.SpaceMd : 0f);
 
     /// <summary>Shows <paramref name="lines"/> in the report strip, rebuilding it only when they change.</summary>
     private void ShowReport(IReadOnlyList<string> lines)
@@ -235,10 +277,23 @@ public sealed partial class MissionFeedView : Control
     /// craft arrives and its run is known: the scene takes the field where it stands (<see cref="MissionScene.Reveal"/>).
     /// <paramref name="report"/> is the trip's report, a line each (<see cref="MissionMonitorModel.ReportOf"/>). It is handed
     /// over in words because the bots' names in it are the snapshot's, which this view does not see.
+    /// <paramref name="source"/> is the scene line, <see cref="Source"/> when null; <paramref name="mark"/> is the word of
+    /// a showing that is no trip of the vessel's, and null for every trip that is.
     /// </summary>
-    public void Show(string padWord, MissionState mission, IReadOnlyList<string> report, SimEvent? latest, string? sentence)
+    public void Show(
+        string padWord, MissionState mission, IReadOnlyList<string> report, SimEvent? latest, string? sentence,
+        string? source = null, string? mark = null)
     {
         _padWord = padWord;
+        Set(_source, source ?? Source);
+        if (mark != _marked)
+        {
+            _marked = mark;
+            _mark.Visible = mark is not null;
+            _markWord.Text = mark ?? "";
+            _source.Visible = _hasScene && Size.X >= SourceRoom;
+            _edge.QueueRedraw();
+        }
 
         if (_mission?.Id != mission.Id)
         {
@@ -334,7 +389,7 @@ public sealed partial class MissionFeedView : Control
         // and the fallback it asks for must be the last word, not one this would then undo.
         _hasScene = timeline is not null;
         _scene.Visible = _hasScene;
-        _source.Visible = _hasScene && Size.X >= SourceWidth;
+        _source.Visible = _hasScene && Size.X >= SourceRoom;
         _problem.Visible = !_hasScene;
         _problem.Text = _hasScene ? "" : $"NO SCENE FOR {Labels.Site(mission.Site)}";
 
@@ -541,8 +596,11 @@ public sealed partial class MissionFeedView : Control
         var header = _header.GetCombinedMinimumSize().Y;
         var footer = _footer.GetCombinedMinimumSize().Y;
 
-        _source.Visible = _hasScene && Size.X >= SourceWidth;
+        _source.Visible = _hasScene && Size.X >= SourceRoom;
         _header.Visible = header <= allowed;
+        _edge.Position = Vector2.Zero;
+        _edge.Size = Size;
+        _edge.QueueRedraw();
         _footer.Visible = header + footer <= allowed;
 
         _header.Position = Vector2.Zero;

@@ -18,8 +18,13 @@ public enum TripLink
     Replay,
 }
 
-/// <summary>One trip as the log lists it: when it left, what it was and how it stands, and what its link opens.</summary>
-public sealed record TripRow(MissionId Id, long LaunchedAt, string Sentence, TripLink Link);
+/// <summary>
+/// One trip as the log lists it: when it left, what it was and how it stands, and what its link opens.
+/// <paramref name="Simulate"/> says its line also offers a simulation on the field it found
+/// (<see cref="TripLog.CanSimulate"/>), which is a second link beside the first and not another kind of <see cref="TripLink"/>:
+/// a trip that is home is replayed and simulated both.
+/// </summary>
+public sealed record TripRow(MissionId Id, long LaunchedAt, string Sentence, TripLink Link, bool Simulate);
 
 /// <summary>
 /// Every trip of the campaign, for the log's missions filter, and the link a trip's line carries.
@@ -41,9 +46,18 @@ public static class TripLog
             .Select(m => new TripRow(
                 m.Id, m.DepartedAtTick,
                 $"{snapshot.LabelOf(m.Dock)} to {EventNews.SiteOf(m, catalog)}, {Standing(m.Phase)}",
-                LinkOf(m, catalog)))
+                LinkOf(m, catalog),
+                CanSimulate(m, catalog)))
             .ToList();
     }
+
+    /// <summary>
+    /// Whether <paramref name="mission"/>'s line offers a simulation (trip simulation spec, Decision 11): its field is
+    /// on offer, by <see cref="PastFields.Offers"/> and no test of its own, so the log never offers a field the setup
+    /// would not open on. It asks nothing of the site's scene, as a replay's link does: a simulation is set up on the
+    /// launch screen, which needs none.
+    /// </summary>
+    public static bool CanSimulate(MissionState mission, ContentCatalog catalog) => PastFields.Offers(mission, catalog);
 
     /// <summary>What <paramref name="mission"/>'s line opens, as the trip stands now.</summary>
     public static TripLink LinkOf(MissionState mission, ContentCatalog catalog)

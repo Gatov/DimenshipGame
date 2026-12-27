@@ -1,3 +1,4 @@
+using System;
 using Dimenship.Core.Simulation;
 using Dimenship.Shell;
 using Dimenship.ShellModel.Computing;
@@ -11,8 +12,12 @@ namespace Dimenship.Ui;
 /// and edgeless as the power core is, since no line carries anything to or from it.
 /// <para>
 /// Every word on it is <see cref="ComputingReport"/>'s, which the inspector's panel reads too, so the two cannot name a
-/// figure or a service differently. Nothing on it is read from a snapshot: no tick knows the computer is there, so it
-/// carries no meter, no gauge and nothing that would promise a reading that moves. It is never unbuilt, and never fades.
+/// figure or a service differently. No tick knows the computer is there, so it carries no meter, no gauge and nothing
+/// that would promise a reading that moves. It is never unbuilt, and never fades.
+/// </para>
+/// <para>
+/// A service's line is the one thing on it that follows the vessel (trip simulation spec, Decision 11): Simulation reads
+/// <c>NO FIELD YET</c>, faint, until a trip is home from a rock field, so the report is read again on each snapshot.
 /// </para>
 /// <para>
 /// A header and three rows, one fewer than the power card: a cell has room for a header and four, and a card that outgrew
@@ -21,11 +26,12 @@ namespace Dimenship.Ui;
 /// </summary>
 public sealed partial class ComputingCard : NodeCard
 {
-    private readonly ComputingReport _report;
+    private readonly Func<WorldSnapshot, ComputingReport?> _read;
+    private ComputingReport _report;
     private Label _power = null!;
     private IconRow[] _services = [];
 
-    public ComputingCard(ComputingReport report, string badge)
+    public ComputingCard(ComputingReport report, string badge, Func<WorldSnapshot, ComputingReport?> read)
         : base(
             new GraphSelection(GraphNodeKind.Computing, ComputingServices.NodeId),
             ComputingReport.Title,
@@ -33,6 +39,7 @@ public sealed partial class ComputingCard : NodeCard
             ComputingServices.Icon.Name)
     {
         _report = report;
+        _read = read;
     }
 
     protected override void BuildBody(VBoxContainer column)
@@ -46,7 +53,7 @@ public sealed partial class ComputingCard : NodeCard
         {
             var service = _report.Services[i];
             _services[i] = Row(
-                column, service.Icon.Domain, service.Installed ? ShellPalette.TextPrimary : ShellPalette.TextFaint);
+                column, service.Icon.Domain, service.CanPress ? ShellPalette.TextPrimary : ShellPalette.TextFaint);
         }
     }
 
@@ -57,6 +64,10 @@ public sealed partial class ComputingCard : NodeCard
     /// </summary>
     public override void Refresh(WorldSnapshot snapshot)
     {
+        // Read again on every snapshot: a service's line changes with the vessel (Simulation's, when the first trip
+        // comes home from a field). A vessel's services are a fixed list, so the rows stay as they were built.
+        _report = _read(snapshot) ?? _report;
+
         // A figure in the title colour, as the power card's draw: a reading, and nothing here is a state.
         Status(ComputingReport.ComputeCaption, _report.CardCompute, ShellPalette.TextTitle);
         _power.Text = _report.CardPower;
@@ -65,6 +76,7 @@ public sealed partial class ComputingCard : NodeCard
         {
             var service = _report.Services[i];
             _services[i].Set(service.Icon.Name, service.CardLine);
+            _services[i].Tint(service.CanPress ? ShellPalette.TextPrimary : ShellPalette.TextFaint);
         }
     }
 }
