@@ -188,7 +188,7 @@ nothing else of the kernel. `Mission` takes its site, dock, kind and destination
 `SiteWork.Of(site, run)`, and has `Bots`, `Builds`, `Bays` and `Crew` of the copies. `DepartedAtTick` is 0, so the
 replay's clock reads the simulation's own time.
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `TheCrewATripFlewWith_OnItsOwnField_FliesThatTripsRun`: `Fly(field, AsFlown(field), catalog).Run` equals
     `field.Flown`, for a one-bot and a two-bot trip.
   - `AnotherProgram_FliesAnotherTrip_OnTheSameRocks`: two copies on `Runs.SpreadOut`; `Run.Rocks` equals
@@ -203,10 +203,10 @@ replay's clock reads the simulation's own time.
   - `ItsReport_NamesCopies`: every later line that names a bot names it as `SimulationWords.Copy(name)`.
   - `ACrewThatAllStaysAboard_RunsAndReplays` (review focus 4): copies built with `Vessel.Bare(Runs.Miner)` land 0,
     replay to the end, and the report has one `STAYED ABOARD` line a bay.
-- [ ] **Step 2: Run them and see them fail** (`FullyQualifiedName~SimulatedTripTests`); expected: does not compile.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run them and see them pass.**
-- [ ] **Step 5: Commit:** `feat: copies of a crew can be flown over a past trip's field, outside the world`
+- [x] **Step 2: Run them and see them fail** (`FullyQualifiedName~SimulatedTripTests`); expected: does not compile.
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Run them and see them pass.**
+- [x] **Step 5: Commit:** `feat: copies of a crew can be flown over a past trip's field, outside the world`
 
 ### Task 3: The launch screen reads its model through an interface
 
