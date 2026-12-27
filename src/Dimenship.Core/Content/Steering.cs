@@ -116,6 +116,11 @@ public static class Steering
     /// The flier one tick later, going round its target at a range. The range is the best one of the flier's weapon, and
     /// the weapon alone sets it.
     /// <para>
+    /// The circle is reckoned as the target sees it, and the target is taken to keep its velocity for the tick. Steered by
+    /// where the target stands alone, a flier swings in and out by a third of its range behind one that runs, and of two
+    /// that circle each other neither gets the distance it wants.
+    /// </para>
+    /// <para>
     /// The thrusters are at full on every tick, and a drag takes a share of the velocity, the acceleration over the top
     /// speed. Thrust held straight therefore ends at the top speed. On a circle part of the thrust goes into turning, less
     /// is left to push against the drag, and the flier slows by itself: a smaller circle is a slower one, and nothing here
@@ -126,8 +131,12 @@ public static class Steering
     /// <para>
     /// Where the thrust points is all that is chosen. If a full thrust can put the flier on the circle this tick, it does,
     /// at the place further round. From further out the flier makes for the edge of the circle and not its middle. From
-    /// too deep inside it pushes straight away from its target as it now stands: pushing away from where it would have
-    /// coasted to sends two fast fliers that circle each other through one another.
+    /// too deep inside it pushes straight away from its target as it now stands: pushed away from where it would have
+    /// coasted to, two fast fliers that circle each other swing in and out and never settle.
+    /// </para>
+    /// <para>
+    /// The drag alone is against the flier's own velocity, or a running target would tow its chaser past its top speed. So a
+    /// flier falls behind a target that runs nearly as fast as it can, and loses a faster one.
     /// </para>
     /// <para>
     /// It does not brake for its range, so a flier whose top speed is many times its acceleration comes inside the range as
@@ -144,12 +153,19 @@ public static class Steering
     /// its target there is no line to go by, and it thrusts along X.
     /// </para>
     /// <para>
-    /// <paramref name="target"/> is where the target is at the start of the tick. Of two fliers that circle each other
-    /// the caller steps both from the places they had then, so the order it steps them in changes nothing; one stepped
-    /// from where the other has just gone would have a tick's advantage for being declared later.
+    /// <paramref name="target"/> and <paramref name="targetVelocity"/> are where the target is and how it goes at the start
+    /// of the tick, the velocity nothing for one that stands. Of two fliers that circle each other the caller steps both
+    /// from what they were then, so the order it steps them in changes nothing; one stepped from where the other has just
+    /// gone would have a tick's advantage for being declared later.
     /// </para>
     /// </summary>
-    public static Flier Circle(Flier flier, FieldPoint target, long range, long acceleration, long topSpeed)
+    public static Flier Circle(
+        Flier flier,
+        FieldPoint target,
+        FieldVelocity targetVelocity,
+        long range,
+        long acceleration,
+        long topSpeed)
     {
         Check(flier, acceleration, topSpeed);
         if (range is < 1 or > FieldRules.LongestDistance)
@@ -158,21 +174,30 @@ public static class Steering
                 nameof(range), range, $"A flier circles at a range of 1 to {FieldRules.LongestDistance}.");
         }
 
+        if (targetVelocity.Speed > FastestSpeed)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(targetVelocity), targetVelocity, $"A target goes no faster than {FastestSpeed}.");
+        }
+
         checked
         {
+            // The drag is against the flier's own velocity. All else is how it goes as its target sees it.
             var velocity = flier.Velocity;
             var coast = new FieldVelocity(
                 velocity.X - velocity.X * acceleration / topSpeed,
                 velocity.Y - velocity.Y * acceleration / topSpeed);
+            var going = new FieldVelocity(velocity.X - targetVelocity.X, velocity.Y - targetVelocity.Y);
+            var drift = new FieldVelocity(coast.X - targetVelocity.X, coast.Y - targetVelocity.Y);
 
             var (x, y) = (target.X - flier.At.X, target.Y - flier.At.Y);
             var distance = FieldPoint.Root(x * x + y * y);
-            var side = x * velocity.Y - y * velocity.X < 0 ? -1 : 1;
+            var side = x * going.Y - y * going.X < 0 ? -1 : 1;
             var thrust = distance == 0
                 ? new FieldVelocity(acceleration, 0)
                 : range < acceleration
-                    ? ShortThrust(coast, x, y, distance, side, range, acceleration, topSpeed)
-                    : FullThrust(velocity, coast, x, y, distance, side, range, acceleration, topSpeed);
+                    ? ShortThrust(drift, x, y, distance, side, range, acceleration, topSpeed)
+                    : FullThrust(going, drift, x, y, distance, side, range, acceleration, topSpeed);
 
             var after = Held(coast.X + thrust.X, coast.Y + thrust.Y, topSpeed);
             return new Flier(new FieldPoint(flier.At.X + after.X, flier.At.Y + after.Y), after);
@@ -181,12 +206,14 @@ public static class Steering
 
     /// <summary>
     /// A full thrust, pointed for the circle. <paramref name="x"/> and <paramref name="y"/> are the line to the target.
-    /// The thrust is split along and across the line to the target from where the flier would coast to: the places a full
-    /// thrust can reach are a circle round that one, and where it cuts the circle at the range is where the flier goes.
+    /// <paramref name="going"/> is the flier's velocity as its target sees it, and <paramref name="drift"/> what the drag
+    /// leaves of it. The thrust is split along and across the line to the target from where the flier would drift to: the
+    /// places a full thrust can reach are a circle round that one, and where it cuts the circle at the range is where the
+    /// flier goes.
     /// </summary>
     private static FieldVelocity FullThrust(
-        FieldVelocity velocity,
-        FieldVelocity coast,
+        FieldVelocity going,
+        FieldVelocity drift,
         long x,
         long y,
         long distance,
@@ -197,7 +224,7 @@ public static class Steering
     {
         checked
         {
-            var (fromX, fromY) = (x - coast.X, y - coast.Y);
+            var (fromX, fromY) = (x - drift.X, y - drift.Y);
             var left = FieldPoint.Root(fromX * fromX + fromY * fromY);
 
             // Too deep inside to reach the circle. This also takes the flier that would coast exactly onto its target,
@@ -212,11 +239,11 @@ public static class Steering
             {
                 // No faster toward the target than flying at the circle's edge would take it, and never less than the
                 // circle itself turns it inward, or a flier just outside its range would drift off.
-                var speed = velocity.Speed;
+                var speed = going.Speed;
                 var edge = Math.Max(
                     topSpeed * FieldPoint.Root(distance * distance - range * range) / distance,
                     speed * speed / (2 * range));
-                inward = Math.Min(inward, edge - (coast.X * x + coast.Y * y) / distance);
+                inward = Math.Min(inward, edge - (drift.X * x + drift.Y * y) / distance);
             }
 
             inward = Math.Clamp(inward, -acceleration, acceleration);
@@ -227,11 +254,11 @@ public static class Steering
     }
 
     /// <summary>
-    /// The thrust round a circle smaller than one tick's thrust: what turns the coasting velocity into one of the range a
-    /// tick that ends on the circle, and a full one where that is not enough, as it is on the whole way in.
+    /// The thrust round a circle smaller than one tick's thrust: what turns the drift into a speed of the range a tick
+    /// that ends on the circle, and a full one where that is not enough, as it is on the whole way in.
     /// </summary>
     private static FieldVelocity ShortThrust(
-        FieldVelocity coast, long x, long y, long distance, int side, long range, long acceleration, long topSpeed)
+        FieldVelocity drift, long x, long y, long distance, int side, long range, long acceleration, long topSpeed)
     {
         checked
         {
@@ -239,7 +266,7 @@ public static class Steering
             var across = closing >= range ? 0 : side * FieldPoint.Root(range * range - closing * closing);
             var wantedX = (x * closing - y * across) / distance;
             var wantedY = (y * closing + x * across) / distance;
-            return Held(wantedX - coast.X, wantedY - coast.Y, acceleration);
+            return Held(wantedX - drift.X, wantedY - drift.Y, acceleration);
         }
     }
 

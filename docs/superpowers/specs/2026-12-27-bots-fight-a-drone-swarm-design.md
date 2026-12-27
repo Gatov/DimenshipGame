@@ -257,6 +257,9 @@ This is a second way of flying beside `Flight`, in whole numbers:
   acceleration by one number of the site. A heavier bot is slower to turn and slower flat out.
 - On a circle part of the thrust goes into turning, less is left to push against the drag, and the flier slows by
   itself. **A tighter circle is a slower one**, and nothing chooses a speed for it.
+- The circle is reckoned as the target sees it, by the target's place and velocity at the start of the tick, so a flier goes
+  round a target that runs as it does round one that stands. The drag alone is against the flier's own velocity, so a
+  target faster than its top speed is lost.
 - **It does not brake for its range.** It flies itself into the circle with the thrusters on, so a flier whose top speed is
   many times its acceleration comes inside the range as it arrives, before it settles.
 - One exception: round a circle smaller than a single tick's thrust, a flier thrusts no harder than the circle takes, or it
