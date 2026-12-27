@@ -79,15 +79,15 @@ public IReadOnlyList<SimulatedTrip> Simulated { get; }
 `OpenSimulation` adds to the second. `EndReplay` clears neither. Doc comments say why they outlast the replay: the
 demo's director asks after the press, and a step must last once it holds.
 
-- [ ] **Step 1: Write the failing tests.** `APickOnAFlownCrewsReplay_IsRemembered_AfterTheReplayCloses`,
+- [x] **Step 1: Write the failing tests.** `APickOnAFlownCrewsReplay_IsRemembered_AfterTheReplayCloses`,
   `APickOnAOneBotTripsReplay_IsNotAskingACrew`, `APickOnASimulationsLanes_IsNotAskingACrew`,
   `APickThatNamesNoLane_IsNotRemembered`, `EverySimulationRun_IsKept_InTheOrderRun`,
   `ASimulationRun_IsKept_AfterAnotherReplayOpens`. Use the file's own helpers for a two-bot trip home and a simulated
   trip (`MissionMonitorModelTests.cs` near line 626).
-- [ ] **Step 2:** Run them; they fail to compile.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** Quick tests of `Dimenship.ShellModel.Tests` pass.
-- [ ] **Step 5:** Commit: `feat: the missions model remembers a crew asked why and every simulation run`.
+- [x] **Step 2:** Run them; they fail to compile.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** Quick tests of `Dimenship.ShellModel.Tests` pass.
+- [x] **Step 5:** Commit: `feat: the missions model remembers a crew asked why and every simulation run`.
 
 ### Task 2: The director takes the shell's facts, and a suggested step never hides a hint
 

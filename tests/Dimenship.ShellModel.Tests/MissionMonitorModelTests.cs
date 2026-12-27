@@ -1040,4 +1040,100 @@ public class MissionMonitorModelTests
 
         Assert.That(model.Said(followed: 0, 40, lanesShown: true, verbose: true), Is.EqualTo(ReplaySaid.Nothing));
     }
+
+    /// <summary>
+    /// The demo's director asks after the press, and a step must last once it holds: a fact that went with the replay
+    /// would untick nothing (a tick latches) but would be missed by a director shown the world a frame later.
+    /// </summary>
+    [Test]
+    public void APickOnAFlownCrewsReplay_IsRemembered_AfterTheReplayCloses()
+    {
+        var (vessel, model, home) = AfterATripOfTwo();
+        OpenReplay(model, home, vessel);
+        Assert.That(model.AskedACrewWhy, Is.False, "opening a replay asks nobody anything");
+
+        model.PickLane(1);
+        Assert.That(model.AskedACrewWhy, Is.True);
+
+        model.CloseReplay();
+        Assert.That(model.AskedACrewWhy, Is.True, "the replay is gone and the asking was still done");
+
+        model.OpenSimulation(Simulated(vessel), vessel.Engine.Snapshot, Vessel.Catalog);
+        model.Choose(FeedKey.Events);
+        Assert.That(model.AskedACrewWhy, Is.True);
+    }
+
+    /// <summary>One bot shares no rock with anybody, so its replay cannot say why a crew was slow.</summary>
+    [Test]
+    public void APickOnAOneBotTripsReplay_IsNotAskingACrew()
+    {
+        var (vessel, model, home) = AfterATrip();
+        Assert.That(home.Bots, Has.Count.EqualTo(1), "fixture");
+        OpenReplay(model, home, vessel);
+
+        model.PickLane(0);
+
+        Assert.That(model.PickedLane, Is.EqualTo(0), "fixture: the pick was taken");
+        Assert.That(model.AskedACrewWhy, Is.False);
+    }
+
+    /// <summary>A simulation's lanes say what the copies would do, which is no answer to why the real trip was slow.</summary>
+    [Test]
+    public void APickOnASimulationsLanes_IsNotAskingACrew()
+    {
+        var (vessel, model, _) = AfterATripOfTwo();
+        model.OpenSimulation(Simulated(vessel), vessel.Engine.Snapshot, Vessel.Catalog);
+        Assert.That(model.Lanes!.Bots, Has.Count.EqualTo(2), "fixture: a crew's simulation");
+
+        model.PickLane(0);
+
+        Assert.That(model.PickedLane, Is.EqualTo(0), "fixture: the pick was taken");
+        Assert.That(model.AskedACrewWhy, Is.False);
+    }
+
+    [Test]
+    public void APickThatNamesNoLane_IsNotRemembered()
+    {
+        var (vessel, model, home) = AfterATripOfTwo();
+        model.PickLane(0);
+        Assert.That(model.AskedACrewWhy, Is.False, "nothing plays");
+
+        OpenReplay(model, home, vessel);
+        model.PickLane(-1);
+        model.PickLane(2);
+
+        Assert.That(model.AskedACrewWhy, Is.False);
+    }
+
+    [Test]
+    public void EverySimulationRun_IsKept_InTheOrderRun()
+    {
+        var (vessel, model, _) = AfterATrip();
+        Assert.That(model.Simulated, Is.Empty);
+        var first = Simulated(vessel);
+        var second = Simulated(vessel);
+
+        model.OpenSimulation(first, vessel.Engine.Snapshot, Vessel.Catalog);
+        model.OpenSimulation(second, vessel.Engine.Snapshot, Vessel.Catalog);
+
+        Assert.That(model.Simulated, Has.Count.EqualTo(2));
+        Assert.That(model.Simulated[0], Is.SameAs(first));
+        Assert.That(model.Simulated[1], Is.SameAs(second));
+        Assert.That(model.Simulation, Is.SameAs(second), "one plays, and both were run");
+    }
+
+    [Test]
+    public void ASimulationRun_IsKept_AfterAnotherReplayOpens()
+    {
+        var (vessel, model, home) = AfterATrip();
+        var trip = Simulated(vessel);
+        model.OpenSimulation(trip, vessel.Engine.Snapshot, Vessel.Catalog);
+
+        OpenReplay(model, home, vessel);
+        Assert.That(model.Simulation, Is.Null, "fixture: the real trip's replay took its place");
+        Assert.That(model.Simulated, Is.EqualTo(new[] { trip }));
+
+        model.CloseReplay();
+        Assert.That(model.Simulated, Is.EqualTo(new[] { trip }));
+    }
 }

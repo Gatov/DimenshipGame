@@ -99,6 +99,8 @@ public sealed class MissionMonitorModel : IParked
     /// <summary>That count as of the last observation with the events feed featured.</summary>
     private long _eventsSeen;
 
+    private readonly List<SimulatedTrip> _simulated = new();
+
     public MissionMonitorModel(IReadOnlyList<ExecutorId> pads)
     {
         _pads = pads;
@@ -275,14 +277,39 @@ public sealed class MissionMonitorModel : IParked
     public int? PickedLane { get; private set; }
 
     /// <summary>
+    /// Whether a bot was ever picked (<see cref="PickLane"/>) on the replay of a flown trip of two bots or more that
+    /// has lanes: the player asked a crew why it flew as it did (demo shows why spec, Decisions 2 and 3). Not a
+    /// simulation's lanes, which say what copies would do and not why the real trip was slow, and not one bot's, which
+    /// shares no rock with anybody.
+    /// <para>
+    /// It outlasts the replay, unlike <see cref="PickedLane"/>, and is the world's as this model is: the demo's
+    /// director is shown it after the press, by a caller that may look a frame later, and a step it ticks must last
+    /// once it holds. A fact cleared with the replay would be one a director that looked after CLOSE never saw. A
+    /// pick sends no command, so nothing in the world could say it instead.
+    /// </para>
+    /// </summary>
+    public bool AskedACrewWhy { get; private set; }
+
+    /// <summary>
+    /// Every trip <see cref="OpenSimulation"/> was handed, in the order run, kept after its replay closes and for as
+    /// long as the world is open (demo shows why spec, Decision 3). The trips and not a flag, because what a
+    /// simulation tried is asked of the trip that was run (<see cref="SimulatedTrip.Crew"/>) and never of what the bots
+    /// keep when somebody looks. <see cref="Simulation"/> is still the one that plays: this is a record of what was
+    /// run and offers no way back to any of them.
+    /// </summary>
+    public IReadOnlyList<SimulatedTrip> Simulated => _simulated;
+
+    /// <summary>
     /// A press on a lane or on a mark of it. One that names no lane of the trip playing is ignored, and leaves an
     /// earlier pick as it was, because a view asks <see cref="Reasons"/> and the pose for this lane without looking.
+    /// A pick taken on a flown crew's replay is remembered as <see cref="AskedACrewWhy"/>.
     /// </summary>
     public void PickLane(int lane)
     {
         if (Lanes is { } lanes && lane >= 0 && lane < lanes.Bots.Count)
         {
             PickedLane = lane;
+            AskedACrewWhy |= Simulation is null && lanes.Bots.Count >= 2;
         }
     }
 
@@ -358,6 +385,7 @@ public sealed class MissionMonitorModel : IParked
         EndReplay();
         Replay = new MissionReplay(trip.Mission, trip.Field.Site);
         Simulation = trip;
+        _simulated.Add(trip);
         Lanes = trip.Lanes(snapshot);
         Reasons = Lanes is { } lanes ? trip.Reasons(lanes, catalog) : null;
     }
@@ -372,7 +400,10 @@ public sealed class MissionMonitorModel : IParked
             ? ReplayReasons.Of(lanes, run, field.Site, field.Dock, SimulatedTrip.Members(SimulatedTrip.AsFlown(field)), catalog, field.Seed)
             : null;
 
-    /// <summary>Whatever is playing stops, a simulation with it. The one place a replay ends.</summary>
+    /// <summary>
+    /// Whatever is playing stops, a simulation with it. The one place a replay ends. <see cref="AskedACrewWhy"/> and
+    /// <see cref="Simulated"/> are of the world and not of the replay, and stay.
+    /// </summary>
     private void EndReplay()
     {
         Replay = null;
