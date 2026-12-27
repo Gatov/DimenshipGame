@@ -98,7 +98,7 @@ public sealed partial class MissionMonitorPanel : PanelBase
     /// </summary>
     public void OpenSimulation(SimulatedTrip trip)
     {
-        Model.OpenSimulation(trip, _last ?? _context.Snapshot());
+        Model.OpenSimulation(trip, _last ?? _context.Snapshot(), _context.Catalog);
         Redraw();
     }
 

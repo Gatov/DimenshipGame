@@ -317,6 +317,10 @@ does, as one sentence, `{NAME} · {DOING} · {CAUSE}`, and at VERBOSE the rows o
   a rock's reading is cut from the line `RuleText` prints for a where on that property.
 - **Outside the work there is no sentence and no row**: the tick the work ends on is outside it. A row's ticks count
   from the launch, as the replay's clock and its marks do.
+- **The reasons are `MissionMonitorModel.Reasons`**, made with `Lanes` in `Open` (from the crew the mission kept,
+  `SimulatedTrip.AsFlown`) and `OpenSimulation` (`SimulatedTrip.Reasons`, the copies) and cleared in `EndReplay`.
+  `PickedLane` is the lane the player pressed, null until a press and cleared there too; `PickLane` ignores a lane the
+  trip has not. `StagePose.FollowedOn(lane)` and `KeptInView(beside, lane)` keep a viewer on that bot whatever it does.
 
 **`MissionLog`** (`Missions/`) is what happened on one trip, in order: the craft's steps and every bot's legs, each at the
 vessel's tick, for debugging and analysis (#115). It is worked out from the mission's record like a replay, so it is not

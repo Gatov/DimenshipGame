@@ -260,6 +260,33 @@ public sealed class MissionMonitorModel : IParked
     public ReplayLanes? Lanes { get; private set; }
 
     /// <summary>
+    /// Why each bot of <see cref="Lanes"/> does what it does (<see cref="ReplayReasons"/>; trip simulation spec,
+    /// Decisions 16 and 17), and null with them, for a trip the kernel's trace does not fly as the mission's run, and
+    /// while nothing plays. Made with the lanes and cleared with them, from the crew the trip itself flew: a reason
+    /// made by a view, or from the bots as they are fitted now, could stand under the lanes of another trip.
+    /// </summary>
+    public ReplayReasons? Reasons { get; private set; }
+
+    /// <summary>
+    /// The lane of <see cref="Lanes"/> whose bot the player pressed, which the replay's sentence is about, and null
+    /// until a press: a view then speaks of the bot its camera follows. It lasts until the replay ends
+    /// (<see cref="EndReplay"/>) and no longer, since a lane's number says nothing about the next trip's crew.
+    /// </summary>
+    public int? PickedLane { get; private set; }
+
+    /// <summary>
+    /// A press on a lane or on a mark of it. One that names no lane of the trip playing is ignored, and leaves an
+    /// earlier pick as it was, because a view asks <see cref="Reasons"/> and the pose for this lane without looking.
+    /// </summary>
+    public void PickLane(int lane)
+    {
+        if (Lanes is { } lanes && lane >= 0 && lane < lanes.Bots.Count)
+        {
+            PickedLane = lane;
+        }
+    }
+
+    /// <summary>
     /// The feed the player is looking at: <see cref="Featured"/>, or null while a replay stands over it.
     /// Every rule about what has been seen asks this and never <see cref="Featured"/>, which through a
     /// replay is only what CLOSE goes back to.
@@ -283,6 +310,7 @@ public sealed class MissionMonitorModel : IParked
                 var site = catalog.Stratum(mission.Site)!;
                 Replay = new MissionReplay(mission, site);
                 Lanes = LanesOf(mission, site, snapshot);
+                Reasons = ReasonsOf(mission, Lanes, snapshot, catalog);
                 break;
         }
     }
@@ -291,15 +319,27 @@ public sealed class MissionMonitorModel : IParked
     /// Plays <paramref name="trip"/> in the main space from its launch, as a replay of a real trip is played and in place
     /// of whatever was open. Nothing featured is on screen while it plays, so a launch waits as a card.
     /// </summary>
-    public void OpenSimulation(SimulatedTrip trip, WorldSnapshot snapshot)
+    public void OpenSimulation(SimulatedTrip trip, WorldSnapshot snapshot, ContentCatalog catalog)
     {
         ArgumentNullException.ThrowIfNull(trip);
         ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(catalog);
         EndReplay();
         Replay = new MissionReplay(trip.Mission, trip.Field.Site);
         Simulation = trip;
         Lanes = trip.Lanes(snapshot);
+        Reasons = Lanes is { } lanes ? trip.Reasons(lanes, catalog) : null;
     }
+
+    /// <summary>
+    /// The reasons of a flown trip, traced from the crew the mission kept: its bots' builds and programs as they left
+    /// (<see cref="SimulatedTrip.AsFlown"/>), on the field it found. None for a trip that offers no field, the corridor's
+    /// among them, which runs no program.
+    /// </summary>
+    private static ReplayReasons? ReasonsOf(MissionState mission, ReplayLanes? lanes, WorldSnapshot snapshot, ContentCatalog catalog) =>
+        lanes is not null && mission.Run is { } run && PastFields.Of(mission.Id, snapshot, catalog) is { } field
+            ? ReplayReasons.Of(lanes, run, field.Site, field.Dock, SimulatedTrip.Members(SimulatedTrip.AsFlown(field)), catalog, field.Seed)
+            : null;
 
     /// <summary>Whatever is playing stops, a simulation with it. The one place a replay ends.</summary>
     private void EndReplay()
@@ -307,6 +347,8 @@ public sealed class MissionMonitorModel : IParked
         Replay = null;
         Simulation = null;
         Lanes = null;
+        Reasons = null;
+        PickedLane = null;
     }
 
     /// <summary>

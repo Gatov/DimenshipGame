@@ -288,4 +288,61 @@ public class IdleTripTests
         Assert.That(Pose(null, new CrewPose?[] { null }).Followed, Is.Null, "nobody is out and the first is aboard: the craft's to be looked at");
         Assert.That(Kept(Pose(null, new CrewPose?[] { null })), Is.Empty);
     }
+
+    private static CrewPose IdleAt(string dock) => new(At(dock), TimelineEventKind.Hold, null);
+
+    private static CrewPose CutsAt(string stand, string rock) => new(At(stand), TimelineEventKind.Cut, new Facing(rock, null, 0, false));
+
+    private static StagePose PoseOf(CrewPose? first, params CrewPose?[] further) =>
+        new(new CraftShift(CraftPresence.Present, 0), first?.Where, first?.Doing, first?.Facing, further.Length == 0 ? null : further);
+
+    private static List<Leg> Kept(StagePose pose, int? lane)
+    {
+        var kept = new List<Leg> { At("left from the last frame") };
+        pose.KeptInView(kept, lane);
+        return kept;
+    }
+
+    /// <summary>
+    /// A replay's sentence is about the bot the player picked, so the viewer stays on that bot: idle at its dock while
+    /// another mines, and at the craft while it is aboard. A sentence about a bot off the picture explains nothing.
+    /// </summary>
+    [Test]
+    public void TheViewerFollowsTheLanePicked_WhateverItsBotDoes()
+    {
+        var first = CutsAt("stand_1", "rock_1");
+        var third = CutsAt("stand_3", "rock_1");
+
+        Assert.That(PoseOf(first, IdleAt("dock_2")).FollowedOn(1), Is.EqualTo(At("dock_2")), "idle at its dock, and still the one");
+        Assert.That(Kept(PoseOf(first, IdleAt("dock_2")), 1), Is.Empty, "it cuts nothing");
+        Assert.That(PoseOf(first, null, third).FollowedOn(1), Is.Null, "aboard: the craft is where it is");
+        Assert.That(Kept(PoseOf(first, null, third), 1), Is.Empty);
+        Assert.That(PoseOf(first, null, third).FollowedOn(2), Is.EqualTo(At("stand_3")));
+        Assert.That(Kept(PoseOf(first, null, third), 2), Is.EqualTo(new[] { At("rock_1"), At("stand_1") }), "its rock, and who shares it");
+        Assert.That(PoseOf(IdleAt("dock"), CutsAt("stand_2", "rock_2")).FollowedOn(0), Is.EqualTo(At("dock")));
+    }
+
+    [Test]
+    public void WithNoPick_TheViewerFollowsAsBefore()
+    {
+        var poses = new[]
+        {
+            PoseOf(CutsAt("stand_1", "rock_1"), CutsAt("stand_2", "rock_1")),
+            PoseOf(IdleAt("dock"), CutsAt("stand_2", "rock_2")),
+            PoseOf(null, null, CutsAt("stand_3", "rock_2")),
+            PoseOf(IdleAt("dock")),
+            PoseOf(null, new CrewPose?[] { null }),
+        };
+
+        foreach (var pose in poses)
+        {
+            Assert.That(pose.FollowedOn(null), Is.EqualTo(pose.Followed));
+            Assert.That(Kept(pose, null), Is.EqualTo(Kept(pose)));
+
+            // A pick of a lane the trip has not is no pick: the monitor refuses one, and a pose asked anyway must not throw.
+            Assert.That(pose.FollowedOn(9), Is.EqualTo(pose.Followed));
+            Assert.That(pose.FollowedOn(-1), Is.EqualTo(pose.Followed));
+            Assert.That(Kept(pose, 9), Is.EqualTo(Kept(pose)));
+        }
+    }
 }
