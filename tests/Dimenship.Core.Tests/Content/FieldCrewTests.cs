@@ -35,7 +35,7 @@ public class FieldCrewTests
     private static StratumDefinition Rift => Catalog.Stratum(FieldVessel.Rift)!;
 
     private static FacilityArchetype Dock(long? hold) => new(
-        new FacilityArchetypeId("pad"), "Pad", FacilityType.MissionDock, 0, 0, 0, 0, true, null, "", hold, 2);
+        new FacilityArchetypeId("pad"), "Pad", FacilityType.MissionDock, null, 0, 0, 0, true, null, "", hold, 2);
 
     private static FacilityProgram Rules(params ProgramRule[] rules) => Nearest with { Rules = rules };
 

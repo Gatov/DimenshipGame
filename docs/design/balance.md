@@ -128,6 +128,27 @@ A bot has no price of its own. It costs what its frame and its fittings cost tog
 demo builds must go on adding up to the prices above, or the opening breaks
 (`DesignOrderTests.TheTwoDesignsTheDemoBuilds_TakeTheMaterialTimeAndPowerTheirRecipesDid`).
 
+## Energy and full runs
+
+A recipe says what one piece or kilogram costs in material and energy, and the most a run makes is worked out from it
+(`docs/superpowers/specs/2026-12-27-batch-size-from-energy-design.md`): **2,400 energy a run, in 8 seconds**, for a factory and a reactor. A run may make
+less, and takes as long. What moved when this was built is in `docs/reviews/2026-12-27-batch-size-measurements.md`.
+
+| | Energy each | Full run |
+|---|---|---|
+| Component | 150 | 16 |
+| Robot Module | 600 | 4 |
+| Robot Frame, Bulkhead | 2,400 | 1 |
+| Construction unit | 4,800 | 1, in 16 seconds |
+| Basic Metals from Matter Mix | 48 a kg | 50 kg |
+| Technical Materials | 1,920 a kg | 1.25 kg |
+| Basic Metals from Void Dust | 480 a kg | 5 kg |
+
+- **2,400 is what a run took before**, so all but Void Dust's are the runs the game had. Void Dust's was 20 kg in 16 seconds
+  at double the draw. It is half as fast now, at the ordinary draw. The owner wants no exception, and tunes later.
+- **Energy is the reason for a small run.** A tiny, delicate product gets a high energy, and its full run follows.
+- **There is no work beside energy.** It was a third of the energy everywhere but for Void Dust and its collector, so it said nothing of its own.
+
 ## Upgrades (planned, not built)
 
 No upgrade exists in the game. These are targets for whoever builds the first ones. An upgrade costs
@@ -147,13 +168,13 @@ Until 2026-12-22 this was hydrogen and synthesis. The words changed and nothing 
 | | Value |
 |---|---|
 | Collector | 20 kg a minute, always on |
-| Emergency separation | 5 kg of void dust makes 1 kg of metal |
+| Emergency separation | 5 kg of void dust makes 1 kg of metal, 5 kg of metal a run: 300 kg is 480 ticks of a reactor's time, where rock's is 48 |
 | One miner, from nothing | 1,500 kg of void dust: 75 game minutes to gather, a few more to make the metal and the bot. With a pad and nothing else in the hold or the collector's buffer, one order for the miner finishes in 75 to 90 game minutes (`ShippedBalanceTests.WithAPadAndNothingElse_OneOrder_MakesAMiner_In75To90GameMinutes`) |
 | The same metal by mining | one trip, about 4.5 game minutes with one miner, with 1,300 kg of metal to spare |
 
 - **It is a way back to a bot, not to a pad.** A pad's metal would take about 25 game hours. With
   the whole opening hold pressed into components first, the reactor makes Pad 1's
-  metal from void dust by itself, and the pad is built at 91,124
+  metal from void dust by itself, and the pad is built at 91,111
   (`UnfinishedPlayTests.AVesselThatMisspentItsMetals_StillGetsAMiner`). A player who spends the opening
   metal before the first pad restarts: nothing but the opening minutes is lost. Cancelling an order
   before its metal is spent gives the unused material back, so a mistake caught early costs less.
@@ -242,8 +263,8 @@ ticks; divide by 5 for seconds at the demo's ×5.
   of rock and changing over twice. A presenter skips the wait with F8, as today.
 - At 60, the second miner and the two-bot trip finish 102 ticks before Mara replies. At 120, the trip
   is still out when she does. Those are this measurement's, taken before the seeded field and on a shorter wait: today
-  the play-through's first two-bot trip is home at tick 1635 and its second, on the program that leaves small rocks, at
-  1799, 282 ticks before her reply (lead at tick 1221, reply 860 after it).
+  the play-through's first two-bot trip is home at tick 1640 and its second, on the program that leaves small rocks, at
+  1804, 277 ticks before her reply (lead at tick 1221, reply 860 after it).
 - A second pad, once its rock is in the hold, takes 1,059 ticks, nearly all of it refining. One
   reactor is the bottleneck by then, which is the reason to build a second.
 

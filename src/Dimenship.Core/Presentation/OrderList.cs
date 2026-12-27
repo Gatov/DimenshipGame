@@ -7,13 +7,15 @@ using Dimenship.Core.State;
 namespace Dimenship.Core.Presentation;
 
 /// <summary>
-/// One job of an order as the order list shows it: its recipe, its room by label, the runs made of
-/// its runs, and whether its room is working on it now.
+/// One job of an order as the order list shows it: its recipe, its room by label, how much of <paramref name="Product"/> is
+/// made of what was asked, in milli-units, and whether its room is working on it now. Runs are not counted: three of four
+/// says nothing of an order for 50 whose last run makes 2.
 /// </summary>
-public sealed record OrderJobRow(SchematicId Schematic, ExecutorId Room, string RoomLabel, int Made, int Runs, bool Now)
+public sealed record OrderJobRow(
+    SchematicId Schematic, ItemId Product, ExecutorId Room, string RoomLabel, long Made, long Asked, bool Now)
 {
-    /// <summary>Whether its room still has runs of it to make: a job made has left that room's queue.</summary>
-    public bool Unfinished => Made < Runs;
+    /// <summary>Whether its room still has some of it to make: a job made has left that room's queue.</summary>
+    public bool Unfinished => Made < Asked;
 }
 
 /// <summary>
@@ -151,13 +153,18 @@ public static class OrderList
     private static OrderRow Row(WorldSnapshot snapshot, ContentCatalog catalog, OrderReading order)
     {
         var jobs = order.Jobs
-            .Select(job => new OrderJobRow(
-                job.Schematic,
-                job.Room,
-                snapshot.LabelOf(job.Room),
-                job.Made,
-                job.Runs,
-                IsNow(snapshot, job)))
+            .Select(job =>
+            {
+                var (product, made, asked) = JobRecipe.Progress(catalog, job.Work, job.Made, job.Lots);
+                return new OrderJobRow(
+                    job.Schematic,
+                    product,
+                    job.Room,
+                    snapshot.LabelOf(job.Room),
+                    made,
+                    asked,
+                    IsNow(snapshot, job));
+            })
             .ToList();
         var (status, tone) = Status(snapshot, catalog, order, jobs);
 
@@ -180,7 +187,7 @@ public static class OrderList
 
     /// <summary>Whether the job's room is on it: its batch is for it, or it is its first job.</summary>
     private static bool IsNow(WorldSnapshot snapshot, JobState job) =>
-        job.Made < job.Runs && snapshot.Executor(job.Room)?.Room?.Job == job.Id;
+        job.Made < job.Lots && snapshot.Executor(job.Room)?.Room?.Job == job.Id;
 
     private static long Done(WorldSnapshot snapshot, ContentCatalog catalog, OrderReading order)
     {
@@ -195,9 +202,8 @@ public static class OrderList
         }
 
         var last = order.Jobs[^1];
-        var output = JobRecipe.Of(catalog, last.Work).Output;
-        var made = output.Item == order.Goal.Item ? last.Made * output.Quantity : 0;
-        return Math.Min(made, order.Goal.Quantity);
+        var (product, made, _) = JobRecipe.Progress(catalog, last.Work, last.Made, last.Lots);
+        return product == order.Goal.Item ? Math.Min(made, order.Goal.Quantity) : 0;
     }
 
     /// <summary>Goods bound for a slot, or a bot, whose order counts arrivals where they were sent.</summary>

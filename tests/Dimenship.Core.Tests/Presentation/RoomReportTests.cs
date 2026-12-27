@@ -29,15 +29,15 @@ public class RoomReportTests
 
         Assert.That(report.Program, Is.EqualTo("Basic"));
         Assert.That(report.ProgramLines.Select(l => l.Text), Is.EqualTo(Lines(OrderEngine.Basic)));
-        Assert.That(report.ProgramLines[report.CurrentLine!.Value].Text.Trim(), Is.EqualTo("job = next queued work, 1"));
+        Assert.That(report.ProgramLines[report.CurrentLine!.Value].Text.Trim(), Is.EqualTo("job = next queued work, 1 full run"));
         Assert.That(report.Wait, Is.EqualTo("WAITING FOR DELIVERY"));
         Assert.That(
             Queue(engine).Select(o => (o.Id, o.Place, Job: o.Jobs.Single(), o.Held))
-                .Select(o => (o.Id, o.Place, o.Job.Schematic, o.Job.Made, o.Job.Runs, o.Job.Now, o.Held)),
+                .Select(o => (o.Id, o.Place, o.Job.Schematic, o.Job.Made, o.Job.Asked, o.Job.Now, o.Held)),
             Is.EqualTo(new[]
             {
-                (first.Id, 0, DefaultVessel.PressComponents, 0, 2, true, false),
-                (second.Id, 1, DefaultVessel.PressComponents, 0, 1, false, false),
+                (first.Id, 0, DefaultVessel.PressComponents, 0L, 32_000L, true, false),
+                (second.Id, 1, DefaultVessel.PressComponents, 0L, 16_000L, false, false),
             }));
         Assert.That(Ordered(engine, DefaultVessel.FactoryA), Is.EqualTo(2));
     }
@@ -143,7 +143,7 @@ public class RoomReportTests
         var placed = (CommandAccepted)engine.Execute(new PlaceOrder(engine.PlanOrder(request)));
         var id = placed.Order!.Value;
 
-        AdvanceUntil(engine, s => s.Orders.Single(o => o.Id == id) is { State: OrderState.Active } o && o.Jobs.All(j => j.Made >= j.Runs));
+        AdvanceUntil(engine, s => s.Orders.Single(o => o.Id == id) is { State: OrderState.Active } o && o.Jobs.All(j => j.Made >= j.Lots));
         Assert.That(OrderList.For(engine.Snapshot, Shipped.Catalog).Single(r => r.Id == id).Status,
             Is.EqualTo("WAITING: NONE IN STORAGE · ON THE WAY"));
 
@@ -189,7 +189,7 @@ public class RoomReportTests
             new RoomNeedRow(DefaultVessel.TechnicalMaterials, 35_000, 0, 1, 0, DefaultVessel.BasicMetals),
         }));
         Assert.That(report.CurrentLine, Is.EqualTo(5));
-        Assert.That(report.ProgramLines[5].Text.Trim(), Is.EqualTo("job = Basic Metals, min(need, 10)"));
+        Assert.That(report.ProgramLines[5].Text.Trim(), Is.EqualTo("job = Basic Metals, min(need, 10 full runs)"));
         Assert.That(Ordered(engine, DefaultVessel.ReactorA), Is.Zero, "no order's job is the reactor's");
     }
 
@@ -203,7 +203,7 @@ public class RoomReportTests
         var report = RoomReport.For(engine.Snapshot, Shipped.Catalog, DefaultVessel.ReactorA)!;
 
         Assert.That(report.CurrentLine, Is.Not.Null);
-        Assert.That(report.ProgramLines[report.CurrentLine!.Value].Text.Trim(), Is.EqualTo("job = next queued work, 10"));
+        Assert.That(report.ProgramLines[report.CurrentLine!.Value].Text.Trim(), Is.EqualTo("job = next queued work, 10 full runs"));
         Assert.That(Ordered(engine, DefaultVessel.ReactorA), Is.EqualTo(1));
     }
 
@@ -221,10 +221,10 @@ public class RoomReportTests
 
         Assert.That(RoomReport.Queue(engine.Snapshot, Shipped.Catalog, DefaultVessel.FactoryA), Is.EqualTo(new[]
         {
-            new QueueRow(null, DefaultVessel.PressComponents, 1, 0, ByProgram: true, InHand: true, null, new Produce(DefaultVessel.PressComponents, 1)),
-            new QueueRow(null, DefaultVessel.AssembleModules, 1, 0, ByProgram: true, InHand: false, new ItemAmount(DefaultVessel.Component, 16_000),
-                new Produce(DefaultVessel.AssembleModules, 1)),
-            new QueueRow(frame.Id, DefaultVessel.AssembleFrames, 1, 0, ByProgram: false, InHand: false, new ItemAmount(DefaultVessel.Module, 4_000),
+            new QueueRow(null, 16_000, 0, InHand: true, null, new Produce(DefaultVessel.PressComponents, 16)),
+            new QueueRow(null, 4_000, 0, InHand: false, new ItemAmount(DefaultVessel.Component, 16_000),
+                new Produce(DefaultVessel.AssembleModules, 4)),
+            new QueueRow(frame.Id, 1_000, 0, InHand: false, new ItemAmount(DefaultVessel.Module, 4_000),
                 new Produce(DefaultVessel.AssembleFrames, 1)),
         }));
         Assert.That(RoomReport.Queue(engine.Snapshot, Shipped.Catalog, DefaultVessel.ReactorA), Is.Empty);
@@ -235,7 +235,7 @@ public class RoomReportTests
     public void TheQueue_PutsATaskNothingHereTakes_Last()
     {
         var engine = OrderEngine.WithFactoryBeta(new ItemAmount(DefaultVessel.BasicMetals, 1_000_000));
-        OrderEngine.MakesTheQueueThenComponents(engine, DefaultVessel.FactoryA, SpecPrograms.Batches(1));
+        OrderEngine.MakesTheQueueThenComponents(engine, DefaultVessel.FactoryA, SpecPrograms.FullRuns(1));
         OrderEngine.Order(engine, OrderEngine.Bulkhead, 1_000, OrderEngine.AssembleBulkheads, DefaultVessel.FactoryB);
         engine.Advance(1);
         var unit = OrderEngine.Order(engine, DefaultVessel.Component, 16_000, DefaultVessel.PressComponents, DefaultVessel.FactoryA);
@@ -259,9 +259,9 @@ public class RoomReportTests
 
         Assert.That(alpha.Needs, Is.EqualTo(new[]
         {
-            new RoomNeedRow(DefaultVessel.Component, 7_000, 16_000, 0, 1, null),
+            new RoomNeedRow(DefaultVessel.Component, 7_000, 7_000, 0, 1, null),
             new RoomNeedRow(OrderEngine.Bulkhead, 0, 2_000, 0, 0, null),
-        }), "one press run answers it, and Beta's bulkheads are on their way to storage");
+        }), "Alpha presses the seven, and Beta's bulkheads are on their way to storage");
         Assert.That(reactor.Needs.Select(n => (n.Item, n.Orders, n.Facilities)), Does.Contain((DefaultVessel.BasicMetals, 0, 2)),
             "Beta's bulkheads, and the Components Alpha would press for them");
     }
@@ -272,14 +272,14 @@ public class RoomReportTests
     {
         var engine = OrderEngine.WithHold(new ItemAmount(DefaultVessel.BasicMetals, 2_000_000));
         OrderEngine.Run(engine, DefaultVessel.FactoryA, "Press",
-            SpecPrograms.Job(SpecPrograms.If(new FactHolds(Fact.HasNoJob), new RuleStep[] { new SetJob(DefaultVessel.Component, SpecPrograms.Batches(5)) })),
+            SpecPrograms.Job(SpecPrograms.If(new FactHolds(Fact.HasNoJob), new RuleStep[] { new SetJob(DefaultVessel.Component, SpecPrograms.FullRuns(5)) })),
             SpecPrograms.LoadWhatJobNeeds);
         RoomReport Report() => RoomReport.For(engine.Snapshot, Shipped.Catalog, DefaultVessel.FactoryA)!;
 
-        AdvanceUntil(engine, _ => Report().Job is { Made: 2 });
+        AdvanceUntil(engine, _ => Report().Job is { Made: 32_000 });
 
-        Assert.That(Report().Job, Is.EqualTo(new RoomJobNow(DefaultVessel.Component, 2, 5, null, Waiting: false)));
-        Assert.That(Report().ProgramLines[Report().CurrentLine!.Value].Text.Trim(), Is.EqualTo("job = Components, 5"));
+        Assert.That(Report().Job, Is.EqualTo(new RoomJobNow(DefaultVessel.Component, 32_000, 80_000, null, Waiting: false)));
+        Assert.That(Report().ProgramLines[Report().CurrentLine!.Value].Text.Trim(), Is.EqualTo("job = Components, 5 full runs"));
         Assert.That(Ordered(engine, DefaultVessel.FactoryA), Is.Zero);
     }
 
@@ -294,12 +294,12 @@ public class RoomReportTests
         var alpha = RoomReport.For(engine.Snapshot, Shipped.Catalog, DefaultVessel.FactoryA)!;
         var beta = RoomReport.For(engine.Snapshot, Shipped.Catalog, DefaultVessel.FactoryB)!;
 
-        Assert.That(beta.Job, Is.EqualTo(new RoomJobNow(new ItemId("bulkhead"), 0, 2, null, Waiting: true)));
-        Assert.That(beta.ProgramLines[beta.CurrentLine!.Value].Text.Trim(), Is.EqualTo("job = Bulkheads, 2"));
-        Assert.That(alpha.Job, Is.EqualTo(new RoomJobNow(DefaultVessel.Component, 0, 2, order.Id, Waiting: true)), "two of the order's three runs, as its line says");
+        Assert.That(beta.Job, Is.EqualTo(new RoomJobNow(new ItemId("bulkhead"), 0, 2_000, null, Waiting: true)));
+        Assert.That(beta.ProgramLines[beta.CurrentLine!.Value].Text.Trim(), Is.EqualTo("job = Bulkheads, 2 full runs"));
+        Assert.That(alpha.Job, Is.EqualTo(new RoomJobNow(DefaultVessel.Component, 0, 32_000, order.Id, Waiting: true)), "two full runs of the order's 48, as its line says");
     }
 
-    /// <summary>With neither Matter Mix nor void dust a reactor's job has no recipe yet, so how many batches it is cannot be said.</summary>
+    /// <summary>With neither Matter Mix nor void dust a reactor's job has no recipe yet, so how much a full run of it makes cannot be said.</summary>
     [Test]
     public void AJobWhoseSourceIsNotFound_SaysNoNumberOfBatches()
     {
@@ -425,7 +425,7 @@ public class RoomReportTests
 
         Assert.That(At(), Is.EqualTo(new[] { first.Id, third.Id }), "the reactor's order has nothing here");
 
-        AdvanceUntil(engine, s => s.Orders.Single(o => o.Id == first.Id).Jobs.All(j => j.Made >= j.Runs));
+        AdvanceUntil(engine, s => s.Orders.Single(o => o.Id == first.Id).Jobs.All(j => j.Made >= j.Lots));
 
         Assert.That(At(), Is.EqualTo(new[] { third.Id }), "an order whose work here is made has left the queue");
     }

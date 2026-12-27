@@ -309,7 +309,7 @@ public class WaitTextTests
     {
         var engine = OrderEngine.WithFactoryBeta(
             new ItemAmount(DefaultVessel.BasicMetals, 20_000 * Kg), new ItemAmount(DefaultVessel.TechnicalMaterials, 35 * Kg));
-        OrderEngine.MakesTheQueueThenComponents(engine, DefaultVessel.FactoryA, SpecPrograms.Batches(1));
+        OrderEngine.MakesTheQueueThenComponents(engine, DefaultVessel.FactoryA, SpecPrograms.FullRuns(1));
         OrderEngine.Order(engine, OrderEngine.Design("evidence", DefaultVessel.Surveyor), DefaultVessel.FactoryA);
         engine.Advance(1);
         FacilityProgramPlayTests.BetaStocksBulkheads(engine, below: 10_000);
@@ -473,7 +473,7 @@ public class WaitTextTests
     {
         var engine = OrderEngine.WithFactoryBeta(
             new ItemAmount(DefaultVessel.BasicMetals, 20_000 * Kg), new ItemAmount(DefaultVessel.TechnicalMaterials, 35 * Kg));
-        OrderEngine.MakesTheQueueThenComponents(engine, DefaultVessel.FactoryA, SpecPrograms.Batches(1));
+        OrderEngine.MakesTheQueueThenComponents(engine, DefaultVessel.FactoryA, SpecPrograms.FullRuns(1));
         OrderEngine.Order(engine, OrderEngine.Design("evidence", DefaultVessel.Surveyor), DefaultVessel.FactoryA);
         engine.Advance(1);
         FacilityProgramPlayTests.BetaStocksBulkheads(engine, below: 10_000);
@@ -492,7 +492,7 @@ public class WaitTextTests
 
         Assert.That(named.Kind, Is.EqualTo(WaitSubjectKind.Facility));
         Assert.That(reactor.Type, Is.EqualTo(FacilityType.MatterReactor));
-        Assert.That(reactor.Room!.Kits, Is.GreaterThan(0));
+        Assert.That(reactor.Room!.Lots, Is.GreaterThan(0));
     }
 
     [Test]

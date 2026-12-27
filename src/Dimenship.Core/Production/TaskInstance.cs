@@ -70,26 +70,58 @@ public sealed class TaskInstance
 
     public TaskState State { get; internal set; } = TaskState.NotStarted;
 
-    public int CompletedRuns { get; internal set; }
-
-    /// <summary>True from the moment a run's inputs are consumed until its output is deposited.</summary>
-    public bool RunActive { get; internal set; }
+    /// <summary>The lots made and put down. Those of the run in hand are <see cref="RunLots"/>.</summary>
+    public int LotsDone { get; internal set; }
 
     /// <summary>
-    /// True when a run has finished its work but its output would not fit. The run is held —
+    /// True from the moment a run's inputs are consumed until its output is deposited, a run waiting to be put down included.
+    /// Read off <see cref="RunLots"/> and never kept beside it, since lots with no run in hand would be goods for ever coming.
+    /// </summary>
+    public bool RunActive => RunLots > 0;
+
+    /// <summary>
+    /// True when the run in hand has finished its work but its output would not fit. The run is held —
     /// neither the work nor the consumed inputs are lost — until room appears.
     /// </summary>
     public bool RunAwaitingDeposit { get; internal set; }
 
-    /// <summary>Work completed on the run in progress. Resets when a run is deposited.</summary>
-    public long WorkDoneThisRun { get; internal set; }
+    /// <summary>
+    /// The lots of the run in hand, from the withdrawal of its inputs until its output is put down, and 0 between runs. State
+    /// and saved, because a run may be short: worked out again from what is left of the job, a run that started as 4 would
+    /// be read as a full one the moment the job was cut or the machine changed, and put down goods nothing was taken for.
+    /// </summary>
+    public int RunLots { get; internal set; }
 
     /// <summary>
-    /// Energy charged so far for the run in progress. Tracked cumulatively rather than as a
-    /// per-tick slice so the rounding remainder settles itself on the final tick and a completed
-    /// run has charged exactly the schematic's energy, however the effort divides by work rate.
+    /// Ticks of the run in progress that were worked. A tick refused power is none. Resets when a run is deposited. What the
+    /// run has drawn follows from it (<see cref="RunShape.ChargedBy"/>), so it is kept nowhere.
     /// </summary>
-    public long EnergyChargedThisRun { get; internal set; }
+    public long TicksDoneThisRun { get; internal set; }
+
+    /// <summary>Takes a run of so many lots in hand, its material withdrawn. The one place a run begins, a room's or a standing order's.</summary>
+    internal void BeginRun(int lots)
+    {
+        RunLots = lots;
+        TicksDoneThisRun = 0;
+        State = TaskState.Running;
+        LastReason = null;
+        PostponedAtTick = null;
+    }
+
+    /// <summary>The run in hand is made and put down: its lots are done.</summary>
+    internal void PutDownRun()
+    {
+        LotsDone += RunLots;
+        DropRun();
+    }
+
+    /// <summary>Leaves no run in hand, and nothing made of it: a run scrapped.</summary>
+    internal void DropRun()
+    {
+        RunLots = 0;
+        RunAwaitingDeposit = false;
+        TicksDoneThisRun = 0;
+    }
 
     /// <summary>
     /// How much of a transfer has arrived at its destination. Progress counts deliveries, not
@@ -158,8 +190,8 @@ public sealed class TaskInstance
     /// <summary>What the facility is to do, for <see cref="JobRecipe"/>. Only valid on a job.</summary>
     public TaskAction Job => IsJob ? Script.Action : throw new InvalidOperationException($"Task {Id} is a haul and no job.");
 
-    /// <summary>How many runs the job is, null for a standing order, which has no end. One for a bot's. Only valid on a job.</summary>
-    public int? Runs => Job is Produce produce ? produce.Runs : 1;
+    /// <summary>How many lots the job is, null for a standing order, which has no end. One for a bot's. Only valid on a job.</summary>
+    public int? Lots => Job is Produce produce ? produce.Lots : 1;
 
     /// <summary>The transfer action. Only valid on a haul — callers have already dispatched.</summary>
     public Transfer Transfer => (Transfer)Script.Action;

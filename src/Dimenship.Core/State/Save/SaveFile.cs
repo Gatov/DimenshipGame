@@ -235,8 +235,6 @@ public sealed record FacilityDto
     /// <summary>Whether the hull around the slot can take a facility yet (version 6). Required on every facility.</summary>
     public SpaceDto? Space { get; init; }
 
-    public long? WorkRatePermille { get; init; }
-
     public string? Configured { get; init; }
 
     public long? SwitchOverRemaining { get; init; }
@@ -277,13 +275,13 @@ public sealed record FacilityDto
     public bool? SomebodyIsMakingIt { get; init; }
 }
 
-/// <summary>A task a facility's program made and has not begun: the recipe and its batches (version 15).</summary>
+/// <summary>A task a facility's program made and has not begun: the recipe and its lots (version 15).</summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ProgramTaskDto
 {
     public string? Recipe { get; init; }
 
-    public int? Batches { get; init; }
+    public int? Lots { get; init; }
 }
 
 /// <summary>
@@ -311,15 +309,15 @@ public sealed record NewBotProgramDto
     public string? Program { get; init; }
 }
 
-/// <summary>A room's batch: the job, the kits called, and the runs started from them (version 7).</summary>
+/// <summary>A room's batch: the job, the lots called for, and those started (version 7).</summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record BatchDto
 {
     public long? Job { get; init; }
 
-    public int? Kits { get; init; }
+    public int? Lots { get; init; }
 
-    public int? Started { get; init; }
+    public int? StartedLots { get; init; }
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -435,7 +433,7 @@ public sealed record TaskActionDto
 
     public string? Schematic { get; init; }
 
-    public int? Runs { get; init; }
+    public int? Lots { get; init; }
 
     public string? Item { get; init; }
 
@@ -469,15 +467,13 @@ public sealed record TaskDto
 
     public string? State { get; init; }
 
-    public int? CompletedRuns { get; init; }
+    public int? LotsDone { get; init; }
 
-    public bool? RunActive { get; init; }
+    public int? RunLots { get; init; }
 
     public bool? RunAwaitingDeposit { get; init; }
 
-    public long? WorkDoneThisRun { get; init; }
-
-    public long? EnergyChargedThisRun { get; init; }
+    public long? TicksDoneThisRun { get; init; }
 
     public long? MovedQuantity { get; init; }
 

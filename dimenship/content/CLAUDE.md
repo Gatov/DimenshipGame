@@ -136,11 +136,11 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   the program's type's (`unload` for a pad alone), and the rules run top to bottom, a later action overwriting an
   earlier one (`2026-12-21-named-rules-design.md`). A rule written with `"rule"` is refused at that field. A step is exactly one verb: `if` (a condition, `then` and optionally `else`), `exit` (`here`; nothing may follow it
   in its list, nor any rule a rule holding it directly),
-  `job` (`product` with an `item`, or `ordered_work`; `size` is `batches` or `up_to_need` with `batches`, or `all`,
-  queued work's alone), `load` (`job_needs`, or `item` naming one) or `unload` (`this`). The conditions are `no_job`,
+  `job` (`product` with an `item`, or `ordered_work`; `size` is `exactly` or `up_to_need`, with
+  `fullRuns` or `amount` in milli-units, or `all`; `all` is queued work's alone, and queued work takes no `amount`), `load` (`job_needs`, or `item` naming one) or `unload` (`this`). The conditions are `no_job`,
   `ordered_work` (the player reads `queued work`), `job_needs_material`, `job_lacks_material` (what is set aside for the job is
   less than one run of it), `job_is_ordered_work`, `need` and `stock` (an `item`, `compare` and `amount` in
-  milli-units), `stock_for` (an `item` and `batches`) and `storage_fill` (`compare` and `percent`). Any other word, one
+  milli-units), `stock_for` (an `item` and `runs`) and `storage_fill` (`compare` and `percent`). Any other word, one
   a program of that type has no meaning for, and a product or source the kind has no recipe for are collected errors
   naming their path (`programs[0].rules[0].body[0].then[0].job`); `ProgramCheck` is the one judge, for content, saves
   and the player's commands. The text is printed from the tree by `RuleText` and run from it by `RuleRunner`, which
@@ -155,6 +155,10 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   the campaign's DIRECTIVE 9 has the player write it. The evidence bot's mission is pre-coded
   (`DemoTimelines.DayBehind` in the shell model) and none of these. A scenario authors no tasks: `initialTasks` is refused
   as an unknown field, and only `initialTransfers` (standing hauls) remain.
+- **A recipe is one lot's, the least of the product made at once** (`docs/superpowers/specs/2026-12-27-batch-size-from-energy-design.md`, Decision 2): its `output`, what that
+  takes and its `energy`. How much a run makes is worked out from the machine's `runEnergy` and is stated nowhere, so a recipe rewritten for a bigger lot changes the
+  least a player can make and not the price. `runTicks` and `runEnergy` are required on every archetype but a dock, which may have neither. A product
+  counted in pieces has a lot of whole pieces, or it is refused by path.
 - Each JSON file carries a `notes` field explaining its own conventions — read it before editing.
 - The test project copies the shipped tree beside the test binary, so the fidelity test reads the
   same files the game will. Every other loader test builds its tree in memory.

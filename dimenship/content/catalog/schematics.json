@@ -1,59 +1,53 @@
 {
-  "notes": "Every reactor and factory run in the production chain takes 8 ticks at a work rate of 100: short fixed runs, so the amount made between changeovers is how long the player keeps compatible work going rather than a batch size, and a priority waits at most one short run for its boundary. Eight ticks is still long enough for a card's progress bar to read rather than flicker. Synthesis takes 16, being twice as slow by design. The construction units stay at 16 ticks and one run each, because one run is exactly one unit. Halving a run halved every quantity and energy figure with it (scheduling plan K1). Quantities are now kilograms or pieces for one run (docs/superpowers/specs/2026-12-16-kilogram-economy-design.md, Decision 2), set so that a Launch Pad and a miner spend the opening stock and an evidence bot needs a mining trip; effort and energy per run did not move. docs/design/balance.md holds the reasons for each price.",
+  "notes": "A recipe is written for one lot, the least of its product that is made at once: a piece, a kilogram, or the smallest amount whose numbers are all whole, since the kernel has no fractions (docs/superpowers/specs/2026-12-27-batch-size-from-energy-design.md, Decision 2). How many lots a machine makes in a run is not written here: it is the energy the machine delivers in a run (facilities.json) over the energy of a lot, so a factory or a reactor, at 2,400 in 8 ticks, makes 16 Components, 4 Robot Modules or 50 kg of Basic Metals a run, and a recipe that takes more than a run delivers is made one at a time and longer, a construction unit at 4,800 in 16 ticks. A run of fewer takes the same time, with less material and less energy. Eight ticks is short enough that a priority waits at most one short run for its boundary, and long enough for a card's progress bar to read rather than flicker. Quantities are kilograms or pieces in milli-units (docs/superpowers/specs/2026-12-16-kilogram-economy-design.md, Decision 2), set so that a Launch Pad and a miner spend the opening stock and an evidence bot needs a mining trip. docs/design/balance.md holds the reasons for each price.",
   "schematics": [
     {
       "id": "extract_hydrogen",
       "output": { "item": "hydrogen", "quantity": 20000 },
       "inputs": [],
-      "effortPerRun": 6000,
-      "energyPerRun": 3650,
+      "energy": 3650,
       "requiredFacilityType": "extractor",
       "notes": "Sixty ticks a run - 20 kg of void dust a minute, always on (the id keeps the word hydrogen, which the dust was called until 2026-12-22). The GDD calls the rate very low on purpose: this is the recovery floor, not a supply line, and a vessel that could live off it would have no reason to run missions."
     },
     {
       "id": "separate_basic",
-      "output": { "item": "basic_metals", "quantity": 50000 },
-      "inputs": [ { "item": "matter_mix", "quantity": 250000 } ],
-      "effortPerRun": 800,
-      "energyPerRun": 2400,
+      "output": { "item": "basic_metals", "quantity": 1000 },
+      "inputs": [ { "item": "matter_mix", "quantity": 5000 } ],
+      "energy": 48,
       "requiredFacilityType": "matter_reactor",
-      "notes": "The reactor's two ordinary processing modes. Same input, same effort, different output: choosing between them is the optimization the GDD asks a reactor to offer, and it is why the two reactors are configured differently."
+      "notes": "The reactor's two ordinary processing modes. Same input, same energy, 1 kg of one or 25 g of the other: choosing between them is the optimization the GDD asks a reactor to offer, and it is why the two reactors are configured differently."
     },
     {
       "id": "separate_technical",
-      "output": { "item": "technical_materials", "quantity": 1250 },
-      "inputs": [ { "item": "matter_mix", "quantity": 250000 } ],
-      "effortPerRun": 800,
-      "energyPerRun": 2400,
+      "output": { "item": "technical_materials", "quantity": 25 },
+      "inputs": [ { "item": "matter_mix", "quantity": 5000 } ],
+      "energy": 48,
       "requiredFacilityType": "matter_reactor"
     },
     {
       "id": "synthesize_basic",
-      "output": { "item": "basic_metals", "quantity": 20000 },
-      "inputs": [ { "item": "hydrogen", "quantity": 100000 } ],
-      "effortPerRun": 1600,
-      "energyPerRun": 9600,
+      "output": { "item": "basic_metals", "quantity": 1000 },
+      "inputs": [ { "item": "hydrogen", "quantity": 5000 } ],
+      "energy": 480,
       "requiredFacilityType": "matter_reactor",
-      "notes": "Emergency separation, the way back: 100 kg of Void Dust a run for 20 kg of Basic Metals, at four times the energy and twice the time of separating Matter Mix, because the dust is fine and poor. The id says synthesize, from when the input was Hydrogen (until 2026-12-22); a reactor separates what the dust holds and makes no element. A miner's 300 kg of metal is 1,500 kg of Void Dust, which the collector gathers in 75 game minutes, so a vessel that spent its metal gets a miner back, and is still far behind one mining trip, which brings the same metal with 1,300 kg to spare. No button presses it. A reactor's program chooses it (docs/superpowers/specs/2026-12-18-reactor-program-design.md, Decision 3) whenever metal is needed and the hold has no Matter Mix for a run of separate_basic, declared above. So a miner ordered at once is made from the collector's void dust and finishes by itself. Shared by every scenario. It makes no Technical Materials, so an evidence bot always needs a trip. It sits in the catalog as the path back the GDD's recovery invariant requires."
+      "notes": "Emergency separation, the way back: 5 kg of Void Dust for 1 kg of Basic Metals, at ten times the energy of separating Matter Mix, because the dust is fine and poor, so a run makes 5 kg where it makes 50 from rock. The id says synthesize, from when the input was Hydrogen (until 2026-12-22); a reactor separates what the dust holds and makes no element. A miner's 300 kg of metal is 1,500 kg of Void Dust, which the collector gathers in 75 game minutes, so a vessel that spent its metal gets a miner back, and is still far behind one mining trip, which brings the same metal with 1,300 kg to spare. No button presses it. A reactor's program chooses it (docs/superpowers/specs/2026-12-18-reactor-program-design.md, Decision 3) whenever metal is needed and the hold has no Matter Mix for the first run of separate_basic, declared above. So a miner ordered at once is made from the collector's void dust and finishes by itself. Shared by every scenario. It makes no Technical Materials, so an evidence bot always needs a trip. It sits in the catalog as the path back the GDD's recovery invariant requires."
     },
     {
       "id": "press_components",
-      "output": { "item": "component", "quantity": 16000 },
-      "inputs": [ { "item": "basic_metals", "quantity": 80000 } ],
-      "effortPerRun": 800,
-      "energyPerRun": 2400,
+      "output": { "item": "component", "quantity": 1000 },
+      "inputs": [ { "item": "basic_metals", "quantity": 5000 } ],
+      "energy": 150,
       "requiredFacilityType": "factory",
-      "notes": "The factory chain is balanced link for link: each stage consumes exactly what the one before it produces, so a stall shows up as a blocked card downstream rather than as a buffer that quietly fills forever."
+      "notes": "The factory chain is balanced link for link: a full run of each stage takes exactly what a full run of the one before it makes, so a stall shows up as a blocked card downstream rather than as a buffer that quietly fills forever."
     },
     {
       "id": "assemble_modules",
-      "output": { "item": "module", "quantity": 4000 },
+      "output": { "item": "module", "quantity": 1000 },
       "inputs": [
-        { "item": "component", "quantity": 16000 },
-        { "item": "technical_materials", "quantity": 1000 }
+        { "item": "component", "quantity": 4000 },
+        { "item": "technical_materials", "quantity": 250 }
       ],
-      "effortPerRun": 800,
-      "energyPerRun": 2400,
+      "energy": 600,
       "requiredFacilityType": "factory",
       "notes": "The one stage that draws on both reactor modes, which is what makes the second mode worth running and the array an array rather than a queue."
     },
@@ -61,8 +55,7 @@
       "id": "assemble_frames",
       "output": { "item": "robot_frame", "quantity": 1000 },
       "inputs": [ { "item": "module", "quantity": 4000 } ],
-      "effortPerRun": 800,
-      "energyPerRun": 2400,
+      "energy": 2400,
       "requiredFacilityType": "factory"
     },
     {
@@ -72,8 +65,7 @@
         { "item": "basic_metals", "quantity": 800000 },
         { "item": "component", "quantity": 4000 }
       ],
-      "effortPerRun": 800,
-      "energyPerRun": 2400,
+      "energy": 2400,
       "requiredFacilityType": "factory",
       "notes": "One run, one bulkhead (docs/superpowers/specs/2026-12-16-room-programs-design.md, Decision 8): 800 kg of Basic Metals and four Components, about 820 kg, because a bulkhead is a hull section and the heaviest part, which keeps the unfinished vessel's slot prices at the trip counts GDD 5.11 was written for. It was formed into a Plate Blank, hardened at a reactor and finished here; the owner dropped the hardening, and the blank went with it, so the metal and the price are as they were and only the forming and hardening time went. It takes components as well, which is what makes the component common: they feed modules and bulkheads."
     },
@@ -81,8 +73,7 @@
       "id": "assemble_dock_unit",
       "output": { "item": "mission_dock_construction_unit", "quantity": 1000 },
       "inputs": [ { "item": "basic_metals", "quantity": 6000000 } ],
-      "effortPerRun": 1600,
-      "energyPerRun": 4800,
+      "energy": 4800,
       "requiredFacilityType": "factory",
       "notes": "Inputs are only basic_metals so the first Launch Pad plan is one factory run, not a recursive expansion of the whole chain. 6,000 kg: a pad is sold with its craft, about 4 t of craft and 2 t of pad (docs/design/balance.md). The fresh hold stocks 6,200 kg, so it already pays for the pad and leaves 200 kg toward the first miner."
     },
@@ -90,8 +81,7 @@
       "id": "assemble_reactor_unit",
       "output": { "item": "matter_reactor_construction_unit", "quantity": 1000 },
       "inputs": [ { "item": "basic_metals", "quantity": 8000000 } ],
-      "effortPerRun": 1600,
-      "energyPerRun": 4800,
+      "energy": 4800,
       "requiredFacilityType": "factory",
       "notes": "Same brief recipe as assemble_dock_unit: one factory run of Basic Metals commissions an unbuilt reactor slot. 8,000 kg is about five Shallow Rift trips, because a facility is a goal and not an opening purchase."
     },
@@ -99,20 +89,18 @@
       "id": "assemble_factory_unit",
       "output": { "item": "factory_construction_unit", "quantity": 1000 },
       "inputs": [ { "item": "basic_metals", "quantity": 10000000 } ],
-      "effortPerRun": 1600,
-      "energyPerRun": 4800,
+      "energy": 4800,
       "requiredFacilityType": "factory",
       "notes": "Same brief recipe as assemble_dock_unit: one factory run of Basic Metals commissions an unbuilt factory slot. 10,000 kg is just over six Shallow Rift trips, and it is the run every buffer is sized to hold."
     },
     {
       "id": "recycle_scrap",
-      "output": { "item": "basic_metals", "quantity": 72000 },
-      "inputs": [ { "item": "scrap", "quantity": 80000 } ],
-      "effortPerRun": 800,
-      "energyPerRun": 2400,
+      "output": { "item": "basic_metals", "quantity": 900 },
+      "inputs": [ { "item": "scrap", "quantity": 1000 } ],
+      "energy": 30,
       "requiredFacilityType": "matter_reactor",
       "byRequestOnly": true,
-      "notes": "What a cancel costs, and how much of it comes back (docs/superpowers/specs/2026-12-16-room-programs-design.md, Decision 9): 80 kg of Scrap makes 72 kg of Basic Metals, so ninety percent returns and the tenth lost is the price of changing your mind. A separation run's time and energy. byRequestOnly: the player orders it, and planning never picks it as a recipe for Basic Metals by itself, which would spend Scrap nobody offered or plan on Scrap the vessel does not have. Declared last, so separate_basic is still the first recipe for Basic Metals. Unlocked by the default vessel, which every other scenario takes through basedOn."
+      "notes": "What a cancel costs, and how much of it comes back (docs/superpowers/specs/2026-12-16-room-programs-design.md, Decision 9): 1 kg of Scrap makes 0.9 kg of Basic Metals, so ninety percent returns and the tenth lost is the price of changing your mind. Written by the kilogram of Scrap, because a kilogram of metal would take a fraction of a gram of it. 72 kg in a full run. byRequestOnly: the player orders it, and planning never picks it as a recipe for Basic Metals by itself, which would spend Scrap nobody offered or plan on Scrap the vessel does not have. Declared last, so separate_basic is still the first recipe for Basic Metals. Unlocked by the default vessel, which every other scenario takes through basedOn."
     }
   ]
 }

@@ -116,7 +116,7 @@ public class SharedHoldVolumeTests
             .Item(Alloy, holdCapacity: 500)
             .Storage(Buffer, StorageArchetype.FullHold, new ItemAmount(Ore, 998), new ItemAmount(Alloy, 1))
             .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
-                energy: 1_000, effort: 100, inputs: new ItemAmount(Ore, 4))
+                energy: 1_000, inputs: new ItemAmount(Ore, 4))
             .Producer(Smelter, FacilityType.MatterReactor, Smelt, storage: Buffer, commandable: false)
             .Engine();
 
@@ -140,7 +140,7 @@ public class SharedHoldVolumeTests
             .Item(Alloy, holdCapacity: 500)
             .Storage(Buffer, StorageArchetype.FullHold, new ItemAmount(Ore, 1_000))
             .Schematic(Smelt, new ItemAmount(Alloy, 2), FacilityType.MatterReactor,
-                energy: 1_000, effort: 100, inputs: new ItemAmount(Ore, 2))
+                energy: 1_000, inputs: new ItemAmount(Ore, 2))
             .Producer(Smelter, FacilityType.MatterReactor, Smelt, storage: Buffer, commandable: false)
             .Engine();
 

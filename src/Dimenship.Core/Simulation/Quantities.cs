@@ -10,17 +10,8 @@ public readonly record struct ItemAmount(ItemId Item, long Quantity)
 }
 
 /// <summary>
-/// An amount of production work. Divided by an executor's work rate to give a duration in
-/// ticks, which is the only thing work is ever used for.
-/// </summary>
-public readonly record struct WorkAmount(long Value)
-{
-    public override string ToString() => Value.ToString(CultureInfo.InvariantCulture);
-}
-
-/// <summary>
-/// An amount of energy, in the same milliwatt units as the vessel's capacity and draw.
-/// Independent of <see cref="WorkAmount"/>: a low-energy item may take a long time.
+/// An amount of energy, in the same milliwatt units as the vessel's capacity and draw. A tick is a second and a player reads
+/// draw in MW, so one unit reads as a kilojoule.
 /// </summary>
 public readonly record struct EnergyAmount(long Value)
 {

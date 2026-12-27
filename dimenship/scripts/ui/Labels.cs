@@ -56,6 +56,9 @@ public static class Labels
     public static string Quantity(ItemId item, long milliUnits) =>
         Words.Quantity(item, milliUnits);
 
+    /// <summary>How much of an amount is made: <c>16/20</c>, <c>250/1,000 kg</c> (<see cref="ItemQuantity.OutOf"/>).</summary>
+    public static string OutOf(ItemId item, long made, long asked) => Words.OutOf(item, made, asked);
+
     /// <summary>
     /// <see cref="Quantity"/> without the fraction once there is a whole unit to read
     /// (<see cref="ItemQuantity.Short"/>), for a card or a feed where thousands of kilograms are not

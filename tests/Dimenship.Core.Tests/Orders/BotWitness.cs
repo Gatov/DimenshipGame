@@ -101,7 +101,7 @@ internal sealed class BotWitness
             return IsAwayAtAFactory(((Refit)job.Job).Bot) ? RefitStage.AwayForANewerOne : RefitStage.HomeBeforeItsUnit;
         }
 
-        if (job.CompletedRuns > 0)
+        if (job.LotsDone > 0)
         {
             return RefitStage.OnTheWayHome;
         }

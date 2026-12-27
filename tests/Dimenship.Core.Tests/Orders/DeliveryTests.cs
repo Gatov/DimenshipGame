@@ -165,7 +165,7 @@ public class DeliveryTests
         var ledger = new MaterialLedger(engine);
 
         ledger.AdvanceUntil(() => Space(engine, ReactorB).Fitted > 0, 2_000, "the first bulkhead is fitted");
-        Assert.That(job.CompletedRuns, Is.LessThan(6), "a bulkhead leaves for the slot as soon as it is home");
+        Assert.That(job.LotsDone, Is.LessThan(6), "a bulkhead leaves for the slot as soon as it is home");
 
         ledger.AdvanceUntil(() => order.State == OrderState.Complete, 5_000, "the order completes");
         Assert.That((Space(engine, ReactorB).State, Space(engine, ReactorB).Fitted), Is.EqualTo((SpaceState.Ready, 6_000L)));

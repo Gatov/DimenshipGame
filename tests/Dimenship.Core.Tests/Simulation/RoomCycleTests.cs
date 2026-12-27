@@ -23,7 +23,7 @@ public class RoomCycleTests
 
     private static ProgramRule Rule(string name, params RuleStep[] body) => new(name, body);
 
-    private static SetJob Component(int batches) => new(DefaultVessel.Component, SpecPrograms.Batches(batches));
+    private static SetJob Component(int batches) => new(DefaultVessel.Component, SpecPrograms.FullRuns(batches));
 
     private static ProgramRule LoadForIt => Rule("Load for it", new LoadJob(null));
 
@@ -49,7 +49,7 @@ public class RoomCycleTests
     {
         var engine = Running(Rule("A", Component(1)), Rule("B", Component(3)), LoadForIt);
 
-        Assert.That(Room(engine, FactoryA).Batch?.Kits, Is.EqualTo(3));
+        Assert.That(Room(engine, FactoryA).Batch?.Lots, Is.EqualTo(48));
     }
 
     [Test]
@@ -82,7 +82,7 @@ public class RoomCycleTests
             Rule("Choose a job", Component(3)),
             LoadForIt);
 
-        Assert.That(Room(engine, FactoryA).Batch?.Kits, Is.EqualTo(3));
+        Assert.That(Room(engine, FactoryA).Batch?.Lots, Is.EqualTo(48));
     }
 
     [Test]
@@ -90,7 +90,7 @@ public class RoomCycleTests
     {
         var engine = Running(LoadForIt, Rule("Choose a job", Component(3)));
 
-        Assert.That(Room(engine, FactoryA).Batch?.Kits, Is.EqualTo(3));
+        Assert.That(Room(engine, FactoryA).Batch?.Lots, Is.EqualTo(48));
     }
 
     [Test]
@@ -101,7 +101,7 @@ public class RoomCycleTests
             Rule("B", SpecPrograms.If(new FactHolds(Fact.JobNeedsMaterial), new RuleStep[] { Component(3) })),
             LoadForIt);
 
-        Assert.That(Room(engine, FactoryA).Batch?.Kits, Is.EqualTo(3));
+        Assert.That(Room(engine, FactoryA).Batch?.Lots, Is.EqualTo(48));
     }
 
     [Test]

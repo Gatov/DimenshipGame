@@ -21,9 +21,8 @@ public class EnergyTests
     private static readonly ExecutorId Reactor = new("reactor");
 
     private static WorldBuilder Smelter(
-        long effort,
         long energy,
-        long workRate,
+        long runTicks,
         long standingDraw = 0,
         long capacity = 1_000_000) =>
         new WorldBuilder()
@@ -32,10 +31,10 @@ public class EnergyTests
             .Item(Alloy)
             .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Ore, 10_000))
             .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
-                effort: effort, energy: energy, inputs: new ItemAmount(Ore, 10))
+                energy: energy, inputs: new ItemAmount(Ore, 10))
             .Producer(
                 Reactor, FacilityType.MatterReactor, Smelt,
-                workRate: workRate, standingDraw: standingDraw, commandable: false);
+                runTicks: runTicks, standingDraw: standingDraw, commandable: false);
 
     /// <summary>Total draw across <paramref name="ticks"/> ticks, one tick at a time.</summary>
     private static long DrawOver(SimulationEngine engine, int ticks)
@@ -68,18 +67,15 @@ public class EnergyTests
         Assert.That(engine.Snapshot.Executors[0].Status, Is.EqualTo(ExecutorStatus.NoTasksQueued));
     }
 
-    [TestCase(100L, 100L, 1, TestName = "EnergyPerRun_effort_equals_rate")]
-    [TestCase(250L, 100L, 3, TestName = "EnergyPerRun_effort_not_divisible_by_rate")]
-    [TestCase(300L, 100L, 3, TestName = "EnergyPerRun_effort_divisible_by_rate")]
-    [TestCase(90L, 7L, 13, TestName = "EnergyPerRun_awkward_ratio")]
-    public void ACompletedRun_ChargesExactlyTheSchematicsEnergy(long effort, long workRate, int ticks)
+    [TestCase(1, TestName = "ACompletedRun_OfOneTick_ChargesItsEnergy")]
+    [TestCase(3, TestName = "ACompletedRun_ThatDoesNotDivideEvenly_ChargesItsEnergy")]
+    [TestCase(13, TestName = "ACompletedRun_OfAnAwkwardLength_ChargesItsEnergy")]
+    public void ACompletedRun_ChargesExactlyTheSchematicsEnergy(int ticks)
     {
-        // Whatever the effort-to-work-rate ratio, and however the proportional charge rounds on
-        // the way, the total over a finished run is the schematic's energy to the unit. The
-        // remainder settles on the final tick because that tick's cumulative work is the whole
-        // effort — no special case, and no drift over thousands of runs.
+        // However the charge rounds on the way, the total over a finished run is the schematic's energy to the unit: the
+        // remainder settles on the last tick, with no special case and no drift over thousands of runs.
         const long energyPerRun = 1_234;
-        var engine = Smelter(effort, energyPerRun, workRate).Engine();
+        var engine = Smelter(energyPerRun, runTicks: ticks).Engine();
 
         var total = DrawOver(engine, ticks);
 
@@ -92,7 +88,7 @@ public class EnergyTests
     {
         const long energyPerRun = 1_234;
         const int runs = 50;
-        var engine = Smelter(effort: 250, energy: energyPerRun, workRate: 100).Engine();
+        var engine = Smelter(energyPerRun, runTicks: 3).Engine();
 
         var total = DrawOver(engine, runs * 3);
 
@@ -103,9 +99,9 @@ public class EnergyTests
     [Test]
     public void APartlyDoneRun_HasChargedOnlyForTheWorkDone()
     {
-        // 1,000 energy over 400 effort at 100 per tick: after one tick a quarter of the work is
+        // 1,000 energy over four ticks: after one tick a quarter of the work is
         // done, so a quarter of the energy is spent — not all of it up front, and not none.
-        var engine = Smelter(effort: 400, energy: 1_000, workRate: 100).Engine();
+        var engine = Smelter(energy: 1_000, runTicks: 4).Engine();
 
         engine.Advance(1);
         Assert.That(engine.Snapshot.Energy.Draw, Is.EqualTo(250));
@@ -129,11 +125,11 @@ public class EnergyTests
             .Item(Alloy)
             .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Ore, 1_000))
             // Listed first, so it claims power first.
-            .Schematic(mine, new ItemAmount(Ore, 1), FacilityType.Extractor, effort: 200, energy: 18_000)
+            .Schematic(mine, new ItemAmount(Ore, 1), FacilityType.Extractor, energy: 18_000)
             .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
-                effort: 200, energy: 4_000, inputs: new ItemAmount(Ore, 10))
-            .Producer(hog, FacilityType.Extractor, mine, commandable: false)
-            .Producer(Reactor, FacilityType.MatterReactor, Smelt, commandable: false)
+                energy: 4_000, inputs: new ItemAmount(Ore, 10))
+            .Producer(hog, FacilityType.Extractor, mine, runTicks: 2, commandable: false)
+            .Producer(Reactor, FacilityType.MatterReactor, Smelt, runTicks: 2, commandable: false)
             .Engine();
 
         engine.Advance(1);

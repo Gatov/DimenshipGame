@@ -135,6 +135,12 @@ public sealed record ExecutorState(
     public StorageId? Hangar { get; init; }
 
     /// <summary>
+    /// The machine's run as it is now, null for a mission dock, which makes nothing. A screen reads it here and never off the
+    /// archetype, so what an upgrade does to it reaches every one of them.
+    /// </summary>
+    public MachineRun? Run { get; init; }
+
+    /// <summary>
     /// The hull around this slot: ready, bare, or being prepared, with what preparing it costs. A
     /// property beside the positional list, as <see cref="Hangar"/> is, and defaulting to a ready
     /// space with nothing to pay, which is every slot of a vessel nobody called unfinished.
@@ -178,7 +184,7 @@ public enum RoomWait
     /// <summary>Re-tooling for its first job's recipe, which the call started.</summary>
     ChangingOver,
 
-    /// <summary>Storage cannot supply one whole kit of its first job; <see cref="RoomState.Missing"/> names the input.</summary>
+    /// <summary>Storage cannot supply the first run of its first job; <see cref="RoomState.Missing"/> names the input.</summary>
     MissingMaterial,
 
     /// <summary>
@@ -253,12 +259,12 @@ public sealed record RoomState(
     public long PendingScrap { get; init; }
 
     /// <summary>
-    /// The kits the room's batch has called for <see cref="Job"/>, and 0 with no batch. Beside the
+    /// The lots the room's batch has called for <see cref="Job"/>, and 0 with no batch. Beside the
     /// positional list like <see cref="PendingScrap"/>. Without it a batch whose call had landed, in a
     /// room still changing over, could not be told from a job not yet called for, and a construction
     /// order read QUEUED again after PRODUCING (fix round 2, item 2).
     /// </summary>
-    public int Kits { get; init; }
+    public int Lots { get; init; }
 
     /// <summary>
     /// The recipe of <see cref="Job"/>, or with none, the one a reactor's program has come to and cannot
@@ -276,7 +282,7 @@ public sealed record RoomState(
     /// <summary>What the room's job makes: its batch's, or the job its program has come to; null with neither.</summary>
     public ItemId? Product { get; init; }
 
-    /// <summary>The runs of its batch finished, of <see cref="Kits"/>.</summary>
+    /// <summary>The lots of its batch finished, of <see cref="Lots"/>.</summary>
     public int Made { get; init; }
 
     /// <summary>The tasks its program has made and not begun, no order's (<see cref="ProgramTask"/>), in the order its lines made them.</summary>
@@ -290,11 +296,11 @@ public sealed record RoomState(
 }
 
 /// <summary>
-/// One job of an order as the shell reads it: what its room is set up for to do it, its room, its runs and the runs made.
+/// One job of an order as the shell reads it: what its room is set up for to do it, its room, its lots and the lots made.
 /// <paramref name="Work"/> is the job itself, which a reader of what it takes or makes needs (<see cref="JobRecipe.Of"/>):
 /// <paramref name="Schematic"/> alone does not say, since two bots of one frame share a setup.
 /// </summary>
-public sealed record JobState(TaskId Id, SchematicId Schematic, ExecutorId Room, int Runs, int Made, TaskAction Work);
+public sealed record JobState(TaskId Id, SchematicId Schematic, ExecutorId Room, int Lots, int Made, TaskAction Work);
 
 /// <summary>
 /// One order as the shell reads it (room programs spec, Decisions 1, 2 and 7). <paramref name="Place"/>
@@ -421,7 +427,7 @@ public sealed record TaskInstanceState(
     TaskState State,
     PostponeReason? LastReason,
     long? PostponedAtTick,
-    int CompletedRuns,
+    int LotsDone,
     long MovedQuantity,
     long LoadedQuantity,
     long? EnqueuedAtTick,

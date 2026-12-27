@@ -1,6 +1,6 @@
 {
-  "saveVersion": 17,
-  "contentVersion": "0.3.0",
+  "saveVersion": 18,
+  "contentVersion": "0.5.0",
   "savedAtTick": 2081,
   "state": {
     "scenarioId": "campaign",
@@ -23,11 +23,11 @@
           "stock": [
             {
               "item": "matter_mix",
-              "amount": 16000000
+              "amount": 16175000
             },
             {
               "item": "basic_metals",
-              "amount": 35000
+              "amount": 0
             },
             {
               "item": "hydrogen",
@@ -166,7 +166,6 @@
             "price": 0,
             "fitted": 0
           },
-          "workRatePermille": 1000,
           "configured": "extract_hydrogen",
           "switchOverRemaining": 0,
           "queue": [
@@ -693,7 +692,6 @@
             "price": 0,
             "fitted": 0
           },
-          "workRatePermille": 1000,
           "configured": "separate_basic",
           "switchOverRemaining": 0,
           "queue": [],
@@ -1219,7 +1217,6 @@
             "fitted": 0,
             "supplyLine": "reactor_b_feed"
           },
-          "workRatePermille": 1000,
           "configured": "separate_technical",
           "switchOverRemaining": 0,
           "queue": [],
@@ -1744,7 +1741,6 @@
             "price": 0,
             "fitted": 0
           },
-          "workRatePermille": 1000,
           "configured": "frame:hauler",
           "switchOverRemaining": 0,
           "queue": [],
@@ -2270,7 +2266,6 @@
             "fitted": 0,
             "supplyLine": "factory_b_feed_components"
           },
-          "workRatePermille": 1000,
           "configured": "assemble_modules",
           "switchOverRemaining": 0,
           "queue": [],
@@ -2796,7 +2791,6 @@
             "fitted": 0,
             "supplyLine": "factory_c_feed_modules"
           },
-          "workRatePermille": 1000,
           "configured": "assemble_frames",
           "switchOverRemaining": 0,
           "queue": [],
@@ -3322,7 +3316,6 @@
             "price": 0,
             "fitted": 0
           },
-          "workRatePermille": 1000,
           "switchOverRemaining": 0,
           "queue": [],
           "status": "NoTasksQueued",
@@ -3848,7 +3841,6 @@
             "fitted": 0,
             "supplyLine": "dock_b_supply"
           },
-          "workRatePermille": 1000,
           "switchOverRemaining": 0,
           "queue": [],
           "status": "NoTasksQueued",
@@ -4800,11 +4792,10 @@
             "schematic": "extract_hydrogen"
           },
           "state": "Running",
-          "completedRuns": 34,
-          "runActive": true,
+          "lotsDone": 34,
+          "runLots": 1,
           "runAwaitingDeposit": false,
-          "workDoneThisRun": 4100,
-          "energyChargedThisRun": 2494,
+          "ticksDoneThisRun": 41,
           "movedQuantity": 0,
           "loadedQuantity": 0,
           "enqueuedAtTick": 0,
@@ -5079,11 +5070,10 @@
             "to": "resource_storage"
           },
           "state": "Running",
-          "completedRuns": 0,
-          "runActive": false,
+          "lotsDone": 0,
+          "runLots": 0,
           "runAwaitingDeposit": false,
-          "workDoneThisRun": 0,
-          "energyChargedThisRun": 0,
+          "ticksDoneThisRun": 0,
           "movedQuantity": 675600,
           "loadedQuantity": 676400,
           "enqueuedAtTick": 0,
@@ -5386,14 +5376,13 @@
           "action": {
             "kind": "produce",
             "schematic": "assemble_dock_unit",
-            "runs": 1
+            "lots": 1
           },
           "state": "Complete",
-          "completedRuns": 1,
-          "runActive": false,
+          "lotsDone": 1,
+          "runLots": 0,
           "runAwaitingDeposit": false,
-          "workDoneThisRun": 0,
-          "energyChargedThisRun": 0,
+          "ticksDoneThisRun": 0,
           "movedQuantity": 0,
           "loadedQuantity": 0,
           "enqueuedAtTick": 0,
@@ -5447,11 +5436,10 @@
             }
           },
           "state": "Complete",
-          "completedRuns": 1,
-          "runActive": false,
+          "lotsDone": 1,
+          "runLots": 0,
           "runAwaitingDeposit": false,
-          "workDoneThisRun": 0,
-          "energyChargedThisRun": 0,
+          "ticksDoneThisRun": 0,
           "movedQuantity": 0,
           "loadedQuantity": 0,
           "enqueuedAtTick": 146,
@@ -5503,11 +5491,10 @@
             }
           },
           "state": "Complete",
-          "completedRuns": 1,
-          "runActive": false,
+          "lotsDone": 1,
+          "runLots": 0,
           "runAwaitingDeposit": false,
-          "workDoneThisRun": 0,
-          "energyChargedThisRun": 0,
+          "ticksDoneThisRun": 0,
           "movedQuantity": 0,
           "loadedQuantity": 0,
           "enqueuedAtTick": 549,
@@ -5562,28 +5549,27 @@
             }
           },
           "state": "Complete",
-          "completedRuns": 1,
-          "runActive": false,
+          "lotsDone": 1,
+          "runLots": 0,
           "runAwaitingDeposit": false,
-          "workDoneThisRun": 0,
-          "energyChargedThisRun": 0,
+          "ticksDoneThisRun": 0,
           "movedQuantity": 0,
           "loadedQuantity": 0,
           "enqueuedAtTick": 1221,
-          "firstStartedAtTick": 1395,
-          "completedAtTick": 1410,
+          "firstStartedAtTick": 1400,
+          "completedAtTick": 1415,
           "purpose": "None",
           "history": [
             {
-              "tick": 1395,
+              "tick": 1400,
               "outcome": "Started"
             },
             {
-              "tick": 1410,
+              "tick": 1415,
               "outcome": "RunCompleted"
             },
             {
-              "tick": 1410,
+              "tick": 1415,
               "outcome": "Completed"
             }
           ]
@@ -5815,8 +5801,8 @@
           "kind": "Mining",
           "phase": "Delivered",
           "dock": "dock_a",
-          "departedAtTick": 1418,
-          "arrivesAtTick": 1635,
+          "departedAtTick": 1423,
+          "arrivesAtTick": 1640,
           "manifest": [
             {
               "item": "hauler",
@@ -5974,8 +5960,8 @@
           "kind": "Mining",
           "phase": "Delivered",
           "dock": "dock_a",
-          "departedAtTick": 1650,
-          "arrivesAtTick": 1799,
+          "departedAtTick": 1655,
+          "arrivesAtTick": 1804,
           "manifest": [
             {
               "item": "hauler",
@@ -6265,7 +6251,7 @@
           "code": "RunStarted",
           "subject": "extractor_01",
           "data": {
-            "run": 1,
+            "amount": 20000,
             "task": 1
           }
         },
@@ -6275,7 +6261,7 @@
           "code": "RunCompleted",
           "subject": "extractor_01",
           "data": {
-            "done": 1,
+            "done": 20000,
             "task": 1
           }
         },
@@ -6294,7 +6280,7 @@
           "code": "RunStarted",
           "subject": "extractor_01",
           "data": {
-            "run": 2,
+            "amount": 20000,
             "task": 1
           }
         },
@@ -6311,7 +6297,7 @@
           "code": "RunCompleted",
           "subject": "extractor_01",
           "data": {
-            "done": 2,
+            "done": 40000,
             "task": 1
           }
         },
@@ -6330,7 +6316,7 @@
           "code": "RunStarted",
           "subject": "extractor_01",
           "data": {
-            "run": 3,
+            "amount": 20000,
             "task": 1
           }
         },
@@ -6340,7 +6326,7 @@
           "code": "JobStarted",
           "subject": "factory_a",
           "data": {
-            "runs": 1,
+            "amount": 1000,
             "task": 3
           }
         },
@@ -6382,7 +6368,7 @@
           "code": "RunCompleted",
           "subject": "extractor_01",
           "data": {
-            "done": 3,
+            "done": 60000,
             "task": 1
           }
         },
@@ -6401,7 +6387,7 @@
           "code": "RunStarted",
           "subject": "extractor_01",
           "data": {
-            "run": 4,
+            "amount": 20000,
             "task": 1
           }
         },
@@ -6418,7 +6404,7 @@
           "code": "RunCompleted",
           "subject": "extractor_01",
           "data": {
-            "done": 4,
+            "done": 80000,
             "task": 1
           }
         },
@@ -6437,7 +6423,7 @@
           "code": "RunStarted",
           "subject": "extractor_01",
           "data": {
-            "run": 5,
+            "amount": 20000,
             "task": 1
           }
         },
@@ -6447,7 +6433,7 @@
           "code": "JobStarted",
           "subject": "factory_a",
           "data": {
-            "runs": 1,
+            "amount": 1000,
             "task": 7
           }
         },
@@ -6498,7 +6484,7 @@
           "code": "RunCompleted",
           "subject": "extractor_01",
           "data": {
-            "done": 5,
+            "done": 100000,
             "task": 1
           }
         },
@@ -6517,7 +6503,7 @@
           "code": "RunStarted",
           "subject": "extractor_01",
           "data": {
-            "run": 6,
+            "amount": 20000,
             "task": 1
           }
         },
@@ -6534,7 +6520,7 @@
           "code": "RunCompleted",
           "subject": "extractor_01",
           "data": {
-            "done": 6,
+            "done": 120000,
             "task": 1
           }
         },
@@ -6553,7 +6539,7 @@
           "code": "RunStarted",
           "subject": "extractor_01",
           "data": {
-            "run": 7,
+            "amount": 20000,
             "task": 1
           }
         },
@@ -6570,7 +6556,7 @@
           "code": "RunCompleted",
           "subject": "extractor_01",
           "data": {
-            "done": 7,
+            "done": 140000,
             "task": 1
           }
         },
@@ -6589,7 +6575,7 @@
           "code": "RunStarted",
           "subject": "extractor_01",
           "data": {
-            "run": 8,
+            "amount": 20000,
             "task": 1
           }
         },
@@ -6606,7 +6592,7 @@
           "code": "RunCompleted",
           "subject": "extractor_01",
           "data": {
-            "done": 8,
+            "done": 160000,
             "task": 1
           }
         },
@@ -6625,7 +6611,7 @@
           "code": "RunStarted",
           "subject": "extractor_01",
           "data": {
-            "run": 9,
+            "amount": 20000,
             "task": 1
           }
         },
@@ -6651,7 +6637,7 @@
           "code": "RunCompleted",
           "subject": "extractor_01",
           "data": {
-            "done": 9,
+            "done": 180000,
             "task": 1
           }
         },
@@ -6670,7 +6656,7 @@
           "code": "RunStarted",
           "subject": "extractor_01",
           "data": {
-            "run": 10,
+            "amount": 20000,
             "task": 1
           }
         },
@@ -6694,7 +6680,7 @@
           "code": "RunCompleted",
           "subject": "extractor_01",
           "data": {
-            "done": 10,
+            "done": 200000,
             "task": 1
           }
         },
@@ -6713,7 +6699,7 @@
           "code": "RunStarted",
           "subject": "extractor_01",
           "data": {
-            "run": 11,
+            "amount": 20000,
             "task": 1
           }
         },
@@ -6730,7 +6716,7 @@
           "code": "RunCompleted",
           "subject": "extractor_01",
           "data": {
-            "done": 11,
+            "done": 220000,
             "task": 1
           }
         },
@@ -6749,7 +6735,7 @@
           "code": "RunStarted",
           "subject": "extractor_01",
           "data": {
-            "run": 12,
+            "amount": 20000,
             "task": 1
           }
         },
@@ -6766,7 +6752,7 @@
           "code": "RunCompleted",
           "subject": "extractor_01",
           "data": {
-            "done": 12,
+            "done": 240000,
             "task": 1
           }
         },
@@ -6785,7 +6771,7 @@
           "code": "RunStarted",
           "subject": "extractor_01",
           "data": {
-            "run": 13,
+            "amount": 20000,
             "task": 1
           }
         },
@@ -6802,7 +6788,7 @@
           "code": "RunCompleted",
           "subject": "extractor_01",
           "data": {
-            "done": 13,
+            "done": 260000,
             "task": 1
           }
         },
@@ -6821,7 +6807,7 @@
           "code": "RunStarted",
           "subject": "extractor_01",
           "data": {
-            "run": 14,
+            "amount": 20000,
             "task": 1
           }
         },
@@ -6838,7 +6824,7 @@
           "code": "RunCompleted",
           "subject": "extractor_01",
           "data": {
-            "done": 14,
+            "done": 280000,
             "task": 1
           }
         },
@@ -6857,7 +6843,7 @@
           "code": "RunStarted",
           "subject": "extractor_01",
           "data": {
-            "run": 15,
+            "amount": 20000,
             "task": 1
           }
         },
@@ -6874,7 +6860,7 @@
           "code": "RunCompleted",
           "subject": "extractor_01",
           "data": {
-            "done": 15,
+            "done": 300000,
             "task": 1
           }
         },
@@ -6893,7 +6879,7 @@
           "code": "RunStarted",
           "subject": "extractor_01",
           "data": {
-            "run": 16,
+            "amount": 20000,
             "task": 1
           }
         },
@@ -6903,7 +6889,7 @@
           "code": "JobStarted",
           "subject": "factory_a",
           "data": {
-            "runs": 1,
+            "amount": 1000,
             "task": 16
           }
         },
@@ -6920,7 +6906,7 @@
           "code": "RunCompleted",
           "subject": "extractor_01",
           "data": {
-            "done": 16,
+            "done": 320000,
             "task": 1
           }
         },
@@ -6939,7 +6925,7 @@
           "code": "RunStarted",
           "subject": "extractor_01",
           "data": {
-            "run": 17,
+            "amount": 20000,
             "task": 1
           }
         },
@@ -6990,7 +6976,7 @@
           "code": "RunCompleted",
           "subject": "extractor_01",
           "data": {
-            "done": 17,
+            "done": 340000,
             "task": 1
           }
         },
@@ -7009,7 +6995,7 @@
           "code": "RunStarted",
           "subject": "extractor_01",
           "data": {
-            "run": 18,
+            "amount": 20000,
             "task": 1
           }
         },
@@ -7026,7 +7012,7 @@
           "code": "RunCompleted",
           "subject": "extractor_01",
           "data": {
-            "done": 18,
+            "done": 360000,
             "task": 1
           }
         },
@@ -7045,7 +7031,7 @@
           "code": "RunStarted",
           "subject": "extractor_01",
           "data": {
-            "run": 19,
+            "amount": 20000,
             "task": 1
           }
         },
@@ -7062,7 +7048,7 @@
           "code": "RunCompleted",
           "subject": "extractor_01",
           "data": {
-            "done": 19,
+            "done": 380000,
             "task": 1
           }
         },
@@ -7081,7 +7067,7 @@
           "code": "RunStarted",
           "subject": "extractor_01",
           "data": {
-            "run": 20,
+            "amount": 20000,
             "task": 1
           }
         },
@@ -7098,7 +7084,7 @@
           "code": "RunCompleted",
           "subject": "extractor_01",
           "data": {
-            "done": 20,
+            "done": 400000,
             "task": 1
           }
         },
@@ -7117,7 +7103,7 @@
           "code": "RunStarted",
           "subject": "extractor_01",
           "data": {
-            "run": 21,
+            "amount": 20000,
             "task": 1
           }
         },
@@ -7143,7 +7129,7 @@
           "code": "RunCompleted",
           "subject": "extractor_01",
           "data": {
-            "done": 21,
+            "done": 420000,
             "task": 1
           }
         },
@@ -7162,7 +7148,7 @@
           "code": "RunStarted",
           "subject": "extractor_01",
           "data": {
-            "run": 22,
+            "amount": 20000,
             "task": 1
           }
         },
@@ -7179,7 +7165,7 @@
           "code": "RunCompleted",
           "subject": "extractor_01",
           "data": {
-            "done": 22,
+            "done": 440000,
             "task": 1
           }
         },
@@ -7198,7 +7184,7 @@
           "code": "RunStarted",
           "subject": "extractor_01",
           "data": {
-            "run": 23,
+            "amount": 20000,
             "task": 1
           }
         },
@@ -7215,7 +7201,7 @@
           "code": "RunCompleted",
           "subject": "extractor_01",
           "data": {
-            "done": 23,
+            "done": 460000,
             "task": 1
           }
         },
@@ -7234,22 +7220,22 @@
           "code": "RunStarted",
           "subject": "extractor_01",
           "data": {
-            "run": 24,
+            "amount": 20000,
             "task": 1
           }
         },
         {
-          "tick": 1395,
+          "tick": 1400,
           "category": "Production",
           "code": "JobStarted",
           "subject": "factory_a",
           "data": {
-            "runs": 1,
+            "amount": 1000,
             "task": 84
           }
         },
         {
-          "tick": 1410,
+          "tick": 1415,
           "category": "Production",
           "code": "JobFinished",
           "subject": "factory_a",
@@ -7258,14 +7244,14 @@
           }
         },
         {
-          "tick": 1418,
+          "tick": 1423,
           "category": "Logistics",
           "code": "BotEnrolled",
           "subject": "3",
           "data": {}
         },
         {
-          "tick": 1418,
+          "tick": 1423,
           "category": "Planning",
           "code": "OrderCompleted",
           "subject": "order",
@@ -7274,7 +7260,7 @@
           }
         },
         {
-          "tick": 1418,
+          "tick": 1423,
           "category": "Logistics",
           "code": "ExpeditionLaunched",
           "subject": "dock_a",
@@ -7295,7 +7281,7 @@
           "code": "RunCompleted",
           "subject": "extractor_01",
           "data": {
-            "done": 24,
+            "done": 480000,
             "task": 1
           }
         },
@@ -7314,7 +7300,7 @@
           "code": "RunStarted",
           "subject": "extractor_01",
           "data": {
-            "run": 25,
+            "amount": 20000,
             "task": 1
           }
         },
@@ -7331,7 +7317,7 @@
           "code": "RunCompleted",
           "subject": "extractor_01",
           "data": {
-            "done": 25,
+            "done": 500000,
             "task": 1
           }
         },
@@ -7350,7 +7336,7 @@
           "code": "RunStarted",
           "subject": "extractor_01",
           "data": {
-            "run": 26,
+            "amount": 20000,
             "task": 1
           }
         },
@@ -7367,7 +7353,7 @@
           "code": "RunCompleted",
           "subject": "extractor_01",
           "data": {
-            "done": 26,
+            "done": 520000,
             "task": 1
           }
         },
@@ -7386,7 +7372,7 @@
           "code": "RunStarted",
           "subject": "extractor_01",
           "data": {
-            "run": 27,
+            "amount": 20000,
             "task": 1
           }
         },
@@ -7403,7 +7389,7 @@
           "code": "RunCompleted",
           "subject": "extractor_01",
           "data": {
-            "done": 27,
+            "done": 540000,
             "task": 1
           }
         },
@@ -7422,12 +7408,12 @@
           "code": "RunStarted",
           "subject": "extractor_01",
           "data": {
-            "run": 28,
+            "amount": 20000,
             "task": 1
           }
         },
         {
-          "tick": 1635,
+          "tick": 1640,
           "category": "Logistics",
           "code": "ExpeditionReturned",
           "subject": "dock_a",
@@ -7436,7 +7422,7 @@
           }
         },
         {
-          "tick": 1650,
+          "tick": 1655,
           "category": "Logistics",
           "code": "ExpeditionLaunched",
           "subject": "dock_a",
@@ -7457,7 +7443,7 @@
           "code": "RunCompleted",
           "subject": "extractor_01",
           "data": {
-            "done": 28,
+            "done": 560000,
             "task": 1
           }
         },
@@ -7476,7 +7462,7 @@
           "code": "RunStarted",
           "subject": "extractor_01",
           "data": {
-            "run": 29,
+            "amount": 20000,
             "task": 1
           }
         },
@@ -7493,7 +7479,7 @@
           "code": "RunCompleted",
           "subject": "extractor_01",
           "data": {
-            "done": 29,
+            "done": 580000,
             "task": 1
           }
         },
@@ -7512,7 +7498,7 @@
           "code": "RunStarted",
           "subject": "extractor_01",
           "data": {
-            "run": 30,
+            "amount": 20000,
             "task": 1
           }
         },
@@ -7524,21 +7510,12 @@
           "data": {}
         },
         {
-          "tick": 1799,
-          "category": "Logistics",
-          "code": "ExpeditionReturned",
-          "subject": "dock_a",
-          "data": {
-            "mission": 4
-          }
-        },
-        {
           "tick": 1800,
           "category": "Production",
           "code": "RunCompleted",
           "subject": "extractor_01",
           "data": {
-            "done": 30,
+            "done": 600000,
             "task": 1
           }
         },
@@ -7557,8 +7534,17 @@
           "code": "RunStarted",
           "subject": "extractor_01",
           "data": {
-            "run": 31,
+            "amount": 20000,
             "task": 1
+          }
+        },
+        {
+          "tick": 1804,
+          "category": "Logistics",
+          "code": "ExpeditionReturned",
+          "subject": "dock_a",
+          "data": {
+            "mission": 4
           }
         },
         {
@@ -7574,7 +7560,7 @@
           "code": "RunCompleted",
           "subject": "extractor_01",
           "data": {
-            "done": 31,
+            "done": 620000,
             "task": 1
           }
         },
@@ -7593,7 +7579,7 @@
           "code": "RunStarted",
           "subject": "extractor_01",
           "data": {
-            "run": 32,
+            "amount": 20000,
             "task": 1
           }
         },
@@ -7610,7 +7596,7 @@
           "code": "RunCompleted",
           "subject": "extractor_01",
           "data": {
-            "done": 32,
+            "done": 640000,
             "task": 1
           }
         },
@@ -7629,7 +7615,7 @@
           "code": "RunStarted",
           "subject": "extractor_01",
           "data": {
-            "run": 33,
+            "amount": 20000,
             "task": 1
           }
         },
@@ -7646,7 +7632,7 @@
           "code": "RunCompleted",
           "subject": "extractor_01",
           "data": {
-            "done": 33,
+            "done": 660000,
             "task": 1
           }
         },
@@ -7665,7 +7651,7 @@
           "code": "RunStarted",
           "subject": "extractor_01",
           "data": {
-            "run": 34,
+            "amount": 20000,
             "task": 1
           }
         },
@@ -7682,7 +7668,7 @@
           "code": "RunCompleted",
           "subject": "extractor_01",
           "data": {
-            "done": 34,
+            "done": 680000,
             "task": 1
           }
         },
@@ -7701,7 +7687,7 @@
           "code": "RunStarted",
           "subject": "extractor_01",
           "data": {
-            "run": 35,
+            "amount": 20000,
             "task": 1
           }
         }

@@ -204,8 +204,8 @@ public class TransportTests
             .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Ore, 19))
             .Storage(Buffer)
             // Listed after the transport in tick order regardless, since transport steps first.
-            .Schematic(Mine, new ItemAmount(Ore, 41), FacilityType.Extractor, effort: 500)
-            .Producer(extractor, FacilityType.Extractor, Mine, storage: Hold, commandable: false)
+            .Schematic(Mine, new ItemAmount(Ore, 41), FacilityType.Extractor)
+            .Producer(extractor, FacilityType.Extractor, Mine, runTicks: 5, storage: Hold, commandable: false)
             .Transport(Line, Hold, Buffer, 100)
             .Transfer(Ore, 60, Hold, Buffer, Line)
             .Engine();

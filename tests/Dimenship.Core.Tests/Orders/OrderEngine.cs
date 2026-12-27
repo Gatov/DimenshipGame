@@ -109,14 +109,14 @@ internal static class OrderEngine
     /// <summary>Writes a copy of Basic whose queued work goes <paramref name="batches"/> at a time, and runs it in the room.</summary>
     public static ProgramId OrderedBatch(SimulationEngine engine, ExecutorId room, int batches)
     {
-        var rules = SpecPrograms.FactoryRules(SpecPrograms.Batches(batches));
+        var rules = SpecPrograms.FactoryRules(SpecPrograms.FullRuns(batches));
         return Run(engine, room, $"By {batches} {room}", rules);
     }
 
     /// <summary>Writes a program of the room's kind and runs it there, answering its id.</summary>
     public static ProgramId Run(SimulationEngine engine, ExecutorId room, string name, params ProgramRule[] rules)
     {
-        var type = Shipped.Catalog.Facility(Room(engine, room).Archetype)!.Type;
+        var type = engine.Catalog.Facility(Room(engine, room).Archetype)!.Type;
         var result = engine.Execute(new AddProgram(type, name, rules));
         Assert.That(result, Is.TypeOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
         var program = ((CommandAccepted)result).Program!.Value;
@@ -200,7 +200,7 @@ internal static class OrderEngine
     public static void TakesQueuedWorkOnly(SimulationEngine engine, params ExecutorId[] factories)
     {
         var program = Run(engine, factories[0], "Queued work only",
-            SpecPrograms.Job(SpecPrograms.If(new FactHolds(Fact.HasOrderedWork), new RuleStep[] { new TakeOrderedWork(SpecPrograms.Batches(1)) })),
+            SpecPrograms.Job(SpecPrograms.If(new FactHolds(Fact.HasOrderedWork), new RuleStep[] { new TakeOrderedWork(SpecPrograms.FullRuns(1)) })),
             SpecPrograms.LoadWhatJobNeeds);
         foreach (var factory in factories.Skip(1))
         {

@@ -37,7 +37,7 @@ public class ExecutorConditionTests
             .Storage(Buffer)
             .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
                 inputs: new ItemAmount(Ore, 10))
-            .Schematic(Cast, new ItemAmount(Chip, 1), FacilityType.MatterReactor, effort: 300)
+            .Schematic(Cast, new ItemAmount(Chip, 1), FacilityType.MatterReactor)
             .Producer(Reactor, FacilityType.MatterReactor, Smelt, switchOverTicks: switchOverTicks, storage: Buffer)
             .Transport(new ExecutorId("feed"), Hold, Buffer, 1_000)
             .Transport(new ExecutorId("home"), Buffer, Hold, 1_000)

@@ -45,14 +45,13 @@ public sealed record FrameDefinition(
     long Mass,
     long Power,
     IReadOnlyList<ItemAmount> Cost,
-    WorkAmount Work,
     EnergyAmount Energy,
     IReadOnlyList<SocketDefinition> Sockets);
 
 /// <summary>
 /// Something that goes in one kind of socket (bot equipment spec, Decision 1). It is no item: nothing makes one to stock and
-/// no storage holds one, so its <see cref="Cost"/>, <see cref="Work"/> and <see cref="Energy"/> are what fitting it adds to
-/// the job that builds or refits a bot. The energy is a figure of its own, as a recipe's is.
+/// no storage holds one, so its <see cref="Cost"/> and <see cref="Energy"/> are what fitting it adds to the job that
+/// builds or refits a bot.
 /// <para>
 /// <see cref="Power"/> is signed: a core supplies and anything else draws. <see cref="Tool"/> is set exactly on a tool and
 /// <see cref="Thruster"/> exactly on a thruster, so that a reader never meets a thruster with no force or a core that cuts.
@@ -66,7 +65,6 @@ public sealed record FittingDefinition(
     long Mass,
     long Power,
     IReadOnlyList<ItemAmount> Cost,
-    WorkAmount Work,
     EnergyAmount Energy,
     ToolPart? Tool,
     ThrusterPart? Thruster);

@@ -33,7 +33,7 @@ public class BookingPlayTests
     private static (SimulationEngine Engine, OrderId First) TheMetalOfOneRunIsTheFirstOrders()
     {
         var engine = WithFactoryBeta(new ItemAmount(BasicMetals, Kit));
-        Run(engine, FactoryA, "Never loads", SpecPrograms.Job(new Core.Programs.TakeOrderedWork(SpecPrograms.Batches(1))));
+        Run(engine, FactoryA, "Never loads", SpecPrograms.Job(new Core.Programs.TakeOrderedWork(SpecPrograms.FullRuns(1))));
         var first = Order(engine, Component, 16_000, PressComponents, FactoryA);
         Order(engine, Component, 16_000, PressComponents, FactoryB);
         return (engine, first.Id);
@@ -88,7 +88,7 @@ public class BookingPlayTests
         Deposit(engine, BasicMetals, Kit);
         engine.Advance(1);
 
-        Assert.That((Room(engine, FactoryA).Batch, Room(engine, FactoryB).Batch?.Kits), Is.EqualTo(((Core.State.Batch?)null, (int?)1)));
+        Assert.That((Room(engine, FactoryA).Batch, Room(engine, FactoryB).Batch?.Lots), Is.EqualTo(((Core.State.Batch?)null, (int?)16)));
     }
 
     /// <summary>A booking is no lock: only a call or a delivery protects stock from EJECT (Decision 2).</summary>
@@ -125,7 +125,7 @@ public class BookingPlayTests
     private static SimulationEngine BulkheadsHoldFourComponents(long spareComponents)
     {
         var engine = WithFactoryBeta(new ItemAmount(BasicMetals, 800_000 + Kit), new ItemAmount(Component, 4_000 + spareComponents));
-        Run(engine, FactoryA, "Never loads", SpecPrograms.Job(new Core.Programs.TakeOrderedWork(SpecPrograms.Batches(1))));
+        Run(engine, FactoryA, "Never loads", SpecPrograms.Job(new Core.Programs.TakeOrderedWork(SpecPrograms.FullRuns(1))));
         Order(engine, Bulkhead, 1_000, AssembleBulkheads, FactoryA);
         return engine;
     }
@@ -140,13 +140,13 @@ public class BookingPlayTests
         var engine = BulkheadsHoldFourComponents(spareComponents: 0);
 
         var quoted = engine.PlanOrder(new OrderRequest(new ItemAmount(Component, 4_000)));
-        Assert.That(quoted.Takes, Is.EqualTo(new[] { new Ingredient(BasicMetals, Kit, Kit, false) }), "the quote promises no booked Component");
+        Assert.That(quoted.Takes, Is.EqualTo(new[] { new Ingredient(BasicMetals, 20_000, 20_000, false) }), "the quote promises no booked Component");
 
         var order = Order(engine, Component, 4_000);
         Assert.That((order.State, order.Jobs.Count), Is.EqualTo((OrderState.Active, 1)));
 
         RunUntilComplete(engine, order.Id, 2_000);
-        Assert.That(InHold(engine, Component), Is.EqualTo(20_000), "the Bulkheads' four, and a run of sixteen");
+        Assert.That(InHold(engine, Component), Is.EqualTo(8_000), "the Bulkheads' four, and the four ordered");
     }
 
     [Test]
@@ -167,7 +167,7 @@ public class BookingPlayTests
     public void AnOrderWithNoJob_IsDone_OnceUnbookedStockCoversIt()
     {
         var engine = WithHold(new ItemAmount(MatterMix, 250_000));
-        Run(engine, ReactorA, "Never loads", SpecPrograms.Job(new Core.Programs.TakeOrderedWork(SpecPrograms.Batches(1))));
+        Run(engine, ReactorA, "Never loads", SpecPrograms.Job(new Core.Programs.TakeOrderedWork(SpecPrograms.FullRuns(1))));
         var metal = Order(engine, BasicMetals, 50_000, SeparateBasic, ReactorA);
 
         var quoted = engine.PlanOrder(new OrderRequest(new ItemAmount(MatterMix, 250_000)));

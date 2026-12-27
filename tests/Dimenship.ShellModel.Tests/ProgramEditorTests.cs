@@ -33,7 +33,7 @@ public class ProgramEditorTests
         var editor = ProgramEditor.New(FacilityType.Factory, Array.Empty<string>());
         Assert.That(editor.Insert(Body, 0, If(NoJob)), Is.True);
         Assert.That(editor.Insert($"{Body}[0].then", 0, If(new FactHolds(Fact.HasOrderedWork))), Is.True);
-        Assert.That(editor.Insert($"{Body}[0].then[0].then", 0, new TakeOrderedWork(new JobSize(SizeKind.Batches, 1))), Is.True);
+        Assert.That(editor.Insert($"{Body}[0].then[0].then", 0, new TakeOrderedWork(JobSize.FullRuns(1))), Is.True);
         Assert.That(editor.Insert(Load, 0, If(new FactHolds(Fact.JobNeedsMaterial))), Is.True);
         Assert.That(editor.Move($"{Load}[1]", $"{Load}[0].then", 0), Is.True);
         return editor;
@@ -134,9 +134,9 @@ public class ProgramEditorTests
             "CHOOSE A JOB",
             "if this has no job",
             "  if this has queued work",
-            "    job = next queued work, 10",
+            "    job = next queued work, 10 full runs",
             "  else if need Technical Materials > 0",
-            "    job = Technical Materials, min(need, 10)",
+            "    job = Technical Materials, min(need, 10 full runs)",
         }));
 
         editor.Remove($"{Body}[0].then[0].else");
@@ -167,7 +167,7 @@ public class ProgramEditorTests
             () => editor.Insert(Body, 1, If(NoJob)),
             () => editor.Move($"{Body}[1]", Body, 0),
             () => editor.SetCondition($"{Body}[0]", new StorageFillIs(Comparison.LessThan, 50)),
-            () => editor.Replace($"{Body}[1].then[0].then[0]", new TakeOrderedWork(new JobSize(SizeKind.All, 0))),
+            () => editor.Replace($"{Body}[1].then[0].then[0]", new TakeOrderedWork(JobSize.All)),
             () => editor.AddElse($"{Body}[0]"),
             () => editor.AddElseIf($"{Body}[0]"),
             () => editor.Remove($"{Body}[0]"),
@@ -210,7 +210,7 @@ public class ProgramEditorTests
         editor.Insert(Body, 1, If(NoJob));
         Assert.That(editor.Faults(Vessel.Catalog).Select(f => (f.Step, f.Field)), Is.EqualTo(new[] { ($"{Body}[1]", (string?)"then") }));
 
-        editor.Insert($"{Body}[1].then", 0, new SetJob(Component, new JobSize(SizeKind.Batches, 2)));
+        editor.Insert($"{Body}[1].then", 0, new SetJob(Component, JobSize.FullRuns(2)));
         Assert.That(editor.Faults(Vessel.Catalog), Is.Empty);
         Assert.That(editor.Apply(), Is.TypeOf<ChangeProgram>().With.Property(nameof(ChangeProgram.Program)).EqualTo(new ProgramId("user:1")));
     }
@@ -302,9 +302,9 @@ public class ProgramEditorTests
     {
         var editor = ProgramEditor.For(Shipped("basic"));
 
-        Assert.That(editor.Insert(Load, 0, new SetJob(Component, new JobSize(SizeKind.Batches, 1))), Is.True, "a job in Load for it");
+        Assert.That(editor.Insert(Load, 0, new SetJob(Component, JobSize.FullRuns(1))), Is.True, "a job in Load for it");
         Assert.That(ProgramEditor.New(ProgramFor.OfPurpose(Runs.Mining), Array.Empty<string>())
-            .CanInsert("rules[1].body", 0, new SetJob(Component, new JobSize(SizeKind.Batches, 1))), Is.False, "no job for a bot");
+            .CanInsert("rules[1].body", 0, new SetJob(Component, JobSize.FullRuns(1))), Is.False, "no job for a bot");
     }
 
     [Test]

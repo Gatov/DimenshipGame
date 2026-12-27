@@ -165,7 +165,7 @@ public static class ScenarioSeeder
 
             if (facility.Configured is { } configured)
             {
-                Queue(state, configured, null, facility.Id);
+                Queue(state, configured, facility.Id);
             }
         }
 
@@ -204,13 +204,12 @@ public static class ScenarioSeeder
         return state;
     }
 
-    private static void Queue(
-        WorldState state, SchematicId schematic, int? runs, ExecutorId executor)
+    private static void Queue(WorldState state, SchematicId schematic, ExecutorId executor)
     {
         var task = new TaskInstance
         {
             Id = state.Tasks.Mint(),
-            Script = new TaskScript(new Produce(schematic, runs)),
+            Script = new TaskScript(new Produce(schematic, null)),
             ExecutorId = executor,
             EnqueuedAtTick = state.Clock.Tick,
         };

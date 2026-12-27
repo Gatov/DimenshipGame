@@ -37,10 +37,11 @@ public sealed record ProgramFault(string Step, string? Field, string Message)
 /// </summary>
 public static class ProgramCheck
 {
-    public const int MostBatches = 99;
+    /// <summary>The most full runs a size or a question may name.</summary>
+    public const int MostRuns = 99;
     public const int MostPercent = 100;
 
-    /// <summary>The largest amount a condition compares with, in milli-units: a million units, past what any storage holds.</summary>
+    /// <summary>The largest amount a condition compares with or a job is for, in milli-units: a million units, past what any storage holds.</summary>
     public const long MostAmount = 1_000_000_000;
 
     public const int MostRules = 10;
@@ -461,7 +462,7 @@ public static class ProgramCheck
                     break;
                 case StockCovers covers:
                     Input(covers.Item, at);
-                    Batches(covers.Batches, at);
+                    Runs(covers.Runs, "runs", at);
                     break;
                 case StorageFillIs fill:
                     Percent(fill.Percent, at);
@@ -482,21 +483,38 @@ public static class ProgramCheck
 
         private void Size(JobSize size, SizeKind other, string at, string words)
         {
-            if (size.Kind != SizeKind.Batches && size.Kind != other)
+            if (size.Kind != SizeKind.Exactly && size.Kind != other)
             {
                 Refuse(at, "size", words);
             }
-            else if (size.Kind != SizeKind.All)
+            else if (size.Kind == SizeKind.All)
             {
-                Batches(size.Batches, at);
+                return;
+            }
+            else if (size.Unit == SizeUnit.FullRuns)
+            {
+                Runs(size.Number, "fullRuns", at);
+            }
+            else if (other == SizeKind.All)
+            {
+                // The program does not know what the queue will hold, and "4" of a Bulkhead and of Basic Metals are different things.
+                Refuse(at, "amount", "Queued work is sized in full runs or all: what is queued may be pieces or kilograms.");
+            }
+            else if (size.Number < Units.MilliPerUnit)
+            {
+                Refuse(at, "amount", $"A job is for 1 to {MostAmount / Units.MilliPerUnit}.");
+            }
+            else
+            {
+                Amount(size.Number, at);
             }
         }
 
-        private void Batches(int batches, string at)
+        private void Runs(long runs, string field, string at)
         {
-            if (batches is < 1 or > MostBatches)
+            if (runs is < 1 or > MostRuns)
             {
-                Refuse(at, "batches", $"A number of batches is 1 to {MostBatches}, not {batches}.");
+                Refuse(at, field, $"A number of runs is 1 to {MostRuns}, not {runs}.");
             }
         }
 

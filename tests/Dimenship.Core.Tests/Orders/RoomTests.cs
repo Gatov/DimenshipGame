@@ -61,7 +61,7 @@ public class RoomTests
         engine.Advance(1);
 
         var batch = Room(engine, ReactorA).Batch!;
-        Assert.That((batch.Job, batch.Kits, batch.Started), Is.EqualTo((order.Jobs.Single(), 3, 0)));
+        Assert.That((batch.Job, batch.Lots, batch.StartedLots), Is.EqualTo((order.Jobs.Single(), 150, 0)));
         var calls = Hauls(engine, HaulPurpose.Call);
         Assert.That(calls.Select(c => (c.Transfer.Item, c.Transfer.Quantity, c.Transfer.From, c.Transfer.To, c.ExecutorId)),
             Is.All.EqualTo((MatterMix, (long?)Kit, ResourceStorage, ReactorABuffer, ReactorAFeed)));
@@ -78,7 +78,7 @@ public class RoomTests
 
         engine.Advance(1);
 
-        Assert.That(Room(engine, ReactorA).Batch!.Kits, Is.EqualTo(2));
+        Assert.That(Room(engine, ReactorA).Batch!.Lots, Is.EqualTo(100));
         Assert.That(Hauls(engine, HaulPurpose.Call).Sum(c => c.Transfer.Quantity), Is.EqualTo(2 * Kit));
     }
 
@@ -97,7 +97,7 @@ public class RoomTests
 
         // Called on tick 1, the first kit loads 33 kg a tick for 8 ticks and lands two ticks later.
         Assert.That(job.FirstStartedAtTick, Is.EqualTo(10));
-        Assert.That(Room(engine, ReactorA).Batch!.Kits, Is.EqualTo(3));
+        Assert.That(Room(engine, ReactorA).Batch!.Lots, Is.EqualTo(150));
         Assert.That(Hauls(engine, HaulPurpose.Call), Has.Count.EqualTo(2), "the second and third kits are still on their way");
     }
 
@@ -114,7 +114,7 @@ public class RoomTests
 
         engine.Advance(1);
 
-        Assert.That(Room(engine, ReactorA).Batch!.Kits, Is.EqualTo(23));
+        Assert.That(Room(engine, ReactorA).Batch!.Lots, Is.EqualTo(23 * 50));
         Assert.That(Hauls(engine, HaulPurpose.Call), Has.Count.EqualTo(23));
     }
 
@@ -216,7 +216,7 @@ public class RoomTests
     public void ARoomWaitingOnHydrogen_SaysTheExtractorIsMakingIt()
     {
         // Ruling R9: void dust is neither a job nor a shortage, and the room says help is coming.
-        var engine = WithHold(new ItemAmount(Hydrogen, 50_000));
+        var engine = WithHold(new ItemAmount(Hydrogen, 20_000));
         Order(engine, BasicMetals, 20_000, SynthesizeBasic, ReactorA);
 
         engine.Advance(1);
@@ -414,7 +414,7 @@ public class RoomTests
         engine.Advance(1);
 
         var alpha = Room(engine, ReactorA);
-        Assert.That(alpha.Batch is { } batch && batch.Job == cut.ForJob && batch.Started < batch.Kits, Is.True,
+        Assert.That(alpha.Batch is { } batch && batch.Job == cut.ForJob && batch.StartedLots < batch.Lots, Is.True,
             "fixture: Alpha has called the same job again");
         Assert.That(cut.LoadedQuantity - cut.MovedQuantity, Is.GreaterThan(0), "fixture: the old call still has Matter Mix aboard");
 
@@ -448,7 +448,7 @@ public class RoomTests
         }
 
         Assert.That(
-            (Room(engine, FactoryA).Batch?.Started, engine.Available(FactoryABuffer, Component), engine.Available(FactoryABuffer, TechnicalMaterials)),
+            (Room(engine, FactoryA).Batch?.StartedLots, engine.Available(FactoryABuffer, Component), engine.Available(FactoryABuffer, TechnicalMaterials)),
             Is.EqualTo(((int?)0, 16_000L, 0L)), "fixture: the components have landed, and the run waits for the Technical Materials");
         Assert.That(engine.Execute(new EjectStock(Component, engine.Free(ResourceStorage, Component))), Is.TypeOf<CommandAccepted>());
 
@@ -802,7 +802,7 @@ public class RoomTests
         }
 
         Assert.That(factory.Batch!.Job, Is.EqualTo(second.Jobs.Single()));
-        Assert.That(Job(engine, first).CompletedRuns, Is.EqualTo(2), "the batch in hand finished first, and only it");
+        Assert.That(Job(engine, first).LotsDone, Is.EqualTo(32), "the batch in hand finished first, and only it");
         Assert.That(RunUntilComplete(engine, first.Id, 500), Is.GreaterThan(0));
         Assert.That(second.State, Is.EqualTo(OrderState.Complete));
     }
@@ -815,14 +815,14 @@ public class RoomTests
         engine.Advance(1);
         var factory = Room(engine, FactoryA);
         var inHand = factory.Batch!;
-        Assert.That(inHand.Kits, Is.EqualTo(1));
+        Assert.That(inHand.Lots, Is.EqualTo(16));
 
         Program(engine, FactoryA, Basic, 3);
 
         Assert.That(factory.Batch, Is.SameAs(inHand));
         while (factory.Batch == inHand && engine.State.Clock.Tick < 100)
         {
-            Assert.That(inHand.Kits, Is.EqualTo(1), "the batch in hand is not resized");
+            Assert.That(inHand.Lots, Is.EqualTo(16), "the batch in hand is not resized");
             engine.Advance(1);
         }
 
@@ -831,8 +831,8 @@ public class RoomTests
             engine.Advance(1);
         }
 
-        Assert.That(factory.Batch!.Kits, Is.EqualTo(3), "the next call takes the new batch size");
-        Assert.That(Job(engine, order).CompletedRuns, Is.EqualTo(1));
+        Assert.That(factory.Batch!.Lots, Is.EqualTo(48), "the next call takes the new size");
+        Assert.That(Job(engine, order).LotsDone, Is.EqualTo(16));
     }
 
     [Test]
@@ -905,7 +905,7 @@ public class RoomTests
         var job = Job(engine, bot);
         Assert.That(HangarPlaces(engine), Is.EqualTo(5), "fixture: one bot on order leaves five places");
 
-        while (job.CompletedRuns == 0 && engine.State.Clock.Tick < 500)
+        while (job.LotsDone == 0 && engine.State.Clock.Tick < 500)
         {
             engine.Advance(1);
         }
@@ -932,7 +932,7 @@ public class RoomTests
         }
 
         var room = engine.Snapshot.Executors.Single(e => e.Id == FactoryA);
-        Assert.That(job.CompletedRuns, Is.EqualTo(1), "fixture: the first unit is made");
+        Assert.That(job.LotsDone, Is.EqualTo(1), "fixture: the first unit is made");
         Assert.That(engine.Available(FactoryABuffer, FactoryConstructionUnit), Is.EqualTo(1_000), "and cannot leave");
         Assert.That((room.Room!.Wait, room.Room.Missing), Is.EqualTo((RoomWait.StorageFull, (ItemAmount?)null)));
         Assert.That(room.Utilization.StorageFull, Is.GreaterThan(100));
@@ -970,7 +970,7 @@ public class RoomTests
         var engine = Shipped.StockedEngine();
         var order = Order(engine, FactoryConstructionUnit, 2_000, AssembleFactoryUnit);
         var job = Job(engine, order);
-        while (job.CompletedRuns == 0 && engine.State.Clock.Tick < 1_000)
+        while (job.LotsDone == 0 && engine.State.Clock.Tick < 1_000)
         {
             engine.Advance(1);
         }
@@ -1004,7 +1004,7 @@ public class RoomTests
         var factory = Shipped.StockedEngine();
         var order = Order(factory, FactoryConstructionUnit, 2_000, AssembleFactoryUnit);
         var job = Job(factory, order);
-        while (job.CompletedRuns == 0 && factory.State.Clock.Tick < 1_000)
+        while (job.LotsDone == 0 && factory.State.Clock.Tick < 1_000)
         {
             factory.Advance(1);
         }
@@ -1081,13 +1081,13 @@ public class RoomTests
         Program(engine, FactoryA, Basic, 99);
         var order = Order(engine, Bulkhead, 26_000, AssembleBulkheads, FactoryA);
         var job = Job(engine, order);
-        while ((job.CompletedRuns < 3 || Room(engine, FactoryA).Wait != RoomWait.WaitingForDelivery)
+        while ((job.LotsDone < 3 || Room(engine, FactoryA).Wait != RoomWait.WaitingForDelivery)
             && engine.State.Clock.Tick < 1_000)
         {
             engine.Advance(1);
         }
 
-        var made = job.CompletedRuns;
+        var made = job.LotsDone;
         KeepStorageFull(engine);
         var buffer = engine.State.Vessel.Storages.Single(s => s.Id == FactoryABuffer).Stock;
         var stuck = engine.Room(FactoryABuffer, Bulkhead);
@@ -1100,7 +1100,7 @@ public class RoomTests
         }
 
         var room = engine.Snapshot.Executors.Single(e => e.Id == FactoryA).Room!;
-        Assert.That((Room(engine, FactoryA).Batch!.Kits, job.CompletedRuns, job.RunActive), Is.EqualTo((21, made, false)),
+        Assert.That((Room(engine, FactoryA).Batch!.Lots, job.LotsDone, job.RunActive), Is.EqualTo((21, made, false)),
             "fixture: the batch stopped midway, between runs");
         Assert.That(made, Is.InRange(3, 25), "fixture: midway");
         Assert.That(Hauls(engine, HaulPurpose.Call).Where(c => c.LoadedQuantity < c.Transfer.Quantity), Is.Not.Empty,

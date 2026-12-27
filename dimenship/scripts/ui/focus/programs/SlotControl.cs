@@ -47,7 +47,25 @@ public static class SlotControl
             row.AddChild(Word(slot.Trail));
         }
 
+        if (slot.Use == SlotUse.Unit)
+        {
+            // Last and there even when empty, so a number given without drawing the block again finds it (Rehint).
+            row.AddChild(Word(slot.Hint));
+        }
+
         return row;
+    }
+
+    /// <summary>
+    /// Puts a control's hint in line with <paramref name="slot"/>. A block is not drawn again for each number, which would take
+    /// the arrow from under the pointer, and a hint left alone would go on saying what the last number came to.
+    /// </summary>
+    public static void Rehint(Control built, BlockSlot slot)
+    {
+        if (slot.Use == SlotUse.Unit)
+        {
+            built.GetChild<Label>(-1).Text = slot.Hint;
+        }
     }
 
     /// <summary>

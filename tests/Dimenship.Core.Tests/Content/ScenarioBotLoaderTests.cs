@@ -27,11 +27,11 @@ public class ScenarioBotLoaderTests
             .Write(ContentTree.Fittings, """
                 { "fittings": [
                     { "id": "drill", "label": "Drill", "kind": "tool", "volume": 100, "mass": 100, "power": 0, "cost": [],
-                      "work": 1, "energy": 0, "tool": { "purpose": "mining", "cutsPerTick": 250 } },
+                      "energy": 1, "tool": { "purpose": "mining", "cutsPerTick": 250 } },
                     { "id": "tank", "label": "Tank", "kind": "tool", "volume": 1001, "mass": 100, "power": 0, "cost": [],
-                      "work": 1, "energy": 0, "tool": { "purpose": "mining", "cutsPerTick": 250 } },
+                      "energy": 1, "tool": { "purpose": "mining", "cutsPerTick": 250 } },
                     { "id": "jet", "label": "Jet", "kind": "thruster", "volume": 100, "mass": 100, "power": 0, "cost": [],
-                      "work": 1, "energy": 0, "thruster": { "force": 1000, "turnTicks": 1 } }
+                      "energy": 1, "thruster": { "force": 1000, "turnTicks": 1 } }
                 ] }
                 """)
             .Write(ContentTree.Purposes, """

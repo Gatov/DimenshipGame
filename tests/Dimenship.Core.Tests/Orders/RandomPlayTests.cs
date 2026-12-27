@@ -329,6 +329,23 @@ public class RandomPlayChecksTests
         Assert.That(ledger.StepAndCheck(), Does.Contain(hold.Stock[at].Item.Value));
     }
 
+    /// <summary>The two faults of a run that lose no material, so only the ledger's look at the run in hand can see them.</summary>
+    [Test]
+    public void TheLedger_SaysSo_WhenARunIsLargerThanItsEnergy_OrShortBeforeTheLast()
+    {
+        var engine = OrderEngine.WithHold(new ItemAmount(DefaultVessel.BasicMetals, 1_000_000));
+        OrderEngine.OrderedBatch(engine, DefaultVessel.FactoryA, 2);
+        var order = OrderEngine.Order(engine, DefaultVessel.Component, 32_000, DefaultVessel.PressComponents, DefaultVessel.FactoryA);
+        var job = OrderEngine.Job(engine, order);
+        new MaterialLedger(engine).AdvanceUntil(() => job.RunActive, 200, "the first of two runs starts");
+
+        job.RunLots = 17;
+        Assert.That(new MaterialLedger(engine).StepAndCheck(), Does.Contain("factory_a makes 17 lots in a run that has energy for 16"));
+
+        job.RunLots = 15;
+        Assert.That(new MaterialLedger(engine).StepAndCheck(), Does.Contain("factory_a makes 15 lots of 16 with 16 more of its load to make"));
+    }
+
     /// <summary>The roster's check fires on a bot whose stock is gone, on one with no program, and on one in two places.</summary>
     [Test]
     public void TheRosterCheck_SaysSo_WhenABotAndItsStockPart_OrItKeepsNothing()
@@ -404,10 +421,10 @@ public class RandomPlayChecksTests
         Assert.That(reactor.Batch, Is.Not.Null, "fixture: the reactor answers the factory's need");
         Assert.That(RandomPlayer.CheckBatches(engine), Is.Null, "fixture: with the batch the kernel called");
 
-        reactor.Batch!.Kits += 1;
+        reactor.Batch!.Lots += 1;
         Assert.That(RandomPlayer.CheckBatches(engine), Does.Contain("reactor_a called").And.Contain("for a need of"));
 
-        reactor.Batch.Kits = 99;
+        reactor.Batch.Lots = 501;
         Assert.That(RandomPlayer.CheckBatches(engine), Does.Contain("which no line of its program asks for"));
     }
 
@@ -425,8 +442,8 @@ public class RandomPlayChecksTests
         Assert.That(RandomPlayer.CheckBatchesOfATick(engine), Is.Null);
 
         var kits = new[] { DefaultVessel.FactoryA, DefaultVessel.FactoryB, DefaultVessel.FactoryC }
-            .Select(f => OrderEngine.Room(engine, f).Batch?.Kits);
-        Assert.That(kits, Is.EqualTo(new int?[] { 1, 1, 1 }), "fixture: Beta made for Gamma's need, and Gamma then loaded for one");
+            .Select(f => OrderEngine.Room(engine, f).Batch?.Lots);
+        Assert.That(kits, Is.EqualTo(new int?[] { 1, 4, 1 }), "fixture: Beta made for Gamma's need, and Gamma then loaded for one");
         Assert.That(OrderEngine.Room(engine, DefaultVessel.FactoryC).Standing, Is.Empty, "fixture");
     }
 
@@ -436,8 +453,8 @@ public class RandomPlayChecksTests
     {
         var engine = LastPartsOfThree();
 
-        Assert.That(RandomPlayer.CheckBatchesOfATick(engine, () => OrderEngine.Room(engine, DefaultVessel.FactoryB).Batch!.Kits += 1),
-            Is.EqualTo("factory_b called 2 batches of component for a need of 4000"));
+        Assert.That(RandomPlayer.CheckBatchesOfATick(engine, () => OrderEngine.Room(engine, DefaultVessel.FactoryB).Batch!.Lots += 1),
+            Is.EqualTo("factory_b called 5 lots of component for a need of 4000"));
     }
 
     /// <summary>The tick before that one: eight Components, four of them for Alpha's order, and Gamma waiting for eight.</summary>
@@ -450,7 +467,7 @@ public class RandomPlayChecksTests
         var hold = engine.State.Vessel.Storages.Single(s => s.Id == DefaultVessel.ResourceStorage).Stock;
         hold.RemoveAll(s => s.Item == DefaultVessel.Component);
         OrderEngine.Run(engine, DefaultVessel.FactoryC, "Bulkheads",
-            SpecPrograms.Job(new SetJob(OrderEngine.Bulkhead, SpecPrograms.Batches(2))), SpecPrograms.LoadWhatJobNeeds);
+            SpecPrograms.Job(new SetJob(OrderEngine.Bulkhead, SpecPrograms.FullRuns(2))), SpecPrograms.LoadWhatJobNeeds);
         OrderEngine.Run(engine, DefaultVessel.FactoryB, "Nothing");
         engine.Advance(1);
         Assert.That(OrderEngine.Room(engine, DefaultVessel.FactoryC).Standing,

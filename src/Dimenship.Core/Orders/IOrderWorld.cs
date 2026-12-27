@@ -19,7 +19,7 @@ namespace Dimenship.Core.Orders;
 public sealed record RoomView(
     ExecutorId Id,
     FacilityType Type,
-    long WorkRatePerTick,
+    MachineRun Run,
     long ListedTicks,
     SchematicId? LastRecipe,
     long SwitchOverTicks)

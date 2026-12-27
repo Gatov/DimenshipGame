@@ -156,7 +156,6 @@ public static partial class WorldSave
             Fitted = f.Space.Fitted,
             SupplyLine = f.Space.SupplyLine?.Value,
         },
-        WorkRatePermille = f.WorkRatePermille,
         Configured = f.Configured?.Value,
         SwitchOverRemaining = f.SwitchOverRemaining,
         SwitchTarget = f.SwitchTarget?.Value,
@@ -168,9 +167,9 @@ public static partial class WorldSave
         Utilization = Capture(f.Utilization),
         Program = f.Program?.Value,
         Batch = f.Batch is { } batch
-            ? new BatchDto { Job = batch.Job.Value, Kits = batch.Kits, Started = batch.Started }
+            ? new BatchDto { Job = batch.Job.Value, Lots = batch.Lots, StartedLots = batch.StartedLots }
             : null,
-        ProgramTasks = f.Standing.Select(t => new ProgramTaskDto { Recipe = t.Recipe.Value, Batches = t.Batches }).ToList(),
+        ProgramTasks = f.Standing.Select(t => new ProgramTaskDto { Recipe = t.Recipe.Value, Lots = t.Lots }).ToList(),
         PendingScrap = f.PendingScrap,
         Wait = f.Wait.ToString(),
         Missing = f.Missing is { } missing
@@ -220,11 +219,10 @@ public static partial class WorldSave
         Executor = t.ExecutorId.Value,
         Action = Capture(t.Script.Action),
         State = t.State.ToString(),
-        CompletedRuns = t.CompletedRuns,
-        RunActive = t.RunActive,
+        LotsDone = t.LotsDone,
+        RunLots = t.RunLots,
         RunAwaitingDeposit = t.RunAwaitingDeposit,
-        WorkDoneThisRun = t.WorkDoneThisRun,
-        EnergyChargedThisRun = t.EnergyChargedThisRun,
+        TicksDoneThisRun = t.TicksDoneThisRun,
         MovedQuantity = t.MovedQuantity,
         LoadedQuantity = t.LoadedQuantity,
         LastReason = t.LastReason?.ToString(),
@@ -333,7 +331,7 @@ public static partial class WorldSave
             {
                 Kind = "produce",
                 Schematic = produce.Schematic.Value,
-                Runs = produce.Runs,
+                Lots = produce.Lots,
             },
             Transfer transfer => new TaskActionDto
             {
