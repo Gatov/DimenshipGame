@@ -490,16 +490,16 @@ public static ComputingReport? For(Scenario scenario, WorldSnapshot snapshot, Co
 - Consumes: `MissionMonitorModel.Simulation`, `SimulatedTrip.Report`, `SimulationWords`, `ProgramGift`,
   `ShellActions.SimulationRequested`.
 
-- [ ] **Step 1: `MissionFeedView.Show` takes the scene line's text** in place of always showing `Source`, and
+- [x] **Step 1: `MissionFeedView.Show` takes the scene line's text** in place of always showing `Source`, and
   `MissionReplayView.Show` takes the `SimulatedTrip?` beside the replay.
-- [ ] **Step 2: A simulation's replay** reads `SimulationWords.Mark` in its header where a replay reads `REPLAY`, shows
+- [x] **Step 2: A simulation's replay** reads `SimulationWords.Mark` in its header where a replay reads `REPLAY`, shows
   `SimulationWords.Source` as the scene line, takes its report from `SimulatedTrip.Report`, names every bot the scene
   reads out through `SimulationWords.Copy`, and wears the chosen variant's marks. **`SimulationWords.Mark` also stands
   in the row of controls**, which no size of view drops (spec Decision 9).
-- [ ] **Step 3: The row's buttons.** On a simulation: `CHANGE CREW`, which calls `SimulationRequested(null)` so the
+- [x] **Step 3: The row's buttons.** On a simulation: `CHANGE CREW`, which calls `SimulationRequested(null)` so the
   parked setup comes back, and the trip's gifts as on the setup. On a real replay of a trip `TripLog.CanSimulate`
   allows: `SIMULATE`, which calls `SimulationRequested(trip)`.
-- [ ] **Step 4: Build, then look at it** at 1536 by 864 and with the console dragged to its shortest and the window
+- [x] **Step 4: Build, then look at it** at 1536 by 864 and with the console dragged to its shortest and the window
   narrowed under 640 pixels of feed, saving pictures:
   1. RUN SIMULATION closes the glass and the trip plays in the Missions panel while the game is paused.
   2. At every size, something on screen says `SIMULATION`.
@@ -508,8 +508,8 @@ public static ComputingReport? For(Scenario scenario, WorldSnapshot snapshot, Co
   5. `CHANGE CREW` reopens the setup with the same field, bays and picks.
   6. A real launch made while a simulation plays waits as a card, as it does over a replay.
   7. With the bot home, GIVE gives the program: Robotics shows it, and the button is gone on the next setup.
-- [ ] **Step 5: Note it** in `dimenship/scripts/ui/missions/CLAUDE.md`.
-- [ ] **Step 6: Commit:** `feat: a simulation plays as a replay that cannot be taken for a trip`
+- [x] **Step 5: Note it** in `dimenship/scripts/ui/missions/CLAUDE.md`.
+- [x] **Step 6: Commit:** `feat: a simulation plays as a replay that cannot be taken for a trip`
 
 ### Task 8: The documents, and the whole thing checked
 

@@ -134,7 +134,7 @@ public sealed partial class MissionMonitorPanel : PanelBase
         _main.AddChild(_log);
         _log.OnMount(context);
 
-        _replay = new MissionReplayView(context.Catalog) { Visible = false };
+        _replay = new MissionReplayView(context) { Visible = false };
         _replay.Closed += () =>
         {
             Model.CloseReplay();
@@ -229,7 +229,7 @@ public sealed partial class MissionMonitorPanel : PanelBase
         {
             _feed.Visible = false;
             _log.Visible = false;
-            _replay.Show(PadWord(replay.Mission.Dock), replay, snapshot);
+            _replay.Show(PadWord(replay.Mission.Dock), replay, snapshot, model.Simulation);
         }
         else if (mainKey.Pad is { } pad && featured?.Mission is { } mission)
         {

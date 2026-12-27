@@ -38,7 +38,42 @@ public sealed class SimulationSetup : IParked
 /// <paramref name="Command"/> is the one change to the world a simulation leads to. <paramref name="Refused"/> is why
 /// the kernel would turn it down now, or null, so the button is disabled with its reason and is never pressed to no effect.
 /// </summary>
-public sealed record ProgramGift(int Bay, string Label, SetBotProgram Command, string? Refused);
+public sealed record ProgramGift(int Bay, string Label, SetBotProgram Command, string? Refused)
+{
+    /// <summary>
+    /// One for each of <paramref name="crew"/> whose bot keeps another program than the copy flew, in the crew's order,
+    /// read off <paramref name="snapshot"/>: the vessel as it is now, and not as it was when the crew was set up. So
+    /// the setup and the replay of the trip it flew offer the same gifts, and one given, or one whose program has since
+    /// been deleted, is offered by neither. A bot in no hangar is refused by the kernel (<c>SetBotProgram</c>), so its
+    /// gift says where it is instead.
+    /// </summary>
+    public static IReadOnlyList<ProgramGift> Of(IReadOnlyList<CopyCrew> crew, WorldSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(crew);
+        ArgumentNullException.ThrowIfNull(snapshot);
+
+        var gifts = new List<ProgramGift>();
+        foreach (var copy in crew)
+        {
+            if (snapshot.Bots.FirstOrDefault(b => b.Id == copy.Bot) is { } bot
+                && copy.Program.Id != bot.Program
+                && snapshot.Program(copy.Program.Id) is { } flown)
+            {
+                gifts.Add(new ProgramGift(
+                    copy.Bay, SimulationWords.Give(flown.Label, bot.Name), new SetBotProgram(bot.Id, flown.Id),
+                    bot.Hangar is null ? SimulationWords.IsAway(bot.Name, PlaceAway(bot, snapshot)) : null));
+            }
+        }
+
+        return gifts;
+    }
+
+    /// <summary>Where a bot that is in no hangar is, for a gift's reason: the pad it flew from, or the factory.</summary>
+    private static string PlaceAway(BotState bot, WorldSnapshot snapshot) =>
+        bot.Factory is null && bot.Mission is { } trip && snapshot.Missions.FirstOrDefault(m => m.Id == trip) is { } mission
+            ? MissionMonitorModel.PadName(snapshot, mission.Dock)
+            : BotPlace.Of(bot, snapshot);
+}
 
 /// <summary>
 /// The launch holoscreen's model for a simulation (trip simulation spec, Decisions 5 to 8, 10 and 11): a field a past trip
@@ -328,27 +363,10 @@ public sealed class SimulationComposer : ILaunchSetup
     public bool Ready => Trip is not null;
 
     /// <summary>
-    /// One for each bay whose copy flies another program than its bot keeps (Decision 10), in bay order. A bot that is
-    /// not in a hangar is refused by the kernel (<c>SetBotProgram</c>), so its gift says where it is instead.
+    /// One for each bay whose copy flies another program than its bot keeps (Decision 10), in bay order:
+    /// <see cref="ProgramGift.Of"/> over the copies aboard, which the replay of the trip asks too.
     /// </summary>
-    public IReadOnlyList<ProgramGift> Gifts
-    {
-        get
-        {
-            var gifts = new List<ProgramGift>();
-            foreach (var (bay, id) in _setup.Bots.OrderBy(b => b.Key))
-            {
-                if (Bot(id) is { } bot && ProgramOf(bot) is { } flown && flown.Id != bot.Program)
-                {
-                    gifts.Add(new ProgramGift(
-                        bay, SimulationWords.Give(flown.Label, bot.Name), new SetBotProgram(bot.Id, flown.Id),
-                        bot.Hangar is null ? SimulationWords.IsAway(bot.Name, PlaceAway(bot)) : null));
-                }
-            }
-
-            return gifts;
-        }
-    }
+    public IReadOnlyList<ProgramGift> Gifts => ProgramGift.Of(Copies(), _snapshot);
 
     public LaunchWords Words
     {
@@ -450,12 +468,6 @@ public sealed class SimulationComposer : ILaunchSetup
 
     private HangarBot Row(BotState bot) => new(
         bot.Id, bot.Name, bot.Kind, bot.Program, BayOf(bot.Id) is not null, LackOf(bot), Refused: false, Where: BotPlace.Of(bot, _snapshot));
-
-    /// <summary>Where a bot that is in no hangar is, for a gift's reason: the pad it flew from, or the factory.</summary>
-    private string PlaceAway(BotState bot) =>
-        bot.Factory is null && bot.Mission is { } trip && _snapshot.Missions.FirstOrDefault(m => m.Id == trip) is { } mission
-            ? MissionMonitorModel.PadName(_snapshot, mission.Dock)
-            : BotPlace.Of(bot, _snapshot);
 
     /// <summary>The copies in the bays, in bay order, each as its bot is fitted now and on the program it flies now.</summary>
     private IReadOnlyList<CopyCrew> Copies()

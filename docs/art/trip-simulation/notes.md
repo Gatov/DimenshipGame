@@ -117,3 +117,28 @@ The game itself, a new Sandbox at 1536 by 864 with two mining bots, HM-K8 and HM
   away `WATCH` alone.
 - `built-6-a-real-launch.png`: a pad's LAUNCH, unchanged: no band, no chip, a solid edge.
 
+## As built (Task 7)
+
+The same Sandbox. Both bots keep a program of the player's, Nearest Rock v2, and the trip that is home flew on the
+built-in Nearest Rock.
+
+- `sim-0-a-replay-offers-simulate.png`: the replay of the trip that is home. Its row has `SIMULATE`, which opens the
+  setup on that trip's field.
+- `sim-1-plays-while-paused.png`: RUN SIMULATION has closed the glass and the trip plays in the Missions panel. The
+  game is paused and the vessel's clock stands at T+06:00:00. The header opens with the filled `SIMULATION` chip, the
+  scene line reads `SIMULATED · NO CRAFT WAS SENT`, a dashed edge stands round the picture, and the row carries the
+  chip again, `CHANGE CREW` and `GIVE NEAREST ROCK TO HM-K8`.
+- `sim-2a-narrow.png`, `sim-2b-narrow-and-shortest.png`: a window of 940 by 660, the feed under 640 pixels wide, and
+  then the console at its shortest. In the second the header is gone and the row still says `SIMULATION`.
+- `sim-3-paused-and-scrubbed.png`: paused, then the scrub pressed: the simulation's own clock reads T+00:00:58 and the
+  vessel's has not moved. Taken before the GIVE button's share of the row was narrowed; it stands as in `sim-1`.
+- `sim-4-report.png`: the end. The report opens with `SIMULATED 4:13 · AS FLOWN 3:12 · LANDED 8,000 KG · AS FLOWN
+  8,000 KG`, and every bot in it reads `(VIRTUAL)`. (That run flew both virtual bots on the player's program.)
+- `sim-5-change-crew.png`: `CHANGE CREW` opens the setup with the same field and bays. HM-K8 was given the program in
+  between, so bay 1 reads it as the bot's own and no GIVE button stands.
+- `sim-6-a-launch-waits-as-a-card.png`: a real launch from the inspector while the simulation plays. The simulation
+  keeps the main space and the pad's trip is a card with a dot. Selecting a pad on the graph closes a simulation, as
+  it closes a replay.
+- `sim-7-given.png`, `sim-7b-robotics-has-it.png`: GIVE pressed with the bot home. The button is gone from the row, and
+  Robotics shows HM-K8 on Nearest Rock.
+

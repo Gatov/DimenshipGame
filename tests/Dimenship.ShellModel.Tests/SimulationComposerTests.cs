@@ -311,6 +311,60 @@ public sealed class SimulationComposerTests
         Assert.That(vessel.Engine.Execute(composer.Gifts[0].Command), Is.InstanceOf<CommandRefused>(), "which is why it says so");
     }
 
+    /// <summary>
+    /// A trip that has been flown offers the same gifts as the setup that flew it, read off the vessel as it is now
+    /// (Decision 10): the replay shows them after the setup has closed, when the bot may have come home or been given it.
+    /// </summary>
+    [Test]
+    public void AFlownTripsGifts_AreTheSetups_AndFollowTheVessel()
+    {
+        var vessel = Home();
+        var spread = WriteSpreadOut(vessel);
+        var composer = Open(vessel);
+        composer.ChooseProgram(2, spread);
+        var trip = composer.Trip!;
+
+        Assert.That(ProgramGift.Of(trip.Crew, vessel.Engine.Snapshot), Is.EqualTo(composer.Gifts));
+        Assert.That(composer.Gifts, Has.Count.EqualTo(1));
+
+        Assert.That(vessel.Engine.Execute(composer.Gifts.Single().Command), Is.InstanceOf<CommandAccepted>());
+
+        Assert.That(ProgramGift.Of(trip.Crew, vessel.Engine.Snapshot), Is.Empty, "given, so nothing is left to give");
+    }
+
+    [Test]
+    public void AFlownTripsGift_ForABotThatHasSinceLeft_SaysSo()
+    {
+        var vessel = Home();
+        var spread = WriteSpreadOut(vessel);
+        var composer = Open(vessel);
+        composer.ChooseProgram(1, spread);
+        var trip = composer.Trip!;
+
+        Assert.That(ProgramGift.Of(trip.Crew, vessel.Engine.Snapshot).Select(g => g.Refused), Is.EqualTo(new string?[] { null }));
+
+        LaunchAgain(vessel, 1);
+
+        Assert.That(
+            ProgramGift.Of(trip.Crew, vessel.Engine.Snapshot).Select(g => g.Refused),
+            Is.EqualTo(new string?[] { $"{NameOf(vessel, First)} IS AWAY · PAD 1" }));
+    }
+
+    /// <summary>A program deleted since the flight is not offered: the kernel would refuse it, and the button would do nothing.</summary>
+    [Test]
+    public void AProgramDeletedSinceTheFlight_IsNotOffered()
+    {
+        var vessel = Home();
+        var spread = WriteSpreadOut(vessel);
+        var composer = Open(vessel);
+        composer.ChooseProgram(1, spread);
+        var trip = composer.Trip!;
+
+        Assert.That(vessel.Engine.Execute(new DeleteProgram(spread)), Is.InstanceOf<CommandAccepted>());
+
+        Assert.That(ProgramGift.Of(trip.Crew, vessel.Engine.Snapshot), Is.Empty);
+    }
+
     /// <summary>The one real change a simulation leads to (Decision 10): once given, the bot keeps it and there is nothing left to give.</summary>
     [Test]
     public void AGiftGiven_IsTheBotsProgram_AndIsOfferedNoMore()
