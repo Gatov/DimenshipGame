@@ -1,6 +1,6 @@
 # A Replay Names the Rule Behind What a Bot Does: Implementation Plan
 
-Status: Draft, 2026-12-27. The owner asked for step 3 to be planned and built in one go.
+Status: Built, 2026-12-27. *As built*, at the end, says what differs. The owner asked for step 3 to be planned and built in one go.
 Spec: `docs/superpowers/specs/2026-12-27-trip-simulation-and-analysis-design.md` (approved by the owner, 2026-12-27),
 Decisions 16 and 17, with 1 to 3 as common ground. The plan argues from it, and an executor reads both. Issue #136.
 Steps 1 (#134) and 2 (#135) are built, and the *As built* sections of their plans
@@ -383,13 +383,119 @@ new rule of where things stand, `ShellPalette` / `ShellTheme`, `dimenship/script
 
 ### Task 7: The documents, and the checks of the whole
 
-- [ ] **Step 1:** `docs/design/mission-monitor.md` §9 and `docs/design/game-design.md` §5.12 say what a replay now
+- [x] **Step 1:** `docs/design/mission-monitor.md` §9 and `docs/design/game-design.md` §5.12 say what a replay now
   tells, with a revision note; the spec's `Status:` says step 3 is built.
-- [ ] **Step 2:** `dotnet test DimenshipGame.sln -c Release --filter "TestCategory!=Slow"`: all pass.
-- [ ] **Step 3:** `tools/replay-diff.sh origin/master`: exit 0.
-- [ ] **Step 4:** Export, then `--verify-checkpoints`: thirteen `ok`, exit 0, nothing recorded again. Then
+- [x] **Step 2:** `dotnet test DimenshipGame.sln -c Release --filter "TestCategory!=Slow"`: all pass.
+- [x] **Step 3:** `tools/replay-diff.sh origin/master`: exit 0.
+- [x] **Step 4:** Export, then `--verify-checkpoints`: thirteen `ok`, exit 0, nothing recorded again. Then
   `tools/rehearse.sh`: clean.
-- [ ] **Step 5:** One fresh reviewer reads the whole branch against the spec and this plan, the review focus first.
+- [x] **Step 5:** One fresh reviewer reads the whole branch against the spec and this plan, the review focus first.
   Fix what matters; list the rest.
-- [ ] **Step 6:** Add an *As built* section here with what differs and what is left for later, set this plan's
+- [x] **Step 6:** Add an *As built* section here with what differs and what is left for later, set this plan's
   `Status:`, and commit: `docs: a replay's reasons are built, and their plan says how they were checked`.
+
+## As built
+
+Built in the seven tasks on 2026-12-27, on the branch `claude/replay-reasons-682062`. Under `src/Dimenship.Core` only
+`Programs/TargetPicker.cs`, `Programs/RuleRunner.cs`, `Content/FieldTrip.cs`, `Content/FieldRun.cs`, the new
+`Content/FieldTrace.cs` and `CLAUDE.md` changed. The save is still version 17, nothing was added to the snapshot, no
+command was added, no content changed and no checkpoint was recorded again. What differs from the plan, or goes beyond
+the spec:
+
+**The owner's choice (Task 0).** Variant A: the sentence is a line of its own under the lanes. The owner asked for a
+page that sets the three variants beside one another before choosing (`mockup.html`, `?reasons=side`). With A came its
+mark for the bot picked, a pointer before its lit name, and its place for the verbose rows, in columns over the
+picture's foot. No word of the table was changed.
+
+**The kernel (Tasks 1 to 3).**
+
+- **A trace entry may stand at the tick the work ends on.** The recorder writes what `Decide`'s branches did and trims
+  nothing; a bot that never leaves has its one entry at tick 0 of a work of no length. The shell treats the work's end
+  as outside the work.
+- **A target kept names the tick of the trace's entry for its pick** (`PickedAt`). A pick made again the same way is
+  not written twice, so that tick is the earlier entry's. Two picks are the same when they choose the same rock and
+  refuse the same rocks at the same stages; the order of the other rocks is not compared.
+- **`FieldTrace.At` throws** for a negative tick and for a bot outside the crew. The plan did not say.
+- **An untraced trip builds no trace entry**: the branches record through `_trace?.Record(...)`. The first build
+  handed a new entry to a helper that dropped it, which the review caught against this plan's own words.
+- Tests beyond the plan's lists: two returns reached in one cycle, every pick's rocks against the run, every target
+  kept against its pick, drawn programs flown three together, and a Medium twin of the run-equality test (60 seeds, 200
+  drawn programs on 6 fields) sized to keep the kernel's Medium run under CI's two minutes.
+
+**The words (Task 4).**
+
+- **`RuleText`'s amount was not exposed.** The words table asks for it and the global constraints leave `RuleText.cs`
+  out of what this step may change. A rock's reading is cut from the line `RuleText.Words` prints for a where on that
+  property, so there is still no second formatter. A public `RuleText.Amount` would be the plain way and is the
+  owner's to allow.
+- **`THE FIELD IS CLEARED` cannot be flown at a site**: a field holds at least what a trip may land, and the full hold
+  is asked first. That row is held by a test of `ReasonWords` alone.
+- **A row's ticks count from the launch**, as the replay's clock, its marks and `SeekTick` do. The plan did not say.
+  The reviewer leans the other way: at VERBOSE the status bar shows the vessel's tick beside them.
+- **A pick among one rock reads `first of 1`**, as the table has it.
+- **A return under an `else if` names that `if`'s own condition** (`{RULE}: if {condition}`). The table has no row
+  for it.
+- **Each row has a tone** (`ReplayReasons.Tones`, `RowTone`: the heading, the rock chosen, one left behind it, one
+  refused), beside the plan's `Rows`. Variant A's picture lights the rows by what became of each rock, and a view
+  that found the chosen one by reading `1ST` would decide what words mean.
+- **`ReasonWords.More`** (`+ 9 MORE ROCKS`) is a word the table did not hold. Variant A's picture shows it where the
+  rows do not all fit.
+
+**The model (Task 5).**
+
+- **The camera follows the pick through `StagePose`** (`FollowedOn(lane)`, `KeptInView(beside, lane)`, `LaneOn(lane)`),
+  which lives in `MissionTimeline.cs`, and `MissionScene` carries the lane (`Picked`), one property more than the plan
+  named.
+- **`PickLane` for a lane the trip has not leaves an earlier pick as it was.**
+- **`MissionMonitorModel.Said` answers what stands under the lanes** (`ReplaySaid`: the lane, the sentence, the rows
+  and their tones, the name to light). The plan had the view read `Reasons` and `PickedLane`; the review found the
+  view deciding four things no test reached, and they moved here with a test each.
+
+**The view (Task 6).**
+
+- **A press on a bot's name picks it and moves nothing.** The plan's only pick moves the replay, so asking about the
+  other bot at the moment on screen meant hitting the current tick on its lane.
+- **A pick is marked wherever the replay stands; the bot the picture follows only while the line is about it.** The
+  plan said "the lane shown". In transit before any press no name is lit.
+- **The line stands wherever the lanes stand and goes with them**, with or without reasons, and with the lanes given
+  up neither the sentence nor the rows are shown. `ReplayLaneLayout.HeightIn` keeps the line's 20 units free as well,
+  so the lanes are given up 20 units sooner than step 2 built them, which is variant A's stated cost.
+- **Where not even the heading and a count fit, no row is shown.**
+- **The dots between the sentence's parts are not dimmed** as the drawing has them: the sentence is one label.
+- `MissionReplayView.Show` takes the model in place of the three things it read off it.
+- The pictures `reasons-built-*` were taken by a driver inside the game that was never committed, as step 2's were.
+  The wait is a simulation on a program made for the picture (free rocks of no more than 600 kg), since no shipped
+  program waits on that field.
+
+**The review.** One fresh reviewer read the whole branch against the spec and this plan, the review focus first. It
+found no way for tracing to change a trip and nothing critical. Fixed from it: the view's rules moved to the model,
+an untraced trip builds no entry, forty drawn programs and an `else if` joined the sentence's tests (both passed as
+written), and three wrong pointers in comments.
+
+**How it was checked**, on the final code:
+
+- `dotnet test DimenshipGame.sln -c Release --filter "TestCategory!=Slow"`: Core 2064, Shell 560, ShellModel 819,
+  Replay 104 passed, none failed.
+- `tools/replay-diff.sh origin/master`: 20 identical, 0 differ, exit 0.
+- `git diff --stat origin/master -- src/Dimenship.Core` names the six files above and no other.
+- The exported build's `--verify-checkpoints`: thirteen `ok`, exit 0, with nothing recorded again.
+- `tools/rehearse.sh`: run twice on that build. The first stopped INCOMPLETE in `tune_miners` at 5:15 (`could not
+  see the launch screen settle (not on screen)`), with no finding and no exception from the code this step changed;
+  the second, of the same build, was CLEAN in 6:06, as the run before the review's fixes had been. Why the first
+  stopped was not found. The replay is not opened by the rehearsal.
+- The Slow suites were not run.
+
+**Left for later, or for the owner.**
+
+- Whether a row's ticks should be the work's own, or worded so they cannot be taken for the vessel's tick.
+- Whether a pick among one rock should read `the only rock left`.
+- Whether `RuleText` may gain a public amount.
+- A bot the report counts as waiting for the whole work reads `WAITING AT THE CRAFT · THE CRAFT RECALLED IT: …` once
+  the craft recalls it. Both parts are true and the sentence reads oddly.
+- At VERBOSE the rows' heading changes every tick, so the feed lays itself out once a tick.
+- `PointerWide`, `PointerGap` and `SentenceLead` are layout numbers kept in the views.
+- A bot's name shows it can be pressed by the cursor alone.
+- No test flies a program edited with `ChangeProgram` since the trip; the mechanism is the one the test of a program
+  given since the trip holds.
+- The rehearsal that stopped also logged `Invalid polygon data, triangulation failed` once from
+  `CovertStage.Under._Draw`, the evidence trip's stage, which this step did not touch. Neither clean run logged it.

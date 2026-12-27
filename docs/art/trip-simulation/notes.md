@@ -342,9 +342,13 @@ that pressed where a pointer would and saved the frame, and that was never commi
   sentence and the rows are gone together.
 - `7d-a-narrow-window`, `7e-a-narrow-window-verbose`: the window at 940 by 660.
 - `8a-in-transit-no-sentence`, `8b-at-the-end-the-report-as-before`: outside the work the line is empty and keeps its
-  place, no name is marked, and the report stands where it stood.
+  place, and the report stands where it stood. HM-K8 is still marked in both because it was pressed for picture 2b: a
+  pick stays marked wherever the replay stands, and with nothing pressed no name is lit outside the work.
 - `9a-the-corridors-replay-unchanged`, `9b-a-pads-live-feed-unchanged`: the evidence trip's replay and a pad's live
   feed, which have no lanes and so nothing of this.
+
+The pictures were taken before the review of the branch moved the view's choices into the Missions model. The same
+driver was run again on the code as it then stood, and every picture came out the same.
 
 **Where the game differs from the drawing.** A press on a bot's name picks it without moving the replay, which the
 drawing did not have. The dots between the sentence's parts are not dimmed. Where the rows do not all fit, the last
