@@ -39,7 +39,7 @@ public class BookingsTests
         var walk = handout.Tasks;
 
         Assert.That(walk.Select(t => (t.Order!.Id, Handed(t, BasicMetals), t.Lacks(BasicMetals), t.LotsCovered)),
-            Is.EqualTo(new[] { (a.Id, 80 * Kg, 0L, 1L), (b.Id, 20 * Kg, 60 * Kg, 0L) }));
+            Is.EqualTo(new[] { (a.Id, 80 * Kg, 0L, 16L), (b.Id, 20 * Kg, 60 * Kg, 4L) }));
         Assert.That((handout.Lacked(BasicMetals), handout.Unbooked(BasicMetals)), Is.EqualTo((60 * Kg, 0L)));
         Assert.That(walk[1].Lacks(TechnicalMaterials), Is.Zero, "an item it does not take");
     }
@@ -83,15 +83,15 @@ public class BookingsTests
         var recipe = Shipped.Catalog.Schematics.Get(PressComponents);
         var tally = new CallTally();
         tally.Call(Room(engine, FactoryA), new RoomDecision(
-            Component, recipe, 1, Job(engine, order), Array.Empty<ProgramTask>(), Array.Empty<ItemAmount>(), CallRefusal.None));
+            Component, recipe, 16, Job(engine, order), Array.Empty<ProgramTask>(), Array.Empty<ItemAmount>(), CallRefusal.None));
 
         var decided = Over(engine).Walk(tally).Tasks.Single();
-        Assert.That((decided.Lots, Handed(decided, BasicMetals)), Is.EqualTo((2L, 80 * Kg)), "decided");
+        Assert.That((decided.Lots, Handed(decided, BasicMetals)), Is.EqualTo((32L, 80 * Kg)), "decided");
 
         engine.Advance(1);
-        Assert.That(Room(engine, FactoryA).Batch!.Lots, Is.EqualTo(1), "fixture");
+        Assert.That(Room(engine, FactoryA).Batch!.Lots, Is.EqualTo(16), "fixture");
         var made = Over(engine).Walk().Tasks.Single();
-        Assert.That((made.Lots, Handed(made, BasicMetals)), Is.EqualTo((2L, 80 * Kg)), "made");
+        Assert.That((made.Lots, Handed(made, BasicMetals)), Is.EqualTo((32L, 80 * Kg)), "made");
     }
 
     /// <summary>A vessel with metal for one bulkhead and one press run, no Components, and one bulkhead ordered.</summary>
@@ -106,7 +106,7 @@ public class BookingsTests
     public void AStandingTask_ComesJustBeforeTheFirstTaskThatLacksItsProduct()
     {
         var engine = ABulkheadShortOfComponents();
-        Room(engine, FactoryA).Standing.Add(new ProgramTask(PressComponents, 1));
+        Room(engine, FactoryA).Standing.Add(new ProgramTask(PressComponents, 16));
 
         var walk = Over(engine).Walk().Tasks;
 
@@ -162,7 +162,7 @@ public class BookingsTests
         var walk = Over(engine).Walk().Tasks;
 
         Assert.That(InTurn(walk), Is.EqualTo(new[] { (PressComponents, false), (PressComponents, false), (AssembleBulkheads, true) }));
-        Assert.That(Handed(walk[2], BasicMetals), Is.EqualTo(840 * Kg));
+        Assert.That(Handed(walk[2], BasicMetals), Is.EqualTo(920 * Kg), "each order presses the eight that storage lacks, from 40 kg");
     }
 
     [Test]

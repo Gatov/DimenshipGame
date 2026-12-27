@@ -184,14 +184,14 @@ public class NeedsTests
             job = new TaskInstance
             {
                 Id = engine.State.Tasks.Mint(),
-                Script = new TaskScript(new Produce(PressComponents, 1)),
+                Script = new TaskScript(new Produce(PressComponents, 16)),
                 ExecutorId = FactoryA,
                 EnqueuedAtTick = 0,
             };
             engine.State.Tasks.Add(job);
         }
 
-        Room(engine, FactoryA).Batch = new Batch { Job = job.Id, Lots = 1 };
+        Room(engine, FactoryA).Batch = new Batch { Job = job.Id, Lots = 16 };
     }
 
     /// <summary>Its own facility sees it too: a line further down its program is how it makes the parts itself.</summary>
@@ -218,7 +218,7 @@ public class NeedsTests
     public void AProgramsTaskNotStarted_IsComing_ForEverybodyButItsOwnFacility()
     {
         var engine = BetaWaitsForBulkheads(new ItemAmount(Component, 3_000));
-        Room(engine, FactoryA).Standing.Add(new ProgramTask(PressComponents, 1));
+        Room(engine, FactoryA).Standing.Add(new ProgramTask(PressComponents, 16));
         var needs = Over(engine);
 
         Assert.That((needs.StillToMake(Component, FactoryB), needs.StillToMake(Component, FactoryA)), Is.EqualTo((0L, 5_000L)));

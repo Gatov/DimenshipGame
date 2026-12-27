@@ -76,7 +76,7 @@ public class ReactorTests
 
         var ledger = new MaterialLedger(engine);
         ledger.Advance(1);
-        Assert.That((Alpha(engine).Batch?.Lots, Room(engine, ReactorB).Batch?.Lots), Is.EqualTo(((int?)10, (int?)10)), "1,600 kg is 32 runs, ten at a time");
+        Assert.That((Alpha(engine).Batch?.Lots, Room(engine, ReactorB).Batch?.Lots), Is.EqualTo(((int?)500, (int?)500)), "of 1,600 kg, 500 at a time");
 
         ledger.AdvanceUntil(() => order.State == OrderState.Complete, 2_000, "the order completes");
         ledger.Advance(300);
@@ -85,7 +85,7 @@ public class ReactorTests
     }
 
     [Test]
-    public void ANeedSmallerThanARun_MakesOneRun()
+    public void ANeedSmallerThanARun_MakesThatMuch()
     {
         var engine = WithHold(
             new ItemAmount(BasicMetals, 799 * Kg), new ItemAmount(Component, 4_000), new ItemAmount(MatterMix, 10_000 * Kg));
@@ -102,17 +102,17 @@ public class ReactorTests
         var engine = WithHold(new ItemAmount(Hydrogen, 5_000 * Kg), new ItemAmount(Component, 4_000));
         var order = Order(engine, Bulkhead, 1_000);
         new MaterialLedger(engine).Advance(1);
-        Assert.That((BatchRecipe(engine, ReactorA), Alpha(engine).Batch?.Lots), Is.EqualTo(((SchematicId?)SynthesizeBasic, (int?)10)));
+        Assert.That((BatchRecipe(engine, ReactorA), Alpha(engine).Batch?.Lots), Is.EqualTo(((SchematicId?)SynthesizeBasic, (int?)50)));
 
         Deposit(engine, MatterMix, 10_000 * Kg);
         var called = Called(engine, () => order.State == OrderState.Complete, 2_000, "the order completes");
 
-        Assert.That(called, Is.EqualTo(new[] { ("synthesize_basic", 10), ("separate_basic", 10), ("separate_basic", 2) }), "200 kg of 800 came from void dust");
+        Assert.That(called, Is.EqualTo(new[] { ("synthesize_basic", 50), ("separate_basic", 500), ("separate_basic", 250) }), "50 kg of 800 came from void dust");
     }
 
-    [TestCase(250_000, "separate_basic", 1)]
-    [TestCase(249_999, "synthesize_basic", 10)]
-    public void ExactlyOneRunOfMatterMix_IsUsed(long matterMix, string recipe, int kits)
+    [TestCase(250_000, "separate_basic", 50)]
+    [TestCase(249_999, "synthesize_basic", 50)]
+    public void ExactlyOneRunOfMatterMix_IsUsed(long matterMix, string recipe, int kilograms)
     {
         var engine = WithHold(
             new ItemAmount(MatterMix, matterMix), new ItemAmount(Hydrogen, 5_000 * Kg), new ItemAmount(Component, 4_000));
@@ -120,7 +120,7 @@ public class ReactorTests
 
         new MaterialLedger(engine).Advance(1);
 
-        Assert.That((BatchRecipe(engine, ReactorA)?.Value, Alpha(engine).Batch?.Lots), Is.EqualTo((recipe, (int?)kits)));
+        Assert.That((BatchRecipe(engine, ReactorA)?.Value, Alpha(engine).Batch?.Lots), Is.EqualTo((recipe, (int?)kilograms)));
     }
 
     [Test]
@@ -131,7 +131,7 @@ public class ReactorTests
 
         var called = Called(engine, () => order.State == OrderState.Complete, 3_000, "the bot is in its hangar");
 
-        Assert.That(called, Is.EqualTo(new[] { ("separate_basic", 2), ("separate_technical", 10), ("separate_technical", 10), ("separate_technical", 8) }));
+        Assert.That(called, Is.EqualTo(new[] { ("separate_basic", 65), ("separate_technical", 500), ("separate_technical", 500), ("separate_technical", 400) }));
     }
 
     [Test]
@@ -143,7 +143,7 @@ public class ReactorTests
 
         var called = Called(engine, () => order.State == OrderState.Complete, 2_000, "the stock order completes");
 
-        Assert.That(called, Is.EqualTo(new[] { ("separate_basic", 10), ("separate_basic", 10) }));
+        Assert.That(called, Is.EqualTo(new[] { ("separate_basic", 500), ("separate_basic", 500) }));
         Assert.That(InHold(engine, BasicMetals), Is.EqualTo(3_000 * Kg));
     }
 
@@ -158,7 +158,7 @@ public class ReactorTests
         var called = Called(engine, () => bulkhead.State == OrderState.Complete, 2_000, "the bulkhead is made");
 
         Assert.That(stock.State, Is.EqualTo(OrderState.Complete));
-        Assert.That(called, Is.EqualTo(new[] { ("separate_basic", 2), ("separate_basic", 10), ("separate_basic", 4) }), "the stock, then what the bulkhead lacks beside it");
+        Assert.That(called, Is.EqualTo(new[] { ("separate_basic", 100), ("separate_basic", 500), ("separate_basic", 200) }), "the stock, then what the bulkhead lacks beside it");
     }
 
     [Test]
@@ -186,7 +186,7 @@ public class ReactorTests
         Assert.That(engine.State.Orders.Owning(job), Is.Null);
 
         Assert.That(engine.Execute(new CancelOrder(order.Id)), Is.TypeOf<CommandAccepted>());
-        Assert.That(Alpha(engine).Batch?.Lots, Is.EqualTo(10), "the batch goes on");
+        Assert.That(Alpha(engine).Batch?.Lots, Is.EqualTo(500), "the batch goes on");
         ledger.AdvanceUntil(() => Alpha(engine).Batch is null, 500, "the batch is finished");
         ledger.AdvanceUntil(() => InHold(engine, BasicMetals) == 500 * Kg, 200, "and its metal reaches storage");
 

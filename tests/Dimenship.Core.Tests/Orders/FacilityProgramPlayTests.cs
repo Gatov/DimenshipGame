@@ -70,10 +70,10 @@ public class FacilityProgramPlayTests
         return called;
     }
 
-    [TestCase(770, 10_000, "separate_basic", 1)]
-    [TestCase(500, 10_000, "separate_basic", 6)]
-    [TestCase(500, 0, "synthesize_basic", 10)]
-    public void AReactor_MakesOnlyTheBatchesNeeded(long metalKg, long matterMixKg, string recipe, int batches)
+    [TestCase(770, 10_000, "separate_basic", 30)]
+    [TestCase(500, 10_000, "separate_basic", 300)]
+    [TestCase(500, 0, "synthesize_basic", 50)]
+    public void AReactor_MakesOnlyWhatIsNeeded_AndNoMoreThanTenRuns(long metalKg, long matterMixKg, string recipe, int kilograms)
     {
         var engine = WithHold(
             new ItemAmount(BasicMetals, metalKg * Kg), new ItemAmount(MatterMix, matterMixKg * Kg),
@@ -82,7 +82,7 @@ public class FacilityProgramPlayTests
 
         new MaterialLedger(engine).Advance(1);
 
-        Assert.That(BatchOf(engine, ReactorA), Is.EqualTo(((string?)recipe, (int?)batches)));
+        Assert.That(BatchOf(engine, ReactorA), Is.EqualTo(((string?)recipe, (int?)kilograms)));
     }
 
     [Test]
@@ -96,7 +96,7 @@ public class FacilityProgramPlayTests
 
         var called = Called(engine, ReactorA, () => InHold(engine, BasicMetals) == 0 && Room(engine, FactoryA).Batch is not null, 1_000, "the factory has its metal");
 
-        Assert.That(called, Is.EqualTo(new (string?, int?)[] { ("separate_basic", 8), ("separate_basic", 2) }));
+        Assert.That(called, Is.EqualTo(new (string?, int?)[] { ("separate_basic", 400), ("separate_basic", 100) }));
     }
 
     [Test]
@@ -112,8 +112,8 @@ public class FacilityProgramPlayTests
     }
 
     /// <summary>
-    /// The design's own case: neither program names the other factory. Alpha presses one run, which is twice
-    /// what Beta lacks, and not another while those parts travel home.
+    /// The design's own case: neither program names the other factory. Alpha presses what Beta lacks, and
+    /// presses it once: nothing more while those parts travel home.
     /// </summary>
     [Test]
     public void OneFactorysShortage_IsAnothersJob()
@@ -123,7 +123,7 @@ public class FacilityProgramPlayTests
         BetaStocksBulkheads(engine, below: 10_000);
 
         var pressed = Called(engine, FactoryA, () => Room(engine, FactoryB).Batch is not null, 200, "Beta has its parts");
-        Assert.That(pressed, Is.EqualTo(new (string?, int?)[] { ("press_components", 1) }));
+        Assert.That(pressed, Is.EqualTo(new (string?, int?)[] { ("press_components", 8) }));
         Assert.That(BatchOf(engine, FactoryB), Is.EqualTo(((string?)"assemble_bulkheads", (int?)2)));
 
         var ledger = new MaterialLedger(engine);
@@ -132,7 +132,7 @@ public class FacilityProgramPlayTests
         Assert.That(InHold(engine, Bulkhead), Is.InRange(10_000, 12_000), "two may be on their way when the tenth is counted");
     }
 
-    /// <summary>Four bulkheads ordered from Alpha take sixteen parts, queued above them; Beta's two lack eight more. Two runs do for both.</summary>
+    /// <summary>Four bulkheads ordered from Alpha take sixteen parts, queued above them; Beta's two lack eight more. Twenty-four do for both.</summary>
     [Test]
     public void AnOrdersOwnParts_AreMadeOnce()
     {
@@ -144,7 +144,7 @@ public class FacilityProgramPlayTests
 
         var called = Called(engine, FactoryA, () => order.State == OrderState.Complete && InHold(engine, Bulkhead) >= 6_000, 2_000, "both have theirs");
 
-        Assert.That(called.Where(c => c.Recipe == "press_components").Sum(c => c.Lots), Is.EqualTo(2));
+        Assert.That(called.Where(c => c.Recipe == "press_components").Sum(c => c.Lots), Is.EqualTo(24));
     }
 
     [Test]
@@ -171,7 +171,7 @@ public class FacilityProgramPlayTests
         engine.Advance(1);
 
         Assert.That(Says(engine, FactoryB), Is.EqualTo((RoomWait.MissingMaterial, (ItemAmount?)new ItemAmount(Component, 4_000), true)));
-        Assert.That(BatchOf(engine, FactoryA), Is.EqualTo(((string?)"press_components", (int?)1)));
+        Assert.That(BatchOf(engine, FactoryA), Is.EqualTo(((string?)"press_components", (int?)4)));
     }
 
     [Test]

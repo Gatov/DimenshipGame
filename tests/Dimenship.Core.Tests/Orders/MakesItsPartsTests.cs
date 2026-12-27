@@ -54,21 +54,21 @@ public class MakesItsPartsTests
 
         var called = Called(engine, () => frame.IsFinished, FactoryA);
 
-        Assert.That(called, Is.EqualTo(new[] { (FactoryA, PressComponents, 1), (FactoryA, AssembleModules, 1), (FactoryA, AssembleFrames, 1) }));
+        Assert.That(called, Is.EqualTo(new[] { (FactoryA, PressComponents, 16), (FactoryA, AssembleModules, 4), (FactoryA, AssembleFrames, 1) }));
         Assert.That((InHold(engine, RobotFrame), InHold(engine, Module), InHold(engine, Component)), Is.EqualTo((1_000L, 0L, 0L)));
     }
 
     /// <summary>
-    /// Need is what the whole order lacks, so <c>min(need, 5)</c> presses the parts of both at once and <c>min(need, 1)</c>
+    /// Need is what the whole order lacks, so <c>min(need, 5 full runs)</c> presses the parts of both at once and <c>min(need, 1 full run)</c>
     /// those of one. Neither waits for the Modules on their way home: the parts of the second Frame are begun meanwhile.
     /// </summary>
     [Test]
     public void WithTwoFramesQueued_TheLineSaysHowManyPartsAreMadeAtOnce()
     {
-        Assert.That(Kinds(5).First(), Is.EqualTo((PressComponents, 2)));
+        Assert.That(Kinds(5).First(), Is.EqualTo((PressComponents, 32)));
         Assert.That(Kinds(1), Is.EqualTo(new[]
         {
-            (PressComponents, 1), (AssembleModules, 1), (PressComponents, 1), (AssembleFrames, 1), (AssembleModules, 1), (AssembleFrames, 1),
+            (PressComponents, 16), (AssembleModules, 4), (PressComponents, 16), (AssembleFrames, 1), (AssembleModules, 4), (AssembleFrames, 1),
         }));
 
         IEnumerable<(SchematicId, int)> Kinds(int most)
@@ -102,7 +102,7 @@ public class MakesItsPartsTests
         Run(engine, FactoryA, "Makes its parts", SpecPrograms.MakesItsParts);
         var frame = Order(engine, RobotFrame, 1_000, AssembleFrames, FactoryA);
         engine.Advance(1);
-        Assert.That(Room(engine, FactoryA).Standing, Is.EqualTo(new[] { new ProgramTask(AssembleModules, 1) }), "fixture: Components in work");
+        Assert.That(Room(engine, FactoryA).Standing, Is.EqualTo(new[] { new ProgramTask(AssembleModules, 4) }), "fixture: Components in work");
 
         engine.Execute(new CancelOrder(frame.Id));
         var called = Called(engine, () => InHold(engine, Component) == 16_000, FactoryA);
@@ -137,8 +137,8 @@ public class MakesItsPartsTests
 
         var called = Called(engine, () => frame.IsFinished, FactoryA, FactoryB);
 
-        Assert.That(called.Where(c => c.Recipe == PressComponents).Sum(c => c.Lots), Is.EqualTo(1), "Components");
-        Assert.That(called.Where(c => c.Recipe == AssembleModules).Sum(c => c.Lots), Is.EqualTo(1), "Modules");
+        Assert.That(called.Where(c => c.Recipe == PressComponents).Sum(c => c.Lots), Is.EqualTo(16), "Components");
+        Assert.That(called.Where(c => c.Recipe == AssembleModules).Sum(c => c.Lots), Is.EqualTo(4), "Modules");
     }
 
     /// <summary>The stop the starting programs keep on purpose (Decision 4).</summary>

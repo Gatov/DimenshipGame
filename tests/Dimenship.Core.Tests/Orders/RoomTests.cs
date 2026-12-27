@@ -61,7 +61,7 @@ public class RoomTests
         engine.Advance(1);
 
         var batch = Room(engine, ReactorA).Batch!;
-        Assert.That((batch.Job, batch.Lots, batch.StartedLots), Is.EqualTo((order.Jobs.Single(), 3, 0)));
+        Assert.That((batch.Job, batch.Lots, batch.StartedLots), Is.EqualTo((order.Jobs.Single(), 150, 0)));
         var calls = Hauls(engine, HaulPurpose.Call);
         Assert.That(calls.Select(c => (c.Transfer.Item, c.Transfer.Quantity, c.Transfer.From, c.Transfer.To, c.ExecutorId)),
             Is.All.EqualTo((MatterMix, (long?)Kit, ResourceStorage, ReactorABuffer, ReactorAFeed)));
@@ -78,7 +78,7 @@ public class RoomTests
 
         engine.Advance(1);
 
-        Assert.That(Room(engine, ReactorA).Batch!.Lots, Is.EqualTo(2));
+        Assert.That(Room(engine, ReactorA).Batch!.Lots, Is.EqualTo(100));
         Assert.That(Hauls(engine, HaulPurpose.Call).Sum(c => c.Transfer.Quantity), Is.EqualTo(2 * Kit));
     }
 
@@ -97,7 +97,7 @@ public class RoomTests
 
         // Called on tick 1, the first kit loads 33 kg a tick for 8 ticks and lands two ticks later.
         Assert.That(job.FirstStartedAtTick, Is.EqualTo(10));
-        Assert.That(Room(engine, ReactorA).Batch!.Lots, Is.EqualTo(3));
+        Assert.That(Room(engine, ReactorA).Batch!.Lots, Is.EqualTo(150));
         Assert.That(Hauls(engine, HaulPurpose.Call), Has.Count.EqualTo(2), "the second and third kits are still on their way");
     }
 
@@ -114,7 +114,7 @@ public class RoomTests
 
         engine.Advance(1);
 
-        Assert.That(Room(engine, ReactorA).Batch!.Lots, Is.EqualTo(23));
+        Assert.That(Room(engine, ReactorA).Batch!.Lots, Is.EqualTo(23 * 50));
         Assert.That(Hauls(engine, HaulPurpose.Call), Has.Count.EqualTo(23));
     }
 
@@ -216,7 +216,7 @@ public class RoomTests
     public void ARoomWaitingOnHydrogen_SaysTheExtractorIsMakingIt()
     {
         // Ruling R9: void dust is neither a job nor a shortage, and the room says help is coming.
-        var engine = WithHold(new ItemAmount(Hydrogen, 50_000));
+        var engine = WithHold(new ItemAmount(Hydrogen, 20_000));
         Order(engine, BasicMetals, 20_000, SynthesizeBasic, ReactorA);
 
         engine.Advance(1);
@@ -802,7 +802,7 @@ public class RoomTests
         }
 
         Assert.That(factory.Batch!.Job, Is.EqualTo(second.Jobs.Single()));
-        Assert.That(Job(engine, first).LotsDone, Is.EqualTo(2), "the batch in hand finished first, and only it");
+        Assert.That(Job(engine, first).LotsDone, Is.EqualTo(32), "the batch in hand finished first, and only it");
         Assert.That(RunUntilComplete(engine, first.Id, 500), Is.GreaterThan(0));
         Assert.That(second.State, Is.EqualTo(OrderState.Complete));
     }
@@ -815,14 +815,14 @@ public class RoomTests
         engine.Advance(1);
         var factory = Room(engine, FactoryA);
         var inHand = factory.Batch!;
-        Assert.That(inHand.Lots, Is.EqualTo(1));
+        Assert.That(inHand.Lots, Is.EqualTo(16));
 
         Program(engine, FactoryA, Basic, 3);
 
         Assert.That(factory.Batch, Is.SameAs(inHand));
         while (factory.Batch == inHand && engine.State.Clock.Tick < 100)
         {
-            Assert.That(inHand.Lots, Is.EqualTo(1), "the batch in hand is not resized");
+            Assert.That(inHand.Lots, Is.EqualTo(16), "the batch in hand is not resized");
             engine.Advance(1);
         }
 
@@ -831,8 +831,8 @@ public class RoomTests
             engine.Advance(1);
         }
 
-        Assert.That(factory.Batch!.Lots, Is.EqualTo(3), "the next call takes the new batch size");
-        Assert.That(Job(engine, order).LotsDone, Is.EqualTo(1));
+        Assert.That(factory.Batch!.Lots, Is.EqualTo(48), "the next call takes the new size");
+        Assert.That(Job(engine, order).LotsDone, Is.EqualTo(16));
     }
 
     [Test]

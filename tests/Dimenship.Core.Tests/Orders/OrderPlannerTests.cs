@@ -120,19 +120,19 @@ public class OrderPlannerTests
     {
         var plan = OrderPlanner.Plan(World(), new(new(BasicMetals, 3_280_000)));
 
-        Assert.That(plan.Takes, Is.EqualTo(new[] { new Ingredient(MatterMix, 16_500_000, 0, false) }));
-        Assert.That(JobOf(plan), Is.EqualTo(("separate_basic", 66)));
+        Assert.That(plan.Takes, Is.EqualTo(new[] { new Ingredient(MatterMix, 16_400_000, 0, false) }));
+        Assert.That(JobOf(plan), Is.EqualTo(("separate_basic", 3_280)));
         Assert.That(plan.Refusal, Is.Null);
     }
 
     [Test]
     public void AVesselThatCannotMine_StocksMetalFromHydrogen()
     {
-        // No miner aboard and nothing in storage: 300 kg of metal is 15 synthesis runs of 20 kg, on
+        // No miner aboard and nothing in storage: 300 kg of metal takes
         // 1,500 kg of void dust the extractor gathers by itself, so nothing is short.
         var plan = OrderPlanner.Plan(World().CannotMine(), new(new(BasicMetals, 300_000)));
 
-        Assert.That(JobOf(plan), Is.EqualTo(("synthesize_basic", 15)));
+        Assert.That(JobOf(plan), Is.EqualTo(("synthesize_basic", 300)));
         Assert.That(plan.Takes, Is.EqualTo(new[] { new Ingredient(Hydrogen, 1_500_000, 0, true) }));
         Assert.That(plan.Refusal, Is.Null);
     }
@@ -140,15 +140,15 @@ public class OrderPlannerTests
     [Test]
     public void TheFirstRecipeStorageCanPayFor_IsChosen()
     {
-        // 40 kg of metal: one separation on 250 kg of Matter Mix, or two syntheses on 200 kg of void dust.
+        // 40 kg of metal takes 200 kg of Matter Mix or 200 kg of void dust.
         var onHydrogen = OrderPlanner.Plan(World().With(Hydrogen, 200_000), new(new(BasicMetals, 40_000)));
         var onEither = OrderPlanner.Plan(
             World().With(Hydrogen, 200_000).With(MatterMix, 250_000), new(new(BasicMetals, 40_000)));
         var onNeither = OrderPlanner.Plan(World().With(Hydrogen, 100_000), new(new(BasicMetals, 40_000)));
 
-        Assert.That(JobOf(onHydrogen), Is.EqualTo(("synthesize_basic", 2)));
-        Assert.That(JobOf(onEither), Is.EqualTo(("separate_basic", 1)));
-        Assert.That(JobOf(onNeither), Is.EqualTo(("separate_basic", 1)), "a vessel that can mine takes the first");
+        Assert.That(JobOf(onHydrogen), Is.EqualTo(("synthesize_basic", 40)));
+        Assert.That(JobOf(onEither), Is.EqualTo(("separate_basic", 40)));
+        Assert.That(JobOf(onNeither), Is.EqualTo(("separate_basic", 40)), "a vessel that can mine takes the first");
     }
 
     [Test]
@@ -156,8 +156,8 @@ public class OrderPlannerTests
     {
         var plan = OrderPlanner.Plan(World().With(Scrap, 10_000_000), new(new(BasicMetals, 72_000)));
 
-        Assert.That(JobOf(plan), Is.EqualTo(("separate_basic", 2)));
-        Assert.That(plan.Takes, Is.EqualTo(new[] { new Ingredient(MatterMix, 500_000, 0, false) }));
+        Assert.That(JobOf(plan), Is.EqualTo(("separate_basic", 72)));
+        Assert.That(plan.Takes, Is.EqualTo(new[] { new Ingredient(MatterMix, 360_000, 0, false) }));
     }
 
     [Test]
@@ -167,7 +167,7 @@ public class OrderPlannerTests
             World().With(BasicMetals, 5_000_000).With(Scrap, 80_000),
             new(new(BasicMetals, 72_000), Recipe: RecycleScrap));
 
-        Assert.That(JobOf(plan), Is.EqualTo(("recycle_scrap", 1)));
+        Assert.That(JobOf(plan), Is.EqualTo(("recycle_scrap", 80)));
         Assert.That(plan.Job!.Room, Is.EqualTo(ReactorA));
         Assert.That(plan.Takes, Is.EqualTo(new[] { new Ingredient(Scrap, 80_000, 80_000, false) }));
         Assert.That(plan.Refusal, Is.Null);
@@ -504,7 +504,7 @@ public class OrderPlannerTests
         var plan = OrderPlanner.Plan(
             World().With(BasicMetals, 2_000_000).With(MatterMix, 20_000_000), new(new(BasicMetals, 1_000_000)));
 
-        Assert.That(JobOf(plan), Is.EqualTo(("separate_basic", 20)));
+        Assert.That(JobOf(plan), Is.EqualTo(("separate_basic", 1_000)));
         Assert.That(plan.Job!.Room, Is.EqualTo(ReactorA));
         Assert.That(plan.Takes, Is.EqualTo(new[] { new Ingredient(MatterMix, 5_000_000, 5_000_000, false) }));
     }

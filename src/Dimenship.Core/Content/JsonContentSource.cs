@@ -244,6 +244,7 @@ public sealed partial class JsonContentSource : IContentSource
         var reactorList = LinkReactors(reactors, paths["reactors.json"], known, errors);
         var stratumList = LinkStrata(strata, paths["strata.json"], known, purposeList, facilityList, kindList, errors);
         CheckPieceWeights(itemList, schematicList, paths["items.json"], errors);
+        CheckLots(itemList, schematicList, paths["schematics.json"], errors);
         CheckBots(itemList, schematicList, facilityList, stratumList, paths, errors);
 
         var programList = LinkPrograms(programs, paths["programs.json"], itemList, schematicList, facilityList, kindList, purposeList, errors);
@@ -573,6 +574,24 @@ public sealed partial class JsonContentSource : IContentSource
                 errors.Add(new ContentError(
                     path, at, $"Unknown unit '{value}': an item is measured in \"kg\" or \"count\"."));
                 return null;
+        }
+    }
+
+    /// <summary>
+    /// A product counted in pieces is made in whole pieces (batch size spec, Decision 2). A lot of half a piece would put half a
+    /// bulkhead in storage, which nothing can take, whenever a run was of an odd number of them.
+    /// </summary>
+    private static void CheckLots(
+        IReadOnlyList<ItemDefinition> items, IReadOnlyList<SchematicDefinition> schematics, string path, List<ContentError> errors)
+    {
+        for (var i = 0; i < schematics.Count; i++)
+        {
+            var made = schematics[i].Output;
+            if (made.Quantity % Units.MilliPerUnit != 0 && items.FirstOrDefault(i => i.Id == made.Item)?.Unit == ItemUnit.Count)
+            {
+                errors.Add(new ContentError(
+                    path, $"schematics[{i}].output.quantity", $"'{made.Item}' is counted in pieces, so it is made in whole ones, not {made.Quantity} milli-units."));
+            }
         }
     }
 

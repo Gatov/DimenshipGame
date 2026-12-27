@@ -23,10 +23,10 @@ public class ScrapContentTests
         var recipe = catalog.Schematics.Get(RecycleScrap);
 
         Assert.That(catalog.Scrap, Is.EqualTo(Scrap), "the catalog names the one item marked scrap");
-        Assert.That(recipe.Inputs, Is.EqualTo(new[] { new ItemAmount(Scrap, 80_000) }));
-        Assert.That(recipe.Output, Is.EqualTo(new ItemAmount(DefaultVessel.BasicMetals, 72_000)));
+        Assert.That(recipe.Inputs, Is.EqualTo(new[] { new ItemAmount(Scrap, 1_000) }));
+        Assert.That(recipe.Output, Is.EqualTo(new ItemAmount(DefaultVessel.BasicMetals, 900)));
         Assert.That(recipe.RequiredFacilityType, Is.EqualTo(FacilityType.MatterReactor));
-        Assert.That(recipe.Energy, Is.EqualTo(new EnergyAmount(2_400)));
+        Assert.That(recipe.Energy, Is.EqualTo(new EnergyAmount(30)));
 
         var scrap = catalog.Item(Scrap)!;
         Assert.That(scrap.Unit, Is.EqualTo(ItemUnit.Kilogram));

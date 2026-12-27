@@ -21,8 +21,8 @@ namespace Dimenship.Core.Tests.Orders;
 /// </summary>
 public class ProgramTaskTests
 {
-    private static readonly ProgramTask Modules = new(AssembleModules, 1);
-    private static readonly ProgramTask Components = new(PressComponents, 1);
+    private static readonly ProgramTask Modules = new(AssembleModules, 4);
+    private static readonly ProgramTask Components = new(PressComponents, 16);
 
     /// <summary>Two needs answered, the deeper part last, so its line overwrites the job and leaves the Modules to stand.</summary>
     private static ProgramRule[] ModulesThenComponents => new[]
@@ -52,7 +52,7 @@ public class ProgramTaskTests
 
         engine.Advance(1);
 
-        Assert.That(engine.State.Tasks.Task(Room(engine, FactoryA).Batch!.Job)!.Job, Is.EqualTo(new Produce(PressComponents, 1)));
+        Assert.That(engine.State.Tasks.Task(Room(engine, FactoryA).Batch!.Job)!.Job, Is.EqualTo(new Produce(PressComponents, 16)));
         Assert.That(Room(engine, FactoryA).Standing, Is.EqualTo(new[] { Modules }));
     }
 
@@ -127,7 +127,7 @@ public class ProgramTaskTests
 
         engine.Advance(1);
 
-        Assert.That((Room(engine, FactoryA).Batch?.Lots, Room(engine, FactoryA).Standing.Count), Is.EqualTo(((int?)1, 0)));
+        Assert.That((Room(engine, FactoryA).Batch?.Lots, Room(engine, FactoryA).Standing.Count), Is.EqualTo(((int?)16, 0)));
         Assert.That(engine.Snapshot.Needs.Single(n => n.Item == Component), Is.EqualTo(new NeedReading(Component, 32_000, 16_000, 1, 0)));
     }
 

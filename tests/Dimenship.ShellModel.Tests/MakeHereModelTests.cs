@@ -51,7 +51,7 @@ public class MakeHereModelTests
         var factory = Targets(FacilityType.Factory);
 
         Assert.That(factory.Select(t => t.Item.Value), Is.EqualTo(new[] { "component", "module", "robot_frame", "bulkhead" }));
-        Assert.That(factory[0].PerRun, Is.EqualTo(16_000));
+        Assert.That(factory[0].PerRun, Is.EqualTo(1_000));
         Assert.That(factory[0].Label, Is.EqualTo("component"), "one source, so nothing to name");
     }
 
@@ -95,13 +95,13 @@ public class MakeHereModelTests
         Assert.That((model.Target, model.Quantity), Is.EqualTo((asked, quantity)));
     }
 
-    /// <summary>Five components were once ordered and sixteen made, with nothing saying so.</summary>
-    [TestCase(0, 16_000)]
-    [TestCase(-5, 16_000)]
-    [TestCase(5_000, 16_000)]
+    /// <summary>A facility makes the amount it was asked for, and nothing makes a part of a piece.</summary>
+    [TestCase(0, 1_000)]
+    [TestCase(-5, 1_000)]
+    [TestCase(5_000, 5_000)]
     [TestCase(16_000, 16_000)]
-    [TestCase(16_001, 32_000)]
-    public void AQuantity_IsRoundedUpToWholeRuns(long asked, long made)
+    [TestCase(16_001, 17_000)]
+    public void AQuantity_IsRoundedUpToAWholePiece(long asked, long made)
     {
         var vessel = new Vessel();
         var model = vessel.MakeHere();
@@ -123,7 +123,7 @@ public class MakeHereModelTests
         Assert.That(model.Place(), Is.InstanceOf<CommandAccepted>());
 
         var job = vessel.Engine.Snapshot.Orders.Single().Jobs.Single();
-        Assert.That((job.Room, job.Lots), Is.EqualTo((FactoryA, 1)));
+        Assert.That((job.Room, job.Lots), Is.EqualTo((FactoryA, 16)));
     }
 
     [Test]

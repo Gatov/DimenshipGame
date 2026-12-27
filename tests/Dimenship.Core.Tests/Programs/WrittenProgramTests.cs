@@ -66,8 +66,8 @@ public class WrittenProgramTests
         Accepted(engine, new ChangeProgram(second, Makes(Component, 5)));
 
         engine.Advance(1);
-        Assert.That((Running(engine, FactoryA).Label, Room(engine, FactoryA).Batch!.Lots), Is.EqualTo(("F.A", 3)));
-        Assert.That((Running(engine, FactoryB).Label, Room(engine, FactoryB).Batch!.Lots), Is.EqualTo(("F.B", 5)));
+        Assert.That((Running(engine, FactoryA).Label, Room(engine, FactoryA).Batch!.Lots), Is.EqualTo(("F.A", 48)));
+        Assert.That((Running(engine, FactoryB).Label, Room(engine, FactoryB).Batch!.Lots), Is.EqualTo(("F.B", 80)));
         Assert.That(engine.Snapshot.Programs.Select(p => p.Label),
             Is.EqualTo(new[] { "Basic", "Full Load", "Basic Reactor", "Empty", "Nearest Rock", "F.A", "F.B" }));
     }
@@ -113,7 +113,7 @@ public class WrittenProgramTests
 
         Accepted(engine, new ChangeProgram(shared, Makes(SpecPrograms.Bulkhead, 2)));
 
-        Assert.That((Room(engine, FactoryA).Batch, batch.Lots), Is.EqualTo((batch, 3)));
+        Assert.That((Room(engine, FactoryA).Batch, batch.Lots), Is.EqualTo((batch, 48)));
         var beta = engine.Snapshot.Executors.Single(e => e.Id == FactoryB).Room!;
         Assert.That((beta.Wait, beta.Product, beta.Missing),
             Is.EqualTo((RoomWait.MissingMaterial, (ItemId?)SpecPrograms.Bulkhead, (ItemAmount?)new ItemAmount(Component, 8_000))));

@@ -82,6 +82,22 @@ public class ContentLoaderTests
             string.Join("\n", Messages(result)));
     }
 
+    /// <summary>Alloy counted in pieces, made a tenth of a piece at a time: half a piece in storage is a thing nothing can take.</summary>
+    [Test]
+    public void ACountedProduct_IsMadeInWholePieces_OrIsALoadError()
+    {
+        var counted = ContentTree.Valid().Edit(ContentTree.Items,
+            "\"label\": \"Alloy\", \"holdCapacity\": 500000, \"bot\": false, \"unit\": \"kg\"",
+            "\"label\": \"Alloy\", \"holdCapacity\": 500000, \"bot\": false, \"unit\": \"count\"");
+
+        var refused = counted.Load();
+        Assert.That(refused.Errors.Any(e => e.File == ContentTree.Schematics && e.Path == "schematics[0].output.quantity"), Is.True,
+            string.Join("\n", Messages(refused)));
+
+        var whole = counted.Edit(ContentTree.Schematics, "\"item\": \"alloy\", \"quantity\": 100 }", "\"item\": \"alloy\", \"quantity\": 1000 }").Load();
+        Assert.That(whole.Errors.Any(e => e.Path.EndsWith("output.quantity", StringComparison.Ordinal)), Is.False, string.Join("\n", Messages(whole)));
+    }
+
     [Test]
     public void AnUnknownEnumName_IsALoadError_ThatNamesTheOnesThatWouldHaveWorked()
     {

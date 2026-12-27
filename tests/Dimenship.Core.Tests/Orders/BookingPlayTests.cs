@@ -88,7 +88,7 @@ public class BookingPlayTests
         Deposit(engine, BasicMetals, Kit);
         engine.Advance(1);
 
-        Assert.That((Room(engine, FactoryA).Batch, Room(engine, FactoryB).Batch?.Lots), Is.EqualTo(((Core.State.Batch?)null, (int?)1)));
+        Assert.That((Room(engine, FactoryA).Batch, Room(engine, FactoryB).Batch?.Lots), Is.EqualTo(((Core.State.Batch?)null, (int?)16)));
     }
 
     /// <summary>A booking is no lock: only a call or a delivery protects stock from EJECT (Decision 2).</summary>
@@ -140,13 +140,13 @@ public class BookingPlayTests
         var engine = BulkheadsHoldFourComponents(spareComponents: 0);
 
         var quoted = engine.PlanOrder(new OrderRequest(new ItemAmount(Component, 4_000)));
-        Assert.That(quoted.Takes, Is.EqualTo(new[] { new Ingredient(BasicMetals, Kit, Kit, false) }), "the quote promises no booked Component");
+        Assert.That(quoted.Takes, Is.EqualTo(new[] { new Ingredient(BasicMetals, 20_000, 20_000, false) }), "the quote promises no booked Component");
 
         var order = Order(engine, Component, 4_000);
         Assert.That((order.State, order.Jobs.Count), Is.EqualTo((OrderState.Active, 1)));
 
         RunUntilComplete(engine, order.Id, 2_000);
-        Assert.That(InHold(engine, Component), Is.EqualTo(20_000), "the Bulkheads' four, and a run of sixteen");
+        Assert.That(InHold(engine, Component), Is.EqualTo(8_000), "the Bulkheads' four, and the four ordered");
     }
 
     [Test]

@@ -407,7 +407,7 @@ public class RandomPlayChecksTests
         reactor.Batch!.Lots += 1;
         Assert.That(RandomPlayer.CheckBatches(engine), Does.Contain("reactor_a called").And.Contain("for a need of"));
 
-        reactor.Batch.Lots = 99;
+        reactor.Batch.Lots = 501;
         Assert.That(RandomPlayer.CheckBatches(engine), Does.Contain("which no line of its program asks for"));
     }
 
@@ -426,7 +426,7 @@ public class RandomPlayChecksTests
 
         var kits = new[] { DefaultVessel.FactoryA, DefaultVessel.FactoryB, DefaultVessel.FactoryC }
             .Select(f => OrderEngine.Room(engine, f).Batch?.Lots);
-        Assert.That(kits, Is.EqualTo(new int?[] { 1, 1, 1 }), "fixture: Beta made for Gamma's need, and Gamma then loaded for one");
+        Assert.That(kits, Is.EqualTo(new int?[] { 1, 4, 1 }), "fixture: Beta made for Gamma's need, and Gamma then loaded for one");
         Assert.That(OrderEngine.Room(engine, DefaultVessel.FactoryC).Standing, Is.Empty, "fixture");
     }
 
@@ -437,7 +437,7 @@ public class RandomPlayChecksTests
         var engine = LastPartsOfThree();
 
         Assert.That(RandomPlayer.CheckBatchesOfATick(engine, () => OrderEngine.Room(engine, DefaultVessel.FactoryB).Batch!.Lots += 1),
-            Is.EqualTo("factory_b called 2 lots of component for a need of 4000"));
+            Is.EqualTo("factory_b called 5 lots of component for a need of 4000"));
     }
 
     /// <summary>The tick before that one: eight Components, four of them for Alpha's order, and Gamma waiting for eight.</summary>

@@ -1,6 +1,6 @@
 {
   "saveVersion": 18,
-  "contentVersion": "0.4.0",
+  "contentVersion": "0.5.0",
   "savedAtTick": 2081,
   "state": {
     "scenarioId": "campaign",
@@ -23,11 +23,11 @@
           "stock": [
             {
               "item": "matter_mix",
-              "amount": 16000000
+              "amount": 16175000
             },
             {
               "item": "basic_metals",
-              "amount": 35000
+              "amount": 0
             },
             {
               "item": "hydrogen",
@@ -5568,20 +5568,20 @@
           "movedQuantity": 0,
           "loadedQuantity": 0,
           "enqueuedAtTick": 1221,
-          "firstStartedAtTick": 1395,
-          "completedAtTick": 1410,
+          "firstStartedAtTick": 1400,
+          "completedAtTick": 1415,
           "purpose": "None",
           "history": [
             {
-              "tick": 1395,
+              "tick": 1400,
               "outcome": "Started"
             },
             {
-              "tick": 1410,
+              "tick": 1415,
               "outcome": "RunCompleted"
             },
             {
-              "tick": 1410,
+              "tick": 1415,
               "outcome": "Completed"
             }
           ]
@@ -5813,8 +5813,8 @@
           "kind": "Mining",
           "phase": "Delivered",
           "dock": "dock_a",
-          "departedAtTick": 1418,
-          "arrivesAtTick": 1635,
+          "departedAtTick": 1423,
+          "arrivesAtTick": 1640,
           "manifest": [
             {
               "item": "hauler",
@@ -5972,8 +5972,8 @@
           "kind": "Mining",
           "phase": "Delivered",
           "dock": "dock_a",
-          "departedAtTick": 1650,
-          "arrivesAtTick": 1799,
+          "departedAtTick": 1655,
+          "arrivesAtTick": 1804,
           "manifest": [
             {
               "item": "hauler",
@@ -7237,7 +7237,7 @@
           }
         },
         {
-          "tick": 1395,
+          "tick": 1400,
           "category": "Production",
           "code": "JobStarted",
           "subject": "factory_a",
@@ -7247,7 +7247,7 @@
           }
         },
         {
-          "tick": 1410,
+          "tick": 1415,
           "category": "Production",
           "code": "JobFinished",
           "subject": "factory_a",
@@ -7256,14 +7256,14 @@
           }
         },
         {
-          "tick": 1418,
+          "tick": 1423,
           "category": "Logistics",
           "code": "BotEnrolled",
           "subject": "3",
           "data": {}
         },
         {
-          "tick": 1418,
+          "tick": 1423,
           "category": "Planning",
           "code": "OrderCompleted",
           "subject": "order",
@@ -7272,7 +7272,7 @@
           }
         },
         {
-          "tick": 1418,
+          "tick": 1423,
           "category": "Logistics",
           "code": "ExpeditionLaunched",
           "subject": "dock_a",
@@ -7425,7 +7425,7 @@
           }
         },
         {
-          "tick": 1635,
+          "tick": 1640,
           "category": "Logistics",
           "code": "ExpeditionReturned",
           "subject": "dock_a",
@@ -7434,7 +7434,7 @@
           }
         },
         {
-          "tick": 1650,
+          "tick": 1655,
           "category": "Logistics",
           "code": "ExpeditionLaunched",
           "subject": "dock_a",
@@ -7522,15 +7522,6 @@
           "data": {}
         },
         {
-          "tick": 1799,
-          "category": "Logistics",
-          "code": "ExpeditionReturned",
-          "subject": "dock_a",
-          "data": {
-            "mission": 4
-          }
-        },
-        {
           "tick": 1800,
           "category": "Production",
           "code": "RunCompleted",
@@ -7557,6 +7548,15 @@
           "data": {
             "amount": 20000,
             "task": 1
+          }
+        },
+        {
+          "tick": 1804,
+          "category": "Logistics",
+          "code": "ExpeditionReturned",
+          "subject": "dock_a",
+          "data": {
+            "mission": 4
           }
         },
         {

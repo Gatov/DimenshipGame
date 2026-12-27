@@ -127,7 +127,8 @@ public sealed partial class RoomControls : VBoxContainer
         _job.Text = report.Job is { } job ? JobText(job) : "NONE";
 
         var loss = executor.Room!.Recipe is { } recipe && _catalog.Schematics.TryGet(recipe, out var schematic)
-            ? RecipeLoss.EachRun(schematic, _catalog)
+            && _catalog.Facility(executor.Archetype)?.Run is { } run
+            ? RecipeLoss.FullRun(schematic, run.Of(schematic), _catalog)
             : null;
         _lossRow.Visible = loss is not null;
         _loss.Text = loss ?? string.Empty;

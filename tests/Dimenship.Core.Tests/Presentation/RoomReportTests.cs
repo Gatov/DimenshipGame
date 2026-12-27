@@ -36,8 +36,8 @@ public class RoomReportTests
                 .Select(o => (o.Id, o.Place, o.Job.Schematic, o.Job.Made, o.Job.Lots, o.Job.Now, o.Held)),
             Is.EqualTo(new[]
             {
-                (first.Id, 0, DefaultVessel.PressComponents, 0, 2, true, false),
-                (second.Id, 1, DefaultVessel.PressComponents, 0, 1, false, false),
+                (first.Id, 0, DefaultVessel.PressComponents, 0, 32, true, false),
+                (second.Id, 1, DefaultVessel.PressComponents, 0, 16, false, false),
             }));
         Assert.That(Ordered(engine, DefaultVessel.FactoryA), Is.EqualTo(2));
     }
@@ -221,9 +221,9 @@ public class RoomReportTests
 
         Assert.That(RoomReport.Queue(engine.Snapshot, Shipped.Catalog, DefaultVessel.FactoryA), Is.EqualTo(new[]
         {
-            new QueueRow(null, DefaultVessel.PressComponents, 1, 0, ByProgram: true, InHand: true, null, new Produce(DefaultVessel.PressComponents, 1)),
-            new QueueRow(null, DefaultVessel.AssembleModules, 1, 0, ByProgram: true, InHand: false, new ItemAmount(DefaultVessel.Component, 16_000),
-                new Produce(DefaultVessel.AssembleModules, 1)),
+            new QueueRow(null, DefaultVessel.PressComponents, 16, 0, ByProgram: true, InHand: true, null, new Produce(DefaultVessel.PressComponents, 16)),
+            new QueueRow(null, DefaultVessel.AssembleModules, 4, 0, ByProgram: true, InHand: false, new ItemAmount(DefaultVessel.Component, 16_000),
+                new Produce(DefaultVessel.AssembleModules, 4)),
             new QueueRow(frame.Id, DefaultVessel.AssembleFrames, 1, 0, ByProgram: false, InHand: false, new ItemAmount(DefaultVessel.Module, 4_000),
                 new Produce(DefaultVessel.AssembleFrames, 1)),
         }));
@@ -259,9 +259,9 @@ public class RoomReportTests
 
         Assert.That(alpha.Needs, Is.EqualTo(new[]
         {
-            new RoomNeedRow(DefaultVessel.Component, 7_000, 16_000, 0, 1, null),
+            new RoomNeedRow(DefaultVessel.Component, 7_000, 7_000, 0, 1, null),
             new RoomNeedRow(OrderEngine.Bulkhead, 0, 2_000, 0, 0, null),
-        }), "one press run answers it, and Beta's bulkheads are on their way to storage");
+        }), "Alpha presses the seven, and Beta's bulkheads are on their way to storage");
         Assert.That(reactor.Needs.Select(n => (n.Item, n.Orders, n.Facilities)), Does.Contain((DefaultVessel.BasicMetals, 0, 2)),
             "Beta's bulkheads, and the Components Alpha would press for them");
     }
@@ -276,9 +276,9 @@ public class RoomReportTests
             SpecPrograms.LoadWhatJobNeeds);
         RoomReport Report() => RoomReport.For(engine.Snapshot, Shipped.Catalog, DefaultVessel.FactoryA)!;
 
-        AdvanceUntil(engine, _ => Report().Job is { Made: 2 });
+        AdvanceUntil(engine, _ => Report().Job is { Made: 32 });
 
-        Assert.That(Report().Job, Is.EqualTo(new RoomJobNow(DefaultVessel.Component, 2, 5, null, Waiting: false)));
+        Assert.That(Report().Job, Is.EqualTo(new RoomJobNow(DefaultVessel.Component, 32, 80, null, Waiting: false)));
         Assert.That(Report().ProgramLines[Report().CurrentLine!.Value].Text.Trim(), Is.EqualTo("job = Components, 5 full runs"));
         Assert.That(Ordered(engine, DefaultVessel.FactoryA), Is.Zero);
     }
@@ -296,7 +296,7 @@ public class RoomReportTests
 
         Assert.That(beta.Job, Is.EqualTo(new RoomJobNow(new ItemId("bulkhead"), 0, 2, null, Waiting: true)));
         Assert.That(beta.ProgramLines[beta.CurrentLine!.Value].Text.Trim(), Is.EqualTo("job = Bulkheads, 2 full runs"));
-        Assert.That(alpha.Job, Is.EqualTo(new RoomJobNow(DefaultVessel.Component, 0, 2, order.Id, Waiting: true)), "two of the order's three runs, as its line says");
+        Assert.That(alpha.Job, Is.EqualTo(new RoomJobNow(DefaultVessel.Component, 0, 32, order.Id, Waiting: true)), "two full runs of the order's 48, as its line says");
     }
 
     /// <summary>With neither Matter Mix nor void dust a reactor's job has no recipe yet, so how many batches it is cannot be said.</summary>

@@ -1122,7 +1122,7 @@ public class WorldSaveTests
             case "a haul on a facility": tasks[haulAt]!["executor"] = DefaultVessel.FactoryA.Value; break;
             case "a job on a pad": thirdJob["executor"] = DefaultVessel.DockA.Value; break;
             case "a job in a room of the wrong kind": thirdJob["executor"] = DefaultVessel.ReactorA.Value; break;
-            case "lots beyond what is left": factory["batch"]!["lots"] = 7; break;
+            case "lots beyond what is left": factory["batch"]!["lots"] = 1_000; break;
             case "a run of 3 with none in hand": tasks[jobAt]!["runLots"] = 3; break;
             case "a run in hand of nothing": tasks[jobAt]!["runActive"] = true; break;
             default: throw new ArgumentOutOfRangeException(nameof(edit), edit, null);
