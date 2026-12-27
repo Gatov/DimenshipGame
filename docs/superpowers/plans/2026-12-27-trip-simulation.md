@@ -343,7 +343,7 @@ The rules, each from the spec:
 - **`Trip` is cached** by what decides a flight, as `LaunchComposer` keys `_flown`, since the screen reads it on every
   snapshot.
 
-- [ ] **Step 1: Write the failing tests.** A helper flies one two-bot Rift trip home and returns the vessel.
+- [x] **Step 1: Write the failing tests.** A helper flies one two-bot Rift trip home and returns the vessel.
   - `ItOpensOnTheLatestField_FilledAsItWasFlown`: `Field` is the latest; the bays hold the trip's bots; `Trip.Run`
     equals `Field.Flown`; `Readout` reads the same length twice.
   - `OpenedOnATrip_ItTakesThatTripsField`: with two trips home, the constructor's `field` picks the older.
@@ -373,10 +373,10 @@ The rules, each from the spec:
     `ParkedState.DropWorld()` leaves `Find<SimulationSetup>()` null.
   - `AnyNumberOfSimulations_LeaveTheSaveAsItWas`: the vessel's save, written as `MissionReplayTests` writes one, is
     byte for byte the same before and after fifty fills, picks, field changes and reads of `Trip`.
-- [ ] **Step 2: Run them and see them fail** (`FullyQualifiedName~SimulationComposerTests`).
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run them and see them pass.**
-- [ ] **Step 5: Commit:** `feat: a simulation is set up as a launch is, from every mining bot the player has`
+- [x] **Step 2: Run them and see them fail** (`FullyQualifiedName~SimulationComposerTests`).
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Run them and see them pass.**
+- [x] **Step 5: Commit:** `feat: a simulation is set up as a launch is, from every mining bot the player has`
 
 ### Task 5: The monitor plays a simulation, the log offers one, and the computer says when it can
 

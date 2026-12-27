@@ -34,6 +34,27 @@ public static class SimulationWords
     /// <inheritdoc cref="NoFieldYet"/>
     public const string NoFieldYetTip = "Fly a trip to a rock field first.";
 
+    /// <summary>The sentence under the setup's title, where a launch reads <c>Send the craft to the Shallow Rift</c>.</summary>
+    public const string Headline = "Try a crew on a field you have seen";
+
+    /// <summary>The caption over the setup's list of bots, where a launch reads <c>IN HANGAR</c>: they are listed wherever they are.</summary>
+    public const string YourBots = "YOUR BOTS";
+
+    /// <summary>An empty bay that a bot could fill, where a launch reads <c>ADD A BOT</c>.</summary>
+    public const string AddACopy = "ADD A COPY";
+
+    /// <summary>The setup's reading while no bay holds a copy: there is no trip to show yet.</summary>
+    public const string NoCopyAboard = "NO COPY ABOARD · FILL A BAY TO RUN";
+
+    /// <summary>A bay's picker with nobody to list, and the list itself when the vessel has no bot for the work.</summary>
+    public const string NoBotLeft = "NO BOT LEFT";
+
+    /// <summary>Why a picker is empty while every bot for the work sits in a bay: the copies are of the player's bots, one each.</summary>
+    public const string OneBotOneBay = "ONE BOT FILLS ONE BAY";
+
+    /// <summary>The list of bots when the vessel has none for the field's work.</summary>
+    public const string NoBotToCopy = "NO BOT TO COPY";
+
     /// <summary>The setup's title, <c>SIMULATION · SHALLOW RIFT</c>, where a launch names its pad.</summary>
     public static string Title(string site) => $"{Mark} · {site.ToUpperInvariant()}";
 
