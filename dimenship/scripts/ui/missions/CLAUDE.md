@@ -226,3 +226,24 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
     link and is the one thing in a feed that takes the pointer. A pad's live feed hands none: its lines are plain labels.
   - `REPLAYED UNDER NEWER RULES` (`MissionReplay.UnderNewerRules`) is a `ShellTheme.DashedChip` in the row where
     SIMULATION stands, its reason the tooltip, and is the scene's line in place of `RECONSTRUCTED FROM BOT LOGS`.
+- **Under a replay's lanes one line says what a bot is doing and which rule made it so** (trip simulation spec,
+  Decisions 16 and 17; variant A of `docs/art/trip-simulation/`, `reasons-built-*` as built). The view words nothing and
+  works no cause out: the sentence and the rows are `MissionMonitorModel.Reasons`' (`ReplayReasons`, every word
+  `ReasonWords`'), asked again only when the tick, the lane or VERBOSE changes.
+  - **The bot is the one pressed, and before any press the one the picture follows** (`MissionMonitorModel.PickedLane`,
+    else `StagePose.LaneOn`, through `MissionFeedView.LaneOn`), so the sentence is never about a bot out of sight. Its
+    name on its lane is lit behind a pointer (`ReplayLanesView.Mark`): a pick for as long as it stands, the followed
+    bot only while there is a sentence about it.
+  - **A press on a lane, on a mark or on a bot's name picks that bot** (`ReplayLanesView.LanePicked`, told to
+    `PickLane`). A press on a name moves nothing, which is how another bot is asked about at the moment on screen.
+    The picture then follows the picked bot whatever it does (`MissionScene.Picked`, which only a replay sets).
+  - **The line has its place wherever the lanes have, and goes with them** (`ReplayLaneLayout.SentenceLine`, inside
+    `HeightIn`): empty outside the work, so nothing moves when a sentence comes. It is cut at the view's width and
+    never wrapped, and its tooltip is the whole of it. With the lanes given up nothing is asked, the rows included.
+  - **At VERBOSE the rocks the pick weighed stand over the picture's foot** (`MissionFeedView.ShowWeighed`,
+    `ShellContext.Verbose` read each frame), where the report stands at a trip's end; the two never share the place,
+    since rows are of the work and the report of a trip that is home. They take room from the picture alone, a
+    column at a time (`ReplayLaneLayout.Verbose`), and where they do not all fit the last cell counts the rocks left
+    out (`ReasonWords.More`). They are drawn as strings on one control and build no label. A row is lit by its
+    `RowTone` (`ReplayReasons.Tones`): the rock chosen as bright as the heading, the refused dim.
+  - A live feed, a card and the corridor's replay have no lanes, so none of this, and `MissionScene.Picked` stays null.

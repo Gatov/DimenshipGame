@@ -30,6 +30,12 @@ namespace Dimenship.Ui;
 /// it scrubs. A press on a mark asks for the mark's own tick and says it was a mark, which its host answers by holding
 /// the replay there (<see cref="Pressed"/>). It changes nothing itself, the replay included.
 /// </para>
+/// <para>
+/// <b>A press also says which bot it was on</b> (<see cref="LanePicked"/>; Decision 16, variant A of the same folder): on
+/// a lane, on a mark of it, or on its name, which moves nothing, so the player can ask about another bot at the moment
+/// on screen. Which lane the sentence under the lanes is about is its host's to say (<see cref="Mark"/>), and that
+/// lane's name is lit behind a pointer.
+/// </para>
 /// </summary>
 public sealed partial class ReplayLanesView : Control
 {
@@ -75,6 +81,16 @@ public sealed partial class ReplayLanesView : Control
     /// </summary>
     public event Action<long, bool>? Pressed;
 
+    /// <summary>The player pressed on a bot's lane, on a mark of it or on its name: the lane's number, from 0.</summary>
+    public event Action<int>? LanePicked;
+
+    /// <summary>The lane whose name is marked as the one the sentence is about, or null for none.</summary>
+    private int? _marked;
+
+    /// <summary>The pointer before a marked name: how wide it is, and the room to the name.</summary>
+    private const float PointerWide = 4f;
+    private const float PointerGap = 3f;
+
     public ReplayLanesView()
     {
         // Not clipped: the first lane's pips stand half over the band's top edge. A name is cut to its room as it is drawn.
@@ -104,6 +120,16 @@ public sealed partial class ReplayLanesView : Control
         _scrubbing = false;
         PlaceMoment();
         QueueRedraw();
+    }
+
+    /// <summary>Marks the name of <paramref name="lane"/> as the one the sentence under the lanes is about; null marks none.</summary>
+    public void Mark(int? lane)
+    {
+        if (lane != _marked)
+        {
+            _marked = lane;
+            QueueRedraw();
+        }
     }
 
     /// <summary>Where the scrub bar's handle stands at the trip's start and at its end, in this view's own x.</summary>
@@ -203,9 +229,22 @@ public sealed partial class ReplayLanesView : Control
         {
             var bot = lanes.Bots[i];
             var top = ReplayLaneLayout.LaneTop(i, count);
+            // The marked name stands right of its pointer, so the pointer never lies over a letter.
+            var marked = i == _marked;
+            var nameAt = ShellPalette.SpaceSm + (marked ? PointerWide + PointerGap : 0f);
+            if (marked)
+            {
+                var mid = top + (high / 2f);
+                var reach = Mathf.Min(PointerWide, high / 2f);
+                DrawColoredPolygon(
+                    [new Vector2(ShellPalette.SpaceSm, mid - reach), new Vector2(ShellPalette.SpaceSm + PointerWide, mid), new Vector2(ShellPalette.SpaceSm, mid + reach)],
+                    ShellPalette.TextTitle);
+            }
+
             DrawString(
-                font, new Vector2(ShellPalette.SpaceSm, Baseline(font, nameSize, top, high)), bot.Name,
-                HorizontalAlignment.Left, Mathf.Max(1f, _left - ShellPalette.SpaceMd - ShellPalette.SpaceSm), nameSize, ShellPalette.TextDim);
+                font, new Vector2(nameAt, Baseline(font, nameSize, top, high)), bot.Name,
+                HorizontalAlignment.Left, Mathf.Max(1f, _left - ShellPalette.SpaceMd - nameAt), nameSize,
+                marked ? ShellPalette.TextTitle : ShellPalette.TextDim);
 
             foreach (var span in bot.Spans)
             {
@@ -332,6 +371,10 @@ public sealed partial class ReplayLanesView : Control
     /// <summary>Whether <paramref name="x"/> is over the lanes themselves, and not over the names or the legend.</summary>
     private bool OverLanes(float x) => x >= _left - ReplayLaneLayout.MarkReach && x <= _right + ReplayLaneLayout.MarkReach;
 
+    /// <summary>The lane whose name is under <paramref name="at"/>, left of the lanes themselves, or -1.</summary>
+    private int NameAt(Vector2 at) =>
+        _lanes is { } lanes && at.X >= 0f && !OverLanes(at.X) && at.X < _left ? ReplayLaneLayout.LaneAt(at.Y, lanes.Bots.Count) : -1;
+
     /// <summary>The mark the pointer means at <paramref name="at"/>, with its lane's number, or null.</summary>
     private (int Lane, LaneMark Mark)? MarkAt(Vector2 at)
     {
@@ -388,12 +431,20 @@ public sealed partial class ReplayLanesView : Control
                 break;
 
             case InputEventMouseButton { ButtonIndex: MouseButton.Left } button when OverLanes(button.Position.X):
+                // The lane first, so whoever hears the tick already knows whose moment it is. A press in a gap or on a
+                // transit's box between two lanes is on no bot, and goes to the place as before.
                 if (MarkAt(button.Position) is { } hit)
                 {
+                    LanePicked?.Invoke(hit.Lane);
                     Pressed?.Invoke(hit.Mark.At, true);
                 }
                 else
                 {
+                    if (ReplayLaneLayout.LaneAt(button.Position.Y, lanes.Bots.Count) is >= 0 and var lane)
+                    {
+                        LanePicked?.Invoke(lane);
+                    }
+
                     _scrubbing = true;
                     Pressed?.Invoke(ReplayLaneLayout.TickAt(button.Position.X, lanes.Length, _left, _right), false);
                 }
@@ -401,8 +452,13 @@ public sealed partial class ReplayLanesView : Control
                 AcceptEvent();
                 break;
 
+            case InputEventMouseButton { ButtonIndex: MouseButton.Left } button when NameAt(button.Position) is >= 0 and var named:
+                LanePicked?.Invoke(named);
+                AcceptEvent();
+                break;
+
             case InputEventMouseMotion motion:
-                MouseDefaultCursorShape = OverLanes(motion.Position.X) ? CursorShape.PointingHand : CursorShape.Arrow;
+                MouseDefaultCursorShape = OverLanes(motion.Position.X) || NameAt(motion.Position) >= 0 ? CursorShape.PointingHand : CursorShape.Arrow;
                 if (_scrubbing)
                 {
                     Pressed?.Invoke(ReplayLaneLayout.TickAt(motion.Position.X, lanes.Length, _left, _right), false);

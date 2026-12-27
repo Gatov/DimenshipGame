@@ -371,6 +371,41 @@ public sealed class ReplayReasonsTests
         Assert.That(second, Has.Count.EqualTo(rocks.Count + 1));
     }
 
+    /// <summary>
+    /// Sixteen rows of one tone make the player read every one for the rock that was chosen. A view lights the rows by
+    /// what became of each rock, and is told which is which: it reads no row's words to find out.
+    /// </summary>
+    [Test]
+    public void EachRowHasATone_TheHeading_TheRockChosen_TheOthersLeft_AndTheRefused()
+    {
+        var trip = Fly(1, Crew(Runs.NearestRock, Runs.SpreadOut));
+        var taken = trip.Run.Bots[0][0].Rock;
+
+        var first = trip.Reasons.Tones(0, trip.Start);
+        Assert.That(first, Has.Count.EqualTo(trip.Rows(0, 0).Count), "a tone a row");
+        Assert.That(first[0], Is.EqualTo(RowTone.Heading));
+        Assert.That(first[taken], Is.EqualTo(RowTone.Chosen));
+        Assert.That(first.Count(tone => tone == RowTone.Chosen), Is.EqualTo(1));
+        Assert.That(first.Skip(1).Where(tone => tone != RowTone.Chosen), Is.All.EqualTo(RowTone.Left), "nothing refuses a rock of the first pick");
+
+        var rows = trip.Rows(1, 0);
+        var second = trip.Reasons.Tones(1, trip.Start);
+        Assert.That(second[taken], Is.EqualTo(RowTone.Refused), "its where refuses the rock the first bot took");
+        for (var i = 1; i < rows.Count; i++)
+        {
+            Assert.That(second[i], Is.EqualTo(
+                rows[i].EndsWith(" · 1ST", StringComparison.Ordinal) ? RowTone.Chosen
+                : rows[i].Contains("REFUSED BY", StringComparison.Ordinal) ? RowTone.Refused
+                : RowTone.Left), rows[i]);
+        }
+
+        var home = Fly(1, Crew(Runs.NearestRock));
+        var flight = home.First(0, l => l.Kind == LegKind.Fly && l.Rock == 0);
+        Assert.That(home.Reasons.Tones(0, home.Start + flight.Start + 1), Is.EqualTo(new[] { RowTone.Heading }), "a cause with no pick");
+        Assert.That(home.Reasons.Tones(0, home.Start - 1), Is.Empty, "outside the work");
+        Assert.That(home.Reasons.Tones(5, home.Start), Is.Empty, "a lane the trip has not");
+    }
+
     [Test]
     public void ACauseWithNoPick_HasTheOneRow()
     {
@@ -390,6 +425,14 @@ public sealed class ReplayReasonsTests
         var trip = Fly(1, Crew(program));
 
         Assert.That(trip.Say(0, 0), Does.EndWith($"ZANZIBAR: sort by load high first, first of {trip.Run.Rocks.Count}"));
+    }
+
+    /// <summary>A view too short for every row says how many rocks it left out, in the table's words like every other.</summary>
+    [Test]
+    public void TheRowsLeftOut_AreCounted()
+    {
+        Assert.That(ReasonWords.More(9), Is.EqualTo("+ 9 MORE ROCKS"));
+        Assert.That(ReasonWords.More(1), Is.EqualTo("+ 1 MORE ROCK"));
     }
 
     [Test]

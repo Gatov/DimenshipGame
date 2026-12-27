@@ -120,6 +120,14 @@ public sealed partial class MissionFeedView : Control
     private readonly GridContainer _reportLines;
     private IReadOnlyList<ReportLine> _reportShown = Array.Empty<ReportLine>();
 
+    /// <summary>
+    /// The rocks a bot's pick weighed (trip simulation spec, Decision 17; variant A of <c>docs/art/trip-simulation/</c>),
+    /// in columns over the picture's foot where the report stands at a trip's end: a replay hands them at VERBOSE and
+    /// during the work, the report stands once the craft is home, so the two never share the place. They take their room
+    /// from the picture alone (<see cref="ReplayLaneLayout.Verbose"/>), and a live feed is handed none.
+    /// </summary>
+    private readonly WeighedRows _weighed;
+
     /// <summary>The player pressed a line of the report that is about a moment: the tick from the launch it names.</summary>
     public event Action<long>? MomentPressed;
 
@@ -251,8 +259,11 @@ public sealed partial class MissionFeedView : Control
         _report.AddChild(_reportLines);
         _report.Visible = false;
 
+        _weighed = new WeighedRows { Visible = false };
+
         AddChild(_header);
         AddChild(_report);
+        AddChild(_weighed);
         AddChild(_footer);
 
         // Last, so the edge is drawn over the scene and the strips alike.
@@ -305,6 +316,32 @@ public sealed partial class MissionFeedView : Control
 
         Relayout();
     }
+
+    /// <summary>
+    /// Shows <paramref name="rows"/> over the picture's foot, the heading first and then a rock each
+    /// (<see cref="ReplayReasons.Rows"/>), each lit by its tone (<see cref="ReplayReasons.Tones"/>), or takes them
+    /// away when there are none. Asked every frame by a replay, so unchanged rows are left as they stand.
+    /// </summary>
+    public void ShowWeighed(IReadOnlyList<string> rows, IReadOnlyList<RowTone> tones)
+    {
+        if (_weighed.Take(rows, tones))
+        {
+            Relayout();
+        }
+    }
+
+    /// <summary>
+    /// The lane whose bot the viewer follows in place of the first one out (<see cref="MissionScene.Picked"/>); null,
+    /// which is every live feed, follows as ever.
+    /// </summary>
+    public int? Picked
+    {
+        get => _scene.Picked;
+        set => _scene.Picked = value;
+    }
+
+    /// <summary>The lane of the bot the viewer is on at the moment drawn, or null with no scene or before a first frame.</summary>
+    public int? LaneOn => _hasScene ? _scene.LaneOn : null;
 
     /// <summary>
     /// Makes <paramref name="label"/> a link to the tick <paramref name="at"/>: the one thing in the feed that takes
@@ -682,9 +719,131 @@ public sealed partial class MissionFeedView : Control
         _report.Position = new Vector2(0, Size.Y - footer - report);
         _report.Size = new Vector2(Size.X, report);
 
+        // The rows stand on the footer too, in whatever of the picture the two strips leave.
+        var under = _footer.Visible ? footer : 0f;
+        var weighed = _weighed.Fit(Size.X, Size.Y - (_header.Visible ? header : 0f) - under);
+        _weighed.Visible = weighed > 0f;
+        _weighed.Position = new Vector2(0, Size.Y - under - weighed);
+        _weighed.Size = new Vector2(Size.X, weighed);
+
         _scene.Covered = (
             _header.Visible ? header : 0f,
-            (_footer.Visible ? footer : 0f) + (_report.Visible ? report : 0f));
+            under + (_report.Visible ? report : 0f) + weighed);
+    }
+
+    /// <summary>
+    /// The verbose rows, drawn: a scrim as wide as the view and the rows on it a column at a time, as
+    /// <see cref="ReplayLaneLayout.Verbose"/> stands them. It draws strings and builds no label, because the rows
+    /// change with every decision of the bot picked and a replay scrubbed across a trip crosses dozens.
+    /// </summary>
+    private sealed partial class WeighedRows : Control
+    {
+        private static readonly StyleBoxFlat Back = ShellTheme.Scrim();
+
+        private IReadOnlyList<string> _rows = Array.Empty<string>();
+        private IReadOnlyList<RowTone> _tones = Array.Empty<RowTone>();
+        private VerboseRows _plan;
+
+        /// <summary>The widest row, measured once for the rows held; -1 until then.</summary>
+        private float _widest = -1f;
+
+        public WeighedRows()
+        {
+            MouseFilter = MouseFilterEnum.Ignore;
+            ClipContents = true;
+        }
+
+        public override void _Notification(int what)
+        {
+            if (what == NotificationThemeChanged)
+            {
+                _widest = -1f;
+            }
+        }
+
+        /// <summary>
+        /// Takes <paramref name="rows"/> to show, a tone each; false when they are the ones held. A row's tone is
+        /// what became of its rock, which its words say too, so rows that read the same are lit the same.
+        /// </summary>
+        public bool Take(IReadOnlyList<string> rows, IReadOnlyList<RowTone> tones)
+        {
+            if (rows.SequenceEqual(_rows))
+            {
+                return false;
+            }
+
+            _rows = rows;
+            _tones = tones;
+            _widest = -1f;
+            QueueRedraw();
+            return true;
+        }
+
+        /// <summary>
+        /// Decides how the rows stand in a view <paramref name="width"/> wide with <paramref name="room"/> of height,
+        /// and answers the height of their strip: 0 for no rows, or where not even the first and a count of the rest fit.
+        /// </summary>
+        public float Fit(float width, float room)
+        {
+            var plan = default(VerboseRows);
+            if (_rows.Count > 0)
+            {
+                if (_widest < 0f)
+                {
+                    var font = GetThemeDefaultFont();
+                    _widest = _rows.Max(row => font.GetStringSize(row, HorizontalAlignment.Left, -1, ShellPalette.FontMicro).X);
+                }
+
+                // A row wider than the view is one column and cut, never a reason for none.
+                var column = Mathf.Min(_widest, Mathf.Max(1f, width - (2 * ReplayLaneLayout.VerboseInsetX)));
+                plan = ReplayLaneLayout.Verbose(_rows.Count, column, width, room);
+            }
+
+            if (plan != _plan)
+            {
+                _plan = plan;
+                QueueRedraw();
+            }
+
+            return ReplayLaneLayout.VerboseHeight(plan.Shown > 0 ? plan.Rows : 0);
+        }
+
+        public override void _Draw()
+        {
+            if (_plan.Shown == 0)
+            {
+                return;
+            }
+
+            DrawStyleBox(Back, new Rect2(Vector2.Zero, Size));
+
+            var font = GetThemeDefaultFont();
+            var size = ShellPalette.FontMicro;
+            var wide = (Size.X - (2 * ReplayLaneLayout.VerboseInsetX) - ((_plan.Columns - 1) * ReplayLaneLayout.VerboseGap)) / _plan.Columns;
+            var baseline = (ReplayLaneLayout.VerboseLine + font.GetAscent(size) - font.GetDescent(size)) / 2f;
+            for (var i = 0; i < _plan.Shown; i++)
+            {
+                // The count of rows left out is about the list, as the heading is, and reads as it does.
+                var counts = i >= _plan.Kept;
+                var at = new Vector2(
+                    ReplayLaneLayout.VerboseInsetX + ((i / _plan.Rows) * (wide + ReplayLaneLayout.VerboseGap)),
+                    ReplayLaneLayout.VerboseInsetY + ((i % _plan.Rows) * ReplayLaneLayout.VerboseLine) + baseline);
+                DrawString(
+                    font, at, counts ? ReasonWords.More(_plan.More) : _rows[i], HorizontalAlignment.Left, Mathf.Max(1f, wide), size,
+                    Colour(counts || i >= _tones.Count ? RowTone.Heading : _tones[i]));
+            }
+        }
+
+        /// <summary>
+        /// The rock chosen and the heading are the brightest, the rocks left behind it lit, the refused dim: the eye
+        /// finds the one row the pick came down to without reading sixteen.
+        /// </summary>
+        private static Color Colour(RowTone tone) => tone switch
+        {
+            RowTone.Heading or RowTone.Chosen => ShellPalette.TextTitle,
+            RowTone.Refused => ShellPalette.TextDim,
+            _ => ShellPalette.TextPrimary,
+        };
     }
 
     /// <summary>

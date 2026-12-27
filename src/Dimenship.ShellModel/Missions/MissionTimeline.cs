@@ -384,7 +384,14 @@ public sealed record StagePose(CraftShift Craft, Leg? Bot, TimelineEventKind? Do
     /// (<c>MissionMonitorModel.PickedLane</c>), and a viewer left on the first bot out would show another bot's work
     /// under it.
     /// </summary>
-    public Leg? FollowedOn(int? lane) => Lane(Picked(lane) ?? FollowedLane).Where;
+    public Leg? FollowedOn(int? lane) => Lane(LaneOn(lane)).Where;
+
+    /// <summary>
+    /// The lane <see cref="FollowedOn"/> is on: <paramref name="lane"/> when the trip has it, else the lane a viewer
+    /// follows by itself. A replay's sentence asks this and not the first lane, so before any pick it is about the bot
+    /// in the picture, which is the first one out.
+    /// </summary>
+    public int LaneOn(int? lane) => Picked(lane) ?? FollowedLane;
 
     /// <summary>A lane asked for, when the trip has it.</summary>
     private int? Picked(int? lane) => lane is { } picked && picked >= 0 && picked <= (FurtherCrew?.Count ?? 0) ? picked : null;

@@ -322,6 +322,31 @@ public class IdleTripTests
         Assert.That(PoseOf(IdleAt("dock"), CutsAt("stand_2", "rock_2")).FollowedOn(0), Is.EqualTo(At("dock")));
     }
 
+    /// <summary>
+    /// The sentence under a replay is about the bot its viewer is on, so the two are asked one question: before any
+    /// pick that is the first bot out, and a sentence about the first lane would be about a bot still aboard.
+    /// </summary>
+    [Test]
+    public void TheLaneAViewerIsOn_IsTheOnePicked_AndWithNoneTheOneItFollows()
+    {
+        var out2 = PoseOf(IdleAt("dock"), CutsAt("stand_2", "rock_2"));
+
+        Assert.That(out2.LaneOn(null), Is.EqualTo(1), "the first that is out");
+        Assert.That(out2.LaneOn(0), Is.Zero, "picked, though it idles");
+        Assert.That(out2.LaneOn(9), Is.EqualTo(1), "a lane the trip has not is no pick");
+        Assert.That(out2.LaneOn(-1), Is.EqualTo(1));
+        Assert.That(PoseOf(null, null, CutsAt("stand_3", "rock_2")).LaneOn(null), Is.EqualTo(2));
+        Assert.That(PoseOf(IdleAt("dock")).LaneOn(null), Is.Zero, "none out: the first");
+
+        foreach (var pose in new[] { out2, PoseOf(null, null, CutsAt("stand_3", "rock_2")), PoseOf(IdleAt("dock")) })
+        {
+            for (int? lane = -1; lane < 4; lane++)
+            {
+                Assert.That(pose.FollowedOn(lane), Is.EqualTo(pose.FollowedOn(pose.LaneOn(lane))), "the lane named is the lane followed");
+            }
+        }
+    }
+
     [Test]
     public void WithNoPick_TheViewerFollowsAsBefore()
     {

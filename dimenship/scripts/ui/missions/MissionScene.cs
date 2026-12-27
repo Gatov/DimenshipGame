@@ -495,7 +495,19 @@ public sealed partial class MissionScene : Control
     /// focus then, and an empty station frames itself on the dock beside it.
     /// </summary>
     /// <remarks>A scene that gives a <see cref="SceneArt.FocusY"/> is framed at that height whatever the bot does, and follows along x alone.</remarks>
+    /// <remarks>With a lane <see cref="Picked"/> it is that lane's bot, whatever it does (<see cref="StagePose.FollowedOn"/>).</remarks>
     public (int X, int Y)? Focus => Action is { } at ? (at.X, _art?.FocusY ?? at.Y) : null;
+
+    /// <summary>
+    /// The lane whose bot a viewer follows in place of the first one out, or null to follow as ever. Only a replay sets
+    /// it, to the lane the player pressed (<c>MissionMonitorModel.PickedLane</c>): the sentence under it is about that
+    /// bot, and a viewer left on another would show one bot's work over another's reason. A lane the trip has not is
+    /// no pick.
+    /// </summary>
+    public int? Picked { get; set; }
+
+    /// <summary>The lane of the bot a viewer follows now (<see cref="StagePose.LaneOn"/>), or null before a moment is drawn.</summary>
+    public int? LaneOn => _pose?.LaneOn(Picked);
 
     /// <summary>The stretch a viewer should hold in view along x, wider than <see cref="Focus"/>, or null when the focus is all there is to follow.</summary>
     public (int From, int To)? InView => _covert.Visible ? _covert.InView : null;
@@ -514,7 +526,7 @@ public sealed partial class MissionScene : Control
                 return ((int)Math.Round(covert.X), (int)Math.Round(covert.Y));
             }
 
-            if (_pose?.Followed is { } bot)
+            if (_pose?.FollowedOn(Picked) is { } bot)
             {
                 return At(bot);
             }
@@ -543,7 +555,7 @@ public sealed partial class MissionScene : Control
         _keptAt.Clear();
         if (_art is not null && _pose is not null)
         {
-            _pose.KeptInView(_kept);
+            _pose.KeptInView(_kept, Picked);
             foreach (var leg in _kept)
             {
                 _keptAt.Add(At(leg));

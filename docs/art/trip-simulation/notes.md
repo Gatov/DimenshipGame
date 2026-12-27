@@ -315,6 +315,41 @@ VERBOSE rows stand in columns over the picture's foot**, on a dark strip, where 
 **No word of the plan's table was changed.** B and C below are kept for what they cost, which is why they were not
 chosen: B loses its sentence before the lanes go, and C takes a quarter of the picture at every size.
 
+## A, as built
+
+`reasons-built-*` are the game itself at 1536 by 864, at the demo's `tune_miners` checkpoint, on the replay of the
+two-bot trip to the Rift and on a simulation of its field. They were taken as step 2's were, by a driver inside the game
+that pressed where a pointer would and saved the frame, and that was never committed.
+
+- `1-two-bots-before-any-press`: the replay mid-work with nothing pressed. The sentence is about HM-K8, the bot the
+  picture follows, and its name is lit behind the pointer.
+- `2-after-a-press-on-the-other-lane`: a press on HM-B3's lane. The replay went to that tick, the pointer and the
+  sentence are HM-B3's, and the picture is on HM-B3 at its rock.
+- `2b-after-a-press-on-the-other-name`: a press on HM-K8's name. The sentence is HM-K8's again and the replay did not
+  move.
+- `3-a-wait-names-the-stage-that-refused`, `3b-a-wait-verbose`: a simulation whose virtual bots fly a program made for
+  the picture, which takes only free rocks of no more than 600 kg. HM-K8's copy runs out of them and waits:
+  `WAITING AT THE CRAFT · FIND: where load <= 600 kg refused all 10 rocks left`. At VERBOSE every rock is a dim row
+  ending in the stage that refused it (3b).
+- `4a-flying-home-under-a-rule`, `4b-flying-home-after-the-recall`: `FLYING HOME · GO HOME: if this carries cargo`, and
+  at the trip's end `FLYING HOME · THE CRAFT RECALLED IT: THE HOLD IS FULL`.
+- `5-a-simulation-names-a-virtual-bot`: the simulation mid-work. The sentence opens `HM-K8 (VIRTUAL)`, as its lane does.
+- `6a-verbose-at-a-pick`, `6b-verbose-at-a-kept-target`: the rows over the picture's foot, a column at a time. The rock
+  chosen reads as bright as the heading and ends `1ST`. A target kept says when it was picked:
+  `TICK 62 · DECIDED AT TICK 62 · PICKED AT TICK 53`.
+- `7a` to `7c`: the shortest console that keeps its lanes, a view of 183 units, plain (7a) and at VERBOSE (7b), where
+  the rows take the picture's foot and nothing of the lanes or the row of controls. A step shorter (7c) the lanes, the
+  sentence and the rows are gone together.
+- `7d-a-narrow-window`, `7e-a-narrow-window-verbose`: the window at 940 by 660.
+- `8a-in-transit-no-sentence`, `8b-at-the-end-the-report-as-before`: outside the work the line is empty and keeps its
+  place, no name is marked, and the report stands where it stood.
+- `9a-the-corridors-replay-unchanged`, `9b-a-pads-live-feed-unchanged`: the evidence trip's replay and a pad's live
+  feed, which have no lanes and so nothing of this.
+
+**Where the game differs from the drawing.** A press on a bot's name picks it without moving the replay, which the
+drawing did not have. The dots between the sentence's parts are not dimmed. Where the rows do not all fit, the last
+cell reads `+ 9 MORE ROCKS`.
+
 ## What all three share
 
 - **One sentence, of three parts**: the bot's name as its lane has it, what it is doing, and the cause. `HM-B3 · WAITING

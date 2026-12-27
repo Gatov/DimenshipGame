@@ -229,7 +229,7 @@ public sealed partial class MissionMonitorPanel : PanelBase
         {
             _feed.Visible = false;
             _log.Visible = false;
-            _replay.Show(PadWord(replay.Mission.Dock), replay, model.Lanes, snapshot, model.Simulation);
+            _replay.Show(PadWord(replay.Mission.Dock), model, snapshot);
         }
         else if (mainKey.Pad is { } pad && featured?.Mission is { } mission)
         {

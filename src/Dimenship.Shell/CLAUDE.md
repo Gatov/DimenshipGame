@@ -77,7 +77,7 @@ A recording therefore draws what a live run draws.
 
 **`ReplayLaneLayout` is where a replay's lanes stand** (trip simulation spec, Decision 13; look A of
 `docs/art/trip-simulation/`), in layout units: a lane 10 high and 4 apart, 6 and 3 past four bots, with a margin of 4
-over the first and under the last where a mark's pip and the moment's cap stand.
+over the first and under the last where a mark's pip and the moment's cap stand, and one line under them all.
 
 - **The lanes are shown whole or not at all** (`HeightIn`): they take their height from the scene, and where that would
   leave it under `SceneLeast` (96) none is shown. Half the lanes would read as the whole crew.
@@ -89,6 +89,12 @@ over the first and under the last where a mark's pip and the moment's cap stand.
   scrub, which is the one control of its row that stretches, so its room is otherwise the clock's and the buttons' at
   any size of window, and a one-bot replay or a trip with a wait has no legend. The scrub keeps `ScrubLeast` (240).
   **A legend that still does not all fit is left out whole** (`Legend`), for the same reason as the lanes.
+- **The sentence under the lanes goes with them** (`SentenceLine`, 20, inside `HeightIn`; trip simulation spec,
+  Decision 16, variant A): lanes kept where their sentence did not fit would take its height from the scene.
+- **The verbose rows stand a column at a time over the picture's foot** (`Verbose`, a `VerboseRows`; Decision 17), in as
+  many columns as fit and no more rows than they need. **Where they do not all fit, the last cell that does counts
+  those left out**, and where not even the heading and that count fit, none is shown: rows cut off with no word read
+  as every rock the pick weighed.
 - `LaneAt`, `InBand`, `MarkLaneAt` and `MarkAt` say what a pointer is on: a mark's pip stands half over its lane's top edge, so
   the room just over a lane is that lane's for a mark, and a pointer within `MarkReach` of a mark means the mark.
 

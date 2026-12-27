@@ -360,14 +360,14 @@ new rule of where things stand, `ShellPalette` / `ShellTheme`, `dimenship/script
 
 **Consumes:** `MissionMonitorModel.Reasons`, `PickedLane`, `PickLane`; `ShellContext.Verbose`.
 
-- [ ] **Step 1:** `ReplayLanesView` raises the lane pressed beside the tick; the replay view calls `PickLane`. The
+- [x] **Step 1:** `ReplayLanesView` raises the lane pressed beside the tick; the replay view calls `PickLane`. The
   lane shown is `PickedLane`, else the lane the feed's viewer follows. Its name on its lane is told from the others
   as Task 0 chose.
-- [ ] **Step 2:** The sentence is set each frame the tick or the lane changes, from `Reasons.Sentence`, cut short and
+- [x] **Step 2:** The sentence is set each frame the tick or the lane changes, from `Reasons.Sentence`, cut short and
   never wrapped. With no reasons, or outside the work, its place stays and is empty, so nothing moves when it comes.
-- [ ] **Step 3:** At `ShellContext.Verbose`, read each frame, the rows stand where Task 0 chose. They take no height
+- [x] **Step 3:** At `ShellContext.Verbose`, read each frame, the rows stand where Task 0 chose. They take no height
   from the lanes or the row of controls.
-- [ ] **Step 4: Look at it, in the built game**, one Godot at a time, and keep a picture of each as
+- [x] **Step 4: Look at it, in the built game**, one Godot at a time, and keep a picture of each as
   `docs/art/trip-simulation/reasons-built-*.png`:
   1. A two-bot replay mid-work before any press: the sentence is the followed bot's.
   2. After a press on the other lane: its name is marked, the sentence is its, and the replay moved.
@@ -378,8 +378,8 @@ new rule of where things stand, `ShellPalette` / `ShellTheme`, `dimenship/script
   7. The shortest console and a narrow window, plain and VERBOSE.
   8. In transit and at the replay's end: no sentence, and the report as before.
   9. The corridor's replay and a pad's live feed: unchanged.
-- [ ] **Step 5:** Add the invariant and a pointer to the missions view's `CLAUDE.md`.
-- [ ] **Step 6:** Commit: `feat: a replay says what the bot picked is doing, and which rule made it so`.
+- [x] **Step 5:** Add the invariant and a pointer to the missions view's `CLAUDE.md`.
+- [x] **Step 6:** Commit: `feat: a replay says what the bot picked is doing, and which rule made it so`.
 
 ### Task 7: The documents, and the checks of the whole
 

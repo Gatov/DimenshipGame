@@ -46,6 +46,16 @@ namespace Dimenship.Ui;
 /// never go. A replay whose trip took another length than it plays wears <see cref="ReplayWords.NewerRules"/> in the
 /// row, where SIMULATION stands, and as the scene's line.
 /// </para>
+/// <para>
+/// <b>Under the lanes one line says what a bot is doing and which rule made it so</b> (Decisions 16 and 17; variant A of
+/// <c>docs/art/trip-simulation/</c>, the owner's choice). The bot is the one the player pressed
+/// (<see cref="MissionMonitorModel.PickedLane"/>), and before any press the one the picture follows, so the sentence is
+/// never about a bot out of sight; its name on its lane is lit behind a pointer. The line has its place wherever the
+/// lanes have and is empty outside the work, so nothing moves when a sentence comes, and it goes with the lanes. At
+/// VERBOSE the rocks that bot's pick weighed stand over the picture's foot (<see cref="MissionFeedView.ShowWeighed"/>).
+/// This view words nothing and works no cause out: the sentence and the rows are
+/// <see cref="MissionMonitorModel.Reasons"/>', asked again only when the tick or the lane changes.
+/// </para>
 /// </summary>
 public sealed partial class MissionReplayView : VBoxContainer
 {
@@ -67,6 +77,22 @@ public sealed partial class MissionReplayView : VBoxContainer
     /// site with no field, the corridor's.
     /// </summary>
     private ReplayLanes? _lanes;
+
+    /// <summary>The model the replay is of: its reasons and the lane picked are read from it, and a press on a lane told to it.</summary>
+    private MissionMonitorModel? _model;
+
+    /// <summary>The line under the lanes, laid out by <see cref="Place"/> with them, and its words.</summary>
+    private readonly PanelContainer _sentence;
+    private readonly Label _said;
+
+    /// <summary>The room between the lanes' band, which ends in a margin of its own, and the sentence's box.</summary>
+    private const int SentenceLead = 2;
+
+    /// <summary>
+    /// What the sentence and the rows were last asked for: the reasons, the lane, the tick and whether the rows were
+    /// wanted. A replay standing still asks nothing again, and one playing asks once a tick and not once a frame.
+    /// </summary>
+    private (ReplayReasons? Reasons, int Lane, long Tick, bool Verbose)? _asked;
 
     /// <summary>The words of a replay flown under other rules than its trip, in the row every size of the view keeps.</summary>
     private readonly PanelContainer _newer;
@@ -135,7 +161,18 @@ public sealed partial class MissionReplayView : VBoxContainer
 
         _lanesView = new ReplayLanesView { Visible = false };
         _lanesView.Pressed += (tick, mark) => GoTo(tick, hold: mark);
+        _lanesView.LanePicked += lane => _model?.PickLane(lane);
         _body.AddChild(_lanesView);
+
+        _sentence = new PanelContainer { Visible = false };
+        _sentence.AddThemeStyleboxOverride("panel", ShellTheme.LineBox());
+        _said = ShellTheme.Text("", ShellTheme.Tag);
+        _said.ClipText = true;
+        _said.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        _said.VerticalAlignment = VerticalAlignment.Center;
+        _said.MouseFilter = MouseFilterEnum.Ignore;
+        _sentence.AddChild(_said);
+        _body.AddChild(_sentence);
 
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", RowGap);
@@ -208,24 +245,31 @@ public sealed partial class MissionReplayView : VBoxContainer
     }
 
     /// <summary>
-    /// Shows <paramref name="replay"/> of a trip from the pad <paramref name="padWord"/> names, over its
-    /// <paramref name="lanes"/> (<see cref="MissionMonitorModel.Lanes"/>). Called with every snapshot; a replay already
-    /// showing is left where it stands. The snapshot is the vessel as it is now, which the row's offers are asked of.
+    /// Shows the replay <paramref name="model"/> has open, of a trip from the pad <paramref name="padWord"/> names, over
+    /// its lanes (<see cref="MissionMonitorModel.Lanes"/>). Called with every snapshot; a replay already showing is left
+    /// where it stands. The snapshot is the vessel as it is now, which the row's offers are asked of.
     /// </summary>
-    public void Show(string padWord, MissionReplay replay, ReplayLanes? lanes, WorldSnapshot snapshot, SimulatedTrip? simulation)
+    public void Show(string padWord, MissionMonitorModel model, WorldSnapshot snapshot)
     {
+        if (model.Replay is not { } replay)
+        {
+            return;
+        }
+
+        _model = model;
         if (!ReferenceEquals(replay, _replay))
         {
             _replay = replay;
-            _simulation = simulation;
+            _simulation = model.Simulation;
             _padWord = padWord;
             _shown = null;
             _row = null;
+            _asked = null;
             _dragging = false;
             _feed.Forget();
 
-            _lanes = lanes;
-            _lanesView.Show(lanes);
+            _lanes = model.Lanes;
+            _lanesView.Show(_lanes);
             _newer.Visible = replay.UnderNewerRules;
             Place();
             Present(replay, 0);
@@ -235,20 +279,59 @@ public sealed partial class MissionReplayView : VBoxContainer
     }
 
     /// <summary>
-    /// Stands the picture over the lanes: the lanes at the height their bots need, or not at all where that would leave
-    /// the picture under its least height. Never some of them.
+    /// Stands the picture over the lanes and the lanes over their sentence: the lanes at the height their bots need
+    /// with the sentence's line under them, or neither where that would leave the picture under its least height.
+    /// Never some of the lanes, and never the lanes without the line.
     /// </summary>
     private void Place()
     {
         var gap = GetThemeConstant("separation");
         var high = ReplayLaneLayout.HeightIn((int)_body.Size.Y - gap, _lanes?.Bots.Count ?? 0);
+        var line = high > 0 ? ReplayLaneLayout.SentenceLine : 0;
 
         _lanesView.Visible = high > 0;
-        _lanesView.Position = new Vector2(0, _body.Size.Y - high);
+        _lanesView.Position = new Vector2(0, _body.Size.Y - line - high);
         _lanesView.Size = new Vector2(_body.Size.X, high);
+        _sentence.Visible = high > 0;
+        _sentence.Position = new Vector2(0, _body.Size.Y - line + SentenceLead);
+        _sentence.Size = new Vector2(_body.Size.X, Math.Max(0, line - SentenceLead));
         _feed.Position = Vector2.Zero;
-        _feed.Beside = high > 0 ? high + gap : 0;
+        _feed.Beside = high > 0 ? high + line + gap : 0;
         _feed.Size = new Vector2(_body.Size.X, _body.Size.Y - _feed.Beside);
+    }
+
+    /// <summary>
+    /// Says what the bot the replay is on is doing and why, marks its name, and at VERBOSE hands the feed the rocks its
+    /// pick weighed. The bot is the one pressed, else the one the picture follows at the moment drawn. Without the
+    /// lanes there is no line to say it in and nothing is asked: rows with no sentence over them would explain a bot
+    /// the view does not name.
+    /// </summary>
+    private void Say(MissionReplay replay)
+    {
+        var picked = _model?.PickedLane;
+        var reasons = _lanesView.Visible ? _model?.Reasons : null;
+        var lane = picked ?? _feed.LaneOn ?? 0;
+        var asked = (reasons, lane, replay.TicksFromLaunch, _context.Verbose);
+        if (asked != _asked)
+        {
+            _asked = asked;
+            var said = reasons?.Sentence(lane, replay.TicksFromLaunch) ?? "";
+            if (_said.Text != said)
+            {
+                _said.Text = said;
+
+                // Cut short at the view's width and never wrapped, so the whole of it is here.
+                _sentence.TooltipText = said;
+            }
+
+            var verbose = reasons is not null && _context.Verbose;
+            _feed.ShowWeighed(
+                verbose ? reasons!.Rows(lane, replay.TicksFromLaunch) : Array.Empty<string>(),
+                verbose ? reasons!.Tones(lane, replay.TicksFromLaunch) : Array.Empty<RowTone>());
+        }
+
+        // A pick is marked for as long as it stands; the bot the picture follows only while there is a sentence about it.
+        _lanesView.Mark(reasons is null ? null : picked ?? (_said.Text.Length > 0 ? lane : null));
     }
 
     /// <summary>
@@ -380,7 +463,10 @@ public sealed partial class MissionReplayView : VBoxContainer
             }
         }
 
+        // Before the frame, so the picture turns to a bot just pressed in the frame that says its sentence.
+        _feed.Picked = _model?.PickedLane;
         _feed.Frame(delta, replay.Tick, replay.SubTickPermille, replay.MsPerTick);
+        Say(replay);
 
         // Asked of the scrub each frame: the row's buttons come and go, and the scrub's ends with them.
         var start = _scrub.GlobalPosition.X - _lanesView.GlobalPosition.X + (ShellTheme.SliderGrabberSize / 2f);

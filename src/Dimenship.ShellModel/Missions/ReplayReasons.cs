@@ -86,26 +86,39 @@ public sealed class ReplayReasons
     /// weighed, in number order. A target kept shows the rocks as its pick weighed them, and a cause with no pick has
     /// the first row alone. None outside the work.
     /// </summary>
-    public IReadOnlyList<string> Rows(int lane, long ticksFromLaunch)
+    public IReadOnlyList<string> Rows(int lane, long ticksFromLaunch) =>
+        Weighed(lane, ticksFromLaunch).Select(row => row.Text).ToList();
+
+    /// <summary>
+    /// What each of <see cref="Rows"/>' rows is, in their order, for a view to light them by: the heading, the rock
+    /// chosen, the others left, and the refused. Sixteen rows of one tone make the player read every one for the rock
+    /// that was chosen, and a view that told them apart by their words would decide what the words mean.
+    /// </summary>
+    public IReadOnlyList<RowTone> Tones(int lane, long ticksFromLaunch) =>
+        Weighed(lane, ticksFromLaunch).Select(row => row.Tone).ToList();
+
+    private List<(string Text, RowTone Tone)> Weighed(int lane, long ticksFromLaunch)
     {
+        var rows = new List<(string, RowTone)>();
         if (!InTheWork(lane, ticksFromLaunch))
         {
-            return Array.Empty<string>();
+            return rows;
         }
 
         var entry = _trace.At(lane, ticksFromLaunch - _lanes.WorkStart);
         var pick = PickOf(lane, entry);
-        var rows = new List<string>
-        {
+        rows.Add((
             ReasonWords.Decided(
                 ticksFromLaunch, _lanes.WorkStart + entry.At, entry.Cause == TraceCause.Kept ? _lanes.WorkStart + pick.At : null),
-        };
+            RowTone.Heading));
         if (pick.Weighed is { } weighed && Target(lane, pick) is { } target)
         {
-            rows.AddRange(weighed.Candidates.Select(rock => ReasonWords.Row(
-                rock.Number,
-                Properties().Where(p => rock.Numbers.ContainsKey(p.Id)).Select(p => Reading(p, rock.Numbers[p.Id])),
-                rock.RefusedBy is { } stage ? ReasonWords.RefusedBy(Words(target.Stages[stage])) : ReasonWords.Place(rock.Place!.Value))));
+            rows.AddRange(weighed.Candidates.Select(rock => (
+                ReasonWords.Row(
+                    rock.Number,
+                    Properties().Where(p => rock.Numbers.ContainsKey(p.Id)).Select(p => Reading(p, rock.Numbers[p.Id])),
+                    rock.RefusedBy is { } stage ? ReasonWords.RefusedBy(Words(target.Stages[stage])) : ReasonWords.Place(rock.Place!.Value)),
+                rock.RefusedBy is not null ? RowTone.Refused : rock.Place == 1 ? RowTone.Chosen : RowTone.Left)));
         }
 
         return rows;
@@ -203,4 +216,17 @@ public sealed class ReplayReasons
         var symbol = $" {RuleText.Symbol(Comparison.Equal)} ";
         return ReasonWords.Reading(property, value, line[(line.IndexOf(symbol, StringComparison.Ordinal) + symbol.Length)..]);
     }
+}
+
+/// <summary>
+/// What one of a replay's verbose rows is (<see cref="ReplayReasons.Tones"/>): the heading that gives the ticks, the
+/// rock the pick chose, a rock it left in the order behind that one, or a rock a stage refused. A view lights a row by
+/// this and never by reading its words.
+/// </summary>
+public enum RowTone
+{
+    Heading,
+    Chosen,
+    Left,
+    Refused,
 }

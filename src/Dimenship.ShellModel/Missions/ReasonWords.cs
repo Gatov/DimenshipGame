@@ -112,6 +112,9 @@ public static class ReasonWords
         return Number(place) + suffix;
     }
 
+    /// <summary>The last cell of rows a view is too short to show whole: how many rocks it left out.</summary>
+    public static string More(int rocks) => $"+ {Number(rocks)} MORE {(rocks == 1 ? "ROCK" : "ROCKS")}";
+
     /// <summary>A rule's name as the program's text heads it.</summary>
     private static string Heading(string rule) => rule.ToUpperInvariant();
 
