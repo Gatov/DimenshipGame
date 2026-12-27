@@ -56,9 +56,11 @@ namespace Dimenship.Ui;
 /// Whether the centre view is the Programs screen, whose top-right corner holds the blocks. The tracker stands in that
 /// corner of every other view while the side column is hidden, and there it would cover the block the lesson asks for.
 /// </param>
-/// <param name="CameraFitted">
-/// Whether an evidence bot has its camera (<see cref="PublisherDemo.CameraFitted"/>), which the beat that
-/// makes the bot asks for. A reading and not a snapshot's, because a draft is the shell's and no world knows it.
+/// <param name="Facts">
+/// What only the shell can say of the player's doings (<see cref="PublisherDemo.Facts"/>): whether an evidence bot has
+/// its camera, whether a crew's replay was asked why, and whether the miners' lesson was tried in a simulation. A
+/// reading and not a snapshot's, because a draft, a pick on a replay and a simulation are the shell's and no world
+/// knows them.
 /// </param>
 public sealed record DemoPorts(
     Action RunTrip,
@@ -68,4 +70,4 @@ public sealed record DemoPorts(
     Action MakeWay,
     Action<string> RecordStoryFlag,
     Func<bool> ProgramsShown,
-    Func<bool> CameraFitted);
+    Func<ShellFacts> Facts);

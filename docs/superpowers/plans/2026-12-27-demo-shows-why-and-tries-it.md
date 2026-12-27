@@ -205,8 +205,8 @@ The body is Decision 4's paragraph, word for word. The briefing's hint is the fi
   the camera alone (review focus 1). `PresenterKit` hands `WouldTick` the same reading.
 - `ObjectiveChecklist` draws a hint under every step `HintedObjectives` names.
 
-- [ ] **Step 1:** Implement. `dotnet build dimenship/Dimenship.csproj` is clean.
-- [ ] **Step 2: Look at it in the built game** (Campaign with `--presenter`, F7 to beat 9), one Godot at a time, and keep a
+- [x] **Step 1:** Implement. `dotnet build dimenship/Dimenship.csproj` is clean.
+- [x] **Step 2: Look at it in the built game** (Campaign with `--presenter`, F7 to beat 9), one Godot at a time, and keep a
   picture of each in `docs/art/trip-simulation/` as `beat9-built-*.png`:
   1. Beat 9's checklist at its start: six lines, the replay's hint and the program's hint both standing.
   2. With the vessel paused: REPLAY from the log, a press on a mark. The first line ticks at once.
@@ -218,8 +218,8 @@ The body is Decision 4's paragraph, word for word. The briefing's hint is the fi
   7. F5 in the beat: both lines are open again and no replay is up.
   8. The checklist at the smallest window the demo supports: nothing is cut or covers the inspector.
   If 3 or 8 fails, stop and report with the picture; do not change the replay's or the checklist's layout rules alone.
-- [ ] **Step 3:** Add the invariant to `dimenship/scripts/ui/demo/CLAUDE.md` in two sentences with a pointer to the spec.
-- [ ] **Step 4:** Commit: `feat: the demo's checklist ticks on a replay asked why and a simulation run`.
+- [x] **Step 3:** Add the invariant to `dimenship/scripts/ui/demo/CLAUDE.md` in two sentences with a pointer to the spec.
+- [x] **Step 4:** Commit: `feat: the demo's checklist ticks on a replay asked why and a simulation run`.
 
 ### Task 5: The autopilot plays the new presses
 

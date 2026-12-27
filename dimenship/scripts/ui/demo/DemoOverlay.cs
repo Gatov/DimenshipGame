@@ -84,8 +84,8 @@ public sealed partial class DemoOverlay : Control
     /// <summary>Whether the tracker was last placed with the Programs screen up, which is where its corner moves.</summary>
     private bool _placedOverPrograms;
 
-    /// <summary>The camera reading the director was last handed.</summary>
-    private bool _cameraFitted;
+    /// <summary>The shell's facts the director was last handed.</summary>
+    private ShellFacts _facts;
 
     /// <summary>Frame milliseconds (<see cref="FrameClock"/>) into the reveal of the briefing or plate on screen.</summary>
     private long _revealMs;
@@ -266,8 +266,8 @@ public sealed partial class DemoOverlay : Control
 
     private void Observe(WorldSnapshot snapshot)
     {
-        _cameraFitted = _ports.CameraFitted();
-        _director.Observe(snapshot, _cameraFitted);
+        _facts = _ports.Facts();
+        _director.Observe(snapshot, _facts);
     }
 
     /// <summary>
@@ -366,9 +366,10 @@ public sealed partial class DemoOverlay : Control
             return;
         }
 
-        // Fitting the camera to a draft changes no snapshot, so while the vessel is paused nothing would be delivered and the
-        // checklist would stand unticked over a camera the player has just fitted.
-        if (_snapshot is not null && _cameraFitted != _ports.CameraFitted())
+        // Fitting the camera to a draft, picking a bot on a replay and running a simulation change no snapshot, so while
+        // the vessel is paused nothing would be delivered and the checklist would stand unticked over what the player
+        // has just done.
+        if (_snapshot is not null && _facts != _ports.Facts())
         {
             Deliver(_snapshot);
         }
