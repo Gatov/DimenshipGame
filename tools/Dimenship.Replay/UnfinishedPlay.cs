@@ -238,21 +238,21 @@ public sealed class UnfinishedPlay(string name, long restTicks) : IController
     }
 
     /// <summary>
-    /// Orders each part a goal's recipe takes that a factory makes: what storage has not got free, in whole runs. By
+    /// Orders each part a goal's recipe takes that a factory makes: what storage has not got free. By
     /// recipe, as MAKE HERE orders, because an order that names none counts what storage already has of its goal, which
     /// was taken off here. An order placed next ranks below them.
     /// </summary>
     private static void OrderParts(ControllerContext context, Rules rules, ItemAmount goal)
     {
         var recipe = context.Catalog.Schematics.ForOutput(goal.Item).First(s => !s.ByRequestOnly);
-        var runs = (goal.Quantity + recipe.Output.Quantity - 1) / recipe.Output.Quantity;
+        var lots = (goal.Quantity + recipe.Output.Quantity - 1) / recipe.Output.Quantity;
         foreach (var input in recipe.Inputs)
         {
-            OrderPart(context, rules, input.Item, runs * input.Quantity - context.FreeInHold(input.Item));
+            OrderPart(context, rules, input.Item, lots * input.Quantity - context.FreeInHold(input.Item));
         }
     }
 
-    /// <summary>Orders at least <paramref name="lacked"/> of a part a factory makes, in whole runs. Null for nothing, for what no factory makes, and when refused.</summary>
+    /// <summary>Orders at least <paramref name="lacked"/> of a part a factory makes, in whole pieces. Null for nothing, for what no factory makes, and when refused.</summary>
     private static OrderId? OrderPart(ControllerContext context, Rules rules, ItemId part, long lacked)
     {
         if (lacked <= 0 || rules.ReactorGoods.Contains(part)

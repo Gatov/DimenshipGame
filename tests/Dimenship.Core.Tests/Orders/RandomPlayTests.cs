@@ -329,6 +329,23 @@ public class RandomPlayChecksTests
         Assert.That(ledger.StepAndCheck(), Does.Contain(hold.Stock[at].Item.Value));
     }
 
+    /// <summary>The two faults of a run that lose no material, so only the ledger's look at the run in hand can see them.</summary>
+    [Test]
+    public void TheLedger_SaysSo_WhenARunIsLargerThanItsEnergy_OrShortBeforeTheLast()
+    {
+        var engine = OrderEngine.WithHold(new ItemAmount(DefaultVessel.BasicMetals, 1_000_000));
+        OrderEngine.OrderedBatch(engine, DefaultVessel.FactoryA, 2);
+        var order = OrderEngine.Order(engine, DefaultVessel.Component, 32_000, DefaultVessel.PressComponents, DefaultVessel.FactoryA);
+        var job = OrderEngine.Job(engine, order);
+        new MaterialLedger(engine).AdvanceUntil(() => job.RunActive, 200, "the first of two runs starts");
+
+        job.RunLots = 17;
+        Assert.That(new MaterialLedger(engine).StepAndCheck(), Does.Contain("factory_a makes 17 lots in a run that has energy for 16"));
+
+        job.RunLots = 15;
+        Assert.That(new MaterialLedger(engine).StepAndCheck(), Does.Contain("factory_a makes 15 lots of 16 with 16 more of its load to make"));
+    }
+
     /// <summary>The roster's check fires on a bot whose stock is gone, on one with no program, and on one in two places.</summary>
     [Test]
     public void TheRosterCheck_SaysSo_WhenABotAndItsStockPart_OrItKeepsNothing()

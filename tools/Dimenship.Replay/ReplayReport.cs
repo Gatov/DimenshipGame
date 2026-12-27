@@ -36,7 +36,7 @@ public static class ReplayReport
         {
             // Only a script that sets the rooms has the line, so a report on the vessel's own reads
             // without it.
-            Line(text, $"- Every room: program {(result.Program is { } p ? $"{p} where it runs" : "its own")}{(result.Batch is { } b ? $", queued work {N(b)} at a time in a factory" : "")}");
+            Line(text, $"- Every room: program {(result.Program is { } p ? $"{p} where it runs" : "its own")}{(result.Batch is { } b ? $", queued work {N(b)} full {(b == 1 ? "run" : "runs")} at a time in a factory" : "")}");
         }
 
         if (result.Programs.Count > 0)

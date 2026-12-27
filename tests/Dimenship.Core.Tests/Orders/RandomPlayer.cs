@@ -975,8 +975,8 @@ internal sealed class RandomPlayer
         var willTake = 0L;
         if (room.Batch is { } batch && State.Tasks.Task(batch.Job) is { } job)
         {
-            var perRun = RecipeOf(job).Inputs.Where(i => i.Item == item).Sum(i => i.Quantity);
-            willTake = (batch.Lots - batch.StartedLots) * perRun;
+            var perLot = RecipeOf(job).Inputs.Where(i => i.Item == item).Sum(i => i.Quantity);
+            willTake = (batch.Lots - batch.StartedLots) * perLot;
         }
 
         return Math.Max(0, here + bound - willTake);
@@ -1006,8 +1006,8 @@ internal sealed class RandomPlayer
         var willTake = 0L;
         if (room.Batch is { } batch && State.Tasks.Task(batch.Job) is { } job)
         {
-            var perRun = RecipeOf(job).Inputs.Where(i => i.Item == item).Sum(i => i.Quantity);
-            willTake = (batch.Lots - batch.StartedLots) * perRun;
+            var perLot = RecipeOf(job).Inputs.Where(i => i.Item == item).Sum(i => i.Quantity);
+            willTake = (batch.Lots - batch.StartedLots) * perLot;
         }
 
         return bound > willTake;
@@ -1563,8 +1563,9 @@ internal sealed class RandomPlayer
 
             foreach (var input in RecipeOf(job).Inputs)
             {
-                change[input.Item] = change.GetValueOrDefault(input.Item) - input.Quantity;
-                change[scrap] = change.GetValueOrDefault(scrap) + Catalog.Item(input.Item)!.WeightOf(input.Quantity);
+                var taken = job.RunLots * input.Quantity;
+                change[input.Item] = change.GetValueOrDefault(input.Item) - taken;
+                change[scrap] = change.GetValueOrDefault(scrap) + Catalog.Item(input.Item)!.WeightOf(taken);
             }
         }
 
@@ -1921,7 +1922,7 @@ internal sealed class RandomPlayer
         s.Output.Item == item && !s.ByRequestOnly && s.RequiredFacilityType == FacilityType.Factory);
 
     /// <summary>
-    /// The way out the screen names: orders the part a room lacks, in whole runs, and moves it to <paramref name="place"/>.
+    /// The way out the screen names: orders the part a room lacks, in whole pieces, and moves it to <paramref name="place"/>.
     /// The recipe is named, as MAKE HERE names it: an order that names none counts what storage has to spare of its goal
     /// first, and the parts are lacked whatever that is. A refusal is a fault, since a player who did what the screen says would meet it.
     /// </summary>
@@ -1964,8 +1965,9 @@ internal sealed class RandomPlayer
     };
 
     /// <summary>
-    /// Six programs a player might write: bulkheads kept in storage, Components before queued work, the spec's two that make
-    /// parts, Technical Materials before metal, and a pad that unloads while storage has room.
+    /// Seven programs a player might write: bulkheads kept in storage, Components before queued work, the spec's two that make
+    /// parts, parts made a few at a time in runs that are never full, Technical Materials before metal, and a pad that unloads
+    /// while storage has room.
     /// </summary>
     private static readonly (FacilityType For, IReadOnlyList<ProgramRule> Rules)[] Written =
     {
@@ -1991,13 +1993,26 @@ internal sealed class RandomPlayer
         }),
         (FacilityType.Factory, SpecPrograms.MakesItsParts),
         (FacilityType.Factory, SpecPrograms.AnswersNeeds),
+        (FacilityType.Factory, new[]
+        {
+            SpecPrograms.QueuedWorkFirst,
+            new ProgramRule("Modules", new RuleStep[]
+            {
+                SpecPrograms.If(SpecPrograms.Needed(DefaultVessel.Module), new RuleStep[] { new SetJob(DefaultVessel.Module, SpecPrograms.UpToNeedAmount(3_000)) }),
+            }),
+            new ProgramRule("Components", new RuleStep[]
+            {
+                SpecPrograms.If(SpecPrograms.Needed(DefaultVessel.Component), new RuleStep[] { new SetJob(DefaultVessel.Component, SpecPrograms.UpToNeedAmount(1_000)) }),
+            }),
+            SpecPrograms.LoadWhatJobNeeds,
+        }),
         (FacilityType.MatterReactor, TechnicalFirst),
         (FacilityType.MissionDock, SpecPrograms.UnloadBelow80.Rules),
     };
 
     /// <summary>
     /// One thing a player does with a program: sets one on a facility of its kind, half the time; clones the one a
-    /// facility runs; writes one of the six and runs it; or deletes one, which is refused while it is run.
+    /// facility runs; writes one of the seven and runs it; or deletes one, which is refused while it is run.
     /// </summary>
     private void ChangeAProgram(out string? fault)
     {
@@ -2043,8 +2058,8 @@ internal sealed class RandomPlayer
         State.Vessel.Facilities.Where(f => Catalog.Facility(f.Archetype)!.Type == FacilityType.MissionDock).ToList();
 
     /// <summary>
-    /// An order a player could give: any shipped item, 1 to 10 runs of its first recipe (or 1 to 10 of
-    /// it when nothing makes it), and for a frame one bot (<see cref="ARandomBot"/>); to its slot when it is a construction unit some unbuilt slot takes, or
+    /// An order a player could give: any shipped item, any amount up to 10 full runs of its first recipe (or 1 to 10 of
+    /// it when nothing makes it), so most orders end in a run that is not full; and for a frame one bot (<see cref="ARandomBot"/>); to its slot when it is a construction unit some unbuilt slot takes, or
     /// the bulkheads a slot still owes, half the time; and now and then with each job in another room.
     /// </summary>
     private void PlaceRandomOrder(out string? fault)
@@ -2052,7 +2067,7 @@ internal sealed class RandomPlayer
         fault = null;
         var item = Catalog.Items[_random.Next(Catalog.Items.Count)].Id;
         var maker = Catalog.Schematics.All.FirstOrDefault(s => s.Output.Item == item && !s.ByRequestOnly);
-        var quantity = _random.Next(1, 11) * (maker?.Output.Quantity ?? 1_000);
+        var quantity = _random.Next(1, (maker is null ? 10 : TenRuns(maker)) + 1) * (maker?.Output.Quantity ?? 1_000);
         var request = Catalog.Item(item)!.Bot ? ARandomBot(item) : new OrderRequest(new ItemAmount(item, quantity));
 
         var slots = State.Vessel.Facilities.Where(f => !f.Built && Catalog.Facility(f.Archetype)!.ConstructionUnit == item).ToList();
@@ -2111,7 +2126,11 @@ internal sealed class RandomPlayer
         return Do(new PlaceOrder(plan), out fault) ? State.Orders.All[^1] : null;
     }
 
-    /// <summary>Orders some of the free Scrap recycled, 1 to 10 runs, in a reactor the planner picks.</summary>
+    /// <summary>The lots of ten full runs of a recipe on the machine that makes it.</summary>
+    private int TenRuns(SchematicDefinition recipe) =>
+        10 * (int)FullRun(State.Vessel.Facilities.First(f => Catalog.Facility(f.Archetype)!.Type == recipe.RequiredFacilityType), recipe);
+
+    /// <summary>Orders some of the free Scrap recycled, up to 10 full runs of it, in a reactor the planner picks.</summary>
     private void RecycleRandomScrap(out string? fault)
     {
         fault = null;
@@ -2120,10 +2139,10 @@ internal sealed class RandomPlayer
             return;
         }
 
-        var runs = (int)Math.Min(10, FreeInHold(scrap) / recycle.Inputs[0].Quantity);
-        if (runs > 0)
+        var most = (int)Math.Min(TenRuns(recycle), FreeInHold(scrap) / recycle.Inputs[0].Quantity);
+        if (most > 0)
         {
-            var pick = _random.Next(1, runs + 1);
+            var pick = _random.Next(1, most + 1);
             Place(new OrderRequest(new ItemAmount(recycle.Output.Item, pick * recycle.Output.Quantity), Recipe: RecycleScrap), false, out fault);
         }
     }

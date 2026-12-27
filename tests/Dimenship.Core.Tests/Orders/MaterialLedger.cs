@@ -24,6 +24,11 @@ namespace Dimenship.Core.Tests.Orders;
 /// exactly that, every tick. A command's change (an eject, a cancel's scrap) is the test's to check,
 /// after which it calls <see cref="Rebase"/>.
 /// </para>
+/// <para>
+/// <b>A run in hand is asked about too</b> (batch size spec, Decisions 3 and 6): it makes no more than the machine's energy
+/// allows, and one that makes less is the last of its load. A run cut short in the middle of a load would lose no material, so the
+/// tally alone would pass it.
+/// </para>
 /// </summary>
 internal sealed class MaterialLedger
 {
@@ -241,6 +246,31 @@ internal sealed class MaterialLedger
         }
     }
 
+    /// <summary>A run larger than its machine's energy allows, or a short one with more of its load behind it; null when there is none.</summary>
+    private string? RunFault()
+    {
+        foreach (var facility in _engine.State.Vessel.Facilities)
+        {
+            if (facility.Batch is not { } batch || _engine.State.Tasks.Task(batch.Job) is not { RunActive: true } task)
+            {
+                continue;
+            }
+
+            var most = Math.Max(1, _engine.Catalog.Facility(facility.Archetype)!.Run!.Value.Energy / Math.Max(1, Recipe(_engine.Catalog, task.Job).Energy.Value));
+            if (task.RunLots > most || task.RunLots <= 0)
+            {
+                return $"tick {_engine.State.Clock.Tick}: {facility.Id} makes {task.RunLots} lots in a run that has energy for {most}";
+            }
+
+            if (task.RunLots < most && batch.StartedLots < batch.Lots)
+            {
+                return $"tick {_engine.State.Clock.Tick}: {facility.Id} makes {task.RunLots} lots of {most} with {batch.Lots - batch.StartedLots} more of its load to make";
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>
     /// Advances one tick and answers what appeared or vanished in it, or null when nothing did. The
     /// check <see cref="Advance"/> asserts, answered as text for a caller that must add its own
@@ -320,7 +350,7 @@ internal sealed class MaterialLedger
         Rebase();
         var change = Change(expected, _weighed);
         return change.Count == 0
-            ? null
+            ? RunFault()
             : $"tick {_engine.State.Clock.Tick}: material appeared or vanished: "
               + string.Join(", ", change.Select(c => $"{c.Key} {c.Value:+#;-#}"))
               + "; it changed by " + string.Join(", ", Change(before, _weighed).Select(c => $"{c.Key} {c.Value:+#;-#}"));

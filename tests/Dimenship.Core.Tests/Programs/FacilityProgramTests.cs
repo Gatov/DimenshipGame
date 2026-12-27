@@ -134,7 +134,7 @@ internal static class SpecPrograms
 
     private static FactHolds LacksMaterial => new(Fact.JobLacksMaterial);
 
-    private static ProgramRule QueuedWorkFirst => new("Queue", new RuleStep[]
+    public static ProgramRule QueuedWorkFirst => new("Queue", new RuleStep[]
     {
         If(new FactHolds(Fact.HasNoJob), new RuleStep[] { If(new FactHolds(Fact.HasOrderedWork), new RuleStep[] { new TakeOrderedWork(FullRuns(1)) }) }),
     });
