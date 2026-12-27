@@ -117,7 +117,7 @@ public static class DemoPlaythrough
 
         // The bot on the Robotics screen, which the shell reads off the screen it has parked.
         BotDesign? draft = null;
-        bool CameraFitted() => PublisherDemo.CameraFitted(catalog, engine.Snapshot, draft);
+        ShellFacts Facts() => new(PublisherDemo.CameraFitted(catalog, engine.Snapshot, draft));
 
         InvalidOperationException NotTaken(string screen, string step, string? why) =>
             new($"On '{director.Current.Id}' at tick {engine.Snapshot.Tick}, the {screen} screen would not {step}: {why ?? "it changed nothing"}");
@@ -145,9 +145,9 @@ public static class DemoPlaythrough
             do
             {
                 var before = (director.Index, director.Stage);
-                beforeObserve?.Invoke(director, new DemoState(engine.Snapshot, director.LeadSubmittedAt, CameraFitted()));
+                beforeObserve?.Invoke(director, new DemoState(engine.Snapshot, director.LeadSubmittedAt, Facts()));
 
-                Step(() => director.Observe(engine.Snapshot, CameraFitted()));
+                Step(() => director.Observe(engine.Snapshot, Facts()));
                 if (director.Stage == DirectorStage.Briefing)
                 {
                     // The acknowledge records the beat's story flag first, as the overlay's does, so

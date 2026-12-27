@@ -119,15 +119,15 @@ public IReadOnlyList<int> HintedObjectives(IReadOnlyList<bool> ticks);
 `HintedObjective` is removed, not kept beside the new one. A step with no hint still shows none, and no later step's hint
 stands in for it, as its comment says today.
 
-- [ ] **Step 1: Write the failing tests** in `DemoDirectorTests`, over beats built in the test:
+- [x] **Step 1: Write the failing tests** in `DemoDirectorTests`, over beats built in the test:
   `ASuggestedStepBeforeARequiredOne_ShowsBothHints`, `ASuggestedStepLeftOpenBehindATickedStep_ShowsNoHint`,
   `ARequiredStepWithNoHint_ShowsNone_AndNoLaterHintStandsIn`, `ABeatWithNoSuggestedStep_HintsItsFirstOpenStep` (today's
   behaviour, for every shipped beat), `WithEveryRequiredStepTicked_NoHintStands`,
   `AnObjectiveOnAShellFact_TicksWhenTheFactIsHanded_AndStaysTicked`, `WouldTick_ReadsTheFacts_AndLatchesNothing`.
-- [ ] **Step 2:** Run them; they fail to compile.
-- [ ] **Step 3:** Implement, and move every caller in `src/` and `tests/` to `ShellFacts`. The Godot project is Task 4's.
-- [ ] **Step 4:** Quick tests of `Dimenship.ShellModel.Tests` pass.
-- [ ] **Step 5:** Commit: `refactor: the demo's director is handed the shell's facts as one, and hints several steps`.
+- [x] **Step 2:** Run them; they fail to compile.
+- [x] **Step 3:** Implement, and move every caller in `src/` and `tests/` to `ShellFacts`. The Godot project is Task 4's.
+- [x] **Step 4:** Quick tests of `Dimenship.ShellModel.Tests` pass.
+- [x] **Step 5:** Commit: `refactor: the demo's director is handed the shell's facts as one, and hints several steps`.
 
 ### Task 3: `tune_miners` asks why and tries it, and the playthrough plays both
 

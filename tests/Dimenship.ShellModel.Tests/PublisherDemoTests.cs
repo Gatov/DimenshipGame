@@ -522,17 +522,17 @@ public class PublisherDemoTests
         director.Restore(new DirectorMemory(PublisherDemo.Beats.ToList().FindIndex(b => b.Id == "evidence_bot"), null));
         director.Acknowledge();
 
-        Assert.That(director.Observe(vessel.Engine.Snapshot, cameraFitted: false), Is.False);
+        Assert.That(director.Observe(vessel.Engine.Snapshot, new ShellFacts(CameraFitted: false)), Is.False);
         Assert.That(director.Ticks, Is.EqualTo(new[] { false, false }));
-        Assert.That(director.WouldTick(vessel.Engine.Snapshot, cameraFitted: false), Is.False);
-        Assert.That(director.WouldTick(vessel.Engine.Snapshot, cameraFitted: true), Is.True);
+        Assert.That(director.WouldTick(vessel.Engine.Snapshot, new ShellFacts(CameraFitted: false)), Is.False);
+        Assert.That(director.WouldTick(vessel.Engine.Snapshot, new ShellFacts(CameraFitted: true)), Is.True);
 
-        Assert.That(director.Observe(vessel.Engine.Snapshot, cameraFitted: true), Is.False, "the bot is still to make");
+        Assert.That(director.Observe(vessel.Engine.Snapshot, new ShellFacts(CameraFitted: true)), Is.False, "the bot is still to make");
         Assert.That(director.Ticks, Is.EqualTo(new[] { true, false }));
 
         vessel.PutInHangar(new ItemId("surveyor"));
         vessel.Tick();
-        Assert.That(director.Observe(vessel.Engine.Snapshot, cameraFitted: true), Is.True);
+        Assert.That(director.Observe(vessel.Engine.Snapshot, new ShellFacts(CameraFitted: true)), Is.True);
         Assert.That(director.Current.Id, Is.EqualTo("watch"));
     }
 
@@ -557,7 +557,7 @@ public class PublisherDemoTests
     private static bool[] TheEvidenceBeat(Vessel vessel, RoboticsScreen robotics)
     {
         var snapshot = vessel.Engine.Snapshot;
-        var state = new DemoState(snapshot, CameraFitted: PublisherDemo.CameraFitted(Vessel.Catalog, snapshot, robotics.Draft));
+        var state = new DemoState(snapshot, Facts: new ShellFacts(CameraFitted: PublisherDemo.CameraFitted(Vessel.Catalog, snapshot, robotics.Draft)));
         return PublisherDemo.Beats.Single(b => b.Id == "evidence_bot").Objectives.Select(o => o.Done(state)).ToArray();
     }
 
