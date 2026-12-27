@@ -1,0 +1,146 @@
+using NUnit.Framework;
+
+namespace Dimenship.Shell.Tests;
+
+/// <summary>
+/// Where a replay's lanes stand and when they are shown at all (trip simulation spec, Decision 13; look A of
+/// <c>docs/art/trip-simulation/</c>).
+/// </summary>
+public class ReplayLaneLayoutTests
+{
+    [Test]
+    public void TheBand_IsAsTallAsItsLanesNeed_AndNoTaller()
+    {
+        Assert.That(ReplayLaneLayout.Height(0), Is.Zero, "no bot, no band");
+        Assert.That(ReplayLaneLayout.Height(1), Is.EqualTo(8 + 10));
+        Assert.That(ReplayLaneLayout.Height(2), Is.EqualTo(8 + 10 + 4 + 10));
+        Assert.That(ReplayLaneLayout.Height(4), Is.EqualTo(8 + 4 * 10 + 3 * 4));
+    }
+
+    [Test]
+    public void PastFourBots_TheLanesAreThinner_SoEightStandWhereFiveWould()
+    {
+        Assert.That(ReplayLaneLayout.Compact(4), Is.False);
+        Assert.That(ReplayLaneLayout.Compact(5), Is.True);
+        Assert.That(ReplayLaneLayout.Height(5), Is.EqualTo(8 + 5 * 6 + 4 * 3));
+        Assert.That(ReplayLaneLayout.Height(8), Is.EqualTo(8 + 8 * 6 + 7 * 3));
+        Assert.That(ReplayLaneLayout.Height(8), Is.LessThan(ReplayLaneLayout.Height(4) + 20));
+    }
+
+    [Test]
+    public void ALanesTop_FollowsTheOneBefore_ByItsHeightAndTheGap()
+    {
+        Assert.That(ReplayLaneLayout.LaneTop(0, 2), Is.EqualTo(4));
+        Assert.That(ReplayLaneLayout.LaneTop(1, 2), Is.EqualTo(4 + 10 + 4));
+        Assert.That(ReplayLaneLayout.LaneTop(7, 8), Is.EqualTo(4 + 7 * 9));
+        Assert.That(ReplayLaneLayout.LaneTop(7, 8) + ReplayLaneLayout.LaneHeight(8) + 4, Is.EqualTo(ReplayLaneLayout.Height(8)), "the last lane ends a margin above the band's foot");
+    }
+
+    /// <summary>The scene keeps its least height: the lanes are given up whole before any of the scene is.</summary>
+    [Test]
+    public void WhereTheSceneWouldBeLeftUnderItsLeast_TheLanesAreNotShown()
+    {
+        var two = ReplayLaneLayout.Height(2);
+        var eight = ReplayLaneLayout.Height(8);
+
+        Assert.That(ReplayLaneLayout.HeightIn(ReplayLaneLayout.SceneLeast + two, 2), Is.EqualTo(two), "just room for both");
+        Assert.That(ReplayLaneLayout.HeightIn(ReplayLaneLayout.SceneLeast + two - 1, 2), Is.Zero, "a unit short: none of the lanes, and never some of them");
+        Assert.That(ReplayLaneLayout.HeightIn(ReplayLaneLayout.SceneLeast + eight, 8), Is.EqualTo(eight));
+        Assert.That(ReplayLaneLayout.HeightIn(ReplayLaneLayout.SceneLeast + eight - 1, 8), Is.Zero);
+        Assert.That(ReplayLaneLayout.HeightIn(ReplayLaneLayout.SceneLeast + two, 8), Is.Zero, "room for two is not room for eight");
+        Assert.That(ReplayLaneLayout.HeightIn(1000, 0), Is.Zero);
+        Assert.That(ReplayLaneLayout.HeightIn(0, 2), Is.Zero);
+    }
+
+    /// <summary>A place on a lane and the scrub bar's handle over it are one moment, at every width.</summary>
+    [TestCase(148f, 758f)]
+    [TestCase(96.5f, 301.25f)]
+    public void ATick_StandsUnderTheScrubsHandleForIt(float left, float right)
+    {
+        const long length = 192;
+
+        Assert.That(ReplayLaneLayout.X(0, length, left, right), Is.EqualTo(left));
+        Assert.That(ReplayLaneLayout.X(length, length, left, right), Is.EqualTo(right));
+        Assert.That(ReplayLaneLayout.X(48, length, left, right), Is.EqualTo(left + (right - left) / 4).Within(0.001f));
+        Assert.That(ReplayLaneLayout.X(48.5, length, left, right), Is.GreaterThan(ReplayLaneLayout.X(48, length, left, right)), "a moment inside a tick stands inside it");
+
+        for (long tick = 0; tick <= length; tick++)
+        {
+            Assert.That(ReplayLaneLayout.TickAt(ReplayLaneLayout.X(tick, length, left, right), length, left, right), Is.EqualTo(tick), "a press where a tick stands is that tick");
+        }
+    }
+
+    [Test]
+    public void APressPastEitherEnd_IsThatEnd()
+    {
+        Assert.That(ReplayLaneLayout.TickAt(10f, 192, 148f, 758f), Is.Zero);
+        Assert.That(ReplayLaneLayout.TickAt(900f, 192, 148f, 758f), Is.EqualTo(192));
+        Assert.That(ReplayLaneLayout.TickAt(300f, 192, 148f, 148f), Is.Zero, "a scrub of no width has one place");
+    }
+
+    [Test]
+    public void APointer_IsOnTheLaneItIsOver_AndOnNoneInAGap()
+    {
+        Assert.That(ReplayLaneLayout.LaneAt(3.9f, 2), Is.EqualTo(-1), "the margin over the first lane");
+        Assert.That(ReplayLaneLayout.LaneAt(4f, 2), Is.Zero);
+        Assert.That(ReplayLaneLayout.LaneAt(13.9f, 2), Is.Zero);
+        Assert.That(ReplayLaneLayout.LaneAt(15f, 2), Is.EqualTo(-1), "the gap between two");
+        Assert.That(ReplayLaneLayout.LaneAt(18f, 2), Is.EqualTo(1));
+        Assert.That(ReplayLaneLayout.LaneAt(40f, 2), Is.EqualTo(-1), "under the last");
+        Assert.That(ReplayLaneLayout.LaneAt(4f + 7 * 9, 8), Is.EqualTo(7));
+    }
+
+    /// <summary>A mark is a few units wide, so the pointer need only be near it; of two near ones the nearer is meant.</summary>
+    [Test]
+    public void AMark_IsTheNearestWithinReach_OrNone()
+    {
+        var marks = new[] { 100f, 108f, 300f };
+
+        Assert.That(ReplayLaneLayout.MarkAt(marks, 101f), Is.Zero);
+        Assert.That(ReplayLaneLayout.MarkAt(marks, 105f), Is.EqualTo(1));
+        Assert.That(ReplayLaneLayout.MarkAt(marks, 104f), Is.Zero, "of two as near, the earlier");
+        Assert.That(ReplayLaneLayout.MarkAt(marks, 300f + ReplayLaneLayout.MarkReach), Is.EqualTo(2));
+        Assert.That(ReplayLaneLayout.MarkAt(marks, 300f + ReplayLaneLayout.MarkReach + 0.5f), Is.EqualTo(-1));
+        Assert.That(ReplayLaneLayout.MarkAt(Array.Empty<float>(), 100f), Is.EqualTo(-1));
+    }
+
+    /// <summary>The legend stands right of the lanes, in as many rows as the band is tall, filled a column at a time.</summary>
+    [Test]
+    public void TheLegend_FillsColumnsDownTheBand_EachAsWideAsItsWidestWord()
+    {
+        Assert.That(ReplayLaneLayout.LegendRows(1), Is.EqualTo(1));
+        Assert.That(ReplayLaneLayout.LegendRows(2), Is.EqualTo(2));
+        Assert.That(ReplayLaneLayout.LegendRows(8), Is.EqualTo(5));
+
+        var places = ReplayLaneLayout.Legend(new[] { 50f, 60f, 80f, 40f, 100f }, rows: 2, room: 300f);
+
+        Assert.That(places, Is.EqualTo(new[] { (0f, 0), (0f, 1), (72f, 0), (72f, 1), (164f, 0) }),
+            "two a column, the second column a gap past the wider of the first two");
+    }
+
+    /// <summary>A legend with a kind missing explains less than none: a span's tooltip names its kind either way.</summary>
+    [Test]
+    public void ALegendThatDoesNotFit_IsLeftOutWhole()
+    {
+        var widths = new[] { 50f, 60f, 80f, 40f, 100f };
+
+        Assert.That(ReplayLaneLayout.Legend(widths, rows: 2, room: 264f), Has.Count.EqualTo(5), "exactly its width");
+        Assert.That(ReplayLaneLayout.Legend(widths, rows: 2, room: 263f), Is.Empty);
+        Assert.That(ReplayLaneLayout.Legend(widths, rows: 1, room: 300f), Is.Empty, "one row is wider than two");
+        Assert.That(ReplayLaneLayout.Legend(Array.Empty<float>(), rows: 2, room: 300f), Is.Empty);
+        Assert.That(ReplayLaneLayout.Legend(widths, rows: 0, room: 300f), Is.Empty);
+    }
+
+    /// <summary>A mark's pip stands on its lane's top edge and half over it, so the room just over a lane is that lane's for a mark.</summary>
+    [Test]
+    public void AMarkIsLookedFor_OnTheLaneUnderThePointer_OrTheOneJustBelowIt()
+    {
+        Assert.That(ReplayLaneLayout.MarkLaneAt(1f, 2), Is.Zero, "the margin over the first lane");
+        Assert.That(ReplayLaneLayout.MarkLaneAt(8f, 2), Is.Zero);
+        Assert.That(ReplayLaneLayout.MarkLaneAt(15f, 2), Is.EqualTo(1), "the gap over the second");
+        Assert.That(ReplayLaneLayout.MarkLaneAt(20f, 2), Is.EqualTo(1));
+        Assert.That(ReplayLaneLayout.MarkLaneAt(29f, 2), Is.EqualTo(-1), "under the last lane there is none");
+        Assert.That(ReplayLaneLayout.MarkLaneAt(11f, 8), Is.EqualTo(1), "thin lanes: the gap over the second is the second's");
+        Assert.That(ReplayLaneLayout.MarkLaneAt(5f, 0), Is.EqualTo(-1));
+    }
+}

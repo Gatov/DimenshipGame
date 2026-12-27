@@ -247,7 +247,7 @@ public static class ReplayWords { /* the table above; Span is a method */ }
 A split's mark stands on the lane of every bot that shared the rock. A found-gone, a wait and held cargo stand on their
 own bot's lane. A mark's `At` and a report line's `At` are `WorkStart + note.At`.
 
-- [ ] **Step 1: Write the failing tests**, over `Runs` (`Of(bots, program, seed)`) wrapped as a delivered mission the
+- [x] **Step 1: Write the failing tests**, over `Runs` (`Of(bots, program, seed)`) wrapped as a delivered mission the
   way `SimulatedTrip` wraps one, and over `Missions.HomeFromTheRift`:
   - `ALanesSpans_TileTheWork`: for every bot, the spans run from `WorkStart` to `WorkEnd` with no gap and no overlap.
   - `FlyingCuttingAndUnloading_AreTheLegsOfThoseKinds`: the ticks of each kind on a lane equal the ticks of the run's
@@ -268,10 +268,10 @@ own bot's lane. A mark's `At` and a report line's `At` are `WorkStart + note.At`
   - `LeadingLines_ComeFirst_AndLeadNowhere`, and marks' `Line` still index the right lines after them.
   - `ATripWithNoRun_HasNoLanes`: the corridor's delivered trip gives null.
   - `ASpansWords_SayItsKindAndItsLength`: `ReplayWords.Span(LaneKind.Waiting, 12)` is `WAITING 12 S`.
-- [ ] **Step 2: Run them and see them fail** (`FullyQualifiedName~ReplayLanesTests`).
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run them and see them pass.**
-- [ ] **Step 5: Commit:** `feat: a trip's run can be read as a lane for each bot, with the report's moments on it`
+- [x] **Step 2: Run them and see them fail** (`FullyQualifiedName~ReplayLanesTests`).
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Run them and see them pass.**
+- [x] **Step 5: Commit:** `feat: a trip's run can be read as a lane for each bot, with the report's moments on it`
 
 ### Task 4: The replay's models hand the view its lanes
 
@@ -293,13 +293,13 @@ public ReplayLanes Lanes(WorldSnapshot snapshot);
 `LanesOf` names bots as `ReportOf` does (`CrewNames.Of`). `SimulatedTrip.Lanes` names them as `Report` does, virtual,
 with `Compared` as its one leading line. `ReportOf` and `Report` stay, and each equals the texts of its lanes' report.
 
-- [ ] **Step 1: Write the failing tests:** `AReplaysLanes_SayWhatItsReportSays` (the texts of
+- [x] **Step 1: Write the failing tests:** `AReplaysLanes_SayWhatItsReportSays` (the texts of
   `LanesOf(...).Report` equal `ReportOf(...)`); `ASimulationsLanes_OpenWithTheComparison_AndNameVirtualBots` (the texts
   equal `Report(snapshot)`, and line 0 has no moment); `ATripThatIsNotHome_HasNoLanesToReplay`.
-- [ ] **Step 2: Run them and see them fail.**
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run the shell model's quick tests;** expected: all pass.
-- [ ] **Step 5: Note it** in `src/Dimenship.ShellModel/CLAUDE.md` (`ReplayLanes`, as an invariant and a pointer), and
+- [x] **Step 2: Run them and see them fail.**
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Run the shell model's quick tests;** expected: all pass.
+- [x] **Step 5: Note it** in `src/Dimenship.ShellModel/CLAUDE.md` (`ReplayLanes`, as an invariant and a pointer), and
   commit: `feat: a replay and a simulation each have lanes that agree with their report`
 
 ### Task 5: The lanes under the scene
@@ -314,23 +314,23 @@ with `Compared` as its one leading line. `ReportOf` and `Report` stay, and each 
 - Produces: `ReplayLanesView` with `Show(ReplayLanes lanes)`, `Moment(long tick, int subTickPermille)` and
   `event Action<long, bool> Pressed` (the tick from the launch, and whether a mark was pressed).
 
-- [ ] **Step 1: `ReplayLanesView`** draws what it is handed and decides nothing: a lane a bot with its name, spans by
+- [x] **Step 1: `ReplayLanesView`** draws what it is handed and decides nothing: a lane a bot with its name, spans by
   kind in the chosen variant's look, the transit before `WorkStart` and after `WorkEnd` as one plain span across all
   lanes, the marks, and the line of the moment on screen. **Its ticks are to the scale of the scrub bar**: tick 0 is
   under the scrub's left end and `Length` under its right, at every width. A span's tooltip is `ReplayWords.Span`, and a
   mark's is its line.
-- [ ] **Step 2: `MissionReplayView`** stands the lanes between the scene and the row of controls, hands them
+- [x] **Step 2: `MissionReplayView`** stands the lanes between the scene and the row of controls, hands them
   `LanesOf` or the simulation's `Lanes`, moves them with the replay each frame, and answers a press: `SeekTick`, and
   a pause when it was a mark. A trip with no lanes shows none and keeps its height for the scene.
-- [ ] **Step 3: The report's lines are links.** In a replay, `MissionFeedView` takes its report as `ReportLine`s and a
+- [x] **Step 3: The report's lines are links.** In a replay, `MissionFeedView` takes its report as `ReportLine`s and a
   line with a moment is pressable, drawn as the event log draws a link, and raises the same seek and pause. A pad's live
   feed hands it lines with no moment and looks as it does today.
-- [ ] **Step 4: Room** (review focus 4). The lanes take the height their bots need and no more; where the view is too
+- [x] **Step 4: Room** (review focus 4). The lanes take the height their bots need and no more; where the view is too
   short for the scene's least height, the row and the lanes, the lanes are hidden whole, before any strip of the scene
   is. Nothing is drawn over the row.
-- [ ] **Step 5: `REPLAYED UNDER NEWER RULES`** stands in the row of controls with its tooltip when
+- [x] **Step 5: `REPLAYED UNDER NEWER RULES`** stands in the row of controls with its tooltip when
   `MissionReplay.UnderNewerRules`, where a simulation's `SIMULATION` stands, and is the scene's source line then.
-- [ ] **Step 6: Build**, `dotnet build dimenship/Dimenship.csproj`, then **look at it** in a new Sandbox at 1536 by
+- [x] **Step 6: Build**, `dotnet build dimenship/Dimenship.csproj`, then **look at it** in a new Sandbox at 1536 by
   864, saving a picture of each to `docs/art/trip-simulation/` as `lanes-built-*`:
   1. A two-bot Rift trip replayed: two lanes, the line of the moment moving with the scrub, the transits plain.
   2. A press on a lane moves the replay there, playing or paused as it was.
@@ -342,7 +342,7 @@ with `Compared` as its one leading line. `ReportOf` and `Report` stay, and each 
      controls is whole.
   7. A replay of the corridor's trip shows no lanes and looks as it did.
   8. A pad's live feed of a landed trip looks as it did.
-- [ ] **Step 7: Note it** in `dimenship/scripts/ui/missions/CLAUDE.md`, and commit:
+- [x] **Step 7: Note it** in `dimenship/scripts/ui/missions/CLAUDE.md`, and commit:
   `feat: a replay shows a lane for each bot, and its report leads to the moments it speaks of`
 
 ### Task 6: The documents, and the whole thing checked

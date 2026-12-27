@@ -244,3 +244,34 @@ would borrow C's words inside a span.
   span once the lanes are thin. Nothing stands out as time lost, since waiting has no colour of its own.
 
 Any variant can take another's marks or legend: the three were kept apart so each picture shows one idea.
+
+## A, as built
+
+`lanes-built-*` are the game itself at 1536 by 864, at the demo's `tune_miners` checkpoint, where one trip of one bot,
+the corridor's trip and one trip of two bots are home. The side column holds the demo's tracker, which a Sandbox does
+not have. The pictures were taken by a driver inside the game that pressed where a pointer would and saved the frame; it
+was never committed.
+
+- `1-two-bots-mid-work`: the two-bot Rift trip played again. Two lanes, the transits plain, a pip on both lanes where
+  the two split a rock, and the line of the moment over the scrub's handle.
+- `2-after-a-press-on-a-lane`: a press on HM-B3's lane at tick 163. The replay went there and kept playing.
+- `3a`, `3b`: a simulation of the same field with both virtual bots on a program that takes only free rocks a bot can
+  carry whole. HM-K8's copy runs out of such rocks: its lane ends in a waiting span of 28 ticks, under the report's
+  `WAITED 28 S AT THE CRAFT`, with a pip at its start whose tooltip is that line (3a). A press on the pip went to
+  tick 128 and held the replay there (3b).
+- `4a`, `4b`: the end of the flown trip, its report over the cargo strip with the five lines about a moment in blue
+  and underlined (4a). A press on `SPLIT ROCK 3` went to tick 98 and held; the scene shows the two at that rock (4b).
+- `5`, `5b`: the simulation mid-work and at its end, with `(VIRTUAL)` names beside the lanes, under its `SIMULATION`
+  marks.
+- `6a`, `6b`, `6c`: the window at 940 by 660. At the console's shortest the lanes are gone and the row is whole (6b);
+  they come back once the picture can keep 96 units over them, a console of 203 units (6c).
+- `7-the-corridor-has-no-lanes`: the evidence trip's replay, as it was.
+- `8-a-pads-live-feed-of-a-landed-trip`: a trip launched and flown at ×30 for the picture. Its report is plain and no
+  line takes the pointer.
+- `9-replayed-under-newer-rules`: the same replay with the Rift's transit retuned from 20 ticks to 24 for this one
+  picture and put back: the dashed chip in the row and the scene's line.
+
+Eight bots were not seen in the game: the craft has two bays. Thin lanes and the rule that gives them up whole stand on
+`ReplayLaneLayoutTests`. The strips of the feed are 20 units each where the mockup drew 18, which is why the feed now
+reckons its limits over the picture and the lanes together: over the picture alone the cargo strip and the report
+went at this console's height.

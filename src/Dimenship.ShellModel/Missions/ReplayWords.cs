@@ -17,6 +17,9 @@ public static class ReplayWords
     /// <summary>The preparation and the flights out and home, drawn once across every lane.</summary>
     public const string Transit = "IN TRANSIT";
 
+    /// <summary>What a mark on a lane is, for the legend. Its tooltip is the line itself.</summary>
+    public const string Mark = "A LINE OF THE REPORT";
+
     /// <summary>The chip of a replay whose trip took another length than it plays (<see cref="MissionReplay.UnderNewerRules"/>).</summary>
     public const string NewerRules = "REPLAYED UNDER NEWER RULES";
 

@@ -94,6 +94,22 @@ public sealed class MissionReplay
     /// </summary>
     public bool UnderNewerRules => _trip.DockedAtTick is { } docked && docked - _trip.DepartedAtTick != Length;
 
+    /// <summary>
+    /// The trip being played, home, as the replay was opened on it. <see cref="Mission"/> is that trip at the moment on
+    /// screen, in flight for most of a replay, so whatever is about the whole trip (its lanes, its report's moments)
+    /// is asked of this one.
+    /// </summary>
+    public MissionState Trip => _trip;
+
+    /// <summary>How many whole ticks after the launch this moment is: what <see cref="SeekTick"/> takes.</summary>
+    public long TicksFromLaunch => _at / 1000;
+
+    /// <summary>
+    /// Stops time where it stands, until PLAY. A press on a mark or on a line of the report sends the replay to a moment
+    /// and holds it there: left running, the moment the player asked to see would be gone before they had looked.
+    /// </summary>
+    public void Hold() => Playing = false;
+
     /// <summary>The tick this moment was, on the clock of the trip's own day.</summary>
     public long Tick => _trip.DepartedAtTick + (_at / 1000);
 

@@ -39,7 +39,7 @@ public static class ShellTheme
     /// The slider's handle, which Godot draws from a texture rather than a stylebox. Square, and
     /// wide enough to grab with a mouse without covering the track's ends at either extreme.
     /// </summary>
-    private const int SliderGrabberSize = 10;
+    public const int SliderGrabberSize = 10;
 
     /// <summary>
     /// The shortest distance <see cref="DrawDashedPolyline"/> will walk in one step. The stride
@@ -782,6 +782,39 @@ public static class ShellTheme
         };
         chip.AddThemeStyleboxOverride("panel", Lit(chip: true));
         chip.AddChild(LitText(text, Micro));
+        return chip;
+    }
+
+    /// <summary>
+    /// A word in a dashed outline of the projection colour, where a <see cref="LitChip"/> would stand: a note about
+    /// what is shown that is no alarm and no command (a replay flown under other rules than its trip was). Dashed as
+    /// the shell draws what is not quite the thing itself, an unbuilt slot and a simulation's edge. It takes the
+    /// pointer, so it can carry a tooltip.
+    /// </summary>
+    public static PanelContainer DashedChip(string text)
+    {
+        var chip = new PanelContainer { SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+        var box = new StyleBoxEmpty
+        {
+            ContentMarginLeft = ShellPalette.SpaceSm + ShellPalette.SpaceXs,
+            ContentMarginRight = ShellPalette.SpaceSm + ShellPalette.SpaceXs,
+            ContentMarginTop = ShellPalette.SpaceXs,
+            ContentMarginBottom = ShellPalette.SpaceXs,
+        };
+        chip.AddThemeStyleboxOverride("panel", box);
+
+        var word = Text(text, Micro);
+        word.AddThemeColorOverride("font_color", ShellPalette.Projection);
+        word.MouseFilter = Control.MouseFilterEnum.Ignore;
+        chip.AddChild(word);
+
+        // Half a line in from the chip's own edge, so none of the outline is clipped.
+        chip.Draw += () =>
+        {
+            var a = new Vector2(0.5f, 0.5f);
+            var b = chip.Size - a;
+            DrawDashedPolyline(chip, [a, new Vector2(b.X, a.Y), b, new Vector2(a.X, b.Y), a], ShellPalette.Projection, 1f);
+        };
         return chip;
     }
 

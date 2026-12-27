@@ -372,6 +372,63 @@ public class MissionReplayTests
         Assert.That(replay.Playing, Is.False);
     }
 
+    /// <summary>A press on a mark or on a line of the report: the replay goes to the moment and stands there.</summary>
+    [Test]
+    public void HeldAtAMoment_ItStandsThere_AndPlayRunsItOn()
+    {
+        var home = Missions.HomeFromTheRift(new Vessel());
+        var replay = new MissionReplay(home, SiteOf(home));
+
+        replay.SeekTick(37);
+        replay.Hold();
+        replay.Step(5_000);
+
+        Assert.That(replay.Playing, Is.False);
+        Assert.That(replay.TicksFromLaunch, Is.EqualTo(37));
+
+        replay.Hold();
+        Assert.That(replay.Playing, Is.False, "held twice is held");
+
+        replay.TogglePlay();
+        replay.Step(1_000);
+
+        Assert.That(replay.Playing, Is.True);
+        Assert.That(replay.TicksFromLaunch, Is.EqualTo(37 + replay.Speed), "from where it stood");
+    }
+
+    [Test]
+    public void TheTicksFromItsLaunch_AreWhatSeekTickTakes()
+    {
+        var home = Missions.HomeFromTheRift(new Vessel());
+        var replay = new MissionReplay(home, SiteOf(home));
+        Assert.That(replay.TicksFromLaunch, Is.Zero);
+
+        replay.Step(2_500);
+        var there = replay.TicksFromLaunch;
+        Assert.That(there, Is.EqualTo(replay.Tick - home.DepartedAtTick));
+
+        replay.SeekTick(there);
+        Assert.That(replay.TicksFromLaunch, Is.EqualTo(there));
+
+        replay.Step(10_000_000);
+        Assert.That(replay.TicksFromLaunch, Is.EqualTo(replay.Length));
+    }
+
+    /// <summary>The trip a replay was opened on is home at every moment of it, which is what its lanes are made from.</summary>
+    [Test]
+    public void TheTripItPlays_IsTheOneItWasOpenedOn_WhateverTheMoment()
+    {
+        var vessel = new Vessel();
+        var home = Missions.HomeFromTheRift(vessel);
+        var replay = new MissionReplay(home, SiteOf(home));
+
+        replay.Seek(500);
+
+        Assert.That(replay.Mission.Phase, Is.EqualTo(MissionPhase.Working), "fixture: mid-flight on screen");
+        Assert.That(replay.Trip, Is.SameAs(home));
+        Assert.That(MissionMonitorModel.LanesOf(replay.Trip, SiteOf(home), vessel.Engine.Snapshot), Is.Not.Null);
+    }
+
     [Test]
     public void ATripThatIsNotHome_IsRefused()
     {

@@ -464,6 +464,7 @@ public sealed class ReplayLanesTests
             "FLYING", "CUTTING", "UNLOADING", "WAITING", "HOLDING CARGO", "IDLE",
         }));
         Assert.That(ReplayWords.Transit, Is.EqualTo("IN TRANSIT"));
+        Assert.That(ReplayWords.Mark, Is.EqualTo("A LINE OF THE REPORT"));
         Assert.That(ReplayWords.NewerRules, Is.EqualTo("REPLAYED UNDER NEWER RULES"));
         Assert.That(ReplayWords.NewerRulesTip, Is.EqualTo("The rules have changed since this trip flew. This is the trip as they fly it today."));
     }

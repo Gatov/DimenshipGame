@@ -282,7 +282,9 @@ field is grown again from the seed the mission saved (`Mission.FieldSeed`), so t
 `MissionMonitorModel.Replay`: while there is one, nothing featured counts as seen. **A replay whose `Length` is not what the
 trip took says so** (`UnderNewerRules`, against `MissionState.DockedAtTick`; trip simulation spec, Decision 15), and a
 simulation, which docked nowhere, never does. `SeekTick` goes to a tick exactly, for a moment the report names; `Seek`
-is the scrub bar's, and a permille of a long trip is several ticks wide.
+is the scrub bar's, and a permille of a long trip is several ticks wide. `Hold` stops it there until PLAY, which is what
+a press on a mark or on a line of the report asks; `TicksFromLaunch` is where it stands in `SeekTick`'s terms, and `Trip`
+the trip it was opened on, home, where `Mission` is that trip at the moment on screen.
 
 **`ReplayLanes`** (`Missions/`; trip simulation spec, Decisions 13 and 14) is a trip that is home read as a lane a bot:
 spans of the work end to end, the report's lines about a moment as marks, and the report as `ReportLine`s that lead to

@@ -245,7 +245,8 @@ public sealed partial class MissionMonitorPanel : PanelBase
                 report = report.Prepend(comparison).ToList();
             }
 
-            _feed.Show(PadWord(pad), mission, report, news,
+            // A live feed's lines lead nowhere: there is no moment of a trip on screen to go to.
+            _feed.Show(PadWord(pad), mission, report.Select(line => new ReportLine(line, null)).ToList(), news,
                 news is null ? null : EventNews.Sentence(news, snapshot, _context.Catalog, about: pad));
         }
         else
