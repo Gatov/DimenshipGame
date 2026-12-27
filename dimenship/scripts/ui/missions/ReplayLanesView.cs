@@ -206,15 +206,8 @@ public sealed partial class ReplayLanesView : Control
     /// <summary>Where the pip of a mark at tick <paramref name="at"/> stands on lane <paramref name="lane"/> of <paramref name="count"/>: on the lane's top edge.</summary>
     private Vector2 Pip(int lane, long at, int count) => new(X(at), ReplayLaneLayout.LaneTop(lane, count));
 
-    /// <summary>
-    /// Where <paramref name="tick"/> of lane <paramref name="lane"/> stands, in this view's own coordinates: the middle
-    /// of the lane's bar, from <see cref="ReplayLaneLayout"/> as the drawing and a press both have it. Null with no
-    /// lanes shown or for a lane they do not hold.
-    /// </summary>
-    private Vector2? PlaceOf(int lane, long tick) =>
-        Shown is { } lanes && lane >= 0 && lane < lanes.Bots.Count
-            ? new Vector2(X(tick), ReplayLaneLayout.LaneTop(lane, lanes.Bots.Count) + (ReplayLaneLayout.LaneHeight(lanes.Bots.Count) / 2f))
-            : null;
+    /// <summary>Where tick <paramref name="at"/> stands on the middle of the bar of lane <paramref name="lane"/> of <paramref name="count"/>: under its pip, half a lane down.</summary>
+    private Vector2 MidLane(int lane, long at, int count) => Pip(lane, at, count) + new Vector2(0f, ReplayLaneLayout.LaneHeight(count) / 2f);
 
     /// <summary>
     /// Where mark <paramref name="mark"/> of lane <paramref name="lane"/> stands, both from 0: on the lane's top edge,
@@ -243,7 +236,8 @@ public sealed partial class ReplayLanesView : Control
 
         for (var tick = lanes.Bots[lane].Marks[mark].At - 1; tick >= lanes.WorkStart; tick--)
         {
-            if (PlaceOf(lane, tick) is { } place && MarkAt(place) is null)
+            var place = MidLane(lane, tick, lanes.Bots.Count);
+            if (MarkAt(place) is null)
             {
                 return place;
             }

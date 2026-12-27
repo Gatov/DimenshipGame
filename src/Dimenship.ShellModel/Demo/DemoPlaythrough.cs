@@ -416,13 +416,13 @@ public static class DemoPlaythrough
                         Launch(rift, bots: 2);
                         break;
 
-                    // Why, change, try: one move of the run, since a replay and a simulation take no tick. Each tool is
-                    // used while its step is open, the replay before the edit and the simulation after it.
+                    // Why, change, try: one move of the run, since a replay and a simulation take no tick. The replay is
+                    // asked before the edit and the simulation run after it.
                     case "tune_miners" when !director.Ticks[2]:
-                        if (tools && !director.Ticks[0])
+                        if (tools)
                             AskWhy();
                         TeachMiners("leave rocks under a bot's load", new WhereNumber("load", Comparison.GreaterOrEqual, PublisherDemo.BotLoad));
-                        if (tools && !director.Ticks[3])
+                        if (tools)
                             TryIt();
                         break;
 

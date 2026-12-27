@@ -275,7 +275,7 @@ public sealed partial class EventLogPanel : PanelBase
         {
             text.AppendLine(
                 Line(row.LaunchedAt, ShellPalette.TextPrimary, row.Sentence) + Link(row.Id, row.Link)
-                + (row.Simulate ? Linked($"{SimulatePrefix}{row.Id.Value}", SimulationWords.Simulate) : ""));
+                + (row.Simulate ? Linked($"{SimulatePrefix}{Target(row.Id)}", SimulationWords.Simulate) : ""));
         }
 
         return text.ToString();
