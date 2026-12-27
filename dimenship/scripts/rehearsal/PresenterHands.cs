@@ -66,6 +66,22 @@ public sealed class PresenterHands
     }
 
     /// <summary>
+    /// As <see cref="Click"/>, at <paramref name="at"/> in the control's own coordinates and not at its centre: for a
+    /// link in the log and a place on a replay's lanes, which are places on a control and no control themselves. The
+    /// place is the caller's to have asked of the control that draws it. Nothing is scrolled: a place asked for is one
+    /// already on screen.
+    /// </summary>
+    public async Task ClickAt(Control control, Vector2 at)
+    {
+        var viewport = control.GetViewport();
+        var onScreen = control.GetGlobalTransformWithCanvas() * at;
+
+        await Move(viewport, onScreen, Vector2.Zero, 0);
+        await LeftButton(viewport, onScreen, pressed: true);
+        await LeftButton(viewport, onScreen, pressed: false);
+    }
+
+    /// <summary>
     /// Drags <paramref name="from"/> onto <paramref name="to"/>: a press at the centre of the one, a short pull, the way
     /// to the centre of the other and a release there, one frame apart. The motions carry the held button and how far
     /// they went, because the engine starts a drag once the <i>relative</i> motion under a held button adds up to its

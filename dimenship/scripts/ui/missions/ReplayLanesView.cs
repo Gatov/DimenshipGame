@@ -198,6 +198,29 @@ public sealed partial class ReplayLanesView : Control
 
     private float X(double tick) => ReplayLaneLayout.X(tick, _lanes!.Length, _left, _right);
 
+    /// <summary>The lanes shown, or null with none. For the rehearsal, which presses a mark and has to know its tick.</summary>
+    public ReplayLanes? Lanes => _lanes is { Bots.Count: > 0 } && _right > _left ? _lanes : null;
+
+    /// <summary>
+    /// Where <paramref name="tick"/> of lane <paramref name="lane"/> stands, in this view's own coordinates: the middle
+    /// of the lane's bar, from <see cref="ReplayLaneLayout"/> as the drawing and a press both have it. Null with no
+    /// lanes shown or for a lane they do not hold. For the rehearsal, whose press on a lane is a real click at a place:
+    /// a place it worked out from numbers of its own would go on pressing where a lane once stood.
+    /// </summary>
+    public Vector2? PlaceOf(int lane, long tick) =>
+        Lanes is { } lanes && lane >= 0 && lane < lanes.Bots.Count
+            ? new Vector2(X(tick), ReplayLaneLayout.LaneTop(lane, lanes.Bots.Count) + (ReplayLaneLayout.LaneHeight(lanes.Bots.Count) / 2f))
+            : null;
+
+    /// <summary>
+    /// Where mark <paramref name="mark"/> of lane <paramref name="lane"/> stands, both from 0: on the lane's top edge,
+    /// where its pip is drawn. Null with no lanes shown, or for a lane or a mark they do not hold.
+    /// </summary>
+    public Vector2? PlaceOfMark(int lane, int mark) =>
+        Lanes is { } lanes && lane >= 0 && lane < lanes.Bots.Count && mark >= 0 && mark < lanes.Bots[lane].Marks.Count
+            ? new Vector2(X(lanes.Bots[lane].Marks[mark].At), ReplayLaneLayout.LaneTop(lane, lanes.Bots.Count))
+            : null;
+
     private static Color Colour(LaneTone tone) => tone switch
     {
         LaneTone.Travel => ShellPalette.LaneTravel,

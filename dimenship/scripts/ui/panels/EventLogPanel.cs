@@ -303,6 +303,78 @@ public sealed partial class EventLogPanel : PanelBase
     private const string SimulatePrefix = "simulate:";
 
     /// <summary>
+    /// Where the link to <paramref name="trip"/> stands in the log as drawn, in the output's own coordinates, or null
+    /// while it is not on screen: no line links to the trip, or the line is scrolled out of the output. For the
+    /// rehearsal, whose press of REPLAY has to be a real click at a place, since opening a replay by code would pass
+    /// a run over a link no pointer can reach.
+    /// <para>
+    /// <b>The label is asked what stands under the place before it is answered</b>
+    /// (<see cref="Control.GetCursorShape"/>, which a <see cref="RichTextLabel"/> answers with a click's own hit test).
+    /// The engine says where a line stands and never where a link does, so the place along the line is reckoned from
+    /// the words before the link at the output's font, and a reckoning the label does not confirm is no place: a click
+    /// beside the link would be a press that did nothing, reported as one made.
+    /// </para>
+    /// </summary>
+    public (Control Output, Vector2 At)? LinkPlace(MissionId trip)
+    {
+        if (_written is null || !_output.IsVisibleInTree())
+        {
+            return null;
+        }
+
+        var opening = $"[url={trip.Value.ToString(CultureInfo.InvariantCulture)}]";
+        var written = _written.Split('\n');
+        var row = Array.FindIndex(written, line => line.Contains(opening, StringComparison.Ordinal));
+        var parsed = _output.GetParsedText();
+        var shown = parsed.Split('\n');
+        if (row < 0 || row >= shown.Length)
+        {
+            return null;
+        }
+
+        // The words before the link are the line as written with its tags left out, which is how the label counts them.
+        var opens = written[row].IndexOf(opening, StringComparison.Ordinal);
+        var closes = written[row].IndexOf("[/url]", opens, StringComparison.Ordinal);
+        if (closes < 0)
+        {
+            return null;
+        }
+
+        var before = Tags().Replace(written[row][..opens], "");
+        var word = Tags().Replace(written[row][opens..closes], "");
+        if (word.Length == 0 || before.Length + word.Length > shown[row].Length
+            || !shown[row].AsSpan(before.Length).StartsWith(word, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        // The middle letter of the word, as a character of the whole text: the lines before it and a break each.
+        var character = shown.Take(row).Sum(line => line.Length + 1) + before.Length + (word.Length / 2);
+        var line = _output.GetCharacterLine(character);
+        if (line < 0)
+        {
+            return null;
+        }
+
+        var font = _output.GetThemeFont("normal_font");
+        var size = _output.GetThemeFontSize("normal_font_size");
+        var from = _output.GetLineRange(line).X;
+        var inset = _output.GetThemeStylebox("normal").GetOffset();
+        var at = new Vector2(
+            inset.X + font.GetStringSize(parsed[from..character], HorizontalAlignment.Left, -1, size).X
+                + (font.GetStringSize(parsed.Substring(character, 1), HorizontalAlignment.Left, -1, size).X / 2f),
+            inset.Y + _output.GetLineOffset(line) - (float)_output.GetVScrollBar().Value + (_output.GetLineHeight(line) / 2f));
+
+        return at.Y >= 0f && at.Y < _output.Size.Y && _output.GetCursorShape(at) == CursorShape.PointingHand
+            ? (_output, at)
+            : null;
+    }
+
+    /// <summary>A tag of the log's markup, which the label draws none of and counts none of.</summary>
+    [System.Text.RegularExpressions.GeneratedRegex(@"\[[^\]]*\]")]
+    private static partial System.Text.RegularExpressions.Regex Tags();
+
+    /// <summary>
     /// A link was pressed. The links written are <see cref="Link"/>'s, whose target is a mission's number, and a trip's
     /// SIMULATE, whose target is that number after <see cref="SimulatePrefix"/>.
     /// </summary>

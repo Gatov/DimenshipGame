@@ -244,11 +244,11 @@ public Vector2? PlaceOf(int lane, long tick);
 public Vector2? PlaceOfMark(int lane, int mark);
 ```
 
-- [ ] **Step 1: Find out how Godot 4.7.1 says where a `[url]` stands in a `RichTextLabel`** (its documentation first).
+- [x] **Step 1: Find out how Godot 4.7.1 says where a `[url]` stands in a `RichTextLabel`** (its documentation first).
   If it cannot, stop and report to the owner with what you found: the spec forbids opening the replay by code, and a
   `REPLAY` button elsewhere is a non-goal, so the choice is theirs.
-- [ ] **Step 2:** Implement the three read-only members and `ClickAt`.
-- [ ] **Step 3:** `tune_miners`'s moves become, in order (new ones marked):
+- [x] **Step 2:** Implement the three read-only members and `ClickAt`.
+- [x] **Step 3:** `tune_miners`'s moves become, in order (new ones marked):
   1. new: click the EVENTS card (`Card(events: true)`, as beat 3 does).
   2. new: click `REPLAY` on the line of the latest trip home (`LinkPlace`, `ClickAt`). Wait until a `ReplayLanesView` is
      visible with lanes.
@@ -260,11 +260,11 @@ public Vector2? PlaceOfMark(int lane, int mark);
      `ReadAndGoOn` on the simulation.
   6. as now: the launch, the wait for the craft, the report's two times, F8 to Mara's reply.
   A move that cannot be made stops the run and names itself, as every move does.
-- [ ] **Step 4:** `dotnet build dimenship/Dimenship.csproj` is clean. Export (`tools/export-demo.sh`) and run
+- [x] **Step 4:** `dotnet build dimenship/Dimenship.csproj` is clean. Export (`tools/export-demo.sh`) and run
   `tools/rehearse.sh build/rehearsal/beat9-a`. Read `report.md`. Row 9 will be over its target: that is Task 6's.
-- [ ] **Step 5:** Update `dimenship/scripts/rehearsal/CLAUDE.md`: the new moves, and that the simulation's setup is waited
+- [x] **Step 5:** Update `dimenship/scripts/rehearsal/CLAUDE.md`: the new moves, and that the simulation's setup is waited
   for by its own name.
-- [ ] **Step 6:** Commit: `feat: the rehearsal opens the trip's replay, asks a bot why and runs the simulation`.
+- [x] **Step 6:** Commit: `feat: the rehearsal opens the trip's replay, asks a bot why and runs the simulation`.
 
 ### Task 6: Mara's wait and the rows, the checkpoints, the presenter's page, and the checks of the whole
 

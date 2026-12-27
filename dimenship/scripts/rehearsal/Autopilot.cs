@@ -5,6 +5,8 @@ using System.Linq;
 using System.IO;
 using System.Text;
 using System.Threading.Tasks;
+using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
 using Dimenship.Ui;
 using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Missions;
@@ -234,18 +236,30 @@ public partial class Autopilot : Node
                         new("pick the second Hauler for bay 2", () => PickInBayPicker("Hauler"))),
                 ];
 
-            // The miners' lesson as its hints tell it, then the same crew on it: the launch screen opens with the crew last
-            // sent, so nothing is picked. Its typical trip and the report's two times are what the lesson bought, so each
-            // is left up to be read. Then the wait for Mara's reply, fast-forwarded.
+            // The miners' lesson as its hints tell it: why, try, fly. The crew's trip is played again from its line of the
+            // log and a bot asked why, at a mark and at the moment before it. Then the lesson, and a simulation of it over
+            // the same rocks: its setup's two times and its replay are each left up to be read. Then the same crew on it:
+            // the launch screen opens with the crew last sent, so nothing is picked. Its typical trip and the report's two
+            // times are what the lesson bought, so each is left up too. Then the wait for Mara's reply, fast-forwarded.
             case "tune_miners":
                 return
                 [
+                    new("click the EVENTS card", ShowTheEvents),
+                    new("press REPLAY on the crew's trip in the log", PressReplay),
+                    new("press the first mark on the first bot's lane", PressTheFirstMark),
+                    new("press the lane before the mark", PressBeforeTheMark),
+                    new("read why the bot flew there", ReadAndGoOn),
                     Press("open Programs", "Programs"),
                     ClickWhen("click Mining rocks under BOTS", () => Hands.All<Control>("PanelContainer").OfType<ListRow>().FirstOrDefault(row => Says(row, "Mining rocks"))),
                     new("drag WHERE above SORT BY", DragWhereAboveSortBy),
                     new("set WHERE to load", () => PickInBlock("WHERE", "load")),
                     new("type 1600 kg", () => TypeInBlock("WHERE", "1600")),
                     Press("press APPLY", "APPLY"),
+                    Press("press SIMULATE", SimulationWords.Simulate),
+                    new("see the simulation's setup settle", WaitForSimulationSetup),
+                    new("read the setup's two times", ReadAndGoOn),
+                    new("press RUN SIMULATION", RunSimulation),
+                    new("watch the simulation", ReadAndGoOn),
                     .. Launch("MINING", "SHALLOW RIFT", new PresenterMove("read the typical trip", ReadAndGoOn)),
                     new("wait for the craft to land (the pad unloads it)", WaitForTheCraft),
                     new("read the report's two times", ReadAndGoOn),
@@ -255,6 +269,134 @@ public partial class Autopilot : Node
             default:
                 return null;
         }
+    }
+
+    /// <summary>
+    /// The vessel as the driver has it. Read for one thing, which trip the log's line is about: the presenter reads that
+    /// off the line's words, and the autopilot has no eyes for a sentence.
+    /// </summary>
+    private WorldSnapshot? Vessel() => (GetTree().Root.FindChild("SimulationDriver", true, false) as SimulationDriver)?.Snapshot;
+
+    /// <summary>
+    /// The log in the console's main space: a click on the EVENTS card, and nothing where the log already stands there,
+    /// as it does after a jump, when no pad has a feed yet and the events are the one feed there is. A presenter who
+    /// sees the log does not look for its card, and a move that did would stop a run over a log in plain sight.
+    /// </summary>
+    private async Task<string?> ShowTheEvents()
+    {
+        if (Hands.All<EventLogPanel>("Control").Any(log => log.IsVisibleInTree()))
+        {
+            return null;
+        }
+
+        if (await Hands.Until(() => Card(events: true), PresenterHands.UiWaitMs) is not { } card)
+        {
+            return NotOnScreen;
+        }
+
+        await ClickAndPause(card);
+        return null;
+    }
+
+    /// <summary>The replay's lanes as they stand on screen, or null while no replay shows any.</summary>
+    private ReplayLanesView? LanesOnScreen() =>
+        Hands.All<ReplayLanesView>("Control").FirstOrDefault(view => view.IsVisibleInTree() && view.Lanes is not null);
+
+    /// <summary>
+    /// REPLAY on the line of the last trip home, pressed where the log draws it, and the replay standing with its lanes,
+    /// which is how a press that was taken shows. The place is the log's own answer (<c>EventLogPanel.LinkPlace</c>) and
+    /// is asked again each frame until it has one, since the log is drawn a frame or two after its card is pressed.
+    /// </summary>
+    private async Task<string?> PressReplay()
+    {
+        if (Vessel()?.Missions.LastOrDefault(mission => mission.Phase == MissionPhase.Delivered) is not { } trip)
+        {
+            return "no trip is home";
+        }
+
+        (Control Output, Vector2 At)? Link() =>
+            Hands.All<EventLogPanel>("Control").Select(log => log.LinkPlace(trip.Id)).FirstOrDefault(place => place is not null);
+
+        if (!await Hands.Until(() => Link() is not null, PresenterHands.UiWaitMs) || Link() is not { } link)
+        {
+            return "the log shows no REPLAY for the last trip home";
+        }
+
+        await Hands.ClickAt(link.Output, link.At);
+        if (!await Hands.Until(() => LanesOnScreen() is not null, PresenterHands.UiWaitMs))
+        {
+            return "no replay with lanes came up";
+        }
+
+        await Hands.Pause(_pace.ActionMs);
+        return null;
+    }
+
+    /// <summary>
+    /// A press on the first mark of the first bot's lane, and the lesson's first step ticking on it, which is how the
+    /// press shows as one that asked a bot why: a press that missed the lanes would move nothing and tick nothing.
+    /// </summary>
+    private async Task<string?> PressTheFirstMark()
+    {
+        if (LanesOnScreen() is not { } view || view.PlaceOfMark(0, 0) is not { } mark)
+        {
+            return "the first bot's lane has no mark";
+        }
+
+        await Hands.ClickAt(view, mark);
+        var asked = PublisherDemo.Beats.First(beat => beat.Id == "tune_miners").Objectives.ToList().FindIndex(objective => objective.Text.StartsWith("See why", StringComparison.Ordinal));
+        if (!await Hands.Until(() => FindOverlay()?.Glance is { } glance && glance.Ticked(asked), PresenterHands.UiWaitMs))
+        {
+            return "the press did not tick the lesson's first step";
+        }
+
+        await Hands.Pause(_pace.ActionMs);
+        return null;
+    }
+
+    /// <summary>A press on the first bot's lane two ticks before its first mark: what the bot was doing when it chose.</summary>
+    private async Task<string?> PressBeforeTheMark()
+    {
+        if (LanesOnScreen() is not { } view || view.Lanes is not { } lanes || lanes.Bots[0].Marks.Count == 0
+            || view.PlaceOf(0, Math.Max(0, lanes.Bots[0].Marks[0].At - 2)) is not { } place)
+        {
+            return "the first bot's lane has no mark";
+        }
+
+        await Hands.ClickAt(view, place);
+        await Hands.Pause(_pace.ActionMs);
+        return null;
+    }
+
+    /// <summary>
+    /// The simulation's setup, which is the launch holoscreen under a name of its own, so a wait for it is never
+    /// answered by a launch's screen nor a launch's by it.
+    /// </summary>
+    private LaunchHoloscreen? SimulationSetupScreen() =>
+        GetTree().Root.FindChild("SimulationSetup", true, false) as LaunchHoloscreen;
+
+    /// <summary>The setup is up and has finished rising: a press while it rises only finishes the rise.</summary>
+    private async Task<string?> WaitForSimulationSetup() =>
+        await Hands.Until(() => SimulationSetupScreen() is { Revealing: false }, PresenterHands.UiWaitMs)
+            ? null
+            : NotOnScreen;
+
+    /// <summary>RUN SIMULATION, and the setup closing on it, which is how a simulation that was run shows.</summary>
+    private async Task<string?> RunSimulation()
+    {
+        if (await Hands.Until(() => Hands.Button(SimulationWords.Run), PresenterHands.UiWaitMs) is not { } run)
+        {
+            return NotOnScreen;
+        }
+
+        await Hands.Click(run);
+        if (!await Hands.Until(() => SimulationSetupScreen() is not { } screen || screen.IsQueuedForDeletion(), PresenterHands.UiWaitMs))
+        {
+            return "the simulation's setup stayed open";
+        }
+
+        await Hands.Pause(_pace.ActionMs);
+        return null;
     }
 
     /// <summary>

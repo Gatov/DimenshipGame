@@ -31,7 +31,17 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `PickInBayPicker`), and which of two alike it takes is the roster's order. **The bots are built on Robotics as a player builds them**: NEW BOT, then a choice on the FRAME or COPY OF row, then
   AUTO FIT for the first, the TOOL box and the side panel's FIT for the camera, and nothing for the copy; ASSEMBLE and CONFIRM ASSEMBLE stand under the card throughout. A list on a block, and AUTO FIT's, is opened with a click and
   answered with the arrows and Enter (`PickInMenu`), because its menu is a window of its own and is filled only as it opens, and a number is typed over (`TypeOver`). During the first
-  Rift trip it visits the EVENTS card and comes back by the trip's card. From `prepare` on nothing
+  Rift trip it visits the EVENTS card and comes back by the trip's card. **The miners' lesson is why, try, fly**
+  (`docs/superpowers/specs/2026-12-27-demo-shows-why-and-tries-it-design.md`): the EVENTS card (or nothing where the
+  log already stands in the main space, as after a jump), REPLAY on the line of the last trip home, the first mark of
+  the first bot's lane and then the lane two ticks before it; the lesson; SIMULATE, the setup's two times, RUN
+  SIMULATION and a look at it; then the launch. **A link in the log and a place on a lane are pressed where the control
+  that draws them says they stand** (`EventLogPanel.LinkPlace`, `ReplayLanesView.PlaceOf` and `PlaceOfMark`, with
+  `PresenterHands.ClickAt`), never by code and never at a place the autopilot reckoned: the log's place is one its label
+  has confirmed takes a link's click (`Control.GetCursorShape`), since the engine says where a line stands and not where a
+  link does. The press on the mark is held to the lesson's first step ticking. **The simulation's setup is waited for
+  by its own name**, `SimulationSetup`, which is the launch holoscreen under another name, so neither wait is answered
+  by the other's screen. From `prepare` on nothing
   presses UNLOAD TO HOLD, since the pad's program does it: the craft is home when the pad's LAUNCH has gone and come back.
   The launch is pressed like any other control: LAUNCH, then **a wait for the holoscreen
   to settle** (`LaunchHoloscreen.Revealing`, the one read-only property it needed, because a click
