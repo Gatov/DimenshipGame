@@ -59,7 +59,7 @@ Proposed core identifies the preferred direction to test, not an approved implem
 | Additional bottleneck facility | Deferred | Schedule access to another shared processing resource. | First establish whether reactor revisits provide sufficient competition. |
 | Reusable tooling or fixtures | Deferred | Reserve, position, and release scarce equipment. | Alternative to another bottleneck facility; adds ownership and movement rules. |
 | Special fuel for advanced upgrades | Deferred | Trade a supply requirement for production advantages. | Start with time and energy trade-offs before adding another resource chain. |
-| Separate variable-batch system | Dropped as a requirement; **reversed 2026-12-27** | Make a few now, or wait and fill the run. | Was dropped because grouping fixed runs between costly changeovers supplies the trade-off. The owner reversed it: a run takes a fixed time and makes up to a maximum worked out from energy (`docs/superpowers/specs/2026-12-27-batch-size-from-energy-design.md`, not built). |
+| Separate variable-batch system | Dropped as a requirement; **reversed 2026-12-27** | Make a few now, or wait and fill the run. | Was dropped because grouping fixed runs between costly changeovers supplies the trade-off. The owner reversed it: a run takes a fixed time and makes up to a maximum worked out from energy (`docs/superpowers/specs/2026-12-27-batch-size-from-energy-design.md`). |
 | Forced facility specialisation | Dropped | — | Roles should emerge from player-selected upgrades and assignments. |
 | Player-operated logistics hubs | Dropped for now | — | Keep the focus on production scheduling and allocation. |
 

@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-Status: Draft, 2026-12-27. Nothing is built.
+Status: Built, 2026-12-27, in nine commits: Task 8 went in with Task 6, because the game's assembly would not compile between them. What is left to the owner is at the end.
 
 **Goal:** A run takes a fixed time and makes from one piece to a full run, which is worked out from the energy a piece takes and the energy the machine delivers. Sizes in programs and orders are pieces, kilograms or full runs.
 

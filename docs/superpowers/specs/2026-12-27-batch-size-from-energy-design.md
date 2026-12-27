@@ -1,7 +1,7 @@
 # A Run Makes as Much as Its Machine Has Power For: Design
 
 Date: 2026-12-27
-Status: Approved by the owner, 2026-12-27; not built. The rule, the wait and hydrogen's place in the rule are the owner's. Decisions marked
+Status: Approved by the owner and built, 2026-12-27; what moved is in `docs/reviews/2026-12-27-batch-size-measurements.md`. The rule, the wait and hydrogen's place in the rule are the owner's. Decisions marked
 **my call** were proposed by the session that wrote this, and the owner asked for the plan with them in it. The plan is
 `docs/superpowers/plans/2026-12-27-batch-size-from-energy.md`.
 
