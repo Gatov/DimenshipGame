@@ -363,14 +363,14 @@ internal sealed class FieldTrip
         if (cutting > 1 && roomLeft)
         {
             var shares = _bots.Where(Shares).Select(b => new BotShare(b.Bay, b.Cargo - b.CargoBefore)).ToList();
-            _notes.Add((tick + 1, new RunNote(RunNoteKind.Split, shares[0].Bay, rock, Shares: shares)));
+            _notes.Add((tick + 1, new RunNote(RunNoteKind.Split, shares[0].Bay, rock, Shares: shares, At: tick + 1)));
         }
 
         bool Shares(Bot bot) => bot.HasCut && bot.At == rock;
     }
 
     private void NoteFoundGone(Bot bot, long tick) =>
-        _notes.Add((tick, new RunNote(RunNoteKind.FoundGone, bot.Bay, bot.At, _lastCutBy[bot.At])));
+        _notes.Add((tick, new RunNote(RunNoteKind.FoundGone, bot.Bay, bot.At, _lastCutBy[bot.At], At: tick)));
 
     /// <summary>
     /// The flights and unloads whose last tick this was. After the cuts have ended, so that a bot arriving on the tick its
@@ -421,7 +421,7 @@ internal sealed class FieldTrip
     {
         if (bot.HeldTicks > 0)
         {
-            _notes.Add((bot.HeldSince, new RunNote(RunNoteKind.HeldCargo, bot.Bay, bot.HeldAt, Ticks: bot.HeldTicks)));
+            _notes.Add((bot.HeldSince, new RunNote(RunNoteKind.HeldCargo, bot.Bay, bot.HeldAt, Ticks: bot.HeldTicks, At: bot.HeldSince)));
         }
 
         bot.HeldTicks = 0;
@@ -445,7 +445,7 @@ internal sealed class FieldTrip
     {
         if (bot.NoMatchStart is { } start && tick > start)
         {
-            _notes.Add((start, new RunNote(RunNoteKind.NoRockMatched, bot.Bay, bot.NoMatchAt, Ticks: tick - start)));
+            _notes.Add((start, new RunNote(RunNoteKind.NoRockMatched, bot.Bay, bot.NoMatchAt, Ticks: tick - start, At: start)));
         }
 
         bot.NoMatchStart = null;

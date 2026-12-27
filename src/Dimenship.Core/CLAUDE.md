@@ -482,6 +482,10 @@ rather than reusing it, and `WorldSave` maps between them, one method per part o
     (`docs/design/balance.md`). `Presentation/MissionProgress` reads the kilograms a trip has landed and has aboard
     at a moment (`RunProgress`, measured against the run's `Hold`, so a short trip reads short), for the pad card and the
     Missions feed alike.
+  - **A line of the report about a moment keeps its tick** (`RunNote.At`; trip simulation spec, Decision 14): the tick of the
+    work a wait or held cargo began, a rock was found gone, or a split's last cut ended, and null for a line about the whole
+    trip. It is the tick the report is ordered by, part of a note's equality and never of its words, and is worked out with
+    the run and not saved. A wait's ticks from it are all standing ones, which a replay's lanes lean on.
   - `StratumDefinition.EnergyCost` and `HazardPermille` are **unread on purpose**: a hazard would be
     a roll during the trip, which a mission settled at its launch forbids, and
     the energy model has no stored energy to spend.

@@ -129,7 +129,7 @@ public class FieldRunTests
 
         var cut = run.Bots[1].Single(l => l.Kind == LegKind.Cut);
         Assert.That((cut.Start, cut.End, cut.CargoBefore, cut.CargoAfter), Is.EqualTo((11L, 12L, 0L, 0L)));
-        Assert.That(run.Report, Is.EqualTo(new[] { new RunNote(RunNoteKind.FoundGone, 2, 1, 1, 0, 0) }));
+        Assert.That(run.Report, Is.EqualTo(new[] { new RunNote(RunNoteKind.FoundGone, 2, 1, 1, 0, 0, At: cut.End) }));
         Assert.That(Texts(run), Is.EqualTo(new[] { "HM-B3 FOUND ROCK 1 GONE: HM-K8 HAD CUT IT" }));
         Assert.That(run.WorkTicks, Is.EqualTo(24));
     }
@@ -337,14 +337,14 @@ public class FieldRunTests
                 {
                     splits++;
                     expected.Add(new RunNote(RunNoteKind.Split, last[0].Bay, rock, 0, 0, 0,
-                        Shares: last.Select(c => new BotShare(c.Bay, c.Leg.CargoAfter - c.Leg.CargoBefore)).ToList()));
+                        Shares: last.Select(c => new BotShare(c.Bay, c.Leg.CargoAfter - c.Leg.CargoBefore)).ToList(), At: ranOut));
                 }
 
                 foreach (var late in legs.Where(l => l.Leg.Rock == rock
                     && (l.Leg.Kind == LegKind.Fly ? l.Leg.End >= ranOut : l.Leg.Kind == LegKind.Cut && l.Leg.CargoAfter == l.Leg.CargoBefore)))
                 {
                     gone++;
-                    expected.Add(new RunNote(RunNoteKind.FoundGone, late.Bay, rock, last[^1].Bay, 0, 0));
+                    expected.Add(new RunNote(RunNoteKind.FoundGone, late.Bay, rock, last[^1].Bay, 0, 0, At: late.Leg.End));
                 }
             }
 
@@ -466,7 +466,7 @@ public class FieldRunTests
             Assert.That(there.End, Is.GreaterThan(gone), "it is still flying when the rock runs out");
             Assert.That(there.End, Is.EqualTo(Flight.Ticks(there.From.DistanceTo(there.To), 1_000, 4)), "and flies on to the end");
             Assert.That((on.Kind, on.Rock, on.Start, on.From), Is.EqualTo((LegKind.Fly, 2, there.End, there.To)), "and chooses from there");
-            Assert.That(run.Report[0], Is.EqualTo(new RunNote(RunNoteKind.FoundGone, 2, 1, 1, 0, 0)));
+            Assert.That(run.Report[0], Is.EqualTo(new RunNote(RunNoteKind.FoundGone, 2, 1, 1, 0, 0, At: there.End)));
             Assert.That(Texts(run).First(), Is.EqualTo("HM-B3 FOUND ROCK 1 GONE: HM-K8 HAD CUT IT"));
         });
     }
@@ -724,5 +724,135 @@ public class FieldRunTests
                 Assert.That(Enumerable.Range(0, run.Bots.Count).Sum(run.LandedBy), Is.EqualTo(run.Landed), trip);
             }
         });
+    }
+
+    /// <summary>Skips a rock another bot has, so the third of three bots over two rocks waits at the craft.</summary>
+    private static readonly FacilityProgram SpreadOut = Program(FieldVessel.SpreadOut.ToArray());
+
+    /// <summary>Goes only where another bot already is, so it waits among the rocks while the other is away.</summary>
+    private static readonly FacilityProgram Follow = Program(
+        Nearest.Rules[0], Find(new WhereNumber("locks", Comparison.GreaterThan, 0), new SortBy("distance", SortOrder.Low)));
+
+    private static readonly RunNoteKind[] AboutAMoment =
+        { RunNoteKind.Split, RunNoteKind.FoundGone, RunNoteKind.NoRockMatched, RunNoteKind.HeldCargo };
+
+    private static bool Stands(BotLeg leg) => leg.Kind is LegKind.Docked or LegKind.Hover;
+
+    /// <summary>
+    /// A line about a moment says which (trip simulation spec, Decision 14), in ticks of the work, read here off the legs:
+    /// a rock found gone as the flight to it ends or as the cut that took nothing ends, a split as the last cut of its
+    /// rock ends, a wait and held cargo as the bot first stands.
+    /// </summary>
+    [Test]
+    public void ANoteAboutAMoment_CarriesItsTick()
+    {
+        var late = Run(new[] { FieldVessel.RockAt(60, 400), FieldVessel.RockAt(120, 1_600) }, Hold, new CrewMember(FieldVessel.MinerBuild, Nearest), new CrewMember(WorldBuilder.MinerBuild(SlowBot), Nearest));
+        var asItWent = Run(new[] { FieldVessel.RockAt(100, 400) }, Nearest, Nearest);
+        var split = Run(new[] { FieldVessel.RockAt(100, 1_600) }, Nearest, Nearest);
+        var among = Run(new[] { FieldVessel.RockAt(60, 400), FieldVessel.RockAt(120, 4_800) }, Nearest, Follow);
+        var atCraft = Run(new[] { FieldVessel.RockAt(60, 4_800), FieldVessel.RockAt(100, 4_800) }, SpreadOut, SpreadOut, SpreadOut);
+        var held = Run(Rift.Grow(7), NoReturn);
+
+        var hover = among.Bots[1].Single(l => l.Kind == LegKind.Hover);
+        var wait = among.Report.Single(n => n.Kind == RunNoteKind.NoRockMatched && n.Rock == hover.Rock);
+        var home = atCraft.Report.First(n => n.Kind == RunNoteKind.NoRockMatched);
+        var stood = held.Bots[0].First(l => Stands(l) && l.CargoBefore > 0);
+        Assert.Multiple(() =>
+        {
+            Assert.That(late.Report[0].At, Is.EqualTo(late.Bots[1][0].End), "found gone, as the flight that reached the rock ends");
+            Assert.That(asItWent.Report.Single().At, Is.EqualTo(asItWent.Bots[1].Single(l => l.Kind == LegKind.Cut).End), "found gone, as the cut that took nothing ends");
+            Assert.That(split.Report.Single().At, Is.EqualTo(split.Bots.SelectMany(legs => legs).Where(l => l.Kind == LegKind.Cut).Max(l => l.End)), "a split, as its last cut ends");
+            Assert.That((wait.At, wait.Ticks), Is.EqualTo(((long?)hover.Start, hover.End - hover.Start)), "a wait among the rocks, from its first tick");
+            Assert.That((home.Bay, home.Rock, home.At), Is.EqualTo((3, 0, (long?)0L)), "a wait at the craft");
+            Assert.That(held.Report.Single(n => n.Kind == RunNoteKind.HeldCargo).At, Is.EqualTo(stood.Start), "held cargo, from the first tick it stood loaded");
+        });
+    }
+
+    [Test]
+    public void ANoteAboutTheWholeTrip_CarriesNone()
+    {
+        var none = new SetTarget(RockKind, new TargetStage[] { new WhereNumber("load", Comparison.GreaterThan, 9_000_000) });
+        var keptHome = Program(
+            new ProgramRule("Go home", new RuleStep[] { SpecPrograms.If(new FactHolds(Fact.HasNoTarget), HomeAndExit) }), Nearest.Rules[1]);
+        var rocks = Rift.Grow(7);
+        var runs = new[]
+        {
+            Run(rocks, Nearest, Nearest),
+            FieldRun.Of(Rift with { WorkLimit = 13 }, new[] { FieldVessel.RockAt(100, 4_800) }, FieldVessel.MatterMix, Hold, new[] { new CrewMember(FieldVessel.MinerBuild, Nearest) }, Catalog),
+            Run(rocks, Nearest, Program(Nearest.Rules[0])),
+            Run(rocks, Nearest, keptHome),
+            Run(rocks, Nearest, Program(Nearest.Rules[0], new ProgramRule("Find", new RuleStep[] { none }))),
+            Run(rocks, Hold, new CrewMember(FieldVessel.MinerBuild.With("thruster", null), Nearest), new CrewMember(FieldVessel.MinerBuild, Nearest)),
+        };
+
+        var whole = runs.SelectMany(run => run.Report).Where(n => !AboutAMoment.Contains(n.Kind)).ToList();
+        Assert.That(whole.Select(n => n.Kind).Distinct(), Is.EquivalentTo(new[]
+        {
+            RunNoteKind.HoldFull, RunNoteKind.WorkLimit, RunNoteKind.Short, RunNoteKind.NeverLeft, RunNoteKind.KeptAtCraft,
+            RunNoteKind.NeverMatched, RunNoteKind.StayedAboard,
+        }), "fixture: one of each");
+        Assert.That(whole.Select(n => n.At), Has.All.Null);
+        Assert.That(runs.SelectMany(run => run.Report).Where(n => AboutAMoment.Contains(n.Kind)).Select(n => n.At), Has.None.Null);
+    }
+
+    /// <summary>
+    /// A wait is a stretch of standing and nothing else, so a lane may draw it as one span as long as the report says
+    /// (trip simulation spec, Decision 13).
+    /// </summary>
+    [Test]
+    public void AWait_StartsAtItsTick_AndLastsItsTicks_AllOfThemStanding()
+    {
+        var waits = 0;
+        Assert.Multiple(() =>
+        {
+            foreach (var seed in Enumerable.Range(1, 10))
+            {
+                var rocks = Rift.Grow((ulong)seed);
+                foreach (var crew in new[] { new[] { Nearest, Follow }, new[] { SpreadOut, SpreadOut, SpreadOut }, new[] { OnlyBig, OnlyBig }, new[] { Fill, Follow, SpreadOut } })
+                {
+                    var run = Run(rocks, crew);
+                    foreach (var note in run.Report.Where(n => n.Kind == RunNoteKind.NoRockMatched))
+                    {
+                        waits++;
+                        var legs = run.Bots[run.Bays.ToList().IndexOf(note.Bay)];
+                        var start = note.At!.Value;
+                        Assert.That(note.Ticks, Is.GreaterThan(0), $"seed {seed}");
+                        Assert.That(start + note.Ticks, Is.LessThanOrEqualTo(run.WorkTicks), $"seed {seed}: it ends with the work at the latest");
+                        Assert.That(
+                            Enumerable.Range(0, (int)note.Ticks).Select(i => start + i).All(tick => legs.Any(l => Stands(l) && l.Start <= tick && tick < l.End)),
+                            Is.True, $"seed {seed}, bay {note.Bay}: standing from {start} for {note.Ticks}");
+                    }
+                }
+            }
+        });
+
+        Assert.That(waits, Is.GreaterThan(3), "fixture: these crews wait");
+    }
+
+    [Test]
+    public void TheReportsWords_DoNotChange()
+    {
+        var notes = new[]
+        {
+            new RunNote(RunNoteKind.NeverLeft, 1), new RunNote(RunNoteKind.HeldCargo, 1, 2, Ticks: 9), new RunNote(RunNoteKind.Short, Amount: 4_000_000, Untargeted: new[] { 2, 3 }),
+            new RunNote(RunNoteKind.HoldFull), new RunNote(RunNoteKind.WorkLimit), new RunNote(RunNoteKind.KeptAtCraft, 2), new RunNote(RunNoteKind.NeverMatched, 2),
+            new RunNote(RunNoteKind.NoRockMatched, 2, 4, Ticks: 12), new RunNote(RunNoteKind.Split, 1, 3, Shares: new[] { new BotShare(1, 350_000), new BotShare(2, 200_000) }),
+            new RunNote(RunNoteKind.FoundGone, 2, 4, 1),
+            Run(Rift.Grow(7), Hold, new CrewMember(FieldVessel.MinerBuild.With("thruster", null), Nearest)).Report[0],
+        };
+
+        Assert.That(notes.Select(n => n.Kind), Is.EquivalentTo(Enum.GetValues<RunNoteKind>()), "fixture: one of each kind");
+        Assert.That(notes.Select(n => FieldVessel.Text(n with { At = 5 })), Is.EqualTo(notes.Select(FieldVessel.Text)));
+    }
+
+    /// <summary>A note's tick is part of what it says: two runs that are equal put every line at the same moment.</summary>
+    [Test]
+    public void TwoNotesThatDifferOnlyInTheirTick_AreNotEqual()
+    {
+        var note = new RunNote(RunNoteKind.FoundGone, 2, 4, 1, At: 31);
+
+        Assert.That(note, Is.EqualTo(new RunNote(RunNoteKind.FoundGone, 2, 4, 1, At: 31)));
+        Assert.That(note, Is.Not.EqualTo(note with { At = 32 }));
+        Assert.That(note, Is.Not.EqualTo(note with { At = null }));
     }
 }
