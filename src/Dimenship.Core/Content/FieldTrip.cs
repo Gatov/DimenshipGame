@@ -23,6 +23,11 @@ namespace Dimenship.Core.Content;
 /// A bot that cannot work a field stands at its dock and decides nothing. It is kept in the crew, and not left out and put
 /// back after, so that its bay, its place and its one leg are any docked bot's and nothing that reads a run asks which it is.
 /// </para>
+/// <para>
+/// Flown for a <see cref="FieldTrace"/>, each branch <see cref="Decide"/> leaves by writes its cause into the recorder
+/// (trip simulation spec, Decision 16), and a pick asks <see cref="TargetPicker.Weigh"/> and takes what it chose. Nothing
+/// else differs: no rule reads the recorder, and with none nothing is written, weighed or told a path.
+/// </para>
 /// </summary>
 internal sealed class FieldTrip
 {
@@ -42,6 +47,7 @@ internal sealed class FieldTrip
     private readonly bool[] _targeted;
 
     private readonly List<(long Tick, RunNote Note)> _notes = new();
+    private readonly TraceRecorder? _trace;
     private long _landed;
 
     /// <summary>Everything landed and carried, which only grows.</summary>
@@ -50,8 +56,10 @@ internal sealed class FieldTrip
 
     public FieldTrip(
         FieldRules rules, IReadOnlyList<FieldRock> rocks, long hold, IReadOnlyList<CrewMember> crew, IReadOnlyList<int> bays,
-        IReadOnlyList<BotReading> readings)
+        IReadOnlyList<BotReading> readings, TraceRecorder? trace = null)
     {
+        _trace = trace;
+        _trace?.Begin(crew.Count);
         _rules = rules;
         _rocks = rocks;
         _hold = hold;
@@ -110,6 +118,7 @@ internal sealed class FieldTrip
     {
         if (bot.Lack != BotLack.None)
         {
+            Note(bot, new TraceEntry(tick, TraceCause.CannotWork, Lack: bot.Lack));
             Idle(bot, tick);
             return;
         }
@@ -124,19 +133,34 @@ internal sealed class FieldTrip
         var cycle = new BotCycle(this, bot);
         if (_recall == Recall.None)
         {
-            RuleRunner.Run(bot.Program, cycle);
+            RuleRunner.Run(bot.Program, cycle, _trace is null ? null : cycle);
             if (bot.Target is { } picked)
             {
                 _targeted[picked] = true;
             }
         }
 
-        if (_recall != Recall.None || cycle.GoHome)
+        if (_recall != Recall.None)
         {
+            Note(bot, new TraceEntry(tick, TraceCause.Recalled, Recall: Cause(_recall)));
+            GoHome(bot, tick);
+        }
+        else if (cycle.GoHome)
+        {
+            Note(bot, new TraceEntry(tick, TraceCause.Returned, Action: cycle.ReturnedBy));
             GoHome(bot, tick);
         }
         else if (bot.Target is { } rock)
         {
+            if (cycle.PickedBy is { } action)
+            {
+                bot.PickedAt = Note(bot, new TraceEntry(tick, TraceCause.Picked, rock, action, cycle.Picked));
+            }
+            else
+            {
+                Note(bot, new TraceEntry(tick, TraceCause.Kept, rock, PickedAt: bot.PickedAt));
+            }
+
             EndNoMatch(bot, tick);
             if (bot.At != rock)
             {
@@ -158,16 +182,33 @@ internal sealed class FieldTrip
             bot.Stayed = cycle.ReachedTarget ? RunNoteKind.NeverMatched : RunNoteKind.NeverLeft;
             if (cycle.ReachedTarget)
             {
+                Note(bot, new TraceEntry(tick, TraceCause.FoundNothing, Action: cycle.NothingBy, Weighed: cycle.Nothing));
                 NoMatch(bot, tick);
             }
             else
             {
+                Note(bot, new TraceEntry(tick, TraceCause.NoTargetLine));
                 EndNoMatch(bot, tick);
             }
 
             Idle(bot, tick);
         }
     }
+
+    /// <summary>
+    /// Writes a cause while a trace is asked for, and answers the tick of the bot's entry then in force. Called by the
+    /// branches of <see cref="Decide"/> and by nothing else, so that a cause is what the trip did and never what a second
+    /// reading of the program says it must have done.
+    /// </summary>
+    private long Note(Bot bot, TraceEntry entry) => _trace?.Record(Array.IndexOf(_bots, bot), entry) ?? entry.At;
+
+    private static RecallCause Cause(Recall recall) => recall switch
+    {
+        Recall.HoldFull => RecallCause.HoldFull,
+        Recall.Cleared => RecallCause.Cleared,
+        Recall.WorkLimit => RecallCause.WorkLimit,
+        _ => throw new InvalidOperationException("No recall stands."),
+    };
 
     /// <summary>One step of the way home: the flight, then the unload, then nothing.</summary>
     private void GoHome(Bot bot, long tick)
@@ -266,10 +307,12 @@ internal sealed class FieldTrip
     /// The rock a TARGET action picks, or null when none is left (target picker spec, Decision 3). Each rock with anything
     /// left is a candidate numbered as the field numbers it, with its distance in the plane from where the bot is, its
     /// locks (the <b>other</b> bots targeting it, so a bot alone on a rock reads 0) and what is left of it as its load;
-    /// <see cref="TargetPicker"/> does the rest. A target of another kind than the field's matches nothing.
+    /// <see cref="TargetPicker"/> does the rest. A target of another kind than the field's matches nothing, and weighs
+    /// nothing. <paramref name="weighed"/> is the pick's working while a trace is asked for, and null otherwise.
     /// </summary>
-    private int? Choose(Bot bot, SetTarget target)
+    private int? Choose(Bot bot, SetTarget target, out Weighing? weighed)
     {
+        weighed = null;
         if (target.Kind != _rules.Kind)
         {
             return null;
@@ -289,7 +332,13 @@ internal sealed class FieldTrip
             }
         }
 
-        return TargetPicker.Pick(target.Stages, candidates);
+        if (_trace is null)
+        {
+            return TargetPicker.Pick(target.Stages, candidates);
+        }
+
+        weighed = TargetPicker.Weigh(target.Stages, candidates);
+        return weighed.Chosen;
     }
 
     /// <summary>A tick of every cut, in bay order, and the end of those that are done by it.</summary>
@@ -533,6 +582,9 @@ internal sealed class FieldTrip
 
         public int? Target { get; set; }
 
+        /// <summary>The tick of the trace's entry for the pick that chose its target. Written only while a trace is asked for.</summary>
+        public long PickedAt { get; set; }
+
         public bool EverLeft { get; set; }
 
         /// <summary>
@@ -599,12 +651,35 @@ internal sealed class FieldTrip
     /// as it was. <see cref="ReachedTarget"/> says a target line was reached: read only when the cycle ends with no target
     /// and not going home, it means a pick found nothing, which the report names.
     /// A bot program cannot name a need, a stock or a storage's fill.
+    /// <para>
+    /// Watched, it keeps beside each thing set the path of the action that set it (trip simulation spec, Decision 16),
+    /// and drops it when a later action overwrites what was set: a return forgets the pick above it, and a pick the
+    /// return above it. So what is left at the end of the cycle is the action that decided, not the last one reached.
+    /// </para>
     /// </summary>
-    private sealed class BotCycle(FieldTrip trip, Bot bot) : IProgramCycle
+    private sealed class BotCycle(FieldTrip trip, Bot bot) : IProgramCycle, IRunWatch
     {
+        /// <summary>Where the action in hand stands, while the run is watched.</summary>
+        private string? _reaching;
+
         public bool GoHome { get; private set; }
 
         public bool ReachedTarget { get; private set; }
+
+        /// <summary>The <c>return to craft</c> that set the bot going home, unless a pick below it overwrote that.</summary>
+        public string? ReturnedBy { get; private set; }
+
+        /// <summary>The <c>target</c> action that chose the target the cycle ends with, and its working; null for a target held from before.</summary>
+        public string? PickedBy { get; private set; }
+
+        public Weighing? Picked { get; private set; }
+
+        /// <summary>The last <c>target</c> action that found nothing, and its working.</summary>
+        public string? NothingBy { get; private set; }
+
+        public Weighing? Nothing { get; private set; }
+
+        public void Reaching(string path) => _reaching = path;
 
         public int StoragePercentFull => 0;
 
@@ -617,13 +692,29 @@ internal sealed class FieldTrip
                 case ReturnToCraft:
                     GoHome = true;
                     bot.Target = null;
+                    ReturnedBy = _reaching;
+                    PickedBy = null;
+                    Picked = null;
                     break;
                 case SetTarget target:
                     ReachedTarget = true;
-                    if (bot.Target is null && trip.Choose(bot, target) is { } rock)
+                    if (bot.Target is not null)
+                    {
+                        break;
+                    }
+
+                    if (trip.Choose(bot, target, out var weighed) is { } rock)
                     {
                         bot.Target = rock;
                         GoHome = false;
+                        PickedBy = _reaching;
+                        Picked = weighed;
+                        ReturnedBy = null;
+                    }
+                    else
+                    {
+                        NothingBy = _reaching;
+                        Nothing = weighed;
                     }
 
                     break;

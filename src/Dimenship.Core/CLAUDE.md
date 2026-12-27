@@ -488,6 +488,10 @@ rather than reusing it, and `WorldSave` maps between them, one method per part o
     work a wait or held cargo began, a rock was found gone, or a split's last cut ended, and null for a line about the whole
     trip. It is the tick the report is ordered by, part of a note's equality and never of its words, and is worked out with
     the run and not saved. A wait's ticks from it are all standing ones, which a replay's lanes lean on.
+  - **Why a bot was told what it was told is written by the branches of `FieldTrip.Decide` and by nothing else**
+    (`FieldTrace`; trip simulation spec, Decision 16): nothing reads a program and a finished run to work a cause out, or a
+    replay would one day name a rule that did not act. A trace flies the trip again through `FieldRun`'s internal door and
+    its `Run` equals `FieldRun.Of`'s, by test; it is on no run, snapshot or save, and an untraced trip writes none of it.
   - `StratumDefinition.EnergyCost` and `HazardPermille` are **unread on purpose**: a hazard would be
     a roll during the trip, which a mission settled at its launch forbids, and
     the energy model has no stored energy to spend.

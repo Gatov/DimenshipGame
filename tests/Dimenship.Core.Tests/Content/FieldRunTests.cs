@@ -24,7 +24,7 @@ public class FieldRunTests
 
     private static readonly FieldRules Rift = FieldVessel.Field;
 
-    private static readonly ContentCatalog Catalog = new WorldBuilder()
+    internal static readonly ContentCatalog Catalog = new WorldBuilder()
         .Miner(FieldVessel.Miner, Carries, FieldVessel.CutsPerTick, FieldVessel.Acceleration, FieldVessel.TurnTicks)
         .Miner(SlowBot, Carries, FieldVessel.CutsPerTick, acceleration: 1_000, FieldVessel.TurnTicks)
         .Item(FieldVessel.MatterMix)
@@ -56,6 +56,10 @@ public class FieldRunTests
          let rocks = Rift.Grow((ulong)seed)
          from crew in new[] { ("one on Nearest", new[] { Nearest }), ("two on Nearest", new[] { Nearest, Nearest }), ("two on Fill", new[] { Fill, Fill }) }
          select ($"seed {seed}, {crew.Item1}", Run(rocks, crew.Item2))).ToList());
+
+    /// <summary>Every program this fixture flies, the awkward ones included, for a test that asks something of them all.</summary>
+    internal static IReadOnlyList<FacilityProgram> OwnPrograms =>
+        new[] { Nearest, Fill, Free, NoReturn, OnlyBig }.Concat(AwkwardPrograms().Select(c => (FacilityProgram)c.Arguments[0]!)).ToList();
 
     private static FacilityProgram Program(params ProgramRule[] rules) => Nearest with { Rules = rules };
 

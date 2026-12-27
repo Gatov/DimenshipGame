@@ -137,14 +137,23 @@ public sealed class FieldRun : IEquatable<FieldRun>
     /// with no hold authored never brings back more than was made room for.
     /// </summary>
     public static FieldRun Of(
-        StratumDefinition site, FacilityArchetype? dock, IReadOnlyList<CrewMember> crew, ContentCatalog catalog, ulong seed)
+        StratumDefinition site, FacilityArchetype? dock, IReadOnlyList<CrewMember> crew, ContentCatalog catalog, ulong seed) =>
+        Of(site, dock, crew, catalog, seed, null);
+
+    /// <summary>
+    /// The same trip, with each bot's causes written into <paramref name="trace"/> as it is flown. <see cref="FieldTrace"/>'s
+    /// door and nobody else's: a trace is asked for one trip somebody is looking at, never for every read of a mission.
+    /// </summary>
+    internal static FieldRun Of(
+        StratumDefinition site, FacilityArchetype? dock, IReadOnlyList<CrewMember> crew, ContentCatalog catalog, ulong seed,
+        TraceRecorder? trace)
     {
         ArgumentNullException.ThrowIfNull(site);
         var most = MostLanded(site, dock);
         var item = site.Yields.Count == 1
             ? site.Yields[0].Item
             : throw new ArgumentException($"'{site.Id}' yields {site.Yields.Count} items; a field yields one.", nameof(site));
-        return Of(site.Field!, site.Field!.Grow(seed), item, most, crew, catalog);
+        return Of(site.Field!, site.Field!.Grow(seed), item, most, crew, catalog, trace);
     }
 
     /// <summary>
@@ -153,7 +162,13 @@ public sealed class FieldRun : IEquatable<FieldRun>
     /// would blame programs nobody flew.
     /// </summary>
     public static FieldRun Of(
-        FieldRules rules, IReadOnlyList<FieldRock> rocks, ItemId item, long hold, IReadOnlyList<CrewMember> crew, ContentCatalog catalog)
+        FieldRules rules, IReadOnlyList<FieldRock> rocks, ItemId item, long hold, IReadOnlyList<CrewMember> crew, ContentCatalog catalog) =>
+        Of(rules, rocks, item, hold, crew, catalog, null);
+
+    /// <summary>The same trip, traced: <see cref="FieldTrace"/>'s door, as the one above.</summary>
+    internal static FieldRun Of(
+        FieldRules rules, IReadOnlyList<FieldRock> rocks, ItemId item, long hold, IReadOnlyList<CrewMember> crew, ContentCatalog catalog,
+        TraceRecorder? trace)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(rocks);
@@ -188,7 +203,7 @@ public sealed class FieldRun : IEquatable<FieldRun>
                 Array.Empty<RunNote>());
         }
 
-        return new FieldTrip(rules, rocks, hold, crew, bays, readings).Fly(item);
+        return new FieldTrip(rules, rocks, hold, crew, bays, readings, trace).Fly(item);
     }
 
     /// <summary>The leg a bot is on. <paramref name="bot"/> is its place in <see cref="Bots"/>, from 0, and not its bay.</summary>
