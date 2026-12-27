@@ -160,7 +160,7 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Resolve
         if (readings.Load is not { } loading)
         {
             var sources = end.Unmet
-                .Select(u => Covering(job, u.Item, u.Batches))
+                .Select(u => Covering(job, u.Item, u.Runs))
                 .OfType<ItemAmount>()
                 .ToList();
             return sources.Count == 0
@@ -306,11 +306,8 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Resolve
         ItemId Product, JobSize Size, long Need, TaskInstance? Ordered, SchematicDefinition? Recipe, FacilityInstance Room)
     {
         /// <summary>The lots its line asks for, by one of the recipes that make it on this machine.</summary>
-        public int Wanted(SchematicDefinition made, RunShape shape) => Size.Kind == SizeKind.UpToNeed
-            ? (int)Math.Min(Size.Lots(shape), IntMath.CeilDiv(Need, made.Output.Quantity))
-            : Ordered is { } ordered
-                ? Size.OfOrdered(RoomList.LotsLeft(ordered), shape)
-                : Size.Lots(shape);
+        public int Wanted(SchematicDefinition made, RunShape shape) =>
+            Size.Lots(made, shape, Need, Ordered is { } ordered ? RoomList.LotsLeft(ordered) : null);
     }
 
     /// <summary>
@@ -509,9 +506,9 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Resolve
 
         public int CargoPercentFull => 0;
 
-        public bool? StockCovers(ItemId item, int batches) =>
+        public bool? StockCovers(ItemId item, int runs) =>
             Job is not { } job ? null
-            : call.Covering(job, item, batches) is { } takes && Stock(item) >= takes.Quantity;
+            : call.Covering(job, item, runs) is { } takes && Stock(item) >= takes.Quantity;
     }
 
     private long StillToMake(ItemId item, ExecutorId asking, CallTally tally, Handout handout) =>

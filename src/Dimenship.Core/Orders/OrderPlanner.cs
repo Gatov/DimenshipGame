@@ -201,7 +201,7 @@ public static class OrderPlanner
                 return new OrderPlan(request, null, takes, WillOverfill(null, 0), 0, null);
             }
 
-            var lots = LotsFor(deficit, schematic!);
+            var lots = schematic!.LotsFor(deficit);
             if (lots > int.MaxValue)
             {
                 return Refused($"{RecipeWords(schematic!)} is more than one job can hold.");
@@ -318,7 +318,7 @@ public static class OrderPlanner
             {
                 // A recipe that would need more lots than a job holds is refused whichever is chosen,
                 // and its lots times an input would overflow the cover sum, so it is never cover.
-                var lots = LotsFor(quantity, candidate);
+                var lots = candidate.LotsFor(quantity);
                 if (lots <= int.MaxValue && candidate.Inputs.All(input => world.Unbooked(input.Item) >= input.Quantity * lots))
                 {
                     return candidate;
@@ -327,18 +327,6 @@ public static class OrderPlanner
 
             return (world.CanMine ? null : candidates.FirstOrDefault(c => c.Inputs.All(input => world.IsMadePassively(input.Item))))
                 ?? candidates[0];
-        }
-
-        /// <summary>
-        /// The lots that make <paramref name="deficit"/>, rounded up, worked out by quotient and
-        /// remainder. <see cref="IntMath.CeilDiv"/> adds before it divides, which wraps a goal near
-        /// the largest long into negative lots: a job that would "make" a negative amount and take
-        /// negative inputs rather than being refused.
-        /// </summary>
-        private static long LotsFor(long deficit, SchematicDefinition schematic)
-        {
-            var per = schematic.Output.Quantity;
-            return deficit / per + (deficit % per == 0 ? 0 : 1);
         }
 
         /// <summary>The job in its room: the player's pick, checked, or the room expected to finish it soonest; null and why when none can run it.</summary>

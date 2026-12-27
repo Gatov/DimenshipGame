@@ -48,7 +48,7 @@ public static class ScriptPrograms
 
     private static ProgramRule QueueFirst => new("Queue", new RuleStep[]
     {
-        If(new FactHolds(Fact.HasNoJob), If(new FactHolds(Fact.HasOrderedWork), new TakeOrderedWork(new JobSize(SizeKind.Batches, 1)))),
+        If(new FactHolds(Fact.HasNoJob), If(new FactHolds(Fact.HasOrderedWork), new TakeOrderedWork(JobSize.FullRuns(1)))),
     });
 
     private static ProgramRule LoadForIt => new("Load for it", new RuleStep[]
@@ -56,9 +56,9 @@ public static class ScriptPrograms
         If(new FactHolds(Fact.JobNeedsMaterial), new LoadJob(null)),
     });
 
-    /// <summary>What is needed of a part, five runs at the most, while the fact holds.</summary>
+    /// <summary>What is needed of a part, five full runs at the most, while the fact holds.</summary>
     private static Branch MakeIf(Fact fact, ItemId part) => If(new FactHolds(fact),
-        If(new NeedIs(part, Comparison.GreaterThan, 0), new SetJob(part, new JobSize(SizeKind.UpToNeed, 5))));
+        If(new NeedIs(part, Comparison.GreaterThan, 0), new SetJob(part, new JobSize(SizeKind.UpToNeed, SizeUnit.FullRuns, 5))));
 
     private static Branch If(RuleCondition condition, RuleStep then) => new(condition, new[] { then }, null);
 }

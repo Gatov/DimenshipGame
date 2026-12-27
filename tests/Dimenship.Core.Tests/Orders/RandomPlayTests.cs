@@ -437,7 +437,7 @@ public class RandomPlayChecksTests
         var engine = LastPartsOfThree();
 
         Assert.That(RandomPlayer.CheckBatchesOfATick(engine, () => OrderEngine.Room(engine, DefaultVessel.FactoryB).Batch!.Lots += 1),
-            Is.EqualTo("factory_b called 2 batches of component for a need of 4000"));
+            Is.EqualTo("factory_b called 2 lots of component for a need of 4000"));
     }
 
     /// <summary>The tick before that one: eight Components, four of them for Alpha's order, and Gamma waiting for eight.</summary>
@@ -450,7 +450,7 @@ public class RandomPlayChecksTests
         var hold = engine.State.Vessel.Storages.Single(s => s.Id == DefaultVessel.ResourceStorage).Stock;
         hold.RemoveAll(s => s.Item == DefaultVessel.Component);
         OrderEngine.Run(engine, DefaultVessel.FactoryC, "Bulkheads",
-            SpecPrograms.Job(new SetJob(OrderEngine.Bulkhead, SpecPrograms.Batches(2))), SpecPrograms.LoadWhatJobNeeds);
+            SpecPrograms.Job(new SetJob(OrderEngine.Bulkhead, SpecPrograms.FullRuns(2))), SpecPrograms.LoadWhatJobNeeds);
         OrderEngine.Run(engine, DefaultVessel.FactoryB, "Nothing");
         engine.Advance(1);
         Assert.That(OrderEngine.Room(engine, DefaultVessel.FactoryC).Standing,

@@ -300,11 +300,11 @@ public sealed record ReplayScript(
         var stock = ParseStock(dto.Stock, scenario, catalog, errors);
         var program = ParseProgram(dto.Program, "program", catalog, errors);
         var programs = ParsePrograms(dto.Programs, scenario, catalog, errors);
-        if (dto.Batch is { } batch && batch is < 1 or > ProgramCheck.MostBatches)
+        if (dto.Batch is { } batch && batch is < 1 or > ProgramCheck.MostRuns)
         {
             // Refused here, not left to the kernel as a command is: a refused setting would
             // leave the run measuring a vessel the script did not describe, with nothing to say so.
-            errors.Add($"batch: a batch is 1 to {ProgramCheck.MostBatches} runs, not {batch}.");
+            errors.Add($"batch: a batch is 1 to {ProgramCheck.MostRuns} full runs, not {batch}.");
         }
 
         return errors.Count > 0 || scenario is null

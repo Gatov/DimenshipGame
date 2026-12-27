@@ -11,14 +11,17 @@ public sealed record SchematicDefinition
 {
     public required SchematicId Id { get; init; }
 
-    /// <summary>One execution of the schematic produces this quantity.</summary>
+    /// <summary>
+    /// One lot of what it makes: the least that is made at once, and what <see cref="Inputs"/> and <see cref="Energy"/> are
+    /// written for. How many lots a run makes is the machine's to say (<see cref="RunShape"/>).
+    /// </summary>
     public required ItemAmount Output { get; init; }
 
-    /// <summary>Materials and components consumed by one execution. May be empty, for extraction.</summary>
+    /// <summary>Materials and components one lot takes. May be empty, for extraction.</summary>
     public required IReadOnlyList<ItemAmount> Inputs { get; init; }
 
     /// <summary>
-    /// What one execution takes in energy, and the only number that says how much of the product a machine makes in a run
+    /// What one lot takes in energy, and the only number that says how much of the product a machine makes in a run
     /// (<see cref="RunShape"/>). A second number for the work was rejected: it said the same thing three times larger, and two
     /// numbers for one thing are free to disagree.
     /// </summary>
@@ -35,4 +38,11 @@ public sealed record SchematicDefinition
     /// content says otherwise.
     /// </summary>
     public bool ByRequestOnly { get; init; }
+
+    /// <summary>
+    /// The lots that make <paramref name="amount"/>, rounded up, worked out by quotient and remainder.
+    /// <see cref="IntMath.CeilDiv"/> adds before it divides, which wraps an amount near the largest long into negative lots: a
+    /// job that would "make" a negative amount and take negative inputs rather than being refused.
+    /// </summary>
+    public long LotsFor(long amount) => amount / Output.Quantity + (amount % Output.Quantity == 0 ? 0 : 1);
 }

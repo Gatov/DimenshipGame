@@ -14,7 +14,7 @@ namespace Dimenship.Core.Tests.Content;
 /// </summary>
 public class ProgramLoaderTests
 {
-    private const string Job = """{ "job": "product", "item": "alloy", "size": "up_to_need", "batches": 5 }""";
+    private const string Job = """{ "job": "product", "item": "alloy", "size": "up_to_need", "fullRuns": 5 }""";
 
     private const string Reactors = $$"""{ "id": "basic_reactor", "label": "Basic Reactor", "for": "matter_reactor", "rules": [ { "name": "Choose a job", "body": [ {{Job}} ] } ] }""";
 
@@ -52,7 +52,7 @@ public class ProgramLoaderTests
             "CHOOSE A JOB",
             "if this has no job",
             "  if this has queued work",
-            "    job = next queued work, 10",
+            "    job = next queued work, 10 full runs",
             "LOAD FOR IT",
             "if job needs material",
             "  load what job needs",
@@ -63,8 +63,8 @@ public class ProgramLoaderTests
     [TestCase("""{ "name": "Choose a job", "body": [ { "job": "everything" } ] }""", "matter_reactor", "rules[0].body[0].job")]
     [TestCase("""{ "name": "Choose a job", "body": [ { "if": "no_job", "then": [ JOB, { } ] } ] }""", "matter_reactor", "rules[0].body[0].then[1]")]
     [TestCase("""{ "name": "Choose a job", "body": [ { "if": "no_job", "then": [] } ] }""", "matter_reactor", "rules[0].body[0].then")]
-    [TestCase("""{ "name": "Choose a job", "body": [ { "job": "product", "item": "gold", "size": "up_to_need", "batches": 5 } ] }""", "matter_reactor", "rules[0].body[0].item")]
-    [TestCase("""{ "name": "Choose a job", "body": [ { "job": "product", "item": "alloy", "size": "batches", "batches": 100 } ] }""", "matter_reactor", "rules[0].body[0].batches")]
+    [TestCase("""{ "name": "Choose a job", "body": [ { "job": "product", "item": "gold", "size": "up_to_need", "fullRuns": 5 } ] }""", "matter_reactor", "rules[0].body[0].item")]
+    [TestCase("""{ "name": "Choose a job", "body": [ { "job": "product", "item": "alloy", "size": "exactly", "fullRuns": 100 } ] }""", "matter_reactor", "rules[0].body[0].fullRuns")]
     [TestCase("""{ "name": "Choose a job", "body": [ JOB ] }""", "factory", "rules[0].body[0].item")]
     [TestCase("""{ "name": "Choose a job", "body": [ JOB ] }""", "mission_dock", "rules[0].body[0]")]
     [TestCase("""{ "name": "Unload", "body": [ { "unload": "this" } ] }""", "factory", "rules[0].body[0]")]
@@ -72,6 +72,13 @@ public class ProgramLoaderTests
     [TestCase("""{ "name": "Find", "body": [ { "exit": "here" }, JOB ] }""", "matter_reactor", "rules[0].body[1]")]
     public void WhatCannotBeReadOrRun_IsRefusedByPath(string rule, string kind, string at) =>
         AssertRefusedAt(WithRules(rule.Replace("JOB", Job), kind), $"programs[0].{at}");
+
+    /// <summary>The word sizes had before they were full runs or an amount: read as nothing, a program would run on some other size.</summary>
+    [Test]
+    public void ASizeThatStillSaysBatches_IsRefusedByPath() =>
+        AssertRefusedAt(
+            WithRules("""{ "name": "Choose a job", "body": [ { "job": "product", "item": "alloy", "size": "up_to_need", "batches": 5 } ] }"""),
+            "$.programs[0].rules[0].body[0].batches");
 
     [Test]
     public void AProgramOfAnyKind_MayHaveNoRules_ButMustSaySo()

@@ -41,7 +41,7 @@ public class WrittenProgramTests
 
     private static ProgramRule[] Makes(ItemId item, int batches) => new[]
     {
-        SpecPrograms.Job(SpecPrograms.If(new FactHolds(Fact.HasNoJob), new RuleStep[] { new SetJob(item, SpecPrograms.Batches(batches)) })),
+        SpecPrograms.Job(SpecPrograms.If(new FactHolds(Fact.HasNoJob), new RuleStep[] { new SetJob(item, SpecPrograms.FullRuns(batches)) })),
         SpecPrograms.LoadWhatJobNeeds,
     };
 
@@ -215,7 +215,7 @@ public class WrittenProgramTests
         {
             SpecPrograms.Job(SpecPrograms.If(new FactHolds(Fact.HasNoJob), new[]
             {
-                Line(TechnicalMaterials, Line(BasicMetals, new TakeOrderedWork(SpecPrograms.Batches(10)))),
+                Line(TechnicalMaterials, Line(BasicMetals, new TakeOrderedWork(SpecPrograms.FullRuns(10)))),
             })),
             SpecPrograms.BasicReactor.Rules[1],
         }));
@@ -229,10 +229,10 @@ public class WrittenProgramTests
     public void TheLongestChainOfChoices_IsSavedAndReadBack()
     {
         // As many choices as the limit on steps allows: one level as it is written, and two of the file's for each.
-        IReadOnlyList<RuleStep> chain = new RuleStep[] { new SetJob(Component, SpecPrograms.Batches(1)) };
+        IReadOnlyList<RuleStep> chain = new RuleStep[] { new SetJob(Component, SpecPrograms.FullRuns(1)) };
         for (var i = 0; i < 48; i++)
         {
-            chain = new RuleStep[] { SpecPrograms.If(new StockIs(Component, Comparison.LessThan, 1_000 * (i + 1)), new RuleStep[] { new SetJob(Component, SpecPrograms.Batches(2)) }, chain) };
+            chain = new RuleStep[] { SpecPrograms.If(new StockIs(Component, Comparison.LessThan, 1_000 * (i + 1)), new RuleStep[] { new SetJob(Component, SpecPrograms.FullRuns(2)) }, chain) };
         }
 
         var engine = Shipped.Engine();

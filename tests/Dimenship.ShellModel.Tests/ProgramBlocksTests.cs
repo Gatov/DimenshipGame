@@ -77,10 +77,10 @@ public class ProgramBlocksTests
         Assert.That((amount.Number, amount.Unit, amount.Max), Is.EqualTo((500L, "kg", 1_000_000L)));
         Assert.That(RuleText.Words(ProgramBlocks.With(step, 2, null, 750), Vessel.Catalog), Is.EqualTo("if storage has Basic Metals < 750 kg"));
 
-        RuleStep job = new SetJob(new("component"), new JobSize(SizeKind.Batches, 5));
-        Assert.That(RuleText.Words(ProgramBlocks.With(job, 2, null, 5000), Vessel.Catalog), Is.EqualTo("job = Components, 99"));
-        var ordered = ProgramBlocks.With(new TakeOrderedWork(new JobSize(SizeKind.All, 0)), 0, nameof(SizeKind.Batches), 0);
-        Assert.That(RuleText.Words(ordered, Vessel.Catalog), Is.EqualTo("job = next queued work, 1"));
+        RuleStep job = new SetJob(new("component"), JobSize.FullRuns(5));
+        Assert.That(RuleText.Words(ProgramBlocks.With(job, 2, null, 5000), Vessel.Catalog), Is.EqualTo("job = Components, 99 full runs"));
+        var ordered = ProgramBlocks.With(new TakeOrderedWork(JobSize.All), 0, nameof(SizeKind.Exactly), 0);
+        Assert.That(RuleText.Words(ordered, Vessel.Catalog), Is.EqualTo("job = next queued work, 1 full run"));
     }
 
     [Test]
@@ -88,7 +88,7 @@ public class ProgramBlocksTests
     {
         var vessel = new Vessel();
         IEnumerable<string> Products() => ProgramBlocks
-            .Slots(new SetJob(new("bulkhead"), new JobSize(SizeKind.Batches, 1)), FacilityType.Factory, vessel.Engine.Snapshot, Vessel.Catalog)[0]
+            .Slots(new SetJob(new("bulkhead"), JobSize.FullRuns(1)), FacilityType.Factory, vessel.Engine.Snapshot, Vessel.Catalog)[0]
             .Options.Select(o => o.Id);
 
         Assert.That(Products(), Does.Contain("component").And.Not.Contain("hauler"));
@@ -109,7 +109,7 @@ public class ProgramBlocksTests
         vessel.Engine.State.Progress.UnlockedSchematics.Clear();
         vessel.Tick();
         var slot = ProgramBlocks.Slots(
-            new SetJob(new("component"), new JobSize(SizeKind.Batches, 1)), FacilityType.Factory, vessel.Engine.Snapshot, Vessel.Catalog)[0];
+            new SetJob(new("component"), JobSize.FullRuns(1)), FacilityType.Factory, vessel.Engine.Snapshot, Vessel.Catalog)[0];
         Assert.That(slot.Options.Select(o => (o.Id, o.Label)), Is.EqualTo(new[] { ("component", "Components") }));
     }
 

@@ -23,7 +23,7 @@ public class RoomCycleTests
 
     private static ProgramRule Rule(string name, params RuleStep[] body) => new(name, body);
 
-    private static SetJob Component(int batches) => new(DefaultVessel.Component, SpecPrograms.Batches(batches));
+    private static SetJob Component(int batches) => new(DefaultVessel.Component, SpecPrograms.FullRuns(batches));
 
     private static ProgramRule LoadForIt => Rule("Load for it", new LoadJob(null));
 

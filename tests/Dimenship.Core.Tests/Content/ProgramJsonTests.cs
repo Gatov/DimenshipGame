@@ -21,7 +21,9 @@ public class ProgramJsonTests
     {
         SpecPrograms.If(new StockIs(DefaultVessel.MatterMix, Comparison.LessOrEqual, 500_000), new RuleStep[] { new UnloadThis() }, Array.Empty<RuleStep>()),
         SpecPrograms.If(new StorageFillIs(Comparison.NotEqual, 80), new RuleStep[] { new TakeOrderedWork(SpecPrograms.All) }),
-        SpecPrograms.If(new StockCovers(DefaultVessel.Hydrogen, 3), new RuleStep[] { new SetJob(DefaultVessel.Component, SpecPrograms.Batches(2)) }),
+        SpecPrograms.If(new StockCovers(DefaultVessel.Hydrogen, 3), new RuleStep[] { new SetJob(DefaultVessel.Component, SpecPrograms.FullRuns(2)) }),
+        new SetJob(DefaultVessel.Component, SpecPrograms.Amount(4_000)),
+        new SetJob(DefaultVessel.BasicMetals, SpecPrograms.UpToNeedAmount(250_000)),
     });
 
     [Test]
@@ -47,7 +49,7 @@ public class ProgramJsonTests
     public void ItIsWritten_WithoutTheFieldsAStepDoesNotUse() =>
         Assert.That(
             JsonSerializer.Serialize(ProgramJson.Write(new[] { SpecPrograms.Job(new SetJob(DefaultVessel.Component, SpecPrograms.UpToNeed(5))) }), Options),
-            Is.EqualTo("""[{"name":"Choose a job","body":[{"job":"product","item":"component","size":"up_to_need","batches":5}]}]"""));
+            Is.EqualTo("""[{"name":"Choose a job","body":[{"job":"product","item":"component","size":"up_to_need","fullRuns":5}]}]"""));
 
     [TestCase("""{ "job": "product", "load": "job_needs" }""", "rules[0].body[0]")]
     [TestCase("""{ }""", "rules[0].body[0]")]
@@ -57,10 +59,12 @@ public class ProgramJsonTests
     [TestCase("""{ "if": "need", "item": "component", "compare": ">", "then": [] }""", "rules[0].body[0].amount")]
     [TestCase("""{ "if": "storage_fill", "compare": "<", "then": [] }""", "rules[0].body[0].percent")]
     [TestCase("""{ "if": "no_job" }""", "rules[0].body[0].then")]
-    [TestCase("""{ "job": "product", "size": "batches", "batches": 1 }""", "rules[0].body[0].item")]
-    [TestCase("""{ "job": "ordered_work", "size": "all", "batches": 1 }""", "rules[0].body[0].batches")]
-    [TestCase("""{ "job": "ordered_work", "batches": 1 }""", "rules[0].body[0].size")]
-    [TestCase("""{ "job": "ordered_work", "size": "batches", "batches": 99999999999 }""", "rules[0].body[0].batches")]
+    [TestCase("""{ "job": "product", "size": "exactly", "fullRuns": 1 }""", "rules[0].body[0].item")]
+    [TestCase("""{ "job": "ordered_work", "size": "all", "fullRuns": 1 }""", "rules[0].body[0].fullRuns")]
+    [TestCase("""{ "job": "product", "item": "component", "size": "exactly", "fullRuns": 1, "amount": 4000 }""", "rules[0].body[0].amount")]
+    [TestCase("""{ "job": "product", "item": "component", "size": "exactly" }""", "rules[0].body[0].fullRuns")]
+    [TestCase("""{ "job": "ordered_work", "fullRuns": 1 }""", "rules[0].body[0].size")]
+    [TestCase("""{ "if": "stock_for", "item": "matter_mix", "runs": 99999999999, "then": [] }""", "rules[0].body[0].runs")]
     [TestCase("""{ "job": "anything", "size": "all" }""", "rules[0].body[0].job")]
     [TestCase("""{ "load": "item" }""", "rules[0].body[0].item")]
     [TestCase("""{ "load": "job_needs", "then": [] }""", "rules[0].body[0].then")]

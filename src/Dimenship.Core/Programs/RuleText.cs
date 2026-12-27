@@ -128,7 +128,7 @@ public static class RuleText
         FactHolds { Fact: Fact.AtCraft } => "this is at the craft",
         NeedIs need => $"need {Name(need.Item, catalog)} {Symbol(need.Compare)} {Amount(need.Item, need.Amount, catalog)}",
         StockIs stock => $"storage has {Name(stock.Item, catalog)} {Symbol(stock.Compare)} {Amount(stock.Item, stock.Amount, catalog)}",
-        StockCovers covers => $"storage has {Name(covers.Item, catalog)} for {Number(covers.Batches)} {(covers.Batches == 1 ? "batch" : "batches")}",
+        StockCovers covers => $"storage has {Name(covers.Item, catalog)} for {Number(covers.Runs)} {(covers.Runs == 1 ? "run" : "runs")}",
         StorageFillIs fill => $"storage is {Symbol(fill.Compare)} {Number(fill.Percent)} % full",
         CargoFillIs cargo => $"cargo is {Symbol(cargo.Compare)} {Number(cargo.Percent)} % full",
         _ => throw new ArgumentOutOfRangeException(nameof(condition), condition, "A condition with no words."),
@@ -137,8 +137,8 @@ public static class RuleText
     /// <summary>A step in words, an <c>if</c> by its first line.</summary>
     public static string Words(RuleStep step, ContentCatalog catalog) => step switch
     {
-        SetJob job => $"job = {Name(job.Product, catalog)}, {Words(job.Size)}",
-        TakeOrderedWork work => $"job = next queued work, {Words(work.Size)}",
+        SetJob job => $"job = {Name(job.Product, catalog)}, {Words(job.Size, job.Product, catalog)}",
+        TakeOrderedWork work => $"job = next queued work, {Words(work.Size, null, catalog)}",
         LoadJob { Item: { } item } => $"load {Name(item, catalog)} for job",
         LoadJob => "load what job needs",
         UnloadThis => "unload this",
@@ -182,14 +182,23 @@ public static class RuleText
             ? $"{(amount / Units.MilliPerUnit).ToString("N0", CultureInfo.InvariantCulture)} {unit}"
             : Number(amount);
 
-    /// <summary>A job's size in words: <c>2</c>, <c>min(need, 10)</c> or <c>all</c>.</summary>
-    public static string Words(JobSize size) => size.Kind switch
+    /// <summary>
+    /// A job's size in words: <c>1 full run</c>, <c>4</c> or <c>4 kg</c> in the unit of what it makes, <c>min(need, 10 full
+    /// runs)</c>, or <c>all</c>.
+    /// </summary>
+    public static string Words(JobSize size, ItemId? product, ContentCatalog catalog)
     {
-        SizeKind.Batches => Number(size.Batches),
-        SizeKind.UpToNeed => $"min(need, {Number(size.Batches)})",
-        SizeKind.All => "all",
-        _ => throw new ArgumentOutOfRangeException(nameof(size), size.Kind, "A job's size with no words."),
-    };
+        var number = size.Unit == SizeUnit.FullRuns ? $"{Number(size.Number)} {(size.Number == 1 ? "full run" : "full runs")}"
+            : product is { } made ? Amount(made, size.Number, catalog)
+            : Number(size.Number / Units.MilliPerUnit);
+        return size.Kind switch
+        {
+            SizeKind.Exactly => number,
+            SizeKind.UpToNeed => $"min(need, {number})",
+            SizeKind.All => "all",
+            _ => throw new ArgumentOutOfRangeException(nameof(size), size.Kind, "A job's size with no words."),
+        };
+    }
 
     private static void Write(
         IReadOnlyList<RuleStep> steps, string list, string indent, ContentCatalog catalog, List<ProgramLine> lines)

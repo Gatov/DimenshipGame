@@ -405,7 +405,7 @@ internal sealed class WorldBuilder
             (after, item) => SpecPrograms.If(
                 SpecPrograms.Needed(item), new RuleStep[] { new SetJob(item, SpecPrograms.UpToNeed(10)) }, after is null ? null : new RuleStep[] { after }));
         var job = SpecPrograms.If(
-            new FactHolds(Fact.HasOrderedWork), new RuleStep[] { new TakeOrderedWork(SpecPrograms.Batches(10)) },
+            new FactHolds(Fact.HasOrderedWork), new RuleStep[] { new TakeOrderedWork(SpecPrograms.FullRuns(10)) },
             needs is null ? null : new RuleStep[] { needs });
         Branch? source = null;
         foreach (var item in recipes.Where(r => r.Inputs.Count > 0).Select(r => r.Inputs[0].Item).Distinct().Reverse())

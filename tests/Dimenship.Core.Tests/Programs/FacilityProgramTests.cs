@@ -16,7 +16,7 @@ internal static class SpecPrograms
     public static readonly ItemId Bulkhead = new("bulkhead");
     public static readonly ItemId Scrap = new("scrap");
 
-    public static readonly FacilityProgram Basic = new(new("basic"), "Basic", FacilityType.Factory, FactoryRules(Batches(1)));
+    public static readonly FacilityProgram Basic = new(new("basic"), "Basic", FacilityType.Factory, FactoryRules(FullRuns(1)));
 
     public static readonly FacilityProgram FullLoad = new(new("full_load"), "Full Load", FacilityType.Factory, FactoryRules(All));
 
@@ -26,7 +26,7 @@ internal static class SpecPrograms
             new[]
             {
                 If(new FactHolds(Fact.HasOrderedWork),
-                    new[] { new TakeOrderedWork(Batches(10)) },
+                    new[] { new TakeOrderedWork(FullRuns(10)) },
                     new[]
                     {
                         If(Needed(DefaultVessel.BasicMetals),
@@ -72,11 +72,17 @@ internal static class SpecPrograms
         }),
     });
 
-    public static JobSize All => new(SizeKind.All, 0);
+    public static JobSize All => JobSize.All;
 
-    public static JobSize Batches(int n) => new(SizeKind.Batches, n);
+    public static JobSize FullRuns(int n) => JobSize.FullRuns(n);
 
-    public static JobSize UpToNeed(int n) => new(SizeKind.UpToNeed, n);
+    /// <summary>So much of the product, in milli-units.</summary>
+    public static JobSize Amount(long n) => new(SizeKind.Exactly, SizeUnit.Amount, n);
+
+    public static JobSize UpToNeed(int n) => new(SizeKind.UpToNeed, SizeUnit.FullRuns, n);
+
+    /// <summary>What is needed, and at most so much of the product, in milli-units.</summary>
+    public static JobSize UpToNeedAmount(long n) => new(SizeKind.UpToNeed, SizeUnit.Amount, n);
 
     public static NeedIs Needed(ItemId item) => new(item, Comparison.GreaterThan, 0);
 
@@ -90,9 +96,9 @@ internal static class SpecPrograms
     /// <summary>Load for it, Basic's second rule,, which any factory program can use as it stands.</summary>
     public static ProgramRule LoadWhatJobNeeds => Load(If(new FactHolds(Fact.JobNeedsMaterial), new RuleStep[] { new LoadJob(null) }));
 
-    /// <summary>Two batches of each product, whatever is wanted: a later line overwrites an earlier one, so the last one stands.</summary>
+    /// <summary>Two full runs of each product, whatever is wanted: a later line overwrites an earlier one, so the last one stands.</summary>
     public static ProgramRule MakesEach(params ItemId[] products) =>
-        Job(products.Select(product => new SetJob(product, Batches(2))).ToArray());
+        Job(products.Select(product => new SetJob(product, FullRuns(2))).ToArray());
 
     /// <summary>
     /// The spec's own program (tasks book their material spec, Decision 6): it makes what its queued work lacks, a part at a
@@ -130,7 +136,7 @@ internal static class SpecPrograms
 
     private static ProgramRule QueuedWorkFirst => new("Queue", new RuleStep[]
     {
-        If(new FactHolds(Fact.HasNoJob), new RuleStep[] { If(new FactHolds(Fact.HasOrderedWork), new RuleStep[] { new TakeOrderedWork(Batches(1)) }) }),
+        If(new FactHolds(Fact.HasNoJob), new RuleStep[] { If(new FactHolds(Fact.HasOrderedWork), new RuleStep[] { new TakeOrderedWork(FullRuns(1)) }) }),
     });
 
     /// <summary>A line that answers a need, and no more than is needed.</summary>
@@ -184,7 +190,7 @@ public class FacilityProgramTests
 
         public long Stock(ItemId item) => StockOf.GetValueOrDefault(item);
 
-        public bool? StockCovers(ItemId item, int batches) => Covered.Contains(item);
+        public bool? StockCovers(ItemId item, int runs) => Covered.Contains(item);
     }
 
     private static string[] Text(FacilityProgram program) =>
@@ -200,18 +206,18 @@ public class FacilityProgramTests
             "CHOOSE A JOB",
             "if this has no job",
             "  if this has queued work",
-            "    job = next queued work, 10",
+            "    job = next queued work, 10 full runs",
             "  else if need Basic Metals > 0",
-            "    job = Basic Metals, min(need, 10)",
+            "    job = Basic Metals, min(need, 10 full runs)",
             "  else if need Technical Materials > 0",
-            "    job = Technical Materials, min(need, 10)",
+            "    job = Technical Materials, min(need, 10 full runs)",
             "LOAD FOR IT",
             "if job needs material",
             "  if job is queued work",
             "    load what job needs",
-            "  else if storage has Matter Mix for 1 batch",
+            "  else if storage has Matter Mix for 1 run",
             "    load Matter Mix for job",
-            "  else if storage has Void Dust for 1 batch",
+            "  else if storage has Void Dust for 1 run",
             "    load Void Dust for job",
         }));
 
@@ -222,11 +228,11 @@ public class FacilityProgramTests
             "MODULES",
             "if job lacks material",
             "  if need Robot Modules > 0",
-            "    job = Robot Modules, min(need, 5)",
+            "    job = Robot Modules, min(need, 5 full runs)",
             "COMPONENTS",
             "if job lacks material",
             "  if need Components > 0",
-            "    job = Components, min(need, 5)",
+            "    job = Components, min(need, 5 full runs)",
             "LOAD FOR IT",
             "if job needs material",
             "  load what job needs",
@@ -240,7 +246,7 @@ public class FacilityProgramTests
             "CHOOSE A JOB",
             "if this has no job",
             "  if this has queued work",
-            "    job = next queued work, 1",
+            "    job = next queued work, 1 full run",
             "LOAD FOR IT",
             "if job needs material",
             "  load what job needs",
@@ -263,15 +269,21 @@ public class FacilityProgramTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(Condition(new StockCovers(DefaultVessel.MatterMix, 2)), Is.EqualTo("if storage has Matter Mix for 2 batches"));
+            Assert.That(Condition(new StockCovers(DefaultVessel.MatterMix, 2)), Is.EqualTo("if storage has Matter Mix for 2 runs"));
             Assert.That(Condition(new StockIs(SpecPrograms.Bulkhead, Comparison.LessThan, 10_000)), Is.EqualTo("if storage has Bulkheads < 10"));
             Assert.That(Condition(new StockIs(DefaultVessel.MatterMix, Comparison.GreaterOrEqual, 500_000)), Is.EqualTo("if storage has Matter Mix >= 500 kg"));
             Assert.That(Condition(new StockIs(DefaultVessel.MatterMix, Comparison.NotEqual, 0)), Is.EqualTo("if storage has Matter Mix != 0"));
             Assert.That(Condition(new NeedIs(DefaultVessel.Component, Comparison.Equal, 3_000)), Is.EqualTo("if need Components = 3"));
             Assert.That(Condition(new StorageFillIs(Comparison.LessOrEqual, 5)), Is.EqualTo("if storage is <= 5 % full"));
             Assert.That(
-                TextOf(FacilityType.Factory, new SetJob(SpecPrograms.Bulkhead, SpecPrograms.Batches(2))),
-                Is.EqualTo("job = Bulkheads, 2"));
+                TextOf(FacilityType.Factory, new SetJob(SpecPrograms.Bulkhead, SpecPrograms.FullRuns(2))),
+                Is.EqualTo("job = Bulkheads, 2 full runs"));
+            Assert.That(
+                TextOf(FacilityType.Factory, new SetJob(DefaultVessel.Component, SpecPrograms.Amount(4_000))),
+                Is.EqualTo("job = Components, 4"));
+            Assert.That(
+                TextOf(FacilityType.MatterReactor, new SetJob(DefaultVessel.BasicMetals, SpecPrograms.UpToNeedAmount(250_000))),
+                Is.EqualTo("job = Basic Metals, min(need, 250 kg)"));
         });
     }
 
@@ -318,11 +330,11 @@ public class FacilityProgramTests
         var rules = SpecPrograms.BasicReactor.Rules;
         const string Path = "rules[0].body[0].then[0].else[0].then";
 
-        var changed = ProgramPath.WithBody(rules, Path, new RuleStep[] { new SetJob(DefaultVessel.BasicMetals, SpecPrograms.Batches(3)) });
+        var changed = ProgramPath.WithBody(rules, Path, new RuleStep[] { new SetJob(DefaultVessel.BasicMetals, SpecPrograms.FullRuns(3)) });
 
         var text = Text(SpecPrograms.BasicReactor with { Rules = changed });
         var expected = Text(SpecPrograms.BasicReactor);
-        expected[5] = "    job = Basic Metals, 3";
+        expected[5] = "    job = Basic Metals, 3 full runs";
         Assert.That(text, Is.EqualTo(expected));
         Assert.That(ProgramPath.Steps(rules, Path), Has.Count.EqualTo(1));
         Assert.That(ProgramPath.Steps(rules, "rules[0].body[4].then"), Is.Null);
@@ -359,8 +371,8 @@ public class FacilityProgramTests
     [Test]
     public void ABranchTaken_IsNotLeftForItsElse_ButTheNextRuleIsRead()
     {
-        var bulkheads = new SetJob(SpecPrograms.Bulkhead, SpecPrograms.Batches(2));
-        var components = new SetJob(DefaultVessel.Component, SpecPrograms.Batches(1));
+        var bulkheads = new SetJob(SpecPrograms.Bulkhead, SpecPrograms.FullRuns(2));
+        var components = new SetJob(DefaultVessel.Component, SpecPrograms.FullRuns(1));
         var program = SpecPrograms.Basic with
         {
             Rules = new[]
@@ -433,7 +445,7 @@ public class FacilityProgramTests
             new TestCaseData(path, type, rules).SetArgDisplayNames(name);
 
         var empty = Array.Empty<RuleStep>();
-        var press = new SetJob(DefaultVessel.Component, SpecPrograms.Batches(1));
+        var press = new SetJob(DefaultVessel.Component, SpecPrograms.FullRuns(1));
         var factory = FacilityType.Factory;
         var pad = FacilityType.MissionDock;
         ProgramRule Unload(RuleCondition condition) =>
@@ -451,20 +463,25 @@ public class FacilityProgramTests
         yield return Case("a fact in a pad's", "rules[0].body[0].if", pad, Unload(new FactHolds(Fact.HasNoJob)));
         yield return Case("what the job lacks in a pad's", "rules[0].body[0].if", pad, Unload(new FactHolds(Fact.JobLacksMaterial)));
         yield return Case("need in a pad's", "rules[0].body[0].if", pad, Unload(SpecPrograms.Needed(DefaultVessel.Component)));
-        yield return Case("stock for batches in a pad's", "rules[0].body[0].if", pad, Unload(new StockCovers(DefaultVessel.MatterMix, 1)));
+        yield return Case("stock for runs in a pad's", "rules[0].body[0].if", pad, Unload(new StockCovers(DefaultVessel.MatterMix, 1)));
         yield return Case("a product it cannot make", "rules[0].body[0].item", factory,
-            SpecPrograms.Job(new SetJob(DefaultVessel.BasicMetals, SpecPrograms.Batches(1))));
+            SpecPrograms.Job(new SetJob(DefaultVessel.BasicMetals, SpecPrograms.FullRuns(1))));
         yield return Case("a bot", "rules[0].body[0].item", factory,
-            SpecPrograms.Job(new SetJob(DefaultVessel.Hauler, SpecPrograms.Batches(1))));
+            SpecPrograms.Job(new SetJob(DefaultVessel.Hauler, SpecPrograms.FullRuns(1))));
         yield return Case("a material nothing takes", "rules[0].body[0].item", factory, SpecPrograms.Load(new LoadJob(DefaultVessel.Hydrogen)));
         yield return Case("stock of a material nothing takes", "rules[0].body[0].item", factory,
             SpecPrograms.Load(SpecPrograms.If(new StockCovers(DefaultVessel.Hydrogen, 1), new RuleStep[] { new LoadJob(null) })));
         yield return Case("an item there is none of", "rules[0].body[0].item", factory, JobIf(SpecPrograms.Needed(new ItemId("nothing"))));
         yield return Case("all of a product", "rules[0].body[0].size", factory, SpecPrograms.Job(press with { Size = SpecPrograms.All }));
         yield return Case("queued work up to need", "rules[0].body[0].size", factory, SpecPrograms.Job(new TakeOrderedWork(SpecPrograms.UpToNeed(1))));
-        yield return Case("no batches", "rules[0].body[0].batches", factory, SpecPrograms.Job(press with { Size = SpecPrograms.Batches(0) }));
-        yield return Case("100 batches", "rules[0].body[0].batches", factory, SpecPrograms.Job(press with { Size = SpecPrograms.Batches(100) }));
-        yield return Case("stock for 100 batches", "rules[0].body[0].batches", factory,
+        yield return Case("no runs", "rules[0].body[0].fullRuns", factory, SpecPrograms.Job(press with { Size = SpecPrograms.FullRuns(0) }));
+        yield return Case("100 full runs", "rules[0].body[0].fullRuns", factory, SpecPrograms.Job(press with { Size = SpecPrograms.FullRuns(100) }));
+        yield return Case("a job for nothing", "rules[0].body[0].amount", factory, SpecPrograms.Job(press with { Size = SpecPrograms.Amount(0) }));
+        yield return Case("half a piece", "rules[0].body[0].amount", factory, SpecPrograms.Job(press with { Size = SpecPrograms.Amount(1_500) }));
+        yield return Case("a job for too much", "rules[0].body[0].amount", factory,
+            SpecPrograms.Job(press with { Size = SpecPrograms.UpToNeedAmount(ProgramCheck.MostAmount + 1_000) }));
+        yield return Case("queued work in an amount", "rules[0].body[0].amount", factory, SpecPrograms.Job(new TakeOrderedWork(SpecPrograms.Amount(4_000))));
+        yield return Case("stock for 100 runs", "rules[0].body[0].runs", factory,
             SpecPrograms.Load(SpecPrograms.If(new StockCovers(DefaultVessel.BasicMetals, 100), new RuleStep[] { new LoadJob(null) })));
         yield return Case("101 %", "rules[0].body[0].percent", pad, Unload(new StorageFillIs(Comparison.LessThan, 101)));
         yield return Case("less than none", "rules[0].body[0].amount", pad, Unload(new StockIs(DefaultVessel.MatterMix, Comparison.LessThan, -1_000)));
@@ -493,12 +510,12 @@ public class FacilityProgramTests
     [Test]
     public void AChainOfElseIfs_IsOneLevel()
     {
-        RuleStep chain = new SetJob(DefaultVessel.Component, SpecPrograms.Batches(1));
+        RuleStep chain = new SetJob(DefaultVessel.Component, SpecPrograms.FullRuns(1));
         for (var i = 0; i < 20; i++)
         {
             chain = SpecPrograms.If(
                 SpecPrograms.Needed(DefaultVessel.Component),
-                new RuleStep[] { new SetJob(DefaultVessel.Component, SpecPrograms.Batches(1)) },
+                new RuleStep[] { new SetJob(DefaultVessel.Component, SpecPrograms.FullRuns(1)) },
                 new[] { chain });
         }
 

@@ -186,7 +186,7 @@ internal sealed class RandomPlayer
     private long _passiveAt = -1;
 
     /// <summary>
-    /// Every production before the tick, with its runs made by then. The tasks themselves and not their
+    /// Every production before the tick, with its lots made by then. The tasks themselves and not their
     /// ids: a reactor's job for a need is forgotten in the tick its last run is made.
     /// </summary>
     private List<(TaskInstance Task, int Made)> _jobsBefore = new();
@@ -281,14 +281,14 @@ internal sealed class RandomPlayer
     /// <summary>The Scrap a run will leave beside what it makes, which only a refit's does.</summary>
     private long ScrapLeftBy(TaskInstance job) => job.Job is Refit refit && Catalog.Scrap is not null ? MaterialLedger.ScrapOf(Catalog, refit) : 0;
 
-    /// <summary>What a run puts in its room of an item, a refit's Scrap included.</summary>
+    /// <summary>What a lot puts in its room of an item, a refit's Scrap included.</summary>
     private long MadeByARun(TaskInstance job, ItemId item) =>
         (RecipeOf(job).Output is var output && output.Item == item ? output.Quantity : 0) + (item == Catalog.Scrap ? ScrapLeftBy(job) : 0);
 
     private List<(TaskInstance Task, int Made)> JobsNow() =>
         State.Tasks.All.Where(t => t.IsJob).Select(t => (t, t.LotsDone)).ToList();
 
-    /// <summary>The jobs that made runs since before the tick, and how many, those forgotten within it included.</summary>
+    /// <summary>The jobs that finished runs since before the tick, and the lots they made, those forgotten within it included.</summary>
     private IEnumerable<(TaskInstance Task, int Made)> MadeThisTick()
     {
         var before = _jobsBefore.Select(j => j.Task.Id).ToHashSet();
@@ -537,8 +537,8 @@ internal sealed class RandomPlayer
     }
 
     /// <summary>
-    /// A batch called this tick is no more than its line says: <c>n</c> batches, and for <c>min(need, n)</c> never
-    /// more than the need takes, rounded up to a batch. The need is the largest of three: what it was before the tick;
+    /// A batch called this tick is no more than its line says, and for <c>min(need, n)</c> never
+    /// more than the need takes, rounded up to a lot. The need is the largest of three: what it was before the tick;
     /// what it would be after it without this batch, since rooms asked earlier in the tick may ask for more; and that
     /// again as it was when this room was asked, since one asked later may load for part of what it waited for and wait
     /// no more (issue #119). And the task a program's batch was loaded for is gone whole, however little the load brought.
@@ -563,11 +563,12 @@ internal sealed class RandomPlayer
                 return $"{room.Id} has a batch and the task it was loaded for still standing";
             }
 
-            var output = Catalog.Schematics.Get(recipe).Output;
+            var made = Catalog.Schematics.Get(recipe);
+            var output = made.Output;
             var lines = ProgramPath.All(ProgramOf(room).Rules).Select(s => s.Step).OfType<SetJob>().Where(j => j.Product == output.Item).ToList();
-            if (lines.Count == 0 || batch.Lots > lines.Max(l => l.Size.Batches))
+            if (lines.Count == 0 || batch.Lots > lines.Max(l => Most(room, l.Size, made)))
             {
-                return $"{room.Id} called {batch.Lots} batches of {output.Item}, which no line of its program asks for";
+                return $"{room.Id} called {batch.Lots} lots of {output.Item}, which no line of its program asks for";
             }
 
             var need = Math.Max(
@@ -575,7 +576,7 @@ internal sealed class RandomPlayer
                 AskedLessWhatThereIs(output.Item, room.Id) + batch.Lots * output.Quantity + Math.Max(0, EndedByRoomsAskedAfter(room.Id, output.Item)));
             if (lines.All(l => l.Size.Kind == SizeKind.UpToNeed) && (batch.Lots - 1) * output.Quantity >= need)
             {
-                return $"{room.Id} called {batch.Lots} batches of {output.Item} for a need of {need}";
+                return $"{room.Id} called {batch.Lots} lots of {output.Item} for a need of {need}";
             }
         }
 
@@ -590,8 +591,8 @@ internal sealed class RandomPlayer
     /// What a room said nobody was making, and when: an item a room read as missing with no help
     /// coming (<c>NOBODY IS MAKING IT</c>, or <c>MINING ONLY</c>), and, from that tick, how much of it has
     /// landed in storage and how much could have landed there without having been aboard or in hand
-    /// then: made by a run that was not in hand then. <c>InHand</c> is the runs of the item in hand when
-    /// it was said, which may each finish once without counting.
+    /// then: made by a run that was not in hand then. <c>InHand</c> is the lots of the run each task had in hand when
+    /// it was said, which may finish once without counting.
     /// </summary>
     private sealed class Said
     {
@@ -599,7 +600,7 @@ internal sealed class RandomPlayer
 
         public required long Tick { get; init; }
 
-        public required HashSet<TaskId> InHand { get; init; }
+        public required Dictionary<TaskId, int> InHand { get; init; }
 
         public long Arrived { get; set; }
 
@@ -657,11 +658,11 @@ internal sealed class RandomPlayer
                     }
                 }
 
-                foreach (var (task, runs) in MadeThisTick())
+                foreach (var (task, lots) in MadeThisTick())
                 {
                     if (MadeByARun(task, item) is > 0 and var each)
                     {
-                        said.Supplied += (said.InHand.Remove(task.Id) ? runs - 1 : runs) * each;
+                        said.Supplied += (lots - (said.InHand.Remove(task.Id, out var held) ? held : 0)) * each;
                     }
                 }
 
@@ -684,8 +685,7 @@ internal sealed class RandomPlayer
                     Tick = State.Clock.Tick,
                     InHand = State.Tasks.All
                         .Where(t => t.IsJob && (t.RunActive || t.RunAwaitingDeposit) && MadeByARun(t, missing.Item) > 0)
-                        .Select(t => t.Id)
-                        .ToHashSet(),
+                        .ToDictionary(t => t.Id, t => t.RunLots),
                 };
             }
         }
@@ -1018,13 +1018,34 @@ internal sealed class RandomPlayer
     // never from the kernel's sum (Needs) or its call (RoomCall), which these checks are there to hold.
     // ------------------------------------------------------------------------------------------------
 
-    /// <summary>A job a room's program comes to: what it makes, the order's job when it is one, and the recipe when there is no choice of one.</summary>
-    private sealed record Comes(ItemId Item, TaskInstance? Ordered, SchematicDefinition? Recipe);
+    /// <summary>
+    /// A job a room's program comes to: what it makes, how much its line says with the need it read, the order's job when it
+    /// is one, and the recipe when there is no choice of one.
+    /// </summary>
+    private sealed record Comes(ItemId Item, JobSize Size, long Need, TaskInstance? Ordered, SchematicDefinition? Recipe);
 
-    /// <summary>A task asking for material: an order's job at the runs no kit has been called for, or one a program made.</summary>
-    private sealed record Ask(ExecutorId Room, SchematicDefinition Recipe, long Runs, TaskInstance? Job)
+    /// <summary>The most lots a machine makes of a recipe in a run, by this player's own sum.</summary>
+    private long FullRun(FacilityInstance room, SchematicDefinition recipe) =>
+        Math.Max(1, Catalog.Facility(room.Archetype)!.Run!.Value.Energy / Math.Max(1, recipe.Energy.Value));
+
+    /// <summary>The lots a line's number comes to.</summary>
+    private long Most(FacilityInstance room, JobSize size, SchematicDefinition recipe) =>
+        size.Unit == SizeUnit.FullRuns ? size.Number * FullRun(room, recipe) : LotsOf(size.Number, recipe);
+
+    private static long LotsOf(long amount, SchematicDefinition recipe) => (amount + recipe.Output.Quantity - 1) / recipe.Output.Quantity;
+
+    /// <summary>The lots a job is for by one recipe: what its line says, what is needed, and what is left of the order's.</summary>
+    private long Wanted(FacilityInstance room, Comes job, SchematicDefinition recipe)
     {
-        public long Of(ItemId item) => Runs * Recipe.Inputs.Where(i => i.Item == item).Sum(i => i.Quantity);
+        var lots = job.Size.Kind == SizeKind.All ? long.MaxValue : Most(room, job.Size, recipe);
+        lots = job.Size.Kind == SizeKind.UpToNeed ? Math.Min(lots, LotsOf(job.Need, recipe)) : lots;
+        return job.Ordered is { } ordered ? Math.Min(lots, ordered.Lots!.Value - ordered.LotsDone) : lots;
+    }
+
+    /// <summary>A task asking for material: an order's job at the lots nothing has been called for, or one a program made.</summary>
+    private sealed record Ask(ExecutorId Room, SchematicDefinition Recipe, long Lots, TaskInstance? Job)
+    {
+        public long Of(ItemId item) => Lots * Recipe.Inputs.Where(i => i.Item == item).Sum(i => i.Quantity);
     }
 
     /// <summary>The orders' jobs that ask for material, top first; a held order asks for nothing.</summary>
@@ -1038,11 +1059,11 @@ internal sealed class RandomPlayer
             }
 
             var batch = State.Vessel.Facilities.FirstOrDefault(f => f.Batch?.Job == job.Id)?.Batch;
-            var called = (batch is null ? 0 : batch.Lots - batch.StartedLots) + (job.RunActive || job.RunAwaitingDeposit ? 1 : 0);
-            var runs = job.Lots!.Value - job.LotsDone - called;
-            if (runs > 0)
+            var called = (batch is null ? 0 : batch.Lots - batch.StartedLots) + (job.RunActive || job.RunAwaitingDeposit ? job.RunLots : 0);
+            var lots = job.Lots!.Value - job.LotsDone - called;
+            if (lots > 0)
             {
-                yield return new Ask(job.ExecutorId, RecipeOf(job), runs, job);
+                yield return new Ask(job.ExecutorId, RecipeOf(job), lots, job);
             }
         }
     }
@@ -1112,17 +1133,17 @@ internal sealed class RandomPlayer
         public LoadJob? Load { get; private set; }
 
         /// <summary>What was set aside for the job's own task, or null when it has none: a product made several ways is no task yet.</summary>
-        private Dictionary<ItemId, long>? OwnShare => Job is not { Recipe: { } recipe } job ? null
+        private (Ask Ask, Dictionary<ItemId, long> Given)? Own => Job is not { Recipe: { } recipe } job ? null
             : player.Deal(room.Id, _made)
                 .Where(d => job.Ordered is { } mine ? d.Ask.Job == mine : d.Ask.Job is null && d.Ask.Room == room.Id && d.Ask.Recipe.Id == recipe.Id)
-                .Select(d => d.Given).FirstOrDefault();
+                .Select(d => ((Ask, Dictionary<ItemId, long>)?)d).FirstOrDefault();
 
         public void Do(RuleStep action)
         {
             switch (action)
             {
-                case TakeOrderedWork:
-                    Job = ordered is null ? null : Queued(player.RecipeOf(ordered));
+                case TakeOrderedWork take:
+                    Job = ordered is null ? null : new Comes(player.RecipeOf(ordered).Output.Item, take.Size, 0, ordered, player.RecipeOf(ordered));
                     break;
                 case SetJob set:
                     var need = Need(set.Product);
@@ -1133,15 +1154,12 @@ internal sealed class RandomPlayer
                     }
 
                     var ways = player.Recipes(room, set.Product).Where(r => !r.ByRequestOnly).ToList();
-                    Job = new Comes(set.Product, null, ways.Count == 1 ? ways[0] : null);
+                    Job = new Comes(set.Product, set.Size, need, null, ways.Count == 1 ? ways[0] : null);
                     if (Job.Recipe is { } recipe)
                     {
                         // One task a recipe, resized where it stands by a second line for the same product.
-                        var runs = set.Size.Kind == SizeKind.UpToNeed
-                            ? (int)Math.Min(set.Size.Batches, (need + recipe.Output.Quantity - 1) / recipe.Output.Quantity)
-                            : set.Size.Batches;
                         var at = _made.FindIndex(t => t.Recipe == recipe.Id);
-                        _made.Insert(at < 0 ? _made.Count : at, new ProgramTask(recipe.Id, runs));
+                        _made.Insert(at < 0 ? _made.Count : at, new ProgramTask(recipe.Id, (int)player.Wanted(room, Job, recipe)));
                         if (at >= 0)
                         {
                             _made.RemoveAt(at + 1);
@@ -1155,15 +1173,14 @@ internal sealed class RandomPlayer
             }
         }
 
-        private Comes Queued(SchematicDefinition recipe) => new(recipe.Output.Item, ordered, recipe);
-
         public bool Holds(Fact fact) => fact switch
         {
             Fact.HasNoJob => room.Batch is null && room.PendingScrap == 0 && Job is null,
             Fact.HasOrderedWork => ordered is not null,
             Fact.JobNeedsMaterial => Job is not null,
             Fact.JobIsOrderedWork => Job?.Ordered is not null,
-            Fact.JobLacksMaterial => OwnShare is { } share && Job!.Recipe!.Inputs.Any(i => share[i.Item] < i.Quantity),
+            Fact.JobLacksMaterial => Own is { } own
+                && own.Ask.Recipe.Inputs.Any(i => own.Given[i.Item] < Math.Min(player.FullRun(room, own.Ask.Recipe), own.Ask.Lots) * i.Quantity),
             _ => throw new ArgumentOutOfRangeException(nameof(fact), fact, null),
         };
 
@@ -1171,22 +1188,15 @@ internal sealed class RandomPlayer
 
         /// <summary>What no task booked, and what the job's own did.</summary>
         public long Stock(ItemId item) =>
-            Math.Max(0, player.FreeInHold(item) - player.AskedFor(item, room.Id, _made)) + (OwnShare?.GetValueOrDefault(item) ?? 0);
+            Math.Max(0, player.FreeInHold(item) - player.AskedFor(item, room.Id, _made)) + (Own?.Given.GetValueOrDefault(item) ?? 0);
 
         public int StoragePercentFull => (int)(player._storage.FillPermille(player.Hold) / 10);
 
         public int CargoPercentFull => 0;
 
-        public bool? StockCovers(ItemId item, int batches)
-        {
-            if (Job is not { } job)
-            {
-                return null;
-            }
-
-            var kit = player.KitOf(room, job, item);
-            return kit > 0 && Stock(item) >= batches * kit;
-        }
+        public bool? StockCovers(ItemId item, int runs) =>
+            Job is not { } job ? null
+            : player.TakenBy(room, job, item, runs) is > 0 and var takes && Stock(item) >= takes;
     }
 
     private FacilityProgram ProgramOf(FacilityInstance room) => State.ProgramOf(Catalog, room.Program!.Value)!;
@@ -1208,10 +1218,11 @@ internal sealed class RandomPlayer
     private IEnumerable<SchematicDefinition> Recipes(FacilityInstance room, ItemId item) =>
         Catalog.Schematics.All.Where(r => r.Output.Item == item && r.RequiredFacilityType == Catalog.Facility(room.Archetype)!.Type);
 
-    /// <summary>What one batch of a job takes of an item, or 0.</summary>
-    private long KitOf(FacilityInstance room, Comes job, ItemId item) =>
+    /// <summary>What so many full runs of a job take of an item, or all of the job when it is smaller; 0 when it takes none.</summary>
+    private long TakenBy(FacilityInstance room, Comes job, ItemId item, int runs) =>
         (job.Ordered is { } ordered ? new[] { RecipeOf(ordered) } : Recipes(room, job.Item))
-        .SelectMany(r => r.Inputs).Where(i => i.Item == item).Select(i => i.Quantity).DefaultIfEmpty(0).Min();
+        .SelectMany(r => r.Inputs.Where(i => i.Item == item).Select(i => Math.Min(runs * FullRun(room, r), Wanted(room, job, r)) * i.Quantity))
+        .DefaultIfEmpty(0).Min();
 
     private bool IsRunning(FacilityInstance room, TaskInstance job) => room.Current == job.Id && (job.RunActive || job.RunAwaitingDeposit);
 
@@ -1261,7 +1272,7 @@ internal sealed class RandomPlayer
     /// </summary>
     private long OnTheWay(ItemId item, ExecutorId? asking)
     {
-        var sum = AskedByPrograms().Where(a => a.Room != asking && a.Recipe.Output.Item == item).Sum(a => a.Runs * a.Recipe.Output.Quantity);
+        var sum = AskedByPrograms().Where(a => a.Room != asking && a.Recipe.Output.Item == item).Sum(a => a.Lots * a.Recipe.Output.Quantity);
         foreach (var room in State.Vessel.Facilities.Where(f => f.Built && IsRoom(f)))
         {
             var job = room.Batch is { } held ? State.Tasks.Task(held.Job) : null;
@@ -1273,7 +1284,7 @@ internal sealed class RandomPlayer
             sum += WillGoHome(room, item, landed: false);
             if (job is not null && RecipeOf(job).Output is { } output && output.Item == item)
             {
-                sum += (room.Batch!.Lots - room.Batch.StartedLots + (IsRunning(room, job) ? 1 : 0)) * output.Quantity;
+                sum += (room.Batch!.Lots - room.Batch.StartedLots + (IsRunning(room, job) ? job.RunLots : 0)) * output.Quantity;
             }
         }
 
@@ -1290,8 +1301,8 @@ internal sealed class RandomPlayer
 
     /// <summary>
     /// Why a room's missing material is not true, or null. Any of the sources it looked for would do, so it is
-    /// false when storage has one batch's input of any of them that this room could be given; and it lacks something only for the job its
-    /// program comes to.
+    /// false when storage has enough of any of them that this room could be given: what the load line that looked for it asks
+    /// about, or the first run of the job; and it lacks something only for the job its program comes to.
     /// </summary>
     private string? FalseMissing(FacilityInstance room, ItemAmount missing)
     {
@@ -1305,7 +1316,7 @@ internal sealed class RandomPlayer
         var looked = reading.AnyOf.Count > 0 ? reading.AnyOf : new[] { missing.Item };
         foreach (var item in looked)
         {
-            var kit = KitOf(room, job, item);
+            var kit = TakenBy(room, job, item, cycle.Unmet.Where(u => u.Item == item).Select(u => u.Runs).DefaultIfEmpty(1).Min());
             if (kit == 0)
             {
                 return $"{job.Item} takes no {item}";
@@ -1946,7 +1957,7 @@ internal sealed class RandomPlayer
                 new RuleStep[]
                 {
                     SpecPrograms.If(SpecPrograms.Needed(DefaultVessel.BasicMetals), new RuleStep[] { new SetJob(DefaultVessel.BasicMetals, SpecPrograms.UpToNeed(10)) },
-                        new RuleStep[] { SpecPrograms.If(new FactHolds(Fact.HasOrderedWork), new RuleStep[] { new TakeOrderedWork(SpecPrograms.Batches(10)) }) }),
+                        new RuleStep[] { SpecPrograms.If(new FactHolds(Fact.HasOrderedWork), new RuleStep[] { new TakeOrderedWork(SpecPrograms.FullRuns(10)) }) }),
                 }),
         })),
         SpecPrograms.BasicReactor.Rules[1],
@@ -1962,9 +1973,9 @@ internal sealed class RandomPlayer
         {
             SpecPrograms.Job(SpecPrograms.If(new FactHolds(Fact.HasNoJob), new RuleStep[]
             {
-                SpecPrograms.If(new FactHolds(Fact.HasOrderedWork), new RuleStep[] { new TakeOrderedWork(SpecPrograms.Batches(3)) }, new RuleStep[]
+                SpecPrograms.If(new FactHolds(Fact.HasOrderedWork), new RuleStep[] { new TakeOrderedWork(SpecPrograms.FullRuns(3)) }, new RuleStep[]
                 {
-                    SpecPrograms.If(new StockIs(SpecPrograms.Bulkhead, Comparison.LessThan, 5_000), new RuleStep[] { new SetJob(SpecPrograms.Bulkhead, SpecPrograms.Batches(2)) }),
+                    SpecPrograms.If(new StockIs(SpecPrograms.Bulkhead, Comparison.LessThan, 5_000), new RuleStep[] { new SetJob(SpecPrograms.Bulkhead, SpecPrograms.FullRuns(2)) }),
                 }),
             })),
             SpecPrograms.LoadWhatJobNeeds,

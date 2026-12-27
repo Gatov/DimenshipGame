@@ -179,10 +179,10 @@ public sealed record RoomReport(
 
         var asked = state.Standing.FirstOrDefault(t => t.Recipe == state.Recipe)?.Lots ?? 0;
         if (order?.Jobs.First(j => j.Id == state.Job) is { } job && job.Made < job.Lots && program is not null
-            && catalog.Facility(machine)?.Run?.Of(JobRecipe.Of(catalog, job.Work)) is { } shape
+            && JobRecipe.Of(catalog, job.Work) is var recipe && catalog.Facility(machine)?.Run?.Of(recipe) is { } shape
             && ProgramPath.All(program.Rules).Select(s => s.Step).OfType<TakeOrderedWork>().FirstOrDefault() is { } take)
         {
-            asked = take.Size.OfOrdered(job.Lots - job.Made, shape);
+            asked = take.Size.Lots(recipe, shape, 0, job.Lots - job.Made);
         }
 
         return new RoomJobNow(product, 0, asked, order?.Id, Waiting: true);

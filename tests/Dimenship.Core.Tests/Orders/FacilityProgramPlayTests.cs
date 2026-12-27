@@ -45,7 +45,7 @@ public class FacilityProgramPlayTests
             SpecPrograms.Job(SpecPrograms.If(NoJob, new RuleStep[]
             {
                 SpecPrograms.If(new StockIs(Bulkhead, Comparison.LessThan, below),
-                    new RuleStep[] { new SetJob(Bulkhead, SpecPrograms.Batches(2)) }),
+                    new RuleStep[] { new SetJob(Bulkhead, SpecPrograms.FullRuns(2)) }),
             })),
             SpecPrograms.LoadWhatJobNeeds);
 
@@ -248,7 +248,7 @@ public class FacilityProgramPlayTests
     public void AProgramWithNoLoadRule_SaysSo()
     {
         var engine = WithHold(new ItemAmount(BasicMetals, 20_000 * Kg));
-        Run(engine, FactoryA, "No load", SpecPrograms.Job(new SetJob(Component, SpecPrograms.Batches(1))));
+        Run(engine, FactoryA, "No load", SpecPrograms.Job(new SetJob(Component, SpecPrograms.FullRuns(1))));
 
         engine.Advance(1);
 
@@ -259,7 +259,7 @@ public class FacilityProgramPlayTests
     public void AProductWithSeveralSources_NeedsOneNamed()
     {
         var engine = WithHold(new ItemAmount(MatterMix, 20_000 * Kg));
-        Run(engine, ReactorA, "Metal", SpecPrograms.Job(new SetJob(BasicMetals, SpecPrograms.Batches(2))), SpecPrograms.LoadWhatJobNeeds);
+        Run(engine, ReactorA, "Metal", SpecPrograms.Job(new SetJob(BasicMetals, SpecPrograms.FullRuns(2))), SpecPrograms.LoadWhatJobNeeds);
 
         engine.Advance(1);
 
@@ -293,8 +293,8 @@ public class FacilityProgramPlayTests
     private static string SaveWithAWrittenProgram()
     {
         var engine = WithFactoryBeta(new ItemAmount(BasicMetals, 20_000 * Kg));
-        Run(engine, FactoryA, "Components", SpecPrograms.Job(new SetJob(Component, SpecPrograms.Batches(3))), SpecPrograms.LoadWhatJobNeeds);
-        Run(engine, FactoryB, "Bulkheads", SpecPrograms.Job(new SetJob(Bulkhead, SpecPrograms.Batches(2))), SpecPrograms.LoadWhatJobNeeds);
+        Run(engine, FactoryA, "Components", SpecPrograms.Job(new SetJob(Component, SpecPrograms.FullRuns(3))), SpecPrograms.LoadWhatJobNeeds);
+        Run(engine, FactoryB, "Bulkheads", SpecPrograms.Job(new SetJob(Bulkhead, SpecPrograms.FullRuns(2))), SpecPrograms.LoadWhatJobNeeds);
         return WorldSave.Write(Shipped.Catalog, engine.State);
     }
 

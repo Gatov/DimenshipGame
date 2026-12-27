@@ -313,11 +313,11 @@ public static class Replay
         _ => throw new InvalidOperationException("A command was neither accepted nor refused."),
     };
 
-    /// <summary>The steps with every <c>job = next queued work</c> taking <paramref name="batches"/> at a time.</summary>
+    /// <summary>The steps with every <c>job = next queued work</c> taking <paramref name="batches"/> full runs at a time.</summary>
     private static IReadOnlyList<RuleStep> TakingOrdered(IReadOnlyList<RuleStep> steps, int batches) =>
         steps.Select(step => step switch
         {
-            TakeOrderedWork => new TakeOrderedWork(new JobSize(SizeKind.Batches, batches)),
+            TakeOrderedWork => new TakeOrderedWork(JobSize.FullRuns(batches)),
             Branch branch => branch with
             {
                 Then = TakingOrdered(branch.Then, batches),
