@@ -25,6 +25,7 @@ public sealed partial class FacilityCanvas : ScrollContainer
 
     private readonly ProgramScreen _screen;
     private readonly Dictionary<string, (BlockView View, int Number)> _blocks = new();
+    private readonly Dictionary<string, IReadOnlyList<Control>> _slots = new();
 
     /// <summary>What a row shows only while one of these paths is selected: the way to take it out, and to add choices.</summary>
     private readonly List<(Control Control, HashSet<string> Paths)> _tools = new();
@@ -82,6 +83,7 @@ public sealed partial class FacilityCanvas : ScrollContainer
 
         _drawn = draft.Rules;
         _blocks.Clear();
+        _slots.Clear();
         _tools.Clear();
         _number = 1;
         ShellTheme.Clear(_ladder);
@@ -378,7 +380,7 @@ public sealed partial class FacilityCanvas : ScrollContainer
 
     private IReadOnlyList<Control> Slots(RuleStep step, string path)
     {
-        return Read(step, path).Select((slot, i) => SlotControl.Build(
+        return _slots[path] = Read(step, path).Select((slot, i) => SlotControl.Build(
             slot,
             (value, number) => Pick(path, i, value, number),
             Typing)).ToList();
@@ -397,7 +399,9 @@ public sealed partial class FacilityCanvas : ScrollContainer
             }
             else
             {
-                e.Replace(path, ProgramBlocks.With(ProgramPath.Step(e.Rules, path)!, slot, value, number, Within(e.Rules, path)));
+                var step = ProgramPath.Step(e.Rules, path)!;
+                var fullRun = ProgramBlocks.FullRunOf(step, _screen.Type!.Value, _snapshot!, _screen.Catalog);
+                e.Replace(path, ProgramBlocks.With(step, slot, value, number, Within(e.Rules, path), fullRun));
             }
         });
         if (!changed)
@@ -407,13 +411,18 @@ public sealed partial class FacilityCanvas : ScrollContainer
         else if (value is null && Words().SequenceEqual(before))
         {
             _drawn = _screen.Draft!.Rules;
+            foreach (var (built, now) in _slots[path].Zip(Read(ProgramPath.Step(_drawn, path)!, path)))
+            {
+                SlotControl.Rehint(built, now);
+            }
         }
 
         Edited();
 
-        // "for 1 batch" and "for 2 batches" are drawn differently, and only then is a number worth drawing for.
-        List<(string, string)> Words() =>
-            Read(ProgramPath.Step(_screen.Draft!.Rules, path)!, path).Select(s => (s.Lead, s.Trail)).ToList();
+        // "1 full run" and "2 full runs" are drawn differently, and only then is a number worth drawing for.
+        List<string> Words() =>
+            Read(ProgramPath.Step(_screen.Draft!.Rules, path)!, path)
+                .Select(s => $"{s.Lead}|{s.Trail}|{string.Join('|', s.Options.Select(o => o.Label))}").ToList();
     }
 
     /// <summary>A step's controls; a stage's offer what the kind of the target above it has.</summary>

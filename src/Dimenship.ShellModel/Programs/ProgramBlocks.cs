@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Presentation;
 using Dimenship.Core.Production;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
@@ -37,6 +38,9 @@ public enum SlotUse
 
     /// <summary>The value a tag is compared with, of those its property lists.</summary>
     Tag,
+
+    /// <summary>What the number of a job's size counts: full runs, or the product's own pieces or kilograms.</summary>
+    Unit,
 }
 
 /// <summary>One thing a list offers: what it is stored as, and what the player reads.</summary>
@@ -49,7 +53,14 @@ public sealed record SlotOption(string Id, string Label);
 /// the words either side, so a block reads as its line of the program's text does.
 /// </summary>
 public sealed record BlockSlot(
-    SlotUse Use, string Lead, string Trail, string Value, long Number, long Min, long Max, string? Unit, IReadOnlyList<SlotOption> Options);
+    SlotUse Use, string Lead, string Trail, string Value, long Number, long Min, long Max, string? Unit, IReadOnlyList<SlotOption> Options)
+{
+    /// <summary>
+    /// What the block's number comes to, after its last control: <c>2 full runs = 32</c>. Apart from <see cref="Trail"/>, since
+    /// it changes with every number and a block drawn again for each would lose the arrow being held.
+    /// </summary>
+    public string Hint { get; init; } = string.Empty;
+}
 
 /// <summary>
 /// The blocks each type of facility, or of bot, has, and the controls on each (facility programs spec, Decisions 6 and
@@ -275,9 +286,12 @@ public static class ProgramBlocks
                 new BlockSlot(use, "", "% full", "", fill.Percent, 0, ProgramCheck.MostPercent, null, NoOptions),
             (SetJob job, SlotUse.Item) => Item("=", ",", job.Product, Products(type, snapshot, catalog)),
             (SetJob job, SlotUse.Size) => Size("", job.Size, SizeKind.UpToNeed),
-            (SetJob job, _) => Batches("", job.Size.Kind == SizeKind.UpToNeed ? ")" : "", job.Size.Number),
+            (SetJob job, SlotUse.Unit) => UnitOf(job),
+            (SetJob { Size.Unit: SizeUnit.Amount } job, _) => new BlockSlot(use, "", "", "",
+                job.Size.Number / Units.MilliPerUnit, 1, ProgramCheck.MostAmount / Units.MilliPerUnit, null, NoOptions),
+            (SetJob job, _) => Batches("", "", job.Size.Number),
             (TakeOrderedWork work, SlotUse.Size) => Size("= next queued work,", work.Size, SizeKind.All),
-            (TakeOrderedWork work, _) => Batches("", "", work.Size.Number),
+            (TakeOrderedWork work, _) => Batches("", FullRuns(work.Size.Number), work.Size.Number),
             (LoadJob { Item: { } item }, _) => Item("", "for job", item, Inputs(type, snapshot, catalog)),
             _ => throw new InvalidOperationException($"No control picks the {use} of {step}."),
         }).ToList();
@@ -317,6 +331,21 @@ public static class ProgramBlocks
             SlotUse.Amount, "", "", "", milliUnits / Units.MilliPerUnit, 0, ProgramCheck.MostAmount / Units.MilliPerUnit,
             catalog.Item(item)?.Unit == ItemUnit.Kilogram ? "kg" : null, NoOptions);
 
+        BlockSlot UnitOf(SetJob job)
+        {
+            var good = catalog.Item(job.Product);
+            var own = good?.Unit == ItemUnit.Kilogram ? "kg" : RuleText.Name(job.Product, catalog);
+            var runs = job.Size is { Unit: SizeUnit.FullRuns, Number: var number } ? number : 0;
+            return new BlockSlot(
+                SlotUse.Unit, "", job.Size.Kind == SizeKind.UpToNeed ? ")" : "", job.Size.Unit.ToString(), 0, 0, 0, null,
+                new[] { new SlotOption(nameof(SizeUnit.FullRuns), FullRuns(runs)), new SlotOption(nameof(SizeUnit.Amount), own) })
+            {
+                Hint = runs > 0 && good is not null && FullRunOf(step, program, snapshot, catalog) is { } each
+                    ? $"{runs} {FullRuns(runs)} = {ItemQuantity.Digits(runs * each)}{(good.Unit == ItemUnit.Kilogram ? " kg" : "")}"
+                    : string.Empty,
+            };
+        }
+
         static BlockSlot Compare(string lead, Comparison value) =>
             new(SlotUse.Comparison, lead, "", value.ToString(), 0, 0, 0, null, Comparisons);
 
@@ -329,10 +358,27 @@ public static class ProgramBlocks
     }
 
     /// <summary>
+    /// What a full run of a job line's product makes, in milli-units, or null where that cannot be said: for any other step, and
+    /// for a product with no recipe or with several, since which one a facility takes is chosen when it loads.
+    /// </summary>
+    public static long? FullRunOf(RuleStep step, ProgramFor program, WorldSnapshot snapshot, ContentCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(catalog);
+        return step is SetJob job && program.Facility is { } type
+            && Unlocked(snapshot, catalog)
+                .Where(s => s.Output.Item == job.Product && s.RequiredFacilityType == type && !s.ByRequestOnly).ToList() is [var recipe]
+            && catalog.Facilities.FirstOrDefault(f => f.Type == type)?.Run is { } run
+                ? run.Of(recipe).FullRun * recipe.Output.Quantity
+                : null;
+    }
+
+    /// <summary>
     /// The step with one control changed: to <paramref name="value"/> for a list, or to <paramref name="number"/>,
     /// brought into the control's range, for a number. Amounts are in whole units, as the player sees them.
+    /// <paramref name="fullRun"/> is <see cref="FullRunOf"/> the step, by which a size keeps its meaning when its unit changes.
     /// </summary>
-    public static RuleStep With(RuleStep step, int slot, string? value, long number, TargetKind? within = null)
+    public static RuleStep With(RuleStep step, int slot, string? value, long number, TargetKind? within = null, long? fullRun = null)
     {
         var use = Uses(step)[slot];
         return step switch
@@ -345,7 +391,12 @@ public static class ProgramBlocks
             SortBy sort when use == SlotUse.Property => sort with { Property = Named() },
             SortBy sort => sort with { Order = Enum.Parse<SortOrder>(value ?? throw new ArgumentNullException(nameof(value))) },
             Branch branch => branch with { If = Asked(branch.If) },
-            SetJob job when use == SlotUse.Item => job with { Product = Picked() },
+            // An amount was of the old product, and 48 Components are 48 Bulkheads only by accident.
+            SetJob job when use == SlotUse.Item => job with
+            {
+                Product = Picked(), Size = job.Size.Unit == SizeUnit.Amount ? new JobSize(job.Size.Kind, SizeUnit.FullRuns, 1) : job.Size,
+            },
+            SetJob job when use == SlotUse.Unit => job with { Size = Converted(job.Size) },
             SetJob job => job with { Size = Sized(job.Size) },
             TakeOrderedWork work => work with { Size = Sized(work.Size) },
             LoadJob load => load with { Item = Picked() },
@@ -398,11 +449,30 @@ public static class ProgramBlocks
         int Batches() => (int)Math.Clamp(number, 1, ProgramCheck.MostRuns);
         int Percent() => (int)Math.Clamp(number, 0, ProgramCheck.MostPercent);
 
+        // The same size said in the other unit, rounded up as a load is, and one of it where a full run is not known.
+        JobSize Converted(JobSize size)
+        {
+            var unit = Enum.Parse<SizeUnit>(value ?? throw new ArgumentNullException(nameof(value)));
+            if (unit == size.Unit)
+            {
+                return size;
+            }
+
+            var most = ProgramCheck.MostAmount / Units.MilliPerUnit;
+            return size with
+            {
+                Unit = unit,
+                Number = unit == SizeUnit.FullRuns
+                    ? Math.Clamp(fullRun is { } each ? IntMath.CeilDiv(size.Number, each) : 1, 1, ProgramCheck.MostRuns)
+                    : Math.Clamp(fullRun is { } made ? IntMath.CeilDiv(size.Number * made, Units.MilliPerUnit) : 1, 1, most) * Units.MilliPerUnit,
+            };
+        }
+
         JobSize Sized(JobSize size)
         {
             if (use == SlotUse.Batches)
             {
-                return size with { Number = Batches() };
+                return size with { Number = size.Unit == SizeUnit.Amount ? Math.Max(Units.MilliPerUnit, MilliUnits()) : Batches() };
             }
 
             // "all" has no number, so one picked after it starts at the least there is.
@@ -417,7 +487,7 @@ public static class ProgramBlocks
         Branch { If: NeedIs or StockIs } => new[] { SlotUse.Item, SlotUse.Comparison, SlotUse.Amount },
         Branch { If: StockCovers } => new[] { SlotUse.Item, SlotUse.Batches },
         Branch { If: StorageFillIs or CargoFillIs } => new[] { SlotUse.Comparison, SlotUse.Percent },
-        SetJob => new[] { SlotUse.Item, SlotUse.Size, SlotUse.Batches },
+        SetJob => new[] { SlotUse.Item, SlotUse.Size, SlotUse.Batches, SlotUse.Unit },
         TakeOrderedWork { Size.Kind: SizeKind.All } => new[] { SlotUse.Size },
         TakeOrderedWork => new[] { SlotUse.Size, SlotUse.Batches },
         LoadJob { Item: not null } => new[] { SlotUse.Item },
@@ -427,6 +497,8 @@ public static class ProgramBlocks
         SortBy => new[] { SlotUse.Property, SlotUse.Order },
         _ => Array.Empty<SlotUse>(),
     };
+
+    private static string FullRuns(long number) => number == 1 ? "full run" : "full runs";
 
     /// <summary>How a size is picked, with its number, if it has one, in the control after it.</summary>
     private static string SizeWords(SizeKind kind) => kind switch
