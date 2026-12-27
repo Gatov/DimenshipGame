@@ -308,6 +308,121 @@ public sealed class ReplayReasonsTests
         }
     }
 
+    /// <summary>
+    /// A program of <paramref name="seed"/>, the same each time: one to four rules of targets with their stages,
+    /// returns, exits and ifs with an else or an else if, kept only when the editor would take it. The trips above are
+    /// shaped by hand to bring each row of the words table about; these are shaped by nobody.
+    /// </summary>
+    private static FacilityProgram Drawn(int seed)
+    {
+        var miners = ProgramFor.OfPurpose(Runs.Mining);
+        var catalog = Vessel.Catalog;
+        for (var attempt = 0; ; attempt++)
+        {
+            var random = new Random((seed * 7919) + attempt);
+            var rules = Enumerable.Range(1, random.Next(1, 5)).Select(n => Rule($"Rule {n}", DrawnSteps(random, 0))).ToList();
+            if (ProgramCheck.Faults(miners, rules, catalog.Items, catalog.Schematics.All, catalog.TargetKinds, catalog.Purposes).Count == 0)
+            {
+                return new FacilityProgram(new ProgramId($"user:{seed}"), $"Drawn {seed}", miners, rules);
+            }
+        }
+    }
+
+    private static RuleStep[] DrawnSteps(Random random, int depth) =>
+        Enumerable.Range(0, random.Next(1, 3)).Select(_ => DrawnStep(random, depth)).ToArray();
+
+    private static RuleStep DrawnStep(Random random, int depth)
+    {
+        string[] properties = { "distance", "locks", "load" };
+        var comparisons = Enum.GetValues<Comparison>();
+        Fact[] facts = { Fact.HasNoTarget, Fact.CarriesCargo, Fact.AtCraft };
+        RuleCondition Condition() => random.Next(4) == 0
+            ? new CargoFillIs(comparisons[random.Next(comparisons.Length)], random.Next(0, 11) * 10)
+            : new FactHolds(facts[random.Next(facts.Length)]);
+        TargetStage Where() => random.Next(3) switch
+        {
+            0 => new WhereNumber("distance", comparisons[random.Next(comparisons.Length)], random.Next(0, 31) * 10_000L),
+            1 => new WhereNumber("locks", comparisons[random.Next(comparisons.Length)], random.Next(0, 4)),
+            _ => new WhereNumber("load", comparisons[random.Next(comparisons.Length)], random.Next(0, 11) * 500_000L),
+        };
+
+        switch (random.Next(depth < 2 ? 10 : 6))
+        {
+            case < 3:
+                var count = random.Next(0, 5);
+                var wheres = random.Next(0, count + 1);
+                return new SetTarget(Rock, Enumerable.Range(0, count)
+                    .Select(i => i < wheres ? Where() : new SortBy(properties[random.Next(3)], random.Next(2) == 0 ? SortOrder.Low : SortOrder.High))
+                    .ToList());
+            case < 5:
+                return new ReturnToCraft();
+            case 5:
+                return new ExitProgram();
+            default:
+                var otherwise = random.Next(4) switch
+                {
+                    0 => DrawnSteps(random, depth + 1),
+                    1 => new RuleStep[] { If(Condition(), DrawnSteps(random, depth + 1), random.Next(2) == 0 ? DrawnSteps(random, depth + 1) : null) },
+                    _ => null,
+                };
+                return If(Condition(), DrawnSteps(random, depth + 1), otherwise);
+        }
+    }
+
+    /// <summary>
+    /// The sentence is asked on every tick a replay plays, so a program whose shape it cannot word would throw on each
+    /// frame of that replay. Whatever a program does, every tick of the work has its three parts, and its rows a tone each.
+    /// </summary>
+    [Test]
+    public void WhateverTheProgram_EveryTickOfTheWorkHasItsSentence_AndItsRowsATone()
+    {
+        var doings = new HashSet<string>();
+        var causes = new HashSet<string>();
+        for (var seed = 1; seed <= 40; seed++)
+        {
+            var crew = seed % 2 == 0 ? Crew(Drawn(seed)) : Crew(Drawn(seed), Drawn(seed + 1000));
+            var trip = Fly((ulong)((seed % 5) + 1), crew);
+            for (var lane = 0; lane < trip.Lanes.Bots.Count; lane++)
+            {
+                for (var tick = trip.Lanes.WorkStart; tick < trip.Lanes.WorkEnd; tick++)
+                {
+                    var where = $"program {seed}, lane {lane}, tick {tick}";
+                    var parts = trip.Reasons.Sentence(lane, tick).Split(Dot);
+                    Assert.That(parts, Has.Length.EqualTo(3), where);
+                    Assert.That(parts, Has.None.Empty, where);
+                    var rows = trip.Reasons.Rows(lane, tick);
+                    Assert.That(rows[0], Does.StartWith($"TICK {tick} · DECIDED AT TICK "), where);
+                    Assert.That(trip.Reasons.Tones(lane, tick), Has.Count.EqualTo(rows.Count), where);
+                    doings.Add(parts[1].Split(' ')[0]);
+                    causes.Add(parts[2]);
+                }
+            }
+        }
+
+        Assert.That(doings, Is.SupersetOf(new[] { "FLYING", "CUTTING", "UNLOADING", "WAITING", "IDLE" }), "fixture: the drawn trips do every kind of thing");
+        Assert.That(causes, Has.Count.GreaterThan(40), "fixture: and for many reasons");
+    }
+
+    /// <summary>
+    /// An <c>else if</c> is the <c>if</c> the bot was sent home under, and reads as one: named as the <c>else</c> of the
+    /// condition above it, the sentence would give a condition that was false as the reason.
+    /// </summary>
+    [Test]
+    public void AFlightHomeUnderAnElseIf_NamesItsOwnCondition()
+    {
+        var never = new CargoFillIs(Comparison.LessThan, 0);
+        var program = Program(
+            Rule("Go home", If(never, new RuleStep[] { new ReturnToCraft() }, new RuleStep[]
+            {
+                If(new FactHolds(Fact.CarriesCargo), new RuleStep[] { new ReturnToCraft(), new ExitProgram() }),
+            })),
+            Find(NearestFirst));
+        var trip = Fly(1, Crew(program));
+        var home = trip.First(0, l => l.Kind == LegKind.Fly && l.Rock == 0);
+
+        Assert.That(trip.Say(0, home.Start), Is.EqualTo("HM-1 · FLYING HOME · GO HOME: if this carries cargo"));
+    }
+
     [Test]
     public void TheDoing_IsTheWordOfTheLanesSpan()
     {
