@@ -24,13 +24,13 @@ public class FieldRunTests
 
     private static readonly FieldRules Rift = FieldVessel.Field;
 
-    private static readonly ContentCatalog Catalog = new WorldBuilder()
+    internal static readonly ContentCatalog Catalog = new WorldBuilder()
         .Miner(FieldVessel.Miner, Carries, FieldVessel.CutsPerTick, FieldVessel.Acceleration, FieldVessel.TurnTicks)
         .Miner(SlowBot, Carries, FieldVessel.CutsPerTick, acceleration: 1_000, FieldVessel.TurnTicks)
         .Item(FieldVessel.MatterMix)
         .Catalog();
 
-    private static readonly RuleStep[] HomeAndExit = { new ReturnToCraft(), new ExitProgram() };
+    internal static readonly RuleStep[] HomeAndExit = { new ReturnToCraft(), new ExitProgram() };
 
     private static readonly FacilityProgram Nearest = SpecPrograms.NearestRock;
 
@@ -57,14 +57,18 @@ public class FieldRunTests
          from crew in new[] { ("one on Nearest", new[] { Nearest }), ("two on Nearest", new[] { Nearest, Nearest }), ("two on Fill", new[] { Fill, Fill }) }
          select ($"seed {seed}, {crew.Item1}", Run(rocks, crew.Item2))).ToList());
 
-    private static FacilityProgram Program(params ProgramRule[] rules) => Nearest with { Rules = rules };
+    /// <summary>Every program this fixture flies, the awkward ones included, for a test that asks something of them all.</summary>
+    internal static IReadOnlyList<FacilityProgram> OwnPrograms =>
+        new[] { Nearest, Fill, Free, NoReturn, OnlyBig }.Concat(AwkwardPrograms().Select(c => (FacilityProgram)c.Arguments[0]!)).ToList();
+
+    internal static FacilityProgram Program(params ProgramRule[] rules) => Nearest with { Rules = rules };
 
     private static ProgramRule FillsFirst(int percent) =>
         new("Go home", new RuleStep[] { SpecPrograms.If(new CargoFillIs(Comparison.GreaterOrEqual, percent), HomeAndExit) });
 
-    private static ProgramRule Find(params TargetStage[] stages) => Find("Find", RockKind, stages);
+    internal static ProgramRule Find(params TargetStage[] stages) => Find("Find", RockKind, stages);
 
-    private static ProgramRule Find(string name, TargetKindId kind, params TargetStage[] stages) =>
+    internal static ProgramRule Find(string name, TargetKindId kind, params TargetStage[] stages) =>
         new(name, new RuleStep[] { SpecPrograms.If(new FactHolds(Fact.HasNoTarget), new RuleStep[] { new SetTarget(kind, stages) }) });
 
     private static FieldRun Run(IReadOnlyList<FieldRock> rocks, params FacilityProgram[] programs) =>

@@ -120,6 +120,14 @@ public sealed partial class MissionFeedView : Control
     private readonly GridContainer _reportLines;
     private IReadOnlyList<ReportLine> _reportShown = Array.Empty<ReportLine>();
 
+    /// <summary>
+    /// The rocks a bot's pick weighed (trip simulation spec, Decision 17; variant A of <c>docs/art/trip-simulation/</c>),
+    /// in columns over the picture's foot where the report stands at a trip's end: a replay hands them at VERBOSE and
+    /// during the work, the report stands once the craft is home, so the two never share the place. They take their room
+    /// from the picture alone (<see cref="ReplayLaneLayout.Verbose"/>), and a live feed is handed none.
+    /// </summary>
+    private readonly WeighedRows _weighed;
+
     /// <summary>The player pressed a line of the report that is about a moment: the tick from the launch it names.</summary>
     public event Action<long>? MomentPressed;
 
@@ -251,8 +259,11 @@ public sealed partial class MissionFeedView : Control
         _report.AddChild(_reportLines);
         _report.Visible = false;
 
+        _weighed = new WeighedRows { Visible = false };
+
         AddChild(_header);
         AddChild(_report);
+        AddChild(_weighed);
         AddChild(_footer);
 
         // Last, so the edge is drawn over the scene and the strips alike.
@@ -305,6 +316,33 @@ public sealed partial class MissionFeedView : Control
 
         Relayout();
     }
+
+    /// <summary>
+    /// Shows <paramref name="rows"/> over the picture's foot, the heading first and then a rock each
+    /// (<see cref="ReplayReasons.Listed"/>), each lit by its tone, or takes them away when there are none. Asked every
+    /// frame by a replay, so unchanged rows are left as they stand, and the feed is laid out again only when their
+    /// strip changes height: the heading's tick changes with every tick of a playing replay, and nothing else does.
+    /// </summary>
+    public void ShowWeighed(IReadOnlyList<ReasonRow> rows)
+    {
+        if (_weighed.Take(rows))
+        {
+            Relayout();
+        }
+    }
+
+    /// <summary>
+    /// The lane whose bot the viewer follows in place of the first one out (<see cref="MissionScene.Picked"/>); null,
+    /// which is every live feed, follows as ever.
+    /// </summary>
+    public int? Picked
+    {
+        get => _scene.Picked;
+        set => _scene.Picked = value;
+    }
+
+    /// <summary>The lane of the bot the viewer is on at the moment drawn, or null with no scene or before a first frame.</summary>
+    public int? LaneOn => _hasScene ? _scene.LaneOn : null;
 
     /// <summary>
     /// Makes <paramref name="label"/> a link to the tick <paramref name="at"/>: the one thing in the feed that takes
@@ -682,9 +720,120 @@ public sealed partial class MissionFeedView : Control
         _report.Position = new Vector2(0, Size.Y - footer - report);
         _report.Size = new Vector2(Size.X, report);
 
+        // The rows stand on the footer too, in whatever of the picture the two strips leave.
+        var under = _footer.Visible ? footer : 0f;
+        var weighed = _weighed.Fit(Size.X, Size.Y - (_header.Visible ? header : 0f) - under);
+        _weighed.Visible = weighed > 0f;
+        _weighed.Position = new Vector2(0, Size.Y - under - weighed);
+        _weighed.Size = new Vector2(Size.X, weighed);
+
         _scene.Covered = (
             _header.Visible ? header : 0f,
-            (_footer.Visible ? footer : 0f) + (_report.Visible ? report : 0f));
+            under + (_report.Visible ? report : 0f) + weighed);
+    }
+
+    /// <summary>
+    /// The verbose rows, drawn: a scrim as wide as the view and the rows on it a column at a time, as
+    /// <see cref="ReplayLaneLayout.Verbose"/> stands them. It draws strings and builds no label, because the rows
+    /// change with every decision of the bot picked and a replay scrubbed across a trip crosses dozens.
+    /// </summary>
+    private sealed partial class WeighedRows : Control
+    {
+        private static readonly StyleBoxFlat Back = ShellTheme.Scrim();
+
+        private IReadOnlyList<ReasonRow> _rows = Array.Empty<ReasonRow>();
+
+        /// <summary>The room last given by <see cref="Fit"/>, which rows taken since are planned in.</summary>
+        private float _width;
+        private float _room;
+
+        /// <summary>How the rows held stand in that room, and the cells that makes of them (<see cref="ReplayReasons.Shown"/>).</summary>
+        private VerboseRows _plan;
+        private IReadOnlyList<ReasonRow> _cells = Array.Empty<ReasonRow>();
+
+        public WeighedRows()
+        {
+            MouseFilter = MouseFilterEnum.Ignore;
+            ClipContents = true;
+        }
+
+        /// <summary>
+        /// Takes <paramref name="rows"/> to show and stands them in the room last given; true when their strip is
+        /// another height for it, which is when the feed around it has to be laid out again.
+        /// </summary>
+        public bool Take(IReadOnlyList<ReasonRow> rows)
+        {
+            if (rows.SequenceEqual(_rows))
+            {
+                return false;
+            }
+
+            var high = _plan.Rows;
+            _rows = rows;
+            Plan();
+            return _plan.Rows != high;
+        }
+
+        /// <summary>
+        /// Decides how the rows stand in a view <paramref name="width"/> wide with <paramref name="room"/> of height,
+        /// and answers the height of their strip: 0 for no rows, or where not even the first and a count of the rest fit.
+        /// </summary>
+        public float Fit(float width, float room)
+        {
+            _width = width;
+            _room = room;
+            Plan();
+            return ReplayLaneLayout.VerboseHeight(_plan.Rows);
+        }
+
+        /// <summary>A column is as wide as the widest row, and one wider than the view is one column, cut.</summary>
+        private void Plan()
+        {
+            var plan = default(VerboseRows);
+            if (_rows.Count > 0)
+            {
+                var font = GetThemeDefaultFont();
+                var widest = _rows.Max(row => font.GetStringSize(row.Text, HorizontalAlignment.Left, -1, ShellPalette.FontMicro).X);
+                plan = ReplayLaneLayout.Verbose(_rows.Count, widest, _width, _room);
+            }
+
+            _plan = plan;
+            _cells = ReplayReasons.Shown(_rows, plan);
+            QueueRedraw();
+        }
+
+        public override void _Draw()
+        {
+            if (_cells.Count == 0)
+            {
+                return;
+            }
+
+            DrawStyleBox(Back, new Rect2(Vector2.Zero, Size));
+
+            var font = GetThemeDefaultFont();
+            var size = ShellPalette.FontMicro;
+            var wide = (Size.X - (2 * ReplayLaneLayout.VerboseInsetX) - ((_plan.Columns - 1) * ReplayLaneLayout.VerboseGap)) / _plan.Columns;
+            var baseline = (ReplayLaneLayout.VerboseLine + font.GetAscent(size) - font.GetDescent(size)) / 2f;
+            for (var i = 0; i < _cells.Count; i++)
+            {
+                var at = new Vector2(
+                    ReplayLaneLayout.VerboseInsetX + ((i / _plan.Rows) * (wide + ReplayLaneLayout.VerboseGap)),
+                    ReplayLaneLayout.VerboseInsetY + ((i % _plan.Rows) * ReplayLaneLayout.VerboseLine) + baseline);
+                DrawString(font, at, _cells[i].Text, HorizontalAlignment.Left, Mathf.Max(1f, wide), size, Colour(_cells[i].Tone));
+            }
+        }
+
+        /// <summary>
+        /// The rock chosen and the heading are the brightest, the rocks left behind it lit, the refused dim: the eye
+        /// finds the one row the pick came down to without reading sixteen.
+        /// </summary>
+        private static Color Colour(RowTone tone) => tone switch
+        {
+            RowTone.Heading or RowTone.Chosen => ShellPalette.TextTitle,
+            RowTone.Refused => ShellPalette.TextDim,
+            _ => ShellPalette.TextPrimary,
+        };
     }
 
     /// <summary>

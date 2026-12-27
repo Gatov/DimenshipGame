@@ -98,7 +98,7 @@ public sealed partial class MissionMonitorPanel : PanelBase
     /// </summary>
     public void OpenSimulation(SimulatedTrip trip)
     {
-        Model.OpenSimulation(trip, _last ?? _context.Snapshot());
+        Model.OpenSimulation(trip, _last ?? _context.Snapshot(), _context.Catalog);
         Redraw();
     }
 
@@ -229,7 +229,7 @@ public sealed partial class MissionMonitorPanel : PanelBase
         {
             _feed.Visible = false;
             _log.Visible = false;
-            _replay.Show(PadWord(replay.Mission.Dock), replay, model.Lanes, snapshot, model.Simulation);
+            _replay.Show(PadWord(replay.Mission.Dock), model, snapshot);
         }
         else if (mainKey.Pad is { } pad && featured?.Mission is { } mission)
         {

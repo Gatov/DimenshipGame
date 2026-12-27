@@ -1,3 +1,4 @@
+using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Tests.Simulation;
@@ -634,7 +635,7 @@ public class MissionMonitorModelTests
 
         Assert.That(model.Simulation, Is.Null);
 
-        model.OpenSimulation(trip, vessel.Engine.Snapshot);
+        model.OpenSimulation(trip, vessel.Engine.Snapshot, Vessel.Catalog);
 
         Assert.That(model.Simulation, Is.SameAs(trip));
         Assert.That(model.Replay!.Mission.Id, Is.EqualTo(SimulatedTrip.Id), "it plays the copies' trip, which is no mission of the world's");
@@ -646,7 +647,7 @@ public class MissionMonitorModelTests
     public void FeaturingAFeed_ClosesASimulation()
     {
         var (vessel, model, _) = AfterATrip();
-        model.OpenSimulation(Simulated(vessel), vessel.Engine.Snapshot);
+        model.OpenSimulation(Simulated(vessel), vessel.Engine.Snapshot, Vessel.Catalog);
 
         model.Choose(FeedKey.Events);
 
@@ -659,7 +660,7 @@ public class MissionMonitorModelTests
     public void OpeningATripsReplay_ClosesASimulation()
     {
         var (vessel, model, home) = AfterATrip();
-        model.OpenSimulation(Simulated(vessel), vessel.Engine.Snapshot);
+        model.OpenSimulation(Simulated(vessel), vessel.Engine.Snapshot, Vessel.Catalog);
 
         model.Open(home with { Phase = MissionPhase.Cancelled }, Vessel.Catalog, vessel.Engine.Snapshot);
         Assert.That(model.Simulation, Is.Not.Null, "a trip with nothing to show changes nothing");
@@ -674,7 +675,7 @@ public class MissionMonitorModelTests
     public void Close_ClosesASimulation()
     {
         var (vessel, model, _) = AfterATrip();
-        model.OpenSimulation(Simulated(vessel), vessel.Engine.Snapshot);
+        model.OpenSimulation(Simulated(vessel), vessel.Engine.Snapshot, Vessel.Catalog);
 
         model.CloseReplay();
 
@@ -695,11 +696,11 @@ public class MissionMonitorModelTests
     public void ASecondSimulation_TakesTheFirstsPlace()
     {
         var (vessel, model, _) = AfterATrip();
-        model.OpenSimulation(Simulated(vessel), vessel.Engine.Snapshot);
+        model.OpenSimulation(Simulated(vessel), vessel.Engine.Snapshot, Vessel.Catalog);
         var first = model.Replay;
         var second = Simulated(vessel);
 
-        model.OpenSimulation(second, vessel.Engine.Snapshot);
+        model.OpenSimulation(second, vessel.Engine.Snapshot, Vessel.Catalog);
 
         Assert.That(model.Simulation, Is.SameAs(second));
         Assert.That(model.Replay, Is.Not.SameAs(first), "from its launch again");
@@ -737,7 +738,7 @@ public class MissionMonitorModelTests
         var (vessel, model, home) = AfterATrip();
         var trip = Simulated(vessel);
 
-        model.OpenSimulation(trip, vessel.Engine.Snapshot);
+        model.OpenSimulation(trip, vessel.Engine.Snapshot, Vessel.Catalog);
 
         Assert.That(model.Lanes!.Report.Select(line => line.Text), Is.EqualTo(trip.Report(vessel.Engine.Snapshot)));
         Assert.That(model.Lanes.Report[0], Is.EqualTo(new ReportLine(trip.Compared, null)), "the comparison leads, about no moment");
@@ -787,5 +788,256 @@ public class MissionMonitorModelTests
         Assert.That(MissionMonitorModel.LanesOf(replay.Mission, Runs.Rift, vessel.Engine.Snapshot), Is.Null,
             "nor the moment a replay shows: the lanes are the whole trip's");
         Assert.That(MissionMonitorModel.LanesOf(home, Runs.Rift, vessel.Engine.Snapshot), Is.Not.Null);
+    }
+
+    /// <summary>
+    /// The reasons are the model's, made with the lanes they speak of and cleared with them: a view that kept its own
+    /// could put one trip's sentence under another's lanes.
+    /// </summary>
+    [Test]
+    public void AReplayOfAFieldTrip_HasReasons()
+    {
+        var (vessel, model, home) = AfterATrip();
+        Assert.That(model.Reasons, Is.Null);
+
+        OpenReplay(model, home, vessel);
+
+        var lanes = model.Lanes!;
+        Assert.That(model.Reasons, Is.Not.Null);
+        Assert.That(model.Reasons!.Sentence(0, lanes.WorkStart), Does.StartWith(lanes.Bots[0].Name + ReasonWords.Dot + ReplayWords.Flying));
+        Assert.That(model.Reasons.Sentence(0, lanes.WorkStart - 1), Is.Empty, "the craft is still on its way");
+    }
+
+    [Test]
+    public void ASimulation_HasReasons_ThatNameItsCopies()
+    {
+        var (vessel, model, home) = AfterATrip();
+        var snapshot = vessel.Engine.Snapshot;
+        var name = snapshot.Bots.Single(b => b.Id == home.Bots[0]).Name;
+
+        model.OpenSimulation(Simulated(vessel), snapshot, Vessel.Catalog);
+
+        Assert.That(model.Reasons, Is.Not.Null);
+        Assert.That(model.Reasons!.Sentence(0, model.Lanes!.WorkStart), Does.StartWith(SimulationWords.Copy(name) + ReasonWords.Dot));
+    }
+
+    /// <summary>The corridor's trip runs no program, so it has no lanes and nothing to give a reason for.</summary>
+    [Test]
+    public void TheCorridorsReplay_HasNone()
+    {
+        var vessel = new Vessel();
+        vessel.LaunchToTheDayBehind();
+        Missions.AdvanceUntilAllHome(vessel.Engine);
+        var model = NewModel();
+        model.Observe(vessel.Engine.Snapshot);
+
+        OpenReplay(model, vessel.Engine.Snapshot.Missions.Single(), vessel);
+
+        Assert.That((model.Lanes, model.Reasons), Is.EqualTo(((ReplayLanes?)null, (ReplayReasons?)null)));
+        model.PickLane(0);
+        Assert.That(model.PickedLane, Is.Null, "with no lanes there is no bot to pick");
+    }
+
+    /// <summary>A pick left behind would open the next replay on a lane the player never pressed, or one it has not.</summary>
+    [Test]
+    public void ClosingAReplay_ForgetsItsReasonsAndItsPick()
+    {
+        var (vessel, model, home) = AfterATrip();
+        OpenReplay(model, home, vessel);
+        Assert.That(model.PickedLane, Is.Null, "nobody is picked until a press");
+        model.PickLane(0);
+        Assert.That(model.PickedLane, Is.EqualTo(0));
+
+        model.CloseReplay();
+
+        Assert.That((model.Reasons, model.PickedLane), Is.EqualTo(((ReplayReasons?)null, (int?)null)));
+
+        OpenReplay(model, home, vessel);
+        model.PickLane(0);
+        model.Choose(FeedKey.Events);
+        Assert.That((model.Reasons, model.PickedLane), Is.EqualTo(((ReplayReasons?)null, (int?)null)), "a feed featured ends it too");
+    }
+
+    [Test]
+    public void OpeningAnotherReplay_ForgetsThePick()
+    {
+        var (vessel, model, home) = AfterATrip();
+        OpenReplay(model, home, vessel);
+        model.PickLane(0);
+        var first = model.Reasons;
+
+        OpenReplay(model, home, vessel);
+        Assert.That(model.PickedLane, Is.Null);
+        Assert.That(model.Reasons, Is.Not.Null.And.Not.SameAs(first), "made again with the lanes");
+
+        model.PickLane(0);
+        model.OpenSimulation(Simulated(vessel), vessel.Engine.Snapshot, Vessel.Catalog);
+        Assert.That(model.PickedLane, Is.Null);
+    }
+
+    [Test]
+    public void APickOutsideTheLanes_IsIgnored()
+    {
+        var (vessel, model, home) = AfterATrip();
+        model.PickLane(0);
+        Assert.That(model.PickedLane, Is.Null, "nothing plays");
+
+        OpenReplay(model, home, vessel);
+        var lanes = model.Lanes!.Bots.Count;
+
+        model.PickLane(-1);
+        model.PickLane(lanes);
+        Assert.That(model.PickedLane, Is.Null);
+
+        model.PickLane(lanes - 1);
+        model.PickLane(lanes);
+        Assert.That(model.PickedLane, Is.EqualTo(lanes - 1), "a press that picks nobody leaves the pick where it was");
+    }
+
+    /// <summary>
+    /// The crew is the one the mission kept. Read off the bots as they are now, two bots since given a program that
+    /// shares the rocks out would be traced on a trip they never flew, and the replay would have no reasons at all.
+    /// </summary>
+    [Test]
+    public void AProgramGivenSinceTheTrip_ChangesNothingOfItsReasons()
+    {
+        var (vessel, _, home) = AfterATripOfTwo();
+        Assert.That(home.Crew, Is.All.EqualTo(Runs.NearestRock), "fixture: both flew the program a new bot starts on");
+        var before = NewModel();
+        before.Open(home, Vessel.Catalog, vessel.Engine.Snapshot);
+        var work = before.Lanes!.WorkStart;
+        var said = Enumerable.Range(0, 40).Select(t => before.Reasons!.Sentence(1, work + t)).ToList();
+
+        var spread = ((CommandAccepted)vessel.Engine.Execute(
+            new AddProgram(ProgramFor.OfPurpose(Runs.Mining), "Spread Out", Runs.SpreadOut.Rules))).Program!.Value;
+        foreach (var bot in home.Bots)
+        {
+            var given = vessel.Engine.Execute(new SetBotProgram(bot, spread));
+            Assert.That(given, Is.InstanceOf<CommandAccepted>(), (given as CommandRefused)?.Reason);
+        }
+
+        var field = PastFields.Of(home.Id, vessel.Engine.Snapshot, Vessel.Catalog)!;
+        var asKeptNow = SimulatedTrip.AsFlown(field).Select(c => c with { Program = Runs.SpreadOut }).ToList();
+        Assert.That(SimulatedTrip.Fly(field, asKeptNow, Vessel.Catalog).Run, Is.Not.EqualTo(home.Run),
+            "fixture: on the programs the bots keep now the trip is another, which a trace of them would not match");
+
+        var after = NewModel();
+        after.Open(vessel.Engine.Snapshot.Missions.Single(), Vessel.Catalog, vessel.Engine.Snapshot);
+
+        Assert.That(after.Reasons, Is.Not.Null);
+        Assert.That(Enumerable.Range(0, 40).Select(t => after.Reasons!.Sentence(1, work + t)), Is.EqualTo(said));
+    }
+
+    private static (Vessel Vessel, MissionMonitorModel Model, MissionState Home) AfterATripOfTwo()
+    {
+        var vessel = new Vessel();
+        var dock = new ExecutorId("dock_a");
+        vessel.Commission(dock);
+        vessel.PutInHangar(Runs.MinerBuild);
+        vessel.PutInHangar(Runs.MinerBuild);
+        vessel.Engine.Advance(1);
+        Launches.Send(vessel.Engine, dock, Runs.RiftId, 2);
+        Missions.AdvanceUntilAllHome(vessel.Engine);
+        var model = NewModel();
+        model.Observe(vessel.Engine.Snapshot);
+        return (vessel, model, vessel.Engine.Snapshot.Missions.Single());
+    }
+
+    /// <summary>
+    /// Whose sentence stands under the lanes is one rule, here and not in the view that shows it: the bot pressed, and
+    /// before any press the bot the picture follows, so the line is never about a bot the player cannot see.
+    /// </summary>
+    [Test]
+    public void TheLineUnderTheLanes_IsAboutTheBotPressed_AndBeforeAnyPressTheOneThePictureFollows()
+    {
+        var (vessel, model, home) = AfterATripOfTwo();
+        OpenReplay(model, home, vessel);
+        var reasons = model.Reasons!;
+        var tick = model.Lanes!.WorkStart + 5;
+        Assert.That(reasons.Sentence(0, tick), Is.Not.EqualTo(reasons.Sentence(1, tick)), "fixture: the two bots read apart");
+
+        Assert.That(model.Said(followed: 1, tick, lanesShown: true, verbose: false).Sentence, Is.EqualTo(reasons.Sentence(1, tick)));
+        Assert.That(model.Said(followed: 0, tick, lanesShown: true, verbose: false).Sentence, Is.EqualTo(reasons.Sentence(0, tick)));
+        Assert.That(model.Said(followed: null, tick, lanesShown: true, verbose: false).Sentence, Is.EqualTo(reasons.Sentence(0, tick)),
+            "a picture that follows nobody speaks of the first bot");
+
+        model.PickLane(1);
+
+        var said = model.Said(followed: 0, tick, lanesShown: true, verbose: false);
+        Assert.That((said.Lane, said.Sentence), Is.EqualTo((1, reasons.Sentence(1, tick))), "the pick, whoever the picture would follow");
+    }
+
+    /// <summary>
+    /// A pick is the player's and stays marked wherever the replay stands. The bot the picture follows was nobody's
+    /// choice, so its name is lit only while the line says something of it: a lit name over an empty line in transit
+    /// would point at nothing.
+    /// </summary>
+    [Test]
+    public void ANameIsMarked_ForAPickWhereverTheReplayStands_AndForTheBotFollowedOnlyWhileTheLineIsAboutIt()
+    {
+        var (vessel, model, home) = AfterATripOfTwo();
+        OpenReplay(model, home, vessel);
+        var lanes = model.Lanes!;
+        var transit = lanes.WorkStart - 1;
+
+        Assert.That(model.Said(followed: 1, lanes.WorkStart, lanesShown: true, verbose: false).Marked, Is.EqualTo(1));
+        var before = model.Said(followed: 1, transit, lanesShown: true, verbose: false);
+        Assert.That((before.Sentence, before.Marked), Is.EqualTo(("", (int?)null)));
+        Assert.That(model.Said(followed: 1, lanes.WorkEnd, lanesShown: true, verbose: false).Marked, Is.Null, "the work's end is outside it");
+
+        model.PickLane(0);
+
+        var after = model.Said(followed: 1, transit, lanesShown: true, verbose: false);
+        Assert.That((after.Sentence, after.Marked), Is.EqualTo(("", (int?)0)));
+    }
+
+    /// <summary>
+    /// The line and the rows go with the lanes. Rows over a picture with no line under it would explain a bot the view
+    /// does not name, and a view that asked for them anyway would pay for words it never shows.
+    /// </summary>
+    [Test]
+    public void WithTheLanesGivenUp_NothingIsSaid_AndNoRowIsGiven()
+    {
+        var (vessel, model, home) = AfterATripOfTwo();
+        OpenReplay(model, home, vessel);
+        var tick = model.Lanes!.WorkStart;
+        Assert.That(model.Said(followed: 0, tick, lanesShown: true, verbose: true).Rows, Is.Not.Empty, "fixture");
+
+        var said = model.Said(followed: 0, tick, lanesShown: false, verbose: true);
+
+        Assert.That((said.Sentence, said.Rows.Count, said.Marked), Is.EqualTo(("", 0, (int?)null)));
+    }
+
+    [Test]
+    public void TheRocksAPickWeighed_AreGivenAtVerboseOnly_ARowAndItsToneEach()
+    {
+        var (vessel, model, home) = AfterATripOfTwo();
+        OpenReplay(model, home, vessel);
+        var reasons = model.Reasons!;
+        var tick = model.Lanes!.WorkStart;
+
+        var plain = model.Said(followed: 1, tick, lanesShown: true, verbose: false);
+        Assert.That(plain.Rows, Is.Empty);
+        Assert.That(plain.Sentence, Is.Not.Empty);
+
+        var verbose = model.Said(followed: 1, tick, lanesShown: true, verbose: true);
+        Assert.That(verbose.Rows, Is.EqualTo(reasons.Listed(1, tick)));
+        Assert.That(verbose.Rows.Select(row => row.Tone), Is.EqualTo(reasons.Tones(1, tick)));
+        Assert.That(verbose.Sentence, Is.EqualTo(plain.Sentence));
+    }
+
+    /// <summary>The corridor's replay has no lanes and no reasons, and a view asks without looking.</summary>
+    [Test]
+    public void WithNoReasons_OrNothingPlaying_NothingIsSaid_AndNobodyIsMarked()
+    {
+        var (vessel, model, home) = AfterATripOfTwo();
+
+        Assert.That(model.Said(followed: 0, 40, lanesShown: true, verbose: true), Is.EqualTo(ReplaySaid.Nothing));
+
+        OpenReplay(model, home, vessel);
+        model.PickLane(1);
+        model.CloseReplay();
+
+        Assert.That(model.Said(followed: 0, 40, lanesShown: true, verbose: true), Is.EqualTo(ReplaySaid.Nothing));
     }
 }

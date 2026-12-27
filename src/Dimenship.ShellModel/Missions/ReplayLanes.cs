@@ -219,9 +219,30 @@ public sealed class ReplayLanes
             return ReplayWords.Transit;
         }
 
-        return lane >= 0 && lane < Bots.Count && Bots[lane].Spans.FirstOrDefault(span => span.Start <= tick && tick < span.End) is { } under
-            ? ReplayWords.Span(under.Kind, under.End - under.Start)
-            : "";
+        return SpanAt(lane, tick) is { } under ? ReplayWords.Span(under.Kind, under.End - under.Start) : "";
+    }
+
+    /// <summary>
+    /// The span of lane <paramref name="lane"/> that <paramref name="tick"/> from the launch is in, or null outside the
+    /// work and for a lane the trip has not. One reading for a pointer's tip and a replay's sentence, which would
+    /// otherwise each say where a span ends and could name two spans at the tick between them.
+    /// </summary>
+    public LaneSpan? SpanAt(int lane, long tick)
+    {
+        if (lane < 0 || lane >= Bots.Count)
+        {
+            return null;
+        }
+
+        foreach (var span in Bots[lane].Spans)
+        {
+            if (span.Start <= tick && tick < span.End)
+            {
+                return span;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>

@@ -12,6 +12,12 @@ namespace Dimenship.Shell;
 /// is here and not in the view so that it has a test: nothing under <c>dimenship/scripts/</c> is reached by one.
 /// </para>
 /// <para>
+/// <b>Under the lanes stands one line, the sentence about the bot picked</b> (<see cref="SentenceLine"/>; Decision 17,
+/// variant A of the same folder, the owner's choice), and at VERBOSE the rocks its pick weighed stand in columns over
+/// the picture's foot (<see cref="Verbose"/>; Decision 17). The sentence has a place wherever the lanes have and goes
+/// with them; the rows take their room from the picture and none from the lanes or the row of controls.
+/// </para>
+/// <para>
 /// <b>A tick is where the scrub bar's handle stands for it</b> (<see cref="X"/>): the view hands in the scrub's two
 /// ends as it finds them each frame, and no width is kept here. Lanes laid out to a width of their own would drift
 /// from the scrub as a button in the row came or went, and a mark would then point at another moment than the handle.
@@ -55,11 +61,20 @@ public static class ReplayLaneLayout
     public static int LaneTop(int lane, int lanes) => Margin + (lane * Pitch(lanes));
 
     /// <summary>
-    /// The height the band gets where the scene and the lanes share <paramref name="bodyHeight"/>: all of
-    /// <see cref="Height"/>, or 0 where that would leave the scene under <see cref="SceneLeast"/>.
+    /// The height of the line under the lanes that says what the bot picked is doing and why, its frame included. It
+    /// stands wherever the lanes do, empty while there is nothing to say, so nothing moves when a sentence comes.
+    /// </summary>
+    public const int SentenceLine = 20;
+
+    /// <summary>
+    /// The height the band gets where the scene, the lanes and the sentence under them share
+    /// <paramref name="bodyHeight"/>: all of <see cref="Height"/>, or 0 where the lanes and
+    /// <see cref="SentenceLine"/> together would leave the scene under <see cref="SceneLeast"/>. The sentence is about
+    /// a place on the lanes, so it goes when they go, and lanes kept where it did not fit would take its height from
+    /// the scene.
     /// </summary>
     public static int HeightIn(int bodyHeight, int lanes) =>
-        lanes > 0 && bodyHeight - Height(lanes) >= SceneLeast ? Height(lanes) : 0;
+        lanes > 0 && bodyHeight - Height(lanes) - SentenceLine >= SceneLeast ? Height(lanes) : 0;
 
     /// <summary>
     /// Where <paramref name="tick"/> of a trip <paramref name="length"/> ticks long stands, between the scrub bar's
@@ -135,6 +150,49 @@ public static class ReplayLaneLayout
         return nearest;
     }
 
+    /// <summary>The height of one of the verbose rows: a line of the shell's smallest text.</summary>
+    public const int VerboseLine = 14;
+
+    /// <summary>The gap between two columns of the verbose rows.</summary>
+    public const float VerboseGap = 16f;
+
+    /// <summary>The room the verbose rows keep from the view's sides, and from the top and foot of their strip.</summary>
+    public const float VerboseInsetX = 8f;
+    public const float VerboseInsetY = 4f;
+
+    /// <summary>The height of a strip of <paramref name="rows"/> verbose rows, its insets included; 0 for none.</summary>
+    public static float VerboseHeight(int rows) => rows <= 0 ? 0f : (rows * VerboseLine) + (2 * VerboseInsetY);
+
+    /// <summary>
+    /// How <paramref name="cells"/> verbose rows (the heading, then a rock each) stand over the picture's foot, each
+    /// <paramref name="column"/> wide, in a view <paramref name="width"/> wide with <paramref name="room"/> of height:
+    /// a column at a time, in as many columns as fit and at least one, and in no more rows than they need.
+    /// <para>
+    /// <b>Where they do not all fit, the last cell that does is a count of those left out</b>
+    /// (<see cref="VerboseRows.More"/>): rows cut off at the picture's top with no word read as every rock the pick
+    /// weighed. Where not even the heading and that count fit, nothing is shown, since the heading alone would say the
+    /// pick weighed nothing.
+    /// </para>
+    /// </summary>
+    public static VerboseRows Verbose(int cells, float column, float width, float room)
+    {
+        var fit = (int)Math.Floor((room - (2 * VerboseInsetY)) / VerboseLine);
+        if (cells <= 0 || fit < 1)
+        {
+            return default;
+        }
+
+        var columns = Math.Max(1, (int)Math.Floor((width - (2 * VerboseInsetX) + VerboseGap) / (column + VerboseGap)));
+        var rows = (cells + columns - 1) / columns;
+        if (rows <= fit)
+        {
+            return new VerboseRows((cells + rows - 1) / rows, rows, cells, 0);
+        }
+
+        var kept = (columns * fit) - 1;
+        return kept < 1 ? default : new VerboseRows(columns, fit, kept, cells - kept);
+    }
+
     /// <summary>The height of one row of the legend: a line of the shell's smallest text.</summary>
     public const int LegendLine = 14;
 
@@ -202,4 +260,15 @@ public static class ReplayLaneLayout
         var lacking = need - beside;
         return need > 0f && lacking > 0f && scrub - lacking >= ScrubLeast ? lacking : 0f;
     }
+}
+
+/// <summary>
+/// How a replay's verbose rows stand (<see cref="ReplayLaneLayout.Verbose"/>): in <paramref name="Columns"/> columns of
+/// <paramref name="Rows"/> rows, filled a column at a time with the first <paramref name="Kept"/> of them, and then, when
+/// <paramref name="More"/> is not 0, one cell that says that many were left out. The default value is nothing shown.
+/// </summary>
+public readonly record struct VerboseRows(int Columns, int Rows, int Kept, int More)
+{
+    /// <summary>The cells drawn: the rows kept, and the one that counts the rest.</summary>
+    public int Shown => Kept + (More > 0 ? 1 : 0);
 }
