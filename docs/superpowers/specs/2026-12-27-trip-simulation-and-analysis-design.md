@@ -4,7 +4,8 @@ Date: 2026-12-27
 Status: Approved by the owner, 2026-12-27, after a brainstorm of issue #115 on 2026-12-26 and 2026-12-27. Step 1, the
 Simulation (Decisions 1 to 12), is built: `docs/superpowers/plans/2026-12-27-trip-simulation.md`, *As built*. Step 2,
 the lanes and marks (Decisions 13 to 15), is built: `docs/superpowers/plans/2026-12-27-replay-lanes-and-marks.md`, *As
-built*. Step 3 is not built.
+built*. Step 3, the reasons (Decisions 16 and 17), is built: `docs/superpowers/plans/2026-12-27-replay-reasons.md`, *As
+built*.
 Decisions marked **my call** were proposed by the session that wrote this; the owner approved the spec with them in it.
 
 ## Goal
