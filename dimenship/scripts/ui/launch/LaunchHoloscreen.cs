@@ -703,8 +703,15 @@ public sealed partial class LaunchHoloscreen : Control
             {
                 button.Disabled = why is not null;
                 button.TooltipText = why ?? "";
-                detail.Text = why is null ? SiteDetail(sites.First(s => s.Id == id)) : LawyerRequest.Awaiting + "\n" + why;
                 button.QueueRedraw();
+            }
+
+            // Written on every render: a simulation's rock count is the chosen field's, and another field of the same
+            // site changes it with no lock or list of sites changing.
+            var under = why is null ? SiteDetail(sites.First(s => s.Id == id)) : LawyerRequest.Awaiting + "\n" + why;
+            if (detail.Text != under)
+            {
+                detail.Text = under;
             }
 
             Mark(button, id == site.Id);
@@ -1012,9 +1019,7 @@ public sealed partial class LaunchHoloscreen : Control
         if (site.Field is { } field)
         {
             var most = SiteWork.MostYields(site, _setup.Dock).FirstOrDefault();
-            var rocks = _simulation is { } simulation
-                ? SimulationWords.RocksAsFound(simulation.Field.Rocks)
-                : $"{field.Fewest} TO {field.Most} ROCKS";
+            var rocks = _simulation is { } simulation ? simulation.SiteRocks : $"{field.Fewest} TO {field.Most} ROCKS";
             return $"{Labels.ShortQuantity(most.Item, most.Quantity)} {Labels.Item(most.Item)}\n{rocks}";
         }
 

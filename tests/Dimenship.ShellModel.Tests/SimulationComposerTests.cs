@@ -365,6 +365,60 @@ public sealed class SimulationComposerTests
         Assert.That(ProgramGift.Of(trip.Crew, vessel.Engine.Snapshot), Is.Empty);
     }
 
+    /// <summary>
+    /// A bot refitted for other work since the flight is offered no gift: the kernel refuses a program that is not for
+    /// the bot's tool, and a GIVE button on a replay has no line to say so on.
+    /// </summary>
+    [Test]
+    public void AGiftForABotNowFittedForOtherWork_IsNotOffered()
+    {
+        var vessel = Home();
+        var spread = WriteSpreadOut(vessel);
+        var composer = Open(vessel);
+        composer.ChooseProgram(1, spread);
+        var trip = composer.Trip!;
+        var snapshot = vessel.Engine.Snapshot;
+        Assert.That(ProgramGift.Of(trip.Crew, snapshot), Has.Count.EqualTo(1));
+
+        WorldSnapshot Refitted(PurposeId? purpose) =>
+            snapshot with { Bots = snapshot.Bots.Select(b => b.Id == First ? b with { Purpose = purpose } : b).ToList() };
+
+        Assert.That(ProgramGift.Of(trip.Crew, Refitted(new PurposeId("evidence"))), Is.Empty, "a tool for other work");
+        Assert.That(ProgramGift.Of(trip.Crew, Refitted(null)), Is.Empty, "no tool");
+    }
+
+    /// <summary>
+    /// A program that reads as the one a copy already flew is still another program: the trip names the one picked, or
+    /// the setup would offer to give it and the replay of that trip would not.
+    /// </summary>
+    [Test]
+    public void AProgramThatReadsTheSame_IsStillTheOnePicked()
+    {
+        var vessel = Home();
+        var added = vessel.Engine.Execute(new AddProgram(ProgramFor.OfPurpose(Runs.Mining), "Same Again", Runs.NearestRock.Rules));
+        var same = ((CommandAccepted)added).Program!.Value;
+        var composer = Open(vessel);
+        Assert.That(composer.Trip!.Crew[0].Program.Id, Is.EqualTo(NearestRock));
+
+        composer.ChooseProgram(1, same);
+
+        Assert.That(composer.Trip!.Crew[0].Program.Id, Is.EqualTo(same));
+        Assert.That(ProgramGift.Of(composer.Trip.Crew, vessel.Engine.Snapshot), Is.EqualTo(composer.Gifts));
+    }
+
+    /// <summary>The site's entry counts the rocks of the field chosen, so it is read again when another field is.</summary>
+    [Test]
+    public void TheSitesRocks_AreTheChosenFields()
+    {
+        var vessel = HomeTwice();
+        var composer = Open(vessel);
+        Assert.That(composer.SiteRocks, Is.EqualTo(SimulationWords.RocksAsFound(composer.Fields[0].Rocks)));
+
+        composer.ChooseField(composer.Fields[1].Trip.Id);
+
+        Assert.That(composer.SiteRocks, Is.EqualTo(SimulationWords.RocksAsFound(composer.Fields[1].Rocks)));
+    }
+
     /// <summary>The one real change a simulation leads to (Decision 10): once given, the bot keeps it and there is nothing left to give.</summary>
     [Test]
     public void AGiftGiven_IsTheBotsProgram_AndIsOfferedNoMore()

@@ -295,7 +295,9 @@ Decisions 1 to 12) flies virtual copies of the player's bots over a field a past
   made so `MissionReplay` and `TripClock` read it as they read a trip. `Report` opens with `Compared`, the trip as flown.
 - **`PastFields.Of` lists the fields on offer**, the delivered trips to a rock field, newest first, each a `PastField`.
   `PastFields.Offers` is the one question behind the log's SIMULATE link, a replay's SIMULATE and the computer's hold
-  (`TripLog.CanSimulate`, `ComputingReport.For`), so the three cannot disagree about a trip.
+  (`TripLog.CanSimulate`, `ComputingReport.For`), so the three cannot disagree about a trip. The computer's SIMULATE
+  opens on `ComputingReport.Field`, the latest (`PastFields.Latest`), filled as flown; only CHANGE CREW reopens the
+  setup as it was left.
 - **The launch screen draws an `ILaunchSetup`**, which `LaunchComposer` and `SimulationComposer` both are. A sentence
   both have and word differently is in its `LaunchWords`. What only a simulation shows (the field list, the readout
   beside the trip as flown, the chips) the screen draws only over a `SimulationComposer`, in `SimulationWords`' words.
@@ -305,7 +307,8 @@ Decisions 1 to 12) flies virtual copies of the player's bots over a field a past
   and no range, since the field is known.
 - **`ProgramGift.Of` is the only command a simulation leads to**: one `SetBotProgram` for each bot whose copy flew
   another program than it keeps, read off the vessel as it is now, with the reason the kernel would refuse it. The
-  setup and the replay both ask it, so a gift given, or one whose program is deleted, is offered by neither.
+  setup and the replay both ask it, so a gift given, one whose program is deleted, or one for a bot since refitted
+  for other work is offered by neither.
 - **One word names the thing.** `SimulationWords` holds every word of a simulation; a bot is `VIRTUAL` wherever it is
   named, and `SimulationWordsTests` fails on a word that says COPY outside the band's one sentence.
 - **`MissionMonitorModel.Simulation` is set and cleared with `Replay` in one place** (`EndReplay`), so a real trip's

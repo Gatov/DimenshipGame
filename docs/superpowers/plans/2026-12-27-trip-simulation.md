@@ -604,10 +604,30 @@ the build and waits for the owner's eye. It is one constant, `SimulationWords.Vi
 - **Selecting a pad closes a simulation, as it closes a replay.** A launch waits as a card when it is made without a
   new selection, from an inspector that already shows the pad.
 
+**The review of the whole branch.** A fresh reviewer read the branch and found no critical fault and two to fix, and
+two of its smaller ones were fixed with them, each by a test that failed first:
+
+- **The site entry's rock count is the chosen field's** (`SimulationComposer.SiteRocks`), written on every render. It
+  was written once, so another field of the same site stood under the first field's count.
+- **The computer's SIMULATE opens on the latest field, filled as flown**, as Decision 11 says, by naming that trip
+  (`ComputingReport.Field`, `PastFields.Latest`). This plan's constructor contract had it reopen the setup the player
+  left, so after a second trip it opened on the older field. Only CHANGE CREW reopens the setup as left (Decision 12).
+- **A trip names the program picked even when it reads like the one flown before.** The key a flight is kept under
+  left the program's id out, so an unedited copy of a program was offered as a gift on the setup and not on the replay.
+- **No gift is offered for a bot since refitted for other work**, which the kernel refuses and the replay's row could
+  not say.
+
+What the review found and was left: CHANGE CREW can open another trip's crew after the setup was opened on a second
+trip and cancelled; the screen still asks whether it holds a simulation for six wordings; a simulation's clock on
+the replay row reads `T+00:00:37`, the vessel's form; a field whose pad is gone opens with one bay; and smaller notes
+on tests and names. A gift for a program edited since the flight gives it as it reads now, by choice.
+
 **How it was checked.**
 
+Every check below was run again after the review's fixes; the numbers are of that last run.
+
 - **The suites, in Release with the Medium tests**, `dotnet test DimenshipGame.sln -c Release --filter
-  "TestCategory!=Slow"`: Core 2,016, Shell 539, ShellModel 729 and Replay 104 passed, none failed. The Slow tests were
+  "TestCategory!=Slow"`: Core 2,016, Shell 539, ShellModel 733 and Replay 104 passed, none failed. The Slow tests were
   not run.
 - **No kernel change.** `git diff --stat` against the branch's base, for `src/Dimenship.Core`, prints nothing. Step 3
   says `master`; the base used is `origin/master` (5ebe03e), where the branch was cut, because the local `master` was

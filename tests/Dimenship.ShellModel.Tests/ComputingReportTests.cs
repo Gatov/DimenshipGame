@@ -28,6 +28,34 @@ public class ComputingReportTests
         return vessel;
     }
 
+    /// <summary>
+    /// SIMULATE on the computer opens on the latest field (trip simulation spec, Decision 11), so the report names the
+    /// trip that found it, and names none while no trip has come home.
+    /// </summary>
+    [Test]
+    public void TheComputersSimulate_OpensOnTheLatestField()
+    {
+        Assert.That(Report.Field, Is.Null);
+
+        var vessel = WithATripAway();
+        Assert.That(ReportOf(vessel).Field, Is.Null, "a trip still away has found no field the player may fly");
+
+        Missions.AdvanceUntilAllHome(vessel.Engine);
+        var first = vessel.Engine.Snapshot.Missions.Single().Id;
+        Assert.That(ReportOf(vessel).Field, Is.EqualTo(first));
+
+        Assert.That(vessel.Engine.Execute(new UnloadPad(new ExecutorId("dock_a"))), Is.InstanceOf<CommandAccepted>());
+        vessel.Engine.Advance(1_000);
+        Launches.Send(vessel.Engine, new ExecutorId("dock_a"), Runs.RiftId);
+        Assert.That(ReportOf(vessel).Field, Is.EqualTo(first), "the second trip is away");
+
+        Missions.AdvanceUntilAllHome(vessel.Engine);
+        var latest = PastFields.Of(vessel.Engine.Snapshot, Vessel.Catalog)[0].Trip.Id;
+        Assert.That(latest, Is.Not.EqualTo(first));
+        Assert.That(ReportOf(vessel).Field, Is.EqualTo(latest));
+        Assert.That(PastFields.Latest(vessel.Engine.Snapshot, Vessel.Catalog), Is.EqualTo(latest));
+    }
+
     [Test]
     public void TheShippedComputer_ReadsItsTwoFigures()
     {

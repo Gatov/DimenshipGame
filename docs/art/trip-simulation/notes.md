@@ -142,3 +142,10 @@ built-in Nearest Rock.
 - `sim-7-given.png`, `sim-7b-robotics-has-it.png`: GIVE pressed with the bot home. The button is gone from the row, and
   Robotics shows HM-K8 on Nearest Rock.
 
+## After the review
+
+- `built-7-another-field-and-its-rocks.png`: two trips home, of 12 and of 10 rocks. SIMULATE on the computer opened on
+  the latest, the field of T+06:00:00, as flown. Here the older field is chosen in the list: the site's entry reads
+  `10 ROCKS, AS FOUND`, the readout `3:12` beside `AS FLOWN 3:12`, and the crew is kept. CANCEL and SIMULATE on the
+  computer again opens on the latest field, as flown.
+

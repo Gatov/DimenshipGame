@@ -11,8 +11,8 @@ namespace Dimenship.ShellModel.Launch;
 /// screen that crews a launch, and a second screen cannot drift from the first.
 /// <para>
 /// The screen reads a setup as it reads a composer: a choice sets state here, a <see cref="Refresh"/> follows against the
-/// latest snapshot, and the screen draws what the setup then says. It never asks which of the two it holds in order to
-/// word something: every word that differs between them is in <see cref="Words"/>.
+/// latest snapshot, and the screen draws what the setup then says. A sentence both have and word differently is in
+/// <see cref="Words"/>; what only a simulation shows, the screen draws only over a <see cref="SimulationComposer"/>.
 /// </para>
 /// </summary>
 public interface ILaunchSetup

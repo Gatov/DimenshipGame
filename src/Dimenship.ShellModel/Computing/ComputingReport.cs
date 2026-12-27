@@ -1,5 +1,6 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
+using Dimenship.Core.State;
 using Dimenship.ShellModel.Missions;
 
 namespace Dimenship.ShellModel.Computing;
@@ -40,6 +41,13 @@ public sealed record ComputingReport(
     private const string PurposeText =
         "Does the vessel's heavy calculation: simulations of a trip, and research when there is some.";
 
+    /// <summary>
+    /// The trip whose field SIMULATE opens on, the latest that offers one (trip simulation spec, Decision 11), or null
+    /// while none does and the service is held. The button names it, so pressing SIMULATE after another trip has come
+    /// home opens on that trip's field as flown, and never on an older setup the player left.
+    /// </summary>
+    public MissionId? Field { get; init; }
+
     /// <summary>The card's headline value: <c>64 PFLOPS</c>.</summary>
     public string CardCompute => $"{Compute} {ComputeUnit}";
 
@@ -55,14 +63,21 @@ public sealed record ComputingReport(
         ArgumentNullException.ThrowIfNull(scenario);
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(catalog);
-        return scenario.Computing is { } computer
-            ? new ComputingReport(
-                Units.FormatCompact(computer.Compute),
-                "PFLOPS",
-                Units.FormatCompact(computer.PowerDraw),
-                "MW",
-                PurposeText,
-                snapshot.Missions.Any(m => PastFields.Offers(m, catalog)) ? ComputingServices.All : ComputingServices.BeforeAnyField)
-            : null;
+        if (scenario.Computing is not { } computer)
+        {
+            return null;
+        }
+
+        var field = PastFields.Latest(snapshot, catalog);
+        return new ComputingReport(
+            Units.FormatCompact(computer.Compute),
+            "PFLOPS",
+            Units.FormatCompact(computer.PowerDraw),
+            "MW",
+            PurposeText,
+            field is null ? ComputingServices.BeforeAnyField : ComputingServices.All)
+        {
+            Field = field,
+        };
     }
 }

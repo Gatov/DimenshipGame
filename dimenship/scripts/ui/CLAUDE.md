@@ -176,12 +176,12 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   a box a service, all from `InspectorView.Computing`. **A service's state is the report's on every refresh, and its
   button is wired in the change that gives it a press**: while `ComputingService.CanPress` is false, or the box has no
   handler, it is disabled with `Tip` as its tooltip (`Not installed yet.`, or a hold's reason such as
-  `Fly a trip to a rock field first.`) and out of the Tab order. SIMULATE is `ShellActions.SimulationRequested(null)`;
+  `Fly a trip to a rock field first.`) and out of the Tab order. SIMULATE is `ShellActions.SimulationRequested` of the report's `Field`, the latest;
   RESEARCH has no handler. The graph's `ComputingCard` reads the report again on each snapshot for the service's line.
 - **A simulation is opened by `ShellActions.SimulationRequested` and sends no command**
   (`docs/superpowers/specs/2026-12-27-trip-simulation-and-analysis-design.md`, Decisions 7, 11 and 12): null opens the
-  setup as the player left it (the computer's SIMULATE, a simulation's CHANGE CREW), a trip's id opens it on that
-  trip's field. `ShellRoot.OpenSimulation` puts the launch holoscreen over a `SimulationComposer` on `ModalLayer.Launch`
+  setup as the player left it (a simulation's CHANGE CREW), a trip's id opens it on that trip's field, filled as flown
+  (a trip's SIMULATE, and the computer's, which names the latest). `ShellRoot.OpenSimulation` puts the launch holoscreen over a `SimulationComposer` on `ModalLayer.Launch`
   and holds it where a launch's screen is held, so whatever closes one with its world closes the other; what the player
   set is a parked `SimulationSetup`, the world's. RUN SIMULATION closes it and hands the trip to the Missions panel
   (`MissionMonitorPanel.OpenSimulation`). In the log's `missions` list a row whose `TripRow.Simulate` is true carries

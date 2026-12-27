@@ -75,6 +75,23 @@ public static class PastFields
             .ToList();
     }
 
+    /// <summary>
+    /// The trip whose field is the first of <see cref="Of(WorldSnapshot, ContentCatalog)"/>, or null while no field is on
+    /// offer: where the computer's SIMULATE opens (Decision 11). Asked of the mission records alone, since it is read on
+    /// every snapshot and a whole <see cref="PastField"/> a trip would be made for one id.
+    /// </summary>
+    public static MissionId? Latest(WorldSnapshot snapshot, ContentCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(catalog);
+        return snapshot.Missions
+            .Where(m => Offers(m, catalog))
+            .OrderByDescending(m => m.DepartedAtTick)
+            .ThenByDescending(m => m.Id.Value)
+            .Select(m => (MissionId?)m.Id)
+            .FirstOrDefault();
+    }
+
     /// <summary>The field of one trip, or null when it offers none.</summary>
     public static PastField? Of(MissionId trip, WorldSnapshot snapshot, ContentCatalog catalog)
     {

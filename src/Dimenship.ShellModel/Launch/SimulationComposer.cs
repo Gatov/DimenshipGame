@@ -44,8 +44,9 @@ public sealed record ProgramGift(int Bay, string Label, SetBotProgram Command, s
     /// One for each of <paramref name="crew"/> whose bot keeps another program than the copy flew, in the crew's order,
     /// read off <paramref name="snapshot"/>: the vessel as it is now, and not as it was when the crew was set up. So
     /// the setup and the replay of the trip it flew offer the same gifts, and one given, or one whose program has since
-    /// been deleted, is offered by neither. A bot in no hangar is refused by the kernel (<c>SetBotProgram</c>), so its
-    /// gift says where it is instead.
+    /// been deleted, is offered by neither. Nor is one for a bot since refitted for other work, whose tool the program
+    /// is not for: the kernel refuses it, and a refit back is no wait a button can name. A bot in no hangar is refused
+    /// by the kernel too (<c>SetBotProgram</c>), and comes home, so its gift says where it is instead.
     /// </summary>
     public static IReadOnlyList<ProgramGift> Of(IReadOnlyList<CopyCrew> crew, WorldSnapshot snapshot)
     {
@@ -57,7 +58,9 @@ public sealed record ProgramGift(int Bay, string Label, SetBotProgram Command, s
         {
             if (snapshot.Bots.FirstOrDefault(b => b.Id == copy.Bot) is { } bot
                 && copy.Program.Id != bot.Program
-                && snapshot.Program(copy.Program.Id) is { } flown)
+                && snapshot.Program(copy.Program.Id) is { } flown
+                && bot.Purpose is { } purpose
+                && flown.For == ProgramFor.OfPurpose(purpose))
             {
                 gifts.Add(new ProgramGift(
                     copy.Bay, SimulationWords.Give(flown.Label, bot.Name), new SetBotProgram(bot.Id, flown.Id),
@@ -337,6 +340,12 @@ public sealed class SimulationComposer : ILaunchSetup
     public string? Line =>
         Trip is { } trip ? SimulationWords.Line(trip.Crew.Count, Estimate.Work, trip.Run.Landed, Field.Flown.Landed) : null;
 
+    /// <summary>
+    /// The rocks line of the site's entry, <c>9 ROCKS, AS FOUND</c>: the chosen field's count, so the screen writes it
+    /// again on every refresh. A count kept from the opening would stand beside another field's name.
+    /// </summary>
+    public string SiteRocks => SimulationWords.RocksAsFound(Field.Rocks);
+
     /// <summary>The site's name over its drawing, with the trip whose field it is (<see cref="SimulationWords.FieldOf"/>).</summary>
     public string SiteTitle => SimulationWords.FieldOf(Site.Label, Units.FormatSimTime(Field.Trip.DepartedAtTick));
 
@@ -485,12 +494,13 @@ public sealed class SimulationComposer : ILaunchSetup
     }
 
     /// <summary>
-    /// What decides a flight, as text: the field, and each copy's bay, bot, build and program line by line. A program is
-    /// keyed by what it says and never by its object, which a snapshot makes anew.
+    /// What decides a flight, as text: the field, and each copy's bay, bot, build and program, by its id and line by
+    /// line. A program is keyed by what it says and never by its object, which a snapshot makes anew; and by its id
+    /// too, because a trip names the programs it flew, and two that read alike are still two to give.
     /// </summary>
     private string KeyOf(IReadOnlyList<CopyCrew> crew) => string.Join('\n', crew
         .Select(c =>
-            $"{c.Bay} {c.Bot} {c.Build.Frame} {string.Join(' ', c.Build.Sockets.Select(s => $"{s.Socket}={s.Fitting}"))}\n"
+            $"{c.Bay} {c.Bot} {c.Program.Id} {c.Build.Frame} {string.Join(' ', c.Build.Sockets.Select(s => $"{s.Socket}={s.Fitting}"))}\n"
             + string.Join('\n', RuleText.Lines(c.Program, _catalog).Select(l => l.Text)))
         .Prepend($"{Field.Trip.Id} {Field.Seed} {Site.Id} {Field.Trip.Dock}"));
 }

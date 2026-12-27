@@ -111,8 +111,8 @@ public sealed class ShellActions
 
     /// <summary>
     /// Open the simulation's setup (trip simulation spec, Decision 11): on the field of the trip given, filled as that
-    /// trip flew, or with null on the setup the player last left, which is the latest field the first time. The
-    /// computer's SIMULATE and a simulation's CHANGE CREW send null; a past trip's SIMULATE names the trip. It does
+    /// trip flew, or with null on the setup the player last left. A simulation's CHANGE CREW sends null; a past trip's
+    /// SIMULATE names the trip, and the computer's names the latest trip with a field. It does
     /// nothing while another modal surface is up or while no trip has come home from a rock field, and it sends no
     /// command: a simulation changes nothing.
     /// </summary>
