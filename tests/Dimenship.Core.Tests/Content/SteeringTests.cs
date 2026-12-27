@@ -245,6 +245,62 @@ public class SteeringTests
 
     private static Flier Round(Flier flier) => Steering.Circle(flier, Target, 100_000, Thrust, Top);
 
+    [TestCase(-5, 0, 0)]
+    [TestCase(0, 0, 0)]
+    [TestCase(250, 2_500, -750)]
+    [TestCase(999, 9_990, -2_997)]
+    [TestCase(1_000, 10_000, -3_000)]
+    [TestCase(1_200, 10_000, -3_000)]
+    public void BetweenTwoTicks_AFlierIsOnTheLineBetweenItsTwoPlaces(long milliTick, long x, long y)
+    {
+        var before = Flier.AtRest(new(0, 0));
+        var after = new Flier(new(10_000, -3_000), new(10_000, -3_000));
+        Assert.That(Steering.Between(before, after, milliTick), Is.EqualTo(new FieldPoint(x, y)));
+    }
+
+    [Test]
+    public void TheFastestFlier_ChasingTheFastestTarget_ForAWholeTrip_OverflowsNothing()
+    {
+        var (flier, target) = (Flier.AtRest(new(0, 0)), new FieldPoint(500_000, 0));
+        Assert.DoesNotThrow(() =>
+        {
+            for (var tick = 0; tick < FieldRules.LongestWork; tick++)
+            {
+                target = new(target.X + Steering.FastestSpeed, 0);
+                flier = Steering.Circle(flier, target, FieldRules.LongestDistance, FieldRules.LongestDistance, Steering.FastestSpeed);
+            }
+        });
+        Assert.That(flier.At.DistanceTo(target), Is.InRange(1_000_000, 1_100_000));
+    }
+
+    [Test]
+    public void TheFastestFlier_ReachesAPlaceAsFarAsATripCanTakeIt()
+    {
+        var place = new FieldPoint(900_000_000, -900_000_000);
+        var flier = Flier.AtRest(new(0, 0));
+        var ticks = 0;
+        for (; ticks < 2_000 && !flier.IsAtRestAt(place); ticks++)
+        {
+            flier = Steering.Reach(flier, place, FieldRules.LongestDistance, Steering.FastestSpeed);
+        }
+
+        Assert.That(ticks, Is.EqualTo(1_275));
+    }
+
+    [Test]
+    public void TheSlowestFlier_StillArrives()
+    {
+        var place = new FieldPoint(3_000, -4_000);
+        var flier = Flier.AtRest(new(0, 0));
+        var ticks = 0;
+        for (; ticks < 200 && !flier.IsAtRestAt(place); ticks++)
+        {
+            flier = Steering.Reach(flier, place, Steering.LeastAcceleration, Steering.LeastAcceleration);
+        }
+
+        Assert.That(ticks, Is.EqualTo(50));
+    }
+
     /// <summary>The flier after each tick, the first tick's first.</summary>
     private static List<Flier> Fly(Flier from, int ticks, Func<Flier, Flier> step)
     {

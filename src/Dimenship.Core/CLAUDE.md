@@ -492,6 +492,10 @@ rather than reusing it, and `WorldSave` maps between them, one method per part o
     (`FieldTrace`; trip simulation spec, Decision 16): nothing reads a program and a finished run to work a cause out, or a
     replay would one day name a rule that did not act. A trace flies the trip again through `FieldRun`'s internal door and
     its `Run` equals `FieldRun.Of`'s, by test; it is on no run, snapshot or save, and an untraced trip writes none of it.
+  - **A flier that steers is `Steering`'s alone** (`docs/superpowers/specs/2026-12-27-bots-fight-a-drone-swarm-design.md`,
+    Decision 11): round a target at a range (`Circle`), or to a place where it comes to rest (`Reach`), a tick at a time,
+    and `Between` is its place between two ticks for the drawing. Every sum is checked, so a number too large throws and
+    never wraps. `Flight` stays the way a rest-to-rest flight is flown, and nothing calls `Steering` until a field has a swarm.
   - `StratumDefinition.EnergyCost` and `HazardPermille` are **unread on purpose**: a hazard would be
     a roll during the trip, which a mission settled at its launch forbids, and
     the energy model has no stored energy to spend.

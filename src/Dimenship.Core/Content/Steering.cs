@@ -58,6 +58,8 @@ public static class Steering
     /// <summary>The fastest any flier goes, a kilometre a tick, which keeps the sums inside a <see cref="long"/>.</summary>
     public const long FastestSpeed = 1_000_000;
 
+    private const long MilliTick = 1000;
+
     /// <summary>
     /// The top speed of a flier: what it reaches from rest in so many ticks, and never over <see cref="FastestSpeed"/>.
     /// One number of the site gives every flier's, so a heavier bot is slower to turn and slower flat out.
@@ -158,6 +160,20 @@ public static class Steering
                 acceleration,
                 topSpeed);
         }
+    }
+
+    /// <summary>
+    /// The place a flier is drawn at, so many thousandths of the way from one tick to the next: on the straight line
+    /// between its two places, each axis rounding toward the earlier one. A moment before the tick is its start and one
+    /// past it its end. The kernel and the drawing both ask here, as they ask <see cref="Flight.Place"/>, so that a flier
+    /// is never drawn somewhere the kernel does not have it.
+    /// </summary>
+    public static FieldPoint Between(Flier before, Flier after, long milliTick)
+    {
+        var moment = Math.Clamp(milliTick, 0, MilliTick);
+        return checked(new FieldPoint(
+            before.At.X + (after.At.X - before.At.X) * moment / MilliTick,
+            before.At.Y + (after.At.Y - before.At.Y) * moment / MilliTick));
     }
 
     /// <summary>The flier a tick on: its velocity turned toward the one wanted, and its place moved by the new one.</summary>
