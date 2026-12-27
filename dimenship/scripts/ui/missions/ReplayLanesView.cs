@@ -86,6 +86,32 @@ public sealed partial class ReplayLanesView : Control
         QueueRedraw();
     }
 
+    /// <summary>
+    /// The room the legend needs right of the scrub's end, its own spacing included, and nothing with no lanes. The
+    /// replay view asks it so the scrub can give the room up (<see cref="ReplayLaneLayout.LegendSpare"/>).
+    /// </summary>
+    public float LegendNeed
+    {
+        get
+        {
+            if (_lanes is not { Bots.Count: > 0 } lanes)
+            {
+                return 0f;
+            }
+
+            var wide = ReplayLaneLayout.LegendWidth(LegendWidths(GetThemeDefaultFont(), lanes), ReplayLaneLayout.LegendRows(lanes.Bots.Count));
+            return wide > 0f ? ShellPalette.SpaceLg + wide + ShellPalette.SpaceSm : 0f;
+        }
+    }
+
+    /// <summary>The legend's words, a kind each and then the pip's.</summary>
+    private static List<string> LegendWords(ReplayLanes lanes) => lanes.Kinds.Select(ReplayWords.Of).Append(ReplayWords.Mark).ToList();
+
+    /// <summary>The width of each entry of the legend, swatch and word together.</summary>
+    private static List<float> LegendWidths(Font font, ReplayLanes lanes) => LegendWords(lanes)
+        .Select(word => Swatch.X + ShellPalette.SpaceSm + font.GetStringSize(word, HorizontalAlignment.Left, -1, ShellPalette.FontMicro).X)
+        .ToList();
+
     /// <summary>The moment on screen: <paramref name="tick"/> ticks from the launch and a share of the next.</summary>
     public void Moment(long tick, int subTickPermille)
     {
@@ -211,15 +237,14 @@ public sealed partial class ReplayLanesView : Control
 
     /// <summary>
     /// The legend, right of the scrub's end: a swatch and a word for each kind the lanes hold, then the pip. Where it
-    /// would not all fit, none of it is drawn (<see cref="ReplayLaneLayout.Legend"/>).
+    /// would not all fit, none of it is drawn (<see cref="ReplayLaneLayout.Legend"/>); the replay view has the scrub
+    /// give it room first (<see cref="LegendNeed"/>).
     /// </summary>
     private void DrawLegend(Font font, ReplayLanes lanes, int count, bool compact)
     {
         var size = ShellPalette.FontMicro;
-        var words = lanes.Kinds.Select(ReplayWords.Of).Append(ReplayWords.Mark).ToList();
-        var widths = words
-            .Select(word => Swatch.X + ShellPalette.SpaceSm + font.GetStringSize(word, HorizontalAlignment.Left, -1, size).X)
-            .ToList();
+        var words = LegendWords(lanes);
+        var widths = LegendWidths(font, lanes);
 
         var left = _right + ShellPalette.SpaceLg;
         var rows = ReplayLaneLayout.LegendRows(count);

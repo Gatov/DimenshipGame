@@ -33,7 +33,7 @@ namespace Dimenship.Ui;
 /// <para>
 /// <b>The readings are thin and never beside the picture.</b> A header (pad, site, phase word, what has landed
 /// and is aboard, and the time until the craft is at its field and then until it is home), a cargo bar and a ticker of the pad's latest event take at
-/// most <see cref="OverlayPermille"/> of the view's height between them. When the view is too short
+/// most <see cref="OverlayPermille"/> of the view's height between them (of the view's and its lanes' together in a replay, <see cref="Beside"/>). When the view is too short
 /// for both, the bottom strip goes first and then the header, rather than covering more of the scene:
 /// statistics are welcome, pictures first (the owner's direction, made a number).
 /// </para>
@@ -56,7 +56,10 @@ public sealed partial class MissionFeedView : Control
     /// </summary>
     public const int FollowMarginPermille = 250;
 
-    /// <summary>The most of the view's height the overlays may cover, in permille.</summary>
+    /// <summary>
+    /// The most of the showing's height the overlays may cover, in permille: the view's own, and with it what stands
+    /// under the view as part of the same showing (<see cref="Beside"/>).
+    /// </summary>
     public const int OverlayPermille = 200;
 
     private const int BarWidth = 96;
@@ -109,7 +112,7 @@ public sealed partial class MissionFeedView : Control
     /// <para>
     /// <b>A line that is about a moment is a link to it</b> (trip simulation spec, Decision 14): drawn as the event log
     /// draws a link, in the accent and underlined, and a press raises <see cref="MomentPressed"/>. Only a replay hands
-    /// such lines; a pad's live feed has no moment to go to, hands none, and looks as it did.
+    /// such lines; a pad's live feed has no moment to go to, hands none, and its lines are plain labels.
     /// </para>
     /// </summary>
     private readonly PanelContainer _report;
@@ -324,8 +327,9 @@ public sealed partial class MissionFeedView : Control
         {
             if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true })
             {
-                MomentPressed?.Invoke(at);
+                // Accepted first: whoever hears the press may rebuild the report, and this label with it.
                 label.AcceptEvent();
+                MomentPressed?.Invoke(at);
             }
         };
     }

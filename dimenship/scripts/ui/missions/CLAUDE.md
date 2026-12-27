@@ -203,19 +203,21 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   asks `LaneLook.ToneOf` and knows no kind of span, so another mode's kinds need no view.
   - `MissionReplayView` makes the lanes once as a replay opens, from `MissionReplay.Trip`
     (`MissionMonitorModel.LanesOf`, or the simulation's `Lanes`); the replay's `Mission` is the trip at the moment on
-    screen and has no lanes until its end. A trip with no run, the corridor's, has none and looks as it did.
+    screen and has no lanes until its end. A trip with no run, the corridor's, has none.
   - **A tick stands under the scrub bar's handle for it**: the replay view hands the lanes the scrub's two ends each
     frame (`Between`), since the row's buttons come and go. Names stand left of the scrub's start, the legend right of
-    its end, and a legend that does not all fit is not drawn.
+    its end. **The scrub gives the legend the room it lacks** (`ReplayLaneLayout.LegendSpare`, through an empty control
+    after it in the row): the scrub is the one control that stretches, so the legend's room is otherwise the width of
+    the clock and the buttons at any size of window. A legend that still does not all fit is not drawn.
   - **The picture and the lanes share a plain `Control` the replay view lays out, never a box.** In a box the lanes'
     height is a minimum, the console cannot be dragged shorter than it, and the lanes are never given up.
     `ReplayLaneLayout.HeightIn` gives them their whole height or none, so the scene keeps 96 units.
   - **The feed's two strip limits are reckoned over the picture and the lanes together** (`MissionFeedView.Beside`).
-    Reckoned over what the lanes leave, the cargo strip went at the console's usual height and the report with it.
+    Reckoned over what the lanes leave, the cargo strip goes at the console's usual height and the report with it.
   - A press on a lane is `SeekTick`, and the replay plays or stands as it did; held and moved, it scrubs. A press on a
     mark, or on a line of the report that is about a moment (`MissionFeedView.MomentPressed`), is `SeekTick` and
     `Hold`. A span's tooltip is its kind and length, a mark's its line of the report.
   - **Only a replay hands the feed lines with a moment** (`ReportLine.At`): such a line is drawn as the log draws a
-    link and is the one thing in a feed that takes the pointer. A pad's live feed hands none and looks as it did.
+    link and is the one thing in a feed that takes the pointer. A pad's live feed hands none: its lines are plain labels.
   - `REPLAYED UNDER NEWER RULES` (`MissionReplay.UnderNewerRules`) is a `ShellTheme.DashedChip` in the row where
     SIMULATION stands, its reason the tooltip, and is the scene's line in place of `RECONSTRUCTED FROM BOT LOGS`.

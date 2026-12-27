@@ -103,6 +103,13 @@ public sealed partial class MissionReplayView : VBoxContainer
     private (bool Playing, int Speed, long Tick)? _row;
 
     /// <summary>
+    /// Empty room right of the scrub, as wide as the legend lacks there (<see cref="ReplayLaneLayout.LegendSpare"/>).
+    /// The legend stands right of the scrub's end and the scrub is the one control of the row that stretches, so
+    /// without it the legend has the width of the clock and the buttons and no more, at any size of window.
+    /// </summary>
+    private readonly Control _legendRoom;
+
+    /// <summary>
     /// The handle is held: time waits for it. Were the replay left to run, it would pull the handle
     /// out from under a pointer that is standing still on the moment the player is looking for.
     /// </summary>
@@ -154,6 +161,9 @@ public sealed partial class MissionReplayView : VBoxContainer
         _scrub.DragEnded += _ => _dragging = false;
         _scrub.ValueChanged += value => _replay?.Seek((int)value);
         row.AddChild(_scrub);
+
+        _legendRoom = new Control { Visible = false, MouseFilter = MouseFilterEnum.Ignore };
+        row.AddChild(_legendRoom);
 
         _time = ShellTheme.Text("", ShellTheme.Value);
         _time.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
@@ -242,6 +252,24 @@ public sealed partial class MissionReplayView : VBoxContainer
         _feed.Position = Vector2.Zero;
         _feed.Beside = high > 0 ? high + gap : 0;
         _feed.Size = new Vector2(_body.Size.X, _body.Size.Y - _feed.Beside);
+    }
+
+    /// <summary>
+    /// Has the scrub give up the room the legend lacks right of <paramref name="end"/>, the scrub's end in the lanes'
+    /// own x. The room there and the scrub's width are reckoned as they would be with nothing given, so the answer
+    /// does not move from frame to frame.
+    /// </summary>
+    private void GiveLegendRoom(float end)
+    {
+        var given = _legendRoom.Visible ? _legendRoom.Size.X + _legendRoom.GetParentControl().GetThemeConstant("separation") : 0f;
+        var spare = _lanesView.Visible
+            ? ReplayLaneLayout.LegendSpare(_lanesView.LegendNeed, _lanesView.Size.X - end - given, _scrub.Size.X + given)
+            : 0f;
+        if (spare > 0f != _legendRoom.Visible || _legendRoom.CustomMinimumSize.X != spare)
+        {
+            _legendRoom.CustomMinimumSize = new Vector2(spare, 0);
+            _legendRoom.Visible = spare > 0f;
+        }
     }
 
     /// <summary>Goes to <paramref name="tick"/> of the trip, and stands there when a mark or a line of the report asked.</summary>
@@ -361,7 +389,9 @@ public sealed partial class MissionReplayView : VBoxContainer
 
         // Asked of the scrub each frame: the row's buttons come and go, and the scrub's ends with them.
         var start = _scrub.GlobalPosition.X - _lanesView.GlobalPosition.X + (ShellTheme.SliderGrabberSize / 2f);
-        _lanesView.Between(start, start + _scrub.Size.X - ShellTheme.SliderGrabberSize);
+        var end = start + _scrub.Size.X - ShellTheme.SliderGrabberSize;
+        GiveLegendRoom(end);
+        _lanesView.Between(start, end);
         _lanesView.Moment(replay.TicksFromLaunch, replay.SubTickPermille);
         Controls(replay);
     }

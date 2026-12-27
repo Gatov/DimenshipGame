@@ -271,6 +271,10 @@ was never committed.
 - `9-replayed-under-newer-rules`: the same replay with the Rift's transit retuned from 20 ticks to 24 for this one
   picture and put back: the dashed chip in the row and the scene's line.
 
+- `10-one-bot-and-its-legend`: the one-bot trip, after the review's fix. One lane is one row of legend, which is wider
+  than the clock and the buttons, so the scrub bar gives up what the legend lacks (153 units here, of 1,012) and the
+  lane with it. Before the fix a one-bot replay, and a flown trip with a wait, had no legend at any size of window.
+
 Eight bots were not seen in the game: the craft has two bays. Thin lanes and the rule that gives them up whole stand on
 `ReplayLaneLayoutTests`. The strips of the feed are 20 units each where the mockup drew 18, which is why the feed now
 reckons its limits over the picture and the lanes together: over the picture alone the cargo strip and the report

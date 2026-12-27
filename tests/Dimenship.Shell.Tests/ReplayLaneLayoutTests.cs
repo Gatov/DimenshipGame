@@ -131,6 +131,37 @@ public class ReplayLaneLayoutTests
         Assert.That(ReplayLaneLayout.Legend(widths, rows: 0, room: 300f), Is.Empty);
     }
 
+    /// <summary>
+    /// The legend's room is what stands right of the scrub bar, which is the one control of the row that stretches. So
+    /// the scrub gives up what the legend lacks, or a wider window would give the legend nothing and a replay with a
+    /// wait would show its amber with no word.
+    /// </summary>
+    [Test]
+    public void TheLegendAsksTheScrub_ForTheRoomItLacks()
+    {
+        var widths = new[] { 50f, 60f, 80f, 40f, 100f };
+
+        Assert.That(ReplayLaneLayout.LegendWidth(widths, rows: 2), Is.EqualTo(264f));
+        Assert.That(ReplayLaneLayout.LegendWidth(widths, rows: 1), Is.EqualTo(378f), "five columns and four gaps");
+        Assert.That(ReplayLaneLayout.LegendWidth(Array.Empty<float>(), rows: 2), Is.Zero);
+        Assert.That(ReplayLaneLayout.Legend(widths, rows: 1, room: ReplayLaneLayout.LegendWidth(widths, rows: 1)), Has.Count.EqualTo(5),
+            "the width asked for is the width the legend fits");
+
+        Assert.That(ReplayLaneLayout.LegendSpare(need: 264f, beside: 165f, scrub: 1000f), Is.EqualTo(99f));
+        Assert.That(ReplayLaneLayout.LegendSpare(need: 264f, beside: 264f, scrub: 1000f), Is.Zero, "it fits as the row stands");
+        Assert.That(ReplayLaneLayout.LegendSpare(need: 264f, beside: 400f, scrub: 1000f), Is.Zero);
+        Assert.That(ReplayLaneLayout.LegendSpare(need: 0f, beside: 165f, scrub: 1000f), Is.Zero, "no legend asks for nothing");
+    }
+
+    /// <summary>The lanes are to the scrub's scale, so a scrub squeezed to nothing for the legend's sake would name spans too short to see.</summary>
+    [Test]
+    public void AScrubThatWouldBeLeftTooShort_GivesNothing()
+    {
+        Assert.That(ReplayLaneLayout.LegendSpare(need: 264f, beside: 165f, scrub: ReplayLaneLayout.ScrubLeast + 99f), Is.EqualTo(99f),
+            "the scrub keeps exactly its least");
+        Assert.That(ReplayLaneLayout.LegendSpare(need: 264f, beside: 165f, scrub: ReplayLaneLayout.ScrubLeast + 98f), Is.Zero);
+    }
+
     /// <summary>A mark's pip stands on its lane's top edge and half over it, so the room just over a lane is that lane's for a mark.</summary>
     [Test]
     public void AMarkIsLookedFor_OnTheLaneUnderThePointer_OrTheOneJustBelowIt()

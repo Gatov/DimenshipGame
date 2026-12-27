@@ -52,6 +52,15 @@ public sealed class ReplayLanesTests
     /// <summary>A program that says nothing, so its bot never leaves.</summary>
     private static readonly FacilityProgram NoRules = Program("No Rules");
 
+    /// <summary>Goes home whenever it has no target and stops there, so its FIND is never reached and its bot never leaves.</summary>
+    private static readonly FacilityProgram KeptHome = Program(
+        "Kept Home",
+        new ProgramRule("Go home", new RuleStep[]
+        {
+            new Branch(new FactHolds(Fact.HasNoTarget), new RuleStep[] { new ReturnToCraft(), new ExitProgram() }, null),
+        }),
+        Find(new SortBy("distance", SortOrder.Low)));
+
     private static BotBuild Grounded => Runs.MinerBuild.With("thruster", null);
 
     private static FieldRun Fly(ulong seed, params CrewMember[] crew) => FieldRun.Of(Runs.Rift, Runs.Dock, crew, Vessel.Catalog, seed);
@@ -256,9 +265,15 @@ public sealed class ReplayLanesTests
 
     [TestCase(RunNoteKind.StayedAboard)]
     [TestCase(RunNoteKind.NeverLeft)]
+    [TestCase(RunNoteKind.KeptAtCraft)]
     public void ABotThatStayedAboard_IsIdleForTheWholeWork(RunNoteKind why)
     {
-        var second = why == RunNoteKind.StayedAboard ? new CrewMember(Grounded, Runs.NearestRock) : new CrewMember(Runs.MinerBuild, NoRules);
+        var second = why switch
+        {
+            RunNoteKind.StayedAboard => new CrewMember(Grounded, Runs.NearestRock),
+            RunNoteKind.KeptAtCraft => new CrewMember(Runs.MinerBuild, KeptHome),
+            _ => new CrewMember(Runs.MinerBuild, NoRules),
+        };
         var run = Fly(Runs.AnySeed, new CrewMember(Runs.MinerBuild, Runs.NearestRock), second);
         Assert.That(run.Report.Count(n => n.Kind == why && n.Bay == 2), Is.EqualTo(1), "fixture");
         Assert.That(run.WorkTicks, Is.Positive, "fixture: the other bot worked");
@@ -293,25 +308,56 @@ public sealed class ReplayLanesTests
         Assert.That(lanes.Report.Select(line => line.Text), Is.EqualTo(run.Report.Select(n => RunNote.Text(n, Names(run)))));
     }
 
+    /// <summary>
+    /// A crew that never goes home is recalled at the work limit, and a bot standing then flies home. Its stand ends on
+    /// the tick that flight begins and its wait is as long as the report says: a span that ran on would show the bot
+    /// still waiting while the scene flies it home.
+    /// </summary>
     [Test]
-    public void AStandThatRunsToTheRecall_EndsWithTheWork()
+    public void AStandThatRunsToTheRecall_EndsWhereTheFlightHomeBegins()
     {
-        var recalled = Trips.Where(run => run.Report.Any(n => n.Kind == RunNoteKind.WorkLimit)).ToList();
-        Assert.That(recalled, Is.Not.Empty, "fixture: a crew that never goes home is recalled at the work limit");
-        Assert.That(
-            recalled.Any(run => Lanes(run).Bots.Any(lane => lane.Spans.Zip(lane.Spans.Skip(1)).Any(pair =>
-                pair.First.Kind is LaneKind.Holding or LaneKind.Waiting && pair.Second.Kind == LaneKind.Flying))),
-            Is.True, "fixture: and a bot stood until the recall sent it home");
-
-        foreach (var run in Trips)
+        var limit = Runs.Rift.Field!.WorkLimit;
+        var stood = 0;
+        var waited = 0;
+        foreach (var run in Trips.Where(run => run.Report.Any(n => n.Kind == RunNoteKind.WorkLimit)))
         {
             var lanes = Lanes(run);
+            for (var bot = 0; bot < run.Bots.Count; bot++)
+            {
+                var legs = run.Bots[bot];
+                var home = legs.LastOrDefault(leg => leg.Kind == LegKind.Fly && leg.Start >= limit);
+                var stand = home is null ? null : legs.SingleOrDefault(leg => Stands(leg) && leg.End == home.Start && leg.End > leg.Start);
+                if (home is null || stand is null)
+                {
+                    continue;
+                }
+
+                var lane = lanes.Bots[bot];
+                var recalled = lanes.WorkStart + stand.End;
+                var last = lane.Spans.Single(span => span.Start < recalled && recalled <= span.End);
+                Assert.That(last.Kind, Is.AnyOf(LaneKind.Waiting, LaneKind.Holding, LaneKind.Idle));
+                Assert.That(last.End, Is.EqualTo(recalled), "the stand ends as the flight home begins");
+                Assert.That(KindAt(lane, recalled), Is.EqualTo(LaneKind.Flying));
+                Assert.That(lane.Spans.Max(span => span.End), Is.EqualTo(lanes.WorkEnd), "and the lane ends with the work");
+                stood++;
+
+                if (last.Kind == LaneKind.Waiting)
+                {
+                    var note = run.Report.Single(n => n.Kind == RunNoteKind.NoRockMatched && n.Bay == lane.Bay && n.At + n.Ticks == stand.End);
+                    Assert.That(last.End - last.Start, Is.EqualTo(note.Ticks), "a wait the recall ended is as long as its line says");
+                    Assert.That(lane.Marks.Count(mark => mark.At == last.Start && mark.Kind == RunNoteKind.NoRockMatched), Is.EqualTo(1));
+                    waited++;
+                }
+            }
+
             foreach (var lane in lanes.Bots)
             {
-                Assert.That(lane.Spans.Max(s => s.End), Is.EqualTo(lanes.WorkEnd));
-                Assert.That(lane.Marks.All(m => lanes.WorkStart <= m.At && m.At <= lanes.WorkEnd), Is.True);
+                Assert.That(lane.Marks.All(mark => lanes.WorkStart <= mark.At && mark.At < lanes.WorkEnd), Is.True, "no mark stands in the trip home");
             }
         }
+
+        Assert.That(stood, Is.Positive, "fixture: a bot stood until the recall sent it home");
+        Assert.That(waited, Is.Positive, "fixture: and one of them was waiting");
     }
 
     [Test]

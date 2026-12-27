@@ -139,7 +139,7 @@ public static class ReplayLaneLayout
     /// </summary>
     public static IReadOnlyList<(float X, int Row)> Legend(IReadOnlyList<float> widths, int rows, float room)
     {
-        if (rows <= 0 || widths.Count == 0)
+        if (rows <= 0 || widths.Count == 0 || LegendWidth(widths, rows) > room)
         {
             return Array.Empty<(float, int)>();
         }
@@ -153,6 +153,40 @@ public static class ReplayLaneLayout
             left += column.Max(i => widths[i]) + LegendGap;
         }
 
-        return left - LegendGap <= room ? places : Array.Empty<(float, int)>();
+        return places;
+    }
+
+    /// <summary>How wide the whole legend is in <paramref name="rows"/> rows: its columns and the gaps between them. Nothing for no entry or no row.</summary>
+    public static float LegendWidth(IReadOnlyList<float> widths, int rows)
+    {
+        if (rows <= 0 || widths.Count == 0)
+        {
+            return 0f;
+        }
+
+        var wide = 0f;
+        for (var first = 0; first < widths.Count; first += rows)
+        {
+            wide += Enumerable.Range(first, Math.Min(rows, widths.Count - first)).Max(i => widths[i]) + LegendGap;
+        }
+
+        return wide - LegendGap;
+    }
+
+    /// <summary>The least the scrub bar keeps when it gives room to the legend. The lanes are to its scale, and under this a short span is under a unit wide.</summary>
+    public const float ScrubLeast = 240f;
+
+    /// <summary>
+    /// How much of its width the scrub bar gives up so that a legend <paramref name="need"/> wide stands right of it,
+    /// where <paramref name="beside"/> is the room there already and <paramref name="scrub"/> the scrub's width with
+    /// nothing given. <b>The legend's room is otherwise the width of the row's clock and buttons</b>, since the scrub is
+    /// the one control of the row that stretches: a wider window gives the legend nothing, and a flown trip with a wait,
+    /// whose legend is an entry longer than fits there, shows its amber with no word. Nothing where the scrub would be left under
+    /// <see cref="ScrubLeast"/>; the legend is then left out whole, as <see cref="Legend"/> does.
+    /// </summary>
+    public static float LegendSpare(float need, float beside, float scrub)
+    {
+        var lacking = need - beside;
+        return need > 0f && lacking > 0f && scrub - lacking >= ScrubLeast ? lacking : 0f;
     }
 }
