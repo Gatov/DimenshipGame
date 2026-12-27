@@ -123,9 +123,24 @@ public sealed class SimulatedTrip
     public IReadOnlyList<string> Report(WorldSnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
-        var names = Crew.ToDictionary(
-            c => c.Bay,
-            c => SimulationWords.Copy(snapshot.Bots.FirstOrDefault(b => b.Id == c.Bot)?.Name ?? $"BAY {c.Bay}"));
+        var names = Names(snapshot);
         return Run.Report.Select(note => RunNote.Text(note, names)).Prepend(Compared).ToList();
     }
+
+    /// <summary>
+    /// The simulation as a lane for each copy under its replay (<see cref="ReplayLanes"/>): the copies named as
+    /// <see cref="Report"/> names them, and the comparison leading its report as a line about no moment, so the texts
+    /// of its lanes' report are <see cref="Report"/> line for line and a mark's line number counts the comparison.
+    /// </summary>
+    public ReplayLanes Lanes(WorldSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        return ReplayLanes.Of(Mission, Field.Site, Names(snapshot), new[] { Compared })
+            ?? throw new InvalidOperationException("A simulation is a trip that is home and has a run.");
+    }
+
+    /// <summary>Each bay's copy as the report and the lanes name it.</summary>
+    private IReadOnlyDictionary<int, string> Names(WorldSnapshot snapshot) => Crew.ToDictionary(
+        c => c.Bay,
+        c => SimulationWords.Copy(snapshot.Bots.FirstOrDefault(b => b.Id == c.Bot)?.Name ?? $"BAY {c.Bay}"));
 }

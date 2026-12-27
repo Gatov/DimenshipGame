@@ -126,6 +126,22 @@ public sealed class MissionMonitorModel : IParked
     }
 
     /// <summary>
+    /// A trip that is home as a lane for each bot under its replay (<see cref="ReplayLanes"/>), its bots named as
+    /// <see cref="ReportOf"/> names them, so the texts of its <see cref="ReplayLanes.Report"/> are that report line
+    /// for line. Null for a trip with no run, and for one that is not home: a pad's live feed has no lanes, and a
+    /// replay asks once with the trip it was opened on and never with <see cref="MissionReplay.Mission"/>, the trip at
+    /// the moment on screen.
+    /// </summary>
+    public static ReplayLanes? LanesOf(MissionState mission, StratumDefinition site, WorldSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(mission);
+        ArgumentNullException.ThrowIfNull(snapshot);
+        return mission.Phase == MissionPhase.Delivered && mission.Run is not null
+            ? ReplayLanes.Of(mission, site, CrewNames.Of(mission, snapshot))
+            : null;
+    }
+
+    /// <summary>
     /// A landed trip's length beside the last trip's with as many bots to the same site (demo teaches the miners spec,
     /// Decision 4): <c>HOME IN 2:29. LAST TRIP WITH 2 BOTS: 3:37</c>. Null until the craft is home, for a trip with no
     /// field run, and when no such trip came before it.

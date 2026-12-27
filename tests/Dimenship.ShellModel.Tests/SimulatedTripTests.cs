@@ -158,6 +158,39 @@ public sealed class SimulatedTripTests
         Assert.That(report.Skip(1), Is.EqualTo(asCopies));
     }
 
+    [Test]
+    public void ASimulationsLanes_OpenWithTheComparison_AndNameVirtualBots()
+    {
+        var vessel = HomeWith(Runs.MinerBuild, Runs.MinerBuild);
+        var snapshot = vessel.Engine.Snapshot;
+        var field = FieldOf(vessel);
+        var trip = Fly(field, SimulatedTrip.AsFlown(field).Select(c => c with { Program = Runs.SpreadOut }));
+
+        var lanes = trip.Lanes(snapshot);
+
+        Assert.That(lanes.Report.Select(line => line.Text), Is.EqualTo(trip.Report(snapshot)));
+        Assert.That(lanes.Report[0], Is.EqualTo(new ReportLine(trip.Compared, null)), "the comparison is about no moment");
+        Assert.That(lanes.Bots.Select(lane => lane.Name),
+            Is.EqualTo(trip.Crew.Select(c => SimulationWords.Copy(snapshot.Bots.Single(b => b.Id == c.Bot).Name))), "every lane is a virtual bot's");
+        Assert.That(lanes.Bots.SelectMany(lane => lane.Marks).All(mark => lanes.Report[mark.Line].Text == mark.Text), Is.True,
+            "a mark names its own line, the comparison counted");
+        Assert.That(lanes.Length, Is.EqualTo(trip.Ticks));
+    }
+
+    [Test]
+    public void ASimulationOfCopiesThatStayAboard_StillHasLanes()
+    {
+        var vessel = HomeWith(Runs.MinerBuild, Runs.MinerBuild);
+        var field = FieldOf(vessel);
+        var trip = Fly(field, SimulatedTrip.AsFlown(field).Select(c => c with { Build = Vessel.Bare(Runs.Miner) }));
+
+        var lanes = trip.Lanes(vessel.Engine.Snapshot);
+
+        Assert.That(lanes.Bots, Has.Count.EqualTo(2));
+        Assert.That(lanes.WorkEnd, Is.EqualTo(lanes.WorkStart));
+        Assert.That(lanes.Report.Select(line => line.Text), Is.EqualTo(trip.Report(vessel.Engine.Snapshot)));
+    }
+
     /// <summary>No copy can leave the craft: the work has no length, and nothing may divide by it.</summary>
     [Test]
     public void ACrewThatAllStaysAboard_RunsAndReplays()

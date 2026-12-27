@@ -704,4 +704,44 @@ public class MissionMonitorModelTests
         Assert.That(model.Simulation, Is.SameAs(second));
         Assert.That(model.Replay, Is.Not.SameAs(first), "from its launch again");
     }
+
+    [Test]
+    public void AReplaysLanes_SayWhatItsReportSays()
+    {
+        var vessel = new Vessel();
+        var home = Missions.HomeFromTheRift(vessel);
+        var snapshot = vessel.Engine.Snapshot;
+
+        var lanes = MissionMonitorModel.LanesOf(home, Runs.Rift, snapshot)!;
+
+        Assert.That(MissionMonitorModel.ReportOf(home, snapshot), Is.Not.Empty, "fixture: the trip has a report");
+        Assert.That(lanes.Report.Select(line => line.Text), Is.EqualTo(MissionMonitorModel.ReportOf(home, snapshot)));
+        Assert.That(lanes.Bots.Select(lane => lane.Name), Is.EqualTo(home.Bots.Select(id => snapshot.Bots.Single(b => b.Id == id).Name)),
+            "a lane is named as the report names its bot");
+        Assert.That(lanes.Length, Is.EqualTo(new MissionReplay(home, Runs.Rift).Length));
+    }
+
+    [Test]
+    public void ATripThatIsNotHome_HasNoLanesToReplay()
+    {
+        var vessel = new Vessel();
+        Missions.LaunchFromDockA(vessel);
+        while (vessel.Engine.Snapshot.Missions.Single().Phase != MissionPhase.Working)
+        {
+            vessel.Engine.Advance(1);
+        }
+
+        var away = vessel.Engine.Snapshot.Missions.Single();
+        Assert.That(away.Run, Is.Not.Null, "fixture: the craft has arrived, so the snapshot carries the run");
+        Assert.That(MissionMonitorModel.LanesOf(away, Runs.Rift, vessel.Engine.Snapshot), Is.Null, "the pad's live feed has no lanes");
+
+        Missions.AdvanceUntilAllHome(vessel.Engine);
+        var home = vessel.Engine.Snapshot.Missions.Single();
+        var replay = new MissionReplay(home, Runs.Rift);
+        replay.Seek(500);
+
+        Assert.That(MissionMonitorModel.LanesOf(replay.Mission, Runs.Rift, vessel.Engine.Snapshot), Is.Null,
+            "nor the moment a replay shows: the lanes are the whole trip's");
+        Assert.That(MissionMonitorModel.LanesOf(home, Runs.Rift, vessel.Engine.Snapshot), Is.Not.Null);
+    }
 }
