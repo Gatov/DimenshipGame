@@ -37,21 +37,23 @@ public readonly record struct Flier(FieldPoint At, FieldVelocity Velocity)
 /// does not move; a target that moves and circles back leaves nothing to plan.
 /// <para>
 /// Distances are in millimetres, speeds in millimetres per tick and accelerations in millimetres per tick per tick. No
-/// angle is worked out, and every division rounds toward zero, so a mirrored flier flies the mirrored path. Rounding
-/// down instead would make one side of a fight faster than the other.
+/// angle is worked out, and every division rounds toward zero, so a mirrored flier flies the mirrored path, except
+/// where <see cref="Circle"/> has to choose a side for one that has none. Rounding down instead would make one side of
+/// a fight faster than the other.
 /// </para>
 /// <para>
 /// Every sum is checked: one too large throws, and never wraps round into a flier beside the craft. Within the bounds
-/// below none is. A trip is at most <see cref="FieldRules.LongestWork"/> ticks, so two fliers at
-/// <see cref="FastestSpeed"/> are never further apart than 1.8 × 10^9 mm, whose square, 3.3 × 10^18, still fits a
-/// <see cref="long"/>. A longer trip or a faster flier needs this looked at.
+/// below none is. In <see cref="FieldRules.LongestWork"/> ticks two fliers at <see cref="FastestSpeed"/> get
+/// 1.8 × 10^9 mm apart, whose square is 3.3 × 10^18. A <see cref="long"/> holds the square of 3 × 10^9 mm, which leaves
+/// room for where they started and for the flight home after the work. A longer trip or a faster flier needs this
+/// looked at.
 /// </para>
 /// </summary>
 public static class Steering
 {
     /// <summary>
-    /// The least acceleration a flier may have. Under it a wanted velocity can round to nothing on both axes, and the
-    /// flier never moves.
+    /// The least acceleration a flier may have. At an acceleration of 1 a tick's turn can round to nothing on both axes,
+    /// and the flier never moves; this keeps well clear of that.
     /// </summary>
     public const long LeastAcceleration = 100;
 
@@ -116,8 +118,14 @@ public static class Steering
     /// <para>
     /// It circles no faster than it can hold the circle. Half its acceleration bends it round and half is left to
     /// correct it, so a tight circle is a slow one; at its top speed a fast flier asked for a short range would overshoot
-    /// it for ever. The speed toward the target is the one that puts the next tick's place on the circle, since a
-    /// straight step across the line ends outside it and the flier would settle a little too far out.
+    /// it for ever. Nor does it go further in a tick than the range, however hard it accelerates: a step longer than the
+    /// circle is wide has no place on the circle to end at, and the flier would go back and forth through its target. The
+    /// speed toward the target is the one that puts the next tick's place on the circle, since a straight step across the
+    /// line ends outside it and the flier would settle a little too far out.
+    /// </para>
+    /// <para>
+    /// It does not brake as it closes, as <see cref="Reach"/> does. A flier whose top speed is many times its
+    /// acceleration therefore dives inside its range, and past its target, before it settles.
     /// </para>
     /// <para>
     /// It goes round the side it is already going, or a flier would turn back on itself as its target passed, and
@@ -148,7 +156,7 @@ public static class Steering
                 return Moved(flier, topSpeed, 0, acceleration, topSpeed);
             }
 
-            var round = Math.Min(topSpeed, FieldPoint.Root(acceleration * range / 2));
+            var round = Math.Min(topSpeed, Math.Min(range, FieldPoint.Root(acceleration * range / 2)));
             var closing = Math.Clamp(
                 (distance * distance + round * round - range * range) / (2 * distance), -topSpeed, topSpeed);
             var across = Math.Abs(closing) >= round ? 0 : FieldPoint.Root(round * round - closing * closing);

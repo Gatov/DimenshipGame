@@ -176,11 +176,28 @@ public class SteeringTests
     [TestCase(20_000, 10_000, 30_000, 19_990, 20_010)]
     [TestCase(60_000, 10_000, 30_000, 59_990, 60_010)]
     [TestCase(300_000, 10_000, 30_000, 299_990, 300_010)]
-    [TestCase(5_000, 44_000, 88_000, 4_900, 6_100)]
+    [TestCase(5_000, 44_000, 88_000, 4_990, 5_010)]
+    [TestCase(1_000, 44_000, 88_000, 990, 1_010)]
     public void ARangeTooTightForTheFliersSpeed_IsHeldBySlowingDown(long range, long thrust, long top, long least, long most)
     {
         var settled = Fly(Flier.AtRest(new(0, 0)), 400, f => Steering.Circle(f, Target, range, thrust, top)).Skip(150);
         Assert.That(settled.Select(f => f.At.DistanceTo(Target)), Is.All.InRange(least, most));
+    }
+
+    [TestCase(5_000, 44_000)]
+    [TestCase(1_000, 10_000)]
+    [TestCase(1, 500_000)]
+    public void AFlierAtTheTightestRange_GoesRoundItsTarget_AndNeverThroughIt(long range, long thrust)
+    {
+        var settled = Fly(Flier.AtRest(new(0, 0)), 400, f => Steering.Circle(f, Target, range, thrust, 2 * thrust))
+            .Skip(150).ToArray();
+
+        foreach (var (before, after) in settled.Zip(settled.Skip(1)))
+        {
+            // Less than a quarter turn a tick: the lines to two places on opposite sides of the target give less than 0.
+            var turned = (before.At.X - Target.X) * (after.At.X - Target.X) + before.At.Y * after.At.Y;
+            Assert.That(turned, Is.GreaterThanOrEqualTo(0), $"{before} {after}");
+        }
     }
 
     [Test]
