@@ -11,17 +11,34 @@ public readonly record struct FieldPoint(long X, long Y)
     /// <summary>
     /// The straight distance to another place, rounded down. In integers, because a root taken in floating point need
     /// not come out the same on two machines, and a flight one millimetre longer can end a tick later.
+    /// <para>
+    /// Two places more than some three thousand kilometres apart on each axis have no distance a <see cref="long"/> can
+    /// reckon, and asking for one throws. Left to wrap, the sum would answer a distance thousands of kilometres short,
+    /// which a range check would take for a target in reach, or a negative square, which <see cref="Root"/> refuses.
+    /// </para>
     /// </summary>
     public long DistanceTo(FieldPoint other)
     {
-        var x = X - other.X;
-        var y = Y - other.Y;
-        return Root(x * x + y * y);
+        checked
+        {
+            var x = X - other.X;
+            var y = Y - other.Y;
+            return Root(x * x + y * y);
+        }
     }
 
-    /// <summary>The floor of the square root, found a bit at a time from the highest.</summary>
+    /// <summary>
+    /// The floor of the square root, found a bit at a time from the highest. A negative square is refused: it has no
+    /// root, it is only ever a sum that wrapped, and the search for its highest bit would never end, which would hang
+    /// the launch that works a trip out.
+    /// </summary>
     internal static long Root(long square)
     {
+        if (square < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(square), square, "A square is never negative.");
+        }
+
         long root = 0;
         var bit = 1L << 62;
         while (bit > square)
