@@ -46,7 +46,7 @@ public sealed partial class ComputingCard : NodeCard
         {
             var service = _report.Services[i];
             _services[i] = Row(
-                column, service.Icon.Domain, service.Installed ? ShellPalette.TextPrimary : ShellPalette.TextFaint);
+                column, service.Icon.Domain, service.CanPress ? ShellPalette.TextPrimary : ShellPalette.TextFaint);
         }
     }
 

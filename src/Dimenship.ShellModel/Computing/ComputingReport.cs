@@ -1,5 +1,6 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
+using Dimenship.ShellModel.Missions;
 
 namespace Dimenship.ShellModel.Computing;
 
@@ -9,9 +10,9 @@ namespace Dimenship.ShellModel.Computing;
 /// the scenario authors, what the machine is for, and its services. The card and the panel both draw this, so the
 /// card's <c>64 PFLOPS</c> and the panel's <c>64</c> over <c>PFLOPS</c> cannot come apart.
 /// <para>
-/// It is read off the scenario and never off a snapshot: nothing about the computer changes during play yet, and no
-/// tick knows it is there. The day its power figure is a real sink, that reading comes from
-/// <c>WorldSnapshot.Sinks</c> instead.
+/// The figures are read off the scenario: no tick knows the computer is there, and the day its power figure is a real
+/// sink, that reading comes from <c>WorldSnapshot.Sinks</c> instead. What a service can do now is read off the
+/// snapshot (trip simulation spec, Decision 11): Simulation is held until a trip has come home from a rock field.
 /// </para>
 /// </summary>
 /// <param name="Compute">The compute figure without its unit, trailing zeros dropped: <c>64</c>.</param>
@@ -45,15 +46,23 @@ public sealed record ComputingReport(
     /// <summary>The card's one reading row: <c>POWER 0.5 MW</c>.</summary>
     public string CardPower => $"{PowerCaption} {Power} {PowerUnit}";
 
-    /// <summary>The report of a scenario's computer, or null for a vessel that has none.</summary>
-    public static ComputingReport? For(Scenario scenario) =>
-        scenario.Computing is { } computer
+    /// <summary>
+    /// The report of a scenario's computer as the vessel stands in <paramref name="snapshot"/>, or null for a vessel
+    /// that has none. The services are one of the two lists <see cref="ComputingServices"/> holds and never a new one.
+    /// </summary>
+    public static ComputingReport? For(Scenario scenario, WorldSnapshot snapshot, ContentCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(scenario);
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(catalog);
+        return scenario.Computing is { } computer
             ? new ComputingReport(
                 Units.FormatCompact(computer.Compute),
                 "PFLOPS",
                 Units.FormatCompact(computer.PowerDraw),
                 "MW",
                 PurposeText,
-                ComputingServices.All)
+                snapshot.Missions.Any(m => PastFields.Offers(m, catalog)) ? ComputingServices.All : ComputingServices.BeforeAnyField)
             : null;
+    }
 }

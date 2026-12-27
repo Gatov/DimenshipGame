@@ -79,13 +79,21 @@ public static class PastFields
     }
 
     /// <summary>
-    /// A trip offers its field once it is home with a run to show: a trip still away has a field the player is
-    /// watching for the first time, a trip called back saw none, and a timed site has none.
+    /// Whether <paramref name="mission"/> offers its field. It does once it is home with a run to show: a trip still
+    /// away has a field the player is watching for the first time, a trip called back saw none, and a timed site has
+    /// none. The one test, so a trip's line in the log offers a simulation exactly when the setup lists its field.
     /// </summary>
+    public static bool Offers(MissionState mission, ContentCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(mission);
+        ArgumentNullException.ThrowIfNull(catalog);
+        return mission is { Phase: MissionPhase.Delivered, Run: not null, Work: not null, FieldSeed: not null }
+               && catalog.Stratum(mission.Site) is { Field: not null };
+    }
+
     private static PastField? FieldOf(MissionState mission, WorldSnapshot snapshot, ContentCatalog catalog)
     {
-        if (mission is not { Phase: MissionPhase.Delivered, Run: not null, Work: not null, FieldSeed: not null }
-            || catalog.Stratum(mission.Site) is not { Field: not null } site)
+        if (!Offers(mission, catalog) || catalog.Stratum(mission.Site) is not { } site)
         {
             return null;
         }

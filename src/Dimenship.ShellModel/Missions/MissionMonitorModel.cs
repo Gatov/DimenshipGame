@@ -227,6 +227,14 @@ public sealed class MissionMonitorModel : IParked
     public MissionReplay? Replay { get; private set; }
 
     /// <summary>
+    /// The simulation <see cref="Replay"/> is playing, and null exactly while it plays a real trip or nothing (trip
+    /// simulation spec, Decisions 9 and 12). The panel reads it to mark what it shows as a simulation, so it is set and
+    /// cleared with the replay in one place (<see cref="EndReplay"/>): a replay of a real trip left marked would play
+    /// under the word SIMULATION. One is kept and no history, and it goes with this model when the world is replaced.
+    /// </summary>
+    public SimulatedTrip? Simulation { get; private set; }
+
+    /// <summary>
     /// The feed the player is looking at: <see cref="Featured"/>, or null while a replay stands over it.
     /// Every rule about what has been seen asks this and never <see cref="Featured"/>, which through a
     /// replay is only what CLOSE goes back to.
@@ -246,9 +254,29 @@ public sealed class MissionMonitorModel : IParked
                 Select(mission.Dock);
                 break;
             case TripLink.Replay:
+                EndReplay();
                 Replay = new MissionReplay(mission, catalog.Stratum(mission.Site)!);
                 break;
         }
+    }
+
+    /// <summary>
+    /// Plays <paramref name="trip"/> in the main space from its launch, as a replay of a real trip is played and in place
+    /// of whatever was open. Nothing featured is on screen while it plays, so a launch waits as a card.
+    /// </summary>
+    public void OpenSimulation(SimulatedTrip trip)
+    {
+        ArgumentNullException.ThrowIfNull(trip);
+        EndReplay();
+        Replay = new MissionReplay(trip.Mission, trip.Field.Site);
+        Simulation = trip;
+    }
+
+    /// <summary>Whatever is playing stops, a simulation with it. The one place a replay ends.</summary>
+    private void EndReplay()
+    {
+        Replay = null;
+        Simulation = null;
     }
 
     /// <summary>
@@ -257,7 +285,7 @@ public sealed class MissionMonitorModel : IParked
     /// </summary>
     public void CloseReplay()
     {
-        Replay = null;
+        EndReplay();
         SeeOnScreen();
     }
 
@@ -422,7 +450,7 @@ public sealed class MissionMonitorModel : IParked
         var leftLanding = key.IsEvents && Featured.Pad is { } left
             && _readings.TryGetValue(left, out var reading) && reading.UnderWay is null;
 
-        Replay = null;
+        EndReplay();
         Featured = key;
         FeaturedChosen = !leftLanding;
         SeeOnScreen();

@@ -407,7 +407,7 @@ public sealed record ServiceHold(string State, string Tip);
 public static ComputingReport? For(Scenario scenario, WorldSnapshot snapshot, ContentCatalog catalog);
 ```
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - Monitor: `ASimulation_HoldsTheMainSpaceAsAReplayDoes` (`OpenSimulation` sets `Replay` over the trip's mission and
     `OnScreen` null); `FeaturingAFeed_ClosesASimulation`, `OpeningATripsReplay_ClosesASimulation` and
     `Close_ClosesASimulation` (each leaves `Simulation` null); `ARealReplay_IsNoSimulation`.
@@ -417,12 +417,12 @@ public static ComputingReport? For(Scenario scenario, WorldSnapshot snapshot, Co
     (as before, for Research alone); add `Simulation_IsHeld_UntilATripIsHomeFromAField` (installed, `CanPress` false,
     `State` `NO FIELD YET`, `Hold.Tip` `Fly a trip to a rock field first.`, card line `SIMULATION · NO FIELD YET`) and
     `Simulation_IsReady_OnceOneIs` (`CanPress` true, `READY`).
-- [ ] **Step 2: Run them and see them fail.**
-- [ ] **Step 3: Implement.** One private method ends a replay and clears `Simulation`, and `Open`, `Choose`,
+- [x] **Step 2: Run them and see them fail.**
+- [x] **Step 3: Implement.** One private method ends a replay and clears `Simulation`, and `Open`, `Choose`,
   `CloseReplay` and the model's reset all call it. The Simulation service is `Installed: true` in the table, and
   `ComputingReport.For` gives it its hold while `PastFields.Of` is empty.
-- [ ] **Step 4: Run the shell model's quick tests;** expected: all pass.
-- [ ] **Step 5: Commit:** `feat: the monitor can hold a simulation, and the computer says when there is a field to fly`
+- [x] **Step 4: Run the shell model's quick tests;** expected: all pass.
+- [x] **Step 5: Commit:** `feat: the monitor can hold a simulation, and the computer says when there is a field to fly`
 
 ### Task 6: SIMULATE opens the setup
 

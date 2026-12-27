@@ -46,7 +46,7 @@ public class InspectorModelTests
         Assert.That(view.Icon, Is.EqualTo(new StageIcon("facility", "computing")));
         Assert.That(view.Rows, Is.Empty);
         Assert.That(view.Tail, Is.Empty);
-        Assert.That(view.Computing, Is.EqualTo(ComputingReport.For(Vessel.Scenario)));
+        Assert.That(view.Computing, Is.EqualTo(ComputingReport.For(Vessel.Scenario, new Vessel().Engine.Snapshot, Vessel.Catalog)));
         Assert.That(view.Computing, Is.Not.Null);
     }
 

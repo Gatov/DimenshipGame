@@ -15,9 +15,11 @@ namespace Dimenship.Ui;
 /// among many. Everything it says is <see cref="ComputingReport"/>'s; this draws it.
 /// </para>
 /// <para>
-/// <b>A service that is not installed has a disabled button and no handler.</b> The button is there so the player sees
+/// <b>A service that cannot be pressed has a disabled button and no handler.</b> The button is there so the player sees
 /// what the machine will do, and it cannot be pressed, so there is nothing to wire and nothing that could go unanswered.
-/// The change that installs a service adds its handler to <c>ShellActions</c> and connects the press here.
+/// The change that gives a service its press adds its handler to <c>ShellActions</c> and connects it here. Until then
+/// the boxes are built from the table as a vessel with nothing to fly reads it (<see cref="ComputingServices.BeforeAnyField"/>),
+/// in which no service can be pressed.
 /// </para>
 /// </summary>
 public sealed partial class ComputingSection : InspectorSection
@@ -68,12 +70,14 @@ public sealed partial class ComputingSection : InspectorSection
     /// <summary>
     /// One box a service, in the table's order. Built once from the table and never from a view, as every section's
     /// controls are: the services are the build's, and a box made again on a snapshot would drop a press in progress.
+    /// The table read is the one in which Simulation is held, since nothing here answers its press yet: a live button
+    /// that did nothing would teach the player that buttons here do nothing.
     /// </summary>
     private static VBoxContainer Services()
     {
         var list = new VBoxContainer();
         list.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
-        foreach (var service in ComputingServices.All)
+        foreach (var service in ComputingServices.BeforeAnyField)
         {
             list.AddChild(ServiceBox(service));
         }
@@ -105,13 +109,13 @@ public sealed partial class ComputingSection : InspectorSection
         does.Text = service.Does;
         column.AddChild(does);
 
-        // The main command's look whether or not it is installed: a disabled command has no fill in any look, so one
-        // that is not installed reads as a place a command will be, and the same button fills the day it is.
-        var command = new Button { Text = service.Command, Disabled = !service.Installed };
+        // The main command's look whether or not it can be pressed: a disabled command has no fill in any look, so one
+        // that cannot reads as a place a command will be, and the same button fills the day it can.
+        var command = new Button { Text = service.Command, Disabled = !service.CanPress };
         ShellTheme.ApplyPrimary(command);
-        if (!service.Installed)
+        if (!service.CanPress)
         {
-            command.TooltipText = ComputingService.NotInstalledTip;
+            command.TooltipText = service.Tip ?? string.Empty;
 
             // Out of the Tab order: focus resting on a button that does nothing would take Space from the pause.
             command.FocusMode = FocusModeEnum.None;
@@ -125,10 +129,10 @@ public sealed partial class ComputingSection : InspectorSection
     private static PanelContainer StateChip(ComputingService service)
     {
         var chip = new PanelContainer { SizeFlagsVertical = SizeFlags.ShrinkCenter };
-        chip.AddThemeStyleboxOverride("panel", ShellTheme.Chip(active: service.Installed));
+        chip.AddThemeStyleboxOverride("panel", ShellTheme.Chip(active: service.CanPress));
 
-        var state = ShellTheme.Text(service.State, service.Installed ? ShellTheme.Micro : ShellTheme.Note);
-        if (service.Installed)
+        var state = ShellTheme.Text(service.State, service.CanPress ? ShellTheme.Micro : ShellTheme.Note);
+        if (service.CanPress)
         {
             // Dark on the accent fill, as a main command's text is.
             ShellTheme.Tint(state, ShellPalette.BgBase);

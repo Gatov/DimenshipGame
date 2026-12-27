@@ -173,9 +173,10 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   the same projections as icons, and both take their words from `StandingWords`.
 - **The computer's panel is `ComputingSection`, of the subject `Computing`, and has no rows**
   (`docs/superpowers/specs/2026-12-26-central-computing-card-design.md`, Decisions 5 to 7): two tiles, a sentence and
-  a box a service, all from `InspectorView.Computing`. **A service's button is wired in the change that installs it**:
-  until `ComputingService.Installed` it is disabled with the tooltip `Not installed yet.`, out of the Tab order, and
-  `ShellActions` has no handler for it. A test in `ComputingReportTests` holds that no service is installed.
+  a box a service, all from `InspectorView.Computing`. **A service's button is wired in the change that gives it a press**:
+  while `ComputingService.CanPress` is false it is disabled with `Tip` as its tooltip (`Not installed yet.`, or a hold's
+  reason such as `Fly a trip to a rock field first.`), out of the Tab order, and `ShellActions` has no handler for it.
+  The boxes are built from `ComputingServices.BeforeAnyField`, in which nothing can be pressed, until that change.
 - **The inspector builds an unbuilt slot itself** (U4,
   `docs/superpowers/specs/2026-10-11-playable-inspector-and-move-control-design.md`, on orders). It plans `ConstructionOrder.Request` through `ShellContext.PlanOrder`, renders
   `BuildQuote.For(OrderPlan, ...)` (its `Notes` are `WaitText.Warnings`, its refusal the planner's), and on

@@ -27,14 +27,14 @@ public class TripLogTests
 
         Assert.That(TripLog.Of(vessel.Engine.Snapshot, Vessel.Catalog), Is.EqualTo(new[]
         {
-            new TripRow(mission.Id, mission.DepartedAtTick, "Launch Pad 1 to the Shallow Rift, away", TripLink.Watch),
+            new TripRow(mission.Id, mission.DepartedAtTick, "Launch Pad 1 to the Shallow Rift, away", TripLink.Watch, Simulate: false),
         }));
 
         Missions.AdvanceUntilAllHome(vessel.Engine);
 
         Assert.That(TripLog.Of(vessel.Engine.Snapshot, Vessel.Catalog), Is.EqualTo(new[]
         {
-            new TripRow(mission.Id, mission.DepartedAtTick, "Launch Pad 1 to the Shallow Rift, home", TripLink.Replay),
+            new TripRow(mission.Id, mission.DepartedAtTick, "Launch Pad 1 to the Shallow Rift, home", TripLink.Replay, Simulate: true),
         }));
     }
 
@@ -90,5 +90,43 @@ public class TripLogTests
 
         var mission = snapshot.Missions.Single(m => m.Id == row.Id);
         Assert.That(new MissionReplay(mission, Vessel.Catalog.Stratum(mission.Site)!).Mission.Run, Is.Not.Null);
+    }
+
+    /// <summary>A trip's line offers a simulation exactly when its field is on offer (trip simulation spec, Decisions 4 and 11).</summary>
+    [Test]
+    public void ATripHomeFromAField_CanBeSimulated()
+    {
+        var vessel = new Vessel();
+        Missions.LaunchFromDockA(vessel);
+        Missions.AdvanceUntilAllHome(vessel.Engine);
+        var snapshot = vessel.Engine.Snapshot;
+
+        Assert.That(TripLog.CanSimulate(snapshot.Missions.Single(), Vessel.Catalog), Is.True);
+        Assert.That(TripLog.Of(snapshot, Vessel.Catalog).Single().Simulate, Is.True);
+        Assert.That(PastFields.Of(snapshot, Vessel.Catalog).Select(f => f.Trip.Id), Is.EqualTo(new[] { snapshot.Missions.Single().Id }),
+            "the same trips the setup lists");
+    }
+
+    [Test]
+    public void ATripAway_ACancelledOne_AndTheCorridors_Cannot()
+    {
+        var vessel = new Vessel();
+        Missions.LaunchFromDockA(vessel);
+        var away = vessel.Engine.Snapshot.Missions.Single();
+
+        Assert.That(TripLog.CanSimulate(away, Vessel.Catalog), Is.False, "a trip still away would tell how it ends");
+        Assert.That(TripLog.Of(vessel.Engine.Snapshot, Vessel.Catalog).Single().Simulate, Is.False);
+
+        Assert.That(vessel.Engine.Execute(new CancelExpedition(away.Id)), Is.Not.InstanceOf<CommandRefused>());
+        Assert.That(TripLog.CanSimulate(vessel.Engine.Snapshot.Missions.Single(), Vessel.Catalog), Is.False, "a trip called back met no field");
+
+        var corridor = new Vessel();
+        corridor.LaunchToTheDayBehind();
+        Missions.AdvanceUntilAllHome(corridor.Engine);
+        var home = corridor.Engine.Snapshot.Missions.Single();
+
+        Assert.That(home.Phase, Is.EqualTo(MissionPhase.Delivered), "fixture");
+        Assert.That(TripLog.CanSimulate(home, Vessel.Catalog), Is.False, "a timed site has no field");
+        Assert.That(TripLog.Of(corridor.Engine.Snapshot, Vessel.Catalog).Single().Simulate, Is.False);
     }
 }
