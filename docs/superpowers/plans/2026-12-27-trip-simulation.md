@@ -130,7 +130,7 @@ A trip offers its field when it is `MissionPhase.Delivered`, has a `Run`, a `Wor
 has its site with a `Field`. `Dock` is the archetype of the snapshot's executor `Trip.Dock`, or null when the snapshot
 has none, as `LaunchComposer` finds it. `PadName` is `MissionMonitorModel.PadName`, and `PAD ?` for a pad that is gone.
 
-- [ ] **Step 1: Write the failing tests**, over `new Vessel()` and `Missions.HomeFromTheRift`:
+- [x] **Step 1: Write the failing tests**, over `new Vessel()` and `Missions.HomeFromTheRift`:
   - `NoFieldIsOffered_BeforeATripIsHome`: a new vessel's `Of` is empty.
   - `ATripHomeFromTheRift_OffersItsField`: one field, whose `Trip.Id` is the mission's, `Seed` its `FieldSeed`, `Flown`
     its `Run`, `Rocks` `Run.Rocks.Count`, and `OpenBays` 2.
@@ -141,10 +141,10 @@ has none, as `LaunchComposer` finds it. `PadName` is `MissionMonitorModel.PadNam
     test from `Units.FormatSimTime`, `ItemQuantity.Digits` and `TripClock.Text`.
   - `AFieldWhosePadIsGone_IsOfferedWithNoCraft` (review focus 5): `Of` over a snapshot `with` its executors less the
     pad gives `Dock` null and `PadName` `PAD ?`, and does not throw.
-- [ ] **Step 2: Run them and see them fail:** `dotnet test tests/Dimenship.ShellModel.Tests --filter "FullyQualifiedName~PastFieldsTests"`; expected: does not compile.
-- [ ] **Step 3: Implement** `PastField` and `PastFields`.
-- [ ] **Step 4: Run them and see them pass.**
-- [ ] **Step 5: Commit:** `feat: the fields past trips found can be listed, each by its trip`
+- [x] **Step 2: Run them and see them fail:** `dotnet test tests/Dimenship.ShellModel.Tests --filter "FullyQualifiedName~PastFieldsTests"`; expected: does not compile.
+- [x] **Step 3: Implement** `PastField` and `PastFields`.
+- [x] **Step 4: Run them and see them pass.**
+- [x] **Step 5: Commit:** `feat: the fields past trips found can be listed, each by its trip`
 
 ### Task 2: A trip flown by copies
 
