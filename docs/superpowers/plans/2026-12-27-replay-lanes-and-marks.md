@@ -41,7 +41,7 @@ This serves a flown trip and a simulation alike.
 - Quick tests after every task: `dotnet test DimenshipGame.sln --filter "TestCategory!=Slow&TestCategory!=Medium"`.
 - No timing is measured and no number is tuned.
 
-## The words, until Task 0 changes them
+## The words, as Task 0 left them
 
 | Constant | Text |
 | :--- | :--- |
@@ -51,6 +51,20 @@ This serves a flown trip and a simulation alike.
 | `Transit` | `IN TRANSIT` |
 | `NewerRules` | `REPLAYED UNDER NEWER RULES` |
 | `NewerRulesTip` | `The rules have changed since this trip flew. This is the trip as they fly it today.` |
+
+**The owner chose look A, Tone, on 2026-12-27** (`docs/art/trip-simulation/notes.md`), and changed no word. A kind of
+span is a colour of the palette, a mark is a white pip, the names stand left and the legend right. The owner added that
+a combat mode, not yet designed, will use the lanes too, so Task 3 gives each kind a tone beside its word and Task 5's
+view draws tones and lists in its legend only the kinds its lanes hold:
+
+| Kind | Tone | Drawn as |
+| :--- | :--- | :--- |
+| `Flying` | `Travel` | dim cyan |
+| `Cutting` | `Work` | bright cyan |
+| `Unloading` | `Handover` | the accent blue |
+| `Waiting` | `Lost` | amber |
+| `Holding` | `Burdened` | dim amber |
+| `Idle` | `Quiet` | an empty slot |
 
 ## Calls this plan makes where the spec left room
 
@@ -93,16 +107,16 @@ task that owns the code.
 
 Not a code task and not test-driven. Tasks 1 to 4 do not wait for it; Task 5 does.
 
-- [ ] **Step 1: Draw three variants as pictures**, in the band the result view of step 1's mockup left empty, over the
+- [x] **Step 1: Draw three variants as pictures**, in the band the result view of step 1's mockup left empty, over the
   replay as it is built today (variant B's marks). Each shows two views at 1536 by 864, a two-bot replay mid-work and a
   finished one with its report, and one view of eight lanes with the console at its shortest. Every variant holds the
   same things: a lane per bot with its name, the six kinds of span, the plain transit before and after, the line of the
   moment on screen, marks for a split, a rock found gone, a wait and held cargo, and the `REPLAYED UNDER NEWER RULES`
   mark. They differ in how kinds are told apart (tone, hatching, height), what a mark looks like, and where the bots'
   names and the legend go.
-- [ ] **Step 2: Show them to the owner side by side and ask which.** Carry on with Tasks 1 to 4 while waiting, and
+- [x] **Step 2: Show them to the owner side by side and ask which.** Carry on with Tasks 1 to 4 while waiting, and
   stop before Task 5 until the owner answers.
-- [ ] **Step 3: Record the choice** in `notes.md` and in the table above, and commit:
+- [x] **Step 3: Record the choice** in `notes.md` and in the table above, and commit:
   `docs: how a replay's lanes look, as the owner chose`.
 
 ### Task 1: A report's note keeps the tick it is about
@@ -128,7 +142,7 @@ the tick after a split's last cut, the tick a rock was found gone. `NeverLeft`, 
 `StayedAboard`, `WorkLimit`, `HoldFull` and `Short` have none. `At` is part of a note's equality, so two runs that are
 equal have the same moments. `RunNote.Text` does not read it.
 
-- [ ] **Step 1: Write the failing tests** in `FieldRunTests`:
+- [x] **Step 1: Write the failing tests** in `FieldRunTests`:
   - `ANoteAboutAMoment_CarriesItsTick`: on the runs the existing tests fly for a rock found gone, a split, a wait at
     the craft and held cargo, each note's `At` is the tick the test can read off the legs (a wait's `At` is the `Start`
     of the standing leg it began in or a tick inside it; a found-gone note's `At` is the `End` of the flight that
@@ -140,11 +154,11 @@ equal have the same moments. `RunNote.Text` does not read it.
   - `TheReportsWords_DoNotChange`: `RunNote.Text(note with { At = 5 }, crew)` equals `RunNote.Text(note, crew)` for one
     note of each kind.
   - `TwoNotesThatDifferOnlyInTheirTick_AreNotEqual`.
-- [ ] **Step 2: Run them and see them fail** (`--filter "FullyQualifiedName~FieldRunTests"`).
-- [ ] **Step 3: Implement.** Each `_notes.Add` hands its tick to the note as well. Give the notes built by hand in the
+- [x] **Step 2: Run them and see them fail** (`--filter "FullyQualifiedName~FieldRunTests"`).
+- [x] **Step 3: Implement.** Each `_notes.Add` hands its tick to the note as well. Give the notes built by hand in the
   two test files the tick they now carry; no other test changes.
-- [ ] **Step 4: Run the kernel's quick tests;** expected: all pass.
-- [ ] **Step 5: Note it** in `src/Dimenship.Core/CLAUDE.md`, one bullet, and commit:
+- [x] **Step 4: Run the kernel's quick tests;** expected: all pass.
+- [x] **Step 5: Note it** in `src/Dimenship.Core/CLAUDE.md`, one bullet, and commit:
   `feat: a line of a trip's report knows the moment it is about`
 
 ### Task 2: The snapshot carries the tick a trip docked, and a replay says when the rules have moved
@@ -169,7 +183,7 @@ public bool UnderNewerRules { get; }        // DockedAtTick is known and DockedA
 public void SeekTick(long ticksFromLaunch); // exact, clamped; Seek(permille) stays for the scrub bar
 ```
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - Kernel: `ATripThatIsHome_SaysWhenItDocked` (the snapshot's `DockedAtTick` is the tick the mission turned
     `Unloading`, and is the same once `Delivered`); `ATripStillOut_SaysNoDockingTick` (null in `Preparing` through
     `Inbound`); `ACancelledTrip_SaysNone`.
@@ -178,11 +192,11 @@ public void SeekTick(long ticksFromLaunch); // exact, clamped; Seek(permille) st
     (review focus 5: the mission `with { DockedAtTick = docked + 7 }`); `ASimulation_NeverSaysSo`
     (`SimulatedTrip.Mission.DockedAtTick` is null); `SeekTick_GoesToThatTickExactly` (`Tick` equals
     `DepartedAtTick + n` and `SubTickPermille` is 0) and `SeekTick_IsClampedToTheTrip`.
-- [ ] **Step 2: Run them and see them fail.**
-- [ ] **Step 3: Implement.** `SnapshotBuilder` sets `DockedAtTick` from `mission.ArrivesAtTick` in `Unloading` and
+- [x] **Step 2: Run them and see them fail.**
+- [x] **Step 3: Implement.** `SnapshotBuilder` sets `DockedAtTick` from `mission.ArrivesAtTick` in `Unloading` and
   `Delivered` only. If a snapshot guard test lists `MissionState`'s members, add the new one to it.
-- [ ] **Step 4: Run the quick tests of all four suites;** expected: all pass.
-- [ ] **Step 5: Commit:** `feat: a replay knows when its trip was flown under other rules than today's`
+- [x] **Step 4: Run the quick tests of all four suites;** expected: all pass.
+- [x] **Step 5: Commit:** `feat: a replay knows when its trip was flown under other rules than today's`
 
 ### Task 3: A run read as lanes, spans and marks
 

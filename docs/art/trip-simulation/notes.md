@@ -149,3 +149,98 @@ built-in Nearest Rock.
   `10 ROCKS, AS FOUND`, the readout `3:12` beside `AS FLOWN 3:12`, and the crew is kept. CANCEL and SIMULATE on the
   computer again opens on the latest field, as flown.
 
+
+# Step 2, the lanes: mockup notes
+
+Three ways to draw a replay's lanes, drawn on 2026-12-27 for the owner to choose from before anything is drawn in the
+game. They answer Decision 13 of the spec, and are Task 0 of
+`docs/superpowers/plans/2026-12-27-replay-lanes-and-marks.md`. The replay they stand under is the one Step 1 built
+(variant B's marks, the chip reading `SIMULATION`).
+
+`mockup.html` draws them too: `?lanes=A`, `B` or `C` with `&view=mid`, `end` or `eight` shows one picture in the whole
+shell, and `?lanes=compare` with `&view=mid`, `end`, `eight` or `close` shows the three one under another. Every number
+is a placeholder: the trip drawn is 192 ticks, 30 of them before the work and 20 after.
+
+| Picture | What it shows |
+| :--- | :--- |
+| `lanes-compare-close.png` | The lanes and the row of controls alone, at twice their size, one variant under another. The place to start. |
+| `lanes-compare-mid.png` | A flown trip played again, mid-work, with the pointer on a mark, and `REPLAYED UNDER NEWER RULES` in the row and in the scene's line. |
+| `lanes-compare-end.png` | A simulation at its end, with its report. The lines in blue lead to their moment. |
+| `lanes-compare-eight.png` | Eight bots, with the console as short as each variant lets it go before the lanes are dropped, and under them the console shorter than that. |
+| `lanes-A-mid.png` and the eight like it | Each variant and view in the whole shell at 1536 by 864. |
+
+## What all three share
+
+- **A lane a bot, in bay order, between the scene and the row of controls.** Its left end is under the scrub bar's left
+  end and its right end under the scrub's right, so a place on a lane and the scrub's handle under it are one moment.
+- **The bot's name stands left of its lane**, over PLAY and the speed, where the scrub leaves a gutter. A virtual bot
+  reads `HM-K8 (VIRTUAL)` there.
+- **Six kinds of span**: flying, cutting, unloading, waiting, holding cargo, idle.
+- **The transits are one plain span across all lanes**, before the work and after it, reading `IN TRANSIT`.
+- **The moment on screen is one line down all the lanes**, over the scrub's handle.
+- **A mark stands on a lane for each line of the report about a moment**: a split (on each lane that shared the rock),
+  a rock found gone, a wait and held cargo. The pointer on a mark shows that line.
+- **A report line about a moment is blue and underlined**, as a link in the log is. A line about the whole trip is plain.
+- **`REPLAYED UNDER NEWER RULES` is a dashed chip in the row of controls**, where a simulation's filled chip stands, and
+  replaces `RECONSTRUCTED FROM BOT LOGS` in the scene's line. Dashed is the shell's sign for what is not quite real.
+- **The lanes take height from the scene.** With two bots the scene keeps its header, cargo bar and report at the
+  console's usual height. With more than four the lanes are drawn thinner. Where the console is too short for the scene
+  at its least (96 units, about 77 pixels at 1536 by 864), the lanes are dropped whole and the row of controls stays.
+  The report already needs a taller console with many bots, by the feed's own rule that its strips cover at most 45% of
+  the scene.
+
+## The owner's choice: A, and not for mining alone
+
+Chosen on 2026-12-27: **A, Tone**, as drawn, with its own marks (the white pip), names left and legend right. The owner
+added that the lanes will not stay mining's: a combat mode, not yet designed, is to use them too. So the build keeps
+what is mining's out of the drawing:
+
+- **A kind of span names a tone and a word, in one table of the shell model**, and the view draws the tone it is
+  handed. It never asks what a kind is. The tones are roles and not activities: travel (dim cyan), work (bright cyan),
+  handover (the accent blue), time lost (amber), time lost under load (dim amber) and quiet (an empty slot). Mining's
+  six kinds take one each today. A new mode adds its kinds to the table and picks a tone for each, or adds a tone.
+- **The legend lists the kinds the lanes on screen hold**, in the table's order, and no fixed list. A combat replay's
+  legend is then its own without a change to the view.
+- **A mark is the same pip whatever its line says**, which A already drew, so a mark needs no kind to be drawn.
+- **Lanes are plain data** (a name, spans, marks) that one reader makes from a mining trip's run. A trip with no reader
+  has no lanes, and the band is not drawn.
+
+What this does not settle, and is left for the combat mode's own design: tone alone tells six kinds apart and will not
+tell twelve. Kinds of one role would then share a tone and be told apart by the legend and the tooltip, or the lanes
+would borrow C's words inside a span.
+
+## A: Tone
+
+- **Idea:** a flat bar a bot, like the scrub bar under it. A kind is a colour of the palette.
+- **Kinds:** flying is dim cyan, cutting bright cyan, unloading the accent blue, waiting amber, holding cargo dim amber,
+  idle an empty slot. Amber is the shell's colour for a wait that may need the player, and here it is time lost standing.
+- **Marks:** a white pip on the bar's top edge, the same for every kind of line.
+- **Names and legend:** names left; the legend printed right of the lanes, over the clock and the buttons.
+- **Height:** 10 units a lane, 6 with more than four bots. The thinnest: eight lanes fit a console of 191 pixels.
+- **It costs** a legend to learn, since nothing but colour tells the kinds apart, and waiting and holding differ only in
+  strength. With eight bots the names are very small.
+
+## B: Height
+
+- **Idea:** a trace a bot, like a trend line. Work stands up and standing lies on the floor.
+- **Kinds:** cutting is a full-height block, unloading a full-height outline, flying a half-height block, waiting a
+  thick amber line on the floor, holding cargo a low amber box, idle a faint line.
+- **Marks:** a white flag standing on the lane.
+- **Names and legend:** names left; no legend is printed. A span's tooltip names its kind and length.
+- **Height:** 16 units a lane, 10 with more than four bots. The tallest: eight lanes need a console of 217 pixels, and
+  two leave the scene the least room.
+- **It costs** the most height, and a player has to try a tooltip once to learn that half height is flying.
+
+## C: Hatching
+
+- **Idea:** one colour. A kind is a pattern, and a long stand says its own name and length inside its span.
+- **Kinds:** cutting is solid, flying slanted lines, unloading upright bars, waiting a dashed box, holding cargo
+  cross-hatched, idle empty. `WAITING 24 S` is written in the span where it fits.
+- **Marks:** a white tag with a letter, `S` split, `G` found gone, `W` waited, `H` held cargo, with the key printed
+  right of the lanes beside the three patterns.
+- **Names and legend:** names left; the key right.
+- **Height:** 14 units a lane, 9 with more than four bots; eight lanes need a console of 205 pixels.
+- **It costs** the calmest reading: hatching is busy at this size, eight hatched lanes are a texture, and no words fit a
+  span once the lanes are thin. Nothing stands out as time lost, since waiting has no colour of its own.
+
+Any variant can take another's marks or legend: the three were kept apart so each picture shows one idea.
