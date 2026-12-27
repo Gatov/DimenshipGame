@@ -101,24 +101,23 @@ public static class JobRecipe
     /// The recipe of one bot. <b>The order of its inputs is part of the determinism contract</b>, since a call makes its hauls
     /// in it: the frame's cost, then each fitting's in socket order, an item met again added where it first stood.
     /// <para>
-    /// The work is never less than one unit, though a refit that only takes parts out has none: the energy a run draws is
-    /// divided by its work (<c>SimulationEngine.RunCharge</c>).
+    /// A refit that only takes parts out takes no energy, and a run of it still takes the factory's time (<see cref="RunShape"/>).
     /// </para>
     /// </summary>
     private static SchematicDefinition WorkedOut(
         ContentCatalog catalog, ItemId item, FrameDefinition? frame, IReadOnlyList<FittingId> fittings)
     {
         var inputs = new List<ItemAmount>();
-        long work = 0, energy = 0;
+        var energy = 0L;
         if (frame is not null)
         {
-            Add(frame.Cost, frame.Work, frame.Energy);
+            Add(frame.Cost, frame.Energy);
         }
 
         foreach (var id in fittings)
         {
             var fitting = catalog.Fitting(id) ?? throw new KeyNotFoundException($"No fitting '{id}' in this catalog.");
-            Add(fitting.Cost, fitting.Work, fitting.Energy);
+            Add(fitting.Cost, fitting.Energy);
         }
 
         return new SchematicDefinition
@@ -126,19 +125,17 @@ public static class JobRecipe
             Id = SetupOf(item),
             Output = new ItemAmount(item, Units.MilliPerUnit),
             Inputs = inputs,
-            EffortPerRun = new WorkAmount(Math.Max(1, work)),
-            EnergyPerRun = new EnergyAmount(energy),
+            Energy = new EnergyAmount(energy),
             RequiredFacilityType = MadeIn,
         };
 
-        void Add(IReadOnlyList<ItemAmount> cost, WorkAmount effort, EnergyAmount drawn)
+        void Add(IReadOnlyList<ItemAmount> cost, EnergyAmount drawn)
         {
             foreach (var amount in cost)
             {
                 StorageMath.AddTo(inputs, amount.Item, amount.Quantity);
             }
 
-            work += effort.Value;
             energy += drawn.Value;
         }
     }

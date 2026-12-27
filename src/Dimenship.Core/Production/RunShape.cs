@@ -3,6 +3,16 @@ using Dimenship.Core.Simulation;
 namespace Dimenship.Core.Production;
 
 /// <summary>
+/// A machine's run (batch size spec, Decision 1): how long it takes and how much energy the machine delivers in it. The two are
+/// one value because neither says anything alone, and a machine has both or, like a mission dock, neither.
+/// </summary>
+public readonly record struct MachineRun(long Ticks, long Energy)
+{
+    /// <summary>A recipe on this machine.</summary>
+    public RunShape Of(SchematicDefinition recipe) => new(recipe.Energy.Value, Ticks, Energy);
+}
+
+/// <summary>
 /// One recipe on one machine: how much a run of it makes at most, how long a run takes, what it has drawn by a tick, and how
 /// much of a job one load brings (batch size spec, Decisions 3, 5 and 6). Amounts are in <b>lots</b>, the least of a product
 /// that is made at once, which is what a recipe is written for.

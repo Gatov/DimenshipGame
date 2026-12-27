@@ -235,8 +235,6 @@ public sealed record FacilityDto
     /// <summary>Whether the hull around the slot can take a facility yet (version 6). Required on every facility.</summary>
     public SpaceDto? Space { get; init; }
 
-    public long? WorkRatePermille { get; init; }
-
     public string? Configured { get; init; }
 
     public long? SwitchOverRemaining { get; init; }
@@ -475,7 +473,7 @@ public sealed record TaskDto
 
     public bool? RunAwaitingDeposit { get; init; }
 
-    public long? WorkDoneThisRun { get; init; }
+    public long? TicksDoneThisRun { get; init; }
 
     public long? EnergyChargedThisRun { get; init; }
 

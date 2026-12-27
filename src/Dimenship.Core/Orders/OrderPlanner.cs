@@ -417,7 +417,7 @@ public static class OrderPlanner
             }
 
             var paced = Math.Max(
-                runs * IntMath.CeilDiv(schematic.EffortPerRun.Value, Math.Max(1, room.WorkRatePerTick)),
+                runs * room.Run!.Value.Of(schematic).TicksOf(1),
                 Math.Max(
                     Math.Max(botIn, IntMath.CeilDiv(carriedIn, Math.Max(1, feed))),
                     IntMath.CeilDiv(schematic.Output.Quantity * runs, Math.Max(1, home))));

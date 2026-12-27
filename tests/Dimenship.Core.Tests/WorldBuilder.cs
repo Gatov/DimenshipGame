@@ -56,6 +56,9 @@ internal sealed class WorldBuilder
     private readonly List<PowerSinkId> _vesselSinks = new();
     private readonly List<ScenarioTransfer> _transfers = new();
 
+    /// <summary>What a machine's run delivers until its recipes are all known, which is when the catalog is built.</summary>
+    private const long DearestRecipe = -1;
+
     private long _energyCapacity = 1_000_000;
     private int _cell;
     private bool _storyLocks;
@@ -161,9 +164,9 @@ internal sealed class WorldBuilder
     /// the Hauler's, so shipped-sized fittings go in it.
     /// </summary>
     public static FrameDefinition Frame(
-        char letter, long volume = 2_400_000, long mass = 1_400_000, long power = 0, long work = 100, long energy = 0,
+        char letter, long volume = 2_400_000, long mass = 1_400_000, long power = 0, long energy = 0,
         params ItemAmount[] cost) =>
-        new(letter, volume, mass, power, cost, new WorkAmount(work), new EnergyAmount(energy), new[]
+        new(letter, volume, mass, power, cost, new EnergyAmount(energy), new[]
         {
             new SocketDefinition("tool", SocketKind.Tool),
             new SocketDefinition("thruster", SocketKind.Thruster),
@@ -188,7 +191,7 @@ internal sealed class WorldBuilder
         Fitted(id, SocketKind.Power, volume, mass, power, cost);
 
     private static FittingDefinition Fitted(FittingId id, SocketKind kind, long volume, long mass, long power, ItemAmount[] cost) =>
-        new(id, id.Value, kind, volume, mass, power, cost, new WorkAmount(100), new EnergyAmount(0), null, null);
+        new(id, id.Value, kind, volume, mass, power, cost, new EnergyAmount(0), null, null);
 
     public WorldBuilder Fitting(FittingDefinition fitting)
     {
@@ -222,7 +225,6 @@ internal sealed class WorldBuilder
         SchematicId id,
         ItemAmount output,
         FacilityType facility,
-        long effort = 100,
         long energy = 0,
         bool unlocked = true,
         bool byRequestOnly = false,
@@ -233,8 +235,7 @@ internal sealed class WorldBuilder
             Id = id,
             Output = output,
             Inputs = inputs,
-            EffortPerRun = new WorkAmount(effort),
-            EnergyPerRun = new EnergyAmount(energy),
+            Energy = new EnergyAmount(energy),
             RequiredFacilityType = facility,
             ByRequestOnly = byRequestOnly,
         });
@@ -247,11 +248,17 @@ internal sealed class WorldBuilder
         return this;
     }
 
+    /// <summary>
+    /// A machine. A run takes a tick unless a test says otherwise, and delivers what its dearest recipe takes, so that a test
+    /// about something else has runs of one lot and of the length it wrote. A test about how much a run makes gives
+    /// <paramref name="runEnergy"/>.
+    /// </summary>
     public WorldBuilder Producer(
         ExecutorId id,
         FacilityType type,
         SchematicId? initialSchematic,
-        long workRate = 100,
+        long runTicks = 1,
+        long? runEnergy = null,
         long standingDraw = 0,
         long switchOverTicks = 0,
         StorageId? storage = null,
@@ -270,7 +277,7 @@ internal sealed class WorldBuilder
         }
 
         _facilityArchetypes.Add(new FacilityArchetype(
-            archetype, id.Value, type, workRate, standingDraw, switchOverTicks,
+            archetype, id.Value, type, type == FacilityType.MissionDock ? null : new MachineRun(runTicks, runEnergy ?? DearestRecipe), standingDraw, switchOverTicks,
             BufferPermille: StorageArchetype.FullHold, commandable, constructionUnit, purpose, craftHold,
             // A dock authors its bays, as the loader requires, so a test-built one is no exception.
             craftBays ?? (type == FacilityType.MissionDock ? 2 : null)));
@@ -350,6 +357,9 @@ internal sealed class WorldBuilder
         return this;
     }
 
+    private long Dearest(FacilityType type) =>
+        Math.Max(1, _schematics.Where(s => s.RequiredFacilityType == type).Select(s => s.Energy.Value).DefaultIfEmpty().Max());
+
     public ContentCatalog Catalog() =>
         new(
             "test",
@@ -358,7 +368,7 @@ internal sealed class WorldBuilder
                 ? item with { Unit = ItemUnit.Count }
                 : item).ToList(),
             _storageArchetypes,
-            _facilityArchetypes,
+            _facilityArchetypes.Select(f => f.Run is { Energy: DearestRecipe } run ? f with { Run = run with { Energy = Dearest(f.Type) } } : f).ToList(),
             _transportArchetypes,
             _sinks,
             Array.Empty<ReactorArchetype>(),

@@ -51,7 +51,7 @@ internal sealed class EngineOrderWorld(
                 rooms.Add(new RoomView(
                     facility.Id,
                     resolve.Archetype(facility).Type,
-                    resolve.WorkRate(facility),
+                    resolve.Archetype(facility).Run,
                     ListedTicks(facility),
                     LastRecipe(facility),
                     resolve.SwitchOverTicks(facility))
@@ -292,12 +292,10 @@ internal sealed class EngineOrderWorld(
     /// </summary>
     private long ListedTicks(FacilityInstance room)
     {
-        var rate = Math.Max(1, resolve.WorkRate(room));
         var listed = 0L;
         foreach (var job in RoomJobs(room))
         {
-            var effort = JobRecipe.Of(catalog, job.Job).EffortPerRun.Value;
-            listed += RunsLeft(job) * IntMath.CeilDiv(effort, rate);
+            listed += RunsLeft(job) * resolve.Shape(room, job.Job).TicksOf(1);
         }
 
         return listed;

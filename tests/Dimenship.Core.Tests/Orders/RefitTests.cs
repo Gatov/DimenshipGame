@@ -194,7 +194,7 @@ public class RefitTests
     }
 
     [Test]
-    public void ARefitThatOnlyTakesAPartOut_TakesOneTick_AndComesHome()
+    public void ARefitThatOnlyTakesAPartOut_TakesAFactorysRun_AndComesHome()
     {
         var engine = Vessel(metal: 0);
         var bot = Put(engine, Miner);
@@ -202,7 +202,7 @@ public class RefitTests
         var job = Job(engine, order);
 
         Until(engine, () => job.IsFinished);
-        Assert.That(job.CompletedAtTick, Is.EqualTo(job.FirstStartedAtTick), "the visit is all it costs");
+        Assert.That(job.CompletedAtTick, Is.EqualTo(job.FirstStartedAtTick + 7), "eight ticks, however little is done in them");
 
         Until(engine, () => order.IsFinished);
         Assert.That((bot.Build.Sockets.Single(s => s.Socket == "tool").Fitting, bot.Program, bot.Hangar),
@@ -653,6 +653,7 @@ public class RefitTests
         {
             var engine = Vessel();
             Line(engine, FactoryAHangar).Belt.AddRange(new BeltSlot?[longer]);
+            Line(engine, FactoryAHangar).LengthTicks += longer;
             var bot = Put(engine, Miner);
             var made = Order(engine, Design("evidence", Hauler), FactoryB);
             Until(engine, () => engine.State.Clock.Tick >= wait);

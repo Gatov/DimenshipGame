@@ -138,7 +138,7 @@ public class ProgramLoaderTests
         ContentLoadResult For(string purpose) => ContentTree.WithMiners()
             .Edit(ContentTree.Fittings, "{ \"id\": \"drill\"", """
                 { "id": "lens", "label": "Lens", "kind": "tool", "volume": 100, "mass": 100, "power": 0, "cost": [],
-                  "work": 1, "energy": 0, "tool": { "purpose": "watching", "cutsPerTick": 0 } }, { "id": "drill"
+                  "energy": 1, "tool": { "purpose": "watching", "cutsPerTick": 0 } }, { "id": "drill"
                 """)
             .Edit(ContentTree.Purposes, "{ \"id\": \"mining\"", """
                 { "id": "watching", "label": "Watching", "letter": "W", "targets": [],

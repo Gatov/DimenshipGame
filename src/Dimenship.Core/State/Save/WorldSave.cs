@@ -40,7 +40,7 @@ public sealed record SaveLoadResult(WorldState? State, IReadOnlyList<SaveError> 
 /// </para>
 /// <para>
 /// Nothing the catalog can answer is written. A save carries ids and the deltas a campaign made,
-/// so retitling a machine or rebalancing its work rate reaches a game already in progress. The
+/// so retitling a machine or rebalancing its run reaches a game already in progress. The
 /// content-drift check is the other half of that bargain: a save naming an id the catalog no longer
 /// has fails, listing every one, rather than quietly loading a vessel with a hole in it.
 /// </para>
@@ -48,7 +48,8 @@ public sealed record SaveLoadResult(WorldState? State, IReadOnlyList<SaveError> 
 public static partial class WorldSave
 {
     /// <summary>
-    /// The format's version. Version 17 is the one in which a bot has a frame and fittings, and a mission keeps what its bots
+    /// The format's version. Version 18 is the one in which a job is counted in lots and its run in ticks (batch size spec,
+    /// Decision 11): how much a version 17 run was making is in no field of it. Version 17 was the one in which a bot has a frame and fittings, and a mission keeps what its bots
     /// carried (bot equipment spec, Decision 13): what a version 16 bot was fitted with could only be made up.
     /// Version 16 was the one in which every bot is somebody (bots are individuals spec, Decision 1):
     /// a version 15 world has bots by the quantity and trips that name nobody, and which of them flew could only be made up.
@@ -71,7 +72,7 @@ public static partial class WorldSave
     /// the reactors now make for the same orders, while no released build wrote a player save and the
     /// demo's checkpoints are re-recorded by a tool. A newer save is refused too.
     /// </summary>
-    public const int CurrentVersion = 17;
+    public const int CurrentVersion = 18;
 
     public static string Write(ContentCatalog catalog, WorldState state) =>
         JsonSerializer.Serialize(

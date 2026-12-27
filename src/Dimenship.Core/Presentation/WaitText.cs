@@ -315,9 +315,7 @@ public static class WaitText
     private static long CatalogRunTicks(ContentCatalog catalog, SchematicDefinition schematic)
     {
         var archetype = catalog.Facilities.FirstOrDefault(f => !f.Commandable && f.Type == schematic.RequiredFacilityType);
-        return archetype is null || archetype.WorkRatePerTick <= 0
-            ? 0
-            : IntMath.CeilDiv(schematic.EffortPerRun.Value, archetype.WorkRatePerTick);
+        return archetype?.Run is { } run ? run.Of(schematic).TicksOf(1) : 0;
     }
 
     /// <summary>About how long, in the largest unit that reads well: minutes below two hours, hours from there.</summary>

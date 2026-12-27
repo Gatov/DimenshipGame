@@ -16,8 +16,7 @@ public class SchematicCatalogTests
             Id = new SchematicId(id),
             Output = new ItemAmount(output, 1),
             Inputs = new[] { new ItemAmount(input, 1) },
-            EffortPerRun = new WorkAmount(100),
-            EnergyPerRun = new EnergyAmount(10),
+            Energy = new EnergyAmount(10),
             RequiredFacilityType = FacilityType.MatterReactor,
         };
 

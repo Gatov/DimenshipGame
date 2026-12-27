@@ -648,8 +648,7 @@ public sealed partial class JsonContentSource : IContentSource
             var at = $"schematics[{i}]";
             var id = Id(dto.Id, path, at, seen, errors);
             var output = Amount(dto.Output, path, $"{at}.output", items, errors);
-            var effort = Positive(dto.EffortPerRun, path, $"{at}.effortPerRun", errors);
-            var energy = NonNegative(dto.EnergyPerRun, path, $"{at}.energyPerRun", errors);
+            var energy = Positive(dto.Energy, path, $"{at}.energy", errors);
             var type = FacilityTypeOf(dto.RequiredFacilityType, path, $"{at}.requiredFacilityType", errors);
 
             var inputs = new List<ItemAmount>();
@@ -677,7 +676,7 @@ public sealed partial class JsonContentSource : IContentSource
                 }
             }
 
-            if (id is null || output is null || effort is null || energy is null || type is null)
+            if (id is null || output is null || energy is null || type is null)
             {
                 continue;
             }
@@ -687,8 +686,7 @@ public sealed partial class JsonContentSource : IContentSource
                 Id = new SchematicId(id),
                 Output = output.Value,
                 Inputs = inputs,
-                EffortPerRun = new WorkAmount(effort.Value),
-                EnergyPerRun = new EnergyAmount(energy.Value),
+                Energy = new EnergyAmount(energy.Value),
                 RequiredFacilityType = type.Value,
                 ByRequestOnly = dto.ByRequestOnly ?? false,
             });
@@ -710,7 +708,6 @@ public sealed partial class JsonContentSource : IContentSource
             var id = Id(dto.Id, path, at, seen, errors);
             var label = Required(dto.Label, path, $"{at}.label", errors);
             var type = FacilityTypeOf(dto.Type, path, $"{at}.type", errors);
-            var rate = Positive(dto.WorkRatePerTick, path, $"{at}.workRatePerTick", errors);
             var draw = NonNegative(dto.StandingPowerDraw, path, $"{at}.standingPowerDraw", errors);
             var switchOver = NonNegative(dto.SwitchOverTicks, path, $"{at}.switchOverTicks", errors);
             var buffer = Positive(dto.BufferPermille, path, $"{at}.bufferPermille", errors);
@@ -729,6 +726,28 @@ public sealed partial class JsonContentSource : IContentSource
                 else
                 {
                     constructionUnit = item;
+                }
+            }
+
+            // A dock makes nothing, so it has no run, and a machine that makes anything has both numbers of one.
+            MachineRun? run = null;
+            if (type == FacilityType.MissionDock)
+            {
+                Refuse(dto.RunTicks, "runTicks");
+                Refuse(dto.RunEnergy, "runEnergy");
+            }
+            else
+            {
+                var ticks = Positive(dto.RunTicks, path, $"{at}.runTicks", errors);
+                var energy = Positive(dto.RunEnergy, path, $"{at}.runEnergy", errors);
+                run = ticks is { } takes && energy is { } delivers ? new MachineRun(takes, delivers) : null;
+            }
+
+            void Refuse(long? value, string field)
+            {
+                if (value is not null)
+                {
+                    errors.Add(new ContentError(path, $"{at}.{field}", "a mission_dock makes nothing, so it has no run."));
                 }
             }
 
@@ -756,15 +775,16 @@ public sealed partial class JsonContentSource : IContentSource
                 errors.Add(new ContentError(path, $"{at}.craftBays", "only a mission_dock has craft bays."));
             }
 
-            if (id is null || label is null || type is null || rate is null || draw is null
+            if (id is null || label is null || type is null || draw is null
                 || switchOver is null || buffer is null || commandable is null || purpose is null
+                || (type != FacilityType.MissionDock && run is null)
                 || (type == FacilityType.MissionDock && (craftHold is null || craftBays is null)))
             {
                 continue;
             }
 
             result.Add(new FacilityArchetype(
-                new FacilityArchetypeId(id), label, type.Value, rate.Value, draw.Value,
+                new FacilityArchetypeId(id), label, type.Value, run, draw.Value,
                 switchOver.Value, buffer.Value, commandable.Value, constructionUnit, purpose, craftHold, craftBays));
         }
 

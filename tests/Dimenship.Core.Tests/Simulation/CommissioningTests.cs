@@ -36,7 +36,7 @@ public class CommissioningTests
             .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(DockUnit, 1_000))
             .Storage(Buffer, StorageArchetype.FullHold, new ItemAmount(Ore, 10))
             .Schematic(Smelt, new ItemAmount(Alloy, 2), FacilityType.MatterReactor,
-                energy: 0, effort: 100, inputs: new ItemAmount(Ore, 10))
+                energy: 0, inputs: new ItemAmount(Ore, 10))
             .Producer(Smelter, FacilityType.MatterReactor, Smelt, standingDraw: 0,
                 storage: Buffer, builtAtStart: false, constructionUnit: DockUnit, commandable: false)
             .Transport(Feed, Hold, Buffer, throughputPerTick: 1_000)

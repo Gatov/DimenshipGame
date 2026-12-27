@@ -16,9 +16,9 @@ namespace Dimenship.Core.Simulation;
 /// Task 12) and are gone, not dormant.
 /// </para>
 /// <para>
-/// The catalog is the rulebook and the state is this world: the engine reads work rates, capacities
-/// and throughputs <b>through the archetype at the point of use</b>, so an upgrade moves a permille
-/// on an instance and no schematic, task or run in flight is touched.
+/// The catalog is the rulebook and the state is this world: the engine reads a machine's run, capacities
+/// and throughputs <b>through the archetype at the point of use</b>, so an upgrade moves a number
+/// of the instance and no schematic, task or run in flight is touched.
 /// </para>
 /// </summary>
 public sealed partial class SimulationEngine
@@ -278,15 +278,13 @@ public sealed partial class SimulationEngine
         }
     }
 
-    // The engine's own spellings of the collaborators' answers, so a phase reads WorkRate(executor)
+    // The engine's own spellings of the collaborators' answers, so a phase reads Throughput(line)
     // and Available(storage, item) as it always did. The rules themselves live in Resolver and
     // StorageMath; nothing here adds to them.
 
     private FacilityArchetype Archetype(FacilityInstance facility) => _resolve.Archetype(facility);
 
     private TransportArchetype Archetype(TransportInstance line) => _resolve.Archetype(line);
-
-    private long WorkRate(FacilityInstance facility) => _resolve.WorkRate(facility);
 
     private long SwitchOverTicks(FacilityInstance facility) => _resolve.SwitchOverTicks(facility);
 

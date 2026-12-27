@@ -33,20 +33,20 @@ public class JobRecipeTests
         .Item(WorldBuilder.Chip)
         .Item(WorldBuilder.Alloy)
         .Item(WorldBuilder.Ore)
-        .Item(Walker, bot: true, label: "Walker", frame: WorldBuilder.Frame('W', work: 70, energy: 210,
+        .Item(Walker, bot: true, label: "Walker", frame: WorldBuilder.Frame('W', energy: 210,
             cost: new[] { new ItemAmount(WorldBuilder.Ore, 100), new ItemAmount(WorldBuilder.Alloy, 40) }))
         .Fitting(WorldBuilder.Thruster(Jet, force: 1, cost: new[] { new ItemAmount(WorldBuilder.Alloy, 5) }) with
         {
-            Work = new WorkAmount(20), Energy = new EnergyAmount(60),
+            Energy = new EnergyAmount(60),
         })
         .Fitting(WorldBuilder.Tool(Saw, WorldBuilder.Work, cost: new[] { new ItemAmount(WorldBuilder.Alloy, 9) }) with
         {
-            Work = new WorkAmount(11), Energy = new EnergyAmount(33),
+            Energy = new EnergyAmount(33),
         })
         .Fitting(WorldBuilder.Tool(Drill, WorldBuilder.Work,
             cost: new[] { new ItemAmount(WorldBuilder.Chip, 7), new ItemAmount(WorldBuilder.Ore, 3) }) with
         {
-            Work = new WorkAmount(30), Energy = new EnergyAmount(0),
+            Energy = new EnergyAmount(0),
         })
         .Schematic(Smelt, new ItemAmount(WorldBuilder.Alloy, 1), FacilityType.MatterReactor, inputs: new ItemAmount(WorldBuilder.Ore, 10))
         .Catalog();
@@ -75,7 +75,7 @@ public class JobRecipeTests
         {
             new ItemAmount(WorldBuilder.Ore, 103), new ItemAmount(WorldBuilder.Alloy, 45), new ItemAmount(WorldBuilder.Chip, 7),
         }));
-        Assert.That((recipe.EffortPerRun.Value, recipe.EnergyPerRun.Value), Is.EqualTo((120L, 270L)));
+        Assert.That(recipe.Energy.Value, Is.EqualTo(270));
         Assert.That((recipe.Output, recipe.RequiredFacilityType), Is.EqualTo((new ItemAmount(Walker, 1_000), FacilityType.Factory)));
         Assert.That(JobRecipe.Bot(new Assemble(new BotDesign(Drilling, null))), Is.Null);
     }
@@ -88,7 +88,7 @@ public class JobRecipeTests
 
         Assert.That((JobRecipe.GoingIn(refit), JobRecipe.ComingOut(refit)), Is.EqualTo((new[] { Saw }, new[] { Drill })));
         Assert.That(recipe.Inputs, Is.EqualTo(new[] { new ItemAmount(WorldBuilder.Alloy, 9) }));
-        Assert.That((recipe.EffortPerRun.Value, recipe.EnergyPerRun.Value), Is.EqualTo((11L, 33L)), "what comes out is no work");
+        Assert.That(recipe.Energy.Value, Is.EqualTo(33), "what comes out takes none");
         Assert.That((recipe.Output, JobRecipe.Bot(refit)), Is.EqualTo((new ItemAmount(Walker, 1_000), (ItemId?)Walker)));
         Assert.That(JobRecipe.Bot(new Produce(Smelt, 1)), Is.Null);
     }
@@ -99,23 +99,23 @@ public class JobRecipeTests
         var refit = Refitted(Bare.With("thruster", Jet), Drilling);
 
         Assert.That((JobRecipe.GoingIn(refit), JobRecipe.ComingOut(refit)), Is.EqualTo((new[] { Drill }, Array.Empty<FittingId>())));
-        Assert.That(JobRecipe.Of(Catalog, refit).EffortPerRun.Value, Is.EqualTo(30));
+        Assert.That(JobRecipe.Of(Catalog, refit).Inputs, Is.EqualTo(new[] { new ItemAmount(WorldBuilder.Chip, 7), new ItemAmount(WorldBuilder.Ore, 3) }));
     }
 
     [Test]
-    public void ARefitThatOnlyTakesOut_HasNoInputs_AndOneUnitOfWork()
+    public void ARefitThatOnlyTakesOut_HasNoInputs_AndTakesNoEnergy()
     {
         var refit = Refitted(Drilling, Drilling.With("tool", null));
         var recipe = JobRecipe.Of(Catalog, refit);
 
         Assert.That((JobRecipe.GoingIn(refit), JobRecipe.ComingOut(refit)), Is.EqualTo((Array.Empty<FittingId>(), new[] { Drill })));
         Assert.That(recipe.Inputs, Is.Empty);
-        Assert.That((recipe.EffortPerRun.Value, recipe.EnergyPerRun.Value), Is.EqualTo((1L, 0L)));
+        Assert.That(recipe.Energy.Value, Is.EqualTo(0));
     }
 
-    /// <summary>The energy a run draws is worked out by dividing by its work, so the job must come through a factory's step whole.</summary>
+    /// <summary>Nothing may divide by a job's energy, so one that takes none must come through a factory's step whole.</summary>
     [Test]
-    public void AJobOfOneUnitOfWork_TakesAFactoryOneTick()
+    public void AJobThatTakesNoEnergy_TakesAFactorysRun()
     {
         var hauler = Shipped.BasicSet(Hauler);
         var (engine, order) = Asked(Refitted(hauler, hauler.With("tool", null)), metal: 0);
@@ -123,7 +123,7 @@ public class JobRecipeTests
 
         Assert.That(Job(engine, order).History.Select(a => a.Outcome),
             Is.EqualTo(new[] { TaskAttemptOutcome.Started, TaskAttemptOutcome.RunCompleted, TaskAttemptOutcome.Completed }));
-        Assert.That(Job(engine, order).History.Select(a => a.Tick).Distinct().Count(), Is.EqualTo(1));
+        Assert.That(Job(engine, order).History.Select(a => a.Tick - Job(engine, order).FirstStartedAtTick), Is.EqualTo(new long?[] { 0, 7, 7 }));
     }
 
     [Test]
@@ -260,8 +260,7 @@ public class JobRecipeTests
             var executor = engine.Snapshot.Executor(FactoryA)!;
             Assert.That((Alpha(engine).Recipe, Alpha(engine).Product, executor.RunOutput),
                 Is.EqualTo(((SchematicId?)HaulerSetup, (ItemId?)Hauler, (ItemAmount?)new ItemAmount(Hauler, 1_000))));
-            var rate = engine.Catalog.Facility(executor.Archetype)!.WorkRatePerTick;
-            Assert.That(executor.RunTicksTotal, Is.EqualTo(IntMath.CeilDiv(1_600, rate)));
+            Assert.That(executor.RunTicksTotal, Is.EqualTo(16), "4,800 of energy, from a factory that delivers 2,400 in 8 ticks");
             Assert.That(executor.RunTicksRemaining, Is.EqualTo(executor.RunTicksTotal - 1));
             Assert.That(engine.Snapshot.InProcess.Single(i => i.Id == BasicMetals).InRuns, Is.EqualTo(HaulersMetal.Quantity));
             Assert.That(engine.Snapshot.Order(order.Id)!.Jobs,

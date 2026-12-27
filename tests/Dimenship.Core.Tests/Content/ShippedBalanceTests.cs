@@ -116,7 +116,7 @@ public class ShippedBalanceTests
             new ItemAmount(DefaultVessel.BasicMetals, 800_000), new ItemAmount(DefaultVessel.Component, 4_000),
         }));
         Assert.That(recipe.RequiredFacilityType, Is.EqualTo(FacilityType.Factory));
-        Assert.That(recipe.EffortPerRun, Is.EqualTo(new WorkAmount(800)));
+        Assert.That(recipe.Energy, Is.EqualTo(new EnergyAmount(2_400)));
         Assert.That(recipe.Inputs.Sum(i => Shipped.Catalog.Item(i.Item)!.WeightOf(i.Quantity)), Is.EqualTo(820_000));
     }
 

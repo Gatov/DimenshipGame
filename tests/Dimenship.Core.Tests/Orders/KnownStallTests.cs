@@ -434,7 +434,7 @@ public class KnownStallTests
         var engine = WithHold(new ItemAmount(BasicMetals, 80_000));
         var press = Order(engine, Component, 16_000, PressComponents, FactoryA);
         var ledger = new MaterialLedger(engine);
-        ledger.AdvanceUntil(() => Job(engine, press).WorkDoneThisRun > 0, 2_000, "the press run starts");
+        ledger.AdvanceUntil(() => Job(engine, press).TicksDoneThisRun > 0, 2_000, "the press run starts");
         Accept(engine, new CancelOrder(press.Id));
         var factory = Room(engine, FactoryA);
         Assert.That(factory.PendingScrap, Is.EqualTo(80_000), "fixture: the run is Scrap waiting in the room");

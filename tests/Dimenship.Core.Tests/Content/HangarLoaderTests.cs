@@ -19,7 +19,6 @@ public class HangarLoaderTests
                       "id": "pad",
                       "label": "Pad",
                       "type": "mission_dock",
-                      "workRatePerTick": 100,
                       "standingPowerDraw": 100,
                       "switchOverTicks": 30,
                       "bufferPermille": 25,

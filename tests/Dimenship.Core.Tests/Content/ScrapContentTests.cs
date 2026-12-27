@@ -26,8 +26,7 @@ public class ScrapContentTests
         Assert.That(recipe.Inputs, Is.EqualTo(new[] { new ItemAmount(Scrap, 80_000) }));
         Assert.That(recipe.Output, Is.EqualTo(new ItemAmount(DefaultVessel.BasicMetals, 72_000)));
         Assert.That(recipe.RequiredFacilityType, Is.EqualTo(FacilityType.MatterReactor));
-        Assert.That(recipe.EffortPerRun, Is.EqualTo(new WorkAmount(800)));
-        Assert.That(recipe.EnergyPerRun, Is.EqualTo(new EnergyAmount(2_400)));
+        Assert.That(recipe.Energy, Is.EqualTo(new EnergyAmount(2_400)));
 
         var scrap = catalog.Item(Scrap)!;
         Assert.That(scrap.Unit, Is.EqualTo(ItemUnit.Kilogram));
@@ -169,7 +168,7 @@ public class ScrapContentTests
     public void ARecipeByRequestOnly_IsRead_AndOtherwiseFalse()
     {
         var result = ContentTree.Valid()
-            .Edit(ContentTree.Schematics, "\"energyPerRun\": 200,", "\"energyPerRun\": 200, \"byRequestOnly\": true,")
+            .Edit(ContentTree.Schematics, "\"energy\": 200,", "\"energy\": 200, \"byRequestOnly\": true,")
             .Load();
 
         Assert.That(result.Errors, Is.Empty, Report(result));
@@ -205,8 +204,7 @@ public class ScrapContentTests
                       "id": "fit",
                       "output": { "item": "alloy", "quantity": 100 },
                       "inputs": [ { "item": "part", "quantity": 1000 } ],
-                      "effortPerRun": 1600,
-                      "energyPerRun": 200,
+                      "energy": 200,
                       "requiredFacilityType": "factory"
                     }
                 """);

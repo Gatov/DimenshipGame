@@ -525,8 +525,7 @@ public class OrderPlannerTests
         Id = new SchematicId(id),
         Output = output,
         Inputs = inputs,
-        EffortPerRun = new WorkAmount(800),
-        EnergyPerRun = new EnergyAmount(2_400),
+        Energy = new EnergyAmount(2_400),
         RequiredFacilityType = FacilityType.Factory,
     };
 
@@ -535,8 +534,7 @@ public class OrderPlannerTests
         Id = new SchematicId(id),
         Output = new ItemAmount(output, 1_000),
         Inputs = new[] { new ItemAmount(input, 1_000) },
-        EffortPerRun = new WorkAmount(800),
-        EnergyPerRun = new EnergyAmount(2_400),
+        Energy = new EnergyAmount(2_400),
         RequiredFacilityType = FacilityType.Factory,
     };
 }

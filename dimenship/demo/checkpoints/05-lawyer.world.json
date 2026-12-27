@@ -1,6 +1,6 @@
 {
-  "saveVersion": 17,
-  "contentVersion": "0.3.0",
+  "saveVersion": 18,
+  "contentVersion": "0.4.0",
   "savedAtTick": 548,
   "state": {
     "scenarioId": "campaign",
@@ -146,7 +146,6 @@
             "price": 0,
             "fitted": 0
           },
-          "workRatePermille": 1000,
           "configured": "extract_hydrogen",
           "switchOverRemaining": 0,
           "queue": [
@@ -673,7 +672,6 @@
             "price": 0,
             "fitted": 0
           },
-          "workRatePermille": 1000,
           "configured": "separate_basic",
           "switchOverRemaining": 0,
           "queue": [],
@@ -1199,7 +1197,6 @@
             "fitted": 0,
             "supplyLine": "reactor_b_feed"
           },
-          "workRatePermille": 1000,
           "configured": "separate_technical",
           "switchOverRemaining": 0,
           "queue": [],
@@ -1724,7 +1721,6 @@
             "price": 0,
             "fitted": 0
           },
-          "workRatePermille": 1000,
           "configured": "frame:hauler",
           "switchOverRemaining": 0,
           "queue": [],
@@ -2250,7 +2246,6 @@
             "fitted": 0,
             "supplyLine": "factory_b_feed_components"
           },
-          "workRatePermille": 1000,
           "configured": "assemble_modules",
           "switchOverRemaining": 0,
           "queue": [],
@@ -2776,7 +2771,6 @@
             "fitted": 0,
             "supplyLine": "factory_c_feed_modules"
           },
-          "workRatePermille": 1000,
           "configured": "assemble_frames",
           "switchOverRemaining": 0,
           "queue": [],
@@ -3302,7 +3296,6 @@
             "price": 0,
             "fitted": 0
           },
-          "workRatePermille": 1000,
           "switchOverRemaining": 0,
           "queue": [],
           "status": "NoTasksQueued",
@@ -3828,7 +3821,6 @@
             "fitted": 0,
             "supplyLine": "dock_b_supply"
           },
-          "workRatePermille": 1000,
           "switchOverRemaining": 0,
           "queue": [],
           "status": "NoTasksQueued",
@@ -4804,7 +4796,7 @@
           "completedRuns": 9,
           "runActive": true,
           "runAwaitingDeposit": false,
-          "workDoneThisRun": 800,
+          "ticksDoneThisRun": 8,
           "energyChargedThisRun": 486,
           "movedQuantity": 0,
           "loadedQuantity": 0,
@@ -4903,7 +4895,7 @@
           "completedRuns": 0,
           "runActive": false,
           "runAwaitingDeposit": false,
-          "workDoneThisRun": 0,
+          "ticksDoneThisRun": 0,
           "energyChargedThisRun": 0,
           "movedQuantity": 162400,
           "loadedQuantity": 163200,
@@ -5006,7 +4998,7 @@
           "completedRuns": 1,
           "runActive": false,
           "runAwaitingDeposit": false,
-          "workDoneThisRun": 0,
+          "ticksDoneThisRun": 0,
           "energyChargedThisRun": 0,
           "movedQuantity": 0,
           "loadedQuantity": 0,
@@ -5064,7 +5056,7 @@
           "completedRuns": 1,
           "runActive": false,
           "runAwaitingDeposit": false,
-          "workDoneThisRun": 0,
+          "ticksDoneThisRun": 0,
           "energyChargedThisRun": 0,
           "movedQuantity": 0,
           "loadedQuantity": 0,
@@ -5101,7 +5093,7 @@
           "completedRuns": 0,
           "runActive": false,
           "runAwaitingDeposit": false,
-          "workDoneThisRun": 0,
+          "ticksDoneThisRun": 0,
           "energyChargedThisRun": 0,
           "movedQuantity": 6500000,
           "loadedQuantity": 8000000,

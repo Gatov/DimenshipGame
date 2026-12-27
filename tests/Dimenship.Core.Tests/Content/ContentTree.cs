@@ -81,7 +81,7 @@ internal static class ContentTree
     /// bots need two letters.
     /// </summary>
     public static string Frame(char letter = 'A') =>
-        $"\"frame\": {{ \"letter\": \"{letter}\", \"volume\": 1000, \"mass\": 1000, \"power\": 0, \"cost\": [], \"work\": 1, \"energy\": 0, " +
+        $"\"frame\": {{ \"letter\": \"{letter}\", \"volume\": 1000, \"mass\": 1000, \"power\": 0, \"cost\": [], \"energy\": 1, " +
         "\"sockets\": [ { \"name\": \"tool\", \"kind\": \"tool\" } ] }";
 
     /// <summary>
@@ -109,7 +109,7 @@ internal static class ContentTree
         .Write(Fittings, """
             { "fittings": [
                 { "id": "drill", "label": "Drill", "kind": "tool", "volume": 100, "mass": 100, "power": 0, "cost": [],
-                  "work": 1, "energy": 0, "tool": { "purpose": "mining", "cutsPerTick": 250 } }
+                  "energy": 1, "tool": { "purpose": "mining", "cutsPerTick": 250 } }
             ] }
             """)
         .Write(Purposes, """
@@ -147,8 +147,7 @@ internal static class ContentTree
                       "id": "smelt",
                       "output": { "item": "alloy", "quantity": 100 },
                       "inputs": [ { "item": "ore", "quantity": 400 } ],
-                      "effortPerRun": 1600,
-                      "energyPerRun": 200,
+                      "energy": 200,
                       "requiredFacilityType": "matter_reactor"
                     }
                   ]
@@ -161,7 +160,8 @@ internal static class ContentTree
                       "id": "refinery",
                       "label": "Refinery",
                       "type": "matter_reactor",
-                      "workRatePerTick": 100,
+                      "runTicks": 16,
+                      "runEnergy": 200,
                       "standingPowerDraw": 150,
                       "switchOverTicks": 30,
                       "bufferPermille": 25,
@@ -173,7 +173,8 @@ internal static class ContentTree
                       "id": "collector",
                       "label": "Passive Collector",
                       "type": "extractor",
-                      "workRatePerTick": 100,
+                      "runTicks": 16,
+                      "runEnergy": 200,
                       "standingPowerDraw": 150,
                       "switchOverTicks": 30,
                       "bufferPermille": 25,

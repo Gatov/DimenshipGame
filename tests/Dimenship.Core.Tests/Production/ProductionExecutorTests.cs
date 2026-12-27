@@ -9,7 +9,7 @@ namespace Dimenship.Core.Tests.Production;
 /// <summary>
 /// A facility that is not a room (<c>commandable: false</c>) holds at most its one standing order: one
 /// task of its configured recipe, with no run count, never finished, and never a changeover (ruling R31,
-/// Task 12 fix round 1). These are the mechanics of a run that it shares with a room's: effort and run
+/// Task 12 fix round 1). These are the mechanics of a run that it shares with a room's: ticks and run
 /// length, inputs taken at the start and output put down at the end, room checked first, a finished run
 /// held until it fits, and one postponement written per cause. Choosing among queued tasks and a
 /// changeover between them went with the old executor; a room's changeover is <c>RoomTests</c>'.
@@ -23,14 +23,13 @@ public class ProductionExecutorTests
     private static readonly ExecutorId Reactor = new("reactor");
 
     /// <summary>A refinery turning 10 ore into 1 alloy on its standing order, with as much ore as the test needs.</summary>
-    private static WorldBuilder Smelter(long ore = 1_000, long effort = 100) =>
+    private static WorldBuilder Smelter(long ore = 1_000, long runTicks = 1) =>
         new WorldBuilder()
             .Item(Ore)
             .Item(Alloy)
             .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Ore, ore))
-            .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
-                effort: effort, inputs: new ItemAmount(Ore, 10))
-            .Producer(Reactor, FacilityType.MatterReactor, Smelt, commandable: false);
+            .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor, inputs: new ItemAmount(Ore, 10))
+            .Producer(Reactor, FacilityType.MatterReactor, Smelt, runTicks: runTicks, commandable: false);
 
     [Test]
     public void AnExecutor_NamesTheStorageItWorks()
@@ -54,12 +53,12 @@ public class ProductionExecutorTests
     [Test]
     public void RunTicksTotal_IsTheWholeRunsCost_AndRemainingCountsDownAgainstIt()
     {
-        var engine = Smelter(effort: 250).Engine();
+        var engine = Smelter(runTicks: 3).Engine();
 
         engine.Advance(1);
         var executor = engine.Snapshot.Executors.Single();
 
-        Assert.That(executor.RunTicksTotal, Is.EqualTo(3), "250 effort at 100 per tick");
+        Assert.That(executor.RunTicksTotal, Is.EqualTo(3));
         Assert.That(executor.RunTicksRemaining, Is.EqualTo(2));
     }
 
@@ -73,8 +72,8 @@ public class ProductionExecutorTests
             .Item(Alloy)
             .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Ore, 10))
             .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
-                effort: 500, inputs: new ItemAmount(Ore, 10))
-            .Producer(Reactor, FacilityType.MatterReactor, Smelt, commandable: false)
+                inputs: new ItemAmount(Ore, 10))
+            .Producer(Reactor, FacilityType.MatterReactor, Smelt, runTicks: 5, commandable: false)
             .Engine();
 
         engine.Advance(2);
@@ -113,11 +112,9 @@ public class ProductionExecutorTests
     }
 
     [Test]
-    public void RunLasts_CeilingOfEffortOverWorkRate()
+    public void ARun_LastsTheMachinesTime_AndItsOutputLandsAtTheEnd()
     {
-        // 250 effort at 100 per tick is three ticks, not two and a half: the last tick does the
-        // remaining 50 and the output lands at its end.
-        var engine = Smelter(effort: 250).Engine();
+        var engine = Smelter(runTicks: 3).Engine();
 
         engine.Advance(2);
         Assert.That(engine.Available(Hold, Alloy), Is.EqualTo(0), "still mid-run after two ticks");
@@ -127,9 +124,9 @@ public class ProductionExecutorTests
     }
 
     [Test]
-    public void RunLastsOneTick_WhenEffortEqualsWorkRate()
+    public void ARunOfOneTick_IsDoneInTheTickItStarts()
     {
-        var engine = Smelter(effort: 100).Engine();
+        var engine = Smelter().Engine();
 
         engine.Advance(1);
 
@@ -139,7 +136,7 @@ public class ProductionExecutorTests
     [Test]
     public void InputsAreConsumedAtRunStart_OutputAppearsOnlyAtRunEnd()
     {
-        var engine = Smelter(ore: 100, effort: 300).Engine();
+        var engine = Smelter(ore: 100, runTicks: 3).Engine();
 
         engine.Advance(1);
 
@@ -159,8 +156,7 @@ public class ProductionExecutorTests
             .Item(Ore)
             .Item(Alloy)
             .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Ore, 60))
-            .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
-                inputs: new ItemAmount(Ore, 10))
+            .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor, inputs: new ItemAmount(Ore, 10))
             .Producer(Reactor, FacilityType.MatterReactor, Smelt, commandable: false);
         var engine = world.Engine();
 
@@ -235,8 +231,8 @@ public class ProductionExecutorTests
             .Item(Alloy, holdCapacity: 3)
             .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Ore, 1_000))
             .Schematic(Smelt, new ItemAmount(Alloy, 1), FacilityType.MatterReactor,
-                effort: 300, inputs: new ItemAmount(Ore, 10))
-            .Producer(slow, FacilityType.MatterReactor, Smelt, commandable: false)
+                inputs: new ItemAmount(Ore, 10))
+            .Producer(slow, FacilityType.MatterReactor, Smelt, runTicks: 3, commandable: false)
             .Engine();
 
         engine.Advance(1);

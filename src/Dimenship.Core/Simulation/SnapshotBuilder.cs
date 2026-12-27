@@ -498,8 +498,8 @@ internal sealed class SnapshotBuilder
     }
 
     /// <summary>
-    /// Ticks left on the run in progress, derived from the work still to do rather than stored
-    /// separately. One source of truth: a stored countdown and an accumulated work total would
+    /// Ticks left on the run in progress, derived from the ticks already worked rather than stored
+    /// separately. One source of truth: a stored countdown and a count of ticks worked would
     /// drift apart the first time a run was postponed.
     /// </summary>
     private long RunTicksRemaining(FacilityInstance executor)
@@ -509,20 +509,12 @@ internal sealed class SnapshotBuilder
             return 0;
         }
 
-        var effort = JobRecipe.Of(_catalog, task.Job).EffortPerRun.Value;
-        var left = effort - task.WorkDoneThisRun;
-        if (left <= 0)
-        {
-            return 0;
-        }
-
-        var rate = _resolve.WorkRate(executor);
-        return IntMath.CeilDiv(left, rate);
+        return Math.Max(0, _resolve.Shape(executor, task.Job).TicksOf(1) - task.TicksDoneThisRun);
     }
 
     /// <summary>
     /// Ticks a whole run costs, derived the same way and for the same reason. Neither the
-    /// schematic's effort nor the facility's work rate can change while a run is in progress, so
+    /// schematic's energy nor the facility's run can change while a run is in progress, so
     /// this is fixed from the moment the run starts without needing a field to hold it — and a
     /// postponement, which does no work, cannot move it.
     /// </summary>
@@ -533,10 +525,7 @@ internal sealed class SnapshotBuilder
             return 0;
         }
 
-        var effort = JobRecipe.Of(_catalog, task.Job).EffortPerRun.Value;
-        var rate = _resolve.WorkRate(executor);
-
-        return IntMath.CeilDiv(effort, rate);
+        return _resolve.Shape(executor, task.Job).TicksOf(1);
     }
 
     /// <summary>

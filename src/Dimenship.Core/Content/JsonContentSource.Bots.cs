@@ -65,15 +65,14 @@ public sealed partial class JsonContentSource
         var mass = Kilograms(dto.Mass, "mass", path, $"{at}.mass", errors);
         var power = Power(dto.Power, path, $"{at}.power", errors);
         var cost = Cost(dto.Cost, items, path, $"{at}.cost", errors);
-        var work = Positive(dto.Work, path, $"{at}.work", errors);
-        var energy = NonNegative(dto.Energy, path, $"{at}.energy", errors);
+        var energy = Positive(dto.Energy, path, $"{at}.energy", errors);
         var sockets = Sockets(dto.Sockets, path, $"{at}.sockets", errors);
 
         return errors.Count > before
             ? null
             : new FrameDefinition(
                 letter!.Value, volume!.Value, mass!.Value, power!.Value, cost,
-                new WorkAmount(work!.Value), new EnergyAmount(energy!.Value), sockets);
+                new EnergyAmount(energy!.Value), sockets);
     }
 
     /// <summary>
@@ -149,8 +148,7 @@ public sealed partial class JsonContentSource
             var mass = Kilograms(dto.Mass, "mass", path, $"{at}.mass", errors);
             var power = Power(dto.Power, path, $"{at}.power", errors);
             var cost = Cost(dto.Cost, items, path, $"{at}.cost", errors);
-            var work = Positive(dto.Work, path, $"{at}.work", errors);
-            var energy = NonNegative(dto.Energy, path, $"{at}.energy", errors);
+                var energy = Positive(dto.Energy, path, $"{at}.energy", errors);
             var tool = Tool(dto.Tool, kind, purposes, path, $"{at}.tool", errors);
             var thruster = Thruster(dto.Thruster, kind, path, $"{at}.thruster", errors);
             CheckAcceleration(thruster, mass, items, path, $"{at}.thruster.force", errors);
@@ -161,7 +159,7 @@ public sealed partial class JsonContentSource
 
             result.Add(new FittingDefinition(
                 new FittingId(id!), label!, kind!.Value, volume!.Value, mass!.Value, power!.Value, cost,
-                new WorkAmount(work!.Value), new EnergyAmount(energy!.Value), tool, thruster));
+                new EnergyAmount(energy!.Value), tool, thruster));
         }
 
         return result;

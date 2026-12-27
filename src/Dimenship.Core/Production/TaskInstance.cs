@@ -81,13 +81,13 @@ public sealed class TaskInstance
     /// </summary>
     public bool RunAwaitingDeposit { get; internal set; }
 
-    /// <summary>Work completed on the run in progress. Resets when a run is deposited.</summary>
-    public long WorkDoneThisRun { get; internal set; }
+    /// <summary>Ticks of the run in progress that were worked. A tick refused power is none. Resets when a run is deposited.</summary>
+    public long TicksDoneThisRun { get; internal set; }
 
     /// <summary>
     /// Energy charged so far for the run in progress. Tracked cumulatively rather than as a
     /// per-tick slice so the rounding remainder settles itself on the final tick and a completed
-    /// run has charged exactly the schematic's energy, however the effort divides by work rate.
+    /// run has charged exactly the schematic's energy, however its ticks divide it.
     /// </summary>
     public long EnergyChargedThisRun { get; internal set; }
 

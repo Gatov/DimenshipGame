@@ -2239,7 +2239,7 @@ internal sealed class RandomPlayer
         long sum = State.Orders.All.Count(o => o.IsFinished) * 1_000_003L + State.Orders.NextOrderId * 7;
         foreach (var task in State.Tasks.All)
         {
-            sum += task.CompletedRuns * 31L + task.MovedQuantity + task.LoadedQuantity + task.WorkDoneThisRun;
+            sum += task.CompletedRuns * 31L + task.MovedQuantity + task.LoadedQuantity + task.TicksDoneThisRun;
         }
 
         foreach (var order in State.Orders.Ranked)

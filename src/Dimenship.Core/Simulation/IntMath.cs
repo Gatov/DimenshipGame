@@ -8,7 +8,7 @@ public static class IntMath
 {
     /// <summary>
     /// How many whole units of <paramref name="per"/> cover <paramref name="amount"/>: the ticks a
-    /// run of some effort takes at a work rate, the ticks a haul takes at a throughput, the runs
+    /// run takes that is too much for its machine, the ticks a haul takes at a throughput, the runs
     /// that make a deficit. It was written out ten times between the engine and the planner, and a
     /// run must cost the same number of ticks to the planner that estimates it as to the engine
     /// that runs it (#65 item 3). <paramref name="amount"/> is not negative and

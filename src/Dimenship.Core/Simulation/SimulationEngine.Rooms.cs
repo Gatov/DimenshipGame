@@ -375,7 +375,7 @@ public sealed partial class SimulationEngine
         }
 
         run.RunActive = false;
-        run.WorkDoneThisRun = 0;
+        run.TicksDoneThisRun = 0;
         run.EnergyChargedThisRun = 0;
         room.Current = null;
     }
@@ -486,7 +486,7 @@ public sealed partial class SimulationEngine
 
         room.Current = job.Id;
         job.RunActive = true;
-        job.WorkDoneThisRun = 0;
+        job.TicksDoneThisRun = 0;
         job.EnergyChargedThisRun = 0;
         job.State = TaskState.Running;
         job.LastReason = null;
@@ -512,12 +512,11 @@ public sealed partial class SimulationEngine
 
     /// <summary>
     /// One tick of a room's run, powered by the same rule as every run (<see cref="PowerRefused"/>), and
-    /// its output put down when its effort is done.
+    /// its output put down when its last tick is done.
     /// </summary>
     private RoomWait? WorkRun(FacilityInstance room, TaskInstance job)
     {
-        var effort = JobRecipe.Of(Catalog, job.Job).EffortPerRun.Value;
-        var charge = RunCharge(room, job, out var work, out var targetTotal);
+        var charge = RunCharge(room, job);
         if (PowerRefused(job, charge) is not null)
         {
             _starvedThisTick = true;
@@ -525,8 +524,8 @@ public sealed partial class SimulationEngine
             return RoomWait.NoPower;
         }
 
-        Work(room, job, charge, work, targetTotal);
-        return job.WorkDoneThisRun < effort || PutDown(room, job) ? RoomWait.None : RoomWait.StorageFull;
+        Work(room, job, charge);
+        return !RunIsWorked(room, job) || PutDown(room, job) ? RoomWait.None : RoomWait.StorageFull;
     }
 
     /// <summary>
@@ -558,7 +557,7 @@ public sealed partial class SimulationEngine
 
         job.RunActive = false;
         job.RunAwaitingDeposit = false;
-        job.WorkDoneThisRun = 0;
+        job.TicksDoneThisRun = 0;
         job.EnergyChargedThisRun = 0;
         job.CompletedRuns++;
         job.RecordAttempt(State.Clock.Tick, TaskAttemptOutcome.RunCompleted, null);

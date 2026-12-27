@@ -172,7 +172,7 @@ public sealed partial class SimulationEngine
 
         executor.Current = task.Id;
         task.RunActive = true;
-        task.WorkDoneThisRun = 0;
+        task.TicksDoneThisRun = 0;
         task.EnergyChargedThisRun = 0;
         task.State = TaskState.Running;
         task.LastReason = null;
@@ -197,8 +197,7 @@ public sealed partial class SimulationEngine
 
     private void AdvanceRun(FacilityInstance executor, TaskInstance task)
     {
-        var effort = JobRecipe.Of(Catalog, task.Job).EffortPerRun.Value;
-        var charge = RunCharge(executor, task, out var work, out var targetTotal);
+        var charge = RunCharge(executor, task);
 
         if (PowerRefused(task, charge) is { } left)
         {
@@ -212,10 +211,10 @@ public sealed partial class SimulationEngine
             return;
         }
 
-        Work(executor, task, charge, work, targetTotal);
+        Work(executor, task, charge);
         executor.Status = ExecutorStatus.RunningTask;
 
-        if (task.WorkDoneThisRun >= effort)
+        if (RunIsWorked(executor, task))
         {
             TryDeposit(executor, task);
         }
@@ -249,31 +248,28 @@ public sealed partial class SimulationEngine
         return null;
     }
 
-    /// <summary>One tick of granted work on a run: its charge drawn, its work done, and it running.</summary>
-    private void Work(FacilityInstance executor, TaskInstance task, long charge, long work, long targetTotal)
+    /// <summary>One tick of granted work on a run: its charge drawn, a tick of it done, and it running.</summary>
+    private void Work(FacilityInstance executor, TaskInstance task, long charge)
     {
         State.Vessel.Energy.DrawLastTick += charge;
         executor.PowerDrawLastTick += charge;
-        task.EnergyChargedThisRun = targetTotal;
-        task.WorkDoneThisRun += work;
+        task.EnergyChargedThisRun += charge;
+        task.TicksDoneThisRun++;
         task.State = TaskState.Running;
         task.LastReason = null;
         task.PostponedAtTick = null;
     }
 
     /// <summary>
-    /// This tick's energy charge for a run, and the work it buys. Charged cumulatively rather than
-    /// as a per-tick slice: the final tick's work equals the full effort, so the target lands
-    /// exactly on the schematic's energy and the rounding remainder settles itself.
+    /// What a run draws in its next tick: all it will have drawn by the end of that tick less what it has drawn already, so the
+    /// rounding remainder settles itself (<see cref="RunShape.ChargedBy"/>).
     /// </summary>
-    private long RunCharge(FacilityInstance executor, TaskInstance task, out long work, out long targetTotal)
-    {
-        var schematic = JobRecipe.Of(Catalog, task.Job);
-        var effort = schematic.EffortPerRun.Value;
-        work = Math.Min(WorkRate(executor), effort - task.WorkDoneThisRun);
-        targetTotal = schematic.EnergyPerRun.Value * (task.WorkDoneThisRun + work) / effort;
-        return targetTotal - task.EnergyChargedThisRun;
-    }
+    private long RunCharge(FacilityInstance executor, TaskInstance task) =>
+        _resolve.Shape(executor, task.Job).ChargedBy(1, task.TicksDoneThisRun + 1) - task.EnergyChargedThisRun;
+
+    /// <summary>Whether every tick of the run in progress is done, so that its output can be put down.</summary>
+    private bool RunIsWorked(FacilityInstance executor, TaskInstance task) =>
+        task.TicksDoneThisRun >= _resolve.Shape(executor, task.Job).TicksOf(1);
 
     private bool TryDeposit(FacilityInstance executor, TaskInstance task)
     {
@@ -302,7 +298,7 @@ public sealed partial class SimulationEngine
         _storage.Deposit(storage, schematic.Output.Item, schematic.Output.Quantity);
         task.RunActive = false;
         task.RunAwaitingDeposit = false;
-        task.WorkDoneThisRun = 0;
+        task.TicksDoneThisRun = 0;
         task.EnergyChargedThisRun = 0;
         task.CompletedRuns++;
         task.RecordAttempt(State.Clock.Tick, TaskAttemptOutcome.RunCompleted, null);

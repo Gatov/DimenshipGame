@@ -104,14 +104,19 @@ internal sealed class Resolver(ContentCatalog catalog, WorldState state)
         catalog.Storage(storage.Archetype)
         ?? throw new KeyNotFoundException($"No storage archetype '{storage.Archetype}'.");
 
-    /// <summary>Work per tick after upgrades, floored at one: a facility that does no work per
-    /// tick would never finish a run, and a permille of zero is a content error, not a rate.</summary>
-    public long WorkRate(FacilityInstance facility) =>
-        Math.Max(1, Archetype(facility).WorkRatePerTick * facility.WorkRatePermille / 1000);
+    /// <summary>
+    /// A machine's run, which upgrades will move here and nowhere else. A mission dock has none, and asking for one is a fault
+    /// in the caller: nothing it could be given would make a dock's job finish.
+    /// </summary>
+    public MachineRun Run(FacilityInstance facility) =>
+        Archetype(facility).Run ?? throw new InvalidOperationException($"{facility.Id} makes nothing, so it has no run.");
+
+    /// <summary>What a job is on the machine that does it: how much a run of it makes, how long one takes and what it draws.</summary>
+    public RunShape Shape(FacilityInstance facility, TaskAction job) => Run(facility).Of(JobRecipe.Of(catalog, job));
 
     public long SwitchOverTicks(FacilityInstance facility) => Archetype(facility).SwitchOverTicks;
 
-    /// <inheritdoc cref="WorkRate"/>
+    /// <summary>What a line takes on in a tick after upgrades, floored at one: a line that takes nothing on would never finish a haul.</summary>
     public long Throughput(TransportInstance line) =>
         Math.Max(1, Archetype(line).ThroughputPerTick * line.ThroughputPermille / 1000);
 

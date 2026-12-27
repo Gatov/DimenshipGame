@@ -87,16 +87,9 @@ public class ScenarioSeederTests
     }
 
     [Test]
-    public void EveryUpgradePermille_StartsAtOneThousand()
+    public void TheOpeningVessel_HasFiveSlotsUnbuilt()
     {
-        // Nothing moves these yet. They exist so that when something does, it moves one number on
-        // one instance and no schematic, task or run in flight is touched.
         var state = Shipped.State();
-
-        foreach (var facility in state.Vessel.Facilities)
-        {
-            Assert.That(facility.WorkRatePermille, Is.EqualTo(1000), facility.Id.Value);
-        }
 
         Assert.That(
             state.Vessel.Facilities.Count(f => !f.Built), Is.EqualTo(5),

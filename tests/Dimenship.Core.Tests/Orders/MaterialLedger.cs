@@ -154,8 +154,7 @@ internal sealed class MaterialLedger
             Id = new SchematicId($"frame:{frame}"),
             Inputs = takes.Select(t => new ItemAmount(t.Key, t.Value)).ToList(),
             Output = new ItemAmount(frame, 1_000),
-            EffortPerRun = new WorkAmount(Math.Max(1, (built?.Work.Value ?? 0) + fittings.Sum(f => f.Work.Value))),
-            EnergyPerRun = new EnergyAmount((built?.Energy.Value ?? 0) + fittings.Sum(f => f.Energy.Value)),
+            Energy = new EnergyAmount((built?.Energy.Value ?? 0) + fittings.Sum(f => f.Energy.Value)),
             RequiredFacilityType = FacilityType.Factory,
         };
     }
