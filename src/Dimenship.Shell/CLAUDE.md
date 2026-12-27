@@ -75,6 +75,23 @@ capped, one not and one reading the wall, so a hitch could spend the uncapped tr
 fade finish in a frame or two of the video because the wall had moved on while the frames had not.
 A recording therefore draws what a live run draws.
 
+**`ReplayLaneLayout` is where a replay's lanes stand** (trip simulation spec, Decision 13; look A of
+`docs/art/trip-simulation/`), in layout units: a lane 10 high and 4 apart, 6 and 3 past four bots, with a margin of 4
+over the first and under the last where a mark's pip and the moment's cap stand.
+
+- **The lanes are shown whole or not at all** (`HeightIn`): they take their height from the scene, and where that would
+  leave it under `SceneLeast` (96) none is shown. Half the lanes would read as the whole crew.
+- **A tick stands where the scrub bar's handle stands for it** (`X`, `TickAt`): the view hands in the scrub's two ends
+  each frame and no width is kept here, so a button coming or going in the row cannot part a mark from the handle.
+  **A press means the nearest tick and a reading the tick the pointer is in** (`TickUnder`, -1 off the scrub): a
+  tooltip rounded as a press is names the next span over the last half tick of this one.
+- **The scrub bar gives the legend the room it lacks** (`LegendWidth`, `LegendSpare`): the legend stands right of the
+  scrub, which is the one control of its row that stretches, so its room is otherwise the clock's and the buttons' at
+  any size of window, and a one-bot replay or a trip with a wait has no legend. The scrub keeps `ScrubLeast` (240).
+  **A legend that still does not all fit is left out whole** (`Legend`), for the same reason as the lanes.
+- `LaneAt`, `InBand`, `MarkLaneAt` and `MarkAt` say what a pointer is on: a mark's pip stands half over its lane's top edge, so
+  the room just over a lane is that lane's for a mark, and a pointer within `MarkReach` of a mark means the mark.
+
 **The evidence trip's actors are posed here** (`docs/superpowers/specs/2026-12-17-evidence-drone-design.md`).
 `HoverFlight` (the bot's place, lean, clamps and thrust), `HoverEye` (where its lens looks) and `CleanerGait` (her legs, by
 two-bone reach, with the standing foot still) are functions of the authored legs and the moment and of nothing remembered, so

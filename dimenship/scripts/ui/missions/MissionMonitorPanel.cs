@@ -87,7 +87,7 @@ public sealed partial class MissionMonitorPanel : PanelBase
     {
         if (_last?.Missions.FirstOrDefault(m => m.Id == id) is { } mission)
         {
-            Model.Open(mission, _context.Catalog);
+            Model.Open(mission, _context.Catalog, _last);
             Redraw();
         }
     }
@@ -98,7 +98,7 @@ public sealed partial class MissionMonitorPanel : PanelBase
     /// </summary>
     public void OpenSimulation(SimulatedTrip trip)
     {
-        Model.OpenSimulation(trip);
+        Model.OpenSimulation(trip, _last ?? _context.Snapshot());
         Redraw();
     }
 
@@ -229,7 +229,7 @@ public sealed partial class MissionMonitorPanel : PanelBase
         {
             _feed.Visible = false;
             _log.Visible = false;
-            _replay.Show(PadWord(replay.Mission.Dock), replay, snapshot, model.Simulation);
+            _replay.Show(PadWord(replay.Mission.Dock), replay, model.Lanes, snapshot, model.Simulation);
         }
         else if (mainKey.Pad is { } pad && featured?.Mission is { } mission)
         {
@@ -245,7 +245,8 @@ public sealed partial class MissionMonitorPanel : PanelBase
                 report = report.Prepend(comparison).ToList();
             }
 
-            _feed.Show(PadWord(pad), mission, report, news,
+            // A live feed's lines lead nowhere: there is no moment of a trip on screen to go to.
+            _feed.Show(PadWord(pad), mission, ReportLine.Plain(report), news,
                 news is null ? null : EventNews.Sentence(news, snapshot, _context.Catalog, about: pad));
         }
         else

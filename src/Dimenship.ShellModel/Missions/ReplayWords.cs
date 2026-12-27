@@ -1,0 +1,43 @@
+namespace Dimenship.ShellModel.Missions;
+
+/// <summary>
+/// Every word a replay's lanes and marks show (trip simulation spec, Decisions 13 to 15), in one place, as
+/// <c>SimulationWords</c> holds a simulation's. A view that wrote its own would be where the legend and a span's
+/// tooltip came to name one thing two ways.
+/// </summary>
+public static class ReplayWords
+{
+    public const string Flying = "FLYING";
+    public const string Cutting = "CUTTING";
+    public const string Unloading = "UNLOADING";
+    public const string Waiting = "WAITING";
+    public const string Holding = "HOLDING CARGO";
+    public const string Idle = "IDLE";
+
+    /// <summary>The preparation and the flights out and home, drawn once across every lane.</summary>
+    public const string Transit = "IN TRANSIT";
+
+    /// <summary>What a mark on a lane is, for the legend. Its tooltip is the line itself.</summary>
+    public const string Mark = "A LINE OF THE REPORT";
+
+    /// <summary>The chip of a replay whose trip took another length than it plays (<see cref="MissionReplay.UnderNewerRules"/>).</summary>
+    public const string NewerRules = "REPLAYED UNDER NEWER RULES";
+
+    /// <summary>That chip's tooltip.</summary>
+    public const string NewerRulesTip = "The rules have changed since this trip flew. This is the trip as they fly it today.";
+
+    /// <summary>A kind of span, for the legend.</summary>
+    public static string Of(LaneKind kind) => kind switch
+    {
+        LaneKind.Flying => Flying,
+        LaneKind.Cutting => Cutting,
+        LaneKind.Unloading => Unloading,
+        LaneKind.Waiting => Waiting,
+        LaneKind.Holding => Holding,
+        LaneKind.Idle => Idle,
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "A kind of span with no word."),
+    };
+
+    /// <summary>A span's tooltip: its kind and its length in the report's own unit, <c>WAITING 12 S</c>.</summary>
+    public static string Span(LaneKind kind, long ticks) => $"{Of(kind)} {ticks} S";
+}

@@ -35,6 +35,17 @@ namespace Dimenship.Ui;
 /// simulation leads to, sent through <see cref="ShellActions.Execute"/>. A real trip's replay offers SIMULATE where its
 /// line in the log does.
 /// </para>
+/// <para>
+/// <b>Under the picture stand the trip's lanes, a flown trip's and a simulation's alike</b> (Decisions 13 to 15;
+/// <see cref="ReplayLanesView"/>): made once as the replay opens, from the trip it was opened on, since the replay's own
+/// record is the trip at the moment on screen. A press on a lane goes to that place as the scrub would; a press on a
+/// mark, or on a line of the report that is about a moment, goes to its tick and holds the replay there. The lanes
+/// take their height from the picture and are given up whole where it would be left too short to follow
+/// (<see cref="ReplayLaneLayout.HeightIn"/>), so the picture and the lanes share a plain control this view lays out:
+/// in a box the lanes' height would be a minimum, the console could not be dragged shorter than it, and they would
+/// never go. A replay whose trip took another length than it plays wears <see cref="ReplayWords.NewerRules"/> in the
+/// row, where SIMULATION stands, and as the scene's line.
+/// </para>
 /// </summary>
 public sealed partial class MissionReplayView : VBoxContainer
 {
@@ -46,6 +57,19 @@ public sealed partial class MissionReplayView : VBoxContainer
 
     private readonly ShellContext _context;
     private readonly MissionFeedView _feed;
+
+    /// <summary>The picture over the lanes, laid out by <see cref="Place"/> and by no container.</summary>
+    private readonly Control _body;
+    private readonly ReplayLanesView _lanesView;
+
+    /// <summary>
+    /// The lanes of the trip being played, as the model made them when the replay opened, or null for one with none: a
+    /// site with no field, the corridor's.
+    /// </summary>
+    private ReplayLanes? _lanes;
+
+    /// <summary>The words of a replay flown under other rules than its trip, in the row every size of the view keeps.</summary>
+    private readonly PanelContainer _newer;
     private readonly Button _play;
     private readonly Button _speed;
     private readonly HSlider _scrub;
@@ -71,8 +95,6 @@ public sealed partial class MissionReplayView : VBoxContainer
     /// <summary>The trip SIMULATE opens the setup on: the one being replayed, while its field is on offer.</summary>
     private MissionId? _again;
 
-    /// <summary>The vessel as last delivered. Set before any replay is.</summary>
-    private WorldSnapshot _snapshot = null!;
     private string _padWord = "";
 
     /// <summary>The standing the feed last took, which it is handed again only when the phase changes.</summary>
@@ -80,6 +102,16 @@ public sealed partial class MissionReplayView : VBoxContainer
 
     /// <summary>What the row last showed, so its words are built only when they change and not every frame.</summary>
     private (bool Playing, int Speed, long Tick)? _row;
+
+    /// <summary>
+    /// Empty room right of the scrub, as wide as the legend lacks there (<see cref="ReplayLaneLayout.LegendSpare"/>).
+    /// The legend stands right of the scrub's end and the scrub is the one control of the row that stretches, so
+    /// without it the legend has the width of the clock and the buttons and no more, at any size of window.
+    /// </summary>
+    private readonly Control _legendRoom;
+
+    /// <summary>The gap between two controls of the row, which the legend's room is reckoned with.</summary>
+    private const int RowGap = ShellPalette.SpaceMd;
 
     /// <summary>
     /// The handle is held: time waits for it. Were the replay left to run, it would pull the handle
@@ -93,11 +125,20 @@ public sealed partial class MissionReplayView : VBoxContainer
     public MissionReplayView(ShellContext context)
     {
         _context = context;
-        _feed = new MissionFeedView(context.Catalog) { SizeFlagsVertical = SizeFlags.ExpandFill };
-        AddChild(_feed);
+        _body = new Control { SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
+        _body.Resized += Place;
+        AddChild(_body);
+
+        _feed = new MissionFeedView(context.Catalog);
+        _feed.MomentPressed += tick => GoTo(tick, hold: true);
+        _body.AddChild(_feed);
+
+        _lanesView = new ReplayLanesView { Visible = false };
+        _lanesView.Pressed += (tick, mark) => GoTo(tick, hold: mark);
+        _body.AddChild(_lanesView);
 
         var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
+        row.AddThemeConstantOverride("separation", RowGap);
         AddChild(row);
 
         _play = new Button { CustomMinimumSize = new Vector2(PlayWidth, 0) };
@@ -125,6 +166,9 @@ public sealed partial class MissionReplayView : VBoxContainer
         _scrub.ValueChanged += value => _replay?.Seek((int)value);
         row.AddChild(_scrub);
 
+        _legendRoom = new Control { Visible = false, MouseFilter = MouseFilterEnum.Ignore };
+        row.AddChild(_legendRoom);
+
         _time = ShellTheme.Text("", ShellTheme.Value);
         _time.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
         _time.VerticalAlignment = VerticalAlignment.Center;
@@ -133,6 +177,11 @@ public sealed partial class MissionReplayView : VBoxContainer
         _mark = ShellTheme.LitChip(SimulationWords.Mark);
         _mark.Visible = false;
         row.AddChild(_mark);
+
+        _newer = ShellTheme.DashedChip(ReplayWords.NewerRules);
+        _newer.TooltipText = ReplayWords.NewerRulesTip;
+        _newer.Visible = false;
+        row.AddChild(_newer);
 
         _simulate = new Button { Text = SimulationWords.Simulate, Visible = false };
         _simulate.Pressed += () =>
@@ -159,13 +208,12 @@ public sealed partial class MissionReplayView : VBoxContainer
     }
 
     /// <summary>
-    /// Shows <paramref name="replay"/> of a trip from the pad <paramref name="padWord"/> names.
-    /// Called with every snapshot; a replay already showing is left where it stands. The snapshot says what the trip's
-    /// bots are called.
+    /// Shows <paramref name="replay"/> of a trip from the pad <paramref name="padWord"/> names, over its
+    /// <paramref name="lanes"/> (<see cref="MissionMonitorModel.Lanes"/>). Called with every snapshot; a replay already
+    /// showing is left where it stands. The snapshot is the vessel as it is now, which the row's offers are asked of.
     /// </summary>
-    public void Show(string padWord, MissionReplay replay, WorldSnapshot snapshot, SimulatedTrip? simulation)
+    public void Show(string padWord, MissionReplay replay, ReplayLanes? lanes, WorldSnapshot snapshot, SimulatedTrip? simulation)
     {
-        _snapshot = snapshot;
         if (!ReferenceEquals(replay, _replay))
         {
             _replay = replay;
@@ -175,10 +223,66 @@ public sealed partial class MissionReplayView : VBoxContainer
             _row = null;
             _dragging = false;
             _feed.Forget();
+
+            _lanes = lanes;
+            _lanesView.Show(lanes);
+            _newer.Visible = replay.UnderNewerRules;
+            Place();
             Present(replay, 0);
         }
 
         Offer(replay, snapshot);
+    }
+
+    /// <summary>
+    /// Stands the picture over the lanes: the lanes at the height their bots need, or not at all where that would leave
+    /// the picture under its least height. Never some of them.
+    /// </summary>
+    private void Place()
+    {
+        var gap = GetThemeConstant("separation");
+        var high = ReplayLaneLayout.HeightIn((int)_body.Size.Y - gap, _lanes?.Bots.Count ?? 0);
+
+        _lanesView.Visible = high > 0;
+        _lanesView.Position = new Vector2(0, _body.Size.Y - high);
+        _lanesView.Size = new Vector2(_body.Size.X, high);
+        _feed.Position = Vector2.Zero;
+        _feed.Beside = high > 0 ? high + gap : 0;
+        _feed.Size = new Vector2(_body.Size.X, _body.Size.Y - _feed.Beside);
+    }
+
+    /// <summary>
+    /// Has the scrub give up the room the legend lacks right of <paramref name="end"/>, the scrub's end in the lanes'
+    /// own x. The room there and the scrub's width are reckoned as they would be with nothing given, so the answer
+    /// settles and does not chase itself: at once where the scrub alone stretches, and over a few frames while a GIVE
+    /// button shares the row's spare width with it.
+    /// </summary>
+    private void GiveLegendRoom(float end)
+    {
+        var given = _legendRoom.Visible ? _legendRoom.Size.X + RowGap : 0f;
+        var spare = _lanesView.Visible
+            ? ReplayLaneLayout.LegendSpare(_lanesView.LegendNeed, _lanesView.Size.X - end - given, _scrub.Size.X + given)
+            : 0f;
+        if (spare > 0f != _legendRoom.Visible || _legendRoom.CustomMinimumSize.X != spare)
+        {
+            _legendRoom.CustomMinimumSize = new Vector2(spare, 0);
+            _legendRoom.Visible = spare > 0f;
+        }
+    }
+
+    /// <summary>Goes to <paramref name="tick"/> of the trip, and stands there when a mark or a line of the report asked.</summary>
+    private void GoTo(long tick, bool hold)
+    {
+        if (_replay is not { } replay)
+        {
+            return;
+        }
+
+        replay.SeekTick(tick);
+        if (hold)
+        {
+            replay.Hold();
+        }
     }
 
     /// <summary>
@@ -258,21 +362,32 @@ public sealed partial class MissionReplayView : VBoxContainer
         {
             // No ticker: the pad's latest news is about today and not about the trip on screen.
             _shown = replay.Mission;
-            if (_simulation is { } simulation)
+
+            // The report stands once the craft is home, as a trip's does, and is the lanes': the report's lines, each with
+            // the moment it is about. A trip with no lanes has no run and so no report.
+            var report = replay.Mission.Phase == MissionPhase.Delivered && _lanes is { } lanes ? lanes.Report : Array.Empty<ReportLine>();
+            if (_simulation is not null)
             {
-                // Its report is its own, and stands once the copies are home, as a trip's does.
-                var report = replay.Mission.Phase == MissionPhase.Delivered ? simulation.Report(_snapshot) : Array.Empty<string>();
                 _feed.Show(
                     _padWord, replay.Mission, report, latest: null, sentence: null,
                     source: SimulationWords.Source, mark: SimulationWords.Mark);
             }
             else
             {
-                _feed.Show($"REPLAY · {_padWord}", replay.Mission, MissionMonitorModel.ReportOf(replay.Mission, _snapshot), latest: null, sentence: null);
+                _feed.Show(
+                    $"REPLAY · {_padWord}", replay.Mission, report, latest: null, sentence: null,
+                    source: replay.UnderNewerRules ? ReplayWords.NewerRules : null);
             }
         }
 
         _feed.Frame(delta, replay.Tick, replay.SubTickPermille, replay.MsPerTick);
+
+        // Asked of the scrub each frame: the row's buttons come and go, and the scrub's ends with them.
+        var start = _scrub.GlobalPosition.X - _lanesView.GlobalPosition.X + (ShellTheme.SliderGrabberSize / 2f);
+        var end = start + _scrub.Size.X - ShellTheme.SliderGrabberSize;
+        GiveLegendRoom(end);
+        _lanesView.Between(start, end);
+        _lanesView.Moment(replay.TicksFromLaunch, replay.SubTickPermille);
         Controls(replay);
     }
 

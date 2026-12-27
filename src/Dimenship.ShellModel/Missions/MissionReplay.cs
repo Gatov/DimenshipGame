@@ -82,6 +82,27 @@ public sealed class MissionReplay
         }
     }
 
+    /// <summary>Launch to landing, in ticks, as the trip flies under today's rules.</summary>
+    public long Length => _length / 1000;
+
+    /// <summary>
+    /// The trip took another number of ticks than this replay does (trip simulation spec, Decision 15): the rules have
+    /// changed since it flew, and what plays is the trip as they fly it today. A replay is worked out with today's
+    /// catalog and keeps no record of the flight, so the tick the craft docked (<see cref="MissionState.DockedAtTick"/>)
+    /// is the one witness, and a retune that leaves the length as it was goes unsaid. Never true of a simulation, which
+    /// docked nowhere: it was flown under today's rules to begin with.
+    /// </summary>
+    public bool UnderNewerRules => _trip.DockedAtTick is { } docked && docked - _trip.DepartedAtTick != Length;
+
+    /// <summary>How many whole ticks after the launch this moment is: what <see cref="SeekTick"/> takes.</summary>
+    public long TicksFromLaunch => _at / 1000;
+
+    /// <summary>
+    /// Stops time where it stands, until PLAY. A press on a mark or on a line of the report sends the replay to a moment
+    /// and holds it there: left running, the moment the player asked to see would be gone before they had looked.
+    /// </summary>
+    public void Hold() => Playing = false;
+
     /// <summary>The tick this moment was, on the clock of the trip's own day.</summary>
     public long Tick => _trip.DepartedAtTick + (_at / 1000);
 
@@ -136,6 +157,13 @@ public sealed class MissionReplay
     /// end stops there.
     /// </summary>
     public void Seek(int permille) => MoveTo(_length * Math.Clamp(permille, 0, 1000) / 1000);
+
+    /// <summary>
+    /// Goes to the start of the tick <paramref name="ticksFromLaunch"/> after the launch, exactly, and keeps playing or
+    /// standing as it was. It is how a replay is sent to a moment the trip's report names: a permille of a long trip is
+    /// several ticks wide, so <see cref="Seek"/> would land beside the moment and not on it. Past either end is that end.
+    /// </summary>
+    public void SeekTick(long ticksFromLaunch) => MoveTo(Math.Clamp(ticksFromLaunch, 0, Length) * 1000);
 
     private void MoveTo(long at)
     {

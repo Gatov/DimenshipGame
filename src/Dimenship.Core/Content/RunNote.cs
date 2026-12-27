@@ -37,10 +37,20 @@ public readonly record struct BotShare(int Bay, long Amount);
 /// <see cref="Lack"/> is why a bot stayed aboard, and <see cref="Reading"/> what it could do as it flew: one lack is told in
 /// two ways (<see cref="BotLackText"/>), and a report that looked the bot up would tell of what it is fitted with now. A
 /// report is worked out again with its run and never saved.
+/// <para>
+/// <see cref="At"/> is the tick of the work the line is about, from 0 (trip simulation spec, Decision 14): a wait's
+/// first tick, the first tick a bot stood loaded, the tick a rock was found gone, and the tick after the last cut of a
+/// rock that was split. A line about the whole trip has none: why a bot never left, a short trip, the full hold, the
+/// work limit. It is the tick the report is already ordered by, kept and not dropped, so a screen can lead from a line
+/// to its moment without working the trip out a second time and disagreeing with it. It is part of a note's equality,
+/// so two equal runs have every line at the same moment, and <see cref="Text"/> never reads it: the report's words say
+/// how long and where, and when is the lane's to show.
+/// </para>
 /// </summary>
 public sealed record RunNote(
     RunNoteKind Kind, int Bay = 0, int Rock = 0, int OtherBay = 0, long Ticks = 0, long Amount = 0,
-    IReadOnlyList<int>? Untargeted = null, IReadOnlyList<BotShare>? Shares = null, BotLack Lack = BotLack.None, BotReading? Reading = null)
+    IReadOnlyList<int>? Untargeted = null, IReadOnlyList<BotShare>? Shares = null, BotLack Lack = BotLack.None, BotReading? Reading = null,
+    long? At = null)
 {
     /// <summary>
     /// The line as the Missions panel shows it: <c>HM-K8 AND HM-B3 SPLIT ROCK 3: 350 KG EACH</c>. A field's rocks are
@@ -74,11 +84,11 @@ public sealed record RunNote(
     /// <summary>Equal when every number is equal and the rocks and shares listed are the same, so two runs compare.</summary>
     public bool Equals(RunNote? other) =>
         other is not null && Kind == other.Kind && Bay == other.Bay && Rock == other.Rock && OtherBay == other.OtherBay
-        && Ticks == other.Ticks && Amount == other.Amount && Lack == other.Lack && Reading == other.Reading
+        && Ticks == other.Ticks && Amount == other.Amount && Lack == other.Lack && Reading == other.Reading && At == other.At
         && (Untargeted ?? Array.Empty<int>()).SequenceEqual(other.Untargeted ?? Array.Empty<int>())
         && (Shares ?? Array.Empty<BotShare>()).SequenceEqual(other.Shares ?? Array.Empty<BotShare>());
 
-    public override int GetHashCode() => HashCode.Combine(Kind, Bay, Rock, OtherBay, Ticks, Amount, Lack);
+    public override int GetHashCode() => HashCode.Combine(Kind, Bay, Rock, OtherBay, Ticks, Amount, Lack, At);
 
     private static string SplitWords(int rock, IReadOnlyList<BotShare> shares, IReadOnlyDictionary<int, string> crew)
     {

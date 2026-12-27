@@ -154,6 +154,26 @@ public static class ShellPalette
     public static readonly Color ProjectionGuide = Color.FromHtml("2E5A66");
 
     /// <summary>
+    /// The tones of a replay's lanes (trip simulation spec, Decision 13; look A of <c>docs/art/trip-simulation/</c>): a
+    /// flat bar a bot, a tone a kind of span. Each is a colour the feed above already uses for the same thing, so a
+    /// lane needs no key to be half read: the art's cyan for the bot at work and dimmed for it on its way, the accent
+    /// for a hand-over, and amber, the shell's colour for a wait that may need the player, full for time lost and
+    /// dimmed for time spent carrying. A quiet span is an empty slot. Declared below the colours they are made of.
+    /// </summary>
+    public static readonly Color LaneTravel = new(Projection, 0.30f);
+    public static readonly Color LaneWork = Projection;
+    public static readonly Color LaneHandover = Accent;
+    public static readonly Color LaneLost = StateWarn;
+    public static readonly Color LaneBurdened = new(StateWarn, 0.42f);
+    public static readonly Color LaneQuiet = BgSlot;
+
+    /// <summary>The hairline round a quiet span and round the transits, which are fills too dark to be seen without one.</summary>
+    public static readonly Color LaneEdge = BorderCard;
+
+    /// <summary>A mark on a lane and the line of the moment on screen: the brightest thing on the band, on a dark rim.</summary>
+    public static readonly Color LaneMark = TextTitle;
+
+    /// <summary>
     /// A miner's laser at a rock: the core of its beam, the soft glow about it, and the white-hot point it cuts at, which
     /// three in ten of the specks it throws off still have. Brighter and greener than the art they cross, so the one thing
     /// at work on a stage of outlines is seen first. The glow is <see cref="StateOk"/>'s hue and is declared below it.
@@ -413,6 +433,13 @@ public static class ShellPalette
     /// interface scale setting's job.
     /// </summary>
     public const int FontMicro = 11;
+
+    /// <summary>
+    /// A bot's name beside its lane once the lanes are thin (more than four bots, at nine units apart): the one text
+    /// under <see cref="FontMicro"/>, because a name a line of micro tall would lie over the name under it. The name is
+    /// also in every line of the report and every tooltip, so this size only says which lane is whose.
+    /// </summary>
+    public const int FontLaneCompact = 9;
 
     /// <summary>Body text and controls. Up from 11, then 12, for the reasons
     /// <see cref="FontMicro"/> gives.</summary>

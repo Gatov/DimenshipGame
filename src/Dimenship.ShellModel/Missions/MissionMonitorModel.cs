@@ -126,6 +126,20 @@ public sealed class MissionMonitorModel : IParked
     }
 
     /// <summary>
+    /// A trip that is home as a lane for each bot under its replay (<see cref="ReplayLanes"/>), its bots named as
+    /// <see cref="ReportOf"/> names them, so the texts of its <see cref="ReplayLanes.Report"/> are that report line
+    /// for line. Null for a trip with no run, and for one that is not home: a pad's live feed has no lanes, and a
+    /// replay asks once with the trip it was opened on and never with <see cref="MissionReplay.Mission"/>, the trip at
+    /// the moment on screen.
+    /// </summary>
+    public static ReplayLanes? LanesOf(MissionState mission, StratumDefinition site, WorldSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(mission);
+        ArgumentNullException.ThrowIfNull(snapshot);
+        return ReplayLanes.Of(mission, site, CrewNames.Of(mission, snapshot));
+    }
+
+    /// <summary>
     /// A landed trip's length beside the last trip's with as many bots to the same site (demo teaches the miners spec,
     /// Decision 4): <c>HOME IN 2:29. LAST TRIP WITH 2 BOTS: 3:37</c>. Null until the craft is home, for a trip with no
     /// field run, and when no such trip came before it.
@@ -235,6 +249,17 @@ public sealed class MissionMonitorModel : IParked
     public SimulatedTrip? Simulation { get; private set; }
 
     /// <summary>
+    /// The lanes of the trip <see cref="Replay"/> plays, a simulation's its own, and null for a trip with no run (the
+    /// corridor's) and while nothing plays. Made with the replay and cleared with it (<see cref="EndReplay"/>), from
+    /// the trip it was opened on: the replay's <see cref="MissionReplay.Mission"/> is that trip at the moment on screen
+    /// and has no lanes until its end. Its bots are named once, as the vessel names them when it opens, so a bot
+    /// renamed while its replay stands keeps the old name on its lane and in the report beside it alike. Kept here and
+    /// not by the view, which is freed on every switch of the console's panel and could pair a replay with lanes made
+    /// for another.
+    /// </summary>
+    public ReplayLanes? Lanes { get; private set; }
+
+    /// <summary>
     /// The feed the player is looking at: <see cref="Featured"/>, or null while a replay stands over it.
     /// Every rule about what has been seen asks this and never <see cref="Featured"/>, which through a
     /// replay is only what CLOSE goes back to.
@@ -246,7 +271,7 @@ public sealed class MissionMonitorModel : IParked
     /// feed of one still away, and one that is home from its launch again, in place of any replay open
     /// before it. A trip with nothing to show changes nothing.
     /// </summary>
-    public void Open(MissionState mission, ContentCatalog catalog)
+    public void Open(MissionState mission, ContentCatalog catalog, WorldSnapshot snapshot)
     {
         switch (TripLog.LinkOf(mission, catalog))
         {
@@ -255,7 +280,9 @@ public sealed class MissionMonitorModel : IParked
                 break;
             case TripLink.Replay:
                 EndReplay();
-                Replay = new MissionReplay(mission, catalog.Stratum(mission.Site)!);
+                var site = catalog.Stratum(mission.Site)!;
+                Replay = new MissionReplay(mission, site);
+                Lanes = LanesOf(mission, site, snapshot);
                 break;
         }
     }
@@ -264,12 +291,14 @@ public sealed class MissionMonitorModel : IParked
     /// Plays <paramref name="trip"/> in the main space from its launch, as a replay of a real trip is played and in place
     /// of whatever was open. Nothing featured is on screen while it plays, so a launch waits as a card.
     /// </summary>
-    public void OpenSimulation(SimulatedTrip trip)
+    public void OpenSimulation(SimulatedTrip trip, WorldSnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(trip);
+        ArgumentNullException.ThrowIfNull(snapshot);
         EndReplay();
         Replay = new MissionReplay(trip.Mission, trip.Field.Site);
         Simulation = trip;
+        Lanes = trip.Lanes(snapshot);
     }
 
     /// <summary>Whatever is playing stops, a simulation with it. The one place a replay ends.</summary>
@@ -277,6 +306,7 @@ public sealed class MissionMonitorModel : IParked
     {
         Replay = null;
         Simulation = null;
+        Lanes = null;
     }
 
     /// <summary>

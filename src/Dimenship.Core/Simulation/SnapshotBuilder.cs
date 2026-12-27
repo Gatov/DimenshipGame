@@ -259,6 +259,7 @@ internal sealed class SnapshotBuilder
         {
             Bots = mission.Bots.ToList(),
             Builds = mission.Builds.ToList(),
+            DockedAtTick = mission.Phase is MissionPhase.Unloading or MissionPhase.Delivered ? mission.ArrivesAtTick : null,
         };
     }
 

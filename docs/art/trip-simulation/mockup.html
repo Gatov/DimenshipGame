@@ -177,6 +177,72 @@
   .closeup { background: linear-gradient(to bottom, #0c2230, #123244); padding: 20px 24px; display: flex; gap: 28px; align-items: flex-start; width: max-content; position: relative; }
   .closeup .col { display: flex; flex-direction: column; gap: 6px; }
   .closeup .what { font: 400 7.5px/1.3 PlexC; color: #B9C4CA; }
+
+  /* ---- Step 2: a lane for each bot, under the scene (Task 0 of the lanes plan) ---- */
+  .lz { position: absolute; left: 0; width: 1206px; }
+  .lz > *, .lz .lane > * { position: absolute; }
+  .lz .lane { left: 0; width: 1206px; }
+  .lz .nm { left: 0; width: 140px; font-size: 11px; color: var(--dim); white-space: nowrap; display: flex; align-items: center; }
+  .lz.compact .nm { font-size: 9px; }
+  .lz .tr { border: 1px solid var(--border-card); background: var(--bg-panel); color: var(--faint); font-size: 10px; display: flex; align-items: center; justify-content: center; white-space: nowrap; overflow: hidden; }
+  .lz .now { width: 1px; background: var(--title); box-shadow: 0 0 4px var(--proj); z-index: 3; }
+  .lz .now::before { content: ""; position: absolute; left: -3px; top: -1px; border-top: 4px solid var(--title); border-left: 3.5px solid transparent; border-right: 3.5px solid transparent; }
+  .lz .tip { background: var(--bg-panel); border: 1px solid var(--border-card); color: var(--title); font: 400 11px/14px PlexC; padding: 3px 6px; white-space: nowrap; z-index: 6; border-radius: 3px; }
+  .lz .lg { left: 774px; top: 0; display: grid; gap: 1px 12px; font-size: 10px; line-height: 12px; color: var(--dim); white-space: nowrap; }
+  .lz .lg span { display: flex; align-items: center; gap: 4px; }
+  .lz .lg .sw { position: relative; display: inline-block; width: 16px; height: 9px; flex: none; }
+  .lz .lg .sw > i { position: absolute; left: 0; right: 0; }
+  .lz .lg .mk { position: static; margin: 0 2px; flex: none; }
+  .sp { top: 0; bottom: 0; overflow: hidden; }
+  .sp span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 600 10px/1 PlexC; white-space: nowrap; }
+  .mk { z-index: 2; }
+
+  /* A: tone. One flat bar a bot, as the scrub bar is; a kind is a colour of the palette. */
+  .LA .k-F { background: rgba(156,230,242,.30); }
+  .LA .k-C { background: var(--proj); }
+  .LA .k-U { background: var(--accent); }
+  .LA .k-W { background: var(--warn); }
+  .LA .k-H { background: rgba(255,176,0,.42); }
+  .LA .k-I { background: var(--bg-slot); box-shadow: inset 0 0 0 1px var(--border-card); }
+  .LA .mk { top: -4px; width: 7px; height: 7px; margin-left: -3.5px; background: var(--title); border: 1px solid var(--bg-base); transform: rotate(45deg); }
+  .LA.compact .mk { top: -3px; width: 5px; height: 5px; margin-left: -2.5px; }
+
+  /* B: height. A trace, as a trend line is: work stands up, standing lies on the floor. */
+  .LB .k-C { background: var(--proj); }
+  .LB .k-U { background: rgba(156,230,242,.14); box-shadow: inset 0 0 0 1px var(--proj); }
+  .LB .k-F { top: 50%; background: rgba(156,230,242,.34); }
+  .LB .k-W { top: auto; height: 3px; background: var(--warn); }
+  .LB .k-H { top: auto; height: 7px; box-shadow: inset 0 0 0 1px var(--warn); border-bottom: 3px solid var(--warn); }
+  .LB .k-I { top: auto; height: 1px; background: var(--faint); }
+  .LB .tr { background: none; border: 0; border-bottom: 1px dashed var(--faint); align-items: flex-end; padding-bottom: 2px; }
+  .LB .mk { top: -5px; bottom: 0; width: 1px; background: var(--title); }
+  .LB .mk::after { content: ""; position: absolute; left: 1px; top: 0; border-left: 6px solid var(--title); border-top: 3px solid transparent; border-bottom: 3px solid transparent; }
+  .LB.compact .mk { top: -3px; }
+  .LB.compact .mk::after { border-left-width: 4px; border-top-width: 2px; border-bottom-width: 2px; }
+
+  /* C: hatching. One colour; a kind is a pattern, and a long stand says its own name. */
+  .LC .k-C { background: var(--proj); }
+  .LC .k-F { background: repeating-linear-gradient(135deg, rgba(156,230,242,.8) 0 1.5px, transparent 1.5px 5px); box-shadow: inset 0 0 0 1px var(--line); }
+  .LC .k-U { background: repeating-linear-gradient(90deg, var(--proj) 0 2px, transparent 2px 4px); }
+  .LC .k-W { border: 1px dashed var(--proj); color: var(--title); }
+  .LC .sp span { justify-content: flex-start; padding-left: 9px; }
+  .LC .k-H { background: repeating-linear-gradient(45deg, rgba(156,230,242,.5) 0 1px, transparent 1px 4px), repeating-linear-gradient(135deg, rgba(156,230,242,.5) 0 1px, transparent 1px 4px); box-shadow: inset 0 0 0 1px var(--line); color: var(--title); }
+  .LC .k-H span { background: rgba(10,13,15,.7); inset: 2px 2px; }
+  .LC .k-I { box-shadow: inset 0 -1px 0 var(--guide); }
+  .LC .tr { background: none; border-color: var(--line); color: var(--dim); }
+  .LC .mk { top: 50%; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; background: var(--title); color: var(--bg-base); font: 500 9px/11px PlexM; text-align: center; }
+  .LC.compact .mk { width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; font-size: 7px; line-height: 9px; }
+
+  .newer { border: 1px dashed var(--proj); color: var(--proj); border-radius: 4px; padding: 2px 6px; font-size: 11px; line-height: 14px; white-space: nowrap; }
+  .lnk { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+  .lpanel { position: relative; width: 1592px; }
+  .lpanel > * { position: absolute; }
+  .rv { width: 1206px; }
+  .rv > * { position: absolute; left: 0; }
+  body[data-lanes] > section:not(#lanes) { display: none; }
+  body[data-lanes] { padding: 0; width: max-content; }
+  body[data-lanes="compare"] { padding: 20px 24px; }
+  body[data-lanes] #lanes { margin: 0; }
 </style>
 </head>
 <body>
@@ -189,6 +255,7 @@
 <section id="A"></section>
 <section id="B"></section>
 <section id="C"></section>
+<section id="lanes"></section>
 
 <script>
 const ART = {"hauler": {"vb": "0 0 1200 720", "body": "<path d=\"M450 300 H690 L730 332 V408 L690 440 H450 L414 408 V332 Z\"/> <path d=\"M450 314 H686 L716 338 M716 402 L686 426 H450\" stroke-width=\"1\"/> <path d=\"M500 314 V426 M610 314 V426 M660 314 V426\" stroke-width=\"1\"/> <path d=\"M512 330 H598 M512 338 H566 M622 330 H648 M622 412 H648\" stroke-width=\"1\"/> <rect x=\"520\" y=\"352\" width=\"66\" height=\"50\" rx=\"4\"/> <circle cx=\"553\" cy=\"377\" r=\"10\"/> <circle cx=\"553\" cy=\"377\" r=\"4\" stroke-width=\"1\"/> <rect x=\"340\" y=\"326\" width=\"74\" height=\"88\" rx=\"6\"/> <path d=\"M356 326 V414 M398 326 V414\" stroke-width=\"1\"/> <circle cx=\"377\" cy=\"370\" r=\"10\"/> <circle cx=\"377\" cy=\"370\" r=\"4\" stroke-width=\"1\"/> <ellipse cx=\"340\" cy=\"370\" rx=\"14\" ry=\"44\"/> <ellipse cx=\"340\" cy=\"370\" rx=\"9\" ry=\"32\" stroke-width=\"1\"/> <ellipse cx=\"340\" cy=\"370\" rx=\"5\" ry=\"18\" stroke-width=\"1\"/> <path d=\"M470 300 L452 232 M492 300 L474 232 M461 266 H483\" /> <rect x=\"400\" y=\"200\" width=\"88\" height=\"32\" rx=\"10\"/> <path d=\"M420 200 V232 M466 200 V232\" stroke-width=\"1\"/> <ellipse cx=\"400\" cy=\"216\" rx=\"6\" ry=\"16\"/> <path d=\"M470 440 L452 508 M492 440 L474 508 M461 474 H483\"/> <rect x=\"400\" y=\"508\" width=\"88\" height=\"32\" rx=\"10\"/> <path d=\"M420 508 V540 M466 508 V540\" stroke-width=\"1\"/> <ellipse cx=\"400\" cy=\"524\" rx=\"6\" ry=\"16\"/> <path d=\"M560 300 L576 256 H656 L640 300\"/> <path d=\"M576 300 L592 256 M592 300 L608 256 M608 300 L624 256 M624 300 L640 256\" stroke-width=\"1\"/> <path d=\"M684 300 V256\"/> <path d=\"M660 238 H708 Q702 256 684 256 Q666 256 660 238 Z\"/> <path d=\"M664 238 L684 220 L704 238\" stroke-width=\"1\"/> <circle cx=\"684\" cy=\"208\" r=\"10\"/> <circle cx=\"684\" cy=\"208\" r=\"4\" stroke-width=\"1\"/> <rect x=\"434\" y=\"288\" width=\"14\" height=\"12\" rx=\"2\"/> <path d=\"M434 294 H424 M441 288 V278\" stroke-width=\"1\"/> <rect x=\"434\" y=\"440\" width=\"14\" height=\"12\" rx=\"2\"/> <path d=\"M434 446 H424 M441 452 V462\" stroke-width=\"1\"/> <path d=\"M730 336 L920 226 M730 404 L920 514\"/> <path d=\"M730 354 L920 290 M730 386 L920 450\" stroke-width=\"1\"/> <ellipse cx=\"790\" cy=\"370\" rx=\"10\" ry=\"69\" stroke-width=\"1.5\"/> <ellipse cx=\"855\" cy=\"370\" rx=\"16\" ry=\"106\" stroke-width=\"1.5\"/> <ellipse cx=\"920\" cy=\"370\" rx=\"24\" ry=\"144\"/> <ellipse cx=\"920\" cy=\"370\" rx=\"18\" ry=\"134\" stroke-width=\"1\"/> <rect x=\"730\" y=\"361\" width=\"140\" height=\"18\" rx=\"3\"/> <path d=\"M760 356 V384 M790 356 V384 M820 356 V384\" stroke-width=\"1\"/> <path d=\"M870 354 H892 L906 364 V376 L892 386 H870 Z\"/> <circle cx=\"884\" cy=\"370\" r=\"10\"/> <circle cx=\"884\" cy=\"370\" r=\"4\" stroke-width=\"1\"/> <path d=\"M520 440 L532 456 H638 L650 440\"/> <path d=\"M556 440 L562 456 M585 440 V456 M614 440 L608 456\" stroke-width=\"1\"/> <path d=\"M585 456 V460\"/> <circle cx=\"585\" cy=\"470\" r=\"10\"/> <circle cx=\"585\" cy=\"470\" r=\"4\" stroke-width=\"1\"/>"}, "craft": {"vb": "0 0 128 128", "body": "<path d=\"M64 11.8 L109.21 37.9 L109.21 90.1 L64 116.2 L18.79 90.1 L18.79 37.9 Z\" stroke-width=\"3.33\"/> <path d=\"M64 19 L102.97 41.5 L102.97 86.5 L64 109 L25.03 86.5 L25.03 41.5 Z\" stroke-width=\"1.67\"/> <path d=\"M64 31.6 L92.06 47.8 L92.06 80.2 L64 96.4 L35.94 80.2 L35.94 47.8 Z\" stroke-width=\"1\"/> <path d=\"M64 11.8 L64 10 M109.21 37.9 L110.77 37 M109.21 90.1 L110.77 91 M64 116.2 L64 118 M18.79 90.1 L17.23 91 M18.79 37.9 L17.23 37\" stroke-width=\"2\"/> <circle cx=\"64\" cy=\"6.85\" r=\"3.15\" stroke-width=\"2\"/> <circle cx=\"113.49\" cy=\"35.43\" r=\"3.15\" stroke-width=\"2\"/> <circle cx=\"113.49\" cy=\"92.57\" r=\"3.15\" stroke-width=\"2\"/> <circle cx=\"64\" cy=\"121.15\" r=\"3.15\" stroke-width=\"2\"/> <circle cx=\"14.51\" cy=\"92.57\" r=\"3.15\" stroke-width=\"2\"/> <circle cx=\"14.51\" cy=\"35.42\" r=\"3.15\" stroke-width=\"2\"/> <path d=\"M64 43.3 L64 19 M81.93 53.65 L102.97 41.5 M81.93 74.35 L102.97 86.5 M64 84.7 L64 109 M46.07 74.35 L25.03 86.5 M46.07 53.65 L25.03 41.5\" stroke-width=\"1.33\"/> <path d=\"M75.11 26.76 L90.69 35.76 L92.94 31.87 L77.36 22.87 Z M90.69 92.24 L75.11 101.24 L77.36 105.13 L92.94 96.13 Z M52.89 101.24 L37.31 92.24 L35.06 96.13 L50.64 105.13 Z M26.2 73 L26.2 55 L21.7 55 L21.7 73 Z M37.31 35.76 L52.89 26.76 L50.64 22.87 L35.06 31.87 Z\" stroke-width=\"1.67\"/> <path d=\"M101.8 55 L101.8 73 L106.3 73 L106.3 55 Z\" stroke-width=\"1.67\" stroke-dasharray=\"3 2.5\"/> <path d=\"M109.21 55.5 H114.51 L117.51 58.5 M109.21 72.5 H114.51 L117.51 69.5\" stroke-width=\"2.33\"/>"}, "drive": {"vb": "0 0 128 128", "body": "<circle cx=\"64\" cy=\"64\" r=\"20.7\" stroke-width=\"3\"/> <circle cx=\"64\" cy=\"64\" r=\"15.75\" stroke-width=\"1.33\" stroke-dasharray=\"4 3\"/> <path d=\"M68.05 56.99 L71.88 50.36 M72.1 64 L79.75 64 M68.05 71.01 L71.88 77.64 M59.95 71.01 L56.12 77.64 M55.9 64 L48.25 64 M59.95 56.99 L56.12 50.36\" stroke-width=\"1.67\"/> <path d=\"M68.05 56.99 L72.1 64 L68.05 71.01 L59.95 71.01 L55.9 64 L59.95 56.99 Z\" stroke-width=\"2\"/> <circle cx=\"64\" cy=\"64\" r=\"3.15\" stroke-width=\"1.67\"/>"}, "miner": {"vb": "0 0 24 24", "body": "<path d=\"M3 10.125 L5.25 8.625 L6.375 8.625 L5.625 4.5 L9.75 4.5 L9 8.625 L12.75 8.625 L20.25 4.5 L22.125 5.625 L22.125 18.375 L20.25 19.5 L12.75 15.375 L9 15.375 L9.75 19.5 L5.625 19.5 L6.375 15.375 L5.25 15.375 L3 13.875 Z\" fill=\"currentColor\" fill-opacity=\"0.35\"/>"}, "p1": {"vb": "0 0 32 32", "body": "<path d=\"M5 12 L9 6 L17 4 L25 6 L28 12 L27 21 L22 27 L13 28 L6 24 L4 18 Z\"/> <path d=\"M9 6 L14 13 L27 21\" stroke-width=\"1.5\"/> <path d=\"M27 21 L22 18\" stroke-width=\"1.5\"/>"}, "p2": {"vb": "0 0 32 32", "body": "<path d=\"M3 15 L7 10 L15 8 L24 9 L29 13 L28 19 L22 23 L12 24 L5 21 Z\"/> <path d=\"M7 10 L13 15 L22 23\" stroke-width=\"1.5\"/> <path d=\"M22 23 L24 17\" stroke-width=\"1.5\"/>"}, "p3": {"vb": "0 0 32 32", "body": "<path d=\"M6 10 L12 5 L20 5 L26 10 L28 17 L25 24 L18 28 L10 27 L5 21 L4 15 Z\"/> <path d=\"M12 5 L15 14 L25 24\" stroke-width=\"1.5\"/> <path d=\"M5 21 L11 19\" stroke-width=\"1.5\"/>"}, "p4": {"vb": "0 0 32 32", "body": "<path d=\"M4 20 L9 8 L16 3 L22 9 L28 13 L25 23 L17 29 L9 26 Z\"/> <path d=\"M16 3 L15 17 L25 23 M15 17 L9 26\" stroke-width=\"1.5\"/> <path d=\"M28 13 L20 15\" stroke-width=\"1.5\"/>"}, "p5": {"vb": "0 0 32 32", "body": "<path d=\"M5 14 L8 7 L15 4 L21 7 L19 12 L24 14 L28 19 L24 26 L15 28 L8 25 L4 20 Z\"/> <path d=\"M19 12 L16 18 L8 25\" stroke-width=\"1.5\"/> <path d=\"M28 19 L21 20\" stroke-width=\"1.5\"/>"}};
@@ -384,6 +451,169 @@ for (const k of Object.keys(V)) {
     <div class="view" data-view="close"><span class="tag">Close up, at twice the size</span>${closeup(k)}</div>
     <div class="view" data-view="result"><span class="tag">The result, playing in the console at 1536 by 864</span>${result(k)}</div>`;
 }
+
+// ================= Step 2: a lane for each bot (Task 0 of docs/superpowers/plans/2026-12-27-replay-lanes-and-marks.md) =================
+// ?lanes=A|B|C&view=mid|end|eight shows one picture in the whole shell; ?lanes=compare&view=mid|end|eight|close the three, one under another.
+// The trip is 192 ticks: 10 preparing and 20 out, 142 of work, 20 home. Every number is a placeholder.
+const L = 192, WS = 30, WE = 172, X0 = 148, X1 = 758, LEAST = 96, ROW = 30;
+const KIND = { F: "FLYING", C: "CUTTING", U: "UNLOADING", W: "WAITING", H: "HOLDING CARGO", I: "IDLE" };
+const TWO = [
+  { name: "HM-K8", spans: [["F",30,38],["C",38,52],["F",52,60],["U",60,64],["F",64,74],["C",74,90],["H",90,104],["F",104,112],["U",112,116],["F",116,124],["C",124,140],["F",140,148],["U",148,152],["I",152,172]],
+    marks: [[52,"S"],[90,"H"]] },
+  { name: "HM-B3", spans: [["F",30,40],["C",40,52],["F",52,62],["U",62,66],["F",66,84],["C",84,92],["W",92,116],["F",116,124],["U",124,128],["F",128,136],["C",136,150],["F",150,160],["U",160,164],["I",164,172]],
+    marks: [[52,"S"],[76,"G"],[92,"W"]] },
+];
+const REPORT = nm => [
+  ["SIMULATED 3:12 · AS FLOWN 3:37 · LANDED 8,000 KG · AS FLOWN 8,000 KG", null],
+  [`${nm("HM-K8")} AND ${nm("HM-B3")} SPLIT ROCK 1: 1,000 AND 619 KG`, 52],
+  [`${nm("HM-B3")} FOUND ROCK 4 GONE: ${nm("HM-K8")} HAD CUT IT`, 76],
+  [`${nm("HM-K8")} HELD CARGO 14 S: NO RULE RETURNS IT`, 90],
+  [`${nm("HM-B3")} WAITED 24 S AT ROCK 6: NO ROCK MATCHED ITS TARGET`, 92],
+  ["THE HOLD IS FULL", null],
+];
+const rng = s => () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+const EIGHT = ["HM-K8","HM-B3","HM-R5","HM-A1","HM-C2","HM-D4","HM-E6","HM-F7"].map((name, i) => {
+  if (i === 6) return { name, spans: [["I", WS, WE]], marks: [] };   // one that stayed aboard: one span, no mark
+  const r = rng(11 + i * 29); let t = WS; const spans = [], marks = [];
+  const push = (k, n) => { const e = Math.min(WE, t + n); if (e > t) { const last = spans[spans.length - 1]; if (last && last[0] === k) last[2] = e; else spans.push([k, t, e]); } t = e; };
+  while (t < WE - 8) {
+    push("F", 6 + Math.floor(r() * 8)); push("C", 8 + Math.floor(r() * 12));
+    const x = r();
+    if (x < .2 && t < WE - 20) { marks.push([t, "W"]); push("W", 8 + Math.floor(r() * 16)); }
+    else if (x < .34 && t < WE - 20) { marks.push([t, "H"]); push("H", 6 + Math.floor(r() * 10)); }
+    else if (x < .5 && t < WE) marks.push([t, "S"]);
+    push("F", 6 + Math.floor(r() * 8)); push("U", 4);
+  }
+  push("I", WE - t);
+  return { name, spans, marks };
+});
+
+const LOOK = { A: { h: 10, g: 4, hc: 6, gc: 3 }, B: { h: 16, g: 4, hc: 10, gc: 3 }, C: { h: 14, g: 3, hc: 9, gc: 2 } };
+const lanesHeight = (v, n) => { const k = LOOK[v], c = n > 4; return n * (c ? k.hc : k.h) + (n - 1) * (c ? k.gc : k.g); };
+
+const legend = (v, compact) => {
+  const sw = k => `<span><b class="sw"><i class="sp k-${k}" style="position:absolute"></i></b>${KIND[k]}</span>`;
+  if (v === "A") return `<div class="lg" style="grid-template-columns:repeat(${compact ? 2 : 4},max-content)">${"FCUWHI".split("").map(sw).join("")}<span><i class="mk"></i>&nbsp;A LINE OF THE REPORT</span></div>`;
+  if (v === "C") return `<div class="lg" style="grid-template-columns:repeat(${compact ? 2 : 3},max-content)">${"FCU".split("").map(sw).join("")}${[["S","SPLIT"],["G","FOUND GONE"],["W","WAITED"],["H","HELD CARGO"]].map(([m, w]) => `<span><i class="mk">${m}</i>${w}</span>`).join("")}</div>`;
+  return "";   // B prints no legend: the shape is meant to say it, and a span's tooltip names its kind.
+};
+
+const lanesBand = (v, bots, o) => {
+  const k = LOOK[v], c = bots.length > 4, h = c ? k.hc : k.h, g = c ? k.gc : k.g, H = lanesHeight(v, bots.length);
+  const X = t => X0 + (X1 - X0) * t / L, box = (a, b) => `left:${X(a)}px;width:${X(b) - X(a)}px`;
+  let html = "";
+  for (const [a, b] of [[0, WS], [WE, L]]) html += `<div class="tr" style="${box(a, b)};top:0;height:${H}px">${H >= 14 && X(b) - X(a) > 56 ? "IN TRANSIT" : ""}</div>`;
+  bots.forEach((bot, i) => {
+    const y = i * (h + g);
+    html += `<div class="nm" style="top:${y}px;height:${h}px">${bot.name}${o.virtual ? " (VIRTUAL)" : ""}</div><div class="lane" style="top:${y}px;height:${h}px">`;
+    for (const [kind, a, b] of bot.spans) {
+      const text = v === "C" && !c && kind === "W" ? `WAITING ${b - a} S` : v === "C" && !c && kind === "H" ? `HELD ${b - a} S` : "";
+      html += `<div class="sp k-${kind}" style="${box(a, b)}">${text && X(b) - X(a) > text.length * 5.2 + 12 ? `<span>${text}</span>` : ""}</div>`;
+    }
+    for (const [t, m] of bot.marks) html += `<div class="mk" style="left:${X(t)}px">${v === "C" ? m : ""}</div>`;
+    html += `</div>`;
+  });
+  html += `<div class="now" style="left:${X(o.now)}px;top:-3px;height:${H + 6}px"></div>` + legend(v, c);
+  if (o.tip) html += `<div class="tip" style="left:${X(o.tip.at) + 10}px;bottom:${H + 8}px">${o.tip.text}</div>`;
+  return `<div class="lz L${v}${c ? " compact" : ""}" style="height:${H}px;bottom:${ROW + 4}px">${html}</div>`;
+};
+
+const lminer = (x, y, name, kg) => `<div style="position:absolute;left:${x}px;top:${y}px">${art("miner", 44, 44, C.proj, 1.6)}</div><div class="rd" style="left:${x - 8}px;top:${y - 18}px">${name} ${kg}</div>`;
+// The feed keeps its own rule: its strips take a fifth of its height at most, the bottom one going first, and the report
+// stands only with the bottom strip and inside 45%.
+const lfeed = (o) => {
+  const S = 18, head = S <= .2 * o.h, foot = 2 * S <= .2 * o.h, f = o.h / 196;
+  const rh = o.report ? Math.ceil(o.report.length / 2) * 14 + 6 : 0, rep = o.report && foot && rh <= .45 * o.h - 2 * S;
+  const title = `${o.sim ? '<span class="chipc" style="margin-right:6px">SIMULATION</span>' : "REPLAY · "}PAD 1 · SHALLOW RIFT · ${o.done ? "DELIVERED" : "WORKING · LANDED 2,400 kg · ABOARD 400 kg"}`;
+  return `<div class="feed${o.sim ? " sim" : ""}" style="top:0;width:1206px;height:${o.h}px">
+    <div class="scene"></div>
+    <svg style="position:absolute;left:0;top:0" width="1206" height="${o.h}"><circle cx="150" cy="${100 * f}" r="${92 * f}" fill="none" stroke="${C.line}" stroke-dasharray="7 9"/><path d="M${150 + 100 * f} ${100 * f} H1190" stroke="${C.line}" stroke-dasharray="1 12"/></svg>
+    <div style="position:absolute;left:${150 - 45 * f}px;top:${55 * f}px">${art("craft", 90 * f, 90 * f, C.proj, 1.6)}</div>
+    ${o.done ? rock(650, 98 * f, 30, "p1", "") + rock(1016, 70 * f, 40, "p5", "") : rock(330, 112 * f, 28, "p3", "1,006 kg") + rock(486, 70 * f, 40, "p2", "1,788 kg") + rock(650, 98 * f, 30, "p1", "888 kg") + rock(780, 36 * f, 26, "p4", "770 kg") + rock(1016, 76 * f, 54, "p5", "4,222 kg")
+      + lminer(420, 70 * f, "HM-K8", "400 kg") + lminer(940, 96 * f, "HM-B3", "0 kg")}
+    ${head ? `<div class="strip" style="top:0;height:${S}px"><span class="x cap">${title}</span><span class="micro" style="color:${o.sim || o.newer ? C.proj : C.text}">${o.sim ? "SIMULATED · NO CRAFT WAS SENT" : o.newer ? "REPLAYED UNDER NEWER RULES" : "RECONSTRUCTED FROM BOT LOGS"}</span><span class="cap">${o.done ? "LANDED" : "HOME IN"}</span>${o.done ? "" : `<span class="val micro" style="color:${C.title}">1:32</span>`}</div>` : ""}
+    ${rep ? `<div class="strip" style="bottom:${S}px;height:${rh}px;display:grid;grid-template-columns:1fr 1fr;gap:0 8px;padding:4px 8px;align-items:start">${o.report.map(([t, at]) => `<span class="micro${at === null ? "" : " lnk"}">${t}</span>`).join("")}</div>` : ""}
+    ${foot ? `<div class="strip" style="bottom:0;height:${S}px"><span class="cap">CARGO</span><span class="val micro">${o.done ? "8,000" : "2,400"} kg/8,000 kg</span><span style="width:96px;height:4px;background:${C.base};border:1px solid var(--border)"><i style="display:block;height:100%;width:${o.done ? 100 : 30}%;background:${C.proj}"></i></span></div>` : ""}
+  </div>`;
+};
+const lrow = (o) => `<div class="ctl" style="bottom:0;width:1206px;height:${ROW}px">
+    <div class="btn plain" style="width:84px;height:${ROW}px">${icon(o.playing ? "pause" : "play", 14, C.text)}${o.playing ? "PAUSE" : "PLAY"}</div>
+    <div class="btn plain" style="width:48px;height:${ROW}px;justify-content:center">×${o.speed}</div>
+    <div class="scrub"><i style="width:${100 * o.now / L}%"></i><b style="left:${100 * o.now / L}%"></b></div>
+    <div style="width:440px;display:flex;gap:8px;align-items:center;justify-content:flex-end">
+      <span class="val micro" style="margin-right:auto">T+04:${o.now === L ? "34:14" : "32:42"}</span>
+      ${o.sim ? `<span class="chipc" style="padding:2px 6px">SIMULATION</span><div class="btn plain" style="height:${ROW}px">CHANGE CREW</div><div class="btn plain" style="height:${ROW}px;color:var(--faint)"><span style="display:block;width:92px;overflow:hidden;text-overflow:ellipsis">GIVE NEAREST ROCK TO HM-K8</span></div>`
+              : `${o.newer ? '<span class="newer">REPLAYED UNDER NEWER RULES</span>' : ""}<div class="btn plain" style="height:${ROW}px">SIMULATE</div>`}
+      <div class="btn plain" style="height:${ROW}px">${icon("close", 12, C.text)}CLOSE</div>
+    </div></div>`;
+
+const VIEW = {
+  mid:   { say: "A flown trip played again, mid-work, with the pointer on a mark", bots: TWO, now: 100, playing: true, speed: 1, newer: true, tip: { at: 92, lane: 1, text: "HM-B3 WAITED 24 S AT ROCK 6: NO ROCK MATCHED ITS TARGET" } },
+  end:   { say: "A simulation at its end, with its report: the lines in blue lead to their moment", bots: TWO, now: L, playing: false, speed: 30, sim: true, done: true },
+  eight: { say: "Eight bots, and the console as short as it goes before the lanes are dropped", bots: EIGHT, now: 100, playing: true, speed: 5 },
+};
+// The replay view's height: the console's usual 264 units, or for eight bots the least that still shows the lanes.
+const viewHeight = (v, view) => view === "eight" ? LEAST + 8 + lanesHeight(v, 8) + ROW : 264;
+const replayView = (v, view, extra = "") => {
+  const o = VIEW[view], H = viewHeight(v, view), lh = lanesHeight(v, o.bots.length);
+  const report = o.done ? REPORT(n => o.sim ? `${n} (VIRTUAL)` : n) : null;
+  return `<div class="rv" style="height:${H}px;${extra}">${lfeed({ ...o, h: H - ROW - 8 - lh, report })}${lanesBand(v, o.bots, { now: o.now, virtual: o.sim, tip: o.tip })}${lrow(o)}</div>`;
+};
+// The Missions panel: its title, the replay in the main space and the two cards beside it.
+const lpanel = (v, view) => {
+  const H = viewHeight(v, view), side = Math.min(180, H);
+  return `<div class="lpanel" style="height:${H + 32}px">
+    <div style="left:2px;top:6px;font-size:11px;color:${C.title}">MISSIONS</div>
+    ${replayView(v, view, "left:6px;top:32px")}
+    <div class="mcard" style="left:1218px;top:32px;width:${side}px;height:${side}px"><div class="cap">PAD 1</div><div class="tg" style="margin-top:4px">DELIVERED</div></div>
+    <div class="mcard" style="left:${1224 + side}px;top:32px;width:${side}px;height:${side}px"><div class="tg">EVENTS</div><div class="val" style="color:${C.title};margin:2px 0">1 NEW</div></div>
+  </div>`;
+};
+const lshell = (v, view) => {
+  const ct = 1046 - viewHeight(v, view) - 32;
+  return `<div class="g"><div class="shell">
+  <div style="left:8px;top:4px;color:#FFB000;font-size:11px">▮ DIMENSHIP</div>
+  <div style="left:84px;top:4px;font-size:13px;color:${C.text}">⌄ Vessel &nbsp;&nbsp; ⌄ Debug</div>
+  <div style="left:0;top:26px;display:flex;gap:2px"><div class="btn plain" style="color:${C.accent}">Base Graph</div><div class="btn plain">Programs</div><div class="btn plain">Robotics</div></div>
+  <div class="zone" style="left:0;top:54px;width:1592px;height:${ct - 60}px;opacity:.75;overflow:hidden">
+    <div class="node" style="left:174px;top:104px">MATTER REACTOR ALPHA<div class="s">▶ Production</div></div>
+    <div class="node un" style="left:442px;top:104px"></div>
+    <div class="node" style="left:710px;top:104px">EMERGENCY DUST COLLECTOR<div class="s">▶ Production</div></div>
+    <div class="node" style="left:978px;top:104px">CENTRAL COMPUTING<div class="s">COMPUTE 64 PFLOPS</div></div>
+    <div class="node" style="left:1246px;top:104px">POWER<div class="s">DRAW 6.21 MW</div></div>
+    <div class="node wide" style="left:174px;top:272px">RESOURCE STORAGE<div class="s">HOLD 2% FULL</div></div>
+    <div class="node" style="left:174px;top:384px">FACTORY ALPHA<div class="s">Idle</div></div>
+    <div class="node un" style="left:442px;top:384px"></div><div class="node un" style="left:710px;top:384px"></div>
+    <div class="node" style="left:978px;top:384px">LAUNCH PAD 1<div class="s">Idle</div></div>
+    <div class="node un" style="left:1246px;top:384px"></div>
+    <div class="node wide" style="left:174px;top:552px">HANGAR<div class="s">HANGAR 33% FULL · HM-K8 · HM-B3</div></div>
+  </div>
+  <div class="zone" style="left:1600px;top:54px;width:320px;height:996px;opacity:.75;padding:12px;font-size:14px;color:${C.title}">ORDERS<div class="cap">NOTHING ORDERED</div></div>
+  <div style="left:0;top:${ct}px">${lpanel(v, view)}</div>
+  <div style="left:6px;top:1058px;font-size:11px;color:${C.text};display:flex;gap:14px"><span>PAUSED</span><span class="val" style="color:${C.dim}">T+05:12:40</span></div>
+</div></div>`;
+};
+const LV = {
+  A: { name: "Tone", line: "A flat bar a bot, like the scrub bar under it. A kind is a colour: cyan for work, amber for time lost standing, empty for idle. Marks are pips on the bar, and the legend is printed beside the lanes." },
+  B: { name: "Height", line: "A trace a bot, like a trend line. Cutting and unloading stand full height, flying half, and standing lies on the floor in amber. Marks are flags. No legend is printed: a span's tooltip names its kind." },
+  C: { name: "Hatching", line: "One colour. A kind is a pattern, and a long stand says its own name and length inside its span. Marks are lettered tags, with their key beside the lanes." },
+};
+const closeUp = v => `<div class="g2" style="width:max-content"><div class="rv" style="position:relative;height:${lanesHeight(v, 2) + ROW + 26}px;background:#060A0D">${lanesBand(v, TWO, { now: 100, tip: VIEW.mid.tip })}${lrow(VIEW.mid)}</div></div>`;
+const lq = new URLSearchParams(location.search), lanes = lq.get("lanes"), lview = lq.get("view") || "mid";
+const lanesEl = document.getElementById("lanes");
+if (lanes && lanes !== "compare") {
+  document.body.dataset.lanes = lanes;
+  lanesEl.innerHTML = lshell(lanes, lview);
+} else if (lanes === "compare") {
+  document.body.dataset.lanes = "compare";
+  lanesEl.innerHTML = `<h1>A replay's lanes: ${lview === "close" ? "the lanes and the row, at twice the size" : VIEW[lview].say.toLowerCase()}</h1>` + Object.keys(LV).map(k =>
+    `<h2 style="margin-top:22px"><span>${k}</span> · ${LV[k].name}${lview === "eight" ? ` <span style="color:#B9C4CA;font-size:15px">· console ${Math.round((viewHeight(k, "eight") + 36) * .8)} px tall at 1536 by 864</span>` : ""}</h2><div class="note" style="max-width:1240px;margin-bottom:8px">${LV[k].line}</div>${lview === "close" ? closeUp(k) : `<div class="g" style="width:max-content">${lpanel(k, lview)}</div>`}`).join("")
+    + (lview === "eight" ? `<h2 style="margin-top:22px">Shorter than that, in every variant</h2><div class="note" style="margin-bottom:8px">The lanes go whole, before the scene loses a strip, and the row of controls is whole.</div><div class="g" style="width:max-content"><div class="rv" style="position:relative;height:${LEAST + 4 + ROW}px">${lfeed({ ...VIEW.eight, h: LEAST })}${lrow(VIEW.eight)}</div></div>` : "");
+} else {
+  lanesEl.innerHTML = `<h1>Step 2: a lane for each bot under a replay's scene</h1><div class="note" style="max-width:1100px">Three ways to draw the lanes, for the owner to choose from (lanes plan, Task 0). All three hold the same things: a lane a bot with its name, six kinds of span, the transits as one plain span, the line of the moment on screen, marks for the report's lines about a moment, and REPLAYED UNDER NEWER RULES. Every number is a placeholder.</div>`
+    + Object.keys(LV).map(k => `<h2 style="margin-top:28px"><span>${k}</span> · ${LV[k].name}</h2><div class="note" style="max-width:1100px">${LV[k].line}</div>` + Object.keys(VIEW).map(w => `<span class="tag">${VIEW[w].say}</span>${lshell(k, w)}`).join("")).join("");
+}
+
 const q = new URLSearchParams(location.search), only = q.get("only"), view = q.get("view");
 if (only) {
   document.body.dataset.only = only;

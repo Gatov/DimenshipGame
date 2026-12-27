@@ -33,7 +33,7 @@ namespace Dimenship.Ui;
 /// <para>
 /// <b>The readings are thin and never beside the picture.</b> A header (pad, site, phase word, what has landed
 /// and is aboard, and the time until the craft is at its field and then until it is home), a cargo bar and a ticker of the pad's latest event take at
-/// most <see cref="OverlayPermille"/> of the view's height between them. When the view is too short
+/// most <see cref="OverlayPermille"/> of the view's height between them (of the view's and its lanes' together in a replay, <see cref="Beside"/>). When the view is too short
 /// for both, the bottom strip goes first and then the header, rather than covering more of the scene:
 /// statistics are welcome, pictures first (the owner's direction, made a number).
 /// </para>
@@ -56,7 +56,10 @@ public sealed partial class MissionFeedView : Control
     /// </summary>
     public const int FollowMarginPermille = 250;
 
-    /// <summary>The most of the view's height the overlays may cover, in permille.</summary>
+    /// <summary>
+    /// The most of the showing's height the overlays may cover, in permille: the view's own, and with it what stands
+    /// under the view as part of the same showing (<see cref="Beside"/>).
+    /// </summary>
     public const int OverlayPermille = 200;
 
     private const int BarWidth = 96;
@@ -106,14 +109,43 @@ public sealed partial class MissionFeedView : Control
     /// The landed trip's report (mining bot programs spec, Decision 6), a strip above the footer: one line a note, in the
     /// micro body role, from <see cref="MissionMonitorModel.ReportOf"/>. Shown once the craft is home and until the pad's
     /// next trip takes the feed, which is when the feed's mission changes.
+    /// <para>
+    /// <b>A line that is about a moment is a link to it</b> (trip simulation spec, Decision 14): drawn as the event log
+    /// draws a link, in the accent and underlined, and a press raises <see cref="MomentPressed"/>. Only a replay hands
+    /// such lines; a pad's live feed has no moment to go to, hands none, and its lines are plain labels.
+    /// </para>
     /// </summary>
     private readonly PanelContainer _report;
 
     private readonly GridContainer _reportLines;
-    private IReadOnlyList<string> _reportShown = Array.Empty<string>();
+    private IReadOnlyList<ReportLine> _reportShown = Array.Empty<ReportLine>();
+
+    /// <summary>The player pressed a line of the report that is about a moment: the tick from the launch it names.</summary>
+    public event Action<long>? MomentPressed;
 
     /// <summary>The most of the view's height the strips may cover with the report beside them, in permille.</summary>
     private const int ReportPermille = 450;
+
+    /// <summary>
+    /// The height of what stands under this view as part of the same showing, which is a replay's lanes: the strips'
+    /// two limits are reckoned over this view and that together. The lanes take their height from the picture, and
+    /// with the limits reckoned over what is left the cargo strip went at the console's usual height and the report
+    /// with it, which is where a replay's links to its moments are. So the lanes cost the picture height and no words.
+    /// </summary>
+    public float Beside
+    {
+        get => _beside;
+        set
+        {
+            if (value != _beside)
+            {
+                _beside = value;
+                Relayout();
+            }
+        }
+    }
+
+    private float _beside;
     private readonly Label _barCaption;
     private readonly Label _barValue;
     private readonly ProgressBar _bar;
@@ -248,7 +280,7 @@ public sealed partial class MissionFeedView : Control
     private float SourceRoom => SourceWidth + (_mark.Visible ? _mark.GetCombinedMinimumSize().X + ShellPalette.SpaceMd : 0f);
 
     /// <summary>Shows <paramref name="lines"/> in the report strip, rebuilding it only when they change.</summary>
-    private void ShowReport(IReadOnlyList<string> lines)
+    private void ShowReport(IReadOnlyList<ReportLine> lines)
     {
         if (lines.SequenceEqual(_reportShown))
         {
@@ -259,14 +291,47 @@ public sealed partial class MissionFeedView : Control
         ShellTheme.Clear(_reportLines);
         foreach (var line in lines)
         {
-            var label = ShellTheme.Text(line, ShellTheme.Micro);
+            var label = ShellTheme.Text(line.Text, ShellTheme.Micro);
             label.ClipText = true;
             label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             label.MouseFilter = MouseFilterEnum.Ignore;
+            if (line.At is { } at)
+            {
+                Link(label, at);
+            }
+
             _reportLines.AddChild(label);
         }
 
         Relayout();
+    }
+
+    /// <summary>
+    /// Makes <paramref name="label"/> a link to the tick <paramref name="at"/>: the one thing in the feed that takes
+    /// the pointer. The strips it stands in let clicks through, which does not keep a child of theirs from taking one.
+    /// </summary>
+    private void Link(Label label, long at)
+    {
+        label.AddThemeColorOverride("font_color", ShellPalette.Accent);
+        label.MouseFilter = MouseFilterEnum.Stop;
+        label.MouseDefaultCursorShape = CursorShape.PointingHand;
+        label.Draw += () =>
+        {
+            var font = label.GetThemeFont("font");
+            var size = label.GetThemeFontSize("font_size");
+            var wide = Mathf.Min(label.Size.X, font.GetStringSize(label.Text, HorizontalAlignment.Left, -1, size).X);
+            var y = ((label.Size.Y + font.GetAscent(size) - font.GetDescent(size)) / 2f) + 1.5f;
+            label.DrawLine(new Vector2(0, y), new Vector2(wide, y), ShellPalette.Accent, 1f);
+        };
+        label.GuiInput += @event =>
+        {
+            if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true })
+            {
+                // Accepted first: whoever hears the press may rebuild the report, and this label with it.
+                label.AcceptEvent();
+                MomentPressed?.Invoke(at);
+            }
+        };
     }
 
     /// <summary>
@@ -275,13 +340,14 @@ public sealed partial class MissionFeedView : Control
     /// <paramref name="sentence"/>'s words. Called per snapshot; a mission it has not shown before is
     /// bound afresh, which snaps the camera and traces the scene on. The one it is showing is not bound again when its
     /// craft arrives and its run is known: the scene takes the field where it stands (<see cref="MissionScene.Reveal"/>).
-    /// <paramref name="report"/> is the trip's report, a line each (<see cref="MissionMonitorModel.ReportOf"/>). It is handed
+    /// <paramref name="report"/> is the trip's report, a line each (<see cref="MissionMonitorModel.ReportOf"/>, or a
+    /// replay's <see cref="ReplayLanes.Report"/>, whose lines about a moment are links to it). It is handed
     /// over in words because the bots' names in it are the snapshot's, which this view does not see.
     /// <paramref name="source"/> is the scene line, <see cref="Source"/> when null; <paramref name="mark"/> is the word of
     /// a showing that is no trip of the vessel's, and null for every trip that is.
     /// </summary>
     public void Show(
-        string padWord, MissionState mission, IReadOnlyList<string> report, SimEvent? latest, string? sentence,
+        string padWord, MissionState mission, IReadOnlyList<ReportLine> report, SimEvent? latest, string? sentence,
         string? source = null, string? mark = null)
     {
         _padWord = padWord;
@@ -592,7 +658,8 @@ public sealed partial class MissionFeedView : Control
         _problem.Position = Vector2.Zero;
         _problem.Size = Size;
 
-        var allowed = Size.Y * OverlayPermille / 1000f;
+        var reckoned = Size.Y + _beside;
+        var allowed = reckoned * OverlayPermille / 1000f;
         var header = _header.GetCombinedMinimumSize().Y;
         var footer = _footer.GetCombinedMinimumSize().Y;
 
@@ -609,7 +676,7 @@ public sealed partial class MissionFeedView : Control
         _footer.Size = new Vector2(Size.X, footer);
 
         // The report stands on the footer, and only where the strips still leave most of the scene in sight.
-        var room = (Size.Y * ReportPermille / 1000f) - header - footer;
+        var room = (reckoned * ReportPermille / 1000f) - header - footer;
         var report = ReportHeight(room);
         _report.Visible = _reportShown.Count > 0 && _footer.Visible && report <= room;
         _report.Position = new Vector2(0, Size.Y - footer - report);
