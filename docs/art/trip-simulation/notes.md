@@ -306,6 +306,15 @@ picture, columns or rows and the size, and in columns the three scroll as one. T
 | `reasons-compare-narrow.png` | A simulation in a window of 940 by 660, at VERBOSE. A narrow window is the same layout drawn smaller. |
 | `reasons-A-usual.png` and the five like it | Each variant in the whole shell at 1536 by 864, plain and at VERBOSE. |
 
+## The owner's choice, 2026-12-27: A
+
+**The sentence is a line of its own under the lanes, as wide as the view** (variant A), chosen from the page that sets
+the three beside one another (`?reasons=side`). With A as it is drawn come its other two answers, which the owner was
+asked for and did not change: **the bot picked is told by a pointer before its name, and its name is lit**, and **the
+VERBOSE rows stand in columns over the picture's foot**, on a dark strip, where a report stands at a replay's end.
+**No word of the plan's table was changed.** B and C below are kept for what they cost, which is why they were not
+chosen: B loses its sentence before the lanes go, and C takes a quarter of the picture at every size.
+
 ## What all three share
 
 - **One sentence, of three parts**: the bot's name as its lane has it, what it is doing, and the cause. `HM-B3 · WAITING

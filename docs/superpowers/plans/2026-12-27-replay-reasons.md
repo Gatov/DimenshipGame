@@ -68,6 +68,10 @@ Each is the plan's, not the owner's, and the report to the owner lists them.
 
 ## The words, to be confirmed in Task 0
 
+**Confirmed on 2026-12-27.** The owner chose variant A of `docs/art/trip-simulation/notes.md` (the sentence in a line under
+the lanes, a pointer before the picked bot's name, the VERBOSE rows over the picture's foot) and changed no word of
+this table.
+
 `ReasonWords` builds `{NAME} · {DOING} · {CAUSE}`. `{NAME}` is the lane's name, so a copy reads `HM-K8 (VIRTUAL)`.
 
 | Doing, by the lane's span and the leg under it | Text |
@@ -126,14 +130,14 @@ place among those left. A cause with no pick has the first row alone.
 
 **Files:** `docs/art/trip-simulation/mockup.html`, `notes.md`, pictures `reasons-*.png` beside them.
 
-- [ ] **Step 1:** Extend the mockup with three variants, each drawn at the console's usual size, at the shortest
+- [x] **Step 1:** Extend the mockup with three variants, each drawn at the console's usual size, at the shortest
   console and in a narrow window, with one bot and with eight, at the plain level and at VERBOSE with sixteen rocks.
   Each shows where the sentence stands, how the picked bot's lane is told from the others, and where the verbose rows
   go. One variant puts the sentence in a line under the lanes, as the spec says; the others may differ where they
   have a reason, which `notes.md` states with what each costs in picture height.
-- [ ] **Step 2:** Show the owner the pictures side by side with the words table above, and wait. Tasks 1 to 5 do not
+- [x] **Step 2:** Show the owner the pictures side by side with the words table above, and wait. Tasks 1 to 5 do not
   wait for the answer; Task 6 does.
-- [ ] **Step 3:** Write the choice, and any word the owner changed, into `notes.md` and this plan's words table.
+- [x] **Step 3:** Write the choice, and any word the owner changed, into `notes.md` and this plan's words table.
   Commit: `docs: where a replay's sentence stands, as the owner chose`.
 
 ### Task 1: The picker says what it did with every rock
