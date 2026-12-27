@@ -118,7 +118,7 @@ internal sealed class FieldTrip
     {
         if (bot.Lack != BotLack.None)
         {
-            Note(bot, new TraceEntry(tick, TraceCause.CannotWork, Lack: bot.Lack));
+            _trace?.Record(Index(bot), new TraceEntry(tick, TraceCause.CannotWork, Lack: bot.Lack));
             Idle(bot, tick);
             return;
         }
@@ -142,23 +142,23 @@ internal sealed class FieldTrip
 
         if (_recall != Recall.None)
         {
-            Note(bot, new TraceEntry(tick, TraceCause.Recalled, Recall: Cause(_recall)));
+            _trace?.Record(Index(bot), new TraceEntry(tick, TraceCause.Recalled, Recall: Cause(_recall)));
             GoHome(bot, tick);
         }
         else if (cycle.GoHome)
         {
-            Note(bot, new TraceEntry(tick, TraceCause.Returned, Action: cycle.ReturnedBy));
+            _trace?.Record(Index(bot), new TraceEntry(tick, TraceCause.Returned, Action: cycle.ReturnedBy));
             GoHome(bot, tick);
         }
         else if (bot.Target is { } rock)
         {
             if (cycle.PickedBy is { } action)
             {
-                bot.PickedAt = Note(bot, new TraceEntry(tick, TraceCause.Picked, rock, action, cycle.Picked));
+                bot.PickedAt = _trace?.Record(Index(bot), new TraceEntry(tick, TraceCause.Picked, rock, action, cycle.Picked)) ?? tick;
             }
             else
             {
-                Note(bot, new TraceEntry(tick, TraceCause.Kept, rock, PickedAt: bot.PickedAt));
+                _trace?.Record(Index(bot), new TraceEntry(tick, TraceCause.Kept, rock, PickedAt: bot.PickedAt));
             }
 
             EndNoMatch(bot, tick);
@@ -182,12 +182,12 @@ internal sealed class FieldTrip
             bot.Stayed = cycle.ReachedTarget ? RunNoteKind.NeverMatched : RunNoteKind.NeverLeft;
             if (cycle.ReachedTarget)
             {
-                Note(bot, new TraceEntry(tick, TraceCause.FoundNothing, Action: cycle.NothingBy, Weighed: cycle.Nothing));
+                _trace?.Record(Index(bot), new TraceEntry(tick, TraceCause.FoundNothing, Action: cycle.NothingBy, Weighed: cycle.Nothing));
                 NoMatch(bot, tick);
             }
             else
             {
-                Note(bot, new TraceEntry(tick, TraceCause.NoTargetLine));
+                _trace?.Record(Index(bot), new TraceEntry(tick, TraceCause.NoTargetLine));
                 EndNoMatch(bot, tick);
             }
 
@@ -196,11 +196,12 @@ internal sealed class FieldTrip
     }
 
     /// <summary>
-    /// Writes a cause while a trace is asked for, and answers the tick of the bot's entry then in force. Called by the
-    /// branches of <see cref="Decide"/> and by nothing else, so that a cause is what the trip did and never what a second
-    /// reading of the program says it must have done.
+    /// A bot's place in the crew, which is how the trace names it. Asked only as an entry is recorded: the branches of
+    /// <see cref="Decide"/> record through <c>_trace?.Record</c>, and nothing else does, so a cause is what the trip did
+    /// and never what a second reading of the program says it must have done, and a trip nobody traces builds no entry
+    /// and finds no index.
     /// </summary>
-    private long Note(Bot bot, TraceEntry entry) => _trace?.Record(Array.IndexOf(_bots, bot), entry) ?? entry.At;
+    private int Index(Bot bot) => Array.IndexOf(_bots, bot);
 
     private static RecallCause Cause(Recall recall) => recall switch
     {
