@@ -108,6 +108,58 @@ public static class Steering
         }
     }
 
+    /// <summary>
+    /// The flier one tick later, going round its target at a range: across the line to the target, and toward or away by
+    /// what closes the gap to the range. The range is the best one of the flier's weapon, and the weapon alone sets it.
+    /// <para>
+    /// It circles no faster than it can hold the circle. Half its acceleration bends it round and half is left to
+    /// correct it, so a tight circle is a slow one; at its top speed a fast flier asked for a short range would overshoot
+    /// it for ever. The speed toward the target is the one that puts the next tick's place on the circle, since a
+    /// straight step across the line ends outside it and the flier would settle a little too far out.
+    /// </para>
+    /// <para>
+    /// It goes round the side it is already going, or a flier would turn back on itself as its target passed, and
+    /// anticlockwise when it is going straight at its target or standing (as the scene draws it, with Y running down). On
+    /// its target there is no line to go across, and it moves off along X.
+    /// </para>
+    /// <para>
+    /// <paramref name="target"/> is where the target is at the start of the tick. Of two fliers that circle each other
+    /// the caller steps both from the places they had then, so the order it steps them in changes nothing; one stepped
+    /// from where the other has just gone would have a tick's advantage for being declared later.
+    /// </para>
+    /// </summary>
+    public static Flier Circle(Flier flier, FieldPoint target, long range, long acceleration, long topSpeed)
+    {
+        Check(flier, acceleration, topSpeed);
+        if (range is < 1 or > FieldRules.LongestDistance)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(range), range, $"A flier circles at a range of 1 to {FieldRules.LongestDistance}.");
+        }
+
+        checked
+        {
+            var (x, y) = (target.X - flier.At.X, target.Y - flier.At.Y);
+            var distance = FieldPoint.Root(x * x + y * y);
+            if (distance == 0)
+            {
+                return Moved(flier, topSpeed, 0, acceleration, topSpeed);
+            }
+
+            var round = Math.Min(topSpeed, FieldPoint.Root(acceleration * range / 2));
+            var closing = Math.Clamp(
+                (distance * distance + round * round - range * range) / (2 * distance), -topSpeed, topSpeed);
+            var across = Math.Abs(closing) >= round ? 0 : FieldPoint.Root(round * round - closing * closing);
+            var side = x * flier.Velocity.Y - y * flier.Velocity.X < 0 ? -1 : 1;
+            return Moved(
+                flier,
+                (x * closing - side * y * across) / distance,
+                (y * closing + side * x * across) / distance,
+                acceleration,
+                topSpeed);
+        }
+    }
+
     /// <summary>The flier a tick on: its velocity turned toward the one wanted, and its place moved by the new one.</summary>
     private static Flier Moved(Flier flier, long wantedX, long wantedY, long acceleration, long topSpeed)
     {
