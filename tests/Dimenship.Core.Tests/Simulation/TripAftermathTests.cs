@@ -299,11 +299,15 @@ public class TripAftermathTests
         {
             engine.Advance(1);
             var now = Written(engine);
-            if (trip.Phase != phase || !trip.IsUnderWay || engine.State.Clock.Tick % 10 == 0)
+            if (trip.Phase != phase || !trip.IsUnderWay)
             {
                 saves.Add(last);
                 saves.Add(now);
                 phase = trip.Phase;
+            }
+            else if (engine.State.Clock.Tick % 10 == 0)
+            {
+                saves.Add(now);
             }
 
             last = now;

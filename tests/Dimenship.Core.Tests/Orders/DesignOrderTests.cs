@@ -45,15 +45,6 @@ public class DesignOrderTests
         Assert.That(result, Is.TypeOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
     }
 
-    private static void Until(SimulationEngine engine, Func<bool> reached)
-    {
-        for (var tick = 0; !reached(); tick++)
-        {
-            Assert.That(tick, Is.LessThan(5_000), $"fixture: never reached; Factory Alpha says {WaitLine(engine, FactoryA)}");
-            engine.Advance(1);
-        }
-    }
-
     /// <summary>The figures of the two bot recipes the designs replaced, read off them the day they went.</summary>
     [Test]
     public void TheTwoDesignsTheDemoBuilds_TakeTheMaterialTimeAndPowerTheirRecipesDid()

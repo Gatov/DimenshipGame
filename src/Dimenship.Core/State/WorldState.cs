@@ -271,10 +271,11 @@ public sealed class WorldState
     }
 
     /// <summary>
-    /// Whether a bot that is on the roster no more is one a trip lost: its id was given out, and the last trip it flew is a lost one,
-    /// since none has flown after that. Any other bot that is missing was dropped from a save.
+    /// Whether a bot's id was given out and the last trip it flew is a lost one, which is how a bot the caller found missing from the roster
+    /// was lost, since none has flown after that. Any other that is missing was dropped from a save. One that stayed aboard answers
+    /// yes too, and is home.
     /// </summary>
-    internal bool WasLost(BotId bot) =>
+    internal bool FlewLastOnALostTrip(BotId bot) =>
         bot.Value >= 1 && bot.Value <= Bots.NextBotId
         && Missions.Missions.LastOrDefault(m => m.Bots.Contains(bot))?.Phase == MissionPhase.Lost;
 

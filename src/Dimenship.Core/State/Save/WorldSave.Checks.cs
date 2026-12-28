@@ -684,7 +684,7 @@ public static partial class WorldSave
             var at = $"tasks.tasks[{i}].action";
             if (state.Bots.Find(refit.Bot) is not { } bot)
             {
-                if (!task.IsFinished || !state.WasLost(refit.Bot))
+                if (!task.IsFinished || !state.FlewLastOnALostTrip(refit.Bot))
                 {
                     errors.Add(new SaveError($"{at}.bot", $"names bot {refit.Bot}, which is not on the roster."));
                 }
@@ -820,7 +820,7 @@ public static partial class WorldSave
             }
             else if (mission.IsUnderWay
                          ? named.Any(b => b?.Mission != mission.Id)
-                         : mission.Bots.Any(id => state.Bots.Find(id) is null && !state.WasLost(id)))
+                         : named.Where((b, j) => b is null && !state.FlewLastOnALostTrip(mission.Bots[j])).Any())
             {
                 errors.Add(new SaveError($"{at}.bots", $"names bots {string.Join(", ", mission.Bots)}, and the roster does not have each of them on it."));
             }
@@ -892,7 +892,7 @@ public static partial class WorldSave
         for (var j = 0; j < mission.Names.Count; j++)
         {
             var name = mission.Names[j];
-            if (BotDesignation.Check(name) != NameProblem.None || name != BotDesignation.Tidy(name))
+            if (!BotDesignation.IsKept(name))
             {
                 errors.Add(new SaveError($"{at}.names[{j}]", $"is '{name}', which is no name for a bot."));
             }
@@ -986,7 +986,7 @@ public static partial class WorldSave
             }
 
             // What RenameBot would have refused or mended, so no save holds a name the player could not have given.
-            if (BotDesignation.Check(bot.Name) != NameProblem.None || bot.Name != BotDesignation.Tidy(bot.Name))
+            if (!BotDesignation.IsKept(bot.Name))
             {
                 errors.Add(new SaveError($"{at}.name", $"is '{bot.Name}', which is no name for a bot."));
             }
@@ -1138,19 +1138,13 @@ public static partial class WorldSave
             return true;
         }
 
-        var empty = BotBuilds.Empty(catalog, build.Frame);
         var before = errors.Count;
         for (var i = 0; i < build.Sockets.Count; i++)
         {
-            if (build.Sockets[i] is { Fitting: null, Broken: true })
+            var held = build.Sockets[i];
+            if (BotBuilds.SocketFault(held.Fitting is { } id ? catalog.Fitting(id) : null, frame.Sockets[i].Kind, held) is { } fault)
             {
-                errors.Add(new SaveError($"{at}.sockets[{i}].broken", BotBuilds.NothingToBreak(frame.Sockets[i].Kind)));
-            }
-
-            if (build.Sockets[i].Fitting is { } fitting && catalog.Fitting(fitting)?.Kind != frame.Sockets[i].Kind)
-            {
-                errors.Add(new SaveError(
-                    $"{at}.sockets[{i}].fitting", BotBuilds.Fault(catalog, empty.With(build.Sockets[i].Socket, fitting))!));
+                errors.Add(new SaveError($"{at}.sockets[{i}].{(held.Fitting is null ? "broken" : "fitting")}", fault));
             }
         }
 

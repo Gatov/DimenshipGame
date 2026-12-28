@@ -177,7 +177,7 @@ public sealed partial class SimulationEngine
 
         var aboard = RequireBots(bots, hangar, stratum);
 
-        var needs = UnitsOf(aboard.Select(b => b.Kind));
+        var needs = StorageMath.UnitsOf(aboard.Select(b => b.Kind));
 
         foreach (var need in needs)
         {
@@ -303,7 +303,7 @@ public sealed partial class SimulationEngine
 
         // A launch is refused without a hangar, so a mission preparing always has one; the check is
         // the net under that, and under the room the hangar held for the bots since the launch.
-        if (_storage.HangarOf(mission) is not { } hangar || !_storage.Fits(hangar, _storage.ReturnedBots(mission)))
+        if (_storage.HangarOf(mission) is not { } hangar || !_storage.Fits(hangar, mission.Manifest))
         {
             var pad = _facilitiesById[mission.Dock];
             throw new ArgumentException($"'{WorldState.NameOf(Catalog, pad)}' has no room to take the bots back.");
@@ -367,7 +367,7 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>
-    /// Lands a docked craft's cargo, each part at its own destination: the bots that went out
+    /// Lands a docked craft's cargo, each part at its own destination: the bots that come home
     /// (<see cref="StorageMath.ReturnedBots"/>) in the pad's hangar, and what the site yields
     /// (<see cref="StorageMath.ReturnedYield"/>) in the pad's hold, <b>both or neither</b>. Each
     /// part is checked whole (<see cref="StorageMath.Fits"/>) against the storage's stock alone,
@@ -403,7 +403,7 @@ public sealed partial class SimulationEngine
     private void Unload(Mission mission)
     {
         var run = _resolve.RunOf(mission);
-        var bots = HomeComing(mission, run);
+        var bots = _storage.ReturnedBots(mission);
         var yield = _storage.ReturnedYield(mission);
         var hangar = _storage.HangarOf(mission);
 
@@ -433,18 +433,4 @@ public sealed partial class SimulationEngine
         Emit(EventCategory.Logistics, lost ? EventCode.ExpeditionLost : EventCode.ExpeditionReturned, mission.Dock.Value,
             new Dictionary<string, long> { ["mission"] = mission.Id.Value });
     }
-
-    /// <summary>
-    /// The units of the bots aboard as the craft docks, as stock: those that come home (<see cref="FieldRun.ComesHome"/>), whose fallen on a
-    /// lost trip are material that is gone, and at a timed site all that went out.
-    /// </summary>
-    private IReadOnlyList<ItemAmount> HomeComing(Mission mission, FieldRun? run) =>
-        run is null ? _storage.ReturnedBots(mission) : UnitsOf(mission.Builds.Where((_, i) => run.ComesHome(i)).Select(b => b.Frame));
-
-    /// <summary>
-    /// Bots by their frames as stock, a whole unit each. A launch takes these out of the hangar and a docking puts them back, by one sum.
-    /// GroupBy keeps first-seen order, so the frames stand in the order their first bots do.
-    /// </summary>
-    private static List<ItemAmount> UnitsOf(IEnumerable<ItemId> frames) =>
-        frames.GroupBy(f => f, (frame, bots) => new ItemAmount(frame, bots.Count() * Units.MilliPerUnit)).ToList();
 }

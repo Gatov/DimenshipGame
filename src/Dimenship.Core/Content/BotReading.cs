@@ -53,11 +53,11 @@ public sealed record BotReading(
     long Power,
     PurposeId? Purpose,
     bool HasThruster,
-    WeaponPart? Weapon = null,
-    bool ToolIsBroken = false,
-    bool IsFed = true,
-    long RepairedPower = 0,
-    long RepairedAcceleration = 0)
+    WeaponPart? Weapon,
+    bool ToolIsBroken,
+    bool IsFed,
+    long RepairedPower,
+    long RepairedAcceleration)
 {
     /// <summary>
     /// Reads a build whose ids the catalog has, and throws for one it lacks. A build over its volume is still read, with a hold below nothing, since a screen shows one before it is

@@ -499,6 +499,6 @@ public sealed class SimulationComposer : ILaunchSetup
     /// that read alike are still two to give.
     /// </summary>
     private string KeyOf(IReadOnlyList<CopyCrew> crew) => string.Join('\n', crew
-        .Select(c => $"{c.Bot} {c.Program.Id} {TripSamples.KeyOf(new CrewMember(c.Build, c.Program, c.Bay), _catalog)}")
+        .Zip(SimulatedTrip.Members(crew), (c, member) => $"{c.Bot} {c.Program.Id} {TripSamples.KeyOf(member, _catalog)}")
         .Prepend($"{Field.Trip.Id} {Field.Seed} {Site.Id} {Field.Trip.Dock}"));
 }

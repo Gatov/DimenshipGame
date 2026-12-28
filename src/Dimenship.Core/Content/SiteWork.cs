@@ -70,7 +70,14 @@ public sealed record SiteWork(long WorkTicks, ItemId? Item, long Amount)
     {
         ArgumentNullException.ThrowIfNull(site);
         ArgumentNullException.ThrowIfNull(reading);
-        return site.Purpose is { } purpose && reading.Purpose == purpose
-            && (site.Field is not null || reading.Lack(atField: false) == BotLack.None);
+        return site.Purpose is { } purpose && reading.Purpose == purpose && Bars(site, reading) == BotLack.None;
     }
+
+    /// <summary>
+    /// What a bot lacks that has <paramref name="site"/> turn it away, or <see cref="BotLack.None"/>: at a timed site whatever keeps it from
+    /// the work, and at a field only a tool, since without one it is a bot for no site at all. <see cref="Takes"/> asks it and the launch words
+    /// its refusal by it, so a bot is never refused for one reason and told another.
+    /// </summary>
+    internal static BotLack Bars(StratumDefinition site, BotReading reading) =>
+        site.Field is null || reading.Purpose is null ? reading.Lack(atField: false) : BotLack.None;
 }

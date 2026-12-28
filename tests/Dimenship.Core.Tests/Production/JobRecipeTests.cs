@@ -194,15 +194,6 @@ public class JobRecipeTests
         return (engine, order);
     }
 
-    private static void Until(SimulationEngine engine, Func<bool> reached)
-    {
-        for (var tick = 0; !reached(); tick++)
-        {
-            Assert.That(tick, Is.LessThan(5_000), $"fixture: never reached; Factory Alpha says {WaitLine(engine, FactoryA)}");
-            engine.Advance(1);
-        }
-    }
-
     private static RoomState Alpha(SimulationEngine engine) => engine.Snapshot.Executor(FactoryA)!.Room!;
 
     private static readonly Dictionary<string, Action> Readers = new()

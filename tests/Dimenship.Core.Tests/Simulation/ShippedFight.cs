@@ -32,7 +32,7 @@ internal static class ShippedFight
     /// <summary>What each kind of fitting takes before it breaks.</summary>
     private const long Strength = 200;
 
-    public static BotBuild Fighter => Catalog.Purpose(Fighting)!.BasicSets.Single(s => s.Frame == DefaultVessel.Hauler);
+    public static BotBuild Fighter => Catalog.Purpose(Fighting)!.BasicSet(DefaultVessel.Hauler)!;
 
     public static BotBuild Miner => Shipped.BasicSet("mining", DefaultVessel.Hauler);
 

@@ -831,7 +831,8 @@ internal sealed class StorageMath
 
             if (hangar && HangarOf(mission) == storage.Id)
             {
-                reserved += VolumeOf(storage, ReturnedBots(mission));
+                // All that went out, for a trip that will be lost too: room let go early would say who is not coming back.
+                reserved += VolumeOf(storage, mission.Manifest);
             }
         }
 
@@ -839,11 +840,21 @@ internal sealed class StorageMath
     }
 
     /// <summary>
-    /// The bots an expedition may bring home to its pad's hangar: what went out
-    /// (<see cref="Mission.Manifest"/>), whole. It is the room held back for the return, for a trip that will be lost too; what lands
-    /// is the engine's to say as it docks (<c>SimulationEngine.Unload</c> has why).
+    /// The bots an expedition brings home to its pad's hangar: what went out (<see cref="Mission.Manifest"/>), less the fallen of a
+    /// trip that is lost, whose material is gone. For the docking alone, since it knows how the trip ends from the launch on; the hangar keeps
+    /// room for all of them until then (<see cref="ReturningVolume(StorageId)"/>).
     /// </summary>
-    public IReadOnlyList<ItemAmount> ReturnedBots(Mission mission) => mission.Manifest;
+    public IReadOnlyList<ItemAmount> ReturnedBots(Mission mission) =>
+        _resolve.RunOf(mission) is { Lost: true } run
+            ? UnitsOf(mission.Builds.Where((_, i) => run.ComesHome(i)).Select(b => b.Frame))
+            : mission.Manifest;
+
+    /// <summary>
+    /// Bots by their frames as stock, a whole unit each. A launch takes these out of the hangar and a docking puts them back, by one sum.
+    /// GroupBy keeps first-seen order, so the frames stand in the order their first bots do.
+    /// </summary>
+    internal static List<ItemAmount> UnitsOf(IEnumerable<ItemId> frames) =>
+        frames.GroupBy(f => f, (frame, bots) => new ItemAmount(frame, bots.Count() * Units.MilliPerUnit)).ToList();
 
     /// <summary>
     /// What an expedition brings home to its pad's hold: what its crew's run lands at a rock field, or a timed site's

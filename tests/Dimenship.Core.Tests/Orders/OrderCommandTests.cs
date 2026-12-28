@@ -21,14 +21,7 @@ public class OrderCommandTests
     private static OrderRequest Press(int runs = 1) =>
         new(new ItemAmount(Component, 16_000L * runs), Recipe: PressComponents);
 
-    private static Order Place(SimulationEngine engine, OrderRequest request)
-    {
-        var plan = engine.PlanOrder(request);
-        Assert.That(plan.Refusal, Is.Null, "fixture: the plan is refused");
-        var result = engine.Execute(new PlaceOrder(plan));
-        Assert.That(result, Is.TypeOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
-        return engine.State.Orders.Find(((CommandAccepted)result).Order!.Value)!;
-    }
+    private static Order Place(SimulationEngine engine, OrderRequest request) => OrderEngine.Place(engine, engine.PlanOrder(request));
 
     private static OrderId[] Ranked(SimulationEngine engine) => engine.State.Orders.Ranked.Select(o => o.Id).ToArray();
 

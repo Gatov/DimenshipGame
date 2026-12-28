@@ -122,9 +122,6 @@ public static class BotBuilds
     /// </summary>
     public static string? Fault(ContentCatalog catalog, BotBuild build) => Fault(catalog.Items, catalog.Fittings, build);
 
-    /// <summary>What an empty socket said to be broken is refused with.</summary>
-    internal static string NothingToBreak(SocketKind kind) => $"There is nothing in the {Word(kind)} socket to be broken.";
-
     /// <summary>The same over the lists the loader has before there is a catalog, so a basic set is held to the one rule.</summary>
     internal static string? Fault(IReadOnlyList<ItemDefinition> items, IReadOnlyList<FittingDefinition> fittings, BotBuild build)
     {
@@ -141,33 +138,29 @@ public static class BotBuilds
         long used = 0;
         for (var i = 0; i < build.Sockets.Count; i++)
         {
-            if (build.Sockets[i].Fitting is not { } id)
+            var fitting = fittings.FirstOrDefault(f => f.Id == build.Sockets[i].Fitting);
+            if (SocketFault(fitting, frame.Sockets[i].Kind, build.Sockets[i]) is { } fault)
             {
-                if (build.Sockets[i].Broken)
-                {
-                    return NothingToBreak(frame.Sockets[i].Kind);
-                }
-
-                continue;
+                return fault;
             }
 
-            if (fittings.FirstOrDefault(f => f.Id == id) is not { } fitting)
-            {
-                return $"There is no fitting '{id}'.";
-            }
-
-            if (fitting.Kind != frame.Sockets[i].Kind)
-            {
-                return $"{fitting.Label} does not go in a {Word(frame.Sockets[i].Kind)} socket.";
-            }
-
-            used += fitting.Volume;
+            used += fitting?.Volume ?? 0;
         }
 
         return used > frame.Volume
             ? $"{item.WithArticle(capital: true)} has {ItemQuantity.Kilograms(frame.Volume)} of space, and these fittings take {ItemQuantity.Kilograms(used)}."
             : null;
     }
+
+    /// <summary>
+    /// What is wrong in one socket of a kind, or null: <paramref name="fitting"/> is what <paramref name="held"/> names, null for one that is lost or
+    /// for none. By itself for the save, which says a fault at its own socket and would otherwise state each of these rules a second time.
+    /// </summary>
+    internal static string? SocketFault(FittingDefinition? fitting, SocketKind kind, SocketFitting held) =>
+        held.Fitting is not { } id ? held.Broken ? $"There is nothing in the {Word(kind)} socket to be broken." : null
+        : fitting is null ? $"There is no fitting '{id}'."
+        : fitting.Kind != kind ? $"{fitting.Label} does not go in a {Word(kind)} socket."
+        : null;
 
     private static string Word(SocketKind kind) => kind switch
     {

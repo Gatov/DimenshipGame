@@ -34,9 +34,10 @@ public sealed partial class SimulationEngine
         }
 
         var given = RequireProgram(program);
-        if (PurposeOf(bot) is not { } purpose)
+        var can = BotReading.Of(Catalog, bot.Build);
+        if (can.Purpose is not { } purpose)
         {
-            throw new ArgumentException(BotLackText.Refusal(bot.Name, BotLack.NoTool, BotReading.Of(Catalog, bot.Build)));
+            throw new ArgumentException(BotLackText.Refusal(bot.Name, BotLack.NoTool, can));
         }
 
         if (given.For != ProgramFor.OfPurpose(purpose))
@@ -81,9 +82,6 @@ public sealed partial class SimulationEngine
     /// <summary><c>HM-K8 is not in the hangar.</c></summary>
     private static string NotHome(Bot bot) => $"{bot.Name} is not in the hangar.";
 
-    /// <summary>What a bot is for: its tool's purpose, or null with none in it. Its frame says nothing of it.</summary>
-    private PurposeId? PurposeOf(Bot bot) => BotReading.PurposeOf(Catalog, bot.Build);
-
     /// <summary>
     /// The bots a launch names, in its order, each one the pad can send to <paramref name="site"/> from
     /// <paramref name="hangar"/> (bots are individuals spec, Decision 4; <see cref="SiteWork.Takes"/>). Changes nothing, so it can run before the launch's
@@ -111,21 +109,14 @@ public sealed partial class SimulationEngine
                 throw new ArgumentException($"{bot.Name} is waiting for its refit.");
             }
 
-            // A site that takes no bot turns away every one alike, so it is not the missing tool that is told there.
             var can = BotReading.Of(Catalog, bot.Build);
-            if (can.Purpose is null && site.Purpose is not null)
-            {
-                throw new ArgumentException(BotLackText.Refusal(bot.Name, BotLack.NoTool, can));
-            }
-
-            if (site.Purpose is null || can.Purpose != site.Purpose)
-            {
-                throw new ArgumentException($"{bot.Name} is not what {site.Label} takes.");
-            }
-
             if (!SiteWork.Takes(site, can))
             {
-                throw new ArgumentException(BotLackText.Refusal(bot.Name, can.Lack(atField: site.Field is not null), can));
+                // A site that takes no bot turns away every one alike, so it is not the missing tool that is told there.
+                var isForOtherWork = site.Purpose is null || (can.Purpose is { } purpose && purpose != site.Purpose);
+                throw new ArgumentException(isForOtherWork
+                    ? $"{bot.Name} is not what {site.Label} takes."
+                    : BotLackText.Refusal(bot.Name, SiteWork.Bars(site, can), can));
             }
 
             bots.Add(bot);
@@ -154,7 +145,7 @@ public sealed partial class SimulationEngine
     /// Brings a trip's bots home to the hangar their stock was put back in, the same bots with the names and programs they
     /// left with, and what the <paramref name="run"/> broke of each broken; null where there was none, at a timed site or for a launch
     /// called back. One that does not come home (<see cref="FieldRun.ComesHome"/>) is gone from the roster for good (drone swarm spec,
-    /// Decision 6), and its unit with it, which <see cref="HomeComing"/> has left out. The mission keeps the ids, builds and names of them
+    /// Decision 6), and its unit with it, which <see cref="StorageMath.ReturnedBots"/> has left out. The mission keeps the ids, builds and names of them
     /// all, since a finished trip still says who flew it.
     /// </summary>
     private void Disembark(Mission mission, StorageId hangar, FieldRun? run)

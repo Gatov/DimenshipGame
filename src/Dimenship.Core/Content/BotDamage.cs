@@ -29,12 +29,15 @@ public readonly record struct BrokenPart(string Socket, SocketKind Kind);
 internal sealed class BotDamage
 {
     /// <summary>What was whole as it left, in the order it breaks.</summary>
-    private readonly IReadOnlyList<(string Socket, FittingDefinition Fitting)> _parts;
+    private readonly List<(string Socket, FittingDefinition Fitting)> _parts;
 
     private readonly long _framePower;
 
     /// <summary>How many of the parts are armour, which are always the first.</summary>
     private readonly int _plates;
+
+    /// <summary>Where the last tool stands among the parts, or -1 for a bot that left without a whole one.</summary>
+    private readonly int _lastTool;
 
     /// <summary>What the armour takes with every plate whole, those broken before it left too.</summary>
     private readonly long _armour;
@@ -51,16 +54,16 @@ internal sealed class BotDamage
     /// <summary>What the first whole part still takes.</summary>
     private long _left;
 
-    private BotDamage(IReadOnlyList<(string, FittingDefinition)> parts, long brokenArmour, long framePower)
+    private BotDamage(List<(string Socket, FittingDefinition Fitting)> parts, long brokenArmour, long framePower)
     {
         _parts = parts;
         _framePower = framePower;
         _plates = _parts.Count(p => p.Fitting.Kind == SocketKind.Defense);
+        _lastTool = _parts.FindLastIndex(p => p.Fitting.Tool is not null);
         _left = _parts.Count > 0 ? StrengthOf(_parts[0].Fitting) : 0;
         _armour = LeftOf(_plates) + brokenArmour;
         _fatal = Enumerable.Range(1, _parts.Count).FirstOrDefault(IsDownWith);
         CannotFire = IsWithoutAGun();
-        ToolIsBroken = IsWithoutATool();
     }
 
     /// <summary>The bot as it leaves, with whatever an earlier trip broke of it. Throws for an id the catalog has lost, as <see cref="BotReading.Of"/> does.</summary>
@@ -96,10 +99,8 @@ internal sealed class BotDamage
     /// </summary>
     public bool CannotFire { get; private set; }
 
-    /// <summary>
-    /// Whether there is no whole tool to cut with, broken before the trip or on it. Kept as <see cref="CannotFire"/> is.
-    /// </summary>
-    public bool ToolIsBroken { get; private set; }
+    /// <summary>Whether there is no whole tool to cut with, broken before the trip or on it.</summary>
+    public bool ToolIsBroken => _broken > _lastTool;
 
     /// <summary>What this trip has broken, in the order it did.</summary>
     public IReadOnlyList<BrokenPart> Broken => _parts.Take(_broken).Select(p => new BrokenPart(p.Socket, p.Fitting.Kind)).ToArray();
@@ -129,7 +130,6 @@ internal sealed class BotDamage
         }
 
         CannotFire = IsWithoutAGun();
-        ToolIsBroken = IsWithoutATool();
         return Broken.Skip(before).ToArray();
     }
 
@@ -157,8 +157,6 @@ internal sealed class BotDamage
 
         return left;
     }
-
-    private bool IsWithoutATool() => !_parts.Skip(_broken).Any(p => p.Fitting.Tool is not null);
 
     private bool IsWithoutAGun() =>
         !_parts.Skip(_broken).Any(p => p.Fitting.Tool?.Weapon is not null)
