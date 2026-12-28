@@ -222,8 +222,8 @@ dotnet run --project tools/Dimenship.Replay -- dimenship/content tools/Dimenship
 # (attentive and relaxed are the unfinished vessel's, below).
 dotnet run --project tools/Dimenship.Replay -- dimenship/content tools/Dimenship.Replay/scripts/e1-b-urgent.json replenishment
 
-# A refactor's behaviour check: every script under every policy, built at a base ref and in the
-# working tree, reports diffed. Exit 0 only if all are identical. About five minutes.
+# A refactor's behaviour check: every script under every policy, and every shipped field's trips and fights, built at a
+# base ref and in the working tree, reports diffed. Exit 0 only if all are identical. A few minutes.
 tools/replay-diff.sh master
 # Across a commit that adds a required content or script field, the base build refuses the working
 # tree's content, so every run fails. --base-content gives the base its own content and scripts; a

@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
-# Runs every replay script under every policy twice, once with the harness built from a base ref
-# and once with the harness built from the working tree, and diffs the two reports.
+# Runs every replay script under every policy that decides something on it, and the trips report, twice:
+# once with the harness built from a base ref and once with the harness built from the working tree.
+# Then it diffs each pair of reports.
+#
+# The scripts of unfinished/ are the ones that launch: their policies fly miners all game. The trips report
+# (TripReport.cs) flies every shipped field site by itself, fights included, and writes down how. Without the
+# two, a change to how a bot flies, cuts or fights would come out identical.
 #
 # This is the check a refactor is held to: the same content and scripts, two builds of the code,
 # and identical reports, final-state hash included. Nothing is pinned. The base is whatever you
@@ -17,7 +22,7 @@
 # say which, so it is for "did adding this field change behaviour", never for a refactor. A script
 # the base does not have is listed as new and compared with nothing. It is a switch and never a
 # fallback taken on a failed run, because a load failure that quietly changes the comparison is how
-# a real failure hides.
+# a real failure hides. A base from before the trips report has none to compare, and is told the same way.
 #
 # --ignore-hash drops the "Final state SHA-256" line from both reports before they are compared. It
 # exists for a commit that changes the save format: a new save version moves the hash of every
@@ -65,69 +70,117 @@ build() {
     fi
 }
 
-build "$work/base" "$work/bin-base" "$base_ref"
-build "$repo" "$work/bin-head" "the working tree"
+# Both are waited for before either's failure ends the check, which deletes the folder they write to.
+build "$work/base" "$work/bin-base" "$base_ref" &
+base_build=$!
+build "$repo" "$work/bin-head" "the working tree" &
+head_build=$!
+built=1
+wait "$base_build" || built=0
+wait "$head_build" || built=0
+[ "$built" -eq 1 ] || exit 2
 
 content="$repo/dimenship/content"
 base_content_dir="$content"
 if [ "$base_content" -eq 1 ]; then
     base_content_dir="$work/base/dimenship/content"
 fi
-# The improved controller went with priority levels and the old plans (room programs plan, Task 9),
-# so a base older than that compares only these two. The unfinished vessel's attentive and relaxed
-# are left out with the unfinished/ folder: they decide nothing on any script without a build order.
-policies=(queue-order replenishment)
+# Six replays at a time. Each keeps one core busy and holds up to 300 MB, and a machine that is also running an editor and the
+# game has no room for one a core.
+at_once=6
 same=0
 differ=0
 failed=0
 new=0
 
-for script in "$repo"/tools/Dimenship.Replay/scripts/*.json; do
+# start <report> <harness> <argument>...: the report, and its exit status beside it, once there is a place.
+start() {
+    local report="$1"
+    shift
+    while [ "$(jobs -rp | wc -l)" -ge "$at_once" ]; do
+        wait -n || true
+    done
+    {
+        status=0
+        dotnet "$@" >"$report" 2>&1 || status=$?
+        echo "$status" >"$report.status"
+    } &
+}
+
+# Each pair of reports by the name of its files, in the order they are told whatever order they end in.
+pairs=()
+
+replay() {
+    local script="$1" policy="$2" name base_script
     name="$(basename "$script" .json)"
     base_script="$script"
     if [ "$base_content" -eq 1 ]; then
-        base_script="$work/base/tools/Dimenship.Replay/scripts/$name.json"
+        base_script="$work/base/${script#"$repo"/}"
         if [ ! -f "$base_script" ]; then
             new=$((new + 1))
-            echo "NEW      $name: not on $base_ref, compared with nothing"
-            continue
+            echo "NEW      $name ($policy): not on $base_ref, compared with nothing"
+            return
         fi
     fi
-    for policy in "${policies[@]}"; do
-        base_status=0
-        head_status=0
-        dotnet "$work/bin-base/Dimenship.Replay.dll" "$base_content_dir" "$base_script" "$policy" >"$work/$name.$policy.base" 2>&1 || base_status=$?
-        dotnet "$work/bin-head/Dimenship.Replay.dll" "$content" "$script" "$policy" >"$work/$name.$policy.head" 2>&1 || head_status=$?
+    pairs+=("$name ($policy)")
+    start "$work/$name ($policy).base" "$work/bin-base/Dimenship.Replay.dll" "$base_content_dir" "$base_script" "$policy"
+    start "$work/$name ($policy).head" "$work/bin-head/Dimenship.Replay.dll" "$content" "$script" "$policy"
+}
 
-        # Two runs that fail the same way would compare equal and prove nothing.
-        if [ "$base_status" -ne 0 ] || [ "$head_status" -ne 0 ]; then
-            failed=$((failed + 1))
-            echo "FAILED   $name ($policy): exit $base_status on $base_ref, $head_status on the working tree"
-            if [ "$base_status" -ne 0 ]; then
-                tail -5 "$work/$name.$policy.base"
-            fi
-            if [ "$head_status" -ne 0 ]; then
-                tail -5 "$work/$name.$policy.head"
-            fi
-            continue
-        fi
+# The improved controller went with priority levels and the old plans (room programs plan, Task 9),
+# so a base older than that compares only these two. The unfinished vessel's own two decide nothing on a
+# script without a build order, and only the unfinished/ scripts have one. Those take ten times as long as the
+# others, so they start first and the short ones fill in beside them.
+for script in "$repo"/tools/Dimenship.Replay/scripts/unfinished/*.json; do
+    replay "$script" attentive
+    replay "$script" relaxed
+done
+for script in "$repo"/tools/Dimenship.Replay/scripts/*.json; do
+    replay "$script" queue-order
+    replay "$script" replenishment
+done
 
-        if [ "$ignore_hash" -eq 1 ]; then
-            for side in base head; do
-                grep -v '^Final state SHA-256: ' "$work/$name.$policy.$side" >"$work/$name.$policy.$side.nohash" || true
-                mv "$work/$name.$policy.$side.nohash" "$work/$name.$policy.$side"
-            done
-        fi
+if [ -f "$work/base/tools/Dimenship.Replay/TripReport.cs" ]; then
+    pairs+=("trips")
+    start "$work/trips.base" "$work/bin-base/Dimenship.Replay.dll" trips "$base_content_dir"
+    start "$work/trips.head" "$work/bin-head/Dimenship.Replay.dll" trips "$content"
+else
+    new=$((new + 1))
+    echo "NEW      trips: not on $base_ref, compared with nothing"
+fi
+wait
 
-        if cmp -s "$work/$name.$policy.base" "$work/$name.$policy.head"; then
-            same=$((same + 1))
-        else
-            differ=$((differ + 1))
-            echo "DIFFERS  $name ($policy)"
-            diff -u --label "$base_ref" --label "working tree" \
-                "$work/$name.$policy.base" "$work/$name.$policy.head" | head -40 || true
+for pair in "${pairs[@]}"; do
+    base_status="$(cat "$work/$pair.base.status")"
+    head_status="$(cat "$work/$pair.head.status")"
+
+    # Two runs that fail the same way would compare equal and prove nothing.
+    if [ "$base_status" -ne 0 ] || [ "$head_status" -ne 0 ]; then
+        failed=$((failed + 1))
+        echo "FAILED   $pair: exit $base_status on $base_ref, $head_status on the working tree"
+        if [ "$base_status" -ne 0 ]; then
+            tail -5 "$work/$pair.base"
         fi
-    done
+        if [ "$head_status" -ne 0 ]; then
+            tail -5 "$work/$pair.head"
+        fi
+        continue
+    fi
+
+    if [ "$ignore_hash" -eq 1 ]; then
+        for side in base head; do
+            grep -v '^Final state SHA-256: ' "$work/$pair.$side" >"$work/$pair.$side.nohash" || true
+            mv "$work/$pair.$side.nohash" "$work/$pair.$side"
+        done
+    fi
+
+    if cmp -s "$work/$pair.base" "$work/$pair.head"; then
+        same=$((same + 1))
+    else
+        differ=$((differ + 1))
+        echo "DIFFERS  $pair"
+        diff -u --label "$base_ref" --label "working tree" "$work/$pair.base" "$work/$pair.head" | head -40 || true
+    fi
 done
 
 inputs="the working tree's content"

@@ -1,6 +1,6 @@
 # A Round of Simplification: Implementation Plan
 
-Status: Draft, 2026-12-28. Nothing is run yet.
+Status: In progress, 2026-12-28. P1 is built.
 Review: `docs/reviews/2026-12-28-architecture-review.md` (findings B1 to B8).
 
 > **For agentic workers:** this plan is run one component at a time. The controller starts one fresh subagent for a component
@@ -56,14 +56,14 @@ What a pass is most likely to break without a test failing:
 **Files:** `tools/replay-diff.sh`, `tools/Dimenship.Replay/Program.cs`, a new `tools/Dimenship.Replay/TripReport.cs`,
 `tests/Dimenship.Replay.Tests/TripReportTests.cs`, `tools/Dimenship.Replay/CLAUDE.md`.
 
-- [ ] `replay-diff.sh` also runs `scripts/unfinished/*.json` under `attentive` and `relaxed`, and runs replays six at a time. Its
-      output stays in script order. The comment that explains leaving them out goes.
-- [ ] `Dimenship.Replay trips <content root>` prints, for every shipped site with a field and seeds 1 to 50, the run of one bot and of a
+- [x] `replay-diff.sh` also runs `scripts/unfinished/*.json` under `attentive` and `relaxed`, and runs replays six at a time. Its
+      output stays in one order. The comment that explains leaving them out goes.
+- [x] `Dimenship.Replay trips <content root>` prints, for every shipped site with a field and seeds 1 to 50, the run of one bot and of a
       full crew, in each basic set of the site's purpose (`basicSets` in `purposes.json`) and on that purpose's shipped program: each leg,
-      each cut, what landed, the notes, and for a fight every shot and every part it broke. Today that is the Shallow Rift
-      and the Lost Ship. `replay-diff.sh` compares it as one more report.
-- [ ] Test: two runs of `trips` are the same text, every shipped field site is in it, and the Lost Ship's part holds at least one hit.
-- [ ] Prove it on purpose: change one number in `Steering`, then one in `FieldTrip.Fight.cs`, and see the check fail both times. Put
+      each cut, the reasons, what landed, the notes, and for a fight every shot, every part it broke and a hash of each path. Today
+      that is the Shallow Rift and the Lost Ship. `replay-diff.sh` compares it as one more report.
+- [x] Test: two runs of `trips` are the same text, every shipped field site is in it, and the Lost Ship's part holds at least one hit.
+- [x] Prove it on purpose: change one number in `Steering`, then one in `FieldTrip.Fight.cs`, and see the check fail both times. Put
       them back.
 
 **Done when:** the check passes against its own base, fails on the change made on purpose, and takes no longer than today's
@@ -239,8 +239,9 @@ constraints bind you, and they win over the skill.
 
 Finding little is a good result: say so and do not invent work.
 
-Return: the commits; lines before and after; what was fixed, one line each; what went to the
-ledger; each command of the net with its result; anything you could not check.
+Return: the commits; lines added and removed, production and tests apart; what reads more clearly
+and what is now reused, the two or three that matter most; what was fixed, one line each; what
+went to the ledger; each command of the net with its result; anything you could not check.
 ```
 
 **The net's commands.** Kernel components run all of it, the others the first two lines.
@@ -264,6 +265,8 @@ tools/replay-diff.sh <the commit the pass started from>
   are taken for parked, which is the owner's to correct.
 - After each: read the diff, not only the report. Run the net again for the kernel. A pass that changed behaviour is reverted
   whole.
+- After each step, a component, a move or a preparation: a short summary to the owner of the lines added and removed, and of what is
+  significantly clearer or reused (the owner, 2026-12-28). "Nothing significant" is an answer.
 - At the end of a wave: the Slow tests of Replay and ShellModel, and after the moves and wave 2 the kernel's Slow tests, which
   take hours and are the owner's to start. Then a look at the running game, one instance at a time.
 - The Windows export and the rehearsal wait for the owner's word, as always.

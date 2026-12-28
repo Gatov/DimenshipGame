@@ -60,6 +60,11 @@ scheduling ticket reports against. It references `Dimenship.Core` only.
   `queue-order` nor `replenishment` cancels anything, and
   neither has to: stock is set aside for one task, so B under queue-order and C under replenishment, which once stood
   for ever on stock two orders counted on, finish (`EveryScriptedDemandOfTheExperiment_IsDelivered`).
+- **`trips <content-root>` plays no script** (`TripReport`): it flies every shipped site with a field, over 50 seeds, by one bot and by
+  a full crew of each basic set of the site's purpose on its first shipped program, and writes down each leg, reason, shot, break and
+  line of the report. `tools/replay-diff.sh` compares it as one more report, because no script fights and a script's report has only a
+  trip's tonnage. A new field site is in it by being shipped. A steered flight's path is there as a hash: legs and shots beside
+  it say what changed.
 - The experiment's fixtures are the `e1-*.json` scripts (E1): A, B with its `-alone` control, and
   C. **C is held out**: no controller is tuned on it, or it stops measuring whether a policy
   carries. The `situation-*.json` scripts are a baseline for the rules, not a comparison of
@@ -83,10 +88,9 @@ scheduling ticket reports against. It references `Dimenship.Core` only.
   mined material and what reactors make excepted (they make what every order needs), has that part ordered, all its order lacks, and moved above it, which is the way out the screen names. It never cancels. With no build
   order they decide nothing. The report then gains a `Facilities finished` table, with the ejects and the
   mining counted up to the last facility built and over the whole run (`ReplayResult.Ejected`, `.Mined`):
-  a run goes on to its `endTick`, so whole-run counts are not what finishing took. Neither policy nor the
-  `unfinished/` folder is in `tools/replay-diff.sh`, which keeps its own two policies and its
-  non-recursive glob. `EverySlot_CanBeFirst_AndAllFourAreFinished` is `[Category("Slow")]`, run by
-  hand and not by CI: four first choices, two policies and batch 1 and 5, sixteen runs, none
+  a run goes on to its `endTick`, so whole-run counts are not what finishing took. `tools/replay-diff.sh` runs the
+  `unfinished/` scripts under these two policies and the others under the other two.
+  `EverySlot_CanBeFirst_AndAllFourAreFinished` is `[Category("Slow")]`, run by hand and not by CI: four first choices, two policies and batch 1 and 5, sixteen runs, none
   ignored, no finishing tick asserted, and a run not finished by `endTick` fails only if it built nothing
   in its last 20,000 ticks (otherwise it runs further). The times are in
   `docs/reviews/2026-12-16-room-programs-first-measurements.md`. `Pad1IsBuilt_AndTheFirstMinerFlies_WithinThe600Ticks`
