@@ -1,6 +1,6 @@
 # A Round of Simplification: Implementation Plan
 
-Status: In progress, 2026-12-28. P1 is built.
+Status: In progress, 2026-12-28. P1 and P2 are built.
 Review: `docs/reviews/2026-12-28-architecture-review.md` (findings B1 to B8).
 
 > **For agentic workers:** this plan is run one component at a time. The controller starts one fresh subagent for a component
@@ -74,9 +74,9 @@ five minutes.
 **Files:** `src/Dimenship.Core/CLAUDE.md`, a new `docs/reviews/2026-12-28-kernel-notes-save-format-history.md`. Nothing unmerged
 edits these notes. Best done before wave 1, whose agents then load less, though nothing in wave 1 depends on it.
 
-- [ ] The history of save versions 5 to 18 moves to the record, word for word. The notes keep what binds version 19, which
+- [x] The history of save versions 5 to 18 moves to the record, word for word. The notes keep what binds version 19, which
       includes the checks an older version brought and this one still makes.
-- [ ] Every other bullet longer than a few sentences is cut to its invariant and a pointer, if the spec or doc comment it points to
+- [x] Every other bullet longer than a few sentences is cut to its invariant and a pointer, if the spec or doc comment it points to
       already says the rest. Where neither does, it stays.
 
 **Done when:** the notes describe no save version before 19, and no rule is lost (read the diff against the record and the
