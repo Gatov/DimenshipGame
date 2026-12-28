@@ -1,6 +1,6 @@
 # A Round of Simplification: Implementation Plan
 
-Status: In progress, 2026-12-28. P1 and P2 are built.
+Status: In progress, 2026-12-28. P1, P2 and component 1 are on `master`.
 Review: `docs/reviews/2026-12-28-architecture-review.md` (findings B1 to B8).
 
 > **For agentic workers:** this plan is run one component at a time. The controller starts one fresh subagent for a component
@@ -86,7 +86,7 @@ specs). The history is at most 7 KB of the 75, so most of the gain has to come f
 
 ## The components
 
-Sizes are of `master` at `d1e95ab`. *Net* is what proves a pass changed nothing:
+Sizes are of `master` at `d1e95ab`, and those of components 3 and 4 at `98b0449`. *Net* is what proves a pass changed nothing:
 
 - **K**, the kernel: the quick and the Medium tests of all four suites, and `tools/replay-diff.sh`.
 - **M**, models and shell types: the quick tests of all four suites.
@@ -98,8 +98,8 @@ Sizes are of `master` at `d1e95ab`. *Net* is what proves a pass changed nothing:
 | :-- | --: | :--- | --: | :-- | :--- |
 | [x] | 1 | **The save** (the pilot) | 3,816 | K | `CheckMissions` and `CheckRoster` are over 110 lines each, with 35 branches or more; the checks repeat one shape of path and error |
 | [ ] | 2 | **The program language** | 2,329 | K | `RuleText.Property` is repeated in `ProgramBlocks` (ledger) |
-| [ ] | 3 | **The tools** | 2,779 | K | `ReplayReport.Format` is 229 lines, `ReplayScript.Parse` 146; the number format is written twice |
-| [ ] | 4 | **Graph and drawing** (Shell) | 3,830 | M | `SvgStrokes.ReadPath` is 200 lines; `GraphRouting.Ports` 123; three serializers for sidecars, each with its own reading and refusals |
+| [ ] | 3 | **The tools** | 2,937 | K | `ReplayReport.Format` is 229 lines, `ReplayScript.Parse` 146; the number format is written twice |
+| [ ] | 4 | **Graph and drawing** (Shell) | 3,913 | M | `SvgStrokes.ReadPath` is 200 lines; `GraphRouting.Ports` 123; three serializers for sidecars, each with its own reading and refusals |
 | [ ] | 5 | **The base graph** (Godot) | 3,571 | G | `ExecutorCard.Refresh` is 150 lines, `BaseGraphFocus.BuildEdges` 131; loops that empty a container by hand, which `ShellTheme.Clear` does |
 | [ ] | 6 | **The shell's frame** (Godot) | 4,024 | G | `ShellRoot` is the file changed most often since 12 December; `WireActions` 113 lines, `BuildMenuBar` 98 |
 
@@ -112,7 +112,7 @@ differently. It cost about 1.4 million tokens and half an hour, a million of the
 found by two reviewers or more. The best of it, an entry and its path from one call, was found by one alone (altitude). What
 proved it best was asking both builds about the same broken saves, which the tests do for few and the replays for none:
 70,000 of them by the controller, and more by the pass. Component 7, the content loader, makes the same promise of exact
-errors and wants the same check. How many reviewers the rest get is the owner's to say.
+errors and wants the same check. The rest get one reviewer who takes the four angles in turn (the owner, 2026-12-28).
 
 ### The moves between components
 
@@ -192,7 +192,7 @@ file is followed to its new place.
 1 src/Dimenship.Core/State/Save/*.cs
 2 src/Dimenship.Core/Programs/*.cs src/Dimenship.Core/Content/Json/ProgramJson.cs
 3 tools/*/*.cs
-4 src/Dimenship.Shell/{Graph*,Svg*,StrokeTrace,BayLayout,FlowBands,SelectionHalo,ArtSidecar,FrameArtSerializer,SceneArtSerializer,RigSerializer}.cs
+4 src/Dimenship.Shell/{Graph*,Svg*,StrokeTrace,BayLayout,FlowBands,SelectionHalo,ArtSidecar,FrameArtSerializer,SceneArtSerializer,RigSerializer,MountedArt}.cs
 5 dimenship/scripts/ui/focus/*.cs
 6 dimenship/scripts/*.cs dimenship/scripts/ui/{AudioBuses,LayoutController,LayoutStore,MusicPlayer,PanelBase,PanelRegistry,Rail,Settings,SettingsApplier,SettingsOverlay,SettingsStore,ShellActions,ShellContext,ShellRoot,SimulationDriver,StatusBar,Zone}.cs
 7 src/Dimenship.Core/Content/JsonContentSource*.cs src/Dimenship.Core/Content/Json/{ContentFiles,ContentJsonContext}.cs src/Dimenship.Core/Content/{ContentLoad,DirectoryContentFileSystem}.cs
@@ -231,7 +231,8 @@ constraints bind you, and they win over the skill.
 
 1. Check that the tree is clean and note the commit you start from.
 2. Call the `simplify` skill with the file list as its target. There is no diff: the files as they
-   stand are the scope. Tell each of its four reviewers the constraints, and what to look at first:
+   stand are the scope. Where the skill starts four reviewers, start one, who takes the four
+   angles in turn (the owner's decision). Tell it the constraints, and what to look at first:
    <the component's note from the table>. The note is a hint to check and not a finding.
 3. Apply a finding only if it stays inside these files (and the callers and tests a changed
    signature forces), changes no behaviour, and leaves less to read. Before removing a member as
