@@ -31,6 +31,14 @@ public static class TripSamples
     private const int High = 17;
 
     /// <summary>
+    /// What decides how a bot of this build flies, as text, for a screen that keeps the flights it has worked out: its frame and each
+    /// socket, broken or not. One wording for the launch and the simulation, since a key that left something out would go on showing a
+    /// repaired bot the trip it flew damaged.
+    /// </summary>
+    internal static string KeyOf(BotBuild build) =>
+        $"{build.Frame} {string.Join(' ', build.Sockets.Select(s => $"{s.Socket}={s.Fitting}{(s.Broken ? "!" : "")}"))}";
+
+    /// <summary>
     /// The lengths of <paramref name="crew"/>'s trip to <paramref name="site"/> by the kernel's own rules. A timed site
     /// is one length three times, and nothing is flown for it.
     /// </summary>

@@ -128,8 +128,13 @@ public sealed record BotReading(
         : atField && Hold <= 0 ? BotLack.NoHold
         : BotLack.None;
 
-    /// <summary>What it would lack anywhere with all it has fitted whole.</summary>
-    private BotLack Aboard => Purpose is null ? BotLack.NoTool : (Mended ?? this).Power < 0 ? BotLack.ShortOfPower : BotLack.None;
+    /// <summary>
+    /// What it lacks anywhere that a repair would not give it. It is short of power only if it is so as it stands: a broken part draws
+    /// nothing, and what a whole one would draw keeps no bot from work it can do.
+    /// </summary>
+    private BotLack Aboard => Purpose is null ? BotLack.NoTool
+        : Power < 0 && (Mended ?? this).Power < 0 ? BotLack.ShortOfPower
+        : BotLack.None;
 
     /// <summary>Why it does not move by at least so much, or nothing: too weak a thruster or none, and then a broken one.</summary>
     private BotLack CannotFly(long least) =>

@@ -245,6 +245,22 @@ public class BotReadingTests
         Assert.That(Lack(Build(Laser, Thruster, FillingCore).WithBroken("thruster")), Is.EqualTo(BotLack.BrokenThruster), "before the hold, as flight is");
     }
 
+    /// <summary>A broken thruster draws nothing, so what a whole one would draw keeps no bot from work that needs no thruster.</summary>
+    [Test]
+    public void ABotFedAsItStands_IsNotShortOfPower_ForWhatItsBrokenPartWouldDraw()
+    {
+        var whole = Build(Laser, Thruster);
+        var catalog = Catalog with
+        {
+            Items = Catalog.Items
+                .Select(i => i.Id == whole.Frame ? i with { Frame = i.Frame! with { Power = -Catalog.Fitting(Laser)!.Power } } : i).ToList(),
+        };
+
+        Assert.That(BotReading.Of(catalog, whole).Lack(atField: false), Is.EqualTo(BotLack.ShortOfPower), "fixture");
+        var damaged = BotReading.Of(catalog, whole.WithBroken("thruster"));
+        Assert.That((damaged.Power, damaged.Lack(atField: false)), Is.EqualTo((0L, BotLack.None)));
+    }
+
     /// <summary>With no site chosen the catalog's own say whether the work wants flight, or a camera bot would read as broken.</summary>
     [Test]
     public void WhatABotLacksAtItsWork_AsksForAThruster_OnlyWhereAFieldTakesItsPurpose()

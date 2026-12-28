@@ -500,7 +500,7 @@ public sealed class SimulationComposer : ILaunchSetup
     /// </summary>
     private string KeyOf(IReadOnlyList<CopyCrew> crew) => string.Join('\n', crew
         .Select(c =>
-            $"{c.Bay} {c.Bot} {c.Program.Id} {c.Build.Frame} {string.Join(' ', c.Build.Sockets.Select(s => $"{s.Socket}={s.Fitting}"))}\n"
+            $"{c.Bay} {c.Bot} {c.Program.Id} {TripSamples.KeyOf(c.Build)}\n"
             + string.Join('\n', RuleText.Lines(c.Program, _catalog).Select(l => l.Text)))
         .Prepend($"{Field.Trip.Id} {Field.Seed} {Site.Id} {Field.Trip.Dock}"));
 }

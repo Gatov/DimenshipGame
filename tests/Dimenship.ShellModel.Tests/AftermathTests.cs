@@ -9,6 +9,7 @@ using Dimenship.ShellModel.Launch;
 using Dimenship.ShellModel.Missions;
 using Dimenship.ShellModel.Robotics;
 using NUnit.Framework;
+using static Dimenship.Core.Tests.Content.DefaultVessel;
 using static Dimenship.Core.Tests.Simulation.ShippedFight;
 
 namespace Dimenship.ShellModel.Tests;
@@ -20,7 +21,6 @@ namespace Dimenship.ShellModel.Tests;
 /// </summary>
 public class AftermathTests
 {
-    private static readonly ExecutorId DockA = new("dock_a");
     private static readonly BotId First = new(1);
 
     /// <summary>One fighter lost at the nest, and a miner that never went. The snapshot before it docked is the last with the craft away.</summary>
@@ -117,6 +117,46 @@ public class AftermathTests
 
         Assert.That((composer.Crew, composer.Command), Is.EqualTo((0, (LaunchExpedition?)null)));
         Assert.That(composer.Bays[0].Bot, Is.Null, "the bay remembers who flew it last, who is gone");
+    }
+
+    /// <summary>Both screens keep what they have flown, and a repaired bot is not the bot that was flown.</summary>
+    [Test]
+    public void ABotRepairedWhileTheLaunchScreenIsUp_IsFlownAgain()
+    {
+        var engine = Engine(Miner.WithBroken("tool"));
+        var composer = new LaunchComposer(Catalog, engine.Snapshot, DockA);
+        composer.ChooseSite(ShallowRift);
+        var broken = composer.Estimate;
+
+        engine.State.Bots.Bots[0].Build = Miner;
+        engine.Advance(1);
+        composer.Refresh(engine.Snapshot);
+
+        var fresh = new LaunchComposer(Catalog, engine.Snapshot, DockA);
+        fresh.ChooseSite(ShallowRift);
+        Assert.That(composer.Estimate, Is.EqualTo(fresh.Estimate).And.Not.EqualTo(broken));
+    }
+
+    [Test]
+    public void ABotRepairedWhileTheSimulationIsUp_IsFlownAgain()
+    {
+        var engine = Engine(Miner);
+        var trip = Send(engine, ShallowRift, First);
+        while (trip.IsUnderWay)
+        {
+            engine.Advance(1);
+        }
+
+        engine.State.Bots.Bots[0].Build = Miner.WithBroken("tool");
+        engine.Advance(1);
+        var composer = new SimulationComposer(Catalog, engine.Snapshot, new SimulationSetup(), trip.Id);
+        composer.Fill(1, First);
+        Assert.That(composer.Trip!.Run.Landed, Is.Zero, "fixture: it cut something");
+
+        engine.State.Bots.Bots[0].Build = Miner;
+        engine.Advance(1);
+        composer.Refresh(engine.Snapshot);
+        Assert.That(composer.Trip!.Run.Landed, Is.Positive);
     }
 
     /// <summary>The field of a lost trip was seen, so it may be tried again; its crew is gone, and no copy of it can be made.</summary>

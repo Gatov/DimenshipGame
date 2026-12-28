@@ -631,7 +631,7 @@ public sealed class LaunchComposer : ILaunchSetup
     private TripRange Typical(IReadOnlyList<CrewMember> crew)
     {
         var key = string.Join('\n', crew
-            .Select(m => $"{m.Build.Frame} {string.Join(' ', m.Build.Sockets.Select(s => $"{s.Socket}={s.Fitting}"))} {m.Bay}\n{string.Join('\n', RuleText.Lines(m.Program, _catalog).Select(l => l.Text))}")
+            .Select(m => $"{TripSamples.KeyOf(m.Build)} {m.Bay}\n{string.Join('\n', RuleText.Lines(m.Program, _catalog).Select(l => l.Text))}")
             .Prepend(Site.Id.ToString()));
         if (!_flown.TryGetValue(key, out var range))
         {

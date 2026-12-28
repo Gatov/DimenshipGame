@@ -818,7 +818,7 @@ public static partial class WorldSave
             {
                 errors.Add(new SaveError($"{at}.bots", $"names bots {string.Join(", ", mission.Bots)} for a crew of {bots}, one each."));
             }
-            else if (named.Where((b, j) => b is null ? !WasLost(state, mission.Bots[j]) : mission.IsUnderWay && b.Mission != mission.Id).Any())
+            else if (named.Where((b, j) => b is null ? mission.IsUnderWay || !WasLost(state, mission.Bots[j]) : mission.IsUnderWay && b.Mission != mission.Id).Any())
             {
                 errors.Add(new SaveError($"{at}.bots", $"names bots {string.Join(", ", mission.Bots)}, and the roster does not have each of them on it."));
             }

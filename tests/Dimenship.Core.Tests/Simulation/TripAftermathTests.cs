@@ -266,6 +266,22 @@ public class TripAftermathTests
         Assert.That(Load(Written(engine)).Errors, Is.Empty);
     }
 
+    /// <summary>The player may give a lost bot's name to one that flew with it, and the report would then speak of one bot doing two things.</summary>
+    [Test]
+    public void ATripWhoseBotsShareANameSince_CallsThemWhatItKept()
+    {
+        var engine = Engine(Fighter, Fighter.WithBroken("thruster"));
+        var trip = Send(engine, Nest, Bot(engine, 0).Id, Bot(engine, 1).Id);
+        UntilOver(engine, trip);
+        var kept = trip.Names.ToList();
+        IEnumerable<string> Called() => CrewNames.Of(engine.Snapshot.Missions.Single(), engine.Snapshot).OrderBy(n => n.Key).Select(n => n.Value);
+
+        engine.Execute(new RenameBot(Bot(engine, 0).Id, "ASH"));
+        Assert.That(Called(), Is.EqualTo(new[] { kept[0], "ASH" }), "the one aboard by its name now");
+        Assert.That(engine.Execute(new RenameBot(Bot(engine, 0).Id, kept[0].ToLowerInvariant())), Is.InstanceOf<CommandAccepted>());
+        Assert.That(Called(), Is.EqualTo(kept));
+    }
+
     /// <summary>No fight may strand a vessel (Decision 6): it can always make another miner, with nobody aboard to mine for it.</summary>
     [Test]
     public void WithEveryBotLost_ANewMinerCanBeOrdered_AndIsMade_AndFlies()
@@ -385,6 +401,13 @@ public class TripAftermathTests
         Edited(tree["state"]!);
         Assert.That(Load(tree.ToJsonString()).Errors.Select(e => (e.Path, e.Message)),
             Is.EqualTo(new[] { ("missions.missions[0].bots", gone), ("missions.missions[1].bots", gone) }));
+
+        // A trip still out before the one it was lost on: its docking would look for a bot nobody has.
+        tree = System.Text.Json.Nodes.JsonNode.Parse(Written(lost))!;
+        Edited(tree["state"]!);
+        tree["state"]!["missions"]!["missions"]![0]!["phase"] = "Inbound";
+        tree["state"]!["missions"]!["missions"]![1]!["phase"] = "Lost";
+        Assert.That(Load(tree.ToJsonString()).Errors.Select(e => (e.Path, e.Message)), Does.Contain(("missions.missions[0].bots", gone)));
 
         static void Edited(System.Text.Json.Nodes.JsonNode state)
         {

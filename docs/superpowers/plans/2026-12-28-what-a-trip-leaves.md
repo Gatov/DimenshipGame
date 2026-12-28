@@ -1,6 +1,6 @@
 # What a Trip Leaves: Implementation Plan
 
-Status: Draft, 2026-12-28.
+Status: Built, 2026-12-28, on a test site.
 Spec: `docs/superpowers/specs/2026-12-27-bots-fight-a-drone-swarm-design.md`, step 4 of *What is built, in order*:
 Decisions 6, 7 and 18. It stands on step 3, `docs/superpowers/plans/2026-12-28-the-fight.md`. The plan argues from the spec, and
 an executor reads both. Issue #127 is the design's ticket.
@@ -110,25 +110,25 @@ a lost bot.
 **Produces:** `SocketFitting.Broken`; `BotBuilds.Broken(build)`, `Broke(build, sockets)`, `Repaired(build)`; `BotLack.BrokenTool`, `BrokenPowerCore`,
 `BrokenThruster`.
 
-- [ ] `TwoBuilds_AreNotEqual_WhereOneIsBroken`, `AFittingPutIn_IsWhole`, `AnEmptySocket_CannotBeBroken`, `BreakingASocket_LeavesTheBuildItCameFrom`.
-- [ ] `ABrokenFitting_WeighsAndFillsAsItDid_AndDoesNothing`, `ABrokenTool_IsStillThatTool`, `ABrokenPart_IsNamed_OnlyWhereAWholeOneWouldDo`,
+- [x] `TwoBuilds_AreNotEqual_WhereOneIsBroken`, `AFittingPutIn_IsWhole`, `AnEmptySocket_CannotBeBroken`, `BreakingASocket_LeavesTheBuildItCameFrom`.
+- [x] `ABrokenFitting_WeighsAndFillsAsItDid_AndDoesNothing`, `ABrokenTool_IsStillThatTool`, `ABrokenPart_IsNamed_OnlyWhereAWholeOneWouldDo`,
   `ABrokenWeapon_IsNoLack_WhereItCanStillFly`, `EveryLack_HasItsWords`.
-- [ ] Commit.
+- [x] Commit.
 
 ### Task 2: A bot that leaves broken
 
 **Files:** `Content/BotDamage.cs`, `FieldTrip*.cs`, `FieldRun.cs`, `BotOutcome.cs`; tests `BotDamageTests.cs`, `FightTests.cs`, `FightReportTests.cs`.
 
-- [ ] `APartBrokenBefore_IsPassedOver_WhereverItStandsInTheOrder`, `WhatFellsABot_IsWorkedOutFromWhatIsStillWhole`,
+- [x] `APartBrokenBefore_IsPassedOver_WhereverItStandsInTheOrder`, `WhatFellsABot_IsWorkedOutFromWhatIsStillWhole`,
   `ABotThatLeftWithABrokenWeapon_CannotFire`, `ArmourIsReadAgainstAllThatIsFitted`.
-- [ ] `AnOldBreak_IsNotReportedAgain`, `ABotWithABrokenThruster_StaysAboard_AndTheReportNamesThePart`, `ABotWhoseToolBroke_IsOfferedNoRock`,
+- [x] `AnOldBreak_IsNotReportedAgain`, `ABotWithABrokenThruster_StaysAboard_AndTheReportNamesThePart`, `ABotWhoseToolBroke_IsOfferedNoRock`,
   `RocksNobodyCanCutAnyMore_AreNotWaitedFor`.
-- [ ] Commit.
+- [x] Commit.
 
 ### Task 3: Which bots may launch
 
-- [ ] `AField_TakesABotThatCannotDoItsWork_AndItComesHomeAsItWas`, `ATimedSite_RefusesABrokenBot_NamingThePart`, `AFighterWithABrokenWeapon_Leaves`.
-- [ ] Commit.
+- [x] `AField_TakesABotThatCannotDoItsWork_AndItComesHomeAsItWas`, `ATimedSite_RefusesABrokenBot_NamingThePart`, `AFighterWithABrokenWeapon_Leaves`.
+- [x] Commit.
 
 ### Task 4: The craft docks
 
@@ -137,54 +137,110 @@ a lost bot.
 
 **Produces:** `Mission.Names`; `BotNames.Of`; `EventCode.ExpeditionLost`.
 
-- [ ] `BreaksGoOntoTheRoster_WhenTheCraftDocks_AndNotBefore`, `TheTripKeepsTheBuildsItLeftWith`, `ALostTrip_TakesItsBotsOffTheRoster_AndLandsNothing`
+- [x] `BreaksGoOntoTheRoster_WhenTheCraftDocks_AndNotBefore`, `TheTripKeepsTheBuildsItLeftWith`, `ALostTrip_TakesItsBotsOffTheRoster_AndLandsNothing`
   (in place of `ALostTrip_ChangesNoRoster_UntilTheSaveCanSayIt`), `ABotThatStayedAboard_ComesHomeFromALostTrip`,
   `RosterAndHangar_AgreeOnEveryTickOfALoss`, `ALostBotsPlaceIsFree_OnlyOnceItsCraftDocks`.
-- [ ] `ALostTrip_StillSaysWhoFlew`, `AnIdAndASerial_AreNotGivenAgain`, `ANewBot_IsNotGivenALostBotsName`, `ThePlayer_MayGiveALostBotsNameToAnother`,
+- [x] `ALostTrip_StillSaysWhoFlew`, `AnIdAndASerial_AreNotGivenAgain`, `ANewBot_IsNotGivenALostBotsName`, `ThePlayer_MayGiveALostBotsNameToAnother`,
   `ARename_ReachesTheTripUnderWay`.
-- [ ] `WithEveryBotLost_ANewMinerCanBeOrdered_AndIsMade`.
-- [ ] Commit.
+- [x] `WithEveryBotLost_ANewMinerCanBeOrdered_AndIsMade`.
+- [x] Commit.
 
 ### Task 5: Save version 19
 
 **Files:** `State/Save/*`; tests `State/WorldSaveTests.cs`, `SwarmExpeditionTests.cs`.
 
-- [ ] `AFightSaved_BeforeDuringAndAfter_GoesOnTheSame`, `ALossSaved_OnEveryTickRoundIt_GoesOnTheSame`, `ASaveOfVersion18_IsRefused`.
-- [ ] One test a check of *Save 19* above, by path.
-- [ ] Commit.
+- [x] `AFightSaved_BeforeDuringAndAfter_GoesOnTheSame`, `ALossSaved_OnEveryTickRoundIt_GoesOnTheSame`, `ASaveOfVersion18_IsRefused`.
+- [x] One test a check of *Save 19* above, by path.
+- [x] Commit.
 
 ### Task 6: Repair is a refit
 
 **Files:** `Orders/OrderPlanner.cs`, `SimulationEngine.Orders.cs`, `Presentation/BotOrder.cs`; tests `Orders/RefitTests.cs`, `Presentation/BotOrderTests.cs`.
 
-- [ ] `ABrokenPart_IsReplacedByTheSameOne_ForItsMaterial_AndLeavesItsScrap`, `ARefitOfAnotherSocket_LeavesABrokenOneBroken`,
+- [x] `ABrokenPart_IsReplacedByTheSameOne_ForItsMaterial_AndLeavesItsScrap`, `ARefitOfAnotherSocket_LeavesABrokenOneBroken`,
   `NobodyOrdersABrokenPart`, `ARepair_IsTheRefitOfEveryBrokenSocketAtOnce`, `ABotWithNothingBroken_HasNoRepair`,
   `ARepairSaved_AtEveryStage_GoesOnTheSame`.
-- [ ] Commit.
+- [x] Commit.
 
 ### Task 7: Readers outside the kernel, and the checkpoints
 
-- [ ] Every reader of a mission's phase or bots in `Dimenship.ShellModel`, `dimenship/` and `tools/`: least honest change, with a test where the
+- [x] Every reader of a mission's phase or bots in `Dimenship.ShellModel`, `dimenship/` and `tools/`: least honest change, with a test where the
   project has tests.
-- [ ] `tools/Dimenship.DemoCheckpoints` run again; the diff read and written down.
-- [ ] Commit.
+- [x] `tools/Dimenship.DemoCheckpoints` run again; the diff read and written down.
+- [x] Commit.
 
 ### Task 8: Random play
 
 **Files:** tests `Orders/RandomPlayer.cs`, `BotWitness.cs`, `MaterialLedger.cs`, `RandomPlayTests.cs`, `Simulation/Roster.cs`.
 
-- [ ] A vessel with a swarm, breaks, losses and repairs, its fights read from the shots by the witness's own sum; Medium size.
-- [ ] `RandomPlay_OnAVesselThatFights_...`: enough breaks, losses and repairs happened to have tried them.
-- [ ] Commit.
+- [x] A vessel with a swarm, breaks, losses and repairs, its fights read from the shots by the witness's own sum; Medium size.
+- [x] `RandomPlay_OnAVesselThatFights_...`: enough breaks, losses and repairs happened to have tried them.
+- [x] Commit.
 
 ### Task 9: Review, notes and *As built*
 
-- [ ] One independent review of the whole branch; fix what it finds.
-- [ ] The nested notes, every place that says the save version, the spec's status line and where it turned out to differ, *As built* here.
-- [ ] Every check of the root `CLAUDE.md` this step owes, on the last commit. The kernel's Slow random play is not run here.
+- [x] One independent review of the whole branch; fix what it finds.
+- [x] The nested notes, every place that says the save version, the spec's status line and where it turned out to differ, *As built* here.
+- [x] Every check of the root `CLAUDE.md` this step owes, on the last commit. The kernel's Slow random play is not run here.
 
 ## Not in this plan
 
 - The Robotics card's REPAIR button and broken parts, the launch screen, the drawing of a fight, the palette's new words, any shipped
   weapon, armour or site, the story lock. Step 5.
 - Losing a bot any other way, wear that is kept, salvage.
+
+## As built
+
+Everything above, on `claude/what-a-trip-leaves-7ba869`. Several tests have other names than the list gives, or are parts of one another; each
+behaviour listed has one. What differs from the plan, or was found on the way:
+
+- **`BotBuilds` has `WithBroken`, `IsBroken`, `Repaired` and `BreaksAt`** in place of `Broken(build)` and `Broke(build, sockets)`: a break is
+  applied a socket at a time, and nobody asked for a list of them.
+- **A plan is refused if the bot was damaged since it was made**, and says so (`HF-K8 has been damaged since this was planned.`). The refit's
+  price comes from the build it was planned from, as one refitted since was already refused.
+- **A tool broken in the middle of a cut ends the cut there**, and what was cut is aboard.
+- **`MissionPhases.IsHome`** is `Delivered` or `Lost`, and every view of a finished trip asks it. The comparison with the last trip of so many
+  bots asks for `Delivered` still: a lost trip's length is not one to beat.
+- **The checks of save 19 hold a `Lost` trip to a swarm and to somebody gone**, and a bot off the roster to a newest trip that is `Lost`. A
+  finished refit may name a bot lost since. The run is not worked out again.
+
+**Outside the kernel**, the least that tells the truth. No screen, button or lock was added.
+
+- `MissionLog`, `ReportOf`, `ReplayLanes`, `MissionReplay`, `PastFields`, `BotRecord`, `TripLog` and `MissionReplayView` ask `IsHome`; `TripClock` and
+  `MissionTimeline` give a lost trip the moment a delivered one has; `SimulatedTrip` is `Lost` where its run is.
+- `EventCode.ExpeditionLost` is news (`Launch Pad 1's crew was lost at …`, `Crew lost at …` in the pad's own feed), opens its trip, ends a
+  fast-forward, and has the tag `LOST` in the event log, in the fault colour.
+- `RoboticsScreen` turns to the first bot aboard when the one on the card is lost, and drops its plan. **COPY of a damaged bot is a whole design.**
+  `SocketBoxes` writes `, BROKEN` after a broken part's label and marks its repair as a change.
+- The kernel suite's `ShippedFight` is linked into the shell models' suite, for which `SpecPrograms` moved to a file of its own.
+
+**The demo's checkpoints** were recorded again. Their diff holds `saveVersion` 18 → 19 in all 13, `"broken": false` on each of 280 sockets, and `names`
+on each of 17 missions. The director records did not change.
+
+**For step 5:**
+
+- The button: `BotOrder.Repair(snapshot, bot)` is the order, null when nothing is broken; `PlanOrder` prices it and `PlaceOrder` places it, as any refit.
+  The choice list of a socket (`RoboticsScreen.Choices`) still calls the broken part `FITTED` and will not take the same one again, so
+  one socket cannot be mended by hand until the screen offers it.
+- `LaunchComposer.LackOf` and `Workers`, `SimulationComposer.LackOf` and `BotReading.LackAtItsWork` ask `Lack(atField: true)` and not
+  `Lack(FieldRules)`: at a swarm they call a broken weapon, or no hold, a lack, though the bot leaves and fights.
+- `PastFields.Offers` offers a fight's field to the simulation, a lost one's too. Decision 17 says it must not.
+- `MissionFeedView` counts a lost trip home as `LANDED`, with the word `LOST` in its title and an empty hold. The scene draws nobody.
+- A crew without a weapon at a swarm throws in `FieldRun.Of`. The rule of purposes keeps one from being launched; content must keep it so.
+- `docs/design/world-rules.md` §4.2 and the glossary words of the spec's *Documents that change with the build* are still to be written.
+
+**The review** read the whole branch, played two pads losing crews at once, repairs under fights, renames and reused names against the roster
+and the stock on every tick, and broke the kernel by hand in two ways, which random play caught. It found nothing wrong in the docking, the loss or the
+repair, and five things round them:
+
+- The launch screen and the simulation kept the flights they had worked out by a key that left out what was broken, so a repaired bot went on
+  showing its damaged trip. `TripSamples.KeyOf` is the one wording of a build now.
+- A save with a trip still out whose bot a later trip had lost was accepted, and threw when the craft docked. It is refused by path.
+- A bot fed as it stands was called short of power for what its broken thruster would draw, and refused by a timed site.
+- One that flew with a lost bot and was given its name since made a report speak of one bot twice. Such a trip goes by the names it kept
+  (`CrewNames`).
+- The launch screens say of a fighter with a broken weapon that it stays aboard. That is the `Lack(atField: true)` above, and step 5's.
+
+**Checked by** the quick tests of the four suites, the Medium tests in Release, the Slow tests of Replay and ShellModel,
+`tools/replay-diff.sh --ignore-hash master`, a build of the whole solution with the Godot assembly, and an export of the demo whose checkpoints were
+loaded headless, on the last commit; the results are in the hand-over. The kernel's Slow random play was not run.
