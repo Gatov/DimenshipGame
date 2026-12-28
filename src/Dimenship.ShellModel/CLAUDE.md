@@ -94,7 +94,7 @@ shows `BarPermille` (the way to the site, `OutPermille`), and `TripClock.Countdo
 newest trip under way at a site with a scene, and `MissionPace.DemoSpeed` (×5) the speed the demo's
 trips are timed for. A `MissionTimeline` is the bots' `TimelineEvent`s over the work
 span in permille, and `StagePose.At` where the craft and the bots stand at a moment.
-`DemoTimelines.For` is the demo's two: the Rift's mining trip, and `DayBehind`, the corridor's
+`DemoTimelines.For` is every site with a scene: the Rift's mining trip, the lost ship's fight (`FightStage`, below), and `DayBehind`, the corridor's
 (`2026-12-17-evidence-drone-design.md`). **A trip that must not be seen carries a `CovertTrip`** (`MissionTimeline.Covert`,
 null for every other): when the bot is disguised, when it records, what the recording's clock reads, when the ripple stands
 open, where the eye looks and who walks through. `CovertTrip.At` answers the moment as a `CovertPose` on `StagePose.Covert`,
@@ -116,7 +116,7 @@ same reading for what a rock has left, and `MissionProgress.MilliTick` the one r
 field spec, Decision 10): rock `k` of the field is `rock_k` (`RockPlace`), a place a bot stands at is `stand_k_i`, and all are at 3
 units to 2 metres from `RiftDock`, which `TheRiftsDocks_AreWhereItsFieldIsCountedFrom` holds to the sidecar.
 A lane docks at its bot's bay (`FieldRun.Bays`): bay 1 at `dock`, bay `n` at `dock_n`. `DemoTimelines.For(site, run)` for
-the Rift with no run is the craft's flight alone, with no miner, lane or rock (`RiftUnseen`), and never null, which reads
+the Rift with no run is the craft's flight alone, with no miner, lane or rock (`Unseen`), and never null, which reads
 `NO SCENE FOR`. A rock's size is no timeline's: the scene asks the run what is left of it (`FieldRun.Left`).
 `CraftShift` is the craft's presence at its station (absent, awaited,
 shifting in, present, shifting out, departed): a shift lasts `ShiftMs` (1.2 s) of real time read from
@@ -169,7 +169,9 @@ issues, naming the bots aboard and their bays. **Each bay holds one named bot an
 individuals spec, Decisions 4 and 5): `BotsFor(bay)` are the free ones with a tool for the site's purpose, those a timed site refuses among them so the player reads why (`Fill` will not take one), and `ProgramChange(bay, id)` is the `SetBotProgram`
 that gives its bot another of `ProgramsFor(bay)`, sent at once and remembered by the bot and not by the bay. A bay starts on the bot
 that last flew from it to a site of this kind off this pad, when that bot is home, and else on the first free one in roster order;
-the crew's size is the last trip's. The command names the bays that hold a bot (`Bays`), so a bot left alone in bay 2 flies from bay 2, and the report's names and
+the crew's size is the last trip's. **At a fight nothing is flown behind the glass and nothing is promised** (drone swarm spec, Decisions 1 and 17):
+`TripWords` words the work by the site's limit, says `DANGEROUS`, and names neither a number of drones nor an amount of scrap, which is that
+number in kilograms. No crew is measured against another there, since the quicker one is the one that wins. The command names the bays that hold a bot (`Bays`), so a bot left alone in bay 2 flies from bay 2, and the report's names and
 the scene's dock are that bay's. At a field the estimate is the range the bays would make over twenty fixed sample fields (`TripSamples.Fly`, seeds 1
 to 20, the kernel's own `FieldRun.Of` over each bot aboard on its bay's program; the 3rd, 11th and 18th length, seeded
 rock field spec, Decision 9): the trip's own field is drawn at the launch, so its length is not known before and is not
@@ -210,12 +212,13 @@ kernel keeps: `Flag` (`lawyer_request`, the one the Native Strata a day behind's
 demo, and a cancelled trip does not count), `Reason(flag)` (`Opens when the lawyer asks for evidence.` for
 that flag, `Opens later in the story.` for any other) and `Awaiting` (`AWAITING A REQUEST`). **The kernel
 never decides when a story beat happens**; it remembers that one did, and `Due` is the shell deciding.
-`LaunchComposer` shows a closed site and refuses it, never hides it: `KindLock(kind)` is null while some
+`LaunchComposer` shows a closed site and refuses it, and hides only one whose purpose is closed too (below): `KindLock(kind)` is null while some
 site of the kind is open, else the reason for the flag its first site waits for, `SiteLock(site)` the same
 for one site, and both read `StoryLock.ClosedBy` over the snapshot, never a site's `Unlock`. `ChooseKind`
 and `ChooseSite` return `bool` (false, and no change, for a locked choice; they still throw for a kind or
 site that does not exist). It is built over a snapshot and opens on the first open kind and its first open site; when
-nothing is open anywhere it opens on the first of each and the kernel's refusal speaks. Flags only accumulate, so a
+nothing is open anywhere it opens on the first of each and the kernel's refusal speaks. **A site whose purpose the story keeps back is not listed at
+all**, nor a kind with no other: a dashed row would tell of a trade nobody has heard of (drone swarm spec, Decision 20). Flags only accumulate, so a
 `Refresh` can only open.
 `Programs/` holds the Programs screen's rules (facility programs spec, Decisions 8 and 9). **`ProgramEditor`** is one
 draft: it holds the kernel's immutable `ProgramRule`s and no form of its own, so undo is the list of earlier ones
@@ -231,7 +234,7 @@ is the command, `AddProgram` or `ChangeProgram`, or null, and a rename is its ow
 a change of unit starts at 1 and there is no hint.
 
 **`ProgramBlocks`** is what can be dropped for a type (a `ProgramFor`: a facility type or the purpose of a bot's tool; a bot is offered
-its three questions, `target = [kind]` (the kinds its purpose lists, `SlotUse.Kind`; a fresh one comes with `sort by
+the questions of any bot, and `armour is [n] %` and `this cannot fire` only where its purpose's tools are weapons, `target = [kind]` (the kinds its purpose lists, `SlotUse.Kind`; a fresh one comes with `sort by
 distance low first`), `where [property] [cmp] [n]`, `sort by [property] [low|high] first`, `return to craft` and
 `exit`, and nothing of a facility's; every type is offered `exit`; a stage's controls ask the kind of the target above it, `ProgramBlocks.Within`, passed to
 `Slots` and `With`: distance and locks, then the kind's own, numbers only for a sort, locks 0 to 8, kg and m in whole
@@ -270,6 +273,10 @@ state: the bot picked, one draft, the refits planned, the socket picked, and the
   second opinion here would offer a press that does nothing.
 - **Every press the model hears of disarms the button**, and `See` disarms it when what it would order can no longer be ordered. The model
   gets no snapshot while its screen is closed, so whoever closes it calls `Back()`, or the next single press would send a bot off.
+- **REPAIR plans and orders nothing** (drone swarm spec, Decision 7): it makes every broken socket of the plan whole and keeps the rest of it, and the one button
+  sends it. A broken part may also be chosen again in its own box, which mends that one. A damaged bot says so on its row (`CardWords.Damage`).
+- **What the story keeps back is not on offer** (`OnOffer`, by `StoryLock`): no purpose, fitting or program of it, and a kind of socket with nothing else reads
+  `NOTHING TO FIT YET`.
 - **The roster lists the vessel's bots, then the unfinished orders for new ones, then the draft.** An order cancelled once its bot is made is over and its bot is not
   met yet, so that bot shows no row until it lands in the hangar.
 - **An ordered refit says what it has still to change** (`SocketBoxes.Changes`), in the strip's notes, read off the order against the bot's
@@ -302,6 +309,8 @@ their tick. `ReplayWords` holds every word of it.
 - **What a pointer reads on a lane is the lanes' to say** (`Tip`: a transit outside the work, else the span the tick is
   in; `MarkTip`: every line that stands on a mark). A mark carries its tick, its line's number and its words, and
   nothing of the kernel's note.
+- **A fight has a lane a drone too, under the bots'** (drone swarm spec, Decision 16): `Bots`, `Drones`, and `All`, which is the order a view draws and a
+  picked lane is counted in. A drone's fall is a mark on its lane and on the lane of the bot that felled it. A lane ends `Down` in `LaneTone.Fallen`.
 - **The lanes are not mining's alone** (the owner, 2026-12-27: a combat mode is to use them). A `LaneKind` names a
   `LaneTone` (`LaneLook.ToneOf`) and a word, a view draws tones and knows no kind, and its legend is `Kinds`, the kinds
   the lanes hold. A new mode appends kinds and rows; it opens no view.
@@ -314,6 +323,8 @@ does, as one sentence, `{NAME} · {DOING} · {CAUSE}`, and at VERBOSE the rows o
 
 - **It works no cause out.** The doing is the lane's span and the run's leg under the tick; the cause is the entry of the
   kernel's `FieldTrace` in force there. Nothing here reads a program but for the line an entry's path points at.
+- **A drone's sentence says what it does and never why** (drone swarm spec, Decision 16), and lists no rows: the swarm's program is a find of a later step.
+  What a number is of, a rock, a drone or scrap, is `TargetNoun`'s to say, since a rock and a drone may both be 2.
 - **`Of` answers null unless the run flown while tracing is the run handed in**, and for a trip with no lanes, so a
   sentence never explains a trip that did not happen. The words come from the crew's own copies of the programs.
 - **Every word is in `ReasonWords`**, which takes no decision, and a rule's line is `RuleText`'s, never written again:
@@ -335,6 +346,13 @@ does, as one sentence, `{NAME} · {DOING} · {CAUSE}`, and at VERBOSE the rows o
   while the line is about it; rows are given at verbose only; and with the lanes given up nothing is said. A view
   decides none of it.
 
+**`FightStage`** (`Missions/`; drone swarm spec, Decision 16) is what a fight looks like at a milli-tick: where the ship lies and how wide the ring is,
+every flier's place, facing and cargo, the shots, the breaks and falls, and the scrap left. A timeline carries it as `MissionTimeline.Fight`.
+
+- **It reads the run and works nothing out**: places are `FieldRun.Place`'s, a shot is one of `FieldRun.Shots`, and a flash stands on the very note
+  the report words, so a picture, a lane's mark and a line are one moment. A stage that asked who was in range would one day draw a hit nobody took.
+- **It is a function of its moment**, so a pause holds it and a scrub draws it right both ways. `LaneOn` and `PlaceOn` count lanes as `ReplayLanes.All` does.
+
 **`MissionLog`** (`Missions/`) is what happened on one trip, in order: the craft's steps and every bot's legs, each at the
 vessel's tick, for debugging and analysis (#115). It is worked out from the mission's record like a replay, so it is not
 saved, and a trip still away lists only what has happened. No screen shows it yet. The event log says a trip once, as it
@@ -347,7 +365,8 @@ Decisions 1 to 12) flies virtual copies of the player's bots over a field a past
   `FieldRun.Of` with a delivered trip's `FieldSeed` and a `CopyCrew` a bay (the bot, its build and a program). It sends no
   command and needs nothing new of Core. Its `Mission` (id -1, launched at tick 0, delivered) is in no snapshot: it is
   made so `MissionReplay` and `TripClock` read it as they read a trip. `Report` opens with `Compared`, the trip as flown.
-- **`PastFields.Of` lists the fields on offer**, the delivered trips to a rock field, newest first, each a `PastField`.
+- **`PastFields.Of` lists the fields on offer**, the delivered trips to a rock field, newest first, each a `PastField`. A field with a swarm is
+  offered nowhere (drone swarm spec, Decision 17); a replay's reasons ask for the field found and not for one on offer, or a fight would have none.
   `PastFields.Offers` is the one question behind the log's SIMULATE link, a replay's SIMULATE and the computer's hold
   (`TripLog.CanSimulate`, `ComputingReport.For`), so the three cannot disagree about a trip. The computer's SIMULATE
   opens on `ComputingReport.Field`, the latest (`PastFields.Latest`), filled as flown; only CHANGE CREW reopens the

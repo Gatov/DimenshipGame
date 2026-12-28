@@ -208,6 +208,8 @@ A bot is a frame and what is fitted to it (`docs/superpowers/specs/2026-12-25-bo
 
 - **Thrust is force over mass**, the frame's and the fittings' and not the load's, so the same thruster flies the lighter Surveyor faster, and a
   heavy core slows any bot.
+- **The weapons, the armour, every fitting's strength and the lost ship's drones are placeholders** (content 0.6.0, `docs/superpowers/specs/2026-12-27-bots-fight-a-drone-swarm-design.md`).
+  No fight has been balanced or timed, so there is no reason to write here yet; the owner tunes them, and the reasons come with the numbers.
 - **The three power cores differ in what they cost the bot.** The Mk1 is the light, plain one, and runs any miner that can be built with one tool and
   one thruster. The Mk2 supplies the most and takes Technical Materials, which only mining makes. The Endurance Cell stands between them
   and needs none, and pays in mass. Nothing that ships needs more than the Mk1 yet: the other two are room for sensors and defense.

@@ -20,6 +20,8 @@ and tested in `src/Dimenship.ShellModel/Robotics/`; read their notes in `src/Dim
 - **Boxes stand where the sidecar puts them and are never moved.** `BotArtTests` holds every frame's boxes clear of each other
   from `BotArt.SmallestStage` up, and the stage's minimum size is that same constant. No test measures a font, so `BotStage`
   logs a warning when a box stands taller than `StageGeometry.BoxHeight`.
+- **A broken part is coloured by `SocketBox.Broken`, never by its words.** REPAIR stands beside the one button only while the strip says it can
+  (`CanRepair`), and it plans, so it needs no second press.
 - **A new frame needs** a drawing, a sidecar with every socket on an `r=10` port, and a glyph. `BotArt.Glyph` answers
   `<frame>.svg` by itself; the hauler's is the miner's.
 - **The strip is pinned under the scrolled card, and its button hangs from the strip's foot** (`BotCardView`, `CardStripView`).

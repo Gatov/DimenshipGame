@@ -17,6 +17,11 @@
 > mission as its template, whose bots fly the programs they keep now. Read
 > §4.1's rows for an individual bot and a mission dock in that light.
 
+> *Note, 2026-12-28 (`docs/superpowers/specs/2026-12-27-bots-fight-a-drone-swarm-design.md`, Decision 13):* a bot with a weapon is programmed in the
+> same language. It has two kinds of target, `enemy` (its `strength` is the damage it can still take) and `scrap` (its `load`), and asks two
+> questions of its own: `if armour is < 30 %`, of what it left the craft with, and `if this cannot fire`. The view offers them only for bots whose
+> tools are weapons. The drones run a program of the same language, which the player is shown nowhere: a replay says what a drone does and not why.
+
 > *Note, 2026-12-27 (`docs/superpowers/specs/2026-12-27-batch-size-from-energy-design.md`):* a program's sizes are pieces and
 > kilograms, the unit its questions already used, or a number of full runs. Resource Storage is to have a program of its own that makes tasks
 > out of need, and §7.2's compute cost is to be counted in micro-cores (GDD §5.9); neither is designed.
@@ -176,7 +181,7 @@ Mission programming should focus on autonomous field behavior. The player cannot
 | Robot group | Formation priorities, shared retreat rules, evidence handling, hauler coordination | Improves mission survival and output quality. |
 | Mission dock | Launch conditions, repeat safe routes, pause if storage high, reserve drones for story operation | Prevents bad launches and supports long stable TimeFlow runs. |
 | Investigation package | When to scan, sample, preserve, retreat, or request verification | Improves evidence quality and reduces sample loss. |
-| Combat-as-hazard response | When to suppress, avoid, retreat, shield, or continue objective | Turns combat into a preparation and automation test rather than reflex gameplay. |
+| Combat-as-hazard response | When to suppress, avoid, retreat, shield, or continue objective. Built for one kind of fight (`docs/superpowers/specs/2026-12-27-bots-fight-a-drone-swarm-design.md`): which drone to go for, when to gather scrap, when to fly home | Turns combat into a preparation and automation test rather than reflex gameplay. |
 
 ## 4.2 Mission examples
 

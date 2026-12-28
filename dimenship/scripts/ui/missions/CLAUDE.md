@@ -173,6 +173,10 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   on it as ever.
 - **To see the trip without playing to it**: `godot --path dimenship -- --trip-stills DIR [EVERY [FROM TO [HEIGHT]]]` (a window is
   needed; `TripStills`) saves the feed over a card, in permille of the work, at a height in pixels if one is given.
+- **A fight is drawn by one layer over the scene, and the layer decides nothing** (`MissionScene.Fight.cs`; drone swarm spec, Decision 16). Everything it
+  strokes is `FightStage.At`'s: the dashed ring, the drones and their numbers, the bots, each shot, each break and fall, the heaps and the dust. The
+  ship is the artwork's (`lost_ship.svg`), and `FightStageTests` holds it to where the site puts it. Below a locator's
+  size the fliers are dots, as miners are. A lost trip's countdown reads `LOST` and not `LANDED` (`TripHeader.Over`).
 - **Any trip that is home can be played again** (`docs/superpowers/specs/2026-12-23-mission-replay-design.md`). A trip's
   line in the log links to it: its landing's at either level (one link a trip; the launch is a line at verbose only, with none), and every line of the log's `missions` filter,
   which reads the mission records (`TripLog`) and not the journal, whose 512 events lose a launch in about two hours.
@@ -200,7 +204,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   Decisions 13 to 15; look A of `docs/art/trip-simulation/`, `lanes-built-*` as built). `ReplayLanesView` draws a
   `ReplayLanes` and decides nothing: what a bot did and when is ShellModel's, every word `ReplayWords`', where a lane, a
   tick, a mark and the legend stand `ReplayLaneLayout`'s, and a tone's colour the palette's (`ShellPalette.Lane…`). It
-  asks `LaneLook.ToneOf` and knows no kind of span, so another mode's kinds need no view.
+  asks `LaneLook.ToneOf` and knows no kind of span, so another mode's kinds need no view. It draws `ReplayLanes.All`, a fight's drones under
+  its bots, and the picture follows whichever lane is picked, a drone's too.
   - **The lanes are the model's, handed over with the replay** (`MissionMonitorModel.Lanes`, made as a replay or a
     simulation opens and cleared with it). The view makes none: it is freed on every switch of the console's panel, and
     the replay's `Mission` is the trip at the moment on screen, which has no lanes until its end. A trip with no run,

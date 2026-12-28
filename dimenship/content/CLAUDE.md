@@ -34,7 +34,11 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   holoscreen through the Rift's trip and opens for the evidence bot's beat. The checkpoints are
   recorded on `campaign`, and from `06-evidence_bot` on they hold the flag. A malformed `unlock` is a collected loader error naming
   `strata[i].unlock`, and a site's `unlock: null` reads as absent. A flag is only a gate: nothing in
-  content says when it is recorded, which is the shell's (Gotchas, and `LawyerRequest`).
+  content says when it is recorded, which is the shell's (Gotchas, and `LawyerRequest`). **A purpose and a fitting that is no tool may
+  name a flag too** (drone swarm spec, Decision 20; `CheckUnlocks`), and the loader holds what waits together: some site waits for the
+  flag, or nothing could record it; a site of a purpose that waits names the same flag; and a basic set of a purpose that is open holds no
+  part that waits. A tool may name none, since it waits with its purpose, and a program has none to name. **Everything of a fight waits for
+  `lost_ship`, which nothing records yet**, so nothing of it shows in a campaign or the demo (`LockedFightTests`).
 - **A scenario may open with bare slots** (unfinished vessel spec, Decision 6),
   in any scenario and beside `basedOn`. `unfinished`
   (`{ material, prices, linesLeftUnbuilt, slots: [{ facility, supplyLine, history }] }`) names the
@@ -79,8 +83,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `loadsPerTick` and `drone` (`acceleration`, `weapon`, `strength`, `scrap`), each required. Such a field may leave out all ten numbers of its rocks, from `kind` to `stand`, and then
   yields a quantity of 0; one of them given asks for the rest. Its drones stand inside the ring and the ring stops short of the
   craft, there are at most 32, and every tool for the site's purpose is a weapon.
-  **Every fitting a bot sent there may carry has a `strength`**, which is asked of nothing else, so the shipped tree authors none. Where a drone
-  leaves scrap the site's one yield is the Scrap item, whether or not it has rocks, and its purpose targets the `scrapKind`. No shipped site has a swarm. The Rift's fields hold
+  **Every fitting a bot sent there may carry has a `strength`**, which is asked of nothing else. Where a drone
+  leaves scrap the site's one yield is the Scrap item, whether or not it has rocks, and its purpose targets the `scrapKind`. Shipped, the `lost_ship` has one and no rocks, and every number of it is a placeholder. The Rift's fields hold
   at least 16,000 kg, twice the craft hold, so a trip ends when the hold is full
   and never by running out of rocks. A `mission_dock` archetype requires a positive `craftHold` (the most its
   craft brings back, and where a field trip stops) and no other archetype may carry one. **A `mission_dock` likewise requires a positive `craftBays`** (launch holoscreen spec step B: how
@@ -92,7 +96,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
 - **The kinds of thing a bot can target are content** (`catalog/targets.json`, target picker spec, Decision 2). Each
   kind has an id, a label and `properties`, each a `number` with a `unit` (`kg` or `m`, milli-units, or `count`) or a
   `tag` with its `values` and no unit. `distance` and `locks` are the engine's for every kind and a kind declaring either
-  is refused. A purpose lists the kinds its programs may target in its `targets`; an unknown kind is refused. Only `rock` ships, with its `load`.
+  is refused. A purpose lists the kinds its programs may target in its `targets`; an unknown kind is refused. Shipped are `rock`, with its `load`, and the fight's `enemy` and `scrap`.
 - **Frames, fittings and purposes are content** (bot equipment spec, `2026-12-25-bot-equipment-and-robotics-design.md`,
   Decisions 1 and 3; the loader's half is `JsonContentSource.Bots.cs`). A bot's item requires a `frame`, refused on anything else:
   its letter, volume, mass, power, cost, work, energy and `sockets`, each a `name` and a `kind`, at most one tool and one thruster.
@@ -100,10 +104,10 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   no fitting is an item. `catalog/purposes.json` holds the work a tool is for: its letter, its `targets` (required, may be empty)
   and at least one basic set, at most one a frame, held to `BotBuilds.Fault` as a player's build is. A cost is in items that weigh
   something and are no bot, and a catalog with fittings needs a Scrap item. Caps are `BotPartLimits`' and
-  `FieldRules.LongestTicks`, so no sum of a reading wraps. **A tool whose purpose has targets cuts at least 1 or is a `weapon`** (`bestRange`, the distance its bot circles at, `farRange`, `damage`, `fireTicks` and `turnSpeed`, in millionths of a radian a tick; none ships), or its bot would stand at a rock to the work
+  `FieldRules.LongestTicks`, so no sum of a reading wraps. **A tool whose purpose has targets cuts at least 1 or is a `weapon`** (`bestRange`, the distance its bot circles at, `farRange`, `damage`, `fireTicks` and `turnSpeed`, in millionths of a radian a tick), or its bot would stand at a rock to the work
   limit, and **no thruster may fly a frame, bare but for itself, past `FieldRules.LongestDistance`** a tick squared, which is as far as `Flight`'s sums hold. A catalog with no bots leaves both files' lists empty. **What a
   bot can do is read from these and nowhere else**: an item's `mining`, `letters` and `targets` are refused as unknown fields, and so is a schematic that makes or takes a bot. Shipped: two frames
-  (`hauler`, `surveyor`), three thrusters, three power fittings, a laser and a camera; nothing fits a `sensor` or a `defense` socket yet.
+  (`hauler`, `surveyor`), three thrusters, three power fittings, a laser, a camera, two weapons and an armour plate; nothing fits a `sensor` socket yet.
 - **The hangar and the bot tier are content** (launch holoscreen spec, Decisions 1 and 2). `storages.json`
   ships a `hangar` archetype (`capacityPermille` 30: six bots, the arithmetic is in its notes), the
   default vessel a placed `hangar` node under the Launch Pads and between them (one for the vessel, not

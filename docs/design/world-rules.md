@@ -136,6 +136,17 @@ the Shallow Rift (the game's first site).*
 - **The Shallow Rift is safe.** It never costs a bot, so it is where a player learns and recovers. *Draft (GDD §5.12).*
 - **Each site's Matter Mix has its own make-up**, decided by the site. *Settled (GDD glossary).*
 
+### 2.7 The lost ship
+
+**In the void of one stratum drifts a small ship that nobody was ever aboard, and a swarm of rogue drones guards it.** *Settled (the owner, 2026-12-27;
+that it never had a crew and that an AI took it over were proposed with the spec and approved with it).*
+
+- **The ship is silent.** It does not move, shoot or answer. The drones are the danger. *Settled.*
+- **The drones think alike and think little.** All run one short program, which does not change between trips. *Settled.*
+- **Every trip meets a new swarm of the same make**, for the reason a mining site's rocks are new (§2.6): how many drones and where they stand is
+  settled at the launch, and what they are is not. *Settled.*
+- **There is no gravity and nothing to hide behind.** Bots and drones circle each other in open space. *Settled.*
+
 ---
 
 ## 3. Time
@@ -229,9 +240,10 @@ moved" Draft (2026-12-22, from the review: the pull is anchored to the pad, so a
   the rocks. *Settled.*
 - **The pull is a tether that draws energy while the craft is away**, more for strata near home. *Draft (GDD §5.12,
   2026-12-15, proposed).*
-- **Two returns.** An ordinary return secures the crew and cargo and brings them home. In an emergency the pull holds
-  only the craft, because only the craft is part of the pad, and whatever was aboard is left behind. *Draft (2026-12-15,
-  proposed).* The vessel should keep enough energy in reserve for that empty return if its power fails (the review,
+- **Two returns.** An ordinary return secures the crew and cargo and brings them home. **One machine that still flies is enough for it**: it
+  brings the fallen aboard, broken, and every machine comes home. With nobody left to do that the craft makes its emergency return: the pull holds
+  only the craft, because only the craft is part of the pad, so the machines that went out are lost for good and the hold comes home empty. A
+  machine that never left its bay is held with the craft and comes home either way. *Settled (the owner, 2026-12-27; drone swarm spec, Decision 6).* The vessel should keep enough energy in reserve for that empty return if its power fails (the review,
   2026-12-21). *Draft.*
 
 ### 4.3 What can cross
@@ -336,6 +348,7 @@ Check a scene against this list. Each line is a rule above, said as a prohibitio
    programs always end the same way. (2.6, 7, and GDD §3)
 10. A reactor never makes an element. It separates what is already there. (5)
 11. Time aboard is never slower than at home. The ship's clock is the fast one. (2.3)
+12. A bot never fights by chance. No shot is rolled for, and a fight launched and settled cannot end another way. (2.7, and GDD §3)
 
 ---
 
@@ -371,9 +384,10 @@ For the team. A writer can skip this section.
 
 | Rule | Held by | Or |
 |---|---|---|
-| A craft always returns; crew and cargo can be lost | GDD §5.12 | Bots cannot be lost in the game yet |
+| A craft always returns; crew and cargo can be lost | GDD §5.12 | Bots are lost only in a fight, and only with their whole crew: `FieldRun.Lost`, the mission's `Lost` |
 | A trip is counted in ship seconds (one tick is one ship second) | `TripClock.TripLength`; `strata.json` `transitTicks`, `workTicks` | |
 | The Shallow Rift is 6 to 16 rocks 40 to 300 m out, new each trip, and holds more than one hold | `strata.json`, `shallow_rift`: the rules a field is grown by (`FieldRules`) | |
+| The lost ship, its swarm and the drones' one program | `strata.json`, `lost_ship`; `programs.json`, `swarmPrograms` | Every number is a placeholder |
 | A trip on screen is redrawn from the bots' logs | `MissionFeedView`: RECONSTRUCTED FROM BOT LOGS | The log and the drawing both read the trip's own run |
 | How many bots a trip carries | `facilities.json` `craftBays`, `strata.json` `botLimit` | |
 | The time rate (1:30) | — | Words only: no code reads it |
@@ -389,6 +403,8 @@ For the team. A writer can skip this section.
 
 ## 11. Revision notes
 
+- 2026-12-28: new §2.7 (the lost ship and its swarm), §4.2 (the two returns are settled), §8 (a bot never fights by chance) and §10
+  (`docs/superpowers/specs/2026-12-27-bots-fight-a-drone-swarm-design.md`, Decisions 1, 2 and 6).
 - 2026-12-25: §2.6: a trip sent again reaches a stratum like the last one and not the same one
   (GDD §5.13, a pad's program launching by a past mission as its template).
 - 2026-12-24: §4.3 and §10: a machine's log crosses while it is away and a recording comes home with the craft

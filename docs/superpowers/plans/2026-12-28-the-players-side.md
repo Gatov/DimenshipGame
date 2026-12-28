@@ -96,18 +96,18 @@ first anti-goal, and a fight that shows in the publisher's demo its first constr
 
 Each is one commit or more, test first, the quick suites green before it.
 
-- [ ] **1. The lock.** `StoryLock` for purposes, fittings and programs; the loader's rules; the refusals; the snapshot's lists. Tests: `StoryLockTests`
+- [x] **1. The lock.** `StoryLock` for purposes, fittings and programs; the loader's rules; the refusals; the snapshot's lists. Tests: `StoryLockTests`
   (`AToolIsClosedWithItsPurpose`, `AProgramIsClosedWithItsPurpose`, `NothingIsClosed_WithoutStoryLocks`), `UnlockLoaderTests` (one break each),
   `LockedFightTests` (`AnOrderThatNamesALockedFitting_IsRefusedInThePlayersWords`, the same for a refit and the five program commands, `TheFlag_OpensThemAllTogether`,
   `ALockedProgram_IsNotOnTheSnapshot`).
-- [ ] **2. The content.** Tests: `ShippedFightTests` in the kernel suite (`TheLostShip_TakesOnlyBotsWithAWeapon`, `TheSwarmsProgram_IsNotInTheLibrary`,
+- [x] **2. The content.** Tests: `ShippedFightTests` in the kernel suite (`TheLostShip_TakesOnlyBotsWithAWeapon`, `TheSwarmsProgram_IsNotInTheLibrary`,
   `NoCrewALaunchAccepts_MakesTheRunThrow`, `NoFightStrandsAVessel`, `ALostFight_SaysWhatBrokeWhenAndToWhom`, `TheCampaign_HasNothingOfAFight`), Medium random play over shipped content.
-- [ ] **3. The launch screen.** Tests in `LaunchComposerTests` and `SimulationComposerTests`.
-- [ ] **4. Robotics.** Tests in `RoboticsScreenTests` and `SocketBoxesTests`.
-- [ ] **5. The programs view.** Tests in `ProgramBlocksTests` and `ProgramTargetsTests`.
-- [ ] **6. The replay's words**: lanes, marks, sentences, no SIMULATE, a lost trip. Tests in `ReplayLanesTests`, `ReplayReasonsTests`, `PastFieldsTests`, `TripHeaderTests`.
-- [ ] **7. The stage**: `FightStage` and its tests (`EveryPlace_IsTheRunsOwn`, `AShot_IsSeenInItsTick`, `ABreak_IsDrawnAtTheTickOfItsLine`), the art with its guards, the Godot layer.
-- [ ] **8. The documents**, the nested notes and the spec's status.
+- [x] **3. The launch screen.** Tests in `LaunchComposerTests` and `SimulationComposerTests`.
+- [x] **4. Robotics.** Tests in `RoboticsScreenTests` and `SocketBoxesTests`.
+- [x] **5. The programs view.** Tests in `ProgramBlocksTests` and `ProgramTargetsTests`.
+- [x] **6. The replay's words**: lanes, marks, sentences, no SIMULATE, a lost trip. Tests in `ReplayLanesTests`, `ReplayReasonsTests`, `PastFieldsTests`, `TripHeaderTests`.
+- [x] **7. The stage**: `FightStage` and its tests (`EveryPlace_IsTheRunsOwn`, `AShot_IsSeenInItsTick`, `ABreak_IsDrawnAtTheTickOfItsLine`), the art with its guards, the Godot layer.
+- [x] **8. The documents**, the nested notes and the spec's status.
 - [ ] **9. One independent review** of the whole branch, its findings fixed, *As built* written.
 - [ ] **10. The checks** of the task's brief on the final commit, the game looked at on the default vessel and on the campaign.
 

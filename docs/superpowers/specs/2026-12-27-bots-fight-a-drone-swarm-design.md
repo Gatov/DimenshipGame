@@ -1,10 +1,11 @@
 # Bots Fight a Drone Swarm: Design
 
 Date: 2026-12-27
-Status: Approved by the owner, 2026-12-27, after a brainstorm of issue #127 on the same day. Steps 1 to 4 of
-*What is built, in order* are built, on a test site; nothing of a fight ships yet. Where the spec was silent, the plans say
-what was chosen: `docs/superpowers/plans/2026-12-28-second-crew.md`, `2026-12-28-the-fight.md` and `2026-12-28-what-a-trip-leaves.md`, under
-*Decided here*.
+Status: Built, 2026-12-28; approved by the owner, 2026-12-27, after a brainstorm of issue #127 on the same day. All five steps of
+*What is built, in order* are built, and the first fight ships, locked in a campaign until the story opens it, with placeholder numbers. Where the spec
+was silent, the plans say what was chosen: `docs/superpowers/plans/2026-12-28-second-crew.md`, `2026-12-28-the-fight.md`,
+`2026-12-28-what-a-trip-leaves.md` and `2026-12-28-the-players-side.md`, under *Decided here*. The last also says, under *As built*, where the build came
+out other than this document has it.
 Decisions marked **my call** were proposed by the session that wrote this; the owner approved the spec with them in it.
 
 ## Goal
