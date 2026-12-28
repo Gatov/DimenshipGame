@@ -195,6 +195,8 @@ public sealed class ReplayReasons
                 return ReasonWords.Recalled(entry.Recall!.Value);
             case TraceCause.CannotWork:
                 return ReasonWords.CannotWork(BotLackText.Of(entry.Lack, BotReading.Of(_catalog, _crew[lane].Build)));
+            case TraceCause.Down:
+                return ReasonWords.Down;
             default:
                 throw new ArgumentOutOfRangeException(nameof(entry), entry.Cause, "A cause with no words.");
         }

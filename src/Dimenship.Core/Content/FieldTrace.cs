@@ -28,19 +28,25 @@ public enum TraceCause
 
     /// <summary>The bot lacks what a field takes and never runs its program.</summary>
     CannotWork,
+
+    /// <summary>The bot is down, and no program is run for it again (drone swarm spec, Decision 5).</summary>
+    Down,
 }
 
-/// <summary>Which of the three ends of a trip's work recalled the bots.</summary>
+/// <summary>Which of the ends of a trip's work recalled the bots. Appended to, never reordered.</summary>
 public enum RecallCause
 {
     /// <summary>What is landed and carried fills the craft's hold.</summary>
     HoldFull,
 
-    /// <summary>No rock has anything left.</summary>
+    /// <summary>No rock has anything left, and where there was a swarm none of it flies.</summary>
     Cleared,
 
     /// <summary>The site's work limit is reached.</summary>
     WorkLimit,
+
+    /// <summary>Every bot that left the craft is down (drone swarm spec, Decision 6). It speaks to those still aboard, which stay there.</summary>
+    AllDown,
 }
 
 /// <summary>

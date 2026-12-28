@@ -25,8 +25,10 @@ namespace Dimenship.Core.Content;
 /// </para>
 /// <para>
 /// In a field with a swarm every flight is steered, and the tick has two steps more: the drones with nothing in hand decide
-/// after the bots, and after the cuts every flier of both crews is moved (<c>FieldTrip.Swarm.cs</c>). Such a field is cleared
-/// only when it has neither rocks nor drones left, and its hold is never full where there is nothing to fill it with.
+/// after the bots, and after the cuts every flier of both crews is moved (<c>FieldTrip.Swarm.cs</c>). Before the cuts
+/// everybody fires, and after the flights the shots land (<c>FieldTrip.Fight.cs</c>). Such a field is cleared only when it has
+/// neither rocks nor drones left, and its hold is never full where there is nothing to fill it with. The trip is over too when
+/// every bot that is not home is down, and the crew is recalled on the tick the last of those that left goes down.
 /// </para>
 /// <para>
 /// Flown for a <see cref="FieldTrace"/>, each branch <see cref="Decide"/> leaves by writes its cause into the recorder
@@ -95,13 +97,13 @@ internal sealed partial class FieldTrip
 
             foreach (var bot in _bots)
             {
-                if (bot.IsFree)
+                if (bot.IsFree || bot.IsDown)
                 {
                     Decide(bot, tick);
                 }
             }
 
-            if (_bots.All(b => b.IsFree && b.At == 0 && b.Cargo == 0))
+            if (_bots.All(b => b.IsDown || b.IsFree && b.At == 0 && b.Cargo == 0))
             {
                 return Finish(tick, item);
             }
@@ -114,10 +116,12 @@ internal sealed partial class FieldTrip
                 }
             }
 
+            var shots = _rules.Swarm is null ? Array.Empty<Shot>() : Fire(tick);
             Cut(tick);
             if (_rules.Swarm is { } swarm)
             {
                 Steer(swarm);
+                Land(shots, tick);
             }
 
             Arrive(tick);
@@ -126,13 +130,21 @@ internal sealed partial class FieldTrip
     }
 
     private RecallCause? RecallAt(long tick) =>
-        _spokenFor >= _hold && _rules.HasRocks ? RecallCause.HoldFull
-        : Array.TrueForAll(_left, l => l == 0) && _drones.Length == 0 ? RecallCause.Cleared
+        IsLost ? RecallCause.AllDown
+        : _spokenFor >= _hold && _rules.HasRocks ? RecallCause.HoldFull
+        : Array.TrueForAll(_left, l => l == 0) && Array.TrueForAll(_drones, d => d.IsDown) ? RecallCause.Cleared
         : tick >= _rules.WorkLimit ? RecallCause.WorkLimit
         : null;
 
     private void Decide(Bot bot, long tick)
     {
+        // It is asked, and answers, only so that its trace says why it does nothing from here to the end.
+        if (bot.IsDown)
+        {
+            _trace?.Record(Index(bot), new TraceEntry(tick, TraceCause.Down));
+            return;
+        }
+
         if (bot.Lack != BotLack.None)
         {
             _trace?.Record(Index(bot), new TraceEntry(tick, TraceCause.CannotWork, Lack: bot.Lack));
@@ -140,7 +152,7 @@ internal sealed partial class FieldTrip
             return;
         }
 
-        if (bot.Target is { } held && IsRock(held.Kind) && _left[held.Number] == 0)
+        if (bot.Target is { } held && IsGone(held))
         {
             bot.Target = null;
         }
@@ -400,6 +412,9 @@ internal sealed partial class FieldTrip
 
     private bool IsRock(TargetKindId kind) => _rules.HasRocks && kind == _rules.Kind;
 
+    /// <summary>Whether a bot has nothing more to do about its target: a rock cut out, or a drone that is down.</summary>
+    private bool IsGone(Target target) => IsRock(target.Kind) ? _left[target.Number] == 0 : _drones[target.Number - 1].IsDown;
+
     /// <summary>A tick of every cut, in bay order, and the end of those that are done by it.</summary>
     private void Cut(long tick)
     {
@@ -561,6 +576,8 @@ internal sealed partial class FieldTrip
 
     private FieldRun Finish(long workTicks, ItemId item)
     {
+        // Asked before any leg is ended, and not read off the recall: a crew recalled for another reason may still all go down.
+        var lost = IsLost;
         foreach (var bot in _bots)
         {
             bot.End(workTicks);
@@ -600,8 +617,9 @@ internal sealed partial class FieldTrip
         // The paths are copied to their length: a run is kept as long as its mission is, and a list that grew by doubling
         // would keep up to as much again for nothing.
         return new FieldRun(
-            workTicks, item, _landed, most, _rocks, _bots.Select(b => b.Reading).ToList(), _bots.Select(b => b.Legs).ToList(),
+            workTicks, item, lost ? 0 : _landed, most, _rocks, _bots.Select(b => b.Reading).ToList(), _bots.Select(b => b.Legs).ToList(),
             _bots.Select(b => b.Bay).ToList(), report, _bots.Select(b => b.Path.ToArray()).ToList(), _drones.Select(d => d.Legs).ToList(),
-            _drones.Select(d => d.Path.ToArray()).ToList());
+            _drones.Select(d => d.Path.ToArray()).ToList(), lost, _bots.Select(b => new BotOutcome(b.EverLeft, b.DownAt, b.Damage.Broken)).ToList(),
+            _drones.Select(d => d.DownAt).ToList(), _shots.ToArray());
     }
 }

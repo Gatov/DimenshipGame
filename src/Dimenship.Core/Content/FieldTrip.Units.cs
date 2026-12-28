@@ -36,8 +36,19 @@ internal sealed partial class FieldTrip
         /// <summary>What its thruster gives it, in millimetres per tick per tick.</summary>
         public abstract long Acceleration { get; }
 
+        /// <summary>What it fires, or null for a bot whose tool is none.</summary>
+        public abstract WeaponPart? Weapon { get; }
+
         /// <summary>The range it circles a target at.</summary>
-        public abstract long Range { get; }
+        public long Range => Weapon?.BestRange ?? 0;
+
+        /// <summary>The first tick its weapon may fire again.</summary>
+        public long ReloadedAt { get; set; }
+
+        /// <summary>The first tick it was down, or null while it flies.</summary>
+        public long? DownAt { get; private set; }
+
+        public bool IsDown => DownAt is not null;
 
         /// <summary>
         /// The rock it is at, gone or not, 0 at its home, or <see cref="BotLeg.OpenSpace"/> from the moment it engages. In
@@ -88,7 +99,7 @@ internal sealed partial class FieldTrip
         {
             End(tick);
             _open = new BotLeg(kind, tick, tick + ticks, rock, Motion.At, to, Cargo, Cargo);
-            if (kind == LegKind.Engage)
+            if (kind is LegKind.Engage or LegKind.Down)
             {
                 At = BotLeg.OpenSpace;
             }
@@ -115,6 +126,21 @@ internal sealed partial class FieldTrip
             { Kind: LegKind.Fly or LegKind.Unload } leg => leg.End == tick,
             _ => false,
         };
+
+        /// <summary>
+        /// Down from this tick on, for good, where it has got to: at rest, empty, and after nobody. Its last tick's flight stands,
+        /// so its path is changed in how it went and not in where it was.
+        /// </summary>
+        public void Fall(long tick)
+        {
+            End(tick);
+            DownAt = tick;
+            Cargo = 0;
+            Target = null;
+            Motion = Flier.AtRest(Motion.At);
+            _path[^1] = Motion;
+            Begin(LegKind.Down, tick, BotLeg.OpenSpace, Motion.At);
+        }
 
         /// <summary>A tick of a steered one, wherever it takes it.</summary>
         public void Move(Flier next)
@@ -144,7 +170,7 @@ internal sealed partial class FieldTrip
                 _legs.Add(leg with { End = tick, To = Motion.At, CargoAfter = Cargo });
             }
 
-            At = leg.Kind == LegKind.Engage ? BotLeg.OpenSpace : leg.Rock;
+            At = leg.Kind is LegKind.Engage or LegKind.Down ? BotLeg.OpenSpace : leg.Rock;
             _open = null;
         }
     }
@@ -163,7 +189,7 @@ internal sealed partial class FieldTrip
 
         public override long Acceleration => Reading.Acceleration;
 
-        public override long Range => Reading.Weapon?.BestRange ?? 0;
+        public override WeaponPart? Weapon => Reading.Weapon;
 
         public override int CargoPercentFull => Reading.Hold > 0 ? (int)(Cargo * 100 / Reading.Hold) : 0;
 

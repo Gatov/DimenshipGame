@@ -22,6 +22,9 @@ public static class ReasonWords
 
     public const string NoTargetLine = "NO RULE GAVE IT A TARGET";
 
+    /// <summary>A bot brought down in a fight, from there to the end.</summary>
+    public const string Down = "IT IS DOWN";
+
     private const string AtTheCraft = "AT THE CRAFT";
 
     public static string Sentence(string name, string doing, string cause) => $"{name}{Dot}{doing}{Dot}{cause}";
@@ -65,6 +68,7 @@ public static class ReasonWords
         RecallCause.HoldFull => "THE HOLD IS FULL",
         RecallCause.Cleared => "THE FIELD IS CLEARED",
         RecallCause.WorkLimit => "THE WORK LIMIT IS REACHED",
+        RecallCause.AllDown => "EVERY BOT THAT LEFT IS DOWN",
         _ => throw new ArgumentOutOfRangeException(nameof(cause), cause, "A recall with no words."),
     };
 

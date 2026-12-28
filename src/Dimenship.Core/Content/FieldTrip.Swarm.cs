@@ -13,7 +13,7 @@ namespace Dimenship.Core.Content;
 /// <para>
 /// A drone sees what is inside the ring and nothing else (<see cref="SwarmRules.Guards"/>). The craft lies outside it, so a
 /// bot at its dock is never seen, and a target that leaves the ring is dropped before the drone's program runs, which then
-/// finds that it has none.
+/// finds that it has none. To either crew one that is down is no longer there.
 /// </para>
 /// </summary>
 internal sealed partial class FieldTrip
@@ -49,8 +49,8 @@ internal sealed partial class FieldTrip
 
     private IReadOnlyList<Unit> OthersOf(Unit unit) => unit is Bot ? _drones : _bots;
 
-    /// <summary>Whether a flier may target one of the other crew: a bot any drone, and a drone a bot inside the ring.</summary>
-    private bool Sees(Unit unit, Unit other) => unit is Bot || _rules.Swarm!.Guards(other.Motion.At);
+    /// <summary>Whether a flier may target one of the other crew that is not down: a bot any drone, and a drone a bot inside the ring.</summary>
+    private bool Sees(Unit unit, Unit other) => !other.IsDown && (unit is Bot || _rules.Swarm!.Guards(other.Motion.At));
 
     /// <summary>Goes on with the leg it has while the target is the same, so that a fight is one leg and not one a tick.</summary>
     private static void Engage(Unit unit, long tick, Target enemy)
@@ -139,8 +139,12 @@ internal sealed partial class FieldTrip
     {
         public override long Acceleration => definition.Acceleration;
 
-        public override long Range => definition.Weapon.BestRange;
+        private long _left = definition.Strength;
 
-        public override long Strength => definition.Strength;
+        public override WeaponPart Weapon => definition.Weapon;
+
+        public override long Strength => _left;
+
+        public void Take(long damage) => _left = Math.Max(0, _left - damage);
     }
 }

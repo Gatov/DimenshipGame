@@ -31,6 +31,9 @@ public enum LegKind
 
     /// <summary>Flying round a flier of the other crew, in a field with a swarm (drone swarm spec, Decision 11).</summary>
     Engage,
+
+    /// <summary>Lying where it fell, to the end of the work (drone swarm spec, Decision 5).</summary>
+    Down,
 }
 
 /// <summary>
@@ -44,7 +47,8 @@ public enum LegKind
 /// <see cref="LegKind.Engage"/> is the number of the enemy: a drone's in the swarm for a bot, and for a drone the bot's place
 /// in the crew. A <see cref="LegKind.Hover"/> begun in the middle of a fight is at no rock (<see cref="OpenSpace"/>). Neither
 /// goes straight from <see cref="From"/> to <see cref="To"/>, and nor does any flight there: where a flier was between the two
-/// is its path's to say (<see cref="FieldRun.BotPath"/>).
+/// is its path's to say (<see cref="FieldRun.BotPath"/>). A flier's last leg may be <see cref="LegKind.Down"/>, in open space too.
+/// One that goes down as the work ends has none, having been down for no tick of it: <see cref="FieldRun.Outcomes"/> says so.
 /// </para>
 /// </summary>
 public sealed record BotLeg(
@@ -107,11 +111,13 @@ public sealed class FieldRun : IEquatable<FieldRun>
 
     private readonly IReadOnlyList<IReadOnlyList<Flier>> _botPaths;
     private readonly IReadOnlyList<IReadOnlyList<Flier>> _dronePaths;
+    private readonly IReadOnlyList<long?> _droneDowns;
 
     internal FieldRun(
         long workTicks, ItemId item, long landed, long hold, IReadOnlyList<FieldRock> rocks, IReadOnlyList<BotReading> readings,
         IReadOnlyList<IReadOnlyList<BotLeg>> bots, IReadOnlyList<int> bays, IReadOnlyList<RunNote> report,
-        IReadOnlyList<IReadOnlyList<Flier>> botPaths, IReadOnlyList<IReadOnlyList<BotLeg>> drones, IReadOnlyList<IReadOnlyList<Flier>> dronePaths)
+        IReadOnlyList<IReadOnlyList<Flier>> botPaths, IReadOnlyList<IReadOnlyList<BotLeg>> drones, IReadOnlyList<IReadOnlyList<Flier>> dronePaths,
+        bool lost, IReadOnlyList<BotOutcome> outcomes, IReadOnlyList<long?> droneDowns, IReadOnlyList<Shot> shots)
     {
         WorkTicks = workTicks;
         Item = item;
@@ -125,6 +131,10 @@ public sealed class FieldRun : IEquatable<FieldRun>
         _botPaths = botPaths;
         Drones = drones;
         _dronePaths = dronePaths;
+        Lost = lost;
+        Outcomes = outcomes;
+        _droneDowns = droneDowns;
+        Shots = shots;
     }
 
     public long WorkTicks { get; }
@@ -146,6 +156,27 @@ public sealed class FieldRun : IEquatable<FieldRun>
     public IReadOnlyList<IReadOnlyList<BotLeg>> Drones { get; }
 
     public IReadOnlyList<RunNote> Report { get; }
+
+    /// <summary>
+    /// Whether every bot that left the craft is down (drone swarm spec, Decision 6), so that it made its emergency return: it
+    /// lands nothing, not even what had been put into it, and none of those bots comes home.
+    /// </summary>
+    public bool Lost { get; }
+
+    /// <summary>What became of each bot, in the order of <see cref="Bots"/>.</summary>
+    public IReadOnlyList<BotOutcome> Outcomes { get; }
+
+    /// <summary>Every shot of both crews, by tick, the bots' of a tick before the drones'. None where there is no swarm.</summary>
+    public IReadOnlyList<Shot> Shots { get; }
+
+    /// <summary>
+    /// Whether a bot is aboard as the craft docks: every one of a trip that is not lost, those that are down too, and of a
+    /// lost trip those that never left. <paramref name="bot"/> is its place in <see cref="Bots"/>.
+    /// </summary>
+    public bool ComesHome(int bot) => !Lost || !Outcomes[bot].Left;
+
+    /// <summary>The first tick a drone was down, by its place in <see cref="Drones"/>, or null for one that never was.</summary>
+    public long? DroneDownAt(int drone) => _droneDowns[drone];
 
     /// <summary>
     /// The most a trip to a field site can land: what every field of the site holds at the least, or the craft's hold if
@@ -257,7 +288,8 @@ public sealed class FieldRun : IEquatable<FieldRun>
             return new FieldRun(
                 0, item, 0, Math.Min(rocks.Sum(r => r.Load), hold), rocks, readings, Array.Empty<IReadOnlyList<BotLeg>>(), bays,
                 Array.Empty<RunNote>(), Array.Empty<IReadOnlyList<Flier>>(), drones.Select(_ => Array.Empty<BotLeg>()).ToList(),
-                drones.Select(home => new[] { Flier.AtRest(home) }).ToList());
+                drones.Select(home => new[] { Flier.AtRest(home) }).ToList(), lost: false, Array.Empty<BotOutcome>(),
+                drones.Select(_ => (long?)null).ToList(), Array.Empty<Shot>());
         }
 
         var damage = crew.Select(member => BotDamage.Of(catalog, member.Build)).ToList();
@@ -372,7 +404,7 @@ public sealed class FieldRun : IEquatable<FieldRun>
         return Left(rock, last * MilliTick) == 0 ? last : null;
     }
 
-    /// <summary>What has been put into the hold, in milli-units.</summary>
+    /// <summary>What has been put into the craft's hold, in milli-units. On a lost trip none of it comes to the vessel (<see cref="Landed"/>).</summary>
     public long LandedAt(long milliTick)
     {
         long landed = 0;
@@ -390,10 +422,16 @@ public sealed class FieldRun : IEquatable<FieldRun>
 
     /// <summary>
     /// What one bot put into the hold over the whole trip, in milli-units: its own share of <see cref="Landed"/>, which the
-    /// shares of all <see cref="Bots"/> add up to. <paramref name="bot"/> is its place in <see cref="Bots"/>, from 0.
+    /// shares of all <see cref="Bots"/> add up to, and so nothing of a lost trip. <paramref name="bot"/> is its place in
+    /// <see cref="Bots"/>, from 0.
     /// </summary>
     public long LandedBy(int bot)
     {
+        if (Lost)
+        {
+            return 0;
+        }
+
         long landed = 0;
         foreach (var leg in Bots[bot])
         {
@@ -416,7 +454,11 @@ public sealed class FieldRun : IEquatable<FieldRun>
         && Report.SequenceEqual(other.Report)
         && Same(_botPaths, other._botPaths)
         && Same(Drones, other.Drones)
-        && Same(_dronePaths, other._dronePaths);
+        && Same(_dronePaths, other._dronePaths)
+        && Lost == other.Lost
+        && Outcomes.SequenceEqual(other.Outcomes)
+        && _droneDowns.SequenceEqual(other._droneDowns)
+        && Shots.SequenceEqual(other.Shots);
 
     private static bool Same<T>(IReadOnlyList<IReadOnlyList<T>> a, IReadOnlyList<IReadOnlyList<T>> b) =>
         a.Count == b.Count && a.Zip(b).All(pair => pair.First.SequenceEqual(pair.Second));
