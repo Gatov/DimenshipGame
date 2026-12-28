@@ -70,7 +70,6 @@ internal static class ShippedFight
     {
         var engine = Engine(bots);
         engine.State.Random.Next(RngDomain.Mission);
-        engine.State.Random.Next(RngDomain.Mission);
         return engine;
     }
 

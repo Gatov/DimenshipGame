@@ -32,6 +32,9 @@ public enum LaneKind
 
     /// <summary>Lying where it fell, to the end of the work.</summary>
     Down,
+
+    /// <summary>A drone circling the ship it guards, with nobody to fight.</summary>
+    Patrolling,
 }
 
 /// <summary>
@@ -81,6 +84,7 @@ public static class LaneLook
         LaneKind.Fighting => LaneTone.Work,
         LaneKind.Loading => LaneTone.Handover,
         LaneKind.Down => LaneTone.Fallen,
+        LaneKind.Patrolling => LaneTone.Quiet,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "A kind of span with no tone."),
     };
 }
@@ -352,6 +356,9 @@ public sealed class ReplayLanes
                     continue;
                 case LegKind.Down:
                     Add(LaneKind.Down, leg.Start, end);
+                    continue;
+                case LegKind.Patrol:
+                    Add(LaneKind.Patrolling, leg.Start, end);
                     continue;
             }
 

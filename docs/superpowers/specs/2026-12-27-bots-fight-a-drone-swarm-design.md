@@ -214,8 +214,11 @@ and orders would have to learn to ignore it. A drone's frame becomes a real one 
 #### 10. The swarm runs one program, in the language our bots run
 
 Every drone of a swarm runs the same shipped program, written for the purpose `combat`, through `RuleRunner`. To a
-drone, `enemy` is one of our bots and `return to craft` means the place beside the ship where the field grew it, so that no
-two drones make for one spot. The site names the program.
+drone, `enemy` is one of our bots and `return to craft` means guarding the ship: it circles it, thrusters at full, as far
+out as the field grew it, and is asked again on every tick, so it turns on whoever enters the ring. It is never at
+rest. ***Settled by the owner, 2026-12-28:*** "even if they try to stay near the ship, they still should
+fly, not stand still." Until then a drone flew back to the spot it was grown at and stood there. The site names the
+program.
 
 The first swarm's program picks on the weakest:
 
@@ -266,6 +269,11 @@ This is a second way of flying beside `Flight`, in whole numbers:
 - The circle is reckoned as the target sees it, by the target's place and velocity at the start of the tick, so a flier goes
   round a target that runs as it does round one that stands. The drag alone is against the flier's own velocity, so a
   target faster than its top speed is lost.
+- **Two that circle each other share the work.** Round a target that stands a flier corrects its distance whole. Round
+  one that flies it corrects half and gives only its share of the turn, since the target does the rest. ***My call,
+  2026-12-28:*** when each made the whole correction the two made it twice and undid it on the next tick, so their thrust
+  turned right round every second. It costs some precision: of two that want different distances the faster still gets
+  nearer its own, but not as near, and behind a target that runs straight a flier swings in and out.
 - **It does not brake for its range.** It flies itself into the circle with the thrusters on, so a flier whose top speed is
   many times its acceleration comes inside the range as it arrives, before it settles.
 - One exception: round a circle smaller than a single tick's thrust, a flier thrusts no harder than the circle takes, or it
@@ -357,7 +365,11 @@ are recalled and fly home under whatever fire still reaches them.
 
 #### 16. A fight is watched and replayed as a trip is, and its report says what broke
 
-The Mission Monitor draws the ship, the drones, each shot and each break, from the run. The trip's report gains
+The Mission Monitor draws the ship, the drones, each shot and each break, from the run. **A flier is turned the way its
+thruster pushes it**, and a bot's gun is on a turret that points at its enemy, whichever way the hull is turned.
+***Settled by the owner, 2026-12-28:*** "it's more natural that thruster is actually giving them acceleration, so, they
+oriented by the vector of the force. And turret fires any direction." This is how a fight looks and no rule of it: nothing
+is spent on turning a hull, and the gun's own turning is Decision 3's. The trip's report gains
 lines for a fight, each with its tick, for example `HF-K2 LOST ITS ARMOUR`, `HF-K2 IS DOWN: THRUSTER BROKEN`,
 `DRONE 3 IS DOWN: HF-B7`, `HF-B7 CAME HOME WITH A BROKEN WEAPON` and `EVERY BOT IS DOWN: THE CRAFT CAME HOME EMPTY`.
 A replay's lanes and marks show them, and the sentence for one of our bots names its rule as it does for a miner.

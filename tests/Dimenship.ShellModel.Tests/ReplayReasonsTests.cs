@@ -661,9 +661,8 @@ public sealed class ReplayReasonsTests
             var doing = leg.Kind switch
             {
                 LegKind.Engage => $"FIGHTING HF-{leg.Rock}",
-                LegKind.Fly => "FLYING HOME",
                 LegKind.Down => "DOWN IN OPEN SPACE",
-                _ => "IDLE AT ITS POST",
+                _ => "PATROLLING THE SHIP",
             };
             Assert.That(said, Is.EqualTo($"DRONE {lane - run.Bots.Count + 1} · {doing}"));
         }

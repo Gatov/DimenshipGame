@@ -35,11 +35,20 @@ public static class FrameArtLibrary
     }
 
     /// <summary>
-    /// <paramref name="entry"/>'s drawing at least as large as <paramref name="scalePermille"/> of its canvas, or null for one
-    /// with no good art, at no scale, or that will not rasterise.
+    /// <paramref name="entry"/>'s drawing with <paramref name="tool"/> on it, at least as large as <paramref name="scalePermille"/> of its canvas, or null
+    /// for one with no good art, at no scale, or that will not rasterise. Of a tool with no drawing the frame is shown alone.
     /// </summary>
-    public static ImageTexture? Rasterise(ItemId frame, FrameArtEntry entry, int scalePermille) =>
-        entry.Svg is { } svg ? SvgRaster.Rasterise($"frame:{frame}", svg, scalePermille) : null;
+    public static ImageTexture? Rasterise(ItemId frame, FittingId? tool, FrameArtEntry entry, int scalePermille)
+    {
+        if (entry.Svg is null)
+        {
+            return null;
+        }
+
+        // The library that reads a bot's picture for every thumbnail and briefing, so the card shows the same one.
+        var picture = BotArt.Picture(frame, tool);
+        return DemoArtLibrary.Load(picture).Svg is { } svg ? SvgRaster.Rasterise($"frame:{picture}", svg, scalePermille) : null;
+    }
 
     private static FrameArtEntry Read(ItemId frame, IReadOnlyList<string> sockets)
     {

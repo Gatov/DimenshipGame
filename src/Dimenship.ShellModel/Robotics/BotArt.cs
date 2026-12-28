@@ -1,5 +1,6 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
+using Dimenship.Shell;
 
 namespace Dimenship.ShellModel.Robotics;
 
@@ -22,14 +23,33 @@ public static class BotArt
     /// <summary>A fitting's picture, on a square.</summary>
     public static string Fitting(FittingId fitting) => $"loadouts/fittings/{fitting}.svg";
 
-    /// <summary>A frame's line art, large.</summary>
+    /// <summary>A frame's line art, large, with nothing on its tool port.</summary>
     public static string Drawing(ItemId frame) => $"{Frames}/{frame}_frame.svg";
 
     /// <summary>Where the frame's sockets are on its <see cref="Drawing"/>, and their boxes beside it.</summary>
     public static string Placement(ItemId frame) => $"{Frames}/{frame}_frame.json";
 
+    /// <summary>A tool's line art, large, as it is mounted on a frame (<see cref="MountedArt"/>).</summary>
+    public static string Tool(FittingId tool) => $"loadouts/tools/{tool}.svg";
+
+    /// <summary>A frame's line art with <paramref name="tool"/> on it, which is how a bot is shown wherever it is shown large; null for one with none.</summary>
+    public static string Picture(ItemId frame, FittingId? tool) => MountedArt.Join(Drawing(frame), tool is { } fitted ? Tool(fitted) : null);
+
+    /// <summary>The tool a build has, broken or whole, or null.</summary>
+    public static FittingId? ToolOf(ContentCatalog catalog, BotBuild build) =>
+        build.Sockets.Select(s => s.Fitting).FirstOrDefault(f => f is { } fitting && catalog.Fitting(fitting)?.Tool is not null);
+
     /// <summary>
-    /// The frame seen small. The Hauler's is the miner's, which is drawn from it and which every bot at a rock field is shown as.
+    /// A frame seen small, on a list. The Hauler's shows its tool: the miner's cone, a barrel, or a bare nose. The Surveyor's is one for all, whose tool
+    /// lies inside its bowl.
     /// </summary>
-    public static string Glyph(ItemId frame) => $"missions/glyphs/{(frame.Value == "hauler" ? "miner" : frame.Value)}.svg";
+    public static string Glyph(ContentCatalog catalog, ItemId frame, FittingId? tool)
+    {
+        var part = tool is { } fitted ? catalog.Fitting(fitted)?.Tool : null;
+        var name = frame.Value != "hauler" || part is null ? frame.Value
+            : part.Weapon is not null ? "fighter"
+            : part.CutsPerTick > 0 ? "miner"
+            : frame.Value;
+        return $"missions/glyphs/{name}.svg";
+    }
 }

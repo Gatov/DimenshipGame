@@ -147,7 +147,14 @@ public sealed partial class MissionScene
         private void DrawBot(FlierPose bot)
         {
             var down = bot.Doing == FlierDoing.Down;
-            DrawFlier("fighter", bot, BotSide, down ? ShellPalette.Wreck : ShellPalette.Projection);
+            var colour = down ? ShellPalette.Wreck : ShellPalette.Projection;
+            DrawFlier("hauler", bot, BotSide, colour);
+
+            // The gun is over the hull and turns by itself, since the hull points where it is pushed.
+            if (BotSide * PerUnit >= LocatorPx)
+            {
+                DrawGlyph("turret", On(bot.At), bot.Aim is { } aim ? (float)Math.Atan2(aim.Y, aim.X) : Heading(bot.Nose), BotSide * PerUnit, colour);
+            }
 
             if (down || !Reads || bot.FullPermille <= 0 || BotSide * PerUnit < LocatorPx)
             {
@@ -165,17 +172,31 @@ public sealed partial class MissionScene
         {
             var at = On(flier.At);
             var pixels = side * PerUnit;
-            if (pixels < LocatorPx || Texture(glyph, pixels) is not { } texture)
+            if (pixels < LocatorPx || Texture(glyph, pixels) is null)
             {
                 const float reach = 3f;
                 DrawTextureRect(SoftDots.Speck, new Rect2(at - new Vector2(reach, reach), new Vector2(reach, reach) * 2f), false, colour);
                 return;
             }
 
-            DrawSetTransform(at, (float)Math.Atan2(flier.Nose.Y, flier.Nose.X));
+            DrawGlyph(glyph, at, Heading(flier.Nose), pixels, colour);
+        }
+
+        private void DrawGlyph(string glyph, Vector2 at, float heading, float pixels, Color colour)
+        {
+            if (Texture(glyph, pixels) is not { } texture)
+            {
+                return;
+            }
+
+            DrawSetTransform(at, heading);
             DrawTextureRect(texture, new Rect2(-pixels / 2f, -pixels / 2f, pixels, pixels), false, colour);
             DrawSetTransform(Vector2.Zero);
         }
+
+        /// <summary>The way a flier is turned, part way from one tick's thrust to the next by the shorter way round.</summary>
+        private static float Heading(FlierNose nose) => (float)StageMarks.Turn(
+            Math.Atan2(nose.From.Y, nose.From.X), Math.Atan2(nose.To.Y, nose.To.X), nose.Permille);
 
         private static ImageTexture? Texture(string glyph, float pixels) =>
             MissionArtLibrary.Glyph(glyph) is { } svg

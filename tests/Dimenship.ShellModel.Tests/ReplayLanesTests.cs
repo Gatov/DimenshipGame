@@ -508,7 +508,7 @@ public sealed class ReplayLanesTests
         Assert.That(Enum.GetValues<LaneKind>().Select(ReplayWords.Of), Is.EqualTo(new[]
         {
             "FLYING", "CUTTING", "UNLOADING", "WAITING", "HOLDING CARGO", "IDLE",
-            "FIGHTING", "LOADING SCRAP", "DOWN",
+            "FIGHTING", "LOADING SCRAP", "DOWN", "PATROLLING",
         }));
         Assert.That(ReplayWords.Transit, Is.EqualTo("IN TRANSIT"));
         Assert.That(ReplayWords.Mark, Is.EqualTo("A LINE OF THE REPORT"));
@@ -598,7 +598,7 @@ public sealed class ReplayLanesTests
         Assert.That(Enum.GetValues<LaneKind>().Select(LaneLook.ToneOf), Is.EqualTo(new[]
         {
             LaneTone.Travel, LaneTone.Work, LaneTone.Handover, LaneTone.Lost, LaneTone.Burdened, LaneTone.Quiet,
-            LaneTone.Work, LaneTone.Handover, LaneTone.Fallen,
+            LaneTone.Work, LaneTone.Handover, LaneTone.Fallen, LaneTone.Quiet,
         }));
     }
 
@@ -649,7 +649,7 @@ public sealed class ReplayLanesTests
                 Assert.That(spans.Zip(spans.Skip(1)), Is.All.Matches<(LaneSpan, LaneSpan)>(pair => pair.Item1.End == pair.Item2.Start));
                 kinds.UnionWith(spans.Select(s => s.Kind));
 
-                foreach (var (kind, leg) in new[] { (LaneKind.Fighting, LegKind.Engage), (LaneKind.Loading, LegKind.Load), (LaneKind.Down, LegKind.Down) })
+                foreach (var (kind, leg) in new[] { (LaneKind.Fighting, LegKind.Engage), (LaneKind.Loading, LegKind.Load), (LaneKind.Down, LegKind.Down), (LaneKind.Patrolling, LegKind.Patrol) })
                 {
                     Assert.That(spans.Where(s => s.Kind == kind).Sum(s => s.End - s.Start), Is.EqualTo(TicksOf(legs[i], leg)), $"{kind}");
                 }

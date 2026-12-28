@@ -136,7 +136,6 @@ internal sealed partial class FieldTrip
             }
 
             Arrive(tick);
-            Return(tick);
         }
     }
 

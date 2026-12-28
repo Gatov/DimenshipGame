@@ -853,7 +853,7 @@ public sealed partial class LaunchHoloscreen : Control
                 null, bay.Note ?? (_setup.BotsFor(bay.Number).Any(b => !b.Refused) ? words.AddABot : words.NoneToAdd), null, true);
         }
 
-        var picture = BotPicture.Of(bot.Kind);
+        var picture = BotPicture.Of(bot);
         var program = ProgramName(bay);
         return new BayFace(
             bot.Name,
@@ -1062,7 +1062,7 @@ public sealed partial class LaunchHoloscreen : Control
             row.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
             card.AddChild(row);
 
-            var picture = BotPicture.Of(bot.Kind);
+            var picture = BotPicture.Of(bot);
             row.AddChild(picture is null
                 ? new Control { CustomMinimumSize = BotThumb }
                 : LineArtThumb.Create(picture.Art, BotThumb, usable ? ShellPalette.Projection : ShellPalette.TextFaint));
@@ -1276,7 +1276,7 @@ public sealed partial class LaunchHoloscreen : Control
         _offered = _setup.BotsFor(_pickerBay + 1);
         var choices = _offered.Select(bot =>
         {
-            var picture = BotPicture.Of(bot.Kind);
+            var picture = BotPicture.Of(bot);
             var kept = bot.Program is { } id ? _snapshot?.Program(id)?.Label.ToUpperInvariant() : null;
             return new PickerChoice(
                 $"{bot.Name} · {Labels.Item(bot.Kind)}",

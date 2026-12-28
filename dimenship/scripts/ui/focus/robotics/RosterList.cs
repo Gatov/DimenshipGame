@@ -128,7 +128,7 @@ public sealed partial class RosterList : VBoxContainer
             FocusMode = CanPick ? FocusModeEnum.All : FocusModeEnum.None;
             MouseDefaultCursorShape = CanPick ? CursorShape.PointingHand : CursorShape.Arrow;
 
-            var art = LineArtThumb.AssetsRoot + BotArt.Glyph(row.Frame);
+            var art = LineArtThumb.AssetsRoot + row.Glyph;
             if (art != _art)
             {
                 _art = art;

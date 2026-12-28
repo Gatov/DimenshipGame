@@ -69,8 +69,11 @@ public class RandomPlayTests
     /// </summary>
     private static readonly Lazy<RandomPlayResult[]> Sessions = new(() => PlayWithBots(Peaceful));
 
-    /// <summary>The same on the vessel that fights, the fifth saved and loaded in each phase of a trip to a swarm too.</summary>
-    private static readonly Lazy<RandomPlayResult[]> Fights = new(() => PlayWithBots(new[] { PlayedVessel.Fighting }));
+    /// <summary>
+    /// The same on the vessel that fights, the one saved and loaded in each phase of a trip to a swarm too. That one is seed 2's, which goes on
+    /// sending bots out: a session that sends none after <see cref="SavedFrom"/> is saved in no phase of a trip under way.
+    /// </summary>
+    private static readonly Lazy<RandomPlayResult[]> Fights = new(() => PlayWithBots(new[] { PlayedVessel.Fighting }, saved: 2));
 
     /// <summary>
     /// The same over the content that ships (the spec's Constraints: no fight strands a vessel): a retune can make its fights easy or hopeless, so
@@ -88,12 +91,13 @@ public class RandomPlayTests
         Assert.That(played[^2].PlayedSave, Is.EqualTo(played[^1].PlayedSave).And.Not.Null, $"saved and loaded from tick {SavedFrom} on");
     }
 
-    private static RandomPlayResult[] PlayWithBots(PlayedVessel[] vessels)
+    /// <summary>Seeds 1 to <see cref="Seeds"/> on each vessel, in turn from the one after <paramref name="saved"/>, so that the saved one is a vessel's last.</summary>
+    private static RandomPlayResult[] PlayWithBots(PlayedVessel[] vessels, int saved = Seeds)
     {
         var played = new RandomPlayResult[vessels.Length * Seeds + 1];
         Parallel.For(0, played.Length, i => played[i] = i == played.Length - 1
-            ? RandomPlayer.Play(vessels[^1], Seeds, finish: false, sendsBots: true)
-            : RandomPlayer.Play(vessels[i / Seeds], (i % Seeds) + 1, saveAt: i % Seeds == Seeds - 1 ? SavedFrom : null, finish: false, sendsBots: true));
+            ? RandomPlayer.Play(vessels[^1], saved, finish: false, sendsBots: true)
+            : RandomPlayer.Play(vessels[i / Seeds], ((i + saved) % Seeds) + 1, saveAt: i % Seeds == Seeds - 1 ? SavedFrom : null, finish: false, sendsBots: true));
         return played;
     }
 

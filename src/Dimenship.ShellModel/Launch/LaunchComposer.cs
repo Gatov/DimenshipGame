@@ -5,6 +5,7 @@ using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.ShellModel.Missions;
 using Dimenship.ShellModel.Programs;
+using Dimenship.ShellModel.Robotics;
 using Dimenship.ShellModel.Story;
 
 namespace Dimenship.ShellModel.Launch;
@@ -36,7 +37,11 @@ public sealed record LaunchBay(int Number, bool Open, BotId? Bot, string? Note, 
 /// </para>
 /// </summary>
 public sealed record HangarBot(
-    BotId Id, string Name, ItemId Kind, ProgramId? Program, bool Aboard, string? Lack, bool Refused, string? Where = null);
+    BotId Id, string Name, ItemId Kind, ProgramId? Program, bool Aboard, string? Lack, bool Refused, string? Where = null)
+{
+    /// <summary>What is in its tool socket, which its picture shows, or null.</summary>
+    public FittingId? Tool { get; init; }
+}
 
 /// <summary>
 /// The trip a launch would fly, phase by phase, in ticks. At a timed site they are the numbers the kernel will step. At a
@@ -321,7 +326,7 @@ public sealed class LaunchComposer : ILaunchSetup
 
     private HangarBot Row(BotState bot) => new(
         bot.Id, bot.Name, bot.Kind, bot.Program, _aboard.Contains(bot.Id),
-        bot.RefitOrder is null ? LackOf(bot) : WaitingForRefit, Refused: bot.RefitOrder is not null || !SiteTakes(bot));
+        bot.RefitOrder is null ? LackOf(bot) : WaitingForRefit, Refused: bot.RefitOrder is not null || !SiteTakes(bot)) { Tool = BotArt.ToolOf(_catalog, bot.Build) };
 
     /// <summary>Why a bot cannot do the chosen site's work, in words, or null: nothing is wrong, or its tool is for other work.</summary>
     private string? LackOf(BotState bot)

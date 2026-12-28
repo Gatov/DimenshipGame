@@ -181,6 +181,7 @@ public sealed class ReplayReasons
             LaneKind.Unloading => ReasonWords.Unloading,
             LaneKind.Fighting => ReasonWords.Fighting(drone ? _lanes.Bots[leg.Rock - 1].Name : ReasonWords.One(TargetNoun.Drone, leg.Rock)),
             LaneKind.Loading => ReasonWords.Loading(leg.Rock),
+            LaneKind.Patrolling => ReasonWords.Patrolling,
             _ => ReasonWords.Standing(kind, leg.Rock, At(leg), atHome: drone),
         };
 

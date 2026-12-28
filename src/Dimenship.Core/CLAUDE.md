@@ -396,10 +396,14 @@ the `Content/FieldTrip` files fly the trip.
 
 - **Every flight there is steered** (`FieldRules.Swarm`, `FieldTrip.Swarm.cs`; drone swarm spec, Decisions 1 and 9 to 12, and
   `docs/superpowers/plans/2026-12-28-second-crew.md`). A flier that steers is `Steering`'s alone, and `Flight` stays the way a
-  rest-to-rest flight is flown. **Every step of a tick is worked out from where all were as it began, and only then are any
+  rest-to-rest flight is flown. A target that flies is left half of the correction (`Steering.Meant`), or two that circle each
+  other shake. **Every step of a tick is worked out from where all were as it began, and only then are any
   moved**, or the one declared later has a tick's advantage. The drones are the seed's by a sequence of their own, whose order of
   draws is part of the save format, and no rock moves for there being any. A steered flight cannot be worked out from its ends:
-  ask `Place` and `DronePlace`. A mining run is flown as it was.
+  ask `Place` and `DronePlace`. Which way a flier is pushed is read off its path (`FieldRun.BotThrust`, `DroneThrust`) and kept
+  nowhere. A mining run is flown as it was.
+- **An engaged flier (`LegKind.Engage`) is asked its program every tick**, and so is a drone with nobody to fight, which circles its
+  ship as far out as it was grown (`LegKind.Patrol`). Any other flight is flown to its end.
 - **Every shot of a tick is worked out before any lands, and lands at the tick's end** (`FieldTrip.Fight.cs`, `.Scrap.cs`; Decisions 3
   to 6 and 13 to 15, and `docs/superpowers/plans/2026-12-28-the-fight.md`), so no crew gains by being declared first and two may
   fell each other. `WeaponPart.Hit` is what a shot does and `BotDamage` what a bot has left. A felled drone leaves a heap numbered

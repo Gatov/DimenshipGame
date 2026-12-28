@@ -30,10 +30,18 @@ public enum FlierDoing
 }
 
 /// <summary>
-/// One flier at one moment: where it is, which way its nose points (a direction of any length, never nothing), what it does, and how full it
-/// is in permille. A bot is full of cargo, and a drone that is down of the scrap still left of it; a drone that flies holds 0.
+/// Which way a flier is turned, part way through a tick: from the way its thruster pushed at the tick's start toward the way it pushes at the
+/// next, two directions of any length and never nothing. Two and a share, and not one direction between them, because a flier that brakes turns
+/// half round, and halfway between two opposite directions there is none: the drawing turns through the angle (<see cref="StageMarks.Turn"/>).
 /// </summary>
-public readonly record struct FlierPose(StagePoint At, StagePoint Nose, FlierDoing Doing, int FullPermille);
+public readonly record struct FlierNose(StagePoint From, StagePoint To, int Permille);
+
+/// <summary>
+/// One flier at one moment: where it is, which way it is turned, which way its gun points (a direction of any length, or null for a gun with nobody
+/// to point at, which then lies along the nose), what it does, and how full it is in permille. A bot is full of cargo, and a drone that is down of
+/// the scrap still left of it; a drone that flies holds 0.
+/// </summary>
+public readonly record struct FlierPose(StagePoint At, FlierNose Nose, StagePoint? Aim, FlierDoing Doing, int FullPermille);
 
 /// <summary>
 /// One shot in the tick it is fired, from where its shooter is to where its target is at the moment drawn. <see cref="Told"/> is whether it did
@@ -94,8 +102,14 @@ public sealed class FightStage
     /// </summary>
     private (long MilliTick, FightPose Pose)? _last;
 
-    /// <summary>By flier, the bots before the drones, and by tick: the last way it moved.</summary>
-    private readonly IReadOnlyList<StagePoint[]> _ways;
+    /// <summary>
+    /// The least part of its full thrust, as one over this, that turns a flier. A flight at its top speed is corrected by a millimetre here and there,
+    /// which is rounding and no push, and a flier turned by it would spin on the way.
+    /// </summary>
+    private const int LeastPush = 10;
+
+    /// <summary>By flier, the bots before the drones, and by tick: the way its thruster pushes, or pushed last.</summary>
+    private readonly IReadOnlyList<StagePoint[]> _noses;
 
     /// <summary>
     /// The stage of <paramref name="run"/>, whose field is counted from <paramref name="dock"/> of the scene at one unit to a metre: the scale at which
@@ -111,8 +125,10 @@ public sealed class FightStage
         Ring = swarm.Ring;
         _shots = run.Shots.ToLookup(shot => shot.At);
         _flashes = run.Report.Select(FlashOf).OfType<(long, FlashKind, FieldPoint)>().ToList();
-        _ways = Enumerable.Range(0, run.Bots.Count).Select(bot => WaysOf(run.BotPath(bot), new StagePoint(1, 0)))
-            .Concat(Enumerable.Range(0, run.Drones.Count).Select(drone => WaysOf(run.DronePath(drone), new StagePoint(-1, 0))))
+        _noses = Enumerable.Range(0, run.Bots.Count)
+            .Select(bot => NosesOf(run.BotPath(bot).Count, tick => run.BotThrust(bot, tick), run.Accelerates(bot), new StagePoint(1, 0)))
+            .Concat(Enumerable.Range(0, run.Drones.Count)
+                .Select(drone => NosesOf(run.DronePath(drone).Count, tick => run.DroneThrust(drone, tick), swarm.Drone.Acceleration, new StagePoint(-1, 0))))
             .ToList();
     }
 
@@ -195,7 +211,8 @@ public sealed class FightStage
             : DoingOf(leg.Kind, aboard: FlierDoing.Aboard);
         return new FlierPose(
             On(_run.Place(bot, milliTick)),
-            Nose(bot, leg, _run.Outcomes[bot].DownAt, milliTick),
+            Nose(bot, _run.Outcomes[bot].DownAt, milliTick),
+            Aim(bot, _run.Outcomes[bot].DownAt, milliTick),
             doing,
             left ? 0 : ShellMath.Permille(_run.Carried(bot, milliTick), _run.Carries(bot)));
     }
@@ -206,7 +223,8 @@ public sealed class FightStage
         var leg = _run.DroneLegAt(drone, milliTick);
         return new FlierPose(
             On(_run.DronePlace(drone, milliTick)),
-            Nose(_run.Bots.Count + drone, leg, _run.DroneDownAt(drone), milliTick),
+            Nose(_run.Bots.Count + drone, _run.DroneDownAt(drone), milliTick),
+            Aim(_run.Bots.Count + drone, _run.DroneDownAt(drone), milliTick),
             down ? FlierDoing.Down : IsOver(milliTick) ? FlierDoing.Out : DoingOf(leg.Kind, aboard: FlierDoing.Out),
             down ? ShellMath.Permille(_run.ScrapLeft(drone, milliTick), _run.Swarm!.Drone.Scrap) : 0);
     }
@@ -222,52 +240,55 @@ public sealed class FightStage
     };
 
     /// <summary>
-    /// Which way a flier points: at its enemy while it is after one, for that is where its weapon is, and else the way it goes, or went last. One
-    /// that is down, and a drone left behind, keep the way they had. It is a drawing's choice and no fact of the fight, which has no noses.
+    /// Which way a flier is turned: the way its thruster pushes it, since that is the only way it has to push, so one that brakes flies tail first and
+    /// one that circles leans into its turn. Its gun is on a turret and points elsewhere (<see cref="Aim"/>). One that is not pushed keeps the way it
+    /// had, as does one that is down and a drone left behind. The fight itself has no noses, and spends no time on turning one.
     /// </summary>
-    private StagePoint Nose(int flier, BotLeg leg, long? downAt, long milliTick)
+    private FlierNose Nose(int flier, long? downAt, long milliTick)
+    {
+        var noses = _noses[flier];
+        var moment = LastOf(downAt, milliTick);
+        var tick = (int)Math.Min(moment / MilliTick, noses.Length - 1);
+        return new FlierNose(noses[tick], noses[Math.Min(tick + 1, noses.Length - 1)], (int)(moment % MilliTick));
+    }
+
+    /// <summary>Which way a flier's gun points: at whoever it is after, or null. That of one that fell stays where it was.</summary>
+    private StagePoint? Aim(int flier, long? downAt, long milliTick)
     {
         var isDrone = flier >= _run.Bots.Count;
         var own = isDrone ? flier - _run.Bots.Count : flier;
-        var moment = Math.Clamp(Math.Min(milliTick, (downAt * MilliTick) ?? long.MaxValue), 0, _run.WorkTicks * MilliTick);
-
-        // The last instant before it fell, or before the work ended: at the tick itself the leg is already another.
-        if (moment < milliTick || moment == _run.WorkTicks * MilliTick || moment == downAt * MilliTick)
+        var moment = LastOf(downAt, milliTick);
+        var leg = isDrone ? _run.DroneLegAt(own, moment) : _run.LegAt(own, moment);
+        if (leg.Kind != LegKind.Engage)
         {
-            moment = Math.Max(0, moment - 1);
-            leg = isDrone ? _run.DroneLegAt(own, moment) : _run.LegAt(own, moment);
+            return null;
         }
 
-        var at = isDrone ? _run.DronePlace(own, moment) : _run.Place(own, moment);
-        if (leg.Kind == LegKind.Engage)
-        {
-            var enemy = isDrone ? _run.Place(leg.Rock - 1, moment) : _run.DronePlace(leg.Rock - 1, moment);
-            if (enemy != at)
-            {
-                return new StagePoint(enemy.X - at.X, enemy.Y - at.Y);
-            }
-        }
-
-        // Between two ticks the way turns evenly from the one to the next, or a circling flier would turn once a tick.
-        var path = isDrone ? _run.DronePath(own) : _run.BotPath(own);
-        var tick = (int)Math.Min(moment / MilliTick, path.Count - 1);
-        var (now, next, share) = (path[tick].Velocity, path[Math.Min(tick + 1, path.Count - 1)].Velocity, moment % MilliTick);
-        var way = new StagePoint((now.X * (MilliTick - share)) + (next.X * share), (now.Y * (MilliTick - share)) + (next.Y * share));
-        return way == default ? _ways[flier][tick] : way;
+        var (at, enemy) = isDrone
+            ? (_run.DronePlace(own, moment), _run.Place(leg.Rock - 1, moment))
+            : (_run.Place(own, moment), _run.DronePlace(leg.Rock - 1, moment));
+        return enemy == at ? null : new StagePoint(enemy.X - at.X, enemy.Y - at.Y);
     }
 
-    /// <summary>For each tick of a path the way the flier went last, up to it, starting from <paramref name="first"/>.</summary>
-    private static StagePoint[] WaysOf(IReadOnlyList<Flier> path, StagePoint first)
+    /// <summary>
+    /// The moment itself, or the last instant before the flier fell or the work ended: at the tick of either the leg is already another, and there is no
+    /// thrust to turn it.
+    /// </summary>
+    private long LastOf(long? downAt, long milliTick) =>
+        Math.Clamp(milliTick, 0, Math.Max(0, (Math.Min(downAt ?? long.MaxValue / MilliTick, _run.WorkTicks) * MilliTick) - 1));
+
+    /// <summary>For each of <paramref name="ticks"/> the way a flier is pushed on it, or was last, or before its first push the way of that one.</summary>
+    private static StagePoint[] NosesOf(int ticks, Func<int, FieldVelocity> thrust, long acceleration, StagePoint unpushed)
     {
-        var ways = new StagePoint[path.Count];
-        var way = first;
-        for (var tick = 0; tick < path.Count; tick++)
+        var noses = new StagePoint?[ticks];
+        for (var tick = 0; tick < ticks; tick++)
         {
-            way = path[tick].Velocity is var v && v == default ? way : new StagePoint(v.X, v.Y);
-            ways[tick] = way;
+            var push = thrust(tick);
+            noses[tick] = push.Speed * LeastPush >= acceleration ? new StagePoint(push.X, push.Y) : tick > 0 ? noses[tick - 1] : null;
         }
 
-        return ways;
+        var first = noses.FirstOrDefault(nose => nose is not null) ?? unpushed;
+        return noses.Select(nose => nose ?? first).ToArray();
     }
 
     /// <summary>What a line of the report marks on the stage, where it happened, or null for a line about anything else.</summary>

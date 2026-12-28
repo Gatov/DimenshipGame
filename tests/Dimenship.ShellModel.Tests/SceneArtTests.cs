@@ -192,6 +192,8 @@ public class SceneArtTests
 
     [TestCase("drone")]
     [TestCase("fighter")]
+    [TestCase("hauler")]
+    [TestCase("turret")]
     public void AFightsGlyphs_AreWellFormed_AndOnTheMinersCanvas(string glyph)
     {
         var svg = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "assets", "missions", "glyphs", glyph + ".svg"));

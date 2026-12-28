@@ -17,7 +17,7 @@ public sealed record DemoArtEntry(string Path, string? Svg, SvgDrawing? Drawing,
 
 /// <summary>
 /// Loads the line art a demo plate or briefing draws (<see cref="Dimenship.ShellModel.Demo.Beat.Art"/>),
-/// by its path relative to <c>res://assets/</c>, and reads it once as strokes for
+/// by its path relative to <c>res://assets/</c>, a bot's with its tool on it included (<see cref="MountedArt.Join"/>), and reads it once as strokes for
 /// <see cref="LaserArt"/>.
 /// <para>
 /// Files are read through <see cref="FileAccess"/>, as <see cref="MissionArtLibrary"/> reads a
@@ -49,18 +49,22 @@ public static class DemoArtLibrary
         return entry;
     }
 
+    private static string? Source(string path) =>
+        FileAccess.FileExists($"{Root}/{path}") ? FileAccess.GetFileAsString($"{Root}/{path}") : null;
+
     private static DemoArtEntry Read(string path)
     {
-        var full = $"{Root}/{path}";
-
-        if (!FileAccess.FileExists(full))
+        var (svg, problem) = MountedArt.Read(path, Source);
+        if (problem is not null)
         {
-            var problem = $"'{path}' is missing";
             GD.PushWarning($"Demo art: {problem}.");
+        }
+
+        if (svg is null)
+        {
             return new DemoArtEntry(path, null, null, problem);
         }
 
-        var svg = FileAccess.GetFileAsString(full);
         var parsed = SvgStrokes.Parse(svg);
 
         // Only the first warning: the rest are the same author's same file, and one is enough to
