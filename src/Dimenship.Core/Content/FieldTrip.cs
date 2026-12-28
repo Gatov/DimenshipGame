@@ -142,10 +142,16 @@ internal sealed partial class FieldTrip
 
     private RecallCause? RecallAt(long tick) =>
         IsLost ? RecallCause.AllDown
-        : _spokenFor >= _hold && (_rules.HasRocks || _hold > 0) ? RecallCause.HoldFull
+        : _spokenFor >= _hold && (_rules.HasRocks || _hold > 0) ? (IsRoomForAll ? RecallCause.Cleared : RecallCause.HoldFull)
         : IsCleared ? RecallCause.Cleared
         : tick >= _rules.WorkLimit ? RecallCause.WorkLimit
         : null;
+
+    /// <summary>
+    /// Whether the hold is no less than all the field has, at a site with a swarm. The hold a trip is given is the room its launch kept, which
+    /// there is the scrap of the largest swarm, so taking the last of it is clearing the field and says nothing of the craft.
+    /// </summary>
+    private bool IsRoomForAll => _drones.Length > 0 && FieldRun.MostOf(_rules, _rocks, _drones.Length, long.MaxValue) <= _hold;
 
     /// <summary>
     /// Nobody left to fight and nothing left to fetch, or nobody to fetch it. The second is asked only where there was a swarm: a

@@ -77,6 +77,20 @@ public class ScrapTests
         Assert.That(Enumerable.Range(0, 2).Sum(d => trace.Run.ScrapLeft(d, trace.Run.WorkTicks * Milli)), Is.EqualTo(250_000));
     }
 
+    /// <summary>
+    /// The room a launch keeps is the scrap of the most drones the site may have, so a crew that brings home the whole of a largest
+    /// swarm fills exactly that. The craft may be nearly empty, and a report that called it full would send the player to look for a bigger one.
+    /// </summary>
+    [Test]
+    public void AHoldThatTakesAllTheScrapThereIs_IsNotCalledFull()
+    {
+        var trace = (Spoils with { Hold = 600_000 }).Trace((Fights.Plated, Fights.Fighter));
+
+        Assert.That((trace.Run.Landed, trace.Run.Hold), Is.EqualTo((600_000L, 600_000L)), "fixture: two drones of 300 kg");
+        Assert.That(trace.Bots[0][^1].Recall, Is.EqualTo(RecallCause.Cleared));
+        Assert.That(trace.Run.Report.Select(n => n.Kind), Has.None.EqualTo(RunNoteKind.HoldFull));
+    }
+
     [Test]
     public void AClearedField_IsOneWithNoScrapLeftEither()
     {
