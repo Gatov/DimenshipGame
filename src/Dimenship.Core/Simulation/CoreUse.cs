@@ -44,6 +44,13 @@ public sealed record ComputerReading(
 }
 
 /// <summary>
+/// What a room waits for on the computer: what its batch needs, what is free, and whether another room is before it in the
+/// line. The last is said by the kernel, because enough may be free and the room still have to wait, or start on the next
+/// tick, and the two figures alone look the same for both.
+/// </summary>
+public sealed record CoreWait(long Needs, long Free, bool AnotherIsFirst);
+
+/// <summary>
 /// The one sum of what is in use on the vessel's computer
 /// (<c>docs/superpowers/specs/2026-12-28-central-computing-micro-cores-design.md</c>, Decision 3), asked by the tick, the snapshot, the line of
 /// rooms and the commands alike. Worked out from the state each time and never stored, so nothing has to be given back by a
@@ -80,6 +87,30 @@ internal sealed class CoreUse(ContentCatalog catalog, WorldState state, Resolver
             archetype.CoresStanding + (IsWorking(facility) ? archetype.CoresWorking : 0),
             computer.PerProgramStep * steps);
     }
+
+    /// <summary>
+    /// Who starts next: of the built rooms whose batch has asked for micro-cores and not started, the one that has waited
+    /// longest, and the one declared first of those that began on one tick. Null while nobody waits. Declaration order alone
+    /// could leave the last factory waiting for ever.
+    /// </summary>
+    public FacilityInstance? FirstInLine()
+    {
+        FacilityInstance? first = null;
+        long since = 0;
+        foreach (var facility in state.Vessel.Facilities)
+        {
+            if (facility is { Built: true, Batch: { StartedLots: 0, AskedAtTick: { } asked } } && (first is null || asked < since))
+            {
+                (first, since) = (facility, asked);
+            }
+        }
+
+        return first;
+    }
+
+    /// <summary>What a room that waits is waiting for, or null on a vessel with no computer.</summary>
+    public CoreWait? WaitOf(FacilityInstance room) =>
+        Read() is { } reading ? new CoreWait(resolve.Archetype(room).CoresWorking, reading.Free, FirstInLine() is { } first && first != room) : null;
 
     /// <summary>The computer as it stands, or null on a vessel with none.</summary>
     public ComputerReading? Read()

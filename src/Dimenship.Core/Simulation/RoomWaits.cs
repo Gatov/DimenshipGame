@@ -106,6 +106,12 @@ internal sealed class RoomWaits(WorldState state, Resolver resolve, StorageMath 
             return Said(room);
         }
 
+        // Only after a command, as above: in a tick a batch that has asked either starts or says so itself.
+        if (room.Batch is { AskedAtTick: not null })
+        {
+            return new(RoomWait.NoCores);
+        }
+
         if (room.Batch is { } batch)
         {
             return new(CallCannotLoad(room, batch) && GoodsCannotGoHome(room) ? RoomWait.StorageFull : RoomWait.WaitingForDelivery);

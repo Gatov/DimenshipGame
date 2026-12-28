@@ -25,8 +25,25 @@ namespace Dimenship.Core.Presentation;
 /// </summary>
 public static class WaitText
 {
+    /// <summary>
+    /// What a room waits for on the computer: <c>WAITING FOR MICRO-CORES: NEEDS 4, 2.1 FREE</c>, with what an open simulation
+    /// uses, because closing it is the one way to have them sooner. With enough free the figures would read as a fault, so a
+    /// room behind another says that; and the first in line, which starts as time runs, says no more than that it waits.
+    /// </summary>
+    private static string ForCores(CoreWait wait, ComputerReading computer)
+    {
+        var waiting = RoomWaitTable.Of(RoomWait.NoCores).Words;
+        if (wait.Needs <= wait.Free)
+        {
+            return wait.AnotherIsFirst ? $"{waiting}: ANOTHER FACILITY IS FIRST" : waiting;
+        }
+
+        var simulation = computer.SimulationOpen ? $" · A SIMULATION USES {CoreText.Figure(computer.Simulation)}" : string.Empty;
+        return $"{waiting}: NEEDS {CoreText.Figure(wait.Needs)}, {CoreText.Reading(wait.Free)} FREE{simulation}";
+    }
+
     /// <summary>A room's wait other than for material, which is <see cref="Lacking"/>'s to word.</summary>
-    private static string Plain(RoomState room, ContentCatalog catalog)
+    private static string Plain(RoomState room, WorldSnapshot snapshot, ContentCatalog catalog)
     {
         // Scrap a cancel left is put down before the room does anything else, and goods leaving is
         // what the room then reads; the player is told the cause they set off. A full storage is still
@@ -40,15 +57,15 @@ public static class WaitText
         {
             RoomWait.RecipeLocked when room.Recipe is { } recipe =>
                 $"{JobRecipe.Label(catalog, recipe).ToUpperInvariant()} IS NOT UNLOCKED YET",
+            RoomWait.NoCores when room.ForCores is { } wait && snapshot.Computer is { } computer => ForCores(wait, computer),
             _ => RoomWaitTable.Of(room.Wait).Words,
         };
     }
 
     /// <summary>
     /// A share of a room's time as TIME names it. A category a room's wait counts under is named as the
-    /// wait line names that wait (<c>NO POWER</c>, <c>WAITING FOR DELIVERY</c>), so the two readings beside
-    /// each other in the inspector never name one thing two ways: TIME once read <c>SHORT OF POWER</c> under
-    /// a wait reading <c>NO POWER</c> (task 11 fix round 1, item 8; the plan's copy is <c>NO POWER</c>).
+    /// wait line names that wait (<c>STORAGE FULL</c>, <c>WAITING FOR DELIVERY</c>), so the two readings beside
+    /// each other in the inspector never name one thing two ways. One that counts two waits names both.
     /// </summary>
     public static string Time(UtilizationCategory category) => category switch
     {
@@ -57,7 +74,7 @@ public static class WaitText
         UtilizationCategory.WaitingForDelivery => "WAITING FOR DELIVERY",
         UtilizationCategory.MissingMaterial => "MISSING MATERIAL",
         UtilizationCategory.StorageFull => "STORAGE FULL",
-        UtilizationCategory.Throttled => "NO POWER",
+        UtilizationCategory.Throttled => "NO POWER OR MICRO-CORES",
         UtilizationCategory.SwitchingOver => "CHANGING OVER",
         UtilizationCategory.Held => "HELD",
         // Visibly unworded rather than blank, or a throw out of a screen's render.
@@ -94,7 +111,7 @@ public static class WaitText
             return Lacking(snapshot, catalog, executor.Id, state, item, missing.Quantity, help);
         }
 
-        return new WaitReading(Plain(state, catalog), RoomWaitTable.Of(state.Wait).Subject switch
+        return new WaitReading(Plain(state, snapshot, catalog), RoomWaitTable.Of(state.Wait).Subject switch
         {
             null => null,
             WaitSubjectKind.Storage => MainHold(snapshot),

@@ -180,7 +180,7 @@ otherwise                                      -> no
 
 `StepRoom` asks it once `IsInRoom` holds and before `StartRun`; on a no it postpones the job with `PostponeReason.ComputeDeferred` and answers `NoCores`. `StartRun` clears `AskedAtTick`.
 
-- [ ] **Step 1: the failing tests**, on a `WorldBuilder` vessel of three factories and a computer that has room for two of them:
+- [x] **Step 1: the failing tests**, on a `WorldBuilder` vessel of three factories and a computer that has room for two of them:
   - `ABatch_StartsOnlyWhenItsCoresAreFree`: the third waits, its material in the room, and starts the tick after one is let go.
   - `ARoom_KeepsItsCores_ForItsWholeBatch`, and `NoRunInHand_IsEverStoppedForCores` with a simulation set open in the state.
   - `WhoeverHasWaitedLongest_GoesFirst`: a facility declared earlier that asks later does not pass; two of one tick go in declaration order.
@@ -192,10 +192,10 @@ otherwise                                      -> no
   - `AWaitForCores_IsCountedAsThrottled`; TIME's words as decided above; an unbuilt slot whose unit's room waits reads `WAITING`, `NO MICRO-CORES FREE`.
   - Save: 500 ticks, a save, a load and 500 more equal 1,000, byte for byte, with a room waiting and a simulation open. `askedAtTick` is optional, and is refused by path on a
     batch with a run started, on a vessel with no computer, below 0 and past the save's tick.
-- [ ] **Step 2:** they fail. **Step 3: implement.** The table's row: `Throttled`, stops no help, `WAITING FOR MICRO-CORES`, `ExecutorStanding.Throttled`, `ComputeDeferred`. The icon's: `("facility", "computing")`, short word `MICRO-CORES`.
-- [ ] **Step 4:** every quick test passes. Tests over the finished vessel (`Shipped.StockedEngine` and its kin) may now finish later, since three rooms work at once: a new figure is
+- [x] **Step 2:** they fail. **Step 3: implement.** The table's row: `Throttled`, stops no help, `WAITING FOR MICRO-CORES`, `ExecutorStanding.Throttled`, `ComputeDeferred`. The icon's: `("facility", "computing")`, short word `MICRO-CORES`.
+- [x] **Step 4:** every quick test passes. Tests over the finished vessel (`Shipped.StockedEngine` and its kin) may now finish later, since three rooms work at once: a new figure is
   taken only after the waits that explain it were read, and no assertion is loosened.
-- [ ] **Step 5: commit** `feat: a facility waits its turn when the computer has no micro-cores free for its batch`.
+- [x] **Step 5: commit** `feat: a facility waits its turn when the computer has no micro-cores free for its batch`.
 
 ### Task 4: a simulation is opened and closed by command
 

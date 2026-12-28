@@ -29,6 +29,7 @@ public static partial class WorldSave
         CheckTransports(state, catalog, errors);
         CheckSinks(state, catalog, errors);
         CheckComputer(state, catalog, errors);
+        CheckLine(state, catalog, errors);
         CheckTasks(state, catalog, errors);
         CheckRefits(state, errors);
         CheckMissions(state, catalog, errors);
@@ -606,6 +607,37 @@ public static partial class WorldSave
         if (state.Vessel.Computer is { } computer && catalog.Computer(computer.Model) is null)
         {
             errors.Add(new SaveError("vessel.computer", $"no computer '{computer.Model}' in the catalog loaded."));
+        }
+    }
+
+    /// <summary>
+    /// A room's place in the line for the computer is the tick its batch asked, so one no play could leave is reported: a tick
+    /// from before the world or after the save would put a room ahead of, or behind, every other, and one on a batch that waits for
+    /// nothing would hold the line for ever.
+    /// </summary>
+    private static void CheckLine(WorldState state, ContentCatalog catalog, List<SaveError> errors)
+    {
+        for (var i = 0; i < state.Vessel.Facilities.Count; i++)
+        {
+            var facility = state.Vessel.Facilities[i];
+            if (facility.Batch is not { AskedAtTick: { } asked } batch)
+            {
+                continue;
+            }
+
+            var problem =
+                state.Vessel.Computer is null ? "on a vessel with no computer to wait for."
+                : catalog.Facility(facility.Archetype) is { } kind && !EngineOrderWorld.IsRoom(kind) ? $"on '{facility.Id}', which waits for no computer."
+                : batch.StartedLots > 0 ? "on a batch with a run started, which waits for nothing."
+                : null;
+            var fault = problem is not null ? $"is {asked} {problem}"
+                : asked < 0 ? $"is {asked}, before the world began."
+                : asked > state.Clock.Tick ? $"is {asked}, and the save is from tick {state.Clock.Tick}."
+                : null;
+            if (fault is not null)
+            {
+                errors.Add(new SaveError($"vessel.facilities[{i}].batch.askedAtTick", fault));
+            }
         }
     }
 

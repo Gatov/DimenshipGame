@@ -112,7 +112,7 @@ public sealed record ConstructionProgress(ConstructionPhase Phase, PostponeReaso
     /// whose rooms let go of its batches and made no run reads queued again until a room calls for it, and
     /// a unit in transit that another delivery takes or the player ejects reads waiting.
     /// Blocked while a room on one of its jobs is stopped by something the player
-    /// must answer (material nobody is making, a full storage, no power), named by the postpone reason
+    /// must answer (material nobody is making, a full storage, no power, no micro-cores free), named by the postpone reason
     /// closest to it; producing while its jobs are under way; and once every job is made, in transit
     /// while the unit is moving to the slot (<see cref="OrderReading.Delivering"/>, the order list's
     /// DELIVERING), and waiting while none is in storage for it, as the order list's WAITING: NONE IN

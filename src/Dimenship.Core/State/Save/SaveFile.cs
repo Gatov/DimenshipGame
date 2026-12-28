@@ -333,6 +333,9 @@ public sealed record BatchDto
     public int? Lots { get; init; }
 
     public int? StartedLots { get; init; }
+
+    /// <summary>The tick it asked the computer for its micro-cores (version 20). Null on one that has not, or has started, which is a value and not a gap.</summary>
+    public long? AskedAtTick { get; init; }
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]

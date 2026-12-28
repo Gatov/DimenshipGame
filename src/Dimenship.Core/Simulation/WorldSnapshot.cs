@@ -240,6 +240,12 @@ public enum RoomWait
     /// for ever. Said apart from <see cref="NoOrders"/>, which told the player there was nothing for it to do.
     /// </summary>
     NoOrderedWorkRule,
+
+    /// <summary>
+    /// Its batch is ready to start, and the vessel's computer has not the micro-cores for it, or another room is before it in
+    /// the line (<see cref="RoomState.ForCores"/>). It ends by itself, as others finish.
+    /// </summary>
+    NoCores,
 }
 
 /// <summary>
@@ -299,6 +305,9 @@ public sealed record RoomState(
     /// <see cref="RoomWait.MissingMaterial"/> (<see cref="RoomHelp.OfRooms"/>).
     /// </summary>
     public HelpReading? Help { get; init; }
+
+    /// <summary>What it waits for on the computer, and null unless <see cref="Wait"/> is <see cref="RoomWait.NoCores"/>.</summary>
+    public CoreWait? ForCores { get; init; }
 }
 
 /// <summary>

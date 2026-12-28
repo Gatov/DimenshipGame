@@ -28,7 +28,7 @@ public static class StandingWords
         PostponeReason.PrerequisiteMissing => "PREREQUISITE MISSING",
         PostponeReason.RouteUnsafe => "ROUTE UNSAFE",
         PostponeReason.InsufficientFuel => "NOT ENOUGH FUEL",
-        PostponeReason.ComputeDeferred => "WAITING FOR COMPUTE",
+        PostponeReason.ComputeDeferred => "NO MICRO-CORES FREE",
         _ => "UNKNOWN",
     };
 
@@ -78,6 +78,8 @@ public static class StandingWords
         ExecutorStanding.Waiting =>
             $"Waiting: it has work, but {Describe(condition.Reason).ToLowerInvariant()}. "
             + "Not a fault: it carries on by itself when that changes.",
+        ExecutorStanding.Throttled when condition.Reason == PostponeReason.ComputeDeferred =>
+            "Throttled: the computer has too few micro-cores free for its next batch. It starts by itself, in its turn, as others finish.",
         ExecutorStanding.Throttled =>
             "Throttled: the vessel has not enough power for it to run at full rate.",
         ExecutorStanding.Held =>

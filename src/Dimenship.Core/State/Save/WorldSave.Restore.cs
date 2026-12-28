@@ -573,6 +573,7 @@ public static partial class WorldSave
                         Job = new TaskId(read.Value(batch.Job, $"{at}.batch.job")),
                         Lots = read.Value(batch.Lots, $"{at}.batch.lots"),
                         StartedLots = read.Value(batch.StartedLots, $"{at}.batch.startedLots"),
+                        AskedAtTick = batch.AskedAtTick,
                     }
                     : null,
                 PendingScrap = read.Value(f.PendingScrap, $"{at}.pendingScrap"),

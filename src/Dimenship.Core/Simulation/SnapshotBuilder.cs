@@ -367,6 +367,7 @@ internal sealed class SnapshotBuilder
             Product = recipe?.Output.Item ?? decision?.Product,
             Standing = facility.Standing.Count == 0 ? Array.Empty<ProgramTask>() : facility.Standing.ToList(),
             Help = help,
+            ForCores = facility.Wait == RoomWait.NoCores ? _cores.WaitOf(facility) : null,
             AnyOf = facility.Wait == RoomWait.MissingMaterial && decision is { Unmet: { Count: > 0 } unmet }
                 ? unmet.Select(u => u.Item).ToList()
                 : Array.Empty<ItemId>(),

@@ -29,19 +29,22 @@ internal static class CoreVessel
     public static ExecutorId Factory(int index) => new($"factory_{(char)('a' + index)}");
 
     /// <summary>The factories and no computer; a test adds the one it is about.</summary>
-    public static WorldBuilder Of(int factories)
+    public static WorldBuilder Of(int factories) => WhereEachUses(Enumerable.Repeat(4_000L, factories).ToArray());
+
+    /// <summary>The same, a factory for each of these working shares.</summary>
+    public static WorldBuilder WhereEachUses(params long[] working)
     {
         var world = new WorldBuilder()
             .Item(Ore)
             .Item(Alloy)
             .Storage(Hold, StorageArchetype.FullHold, new ItemAmount(Ore, 500_000))
             .Schematic(Press, new ItemAmount(Alloy, 1_000), FacilityType.Factory, energy: 1_000, inputs: new ItemAmount(Ore, 1_000));
-        for (var i = 0; i < factories; i++)
+        for (var i = 0; i < working.Length; i++)
         {
             var id = Factory(i);
             var buffer = new StorageId($"{id}_buffer");
             world.Storage(buffer)
-                .Producer(id, FacilityType.Factory, Press, runTicks: RunTicks, storage: buffer, coresStanding: 1_000, coresWorking: 4_000)
+                .Producer(id, FacilityType.Factory, Press, runTicks: RunTicks, storage: buffer, coresStanding: 1_000, coresWorking: working[i])
                 .Transport(new ExecutorId($"{id}_feed"), Hold, buffer, 1_000_000)
                 .Transport(new ExecutorId($"{id}_out"), buffer, Hold, 1_000_000);
         }
