@@ -47,6 +47,9 @@ internal sealed partial class FieldTrip
     private readonly Bot[] _bots;
     private readonly Drone[] _drones;
 
+    /// <summary>Both crews, bots first.</summary>
+    private readonly Unit[] _units;
+
     // By rock number, from 1; the place at 0 is not used.
     private readonly long[] _left;
     private readonly int[] _lastCutBy;
@@ -71,6 +74,7 @@ internal sealed partial class FieldTrip
         _hold = hold;
         _bots = crew.Select((member, i) => new Bot(bays[i], member.Program, readings[i], rules)).ToArray();
         _drones = drones.Select(home => new Drone(swarmProgram!, home, rules.Swarm!.Drone)).ToArray();
+        _units = _bots.Concat<Unit>(_drones).ToArray();
         _left = rocks.Select(r => r.Load).Prepend(0).ToArray();
         _lastCutBy = new int[_left.Length];
         _targeted = new bool[_left.Length];
@@ -122,7 +126,7 @@ internal sealed partial class FieldTrip
     }
 
     private RecallCause? RecallAt(long tick) =>
-        _spokenFor >= _hold && (_rules.Swarm is null || _rules.HasRocks) ? RecallCause.HoldFull
+        _spokenFor >= _hold && _rules.HasRocks ? RecallCause.HoldFull
         : Array.TrueForAll(_left, l => l == 0) && _drones.Length == 0 ? RecallCause.Cleared
         : tick >= _rules.WorkLimit ? RecallCause.WorkLimit
         : null;
@@ -136,7 +140,7 @@ internal sealed partial class FieldTrip
             return;
         }
 
-        if (bot.Target is { } held && IsRock(held) && _left[held.Number] == 0)
+        if (bot.Target is { } held && IsRock(held.Kind) && _left[held.Number] == 0)
         {
             bot.Target = null;
         }
@@ -147,7 +151,7 @@ internal sealed partial class FieldTrip
         if (_recall is null)
         {
             RuleRunner.Run(bot.Program, cycle, _trace is null ? null : cycle);
-            if (bot.Target is { } picked && IsRock(picked))
+            if (bot.Target is { } picked && IsRock(picked.Kind))
             {
                 _targeted[picked.Number] = true;
             }
@@ -176,7 +180,7 @@ internal sealed partial class FieldTrip
             }
 
             EndNoMatch(bot, tick);
-            if (!IsRock(target))
+            if (!IsRock(target.Kind))
             {
                 bot.EverLeft = true;
                 Engage(bot, tick, target);
@@ -230,7 +234,7 @@ internal sealed partial class FieldTrip
         if (bot.At != 0)
         {
             EndHeld(bot);
-            Fly(bot, tick, 0, FieldRun.Dock(bot.Bay));
+            Fly(bot, tick, 0, bot.Home);
         }
         else if (bot.Cargo > 0)
         {
@@ -318,17 +322,16 @@ internal sealed partial class FieldTrip
 
     /// <summary>
     /// What a TARGET action picks, or null when nothing is left to pick (target picker spec, Decision 3): a rock for a bot, or
-    /// where the field has a swarm a flier of the other crew (<see cref="Enemies"/>). Each rock with anything
-    /// left is a candidate numbered as the field numbers it, with its distance in the plane from where the bot is, its
-    /// locks (the <b>other</b> bots targeting it, so a bot alone on a rock reads 0) and what is left of it as its load;
-    /// <see cref="TargetPicker"/> does the rest. A target of a kind the field has none of matches nothing, and weighs
-    /// nothing; nor does a rock for a bot with no hold, which would stand at it taking nothing. <paramref name="weighed"/> is the pick's working while a trace is asked for, and null otherwise.
+    /// where the field has a swarm a flier of the other crew. <see cref="RocksLeft"/> and <see cref="Enemies"/> say what
+    /// there is and <see cref="TargetPicker"/> does the rest. A target of a kind the field has none of matches nothing, and
+    /// weighs nothing; nor does a rock for a bot with no hold, which would stand at it taking nothing.
+    /// <paramref name="weighed"/> is the pick's working while a trace is asked for, and null otherwise.
     /// </summary>
     private Target? Choose(Unit unit, SetTarget target, out Weighing? weighed)
     {
         weighed = null;
         List<TargetCandidate> candidates;
-        if (unit is Bot { Reading.Hold: > 0 } && _rules.HasRocks && target.Kind == _rules.Kind)
+        if (unit is Bot { Reading.Hold: > 0 } && IsRock(target.Kind))
         {
             candidates = RocksLeft(unit);
         }
@@ -352,8 +355,13 @@ internal sealed partial class FieldTrip
         Target? Picked(int? number) => number is { } chosen ? new Target(target.Kind, chosen) : null;
     }
 
+    /// <summary>
+    /// Each rock with anything left, numbered as the field numbers it, with its distance in the plane from where the bot is,
+    /// its locks and what is left of it as its load.
+    /// </summary>
     private List<TargetCandidate> RocksLeft(Unit unit)
     {
+        var locks = Locks(unit, _rules.Kind, _rocks.Count);
         var candidates = new List<TargetCandidate>(_rocks.Count);
         for (var rock = 1; rock < _left.Length; rock++)
         {
@@ -362,7 +370,7 @@ internal sealed partial class FieldTrip
                 candidates.Add(new TargetCandidate(rock, new Dictionary<string, long>
                 {
                     [TargetProperties.Distance.Id] = unit.Motion.At.DistanceTo(_rocks[rock - 1].At),
-                    [TargetProperties.Locks.Id] = Locks(_bots, unit, new Target(_rules.Kind, rock)),
+                    [TargetProperties.Locks.Id] = locks[rock],
                     [FieldRock.LoadProperty] = _left[rock],
                 }, NoTags));
             }
@@ -371,10 +379,26 @@ internal sealed partial class FieldTrip
         return candidates;
     }
 
-    /// <summary>How many others of a unit's own crew are after a target. The other crew's are not: its program could do nothing about them.</summary>
-    private static int Locks(IReadOnlyList<Unit> crew, Unit unit, Target target) => crew.Count(o => o != unit && o.Target == target);
+    /// <summary>
+    /// How many <b>others</b> of a unit's own crew are after each thing of a kind, by its number from 1, so that one alone on a
+    /// target reads 0. The other crew's are not counted: its program could do nothing about them. Counted once for a pick
+    /// and not for each candidate, since a flier that finds nothing asks again on every tick.
+    /// </summary>
+    private int[] Locks(Unit unit, TargetKindId kind, int most)
+    {
+        var locks = new int[most + 1];
+        foreach (var other in CrewOf(unit))
+        {
+            if (other != unit && other.Target is { } target && target.Kind == kind)
+            {
+                locks[target.Number]++;
+            }
+        }
 
-    private bool IsRock(Target target) => _rules.HasRocks && target.Kind == _rules.Kind;
+        return locks;
+    }
+
+    private bool IsRock(TargetKindId kind) => _rules.HasRocks && kind == _rules.Kind;
 
     /// <summary>A tick of every cut, in bay order, and the end of those that are done by it.</summary>
     private void Cut(long tick)
@@ -573,9 +597,11 @@ internal sealed partial class FieldTrip
             drone.End(workTicks);
         }
 
+        // The paths are copied to their length: a run is kept as long as its mission is, and a list that grew by doubling
+        // would keep up to as much again for nothing.
         return new FieldRun(
             workTicks, item, _landed, most, _rocks, _bots.Select(b => b.Reading).ToList(), _bots.Select(b => b.Legs).ToList(),
-            _bots.Select(b => b.Bay).ToList(), report, _bots.Select(b => b.Path).ToList(), _drones.Select(d => d.Legs).ToList(),
-            _drones.Select(d => d.Path).ToList());
+            _bots.Select(b => b.Bay).ToList(), report, _bots.Select(b => b.Path.ToArray()).ToList(), _drones.Select(d => d.Legs).ToList(),
+            _drones.Select(d => d.Path.ToArray()).ToList());
     }
 }

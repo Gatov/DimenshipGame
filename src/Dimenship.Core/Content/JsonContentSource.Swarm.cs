@@ -29,18 +29,8 @@ public sealed partial class JsonContentSource
         SwarmDto dto, TargetKindId? rocks, string path, string at, IReadOnlyList<TargetKind> kinds, List<ContentError> errors)
     {
         var before = errors.Count;
-        var kind = kinds.FirstOrDefault(k => k.Id.Value == dto.Kind);
-        if (kind is null)
-        {
-            errors.Add(new ContentError(path, $"{at}.kind", dto.Kind is null
-                ? "is required: the kind of target its drones are."
-                : $"'{dto.Kind}' is no kind of target in targets.json."));
-        }
-        else if (kind.Properties.FirstOrDefault(p => !SwarmRules.Carried.Contains(p.Id)) is { } missing)
-        {
-            errors.Add(new ContentError(path, $"{at}.kind", $"'{kind.Id}' declares '{missing.Id}', which no flier carries."));
-        }
-        else if (rocks == kind.Id)
+        var kind = Kind(dto.Kind, SwarmRules.Carried, "drones", path, $"{at}.kind", kinds, errors);
+        if (kind is not null && rocks == kind.Id)
         {
             errors.Add(new ContentError(path, $"{at}.kind", $"'{kind.Id}' is what the field's rocks are; a program could not tell a drone from one."));
         }
@@ -119,14 +109,13 @@ public sealed partial class JsonContentSource
         Distance(dto.BestRange, path, $"{at}.bestRange", errors) is { } range ? new WeaponPart(range) : null;
 
     /// <summary>
-    /// What a field asks of the tools, the purposes and the programs, checked when all are linked: whoever is sent can work
+    /// What a field asks of the tools and the programs, checked when all are linked: whoever is sent can work
     /// there, and the swarm's program is one of its own and for the same work. Said at the site and not at the tool, since a
     /// tool that only shoots is a fault only where there are rocks to cut.
     /// </summary>
     private static void CheckFields(
-        StrataFile file, string path, IReadOnlyList<StratumDefinition> strata, IReadOnlyList<PurposeDefinition> purposes,
-        IReadOnlyList<FittingDefinition> fittings, ProgramsFile programs, IReadOnlyList<FacilityProgram> swarmPrograms,
-        List<ContentError> errors)
+        StrataFile file, string path, IReadOnlyList<StratumDefinition> strata, IReadOnlyList<FittingDefinition> fittings,
+        ProgramsFile programs, IReadOnlyList<FacilityProgram> swarmPrograms, List<ContentError> errors)
     {
         for (var i = 0; i < (file.Strata?.Count ?? 0); i++)
         {
@@ -154,26 +143,18 @@ public sealed partial class JsonContentSource
                 errors.Add(new ContentError(path, $"{at}.purpose", $"'{sent}' has a tool that is no weapon, {harmless.Label}, and the field has a swarm."));
             }
 
-            if (purposes.FirstOrDefault(p => p.Id == sent) is { } purpose && !purpose.Targets.Contains(swarm.Kind))
-            {
-                errors.Add(new ContentError(path, $"{at}.purpose",
-                    $"'{sent}' does not target {swarm.Kind}; the purpose of a site with a swarm lists its kind in its targets."));
-            }
-
             var program = swarmPrograms.FirstOrDefault(p => p.Id == swarm.Program);
-            if (program is null)
+            if (program is not null)
+            {
+                if (program.For != ProgramFor.OfPurpose(sent))
+                {
+                    errors.Add(new ContentError(path, $"{at}.field.swarm.program", $"'{swarm.Program}' is not for {sent}, which is what the site is for."));
+                }
+            }
+            else if (programs.SwarmPrograms?.Any(p => p.Id == swarm.Program.Value) != true)
             {
                 // Read off what the file says, so a program refused for a fault of its own is not also said to be missing.
-                if (programs.SwarmPrograms?.Any(p => p.Id == swarm.Program.Value) == true)
-                {
-                    continue;
-                }
-
                 errors.Add(new ContentError(path, $"{at}.field.swarm.program", $"no swarm program '{swarm.Program}' in programs.json."));
-            }
-            else if (program.For != ProgramFor.OfPurpose(sent))
-            {
-                errors.Add(new ContentError(path, $"{at}.field.swarm.program", $"'{swarm.Program}' is not for {sent}, which is what the site is for."));
             }
         }
     }

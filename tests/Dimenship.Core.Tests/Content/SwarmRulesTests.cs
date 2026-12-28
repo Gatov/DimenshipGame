@@ -79,7 +79,7 @@ public class SwarmRulesTests
     [Test]
     public void ARockField_GrowsTheSameRocks_WithASwarmAndWithout()
     {
-        var both = FieldVessel.Field with { Swarm = Swarm };
+        var both = SwarmVessel.Mixed;
 
         Assert.That(both.Grow(7), Is.EqualTo(FieldVessel.Field.Grow(7)));
         Assert.That(both.Swarm!.Grow(7), Is.EqualTo(Swarm.Grow(7)));

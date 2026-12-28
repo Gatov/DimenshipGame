@@ -218,7 +218,8 @@ Everything above, on `claude/second-crew-f7c2be`. What differs, or was found on 
 
 - **Three readers took a site's naming an item for its yielding it.** With a quantity of 0 the return wrote an entry of 0 into
   the pad's hold, `EngineOrderWorld.CanMine` counted a fighter as a miner, and `WaitText` said that mining brings the item. Each
-  asks the amount now. A mining trip that lands nothing still writes its 0, since changing that would change its saves.
+  asks `StratumDefinition.Brings` now, the yields there is any of. A mining trip that lands nothing still writes its 0, since changing that
+  would change its saves.
 - **A bot with no hold is offered no rock** in a field with both. The review found it standing at one to the work limit.
 - **The trip ends by its crew alone.** Such a field is cleared only with neither rocks nor drones left, and nothing takes a
   drone yet. Where there are no rocks the hold is never full either, or it would be at tick 0, with a hold of nothing.

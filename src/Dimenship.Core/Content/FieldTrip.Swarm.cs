@@ -24,7 +24,7 @@ internal sealed partial class FieldTrip
     /// </summary>
     private void Decide(Drone drone, long tick)
     {
-        if (drone.Target is { } held && !IsSeen(_bots[held.Number - 1]))
+        if (drone.Target is { } held && !Sees(drone, OthersOf(drone)[held.Number - 1]))
         {
             drone.Target = null;
         }
@@ -45,7 +45,12 @@ internal sealed partial class FieldTrip
         }
     }
 
-    private bool IsSeen(Bot bot) => _rules.Swarm!.Guards(bot.Motion.At);
+    private IReadOnlyList<Unit> CrewOf(Unit unit) => unit is Bot ? _bots : _drones;
+
+    private IReadOnlyList<Unit> OthersOf(Unit unit) => unit is Bot ? _drones : _bots;
+
+    /// <summary>Whether a flier may target one of the other crew: a bot any drone, and a drone a bot inside the ring.</summary>
+    private bool Sees(Unit unit, Unit other) => unit is Bot || _rules.Swarm!.Guards(other.Motion.At);
 
     /// <summary>Goes on with the leg it has while the target is the same, so that a fight is one leg and not one a tick.</summary>
     private static void Engage(Unit unit, long tick, Target enemy)
@@ -62,32 +67,23 @@ internal sealed partial class FieldTrip
     /// </summary>
     private List<TargetCandidate> Enemies(Unit unit, TargetKindId kind)
     {
-        var candidates = new List<TargetCandidate>();
-        if (unit is Bot)
+        var others = OthersOf(unit);
+        var locks = Locks(unit, kind, others.Count);
+        var candidates = new List<TargetCandidate>(others.Count);
+        for (var number = 1; number <= others.Count; number++)
         {
-            for (var i = 0; i < _drones.Length; i++)
+            var other = others[number - 1];
+            if (Sees(unit, other))
             {
-                Add(i + 1, _drones[i], _bots);
-            }
-        }
-        else
-        {
-            for (var i = 0; i < _bots.Length; i++)
-            {
-                if (IsSeen(_bots[i]))
+                candidates.Add(new TargetCandidate(number, new Dictionary<string, long>
                 {
-                    Add(i + 1, _bots[i], _drones);
-                }
+                    [TargetProperties.Distance.Id] = unit.Motion.At.DistanceTo(other.Motion.At),
+                    [TargetProperties.Locks.Id] = locks[number],
+                }, NoTags));
             }
         }
 
         return candidates;
-
-        void Add(int number, Unit enemy, IReadOnlyList<Unit> crew) => candidates.Add(new TargetCandidate(number, new Dictionary<string, long>
-        {
-            [TargetProperties.Distance.Id] = unit.Motion.At.DistanceTo(enemy.Motion.At),
-            [TargetProperties.Locks.Id] = Locks(crew, unit, new Target(kind, number)),
-        }, NoTags));
     }
 
     /// <summary>
@@ -96,11 +92,10 @@ internal sealed partial class FieldTrip
     /// </summary>
     private void Steer(SwarmRules swarm)
     {
-        var units = _bots.Concat<Unit>(_drones).ToArray();
-        var next = Array.ConvertAll(units, unit => Next(unit, swarm));
-        for (var i = 0; i < units.Length; i++)
+        var next = Array.ConvertAll(_units, unit => Next(unit, swarm));
+        for (var i = 0; i < _units.Length; i++)
         {
-            units[i].Move(next[i]);
+            _units[i].Move(next[i]);
         }
     }
 
@@ -110,7 +105,7 @@ internal sealed partial class FieldTrip
     /// </summary>
     private Flier Next(Unit unit, SwarmRules swarm)
     {
-        // Only these fly, and only what can fly begins one, so nobody docked is asked for a top speed it may not have.
+        // Only these fly. A bot kept aboard for want of thrust has an acceleration Steering refuses, and it never begins one.
         if (unit.Doing is not (LegKind.Engage or LegKind.Fly or LegKind.Hover))
         {
             return unit.Motion;
@@ -122,8 +117,7 @@ internal sealed partial class FieldTrip
             return Steering.Reach(unit.Motion, unit.Heading, unit.Acceleration, topSpeed);
         }
 
-        var number = unit.Target!.Value.Number;
-        var enemy = (unit is Bot ? (Unit)_drones[number - 1] : _bots[number - 1]).Motion;
+        var enemy = OthersOf(unit)[unit.Target!.Value.Number - 1].Motion;
         return Steering.Circle(unit.Motion, enemy.At, enemy.Velocity, unit.Range, unit.Acceleration, topSpeed);
     }
 

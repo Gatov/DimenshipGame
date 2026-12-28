@@ -23,7 +23,7 @@ public class SwarmExpeditionTests
 
     private const long MidFight = Arrival + 100;
 
-    private static WorldBuilder Builder() => SwarmVessel.Builder()
+    private static WorldBuilder Builder(long carries = 0) => SwarmVessel.Builder(carries: carries)
         .Program(SwarmVessel.Program(SwarmVessel.Attack) with { Id = new ProgramId("attack") })
         .Storage(WorldBuilder.Hold)
         .Storage(PadHold)
@@ -35,8 +35,7 @@ public class SwarmExpeditionTests
     private static SimulationEngine Launched(WorldBuilder builder, long ticks)
     {
         var engine = builder.Engine();
-        var result = engine.Execute(Launches.Of(engine, Pad, Wreck, 2));
-        Assert.That(result, Is.InstanceOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
+        Launches.Send(engine, Pad, Wreck, 2);
         engine.Advance(ticks);
         return engine;
     }
@@ -107,7 +106,7 @@ public class SwarmExpeditionTests
         var engine = Builder().Engine();
         engine.State.Vessel.Storages.Single(s => s.Id == PadHold).Stock.Add(new StoredItem(FieldVessel.MatterMix, 100_000_000));
 
-        Assert.That(engine.Execute(Launches.Of(engine, Pad, Wreck, 2)), Is.InstanceOf<CommandAccepted>());
+        Launches.Send(engine, Pad, Wreck, 2);
         engine.Advance(1_500);
         Assert.That(Trip(engine).Phase, Is.EqualTo(MissionPhase.Delivered));
     }
@@ -119,14 +118,11 @@ public class SwarmExpeditionTests
     [Test]
     public void ASiteThatYieldsNothing_MakesNoMinerOfAFighter()
     {
-        var both = SwarmVessel.Builder(carries: 1_600_000).Storage(FieldVessel.Hangar, StorageArchetype.FullHold, new ItemAmount(SwarmVessel.Fighter, 1_000))
-            .Producer(Pad, FacilityType.MissionDock, null, storage: PadHold, craftHold: 8_000_000, hangar: FieldVessel.Hangar, craftBays: 2)
-            .Storage(PadHold);
-        var fights = both.Stratum(Wreck, MissionKind.Scavenging, SwarmVessel.Combat.Purpose, FieldVessel.MatterMix, FieldVessel.Transit, SwarmVessel.Field);
+        var fights = Builder(carries: 1_600_000);
         Assert.That(Collaborators.Over(fights).Orders().CanMine, Is.False);
 
         var mines = fights.Stratum(new StratumId("seam"), MissionKind.Mining, SwarmVessel.Combat.Purpose, FieldVessel.MatterMix, FieldVessel.Transit,
-            FieldVessel.Field with { Swarm = SwarmVessel.Swarm });
+            SwarmVessel.Mixed);
         Assert.That(Collaborators.Over(mines).Orders().CanMine, Is.True);
     }
 }

@@ -269,4 +269,11 @@ public sealed record StratumDefinition(
     long HazardPermille,
     int BotLimit,
     string? Unlock = null,
-    FieldRules? Field = null);
+    FieldRules? Field = null)
+{
+    /// <summary>
+    /// The yields a trip can bring any of. A site of a swarm and no rocks names an item and yields 0 of it, since a run has to
+    /// name one, so whoever asks what comes home asks this: by <see cref="Yields"/> alone a fighter is a miner.
+    /// </summary>
+    public IEnumerable<ItemAmount> Brings => Yields.Where(y => y.Quantity > 0);
+}

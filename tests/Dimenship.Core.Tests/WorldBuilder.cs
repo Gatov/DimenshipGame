@@ -144,13 +144,9 @@ internal sealed class WorldBuilder
     public WorldBuilder Miner(
         ItemId id, long carries, long cutsPerTick, long acceleration, long turnTicks, long holdCapacity = 1_000_000)
     {
-        // Two fittings of a kilogram each in the space the load leaves, and three kilograms in all for the force to move.
         var rock = new[] { new TargetKindId("rock") };
-        Item(id, holdCapacity, bot: true,
-            frame: Frame(char.ToUpperInvariant(id.Value[0]), volume: carries + 2_000, mass: 1_000));
         var purpose = new PurposeId("mining");
-        Fitting(Tool(LaserOf(id), purpose, cutsPerTick));
-        Fitting(Thruster(ThrusterOf(id), force: acceleration * 3, turnTicks));
+        Flier(id, purpose, carries, cutsPerTick, acceleration, turnTicks, holdCapacity);
 
         var at = _purposes.FindIndex(p => p.Id == purpose);
         if (at < 0)
@@ -162,6 +158,17 @@ internal sealed class WorldBuilder
         return this;
     }
 
+    private void Flier(
+        ItemId id, PurposeId purpose, long carries, long cutsPerTick, long acceleration, long turnTicks,
+        long holdCapacity = 1_000_000, WeaponPart? weapon = null)
+    {
+        // Two fittings of a kilogram each in the space the load leaves, and three kilograms in all for the force to move.
+        Item(id, holdCapacity, bot: true,
+            frame: Frame(char.ToUpperInvariant(id.Value[0]), volume: carries + 2_000, mass: 1_000));
+        Fitting(Tool(LaserOf(id), purpose) with { Tool = new ToolPart(purpose, cutsPerTick, weapon) });
+        Fitting(Thruster(ThrusterOf(id), force: acceleration * 3, turnTicks));
+    }
+
     /// <summary>What a bot of <see cref="Miner"/>'s is fitted with.</summary>
     public static BotBuild MinerBuild(ItemId id) => BotBuilds.Empty(id, Frame('A')).With("tool", LaserOf(id)).With("thruster", ThrusterOf(id));
 
@@ -170,12 +177,10 @@ internal sealed class WorldBuilder
     /// rocks too, so that one bot can be asked to do both. One that <paramref name="carries"/> nothing has no hold at all.
     /// </summary>
     public WorldBuilder Fighter(
-        ItemId id, long acceleration, long bestRange, long carries = 0, long cutsPerTick = 0, long holdCapacity = 1_000_000)
+        ItemId id, long acceleration, long bestRange, long carries = 0, long cutsPerTick = 0)
     {
         var purpose = new PurposeId("combat");
-        Item(id, holdCapacity, bot: true, frame: Frame(char.ToUpperInvariant(id.Value[0]), volume: carries + 2_000, mass: 1_000));
-        Fitting(Tool(LaserOf(id), purpose, cutsPerTick) with { Tool = new ToolPart(purpose, cutsPerTick, new WeaponPart(bestRange)) });
-        Fitting(Thruster(ThrusterOf(id), force: acceleration * 3, turnTicks: 1));
+        Flier(id, purpose, carries, cutsPerTick, acceleration, turnTicks: 1, weapon: new WeaponPart(bestRange));
         return Purpose(new PurposeDefinition(
             purpose, "Fighting", 'F', new[] { new TargetKindId("enemy"), new TargetKindId("rock") }, new[] { MinerBuild(id) }));
     }

@@ -22,6 +22,9 @@ internal static class SwarmVessel
     /// <summary>The swarm and nothing to cut.</summary>
     public static readonly FieldRules Field = FieldRules.WithoutRocks(unloadTicks: 2, workLimit: 600, Swarm);
 
+    /// <summary>The swarm among the rocks of a mining field.</summary>
+    public static readonly FieldRules Mixed = FieldVessel.Field with { Swarm = Swarm };
+
     public static readonly ItemId Fighter = new("fighter");
     public static readonly ProgramFor Combat = ProgramFor.OfPurpose(new PurposeId("combat"));
     public static readonly BotBuild FighterBuild = WorldBuilder.MinerBuild(Fighter);

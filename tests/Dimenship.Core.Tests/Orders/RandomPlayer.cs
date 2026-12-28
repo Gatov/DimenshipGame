@@ -1432,7 +1432,7 @@ internal sealed class RandomPlayer
     }
 
     /// <summary>Whether a site yields the item: material only a mission brings.</summary>
-    private bool IsMined(ItemId item) => Catalog.Strata.Any(s => s.Yields.Any(y => y.Item == item));
+    private bool IsMined(ItemId item) => Catalog.Strata.Any(s => s.Brings.Any(y => y.Item == item));
 
     private bool IsRoom(FacilityInstance facility) => EngineOrderWorld.IsRoom(Catalog.Facility(facility.Archetype)!);
 

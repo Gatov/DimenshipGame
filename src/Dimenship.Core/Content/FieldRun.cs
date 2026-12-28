@@ -236,7 +236,7 @@ public sealed class FieldRun : IEquatable<FieldRun>
                 continue;
             }
 
-            if ((rules.Swarm is null || rules.HasRocks) && readings[i].CutsPerTick < 1)
+            if (rules.HasRocks && readings[i].CutsPerTick < 1)
             {
                 throw new ArgumentException($"The tool of the '{crew[i].Build.Frame}' in bay {bays[i]} cuts nothing.", nameof(crew));
             }
@@ -285,7 +285,7 @@ public sealed class FieldRun : IEquatable<FieldRun>
     /// Where a bot was and how it went as each tick of the work began, the last entry as it ended; nothing in a field with no
     /// swarm, whose flights are <see cref="Flight"/>'s. <paramref name="bot"/> is its place in <see cref="Bots"/>.
     /// </summary>
-    public IReadOnlyList<Flier> BotPath(int bot) => _botPaths.Count == 0 ? Array.Empty<Flier>() : _botPaths[bot];
+    public IReadOnlyList<Flier> BotPath(int bot) => _botPaths[bot];
 
     /// <summary>The same for a drone, by its place in <see cref="Drones"/>.</summary>
     public IReadOnlyList<Flier> DronePath(int drone) => _dronePaths[drone];

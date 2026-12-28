@@ -329,12 +329,9 @@ public static class WaitText
 
     // ---- Words ----------------------------------------------------------------------------------
 
-    /// <summary>
-    /// Whether some site's yield brings the item: material only mining fetches. A site of a swarm and no rocks names an item
-    /// and brings none of it.
-    /// </summary>
+    /// <summary>Whether some site's yield brings the item: material only mining fetches.</summary>
     private static bool Mined(ContentCatalog catalog, ItemId item) =>
-        catalog.Strata.Any(site => site.Yields.Any(y => y.Item == item && y.Quantity > 0));
+        catalog.Strata.Any(site => site.Brings.Any(y => y.Item == item));
 
     /// <summary>
     /// Whether nothing aboard can bring the item at all: no recipe makes it and no site yields it.

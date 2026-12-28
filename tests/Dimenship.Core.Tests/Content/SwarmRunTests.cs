@@ -29,6 +29,10 @@ public class SwarmRunTests
 
     private static readonly FieldPoint[] OneDrone = { Ship };
 
+    private static readonly FieldRules Mixed = SwarmVessel.Mixed;
+
+    private static readonly FieldRock[] OneRock = { FieldVessel.RockAt(100, 3_200) };
+
     private static FieldRun Fly(ContentCatalog catalog, FieldPoint[] drones, params FacilityProgram[] programs) =>
         Fly(SwarmVessel.Field, Array.Empty<FieldRock>(), catalog, drones, programs);
 
@@ -151,7 +155,8 @@ public class SwarmRunTests
                 for (var drone = 0; drone < run.Drones.Count; drone++)
                 {
                     Assert.That(run.DronePath(drone)[tick + 1], Is.EqualTo(Step(
-                        run.DronePath(drone)[tick], run.DronePath(drone)[0].At, LegAt(run.Drones[drone], tick), n => run.BotPath(n)[tick], 8_000, 40_000)));
+                        run.DronePath(drone)[tick], run.DronePath(drone)[0].At, LegAt(run.Drones[drone], tick), n => run.BotPath(n)[tick],
+                        SwarmVessel.Swarm.Drone.Acceleration, SwarmVessel.Swarm.Drone.Weapon.BestRange)));
                 }
             }
         }
@@ -321,34 +326,26 @@ public class SwarmRunTests
             (run.Place(0, long.MaxValue), run.DronePlace(0, run.WorkTicks * 1000 + 1)), Is.EqualTo((run.BotPath(0)[^1].At, run.DronePath(0)[^1].At)));
     }
 
-    /// <summary>
-    /// One field with both, one bot for each. The rocks fill the hold, and that recalls the crew.
-    /// </summary>
+    /// <summary>One field with both, one bot for each. The rocks fill the hold, and that recalls the crew.</summary>
     [Test]
     public void ABot_CutsRocksInAFieldWithASwarm()
     {
         var catalog = SwarmVessel.Builder(carries: 1_600_000, cutsPerTick: 200_000).Catalog();
-        var rules = FieldVessel.Field with { Swarm = SwarmVessel.Swarm };
-        var rocks = new[] { new FieldRock(new FieldPoint(100_000, 0), 3_200_000) };
         var mines = SwarmVessel.Program(
             FieldVessel.SpreadOut[0], FieldRunTests.Find(new SortBy("locks", SortOrder.Low), SwarmVessel.Nearest));
 
-        var run = Fly(rules, rocks, catalog, OneDrone, mines, Attack);
+        var run = Fly(Mixed, OneRock, catalog, OneDrone, mines, Attack);
 
         Assert.That(Kinds(run.Bots[0]).Take(4), Is.EqualTo(new[] { LegKind.Fly, LegKind.Cut, LegKind.Fly, LegKind.Unload }));
         Assert.That(run.LandedBy(0), Is.EqualTo(3_200_000));
         Assert.That(run.Left(1, run.WorkTicks * 1000), Is.Zero);
         Assert.That(run.Bots[1][0].Kind, Is.EqualTo(LegKind.Engage));
-        Assert.That(run.WorkTicks, Is.GreaterThan(rules.WorkLimit), "the rocks are gone and the drone is not, so nothing is cleared");
+        Assert.That(run.WorkTicks, Is.GreaterThan(Mixed.WorkLimit), "the rocks are gone and the drone is not, so nothing is cleared");
 
-        var small = FieldRun.Of(rules, rocks, FieldVessel.MatterMix, 1_600_000, Crew(mines, Attack), catalog, OneDrone);
+        var small = FieldRun.Of(Mixed, OneRock, FieldVessel.MatterMix, 1_600_000, Crew(mines, Attack), catalog, OneDrone);
         Assert.That(small.Report[^1].Kind, Is.EqualTo(RunNoteKind.HoldFull));
-        Assert.That(small.WorkTicks, Is.LessThan(rules.WorkLimit));
+        Assert.That(small.WorkTicks, Is.LessThan(Mixed.WorkLimit));
     }
-
-    private static readonly FieldRules Mixed = FieldVessel.Field with { Swarm = SwarmVessel.Swarm };
-
-    private static readonly FieldRock[] OneRock = { new(new FieldPoint(100_000, 0), 3_200_000) };
 
     private static ContentCatalog Miners(long carries = 1_600_000) => SwarmVessel.Builder(Idle, carries: carries, cutsPerTick: 200_000).Catalog();
 

@@ -17,9 +17,10 @@ public class SwarmLoaderTests
     private const string Swarm = $"{Field}.swarm";
 
     /// <summary>The rocks' ten numbers, those of <see cref="ContentTree.FieldSite"/>.</summary>
-    private const string Rocks =
-        "\"kind\": \"rock\", \"sizes\": [ 1000, 2000, 3000 ], \"leastTotal\": 4000, \"fewest\": 2, \"most\": 3, " +
-        "\"near\": 40000, \"far\": 75000, \"side\": 20000, \"gap\": 34000, \"stand\": 20000, ";
+    private const string Sizes =
+        "\"kind\": \"rock\", \"sizes\": [ 1000, 2000, 3000 ], \"leastTotal\": 4000, \"fewest\": 2, \"most\": 3,";
+
+    private const string Places = "\"near\": 40000, \"far\": 75000, \"side\": 20000, \"gap\": 34000, \"stand\": 20000, ";
 
     private static MemoryContentFileSystem Valid() => ContentTree.WithFighters().Write(ContentTree.Strata, ContentTree.SwarmSite);
 
@@ -27,7 +28,7 @@ public class SwarmLoaderTests
 
     /// <summary>The site with rocks among its drones, and a tool that both cuts and shoots for its bots.</summary>
     private static MemoryContentFileSystem WithRocks() =>
-        Broken("\"field\": { ", $"\"field\": {{ {Rocks}")
+        Broken("\"field\": { ", $"\"field\": {{ {Sizes} {Places}")
             .Edit(ContentTree.Strata, "\"quantity\": 0", "\"quantity\": 4000")
             .Edit(ContentTree.Purposes, "[ \"enemy\" ]", "[ \"enemy\", \"rock\" ]")
             .Edit(ContentTree.Fittings, "\"cutsPerTick\": 0", "\"cutsPerTick\": 250");
@@ -101,18 +102,12 @@ public class SwarmLoaderTests
     [TestCase("\"near\": 20000, ", "near")]
     [TestCase("\"far\": 40000, ", "far")]
     [TestCase("\"sprintTicks\": 3,", "sprintTicks")]
-    [TestCase(",\n                       \"drone\": { \"acceleration\": 8000, \"weapon\": { \"bestRange\": 40000 } }", "drone")]
+    [TestCase(",\n                          \"drone\": { \"acceleration\": 8000, \"weapon\": { \"bestRange\": 40000 } }", "drone")]
     [TestCase("\"acceleration\": 8000, ", "drone.acceleration")]
     [TestCase(", \"weapon\": { \"bestRange\": 40000 }", "drone.weapon")]
     [TestCase("\"bestRange\": 40000", "drone.weapon.bestRange")]
-    public void EveryRuleOfASwarm_IsRequired(string written, string field)
-    {
-        // The drone is the last of the block, so the comma before it goes with it.
-        var tree = field == "drone"
-            ? Broken("\"sprintTicks\": 3,", "\"sprintTicks\": 3").Edit(ContentTree.Strata, "\"drone\": { \"acceleration\": 8000, \"weapon\": { \"bestRange\": 40000 } }", "")
-            : Broken(written, "");
-        AssertOnlyError(tree, $"{Swarm}.{field}");
-    }
+    public void EveryRuleOfASwarm_IsRequired(string written, string field) =>
+        AssertOnlyError(Broken(written, ""), $"{Swarm}.{field}");
 
     [TestCase("\"ring\": 120000", "\"ring\": 250000", "ring", TestName = "ARingThatReachesTheCraft_IsRefused")]
     [TestCase("\"far\": 40000", "\"far\": 120001", "far", TestName = "ADroneThatStandsOutsideItsRing_IsRefused")]
@@ -206,9 +201,8 @@ public class SwarmLoaderTests
     [Test]
     public void AFieldWithNeitherRocksNorASwarm_IsRefused()
     {
-        var result = ContentTree.WithMiners().Write(ContentTree.Strata, ContentTree.FieldSite.Replace(Rocks.TrimEnd(), string.Empty)
-            .Replace("\"kind\": \"rock\", \"sizes\": [ 1000, 2000, 3000 ], \"leastTotal\": 4000, \"fewest\": 2, \"most\": 3,", string.Empty)
-            .Replace("\"near\": 40000, \"far\": 75000, \"side\": 20000, \"gap\": 34000, \"stand\": 20000, ", string.Empty)).Load();
+        var result = ContentTree.WithMiners().Write(ContentTree.Strata, ContentTree.FieldSite)
+            .Edit(ContentTree.Strata, Sizes, "").Edit(ContentTree.Strata, Places, "").Load();
 
         Assert.That(result.Errors.Select(e => e.Path), Does.Contain($"{Field}.kind").And.Contain($"{Field}.sizes"), Messages(result));
     }

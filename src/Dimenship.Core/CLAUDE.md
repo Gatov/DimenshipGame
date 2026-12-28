@@ -514,8 +514,8 @@ rather than reusing it, and `WorldSave` maps between them, one method per part o
     format; no rock moves for there being any. The run keeps a `Flier` a tick (`BotPath`, `DronePath`), since a steered
     flight cannot be worked out from its ends: ask `Place` and `DronePlace`. A mining run keeps none and is flown as it was.
     Nobody shoots yet, so no such field is ever cleared.
-  - **A target is a kind and a number**, since a rock and a drone may both be 2. **A yield is asked by its amount and never by its
-    being named**: a site of a swarm and no rocks names an item and yields 0 of it. What a bot lacks is asked of the field
+  - **A target is a kind and a number**, since a rock and a drone may both be 2. **What a site brings home is `StratumDefinition.Brings`
+    and never `Yields`**: a site of a swarm and no rocks names an item and yields 0 of it. What a bot lacks is asked of the field
     (`BotReading.Lack(FieldRules)`), since a fighter needs no hold and more thrust than none.
   - `StratumDefinition.EnergyCost` and `HazardPermille` are **unread on purpose**: a hazard would be
     a roll during the trip, which a mission settled at its launch forbids, and

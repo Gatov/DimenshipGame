@@ -104,7 +104,7 @@ internal sealed class EngineOrderWorld(
     {
         get
         {
-            var mining = catalog.Strata.Where(s => s.Yields.Any(y => y.Quantity > 0)).Select(s => s.Purpose).OfType<PurposeId>().ToHashSet();
+            var mining = catalog.Strata.Where(s => s.Brings.Any()).Select(s => s.Purpose).OfType<PurposeId>().ToHashSet();
             if (mining.Count == 0)
             {
                 return false;

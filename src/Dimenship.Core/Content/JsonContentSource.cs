@@ -249,7 +249,7 @@ public sealed partial class JsonContentSource : IContentSource
 
         var (programList, swarmList) = LinkPrograms(
             programs, paths["programs.json"], itemList, schematicList, facilityList, kindList, purposeList, errors);
-        CheckFields(strata, paths["strata.json"], stratumList, purposeList, fittingList, programs, swarmList, errors);
+        CheckFields(strata, paths["strata.json"], stratumList, fittingList, programs, swarmList, errors);
 
         return new ContentCatalog(
             version,
@@ -1016,6 +1016,12 @@ public sealed partial class JsonContentSource : IContentSource
                     $"'{sent.Id}' does not target {field.Kind}; the purpose of a field site lists its kind in its targets."));
                 workValid = false;
             }
+            else if (field?.Swarm is { } swarm && purpose is { } fights && !fights.Targets.Contains(swarm.Kind))
+            {
+                errors.Add(new ContentError(path, $"{at}.purpose",
+                    $"'{fights.Id}' does not target {swarm.Kind}; the purpose of a site with a swarm lists its kind in its targets."));
+                workValid = false;
+            }
 
             if (id is null || label is null || kind is null || transit is null || (purpose is null && dto.Purpose is not { Length: 0 })
                 || !workValid || energy is null || hazard is null || botLimit is null || !unlockValid)
@@ -1107,19 +1113,7 @@ public sealed partial class JsonContentSource : IContentSource
             return errors.Count > before ? null : FieldRules.WithoutRocks(unload!.Value, limit!.Value, alone!);
         }
 
-        // Its rocks are a kind of target, and carry only what a rock carries, or a program asking the kind for more
-        // would have no value to compare.
-        var kind = kinds.FirstOrDefault(k => k.Id.Value == dto.Kind);
-        if (kind is null)
-        {
-            errors.Add(new ContentError(path, $"{at}.kind", dto.Kind is null ? "is required: the kind of target its rocks are." : $"'{dto.Kind}' is no kind of target in targets.json."));
-        }
-        else if (kind.Properties.FirstOrDefault(p => !FieldRock.Carried.Contains(p.Id)) is { } missing)
-        {
-            errors.Add(new ContentError(path, $"{at}.kind",
-                $"'{kind.Id}' declares '{missing.Id}', which a field's rocks do not carry; they carry {string.Join(", ", FieldRock.Carried)}."));
-        }
-
+        var kind = Kind(dto.Kind, FieldRock.Carried, "rocks", path, $"{at}.kind", kinds, errors);
         var sizes = Sizes(dto.Sizes, path, $"{at}.sizes", errors);
         var total = Positive(dto.LeastTotal, path, $"{at}.leastTotal", errors);
         if (total % Units.MilliPerUnit > 0)
@@ -1174,6 +1168,29 @@ public sealed partial class JsonContentSource : IContentSource
         return errors.Count > before
             ? null
             : new FieldRules(kind!.Id, sizes, least, few, many, from, to, half, apart, standing, unloading, worked, swarm);
+    }
+
+    /// <summary>
+    /// The kind of target a field's rocks or drones are. It may declare only what they carry, or a program asking the kind
+    /// for more would have no value to compare. The kind is answered even so, since what it is called is still known.
+    /// </summary>
+    private static TargetKind? Kind(
+        string? word, IReadOnlyList<string> carried, string things, string path, string at, IReadOnlyList<TargetKind> kinds, List<ContentError> errors)
+    {
+        var kind = kinds.FirstOrDefault(k => k.Id.Value == word);
+        if (kind is null)
+        {
+            errors.Add(new ContentError(path, at,
+                word is null ? $"is required: the kind of target its {things} are." : $"'{word}' is no kind of target in targets.json."));
+        }
+        else if (kind.Properties.FirstOrDefault(p => !carried.Contains(p.Id)) is { } missing)
+        {
+            var all = carried.Count == 0 ? "nothing" : string.Join(", ", carried);
+            errors.Add(new ContentError(path, at,
+                $"'{kind.Id}' declares '{missing.Id}', which a field's {things} do not carry; they carry {all}."));
+        }
+
+        return kind;
     }
 
     /// <summary>
