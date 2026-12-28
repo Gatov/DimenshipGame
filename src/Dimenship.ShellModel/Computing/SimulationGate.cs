@@ -23,4 +23,17 @@ public static class SimulationGate
             ? SimulationWords.NoCoresFree(computer.SimulationNeeds, computer.Free)
             : null;
     }
+
+    /// <summary>
+    /// Whether the kernel holds a simulation open that the player no longer has: its setup is not up, and its trip is not
+    /// playing, on screen or behind another panel of the console. <b>This is the one reason a simulation is closed</b>, whichever way the
+    /// player left it. A command sent from each way out instead would be forgotten in the next one added, and the micro-cores would
+    /// stay taken with nothing on screen to give them back. A save made with one open is closed by it too, since which trip it was is
+    /// not saved.
+    /// </summary>
+    public static bool IsForgotten(WorldSnapshot snapshot, bool setupOpen, bool playing)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        return snapshot.Computer is { SimulationOpen: true } && !setupOpen && !playing;
+    }
 }

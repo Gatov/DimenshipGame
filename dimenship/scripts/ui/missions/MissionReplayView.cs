@@ -5,6 +5,7 @@ using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Shell;
+using Dimenship.ShellModel.Computing;
 using Dimenship.ShellModel.Launch;
 using Dimenship.ShellModel.Missions;
 using Godot;
@@ -381,6 +382,12 @@ public sealed partial class MissionReplayView : VBoxContainer
                 ? trip.Id
                 : null;
         _simulate.Visible = _again is not null;
+
+        // Off while the computer has no room for one, with the reason. CHANGE CREW never is: its simulation is open already.
+        var hold = SimulationGate.Hold(snapshot);
+        _simulate.Disabled = hold is not null;
+        _simulate.TooltipText = hold?.Tip ?? "";
+        _simulate.FocusMode = hold is null ? FocusModeEnum.All : FocusModeEnum.None;
 
         var gifts = simulation is null ? Array.Empty<ProgramGift>() : ProgramGift.Of(simulation.Crew, snapshot);
         if (gifts.SequenceEqual(_offered))

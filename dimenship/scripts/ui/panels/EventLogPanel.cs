@@ -275,11 +275,22 @@ public sealed partial class EventLogPanel : PanelBase
         {
             text.AppendLine(
                 Line(row.LaunchedAt, ShellPalette.TextPrimary, row.Sentence) + Link(row.Id, row.Link)
-                + (row.Simulate ? Linked($"{SimulatePrefix}{row.Id.Value}", SimulationWords.Simulate) : ""));
+                + SimulateOf(row));
         }
 
         return text.ToString();
     }
+
+    /// <summary>
+    /// A trip's SIMULATE, in words with nothing to press while the computer has no room for one (<see cref="TripRow.SimulateBusy"/>): a link
+    /// cannot be disabled, and one that did nothing would teach the player that links here do nothing.
+    /// </summary>
+    private static string SimulateOf(TripRow row) => row switch
+    {
+        { SimulateBusy: true } => $"  [color=#{ShellPalette.TextFaint.ToHtml(false)}]{SimulationWords.Busy}[/color]",
+        { Simulate: true } => Linked($"{SimulatePrefix}{row.Id.Value}", SimulationWords.Simulate),
+        _ => "",
+    };
 
     private string LinkOf(SimEvent e, WorldSnapshot snapshot) =>
         TripLog.LinkOf(e, snapshot, _context!.Catalog) is { } trip ? Link(trip.Id, trip.Link) : "";

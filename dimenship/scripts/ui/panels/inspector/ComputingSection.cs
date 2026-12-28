@@ -24,8 +24,9 @@ namespace Dimenship.Ui;
 /// <b>A service that cannot be pressed has a disabled button, and one nothing answers has no handler.</b> The button is
 /// there so the player sees what the machine will do. Whether it can be pressed, its state and the reason it cannot are
 /// the report's, read on every refresh (trip simulation spec, Decision 11): Simulation is held until a trip has come
-/// home from a rock field, and its SIMULATE then opens the setup on the report's <c>Field</c>, the latest, through
-/// <c>ShellActions.SimulationRequested</c>. The
+/// home from a rock field and while its micro-cores are not free, its SIMULATE opens the setup on the report's <c>Field</c>, the
+/// latest, through <c>ShellActions.SimulationRequested</c>, and while one is open the same button is CLOSE SIMULATION,
+/// <c>ShellActions.SimulationClosed</c>. The
 /// change that gives another service its press adds its handler there and connects it here; until then its button
 /// stays disabled whatever the report says, so no button here is ever pressed to no effect.
 /// </para>
@@ -44,6 +45,9 @@ public sealed partial class ComputingSection : InspectorSection
     /// <summary>The trip whose field SIMULATE opens on, as the last report had it (<c>ComputingReport.Field</c>).</summary>
     private MissionId? _field;
 
+    /// <summary>Whether a simulation is open, as the last report had it: what the button then says is what it does.</summary>
+    private bool _simulating;
+
     public ComputingSection(ShellContext context)
         : this(
             context,
@@ -55,7 +59,17 @@ public sealed partial class ComputingSection : InspectorSection
         // The one service with a press. Research has none, and no handler, until the change that gives it one.
         foreach (var box in _services.Where(box => box.Command == SimulationWords.Simulate))
         {
-            box.Pressed = () => context.Actions.SimulationRequested(_field);
+            box.Pressed = () =>
+            {
+                if (_simulating)
+                {
+                    context.Actions.SimulationClosed();
+                }
+                else
+                {
+                    context.Actions.SimulationRequested(_field);
+                }
+            };
         }
     }
 
@@ -88,6 +102,7 @@ public sealed partial class ComputingSection : InspectorSection
         _power.Set(report.Power, ComputingReport.PowerUnit, ShellPalette.TextTitle);
         _chart.Show(_context.Parked.Get<BusyChart>());
         _field = report.Field;
+        _simulating = report.SimulationOpen;
 
         // A vessel's services are the table's, in its order, so a box takes the report's entry at its own place.
         var services = report.Services;
@@ -175,7 +190,7 @@ public sealed partial class ComputingSection : InspectorSection
             Show(service);
         }
 
-        /// <summary>The command's word, by which the section knows which service a box is.</summary>
+        /// <summary>The command's word in the table, by which the section knows which service a box is. The button's own may change.</summary>
         public string Command { get; }
 
         /// <summary>What the command does. A service nothing answers has none, and its button is never enabled.</summary>

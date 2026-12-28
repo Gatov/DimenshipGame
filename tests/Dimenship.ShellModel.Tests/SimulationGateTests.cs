@@ -55,4 +55,21 @@ public class SimulationGateTests
         Assert.That(vessel.Engine.Execute(new OpenSimulation()), Is.InstanceOf<CommandAccepted>());
         Assert.That(SimulationGate.Hold(vessel.Engine.Snapshot), Is.Null, "while one is open");
     }
+
+    /// <summary>
+    /// The kernel keeps an open simulation's micro-cores until it is told, so the shell tells it once nothing of one is left:
+    /// its setup closed, its trip closed or another feed shown in its place, or a save made with one open.
+    /// </summary>
+    [Test]
+    public void ASimulationNobodyShows_IsForgotten()
+    {
+        var open = Computers.With(inUse: 12_000, open: true);
+        Assert.That(SimulationGate.IsForgotten(open, setupOpen: false, playing: false), Is.True);
+        Assert.That(SimulationGate.IsForgotten(open, setupOpen: true, playing: false), Is.False, "being set up");
+        Assert.That(SimulationGate.IsForgotten(open, setupOpen: false, playing: true), Is.False, "its trip on screen, or behind another panel");
+        Assert.That(SimulationGate.IsForgotten(open, setupOpen: true, playing: true), Is.False, "its crew being changed");
+
+        Assert.That(SimulationGate.IsForgotten(Computers.With(inUse: 4_000), setupOpen: false, playing: false), Is.False, "none is open");
+        Assert.That(SimulationGate.IsForgotten(open with { Computer = null }, setupOpen: false, playing: false), Is.False, "no computer");
+    }
 }
