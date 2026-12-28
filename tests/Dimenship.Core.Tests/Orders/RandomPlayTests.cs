@@ -64,15 +64,22 @@ public class RandomPlayTests
     /// Five sessions that send the bots out on each vessel, the fifth saved and loaded at each stage of a refit, and a twin of the
     /// last that never is. Played once, side by side, for all the tests that ask about them: a set for each would cost four times this.
     /// </summary>
-    private static readonly Lazy<RandomPlayResult[]> Sessions = new(() =>
+    private static readonly Lazy<RandomPlayResult[]> Sessions = new(() => PlayWithBots(Peaceful));
+
+    /// <summary>The same on the vessel that fights, the fifth saved and loaded in each phase of a trip to a swarm too.</summary>
+    private static readonly Lazy<RandomPlayResult[]> Fights = new(() => PlayWithBots(new[] { PlayedVessel.Fighting }));
+
+    /// <summary>The vessels whose bots nobody shoots at, so that none is ever lost.</summary>
+    private static readonly PlayedVessel[] Peaceful = { PlayedVessel.Stocked, PlayedVessel.Unfinished, PlayedVessel.TwoBotFactories };
+
+    private static RandomPlayResult[] PlayWithBots(PlayedVessel[] vessels)
     {
-        var vessels = Enum.GetValues<PlayedVessel>();
         var played = new RandomPlayResult[vessels.Length * Seeds + 1];
         Parallel.For(0, played.Length, i => played[i] = i == played.Length - 1
             ? RandomPlayer.Play(vessels[^1], Seeds, finish: false, sendsBots: true)
             : RandomPlayer.Play(vessels[i / Seeds], (i % Seeds) + 1, saveAt: i % Seeds == Seeds - 1 ? SavedFrom : null, finish: false, sendsBots: true));
         return played;
-    });
+    }
 
     private const int Seeds = 5;
     private const long SavedFrom = RandomPlayer.PlayTicks / 2;
@@ -90,7 +97,7 @@ public class RandomPlayTests
     [Test, Category("Medium")]
     public void RandomPlay_OrdersDesignsAndRefits_AndTheRosterStockAndLinesAgreeEveryTick() => Assert.Multiple(() =>
     {
-        foreach (var vessel in Enum.GetValues<PlayedVessel>())
+        foreach (var vessel in Peaceful)
         {
             Assert.That(WithBots(vessel).Select(p => p.Fault).OfType<string>(), Is.Empty, $"{vessel}");
             var moves = Moves(vessel);
@@ -107,7 +114,7 @@ public class RandomPlayTests
     [Test, Category("Medium")]
     public void RandomPlay_NeverMakesMaterial_OrLosesABot() => Assert.Multiple(() =>
     {
-        foreach (var vessel in Enum.GetValues<PlayedVessel>())
+        foreach (var vessel in Peaceful)
         {
             var played = WithBots(vessel);
             Assert.That(played.Select(p => p.Fault).OfType<string>(), Is.Empty, $"{vessel}");
@@ -121,10 +128,39 @@ public class RandomPlayTests
         Assert.That(stages, Is.SupersetOf(new[]
         {
             RefitStage.Leaving, RefitStage.OnTheWayThere, RefitStage.AtTheFactory, RefitStage.BeingRefitted, RefitStage.OnTheWayHome,
-        }.Select(RandomPlayer.SavedAt)));
+        }.Select(s => RandomPlayer.SavedAt(s))));
         Assert.That(twin.BotMoves.Keys.Where(k => k.StartsWith("saved ")), Is.Empty);
         Assert.That(saved.PlayedSave, Is.EqualTo(twin.PlayedSave).And.Not.Null, $"saved and loaded from tick {SavedFrom} on");
     });
+
+    /// <summary>
+    /// Fights break fittings, take crews and are flown again by bots still broken, and the player repairs and replaces (drone swarm spec,
+    /// Decisions 6, 7 and 18). After every tick the roster, the hangar's stock and the material agreed with what the shots come to by the
+    /// witnesses' own sum (<see cref="FightSums"/>), a loss, a break and a repair alike, and every session goes on after its losses. The
+    /// session saved and loaded in each phase of a trip, one that was lost among them, ends as its twin does.
+    /// </summary>
+    [Test, Category("Medium")]
+    public void RandomPlay_OnAVesselThatFights_LosesBreaksAndMendsWhatTheShotsSay()
+    {
+        var all = Fights.Value;
+        Assert.That(all.Select(p => p.Fault).OfType<string>(), Is.Empty);
+        var played = all.Take(Seeds).ToList();
+        TestContext.Out.WriteLine(string.Join("\n", played.Select(p => $"{p.Bots}, parts {p.Parts}, sent out {p.BotMoves.GetValueOrDefault("sent out")}")));
+
+        Assert.That(played.Select(p => p.Bots.Home + p.Bots.Lost), Is.EqualTo(played.Select(p => p.Bots.Ever)));
+        Assert.That(played.Select(p => p.Bots.Lost), Has.All.Positive);
+        Assert.That(played.Sum(p => p.Bots.Home), Is.Positive, "somebody was made or got away");
+        Assert.That(played.Sum(p => p.Parts.Broken), Is.GreaterThan(10));
+        Assert.That(played.Sum(p => p.Parts.Mended), Is.GreaterThan(5));
+        Assert.That(played.Sum(p => p.BotMoves.GetValueOrDefault("repair asked for")), Is.Positive);
+
+        var (saved, twin) = (all[^2], all[^1]);
+        Assert.That(saved.BotMoves.Keys, Is.SupersetOf(new[]
+        {
+            MissionPhase.Preparing, MissionPhase.Outbound, MissionPhase.Working, MissionPhase.Inbound, MissionPhase.Delivered, MissionPhase.Lost,
+        }.Select(s => RandomPlayer.SavedAt(s))));
+        Assert.That(saved.PlayedSave, Is.EqualTo(twin.PlayedSave).And.Not.Null, $"saved and loaded from tick {SavedFrom} on");
+    }
 
     /// <summary>
     /// A hold and a cancel of a refit, tried wherever its order can stand (Decision 9). Each answer was judged as it came by
@@ -600,7 +636,7 @@ public class RandomPlayChecksTests
     public void TheBotWitness_SaysSo_WhenABotIsLost_Rebuilt_Misplaced_OrOneTooMany() => Assert.Multiple(() =>
     {
         Assert.That(After(_ => { }), Is.Null, "fixture: nothing is wrong yet");
-        Assert.That(After(state => state.Bots.Bots.RemoveAt(0)), Does.StartWith("the roster has bots 2, and there have been 1, 2"));
+        Assert.That(After(state => state.Bots.Bots.RemoveAt(0)), Does.StartWith("the roster has bots 2, and there are 1, 2"));
         Assert.That(After(state => state.Bots.Bots[0].Build = state.Bots.Bots[0].Build.With("tool", null)), Does.StartWith("bot 1 is fitted"));
         Assert.That(After(state => state.Bots.Bots[0].Hangar = null), Does.EndWith("by what moved it is in the hangar"));
         Assert.That(After(state => Units(state, 1_000)), Does.Contain("that no factory made or refitted"));

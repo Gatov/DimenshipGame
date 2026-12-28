@@ -13,7 +13,7 @@ using Dimenship.Core.Tests.Simulation;
 
 namespace Dimenship.Core.Tests.Orders;
 
-/// <summary>The vessels random play is played on: two for orders of every kind, and one for refits.</summary>
+/// <summary>The vessels random play is played on: two for orders of every kind, one for refits, and one for fights and what they leave.</summary>
 public enum PlayedVessel
 {
     /// <summary>The default vessel with a hold stocked for bulk work (<see cref="Shipped.StockedEngine"/>).</summary>
@@ -33,6 +33,12 @@ public enum PlayedVessel
     /// that to luck.
     /// </summary>
     TwoBotFactories,
+
+    /// <summary>
+    /// <see cref="TwoBotFactories"/> over <see cref="ShippedFight"/>'s content, with fighters aboard: its bots come home broken, or
+    /// not at all, and are repaired and replaced (drone swarm spec, Decisions 6 and 7).
+    /// </summary>
+    Fighting,
 }
 
 /// <summary>
@@ -56,8 +62,11 @@ internal sealed record RandomPlayResult(
     /// </summary>
     public IReadOnlyDictionary<string, int> BotMoves { get; init; } = new Dictionary<string, int>();
 
-    /// <summary>How many bots there ever were, and how many of them stood in the hangar when the session was over.</summary>
-    public (int Ever, int Home) Bots { get; init; }
+    /// <summary>How many bots there ever were, how many of them stood in the hangar when the session was over, and how many fights took.</summary>
+    public (int Ever, int Home, int Lost) Bots { get; init; }
+
+    /// <summary>How many fittings fights broke of bots that came home, and how many of those were made whole or taken out again.</summary>
+    public (int Broken, int Mended) Parts { get; init; }
 
     /// <summary>What <see cref="BotMoves"/> calls a <c>hold</c> or a <c>cancel</c> tried on a refit, and what came of it.</summary>
     public static string Tried(string what, RefitStage stage, bool accepted) => $"{what} {(accepted ? "accepted" : "refused")} {stage}";
@@ -223,7 +232,11 @@ internal sealed class RandomPlayer
         _engine = vessel switch
         {
             PlayedVessel.Stocked => WithFactoryBetaOnEvenSeeds(seed),
-            PlayedVessel.TwoBotFactories => WithTwoBotFactories(),
+            PlayedVessel.TwoBotFactories => WithTwoBotFactories(
+                Shipped.Catalog, Shipped.BasicSet(DefaultVessel.Hauler), Shipped.BasicSet(DefaultVessel.Hauler), Shipped.BasicSet(DefaultVessel.Hauler),
+                Shipped.BasicSet(DefaultVessel.Surveyor)),
+            PlayedVessel.Fighting => WithTwoBotFactories(
+                ShippedFight.Catalog, ShippedFight.Fighter, ShippedFight.Fighter, ShippedFight.Fighter, ShippedFight.Miner),
             _ => SimulationEngine.NewGame(Shipped.Catalog, Shipped.DefaultVessel.WithHoldStock(new[]
             {
                 new ItemAmount(DefaultVessel.BasicMetals, 6_300_000), new ItemAmount(DefaultVessel.Hydrogen, 1_500_000),
@@ -249,18 +262,21 @@ internal sealed class RandomPlayer
             .ToList(),
     };
 
-    private static SimulationEngine WithTwoBotFactories()
+    private static SimulationEngine WithTwoBotFactories(ContentCatalog catalog, params BotBuild[] bots)
     {
-        var state = ScenarioSeeder.Seed(Shipped.Catalog, LongWayHome);
+        var state = ScenarioSeeder.Seed(catalog, LongWayHome);
         state.Vessel.Facilities.Single(f => f.Id == DefaultVessel.FactoryB).Built = true;
         foreach (var line in state.Vessel.Transports.Where(t => t.Id == DefaultVessel.FactoryBHangar || t.Id == DefaultVessel.HangarFactoryB))
         {
             line.Built = true;
         }
 
-        Roster.Put(state, Shipped.Catalog, DefaultVessel.Hangar, DefaultVessel.Hauler, 3);
-        Roster.Put(state, Shipped.Catalog, DefaultVessel.Hangar, DefaultVessel.Surveyor, 1);
-        return new SimulationEngine(Shipped.Catalog, state);
+        foreach (var build in bots)
+        {
+            Roster.Put(state, catalog, DefaultVessel.Hangar, build);
+        }
+
+        return new SimulationEngine(catalog, state);
     }
 
     /// <summary>
@@ -423,7 +439,8 @@ internal sealed class RandomPlayer
                 {
                     RemedyOrders = RemedyOrderCounts(),
                     BotMoves = _botMoves,
-                    Bots = (_witness.Ever, State.Bots.Bots.Count(b => b.Hangar is not null)),
+                    Bots = (_witness.Ever, State.Bots.Bots.Count(b => b.Hangar is not null), _witness.Lost),
+                    Parts = _witness.Parts,
                 };
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -1704,9 +1721,12 @@ internal sealed class RandomPlayer
             switch (move)
             {
                 case <= 3:
-                    return SendBots(PurposeOf(bots[_botRandom.Next(bots.Count)]));
+                    return SendBots(_vessel == PlayedVessel.Fighting && _botRandom.Next(4) > 0
+                        ? ShippedFight.Fighting : PurposeOf(bots[_botRandom.Next(bots.Count)]));
                 case <= 5:
-                    return RefitOneOrAPair(bots[_botRandom.Next(bots.Count)]);
+                    return _vessel == PlayedVessel.Fighting && _botRandom.Next(2) == 0 && bots.Where(b => b.Build.Sockets.Any(s => s.Broken)).ToList() is { Count: > 0 } broken
+                        ? RepairOne(broken[_botRandom.Next(broken.Count)])
+                        : RefitOneOrAPair(bots[_botRandom.Next(bots.Count)]);
                 case 6:
                     return ChangeTheirMindAboutARefit(_ => true);
             }
@@ -1787,10 +1807,27 @@ internal sealed class RandomPlayer
     /// Orders a random refit of a bot, which is refused exactly when the bot is not at home or has one ordered that no factory
     /// has loaded: what is asked for is always something else than it has, and fits.
     /// </summary>
-    private string? OrderARefit(Bot bot, ExecutorId? factory, bool first)
+    private string? OrderARefit(Bot bot, ExecutorId? factory, bool first) =>
+        OrderARefit(bot, BotOrder.Refit(_engine.Snapshot, bot.Id, ARandomRefit(bot.Build)), factory, first);
+
+    /// <summary>
+    /// Orders what a bot's repair is: the same parts and none of them broken, all in one refit, refused exactly when any is.
+    /// </summary>
+    private string? RepairOne(Bot bot)
+    {
+        if (BotOrder.Repair(_engine.Snapshot, bot.Id) is not { Refit: { } repair } request
+            || repair.Bot != bot.Id || !repair.To.Sockets.SequenceEqual(bot.Build.Sockets.Select(s => new SocketFitting(s.Socket, s.Fitting))))
+        {
+            return $"the repair of bot {bot.Id} is not its own parts whole";
+        }
+
+        CountBotMove("repair asked for");
+        return OrderARefit(bot, request, null, true);
+    }
+
+    private string? OrderARefit(Bot bot, OrderRequest request, ExecutorId? factory, bool first)
     {
         var may = MayBeRefitted(bot.Id);
-        var request = BotOrder.Refit(_engine.Snapshot, bot.Id, ARandomRefit(bot.Build));
         if (factory is { } picked)
         {
             request = request with { Rooms = new Dictionary<SchematicId, ExecutorId> { [new($"frame:{bot.Kind}")] = picked } };
@@ -1859,7 +1896,7 @@ internal sealed class RandomPlayer
         }
 
         var early = State.Orders.Ranked.Where(o => _witness.StageOf(_engine, o) == RefitStage.HomeBeforeItsUnit)
-            .Select(o => State.Bots.Bots.Single(b => b.Id == ((Refit)BotWitness.RefitOf(_engine, o)!.Job).Bot))
+            .SelectMany(o => State.Bots.Bots.Where(b => b.Id == ((Refit)BotWitness.RefitOf(_engine, o)!.Job).Bot))
             .FirstOrDefault(b => MayBeRefitted(b.Id));
         return early is not null && _botRandom.Next(2) == 0
             ? OrderARefit(early, null, true)
@@ -1913,6 +1950,12 @@ internal sealed class RandomPlayer
         var pads = Docks();
         var pad = pads[_botRandom.Next(pads.Count)].Id;
         var sites = Catalog.Strata.Where(s => purpose is not null && s.Purpose == purpose).ToList();
+        if (purpose == ShippedFight.Fighting && _botRandom.Next(4) > 0)
+        {
+            // Nobody comes back from the other, and a session that is all losses breaks and mends nothing.
+            sites.RemoveAll(s => s.Id != ShippedFight.Skirmish);
+        }
+
         Do(new UnloadPad(pad), out var fault);
         if (fault is null && sites.Count > 0
             && Do(Launches.Of(_engine, pad, sites[_botRandom.Next(sites.Count)].Id, _botRandom.Next(1, 3)), out fault))
@@ -2140,7 +2183,8 @@ internal sealed class RandomPlayer
     /// </summary>
     private OrderRequest ARandomBot(ItemId frame)
     {
-        var sets = Catalog.Purposes.Select(p => p.BasicSet(frame)).OfType<BotBuild>().ToList();
+        var sets = Catalog.Purposes.Where(p => _vessel != PlayedVessel.Fighting || p.Id == ShippedFight.Fighting)
+            .Select(p => p.BasicSet(frame)).OfType<BotBuild>().ToList();
         var build = _botRandom.Next(4) == 0 ? BotBuilds.Empty(Catalog, frame) : sets[_botRandom.Next(sets.Count)];
         return BotOrder.New(_engine.Snapshot, new BotDesign(build, null));
     }
@@ -2193,12 +2237,16 @@ internal sealed class RandomPlayer
     /// <summary>What <see cref="RandomPlayResult.BotMoves"/> calls a save made while a refit's order stood at a stage.</summary>
     public static string SavedAt(RefitStage stage) => $"saved {stage}";
 
-    /// <summary>Whether a refit's order stands at a stage the session has not been saved at, which it now will be.</summary>
+    /// <summary>The same of a save made while a trip to a swarm was in a phase, under way or just over.</summary>
+    public static string SavedAt(MissionPhase phase) => $"saved fight {phase}";
+
+    /// <summary>Whether a refit's order, or a trip to a swarm, stands at a stage the session has not been saved at, which it now will be.</summary>
     private bool AtAStageNotSaved()
     {
-        var fresh = State.Orders.Ranked.Select(o => _witness.StageOf(_engine, o)).OfType<RefitStage>().Distinct()
-            .Where(stage => !_botMoves.ContainsKey(SavedAt(stage))).ToList();
-        fresh.ForEach(stage => CountBotMove(SavedAt(stage)));
+        var fresh = State.Orders.Ranked.Select(o => _witness.StageOf(_engine, o)).OfType<RefitStage>().Select(SavedAt)
+            .Concat(State.Missions.Missions.Where(m => Catalog.Stratum(m.Target)!.Field?.Swarm is not null).Select(m => SavedAt(m.Phase))).Distinct()
+            .Where(stage => !_botMoves.ContainsKey(stage)).ToList();
+        fresh.ForEach(CountBotMove);
         return fresh.Count > 0;
     }
 
@@ -2208,7 +2256,7 @@ internal sealed class RandomPlayer
         var loaded = WorldSave.Read(text, Catalog, _vessel switch
         {
             PlayedVessel.Stocked => Shipped.ReadyScenarios,
-            PlayedVessel.TwoBotFactories => new[] { LongWayHome },
+            PlayedVessel.TwoBotFactories or PlayedVessel.Fighting => new[] { LongWayHome },
             _ => Shipped.Scenarios,
         });
         if (!loaded.Succeeded)
