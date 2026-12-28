@@ -57,6 +57,7 @@ public sealed partial class FittingBox : PanelContainer
     private bool _selected;
     private string? _mark;
     private string? _nothing;
+    private bool _faulty;
 
     private Label _kind = null!;
     private Label _nameLabel = null!;
@@ -186,12 +187,14 @@ public sealed partial class FittingBox : PanelContainer
     /// after the title in the waiting colour, for a box whose content is planned and not yet so. <paramref name="nothing"/>
     /// is what stands in the name's place without one, for a screen whose model has its own words for it.
     /// <paramref name="chip"/> is a lit word straight after the name (<see cref="ShellTheme.LitChip"/>), for a box that
-    /// must say what kind of thing it holds; it is drawn only beside a name.
+    /// must say what kind of thing it holds; it is drawn only beside a name. <paramref name="faulty"/> draws the name in the warning colour, for a
+    /// thing that is there and does nothing.
     /// </summary>
     public void Refresh(
         string? name, string? subline, string? art, bool enabled, bool selected, string? mark = null, string? nothing = null,
-        string? chip = null)
+        string? chip = null, bool faulty = false)
     {
+        _faulty = faulty;
         _chipText = chip;
         _name = name;
         _sublineText = subline;
@@ -261,7 +264,7 @@ public sealed partial class FittingBox : PanelContainer
 
         _nameLabel.Text = _name ?? _nothing ?? (_enabled ? "EMPTY" : "CLOSED");
         _nameLabel.AddThemeColorOverride(
-            "font_color", _name is null || !_enabled ? ShellPalette.TextDim : ShellPalette.TextTitle);
+            "font_color", _name is null || !_enabled ? ShellPalette.TextDim : _faulty ? ShellPalette.StateWarn : ShellPalette.TextTitle);
 
         _sublineLabel.Text = _sublineText ?? "";
 

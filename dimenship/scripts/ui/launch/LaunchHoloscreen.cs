@@ -738,11 +738,8 @@ public sealed partial class LaunchHoloscreen : Control
         // makes over the sample fields; what is one number beside it (the saving, the ×5 reading, the bar) is of the
         // middle one, and says TYPICALLY or ABOUT where it could be read as a promise.
         var field = estimate.Sampled;
-        var usually = field ? "TYPICALLY " : "";
-        _tripCaption.Text = field ? "TYPICAL TRIP" : "TRIP AT ×1";
-        _tripTotal.Text = field
-            ? $"{TripClock.Text(estimate.Typical.Shortest)} TO {TripClock.Text(estimate.Typical.Longest)}"
-            : TripClock.Text(estimate.Total);
+        _tripCaption.Text = TripWords.Caption(estimate);
+        _tripTotal.Text = TripWords.Length(estimate);
         _tripSaving.Visible = estimate.Saving > 0;
         var saving = $"\u2212{TripClock.Text(Math.Max(0, estimate.Saving))}";
         _tripSaving.Text = field ? $"ABOUT {saving}" : saving;
@@ -750,7 +747,7 @@ public sealed partial class LaunchHoloscreen : Control
         // stands in for is only a reminder.
         _note.Text = _setup.MissionNote ?? words.Consequence(_setup.Crew);
         _note.ThemeTypeVariation = _setup.MissionNote is null ? ShellTheme.Note : ShellTheme.Tag;
-        _tripFast.Text = $"{usually}{TripClock.Text(estimate.Total / MissionPace.DemoSpeed)} AT ×{MissionPace.DemoSpeed}";
+        _tripFast.Text = $"{TripWords.Hedge(estimate)}{TripClock.Text(estimate.Total / MissionPace.DemoSpeed)} AT ×{MissionPace.DemoSpeed}";
         _tripLine.Text = TripLine(site, estimate);
         if (_simulation is { } flown)
         {
@@ -804,6 +801,11 @@ public sealed partial class LaunchHoloscreen : Control
         if (site.Field is null)
         {
             return $"{crew} · {TripClock.Text(estimate.Work)} ON SITE · NOTHING TO HAUL";
+        }
+
+        if (estimate.AtMost)
+        {
+            return TripWords.FightLine(crew, estimate, Labels.Item(site.Yields[0].Item));
         }
 
         var haul = string.Concat(SiteWork.MostYields(site, _setup.Dock)
@@ -1016,6 +1018,11 @@ public sealed partial class LaunchHoloscreen : Control
     /// <summary>What a site gives and how it is worked, under its button.</summary>
     private string SiteDetail(StratumDefinition site)
     {
+        if (site.Field is { Swarm: not null })
+        {
+            return TripWords.FightDetail(Labels.Item(site.Yields[0].Item));
+        }
+
         if (site.Field is { } field)
         {
             var most = SiteWork.MostYields(site, _setup.Dock).FirstOrDefault();

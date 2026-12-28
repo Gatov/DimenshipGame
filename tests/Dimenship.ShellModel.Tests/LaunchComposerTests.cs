@@ -74,7 +74,7 @@ public class LaunchComposerTests
     [Test]
     public void TheTypes_AreTheKindsTheCatalogHasSitesFor()
     {
-        Assert.That(Composer(DockA).Kinds, Is.EqualTo(new[] { MissionKind.Mining, MissionKind.Investigation }));
+        Assert.That(Composer(DockA).Kinds, Is.EqualTo(new[] { MissionKind.Mining, MissionKind.Investigation, MissionKind.Combat }));
     }
 
     [Test]
@@ -820,6 +820,99 @@ public class LaunchComposerTests
         Assert.That(composer.Kind, Is.EqualTo(MissionKind.Mining));
         Assert.That(composer.Site.Id, Is.EqualTo(Rift));
         Assert.That(composer.Command, Is.EqualTo(RiftLaunch(First)));
+    }
+
+    /// <summary>The lost ship's bots cannot be built or named in a campaign that has not reached it, so its type of mission is not listed at all.</summary>
+    [Test]
+    public void WithStoryLocks_AFightIsNotListed_UntilTheStoryReachesIt()
+    {
+        var vessel = CampaignVessel();
+        Assert.That(new LaunchComposer(Vessel.Catalog, vessel.Engine.Snapshot, DockA).Kinds, Has.None.EqualTo(MissionKind.Combat));
+
+        Assert.That(vessel.Engine.Execute(new RecordStoryFlag("lost_ship")), Is.InstanceOf<CommandAccepted>());
+        var told = new LaunchComposer(Vessel.Catalog, vessel.Engine.Snapshot, DockA);
+
+        Assert.That(told.Kinds, Has.One.EqualTo(MissionKind.Combat));
+        Assert.That(told.KindLock(MissionKind.Combat), Is.Null);
+    }
+
+    private static readonly PurposeId Fighting = new("combat");
+
+    private static LaunchComposer AtTheLostShip(params BotBuild[] bots)
+    {
+        var composer = Composer(DockA, VesselOf(bots));
+        composer.ChooseKind(MissionKind.Combat);
+        return composer;
+    }
+
+    /// <summary>
+    /// A field's lengths are twenty sample trips, and twenty sample fights are twenty simulations behind the glass (drone swarm spec, Decision
+    /// 17): two crews with two estimates would tell which of them wins.
+    /// </summary>
+    [Test]
+    public void AFight_IsMeasuredByItsLimit_TheSameForEveryCrew()
+    {
+        var hauler = Runs.Set(Fighting, Hauler);
+        var one = AtTheLostShip(hauler);
+        var two = AtTheLostShip(hauler.With("tool", new FittingId("rail_gun_mk1")), Runs.Set(Fighting, Surveyor));
+        two.Fill(2, Second);
+        var limit = one.Site.Field!.WorkLimit;
+        var most = 50 + limit;
+
+        Assert.That(two.Crew, Is.EqualTo(2), "fixture");
+        Assert.That(one.Estimate, Is.EqualTo(new TripEstimate(10, 20, limit, 20, most, new TripRange(most, most, most), Sampled: false, AtMost: true)));
+        Assert.That(two.Estimate, Is.EqualTo(one.Estimate));
+        Assert.That(two.Estimate.Saving, Is.Zero);
+        Assert.That(two.Bays.Select(b => b.Note), Is.All.Null, "and no second fighter is said to save no time");
+    }
+
+    [Test]
+    public void AFight_IsSaidToBeDangerous_AndNoNumberOfItsDronesOrScrapIsGiven()
+    {
+        var trip = AtTheLostShip(Runs.Set(Fighting, Hauler)).Estimate;
+
+        Assert.That(TripWords.Caption(trip), Is.EqualTo("TRIP AT MOST"));
+        Assert.That(TripWords.Length(trip), Is.EqualTo("10:50"));
+        Assert.That(TripWords.Work(trip), Is.EqualTo("WORK AT MOST 10:00"));
+        Assert.That(TripWords.FightLine("1 BOT", trip, "SCRAP"), Is.EqualTo("1 BOT · DANGEROUS · AT MOST 10:00 THERE · HAUL WHAT SCRAP IT CAN"));
+        Assert.That(TripWords.FightDetail("SCRAP"), Is.EqualTo("DANGEROUS\nHAULS SCRAP"));
+    }
+
+    [Test]
+    public void AFieldAndATimedSite_AreWordedAsTheyWere()
+    {
+        var composer = Composer(DockA);
+        Assert.That((TripWords.Caption(composer.Estimate), TripWords.Length(composer.Estimate), TripWords.Work(composer.Estimate)),
+            Is.EqualTo(("TYPICAL TRIP", "3:56 TO 5:17", "WORK TYPICALLY 3:31")));
+
+        composer.ChooseKind(MissionKind.Investigation);
+        Assert.That((TripWords.Caption(composer.Estimate), TripWords.Length(composer.Estimate), TripWords.Work(composer.Estimate)),
+            Is.EqualTo(("TRIP AT ×1", "4:10", "WORK 3:20")));
+    }
+
+    /// <summary>
+    /// The kernel sends out a fighter whose weapon is broken, or that has no hold left (drone swarm spec, Decision 7), so a bay that said it
+    /// stays aboard would be believed and wrong. One that cannot fly does stay.
+    /// </summary>
+    [Test]
+    public void WhatKeepsAFighterAboard_IsWhatTheKernelAsks()
+    {
+        var whole = Runs.Set(Fighting, Hauler);
+        string? NoteOf(BotBuild build) => AtTheLostShip(build).Bays[0].Note;
+
+        Assert.That(NoteOf(whole.WithBroken("tool")), Is.Null);
+        Assert.That(NoteOf(whole.WithBroken("defense")), Is.Null);
+        Assert.That(NoteOf(whole.WithBroken("thruster")), Is.EqualTo("BROKEN THRUSTER"));
+        Assert.That(NoteOf(whole.With("thruster", null)), Is.EqualTo("NO THRUSTER"));
+    }
+
+    [Test]
+    public void OnlyABotWithAWeapon_IsTakenToAFight()
+    {
+        var composer = AtTheLostShip(Runs.MinerBuild, Runs.Set(Fighting, Hauler));
+
+        Assert.That(composer.BotsFor(1).Select(b => b.Id), Is.EqualTo(new[] { Second }));
+        Assert.That(composer.Command!.Bots, Is.EqualTo(new[] { Second }));
     }
 
     [Test]

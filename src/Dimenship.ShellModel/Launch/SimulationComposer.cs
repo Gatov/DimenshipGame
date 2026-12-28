@@ -471,7 +471,7 @@ public sealed class SimulationComposer : ILaunchSetup
     private string? LackOf(BotState bot)
     {
         var reading = BotReading.Of(_catalog, bot.Build);
-        var lack = reading.Lack(atField: Site.Field is not null);
+        var lack = SiteWork.LackAt(Site, reading);
         return lack == BotLack.None ? null : BotLackText.Of(lack, reading);
     }
 

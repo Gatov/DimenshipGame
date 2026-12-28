@@ -74,6 +74,17 @@ public sealed record SiteWork(long WorkTicks, ItemId? Item, long Amount)
     }
 
     /// <summary>
+    /// What keeps a bot from the work of <paramref name="site"/> once it is there, or <see cref="BotLack.None"/>: at a field what the trip itself
+    /// asks (<see cref="BotReading.Lack(FieldRules)"/>), so a screen cannot say that a bot stays aboard which the trip sends out.
+    /// </summary>
+    public static BotLack LackAt(StratumDefinition site, BotReading reading)
+    {
+        ArgumentNullException.ThrowIfNull(site);
+        ArgumentNullException.ThrowIfNull(reading);
+        return site.Field is { } field ? reading.Lack(field) : reading.Lack(atField: false);
+    }
+
+    /// <summary>
     /// What a bot lacks that has <paramref name="site"/> turn it away, or <see cref="BotLack.None"/>: at a timed site whatever keeps it from
     /// the work, and at a field only a tool, since without one it is a bot for no site at all. <see cref="Takes"/> asks it and the launch words
     /// its refusal by it, so a bot is never refused for one reason and told another.

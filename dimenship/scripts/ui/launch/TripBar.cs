@@ -79,7 +79,7 @@ public sealed partial class TripBar : Control
         _estimate = estimate;
         _beside = beside;
         _lead.Text = $"PREP {TripClock.Text(estimate.Prep)} · OUT {TripClock.Text(estimate.Out)}";
-        _work.Text = estimate.Sampled ? $"WORK TYPICALLY {TripClock.Text(estimate.Work)}" : $"WORK {TripClock.Text(estimate.Work)}";
+        _work.Text = TripWords.Work(estimate);
         _back.Text = $"BACK {TripClock.Text(estimate.Back)}";
         _ghost.Text = estimate.Sampled ? $"1 BOT ABOUT {TripClock.Text(estimate.OneBotTotal)}" : $"1 BOT {TripClock.Text(estimate.OneBotTotal)}";
         _ghost.Visible = estimate.Saving > 0;
