@@ -1,6 +1,6 @@
 # Central Computing's Micro-Cores: Implementation Plan
 
-Status: Part 1 (Tasks 1 to 5, the kernel) is built, 2026-12-28. Part 2 (Tasks 6 to 9, the screens) is not.
+Status: Built, 2026-12-28. The kernel's Slow tests (Task 9, Step 4) are still to be run, before the merge.
 Spec: `docs/superpowers/specs/2026-12-28-central-computing-micro-cores-design.md`, approved by the owner on 2026-12-28. The plan
 argues from the spec, and an executor reads both. Issue #141 is the design's ticket.
 
@@ -71,6 +71,22 @@ Where Part 1 differs from the text of its tasks.
 - **Until Part 2, Central Computing's card shows the draw to be on (0.3 MW) and the capacity**, neither of them live, so it reads less than the computer draws.
 - **`ComputerId` is with the other content ids**, in `ContentIds.cs`. In the tests a dock is made by `ContentTree.WithDock`, since one may use nothing at work.
 - **Random play closes an open simulation before its finishing part**, which is played with the remedies the room programs' design names and nothing else in the way.
+
+Where Part 2 does.
+
+- **`BusyChart` has a `Revision`**, which moves when the bars do. The plan asked for a view that draws only when told the bars changed, and nothing told it.
+- **The report holds its services as two members, and makes the list from them.** Two reports then compare by value with no comparison written by hand.
+- **`TripLog.CanSimulate` is asked with the snapshot**, because a vessel with no computer offers no simulation anywhere (Decision 2). No shipped vessel is without one.
+- **A facility's inspector has one row**, `MICRO-CORES 5.25 · PROGRAM 0.25`, as the spec draws it, and not two. The Emergency Dust Collector's names no program, since it runs none.
+- **The first tick a chart sees fills nothing**, and a bar still filling is the average of the ticks it has. A world loaded at tick 2,000 is no reason to draw 2,000 ticks.
+- **The panel's `FACILITIES`, `PROGRAMS` and `SIMULATION` are rows of the inspector's model**, where a test reaches them. The percentage stands under the figure in use, and both take the warning colour over the capacity.
+- **The shell hands the panels one more snapshot after a world is replaced.** The graph's card kept the old world's chart after a jump that landed paused.
+- **The card's rows stand `SpaceXs` apart.** At the resting gap a header and four rows outgrew the cell by 8 px. They fit now, so the chart stays on the card and no `CardMeter` was needed.
+- **`LaunchHoloscreen.IsSimulation` tells a simulation's setup from a launch's screen**, for the question whether a setup is up. `MissionMonitorPanel` and `MissionMonitorModel` needed no change.
+- **The shell looks for a forgotten simulation before it reads the frame's snapshot**, so a save made with one open is right on its first frame.
+- **`CLOSE SIMULATION` cannot be reached while the setup is up**, because the setup covers the whole shell. CANCEL and Esc close it there.
+- **A figure over the capacity never reads under 101%**, so the colour is not alone in saying it, and the power is rounded to the nearest tenth and not down, as only micro-cores need.
+- **The first computer goes over its capacity on no shipped vessel**, so the amber was looked at with the capacity lowered to 13 for the picture.
 
 ## Review Focus
 
@@ -269,7 +285,7 @@ public sealed class BusyChart : IParked       // the world's; whole numbers only
 // TripRow: bool SimulateBusy
 ```
 
-- [ ] **Step 1: the failing tests:**
+- [x] **Step 1: the failing tests:**
   - The gate: held with `NEEDS 8, 3.1 FREE` and the tip `NEEDS 8 MICRO-CORES, 3.1 FREE. HOLD AN ORDER TO FREE SOME.`; null when free, and null while one is open though nothing is free.
   - The services: before any trip, `NO FIELD YET` comes before the micro-cores; while one is open Simulation reads `RUNNING` and its command is `CLOSE SIMULATION`; each says its need
     (`NEEDS 8 MICRO-CORES`), and Research stays `NOT INSTALLED`.
@@ -277,19 +293,19 @@ public sealed class BusyChart : IParked       // the world's; whole numbers only
   - The chart: a bar is the average of its ten ticks; a jump of 95 ticks leaves no gap; a paused tick seen again changes nothing; an earlier tick starts it afresh; it keeps 60 bars; no bar passes 1000, and `IsOver` says which would have.
   - The inspector: a built facility has `MICRO-CORES 5.25` and `PROGRAM 0.25`, a line none, and neither shows on a vessel with no computer.
   - The log: a row that offers a simulation is `SimulateBusy` while the gate holds.
-- [ ] **Step 2:** they fail. **Step 3: implement.** **Step 4:** every quick test passes, and a search of `src`, `tests` and `dimenship/scripts` for `PFLOPS` finds nothing.
-- [ ] **Step 5: commit** `feat: the computer says how busy it is, on what, and what a simulation still needs`.
+- [x] **Step 2:** they fail. **Step 3: implement.** **Step 4:** every quick test passes, and a search of `src`, `tests` and `dimenship/scripts` for `PFLOPS` finds nothing.
+- [x] **Step 5: commit** `feat: the computer says how busy it is, on what, and what a simulation still needs`.
 
 ### Task 7: the card, the panel and the chart
 
 **Files:** create `BusyChartView.cs`. Modify `ComputingCard.cs`, `ComputingSection.cs`, `BaseGraphFocus.cs`, `ShellRoot.cs`.
 
-- [ ] **Step 1:** `ShellRoot._Process` gives `Parked.Get<BusyChart>()` each new snapshot, before the zones are handed it, so the chart fills whatever is on screen.
-- [ ] **Step 2:** `BusyChartView : Control` draws `Heights` as bars in the accent, one over capacity in `ShellPalette.StateWarn`, over the meters' trough, in no more than a row's height on the card. It redraws only when told the bars changed.
-- [ ] **Step 3: the card:** headline `IN USE`, then the chart with its percentage, `POWER`, and the two services. That is a header and four rows, which is all a cell has. If it outgrows the cell on screen, a `CardMeter` takes the chart's place, as the owner allowed.
-- [ ] **Step 4: the panel:** the tiles IN USE and POWER, the chart at 48 px, the rows `FACILITIES`, `PROGRAMS`, `SIMULATION`, then the services with their needs.
-- [ ] **Step 5:** `dotnet build dimenship/Dimenship.csproj`, then see it in the game: a new Sandbox, ×30 for ten game minutes, the card at three zooms, the panel, and paused.
-- [ ] **Step 6: commit** `feat: central computing shows how busy it is, over the last ten minutes`.
+- [x] **Step 1:** `ShellRoot._Process` gives `Parked.Get<BusyChart>()` each new snapshot, before the zones are handed it, so the chart fills whatever is on screen.
+- [x] **Step 2:** `BusyChartView : Control` draws `Heights` as bars in the accent, one over capacity in `ShellPalette.StateWarn`, over the meters' trough, in no more than a row's height on the card. It redraws only when told the bars changed.
+- [x] **Step 3: the card:** headline `IN USE`, then the chart with its percentage, `POWER`, and the two services. That is a header and four rows, which is all a cell has. If it outgrows the cell on screen, a `CardMeter` takes the chart's place, as the owner allowed.
+- [x] **Step 4: the panel:** the tiles IN USE and POWER, the chart at 48 px, the rows `FACILITIES`, `PROGRAMS`, `SIMULATION`, then the services with their needs.
+- [x] **Step 5:** `dotnet build dimenship/Dimenship.csproj`, then see it in the game: a new Sandbox, ×30 for ten game minutes, the card at three zooms, the panel, and paused.
+- [x] **Step 6: commit** `feat: central computing shows how busy it is, over the last ten minutes`.
 
 ### Task 8: a simulation opens and closes the computer's work
 
@@ -297,23 +313,23 @@ public sealed class BusyChart : IParked       // the world's; whole numbers only
 
 **Interfaces, produced:** `public static bool SimulationGate.IsForgotten(WorldSnapshot snapshot, bool setupOpen, bool playing)`: open in the kernel, and neither on screen nor parked. `ShellActions.SimulationClosed` (`Action`).
 
-- [ ] **Step 1: the failing test** `ASimulationNobodyShows_IsForgotten`: true only when the kernel has one open, no setup is up and none is playing.
-- [ ] **Step 2:** `OpenSimulation(MissionId?)` in `ShellRoot`, after its present checks, sends `new OpenSimulation()` unless one is open, and opens nothing on a refusal.
-- [ ] **Step 3:** `ShellRoot._Process` sends `new CloseSimulation()` when `IsForgotten`. Playing is the parked `MissionMonitorModel.Simulation`, which outlives its panel. No other place sends it.
-- [ ] **Step 4:** the panel's CLOSE SIMULATION is `SimulationClosed`: it closes the setup if one is up and calls `CloseReplay` on the parked model, and the panel redraws. The rule of Step 3 does the rest.
-- [ ] **Step 5:** the replay's SIMULATE is disabled while the gate holds, with its tip; CHANGE CREW never is. The log's link is the faint `SIMULATE · COMPUTER BUSY`, and a press on a link gone stale does nothing.
-- [ ] **Step 6: see it in the game**, on a vessel with a trip home: simulate, run, change crew, close by each of the four ways, simulate while paused, and jump a demo beat with one playing. After each, the card's figure is back.
+- [x] **Step 1: the failing test** `ASimulationNobodyShows_IsForgotten`: true only when the kernel has one open, no setup is up and none is playing.
+- [x] **Step 2:** `OpenSimulation(MissionId?)` in `ShellRoot`, after its present checks, sends `new OpenSimulation()` unless one is open, and opens nothing on a refusal.
+- [x] **Step 3:** `ShellRoot._Process` sends `new CloseSimulation()` when `IsForgotten`. Playing is the parked `MissionMonitorModel.Simulation`, which outlives its panel. No other place sends it.
+- [x] **Step 4:** the panel's CLOSE SIMULATION is `SimulationClosed`: it closes the setup if one is up and calls `CloseReplay` on the parked model, and the panel redraws. The rule of Step 3 does the rest.
+- [x] **Step 5:** the replay's SIMULATE is disabled while the gate holds, with its tip; CHANGE CREW never is. The log's link is the faint `SIMULATE · COMPUTER BUSY`, and a press on a link gone stale does nothing.
+- [x] **Step 6: see it in the game**, on a vessel with a trip home: simulate, run, change crew, close by each of the four ways, simulate while paused, and jump a demo beat with one playing. After each, the card's figure is back.
   A save made with one open is loaded: it is closed within a frame.
-- [ ] **Step 7: commit** `feat: a simulation keeps the computer busy from SIMULATE until the player closes it`.
+- [x] **Step 7: commit** `feat: a simulation keeps the computer busy from SIMULATE until the player closes it`.
 
 ### Task 9: the documents, and the last checks
 
-- [ ] **Step 1:** `docs/design/game-design.md` (§5.9, §5.12, the glossary, a revision note), `docs/design/programming.md` (§7.2 and its note), the header notes of the two specs this one replaces parts of, and the shell's and the shell model's `CLAUDE.md`.
+- [x] **Step 1:** `docs/design/game-design.md` (§5.9, §5.12, the glossary, a revision note), `docs/design/programming.md` (§7.2 and its note), the header notes of the two specs this one replaces parts of, and the shell's and the shell model's `CLAUDE.md`.
   `docs/README.md` if a status changes. This plan's status, with an *As built*.
-- [ ] **Step 2:** every quick and Medium test, the Godot assembly, and `git diff --exit-code dimenship/demo/checkpoints` after recording them once more.
-- [ ] **Step 3:** the exported build's `--verify-checkpoints`, and one rehearsal, which reports no finding.
+- [x] **Step 2:** every quick and Medium test, the Godot assembly, and `git diff --exit-code dimenship/demo/checkpoints` after recording them once more.
+- [x] **Step 3:** the exported build's `--verify-checkpoints`, and one rehearsal, which reports no finding.
 - [ ] **Step 4:** the Slow tests of the kernel, in the background, before the merge: the change touches rooms and the save.
-- [ ] **Step 5:** one independent review of the whole branch against the spec, its findings fixed.
-- [ ] **Step 6: commit** `docs: the design documents and the notes say what the computer is and what it costs`. Issues #141 and #15 are commented on when the work is merged, with the owner's word.
+- [x] **Step 5:** one independent review of the whole branch against the spec, its findings fixed.
+- [x] **Step 6: commit** `docs: the design documents and the notes say what the computer is and what it costs`. Issues #141 and #15 are commented on when the work is merged, with the owner's word.
 
 Another branch, `claude/simplify-wave-1`, reworks parts of the kernel. Whichever is merged second takes on the other.

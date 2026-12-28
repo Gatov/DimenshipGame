@@ -7,6 +7,8 @@ the lanes and marks (Decisions 13 to 15), is built: `docs/superpowers/plans/2026
 built*. Step 3, the reasons (Decisions 16 and 17), is built: `docs/superpowers/plans/2026-12-27-replay-reasons.md`, *As
 built*.
 Decisions marked **my call** were proposed by the session that wrote this; the owner approved the spec with them in it.
+**Changed in part, 2026-12-28**, by `docs/superpowers/specs/2026-12-28-central-computing-micro-cores-design.md`, Decision 6: an open simulation holds
+some of the computer's micro-cores, so opening and closing one each send the kernel a command, and SIMULATE is off while they are not free.
 
 ## Goal
 

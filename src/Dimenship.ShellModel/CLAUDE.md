@@ -365,7 +365,7 @@ Decisions 1 to 12) flies virtual copies of the player's bots over a field a past
 
 - **A simulation is worked out outside the world and changes nothing.** `SimulatedTrip.Fly` calls the kernel's public
   `FieldRun.Of` with a delivered trip's `FieldSeed` and a `CopyCrew` a bay (the bot, its build and a program). It sends no
-  command and needs nothing new of Core. Its `Mission` (id -1, launched at tick 0, delivered) is in no snapshot: it is
+  command. That one is open, which keeps the computer busy, is the shell's to tell the kernel (*the computer*, below). Its `Mission` (id -1, launched at tick 0, delivered) is in no snapshot: it is
   made so `MissionReplay` and `TripClock` read it as they read a trip. `Report` opens with `Compared`, the trip as flown.
 - **`PastFields.Of` lists the fields on offer**, the delivered trips to a rock field, newest first, each a `PastField`. A field with a swarm is
   offered nowhere (drone swarm spec, Decision 17); a replay's reasons ask for the field found and not for one on offer, or a fight would have none.
@@ -388,3 +388,14 @@ Decisions 1 to 12) flies virtual copies of the player's bots over a field a past
   named, and `SimulationWordsTests` fails on a word that says COPY outside the band's one sentence.
 - **`MissionMonitorModel.Simulation` is set and cleared with `Replay` in one place** (`EndReplay`), so a real trip's
   replay never plays under the word SIMULATION. One simulation is kept and no history.
+
+**The computer** (`Computing/`; `docs/superpowers/specs/2026-12-28-central-computing-micro-cores-design.md`, Decisions 6 and 9)
+is words and one chart over the kernel's `ComputerReading`. Nothing here adds up micro-cores: that sum is `CoreUse`'s.
+
+- **`SimulationGate` is the one answer to whether SIMULATE can be pressed**, for the panel, a replay and the log's link. It never holds while a
+  simulation is open, whose micro-cores are its own to use. `IsForgotten` is the other half: one is open and nobody sees it.
+- **`BusyChart` is the shell's memory and is parked with the world**, never saved. `Observe` is handed every snapshot, and a jump of many ticks fills every bar it passed.
+  A bar is the average of its ticks, and the first tick seen fills nothing. `Revision` moves when the bars do, which is how a view knows to draw.
+- **`ComputingReport` holds its services as members**, so two reports of an unchanged vessel are equal, and so are their services, which is how the panel leaves a button alone
+  that a press is in progress on. A vessel with no
+  computer has no report, and offers no simulation anywhere (`TripLog.CanSimulate`).

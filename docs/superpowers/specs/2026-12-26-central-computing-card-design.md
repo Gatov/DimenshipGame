@@ -4,6 +4,8 @@ Date: 2026-12-26
 Status: Built, 2026-12-26. Approved by the owner the same day, who chose variant B, Nameplate, from a mockup of three.
 The plan is `docs/superpowers/plans/2026-12-26-central-computing-card.md`, and its *As built* says what differs. Four decisions below are marked **my call**:
 they were proposed by the session that wrote this, and the owner approved the spec with them in it.
+**Replaced in part, 2026-12-28**, by `docs/superpowers/specs/2026-12-28-central-computing-micro-cores-design.md`: the computer's figures are live, its unit is the micro-core and not the PFLOPS, it draws from
+the vessel's energy, its numbers are in the catalog, and its card has a chart. Where the two disagree, that one wins.
 
 ## Goal
 

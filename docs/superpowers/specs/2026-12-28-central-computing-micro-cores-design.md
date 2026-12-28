@@ -1,7 +1,7 @@
 # Central Computing Has a Limited Number of Micro-Cores: Design
 
 Date: 2026-12-28
-Status: Approved by the owner, 2026-12-28. Not built. Decisions marked **my call** were proposed by the session that wrote this.
+Status: Built, 2026-12-28, and approved by the owner the same day. The plan is `docs/superpowers/plans/2026-12-28-central-computing-micro-cores.md`, and its *As built* says what differs. Decisions marked **my call** were proposed by the session that wrote this.
 
 ## Goal
 

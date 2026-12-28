@@ -24,7 +24,7 @@
 
 > *Note, 2026-12-27 (`docs/superpowers/specs/2026-12-27-batch-size-from-energy-design.md`):* a program's sizes are pieces and
 > kilograms, the unit its questions already used, or a number of full runs. Resource Storage is to have a program of its own that makes tasks
-> out of need, and §7.2's compute cost is to be counted in micro-cores (GDD §5.9); neither is designed.
+> out of need, which is not designed. §7.2's compute cost is built: see the note there.
 
 | Field                    | Decision                                                                                                                                                                        |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -527,8 +527,12 @@ Later automation becomes more powerful, broader in scope, and more risky.
 - Rule count: early controllers support few rules; advanced controllers support more.
 - Condition depth: early rules use one condition; later rules allow AND/OR groups.
 - Scope: local programs unlock before array-wide or vessel-wide controllers.
-- Compute cost: advanced logic may consume analysis/AI capacity.
+- Compute cost: each step of a facility's program takes a little of the computer's micro-cores (GDD §5.9).
 - Certification: found corrupted programs may need analysis before safe installation.
+
+> *Note, 2026-12-28 (`docs/superpowers/specs/2026-12-28-central-computing-micro-cores-design.md`, Decision 3):* the compute cost is built, for the programs of facilities. A step is a condition or an action, whatever it says; a rule's name
+> and an `else` are free. The cost is there while the program is installed, working or not, and beside the limits every program has (10 rules, 100 steps) it is the only pressure on a program's length. A facility's inspector shows what its
+> program takes. The programs of bots cost nothing, on a trip or in a simulation.
 
 ---
 
