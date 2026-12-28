@@ -443,7 +443,7 @@ public sealed partial class MissionReplayView : VBoxContainer
 
             // The report stands once the craft is home, as a trip's does, and is the lanes': the report's lines, each with
             // the moment it is about. A trip with no lanes has no run and so no report.
-            var report = replay.Mission.Phase == MissionPhase.Delivered && _lanes is { } lanes ? lanes.Report : Array.Empty<ReportLine>();
+            var report = MissionPhases.IsHome(replay.Mission.Phase) && _lanes is { } lanes ? lanes.Report : Array.Empty<ReportLine>();
             if (_simulation is not null)
             {
                 _feed.Show(

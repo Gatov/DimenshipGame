@@ -16,6 +16,9 @@ public static class SocketBoxes
     public const string Empty = "EMPTY";
     public const string NothingToFit = "NOTHING TO FIT YET";
 
+    /// <summary>What follows the label of a fitting that is broken, which is the same fitting and does nothing.</summary>
+    public const string Broken = ", BROKEN";
+
     /// <summary>The mark of a box on a bot that exists, whose change is a refit still to be ordered.</summary>
     public const string Planned = "PLANNED";
 
@@ -31,10 +34,11 @@ public static class SocketBoxes
         {
             var fitting = At(catalog, shown, socket);
             var fits = catalog.Fittings.Any(f => f.Kind == socket.Kind);
+            var broken = IsBroken(catalog, shown, socket);
             return new SocketBox(
                 socket.Name, socket.Kind.ToString().ToUpperInvariant(), fitting,
-                fitting is { } id ? catalog.Fitting(id)?.Label ?? id.Value : fits ? Empty : NothingToFit,
-                fitting != At(catalog, own, socket) ? mark : null, fits, socket.Name == picked);
+                fitting is { } id ? (catalog.Fitting(id)?.Label ?? id.Value) + (broken ? Broken : "") : fits ? Empty : NothingToFit,
+                fitting != At(catalog, own, socket) || broken != IsBroken(catalog, own, socket) ? mark : null, fits, socket.Name == picked);
         }).ToList();
 
     /// <summary>
@@ -58,6 +62,9 @@ public static class SocketBoxes
     /// </summary>
     public static FittingId? At(ContentCatalog catalog, BotBuild build, SocketDefinition socket) =>
         Sockets(catalog, build).Contains(socket) ? build.Sockets.First(s => s.Socket == socket.Name).Fitting : null;
+
+    private static bool IsBroken(ContentCatalog catalog, BotBuild build, SocketDefinition socket) =>
+        At(catalog, build, socket) is not null && build.Sockets.First(s => s.Socket == socket.Name).Broken;
 
     /// <summary>
     /// <paramref name="build"/> moved to another frame: each fitting whose socket the new frame has too stays in it, and the labels

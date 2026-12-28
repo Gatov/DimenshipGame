@@ -109,7 +109,7 @@ public static class PastFields
     {
         ArgumentNullException.ThrowIfNull(mission);
         ArgumentNullException.ThrowIfNull(catalog);
-        return mission is { Phase: MissionPhase.Delivered, Run: not null, Work: not null, FieldSeed: not null }
+        return MissionPhases.IsHome(mission.Phase) && mission is { Run: not null, Work: not null, FieldSeed: not null }
                && catalog.Stratum(mission.Site) is { Field: not null };
     }
 

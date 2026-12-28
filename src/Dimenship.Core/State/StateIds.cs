@@ -201,4 +201,11 @@ public static class MissionPhases
     /// </summary>
     public static bool HasArrived(MissionPhase phase) => phase is MissionPhase.Working or MissionPhase.Inbound
         or MissionPhase.Unloading or MissionPhase.Delivered or MissionPhase.Lost;
+
+    /// <summary>
+    /// The trip was flown to its end and its craft is home, with its crew or without: <see cref="MissionPhase.Delivered"/> or
+    /// <see cref="MissionPhase.Lost"/>. It is when a trip has a report, a log and a replay to show, asked by every view of one: a view that
+    /// asked for a delivery would have nothing to say of the trip the player most wants explained.
+    /// </summary>
+    public static bool IsHome(MissionPhase phase) => phase is MissionPhase.Delivered or MissionPhase.Lost;
 }

@@ -462,6 +462,7 @@ public sealed partial class EventLogPanel : PanelBase
             EventCode.AlertCleared => ("CLEAR", ShellPalette.TextPrimary),
             EventCode.PowerCapReached => ("POWER", ShellPalette.StateWarn),
             EventCode.AlertRaised => ("ALERT", ShellPalette.StateWarn),
+            EventCode.ExpeditionLost => ("LOST ", ShellPalette.StateFault),
 
             // A frozen belt is cargo it cannot put down, a fault. A facility with nothing it can
             // start is not, by itself: its postponement beside this line names why, in that

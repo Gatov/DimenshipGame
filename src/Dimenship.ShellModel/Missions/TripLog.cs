@@ -70,7 +70,7 @@ public static class TripLog
         }
 
         return MissionPhases.IsUnderWay(mission.Phase) ? TripLink.Watch
-            : mission.Phase == MissionPhase.Delivered ? TripLink.Replay
+            : MissionPhases.IsHome(mission.Phase) ? TripLink.Replay
             : TripLink.None;
     }
 
@@ -82,7 +82,7 @@ public static class TripLog
     {
         ArgumentNullException.ThrowIfNull(e);
         ArgumentNullException.ThrowIfNull(snapshot);
-        return e.Code == EventCode.ExpeditionReturned
+        return e.Code is EventCode.ExpeditionReturned or EventCode.ExpeditionLost
             && EventNews.MissionOf(e, snapshot) is { } mission
             ? (mission.Id, LinkOf(mission, catalog))
             : null;

@@ -12,6 +12,14 @@
     <!-- A launch of so many bots, and a way to put them in a hangar, written once for both suites. -->
     <Compile Include="..\Dimenship.Core.Tests\Simulation\Launches.cs" Link="Launches.cs" />
     <Compile Include="..\Dimenship.Core.Tests\Simulation\Roster.cs" Link="Roster.cs" />
+    <!-- The kernel suite's vessel that fights, since nothing of a fight ships: what a screen makes of a crew that is lost or comes home broken. -->
+    <Compile Include="..\Dimenship.Core.Tests\Simulation\ShippedFight.cs" Link="Fight\ShippedFight.cs" />
+    <Compile Include="..\Dimenship.Core.Tests\Simulation\SwarmVessel.cs" Link="Fight\SwarmVessel.cs" />
+    <Compile Include="..\Dimenship.Core.Tests\Simulation\FieldVessel.cs" Link="Fight\FieldVessel.cs" />
+    <Compile Include="..\Dimenship.Core.Tests\Programs\SpecPrograms.cs" Link="Fight\SpecPrograms.cs" />
+    <Compile Include="..\Dimenship.Core.Tests\Content\Shipped.cs" Link="Fight\Shipped.cs" />
+    <Compile Include="..\Dimenship.Core.Tests\Content\DefaultVessel.cs" Link="Fight\DefaultVessel.cs" />
+    <Compile Include="..\Dimenship.Core.Tests\WorldBuilder.cs" Link="Fight\WorldBuilder.cs" />
   </ItemGroup>
   <!--
     The shipped content tree, copied beside the test binary, so the composer is tested against the

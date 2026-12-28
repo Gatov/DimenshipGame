@@ -110,13 +110,13 @@ public sealed class MissionMonitorModel : IParked
     /// note in the report's order (<see cref="RunNote.Text"/>), such as <c>HM-K8 AND HM-B3 SPLIT ROCK 3: 350 KG
     /// EACH</c>. Empty until the craft is home and unloaded, because the lines explain a trip the player has watched end,
     /// and a line read while the bots still fly would answer a question nobody has asked yet; empty for a trip with no
-    /// run. The notes need no catalog: a field's rocks are weighed, and the bots' names are
+    /// run. A trip that lost its crew has one all the same, which is where the player reads who fell to what. The notes need no catalog: a field's rocks are weighed, and the bots' names are
     /// <paramref name="snapshot"/>'s, which is the vessel as it is now, for a replay too.
     /// </summary>
     public static IReadOnlyList<string> ReportOf(MissionState mission, WorldSnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(mission);
-        if (mission.Phase != MissionPhase.Delivered || mission.Run is not { } run)
+        if (!MissionPhases.IsHome(mission.Phase) || mission.Run is not { } run)
         {
             return Array.Empty<string>();
         }
@@ -142,7 +142,7 @@ public sealed class MissionMonitorModel : IParked
     /// <summary>
     /// A landed trip's length beside the last trip's with as many bots to the same site (demo teaches the miners spec,
     /// Decision 4): <c>HOME IN 2:29. LAST TRIP WITH 2 BOTS: 3:37</c>. Null until the craft is home, for a trip with no
-    /// field run, and when no such trip came before it.
+    /// field run, for one that lost its crew, whose length is not one to beat, and when no such trip came before it.
     /// <para>
     /// It says both numbers and passes no verdict: two trips fly two fields, so a better program can still meet a worse
     /// one, and a line that called it slower would blame the player's edit for the rocks. The same number of bots, since
@@ -673,40 +673,11 @@ public sealed class MissionMonitorModel : IParked
         }
     }
 
-    /// <summary>
-    /// A pad's mission under way and the one it finished last. <see cref="PadMissions"/> is the
-    /// one filter for both; a lost craft is the only finish it does not list, so a later one
-    /// counts as the finished mission here and the pad's card can say Trouble. The kernel declares
-    /// <see cref="MissionPhase.Lost"/> and nothing yet reaches it.
-    /// </summary>
+    /// <summary>A pad's mission under way and the one it finished last, by <see cref="PadMissions"/>, the one filter for both.</summary>
     private static PadReading Read(WorldSnapshot snapshot, ExecutorId pad)
     {
         var missions = PadMissions.For(snapshot, pad);
-        var finished = missions.LastFinished;
-        var finishedAt = finished is null ? -1 : IndexOf(snapshot, finished);
-        for (var i = snapshot.Missions.Count - 1; i > finishedAt; i--)
-        {
-            if (snapshot.Missions[i].Dock == pad && snapshot.Missions[i].Phase == MissionPhase.Lost)
-            {
-                finished = snapshot.Missions[i];
-                break;
-            }
-        }
-
-        return new PadReading(missions.UnderWay, finished);
-    }
-
-    private static int IndexOf(WorldSnapshot snapshot, MissionState mission)
-    {
-        for (var i = 0; i < snapshot.Missions.Count; i++)
-        {
-            if (snapshot.Missions[i].Id == mission.Id)
-            {
-                return i;
-            }
-        }
-
-        return -1;
+        return new PadReading(missions.UnderWay, missions.LastFinished);
     }
 
     private sealed record PadReading(MissionState? UnderWay, MissionState? Finished);

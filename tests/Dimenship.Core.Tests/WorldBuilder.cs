@@ -133,7 +133,7 @@ internal sealed class WorldBuilder
         Fitting(Tool(tool, work));
         return Purpose(new PurposeDefinition(
             work, work.Value, char.ToUpperInvariant(work.Value[0]), Array.Empty<TargetKindId>(),
-            new[] { BotBuilds.Empty(id, _items[^1].Frame!).With("tool", tool) }));
+            new[] { Bare(id, _items[^1].Frame!).With("tool", tool) }));
     }
 
     /// <summary>
@@ -169,8 +169,11 @@ internal sealed class WorldBuilder
         Fitting(Thruster(ThrusterOf(id), force: acceleration * 3, turnTicks) with { Strength = strength });
     }
 
+    /// <summary>A frame with nothing in it, by its sockets: no catalog knows it while one is being built.</summary>
+    private static BotBuild Bare(ItemId id, FrameDefinition frame) => new(id, frame.Sockets.Select(s => new SocketFitting(s.Name, null)).ToList());
+
     /// <summary>What a bot of <see cref="Miner"/>'s is fitted with.</summary>
-    public static BotBuild MinerBuild(ItemId id) => BotBuilds.Empty(id, Frame('A')).With("tool", LaserOf(id)).With("thruster", ThrusterOf(id));
+    public static BotBuild MinerBuild(ItemId id) => Bare(id, Frame('A')).With("tool", LaserOf(id)).With("thruster", ThrusterOf(id));
 
     /// <summary>
     /// A bot for a field with a swarm: a miner's numbers and a gun for a laser, of the purpose <c>combat</c>, which targets

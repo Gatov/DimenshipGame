@@ -111,14 +111,25 @@ public sealed class RoboticsScreen : IParked
         : null;
 
     /// <summary>
-    /// Takes the vessel as it is now. The first bot is picked while none is. A press waiting for its second is taken back
+    /// Takes the vessel as it is now. The first bot is picked while none is, and when the one picked was lost, whose plan goes with it:
+    /// the card would otherwise stand empty with the hangar full. A press waiting for its second is taken back
     /// when what it would order cannot be ordered any more, or a bot come home would be sent off by one press.
     /// </summary>
     public void See(WorldSnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         _snapshot = snapshot;
-        _picked ??= snapshot.Bots.Count > 0 ? snapshot.Bots[0].Id : null;
+        if (_picked is not { } picked || snapshot.Bots.All(b => b.Id != picked))
+        {
+            _picked = snapshot.Bots.Count > 0 ? snapshot.Bots[0].Id : null;
+            _socket = _onDraft ? _socket : null;
+        }
+
+        foreach (var gone in _planned.Keys.Where(id => snapshot.Bots.All(b => b.Id != id)).ToList())
+        {
+            _planned.Remove(gone);
+        }
+
         foreach (var bot in snapshot.Bots)
         {
             if (_planned.TryGetValue(bot.Id, out var to) && to == bot.Build)
@@ -246,14 +257,14 @@ public sealed class RoboticsScreen : IParked
 
     /// <summary>
     /// Makes the draft a copy of a bot, wherever it is: its frame, its fittings and its program as they are, and not as a refit
-    /// is planned. It takes the place of what the draft was.
+    /// is planned. What is broken on the bot is whole in the copy, since no factory makes a broken part. It takes the place of what the draft was.
     /// </summary>
     public void CopyOf(BotId bot)
     {
         Begin();
         if (_snapshot?.Bots.FirstOrDefault(b => b.Id == bot) is { } source)
         {
-            Start(new BotDesign(source.Build, source.Program));
+            Start(new BotDesign(source.Build.Repaired(), source.Program));
             _onDraft = true;
             _socket = null;
         }

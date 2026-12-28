@@ -168,7 +168,7 @@ public sealed class ReplayLanes
         ArgumentNullException.ThrowIfNull(mission);
         ArgumentNullException.ThrowIfNull(site);
         ArgumentNullException.ThrowIfNull(names);
-        if (mission.Phase != MissionPhase.Delivered || mission.Run is not { } run)
+        if (!MissionPhases.IsHome(mission.Phase) || mission.Run is not { } run)
         {
             return null;
         }
