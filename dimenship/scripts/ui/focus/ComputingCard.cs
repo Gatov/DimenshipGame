@@ -69,7 +69,7 @@ public sealed partial class ComputingCard : NodeCard
         _report = _read(snapshot) ?? _report;
 
         // A figure in the title colour, as the power card's draw: a reading, and nothing here is a state.
-        Status(ComputingReport.ComputeCaption, _report.CardCompute, ShellPalette.TextTitle);
+        Status(ComputingReport.UseCaption, _report.CardUse, ShellPalette.TextTitle);
         _power.Text = _report.CardPower;
 
         for (var i = 0; i < _services.Length; i++)

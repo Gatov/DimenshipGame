@@ -1,3 +1,4 @@
+using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.Tests.Simulation;
 using Dimenship.ShellModel.Computing;
@@ -56,34 +57,107 @@ public class ComputingReportTests
         Assert.That(PastFields.Latest(vessel.Engine.Snapshot, Vessel.Catalog), Is.EqualTo(latest));
     }
 
+    /// <summary>The report of a vessel whose computer is as busy as <see cref="Computers.With"/> is told.</summary>
+    private static ComputingReport Busy(long inUse, bool open = false, Vessel? vessel = null) =>
+        ComputingReport.For(Vessel.Scenario, Computers.With(inUse, open, vessel?.Engine.Snapshot), Vessel.Catalog)!;
+
     [Test]
-    public void TheShippedComputer_ReadsItsTwoFigures()
+    public void ItSaysHowBusyTheComputerIs_AndWhatThatDraws()
     {
-        Assert.That(
-            (Report.Compute, Report.ComputeUnit, Report.Power, Report.PowerUnit),
-            Is.EqualTo(("23", "MICRO-CORES", "0.3", "MW")));
-        Assert.That(Report.CardCompute, Is.EqualTo("23 MICRO-CORES"));
-        Assert.That(Report.CardPower, Is.EqualTo("POWER 0.3 MW"));
+        var report = Busy(12_449);
+
+        Assert.That(ComputingReport.UseCaption, Is.EqualTo("IN USE"));
+        Assert.That((report.InUse, report.Capacity, report.CardUse), Is.EqualTo(("12.4", "23", "12.4 / 23")));
+        Assert.That((report.Percent, report.IsOver), Is.EqualTo(("54%", false)));
+        Assert.That((report.Power, report.CardPower), Is.EqualTo(("0.5", "POWER 0.5 MW")));
     }
 
-    /// <summary>A figure under one whole unit keeps its fraction, and one with none drops its zeros.</summary>
-    [TestCase(500, "0.5")]
-    [TestCase(1, "0.001")]
-    [TestCase(64000, "64")]
-    [TestCase(1250, "1.25")]
-    public void AFigure_ReadsWithoutTrailingZeros_AndNeverAsNothing(long milli, string reads)
+    /// <summary>The figures are the kernel's at this moment: a simulation opened while the game is paused shows at once.</summary>
+    [Test]
+    public void AnOpenedSimulation_ShowsBeforeTheNextTick()
     {
-        var catalog = Vessel.Catalog with { Computers = new[] { Vessel.Catalog.Computers.Single() with { Capacity = milli, PowerDraw = milli } } };
-        var report = ComputingReport.For(Vessel.Scenario, new Vessel().Engine.Snapshot, catalog)!;
+        var vessel = new Vessel();
+        var before = vessel.Engine.Snapshot.Computer!;
+        Assert.That(vessel.Engine.Execute(new OpenSimulation()), Is.InstanceOf<CommandAccepted>());
 
-        Assert.That((report.Compute, report.Power), Is.EqualTo((reads, reads)));
+        var report = ReportOf(vessel);
+        Assert.That(report.InUse, Is.EqualTo(CoreText.Reading(before.InUse + 8_000)));
+        Assert.That((report.Simulation, report.SimulationOpen), Is.EqualTo(("8.0", true)));
+    }
+
+    [Test]
+    public void OverItsCapacity_ItSaysSo()
+    {
+        var report = Busy(24_000);
+
+        Assert.That((report.CardUse, report.Percent, report.IsOver), Is.EqualTo(("24.0 / 23", "104%", true)));
+        Assert.That(Busy(23_000).IsOver, Is.False, "full is not over");
+    }
+
+    [Test]
+    public void ItSaysWhereTheMicroCoresGo()
+    {
+        var report = Busy(18_850, open: true);
+
+        Assert.That((report.Facilities, report.Programs, report.Simulation, report.SimulationOpen), Is.EqualTo(("10.0", "0.8", "8.0", true)));
+        Assert.That((Busy(10_850).Simulation, Busy(10_850).SimulationOpen), Is.EqualTo(("0.0", false)));
+    }
+
+    /// <summary>What a service needs is the computer's own figure, so a bigger computer's is said the day it is fitted.</summary>
+    [Test]
+    public void EachService_SaysWhatItNeeds()
+    {
+        Assert.That(Report.Services.Select(s => s.Needs), Is.EqualTo(new[] { "NEEDS 8 MICRO-CORES", "NEEDS 6 MICRO-CORES" }));
+    }
+
+    [Test]
+    public void Simulation_IsHeld_WhileItsCoresAreNotFree()
+    {
+        var simulation = Busy(19_900, vessel: WithATripHome()).Services[0];
+
+        Assert.That(simulation.CanPress, Is.False);
+        Assert.That(simulation.State, Is.EqualTo("NEEDS 8, 3.1 FREE"));
+        Assert.That(simulation.Tip, Is.EqualTo("NEEDS 8 MICRO-CORES, 3.1 FREE. HOLD AN ORDER TO FREE SOME."));
+        Assert.That(simulation.CardLine, Is.EqualTo("SIMULATION · NEEDS 8, 3.1 FREE"));
+    }
+
+    /// <summary>Holding an order would free the micro-cores and still leave nothing to simulate, so the field is asked first.</summary>
+    [Test]
+    public void BeforeAnyTrip_TheMissingField_IsSaidBeforeTheMicroCores()
+    {
+        Assert.That(Busy(23_000).Services[0].State, Is.EqualTo("NO FIELD YET"));
+    }
+
+    /// <summary>
+    /// The trip may be parked behind another panel, so the computer closes a simulation too (micro-cores spec, Decision 6), and
+    /// can while nothing else is free.
+    /// </summary>
+    [Test]
+    public void WhileOneIsOpen_ItRuns_AndTheButtonClosesIt()
+    {
+        foreach (var vessel in new[] { WithATripHome(), new Vessel() })
+        {
+            var simulation = Busy(23_000, open: true, vessel).Services[0];
+
+            Assert.That((simulation.State, simulation.Command, simulation.CanPress), Is.EqualTo(("RUNNING", "CLOSE SIMULATION", true)));
+            Assert.That(simulation.Tip, Is.Null);
+            Assert.That(simulation.CardLine, Is.EqualTo("SIMULATION · RUNNING"));
+        }
+
+        Assert.That(ReportOf(WithATripHome()).Services[0].Command, Is.EqualTo("SIMULATE"));
+    }
+
+    [Test]
+    public void AVesselWithNoComputer_HasNoReport()
+    {
+        Assert.That(ComputingReport.For(Vessel.Scenario, new Vessel().Engine.Snapshot with { Computer = null }, Vessel.Catalog), Is.Null);
     }
 
     [Test]
     public void ItSaysWhatTheMachineIsFor()
     {
         Assert.That(
-            Report.Purpose,
+            ComputingReport.Purpose,
             Is.EqualTo("Does the vessel's heavy calculation: simulations of a trip, and research when there is some."));
     }
 
@@ -159,7 +233,10 @@ public class ComputingReportTests
         Assert.That(simulation.CardLine, Is.EqualTo("SIMULATION · READY"));
     }
 
-    /// <summary>The card and the panel are told the report on every snapshot, so one that has not changed is the same report.</summary>
+    /// <summary>
+    /// The card and the panel are told the report on every snapshot, so one that has not changed is the same report, by what its
+    /// services hold: their words are made on each read, and two lists of the same words are still two lists.
+    /// </summary>
     [Test]
     public void TheReport_IsTheSameWhileNothingChanges()
     {

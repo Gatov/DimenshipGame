@@ -40,7 +40,7 @@ public sealed partial class ComputingSection : InspectorSection
 
     public ComputingSection(ShellContext context)
         : this(
-            new Tile(ComputingReport.ComputeCaption, new StageIcon("status", "rate")),
+            new Tile(ComputingReport.UseCaption, new StageIcon("status", "rate")),
             new Tile(ComputingReport.PowerCaption, new StageIcon("status", "energy")),
             Wrapped(ShellTheme.Prose),
             ComputingServices.All.Select(service => new ServiceBox(service)).ToArray())
@@ -69,9 +69,9 @@ public sealed partial class ComputingSection : InspectorSection
             return;
         }
 
-        _compute.Set(report.Compute, report.ComputeUnit);
-        _power.Set(report.Power, report.PowerUnit);
-        _purpose.Text = report.Purpose;
+        _compute.Set(report.CardUse, "MICRO-CORES");
+        _power.Set(report.Power, ComputingReport.PowerUnit);
+        _purpose.Text = ComputingReport.Purpose;
         _field = report.Field;
 
         // A vessel's services are the table's, in its order, so a box takes the report's entry at its own place.

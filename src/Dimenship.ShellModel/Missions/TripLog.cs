@@ -1,6 +1,7 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.ShellModel.Computing;
 using Dimenship.ShellModel.Demo;
 
 namespace Dimenship.ShellModel.Missions;
@@ -24,7 +25,14 @@ public enum TripLink
 /// (<see cref="TripLog.CanSimulate"/>), which is a second link beside the first and not another kind of <see cref="TripLink"/>:
 /// a trip that is home is replayed and simulated both.
 /// </summary>
-public sealed record TripRow(MissionId Id, long LaunchedAt, string Sentence, TripLink Link, bool Simulate);
+public sealed record TripRow(MissionId Id, long LaunchedAt, string Sentence, TripLink Link, bool Simulate)
+{
+    /// <summary>
+    /// Whether the line offers a simulation that the computer has no room for now (<see cref="SimulationGate"/>): it says so in the
+    /// link's place, and there is nothing to press.
+    /// </summary>
+    public bool SimulateBusy { get; init; }
+}
 
 /// <summary>
 /// Every trip of the campaign, for the log's missions filter, and the link a trip's line carries.
@@ -42,12 +50,14 @@ public static class TripLog
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(catalog);
+        var busy = SimulationGate.Hold(snapshot) is not null;
         return snapshot.Missions
             .Select(m => new TripRow(
                 m.Id, m.DepartedAtTick,
                 $"{snapshot.LabelOf(m.Dock)} to {EventNews.SiteOf(m, catalog)}, {Standing(m.Phase)}",
                 LinkOf(m, catalog),
-                CanSimulate(m, catalog)))
+                CanSimulate(m, snapshot, catalog)))
+            .Select(row => row with { SimulateBusy = busy && row.Simulate })
             .ToList();
     }
 
@@ -55,9 +65,14 @@ public static class TripLog
     /// Whether <paramref name="mission"/>'s line offers a simulation (trip simulation spec, Decision 11): its field is
     /// on offer, by <see cref="PastFields.Offers"/> and no test of its own, so the log never offers a field the setup
     /// would not open on. It asks nothing of the site's scene, as a replay's link does: a simulation is set up on the
-    /// launch screen, which needs none.
+    /// launch screen, which needs none. Whether the computer has room for one now is another question
+    /// (<see cref="SimulationGate"/>), but a vessel with no computer never has, and offers none.
     /// </summary>
-    public static bool CanSimulate(MissionState mission, ContentCatalog catalog) => PastFields.Offers(mission, catalog);
+    public static bool CanSimulate(MissionState mission, WorldSnapshot snapshot, ContentCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        return snapshot.Computer is not null && PastFields.Offers(mission, catalog);
+    }
 
     /// <summary>What <paramref name="mission"/>'s line opens, as the trip stands now.</summary>
     public static TripLink LinkOf(MissionState mission, ContentCatalog catalog)

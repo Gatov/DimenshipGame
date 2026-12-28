@@ -1,4 +1,5 @@
 using Dimenship.Core.Presentation;
+using Dimenship.ShellModel.Computing;
 
 namespace Dimenship.ShellModel.Missions;
 
@@ -39,6 +40,26 @@ public static class SimulationWords
 
     /// <inheritdoc cref="NoFieldYet"/>
     public const string NoFieldYetTip = "Fly a trip to a rock field first.";
+
+    /// <summary>The computer's command while a simulation is open, wherever its trip is on screen.</summary>
+    public const string Close = "CLOSE SIMULATION";
+
+    /// <summary>The service's state while one is open.</summary>
+    public const string Running = "RUNNING";
+
+    /// <summary>
+    /// What a trip's line in the log says in place of <see cref="Simulate"/> while the computer has no room for one. It gives no figures:
+    /// they change every few ticks, and a log whose text is set again scrolls to its end and drops the link under the pointer.
+    /// </summary>
+    public const string Busy = "SIMULATE · COMPUTER BUSY";
+
+    /// <summary>
+    /// Why the buttons are off while the computer has no room for a simulation, with what would make some:
+    /// <c>NEEDS 8 MICRO-CORES, 3.1 FREE. HOLD AN ORDER TO FREE SOME.</c>
+    /// </summary>
+    public static ServiceHold NoCoresFree(long needs, long free) => new(
+        $"NEEDS {CoreText.Figure(needs)}, {CoreText.Reading(free)} FREE",
+        $"NEEDS {CoreText.Figure(needs)} MICRO-CORES, {CoreText.Reading(free)} FREE. HOLD AN ORDER TO FREE SOME.");
 
     /// <summary>The sentence under the setup's title, where a launch reads <c>Send the craft to the Shallow Rift</c>.</summary>
     public const string Headline = "Try a crew on a field you have seen";

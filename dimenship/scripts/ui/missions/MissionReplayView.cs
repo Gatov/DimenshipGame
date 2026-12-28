@@ -377,7 +377,7 @@ public sealed partial class MissionReplayView : VBoxContainer
         // not home until its end. A simulation's record is no trip of the vessel's, so it finds none.
         _again = simulation is null
             && snapshot.Missions.FirstOrDefault(m => m.Id == replay.Mission.Id) is { } trip
-            && TripLog.CanSimulate(trip, _context.Catalog)
+            && TripLog.CanSimulate(trip, snapshot, _context.Catalog)
                 ? trip.Id
                 : null;
         _simulate.Visible = _again is not null;
