@@ -70,6 +70,7 @@ public sealed partial class JsonContentSource : IContentSource
             ["mining"] = MissionKind.Mining,
             ["scavenging"] = MissionKind.Scavenging,
             ["investigation"] = MissionKind.Investigation,
+            ["combat"] = MissionKind.Combat,
         };
 
     private readonly IContentFileSystem _files;
@@ -249,6 +250,7 @@ public sealed partial class JsonContentSource : IContentSource
 
         var (programList, swarmList) = LinkPrograms(
             programs, paths["programs.json"], itemList, schematicList, facilityList, kindList, purposeList, errors);
+        CheckUnlocks(stratumList, strata, purposeList, purposes, fittingList, fittings, paths, errors);
         CheckFields(
             strata, paths["strata.json"], stratumList, fittings, paths["fittings.json"], fittingList, programs, swarmList, errors);
 
@@ -953,13 +955,7 @@ public sealed partial class JsonContentSource : IContentSource
             var hazard = NonNegative(dto.HazardPermille, path, $"{at}.hazardPermille", errors);
             var kind = MissionKindOf(dto.Kind, path, $"{at}.kind", errors);
             var botLimit = Count(dto.BotLimit, path, $"{at}.botLimit", errors);
-            var unlockValid = true;
-            if (dto.Unlock is { } unlock && !IdPattern.IsMatch(unlock))
-            {
-                errors.Add(new ContentError(
-                    path, $"{at}.unlock", $"'{unlock}' does not match {ContentCatalog.IdPattern}; it names a story flag."));
-                unlockValid = false;
-            }
+            var unlockValid = Flag(dto.Unlock, path, $"{at}.unlock", errors);
 
             var purpose = SitePurpose(dto.Purpose, purposes, path, $"{at}.purpose", errors);
 

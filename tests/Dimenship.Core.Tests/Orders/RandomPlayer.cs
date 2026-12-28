@@ -39,6 +39,9 @@ public enum PlayedVessel
     /// not at all, and are repaired and replaced (drone swarm spec, Decisions 6 and 7).
     /// </summary>
     Fighting,
+
+    /// <summary><see cref="Fighting"/> on the content that ships: the lost ship, its drones and what may be fitted against them.</summary>
+    LostShip,
 }
 
 /// <summary>
@@ -233,11 +236,14 @@ internal sealed class RandomPlayer
         {
             PlayedVessel.Stocked => WithFactoryBetaOnEvenSeeds(seed),
             PlayedVessel.TwoBotFactories => WithTwoBotFactories(
-                Shipped.Catalog, Shipped.BasicSet(DefaultVessel.Hauler), Shipped.BasicSet(DefaultVessel.Hauler), Shipped.BasicSet(DefaultVessel.Hauler),
+                ShippedFight.Peace, Shipped.BasicSet(DefaultVessel.Hauler), Shipped.BasicSet(DefaultVessel.Hauler), Shipped.BasicSet(DefaultVessel.Hauler),
                 Shipped.BasicSet(DefaultVessel.Surveyor)),
             PlayedVessel.Fighting => WithTwoBotFactories(
                 ShippedFight.Catalog, ShippedFight.Fighter, ShippedFight.Fighter, ShippedFight.Fighter, ShippedFight.Miner),
-            _ => SimulationEngine.NewGame(Shipped.Catalog, Shipped.DefaultVessel.WithHoldStock(new[]
+            PlayedVessel.LostShip => WithTwoBotFactories(
+                Shipped.Catalog, Shipped.BasicSet("combat", DefaultVessel.Hauler), Shipped.BasicSet("combat", DefaultVessel.Hauler),
+                Shipped.BasicSet("combat", DefaultVessel.Surveyor), ShippedFight.Miner),
+            _ => SimulationEngine.NewGame(ShippedFight.Peace, Shipped.DefaultVessel.WithHoldStock(new[]
             {
                 new ItemAmount(DefaultVessel.BasicMetals, 6_300_000), new ItemAmount(DefaultVessel.Hydrogen, 1_500_000),
             })),
@@ -285,9 +291,9 @@ internal sealed class RandomPlayer
     /// </summary>
     private static SimulationEngine WithFactoryBetaOnEvenSeeds(int seed)
     {
-        var state = ScenarioSeeder.Seed(Shipped.Catalog, Shipped.StockedVessel);
+        var state = ScenarioSeeder.Seed(ShippedFight.Peace, Shipped.StockedVessel);
         state.Vessel.Facilities.Single(f => f.Id == DefaultVessel.FactoryB).Built |= seed % 2 == 0;
-        return new SimulationEngine(Shipped.Catalog, state);
+        return new SimulationEngine(ShippedFight.Peace, state);
     }
 
     /// <summary>A player over a world a test built, for <see cref="CheckRooms"/>.</summary>
@@ -1721,10 +1727,10 @@ internal sealed class RandomPlayer
             switch (move)
             {
                 case <= 3:
-                    return SendBots(_vessel == PlayedVessel.Fighting && _botRandom.Next(4) > 0
+                    return SendBots(ItFights && _botRandom.Next(4) > 0
                         ? ShippedFight.Fighting : PurposeOf(bots[_botRandom.Next(bots.Count)]));
                 case <= 5:
-                    return _vessel == PlayedVessel.Fighting && _botRandom.Next(2) == 0 && bots.Where(b => b.Build.Sockets.Any(s => s.Broken)).ToList() is { Count: > 0 } broken
+                    return ItFights && _botRandom.Next(2) == 0 && bots.Where(b => b.Build.Sockets.Any(s => s.Broken)).ToList() is { Count: > 0 } broken
                         ? RepairOne(broken[_botRandom.Next(broken.Count)])
                         : RefitOneOrAPair(bots[_botRandom.Next(bots.Count)]);
                 case 6:
@@ -1942,6 +1948,9 @@ internal sealed class RandomPlayer
         return fault;
     }
 
+    /// <summary>Whether this vessel's bots are sent to fight.</summary>
+    private bool ItFights => _vessel is PlayedVessel.Fighting or PlayedVessel.LostShip;
+
     private PurposeId? PurposeOf(Bot bot) => BotReading.Of(Catalog, bot.Build).Purpose;
 
     /// <summary>Unloads a random pad and sends one or two free bots of a purpose from it, to a random site that takes them.</summary>
@@ -1950,7 +1959,7 @@ internal sealed class RandomPlayer
         var pads = Docks();
         var pad = pads[_botRandom.Next(pads.Count)].Id;
         var sites = Catalog.Strata.Where(s => purpose is not null && s.Purpose == purpose).ToList();
-        if (purpose == ShippedFight.Fighting && _botRandom.Next(4) > 0)
+        if (_vessel == PlayedVessel.Fighting && purpose == ShippedFight.Fighting && _botRandom.Next(4) > 0)
         {
             // Nobody comes back from the other, and a session that is all losses breaks and mends nothing.
             sites.RemoveAll(s => s.Id != ShippedFight.Skirmish);
@@ -2183,7 +2192,7 @@ internal sealed class RandomPlayer
     /// </summary>
     private OrderRequest ARandomBot(ItemId frame)
     {
-        var sets = Catalog.Purposes.Where(p => _vessel != PlayedVessel.Fighting || p.Id == ShippedFight.Fighting)
+        var sets = Catalog.Purposes.Where(p => !ItFights || p.Id == ShippedFight.Fighting)
             .Select(p => p.BasicSet(frame)).OfType<BotBuild>().ToList();
         var build = _botRandom.Next(4) == 0 ? BotBuilds.Empty(Catalog, frame) : sets[_botRandom.Next(sets.Count)];
         return BotOrder.New(_engine.Snapshot, new BotDesign(build, null));
@@ -2256,7 +2265,7 @@ internal sealed class RandomPlayer
         var loaded = WorldSave.Read(text, Catalog, _vessel switch
         {
             PlayedVessel.Stocked => Shipped.ReadyScenarios,
-            PlayedVessel.TwoBotFactories or PlayedVessel.Fighting => new[] { LongWayHome },
+            PlayedVessel.TwoBotFactories or PlayedVessel.Fighting or PlayedVessel.LostShip => new[] { LongWayHome },
             _ => Shipped.Scenarios,
         });
         if (!loaded.Succeeded)

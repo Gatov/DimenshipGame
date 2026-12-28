@@ -151,7 +151,7 @@ public sealed partial class SimulationEngine
         // launch holoscreen asks it too, so the screen and the kernel cannot disagree.
         if (StoryLock.ClosedBy(stratum, State.StoryLocks, State.StoryFlags) is not null)
         {
-            throw new ArgumentException($"{stratum.Label} is closed until the story reaches it.");
+            throw new ArgumentException(StoryLock.Refusal(stratum.Label));
         }
 
         // Under way covers a craft preparing or unloading on the pad as well as one away from it:

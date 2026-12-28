@@ -1,6 +1,7 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
 using Dimenship.Core.Production;
+using Dimenship.Core.Programs;
 using Dimenship.Core.State;
 
 namespace Dimenship.Core.Simulation;
@@ -220,7 +221,7 @@ internal sealed class SnapshotBuilder
         {
             PreparationMaterial = _state.Vessel.Preparation?.Material,
             Orders = Orders(deliveries),
-            Programs = _state.AllPrograms(_catalog),
+            Programs = _state.AllPrograms(_catalog).Where(p => IsOpen(p.For)).ToList(),
             NewBotPrograms = NewBotPrograms(),
             Bots = _state.Bots.Bots.Select(Reading).ToList(),
             UnlockedRecipes = _catalog.Schematics.All.Select(r => r.Id).Where(_state.Progress.UnlockedSchematics.Contains).ToList(),
@@ -274,14 +275,15 @@ internal sealed class SnapshotBuilder
 
     /// <summary>
     /// The program a new bot of each purpose with any program starts on, resolved (<see cref="WorldState.NewBotProgramOf"/>),
-    /// in the catalog's order.
+    /// in the catalog's order. Work the story keeps back is left out, as its programs are of <see cref="WorldSnapshot.Programs"/>: a list
+    /// that held it would leave every screen to remember the lock for itself.
     /// </summary>
     private IReadOnlyDictionary<PurposeId, ProgramId> NewBotPrograms()
     {
         var starts = new Dictionary<PurposeId, ProgramId>();
         foreach (var purpose in _catalog.Purposes)
         {
-            if (_state.NewBotProgramOf(_catalog, purpose.Id) is { } id)
+            if (IsOpen(ProgramFor.OfPurpose(purpose.Id)) && _state.NewBotProgramOf(_catalog, purpose.Id) is { } id)
             {
                 starts[purpose.Id] = id;
             }
@@ -289,6 +291,8 @@ internal sealed class SnapshotBuilder
 
         return starts;
     }
+
+    private bool IsOpen(ProgramFor program) => StoryLock.ClosedBy(program, _catalog, _state.StoryLocks, _state.StoryFlags) is null;
 
     /// <summary>
     /// What every unfinished call and delivery has still to load, per storage and item: the stock set

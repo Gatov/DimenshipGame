@@ -744,6 +744,9 @@ public sealed record FittingDto
     /// <summary>The damage it takes before it breaks. Asked for only where a bot that carries it can be shot at.</summary>
     public long? Strength { get; init; }
 
+    /// <summary>The story flag it waits for. Never on a tool, which waits with its purpose.</summary>
+    public string? Unlock { get; init; }
+
     public string? Notes { get; init; }
 }
 
@@ -787,6 +790,9 @@ public sealed record PurposeDto
     public IReadOnlyList<string>? Targets { get; init; }
 
     public IReadOnlyList<BasicSetDto>? BasicSets { get; init; }
+
+    /// <summary>The story flag this work waits for, with its tools and its programs.</summary>
+    public string? Unlock { get; init; }
 
     public string? Notes { get; init; }
 }

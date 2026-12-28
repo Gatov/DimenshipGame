@@ -86,10 +86,11 @@ public class ShippedExpeditionTests
         Assert.That(archive.WorkTicks, Is.EqualTo(200));
     }
 
+    /// <summary>Of the demo's two sites. How long a fight lasts is nobody's to tune yet.</summary>
     [Test]
     public void TheWorkAtEachSite_IsTheTripsLongestPhase()
     {
-        foreach (var site in Shipped.Catalog.Strata)
+        foreach (var site in Shipped.Catalog.Strata.Where(s => s.Kind != MissionKind.Combat))
         {
             Assert.That(WorkAt(site, 1), Is.GreaterThan(site.TransitTicks),
                 $"{site.Id}: the demo reads as a trip to somewhere worth the visit");

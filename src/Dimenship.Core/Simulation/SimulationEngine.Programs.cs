@@ -24,6 +24,8 @@ public sealed partial class SimulationEngine
             throw new ArgumentException("No program is for this kind of facility.");
         }
 
+        RequireOpen(type);
+
         RequireName(name, type, except: null);
         RequireRules(type, rules);
 
@@ -126,6 +128,8 @@ public sealed partial class SimulationEngine
             throw new ArgumentException($"There is no purpose '{purpose}'.");
         }
 
+        RequireOpen(ProgramFor.OfPurpose(purpose));
+
         if (State.AllPrograms(Catalog).All(p => p.For != ProgramFor.OfPurpose(purpose)))
         {
             throw new ArgumentException($"No program is for {work.Label.ToLowerInvariant()}.");
@@ -145,8 +149,22 @@ public sealed partial class SimulationEngine
     private string NotFor(FacilityProgram program, PurposeId purpose) =>
         $"'{program.Label}' is no program for {Catalog.Purpose(purpose)!.Label.ToLowerInvariant()}.";
 
-    private FacilityProgram RequireProgram(ProgramId id) =>
-        State.ProgramOf(Catalog, id) ?? throw new ArgumentException($"There is no program '{id}'.");
+    /// <summary>The program of this id, refused when there is none and when the story keeps back the work it is for.</summary>
+    private FacilityProgram RequireProgram(ProgramId id)
+    {
+        var program = State.ProgramOf(Catalog, id) ?? throw new ArgumentException($"There is no program '{id}'.");
+        RequireOpen(program.For);
+        return program;
+    }
+
+    /// <summary>Refuses a command about work the story has not reached (<see cref="StoryLock"/>), by the work's name.</summary>
+    private void RequireOpen(ProgramFor type)
+    {
+        if (StoryLock.ClosedBy(type, Catalog, State.StoryLocks, State.StoryFlags) is not null)
+        {
+            throw new ArgumentException(StoryLock.Refusal(Catalog.Purpose(type.Purpose!.Value)!.Label));
+        }
+    }
 
     private FacilityProgram RequireWritten(ProgramId id)
     {

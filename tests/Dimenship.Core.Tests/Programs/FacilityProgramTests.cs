@@ -2,6 +2,7 @@ using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Tests.Content;
+using Dimenship.Core.Tests.Simulation;
 using NUnit.Framework;
 
 namespace Dimenship.Core.Tests.Programs;
@@ -386,8 +387,13 @@ public class FacilityProgramTests
     [Test]
     public void TheShippedPrograms_AreTheDesigns() => Assert.Multiple(() =>
     {
-        var design = new[] { SpecPrograms.Basic, SpecPrograms.FullLoad, SpecPrograms.BasicReactor, SpecPrograms.Empty, SpecPrograms.NearestRock };
-        var shipped = Shipped.Catalog.Programs;
+        var fighter = new FacilityProgram(new ProgramId("basic_fighter"), "Basic Fighter", SwarmVessel.Combat, SwarmVessel.FighterRules);
+        var design = new[]
+        {
+            SpecPrograms.Basic, SpecPrograms.FullLoad, SpecPrograms.BasicReactor, SpecPrograms.Empty, SpecPrograms.NearestRock, fighter,
+            SwarmVessel.GuardProgram(SwarmVessel.GuardRules),
+        };
+        var shipped = Shipped.Catalog.Programs.Concat(Shipped.Catalog.SwarmPrograms).ToList();
 
         Assert.That(shipped.Select(p => (p.Id, p.Label, p.For)), Is.EqualTo(design.Select(p => (p.Id, p.Label, p.For))));
         foreach (var (program, meant) in shipped.Zip(design))
@@ -396,12 +402,12 @@ public class FacilityProgramTests
         }
     });
 
-    /// <summary>All but the reactor's, whose steps name the shipped items and a built world has its own.</summary>
+    /// <summary>All but the reactor's, whose steps name the shipped items and a built world has its own, and the fighter's, whose work it has only where a test says.</summary>
     [Test]
     public void TheTestBuilder_CarriesTheShippedPrograms()
     {
         var built = new WorldBuilder().Catalog().Programs;
-        var shipped = Shipped.Catalog.Programs;
+        var shipped = Shipped.Catalog.Programs.Where(p => p.For != SwarmVessel.Combat).ToList();
 
         Assert.That(built.Select(p => (p.Id, p.For)), Is.EqualTo(shipped.Select(p => (p.Id, p.For))));
         Assert.That(

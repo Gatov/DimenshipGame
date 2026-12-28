@@ -265,7 +265,7 @@ public class BotReadingTests
     [Test]
     public void WhatABotLacksAtItsWork_AsksForAThruster_OnlyWhereAFieldTakesItsPurpose()
     {
-        var field = Shipped.Catalog.Strata.Single(s => s.Field is not null) with { Purpose = Mining };
+        var field = Shipped.Catalog.Stratum(DefaultVessel.ShallowRift)!;
         var noThruster = Of(Laser, power: Core);
 
         Assert.That(noThruster.LackAtItsWork(Catalog with { Strata = new[] { field } }), Is.EqualTo(BotLack.CannotFly));

@@ -72,6 +72,22 @@ public class RandomPlayTests
     /// <summary>The same on the vessel that fights, the fifth saved and loaded in each phase of a trip to a swarm too.</summary>
     private static readonly Lazy<RandomPlayResult[]> Fights = new(() => PlayWithBots(new[] { PlayedVessel.Fighting }));
 
+    /// <summary>
+    /// The same over the content that ships (the spec's Constraints: no fight strands a vessel): a retune can make its fights easy or hopeless, so
+    /// what is asked of it is only that the sums agree and every session goes on, and not how many were lost.
+    /// </summary>
+    [Test, Category("Medium")]
+    public void RandomPlay_AtTheLostShip_AgreesWithTheShots_AndGoesOn()
+    {
+        var played = PlayWithBots(new[] { PlayedVessel.LostShip });
+
+        Assert.That(played.Select(p => p.Fault).OfType<string>(), Is.Empty);
+        TestContext.Out.WriteLine(string.Join("\n", played.Select(p => $"{p.Bots}, parts {p.Parts}, sent out {p.BotMoves.GetValueOrDefault("sent out")}")));
+        Assert.That(played.Take(Seeds).Select(p => p.Bots.Home + p.Bots.Lost), Is.EqualTo(played.Take(Seeds).Select(p => p.Bots.Ever)));
+        Assert.That(played.Select(p => p.BotMoves.GetValueOrDefault("sent out")), Has.All.Positive);
+        Assert.That(played[^2].PlayedSave, Is.EqualTo(played[^1].PlayedSave).And.Not.Null, $"saved and loaded from tick {SavedFrom} on");
+    }
+
     private static RandomPlayResult[] PlayWithBots(PlayedVessel[] vessels)
     {
         var played = new RandomPlayResult[vessels.Length * Seeds + 1];

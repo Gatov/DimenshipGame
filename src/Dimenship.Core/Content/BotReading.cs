@@ -174,13 +174,17 @@ public sealed record BotReading(
         : BotLack.None;
 
     /// <summary>
-    /// <see cref="Lack(bool)"/> with no site chosen, for a screen that shows the bot by itself: it is asked for a thruster and a hold
-    /// when some site of its purpose is a field. Asked of every bot, they would have one built for a timed site alone read as
-    /// broken, and never asked, a miner that can fly nowhere would read as ready.
+    /// What it lacks with no site chosen, for a screen that shows the bot by itself: each field of its purpose is asked as a launch there
+    /// would ask it (<see cref="Lack(FieldRules)"/>), and one that would send it out is enough. Asked for a thruster and a hold whatever its
+    /// work, a bot built for a timed site alone would read as broken and a fighter with no hold as kept at home, and never asked, a miner that
+    /// can fly nowhere would read as ready.
     /// </summary>
     public BotLack LackAtItsWork(ContentCatalog catalog)
     {
         ArgumentNullException.ThrowIfNull(catalog);
-        return Lack(atField: Purpose is { } work && catalog.Strata.Any(site => site.Purpose == work && site.Field is not null));
+        var fields = catalog.Strata.Where(site => site.Purpose == Purpose && Purpose is not null).Select(site => site.Field).OfType<FieldRules>().ToList();
+        return fields.Count == 0 ? Lack(atField: false)
+            : fields.Any(field => Lack(field) == BotLack.None) ? BotLack.None
+            : Lack(fields[0]);
     }
 }

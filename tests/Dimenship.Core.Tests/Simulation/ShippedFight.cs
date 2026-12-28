@@ -9,8 +9,9 @@ namespace Dimenship.Core.Tests.Simulation;
 
 /// <summary>
 /// The shipped vessel with somewhere to fight and something to fight with, for what a trip leaves behind: a bot that is broken is mended,
-/// and one that is lost is replaced, by the factories and the lines of a whole vessel. Nothing of a fight ships yet, so the sites, the
-/// gun, the armour and every strength are written here, over the shipped frames and fittings, and every number is made up.
+/// and one that is lost is replaced, by the factories and the lines of a whole vessel. The fight that ships is taken out and one is written
+/// here over the shipped frames and fittings, its every number made up: the shipped numbers are the owner's to tune, and a test that leaned on
+/// who wins there would have to be written again with each of them.
 /// </summary>
 internal static class ShippedFight
 {
@@ -26,6 +27,9 @@ internal static class ShippedFight
 
     /// <summary>Fight, and gather: a fighter's program less its rule for going home, since one with no whole armour would never leave on it.</summary>
     public static readonly ProgramId Fight = new("fight");
+
+    /// <summary>The shipped catalog with nobody to fight and nothing to fight with, for play whose bots are never shot at.</summary>
+    public static ContentCatalog Peace { get; } = WithoutItsFight(Shipped.Catalog);
 
     public static ContentCatalog Catalog { get; } = Made();
 
@@ -72,7 +76,7 @@ internal static class ShippedFight
 
     private static ContentCatalog Made()
     {
-        var shipped = Shipped.Catalog;
+        var shipped = Peace;
         var gun = shipped.Fitting(new FittingId("mining_laser_mk1"))! with
         {
             Id = Gun, Label = "Gun", Tool = new ToolPart(Fighting, 0, SwarmVessel.Weapon(bestRange: 40_000, damage: 60)),
@@ -96,6 +100,21 @@ internal static class ShippedFight
                 .Append(Site(Skirmish, Swarm(1, 2, damage: 80, strength: 300)))
                 .Append(Site(Nest, Swarm(6, 8, damage: 600, strength: 3_000)))
                 .ToList(),
+        };
+    }
+
+    /// <summary>A catalog less all that serves the purpose of fighting: its site, its tools and armour, its kinds and its programs.</summary>
+    private static ContentCatalog WithoutItsFight(ContentCatalog catalog)
+    {
+        var purpose = catalog.Purpose(Fighting)!;
+        return catalog with
+        {
+            Fittings = catalog.Fittings.Where(f => f.Tool?.Purpose != Fighting && f.Kind != SocketKind.Defense).ToList(),
+            TargetKinds = catalog.TargetKinds.Where(k => !purpose.Targets.Contains(k.Id)).ToList(),
+            Purposes = catalog.Purposes.Where(p => p != purpose).ToList(),
+            Programs = catalog.Programs.Where(p => p.For != SwarmVessel.Combat).ToList(),
+            SwarmPrograms = Array.Empty<FacilityProgram>(),
+            Strata = catalog.Strata.Where(s => s.Purpose != Fighting).ToList(),
         };
     }
 

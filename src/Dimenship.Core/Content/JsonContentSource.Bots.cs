@@ -153,6 +153,12 @@ public sealed partial class JsonContentSource
             var thruster = Thruster(dto.Thruster, kind, path, $"{at}.thruster", errors);
             CheckAcceleration(thruster, mass, items, path, $"{at}.thruster.force", errors);
             var strength = dto.Strength is null ? null : Strength(dto.Strength, path, $"{at}.strength", errors);
+            Flag(dto.Unlock, path, $"{at}.unlock", errors);
+            if (dto.Unlock is not null && kind == SocketKind.Tool)
+            {
+                errors.Add(new ContentError(path, $"{at}.unlock", "is on a tool, which waits with the purpose it is for."));
+            }
+
             if (errors.Count > before)
             {
                 continue;
@@ -160,7 +166,7 @@ public sealed partial class JsonContentSource
 
             result.Add(new FittingDefinition(
                 new FittingId(id!), label!, kind!.Value, volume!.Value, mass!.Value, power!.Value, cost,
-                new EnergyAmount(energy!.Value), tool, thruster, strength));
+                new EnergyAmount(energy!.Value), tool, thruster, strength, dto.Unlock));
         }
 
         return result;
@@ -290,13 +296,78 @@ public sealed partial class JsonContentSource
             }
 
             var sets = BasicSets(dto.BasicSets, items, fittings, path, $"{at}.basicSets", errors);
+            Flag(dto.Unlock, path, $"{at}.unlock", errors);
             if (errors.Count == before)
             {
-                result.Add(new PurposeDefinition(new PurposeId(id!), label!, letter!.Value, targets, sets));
+                result.Add(new PurposeDefinition(new PurposeId(id!), label!, letter!.Value, targets, sets, dto.Unlock));
             }
         }
 
         return result;
+    }
+
+    /// <summary>Whether a story flag content names could be one: null, or written as an id is.</summary>
+    private static bool Flag(string? unlock, string path, string at, List<ContentError> errors)
+    {
+        if (unlock is null || IdPattern.IsMatch(unlock))
+        {
+            return true;
+        }
+
+        errors.Add(new ContentError(path, at, $"'{unlock}' does not match {ContentCatalog.IdPattern}; it names a story flag."));
+        return false;
+    }
+
+    /// <summary>
+    /// What the story keeps back has to come open together (drone swarm spec, Decision 20). A flag no site waits for is one no world
+    /// may record, so what named it would stay closed for good. A site whose work waits must wait for the same flag, or the story would open
+    /// a place nobody can be sent to. And a basic set of work that is open may hold no part that waits, since a screen would offer a bot the
+    /// kernel refuses.
+    /// </summary>
+    private static void CheckUnlocks(
+        IReadOnlyList<StratumDefinition> strata, StrataFile strataFile, IReadOnlyList<PurposeDefinition> purposes, PurposesFile purposesFile,
+        IReadOnlyList<FittingDefinition> fittings, FittingsFile fittingsFile, IReadOnlyDictionary<string, string> paths, List<ContentError> errors)
+    {
+        // Read off what the files say, so a site refused for a fault of its own is not also said to be missing here.
+        var recorded = (strataFile.Strata ?? Array.Empty<StratumDto>()).Select(s => s.Unlock).OfType<string>().ToHashSet();
+        string Place<T>(string list, IReadOnlyList<T>? file, Func<T, bool> named) =>
+            $"{list}[{(file ?? Array.Empty<T>()).TakeWhile(dto => !named(dto)).Count()}]";
+
+        foreach (var purpose in purposes)
+        {
+            var at = Place("purposes", purposesFile.Purposes, dto => dto.Id == purpose.Id.Value);
+            if (purpose.Unlock is { } flag && !recorded.Contains(flag))
+            {
+                errors.Add(new ContentError(paths["purposes.json"], $"{at}.unlock", $"no site waits for '{flag}', so nothing could record it."));
+            }
+
+            for (var i = 0; i < purpose.BasicSets.Count; i++)
+            {
+                foreach (var id in purpose.BasicSets[i].Sockets.Select(s => s.Fitting))
+                {
+                    if (fittings.FirstOrDefault(f => f.Id == id) is { Tool: null, Unlock: { } waits } part && waits != purpose.Unlock)
+                    {
+                        errors.Add(new ContentError(
+                            paths["purposes.json"], $"{at}.basicSets[{i}]", $"holds {part.Label}, which waits for '{waits}', and the purpose does not."));
+                    }
+                }
+            }
+        }
+
+        foreach (var fitting in fittings.Where(f => f.Unlock is { } flag && !recorded.Contains(flag)))
+        {
+            var at = Place("fittings", fittingsFile.Fittings, dto => dto.Id == fitting.Id.Value);
+            errors.Add(new ContentError(paths["fittings.json"], $"{at}.unlock", $"no site waits for '{fitting.Unlock}', so nothing could record it."));
+        }
+
+        foreach (var site in strata)
+        {
+            if (site.Purpose is { } work && purposes.First(p => p.Id == work).Unlock is { } flag && site.Unlock != flag)
+            {
+                var at = Place("strata", strataFile.Strata, dto => dto.Id == site.Id.Value);
+                errors.Add(new ContentError(paths["strata.json"], $"{at}.unlock", $"has to be '{flag}', which '{work}' waits for: nobody could be sent there before."));
+            }
+        }
     }
 
     /// <summary>

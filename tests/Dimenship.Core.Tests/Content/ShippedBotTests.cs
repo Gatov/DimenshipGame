@@ -13,6 +13,7 @@ public class ShippedBotTests
 {
     private static readonly PurposeId Mining = new("mining");
     private static readonly PurposeId Evidence = new("evidence");
+    private static readonly PurposeId Fighting = new("combat");
     private static readonly ItemId BasicMetals = new("basic_metals");
     private static readonly ItemId TechnicalMaterials = new("technical_materials");
 
@@ -77,6 +78,7 @@ public class ShippedBotTests
                 var reading = BotReading.Of(Catalog, set);
                 Assert.That(reading.Purpose, Is.EqualTo(purpose.Id), $"{purpose.Id} on {set.Frame}");
                 Assert.That(reading.Lack(atField: purpose.Id == Mining), Is.EqualTo(BotLack.None), $"{purpose.Id} on {set.Frame}");
+                Assert.That(reading.LackAtItsWork(Catalog), Is.EqualTo(BotLack.None), $"{purpose.Id} on {set.Frame}");
             }
         }
 
@@ -86,6 +88,7 @@ public class ShippedBotTests
             {
                 (Mining, DefaultVessel.Hauler), (Mining, DefaultVessel.Surveyor),
                 (Evidence, DefaultVessel.Hauler), (Evidence, DefaultVessel.Surveyor),
+                (Fighting, DefaultVessel.Hauler), (Fighting, DefaultVessel.Surveyor),
             }));
     }
 
@@ -103,8 +106,8 @@ public class ShippedBotTests
     }
 
     [Test]
-    public void ThePurposesLetters_AreMAndE() =>
-        Assert.That(Catalog.Purposes.Select(p => (p.Id, p.Letter)), Is.EqualTo(new[] { (Mining, 'M'), (Evidence, 'E') }));
+    public void ThePurposesLetters_AreM_E_AndF() =>
+        Assert.That(Catalog.Purposes.Select(p => (p.Id, p.Letter)), Is.EqualTo(new[] { (Mining, 'M'), (Evidence, 'E'), (Fighting, 'F') }));
 
     [Test]
     public void TheFramesLetters_AreHAndS() =>

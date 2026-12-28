@@ -184,7 +184,13 @@ internal sealed class EngineOrderWorld(
     public bool IsBot(ItemId item) => acceptance.IsBot(item);
 
     /// <inheritdoc />
-    public string? FaultOf(BotBuild build) => BotBuilds.Fault(catalog, build);
+    /// <remarks>
+    /// The story's lock is asked here (drone swarm spec, Decision 20), so a new bot and a refit are refused for it by one question, when
+    /// planned and when placed. Held by a screen alone it would be a lock any other caller walks past.
+    /// </remarks>
+    public string? FaultOf(BotBuild build) =>
+        BotBuilds.Fault(catalog, build)
+        ?? (StoryLock.FirstClosed(build, catalog, state.StoryLocks, state.StoryFlags) is { } closed ? StoryLock.Refusal(closed.Label) : null);
 
     /// <inheritdoc />
     public SchematicDefinition RecipeOf(TaskAction job) => JobRecipe.Of(catalog, job);

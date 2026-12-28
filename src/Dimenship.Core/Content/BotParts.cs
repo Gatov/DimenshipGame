@@ -61,6 +61,10 @@ public sealed record FrameDefinition(
 /// none, which it need not while no bot that carries it can be shot at. It is no 0: a fitting that broke at a touch would be
 /// a number somebody forgot, and would look like one somebody chose.
 /// </para>
+/// <para>
+/// <see cref="Unlock"/> is the story flag it waits for (Decision 20), and never set on a tool, which is closed with the work it is for
+/// (<see cref="StoryLock"/>).
+/// </para>
 /// </summary>
 public sealed record FittingDefinition(
     FittingId Id,
@@ -73,7 +77,8 @@ public sealed record FittingDefinition(
     EnergyAmount Energy,
     ToolPart? Tool,
     ThrusterPart? Thruster,
-    long? Strength = null);
+    long? Strength = null,
+    string? Unlock = null);
 
 /// <summary>
 /// What a tool adds: the work it is for, how much of a target it cuts in a tick, in milli-units, which is 0 for a tool that
@@ -92,13 +97,19 @@ public sealed record ThrusterPart(long Force, long TurnTicks);
 /// Content and not an enum, so gas or combat is a catalog edit. A purpose is asked of the tool and never of the frame, since
 /// either frame may carry any tool.
 /// </para>
+/// <para>
+/// <see cref="Unlock"/> is the story flag this work waits for, with every tool and program for it, or null for one open from the start
+/// (drone swarm spec, Decision 20). It is authored and not read off the sites that want the work: an investigation's site may wait while its
+/// bots are built.
+/// </para>
 /// </summary>
 public sealed record PurposeDefinition(
     PurposeId Id,
     string Label,
     char Letter,
     IReadOnlyList<TargetKindId> Targets,
-    IReadOnlyList<BotBuild> BasicSets)
+    IReadOnlyList<BotBuild> BasicSets,
+    string? Unlock = null)
 {
     /// <summary>What a bot on <paramref name="frame"/> is fitted with for this purpose, or null where the purpose has no set for it.</summary>
     public BotBuild? BasicSet(ItemId frame) => BasicSets.FirstOrDefault(set => set.Frame == frame);

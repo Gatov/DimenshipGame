@@ -333,13 +333,4 @@ public class SwarmLoaderTests
     [Test]
     public void AYieldOfNothing_IsRefused_WhereThereAreRocks() => AssertOnlyError(
         WithRocks().Edit(ContentTree.Strata, "\"quantity\": 4000", "\"quantity\": 0"), "strata[0].yields[0].quantity");
-
-    /// <summary>Nothing of a fight ships yet (step 5 of the spec), so no shipped screen has met one.</summary>
-    [Test]
-    public void TheShippedContent_HasNoSwarm_NoWeapon_AndNoSwarmProgram()
-    {
-        Assert.That(Shipped.Catalog.Strata.Select(s => s.Field?.Swarm), Is.All.Null);
-        Assert.That(Shipped.Catalog.Fittings.Select(f => (f.Tool?.Weapon, f.Strength)), Is.All.EqualTo(((WeaponPart?)null, (long?)null)));
-        Assert.That(Shipped.Catalog.SwarmPrograms, Is.Empty);
-    }
 }

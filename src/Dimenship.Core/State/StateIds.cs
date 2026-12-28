@@ -112,14 +112,15 @@ public enum AlertCode
 }
 
 /// <summary>
-/// What a mission is for: the GDD's MVP set. A site declares its kind (<c>strata.json</c>); the
-/// publisher demo ships a mining site and an investigation site.
+/// What a mission is for: the GDD's MVP set, and combat (drone swarm spec, Decision 1), which is appended. A site declares its kind
+/// (<c>strata.json</c>).
 /// </summary>
 public enum MissionKind
 {
     Mining,
     Scavenging,
     Investigation,
+    Combat,
 }
 
 /// <summary>
