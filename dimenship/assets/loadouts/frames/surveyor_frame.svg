@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
   <!-- Surveyor Frame: the evidence bot of the corridor trip, large (assets/missions/glyphs/evidence_bot.json). A
        flattened hemisphere with its flat side up, two clamps on its back, a fin behind, an antenna and two thrusters at the
-       rim. Line art only: colour and glow are the shader's. Every ringed port is a socket connector, drawn whether or not
+       rim. The tool is a drawing of its own (../tools/). Line art only: colour and glow are the shader's. Every ringed port is a socket connector, drawn whether or not
        anything is fitted. Port centres must match surveyor_frame.json. -->
   <path d="M340 300 H860 C860 410 740 470 600 470 C460 470 340 410 340 300 Z"/>
   <path d="M356 318 H844" stroke-width="1"/>
@@ -23,8 +23,6 @@
   <path d="M808 430 L820 470 H762 L772 452"/>
   <path d="M812 470 L806 500 H776 L770 470"/>
   <path d="M802 508 L791 556 L780 508" stroke-width="1"/>
-  <circle cx="790" cy="362" r="32"/>
-  <circle cx="790" cy="362" r="22" stroke-width="1"/>
   <circle cx="790" cy="362" r="10"/>
   <circle cx="790" cy="362" r="4" stroke-width="1"/>
   <rect x="556" y="350" width="88" height="56" rx="6"/>

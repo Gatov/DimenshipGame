@@ -19,10 +19,14 @@ public class DemoArtTests
         Assert.That(AllArt(), Is.Not.Empty);
         foreach (var path in AllArt())
         {
-            var file = Path.Combine(AppContext.BaseDirectory, "assets", path);
-            Assert.That(File.Exists(file), Is.True, $"{path} is shipped under assets");
+            var art = MountedArt.Read(path, part =>
+            {
+                var file = Path.Combine(AppContext.BaseDirectory, "assets", part);
+                return File.Exists(file) ? File.ReadAllText(file) : null;
+            });
+            Assert.That(art.Problem, Is.Null, $"{path} is shipped under assets");
 
-            var result = SvgStrokes.Parse(File.ReadAllText(file));
+            var result = SvgStrokes.Parse(art.Svg!);
             Assert.That(result.Warnings, Is.Empty, $"{path} traces with no warnings");
             Assert.That(result.Drawing, Is.Not.Null, $"{path} traces");
             Assert.That(result.Drawing!.Strokes, Is.Not.Empty, $"{path} has strokes to draw");
@@ -51,11 +55,11 @@ public class DemoArtTests
         string[] Art(string id) => PublisherDemo.Beats.Single(b => b.Id == id).Art.ToArray();
 
         Assert.That(Art("build_pad"), Is.EqualTo(new[] { "demo/launch_pad.svg" }));
-        Assert.That(Art("extraction_bot"), Is.EqualTo(new[] { "loadouts/frames/hauler_frame.svg" }));
+        Assert.That(Art("extraction_bot"), Is.EqualTo(new[] { "loadouts/frames/hauler_frame.svg+loadouts/tools/mining_laser_mk1.svg" }));
         Assert.That(Art("rift"), Is.EqualTo(new[] { "missions/scenes/shallow_rift.svg" }));
         Assert.That(Art("automate_pad"), Is.EqualTo(new[] { "demo/launch_pad.svg" }));
         Assert.That(Art("lawyer"), Is.EqualTo(new[] { "demo/lawyer.svg" }));
-        Assert.That(Art("evidence_bot"), Is.EqualTo(new[] { "loadouts/frames/surveyor_frame.svg" }));
+        Assert.That(Art("evidence_bot"), Is.EqualTo(new[] { "loadouts/frames/surveyor_frame.svg+loadouts/tools/high_res_evidence_camera.svg" }));
         Assert.That(Art("watch"), Is.EqualTo(new[] { "missions/scenes/native_day_behind.svg" }));
         Assert.That(Art("lead"), Is.EqualTo(new[] { "demo/corridor.svg" }));
         Assert.That(Art("answer"), Is.EqualTo(new[] { "demo/lawyer.svg" }));

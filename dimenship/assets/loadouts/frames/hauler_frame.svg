@@ -2,7 +2,7 @@
   <!-- Hauler Frame, a space hull: the extraction bot seen from the side, nose to the right. Line
        art only: colour and glow are the shader's. A chamfered pressure body with the main ion
        engine aft and two outrigger ion pods on struts, a radiator fin and the sensor mast on the
-       spine, and forward the electrostatic collector's cone with the mining laser on its axis.
+       spine, and a bare docking ring on the nose: the tool is a drawing of its own (../tools/).
        Every ringed port is a socket connector, drawn whether or not anything is fitted. Port
        centres must match hauler_frame.json. -->
   <!-- Hull: a chamfered pressure body, seams and greebles. -->
@@ -45,19 +45,11 @@
   <path d="M434 294 H424 M441 288 V278" stroke-width="1"/>
   <rect x="434" y="440" width="14" height="12" rx="2"/>
   <path d="M434 446 H424 M441 452 V462" stroke-width="1"/>
-  <!-- The electrostatic collector: a cone of electrode bands flaring to the mouth. -->
-  <path d="M730 336 L920 226 M730 404 L920 514"/>
-  <path d="M730 354 L920 290 M730 386 L920 450" stroke-width="1"/>
-  <ellipse cx="790" cy="370" rx="10" ry="69" stroke-width="1.5"/>
-  <ellipse cx="855" cy="370" rx="16" ry="106" stroke-width="1.5"/>
-  <ellipse cx="920" cy="370" rx="24" ry="144"/>
-  <ellipse cx="920" cy="370" rx="18" ry="134" stroke-width="1"/>
-  <!-- The mining laser on the collector's axis: barrel, cooling rings, emitter head (tool). -->
-  <rect x="730" y="361" width="140" height="18" rx="3"/>
-  <path d="M760 356 V384 M790 356 V384 M820 356 V384" stroke-width="1"/>
-  <path d="M870 354 H892 L906 364 V376 L892 386 H870 Z"/>
-  <circle cx="884" cy="370" r="10"/>
-  <circle cx="884" cy="370" r="4" stroke-width="1"/>
+  <!-- Docking ring on the nose, where a tool is mounted (tool). -->
+  <path d="M730 358 H741 M730 382 H741"/>
+  <circle cx="752" cy="370" r="16"/>
+  <circle cx="752" cy="370" r="10"/>
+  <circle cx="752" cy="370" r="4" stroke-width="1"/>
   <!-- Armour skirt under the hull (defense). -->
   <path d="M520 440 L532 456 H638 L650 440"/>
   <path d="M556 440 L562 456 M585 440 V456 M614 440 L608 456" stroke-width="1"/>

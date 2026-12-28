@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="320" viewBox="0 0 480 320" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Pulse Gun Mk1 on a bot: a short twin barrel on a turning ring. Drawn as it
+       is mounted, facing right, with the centre of the frame's tool port at the middle of the canvas (240, 160);
+       MountedArt puts it there. Line art only: colour and glow are the shader's. -->
+  <path d="M256 150 H262 M256 170 H262"/>
+  <circle cx="294" cy="160" r="34"/>
+  <circle cx="294" cy="160" r="18" stroke-width="1"/>
+  <path d="M294 130 V138 M294 182 V190 M264 160 H272" stroke-width="1"/>
+  <path d="M325 146 H376 V156 H328 M328 164 H376 V174 H325"/>
+  <path d="M340 146 V156 M340 164 V174 M356 146 V156 M356 164 V174" stroke-width="1"/>
+  <path d="M376 142 H386 V178 H376 Z" stroke-width="1.5"/>
+</svg>

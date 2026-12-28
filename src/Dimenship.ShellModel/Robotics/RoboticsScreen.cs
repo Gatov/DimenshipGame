@@ -479,23 +479,26 @@ public sealed class RoboticsScreen : IParked
     private IReadOnlyList<RosterRow> RosterOf(WorldSnapshot snapshot)
     {
         var rows = snapshot.Bots
-            .Select(b => new RosterRow(b.Id, null, b.Kind, b.Name, BotPlace.Of(b, snapshot), null, !_onDraft && b.Id == _picked, CardWords.Damage(b.Build)))
+            .Select(b => new RosterRow(b.Id, null, b.Kind, GlyphOf(b.Build), b.Name, BotPlace.Of(b, snapshot), null, !_onDraft && b.Id == _picked, CardWords.Damage(b.Build)))
             .ToList();
         foreach (var order in snapshot.Orders)
         {
             if (BotOrder.Progress(snapshot, order.Id) is { } progress)
             {
-                rows.Add(new RosterRow(null, order.Id, order.Goal.Item, New, BotPlace.BeingBuilt, progress.Words, false));
+                var design = order.Jobs.Select(j => (j.Work as Assemble)?.Design.Build).FirstOrDefault(b => b is not null);
+                rows.Add(new RosterRow(null, order.Id, order.Goal.Item, design is null ? BotArt.Glyph(_catalog, order.Goal.Item, null) : GlyphOf(design), New, BotPlace.BeingBuilt, progress.Words, false));
             }
         }
 
         if (Draft is { } draft)
         {
-            rows.Add(new RosterRow(null, null, draft.Build.Frame, New, BotPlace.Draft, null, _onDraft));
+            rows.Add(new RosterRow(null, null, draft.Build.Frame, GlyphOf(draft.Build), New, BotPlace.Draft, null, _onDraft));
         }
 
         return rows;
     }
+
+    private string GlyphOf(BotBuild build) => BotArt.Glyph(_catalog, build.Frame, BotArt.ToolOf(_catalog, build));
 
     private IReadOnlyList<FittingChoice> ChoicesNow()
     {

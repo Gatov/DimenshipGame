@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="320" viewBox="0 0 480 320" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- High-Res Evidence Camera on a bot: the lens round the port, which on the Surveyor lies in the bowl. Drawn as it
+       is mounted, facing right, with the centre of the frame's tool port at the middle of the canvas (240, 160);
+       MountedArt puts it there. Line art only: colour and glow are the shader's. -->
+  <circle cx="240" cy="160" r="32"/>
+  <circle cx="240" cy="160" r="22" stroke-width="1"/>
+</svg>

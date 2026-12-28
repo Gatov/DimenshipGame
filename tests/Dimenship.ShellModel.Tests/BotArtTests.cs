@@ -14,6 +14,9 @@ public class BotArtTests
 {
     private static readonly ItemDefinition[] Frames = Vessel.Catalog.Items.Where(i => i.Frame is not null).ToArray();
 
+    /// <summary>Every tool that ships, and none.</summary>
+    private static readonly FittingId?[] Tools = Vessel.Catalog.Fittings.Where(f => f.Tool is not null).Select(f => (FittingId?)f.Id).Append(null).ToArray();
+
     /// <summary>
     /// The smallest stage the view gives, then the ones a 1920x1080 window comes to with the console open and closed. Boxes
     /// keep their size while the drawing scales, so each is another layout.
@@ -63,14 +66,56 @@ public class BotArtTests
             foreach (var fitting in Vessel.Catalog.Fittings)
             {
                 Assert.That(PathOf(BotArt.Fitting(fitting.Id)), Does.Exist, fitting.Label);
+                if (fitting.Tool is not null)
+                {
+                    Assert.That(PathOf(BotArt.Tool(fitting.Id)), Does.Exist, $"{fitting.Label}, as it is mounted");
+                }
             }
 
             foreach (var frame in Frames)
             {
                 Assert.That(PathOf(BotArt.Drawing(frame.Id)), Does.Exist, frame.Label);
-                Assert.That(PathOf(BotArt.Glyph(frame.Id)), Does.Exist, frame.Label);
+                foreach (var tool in Tools)
+                {
+                    Assert.That(PathOf(BotArt.Glyph(Vessel.Catalog, frame.Id, tool)), Does.Exist, $"{frame.Label} with {tool}");
+                }
             }
         });
+    }
+
+    /// <summary>
+    /// Every frame with every tool is one drawing that can be traced, cropped and rasterised, all of it on the canvas and no two alike. The hauler's frame once
+    /// had the miner's cone drawn into it, and a bot refitted with a gun was still shown with that.
+    /// </summary>
+    [Test]
+    public void ABotsPicture_ShowsTheToolItHas()
+    {
+        foreach (var frame in Frames)
+        {
+            var strokes = new List<int>();
+            foreach (var tool in Tools)
+            {
+                var picture = MountedArt.Read(BotArt.Picture(frame.Id, tool), art => File.Exists(PathOf(art)) ? Read(art) : null);
+                Assert.That((picture.Problem, picture.Svg is null), Is.EqualTo(((string?)null, false)), $"{frame.Label} with {tool}");
+
+                var traced = SvgStrokes.Parse(picture.Svg!);
+                Assert.That(traced.Warnings, Is.Empty, $"{frame.Label} with {tool}");
+                var points = traced.Drawing!.Strokes.SelectMany(s => s.Points).ToList();
+                Assert.That(points.All(p => p.X is >= 0 and <= 1200 && p.Y is >= 0 and <= 720), Is.True, $"{frame.Label} with {tool}");
+                strokes.Add(points.Count);
+            }
+
+            Assert.That(strokes, Is.Unique, frame.Label);
+            Assert.That(strokes[^1], Is.EqualTo(strokes.Min()), "with no tool there is the bare frame");
+        }
+    }
+
+    [Test]
+    public void AHaulersGlyph_ShowsWhatItIsFor()
+    {
+        string Of(string? tool) => Path.GetFileNameWithoutExtension(BotArt.Glyph(Vessel.Catalog, new("hauler"), tool is null ? null : new FittingId(tool)));
+
+        Assert.That(new[] { Of("mining_laser_mk1"), Of("pulse_gun_mk1"), Of("high_res_evidence_camera"), Of(null) }, Is.EqualTo(new[] { "miner", "fighter", "hauler", "hauler" }));
     }
 
     /// <summary>Godot's rasteriser takes the process down on a source that is not well-formed (<see cref="SvgSource"/>).</summary>
@@ -78,7 +123,8 @@ public class BotArtTests
     public void TheNewDrawings_AreWellFormed()
     {
         var drawings = Vessel.Catalog.Fittings.Select(f => BotArt.Fitting(f.Id))
-            .Concat(Frames.SelectMany(f => new[] { BotArt.Drawing(f.Id), BotArt.Glyph(f.Id) }));
+            .Concat(Frames.SelectMany(f => Tools.Select(t => BotArt.Glyph(Vessel.Catalog, f.Id, t)).Append(BotArt.Drawing(f.Id))))
+            .Concat(Tools.OfType<FittingId>().Select(BotArt.Tool)).Distinct();
 
         foreach (var drawing in drawings)
         {

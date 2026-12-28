@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="320" viewBox="0 0 480 320" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Mining Laser Mk1 on a bot: the barrel with its cooling rings and emitter head, on the axis of the
+       electrostatic collector, a cone of electrode bands flaring to the mouth that catches the dust it cuts. Drawn as it
+       is mounted, facing right, with the centre of the frame's tool port at the middle of the canvas (240, 160);
+       MountedArt puts it there. Line art only: colour and glow are the shader's. -->
+  <path d="M218 126 L408 16 M218 194 L408 304"/>
+  <path d="M218 144 L408 80 M218 176 L408 240" stroke-width="1"/>
+  <ellipse cx="278" cy="160" rx="10" ry="69" stroke-width="1.5"/>
+  <ellipse cx="343" cy="160" rx="16" ry="106" stroke-width="1.5"/>
+  <ellipse cx="408" cy="160" rx="24" ry="144"/>
+  <ellipse cx="408" cy="160" rx="18" ry="134" stroke-width="1"/>
+  <rect x="258" y="151" width="100" height="18" rx="3"/>
+  <path d="M278 146 V174 M304 146 V174 M330 146 V174" stroke-width="1"/>
+  <path d="M358 144 H380 L394 154 V166 L380 176 H358 Z"/>
+  <path d="M368 144 V176" stroke-width="1"/>
+</svg>

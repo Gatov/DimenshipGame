@@ -12,8 +12,8 @@ namespace Dimenship.Ui;
 /// The middle of a bot's card: its frame drawn as projected line art, a <see cref="FittingBox"/> for each socket, and a leader
 /// from each box to the part it sits in (bot equipment spec, Decision 10).
 /// <para>
-/// The drawing never changes with what is fitted: there is one a frame, with every connector drawn, and fittings show only in
-/// their boxes. The boxes stand where the frame's sidecar puts them and are <b>never moved</b> to avoid each other. A stage too
+/// The drawing shows the frame, with every connector, and the tool that is fitted, planned or drafted: a bot is told by its tool, and a gun fitted under
+/// a miner's cone read as a refit that had not worked. Every other fitting shows only in its box (<see cref="MountedArt"/>). The boxes stand where the frame's sidecar puts them and are <b>never moved</b> to avoid each other. A stage too
 /// small for that says so, since a layout worked out here would be a second answer to where a box belongs. With no usable art
 /// the boxes stand in a plain column under the problem, because a bot can be fitted without its picture.
 /// </para>
@@ -176,7 +176,8 @@ public sealed partial class BotStage : Control
         _art.Position = new Vector2(fit.OffsetX, fit.OffsetY);
         _art.Size = new Vector2(
             StageGeometry.Scale(art.Canvas.W, fit.ScalePermille), StageGeometry.Scale(art.Canvas.H, fit.ScalePermille));
-        _art.Texture = FrameArtLibrary.Rasterise(frame, entry, fit.ScalePermille);
+        _art.Texture = FrameArtLibrary.Rasterise(
+            frame, _shown.FirstOrDefault(box => box.Socket == MountedArt.ToolSocket)?.Fitting, entry, fit.ScalePermille);
 
         var rects = new List<(int X, int Y, int W, int H)>();
         var leaders = new List<IReadOnlyList<(int X, int Y)>>();

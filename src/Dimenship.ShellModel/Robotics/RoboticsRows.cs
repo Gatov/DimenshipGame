@@ -11,10 +11,10 @@ namespace Dimenship.ShellModel.Robotics;
 /// <summary>
 /// One line of the roster: a bot by name, an order for a new one (<paramref name="Order"/>), or the draft, which is neither.
 /// <paramref name="Where"/> is where it is in words, <paramref name="Progress"/> an order's own progress, and
-/// <paramref name="Frame"/> what its glyph is drawn from. <paramref name="Damage"/> is how much of a bot is broken, or null: a crew comes home
+/// <paramref name="Frame"/> and <paramref name="Glyph"/> what it is built on and its small picture (<see cref="BotArt.Glyph"/>). <paramref name="Damage"/> is how much of a bot is broken, or null: a crew comes home
 /// under its old names, and without a word here each would have to be opened to find the one to mend. Only a bot and the draft can be picked: an ordered bot is nobody yet.
 /// </summary>
-public sealed record RosterRow(BotId? Bot, OrderId? Order, ItemId Frame, string Name, string Where, string? Progress, bool Picked, string? Damage = null)
+public sealed record RosterRow(BotId? Bot, OrderId? Order, ItemId Frame, string Glyph, string Name, string Where, string? Progress, bool Picked, string? Damage = null)
 {
     public bool IsDraft => Bot is null && Order is null;
 }
