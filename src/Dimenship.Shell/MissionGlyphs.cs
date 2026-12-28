@@ -38,7 +38,7 @@ public static class MissionGlyphs
     public static int Side(string name) => name switch
     {
         "craft" or "craft_drive" => CraftSide,
-        "miner" or "surveyor" => MinerSide,
+        "miner" or "surveyor" or "fighter" or "drone" => MinerSide,
         _ => throw new ArgumentOutOfRangeException(nameof(name), name, "No glyph has this name."),
     };
 }

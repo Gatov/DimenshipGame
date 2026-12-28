@@ -120,8 +120,6 @@ public sealed class FieldRun : IEquatable<FieldRun>
     private readonly IReadOnlyList<IReadOnlyList<Flier>> _dronePaths;
     private readonly IReadOnlyList<long?> _droneDowns;
 
-    /// <summary>The swarm the scrap is of, whose numbers its legs are read with.</summary>
-    private readonly SwarmRules? _swarm;
 
     internal FieldRun(
         long workTicks, ItemId item, long landed, long hold, IReadOnlyList<FieldRock> rocks, IReadOnlyList<BotReading> readings,
@@ -145,7 +143,7 @@ public sealed class FieldRun : IEquatable<FieldRun>
         Outcomes = outcomes;
         _droneDowns = droneDowns;
         Shots = shots;
-        _swarm = swarm;
+        Swarm = swarm;
     }
 
     public long WorkTicks { get; }
@@ -165,6 +163,12 @@ public sealed class FieldRun : IEquatable<FieldRun>
 
     /// <summary>Each drone's legs, by its number less 1. None where the field has no swarm.</summary>
     public IReadOnlyList<IReadOnlyList<BotLeg>> Drones { get; }
+
+    /// <summary>
+    /// The rules of the swarm the drones are of, null where there is none: whose scrap theirs is, and for the drawing where the ship lies and
+    /// how far round it they see.
+    /// </summary>
+    public SwarmRules? Swarm { get; }
 
     public IReadOnlyList<RunNote> Report { get; }
 
@@ -316,13 +320,19 @@ public sealed class FieldRun : IEquatable<FieldRun>
         Math.Min(rocks.Sum(r => r.Load) + (rules.Swarm?.ScrapOf(drones) ?? 0), hold);
 
     /// <summary>The leg a bot is on. <paramref name="bot"/> is its place in <see cref="Bots"/>, from 0, and not its bay.</summary>
-    public BotLeg LegAt(int bot, long milliTick)
+    public BotLeg LegAt(int bot, long milliTick) => LegOf(Bots[bot], milliTick) ?? Standing(Dock(Bays[bot]));
+
+    /// <summary>The leg a drone is on, by its place in <see cref="Drones"/>.</summary>
+    public BotLeg DroneLegAt(int drone, long milliTick) => LegOf(Drones[drone], milliTick) ?? Standing(_dronePaths[drone][0].At);
+
+    /// <summary>What a flier of a trip that ended as it began is on, whose work had no tick for a leg.</summary>
+    private static BotLeg Standing(FieldPoint home) => new(LegKind.Docked, 0, 0, 0, home, home, 0, 0);
+
+    private static BotLeg? LegOf(IReadOnlyList<BotLeg> legs, long milliTick)
     {
-        var legs = Bots[bot];
         if (legs.Count == 0)
         {
-            var dock = Dock(Bays[bot]);
-            return new BotLeg(LegKind.Docked, 0, 0, 0, dock, dock, 0, 0);
+            return null;
         }
 
         // By index, here and in the answers below: the scene asks them for every bot and rock on every frame, and an
@@ -396,7 +406,7 @@ public sealed class FieldRun : IEquatable<FieldRun>
     /// </summary>
     public long ScrapLeft(int drone, long milliTick) =>
         DroneDownAt(drone) is { } fell && milliTick >= fell * MilliTick
-            ? _swarm!.Drone.Scrap - TakenOf(LegKind.Load, drone + 1, milliTick)
+            ? Swarm!.Drone.Scrap - TakenOf(LegKind.Load, drone + 1, milliTick)
             : 0;
 
     /// <summary>What the crew has taken of one rock by its cuts, or of one heap by its loads.</summary>
@@ -490,7 +500,7 @@ public sealed class FieldRun : IEquatable<FieldRun>
         && Outcomes.SequenceEqual(other.Outcomes)
         && _droneDowns.SequenceEqual(other._droneDowns)
         && Shots.SequenceEqual(other.Shots)
-        && _swarm == other._swarm;
+        && Swarm == other.Swarm;
 
     private static bool Same<T>(IReadOnlyList<IReadOnlyList<T>> a, IReadOnlyList<IReadOnlyList<T>> b) =>
         a.Count == b.Count && a.Zip(b).All(pair => pair.First.SequenceEqual(pair.Second));
@@ -532,7 +542,7 @@ public sealed class FieldRun : IEquatable<FieldRun>
         }
 
         var into = Math.Clamp(milliTick - leg.Start * MilliTick, 0, (leg.End - leg.Start) * MilliTick);
-        var rate = leg.Kind == LegKind.Cut ? _readings[bot].CutsPerTick : _swarm!.LoadsPerTick;
+        var rate = leg.Kind == LegKind.Cut ? _readings[bot].CutsPerTick : Swarm!.LoadsPerTick;
         var all = leg.CargoAfter - leg.CargoBefore;
         var whole = Math.Min(all, rate * (into / MilliTick));
         return whole + Math.Min(rate, all - whole) * (into % MilliTick) / MilliTick;

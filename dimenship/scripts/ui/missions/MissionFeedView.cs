@@ -555,7 +555,7 @@ public sealed partial class MissionFeedView : Control
 
         Set(_title, title);
 
-        Set(_homeCaption, left is { } counting ? TripHeader.Caption(counting) : "LANDED");
+        Set(_homeCaption, left is { } counting ? TripHeader.Caption(counting) : TripHeader.Over(moment.Phase));
         Set(_home, left is { } until ? TripClock.Text(until.Ticks) : "");
 
         if (cargo)

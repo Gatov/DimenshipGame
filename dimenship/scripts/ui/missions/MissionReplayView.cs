@@ -287,7 +287,7 @@ public sealed partial class MissionReplayView : VBoxContainer
     private void Place()
     {
         var gap = GetThemeConstant("separation");
-        var high = ReplayLaneLayout.HeightIn((int)_body.Size.Y - gap, _lanes?.Bots.Count ?? 0);
+        var high = ReplayLaneLayout.HeightIn((int)_body.Size.Y - gap, _lanes?.All.Count ?? 0);
         var line = high > 0 ? ReplayLaneLayout.SentenceLine : 0;
 
         _lanesView.Visible = high > 0;

@@ -5,8 +5,8 @@ using Dimenship.Core.State;
 namespace Dimenship.ShellModel.Missions;
 
 /// <summary>
-/// What a bot is doing over one stretch of a lane (trip simulation spec, Decision 13). The six are a mining trip's; a
-/// mode with other work appends its own, each with a word (<see cref="ReplayWords.Of"/>) and a tone
+/// What a bot is doing over one stretch of a lane (trip simulation spec, Decision 13). The first six are a mining trip's and
+/// the rest a fight's; a mode with other work appends its own, each with a word (<see cref="ReplayWords.Of"/>) and a tone
 /// (<see cref="LaneLook.ToneOf"/>), and the view that draws a lane changes for none of them. The order is the legend's.
 /// </summary>
 public enum LaneKind
@@ -23,6 +23,15 @@ public enum LaneKind
 
     /// <summary>Standing empty, outside a wait.</summary>
     Idle,
+
+    /// <summary>After a flier of the other crew, on the way to it and round it (drone swarm spec, Decision 11).</summary>
+    Fighting,
+
+    /// <summary>Taking a fallen drone's scrap aboard.</summary>
+    Loading,
+
+    /// <summary>Lying where it fell, to the end of the work.</summary>
+    Down,
 }
 
 /// <summary>
@@ -38,7 +47,7 @@ public enum LaneTone
     /// <summary>Doing what the trip is for.</summary>
     Work,
 
-    /// <summary>Giving over what the work made.</summary>
+    /// <summary>What the work made passing from one hold to another.</summary>
     Handover,
 
     /// <summary>Time lost standing, which the player may want to mend.</summary>
@@ -49,6 +58,9 @@ public enum LaneTone
 
     /// <summary>Nothing to do and nothing wrong.</summary>
     Quiet,
+
+    /// <summary>Out of the trip for good.</summary>
+    Fallen,
 }
 
 /// <summary>
@@ -66,6 +78,9 @@ public static class LaneLook
         LaneKind.Waiting => LaneTone.Lost,
         LaneKind.Holding => LaneTone.Burdened,
         LaneKind.Idle => LaneTone.Quiet,
+        LaneKind.Fighting => LaneTone.Work,
+        LaneKind.Loading => LaneTone.Handover,
+        LaneKind.Down => LaneTone.Fallen,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "A kind of span with no tone."),
     };
 }
@@ -82,7 +97,9 @@ public sealed record LaneSpan(LaneKind Kind, long Start, long End);
 /// </summary>
 public sealed record LaneMark(long At, int Line, string Text);
 
-/// <summary>One bot's lane: the bay it flew from, its name as the report says it, its spans end to end, and its marks in order.</summary>
+/// <summary>
+/// One flier's lane: the bay it flew from, 0 for a drone, its name as the report says it, its spans end to end, and its marks in order.
+/// </summary>
 public sealed record BotLane(int Bay, string Name, IReadOnlyList<LaneSpan> Spans, IReadOnlyList<LaneMark> Marks);
 
 /// <summary>
@@ -120,17 +137,24 @@ public sealed record ReportLine(string Text, long? At)
 /// <see cref="Length"/>, which are the lengths <see cref="MissionReplay"/> plays, so a place on a lane and the scrub
 /// bar's handle over it are one moment.
 /// </para>
+/// <para>
+/// <b>Where a swarm flew each drone has a lane too</b>, under the bots' (<see cref="All"/>; drone swarm spec, Decision 16), read by the same
+/// rule from its own legs. <see cref="Bots"/> stays the crew's alone, because a lane's number there is a bot's place in the trip's crew, by
+/// which its reasons are found, and a drone has none to tell.
+/// </para>
 /// </summary>
 public sealed class ReplayLanes
 {
-    private ReplayLanes(long length, long workStart, long workEnd, IReadOnlyList<BotLane> bots, IReadOnlyList<ReportLine> report)
+    private ReplayLanes(
+        long length, long workStart, long workEnd, IReadOnlyList<BotLane> bots, IReadOnlyList<BotLane> drones, IReadOnlyList<ReportLine> report)
     {
         Length = length;
         WorkStart = workStart;
         WorkEnd = workEnd;
         Bots = bots;
+        All = bots.Concat(drones).ToList();
         Report = report;
-        Kinds = bots.SelectMany(lane => lane.Spans).Select(span => span.Kind).Distinct().OrderBy(kind => kind).ToList();
+        Kinds = All.SelectMany(lane => lane.Spans).Select(span => span.Kind).Distinct().OrderBy(kind => kind).ToList();
     }
 
     /// <summary>Launch to landing, in ticks.</summary>
@@ -144,6 +168,12 @@ public sealed class ReplayLanes
 
     /// <summary>A lane a bot, in bay order.</summary>
     public IReadOnlyList<BotLane> Bots { get; }
+
+    /// <summary>
+    /// Every lane drawn, from the top: <see cref="Bots"/>, then a lane a drone by its number. A lane's number anywhere outside this class is
+    /// its place here, so a bot's is the same in both.
+    /// </summary>
+    public IReadOnlyList<BotLane> All { get; }
 
     /// <summary>The leading lines, then one line a note of the run's report, in the report's order.</summary>
     public IReadOnlyList<ReportLine> Report { get; }
@@ -182,24 +212,31 @@ public sealed class ReplayLanes
             .Concat(run.Report.Select(note => new ReportLine(RunNote.Text(note, names), workStart + note.At)))
             .ToList();
 
-        var bots = new List<BotLane>();
-        for (var bot = 0; bot < run.Bots.Count; bot++)
+        IReadOnlyList<LaneMark> MarksOf(Func<RunNote, bool> isAbout)
         {
-            var bay = run.Bays[bot];
             var marks = new List<LaneMark>();
             for (var i = 0; i < run.Report.Count; i++)
             {
-                var note = run.Report[i];
-                if (note.At is { } at && IsAbout(note, bay))
+                if (run.Report[i] is { At: { } at } note && isAbout(note))
                 {
                     marks.Add(new LaneMark(workStart + at, first + i, report[first + i].Text));
                 }
             }
 
-            bots.Add(new BotLane(bay, names[bay], SpansOf(run.Bots[bot], WaitsOf(run, bay, workTicks), workStart, workTicks), marks));
+            return marks;
         }
 
-        return new ReplayLanes(TripClock.TripLength(site, work), workStart, workStart + workTicks, bots, report);
+        var bots = run.Bots
+            .Select((legs, bot) => (Legs: legs, Bay: run.Bays[bot]))
+            .Select(bot => new BotLane(
+                bot.Bay, names[bot.Bay], SpansOf(bot.Legs, WaitsOf(run, bot.Bay, workTicks), workStart, workTicks), MarksOf(note => IsAbout(note, bot.Bay))))
+            .ToList();
+        var drones = run.Drones
+            .Select((legs, drone) => new BotLane(
+                0, ReplayWords.Drone(drone + 1), SpansOf(legs, Array.Empty<(long, long)>(), workStart, workTicks),
+                MarksOf(note => note.Kind == RunNoteKind.DroneDown && note.Drone == drone + 1)))
+            .ToList();
+        return new ReplayLanes(TripClock.TripLength(site, work), workStart, workStart + workTicks, bots, drones, report);
     }
 
     /// <summary>
@@ -230,12 +267,12 @@ public sealed class ReplayLanes
     /// </summary>
     public LaneSpan? SpanAt(int lane, long tick)
     {
-        if (lane < 0 || lane >= Bots.Count)
+        if (lane < 0 || lane >= All.Count)
         {
             return null;
         }
 
-        foreach (var span in Bots[lane].Spans)
+        foreach (var span in All[lane].Spans)
         {
             if (span.Start <= tick && tick < span.End)
             {
@@ -251,7 +288,7 @@ public sealed class ReplayLanes
     /// there, one under the other, since two lines about one tick share one pip.
     /// </summary>
     public string MarkTip(int lane, long at) =>
-        string.Join("\n", Bots[lane].Marks.Where(mark => mark.At == at).Select(mark => mark.Text));
+        string.Join("\n", All[lane].Marks.Where(mark => mark.At == at).Select(mark => mark.Text));
 
     /// <summary>A split stands on the lane of every bot that shared the rock; any other line on its own bot's.</summary>
     private static bool IsAbout(RunNote note, int bay) =>
@@ -306,6 +343,15 @@ public sealed class ReplayLanes
                     continue;
                 case LegKind.Unload:
                     Add(LaneKind.Unloading, leg.Start, end);
+                    continue;
+                case LegKind.Engage:
+                    Add(LaneKind.Fighting, leg.Start, end);
+                    continue;
+                case LegKind.Load:
+                    Add(LaneKind.Loading, leg.Start, end);
+                    continue;
+                case LegKind.Down:
+                    Add(LaneKind.Down, leg.Start, end);
                     continue;
             }
 

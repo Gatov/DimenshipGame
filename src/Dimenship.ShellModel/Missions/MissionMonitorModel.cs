@@ -280,7 +280,7 @@ public sealed class MissionMonitorModel : IParked
     /// </summary>
     public void PickLane(int lane)
     {
-        if (Lanes is { } lanes && lane >= 0 && lane < lanes.Bots.Count)
+        if (Lanes is { } lanes && lane >= 0 && lane < lanes.All.Count)
         {
             PickedLane = lane;
         }
@@ -364,11 +364,11 @@ public sealed class MissionMonitorModel : IParked
 
     /// <summary>
     /// The reasons of a flown trip, traced from the crew the mission kept: its bots' builds and programs as they left
-    /// (<see cref="SimulatedTrip.AsFlown"/>), on the field it found. None for a trip that offers no field, the corridor's
-    /// among them, which runs no program.
+    /// (<see cref="SimulatedTrip.AsFlown"/>), on the field it found. None for a trip that found none, the corridor's among them, which runs no
+    /// program. Asked of the field found and not of the fields on offer, or a fight, which nobody may simulate, would have no reasons.
     /// </summary>
     private static ReplayReasons? ReasonsOf(MissionState mission, ReplayLanes? lanes, WorldSnapshot snapshot, ContentCatalog catalog) =>
-        lanes is not null && mission.Run is { } run && PastFields.Of(mission.Id, snapshot, catalog) is { } field
+        lanes is not null && mission.Run is { } run && PastFields.FoundBy(mission, snapshot, catalog) is { } field
             ? ReplayReasons.Of(lanes, run, field.Site, field.Dock, SimulatedTrip.Members(SimulatedTrip.AsFlown(field)), catalog, field.Seed)
             : null;
 

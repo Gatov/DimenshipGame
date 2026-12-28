@@ -598,4 +598,120 @@ public sealed class ReplayReasonsTests
 
         Assert.That(ReplayReasons.Of(lanes, run, Runs.Rift, Runs.Dock, nobody, Vessel.Catalog, 1), Is.Null);
     }
+
+    /// <summary>The tick, of any fight, at which <paramref name="which"/> of a lane's leg is so, and what is said there.</summary>
+    private static List<(FieldRun Run, int Lane, BotLeg Leg, string Said)> SaidOf(Func<FieldRun, int, BotLeg, bool> which)
+    {
+        var said = new List<(FieldRun, int, BotLeg, string)>();
+        foreach (var (run, crew, seed) in Fights.Trips)
+        {
+            var (lanes, reasons) = (Fights.Lanes(run), Fights.Reasons(run, crew, seed));
+            var legs = run.Bots.Concat(run.Drones).ToList();
+            for (var lane = 0; lane < legs.Count; lane++)
+            {
+                said.AddRange(legs[lane].Where(leg => leg.End > leg.Start && which(run, lane, leg))
+                    .Select(leg => (run, lane, leg, reasons.Sentence(lane, lanes.WorkStart + leg.Start))));
+            }
+        }
+
+        Assert.That(said, Is.Not.Empty, "fixture: no fight shows it");
+        return said;
+    }
+
+    [Test]
+    public void AFightersSentence_NamesTheDrone_AndTheRuleThatPickedIt()
+    {
+        foreach (var (run, lane, leg, said) in SaidOf((run, lane, leg) => lane < run.Bots.Count && leg.Kind == LegKind.Engage && leg.Start == 0))
+        {
+            var pick = run.Drones.Count == 1 ? "the only drone" : $"first of {run.Drones.Count}";
+            Assert.That(said, Does.StartWith($"HF-{lane + 1} · FIGHTING DRONE {leg.Rock} · FIGHT: "));
+            Assert.That(said, run.Drones.Count == 1 ? Does.Not.Contain("ROCK") : Does.EndWith(pick));
+        }
+    }
+
+    [Test]
+    public void AFlightToAHeap_AndItsLoading_CallItScrap()
+    {
+        foreach (var (_, _, leg, said) in SaidOf((run, lane, leg) => lane < run.Bots.Count && leg.IsScrap && leg.Kind == LegKind.Load))
+        {
+            Assert.That(said, Does.Contain($" · LOADING SCRAP {leg.Rock} · GATHER: "));
+        }
+
+        foreach (var (_, _, leg, said) in SaidOf((run, lane, leg) => lane < run.Bots.Count && leg.IsScrap && leg.Kind == LegKind.Fly && leg.Rock > 0))
+        {
+            Assert.That(said, Does.Contain($" · FLYING TO SCRAP {leg.Rock} · GATHER: "));
+        }
+    }
+
+    [Test]
+    public void ABotThatIsDown_SaysSo()
+    {
+        foreach (var (_, lane, _, said) in SaidOf((run, lane, leg) => lane < run.Bots.Count && leg.Kind == LegKind.Down))
+        {
+            Assert.That(said, Does.StartWith($"HF-{lane + 1} · DOWN "));
+        }
+    }
+
+    /// <summary>The swarm's program is a find of a later step, and a line of it here would give it away (drone swarm spec, Decision 16).</summary>
+    [Test]
+    public void ADrone_SaysWhatItDoes_AndNeverWhy()
+    {
+        foreach (var (run, lane, leg, said) in SaidOf((run, lane, _) => lane >= run.Bots.Count))
+        {
+            var doing = leg.Kind switch
+            {
+                LegKind.Engage => $"FIGHTING HF-{leg.Rock}",
+                LegKind.Fly => "FLYING HOME",
+                LegKind.Down => "DOWN IN OPEN SPACE",
+                _ => "IDLE AT ITS POST",
+            };
+            Assert.That(said, Is.EqualTo($"DRONE {lane - run.Bots.Count + 1} · {doing}"));
+        }
+
+        var (first, crew, seed) = Fights.Trips[0];
+        var lanes = Fights.Lanes(first);
+        Assert.That(Fights.Reasons(first, crew, seed).Rows(first.Bots.Count, lanes.WorkStart), Is.Empty);
+    }
+
+    /// <summary>No sentence and no row of a fight calls anything in it a rock, and every one at every tick can be said.</summary>
+    [Test]
+    public void NothingSaidOfAFight_NamesARock()
+    {
+        foreach (var (run, crew, seed) in Fights.Trips)
+        {
+            var (lanes, reasons) = (Fights.Lanes(run), Fights.Reasons(run, crew, seed));
+            for (var lane = 0; lane < lanes.All.Count; lane++)
+            {
+                for (var tick = lanes.WorkStart; tick < lanes.WorkEnd; tick++)
+                {
+                    Assert.That(reasons.Sentence(lane, tick), Is.Not.Empty.And.Not.Contain("ROCK").IgnoreCase);
+                    Assert.That(reasons.Rows(lane, tick), Has.None.Contain("ROCK").IgnoreCase);
+                }
+            }
+        }
+    }
+
+    [Test]
+    public void TheWeighedDrones_AreRowsOfDrones()
+    {
+        foreach (var (run, crew, seed) in Fights.Trips)
+        {
+            var rows = Fights.Reasons(run, crew, seed).Listed(0, Fights.Lanes(run).WorkStart);
+
+            Assert.That(rows.Skip(1).Select(r => r.What), Is.All.EqualTo(TargetNoun.Drone));
+            Assert.That(rows.Skip(1).Select(r => r.Text.Split(' ')[0]), Is.All.EqualTo("DRONE"));
+            Assert.That(rows, Has.Count.EqualTo(run.Drones.Count + 1));
+        }
+    }
+
+    [Test]
+    public void ATargetWithNoneLeft_IsToldAsThat()
+    {
+        Assert.That(ReasonWords.NoneLeft("Fight", TargetNoun.Drone), Is.EqualTo("FIGHT: there is no drone left"));
+        Assert.That(ReasonWords.NoneLeft("Gather", TargetNoun.Scrap), Is.EqualTo("GATHER: there is no heap of scrap left"));
+        Assert.That(ReasonWords.Refused("Fight", "where locks < 1", 3, TargetNoun.Drone), Is.EqualTo("FIGHT: where locks < 1 refused all 3 drones left"));
+        Assert.That(ReasonWords.Filtered("Gather", 1, TargetNoun.Scrap), Is.EqualTo("GATHER: its filters refused the only heap of scrap left"));
+        Assert.That(ReasonWords.More(2, TargetNoun.Drone), Is.EqualTo("+ 2 MORE DRONES"));
+        Assert.That(ReasonWords.More(1, TargetNoun.Scrap), Is.EqualTo("+ 1 MORE HEAP OF SCRAP"));
+    }
 }

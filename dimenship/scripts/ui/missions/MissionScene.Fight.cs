@@ -1,0 +1,236 @@
+using System;
+using Dimenship.Core.Content;
+using Dimenship.Shell;
+using Dimenship.ShellModel.Missions;
+using Godot;
+
+namespace Dimenship.Ui;
+
+/// <summary>
+/// What a trip to a swarm adds to the stage (drone swarm spec, Decision 16): the ring round the ship, both crews, each shot, each break and fall, and
+/// the scrap left drifting. It draws a <see cref="FightPose"/> and works nothing out: who shot, who was hit and when anything broke is the run's.
+/// </summary>
+public sealed partial class MissionScene
+{
+    private readonly FightLayer _fight;
+
+    /// <summary>The bound trip's fight, or null where none is or where the craft has yet to arrive and find it.</summary>
+    private FightStage? Fight => _presented is { FieldSeen: true } ? _timeline?.Fight : null;
+
+    /// <summary>The lane a viewer is on in a fight, a drone's too when the player picked it, and null in any other trip.</summary>
+    private int? FightLane => Fight?.LaneOn(Picked, _sinceArrival);
+
+    /// <summary>Where the flier a viewer follows is, in canvas units, or null with no fight or with it aboard, when the craft is to be looked at.</summary>
+    private (int X, int Y)? FightFocus =>
+        Fight is { } fight && fight.PlaceOn(fight.LaneOn(Picked, _sinceArrival), _sinceArrival) is { } at
+            ? ((int)(at.X / 1000), (int)(at.Y / 1000))
+            : null;
+
+    /// <summary>
+    /// The fight at the presented moment, over the scene and the craft. It goes by the time since the craft arrived and not by the work alone: the
+    /// last fall of a trip ends its work, and its ring would never be seen.
+    /// </summary>
+    private void PlaceFight()
+    {
+        _fight.Visible = Fight is not null;
+        if (Fight is not { } fight)
+        {
+            return;
+        }
+
+        _fight.Stage = fight;
+        _fight.Pose = fight.At(_sinceArrival);
+        _fight.Fit = _fit;
+        _fight.Reads = Live;
+        _fight.QueueRedraw();
+    }
+
+    /// <summary>
+    /// The layer a fight is drawn on, in its own colours and with no projection material, which paints everything one tint a node: which crew a
+    /// flier and a shot are of is told by colour. The ring and the heaps are under the fliers, and shots and flashes over them.
+    /// </summary>
+    private sealed partial class FightLayer : Control
+    {
+        /// <summary>The sides of a bot and of a drone in scene units, the smaller one the drone's, so that a crew of two is found among eight.</summary>
+        private const float BotSide = MissionGlyphs.MinerSide, DroneSide = 20f;
+
+        /// <summary>The ring's dashes round the ship, and how much of each is drawn.</summary>
+        private const int RingDashes = 72;
+
+        private const float RingDrawn = 0.45f;
+
+        /// <summary>How long the line of a shot is seen, in permille of its tick, and how wide it is and a wasted one is, in scene units.</summary>
+        private const int ShotPermille = 700;
+
+        private const float ShotWidth = 1.6f, WastedWidth = 0.8f;
+
+        /// <summary>How far a flash's ring spreads, in scene units: from the flier's own edge to twice that for a break, and wider for a fall.</summary>
+        private const float FlashFrom = 9f, BreakTo = 20f, FallTo = 34f;
+
+        private const int SmallestLetters = 9;
+
+        private Font? _font;
+
+        public FightStage? Stage { get; set; }
+
+        public FightPose? Pose { get; set; }
+
+        public StageFit Fit { get; set; }
+
+        /// <summary>Whether each drone's number and each bot's cargo are written: in a feed, whose report names them, and not on a card.</summary>
+        public bool Reads { get; set; }
+
+        private float Scale => Fit.ScalePermille / 1000f;
+
+        public override void _Draw()
+        {
+            if (Stage is not { } stage || Pose is not { } pose || Fit.ScalePermille <= 0)
+            {
+                return;
+            }
+
+            DrawRing(On(stage.Ship), stage.Ring * Scale / 1000f);
+
+            for (var i = 0; i < pose.Drones.Count; i++)
+            {
+                DrawDrone(pose.Drones[i], i + 1);
+            }
+
+            foreach (var bot in pose.Bots)
+            {
+                if (bot.Doing != FlierDoing.Aboard)
+                {
+                    DrawBot(bot);
+                }
+            }
+
+            foreach (var shot in pose.Shots)
+            {
+                DrawShot(shot);
+            }
+
+            foreach (var flash in pose.Flashes)
+            {
+                DrawFlash(flash);
+            }
+        }
+
+        /// <summary>How far the drones see, broken into dashes: a border somebody watches and nothing that stands there.</summary>
+        private void DrawRing(Vector2 ship, float radius)
+        {
+            const float step = Mathf.Tau / RingDashes;
+            for (var i = 0; i < RingDashes; i++)
+            {
+                DrawArc(ship, radius, i * step, (i + RingDrawn) * step, 4, ShellPalette.DroneRing, 1f, antialiased: true);
+            }
+        }
+
+        private void DrawDrone(FlierPose drone, int number)
+        {
+            var at = On(drone.At);
+            if (drone.Doing == FlierDoing.Down)
+            {
+                // A heap goes as it is taken, and one taken whole is gone.
+                if (drone.FullPermille > 0)
+                {
+                    DrawFlier("drone", drone, DroneSide * (0.5f + (drone.FullPermille / 2000f)), ShellPalette.Wreck);
+                    Write($"{number}", at, DroneSide, ShellPalette.Wreck);
+                }
+
+                return;
+            }
+
+            DrawFlier("drone", drone, DroneSide, ShellPalette.Drone);
+            Write($"{number}", at, DroneSide, ShellPalette.Drone);
+        }
+
+        private void DrawBot(FlierPose bot)
+        {
+            var down = bot.Doing == FlierDoing.Down;
+            DrawFlier("fighter", bot, BotSide, down ? ShellPalette.Wreck : ShellPalette.Projection);
+
+            if (down || !Reads || bot.FullPermille <= 0 || BotSide * Scale < LocatorPx)
+            {
+                return;
+            }
+
+            var (width, height) = (BotSide * 0.83f * Scale, Math.Max(2f, 1.7f * Scale));
+            var corner = On(bot.At) + new Vector2(-width / 2f, BotSide * 0.65f * Scale);
+            DrawRect(new Rect2(corner, width, height), ShellPalette.BorderCard);
+            DrawRect(new Rect2(corner, width * bot.FullPermille / 1000f, height), bot.FullPermille >= 1000 ? ShellPalette.StateOk : ShellPalette.Projection);
+        }
+
+        /// <summary>One flier turned to its nose, or a dot in its colour where the glyph would be too small to tell from another.</summary>
+        private void DrawFlier(string glyph, FlierPose flier, float side, Color colour)
+        {
+            var at = On(flier.At);
+            var pixels = side * Scale;
+            if (pixels < LocatorPx || Texture(glyph, pixels) is not { } texture)
+            {
+                const float reach = 3f;
+                DrawTextureRect(SoftDots.Speck, new Rect2(at - new Vector2(reach, reach), new Vector2(reach, reach) * 2f), false, colour);
+                return;
+            }
+
+            DrawSetTransform(at, (float)Math.Atan2(flier.Nose.Y, flier.Nose.X));
+            DrawTextureRect(texture, new Rect2(-pixels / 2f, -pixels / 2f, pixels, pixels), false, colour);
+            DrawSetTransform(Vector2.Zero);
+        }
+
+        private static ImageTexture? Texture(string glyph, float pixels) =>
+            MissionArtLibrary.Glyph(glyph) is { } svg
+                ? SvgRaster.Rasterise($"glyph:{glyph}", svg, (int)(pixels * 1000f / MissionGlyphs.MinerSide))
+                : null;
+
+        /// <summary>A shot as a line that is there at once and thins out in its tick; one that did nothing is a thin one that ends in no flare.</summary>
+        private void DrawShot(ShotPose shot)
+        {
+            if (shot.AgePermille >= ShotPermille)
+            {
+                return;
+            }
+
+            var left = 1f - (shot.AgePermille / (float)ShotPermille);
+            var (from, to) = (On(shot.From), On(shot.To));
+            var colour = shot.ByDrone ? ShellPalette.Drone : ShellPalette.CutBeam;
+            var strength = left * (shot.Told ? 1f : 0.4f);
+            DrawLine(from, to, new Color(colour, colour.A * strength), Mathf.Max(1f, (shot.Told ? ShotWidth : WastedWidth) * Scale), antialiased: true);
+
+            if (shot.Told)
+            {
+                var reach = new Vector2(1f, 1f) * 5f * Scale;
+                DrawTextureRect(SoftDots.Glow, new Rect2(to - reach, reach * 2f), false, new Color(colour, colour.A * left));
+            }
+        }
+
+        private void DrawFlash(FlashPose flash)
+        {
+            var age = flash.AgePermille / 1000f;
+            var colour = flash.Kind switch
+            {
+                FlashKind.Broken => ShellPalette.StateWarn,
+                FlashKind.BotDown => ShellPalette.StateFault,
+                _ => ShellPalette.CutSpark,
+            };
+            var reach = Mathf.Lerp(FlashFrom, flash.Kind == FlashKind.Broken ? BreakTo : FallTo, age) * Scale;
+            DrawArc(On(flash.At), reach, 0f, Mathf.Tau, 32, new Color(colour, colour.A * (1f - age)), Mathf.Max(1f, 1.5f * Scale), antialiased: true);
+        }
+
+        /// <summary>A drone's number beside it, which the report and the lanes call it by; left off where it would be a smear.</summary>
+        private void Write(string text, Vector2 at, float side, Color colour)
+        {
+            var letters = Math.Min(MostWeightPx, Mathf.RoundToInt(WeightSize * 1.4f * Scale));
+            if (!Reads || letters < SmallestLetters)
+            {
+                return;
+            }
+
+            _font ??= GetThemeFont("font", ShellTheme.Value);
+            var foot = at + new Vector2(side * 0.55f * Scale, (-side * 0.35f * Scale) + (letters * 0.4f));
+            DrawStringOutline(_font, foot, text, HorizontalAlignment.Left, -1, letters, 5, ShellPalette.RockBody);
+            DrawString(_font, foot, text, HorizontalAlignment.Left, -1, letters, colour);
+        }
+
+        private Vector2 On(StagePoint point) => MissionScene.Stage(Fit, new Vector2(point.X / 1000f, point.Y / 1000f));
+    }
+}

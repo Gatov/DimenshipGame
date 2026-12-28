@@ -94,13 +94,18 @@ public sealed record Leg(string From, string To, int Permille)
 /// that is what a <see cref="TripMoment"/> has. Null and not 0, which is the length of a trip nobody left the craft on:
 /// read as permille, the moment its craft arrived was a thousand ticks into its work.
 /// </para>
+/// <para>
+/// <see cref="Fight"/> is a fight's own stage, and null for every other trip. Such a trip has a <see cref="WorkTicks"/> and no event: its fliers
+/// steer, and go between no two places an event could name.
+/// </para>
 /// </remarks>
 public sealed record MissionTimeline(
     IReadOnlyList<TimelineEvent> Bot,
     IReadOnlyList<IReadOnlyList<TimelineEvent>>? FurtherLanes = null,
     CovertTrip? Covert = null,
     long? WorkTicks = null,
-    IReadOnlyDictionary<string, (int X, int Y)>? Placed = null)
+    IReadOnlyDictionary<string, (int X, int Y)>? Placed = null,
+    FightStage? Fight = null)
 {
     /// <summary>Where the Working phase ends in the events' own count, which a lane flying to the end reaches.</summary>
     private long WorkEnd => WorkTicks ?? 1000;

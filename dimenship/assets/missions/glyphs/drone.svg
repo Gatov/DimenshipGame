@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <!-- A drone of the lost ship's swarm (2026-12-27-bots-fight-a-drone-swarm-design.md, Decision 16):
+       a narrow dart with two swept blades, facing +x, which is the way the stage turns it. It has to be
+       told from the miner's funnel at 12 pixels, so it is thin where that is broad and pointed where that
+       is open. Lit at a third inside its one outline, as the miner is; the fill puts it outside the
+       traceable subset, which a glyph never needed. Drawn about the centre (12, 12). -->
+  <path d="M22 12 L12 9.5 L4 3 L7.5 11 L3 12 L7.5 13 L4 21 L12 14.5 Z" fill="#ffffff" fill-opacity="0.35"/>
+</svg>

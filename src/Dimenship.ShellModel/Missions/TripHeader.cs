@@ -1,4 +1,5 @@
 using Dimenship.Core.Presentation;
+using Dimenship.Core.State;
 
 namespace Dimenship.ShellModel.Missions;
 
@@ -33,4 +34,10 @@ public static class TripHeader
 
     /// <summary>The words before a countdown's time: <c>SITE IN</c> 0:24 on the way to an unseen field, <c>HOME IN</c> 3:20 after.</summary>
     public static string Caption(TripCountdown countdown) => countdown.Home ? "HOME IN" : "SITE IN";
+
+    /// <summary>
+    /// The word where a countdown stood, for a trip with nothing left to count: a lost crew's craft docks as any other does, and LANDED over
+    /// it would say that its bots came home.
+    /// </summary>
+    public static string Over(MissionPhase phase) => phase == MissionPhase.Lost ? "LOST" : "LANDED";
 }
