@@ -51,7 +51,7 @@ internal sealed partial class FieldTrip
         public bool IsDown => DownAt is not null;
 
         /// <summary>
-        /// The rock it is at, gone or not, 0 at its home, or <see cref="BotLeg.OpenSpace"/> from the moment it engages. In
+        /// The rock it is at, gone or not, 0 at its home, or <see cref="BotLeg.OpenSpace"/> from the moment it engages or patrols. In
         /// flight, the one it left.
         /// </summary>
         public int At { get; private set; }
@@ -71,10 +71,10 @@ internal sealed partial class FieldTrip
         public LegKind? Doing => _open?.Kind;
 
         /// <summary>
-        /// Whether it decides this tick: it has nothing in hand, or is engaged. What a flier is engaged with changes every
+        /// Whether it decides this tick: it has nothing in hand, is engaged, or patrols. What a flier is engaged with changes every
         /// tick, and a program that ran when the fight began and not again could never break off.
         /// </summary>
-        public bool IsFree => Doing is null or LegKind.Docked or LegKind.Hover or LegKind.Engage;
+        public bool IsFree => Doing is null or LegKind.Docked or LegKind.Hover or LegKind.Engage or LegKind.Patrol;
 
         public bool IsEngaging(int enemy) => _open is { Kind: LegKind.Engage } leg && leg.Rock == enemy;
 
@@ -105,7 +105,7 @@ internal sealed partial class FieldTrip
         {
             End(tick);
             _open = new BotLeg(kind, tick, tick + ticks, rock, Motion.At, to, Cargo, Cargo, isScrap);
-            if (kind is LegKind.Engage or LegKind.Down)
+            if (kind is LegKind.Engage or LegKind.Patrol or LegKind.Down)
             {
                 At = BotLeg.OpenSpace;
                 AtHeap = 0;
@@ -115,7 +115,7 @@ internal sealed partial class FieldTrip
         /// <summary>One tick more with nothing in hand.</summary>
         public void Stand(long tick)
         {
-            if (Doing == LegKind.Engage)
+            if (Doing is LegKind.Engage or LegKind.Patrol)
             {
                 End(tick);
             }
@@ -177,7 +177,7 @@ internal sealed partial class FieldTrip
                 _legs.Add(leg with { End = tick, To = Motion.At, CargoAfter = Cargo });
             }
 
-            At = leg.Kind is LegKind.Engage or LegKind.Down || leg.IsScrap ? BotLeg.OpenSpace : leg.Rock;
+            At = leg.Kind is LegKind.Engage or LegKind.Patrol or LegKind.Down || leg.IsScrap ? BotLeg.OpenSpace : leg.Rock;
             AtHeap = leg.IsScrap ? leg.Rock : 0;
             _open = null;
         }

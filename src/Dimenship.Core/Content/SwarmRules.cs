@@ -19,8 +19,8 @@ public sealed record DroneDefinition(long Acceleration, WeaponPart Weapon, long 
 /// by and never the drones, so each trip meets another swarm of the same make, as it finds another field of rocks.
 /// <para>
 /// Distances are in millimetres. The ship the swarm guards lies <see cref="Distance"/> straight out from the craft's first
-/// dock, and does nothing. <see cref="Fewest"/> to <see cref="Most"/> drones stand <see cref="Near"/> to <see cref="Far"/>
-/// from it, on any side. <see cref="Ring"/> is how far from the ship a drone sees: what is outside it is nothing to a drone,
+/// dock, and does nothing. <see cref="Fewest"/> to <see cref="Most"/> drones are grown <see cref="Near"/> to <see cref="Far"/>
+/// from it, on any side, and circle it that far out. <see cref="Ring"/> is how far from the ship a drone sees: what is outside it is nothing to a drone,
 /// so a bot gets away by getting out of it and not by speed alone, and the craft lies outside it always.
 /// </para>
 /// <para>
@@ -85,11 +85,17 @@ public sealed record SwarmRules(
     /// <summary>Where the ship lies.</summary>
     public FieldPoint Ship => new(Distance, 0);
 
+    /// <summary>
+    /// How far from the ship the drone grown at <paramref name="home"/> circles it while it has nobody to fight: as far as it was grown, so that a
+    /// swarm keeps the spread the seed gave it. One grown on the ship itself has no circle, and is given the smallest.
+    /// </summary>
+    public long PatrolOf(FieldPoint home) => Math.Max(1, Ship.DistanceTo(home));
+
     /// <summary>Whether a place is inside the ring, its edge included.</summary>
     public bool Guards(FieldPoint place) => Ship.DistanceTo(place) <= Ring;
 
     /// <summary>
-    /// Where the drones of a seed stand, the nearest to the dock first: a drone's number, from 1, is its place here. The
+    /// Where the drones of a seed are as the craft arrives, the nearest to the dock first: a drone's number, from 1, is its place here. The
     /// order of the draws is part of the save format, as <see cref="FieldRules.Grow"/>'s is: how many, then for each drone
     /// in turn, for each place tried, how far from the ship, which side of a square round it and how far along that side.
     /// <para>

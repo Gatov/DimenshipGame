@@ -37,6 +37,9 @@ public enum LegKind
 
     /// <summary>Taking a fallen drone's scrap aboard (drone swarm spec, Decision 14).</summary>
     Load,
+
+    /// <summary>Flying round the ship it guards, with nobody to fight: a drone's, and never a bot's (drone swarm spec, Decision 10).</summary>
+    Patrol,
 }
 
 /// <summary>
@@ -46,9 +49,9 @@ public enum LegKind
 /// carries as the leg starts and as it ends. A bot's legs tile the work from tick 0 with no gap, so the animation can
 /// play any moment of it.
 /// <para>
-/// Where a swarm flies there are legs of its drones too, whose 0 is the place they were grown at. <see cref="Rock"/> of an
+/// Where a swarm flies there are legs of its drones too. <see cref="Rock"/> of an
 /// <see cref="LegKind.Engage"/> is the number of the enemy: a drone's in the swarm for a bot, and for a drone the bot's place
-/// in the crew. A <see cref="LegKind.Hover"/> begun in the middle of a fight is at no rock (<see cref="OpenSpace"/>). Neither
+/// in the crew. A <see cref="LegKind.Hover"/> begun in the middle of a fight is at no rock (<see cref="OpenSpace"/>), and nor is a <see cref="LegKind.Patrol"/>. None of them
 /// goes straight from <see cref="From"/> to <see cref="To"/>, and nor does any flight there: where a flier was between the two
 /// is its path's to say (<see cref="FieldRun.BotPath"/>). A flier's last leg may be <see cref="LegKind.Down"/>, in open space too.
 /// One that goes down as the work ends has none, having been down for no tick of it: <see cref="FieldRun.Outcomes"/> says so.
@@ -356,6 +359,22 @@ public sealed class FieldRun : IEquatable<FieldRun>
     /// <summary>The same for a drone, by its place in <see cref="Drones"/>.</summary>
     public IReadOnlyList<Flier> DronePath(int drone) => _dronePaths[drone];
 
+    /// <summary>
+    /// The push of a bot's thruster over a tick of the work, which is the way it is turned (drone swarm spec, Decision 11): nothing
+    /// for one that has none to give, and in a field with no swarm, whose flights are <see cref="Flight"/>'s.
+    /// </summary>
+    public FieldVelocity BotThrust(int bot, int tick) => ThrustOf(BotPath(bot), LegAt(bot, tick * MilliTick), _readings[bot].Acceleration, tick);
+
+    /// <summary>The same for a drone, by its place in <see cref="Drones"/>.</summary>
+    public FieldVelocity DroneThrust(int drone, int tick) => ThrustOf(DronePath(drone), DroneLegAt(drone, tick * MilliTick), Swarm!.Drone.Acceleration, tick);
+
+    private FieldVelocity ThrustOf(IReadOnlyList<Flier> path, BotLeg leg, long acceleration, int tick) =>
+        tick < 0 || tick + 1 >= path.Count || leg.Kind is not (LegKind.Engage or LegKind.Patrol or LegKind.Fly or LegKind.Hover)
+            ? default
+            : Steering.Thrust(
+                path[tick], path[tick + 1].At, acceleration, Steering.TopSpeed(acceleration, Swarm!.SprintTicks),
+                circles: leg.Kind is LegKind.Engage or LegKind.Patrol);
+
     /// <summary>Where a drone is, by its place in <see cref="Drones"/>.</summary>
     public FieldPoint DronePlace(int drone, long milliTick) => Along(_dronePaths[drone], milliTick);
 
@@ -385,6 +404,9 @@ public sealed class FieldRun : IEquatable<FieldRun>
     /// stages of the flights in <see cref="Bots"/> and could not without the number this run was flown with.
     /// </summary>
     public long TurnTicks(int bot) => _readings[bot].TurnTicks;
+
+    /// <summary>What a bot's thruster gives it at its fullest, which a push is measured against.</summary>
+    public long Accelerates(int bot) => _readings[bot].Acceleration;
 
     /// <summary>The most a bot carries, in milli-units, which its cargo is measured against.</summary>
     public long Carries(int bot) => _readings[bot].Hold;

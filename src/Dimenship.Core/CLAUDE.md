@@ -526,12 +526,13 @@ rather than reusing it, and `WorldSave` maps between them, one method per part o
     Decision 11, which has the model): round a target at a range (`Circle`), or to a place where it comes to rest (`Reach`), a
     tick at a time, and `Between` is its place between two ticks for the drawing. Step every flier of a tick from the places
     and velocities at its start, or the one declared later has a tick's advantage. Every sum is checked, so a number too
-    large throws and never wraps. `Flight` stays the way a rest-to-rest flight is flown.
+    large throws and never wraps. A target that flies is left half of the correction (`Steering.Meant`), or two that circle each other shake. Which way
+    a flier is pushed is read off its path (`FieldRun.BotThrust`, `DroneThrust`) and kept nowhere. `Flight` stays the way a rest-to-rest flight is flown.
   - **A field may hold a swarm, and then every flight there is steered** (`FieldRules.Swarm`, `FieldTrip.Swarm.cs`; the same
     spec, Decisions 1 and 9 to 12, and `docs/superpowers/plans/2026-12-28-second-crew.md`). A bot and a drone are both a `Unit`,
     run their programs through one cycle, and are `enemy` to each other. **Every step of a tick is worked out from where all
-    were as it began, and only then are any moved.** An engaged flier (`LegKind.Engage`) is asked its program every tick, and
-    a flight is flown to its end. The drones are the seed's by a sequence of their own, whose order of draws is part of the save
+    were as it began, and only then are any moved.** An engaged flier (`LegKind.Engage`) and a drone with nobody to fight, which
+    circles its ship as far out as it was grown (`LegKind.Patrol`), are asked their program every tick, and a flight is flown to its end. The drones are the seed's by a sequence of their own, whose order of draws is part of the save
     format; no rock moves for there being any. The run keeps a `Flier` a tick (`BotPath`, `DronePath`), since a steered
     flight cannot be worked out from its ends: ask `Place` and `DronePlace`. A mining run keeps none and is flown as it was.
   - **Two crews shoot, break and fall, and nothing of it is drawn** (`FieldTrip.Fight.cs`, `.Scrap.cs`; the same spec, Decisions 3 to 6

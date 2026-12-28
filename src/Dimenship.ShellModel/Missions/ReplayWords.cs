@@ -16,6 +16,7 @@ public static class ReplayWords
     public const string Fighting = "FIGHTING";
     public const string Loading = "LOADING SCRAP";
     public const string Down = "DOWN";
+    public const string Patrolling = "PATROLLING";
 
     /// <summary>The preparation and the flights out and home, drawn once across every lane.</summary>
     public const string Transit = "IN TRANSIT";
@@ -44,6 +45,7 @@ public static class ReplayWords
         LaneKind.Fighting => Fighting,
         LaneKind.Loading => Loading,
         LaneKind.Down => Down,
+        LaneKind.Patrolling => Patrolling,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "A kind of span with no word."),
     };
 

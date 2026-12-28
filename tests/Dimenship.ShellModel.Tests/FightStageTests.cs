@@ -136,30 +136,77 @@ public sealed class FightStageTests
         }
     }
 
+    /// <summary>
+    /// A flier is turned the way its thruster pushes, and its gun the way of its enemy. Turned to the enemy whole, as it once was, a flier circles
+    /// side first, which no thruster could make it do.
+    /// </summary>
     [Test]
-    public void AFlierAfterAnEnemy_PointsAtIt_AndNoneEverPointsNowhere()
+    public void AFlierIsTurnedByItsThrust_AndItsGunByItsEnemy()
     {
-        var aimed = 0;
+        var (aimed, sideways) = (0, 0);
         foreach (var (run, _, _) in Fights.Trips)
         {
             var stage = Stage(run);
-            for (long at = 250; at < (run.WorkTicks + 5) * 1000; at += 1000)
+            for (var tick = 0; tick < run.WorkTicks; tick++)
             {
+                var at = (tick * 1000L) + 250;
                 var pose = stage.At(at);
-                Assert.That(pose.Bots.Concat(pose.Drones).Select(f => f.Nose), Has.None.EqualTo(default(StagePoint)));
                 for (var bot = 0; bot < run.Bots.Count; bot++)
                 {
-                    if (pose.Bots[bot].Doing == FlierDoing.Fighting)
+                    var (flier, leg, thrust) = (pose.Bots[bot], run.LegAt(bot, at), run.BotThrust(bot, tick));
+                    Assert.That(flier.Aim is not null, Is.EqualTo(leg.Kind == LegKind.Engage || leg.Kind == LegKind.Down && LastBefore(run, bot) == LegKind.Engage));
+                    if (leg.Kind != LegKind.Engage)
                     {
-                        var enemy = pose.Drones[run.LegAt(bot, at).Rock - 1].At;
-                        aimed++;
-                        Assert.That(pose.Bots[bot].Nose, Is.EqualTo(new StagePoint(enemy.X - pose.Bots[bot].At.X, enemy.Y - pose.Bots[bot].At.Y)));
+                        continue;
+                    }
+
+                    var enemy = pose.Drones[leg.Rock - 1].At;
+                    aimed++;
+                    Assert.That(flier.Aim, Is.EqualTo(new StagePoint(enemy.X - flier.At.X, enemy.Y - flier.At.Y)));
+                    Assert.That((flier.Nose.From, flier.Nose.Permille), Is.EqualTo((new StagePoint(thrust.X, thrust.Y), 250)));
+                    var (x, y) = (enemy.X - flier.At.X, enemy.Y - flier.At.Y);
+                    sideways += Math.Abs((thrust.X * y) - (thrust.Y * x)) > Math.Abs((thrust.X * x) + (thrust.Y * y)) ? 1 : 0;
+                }
+
+                for (var drone = 0; drone < run.Drones.Count; drone++)
+                {
+                    if (run.DroneLegAt(drone, at).Kind is LegKind.Engage or LegKind.Patrol)
+                    {
+                        var thrust = run.DroneThrust(drone, tick);
+                        Assert.That(pose.Drones[drone].Nose.From, Is.EqualTo(new StagePoint(thrust.X, thrust.Y)));
                     }
                 }
             }
         }
 
         Assert.That(aimed, Is.GreaterThan(0));
+        Assert.That(sideways, Is.GreaterThan(0), "fixture: nobody ever pushed more across the line to its enemy than along it");
+
+        static LegKind LastBefore(FieldRun run, int bot) => run.LegAt(bot, (run.Outcomes[bot].DownAt!.Value * 1000) - 1).Kind;
+    }
+
+    [Test]
+    public void NoFlierIsEverTurnedNowhere_AndOneThatIsDownKeepsTheWayItHad()
+    {
+        foreach (var (run, _, _) in Fights.Trips)
+        {
+            var stage = Stage(run);
+            for (long at = 0; at < (run.WorkTicks + 5) * 1000; at += 500)
+            {
+                var pose = stage.At(at);
+                var noses = pose.Bots.Concat(pose.Drones).Select(f => f.Nose).ToList();
+                Assert.That(noses.SelectMany(n => new[] { n.From, n.To }), Has.None.EqualTo(default(StagePoint)));
+                Assert.That(noses.Select(n => n.Permille), Is.All.InRange(0, 999));
+            }
+
+            for (var drone = 0; drone < run.Drones.Count; drone++)
+            {
+                if (run.DroneDownAt(drone) is { } fell)
+                {
+                    Assert.That(stage.At((run.WorkTicks + 3) * 1000).Drones[drone].Nose, Is.EqualTo(stage.At(fell * 1000).Drones[drone].Nose));
+                }
+            }
+        }
     }
 
     [Test]

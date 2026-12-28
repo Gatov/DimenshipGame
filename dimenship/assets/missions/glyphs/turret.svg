@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <!-- A bot's gun on its turning ring, facing +x, on the square of the hull it stands over (hauler.svg). The ring is about the
+       centre (12, 12), so the stage can turn the gun and leave the hull. Filled whole, so that it is told from the hull under it. -->
+  <path d="M12 9 A3 3 0 1 0 12 15 A3 3 0 0 0 14.5 13.2 L22.5 13.2 L22.5 10.8 L14.5 10.8 A3 3 0 0 0 12 9 Z" fill="#ffffff" fill-opacity="0.9"/>
+</svg>

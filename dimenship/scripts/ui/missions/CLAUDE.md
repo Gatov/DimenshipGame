@@ -174,7 +174,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
 - **To see the trip without playing to it**: `godot --path dimenship -- --trip-stills DIR [EVERY [FROM TO [HEIGHT]]]` (a window is
   needed; `TripStills`) saves the feed over a card, in permille of the work, at a height in pixels if one is given.
 - **A fight is drawn by one layer over the scene, and the layer decides nothing** (`MissionScene.Fight.cs`; drone swarm spec, Decision 16). Everything it
-  strokes is `FightStage.At`'s: the dashed ring, the drones and their numbers, the bots, each shot, each break and fall, the heaps and the dust. The
+  strokes is `FightStage.At`'s: the dashed ring, the drones and their numbers, the bots, each shot, each break and fall, the heaps and the dust. A
+  bot is two glyphs, `hauler` turned to its nose and `turret` over it turned to its aim, and a drone is one. The
   ship is the artwork's (`lost_ship.svg`), and `FightStageTests` holds it to where the site puts it. Below a locator's
   size the fliers are dots, as miners are. A lost trip's countdown reads `LOST` and not `LANDED` (`TripHeader.Over`).
 - **Any trip that is home can be played again** (`docs/superpowers/specs/2026-12-23-mission-replay-design.md`). A trip's

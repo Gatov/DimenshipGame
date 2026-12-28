@@ -65,29 +65,82 @@ public class SwarmRunTests
     }
 
     [Test]
-    public void ADrone_StandsAtHome_UntilABotIsInsideTheRing()
+    public void ADrone_Patrols_UntilABotIsInsideTheRing()
     {
         var run = Fly(Catalog(), Fights.OneDrone, Fights.Attack);
 
         var path = run.BotPath(0);
         var seen = Enumerable.Range(0, path.Count).First(t => SwarmVessel.Swarm.Guards(path[t].At));
         Assert.That(seen, Is.GreaterThan(0));
-        Assert.That(Fights.Kinds(run.Drones[0]).Take(2), Is.EqualTo(new[] { LegKind.Docked, LegKind.Engage }));
+        Assert.That(Fights.Kinds(run.Drones[0]).Take(2), Is.EqualTo(new[] { LegKind.Patrol, LegKind.Engage }));
         Assert.That(run.Drones[0][1].Start, Is.EqualTo(seen));
         Assert.That(run.Drones[0][1].Rock, Is.EqualTo(1), "the bot, by its place in the crew");
     }
 
+    /// <summary>
+    /// A drone with nobody to fight circles the ship as far out as it was grown, and is never at rest from its first tick on: one that stood
+    /// there would be a thing to shoot at and no guard.
+    /// </summary>
     [Test]
-    public void ADrone_LosesATargetThatLeavesTheRing_AndGoesHomeToRest()
+    public void ADroneWithNobodyToFight_CirclesTheShip_AsFarOutAsItWasGrown()
+    {
+        var drones = new FieldPoint[] { new(250_000, 40_000), new(222_000, -10_000) };
+        var run = Fly(Catalog(new[] { SwarmVessel.Rule("Home", new ReturnToCraft()) }), drones, Fights.Attack);
+
+        for (var drone = 0; drone < drones.Length; drone++)
+        {
+            var far = SwarmVessel.Swarm.PatrolOf(drones[drone]);
+            var path = run.DronePath(drone);
+            Assert.That(far, Is.EqualTo(Ship.DistanceTo(drones[drone])));
+            Assert.That(Fights.Kinds(run.Drones[drone]), Is.EqualTo(new[] { LegKind.Patrol }));
+            Assert.That(path.Skip(1).Select(f => f.Velocity.Speed), Is.All.GreaterThan(0));
+            Assert.That(path.Skip(50).Select(f => f.At.DistanceTo(Ship)), Is.All.InRange(far * 95 / 100, far * 105 / 100));
+            Assert.That(path.Skip(50).Any(f => f.At.X > Ship.X) && path.Skip(50).Any(f => f.At.X < Ship.X), Is.True, "all the way round");
+        }
+    }
+
+    /// <summary>The thrust a drawing is given is the push that was flown: with what the drag left, it is the velocity the flier went on with.</summary>
+    [Test]
+    public void AFliersThrust_IsNoMoreThanItsThrusterGives_AndIsAllOfItOnACircle()
+    {
+        foreach (var run in Trips())
+        {
+            for (var tick = 0; tick < run.WorkTicks; tick++)
+            {
+                for (var bot = 0; bot < run.Bots.Count; bot++)
+                {
+                    Check(run.BotThrust(bot, tick), Fights.LegAt(run.Bots[bot], tick), SwarmVessel.Acceleration, SwarmVessel.BestRange);
+                }
+
+                for (var drone = 0; drone < run.Drones.Count; drone++)
+                {
+                    Check(run.DroneThrust(drone, tick), Fights.LegAt(run.Drones[drone], tick), SwarmVessel.Swarm.Drone.Acceleration, SwarmVessel.Swarm.Near);
+                }
+            }
+
+            Assert.That(run.BotThrust(0, (int)run.WorkTicks), Is.EqualTo(default(FieldVelocity)), "nothing is flown after the last tick");
+        }
+
+        static void Check(FieldVelocity thrust, BotLeg leg, long acceleration, long range)
+        {
+            Assert.That(thrust.Speed, Is.LessThanOrEqualTo(acceleration + 2));
+            if (leg.Kind is LegKind.Engage or LegKind.Patrol && range > acceleration)
+            {
+                Assert.That(thrust.Speed, Is.GreaterThanOrEqualTo(acceleration * 98 / 100), "the thrusters of a circling flier are at full");
+            }
+        }
+    }
+
+    [Test]
+    public void ADrone_LosesATargetThatLeavesTheRing_AndPatrolsAgain()
     {
         // The bot comes to a hundred metres of the drone and turns back, so the drone has it for a while and loses it.
         var run = Fly(Catalog(), Fights.OneDrone, KeepOff);
 
-        Assert.That(Fights.Kinds(run.Drones[0]).Take(4), Is.EqualTo(new[] { LegKind.Docked, LegKind.Engage, LegKind.Fly, LegKind.Docked }));
+        Assert.That(Fights.Kinds(run.Drones[0]).Take(3), Is.EqualTo(new[] { LegKind.Patrol, LegKind.Engage, LegKind.Patrol }));
         var chase = run.Drones[0][1];
         Assert.That(SwarmVessel.Swarm.Guards(run.BotPath(0)[(int)chase.End].At), Is.False);
         Assert.That(SwarmVessel.Swarm.Guards(run.BotPath(0)[(int)chase.End - 1].At), Is.True);
-        Assert.That(run.DronePath(0)[(int)run.Drones[0][2].End].IsAtRestAt(Ship), Is.True);
     }
 
     [Test]
@@ -156,6 +209,7 @@ public class SwarmRunTests
             return leg.Kind switch
             {
                 LegKind.Engage => Steering.Circle(flier, enemy(leg.Rock - 1).At, enemy(leg.Rock - 1).Velocity, range, acceleration, top),
+                LegKind.Patrol => Steering.Circle(flier, Ship, default, SwarmVessel.Swarm.PatrolOf(home), acceleration, top),
                 // With no rocks every flight is one home. A leg cut short by the end of the trip ends where the flier had got to.
                 LegKind.Fly => Steering.Reach(flier, home, acceleration, top),
                 LegKind.Hover => Steering.Reach(flier, flier.At, acceleration, top),

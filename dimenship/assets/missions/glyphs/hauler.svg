@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <!-- The Hauler's hull with no tool on it: the miner's hull and outrigger pods, blunt where the miner has its collector's
+       cone, facing +x. A fight draws a bot so, turned the way it is pushed, with turret.svg over it, turned to its enemy.
+       Lit at a third inside its one outline, as the miner is. Drawn about the centre (12, 12). -->
+  <path d="M3 10.125 L5.25 8.625 L6.375 8.625 L5.625 4.5 L10.5 4.5 L9.75 8.625 L15.75 8.625 L18.75 10.5 L18.75 13.5 L15.75 15.375 L9.75 15.375 L10.5 19.5 L5.625 19.5 L6.375 15.375 L5.25 15.375 L3 13.875 Z" fill="#ffffff" fill-opacity="0.35"/>
+</svg>

@@ -33,8 +33,7 @@ public static class ReasonWords
     public static string Told(string name, string doing) => $"{name}{Dot}{doing}";
 
     /// <summary>
-    /// A flight: <c>FLYING TO ROCK 5</c>, <c>FLYING TO SCRAP 3</c>, or <c>FLYING HOME</c> for <paramref name="number"/> 0, which is the craft
-    /// or the place a drone keeps.
+    /// A flight: <c>FLYING TO ROCK 5</c>, <c>FLYING TO SCRAP 3</c>, or <c>FLYING HOME</c> for <paramref name="number"/> 0, which is the craft.
     /// </summary>
     public static string Flying(int number, TargetNoun what = TargetNoun.Rock) => $"{ReplayWords.Flying} {(number == 0 ? "HOME" : $"TO {One(what, number)}")}";
 
@@ -50,6 +49,9 @@ public static class ReasonWords
     public static string One(TargetNoun what, int number) => $"{Noun(what)} {Number(number)}";
 
     public static string Unloading => ReplayWords.Unloading;
+
+    /// <summary>A drone with nobody to fight, on its circle round the ship.</summary>
+    public static string Patrolling => $"{ReplayWords.Patrolling} THE SHIP";
 
     /// <summary>
     /// A stand of any kind, and where: <c>WAITING AT ROCK 3</c>, <c>HOLDING CARGO AT THE CRAFT</c>, <c>IDLE IN OPEN SPACE</c>. A bot that is

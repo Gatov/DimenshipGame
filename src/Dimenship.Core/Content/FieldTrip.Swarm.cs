@@ -8,7 +8,8 @@ namespace Dimenship.Core.Content;
 /// <para>
 /// A flier engaged with another runs its program on every tick, since whatever it was engaged for changes under it, and one
 /// on its way to a rock or home flies there first, as a miner does. A bot going home is therefore not asked again until it
-/// docks, whoever follows it.
+/// docks, whoever follows it. A drone has no dock: its way home is a circle round the ship, which it flies until it has somebody
+/// to fight, and it is asked on every tick of that too.
 /// </para>
 /// <para>
 /// A drone sees what is inside the ring and nothing else (<see cref="SwarmRules.Guards"/>). The craft lies outside it, so a
@@ -35,9 +36,12 @@ internal sealed partial class FieldTrip
         {
             Engage(drone, tick, target);
         }
-        else if (cycle.GoHome && drone.At != 0)
+        else if (cycle.GoHome)
         {
-            drone.Begin(LegKind.Fly, tick, 0, drone.Home);
+            if (drone.Doing != LegKind.Patrol)
+            {
+                drone.Begin(LegKind.Patrol, tick, BotLeg.OpenSpace, drone.Motion.At);
+            }
         }
         else
         {
@@ -101,18 +105,23 @@ internal sealed partial class FieldTrip
     }
 
     /// <summary>
-    /// Round its target, to where it is bound, or to a stand: a flier left with nothing to do in the middle of a fight still
+    /// Round its target, round the ship, to where it is bound, or to a stand: a flier left with nothing to do in the middle of a fight still
     /// has its velocity, and brakes by making for wherever it is.
     /// </summary>
     private Flier Next(Unit unit, SwarmRules swarm)
     {
         // Only these fly. A bot kept aboard for want of thrust has an acceleration Steering refuses, and it never begins one.
-        if (unit.Doing is not (LegKind.Engage or LegKind.Fly or LegKind.Hover))
+        if (unit.Doing is not (LegKind.Engage or LegKind.Patrol or LegKind.Fly or LegKind.Hover))
         {
             return unit.Motion;
         }
 
         var topSpeed = Steering.TopSpeed(unit.Acceleration, swarm.SprintTicks);
+        if (unit.Doing == LegKind.Patrol)
+        {
+            return Steering.Circle(unit.Motion, swarm.Ship, default, swarm.PatrolOf(unit.Home), unit.Acceleration, topSpeed);
+        }
+
         if (unit.Doing != LegKind.Engage)
         {
             return Steering.Reach(unit.Motion, unit.Heading, unit.Acceleration, topSpeed);
@@ -122,19 +131,7 @@ internal sealed partial class FieldTrip
         return Steering.Circle(unit.Motion, enemy.At, enemy.Velocity, unit.Range, unit.Acceleration, topSpeed);
     }
 
-    /// <summary>The drones whose way home ended with this tick.</summary>
-    private void Return(long tick)
-    {
-        foreach (var drone in _drones)
-        {
-            if (drone.IsDoneAt(tick + 1))
-            {
-                drone.End(tick + 1);
-            }
-        }
-    }
-
-    /// <summary>One drone of the swarm, home where it was grown.</summary>
+    /// <summary>One drone of the swarm, home where it was grown, which is where its circle round the ship begins.</summary>
     private sealed class Drone(FacilityProgram program, FieldPoint home, DroneDefinition definition) : Unit(program, home, steered: true)
     {
         public override long Acceleration => definition.Acceleration;
