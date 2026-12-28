@@ -1,0 +1,149 @@
+using Dimenship.Core.Programs;
+
+namespace Dimenship.Core.Content;
+
+/// <summary>
+/// A field two crews fly (drone swarm spec, Decisions 1, 11 and 12): ours and the swarm. Both are <see cref="Unit"/>s, each
+/// runs its own program through <see cref="RuleRunner"/>, and <see cref="Steering"/> moves both.
+/// <para>
+/// A flier engaged with another runs its program on every tick, since whatever it was engaged for changes under it, and one
+/// on its way to a rock or home flies there first, as a miner does. A bot going home is therefore not asked again until it
+/// docks, whoever follows it.
+/// </para>
+/// <para>
+/// A drone sees what is inside the ring and nothing else (<see cref="SwarmRules.Guards"/>). The craft lies outside it, so a
+/// bot at its dock is never seen, and a target that leaves the ring is dropped before the drone's program runs, which then
+/// finds that it has none.
+/// </para>
+/// </summary>
+internal sealed partial class FieldTrip
+{
+    /// <summary>
+    /// A drone's cycle. It is the bot's own, less all that a report and a trace say of a bot: nobody tells the player what a
+    /// drone was thinking.
+    /// </summary>
+    private void Decide(Drone drone, long tick)
+    {
+        if (drone.Target is { } held && !IsSeen(_bots[held.Number - 1]))
+        {
+            drone.Target = null;
+        }
+
+        var cycle = new Cycle(this, drone);
+        RuleRunner.Run(drone.Program, cycle);
+        if (drone.Target is { } target)
+        {
+            Engage(drone, tick, target);
+        }
+        else if (cycle.GoHome && drone.At != 0)
+        {
+            drone.Begin(LegKind.Fly, tick, 0, drone.Home);
+        }
+        else
+        {
+            drone.Stand(tick);
+        }
+    }
+
+    private bool IsSeen(Bot bot) => _rules.Swarm!.Guards(bot.Motion.At);
+
+    /// <summary>Goes on with the leg it has while the target is the same, so that a fight is one leg and not one a tick.</summary>
+    private static void Engage(Unit unit, long tick, Target enemy)
+    {
+        if (!unit.IsEngaging(enemy.Number))
+        {
+            unit.Begin(LegKind.Engage, tick, enemy.Number, unit.Motion.At);
+        }
+    }
+
+    /// <summary>
+    /// The other crew's fliers a unit may target, by their number: a drone's place in the swarm and a bot's in the crew, from
+    /// 1. They carry nothing but what the engine works out for any target.
+    /// </summary>
+    private List<TargetCandidate> Enemies(Unit unit, TargetKindId kind)
+    {
+        var candidates = new List<TargetCandidate>();
+        if (unit is Bot)
+        {
+            for (var i = 0; i < _drones.Length; i++)
+            {
+                Add(i + 1, _drones[i], _bots);
+            }
+        }
+        else
+        {
+            for (var i = 0; i < _bots.Length; i++)
+            {
+                if (IsSeen(_bots[i]))
+                {
+                    Add(i + 1, _bots[i], _drones);
+                }
+            }
+        }
+
+        return candidates;
+
+        void Add(int number, Unit enemy, IReadOnlyList<Unit> crew) => candidates.Add(new TargetCandidate(number, new Dictionary<string, long>
+        {
+            [TargetProperties.Distance.Id] = unit.Motion.At.DistanceTo(enemy.Motion.At),
+            [TargetProperties.Locks.Id] = Locks(crew, unit, new Target(kind, number)),
+        }, NoTags));
+    }
+
+    /// <summary>
+    /// A tick of every flier's flight. Each is worked out from where all of them were as the tick began, and only then is any
+    /// of them moved: stepped one after another, whoever came later would steer by where the others had already gone.
+    /// </summary>
+    private void Steer(SwarmRules swarm)
+    {
+        var units = _bots.Concat<Unit>(_drones).ToArray();
+        var next = Array.ConvertAll(units, unit => Next(unit, swarm));
+        for (var i = 0; i < units.Length; i++)
+        {
+            units[i].Move(next[i]);
+        }
+    }
+
+    /// <summary>
+    /// Round its target, to where it is bound, or to a stand: a flier left with nothing to do in the middle of a fight still
+    /// has its velocity, and brakes by making for wherever it is.
+    /// </summary>
+    private Flier Next(Unit unit, SwarmRules swarm)
+    {
+        // Only these fly, and only what can fly begins one, so nobody docked is asked for a top speed it may not have.
+        if (unit.Doing is not (LegKind.Engage or LegKind.Fly or LegKind.Hover))
+        {
+            return unit.Motion;
+        }
+
+        var topSpeed = Steering.TopSpeed(unit.Acceleration, swarm.SprintTicks);
+        if (unit.Doing != LegKind.Engage)
+        {
+            return Steering.Reach(unit.Motion, unit.Heading, unit.Acceleration, topSpeed);
+        }
+
+        var number = unit.Target!.Value.Number;
+        var enemy = (unit is Bot ? (Unit)_drones[number - 1] : _bots[number - 1]).Motion;
+        return Steering.Circle(unit.Motion, enemy.At, enemy.Velocity, unit.Range, unit.Acceleration, topSpeed);
+    }
+
+    /// <summary>The drones whose way home ended with this tick.</summary>
+    private void Return(long tick)
+    {
+        foreach (var drone in _drones)
+        {
+            if (drone.IsDoneAt(tick + 1))
+            {
+                drone.End(tick + 1);
+            }
+        }
+    }
+
+    /// <summary>One drone of the swarm, home where it was grown.</summary>
+    private sealed class Drone(FacilityProgram program, FieldPoint home, DroneDefinition definition) : Unit(program, home, steered: true)
+    {
+        public override long Acceleration => definition.Acceleration;
+
+        public override long Range => definition.Weapon.BestRange;
+    }
+}

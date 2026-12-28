@@ -47,7 +47,8 @@ public enum RecallCause
 /// One change in what a bot is told to do, or in why (trip simulation spec, Decision 16). <paramref name="At"/> is the
 /// tick of the work, from 0, on which the decision was first made; it stands until the bot's next entry.
 /// <para>
-/// <paramref name="Rock"/> is the target's number, for a pick and a target kept. <paramref name="Action"/> is the
+/// <paramref name="Rock"/> is the target's number, for a pick and a target kept: a rock's, or a drone's where the action
+/// named their kind. <paramref name="Action"/> is the
 /// <see cref="ProgramPath"/> of the action that set the course, for a pick, a pick that found nothing and a return: a
 /// path and not the step, because two steps of one program may be equal and the reader has to find the very line.
 /// <paramref name="Weighed"/> is the pick's working, for a pick and one that found nothing, and null where the target
@@ -104,12 +105,13 @@ public sealed class FieldTrace
         return new FieldTrace(FieldRun.Of(site, dock, crew, catalog, seed, recorder), recorder.Bots);
     }
 
-    /// <summary>The trace of the trip <see cref="FieldRun.Of(FieldRules, IReadOnlyList{FieldRock}, Simulation.ItemId, long, IReadOnlyList{CrewMember}, ContentCatalog)"/> flies. A crew of nobody has no bots.</summary>
+    /// <summary>The trace of the trip <see cref="FieldRun.Of(FieldRules, IReadOnlyList{FieldRock}, Simulation.ItemId, long, IReadOnlyList{CrewMember}, ContentCatalog, IReadOnlyList{FieldPoint})"/> flies. A crew of nobody has no bots.</summary>
     public static FieldTrace Of(
-        FieldRules rules, IReadOnlyList<FieldRock> rocks, Simulation.ItemId item, long hold, IReadOnlyList<CrewMember> crew, ContentCatalog catalog)
+        FieldRules rules, IReadOnlyList<FieldRock> rocks, Simulation.ItemId item, long hold, IReadOnlyList<CrewMember> crew, ContentCatalog catalog,
+        IReadOnlyList<FieldPoint>? drones = null)
     {
         var recorder = new TraceRecorder();
-        return new FieldTrace(FieldRun.Of(rules, rocks, item, hold, crew, catalog, recorder), recorder.Bots);
+        return new FieldTrace(FieldRun.Of(rules, rocks, item, hold, crew, catalog, drones, recorder), recorder.Bots);
     }
 
     /// <summary>

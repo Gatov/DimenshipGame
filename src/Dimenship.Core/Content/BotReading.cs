@@ -22,7 +22,7 @@ public enum BotLack
 /// equipment is less cargo. <see cref="Mass"/> is the frame's and the fittings' and never the load's, so a bot flies home as
 /// fast as it flew out. <see cref="Acceleration"/> is the thruster's force over that mass, in millimetres per tick per tick,
 /// rounded down, and 0 with no thruster. <see cref="Power"/> is the frame's baseline and what the cores supply, less what the
-/// rest draws, and below 0 is short. <see cref="Purpose"/> and <see cref="CutsPerTick"/> are the tool's.
+/// rest draws, and below 0 is short. <see cref="Purpose"/>, <see cref="CutsPerTick"/> and <see cref="Weapon"/> are the tool's.
 /// </para>
 /// </summary>
 public sealed record BotReading(
@@ -35,7 +35,8 @@ public sealed record BotReading(
     long CutsPerTick,
     long Power,
     PurposeId? Purpose,
-    bool HasThruster)
+    bool HasThruster,
+    WeaponPart? Weapon = null)
 {
     /// <summary>
     /// Reads a build whose ids the catalog has, and throws for one it lacks: skipped, a lost fitting would make a lighter and
@@ -73,7 +74,7 @@ public sealed record BotReading(
         return new BotReading(
             frame.Volume, used, frame.Volume - used, mass,
             thruster is null ? 0 : Accelerates(thruster.Force, mass),
-            thruster?.TurnTicks ?? 0, tool?.CutsPerTick ?? 0, power, tool?.Purpose, thruster is not null);
+            thruster?.TurnTicks ?? 0, tool?.CutsPerTick ?? 0, power, tool?.Purpose, thruster is not null, tool?.Weapon);
     }
 
     /// <summary>What a force gives a mass, in mm per tick per tick, rounded down: one sum for the reading and for the loader's cap on it.</summary>
@@ -91,7 +92,24 @@ public sealed record BotReading(
         : BotLack.None;
 
     /// <summary>
-    /// <see cref="Lack"/> with no site chosen, for a screen that shows the bot by itself: it is asked for a thruster and a hold
+    /// The same for a trip on <paramref name="field"/>, which knows more than that it is one. With a swarm there it steers
+    /// (<see cref="Steering"/>), so a thruster that moves it at all is not enough, and it needs no hold, since a fighter has
+    /// nothing to carry.
+    /// </summary>
+    public BotLack Lack(FieldRules field)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+        if (field.Swarm is null)
+        {
+            return Lack(atField: true);
+        }
+
+        var aboard = Lack(atField: false);
+        return aboard == BotLack.None && Acceleration < Steering.LeastAcceleration ? BotLack.CannotFly : aboard;
+    }
+
+    /// <summary>
+    /// <see cref="Lack(bool)"/> with no site chosen, for a screen that shows the bot by itself: it is asked for a thruster and a hold
     /// when some site of its purpose is a field. Asked of every bot, they would have one built for a timed site alone read as
     /// broken, and never asked, a miner that can fly nowhere would read as ready.
     /// </summary>

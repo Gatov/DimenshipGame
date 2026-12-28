@@ -28,6 +28,9 @@ public enum LegKind
 
     /// <summary>At the craft, putting its load into the hold.</summary>
     Unload,
+
+    /// <summary>Flying round a flier of the other crew, in a field with a swarm (drone swarm spec, Decision 11).</summary>
+    Engage,
 }
 
 /// <summary>
@@ -36,9 +39,20 @@ public enum LegKind
 /// 1, and 0 at the craft or on the way to it. <see cref="CargoBefore"/> and <see cref="CargoAfter"/> are what the bot
 /// carries as the leg starts and as it ends. A bot's legs tile the work from tick 0 with no gap, so the animation can
 /// play any moment of it.
+/// <para>
+/// Where a swarm flies there are legs of its drones too, whose 0 is the place they were grown at. <see cref="Rock"/> of an
+/// <see cref="LegKind.Engage"/> is the number of the enemy: a drone's in the swarm for a bot, and for a drone the bot's place
+/// in the crew. A <see cref="LegKind.Hover"/> begun in the middle of a fight is at no rock (<see cref="OpenSpace"/>). Neither
+/// goes straight from <see cref="From"/> to <see cref="To"/>, and nor does any flight there: where a flier was between the two
+/// is its path's to say (<see cref="FieldRun.BotPath"/>).
+/// </para>
 /// </summary>
 public sealed record BotLeg(
-    LegKind Kind, long Start, long End, int Rock, FieldPoint From, FieldPoint To, long CargoBefore, long CargoAfter);
+    LegKind Kind, long Start, long End, int Rock, FieldPoint From, FieldPoint To, long CargoBefore, long CargoAfter)
+{
+    /// <summary>The <see cref="Rock"/> of a flier that stands at none. Below any rock's number, and not 0, which is home.</summary>
+    public const int OpenSpace = -1;
+}
 
 /// <summary>
 /// A rock field trip worked out whole, before the craft leaves (seeded rock field spec, Decisions 3 to 8): every bot's
@@ -66,6 +80,11 @@ public sealed record BotLeg(
 /// rocks give.
 /// </para>
 /// <para>
+/// In a field with a swarm it holds the drones' legs beside the bots', and for each flier where it was and how it went at
+/// every tick, 0 to <see cref="WorkTicks"/>. A steered flight cannot be worked out from its two ends, so there the path is
+/// kept, and any moment inside a tick is <see cref="Steering.Between"/> of its two. A mining run keeps none.
+/// </para>
+/// <para>
 /// Two runs are equal when everything they say is: the lists are compared by what they hold, so a test, a snapshot or a
 /// cache can compare whole runs, as a record of lists would not.
 /// </para>
@@ -86,9 +105,13 @@ public sealed class FieldRun : IEquatable<FieldRun>
     /// <summary>What each bot can do, which its legs are read with.</summary>
     private readonly IReadOnlyList<BotReading> _readings;
 
+    private readonly IReadOnlyList<IReadOnlyList<Flier>> _botPaths;
+    private readonly IReadOnlyList<IReadOnlyList<Flier>> _dronePaths;
+
     internal FieldRun(
         long workTicks, ItemId item, long landed, long hold, IReadOnlyList<FieldRock> rocks, IReadOnlyList<BotReading> readings,
-        IReadOnlyList<IReadOnlyList<BotLeg>> bots, IReadOnlyList<int> bays, IReadOnlyList<RunNote> report)
+        IReadOnlyList<IReadOnlyList<BotLeg>> bots, IReadOnlyList<int> bays, IReadOnlyList<RunNote> report,
+        IReadOnlyList<IReadOnlyList<Flier>> botPaths, IReadOnlyList<IReadOnlyList<BotLeg>> drones, IReadOnlyList<IReadOnlyList<Flier>> dronePaths)
     {
         WorkTicks = workTicks;
         Item = item;
@@ -99,6 +122,9 @@ public sealed class FieldRun : IEquatable<FieldRun>
         Bots = bots;
         Bays = bays;
         Report = report;
+        _botPaths = botPaths;
+        Drones = drones;
+        _dronePaths = dronePaths;
     }
 
     public long WorkTicks { get; }
@@ -115,6 +141,9 @@ public sealed class FieldRun : IEquatable<FieldRun>
     public IReadOnlyList<IReadOnlyList<BotLeg>> Bots { get; }
 
     public IReadOnlyList<int> Bays { get; }
+
+    /// <summary>Each drone's legs, by its number less 1. None where the field has no swarm.</summary>
+    public IReadOnlyList<IReadOnlyList<BotLeg>> Drones { get; }
 
     public IReadOnlyList<RunNote> Report { get; }
 
@@ -153,22 +182,24 @@ public sealed class FieldRun : IEquatable<FieldRun>
         var item = site.Yields.Count == 1
             ? site.Yields[0].Item
             : throw new ArgumentException($"'{site.Id}' yields {site.Yields.Count} items; a field yields one.", nameof(site));
-        return Of(site.Field!, site.Field!.Grow(seed), item, most, crew, catalog, trace);
+        return Of(site.Field!, site.Field!.Grow(seed), item, most, crew, catalog, site.Field!.Swarm?.Grow(seed), trace);
     }
 
     /// <summary>
     /// The trip <paramref name="crew"/>, in bay order, flies on <paramref name="rocks"/> for a craft that holds
     /// <paramref name="hold"/>. A crew of nobody works no time and has nothing to report: a line about a hold left short
-    /// would blame programs nobody flew.
+    /// would blame programs nobody flew. <paramref name="drones"/> are where the swarm's stand, which a field with one has to
+    /// be given and any other may not be.
     /// </summary>
     public static FieldRun Of(
-        FieldRules rules, IReadOnlyList<FieldRock> rocks, ItemId item, long hold, IReadOnlyList<CrewMember> crew, ContentCatalog catalog) =>
-        Of(rules, rocks, item, hold, crew, catalog, null);
+        FieldRules rules, IReadOnlyList<FieldRock> rocks, ItemId item, long hold, IReadOnlyList<CrewMember> crew, ContentCatalog catalog,
+        IReadOnlyList<FieldPoint>? drones = null) =>
+        Of(rules, rocks, item, hold, crew, catalog, drones, null);
 
     /// <summary>The same trip, traced: <see cref="FieldTrace"/>'s door, as the one above.</summary>
     internal static FieldRun Of(
         FieldRules rules, IReadOnlyList<FieldRock> rocks, ItemId item, long hold, IReadOnlyList<CrewMember> crew, ContentCatalog catalog,
-        TraceRecorder? trace)
+        IReadOnlyList<FieldPoint>? drones, TraceRecorder? trace)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(rocks);
@@ -185,14 +216,34 @@ public sealed class FieldRun : IEquatable<FieldRun>
             throw new ArgumentException($"A crew's bays go up in bay order; these are {string.Join(", ", bays)}.", nameof(crew));
         }
 
+        if (rules.Swarm is null != drones is null)
+        {
+            throw new ArgumentException("A field with a swarm is flown with its drones, and any other with none.", nameof(drones));
+        }
+
+        drones ??= Array.Empty<FieldPoint>();
+        var swarmProgram = rules.Swarm is { } swarm
+            ? catalog.SwarmProgram(swarm.Program)
+                ?? throw new ArgumentException($"There is no swarm program '{swarm.Program}'.", nameof(catalog))
+            : null;
         var readings = crew.Select(member => BotReading.Of(catalog, member.Build)).ToList();
         for (var i = 0; i < readings.Count; i++)
         {
-            // It would stand at a rock taking nothing to the work limit. The loader lets no tool for a purpose with targets cut
-            // nothing, so this is no lack of the player's making and has no line in a report.
-            if (readings[i].Lack(atField: true) == BotLack.None && readings[i].CutsPerTick < 1)
+            // It would stand at a rock taking nothing to the work limit, or have no range to circle a drone at. The loader lets
+            // no such tool be for the site's work, so this is no lack of the player's making and has no line in a report.
+            if (readings[i].Lack(rules) != BotLack.None)
+            {
+                continue;
+            }
+
+            if ((rules.Swarm is null || rules.HasRocks) && readings[i].CutsPerTick < 1)
             {
                 throw new ArgumentException($"The tool of the '{crew[i].Build.Frame}' in bay {bays[i]} cuts nothing.", nameof(crew));
+            }
+
+            if (rules.Swarm is not null && readings[i].Weapon is null)
+            {
+                throw new ArgumentException($"The tool of the '{crew[i].Build.Frame}' in bay {bays[i]} is no weapon.", nameof(crew));
             }
         }
 
@@ -200,10 +251,11 @@ public sealed class FieldRun : IEquatable<FieldRun>
         {
             return new FieldRun(
                 0, item, 0, Math.Min(rocks.Sum(r => r.Load), hold), rocks, readings, Array.Empty<IReadOnlyList<BotLeg>>(), bays,
-                Array.Empty<RunNote>());
+                Array.Empty<RunNote>(), Array.Empty<IReadOnlyList<Flier>>(), drones.Select(_ => Array.Empty<BotLeg>()).ToList(),
+                drones.Select(home => new[] { Flier.AtRest(home) }).ToList());
         }
 
-        return new FieldTrip(rules, rocks, hold, crew, bays, readings, trace).Fly(item);
+        return new FieldTrip(rules, rocks, hold, crew, bays, readings, drones, swarmProgram, trace).Fly(item);
     }
 
     /// <summary>The leg a bot is on. <paramref name="bot"/> is its place in <see cref="Bots"/>, from 0, and not its bay.</summary>
@@ -229,9 +281,33 @@ public sealed class FieldRun : IEquatable<FieldRun>
         return legs[^1];
     }
 
-    /// <summary>Where a bot is: along its flight as <see cref="Flight"/> has it, or where it stands.</summary>
+    /// <summary>
+    /// Where a bot was and how it went as each tick of the work began, the last entry as it ended; nothing in a field with no
+    /// swarm, whose flights are <see cref="Flight"/>'s. <paramref name="bot"/> is its place in <see cref="Bots"/>.
+    /// </summary>
+    public IReadOnlyList<Flier> BotPath(int bot) => _botPaths.Count == 0 ? Array.Empty<Flier>() : _botPaths[bot];
+
+    /// <summary>The same for a drone, by its place in <see cref="Drones"/>.</summary>
+    public IReadOnlyList<Flier> DronePath(int drone) => _dronePaths[drone];
+
+    /// <summary>Where a drone is, by its place in <see cref="Drones"/>.</summary>
+    public FieldPoint DronePlace(int drone, long milliTick) => Along(_dronePaths[drone], milliTick);
+
+    private static FieldPoint Along(IReadOnlyList<Flier> path, long milliTick)
+    {
+        var moment = Math.Clamp(milliTick, 0, (path.Count - 1) * MilliTick);
+        var tick = (int)(moment / MilliTick);
+        return tick == path.Count - 1 ? path[tick].At : Steering.Between(path[tick], path[tick + 1], moment % MilliTick);
+    }
+
+    /// <summary>Where a bot is: on its path where it was steered, or along its flight as <see cref="Flight"/> has it, or where it stands.</summary>
     public FieldPoint Place(int bot, long milliTick)
     {
+        if (BotPath(bot) is { Count: > 0 } path)
+        {
+            return Along(path, milliTick);
+        }
+
         var leg = LegAt(bot, milliTick);
         return leg.Kind == LegKind.Fly
             ? Flight.Place(leg.From, leg.To, leg.End - leg.Start, _readings[bot].TurnTicks, milliTick - leg.Start * MilliTick)
@@ -329,10 +405,15 @@ public sealed class FieldRun : IEquatable<FieldRun>
         && Hold == other.Hold
         && Rocks.SequenceEqual(other.Rocks)
         && _readings.SequenceEqual(other._readings)
-        && Bots.Count == other.Bots.Count
-        && Bots.Zip(other.Bots).All(pair => pair.First.SequenceEqual(pair.Second))
+        && Same(Bots, other.Bots)
         && Bays.SequenceEqual(other.Bays)
-        && Report.SequenceEqual(other.Report);
+        && Report.SequenceEqual(other.Report)
+        && Same(_botPaths, other._botPaths)
+        && Same(Drones, other.Drones)
+        && Same(_dronePaths, other._dronePaths);
+
+    private static bool Same<T>(IReadOnlyList<IReadOnlyList<T>> a, IReadOnlyList<IReadOnlyList<T>> b) =>
+        a.Count == b.Count && a.Zip(b).All(pair => pair.First.SequenceEqual(pair.Second));
 
     public override bool Equals(object? obj) => Equals(obj as FieldRun);
 

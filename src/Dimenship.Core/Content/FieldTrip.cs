@@ -24,6 +24,11 @@ namespace Dimenship.Core.Content;
 /// back after, so that its bay, its place and its one leg are any docked bot's and nothing that reads a run asks which it is.
 /// </para>
 /// <para>
+/// In a field with a swarm every flight is steered, and the tick has two steps more: the drones with nothing in hand decide
+/// after the bots, and after the cuts every flier of both crews is moved (<c>FieldTrip.Swarm.cs</c>). Such a field is cleared
+/// only when it has neither rocks nor drones left, and its hold is never full where there is nothing to fill it with.
+/// </para>
+/// <para>
 /// Flown for a <see cref="FieldTrace"/>, each branch <see cref="Decide"/> leaves by writes its cause into the recorder
 /// (trip simulation spec, Decision 16), and a pick asks <see cref="TargetPicker.Weigh"/> and takes what it chose. Nothing
 /// else differs: no rule reads the recorder, and with none nothing is written, weighed or told a path.
@@ -40,6 +45,7 @@ internal sealed partial class FieldTrip
     private readonly IReadOnlyList<FieldRock> _rocks;
     private readonly long _hold;
     private readonly Bot[] _bots;
+    private readonly Drone[] _drones;
 
     // By rock number, from 1; the place at 0 is not used.
     private readonly long[] _left;
@@ -56,14 +62,15 @@ internal sealed partial class FieldTrip
 
     public FieldTrip(
         FieldRules rules, IReadOnlyList<FieldRock> rocks, long hold, IReadOnlyList<CrewMember> crew, IReadOnlyList<int> bays,
-        IReadOnlyList<BotReading> readings, TraceRecorder? trace)
+        IReadOnlyList<BotReading> readings, IReadOnlyList<FieldPoint> drones, FacilityProgram? swarmProgram, TraceRecorder? trace)
     {
         _trace = trace;
         _trace?.Begin(crew.Count);
         _rules = rules;
         _rocks = rocks;
         _hold = hold;
-        _bots = crew.Select((member, i) => new Bot(bays[i], member.Program, readings[i])).ToArray();
+        _bots = crew.Select((member, i) => new Bot(bays[i], member.Program, readings[i], rules)).ToArray();
+        _drones = drones.Select(home => new Drone(swarmProgram!, home, rules.Swarm!.Drone)).ToArray();
         _left = rocks.Select(r => r.Load).Prepend(0).ToArray();
         _lastCutBy = new int[_left.Length];
         _targeted = new bool[_left.Length];
@@ -95,14 +102,28 @@ internal sealed partial class FieldTrip
                 return Finish(tick, item);
             }
 
+            foreach (var drone in _drones)
+            {
+                if (drone.IsFree)
+                {
+                    Decide(drone, tick);
+                }
+            }
+
             Cut(tick);
+            if (_rules.Swarm is { } swarm)
+            {
+                Steer(swarm);
+            }
+
             Arrive(tick);
+            Return(tick);
         }
     }
 
     private RecallCause? RecallAt(long tick) =>
-        _spokenFor >= _hold ? RecallCause.HoldFull
-        : Array.TrueForAll(_left, l => l == 0) ? RecallCause.Cleared
+        _spokenFor >= _hold && (_rules.Swarm is null || _rules.HasRocks) ? RecallCause.HoldFull
+        : Array.TrueForAll(_left, l => l == 0) && _drones.Length == 0 ? RecallCause.Cleared
         : tick >= _rules.WorkLimit ? RecallCause.WorkLimit
         : null;
 
@@ -115,7 +136,7 @@ internal sealed partial class FieldTrip
             return;
         }
 
-        if (bot.Target is { } held && _left[held.Number] == 0)
+        if (bot.Target is { } held && IsRock(held) && _left[held.Number] == 0)
         {
             bot.Target = null;
         }
@@ -126,7 +147,7 @@ internal sealed partial class FieldTrip
         if (_recall is null)
         {
             RuleRunner.Run(bot.Program, cycle, _trace is null ? null : cycle);
-            if (bot.Target is { } picked)
+            if (bot.Target is { } picked && IsRock(picked))
             {
                 _targeted[picked.Number] = true;
             }
@@ -155,7 +176,12 @@ internal sealed partial class FieldTrip
             }
 
             EndNoMatch(bot, tick);
-            if (bot.At != rock)
+            if (!IsRock(target))
+            {
+                bot.EverLeft = true;
+                Engage(bot, tick, target);
+            }
+            else if (bot.At != rock)
             {
                 Fly(bot, tick, rock, PlaceAt(rock, bot));
             }
@@ -222,10 +248,11 @@ internal sealed partial class FieldTrip
         }
     }
 
-    private static void Fly(Bot bot, long tick, int rock, FieldPoint to)
+    private void Fly(Bot bot, long tick, int rock, FieldPoint to)
     {
         bot.EverLeft = true;
-        bot.Begin(LegKind.Fly, tick, rock, to, Flight.Ticks(bot.Motion.At.DistanceTo(to), bot.Reading.Acceleration, bot.Reading.TurnTicks));
+        var ticks = _rules.Swarm is null ? Flight.Ticks(bot.Motion.At.DistanceTo(to), bot.Reading.Acceleration, bot.Reading.TurnTicks) : 0;
+        bot.Begin(LegKind.Fly, tick, rock, to, ticks);
     }
 
     /// <summary>
@@ -290,35 +317,31 @@ internal sealed partial class FieldTrip
     }
 
     /// <summary>
-    /// The rock a TARGET action picks, or null when none is left (target picker spec, Decision 3). Each rock with anything
+    /// What a TARGET action picks, or null when nothing is left to pick (target picker spec, Decision 3): a rock for a bot, or
+    /// where the field has a swarm a flier of the other crew (<see cref="Enemies"/>). Each rock with anything
     /// left is a candidate numbered as the field numbers it, with its distance in the plane from where the bot is, its
     /// locks (the <b>other</b> bots targeting it, so a bot alone on a rock reads 0) and what is left of it as its load;
-    /// <see cref="TargetPicker"/> does the rest. A target of another kind than the field's matches nothing, and weighs
+    /// <see cref="TargetPicker"/> does the rest. A target of a kind the field has none of matches nothing, and weighs
     /// nothing. <paramref name="weighed"/> is the pick's working while a trace is asked for, and null otherwise.
     /// </summary>
     private Target? Choose(Unit unit, SetTarget target, out Weighing? weighed)
     {
         weighed = null;
-        if (target.Kind != _rules.Kind)
+        List<TargetCandidate> candidates;
+        if (unit is Bot && _rules.HasRocks && target.Kind == _rules.Kind)
+        {
+            candidates = RocksLeft(unit);
+        }
+        else if (_rules.Swarm is { } swarm && target.Kind == swarm.Kind)
+        {
+            candidates = Enemies(unit, swarm.Kind);
+        }
+        else
         {
             return null;
         }
 
-        var candidates = new List<TargetCandidate>(_rocks.Count);
-        for (var rock = 1; rock < _left.Length; rock++)
-        {
-            if (_left[rock] > 0)
-            {
-                candidates.Add(new TargetCandidate(rock, new Dictionary<string, long>
-                {
-                    [TargetProperties.Distance.Id] = unit.Motion.At.DistanceTo(_rocks[rock - 1].At),
-                    [TargetProperties.Locks.Id] = _bots.Count(o => o != unit && o.Target?.Number == rock),
-                    [FieldRock.LoadProperty] = _left[rock],
-                }, NoTags));
-            }
-        }
-
-        if (_trace is null)
+        if (_trace is null || unit is Drone)
         {
             return Picked(TargetPicker.Pick(target.Stages, candidates));
         }
@@ -328,6 +351,30 @@ internal sealed partial class FieldTrip
 
         Target? Picked(int? number) => number is { } chosen ? new Target(target.Kind, chosen) : null;
     }
+
+    private List<TargetCandidate> RocksLeft(Unit unit)
+    {
+        var candidates = new List<TargetCandidate>(_rocks.Count);
+        for (var rock = 1; rock < _left.Length; rock++)
+        {
+            if (_left[rock] > 0)
+            {
+                candidates.Add(new TargetCandidate(rock, new Dictionary<string, long>
+                {
+                    [TargetProperties.Distance.Id] = unit.Motion.At.DistanceTo(_rocks[rock - 1].At),
+                    [TargetProperties.Locks.Id] = Locks(_bots, unit, new Target(_rules.Kind, rock)),
+                    [FieldRock.LoadProperty] = _left[rock],
+                }, NoTags));
+            }
+        }
+
+        return candidates;
+    }
+
+    /// <summary>How many others of a unit's own crew are after a target. The other crew's are not: its program could do nothing about them.</summary>
+    private static int Locks(IReadOnlyList<Unit> crew, Unit unit, Target target) => crew.Count(o => o != unit && o.Target == target);
+
+    private bool IsRock(Target target) => _rules.HasRocks && target.Kind == _rules.Kind;
 
     /// <summary>A tick of every cut, in bay order, and the end of those that are done by it.</summary>
     private void Cut(long tick)
@@ -521,8 +568,14 @@ internal sealed partial class FieldTrip
             report.Add(new RunNote(RunNoteKind.Short, Amount: most - _landed, Untargeted: untargeted));
         }
 
+        foreach (var drone in _drones)
+        {
+            drone.End(workTicks);
+        }
+
         return new FieldRun(
             workTicks, item, _landed, most, _rocks, _bots.Select(b => b.Reading).ToList(), _bots.Select(b => b.Legs).ToList(),
-            _bots.Select(b => b.Bay).ToList(), report);
+            _bots.Select(b => b.Bay).ToList(), report, _bots.Select(b => b.Path).ToList(), _drones.Select(d => d.Legs).ToList(),
+            _drones.Select(d => d.Path).ToList());
     }
 }

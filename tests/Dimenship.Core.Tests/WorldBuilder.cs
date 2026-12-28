@@ -42,6 +42,7 @@ internal sealed class WorldBuilder
     private readonly List<StratumDefinition> _strata = new();
     private readonly List<FittingDefinition> _fittings = new();
     private readonly List<PurposeDefinition> _purposes = new();
+    private readonly List<FacilityProgram> _swarmPrograms = new();
 
     /// <summary>The kinds of target, <c>rock</c> with its <c>load</c> as shipped, so a field test needs no kinds of its own.</summary>
     private readonly List<TargetKind> _targetKinds = new()
@@ -162,6 +163,28 @@ internal sealed class WorldBuilder
 
     /// <summary>What a bot of <see cref="Miner"/>'s is fitted with.</summary>
     public static BotBuild MinerBuild(ItemId id) => BotBuilds.Empty(id, Frame('A')).With("tool", LaserOf(id)).With("thruster", ThrusterOf(id));
+
+    /// <summary>
+    /// A bot for a field with a swarm: a miner's numbers and a gun for a laser, of the purpose <c>combat</c>, which targets
+    /// rocks too, so that one bot can be asked to do both. One that <paramref name="carries"/> nothing has no hold at all.
+    /// </summary>
+    public WorldBuilder Fighter(
+        ItemId id, long acceleration, long bestRange, long carries = 0, long cutsPerTick = 0, long holdCapacity = 1_000_000)
+    {
+        var purpose = new PurposeId("combat");
+        Item(id, holdCapacity, bot: true, frame: Frame(char.ToUpperInvariant(id.Value[0]), volume: carries + 2_000, mass: 1_000));
+        Fitting(Tool(LaserOf(id), purpose, cutsPerTick) with { Tool = new ToolPart(purpose, cutsPerTick, new WeaponPart(bestRange)) });
+        Fitting(Thruster(ThrusterOf(id), force: acceleration * 3, turnTicks: 1));
+        return Purpose(new PurposeDefinition(
+            purpose, "Fighting", 'F', new[] { new TargetKindId("enemy"), new TargetKindId("rock") }, new[] { MinerBuild(id) }));
+    }
+
+    /// <summary>A program for a swarm to run, in the list the player reads nothing of.</summary>
+    public WorldBuilder SwarmProgram(FacilityProgram program)
+    {
+        _swarmPrograms.Add(program);
+        return this;
+    }
 
     private static FittingId LaserOf(ItemId id) => new($"{id.Value}_laser");
 
@@ -386,6 +409,7 @@ internal sealed class WorldBuilder
             TargetKinds = _targetKinds,
             Fittings = _fittings,
             Purposes = _purposes,
+            SwarmPrograms = _swarmPrograms,
             Scrap = _scrap,
         };
 

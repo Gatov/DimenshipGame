@@ -10,9 +10,15 @@ internal sealed partial class FieldTrip
     private readonly record struct Target(TargetKindId Kind, int Number);
 
     /// <summary>Whoever flies in a trip by a program of its own, and the legs it has flown from its home.</summary>
-    private abstract class Unit(FacilityProgram program, FieldPoint home)
+    /// <remarks>
+    /// One that is <c>steered</c> moves a tick at a time (<see cref="Move"/>), keeps the velocity it has from one leg to the
+    /// next, and keeps where it was at every tick, since no leg says it. Any other is at rest whenever it is asked, and its
+    /// flights are planned whole.
+    /// </remarks>
+    private abstract class Unit(FacilityProgram program, FieldPoint home, bool steered)
     {
         private readonly List<BotLeg> _legs = new();
+        private readonly List<Flier> _path = steered ? new() { Flier.AtRest(home) } : new();
 
         /// <summary>The leg under way, its end and its cargo after not known until it ends; null between two.</summary>
         private BotLeg? _open;
@@ -24,19 +30,36 @@ internal sealed partial class FieldTrip
 
         public IReadOnlyList<BotLeg> Legs => _legs;
 
-        /// <summary>The rock it is at, gone or not, or 0 at its home. In flight, the one it left.</summary>
+        /// <summary>Where a steered one was as each tick began, from the first; nothing for any other.</summary>
+        public IReadOnlyList<Flier> Path => _path;
+
+        /// <summary>What its thruster gives it, in millimetres per tick per tick.</summary>
+        public abstract long Acceleration { get; }
+
+        /// <summary>The range it circles a target at.</summary>
+        public abstract long Range { get; }
+
+        /// <summary>
+        /// The rock it is at, gone or not, 0 at its home, or <see cref="BotLeg.OpenSpace"/> from the moment it engages. In
+        /// flight, the one it left.
+        /// </summary>
         public int At { get; private set; }
 
         /// <summary>Where it is and how it goes. In a flight planned from rest to rest, where it set off from.</summary>
         public Flier Motion { get; private set; } = Flier.AtRest(home);
 
-        /// <summary>Where it stands, or in flight where it is to stand.</summary>
-        public FieldPoint Heading => _open?.To ?? Motion.At;
+        /// <summary>Where it is, or in flight where it is to stand.</summary>
+        public FieldPoint Heading => _open is { Kind: LegKind.Fly } flight ? flight.To : Motion.At;
 
         public LegKind? Doing => _open?.Kind;
 
-        /// <summary>Whether it has nothing in hand, and so decides.</summary>
-        public bool IsFree => Doing is null or LegKind.Docked or LegKind.Hover;
+        /// <summary>
+        /// Whether it decides this tick: it has nothing in hand, or is engaged. What a flier is engaged with changes every
+        /// tick, and a program that ran when the fight began and not again could never break off.
+        /// </summary>
+        public bool IsFree => Doing is null or LegKind.Docked or LegKind.Hover or LegKind.Engage;
+
+        public bool IsEngaging(int enemy) => _open is { Kind: LegKind.Engage } leg && leg.Rock == enemy;
 
         public long Cargo { get; set; }
 
@@ -48,25 +71,53 @@ internal sealed partial class FieldTrip
         /// <summary>How full of cargo it is, in percent, which is what a program asks. One with no hold is never full.</summary>
         public virtual int CargoPercentFull => 0;
 
-        /// <summary>Takes something in hand. A cut is given no ticks, since what ends it is not known as it begins.</summary>
+        /// <summary>
+        /// Takes something in hand. A cut, a fight and a steered flight are given no ticks, since what ends them is not known
+        /// as they begin.
+        /// </summary>
         public void Begin(LegKind kind, long tick, int rock, FieldPoint to, long ticks = 0)
         {
             End(tick);
             _open = new BotLeg(kind, tick, tick + ticks, rock, Motion.At, to, Cargo, Cargo);
+            if (kind == LegKind.Engage)
+            {
+                At = BotLeg.OpenSpace;
+            }
         }
 
         /// <summary>One tick more with nothing in hand.</summary>
         public void Stand(long tick)
         {
+            if (Doing == LegKind.Engage)
+            {
+                End(tick);
+            }
+
             if (_open is null)
             {
                 Begin(At == 0 ? LegKind.Docked : LegKind.Hover, tick, At, Motion.At);
             }
         }
 
-        public bool IsDoneAt(long tick) => _open is { Kind: LegKind.Fly or LegKind.Unload } leg && leg.End == tick;
+        /// <summary>Whether a flight or an unload ends with the tick before this one: a steered flight, once it is there and at rest.</summary>
+        public bool IsDoneAt(long tick) => _open switch
+        {
+            { Kind: LegKind.Fly } leg when steered => Motion.IsAtRestAt(leg.To),
+            { Kind: LegKind.Fly or LegKind.Unload } leg => leg.End == tick,
+            _ => false,
+        };
 
-        /// <summary>Ends the leg under way, if any, and stands where it led. One that lasted no tick was never flown.</summary>
+        /// <summary>A tick of a steered one, wherever it takes it.</summary>
+        public void Move(Flier next)
+        {
+            Motion = next;
+            _path.Add(next);
+        }
+
+        /// <summary>
+        /// Ends the leg under way, if any. One that lasted no tick was never flown. A steered flier is wherever it has got to
+        /// and goes on as it was going, and any other stands where the leg led.
+        /// </summary>
         public void End(long tick)
         {
             if (_open is not { } leg)
@@ -74,19 +125,24 @@ internal sealed partial class FieldTrip
                 return;
             }
 
-            if (tick > leg.Start)
+            if (!steered)
             {
-                _legs.Add(leg with { End = tick, CargoAfter = Cargo });
+                Motion = Flier.AtRest(leg.To);
             }
 
-            At = leg.Rock;
-            Motion = Flier.AtRest(leg.To);
+            if (tick > leg.Start)
+            {
+                _legs.Add(leg with { End = tick, To = Motion.At, CargoAfter = Cargo });
+            }
+
+            At = leg.Kind == LegKind.Engage ? BotLeg.OpenSpace : leg.Rock;
             _open = null;
         }
     }
 
     /// <summary>One bot of the crew, and what the report will say of it.</summary>
-    private sealed class Bot(int bay, FacilityProgram program, BotReading reading) : Unit(program, FieldRun.Dock(bay))
+    private sealed class Bot(int bay, FacilityProgram program, BotReading reading, FieldRules rules)
+        : Unit(program, FieldRun.Dock(bay), steered: rules.Swarm is not null)
     {
         public int Bay { get; } = bay;
 
@@ -94,7 +150,11 @@ internal sealed partial class FieldTrip
         public BotReading Reading { get; } = reading;
 
         /// <summary>What keeps it from working the field, so that it stays aboard, or none.</summary>
-        public BotLack Lack { get; } = reading.Lack(atField: true);
+        public BotLack Lack { get; } = reading.Lack(rules);
+
+        public override long Acceleration => Reading.Acceleration;
+
+        public override long Range => Reading.Weapon?.BestRange ?? 0;
 
         public override int CargoPercentFull => Reading.Hold > 0 ? (int)(Cargo * 100 / Reading.Hold) : 0;
 
