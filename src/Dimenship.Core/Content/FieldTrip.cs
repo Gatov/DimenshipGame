@@ -29,7 +29,7 @@ namespace Dimenship.Core.Content;
 /// else differs: no rule reads the recorder, and with none nothing is written, weighed or told a path.
 /// </para>
 /// </summary>
-internal sealed class FieldTrip
+internal sealed partial class FieldTrip
 {
     /// <summary>How far a bot at one rock keeps from the centre of another: the largest rock's half, and half a bot.</summary>
     private const long RockClearance = 18_000;
@@ -115,20 +115,20 @@ internal sealed class FieldTrip
             return;
         }
 
-        if (bot.Target is { } held && _left[held] == 0)
+        if (bot.Target is { } held && _left[held.Number] == 0)
         {
             bot.Target = null;
         }
 
         // A recall comes first and overrides the program (named rules spec, Decision 6): no rule runs, so none picks a
         // rock the bot will never fly to and marks it targeted, which the short trip's list would then leave out.
-        var cycle = new BotCycle(this, bot);
+        var cycle = new Cycle(this, bot);
         if (_recall is null)
         {
             RuleRunner.Run(bot.Program, cycle, _trace is null ? null : cycle);
             if (bot.Target is { } picked)
             {
-                _targeted[picked] = true;
+                _targeted[picked.Number] = true;
             }
         }
 
@@ -142,8 +142,9 @@ internal sealed class FieldTrip
             _trace?.Record(Index(bot), new TraceEntry(tick, TraceCause.Returned, Action: cycle.ReturnedBy));
             GoHome(bot, tick);
         }
-        else if (bot.Target is { } rock)
+        else if (bot.Target is { } target)
         {
+            var rock = target.Number;
             if (cycle.PickedBy is { } action)
             {
                 _trace?.Record(Index(bot), new TraceEntry(tick, TraceCause.Picked, rock, action, cycle.Picked));
@@ -160,7 +161,7 @@ internal sealed class FieldTrip
             }
             else if (bot.Cargo < bot.Reading.Hold)
             {
-                bot.Begin(LegKind.Cut, tick, rock, bot.Place);
+                bot.Begin(LegKind.Cut, tick, rock, bot.Motion.At);
             }
             else
             {
@@ -208,7 +209,7 @@ internal sealed class FieldTrip
         else if (bot.Cargo > 0)
         {
             EndHeld(bot);
-            bot.Begin(LegKind.Unload, tick, 0, bot.Place, Math.Max(1, _rules.UnloadTicks));
+            bot.Begin(LegKind.Unload, tick, 0, bot.Motion.At, Math.Max(1, _rules.UnloadTicks));
         }
         else
         {
@@ -224,7 +225,7 @@ internal sealed class FieldTrip
     private static void Fly(Bot bot, long tick, int rock, FieldPoint to)
     {
         bot.EverLeft = true;
-        bot.Begin(LegKind.Fly, tick, rock, to, Flight.Ticks(bot.Place.DistanceTo(to), bot.Reading.Acceleration, bot.Reading.TurnTicks));
+        bot.Begin(LegKind.Fly, tick, rock, to, Flight.Ticks(bot.Motion.At.DistanceTo(to), bot.Reading.Acceleration, bot.Reading.TurnTicks));
     }
 
     /// <summary>
@@ -270,7 +271,7 @@ internal sealed class FieldTrip
         return clear ?? free!.Value;
 
         // Squared, so that of two places a fraction of a millimetre apart the nearer is taken and not the first.
-        bool IsNearer(FieldPoint place, FieldPoint? than) => than is not { } best || Squared(place, bot.Place) < Squared(best, bot.Place);
+        bool IsNearer(FieldPoint place, FieldPoint? than) => than is not { } best || Squared(place, bot.Motion.At) < Squared(best, bot.Motion.At);
     }
 
     private static long Squared(FieldPoint a, FieldPoint b) => (a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y);
@@ -295,7 +296,7 @@ internal sealed class FieldTrip
     /// <see cref="TargetPicker"/> does the rest. A target of another kind than the field's matches nothing, and weighs
     /// nothing. <paramref name="weighed"/> is the pick's working while a trace is asked for, and null otherwise.
     /// </summary>
-    private int? Choose(Bot bot, SetTarget target, out Weighing? weighed)
+    private Target? Choose(Unit unit, SetTarget target, out Weighing? weighed)
     {
         weighed = null;
         if (target.Kind != _rules.Kind)
@@ -310,8 +311,8 @@ internal sealed class FieldTrip
             {
                 candidates.Add(new TargetCandidate(rock, new Dictionary<string, long>
                 {
-                    [TargetProperties.Distance.Id] = bot.Place.DistanceTo(_rocks[rock - 1].At),
-                    [TargetProperties.Locks.Id] = _bots.Count(o => o != bot && o.Target == rock),
+                    [TargetProperties.Distance.Id] = unit.Motion.At.DistanceTo(_rocks[rock - 1].At),
+                    [TargetProperties.Locks.Id] = _bots.Count(o => o != unit && o.Target?.Number == rock),
                     [FieldRock.LoadProperty] = _left[rock],
                 }, NoTags));
             }
@@ -319,11 +320,13 @@ internal sealed class FieldTrip
 
         if (_trace is null)
         {
-            return TargetPicker.Pick(target.Stages, candidates);
+            return Picked(TargetPicker.Pick(target.Stages, candidates));
         }
 
         weighed = TargetPicker.Weigh(target.Stages, candidates);
-        return weighed.Chosen;
+        return Picked(weighed.Chosen);
+
+        Target? Picked(int? number) => number is { } chosen ? new Target(target.Kind, chosen) : null;
     }
 
     /// <summary>A tick of every cut, in bay order, and the end of those that are done by it.</summary>
@@ -521,202 +524,5 @@ internal sealed class FieldTrip
         return new FieldRun(
             workTicks, item, _landed, most, _rocks, _bots.Select(b => b.Reading).ToList(), _bots.Select(b => b.Legs).ToList(),
             _bots.Select(b => b.Bay).ToList(), report);
-    }
-
-    /// <summary>One bot's state over a trip, and the legs it has flown.</summary>
-    private sealed class Bot(int bay, FacilityProgram program, BotReading reading)
-    {
-        private readonly List<BotLeg> _legs = new();
-
-        /// <summary>The leg under way, its end and its cargo after not known until it ends; null between two.</summary>
-        private BotLeg? _open;
-
-        public int Bay { get; } = bay;
-
-        public FacilityProgram Program { get; } = program;
-
-        /// <summary>What it can do, by the build it flew with.</summary>
-        public BotReading Reading { get; } = reading;
-
-        /// <summary>What keeps it from working the field, so that it stays aboard, or none.</summary>
-        public BotLack Lack { get; } = reading.Lack(atField: true);
-
-        public IReadOnlyList<BotLeg> Legs => _legs;
-
-        /// <summary>The rock it is at, gone or not, or 0 at the craft. In flight, the one it left.</summary>
-        public int At { get; private set; }
-
-        /// <summary>Where it stands. In flight, where it set off from.</summary>
-        public FieldPoint Place { get; private set; } = FieldRun.Dock(bay);
-
-        /// <summary>Where it stands, or in flight where it is to stand.</summary>
-        public FieldPoint Heading => _open?.To ?? Place;
-
-        public LegKind? Doing => _open?.Kind;
-
-        /// <summary>Whether it has nothing in hand, and so decides.</summary>
-        public bool IsFree => Doing is null or LegKind.Docked or LegKind.Hover;
-
-        public long Cargo { get; set; }
-
-        /// <summary>What it carried as the leg under way began.</summary>
-        public long CargoBefore => _open?.CargoBefore ?? Cargo;
-
-        /// <summary>Whether it is cutting and has taken anything in this cut.</summary>
-        public bool HasCut => Doing == LegKind.Cut && Cargo > CargoBefore;
-
-        public int? Target { get; set; }
-
-        public bool EverLeft { get; set; }
-
-        /// <summary>
-        /// Why it stood still with no target, the last time it did before the recall: what the report says of a bot that
-        /// never left.
-        /// </summary>
-        public RunNoteKind Stayed { get; set; } = RunNoteKind.NeverLeft;
-
-        /// <summary>The ticks it has stood loaded since it last set off for home, from when, and where first.</summary>
-        public long HeldTicks { get; set; }
-
-        public long HeldSince { get; set; }
-
-        public int HeldAt { get; set; }
-
-        public long? NoMatchStart { get; set; }
-
-        public int NoMatchAt { get; set; }
-
-        /// <summary>Takes something in hand. A cut is given no ticks, since what ends it is not known as it begins.</summary>
-        public void Begin(LegKind kind, long tick, int rock, FieldPoint to, long ticks = 0)
-        {
-            End(tick);
-            _open = new BotLeg(kind, tick, tick + ticks, rock, Place, to, Cargo, Cargo);
-        }
-
-        /// <summary>One tick more with nothing in hand.</summary>
-        public void Stand(long tick)
-        {
-            if (_open is null)
-            {
-                Begin(At == 0 ? LegKind.Docked : LegKind.Hover, tick, At, Place);
-            }
-        }
-
-        public bool IsDoneAt(long tick) => _open is { Kind: LegKind.Fly or LegKind.Unload } leg && leg.End == tick;
-
-        /// <summary>Ends the leg under way, if any, and stands where it led. One that lasted no tick was never flown.</summary>
-        public void End(long tick)
-        {
-            if (_open is not { } leg)
-            {
-                return;
-            }
-
-            if (tick > leg.Start)
-            {
-                _legs.Add(leg with { End = tick, CargoAfter = Cargo });
-            }
-
-            At = leg.Rock;
-            Place = leg.To;
-            _open = null;
-        }
-    }
-
-    /// <summary>
-    /// A bot's cycle (named rules spec, Decision 5): its facts, read as the actions above left them, and what those
-    /// actions set. <c>return to craft</c> sets the bot going home and drops its target, so a target line below it picks
-    /// again and overwrites the return. A target line while a target is held changes nothing: the target holds until its
-    /// rock is gone or a return drops it, since choosing again each tick would turn an unconditional
-    /// <c>target = rock / sort by distance high first</c> into a bot flying between the ends of the field, the farthest
-    /// rock flipping on each arrival, and landing nothing. A pick that finds nothing sets no target and leaves going home
-    /// as it was. <see cref="ReachedTarget"/> says a target line was reached: read only when the cycle ends with no target
-    /// and not going home, it means a pick found nothing, which the report names.
-    /// A bot program cannot name a need, a stock or a storage's fill.
-    /// <para>
-    /// Watched, it keeps beside each thing set the path of the action that set it (trip simulation spec, Decision 16),
-    /// and drops it when a later action overwrites what was set: a return forgets the pick above it, and a pick the
-    /// return above it. So what is left at the end of the cycle is the action that decided, not the last one reached.
-    /// </para>
-    /// </summary>
-    private sealed class BotCycle(FieldTrip trip, Bot bot) : IProgramCycle, IRunWatch
-    {
-        /// <summary>Where the action in hand stands, while the run is watched.</summary>
-        private string? _reaching;
-
-        public bool GoHome { get; private set; }
-
-        public bool ReachedTarget { get; private set; }
-
-        /// <summary>The <c>return to craft</c> that set the bot going home, unless a pick below it overwrote that.</summary>
-        public string? ReturnedBy { get; private set; }
-
-        /// <summary>The <c>target</c> action that chose the target the cycle ends with, and its working; null for a target held from before.</summary>
-        public string? PickedBy { get; private set; }
-
-        public Weighing? Picked { get; private set; }
-
-        /// <summary>The last <c>target</c> action that found nothing, and its working.</summary>
-        public string? NothingBy { get; private set; }
-
-        public Weighing? Nothing { get; private set; }
-
-        public void Reaching(string path) => _reaching = path;
-
-        public int StoragePercentFull => 0;
-
-        public int CargoPercentFull => (int)(bot.Cargo * 100 / bot.Reading.Hold);
-
-        public void Do(RuleStep action)
-        {
-            switch (action)
-            {
-                case ReturnToCraft:
-                    GoHome = true;
-                    bot.Target = null;
-                    ReturnedBy = _reaching;
-                    PickedBy = null;
-                    Picked = null;
-                    break;
-                case SetTarget target:
-                    ReachedTarget = true;
-                    if (bot.Target is not null)
-                    {
-                        break;
-                    }
-
-                    if (trip.Choose(bot, target, out var weighed) is { } rock)
-                    {
-                        bot.Target = rock;
-                        GoHome = false;
-                        PickedBy = _reaching;
-                        Picked = weighed;
-                        ReturnedBy = null;
-                    }
-                    else
-                    {
-                        NothingBy = _reaching;
-                        Nothing = weighed;
-                    }
-
-                    break;
-                default:
-                    throw new InvalidOperationException($"A {action.GetType().Name} is no action of a bot.");
-            }
-        }
-
-        public bool Holds(Fact fact) => fact switch
-        {
-            Fact.HasNoTarget => bot.Target is null,
-            Fact.CarriesCargo => bot.Cargo > 0,
-            Fact.AtCraft => bot.At == 0,
-            _ => false,
-        };
-
-        public long Need(ItemId item) => 0;
-
-        public long Stock(ItemId item) => 0;
-
-        public bool? StockCovers(ItemId item, int runs) => false;
     }
 }
