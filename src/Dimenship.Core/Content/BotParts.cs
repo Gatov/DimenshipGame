@@ -69,8 +69,21 @@ public sealed record FittingDefinition(
     ToolPart? Tool,
     ThrusterPart? Thruster);
 
-/// <summary>What a tool adds: the work it is for, and how much of a target it cuts in a tick, in milli-units, which is 0 for a tool that cuts nothing.</summary>
-public sealed record ToolPart(PurposeId Purpose, long CutsPerTick);
+/// <summary>
+/// What a tool adds: the work it is for, how much of a target it cuts in a tick, in milli-units, which is 0 for a tool that
+/// cuts nothing, and what it is as a weapon, or null for a tool that is none.
+/// </summary>
+public sealed record ToolPart(PurposeId Purpose, long CutsPerTick, WeaponPart? Weapon = null);
+
+/// <summary>
+/// What a weapon is (drone swarm spec, Decisions 8 and 9), a bot's tool or what a drone is built with.
+/// <see cref="BestRange"/> is the distance its flier circles a target at, in millimetres.
+/// <para>
+/// It has no damage, no far range and no speed of its own to turn yet, and nothing fires it: the range is here ahead of them
+/// because <see cref="Steering.Circle"/> has to be given one, and the weapon alone sets it (Decision 11).
+/// </para>
+/// </summary>
+public sealed record WeaponPart(long BestRange);
 
 /// <summary>What a thruster adds: its force in kg·mm per tick², and the ticks of a flight it spends turning, whatever the mass.</summary>
 public sealed record ThrusterPart(long Force, long TurnTicks);

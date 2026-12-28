@@ -92,6 +92,12 @@ public sealed record FieldRock(FieldPoint At, long Load)
 /// home, so a trip always ends. <see cref="Kind"/> is the kind of target the rocks are (target picker spec, Decision 2): a
 /// program whose target names another kind finds none of them.
 /// </para>
+/// <para>
+/// <see cref="Swarm"/> is the drones the field holds beside its rocks (drone swarm spec, Decision 1), or null for a field
+/// where nobody else flies. It decides how the field is flown: with one every flight is steered, a tick at a time, and
+/// without one each is planned from rest to rest (<see cref="Flight"/>). A field may hold a swarm and no rocks
+/// (<see cref="WithoutRocks"/>).
+/// </para>
 /// </summary>
 public sealed record FieldRules(
     TargetKindId Kind,
@@ -105,7 +111,8 @@ public sealed record FieldRules(
     long Gap,
     long Stand,
     long UnloadTicks,
-    long WorkLimit)
+    long WorkLimit,
+    SwarmRules? Swarm = null)
 {
     /// <summary>
     /// The longest any distance of a field may be, in millimetres. A flight's sums multiply a distance by the square of its
@@ -146,10 +153,23 @@ public sealed record FieldRules(
     public const long LeastStand = 1_000;
 
     /// <summary>
-    /// How many places are tried for a rock before the best of them is taken. A bound, because an area too crowded for
+    /// How many places are tried for a rock or a drone before the best of them is taken. A bound, because an area too crowded for
     /// its gap would otherwise be searched for ever.
     /// </summary>
     private const int PlaceTries = 64;
+
+    /// <summary>
+    /// The rules of a field that holds a swarm and nothing to cut. Its rock numbers are all nothing, and it is made here and
+    /// not spelled out by its caller, so that no field is left with a few of them.
+    /// </summary>
+    public static FieldRules WithoutRocks(long unloadTicks, long workLimit, SwarmRules swarm)
+    {
+        ArgumentNullException.ThrowIfNull(swarm);
+        return new FieldRules(default, Array.Empty<long>(), 0, 0, 0, 0, 0, 0, 0, 0, unloadTicks, workLimit, swarm);
+    }
+
+    /// <summary>Whether the field grows any rocks. One that does always grows at least one.</summary>
+    public bool HasRocks => Most > 0;
 
     /// <summary>
     /// The field of a seed, its rocks nearest the dock first. The order of the draws (every load, then a place for each
@@ -195,22 +215,30 @@ public sealed record FieldRules(
         return loads;
     }
 
+    private FieldPoint DrawPlace(SeededSequence sequence, List<FieldRock> placed) => Apart(
+        () =>
+        {
+            var x = Near + sequence.Below(Far - Near + 1);
+            var y = -Side + sequence.Below(2 * Side + 1);
+            return new FieldPoint(x, y);
+        },
+        placed.Select(r => r.At).ToList(),
+        Gap);
+
     /// <summary>
-    /// The first place tried that keeps the gap from every rock placed, or, where none of them does, the one furthest
-    /// from its nearest neighbour, the earlier of equals.
+    /// The first place drawn that keeps the gap from every one placed, or, where none of them does, the one furthest
+    /// from its nearest neighbour, the earlier of equals. One rule for the rocks and the drones of a field. How many
+    /// numbers it takes from the sequence is how many places it tries, so it is part of the save format too.
     /// </summary>
-    private FieldPoint DrawPlace(SeededSequence sequence, List<FieldRock> placed)
+    internal static FieldPoint Apart(Func<FieldPoint> draw, IReadOnlyList<FieldPoint> placed, long apart)
     {
         var best = default(FieldPoint);
         long widest = -1;
         for (var attempt = 0; attempt < PlaceTries; attempt++)
         {
-            var x = Near + sequence.Below(Far - Near + 1);
-            var y = -Side + sequence.Below(2 * Side + 1);
-            var at = new FieldPoint(x, y);
-
-            var gap = placed.Count == 0 ? long.MaxValue : placed.Min(r => r.At.DistanceTo(at));
-            if (gap >= Gap)
+            var at = draw();
+            var gap = placed.Count == 0 ? long.MaxValue : placed.Min(p => p.DistanceTo(at));
+            if (gap >= apart)
             {
                 return at;
             }
