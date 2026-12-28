@@ -247,7 +247,9 @@ public sealed partial class JsonContentSource : IContentSource
         CheckLots(itemList, schematicList, paths["schematics.json"], errors);
         CheckBots(itemList, schematicList, facilityList, stratumList, paths, errors);
 
-        var programList = LinkPrograms(programs, paths["programs.json"], itemList, schematicList, facilityList, kindList, purposeList, errors);
+        var (programList, swarmList) = LinkPrograms(
+            programs, paths["programs.json"], itemList, schematicList, facilityList, kindList, purposeList, errors);
+        CheckFields(strata, paths["strata.json"], stratumList, purposeList, fittingList, programs, swarmList, errors);
 
         return new ContentCatalog(
             version,
@@ -265,6 +267,7 @@ public sealed partial class JsonContentSource : IContentSource
             TargetKinds = kindList,
             Fittings = fittingList,
             Purposes = purposeList,
+            SwarmPrograms = swarmList,
         };
     }
 
@@ -398,39 +401,51 @@ public sealed partial class JsonContentSource : IContentSource
     /// kind of commandable facility needs one. The words are <see cref="ProgramJson"/>'s and what they may say is
     /// <see cref="ProgramCheck"/>'s, the same two a save and the player's draft go through, so a misspelled word
     /// or a factory told to unload is a collected error naming its path, never a step a facility silently skips.
+    /// <para>
+    /// The swarms' programs (drone swarm spec, Decision 10) are read by the same rules into a list of their own. No id is in
+    /// both, or a find that put one in the player's library would give the library two of a name.
+    /// </para>
     /// </summary>
-    private static IReadOnlyList<FacilityProgram> LinkPrograms(
+    private static (IReadOnlyList<FacilityProgram> Programs, IReadOnlyList<FacilityProgram> Swarm) LinkPrograms(
         ProgramsFile file, string path, IReadOnlyList<ItemDefinition> items, IReadOnlyList<SchematicDefinition> schematics,
         IReadOnlyList<FacilityArchetype> facilities, IReadOnlyList<TargetKind> kinds, IReadOnlyList<PurposeDefinition> purposes,
         List<ContentError> errors)
     {
-        var result = new List<FacilityProgram>();
         var seen = new HashSet<string>();
         if (file.Programs is not { Count: > 0 })
         {
             errors.Add(new ContentError(
                 path, "programs", "declares no program; the first for a kind of facility is what that kind starts on."));
+            return (Array.Empty<FacilityProgram>(), Array.Empty<FacilityProgram>());
+        }
+
+        List<FacilityProgram> Read(IReadOnlyList<ProgramDto> written, string list)
+        {
+            var result = new List<FacilityProgram>();
+            for (var i = 0; i < written.Count; i++)
+            {
+                var dto = written[i];
+                var at = $"{list}[{i}]";
+                var before = errors.Count;
+                var id = Id(dto.Id, path, at, seen, errors);
+                var label = Required(dto.Label, path, $"{at}.label", errors);
+                var rules = ProgramJson.Read(dto.Rules, (where, message) => errors.Add(new ContentError(path, $"{at}.{where}", message)));
+                if (ProgramKindOf(dto.For, purposes, path, $"{at}.for", errors) is { } kind && rules is not null)
+                {
+                    errors.AddRange(ProgramCheck.Faults(kind, rules, items, schematics, kinds, purposes)
+                        .Select(f => new ContentError(path, $"{at}.{f.Path}", f.Message)));
+                    if (errors.Count == before)
+                    {
+                        result.Add(new FacilityProgram(new ProgramId(id!), label!, kind, rules));
+                    }
+                }
+            }
+
             return result;
         }
 
-        for (var i = 0; i < file.Programs.Count; i++)
-        {
-            var dto = file.Programs[i];
-            var at = $"programs[{i}]";
-            var before = errors.Count;
-            var id = Id(dto.Id, path, at, seen, errors);
-            var label = Required(dto.Label, path, $"{at}.label", errors);
-            var rules = ProgramJson.Read(dto.Rules, (where, message) => errors.Add(new ContentError(path, $"{at}.{where}", message)));
-            if (ProgramKindOf(dto.For, purposes, path, $"{at}.for", errors) is { } kind && rules is not null)
-            {
-                errors.AddRange(ProgramCheck.Faults(kind, rules, items, schematics, kinds, purposes)
-                    .Select(f => new ContentError(path, $"{at}.{f.Path}", f.Message)));
-                if (errors.Count == before)
-                {
-                    result.Add(new FacilityProgram(new ProgramId(id!), label!, kind, rules));
-                }
-            }
-        }
+        var programs = Read(file.Programs, "programs");
+        var swarm = Read(file.SwarmPrograms ?? Array.Empty<ProgramDto>(), "swarmPrograms");
 
         // Read off what the file says and not off what linked, so a kind whose one program was refused is
         // told about the program and not also that it has none.
@@ -444,7 +459,7 @@ public sealed partial class JsonContentSource : IContentSource
             }
         }
 
-        return result;
+        return (programs, swarm);
     }
 
     private static IReadOnlyList<ItemDefinition> LinkItems(
@@ -950,7 +965,7 @@ public sealed partial class JsonContentSource : IContentSource
             var yields = new List<ItemAmount>();
             for (var j = 0; j < (dto.Yields?.Count ?? 0); j++)
             {
-                var yielded = Amount(dto.Yields![j], path, $"{at}.yields[{j}]", items, errors);
+                var yielded = Amount(dto.Yields![j], path, $"{at}.yields[{j}]", items, errors, dto.Field is { } authored && IsWithoutRocks(authored));
                 if (yielded is { } value)
                 {
                     yields.Add(value);
@@ -973,7 +988,7 @@ public sealed partial class JsonContentSource : IContentSource
             // trip is ever stopped by a full craft, and a field richer than its least would leave rocks for no reason the
             // report could give.
             var holds = facilities.Where(f => f.CraftHold is not null).Select(f => f.CraftHold!.Value).ToList();
-            if (field is not null && holds.Count > 0 && holds.All(hold => hold >= field.LeastTotal))
+            if (field is { HasRocks: true } && holds.Count > 0 && holds.All(hold => hold >= field.LeastTotal))
             {
                 errors.Add(new ContentError(path, $"{at}.field.leastTotal",
                     $"is {field.LeastTotal}; it has to be more than the smallest craft's hold, {holds.Min()}, or no trip fills one."));
@@ -995,7 +1010,7 @@ public sealed partial class JsonContentSource : IContentSource
                 errors.Add(new ContentError(path, $"{at}.purpose", "is empty; a field site is worked by bots."));
                 workValid = false;
             }
-            else if (field is not null && purpose is { } sent && !sent.Targets.Contains(field.Kind))
+            else if (field is { HasRocks: true } && purpose is { } sent && !sent.Targets.Contains(field.Kind))
             {
                 errors.Add(new ContentError(path, $"{at}.purpose",
                     $"'{sent.Id}' does not target {field.Kind}; the purpose of a field site lists its kind in its targets."));
@@ -1075,10 +1090,22 @@ public sealed partial class JsonContentSource : IContentSource
     /// The last is counted on a grid of <c>gap</c> cells, whose corners are places that far apart. The most any number may
     /// be (<see cref="FieldRules.LargestLoad"/> and those beside it) is what lets a launch grow a field and work its trip out
     /// for any seed, with no sum wrapping and no wait the player would notice.
+    /// <para>
+    /// A field with a swarm may leave its rocks out, all their numbers together (<see cref="IsWithoutRocks"/>).
+    /// </para>
     /// </summary>
     private static FieldRules? Field(RockFieldDto dto, string path, string at, IReadOnlyList<TargetKind> kinds, List<ContentError> errors)
     {
         var before = errors.Count;
+        var unload = Positive(dto.UnloadTicks, path, $"{at}.unloadTicks", errors);
+        AtMost(unload, FieldRules.LongestTicks, "ticks; an unloading lasts at most", path, $"{at}.unloadTicks", errors);
+        var limit = Positive(dto.WorkLimit, path, $"{at}.workLimit", errors);
+        AtMost(limit, FieldRules.LongestWork, "ticks; a field's work lasts at most", path, $"{at}.workLimit", errors);
+        if (IsWithoutRocks(dto))
+        {
+            var alone = Swarm(dto.Swarm!, null, path, $"{at}.swarm", kinds, errors);
+            return errors.Count > before ? null : FieldRules.WithoutRocks(unload!.Value, limit!.Value, alone!);
+        }
 
         // Its rocks are a kind of target, and carry only what a rock carries, or a program asking the kind for more
         // would have no value to compare.
@@ -1115,10 +1142,7 @@ public sealed partial class JsonContentSource : IContentSource
                 $"is {stand} mm; a bot stands {FieldRules.LeastStand} mm or more from a rock's centre, or the places round it run together."));
         }
 
-        var unload = Positive(dto.UnloadTicks, path, $"{at}.unloadTicks", errors);
-        AtMost(unload, FieldRules.LongestTicks, "ticks; an unloading lasts at most", path, $"{at}.unloadTicks", errors);
-        var limit = Positive(dto.WorkLimit, path, $"{at}.workLimit", errors);
-        AtMost(limit, FieldRules.LongestWork, "ticks; a field's work lasts at most", path, $"{at}.workLimit", errors);
+        var swarm = dto.Swarm is { } drones ? Swarm(drones, kind?.Id, path, $"{at}.swarm", kinds, errors) : null;
         if (errors.Count > before || total is not { } least || fewest is not { } few || most is not { } many
             || near is not { } from || far is not { } to || side is not { } half || gap is not { } apart
             || stand is not { } standing || unload is not { } unloading || limit is not { } worked)
@@ -1149,7 +1173,7 @@ public sealed partial class JsonContentSource : IContentSource
 
         return errors.Count > before
             ? null
-            : new FieldRules(kind!.Id, sizes, least, few, many, from, to, half, apart, standing, unloading, worked);
+            : new FieldRules(kind!.Id, sizes, least, few, many, from, to, half, apart, standing, unloading, worked, swarm);
     }
 
     /// <summary>
@@ -1857,7 +1881,7 @@ public sealed partial class JsonContentSource : IContentSource
     }
 
     private static ItemAmount? Amount(
-        ItemAmountDto? dto, string path, string at, HashSet<ItemId>? items, List<ContentError> errors)
+        ItemAmountDto? dto, string path, string at, HashSet<ItemId>? items, List<ContentError> errors, bool mayBeNothing = false)
     {
         if (dto is null)
         {
@@ -1866,7 +1890,9 @@ public sealed partial class JsonContentSource : IContentSource
         }
 
         var item = Required(dto.Item, path, $"{at}.item", errors);
-        var quantity = Positive(dto.Quantity, path, $"{at}.quantity", errors);
+        var quantity = mayBeNothing
+            ? NonNegative(dto.Quantity, path, $"{at}.quantity", errors)
+            : Positive(dto.Quantity, path, $"{at}.quantity", errors);
 
         if (item is null || quantity is null)
         {

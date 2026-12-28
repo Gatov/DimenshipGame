@@ -182,13 +182,14 @@ public sealed partial class JsonContentSource
 
         // Zero for a tool that cuts nothing, a camera, and still written, so that a laser is never one by an omission.
         var cuts = NonNegative(dto.CutsPerTick, path, $"{at}.cutsPerTick", errors);
-        if (cuts == 0 && named?.Targets is { Count: > 0 })
+        var weapon = dto.Weapon is { } written ? Weapon(written, path, $"{at}.weapon", errors) : null;
+        if (cuts == 0 && dto.Weapon is null && named?.Targets is { Count: > 0 })
         {
             errors.Add(new ContentError(
                 path, $"{at}.cutsPerTick", $"is 0, and '{purpose}' has targets; its bot would stand at one to the work limit and take nothing."));
         }
 
-        return purpose is null || cuts is null ? null : new ToolPart(new PurposeId(purpose), cuts.Value);
+        return purpose is null || cuts is null ? null : new ToolPart(new PurposeId(purpose), cuts.Value, weapon);
     }
 
     private static ThrusterPart? Thruster(ThrusterDto? dto, SocketKind? kind, string path, string at, List<ContentError> errors)

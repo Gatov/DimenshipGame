@@ -278,6 +278,9 @@ public sealed record ProgramsFile
 {
     public IReadOnlyList<ProgramDto>? Programs { get; init; }
 
+    /// <summary>Optional: the programs swarms run, which no list the player reads names.</summary>
+    public IReadOnlyList<ProgramDto>? SwarmPrograms { get; init; }
+
     public string? Notes { get; init; }
 }
 
@@ -537,7 +540,7 @@ public sealed record ScenarioBotDto
 
 /// <summary>
 /// A rock field: the rules a trip's rocks are grown by. Loads are milli-units and distances millimetres, and every one is
-/// required.
+/// required, except that a field with a <see cref="Swarm"/> may leave out every number of its rocks and have none.
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record RockFieldDto
@@ -567,6 +570,56 @@ public sealed record RockFieldDto
     public long? UnloadTicks { get; init; }
 
     public long? WorkLimit { get; init; }
+
+    /// <summary>Optional: the drones the field holds.</summary>
+    public SwarmDto? Swarm { get; init; }
+}
+
+/// <summary>
+/// The swarm of a field (drone swarm spec, Decision 1): the rules its drones are grown by. Distances are millimetres, and
+/// every field is required.
+/// </summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record SwarmDto
+{
+    /// <summary>The kind of target its drones are.</summary>
+    public string? Kind { get; init; }
+
+    /// <summary>The program each drone runs, an id of <c>swarmPrograms</c>.</summary>
+    public string? Program { get; init; }
+
+    /// <summary>How far from the craft the ship lies.</summary>
+    public long? Distance { get; init; }
+
+    /// <summary>How far from the ship a drone sees.</summary>
+    public long? Ring { get; init; }
+
+    public long? Fewest { get; init; }
+
+    public long? Most { get; init; }
+
+    public long? Near { get; init; }
+
+    public long? Far { get; init; }
+
+    public long? SprintTicks { get; init; }
+
+    public DroneDto? Drone { get; init; }
+}
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record DroneDto
+{
+    public long? Acceleration { get; init; }
+
+    public WeaponDto? Weapon { get; init; }
+}
+
+/// <summary>What makes a tool a weapon, on a fitting's tool and on a drone alike.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record WeaponDto
+{
+    public long? BestRange { get; init; }
 }
 
 /// <summary><c>catalog/targets.json</c>: the kinds of thing a bot can target (target picker spec, Decision 2).</summary>
@@ -675,6 +728,9 @@ public sealed record ToolDto
     public string? Purpose { get; init; }
 
     public long? CutsPerTick { get; init; }
+
+    /// <summary>Optional: absent for a tool that is no weapon.</summary>
+    public WeaponDto? Weapon { get; init; }
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]

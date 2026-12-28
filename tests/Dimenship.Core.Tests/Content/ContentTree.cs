@@ -119,6 +119,49 @@ internal static class ContentTree
             ] }
             """);
 
+    /// <summary>
+    /// A strata file of one site with a swarm and no rocks, worked by <see cref="WithFighters"/>'s bots: three to five drones
+    /// round a ship 250 m out, which guard a ring of 120 m.
+    /// </summary>
+    public const string SwarmSite = """
+        { "strata": [ {
+            "id": "wreck", "label": "Wreck", "kind": "scavenging",
+            "purpose": "combat",
+            "yields": [ { "item": "ore", "quantity": 0 } ],
+            "transitTicks": 5,
+            "field": { "unloadTicks": 2, "workLimit": 600,
+                       "swarm": { "kind": "enemy", "program": "guard", "distance": 250000, "ring": 120000, "fewest": 3, "most": 5,
+                                  "near": 20000, "far": 40000, "sprintTicks": 3,
+                                  "drone": { "acceleration": 8000, "weapon": { "bestRange": 40000 } } } },
+            "botLimit": 2, "energyCost": 0, "hazardPermille": 0 } ] }
+        """;
+
+    /// <summary>
+    /// <see cref="WithMiners"/> with a purpose for fighting beside the mining one: the kind <c>enemy</c>, a gun that is a digger's
+    /// tool, and the one swarm program, Guard.
+    /// </summary>
+    public static MemoryContentFileSystem WithFighters() => WithMiners()
+        .Edit(Targets, "\"targetKinds\": [", "\"targetKinds\": [ { \"id\": \"enemy\", \"label\": \"Enemy\", \"properties\": [] },")
+        .Edit(Fittings, "\"fittings\": [", """
+            "fittings": [
+                { "id": "gun", "label": "Gun", "kind": "tool", "volume": 100, "mass": 100, "power": 0, "cost": [],
+                  "energy": 1, "tool": { "purpose": "combat", "cutsPerTick": 0, "weapon": { "bestRange": 60000 } } },
+            """)
+        .Edit(Purposes, "\"purposes\": [", """
+            "purposes": [
+                { "id": "combat", "label": "Fighting", "letter": "F", "targets": [ "enemy" ],
+                  "basicSets": [ { "frame": "digger", "fittings": [ { "socket": "tool", "fitting": "gun" } ] } ] },
+            """)
+        .Edit(Programs, "\"programs\": [", """
+            "swarmPrograms": [
+                { "id": "guard", "label": "Guard", "for": "combat", "rules": [
+                  { "name": "Guard", "body": [
+                    { "if": "no_target", "then": [ { "target": "enemy", "stages": [ { "sort": "distance", "order": "low" } ] } ] } ] },
+                  { "name": "Home", "body": [
+                    { "if": "no_target", "then": [ { "return": "craft" } ] } ] } ] } ],
+              "programs": [
+            """);
+
     public static MemoryContentFileSystem Valid() =>
         new MemoryContentFileSystem()
             .Write(Manifest, """
