@@ -33,6 +33,13 @@ public static partial class WorldSave
             Hold = new StorageId(read.Text(vesselDto.Hold, "vessel.hold")),
             Energy = Budget(read.Branch(vesselDto.Energy, "vessel.energy"), "vessel.energy", read),
             Preparation = Restore(vesselDto.Preparation, "vessel.preparation", read),
+            Computer = vesselDto.Computer is { } computer
+                ? new ComputerInstance
+                {
+                    Model = new ComputerId(read.Text(computer.Model, "vessel.computer.model")),
+                    SimulationOpen = read.Value(computer.SimulationOpen, "vessel.computer.simulationOpen"),
+                }
+                : null,
         };
 
         RestoreStorages(vesselDto, vessel, read);

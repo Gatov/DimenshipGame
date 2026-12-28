@@ -28,6 +28,7 @@ public static partial class WorldSave
         CheckPreparation(state, catalog, errors);
         CheckTransports(state, catalog, errors);
         CheckSinks(state, catalog, errors);
+        CheckComputer(state, catalog, errors);
         CheckTasks(state, catalog, errors);
         CheckRefits(state, errors);
         CheckMissions(state, catalog, errors);
@@ -141,6 +142,17 @@ public static partial class WorldSave
         {
             errors.Add(new SaveError(
                 "vessel.transports", $"the scenario has a route '{route.Id}' this save does not."));
+        }
+
+        // Whether the vessel has a computer is the scenario's to say too. Which one it is, is not compared: an upgrade
+        // changes it in play.
+        if (state.Vessel.Computer is null != scenario.Computing is null)
+        {
+            errors.Add(new SaveError(
+                "vessel.computer",
+                state.Vessel.Computer is null
+                    ? $"this save has no computer, and scenario '{scenario.Id}' has one."
+                    : $"this save has a computer, and scenario '{scenario.Id}' has none."));
         }
 
         // Story locks are the scenario's to say, as a dock's hangar is. A save that disagreed would
@@ -582,6 +594,18 @@ public static partial class WorldSave
                 errors.Add(new SaveError(
                     "vessel.preparation.linesLeftUnbuilt", $"names no line '{line}' aboard."));
             }
+        }
+    }
+
+    /// <summary>
+    /// A computer the catalog lost is listed and never taken for none: the vessel would then have no limit, and draw nothing
+    /// for it, with nothing said.
+    /// </summary>
+    private static void CheckComputer(WorldState state, ContentCatalog catalog, List<SaveError> errors)
+    {
+        if (state.Vessel.Computer is { } computer && catalog.Computer(computer.Model) is null)
+        {
+            errors.Add(new SaveError("vessel.computer", $"no computer '{computer.Model}' in the catalog loaded."));
         }
     }
 

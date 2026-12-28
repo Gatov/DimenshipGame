@@ -143,7 +143,7 @@ public sealed record ComputerReading(ComputerId Model, long Capacity, long Facil
 public static class CoreText { Reading(long) "12.4"; Fine(long) "0.25"; Figure(long) "23" or "4.5" }   // all rounded down
 ```
 
-- [ ] **Step 1: the failing tests:**
+- [x] **Step 1: the failing tests:**
   - `Steps_CountEachConditionAndEachAction_AndNoName`: shipped `basic` 5, `full_load` 5, `basic_reactor` 14, `empty` 0; a rule renamed or given an `else` line adds only the steps in it.
   - `AnIdleFacility_UsesItsStandingShareAndItsPrograms`; `ARoom_UsesItsWorkingShare_WhileItsBatchHasARunStarted`, not while its kit travels or it changes over, and between two
     runs of one batch it does; `APassiveSource_AlwaysCountsAsWorking`; `AnUnbuiltSlot_UsesNone`; `ALaunchPad_IsNeverWorking`.
@@ -153,10 +153,10 @@ public static class CoreText { Reading(long) "12.4"; Fine(long) "0.25"; Figure(l
   - `TheComputersReading_StandsFor_TheUseNow`: `PowerDraw` is `DrawAt(InUse)`, so it is right straight after a command while paused.
   - Save: a round trip keeps the model and the open simulation; `computer` is optional; an unknown model, a computer where the scenario has none and the reverse are drift at
     `vessel.computer`; `This save is version 19. This build plays by new production rules and reads version 20 only.`
-- [ ] **Step 2:** they fail. **Step 3: implement.** `CurrentVersion = 20`. `Read()` is taken at the top of `Tick`, before anything moves, and its `PowerDraw` is added after the sinks.
-- [ ] **Step 4:** every quick test passes. A test of the shipped vessel that pinned a draw is changed only by the computer's own draw or the 11 MW, and each such change is read before it is made.
+- [x] **Step 2:** they fail. **Step 3: implement.** `CurrentVersion = 20`. `Read()` is taken at the top of `Tick`, before anything moves, and its `PowerDraw` is added after the sinks.
+- [x] **Step 4:** every quick test passes. A test of the shipped vessel that pinned a draw is changed only by the computer's own draw or the 11 MW, and each such change is read before it is made.
   Record the checkpoints again: every beat's `savedAtTick` is as it was.
-- [ ] **Step 5: commit** `feat: the computer's micro-cores are counted live, and it draws power by how busy it is`.
+- [x] **Step 5: commit** `feat: the computer's micro-cores are counted live, and it draws power by how busy it is`.
 
 ### Task 3: a batch waits for its micro-cores
 

@@ -1,5 +1,5 @@
 {
-  "saveVersion": 19,
+  "saveVersion": 20,
   "contentVersion": "0.7.0",
   "savedAtTick": 548,
   "state": {
@@ -4763,7 +4763,7 @@
       ],
       "energy": {
         "capacity": 11000,
-        "drawLastTick": 6211,
+        "drawLastTick": 6600,
         "capHits": 0,
         "starvedTicks": 0
       },
@@ -4780,6 +4780,10 @@
           "factory_link_bc"
         ],
         "started": 0
+      },
+      "computer": {
+        "model": "central_computing_mk1",
+        "simulationOpen": false
       }
     },
     "tasks": {

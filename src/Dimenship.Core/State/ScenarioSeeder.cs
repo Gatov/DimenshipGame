@@ -29,6 +29,7 @@ public static class ScenarioSeeder
         {
             Hold = scenario.Hold,
             Energy = new EnergyLedger { Capacity = scenario.EnergyCapacity },
+            Computer = scenario.Computing is { } computing ? new ComputerInstance { Model = computing.Model } : null,
 
             // Copied, as a dock's hangar is: the prices are indexed by starts the world has made, so
             // a list read back from content could re-price a campaign already under way.

@@ -126,6 +126,21 @@ public sealed record VesselDto
     /// not a gap; a space that is not ready on such a vessel is reported instead.
     /// </summary>
     public PreparationDto? Preparation { get; init; }
+
+    /// <summary>
+    /// The vessel's computer (version 20). Null on a vessel with none, which is a value and not a gap; where the scenario
+    /// says otherwise it is reported.
+    /// </summary>
+    public ComputerDto? Computer { get; init; }
+}
+
+/// <summary>The vessel's computer: its model, and whether a simulation is open on it (version 20). What is in use is worked out and never written.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record ComputerDto
+{
+    public string? Model { get; init; }
+
+    public bool? SimulationOpen { get; init; }
 }
 
 /// <summary>

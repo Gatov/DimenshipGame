@@ -10,7 +10,7 @@ namespace Dimenship.Core.Simulation;
 /// Builds a <see cref="WorldSnapshot"/> from the state and the catalog. Split out of the engine
 /// (R2.2) so that what the snapshot may read is decided by its constructor rather than by
 /// discipline: it is handed the catalog, the state, the <see cref="Resolver"/>, the
-/// <see cref="StorageMath"/> and the <see cref="Needs"/>, and nothing else. The engine's per-tick scratch (the power grants,
+/// <see cref="StorageMath"/>, the <see cref="Needs"/>, the <see cref="Bookings"/> and the <see cref="CoreUse"/>, and nothing else. The engine's per-tick scratch (the power grants,
 /// the starved flag, the reserved power) is out of its reach, so a reading on the shell can never
 /// depend on how far through a tick the snapshot was taken, and
 /// <c>EveryValueTheSnapshotShows_ComesFromTheCatalogAndTheState</c> stays true by construction.
@@ -27,6 +27,7 @@ internal sealed class SnapshotBuilder
     private readonly StorageMath _storage;
     private readonly Needs _needs;
     private readonly Bookings _bookings;
+    private readonly CoreUse _cores;
 
     /// <summary>
     /// Each item's capacity summed over every storage aboard. Computed once: capacity is the
@@ -34,7 +35,7 @@ internal sealed class SnapshotBuilder
     /// </summary>
     private readonly Dictionary<ItemId, long> _holdCapacity = new();
 
-    public SnapshotBuilder(ContentCatalog catalog, WorldState state, Resolver resolve, StorageMath storage, Needs needs, Bookings bookings)
+    public SnapshotBuilder(ContentCatalog catalog, WorldState state, Resolver resolve, StorageMath storage, Needs needs, Bookings bookings, CoreUse cores)
     {
         _catalog = catalog;
         _state = state;
@@ -42,6 +43,7 @@ internal sealed class SnapshotBuilder
         _storage = storage;
         _needs = needs;
         _bookings = bookings;
+        _cores = cores;
 
         foreach (var item in catalog.Items)
         {
@@ -104,6 +106,7 @@ internal sealed class SnapshotBuilder
                 contents));
         }
 
+        var computer = _cores.Read();
         var firsts = RoomList.Of(_state);
         var executors = new List<ExecutorState>(_state.Vessel.Facilities.Count);
         foreach (var executor in _state.Vessel.Facilities)
@@ -135,6 +138,7 @@ internal sealed class SnapshotBuilder
                 Hangar = executor.Hangar,
                 Run = _resolve.RunOrNone(executor),
                 Program = executor.Program,
+                Cores = computer is null ? null : _cores.Of(executor),
                 Space = SpaceOf(executor),
                 Room = RoomOf(executor, firsts, rooms.GetValueOrDefault(executor.Id), help.GetValueOrDefault(executor.Id)),
             });
@@ -220,6 +224,7 @@ internal sealed class SnapshotBuilder
             _state.StoryFlags.ToList())
         {
             PreparationMaterial = _state.Vessel.Preparation?.Material,
+            Computer = computer,
             Orders = Orders(deliveries),
             Programs = _state.AllPrograms(_catalog).Where(p => IsOpen(p.For)).ToList(),
             NewBotPrograms = NewBotPrograms(),

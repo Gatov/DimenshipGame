@@ -1,5 +1,5 @@
 {
-  "saveVersion": 19,
+  "saveVersion": 20,
   "contentVersion": "0.7.0",
   "savedAtTick": 0,
   "state": {
@@ -4695,6 +4695,10 @@
           "factory_link_bc"
         ],
         "started": 0
+      },
+      "computer": {
+        "model": "central_computing_mk1",
+        "simulationOpen": false
       }
     },
     "tasks": {

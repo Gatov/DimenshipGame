@@ -160,6 +160,12 @@ public sealed record ExecutorState(
     /// A property beside the positional list, as <see cref="Space"/> is.
     /// </summary>
     public RoomState? Room { get; init; }
+
+    /// <summary>
+    /// What this facility uses of the vessel's computer, nothing for an unbuilt one, and null on a vessel with no computer: a
+    /// row that read 0 there would speak of a limit the vessel does not have.
+    /// </summary>
+    public CoreShare? Cores { get; init; }
 }
 
 /// <summary>
@@ -496,6 +502,12 @@ public sealed record WorldSnapshot(
     /// everything else, rather than from a scenario a save may have moved past.
     /// </summary>
     public ItemId? PreparationMaterial { get; init; }
+
+    /// <summary>
+    /// The vessel's computer, what is in use of it and what that draws
+    /// (<c>docs/superpowers/specs/2026-12-28-central-computing-micro-cores-design.md</c>, Decision 3), or null on a vessel that has none.
+    /// </summary>
+    public ComputerReading? Computer { get; init; }
 
     /// <summary>
     /// Every order the book keeps, in placing order: the unfinished ones and the latest finished

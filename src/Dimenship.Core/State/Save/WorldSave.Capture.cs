@@ -139,6 +139,9 @@ public static partial class WorldSave
                 Started = preparation.Started,
             }
             : null,
+        Computer = vessel.Computer is { } computer
+            ? new ComputerDto { Model = computer.Model.Value, SimulationOpen = computer.SimulationOpen }
+            : null,
     };
 
     private static FacilityDto Capture(FacilityInstance f) => new()
