@@ -60,6 +60,9 @@ public class RandomPlayTests
         Assert.That(moves.Keys, Is.SupersetOf(new[] { "sent out", "given at home", "refused while away", "kept, not deleted" }));
     }
 
+    /// <summary>The vessels whose bots nobody shoots at, so that none is ever lost.</summary>
+    private static readonly PlayedVessel[] Peaceful = { PlayedVessel.Stocked, PlayedVessel.Unfinished, PlayedVessel.TwoBotFactories };
+
     /// <summary>
     /// Five sessions that send the bots out on each vessel, the fifth saved and loaded at each stage of a refit, and a twin of the
     /// last that never is. Played once, side by side, for all the tests that ask about them: a set for each would cost four times this.
@@ -68,9 +71,6 @@ public class RandomPlayTests
 
     /// <summary>The same on the vessel that fights, the fifth saved and loaded in each phase of a trip to a swarm too.</summary>
     private static readonly Lazy<RandomPlayResult[]> Fights = new(() => PlayWithBots(new[] { PlayedVessel.Fighting }));
-
-    /// <summary>The vessels whose bots nobody shoots at, so that none is ever lost.</summary>
-    private static readonly PlayedVessel[] Peaceful = { PlayedVessel.Stocked, PlayedVessel.Unfinished, PlayedVessel.TwoBotFactories };
 
     private static RandomPlayResult[] PlayWithBots(PlayedVessel[] vessels)
     {
