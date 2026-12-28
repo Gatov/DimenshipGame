@@ -45,6 +45,15 @@ public readonly record struct PowerSinkId(string Value)
 }
 
 /// <summary>
+/// Identifier for a kind of vessel computer. A vessel's state holds this id and nothing else of it, so a bigger computer is
+/// another entry in <c>catalog/computers.json</c> and an upgrade changes one id.
+/// </summary>
+public readonly record struct ComputerId(string Value)
+{
+    public override string ToString() => Value;
+}
+
+/// <summary>
 /// Identifier for a class of fitting — the equipment tier: a weapon, a drill, a sensor, an armour
 /// plate, a power core. The thing that occupies a socket and grants its capability to the machine
 /// holding it.

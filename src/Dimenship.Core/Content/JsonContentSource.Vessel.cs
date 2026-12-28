@@ -51,7 +51,7 @@ public sealed partial class JsonContentSource
             Routes();
             CheckClamps();
             var sinks = Sinks();
-            CheckEnergy(capacity, sinks);
+            CheckEnergy(capacity, sinks, computing);
             var unlocked = Unlocked();
             Transfers();
             var hold = Hold();
@@ -307,8 +307,7 @@ public sealed partial class JsonContentSource
         }
 
         /// <summary>
-        /// The vessel's computer, or null when the scenario has none or the entry was refused. Both figures are
-        /// required once the entry is there: a card with one of its two readings blank would look finished.
+        /// The vessel's computer, or null when the scenario has none or the entry was refused.
         /// </summary>
         private ScenarioComputing? Computing()
         {
@@ -319,12 +318,14 @@ public sealed partial class JsonContentSource
 
             var placement = Placement(
                 new PlacementDto { Column = dto.Column, Row = dto.Row, Badge = dto.Badge }, path, "computing", errors);
-            var compute = Positive(dto.Compute, path, "computing.compute", errors);
-            var draw = Positive(dto.PowerDraw, path, "computing.powerDraw", errors);
+            var named = Required(dto.Model, path, "computing.model", errors);
+            var model = named is null ? null : catalog.Computer(new ComputerId(named));
+            if (named is not null && model is null)
+            {
+                errors.Add(new ContentError(path, "computing.model", $"no computer '{named}'."));
+            }
 
-            return placement is null || compute is null || draw is null
-                ? null
-                : new ScenarioComputing(placement, compute.Value, draw.Value);
+            return placement is null || model is null ? null : new ScenarioComputing(placement, model.Id);
         }
 
         /// <summary>No two cards share a cell.</summary>
@@ -465,14 +466,22 @@ public sealed partial class JsonContentSource
             return sinks;
         }
 
-        private void CheckEnergy(long? capacity, List<PowerSinkDefinition> sinks)
+        private void CheckEnergy(long? capacity, List<PowerSinkDefinition> sinks, ScenarioComputing? computing)
         {
             // Two sums, because a scenario authors two vessels: the one it opens with and the one it
             // can reach. Unbuilt slots draw nothing until they are commissioned, so the opening sum
             // skips them; the authored sum counts every slot and line the campaign will ever be able to
             // build. A campaign that authors more than it can ever power is a content mistake an author
             // can fix here, not a brownout a player discovers hours in with no way back.
+            //
+            // The computer is counted with every micro-core busy (micro-cores spec, Decision 5): its draw is paid before any run's
+            // and grows with the work, so a vessel that fits only an idle one would lose its power to being used.
             var standing = sinks.Sum(s => s.PowerDraw);
+            if (computing is not null && catalog.Computer(computing.Model) is { } computer)
+            {
+                standing += computer.DrawAt(computer.Capacity);
+            }
+
             var authored = standing;
 
             foreach (var facility in _facilities)

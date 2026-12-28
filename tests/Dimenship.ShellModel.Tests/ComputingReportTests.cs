@@ -61,9 +61,9 @@ public class ComputingReportTests
     {
         Assert.That(
             (Report.Compute, Report.ComputeUnit, Report.Power, Report.PowerUnit),
-            Is.EqualTo(("64", "PFLOPS", "0.5", "MW")));
-        Assert.That(Report.CardCompute, Is.EqualTo("64 PFLOPS"));
-        Assert.That(Report.CardPower, Is.EqualTo("POWER 0.5 MW"));
+            Is.EqualTo(("23", "MICRO-CORES", "0.3", "MW")));
+        Assert.That(Report.CardCompute, Is.EqualTo("23 MICRO-CORES"));
+        Assert.That(Report.CardPower, Is.EqualTo("POWER 0.3 MW"));
     }
 
     /// <summary>A figure under one whole unit keeps its fraction, and one with none drops its zeros.</summary>
@@ -73,8 +73,8 @@ public class ComputingReportTests
     [TestCase(1250, "1.25")]
     public void AFigure_ReadsWithoutTrailingZeros_AndNeverAsNothing(long milli, string reads)
     {
-        var scenario = Vessel.Scenario with { Computing = Vessel.Scenario.Computing! with { Compute = milli, PowerDraw = milli } };
-        var report = ComputingReport.For(scenario, new Vessel().Engine.Snapshot, Vessel.Catalog)!;
+        var catalog = Vessel.Catalog with { Computers = new[] { Vessel.Catalog.Computers.Single() with { Capacity = milli, PowerDraw = milli } } };
+        var report = ComputingReport.For(Vessel.Scenario, new Vessel().Engine.Snapshot, catalog)!;
 
         Assert.That((report.Compute, report.Power), Is.EqualTo((reads, reads)));
     }

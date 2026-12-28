@@ -103,7 +103,7 @@ public sealed record ScenarioComputing(NodePlacement Placement, ComputerId Model
 //               Producer(..., long coresStanding = 0, long coresWorking = 0)
 ```
 
-- [ ] **Step 1: the failing tests**, each breaking one thing of a valid tree:
+- [x] **Step 1: the failing tests**, each breaking one thing of a valid tree:
   - `TheShippedVessel_NamesTheFirstComputer`: the scenario's computing is `(3, 0, "C")` with `central_computing_mk1`, and the campaign's is equal.
   - `TheShippedComputer_HasTheSpecsFigures`: the values of the global constraints.
   - `AComputer_WithoutAFigure_IsRefused` for each of the seven, by path; a capacity, simulation or research below 1, and any other below 0, too.
@@ -112,11 +112,11 @@ public sealed record ScenarioComputing(NodePlacement Placement, ComputerId Model
   - `AFacility_WithoutItsCores_IsRefused` for both fields; `AMissionDock_ThatClaimsWorkingCores_IsRefused`; `AFactory_WithNoWorkingCores_IsRefused`.
   - `AFullComputer_CountsInTheStandingDraw`: a tree whose draw fits with `PowerDraw` alone and not with `DrawAt(Capacity)` is refused at `energyCapacity`.
   - `DrawAt_RoundsDown`: 300 + 20 at 12,449 is 548.
-- [ ] **Step 2:** `dotnet test tests/Dimenship.Core.Tests --filter "FullyQualifiedName~Comput"` fails.
-- [ ] **Step 3: implement.** `CheckEnergy` adds `DrawAt(Capacity)` to both of its sums. The catalog's computers are linked before scenarios are.
-- [ ] **Step 4:** the same filter passes, then every quick test. Record the demo's checkpoints again, since a save from another `contentVersion` is refused:
+- [x] **Step 2:** `dotnet test tests/Dimenship.Core.Tests --filter "FullyQualifiedName~Comput"` fails.
+- [x] **Step 3: implement.** `CheckEnergy` adds `DrawAt(Capacity)` to both of its sums. The catalog's computers are linked before scenarios are.
+- [x] **Step 4:** the same filter passes, then every quick test. Record the demo's checkpoints again, since a save from another `contentVersion` is refused:
   `dotnet run --project tools/Dimenship.DemoCheckpoints -- dimenship/content dimenship/demo/checkpoints`. Only `contentVersion` and the energy capacity may differ.
-- [ ] **Step 5: commit** `feat: a vessel's computer is content, and is counted in micro-cores`.
+- [x] **Step 5: commit** `feat: a vessel's computer is content, and is counted in micro-cores`.
 
 ### Task 2: what is in use is counted, drawn and saved
 

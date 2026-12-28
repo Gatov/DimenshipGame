@@ -7,17 +7,16 @@ namespace Dimenship.ShellModel.Computing;
 
 /// <summary>
 /// Everything the Central Computing card and its panel say, worded once
-/// (<c>docs/superpowers/specs/2026-12-26-central-computing-card-design.md</c>, Decisions 4 and 5): the two figures
-/// the scenario authors, what the machine is for, and its services. The card and the panel both draw this, so the
-/// card's <c>64 PFLOPS</c> and the panel's <c>64</c> over <c>PFLOPS</c> cannot come apart.
+/// (<c>docs/superpowers/specs/2026-12-26-central-computing-card-design.md</c>, Decisions 4 and 5): the micro-cores it has
+/// and the power it draws to be on, what the machine is for, and its services. The card and the panel both draw this, so the
+/// card's <c>23 MICRO-CORES</c> and the panel's <c>23</c> over <c>MICRO-CORES</c> cannot come apart.
 /// <para>
-/// The figures are read off the scenario: no tick knows the computer is there, and the day its power figure is a real
-/// sink, that reading comes from <c>WorldSnapshot.Sinks</c> instead. What a service can do now is read off the
+/// The two figures are the catalog's, of the computer the scenario names. What a service can do now is read off the
 /// snapshot (trip simulation spec, Decision 11): Simulation is held until a trip has come home from a rock field.
 /// </para>
 /// </summary>
-/// <param name="Compute">The compute figure without its unit, trailing zeros dropped: <c>64</c>.</param>
-/// <param name="Power">The power figure without its unit: <c>0.5</c>, never <c>0</c> for a figure under one whole unit.</param>
+/// <param name="Compute">The compute figure without its unit, trailing zeros dropped: <c>23</c>.</param>
+/// <param name="Power">The power figure without its unit: <c>0.3</c>, never <c>0</c> for a figure under one whole unit.</param>
 public sealed record ComputingReport(
     string Compute,
     string ComputeUnit,
@@ -48,10 +47,10 @@ public sealed record ComputingReport(
     /// </summary>
     public MissionId? Field { get; init; }
 
-    /// <summary>The card's headline value: <c>64 PFLOPS</c>.</summary>
+    /// <summary>The card's headline value: <c>23 MICRO-CORES</c>.</summary>
     public string CardCompute => $"{Compute} {ComputeUnit}";
 
-    /// <summary>The card's one reading row: <c>POWER 0.5 MW</c>.</summary>
+    /// <summary>The card's one reading row: <c>POWER 0.3 MW</c>.</summary>
     public string CardPower => $"{PowerCaption} {Power} {PowerUnit}";
 
     /// <summary>
@@ -63,15 +62,15 @@ public sealed record ComputingReport(
         ArgumentNullException.ThrowIfNull(scenario);
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(catalog);
-        if (scenario.Computing is not { } computer)
+        if (scenario.Computing is not { } placed || catalog.Computer(placed.Model) is not { } computer)
         {
             return null;
         }
 
         var field = PastFields.Latest(snapshot, catalog);
         return new ComputingReport(
-            Units.FormatCompact(computer.Compute),
-            "PFLOPS",
+            Units.FormatCompact(computer.Capacity),
+            "MICRO-CORES",
             Units.FormatCompact(computer.PowerDraw),
             "MW",
             PurposeText,

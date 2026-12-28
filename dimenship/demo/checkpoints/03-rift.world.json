@@ -1,6 +1,6 @@
 {
   "saveVersion": 19,
-  "contentVersion": "0.6.0",
+  "contentVersion": "0.7.0",
   "savedAtTick": 265,
   "state": {
     "scenarioId": "campaign",
@@ -4737,7 +4737,7 @@
         "stabilization_field"
       ],
       "energy": {
-        "capacity": 10000,
+        "capacity": 11000,
         "drawLastTick": 6210,
         "capHits": 0,
         "starvedTicks": 0

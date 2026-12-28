@@ -825,15 +825,10 @@ public class ContentLoaderTests
             Is.True, string.Join("\n", Messages(result)));
     }
 
-    /// <summary>The collector's lines a dock may not keep: a dock has no run.</summary>
-    private const string DockLine = "\"type\": \"extractor\",\n      \"runTicks\": 16,\n      \"runEnergy\": 200,";
-
     [Test]
     public void ACraftHold_OnAMissionDock_Loads()
     {
-        var result = ContentTree.Valid()
-            .Edit(ContentTree.Facilities, DockLine, "\"type\": \"mission_dock\", \"craftHold\": 100000, \"craftBays\": 2,")
-            .Load();
+        var result = ContentTree.WithDock(ContentTree.Valid(), "\"craftHold\": 100000, \"craftBays\": 2").Load();
 
         Assert.That(Messages(result), Is.Empty);
         Assert.That(result.Catalog!.Facility(new FacilityArchetypeId("collector"))!.CraftHold, Is.EqualTo(100000));
@@ -843,9 +838,7 @@ public class ContentLoaderTests
     [Test]
     public void AMissionDockWithoutACraftHold_IsRejected()
     {
-        var result = ContentTree.Valid()
-            .Edit(ContentTree.Facilities, DockLine, "\"type\": \"mission_dock\", \"craftBays\": 2,")
-            .Load();
+        var result = ContentTree.WithDock(ContentTree.Valid(), "\"craftBays\": 2").Load();
 
         Assert.That(result.Errors.Any(e => e.File == ContentTree.Facilities && e.Path == "facilities[1].craftHold"), Is.True,
             string.Join("\n", Messages(result)));
@@ -865,9 +858,7 @@ public class ContentLoaderTests
     [Test]
     public void ADockWithoutCraftBays_IsRefused_NamingTheArchetype()
     {
-        var result = ContentTree.Valid()
-            .Edit(ContentTree.Facilities, DockLine, "\"type\": \"mission_dock\", \"craftHold\": 100000,")
-            .Load();
+        var result = ContentTree.WithDock(ContentTree.Valid(), "\"craftHold\": 100000").Load();
 
         Assert.That(
             result.Errors.Any(e => e.File == ContentTree.Facilities && e.Path == "facilities[1].craftBays" && e.Message.Contains("required")),
@@ -890,9 +881,7 @@ public class ContentLoaderTests
     [Test]
     public void ACraftBaysOfZero_IsRefused()
     {
-        var result = ContentTree.Valid()
-            .Edit(ContentTree.Facilities, DockLine, "\"type\": \"mission_dock\", \"craftHold\": 100000, \"craftBays\": 0,")
-            .Load();
+        var result = ContentTree.WithDock(ContentTree.Valid(), "\"craftHold\": 100000, \"craftBays\": 0").Load();
 
         Assert.That(result.Errors.Any(e => e.File == ContentTree.Facilities && e.Path == "facilities[1].craftBays"), Is.True,
             string.Join("\n", Messages(result)));

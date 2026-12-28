@@ -24,6 +24,8 @@ public class UnfinishedLoaderTests
           "standingPowerDraw": 150,
           "switchOverTicks": 30,
           "bufferPermille": 25,
+          "coresStanding": 100,
+          "coresWorking": 400,
           "commandable": true,
           "constructionUnit": "alloy",
           "purpose": "Test facility built in a slot that opens bare."

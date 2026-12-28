@@ -71,6 +71,7 @@ internal static class ContentTree
     public const string Targets = "catalog/targets.json";
     public const string Fittings = "catalog/fittings.json";
     public const string Purposes = "catalog/purposes.json";
+    public const string Computers = "catalog/computers.json";
     public const string Scenario = "scenarios/vessel.json";
 
     /// <summary>The tree's second item whole, for a test that declares another after it.</summary>
@@ -175,6 +176,21 @@ internal static class ContentTree
                     { "if": "cargo_fill", "compare": ">=", "percent": 100, "then": [ { "return": "craft" } ] } ] } ] },
             """);
 
+    /// <summary>
+    /// <paramref name="tree"/> with its collector made a dock whose craft is <paramref name="craft"/>, the JSON fields of one. The
+    /// lines a dock may not keep go with it: it has no run and is never working.
+    /// </summary>
+    public static MemoryContentFileSystem WithDock(MemoryContentFileSystem tree, string craft) => tree
+        .Edit(Facilities, "\"type\": \"extractor\",\n      \"runTicks\": 16,\n      \"runEnergy\": 200,", $"\"type\": \"mission_dock\", {craft},")
+        .Edit(Facilities, "\"coresWorking\": 40,", "\"coresWorking\": 0,");
+
+    /// <summary>The tree with one computer, <c>thinker</c>, that no scenario names. Every figure differs, so none can stand in for another.</summary>
+    public static MemoryContentFileSystem WithComputer() => Valid().Write(Computers, """
+        { "computers": [
+            { "id": "thinker", "label": "Thinker", "capacity": 8000, "powerDraw": 250, "powerPerCore": 30,
+              "perProgramStep": 40, "simulation": 3000, "research": 2000 } ] }
+        """);
+
     public static MemoryContentFileSystem Valid() =>
         new MemoryContentFileSystem()
             .Write(Manifest, """
@@ -183,7 +199,7 @@ internal static class ContentTree
                   "catalog": [
                     "items.json", "schematics.json", "facilities.json", "transports.json",
                     "storages.json", "sinks.json", "reactors.json", "programs.json", "strata.json",
-                    "targets.json", "fittings.json", "purposes.json"
+                    "targets.json", "fittings.json", "purposes.json", "computers.json"
                   ],
                   "scenarios": [ "vessel.json" ]
                 }
@@ -221,6 +237,8 @@ internal static class ContentTree
                       "standingPowerDraw": 150,
                       "switchOverTicks": 30,
                       "bufferPermille": 25,
+                      "coresStanding": 100,
+                      "coresWorking": 400,
                       "commandable": true,
                       "constructionUnit": null,
                       "purpose": "Test facility."
@@ -234,6 +252,8 @@ internal static class ContentTree
                       "standingPowerDraw": 150,
                       "switchOverTicks": 30,
                       "bufferPermille": 25,
+                      "coresStanding": 10,
+                      "coresWorking": 40,
                       "commandable": false,
                       "constructionUnit": null,
                       "purpose": "Test facility."
@@ -294,6 +314,7 @@ internal static class ContentTree
                 """)
             .Write(Fittings, """{ "fittings": [] }""")
             .Write(Purposes, """{ "purposes": [] }""")
+            .Write(Computers, """{ "computers": [] }""")
             .Write(Scenario, """
                 {
                   "id": "vessel",

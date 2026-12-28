@@ -143,7 +143,21 @@ public sealed record FacilityArchetype(
     ItemId? ConstructionUnit,
     string Purpose,
     long? CraftHold = null,
-    int? CraftBays = null);
+    int? CraftBays = null)
+{
+    /// <summary>
+    /// The thousandths of a micro-core the facility uses from the moment it is built (micro-cores spec, Decision 2). The loader
+    /// requires both shares; they are init properties because a vessel with no computer reads neither, and a machine built in a
+    /// test would otherwise have to name them.
+    /// </summary>
+    public long CoresStanding { get; init; }
+
+    /// <summary>
+    /// What it uses beside that while it works. Zero on a mission dock, which is never working, and above zero on every other
+    /// type, so that no share is authored that nothing would read, and none that works uses nothing by an oversight.
+    /// </summary>
+    public long CoresWorking { get; init; }
+}
 
 /// <summary>
 /// What a class of transport line is. It has no configuration and so no switch-over: a line is

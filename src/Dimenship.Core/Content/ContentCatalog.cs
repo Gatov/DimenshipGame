@@ -74,6 +74,14 @@ public sealed record ContentCatalog(
     /// </summary>
     public IReadOnlyList<FacilityProgram> SwarmPrograms { get; init; } = Array.Empty<FacilityProgram>();
 
+    /// <summary>
+    /// The computers a vessel may have (<c>catalog/computers.json</c>; micro-cores spec, Decision 2), in file order. An init
+    /// property as <see cref="TargetKinds"/> is, because a vessel may have no computer.
+    /// </summary>
+    public IReadOnlyList<ComputerDefinition> Computers { get; init; } = Array.Empty<ComputerDefinition>();
+
+    public ComputerDefinition? Computer(ComputerId id) => Computers.FirstOrDefault(c => c.Id == id);
+
     public FacilityProgram? SwarmProgram(ProgramId id) => SwarmPrograms.FirstOrDefault(p => p.Id == id);
 
     public FittingDefinition? Fitting(FittingId id) => Fittings.FirstOrDefault(f => f.Id == id);

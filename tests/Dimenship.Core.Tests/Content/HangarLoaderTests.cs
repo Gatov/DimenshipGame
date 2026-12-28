@@ -22,6 +22,8 @@ public class HangarLoaderTests
                       "standingPowerDraw": 100,
                       "switchOverTicks": 30,
                       "bufferPermille": 25,
+                      "coresStanding": 50,
+                      "coresWorking": 0,
                       "commandable": false,
                       "constructionUnit": null,
                       "purpose": "Test dock.",
