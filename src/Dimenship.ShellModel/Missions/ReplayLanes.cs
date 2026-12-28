@@ -262,10 +262,10 @@ public sealed class ReplayLanes
     /// says why it never left once, so the note is all there is to read it from.
     /// </summary>
     private static IReadOnlyList<(long Start, long End)> WaitsOf(FieldRun run, int bay, long workTicks) =>
-        run.Report.Any(note => note.Kind == RunNoteKind.NeverMatched && note.Bay == bay)
+        run.Report.Any(note => note.Kind is RunNoteKind.NeverMatched or RunNoteKind.NeverMatchedAnything && note.Bay == bay)
             ? new[] { (0L, workTicks) }
             : run.Report
-                .Where(note => note.Kind == RunNoteKind.NoRockMatched && note.Bay == bay && note.At is not null)
+                .Where(note => note.Kind is RunNoteKind.NoRockMatched or RunNoteKind.NothingMatched && note.Bay == bay && note.At is not null)
                 .Select(note => (Start: note.At!.Value, End: Math.Min(note.At.Value + note.Ticks, workTicks)))
                 .OrderBy(wait => wait.Start)
                 .ToList();

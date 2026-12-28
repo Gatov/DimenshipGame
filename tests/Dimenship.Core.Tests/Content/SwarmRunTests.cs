@@ -406,7 +406,7 @@ public class SwarmRunTests
         var run = Fly(Mixed, OneRock, Miners(carries: 0), OneDrone, SwarmVessel.Program(FieldVessel.SpreadOut.ToArray()));
 
         Assert.That(run.WorkTicks, Is.Zero);
-        Assert.That(run.Report[0].Kind, Is.EqualTo(RunNoteKind.NeverMatched));
+        Assert.That(run.Report[0].Kind, Is.EqualTo(RunNoteKind.NeverMatchedAnything));
     }
 
     /// <summary>A bot is known to a drone by its place in the crew. Known by its bay, one alone in bay 2 would be a second bot that is not there.</summary>

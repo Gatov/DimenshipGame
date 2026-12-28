@@ -233,7 +233,8 @@ internal sealed partial class FieldTrip
         {
             // No target: no TARGET action was reached, or the one reached found no rock to answer it. The second is a
             // wait the report names wherever the bot is; the first matters only to a bot that never leaves.
-            bot.Stayed = cycle.ReachedTarget ? RunNoteKind.NeverMatched : RunNoteKind.NeverLeft;
+            bot.Stayed = !cycle.ReachedTarget ? RunNoteKind.NeverLeft
+                : _rules.Swarm is null ? RunNoteKind.NeverMatched : RunNoteKind.NeverMatchedAnything;
             if (cycle.ReachedTarget)
             {
                 _trace?.Record(Index(bot), new TraceEntry(tick, TraceCause.FoundNothing, Action: cycle.NothingBy, Weighed: cycle.Nothing));
@@ -592,7 +593,8 @@ internal sealed partial class FieldTrip
     {
         if (bot.NoMatchStart is { } start && tick > start)
         {
-            _notes.Add((start, new RunNote(RunNoteKind.NoRockMatched, bot.Bay, bot.NoMatchAt, Ticks: tick - start, At: start)));
+            _notes.Add((start, new RunNote(
+                _rules.Swarm is null ? RunNoteKind.NoRockMatched : RunNoteKind.NothingMatched, bot.Bay, bot.NoMatchAt, Ticks: tick - start, At: start)));
         }
 
         bot.NoMatchStart = null;
@@ -609,7 +611,7 @@ internal sealed partial class FieldTrip
             if (!bot.EverLeft)
             {
                 // A bot that never left says why once, by the rule that kept it, and not again as a wait at the craft.
-                _notes.RemoveAll(n => n.Note.Kind == RunNoteKind.NoRockMatched && n.Note.Bay == bot.Bay);
+                _notes.RemoveAll(n => n.Note.Kind is RunNoteKind.NoRockMatched or RunNoteKind.NothingMatched && n.Note.Bay == bot.Bay);
                 _notes.Add((0, bot.Lack == BotLack.None
                     ? new RunNote(bot.Stayed, bot.Bay)
                     : new RunNote(RunNoteKind.StayedAboard, bot.Bay, Lack: bot.Lack, Reading: bot.Reading)));
@@ -635,6 +637,7 @@ internal sealed partial class FieldTrip
             report.Add(new RunNote(RunNoteKind.Short, Amount: missed, Untargeted: untargeted));
         }
 
+        NoteTheReturn(lost, report);
         foreach (var drone in _drones)
         {
             drone.End(workTicks);

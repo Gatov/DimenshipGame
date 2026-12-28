@@ -64,18 +64,66 @@ internal sealed partial class FieldTrip
 
             if (target is Bot bot)
             {
-                bot.Damage.Take(shot.Damage);
+                NoteBroken(bot, bot.Damage.Take(shot.Damage), tick + 1);
             }
             else if (target is Drone drone)
             {
                 drone.Take(shot.Damage);
-                _heaps[shot.Target] = drone.Strength == 0 ? _rules.Swarm!.Drone.Scrap : 0;
+                if (drone.Strength == 0)
+                {
+                    _heaps[shot.Target] = _rules.Swarm!.Drone.Scrap;
+                    _notes.Add((tick + 1, new RunNote(RunNoteKind.DroneDown, _bots[shot.Shooter - 1].Bay, At: tick + 1, Drone: shot.Target)));
+                }
             }
 
             if (target.Strength == 0)
             {
                 Fall(target, tick + 1);
             }
+        }
+    }
+
+    /// <summary>
+    /// A line for each fitting one shot broke. Two plates are one armour, told of as the last is gone, and the break that felled the
+    /// bot is told by that alone.
+    /// </summary>
+    private void NoteBroken(Bot bot, IReadOnlyList<BrokenPart> broke, long tick)
+    {
+        for (var i = 0; i < broke.Count; i++)
+        {
+            var part = broke[i].Kind;
+            if (bot.Damage.IsDown && i == broke.Count - 1)
+            {
+                Note(RunNoteKind.BotDown, part);
+            }
+            else if (part != SocketKind.Defense)
+            {
+                Note(RunNoteKind.PartBroken, part);
+            }
+            else if (bot.Damage.ArmourPercent == 0 && (i == broke.Count - 1 || broke[i + 1].Kind != SocketKind.Defense))
+            {
+                Note(RunNoteKind.ArmourLost, part);
+            }
+        }
+
+        void Note(RunNoteKind kind, SocketKind part) => _notes.Add((tick, new RunNote(kind, bot.Bay, At: tick, Parts: new[] { part })));
+    }
+
+    /// <summary>
+    /// How the fight left the crew: that nobody came back from it, or what is broken of each bot that did. Not both, since what is
+    /// broken of a bot that is gone is nobody's to repair.
+    /// </summary>
+    private void NoteTheReturn(bool lost, List<RunNote> report)
+    {
+        if (lost)
+        {
+            report.Add(new RunNote(_bots.All(b => b.EverLeft) ? RunNoteKind.EveryBotDown : RunNoteKind.EveryBotOutDown));
+            return;
+        }
+
+        foreach (var bot in _bots.Where(b => b.Damage.Broken.Count > 0))
+        {
+            report.Add(new RunNote(RunNoteKind.CameHomeBroken, bot.Bay, Parts: bot.Damage.Broken.Select(p => p.Kind).ToArray()));
         }
     }
 
