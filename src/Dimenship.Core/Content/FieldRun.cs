@@ -291,16 +291,16 @@ public sealed class FieldRun : IEquatable<FieldRun>
                 throw new ArgumentException($"The tool of the '{crew[i].Build.Frame}' in bay {bays[i]} is no weapon.", nameof(crew));
             }
 
-            if (rules.Swarm is not null && crew[i].Build.Sockets.FirstOrDefault(s => s.Fitting is { } id && catalog.Fitting(id)!.Strength is null) is { Fitting: { } unbreakable })
+            if (rules.Swarm is not null && BotBuilds.Fitted(catalog, crew[i].Build).FirstOrDefault(p => p.Fitting.Strength is null).Fitting is { } unbreakable)
             {
-                throw new ArgumentException($"The '{unbreakable}' in bay {bays[i]} has no strength, and a swarm shoots at it.", nameof(crew));
+                throw new ArgumentException($"The '{unbreakable.Id}' in bay {bays[i]} has no strength, and a swarm shoots at it.", nameof(crew));
             }
         }
 
         if (crew.Count == 0)
         {
             return new FieldRun(
-                0, item, 0, Math.Min(rocks.Sum(r => r.Load) + drones.Count * (rules.Swarm?.Drone.Scrap ?? 0), hold), rocks, readings, Array.Empty<IReadOnlyList<BotLeg>>(), bays,
+                0, item, 0, MostOf(rules, rocks, drones.Count, hold), rocks, readings, Array.Empty<IReadOnlyList<BotLeg>>(), bays,
                 Array.Empty<RunNote>(), Array.Empty<IReadOnlyList<Flier>>(), drones.Select(_ => Array.Empty<BotLeg>()).ToList(),
                 drones.Select(home => new[] { Flier.AtRest(home) }).ToList(), lost: false, Array.Empty<BotOutcome>(),
                 drones.Select(_ => (long?)null).ToList(), Array.Empty<Shot>(), rules.Swarm);
@@ -309,6 +309,10 @@ public sealed class FieldRun : IEquatable<FieldRun>
         var damage = crew.Select(member => BotDamage.Of(catalog, member.Build)).ToList();
         return new FieldTrip(rules, rocks, hold, crew, bays, readings, damage, drones, swarmProgram, trace).Fly(item);
     }
+
+    /// <summary>The most a trip to a field already grown could land: its rocks and the scrap of its drones, as far as the hold takes them.</summary>
+    internal static long MostOf(FieldRules rules, IReadOnlyList<FieldRock> rocks, int drones, long hold) =>
+        Math.Min(rocks.Sum(r => r.Load) + (rules.Swarm?.ScrapOf(drones) ?? 0), hold);
 
     /// <summary>The leg a bot is on. <paramref name="bot"/> is its place in <see cref="Bots"/>, from 0, and not its bay.</summary>
     public BotLeg LegAt(int bot, long milliTick)
@@ -383,43 +387,31 @@ public sealed class FieldRun : IEquatable<FieldRun>
     }
 
     /// <summary>What is left of a rock, in milli-units. <paramref name="rock"/> is its number, from 1.</summary>
-    public long Left(int rock, long milliTick)
-    {
-        var left = Rocks[rock - 1].Load;
-        for (var bot = 0; bot < Bots.Count; bot++)
-        {
-            var legs = Bots[bot];
-            for (var i = 0; i < legs.Count; i++)
-            {
-                left -= legs[i].Kind == LegKind.Cut && legs[i].Rock == rock ? Taken(bot, legs[i], milliTick) : 0;
-            }
-        }
-
-        return left;
-    }
+    public long Left(int rock, long milliTick) => Rocks[rock - 1].Load - TakenOf(LegKind.Cut, rock, milliTick);
 
     /// <summary>
     /// What lies of a drone's scrap, in milli-units: nothing while it flies, all of it from the tick it is down, less what has been
     /// loaded. <paramref name="drone"/> is its place in <see cref="Drones"/>, from 0, and its scrap lies where it does.
     /// </summary>
-    public long ScrapLeft(int drone, long milliTick)
-    {
-        if (DroneDownAt(drone) is not { } fell || milliTick < fell * MilliTick)
-        {
-            return 0;
-        }
+    public long ScrapLeft(int drone, long milliTick) =>
+        DroneDownAt(drone) is { } fell && milliTick >= fell * MilliTick
+            ? _swarm!.Drone.Scrap - TakenOf(LegKind.Load, drone + 1, milliTick)
+            : 0;
 
-        var left = _swarm!.Drone.Scrap;
+    /// <summary>What the crew has taken of one rock by its cuts, or of one heap by its loads.</summary>
+    private long TakenOf(LegKind kind, int number, long milliTick)
+    {
+        long taken = 0;
         for (var bot = 0; bot < Bots.Count; bot++)
         {
             var legs = Bots[bot];
             for (var i = 0; i < legs.Count; i++)
             {
-                left -= legs[i].Kind == LegKind.Load && legs[i].Rock == drone + 1 ? Taken(bot, legs[i], milliTick) : 0;
+                taken += legs[i].Kind == kind && legs[i].Rock == number ? Taken(bot, legs[i], milliTick) : 0;
             }
         }
 
-        return left;
+        return taken;
     }
 
     /// <summary>

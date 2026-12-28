@@ -10,22 +10,22 @@ namespace Dimenship.Core.Content;
 /// </summary>
 internal sealed partial class FieldTrip
 {
+    /// <summary>Every shot of the trip so far, in the order fired.</summary>
     private readonly List<Shot> _shots = new();
 
     /// <summary>
     /// Whether nobody who left is still flying. Only then is everything lost (Decision 6), so a bot that never left does not
-    /// save the rest, and a trip nobody left on loses nothing.
+    /// save the rest, and a trip nobody left on loses nothing. Asked on every tick, so a field with nobody to shoot is answered first.
     /// </summary>
-    private bool IsLost => _bots.Any(b => b.EverLeft) && _bots.All(b => b.IsDown || !b.EverLeft);
+    private bool IsLost => _drones.Length > 0 && _bots.Any(b => b.EverLeft) && _bots.All(b => b.IsDown || !b.EverLeft);
 
     /// <summary>
     /// A shot of everyone who is engaged, has a gun that works, has reloaded, and has its target in reach. A gun reloads whatever
     /// its flier does meanwhile. A shot is fired though it will do nothing, at a target too far or too fast to follow: a
     /// flier that waited for a better one would be choosing, and choosing is its program's.
     /// </summary>
-    private IReadOnlyList<Shot> Fire(long tick)
+    private void Fire(long tick)
     {
-        var fired = _shots.Count;
         foreach (var unit in _units)
         {
             if (unit.Doing != LegKind.Engage || unit.CannotFire || unit.ReloadedAt > tick)
@@ -42,18 +42,20 @@ internal sealed partial class FieldTrip
                 _shots.Add(new Shot(tick, unit is Drone, NumberOf(unit), enemy, weapon.Hit(unit.Motion, target.Motion)));
             }
         }
-
-        return _shots.GetRange(fired, _shots.Count - fired);
     }
 
     /// <summary>A flier's place in its crew, from 1, which is how the other crew's program and the shots know it.</summary>
     private int NumberOf(Unit unit) => unit is Bot ? Array.IndexOf(_bots, unit) + 1 : Array.IndexOf(_drones, unit) + 1;
 
-    /// <summary>The tick's shots land, in the order they are listed, and whoever they were too much for falls.</summary>
-    private void Land(IReadOnlyList<Shot> shots, long tick)
+    /// <summary>
+    /// The tick's shots, which are those from <paramref name="first"/> on, land in the order they are listed, and whoever they were too
+    /// much for falls.
+    /// </summary>
+    private void Land(int first, long tick)
     {
-        foreach (var shot in shots)
+        for (var i = first; i < _shots.Count; i++)
         {
+            var shot = _shots[i];
             Unit target = shot.ByDrone ? _bots[shot.Target - 1] : _drones[shot.Target - 1];
 
             // Two may have fired at one, and the first been enough.
@@ -71,7 +73,6 @@ internal sealed partial class FieldTrip
                 drone.Take(shot.Damage);
                 if (drone.Strength == 0)
                 {
-                    _heaps[shot.Target] = _rules.Swarm!.Drone.Scrap;
                     _notes.Add((tick + 1, new RunNote(RunNoteKind.DroneDown, _bots[shot.Shooter - 1].Bay, At: tick + 1, Drone: shot.Target)));
                 }
             }
@@ -129,7 +130,7 @@ internal sealed partial class FieldTrip
 
     /// <summary>
     /// Down, where it is. What it was doing ends, what it carried is gone, and the room that cargo had in the craft's hold is
-    /// free again for somebody else's.
+    /// free again for somebody else's. A drone leaves its scrap.
     /// </summary>
     private void Fall(Unit unit, long tick)
     {
@@ -138,6 +139,10 @@ internal sealed partial class FieldTrip
             EndNoMatch(bot, tick);
             EndHeld(bot);
             _spokenFor -= bot.Cargo;
+        }
+        else
+        {
+            _heaps[NumberOf(unit)] = _rules.Swarm!.Drone.Scrap;
         }
 
         unit.Fall(tick);

@@ -10,8 +10,6 @@ public class FightReportTests
 {
     private static readonly IReadOnlyDictionary<int, string> Crew = new Dictionary<int, string> { [1] = "HF-B7", [2] = "HF-K2" };
 
-    private static readonly ProgramRule Gather = SwarmVessel.Rule("Gather", SwarmVessel.IfNoTarget(new SetTarget(SwarmVessel.Scrap, new[] { SwarmVessel.Nearest })));
-
     private static string[] Lines(FieldRun run) => run.Report.Select(n => RunNote.Text(n, Crew)).ToArray();
 
     [Test]
@@ -85,7 +83,7 @@ public class FightReportTests
         var build = BotBuilds.Empty(catalog, new("heavy")).With("defense", Fights.Plate).With("second", Fights.Plate);
         build = Fights.Bare.Sockets.Where(s => s.Fitting is not null).Aggregate(build, (b, s) => b.With(s.Socket, s.Fitting));
 
-        var run = FieldRun.Of(fight.Rules, fight.Rocks, FieldVessel.MatterMix, fight.Hold, new[] { new CrewMember(build, Fights.Attack) }, catalog, fight.Drones);
+        var run = fight.Fly(catalog, (build, Fights.Attack));
 
         var hits = run.Shots.Where(s => s.ByDrone).ToList();
         Assert.That(hits[0].Damage, Is.EqualTo(1_995), "fixture");
@@ -101,9 +99,8 @@ public class FightReportTests
         // It leaves the craft for the nearest drone and after that asks for scrap alone.
         var once = SwarmVessel.Program(
             SwarmVessel.Rule("Out", Tests.Programs.SpecPrograms.If(new FactHolds(Fact.AtCraft), new RuleStep[] { new SetTarget(SwarmVessel.Enemy, new[] { SwarmVessel.Nearest }) })),
-            Gather);
-        var near = new[] { new FieldPoint(180_000, 0), new FieldPoint(180_000, 60_000) };
-        FieldRun Fly(long scrap, params (BotBuild, FacilityProgram)[] crew) => new Fights { Carries = 200_000, Scrap = scrap, BotStrength = 500, Armour = 1_000, Drones = near, DroneGun = Fights.Gun(20, 40_000, 100_000) }
+            SwarmVessel.Gather);
+        FieldRun Fly(long scrap, params (BotBuild, FacilityProgram)[] crew) => new Fights { Carries = 200_000, Scrap = scrap, BotStrength = 500, Armour = 1_000, Drones = Fights.TwoNear, DroneGun = Fights.Gun(20, 40_000, 100_000) }
             .Fly(crew);
 
         var held = Fly(300_000, (Fights.Plated, once), (Fights.Bare, Fights.Stay));
@@ -152,7 +149,7 @@ public class FightReportTests
     [Test]
     public void AFightWonWhole_SaysOnlyWhoFell()
     {
-        var run = new Fights { Guard = Fights.Idle, Carries = 450_000 }.Fly((Fights.Plated, SwarmVessel.Program(SwarmVessel.Attack, Gather)));
+        var run = new Fights { Guard = Fights.Idle, Carries = 450_000 }.Fly((Fights.Plated, SwarmVessel.Program(SwarmVessel.Attack, SwarmVessel.Gather)));
 
         Assert.That(Lines(run), Is.EqualTo(new[] { "DRONE 1 IS DOWN: HF-B7" }));
         Assert.That(run.Landed, Is.EqualTo(200_000));

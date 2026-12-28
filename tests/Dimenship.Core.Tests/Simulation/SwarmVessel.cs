@@ -48,6 +48,13 @@ internal static class SwarmVessel
     /// <summary>With no target, take one, and hold it: a crew on this alone fights to the work limit.</summary>
     public static readonly ProgramRule Attack = Rule("Attack", IfNoTarget(new SetTarget(Enemy, new[] { Nearest })));
 
+    /// <summary>With no target, go for the nearest scrap.</summary>
+    public static readonly ProgramRule Gather = Rule("Gather", IfNoTarget(new SetTarget(Scrap, new[] { Nearest })));
+
+    /// <summary>Home once there is room for no more.</summary>
+    public static readonly ProgramRule Full = Rule("Full",
+        SpecPrograms.If(new CargoFillIs(Comparison.GreaterOrEqual, 100), new RuleStep[] { new ReturnToCraft() }));
+
     /// <summary>The spec's program for a swarm (Decision 10), which the drones run unless a test says otherwise: the weakest it sees, and home when it sees none.</summary>
     public static readonly ProgramRule[] GuardRules =
     {
@@ -59,9 +66,8 @@ internal static class SwarmVessel
     public static readonly ProgramRule[] FighterRules =
     {
         Rule("Go home", HomeIf(new ArmourIs(Comparison.LessThan, 30)), HomeIf(new FactHolds(Fact.CannotFire))),
-        Rule("Fight", IfNoTarget(new SetTarget(Enemy, new[] { Nearest }))),
-        Rule("Gather", IfNoTarget(new SetTarget(Scrap, new[] { Nearest })),
-            SpecPrograms.If(new CargoFillIs(Comparison.GreaterOrEqual, 100), new RuleStep[] { new ReturnToCraft() })),
+        Attack with { Name = "Fight" },
+        Rule("Gather", Gather.Body.Concat(Full.Body).ToArray()),
     };
 
     /// <summary>A gun that reaches twice its best range and hardly scratches what it hits.</summary>

@@ -34,11 +34,7 @@ public class FightTests
         var partly = 0;
         for (var seed = 1UL; seed <= 4; seed++)
         {
-            var run = new Fights
-            {
-                BotGun = fight.BotGun, DroneGun = fight.DroneGun, BotStrength = fight.BotStrength, DroneStrength = fight.DroneStrength,
-                Drones = SwarmVessel.Swarm.Grow(seed).ToArray(),
-            }.Fly((Fights.Plated, Fights.Attack), (Fights.Bare, Fights.Attack));
+            var run = (fight with { Drones = SwarmVessel.Swarm.Grow(seed).ToArray() }).Fly((Fights.Plated, Fights.Attack), (Fights.Bare, Fights.Attack));
 
             Assert.That(run.Shots, Is.Not.Empty);
             foreach (var shot in run.Shots)
@@ -146,9 +142,9 @@ public class FightTests
             DroneStrength = SwarmVessel.Tough, BotStrength = SwarmVessel.Tough, Guard = new[] { SwarmVessel.Rule("Guard", new ReturnToCraft(), pick) },
         }.Fly((Fights.Plated, Fights.Attack), (Fights.Bare, Fights.Attack));
 
-        var both = Enumerable.Range(0, (int)run.WorkTicks).Where(t => run.Bots.Select((_, b) => run.BotPath(b)[t].At).All(SwarmVessel.Swarm.Guards)).ToList();
+        var both = Fights.TicksAllAreSeen(run);
         Assert.That(both.Count(t => run.BotPath(0)[t].At.DistanceTo(run.DronePath(0)[t].At) < run.BotPath(1)[t].At.DistanceTo(run.DronePath(0)[t].At)), Is.GreaterThan(5));
-        Assert.That(both.Select(t => run.Drones[0].Single(l => l.Start <= t && t < l.End)).Select(l => (l.Kind, l.Rock)), Is.All.EqualTo((LegKind.Engage, 2)));
+        Assert.That(both.Select(t => Fights.LegAt(run.Drones[0], t)).Select(l => (l.Kind, l.Rock)), Is.All.EqualTo((LegKind.Engage, 2)));
     }
 
     [Test]
@@ -176,7 +172,7 @@ public class FightTests
         Assert.That(run.Outcomes[0].DownAt, Is.Not.Null, "fixture: nobody fell");
         Assert.That(fight.Fly(crew), Is.EqualTo(run));
         Assert.That(trace.Run, Is.EqualTo(run));
-        Assert.That(new Fights { BotStrength = 300, BotGun = Fights.Gun(101), Drones = fight.Drones }.Fly(crew), Is.Not.EqualTo(run));
+        Assert.That((fight with { BotGun = Fights.Gun(101) }).Fly(crew), Is.Not.EqualTo(run));
     }
 
     [Test]

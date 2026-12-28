@@ -39,29 +39,20 @@ public sealed record BotReading(
     WeaponPart? Weapon = null)
 {
     /// <summary>
-    /// Reads a build whose ids the catalog has, and throws for one it lacks: skipped, a lost fitting would make a lighter and
-    /// roomier bot. A build over its volume is still read, with a hold below nothing, since a screen shows one before it is
+    /// Reads a build whose ids the catalog has, and throws for one it lacks. A build over its volume is still read, with a hold below nothing, since a screen shows one before it is
     /// refused.
     /// </summary>
     public static BotReading Of(ContentCatalog catalog, BotBuild build)
     {
-        var frame = catalog.Item(build.Frame)?.Frame
-            ?? throw new ArgumentException($"There is no frame '{build.Frame}'.", nameof(build));
+        var frame = BotBuilds.FrameOf(catalog, build);
         long used = 0;
         var mass = frame.Mass;
         var power = frame.Power;
         ToolPart? tool = null;
         ThrusterPart? thruster = null;
 
-        foreach (var socket in build.Sockets)
+        foreach (var (_, fitting) in BotBuilds.Fitted(catalog, build))
         {
-            if (socket.Fitting is not { } id)
-            {
-                continue;
-            }
-
-            var fitting = catalog.Fitting(id)
-                ?? throw new ArgumentException($"There is no fitting '{id}'.", nameof(build));
             used += fitting.Volume;
             mass += fitting.Mass;
             power += fitting.Power;

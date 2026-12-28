@@ -28,8 +28,17 @@ internal sealed class BotDamage
 
     private readonly long _framePower;
 
+    /// <summary>How many of the parts are armour, which are always the first.</summary>
+    private readonly int _plates;
+
     /// <summary>What the armour takes, whole.</summary>
     private readonly long _armour;
+
+    /// <summary>
+    /// How many of the parts broken bring the bot down. One number for the whole trip, since what is left only ever supplies less and
+    /// the thruster breaks last. 0 for a bot with nothing fitted, which nothing brings down.
+    /// </summary>
+    private readonly int _fatal;
 
     /// <summary>How many of the parts are broken, which are always the first.</summary>
     private int _broken;
@@ -41,62 +50,42 @@ internal sealed class BotDamage
     {
         _parts = parts;
         _framePower = framePower;
-        _armour = _parts.Where(p => p.Fitting.Kind == SocketKind.Defense).Sum(p => StrengthOf(p.Fitting));
+        _plates = _parts.Count(p => p.Fitting.Kind == SocketKind.Defense);
         _left = _parts.Count > 0 ? StrengthOf(_parts[0].Fitting) : 0;
-        Strength = UntilDown();
+        _armour = LeftOf(_plates);
+        _fatal = Enumerable.Range(1, _parts.Count).FirstOrDefault(IsDownWith);
+        CannotFire = IsWithoutAGun();
     }
 
     /// <summary>The bot as it leaves: everything fitted is whole. Throws for an id the catalog has lost, as <see cref="BotReading.Of"/> does.</summary>
     public static BotDamage Of(ContentCatalog catalog, BotBuild build)
     {
-        var frame = catalog.Item(build.Frame)?.Frame ?? throw new ArgumentException($"There is no frame '{build.Frame}'.", nameof(build));
-
         // OrderBy is stable, so two of one kind break in the order the frame has them.
-        var parts = build.Sockets
-            .Where(s => s.Fitting is not null)
-            .Select(s => (s.Socket, catalog.Fitting(s.Fitting!.Value) ?? throw new ArgumentException($"There is no fitting '{s.Fitting}'.", nameof(build))))
-            .OrderBy(p => Rank(p.Item2.Kind))
-            .ToList();
-        return new BotDamage(parts, frame.Power);
+        var parts = BotBuilds.Fitted(catalog, build).OrderBy(p => Rank(p.Fitting.Kind)).ToList();
+        return new BotDamage(parts, BotBuilds.FrameOf(catalog, build).Power);
     }
 
     /// <summary>The damage it still takes until it is down: every fitting's up to the one that fells it. 0 for one that is down.</summary>
-    public long Strength { get; private set; }
+    public long Strength => LeftOf(_fatal);
 
-    public bool IsDown => IsDownWith(_broken);
+    public bool IsDown => _broken > 0 && _broken == _fatal;
 
     /// <summary>
     /// What is left of the armour, in percent, rounded down. 0 with none fitted. Armour no content gave a strength cannot be
     /// worn and reads whole.
     /// </summary>
-    public int ArmourPercent
-    {
-        get
-        {
-            if (_armour == 0)
-            {
-                return _parts.Any(p => p.Fitting.Kind == SocketKind.Defense) ? 100 : 0;
-            }
-
-            long left = 0;
-            for (var i = _broken; i < _parts.Count && _parts[i].Fitting.Kind == SocketKind.Defense; i++)
-            {
-                left += i == _broken ? _left : StrengthOf(_parts[i].Fitting);
-            }
-
-            return (int)(left * 100 / _armour);
-        }
-    }
+    public int ArmourPercent => _armour > 0 ? (int)(LeftOf(_plates) * 100 / _armour) : _plates > 0 ? 100 : 0;
 
     /// <summary>
     /// Whether no armour is whole. Not a percent of 0, which is rounded down and is reached while the last plate still takes a little.
     /// </summary>
-    public bool IsBare => !_parts.Skip(_broken).Any(p => p.Fitting.Kind == SocketKind.Defense);
+    public bool IsBare => _broken >= _plates;
 
-    /// <summary>No whole weapon, or what is whole draws more than what is whole supplies.</summary>
-    public bool CannotFire =>
-        !_parts.Skip(_broken).Any(p => p.Fitting.Tool?.Weapon is not null)
-        || _framePower + _parts.Skip(_broken).Sum(p => p.Fitting.Power) < 0;
+    /// <summary>
+    /// No whole weapon, or what is whole draws more than what is whole supplies. Kept, and worked out again as something breaks, since
+    /// every shot and every program that asks would add the parts up on every tick.
+    /// </summary>
+    public bool CannotFire { get; private set; }
 
     /// <summary>What has broken, in the order it did.</summary>
     public IReadOnlyList<BrokenPart> Broken => _parts.Take(_broken).Select(p => new BrokenPart(p.Socket, p.Fitting.Kind)).ToArray();
@@ -108,7 +97,7 @@ internal sealed class BotDamage
     public IReadOnlyList<BrokenPart> Take(long damage)
     {
         var before = _broken;
-        while (damage > 0 && !IsDown && _broken < _parts.Count)
+        while (damage > 0 && _broken < _fatal)
         {
             var taken = Math.Min(damage, _left);
             damage -= taken;
@@ -120,8 +109,13 @@ internal sealed class BotDamage
             }
         }
 
-        Strength = UntilDown();
-        return before == _broken ? Array.Empty<BrokenPart>() : Broken.Skip(before).ToArray();
+        if (before == _broken)
+        {
+            return Array.Empty<BrokenPart>();
+        }
+
+        CannotFire = IsWithoutAGun();
+        return Broken.Skip(before).ToArray();
     }
 
     /// <summary>The order in which the kinds break (Decision 4). A kind with no place here would never break, so a new one is given one.</summary>
@@ -137,7 +131,26 @@ internal sealed class BotDamage
 
     private static long StrengthOf(FittingDefinition fitting) => fitting.Strength ?? 0;
 
-    /// <summary>Whether a bot with so many of its parts broken cannot fly.</summary>
+    /// <summary>What the first so many parts still take, the broken ones nothing.</summary>
+    private long LeftOf(int parts)
+    {
+        long left = 0;
+        for (var i = _broken; i < parts; i++)
+        {
+            left += i == _broken ? _left : StrengthOf(_parts[i].Fitting);
+        }
+
+        return left;
+    }
+
+    private bool IsWithoutAGun() =>
+        !_parts.Skip(_broken).Any(p => p.Fitting.Tool?.Weapon is not null)
+        || _framePower + _parts.Skip(_broken).Sum(p => p.Fitting.Power) < 0;
+
+    /// <summary>
+    /// Whether a bot with so many of its parts broken, one at least, cannot fly. One with none broken is never asked about: it may have
+    /// left without a thruster or the power for it, and has then not been brought down by anybody.
+    /// </summary>
     private bool IsDownWith(int broken)
     {
         long supplied = _framePower;
@@ -149,27 +162,6 @@ internal sealed class BotDamage
             thruster = fitting.Thruster is null ? thruster : fitting;
         }
 
-        // One that never had a thruster has not been brought down by anybody; it stays aboard.
-        return broken > 0 && (thruster is null || supplied < Math.Max(0, -thruster.Power));
-    }
-
-    private long UntilDown()
-    {
-        if (IsDown)
-        {
-            return 0;
-        }
-
-        long strength = 0;
-        for (var i = _broken; i < _parts.Count; i++)
-        {
-            strength += i == _broken ? _left : StrengthOf(_parts[i].Fitting);
-            if (IsDownWith(i + 1))
-            {
-                break;
-            }
-        }
-
-        return strength;
+        return thruster is null || supplied < Math.Max(0, -thruster.Power);
     }
 }

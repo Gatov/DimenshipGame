@@ -125,13 +125,14 @@ internal sealed partial class FieldTrip
                 }
             }
 
-            var shots = _rules.Swarm is null ? Array.Empty<Shot>() : Fire(tick);
+            var fired = _shots.Count;
+            Fire(tick);
             Cut(tick);
             if (_rules.Swarm is { } swarm)
             {
                 Load(swarm, tick);
                 Steer(swarm);
-                Land(shots, tick);
+                Land(fired, tick);
             }
 
             Arrive(tick);
@@ -352,8 +353,8 @@ internal sealed partial class FieldTrip
 
     /// <summary>
     /// What a TARGET action picks, or null when nothing is left to pick (target picker spec, Decision 3): a rock for a bot, or
-    /// where the field has a swarm a flier of the other crew or the scrap of one. <see cref="RocksLeft"/>, <see cref="Enemies"/> and
-    /// <see cref="HeapsLeft"/> say what there is and <see cref="TargetPicker"/> does the rest. A target of a kind the field has none
+    /// where the field has a swarm a flier of the other crew or the scrap of one. <see cref="LoadsLeft"/> and <see cref="Enemies"/>
+    /// say what there is and <see cref="TargetPicker"/> does the rest. A target of a kind the field has none
     /// of matches nothing, and weighs nothing; nor does a rock or scrap for a bot with no hold, which would stand at it taking nothing.
     /// <paramref name="weighed"/> is the pick's working while a trace is asked for, and null otherwise.
     /// </summary>
@@ -363,11 +364,11 @@ internal sealed partial class FieldTrip
         List<TargetCandidate> candidates;
         if (unit is Bot { Reading.Hold: > 0 } && IsRock(target.Kind))
         {
-            candidates = RocksLeft(unit);
+            candidates = LoadsLeft(unit, target.Kind, _left, rock => _rocks[rock - 1].At);
         }
         else if (unit is Bot { Reading.Hold: > 0 } && IsScrap(target.Kind))
         {
-            candidates = HeapsLeft(unit, target.Kind);
+            candidates = LoadsLeft(unit, target.Kind, _heaps, heap => _drones[heap - 1].Motion.At);
         }
         else if (_rules.Swarm is { } swarm && target.Kind == swarm.Kind)
         {
@@ -390,22 +391,23 @@ internal sealed partial class FieldTrip
     }
 
     /// <summary>
-    /// Each rock with anything left, numbered as the field numbers it, with its distance in the plane from where the bot is,
-    /// its locks and what is left of it as its load.
+    /// Each rock, or each heap of scrap, with anything left, by its number, with its distance in the plane from where the bot is,
+    /// its locks and what is left of it as its load. <paramref name="left"/> is what is left of each by its number, from 1, and
+    /// <paramref name="at"/> where one lies.
     /// </summary>
-    private List<TargetCandidate> RocksLeft(Unit unit)
+    private List<TargetCandidate> LoadsLeft(Unit unit, TargetKindId kind, long[] left, Func<int, FieldPoint> at)
     {
-        var locks = Locks(unit, _rules.Kind, _rocks.Count);
-        var candidates = new List<TargetCandidate>(_rocks.Count);
-        for (var rock = 1; rock < _left.Length; rock++)
+        var locks = Locks(unit, kind, left.Length - 1);
+        var candidates = new List<TargetCandidate>(left.Length - 1);
+        for (var number = 1; number < left.Length; number++)
         {
-            if (_left[rock] > 0)
+            if (left[number] > 0)
             {
-                candidates.Add(new TargetCandidate(rock, new Dictionary<string, long>
+                candidates.Add(new TargetCandidate(number, new Dictionary<string, long>
                 {
-                    [TargetProperties.Distance.Id] = unit.Motion.At.DistanceTo(_rocks[rock - 1].At),
-                    [TargetProperties.Locks.Id] = locks[rock],
-                    [FieldRock.LoadProperty] = _left[rock],
+                    [TargetProperties.Distance.Id] = unit.Motion.At.DistanceTo(at(number)),
+                    [TargetProperties.Locks.Id] = locks[number],
+                    [FieldRock.LoadProperty] = left[number],
                 }, NoTags));
             }
         }
@@ -447,11 +449,7 @@ internal sealed partial class FieldTrip
         {
             if (bot.Doing == LegKind.Cut)
             {
-                var room = Math.Min(bot.Reading.Hold - bot.Cargo, _hold - _spokenFor);
-                var taken = Math.Min(Math.Min(bot.Reading.CutsPerTick, room), _left[bot.At]);
-                bot.Cargo += taken;
-                _left[bot.At] -= taken;
-                _spokenFor += taken;
+                _left[bot.At] -= TakeAboard(bot, bot.Reading.CutsPerTick, _left[bot.At]);
             }
         }
 
@@ -466,12 +464,28 @@ internal sealed partial class FieldTrip
 
         foreach (var bot in _bots)
         {
-            if (bot.Doing == LegKind.Cut && (bot.Cargo >= bot.Reading.Hold || _left[bot.At] == 0 || _spokenFor >= _hold))
+            if (bot.Doing == LegKind.Cut && IsDoneTaking(bot, _left[bot.At]))
             {
                 EndCut(bot, tick + 1);
             }
         }
     }
+
+    /// <summary>
+    /// A tick's worth of a rock or a heap goes into a bot, and how much that was: never more than there is, than it has room for, or
+    /// than the craft's hold has beside everything landed and carried.
+    /// </summary>
+    private long TakeAboard(Bot bot, long rate, long left)
+    {
+        var room = Math.Min(bot.Reading.Hold - bot.Cargo, _hold - _spokenFor);
+        var taken = Math.Min(Math.Min(rate, room), left);
+        bot.Cargo += taken;
+        _spokenFor += taken;
+        return taken;
+    }
+
+    /// <summary>Whether a cut or a load is over: the bot is full, there is no more of it, or the craft's hold is spoken for.</summary>
+    private bool IsDoneTaking(Bot bot, long left) => bot.Cargo >= bot.Reading.Hold || left == 0 || _spokenFor >= _hold;
 
     /// <summary>
     /// A cut that took nothing began on the very tick another bot took the last of the rock. That bot cut none of it, so
@@ -602,7 +616,7 @@ internal sealed partial class FieldTrip
 
     private FieldRun Finish(long workTicks, ItemId item)
     {
-        // Asked before any leg is ended, and not read off the recall: a crew recalled for another reason may still all go down.
+        // Not read off the recall: a crew recalled for another reason may still all go down.
         var lost = IsLost;
         foreach (var bot in _bots)
         {
@@ -611,7 +625,7 @@ internal sealed partial class FieldTrip
             if (!bot.EverLeft)
             {
                 // A bot that never left says why once, by the rule that kept it, and not again as a wait at the craft.
-                _notes.RemoveAll(n => n.Note.Kind is RunNoteKind.NoRockMatched or RunNoteKind.NothingMatched && n.Note.Bay == bot.Bay);
+                _notes.RemoveAll(n => n.Note.IsWait && n.Note.Bay == bot.Bay);
                 _notes.Add((0, bot.Lack == BotLack.None
                     ? new RunNote(bot.Stayed, bot.Bay)
                     : new RunNote(RunNoteKind.StayedAboard, bot.Bay, Lack: bot.Lack, Reading: bot.Reading)));
@@ -625,7 +639,7 @@ internal sealed partial class FieldTrip
         }
 
         // Not by the recall alone: a bot that falls loaded after it takes its cargo out of the count again.
-        var most = Math.Min(_rocks.Sum(r => r.Load) + _drones.Length * (_rules.Swarm?.Drone.Scrap ?? 0), _hold);
+        var most = FieldRun.MostOf(_rules, _rocks, _drones.Length, _hold);
         var missed = Math.Min(_left.Sum(), _hold - _landed);
         if (_recall == RecallCause.HoldFull && _landed >= _hold)
         {

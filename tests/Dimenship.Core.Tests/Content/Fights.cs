@@ -7,9 +7,10 @@ namespace Dimenship.Core.Tests.Content;
 
 /// <summary>
 /// Fights in which somebody falls, for the tests of what comes of it. The numbers are made up and are each test's own: a gun
-/// that never misses for its turning unless one is asked for that does, so that a test can say how many shots it takes.
+/// that never misses for its turning unless one is asked for that does, so that a test can say how many shots it takes. A record,
+/// so that a test that changes one thing of a fight says that one thing.
 /// </summary>
-internal sealed class Fights
+internal sealed record Fights
 {
     public static readonly FittingId Plate = new("plate");
 
@@ -27,6 +28,9 @@ internal sealed class Fights
     public static readonly FacilityProgram Stay = SwarmVessel.Program(SwarmVessel.Rule("Stay", new ReturnToCraft()));
 
     public static readonly FieldPoint[] OneDrone = { SwarmVessel.Swarm.Ship };
+
+    /// <summary>Two near enough to each other that whoever robs the one is shot by the other.</summary>
+    public static readonly FieldPoint[] TwoNear = { new(180_000, 0), new(180_000, 60_000) };
 
     /// <summary>A gun that follows anything that flies here.</summary>
     public static WeaponPart Gun(long damage, long best = 60_000, long far = 90_000, long ticks = 4) => new(best, far, damage, ticks, BotPartLimits.MostTurnSpeed);
@@ -81,7 +85,11 @@ internal sealed class Fights
             .Fitting(WorldBuilder.Tool(FragileGun, SwarmVessel.Combat.Purpose!.Value) with { Tool = new ToolPart(SwarmVessel.Combat.Purpose.Value, Cuts, BotGun), Strength = 1 });
 
     public FieldRun Fly(params (BotBuild Build, FacilityProgram Program)[] crew) =>
-        FieldRun.Of(Rules, Rocks, FieldVessel.MatterMix, Hold, Crew(crew), Builder().Catalog(), Drones);
+        Fly(Builder().Catalog(), crew);
+
+    /// <summary>The same over a catalog with more in it than every fight has.</summary>
+    public FieldRun Fly(ContentCatalog catalog, params (BotBuild Build, FacilityProgram Program)[] crew) =>
+        FieldRun.Of(Rules, Rocks, FieldVessel.MatterMix, Hold, Crew(crew), catalog, Drones);
 
     public FieldTrace Trace(params (BotBuild Build, FacilityProgram Program)[] crew) =>
         FieldTrace.Of(Rules, Rocks, FieldVessel.MatterMix, Hold, Crew(crew), Builder().Catalog(), Drones);
@@ -90,6 +98,12 @@ internal sealed class Fights
 
     /// <summary>What the drones' shots did to a bot, by its place from 0, before a tick.</summary>
     public static long Hurt(FieldRun run, int bot, long before) => run.Shots.Where(s => s.ByDrone && s.Target == bot + 1 && s.At < before).Sum(s => s.Damage);
+
+    public static BotLeg LegAt(IReadOnlyList<BotLeg> legs, int tick) => legs.Single(l => l.Start <= tick && tick < l.End);
+
+    /// <summary>The ticks on which every bot is inside the ring, so that a drone has them all to pick from.</summary>
+    public static List<int> TicksAllAreSeen(FieldRun run) => Enumerable.Range(0, (int)run.WorkTicks)
+        .Where(t => run.Bots.Select((_, b) => run.BotPath(b)[t].At).All(SwarmVessel.Swarm.Guards)).ToList();
 
     public static LegKind[] Kinds(IReadOnlyList<BotLeg> legs) => legs.Select(l => l.Kind).ToArray();
 }

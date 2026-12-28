@@ -77,6 +77,14 @@ public class SwarmExpeditionTests
         Assert.That(engine.Snapshot.Missions.Single().Run, Is.Not.Null);
     }
 
+    /// <summary>The world of a save, going on. A save that is refused fails the test.</summary>
+    private static SimulationEngine Resumed(WorldBuilder builder, string saved)
+    {
+        var loaded = WorldSave.Read(saved, builder.Catalog(), new[] { builder.Scenario() });
+        Assert.That(loaded.Errors, Is.Empty);
+        return new SimulationEngine(builder.Catalog(), loaded.State!);
+    }
+
     /// <summary>A trip keeps its crew's programs as it flew them, so a word the save could not write would lose the trip.</summary>
     [Test]
     public void AProgramOfAFightsWords_IsSavedAndLoaded()
@@ -84,11 +92,9 @@ public class SwarmExpeditionTests
         var builder = Builder(SwarmVessel.FighterRules);
         var engine = Launched(builder, 5);
         var saved = Written(engine);
-        var loaded = WorldSave.Read(saved, builder.Catalog(), new[] { builder.Scenario() });
 
-        Assert.That(loaded.Errors, Is.Empty);
         Assert.That(saved, Does.Contain("cannot_fire").And.Contain("armour"));
-        Assert.That(WorldSave.Write(builder.Catalog(), loaded.State!), Is.EqualTo(saved));
+        Assert.That(Written(Resumed(builder, saved)), Is.EqualTo(saved));
     }
 
     [TestCase(5)]
@@ -98,10 +104,7 @@ public class SwarmExpeditionTests
     {
         var builder = Builder();
         var straight = Launched(builder, ticks);
-        var saved = Written(straight);
-        var loaded = WorldSave.Read(saved, builder.Catalog(), new[] { builder.Scenario() });
-        Assert.That(loaded.Errors, Is.Empty);
-        var resumed = new SimulationEngine(builder.Catalog(), loaded.State!);
+        var resumed = Resumed(builder, Written(straight));
         Assert.That(resumed.Snapshot.Missions.Single().Run, Is.EqualTo(straight.Snapshot.Missions.Single().Run));
 
         straight.Advance(1_000);
@@ -182,12 +185,10 @@ public class SwarmExpeditionTests
         Assert.That(engine.Available(FieldVessel.Hangar, SwarmVessel.Fighter), Is.EqualTo(2_000));
         Assert.That(engine.State.Bots.Bots.Select(b => (b.Hangar, b.Build)), Is.All.EqualTo((FieldVessel.Hangar, SwarmVessel.FighterBuild)));
 
-        var loaded = WorldSave.Read(saved, builder.Catalog(), new[] { builder.Scenario() });
-        Assert.That(loaded.Errors, Is.Empty);
-        var resumed = new SimulationEngine(builder.Catalog(), loaded.State!);
+        var resumed = Resumed(builder, saved);
         resumed.Advance(1_500);
         Assert.That(Written(resumed), Is.EqualTo(Written(engine)));
-        Assert.That(WorldSave.Read(Written(engine), builder.Catalog(), new[] { builder.Scenario() }).Errors, Is.Empty);
+        Assert.That(Written(Resumed(builder, Written(engine))), Is.EqualTo(Written(engine)), "and is a save like any other");
     }
 
     /// <summary>A vessel whose two bots have guns that count, at a site of drones that can be shot down.</summary>

@@ -15,11 +15,6 @@ public class SwarmRunTests
 {
     private static readonly FieldPoint Ship = SwarmVessel.Swarm.Ship;
 
-    /// <summary>A program no rule of which does anything, for a drone that is to stand where it is.</summary>
-    private static readonly ProgramRule[] Idle = Array.Empty<ProgramRule>();
-
-    private static readonly FacilityProgram Attack = SwarmVessel.Program(SwarmVessel.Attack);
-
     /// <summary>
     /// Chooses again every tick among the drones no nearer than 100 m, and goes home when there is none: the one way a program
     /// has, with today's words, to break a fight off by how near it has come.
@@ -27,8 +22,6 @@ public class SwarmRunTests
     private static readonly FacilityProgram KeepOff = SwarmVessel.Program(SwarmVessel.Rule(
         "Keep off", new ReturnToCraft(),
         new SetTarget(SwarmVessel.Enemy, new TargetStage[] { new WhereNumber("distance", Comparison.GreaterOrEqual, 100_000), SwarmVessel.Nearest })));
-
-    private static readonly FieldPoint[] OneDrone = { Ship };
 
     private static readonly FieldRules Mixed = SwarmVessel.Mixed;
 
@@ -46,10 +39,6 @@ public class SwarmRunTests
 
     private static ContentCatalog Catalog(IReadOnlyList<ProgramRule>? guard = null) => SwarmVessel.Builder(guard).Catalog();
 
-    private static IEnumerable<LegKind> Kinds(IReadOnlyList<BotLeg> legs) => legs.Select(l => l.Kind);
-
-    private static BotLeg LegAt(IReadOnlyList<BotLeg> legs, int tick) => legs.Single(l => l.Start <= tick && tick < l.End);
-
     /// <summary>Trips unlike one another, for what has to be so of any: grown swarms, one bot and two, and programs that come and go.</summary>
     private static IEnumerable<FieldRun> Trips()
     {
@@ -57,8 +46,8 @@ public class SwarmRunTests
         for (var seed = 1UL; seed <= 5; seed++)
         {
             var drones = SwarmVessel.Swarm.Grow(seed).ToArray();
-            yield return Fly(catalog, drones, Attack);
-            yield return Fly(catalog, drones, KeepOff, Attack);
+            yield return Fly(catalog, drones, Fights.Attack);
+            yield return Fly(catalog, drones, KeepOff, Fights.Attack);
             yield return Fly(catalog, drones, KeepOff, KeepOff);
         }
     }
@@ -66,7 +55,7 @@ public class SwarmRunTests
     [Test]
     public void AFighter_FliesOutAndCirclesItsDrone_AtItsWeaponsRange()
     {
-        var run = Fly(Catalog(Idle), OneDrone, Attack);
+        var run = Fly(Catalog(Fights.Idle), Fights.OneDrone, Fights.Attack);
 
         var fight = run.Bots[0][0];
         Assert.That((fight.Kind, fight.Start, fight.Rock), Is.EqualTo((LegKind.Engage, 0L, 1)), "it flies out as it will fight, on one leg");
@@ -78,12 +67,12 @@ public class SwarmRunTests
     [Test]
     public void ADrone_StandsAtHome_UntilABotIsInsideTheRing()
     {
-        var run = Fly(Catalog(), OneDrone, Attack);
+        var run = Fly(Catalog(), Fights.OneDrone, Fights.Attack);
 
         var path = run.BotPath(0);
         var seen = Enumerable.Range(0, path.Count).First(t => SwarmVessel.Swarm.Guards(path[t].At));
         Assert.That(seen, Is.GreaterThan(0));
-        Assert.That(Kinds(run.Drones[0]).Take(2), Is.EqualTo(new[] { LegKind.Docked, LegKind.Engage }));
+        Assert.That(Fights.Kinds(run.Drones[0]).Take(2), Is.EqualTo(new[] { LegKind.Docked, LegKind.Engage }));
         Assert.That(run.Drones[0][1].Start, Is.EqualTo(seen));
         Assert.That(run.Drones[0][1].Rock, Is.EqualTo(1), "the bot, by its place in the crew");
     }
@@ -92,9 +81,9 @@ public class SwarmRunTests
     public void ADrone_LosesATargetThatLeavesTheRing_AndGoesHomeToRest()
     {
         // The bot comes to a hundred metres of the drone and turns back, so the drone has it for a while and loses it.
-        var run = Fly(Catalog(), OneDrone, KeepOff);
+        var run = Fly(Catalog(), Fights.OneDrone, KeepOff);
 
-        Assert.That(Kinds(run.Drones[0]).Take(4), Is.EqualTo(new[] { LegKind.Docked, LegKind.Engage, LegKind.Fly, LegKind.Docked }));
+        Assert.That(Fights.Kinds(run.Drones[0]).Take(4), Is.EqualTo(new[] { LegKind.Docked, LegKind.Engage, LegKind.Fly, LegKind.Docked }));
         var chase = run.Drones[0][1];
         Assert.That(SwarmVessel.Swarm.Guards(run.BotPath(0)[(int)chase.End].At), Is.False);
         Assert.That(SwarmVessel.Swarm.Guards(run.BotPath(0)[(int)chase.End - 1].At), Is.True);
@@ -125,14 +114,13 @@ public class SwarmRunTests
     {
         var spread = SwarmVessel.Rule("Spread", new ReturnToCraft(),
             new SetTarget(SwarmVessel.Enemy, new[] { new SortBy("locks", SortOrder.Low), SwarmVessel.Nearest }));
-        var run = Fly(Catalog(new[] { spread }), new[] { new FieldPoint(250_000, -20_000), new FieldPoint(250_000, 20_000) }, Attack, Attack);
+        var run = Fly(Catalog(new[] { spread }), new[] { new FieldPoint(250_000, -20_000), new FieldPoint(250_000, 20_000) }, Fights.Attack, Fights.Attack);
 
-        var both = Enumerable.Range(0, (int)run.WorkTicks)
-            .Where(t => run.Bots.Select((_, b) => run.BotPath(b)[t].At).All(SwarmVessel.Swarm.Guards)).ToList();
+        var both = Fights.TicksAllAreSeen(run);
         Assert.That(both, Is.Not.Empty);
         foreach (var tick in both)
         {
-            Assert.That(run.Drones.Select(d => LegAt(d, tick).Rock), Is.EquivalentTo(new[] { 1, 2 }), $"tick {tick}");
+            Assert.That(run.Drones.Select(d => Fights.LegAt(d, tick).Rock), Is.EquivalentTo(new[] { 1, 2 }), $"tick {tick}");
         }
     }
 
@@ -150,13 +138,13 @@ public class SwarmRunTests
                 for (var bot = 0; bot < run.Bots.Count; bot++)
                 {
                     Assert.That(run.BotPath(bot)[tick + 1], Is.EqualTo(Step(
-                        run.BotPath(bot)[tick], run.BotPath(bot)[0].At, LegAt(run.Bots[bot], tick), n => run.DronePath(n)[tick], SwarmVessel.Acceleration, SwarmVessel.BestRange)));
+                        run.BotPath(bot)[tick], run.BotPath(bot)[0].At, Fights.LegAt(run.Bots[bot], tick), n => run.DronePath(n)[tick], SwarmVessel.Acceleration, SwarmVessel.BestRange)));
                 }
 
                 for (var drone = 0; drone < run.Drones.Count; drone++)
                 {
                     Assert.That(run.DronePath(drone)[tick + 1], Is.EqualTo(Step(
-                        run.DronePath(drone)[tick], run.DronePath(drone)[0].At, LegAt(run.Drones[drone], tick), n => run.BotPath(n)[tick],
+                        run.DronePath(drone)[tick], run.DronePath(drone)[0].At, Fights.LegAt(run.Drones[drone], tick), n => run.BotPath(n)[tick],
                         SwarmVessel.Swarm.Drone.Acceleration, SwarmVessel.Swarm.Drone.Weapon.BestRange)));
                 }
             }
@@ -197,7 +185,7 @@ public class SwarmRunTests
     [Test]
     public void AnEngagedBot_RunsItsProgramEveryTick()
     {
-        var run = Fly(Catalog(Idle), OneDrone, KeepOff);
+        var run = Fly(Catalog(Fights.Idle), Fights.OneDrone, KeepOff);
 
         var fight = run.Bots[0][0];
         var gaps = run.BotPath(0).Select(f => f.At.DistanceTo(Ship)).ToList();
@@ -214,7 +202,7 @@ public class SwarmRunTests
     [Test]
     public void ABotGoingHome_IsNotAskedAgain_UntilItDocks()
     {
-        var run = Fly(Catalog(Idle), OneDrone, KeepOff);
+        var run = Fly(Catalog(Fights.Idle), Fights.OneDrone, KeepOff);
 
         var home = run.Bots[0][1];
         Assert.That((home.Rock, home.To), Is.EqualTo((0, new FieldPoint(0, 0))));
@@ -226,7 +214,7 @@ public class SwarmRunTests
     [Test]
     public void ABotThatTurnsForHome_KeepsItsVelocity()
     {
-        var run = Fly(Catalog(Idle), OneDrone, KeepOff);
+        var run = Fly(Catalog(Fights.Idle), Fights.OneDrone, KeepOff);
 
         var turn = (int)run.Bots[0][1].Start;
         var (before, after) = (run.BotPath(0)[turn].Velocity, run.BotPath(0)[turn + 1].Velocity);
@@ -237,7 +225,7 @@ public class SwarmRunTests
     [Test]
     public void ACrewThatNeverReturns_IsRecalledAtTheLimit_AndDocks()
     {
-        var run = Fly(Catalog(), OneDrone, Attack, Attack);
+        var run = Fly(Catalog(), Fights.OneDrone, Fights.Attack, Fights.Attack);
 
         Assert.That(run.WorkTicks, Is.GreaterThan(SwarmVessel.Field.WorkLimit));
         Assert.That(run.Report, Is.EqualTo(new[] { new RunNote(RunNoteKind.WorkLimit) }), "a drone nobody shot down left nothing to be short of");
@@ -252,7 +240,7 @@ public class SwarmRunTests
     [Test]
     public void ACrewWhoseProgramsNeverSendItOut_IsATripOfNoTime()
     {
-        var run = Fly(Catalog(), OneDrone, SwarmVessel.Program(SwarmVessel.Rule("Home", new ReturnToCraft())));
+        var run = Fly(Catalog(), Fights.OneDrone, SwarmVessel.Program(SwarmVessel.Rule("Home", new ReturnToCraft())));
 
         Assert.That(run.WorkTicks, Is.Zero);
         Assert.That(run.Report.Select(n => n.Kind), Is.EqualTo(new[] { RunNoteKind.KeptAtCraft }));
@@ -266,7 +254,7 @@ public class SwarmRunTests
     [Test]
     public void ADroneWhoseProgramNeverReturns_ComesToAStand()
     {
-        var run = Fly(Catalog(new[] { SwarmVessel.Attack }), OneDrone, KeepOff);
+        var run = Fly(Catalog(new[] { SwarmVessel.Attack }), Fights.OneDrone, KeepOff);
 
         var stand = run.Drones[0][2];
         Assert.That((stand.Kind, stand.Rock), Is.EqualTo((LegKind.Hover, BotLeg.OpenSpace)));
@@ -279,13 +267,13 @@ public class SwarmRunTests
     public void ABotTooWeakToBeSteered_StaysAboard()
     {
         var weak = SwarmVessel.Builder(acceleration: Steering.LeastAcceleration - 1).Catalog();
-        var run = Fly(weak, OneDrone, Attack);
+        var run = Fly(weak, Fights.OneDrone, Fights.Attack);
 
         Assert.That(run.WorkTicks, Is.Zero);
         Assert.That(run.Report.Select(n => (n.Kind, n.Lack)), Is.EqualTo(new[] { (RunNoteKind.StayedAboard, BotLack.CannotFly) }));
 
         var least = SwarmVessel.Builder(acceleration: Steering.LeastAcceleration).Catalog();
-        Assert.That(Fly(least, OneDrone, Attack).Bots[0][0].Kind, Is.EqualTo(LegKind.Engage));
+        Assert.That(Fly(least, Fights.OneDrone, Fights.Attack).Bots[0][0].Kind, Is.EqualTo(LegKind.Engage));
     }
 
     /// <summary>A hold is what a miner cannot do without, and a fighter's whole volume may be weapon and thruster.</summary>
@@ -302,13 +290,13 @@ public class SwarmRunTests
         // And its program may ask how full it is, which is not at all, and no sum over a hold of nothing.
         var asks = SwarmVessel.Program(SwarmVessel.Rule("Full", Tests.Programs.SpecPrograms.If(
             new CargoFillIs(Comparison.LessOrEqual, 0), new RuleStep[] { SwarmVessel.Attack.Body[0] })));
-        Assert.That(Fly(catalog, OneDrone, asks).Bots[0][0].Kind, Is.EqualTo(LegKind.Engage));
+        Assert.That(Fly(catalog, Fights.OneDrone, asks).Bots[0][0].Kind, Is.EqualTo(LegKind.Engage));
     }
 
     [Test]
     public void ABotsPlace_IsItsPathsAtEveryTick_AndBetweenThemAtEveryMilliTick()
     {
-        var run = Fly(Catalog(), OneDrone, Attack);
+        var run = Fly(Catalog(), Fights.OneDrone, Fights.Attack);
 
         for (var tick = 0; tick < run.WorkTicks; tick++)
         {
@@ -335,20 +323,20 @@ public class SwarmRunTests
         var mines = SwarmVessel.Program(
             FieldVessel.SpreadOut[0], FieldRunTests.Find(new SortBy("locks", SortOrder.Low), SwarmVessel.Nearest));
 
-        var run = Fly(Mixed, OneRock, catalog, OneDrone, mines, Attack);
+        var run = Fly(Mixed, OneRock, catalog, Fights.OneDrone, mines, Fights.Attack);
 
-        Assert.That(Kinds(run.Bots[0]).Take(4), Is.EqualTo(new[] { LegKind.Fly, LegKind.Cut, LegKind.Fly, LegKind.Unload }));
+        Assert.That(Fights.Kinds(run.Bots[0]).Take(4), Is.EqualTo(new[] { LegKind.Fly, LegKind.Cut, LegKind.Fly, LegKind.Unload }));
         Assert.That(run.LandedBy(0), Is.EqualTo(3_200_000));
         Assert.That(run.Left(1, run.WorkTicks * 1000), Is.Zero);
         Assert.That(run.Bots[1][0].Kind, Is.EqualTo(LegKind.Engage));
         Assert.That(run.WorkTicks, Is.GreaterThan(Mixed.WorkLimit), "the rocks are gone and the drone is not, so nothing is cleared");
 
-        var small = FieldRun.Of(Mixed, OneRock, FieldVessel.MatterMix, 1_600_000, Crew(mines, Attack), catalog, OneDrone);
+        var small = FieldRun.Of(Mixed, OneRock, FieldVessel.MatterMix, 1_600_000, Crew(mines, Fights.Attack), catalog, Fights.OneDrone);
         Assert.That(small.Report[^1].Kind, Is.EqualTo(RunNoteKind.HoldFull));
         Assert.That(small.WorkTicks, Is.LessThan(Mixed.WorkLimit));
     }
 
-    private static ContentCatalog Miners(long carries = 1_600_000) => SwarmVessel.Builder(Idle, carries: carries, cutsPerTick: 200_000).Catalog();
+    private static ContentCatalog Miners(long carries = 1_600_000) => SwarmVessel.Builder(Fights.Idle, carries: carries, cutsPerTick: 200_000).Catalog();
 
     /// <summary>
     /// To a rock, off to a drone, and back to the same rock. In between it is at no rock, and one that still believed itself at
@@ -367,9 +355,9 @@ public class SwarmRunTests
                 new SetTarget(Mixed.Kind, new[] { SwarmVessel.Nearest }),
             })));
 
-        var run = Fly(Mixed, OneRock, Miners(), OneDrone, program);
+        var run = Fly(Mixed, OneRock, Miners(), Fights.OneDrone, program);
 
-        Assert.That(Kinds(run.Bots[0]).Take(4), Is.EqualTo(new[] { LegKind.Fly, LegKind.Engage, LegKind.Fly, LegKind.Cut }));
+        Assert.That(Fights.Kinds(run.Bots[0]).Take(4), Is.EqualTo(new[] { LegKind.Fly, LegKind.Engage, LegKind.Fly, LegKind.Cut }));
         Assert.That(run.Bots[0][3].From.DistanceTo(OneRock[0].At), Is.InRange(Mixed.Stand - 1, Mixed.Stand));
     }
 
@@ -377,7 +365,7 @@ public class SwarmRunTests
     [Test]
     public void ADroneFought_IsNoRockTargeted()
     {
-        var run = Fly(Mixed, OneRock, Miners(), OneDrone, Attack);
+        var run = Fly(Mixed, OneRock, Miners(), Fights.OneDrone, Fights.Attack);
 
         Assert.That(run.Report.Single(n => n.Kind == RunNoteKind.Short).Untargeted, Is.EqualTo(new[] { 1 }));
     }
@@ -403,7 +391,7 @@ public class SwarmRunTests
     [Test]
     public void ABotWithNoHold_IsOfferedNoRock()
     {
-        var run = Fly(Mixed, OneRock, Miners(carries: 0), OneDrone, SwarmVessel.Program(FieldVessel.SpreadOut.ToArray()));
+        var run = Fly(Mixed, OneRock, Miners(carries: 0), Fights.OneDrone, SwarmVessel.Program(FieldVessel.SpreadOut.ToArray()));
 
         Assert.That(run.WorkTicks, Is.Zero);
         Assert.That(run.Report[0].Kind, Is.EqualTo(RunNoteKind.NeverMatchedAnything));
@@ -413,8 +401,8 @@ public class SwarmRunTests
     [Test]
     public void ABotAloneInBayTwo_IsFoughtAndDocksThere()
     {
-        var crew = new[] { new CrewMember(SwarmVessel.FighterBuild, Attack, Bay: 2) };
-        var run = FieldRun.Of(SwarmVessel.Field, Array.Empty<FieldRock>(), FieldVessel.MatterMix, 8_000_000, crew, Catalog(), OneDrone);
+        var crew = new[] { new CrewMember(SwarmVessel.FighterBuild, Fights.Attack, Bay: 2) };
+        var run = FieldRun.Of(SwarmVessel.Field, Array.Empty<FieldRock>(), FieldVessel.MatterMix, 8_000_000, crew, Catalog(), Fights.OneDrone);
 
         Assert.That((run.Drones[0][1].Kind, run.Drones[0][1].Rock), Is.EqualTo((LegKind.Engage, 1)));
         Assert.That(run.BotPath(0)[^1].IsAtRestAt(FieldRun.Dock(2)), Is.True);
@@ -424,11 +412,11 @@ public class SwarmRunTests
     public void ASwarmTrip_IsTheSameTrip_FlownAgain_AndTraced()
     {
         var drones = SwarmVessel.Swarm.Grow(3).ToArray();
-        var run = Fly(Catalog(), drones, KeepOff, Attack);
+        var run = Fly(Catalog(), drones, KeepOff, Fights.Attack);
         var trace = FieldTrace.Of(
-            SwarmVessel.Field, Array.Empty<FieldRock>(), FieldVessel.MatterMix, 8_000_000, Crew(KeepOff, Attack), Catalog(), drones);
+            SwarmVessel.Field, Array.Empty<FieldRock>(), FieldVessel.MatterMix, 8_000_000, Crew(KeepOff, Fights.Attack), Catalog(), drones);
 
-        Assert.That(Fly(Catalog(), drones, KeepOff, Attack), Is.EqualTo(run));
+        Assert.That(Fly(Catalog(), drones, KeepOff, Fights.Attack), Is.EqualTo(run));
         Assert.That(trace.Run, Is.EqualTo(run));
         Assert.That(trace.Bots, Has.Count.EqualTo(2), "the crew's, and no drone's");
         Assert.That(trace.Bots[1].Select(e => e.Cause), Is.EqualTo(new[] { TraceCause.Picked, TraceCause.Kept, TraceCause.Recalled }));
@@ -440,14 +428,14 @@ public class SwarmRunTests
     {
         var home = SwarmVessel.Program(SwarmVessel.Rule("Home", new ReturnToCraft()));
 
-        Assert.That(Fly(Catalog(), OneDrone, home), Is.EqualTo(Fly(Catalog(), OneDrone, home)));
-        Assert.That(Fly(Catalog(), new[] { new FieldPoint(250_001, 0) }, home), Is.Not.EqualTo(Fly(Catalog(), OneDrone, home)));
+        Assert.That(Fly(Catalog(), Fights.OneDrone, home), Is.EqualTo(Fly(Catalog(), Fights.OneDrone, home)));
+        Assert.That(Fly(Catalog(), new[] { new FieldPoint(250_001, 0) }, home), Is.Not.EqualTo(Fly(Catalog(), Fights.OneDrone, home)));
     }
 
     [Test]
     public void ACrewOfNobody_LeavesTheDronesAtHome()
     {
-        var run = Fly(Catalog(), OneDrone);
+        var run = Fly(Catalog(), Fights.OneDrone);
 
         Assert.That((run.WorkTicks, run.Bots.Count, run.Drones.Count), Is.EqualTo((0L, 0, 1)));
         Assert.That(run.DronePlace(0, 500), Is.EqualTo(Ship));
@@ -468,8 +456,8 @@ public class SwarmRunTests
     [Test]
     public void AFieldAndItsDrones_ComeTogetherOrNotAtAll()
     {
-        Assert.Throws<ArgumentException>(() => { Fly(SwarmVessel.Field, Array.Empty<FieldRock>(), Catalog(), null!, Attack); });
-        Assert.Throws<ArgumentException>(() => { Fly(FieldVessel.Field, new[] { FieldVessel.RockAt(100, 1_600) }, Catalog(), OneDrone, Attack); });
+        Assert.Throws<ArgumentException>(() => { Fly(SwarmVessel.Field, Array.Empty<FieldRock>(), Catalog(), null!, Fights.Attack); });
+        Assert.Throws<ArgumentException>(() => { Fly(FieldVessel.Field, new[] { FieldVessel.RockAt(100, 1_600) }, Catalog(), Fights.OneDrone, Fights.Attack); });
     }
 
     /// <summary>
@@ -491,7 +479,7 @@ public class SwarmRunTests
         var rules = FieldRules.WithoutRocks(FieldRules.LongestTicks, FieldRules.LongestWork, widest);
         var catalog = SwarmVessel.Builder(acceleration: acceleration, bestRange: range).Catalog();
 
-        var run = Fly(rules, Array.Empty<FieldRock>(), catalog, widest.Grow(1).ToArray(), Attack, KeepOff);
+        var run = Fly(rules, Array.Empty<FieldRock>(), catalog, widest.Grow(1).ToArray(), Fights.Attack, KeepOff);
 
         Assert.That(run.WorkTicks, Is.GreaterThanOrEqualTo(FieldRules.LongestWork));
         Assert.That(run.BotPath(0)[^1].IsAtRestAt(FieldRun.Dock(1)), Is.True);

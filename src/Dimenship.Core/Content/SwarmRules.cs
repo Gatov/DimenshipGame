@@ -65,7 +65,10 @@ public sealed record SwarmRules(
     public static readonly IReadOnlyList<string> Carried = new[] { StrengthProperty };
 
     /// <summary>The most scrap a trip can find there, in milli-units: every drone of the largest swarm down.</summary>
-    public long MostScrap => Most * Drone.Scrap;
+    public long MostScrap => ScrapOf(Most);
+
+    /// <summary>What so many drones leave, all of them down.</summary>
+    public long ScrapOf(int drones) => drones * Drone.Scrap;
 
     /// <summary>
     /// What a trip's seed is turned by for its drones. Drawn from the seed itself, a drone's place would be made of the very

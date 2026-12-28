@@ -12,7 +12,8 @@ public class ScrapTests
 
     private static readonly SetTarget Nearest = new(SwarmVessel.Scrap, new[] { SwarmVessel.Nearest });
 
-    private static readonly ProgramRule Gather = SwarmVessel.Rule("Gather", SwarmVessel.IfNoTarget(Nearest));
+    private static readonly ProgramRule Gather = SwarmVessel.Gather;
+    private static readonly ProgramRule Full = SwarmVessel.Full;
 
     /// <summary>Two drones that stand and are shot, and bots that may carry what one leaves and half as much again.</summary>
     private static readonly Fights Spoils = new()
@@ -69,7 +70,7 @@ public class ScrapTests
     [Test]
     public void AFullHold_EndsAFight()
     {
-        var trace = new Fights { Guard = Fights.Idle, Carries = 450_000, Scrap = 300_000, Hold = 350_000, Drones = Spoils.Drones }.Trace((Fights.Plated, Fights.Fighter));
+        var trace = (Spoils with { Hold = 350_000 }).Trace((Fights.Plated, Fights.Fighter));
 
         Assert.That((trace.Run.Landed, trace.Run.Hold), Is.EqualTo((350_000L, 350_000L)), "though no whole number of loads fills it");
         Assert.That(trace.Bots[0][^1].Recall, Is.EqualTo(RecallCause.HoldFull));
@@ -85,9 +86,6 @@ public class ScrapTests
         Assert.That(trace.Bots[0][^1].Recall, Is.EqualTo(RecallCause.Cleared));
         Assert.That(trace.Bots[0].First(e => e.Cause == TraceCause.Recalled).At, Is.EqualTo(last.End));
     }
-
-    private static readonly ProgramRule Full = SwarmVessel.Rule("Full", Tests.Programs.SpecPrograms.If(
-        new CargoFillIs(Comparison.GreaterOrEqual, 100), new RuleStep[] { new ReturnToCraft() }));
 
     /// <summary>
     /// Fighters with no hold clear the swarm and go home; one with a hold and no line for scrap stands over it to the limit, as a
@@ -110,7 +108,6 @@ public class ScrapTests
     [Test]
     public void ABotWithNoHold_IsOfferedNoScrap()
     {
-        // Beside one that could carry it, so that the trip goes on.
         var trace = new Fights { Guard = Fights.Idle }.Trace((Fights.Plated, SwarmVessel.Program(SwarmVessel.Attack, Gather)));
 
         Assert.That(trace.Bots[0].Select(e => e.Cause), Has.None.EqualTo(TraceCause.FoundNothing), "the field is cleared before it asks");
@@ -149,6 +146,27 @@ public class ScrapTests
         Assert.That((rock.Left(1, rock.WorkTicks * Milli), rock.ScrapLeft(0, rock.WorkTicks * Milli)), Is.EqualTo((1_600_000L, 300_000L)));
     }
 
+    /// <summary>One drone is shot and robbed while the other shoots the thief, who has only its armour to last on.</summary>
+    private static readonly Fights Robbery = new()
+    {
+        Scrap = 300_000, BotStrength = 1, Drones = Fights.TwoNear,
+        DroneGun = Fights.Gun(20, best: 40_000, far: 100_000), BotGun = Fights.Gun(100, best: 40_000, far: 60_000),
+    };
+
+    /// <summary>The first run, as a bot is made to last longer, in which it falls just where the test needs it to.</summary>
+    private static FieldRun FirstRun(long from, long to, long step, Func<long, FieldRun> fly, Func<FieldRun, bool> isIt)
+    {
+        for (var lasts = from; lasts <= to; lasts += step)
+        {
+            if (fly(lasts) is var run && isIt(run))
+            {
+                return run;
+            }
+        }
+
+        throw new AssertionException($"fixture: it falls too soon or gets away, whatever it lasts from {from} to {to}");
+    }
+
     /// <summary>
     /// It is shot on its way home, full, once with the craft's hold spoken for by what it had. That room is free again, nothing of
     /// its load lands, and nobody calls the hold full.
@@ -156,21 +174,12 @@ public class ScrapTests
     [Test]
     public void ABotThatFallsLoaded_LosesItsLoad()
     {
-        // One drone is shot and robbed while the other shoots the thief, whose armour is just enough to get it loaded.
-        FieldRun? loaded = null;
-        for (var armour = 100L; armour <= 2_000 && loaded is null; armour += 10)
-        {
-            var run = new Fights
-            {
-                Carries = 450_000, Scrap = 300_000, Hold = 300_000, BotStrength = 1, Armour = armour, LoadsPerTick = 30_000,
-                Drones = new[] { new FieldPoint(180_000, 0), new FieldPoint(180_000, 60_000) },
-                DroneGun = Fights.Gun(20, best: 40_000, far: 100_000), BotGun = Fights.Gun(100, best: 40_000, far: 60_000),
-            }.Fly((Fights.Plated, SwarmVessel.Program(Thief)), (Fights.Bare, Fights.Stay));
-            loaded = run.Lost && run.Bots[0][^1] is { Kind: LegKind.Fly, Rock: 0, CargoAfter: 300_000 } ? run : null;
-        }
+        var loaded = FirstRun(100, 2_000, 10,
+            armour => (Robbery with { Carries = 450_000, Hold = 300_000, Armour = armour, LoadsPerTick = 30_000 })
+                .Fly((Fights.Plated, SwarmVessel.Program(Thief)), (Fights.Bare, Fights.Stay)),
+            run => run.Lost && run.Bots[0][^1] is { Kind: LegKind.Fly, Rock: 0, CargoAfter: 300_000 });
 
-        Assert.That(loaded, Is.Not.Null, "fixture: it always got away or never got there");
-        Assert.That((loaded!.Landed, loaded.LandedAt(loaded.WorkTicks * Milli), loaded.ComesHome(1)), Is.EqualTo((0L, 0L, true)));
+        Assert.That((loaded.Landed, loaded.LandedAt(loaded.WorkTicks * Milli), loaded.ComesHome(1)), Is.EqualTo((0L, 0L, true)));
         Assert.That(loaded.Report.Select(n => n.Kind), Has.None.EqualTo(RunNoteKind.HoldFull));
     }
 
@@ -181,38 +190,28 @@ public class ScrapTests
     [Test]
     public void TheRoomOfABotThatFellLoaded_IsAnothersToFill()
     {
-        FieldRun? run = null;
-        for (var strength = 100L; strength <= 3_000 && run is null; strength += 20)
+        var fight = new Fights
         {
-            var tried = new Fights
-            {
-                Carries = 300_000, Scrap = 300_000, Hold = 450_000, BotStrength = strength, Armour = SwarmVessel.Tough, LoadsPerTick = 30_000,
-                Drones = new[] { new FieldPoint(180_000, 0), new FieldPoint(180_000, 60_000), new FieldPoint(260_000, 60_000) }, DroneGun = Fights.Gun(20, best: 40_000, far: 100_000),
-            }.Fly((Fights.Bare, SwarmVessel.Program(Thief)), (Fights.Plated, SwarmVessel.Program(SwarmVessel.Attack, Gather, Full)));
-            run = tried.Outcomes[0].DownAt is { } at && tried.Bots[0].Last(l => l.End == at).CargoAfter == 300_000 ? tried : null;
-        }
+            Carries = 300_000, Scrap = 300_000, Hold = 450_000, Armour = SwarmVessel.Tough, LoadsPerTick = 30_000,
+            Drones = Fights.TwoNear.Append(new FieldPoint(260_000, 60_000)).ToArray(), DroneGun = Robbery.DroneGun,
+        };
+        var run = FirstRun(100, 3_000, 20,
+            strength => (fight with { BotStrength = strength })
+                .Fly((Fights.Bare, SwarmVessel.Program(Thief)), (Fights.Plated, SwarmVessel.Program(SwarmVessel.Attack, Gather, Full))),
+            tried => tried.Outcomes[0].DownAt is { } at && tried.Bots[0].Last(l => l.End == at).CargoAfter == 300_000);
 
-        Assert.That(run, Is.Not.Null, "fixture: it never fell with a full load");
-        Assert.That((run!.Lost, run.LandedBy(0), run.LandedBy(1), run.Landed), Is.EqualTo((false, 0L, 450_000L, 450_000L)));
+        Assert.That((run.Lost, run.LandedBy(0), run.LandedBy(1), run.Landed), Is.EqualTo((false, 0L, 450_000L, 450_000L)));
     }
 
     /// <summary>Its first load is in the craft and it is shot on its second trip. The craft had it, and goes home without it.</summary>
     [Test]
     public void ALostTrip_LandsNothing_OfWhatWasAlreadyAboard()
     {
-        FieldRun? run = null;
-        for (var armour = 100L; armour <= 3_000 && run is null; armour += 20)
-        {
-            var tried = new Fights
-            {
-                Carries = 100_000, Scrap = 300_000, BotStrength = 1, Armour = armour, Drones = new[] { new FieldPoint(180_000, 0), new FieldPoint(180_000, 60_000) },
-                DroneGun = Fights.Gun(20, best: 40_000, far: 100_000), BotGun = Fights.Gun(100, best: 40_000, far: 60_000),
-            }.Fly((Fights.Plated, SwarmVessel.Program(Thief, Full)));
-            run = tried.Lost && tried.LandedAt(tried.WorkTicks * Milli) > 0 ? tried : null;
-        }
+        var run = FirstRun(100, 3_000, 20,
+            armour => (Robbery with { Carries = 100_000, Armour = armour }).Fly((Fights.Plated, SwarmVessel.Program(Thief, Full))),
+            tried => tried.Lost && tried.LandedAt(tried.WorkTicks * Milli) > 0);
 
-        Assert.That(run, Is.Not.Null, "fixture: it never came back once and fell after");
-        Assert.That((run!.Landed, run.LandedBy(0)), Is.EqualTo((0L, 0L)));
+        Assert.That((run.Landed, run.LandedBy(0)), Is.EqualTo((0L, 0L)));
     }
 
     /// <summary>The one with the hold falls and the ones that win have none, so what is left is nobody's to fetch.</summary>
@@ -222,9 +221,7 @@ public class ScrapTests
         var bulk = new FittingId("bulk");
         var fight = new Fights { Carries = 450_000, BotStrength = 100, Armour = SwarmVessel.Tough };
         var catalog = fight.Builder().Fitting(WorldBuilder.Armour(bulk, SwarmVessel.Tough) with { Volume = 450_000 }).Catalog();
-        var run = FieldRun.Of(
-            fight.Rules, fight.Rocks, FieldVessel.MatterMix, fight.Hold,
-            new[] { new CrewMember(Fights.Bare, Fights.Attack), new CrewMember(Fights.Bare.With("defense", bulk), Fights.Attack) }, catalog, fight.Drones);
+        var run = fight.Fly(catalog, (Fights.Bare, Fights.Attack), (Fights.Bare.With("defense", bulk), Fights.Attack));
 
         Assert.That(run.Outcomes.Select(o => o.DownAt is null), Is.EqualTo(new[] { false, true }), "fixture");
         Assert.That(run.Bots[1].First(l => l.Kind == LegKind.Fly).Start, Is.EqualTo(run.DroneDownAt(0)).And.LessThan(SwarmVessel.Field.WorkLimit));
@@ -245,12 +242,12 @@ public class ScrapTests
     public void AProgram_ReadsWhatIsLeftOfAHeap_AndWhoIsAtIt()
     {
         var fullest = SwarmVessel.Rule("Fullest", SwarmVessel.IfNoTarget(new SetTarget(SwarmVessel.Scrap, new TargetStage[] { new SortBy("load", SortOrder.High) })));
-        var one = new Fights { Guard = Fights.Idle, Carries = 100_000, Scrap = 300_000, Drones = Spoils.Drones }.Fly((Fights.Plated, SwarmVessel.Program(SwarmVessel.Attack, fullest, Full)));
+        var one = (Spoils with { Carries = 100_000 }).Fly((Fights.Plated, SwarmVessel.Program(SwarmVessel.Attack, fullest, Full)));
         Assert.That(one.Bots[0].Where(l => l.Kind == LegKind.Load).Select(l => l.Rock), Is.EqualTo(new[] { 1, 2, 1, 2, 1, 2 }));
 
         // The rule for scrap stands first, so that nobody is after a drone once there is some.
         var free = SwarmVessel.Rule("Free", SwarmVessel.IfNoTarget(new SetTarget(SwarmVessel.Scrap, new TargetStage[] { new SortBy("locks", SortOrder.Low) })));
-        var two = new Fights { Guard = Fights.Idle, Carries = 100_000, Scrap = 300_000, LoadsPerTick = 10_000, Drones = Spoils.Drones }
+        var two = (Spoils with { Carries = 100_000, LoadsPerTick = 10_000 })
             .Fly((Fights.Plated, SwarmVessel.Program(SwarmVessel.Attack, free, Full)), (Fights.Plated, SwarmVessel.Program(SwarmVessel.Attack, free, Full)));
         Assert.That(two.Bots.Select(legs => legs.First(l => l.Kind == LegKind.Load).Rock), Is.EquivalentTo(new[] { 1, 2 }), "one each, though the first is as near to both");
     }
@@ -260,7 +257,7 @@ public class ScrapTests
         "Thief", SwarmVessel.IfNoTarget(Nearest), SwarmVessel.IfNoTarget(new SetTarget(SwarmVessel.Enemy, new[] { SwarmVessel.Nearest })));
 
     /// <summary>
-    /// Whatever the programs. Fifty crews of drawn programs, on five swarms: the trip ends, its legs tile it, what the heaps and
+    /// Whatever the programs. Sixty crews of drawn programs, each on a swarm of its own: the trip ends, its legs tile it, what the heaps and
     /// rocks lose is what lands or falls with a bot, and what the run says of an end is so.
     /// </summary>
     [Test]

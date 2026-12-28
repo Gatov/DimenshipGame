@@ -23,27 +23,6 @@ internal sealed partial class FieldTrip
     /// </summary>
     private bool CanAnybodyCarry => _bots.Any(b => !b.IsDown && b.Lack == BotLack.None && b.Reading.Hold > 0);
 
-    /// <summary>Each heap with anything left, as <see cref="RocksLeft"/> has the rocks.</summary>
-    private List<TargetCandidate> HeapsLeft(Unit unit, TargetKindId kind)
-    {
-        var locks = Locks(unit, kind, _drones.Length);
-        var candidates = new List<TargetCandidate>();
-        for (var heap = 1; heap < _heaps.Length; heap++)
-        {
-            if (_heaps[heap] > 0)
-            {
-                candidates.Add(new TargetCandidate(heap, new Dictionary<string, long>
-                {
-                    [TargetProperties.Distance.Id] = unit.Motion.At.DistanceTo(_drones[heap - 1].Motion.At),
-                    [TargetProperties.Locks.Id] = locks[heap],
-                    [FieldRock.LoadProperty] = _heaps[heap],
-                }, NoTags));
-            }
-        }
-
-        return candidates;
-    }
-
     /// <summary>A tick of every load, in bay order, and the end of those that are done by it.</summary>
     private void Load(SwarmRules swarm, long tick)
     {
@@ -51,17 +30,13 @@ internal sealed partial class FieldTrip
         {
             if (bot.Doing == LegKind.Load)
             {
-                var room = Math.Min(bot.Reading.Hold - bot.Cargo, _hold - _spokenFor);
-                var taken = Math.Min(Math.Min(swarm.LoadsPerTick, room), _heaps[bot.AtHeap]);
-                bot.Cargo += taken;
-                _heaps[bot.AtHeap] -= taken;
-                _spokenFor += taken;
+                _heaps[bot.AtHeap] -= TakeAboard(bot, swarm.LoadsPerTick, _heaps[bot.AtHeap]);
             }
         }
 
         foreach (var bot in _bots)
         {
-            if (bot.Doing == LegKind.Load && (bot.Cargo >= bot.Reading.Hold || _heaps[bot.AtHeap] == 0 || _spokenFor >= _hold))
+            if (bot.Doing == LegKind.Load && IsDoneTaking(bot, _heaps[bot.AtHeap]))
             {
                 bot.End(tick + 1);
             }

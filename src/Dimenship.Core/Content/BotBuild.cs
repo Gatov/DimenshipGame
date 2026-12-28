@@ -54,6 +54,25 @@ public static class BotBuilds
             ? build with { Sockets = build.Sockets.Select(s => s.Socket == socket ? s with { Fitting = fitting } : s).ToList() }
             : throw new ArgumentException($"There is no socket '{socket}' on '{build.Frame}'.", nameof(socket));
 
+    /// <summary>The build's frame. Throws for one the catalog has lost.</summary>
+    internal static FrameDefinition FrameOf(ContentCatalog catalog, BotBuild build) =>
+        catalog.Item(build.Frame)?.Frame ?? throw new ArgumentException($"There is no frame '{build.Frame}'.", nameof(build));
+
+    /// <summary>
+    /// What is fitted and where, in the frame's order, the empty sockets left out. Throws for a fitting the catalog has lost: skipped,
+    /// it would make a lighter and roomier bot, or one with less to break.
+    /// </summary>
+    internal static IEnumerable<(string Socket, FittingDefinition Fitting)> Fitted(ContentCatalog catalog, BotBuild build)
+    {
+        foreach (var socket in build.Sockets)
+        {
+            if (socket.Fitting is { } id)
+            {
+                yield return (socket.Socket, catalog.Fitting(id) ?? throw new ArgumentException($"There is no fitting '{id}'.", nameof(build)));
+            }
+        }
+    }
+
     /// <summary>
     /// Why the build may not be made, in the player's words, or null when it may. Only what cannot be fitted is a fault: a
     /// fitting in a socket of another kind, and fittings larger than the frame. A bot that can do no work is allowed, and

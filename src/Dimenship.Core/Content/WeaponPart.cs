@@ -33,14 +33,15 @@ public sealed record WeaponPart(long BestRange, long FarRange, long Damage, long
     /// </summary>
     public long Hit(Flier shooter, Flier target)
     {
-        if (!Reaches(shooter, target))
+        var distance = shooter.At.DistanceTo(target.At);
+        if (distance > FarRange)
         {
             return 0;
         }
 
         checked
         {
-            return Damage * RangeShare(shooter.At.DistanceTo(target.At)) * FollowingShare(shooter, target) / (Whole * Whole);
+            return Damage * RangeShare(distance) * FollowingShare(shooter, target) / (Whole * Whole);
         }
     }
 

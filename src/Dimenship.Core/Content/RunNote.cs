@@ -87,6 +87,12 @@ public sealed record RunNote(
     IReadOnlyList<int>? Untargeted = null, IReadOnlyList<BotShare>? Shares = null, BotLack Lack = BotLack.None, BotReading? Reading = null,
     long? At = null, int Drone = 0, IReadOnlyList<SocketKind>? Parts = null)
 {
+    /// <summary>A stretch a bot stood with a target asked for and nothing to answer it, in a field of any sort.</summary>
+    public bool IsWait => Kind is RunNoteKind.NoRockMatched or RunNoteKind.NothingMatched;
+
+    /// <summary>A bot that never left because nothing ever answered its target: one wait as long as the trip.</summary>
+    public bool IsWaitThroughout => Kind is RunNoteKind.NeverMatched or RunNoteKind.NeverMatchedAnything;
+
     /// <summary>
     /// The line as the Missions panel shows it: <c>HM-K8 AND HM-B3 SPLIT ROCK 3: 350 KG EACH</c>. A field's rocks are
     /// weighed, so an amount reads in kilograms. <paramref name="crew"/> is each bot's name by the bay it flew from
@@ -108,7 +114,7 @@ public sealed record RunNote(
             RunNoteKind.KeptAtCraft => $"{crew[note.Bay]} NEVER LEFT: RETURN TO CRAFT KEPT IT AT THE CRAFT",
             RunNoteKind.NeverMatched => $"{crew[note.Bay]} NEVER LEFT: NO ROCK MATCHED ITS TARGET",
             RunNoteKind.NoRockMatched =>
-                $"{crew[note.Bay]} WAITED {note.Ticks} S {(note.Rock == 0 ? "AT THE CRAFT" : $"AT ROCK {note.Rock}")}: NO ROCK MATCHED ITS TARGET",
+                $"{crew[note.Bay]} WAITED {note.Ticks} S {WaitPlace(note.Rock)}: NO ROCK MATCHED ITS TARGET",
             RunNoteKind.Split => SplitWords(note.Rock, note.Shares ?? Array.Empty<BotShare>(), crew),
             RunNoteKind.FoundGone => $"{crew[note.Bay]} FOUND ROCK {note.Rock} GONE: {crew[note.OtherBay]} HAD CUT IT",
             RunNoteKind.StayedAboard => $"{crew[note.Bay]} STAYED ABOARD: {BotLackText.Of(note.Lack, note.Reading!)}",
