@@ -1,5 +1,5 @@
 {
-  "saveVersion": 18,
+  "saveVersion": 19,
   "contentVersion": "0.5.0",
   "savedAtTick": 1640,
   "state": {
@@ -5344,21 +5344,26 @@
                 "sockets": [
                   {
                     "socket": "tool",
-                    "fitting": "mining_laser_mk1"
+                    "fitting": "mining_laser_mk1",
+                    "broken": false
                   },
                   {
                     "socket": "thruster",
-                    "fitting": "standard_thruster"
+                    "fitting": "standard_thruster",
+                    "broken": false
                   },
                   {
                     "socket": "power",
-                    "fitting": "power_core_mk1"
+                    "fitting": "power_core_mk1",
+                    "broken": false
                   },
                   {
-                    "socket": "sensor"
+                    "socket": "sensor",
+                    "broken": false
                   },
                   {
-                    "socket": "defense"
+                    "socket": "defense",
+                    "broken": false
                   }
                 ]
               }
@@ -5401,19 +5406,24 @@
                 "sockets": [
                   {
                     "socket": "tool",
-                    "fitting": "high_res_evidence_camera"
+                    "fitting": "high_res_evidence_camera",
+                    "broken": false
                   },
                   {
-                    "socket": "thruster"
+                    "socket": "thruster",
+                    "broken": false
                   },
                   {
-                    "socket": "power"
+                    "socket": "power",
+                    "broken": false
                   },
                   {
-                    "socket": "sensor"
+                    "socket": "sensor",
+                    "broken": false
                   },
                   {
-                    "socket": "defense"
+                    "socket": "defense",
+                    "broken": false
                   }
                 ]
               }
@@ -5456,21 +5466,26 @@
                 "sockets": [
                   {
                     "socket": "tool",
-                    "fitting": "mining_laser_mk1"
+                    "fitting": "mining_laser_mk1",
+                    "broken": false
                   },
                   {
                     "socket": "thruster",
-                    "fitting": "standard_thruster"
+                    "fitting": "standard_thruster",
+                    "broken": false
                   },
                   {
                     "socket": "power",
-                    "fitting": "power_core_mk1"
+                    "fitting": "power_core_mk1",
+                    "broken": false
                   },
                   {
-                    "socket": "sensor"
+                    "socket": "sensor",
+                    "broken": false
                   },
                   {
-                    "socket": "defense"
+                    "socket": "defense",
+                    "broken": false
                   }
                 ]
               },
@@ -5683,24 +5698,32 @@
               "sockets": [
                 {
                   "socket": "tool",
-                  "fitting": "mining_laser_mk1"
+                  "fitting": "mining_laser_mk1",
+                  "broken": false
                 },
                 {
                   "socket": "thruster",
-                  "fitting": "standard_thruster"
+                  "fitting": "standard_thruster",
+                  "broken": false
                 },
                 {
                   "socket": "power",
-                  "fitting": "power_core_mk1"
+                  "fitting": "power_core_mk1",
+                  "broken": false
                 },
                 {
-                  "socket": "sensor"
+                  "socket": "sensor",
+                  "broken": false
                 },
                 {
-                  "socket": "defense"
+                  "socket": "defense",
+                  "broken": false
                 }
               ]
             }
+          ],
+          "names": [
+            "HM-K8"
           ],
           "destination": "dock_a_hold",
           "fieldSeed": 7913505092261015510
@@ -5732,22 +5755,30 @@
               "sockets": [
                 {
                   "socket": "tool",
-                  "fitting": "high_res_evidence_camera"
+                  "fitting": "high_res_evidence_camera",
+                  "broken": false
                 },
                 {
-                  "socket": "thruster"
+                  "socket": "thruster",
+                  "broken": false
                 },
                 {
-                  "socket": "power"
+                  "socket": "power",
+                  "broken": false
                 },
                 {
-                  "socket": "sensor"
+                  "socket": "sensor",
+                  "broken": false
                 },
                 {
-                  "socket": "defense"
+                  "socket": "defense",
+                  "broken": false
                 }
               ]
             }
+          ],
+          "names": [
+            "SE-K8"
           ],
           "destination": "dock_a_hold"
         },
@@ -5865,21 +5896,26 @@
               "sockets": [
                 {
                   "socket": "tool",
-                  "fitting": "mining_laser_mk1"
+                  "fitting": "mining_laser_mk1",
+                  "broken": false
                 },
                 {
                   "socket": "thruster",
-                  "fitting": "standard_thruster"
+                  "fitting": "standard_thruster",
+                  "broken": false
                 },
                 {
                   "socket": "power",
-                  "fitting": "power_core_mk1"
+                  "fitting": "power_core_mk1",
+                  "broken": false
                 },
                 {
-                  "socket": "sensor"
+                  "socket": "sensor",
+                  "broken": false
                 },
                 {
-                  "socket": "defense"
+                  "socket": "defense",
+                  "broken": false
                 }
               ]
             },
@@ -5888,24 +5924,33 @@
               "sockets": [
                 {
                   "socket": "tool",
-                  "fitting": "mining_laser_mk1"
+                  "fitting": "mining_laser_mk1",
+                  "broken": false
                 },
                 {
                   "socket": "thruster",
-                  "fitting": "standard_thruster"
+                  "fitting": "standard_thruster",
+                  "broken": false
                 },
                 {
                   "socket": "power",
-                  "fitting": "power_core_mk1"
+                  "fitting": "power_core_mk1",
+                  "broken": false
                 },
                 {
-                  "socket": "sensor"
+                  "socket": "sensor",
+                  "broken": false
                 },
                 {
-                  "socket": "defense"
+                  "socket": "defense",
+                  "broken": false
                 }
               ]
             }
+          ],
+          "names": [
+            "HM-K8",
+            "HM-B3"
           ],
           "destination": "dock_a_hold",
           "fieldSeed": 9562357490077550096
@@ -5932,21 +5977,26 @@
             "sockets": [
               {
                 "socket": "tool",
-                "fitting": "mining_laser_mk1"
+                "fitting": "mining_laser_mk1",
+                "broken": false
               },
               {
                 "socket": "thruster",
-                "fitting": "standard_thruster"
+                "fitting": "standard_thruster",
+                "broken": false
               },
               {
                 "socket": "power",
-                "fitting": "power_core_mk1"
+                "fitting": "power_core_mk1",
+                "broken": false
               },
               {
-                "socket": "sensor"
+                "socket": "sensor",
+                "broken": false
               },
               {
-                "socket": "defense"
+                "socket": "defense",
+                "broken": false
               }
             ]
           },
@@ -5963,19 +6013,24 @@
             "sockets": [
               {
                 "socket": "tool",
-                "fitting": "high_res_evidence_camera"
+                "fitting": "high_res_evidence_camera",
+                "broken": false
               },
               {
-                "socket": "thruster"
+                "socket": "thruster",
+                "broken": false
               },
               {
-                "socket": "power"
+                "socket": "power",
+                "broken": false
               },
               {
-                "socket": "sensor"
+                "socket": "sensor",
+                "broken": false
               },
               {
-                "socket": "defense"
+                "socket": "defense",
+                "broken": false
               }
             ]
           },
@@ -5991,21 +6046,26 @@
             "sockets": [
               {
                 "socket": "tool",
-                "fitting": "mining_laser_mk1"
+                "fitting": "mining_laser_mk1",
+                "broken": false
               },
               {
                 "socket": "thruster",
-                "fitting": "standard_thruster"
+                "fitting": "standard_thruster",
+                "broken": false
               },
               {
                 "socket": "power",
-                "fitting": "power_core_mk1"
+                "fitting": "power_core_mk1",
+                "broken": false
               },
               {
-                "socket": "sensor"
+                "socket": "sensor",
+                "broken": false
               },
               {
-                "socket": "defense"
+                "socket": "defense",
+                "broken": false
               }
             ]
           },

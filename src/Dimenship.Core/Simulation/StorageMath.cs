@@ -839,9 +839,9 @@ internal sealed class StorageMath
     }
 
     /// <summary>
-    /// The bots an expedition brings home to its pad's hangar: what went out
-    /// (<see cref="Mission.Manifest"/>), whole. The one definition, read both by the room held back
-    /// for the return and by the return that lands, so the two can never disagree about it.
+    /// The bots an expedition may bring home to its pad's hangar: what went out
+    /// (<see cref="Mission.Manifest"/>), whole. It is the room held back for the return, for a trip that will be lost too, since a hangar
+    /// that held less would tell the player so while the craft is away; what lands of a lost trip is the engine's to say as it docks.
     /// </summary>
     public IReadOnlyList<ItemAmount> ReturnedBots(Mission mission) => mission.Manifest;
 

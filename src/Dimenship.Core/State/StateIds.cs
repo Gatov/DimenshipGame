@@ -158,7 +158,11 @@ public enum MissionPhase
     /// <summary>The cargo has landed: the bots in the pad's hangar and the yield in its hold.</summary>
     Delivered,
 
-    /// <summary>Declared and unreachable: P6 forbids a per-attempt loss roll.</summary>
+    /// <summary>
+    /// Every bot that left the craft went down, so it came home with nothing (drone swarm spec, Decision 6): no cargo, and of the crew
+    /// only who had stayed aboard. A finished state like <see cref="Delivered"/>, come to when the craft docks and not when the last bot falls.
+    /// Never by a roll: a fight has none.
+    /// </summary>
     Lost,
 
     /// <summary>
@@ -196,5 +200,5 @@ public static class MissionPhases
     /// known. A cancelled trip never left the pad, so it is never true of one.
     /// </summary>
     public static bool HasArrived(MissionPhase phase) => phase is MissionPhase.Working or MissionPhase.Inbound
-        or MissionPhase.Unloading or MissionPhase.Delivered;
+        or MissionPhase.Unloading or MissionPhase.Delivered or MissionPhase.Lost;
 }

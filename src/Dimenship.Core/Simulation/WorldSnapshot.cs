@@ -680,8 +680,14 @@ public sealed record MissionState(
     public IReadOnlyList<BotBuild> Builds { get; init; } = Array.Empty<BotBuild>();
 
     /// <summary>
-    /// The tick the craft docked, once it has (<see cref="MissionPhase.Unloading"/>, <see cref="MissionPhase.Delivered"/>);
-    /// null before, and for a trip called back or lost. It is the tick the last timed phase ended
+    /// What each of <see cref="Bots"/> was called on this trip (<see cref="Mission.Names"/>). For whoever words a bot that may be gone, and
+    /// then through <see cref="Presentation.BotNames"/>: a bot that is still aboard goes by the name it has now.
+    /// </summary>
+    public IReadOnlyList<string> Names { get; init; } = Array.Empty<string>();
+
+    /// <summary>
+    /// The tick the craft docked, once it has (<see cref="MissionPhase.Unloading"/>, <see cref="MissionPhase.Delivered"/>,
+    /// <see cref="MissionPhase.Lost"/>); null before, and for a trip called back. It is the tick the last timed phase ended
     /// (<see cref="Mission.ArrivesAtTick"/>), which a docked mission keeps, so nothing new is saved for it; a craft that
     /// waits for room in the hold docked when it came home, and not when its cargo landed.
     /// <para>

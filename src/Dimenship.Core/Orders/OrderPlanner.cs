@@ -63,6 +63,9 @@ public static class OrderPlanner
     /// <summary>What a refit to another frame is refused with. A bot of another frame is another bot.</summary>
     public const string FrameIsFixed = "A bot's frame cannot be changed.";
 
+    /// <summary>What a bot or a refit designed with a part broken that is not broken now is refused with (<see cref="BotBuilds.BreaksAt"/>).</summary>
+    public const string NothingBrokenIsMade = "No factory makes a broken part.";
+
     /// <summary>
     /// What a refit is refused with when no factory has a built line from the bot's hangar and one back to it: the bot would
     /// wait for good, or be made over and never come home.
@@ -110,8 +113,17 @@ public static class OrderPlanner
             : bot.Hangar is null ? $"{bot.Name} is not in the hangar."
             : bot.RefitOrdered ? $"{bot.Name} already has a refit ordered."
             : bot.Build.Frame != refit.To.Frame ? FrameIsFixed
-            : world.FaultOf(refit.To) ?? (bot.Build == refit.To ? $"{bot.Name} is already built so." : null);
+            : world.FaultOf(refit.To)
+                ?? (BotBuilds.BreaksAt(bot.Build, refit.To) is not null ? NothingBrokenIsMade
+                    : bot.Build == refit.To ? $"{bot.Name} is already built so." : null);
     }
+
+    /// <summary>
+    /// Why a new bot may not be built so, in the player's words, or null when it may. Asked by planning and placing alike, for the
+    /// reason <see cref="RefitFault"/> is.
+    /// </summary>
+    internal static string? DesignFault(IOrderWorld world, BotDesign design) =>
+        world.FaultOf(design.Build) ?? (BotBuilds.BreaksAt(null, design.Build) is not null ? NothingBrokenIsMade : null);
 
     /// <summary>
     /// Whether a bot can go from <paramref name="hangar"/> to a factory working out of <paramref name="buffer"/> and come back:
@@ -223,7 +235,7 @@ public static class OrderPlanner
                 return Refused(ToHangarOnly);
             }
 
-            if (world.FaultOf(design.Build) is { } fault)
+            if (DesignFault(world, design) is { } fault)
             {
                 return Refused(fault);
             }

@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Orders;
 using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 
@@ -645,11 +646,13 @@ public static partial class WorldSave
                     // Its program is not looked for: one deleted since the order is play's own doing, and the bot starts on
                     // another (WorldState.Enrol).
                     CheckBuild(catalog, assemble.Design.Build, $"tasks.tasks[{i}].action.design.build", errors);
+                    CheckMadeWhole(null, assemble.Design.Build, $"tasks.tasks[{i}].action.design.build", errors);
                     break;
                 case Refit refit:
                     var at = $"tasks.tasks[{i}].action";
                     CheckBuild(catalog, refit.From, $"{at}.fromBuild", errors);
                     CheckBuild(catalog, refit.To, $"{at}.toBuild", errors);
+                    CheckMadeWhole(refit.From, refit.To, $"{at}.toBuild", errors);
                     if (refit.To.Frame != refit.From.Frame)
                     {
                         errors.Add(new SaveError($"{at}.toBuild.frame", $"is '{refit.To.Frame}', and the bot is a '{refit.From.Frame}'."));
@@ -665,6 +668,7 @@ public static partial class WorldSave
     /// still fitted as the job says, since what comes out of it is taken from that, and is at the factory once the job is loaded
     /// and until then in the hangar factories take their bots from. A loaded job whose bot is elsewhere would change a bot that is not there, and one waiting
     /// for a bot that has left would stop the tick that loads it. Nor is one held once its bot has left, as no command would have it.
+    /// Only a refit that is done may name a bot a trip has lost since, for the history of the bot's orders.
     /// </summary>
     private static void CheckRefits(WorldState state, List<SaveError> errors)
     {
@@ -680,7 +684,11 @@ public static partial class WorldSave
             var at = $"tasks.tasks[{i}].action";
             if (state.Bots.Find(refit.Bot) is not { } bot)
             {
-                errors.Add(new SaveError($"{at}.bot", $"names bot {refit.Bot}, which is not on the roster."));
+                if (!task.IsFinished || !WasLost(state, refit.Bot))
+                {
+                    errors.Add(new SaveError($"{at}.bot", $"names bot {refit.Bot}, which is not on the roster."));
+                }
+
                 continue;
             }
 
@@ -804,18 +812,19 @@ public static partial class WorldSave
             }
 
             // Who flies is said twice, by the trip and by each bot, so the two must say the same while it is under way. A
-            // trip that is over keeps its names for its report, and its bots are wherever they are now.
+            // trip that is over keeps its names for its report, and its bots are wherever they are now, or nowhere once lost.
             var named = mission.Bots.Select(state.Bots.Find).ToList();
             if (mission.Bots.Count != bots || mission.Bots.Distinct().Count() != mission.Bots.Count)
             {
                 errors.Add(new SaveError($"{at}.bots", $"names bots {string.Join(", ", mission.Bots)} for a crew of {bots}, one each."));
             }
-            else if (named.Any(b => b is null || (mission.IsUnderWay && b.Mission != mission.Id)))
+            else if (named.Where((b, j) => b is null ? !WasLost(state, mission.Bots[j]) : mission.IsUnderWay && b.Mission != mission.Id).Any())
             {
                 errors.Add(new SaveError($"{at}.bots", $"names bots {string.Join(", ", mission.Bots)}, and the roster does not have each of them on it."));
             }
             else if (mission.Manifest.Where(a => catalog.Item(a.Item) is { Bot: true })
-                     .Any(a => named.Count(b => b!.Kind == a.Item) != a.Quantity / Units.MilliPerUnit))
+                     .Any(a => named.Where((b, j) => (b?.Kind ?? mission.Builds.ElementAtOrDefault(j)?.Frame) == a.Item).Count()
+                         != a.Quantity / Units.MilliPerUnit))
             {
                 // The manifest is what a landing puts in the hangar's stock, and the names are who it puts on the roster there.
                 errors.Add(new SaveError($"{at}.bots", $"names bots {string.Join(", ", mission.Bots)}, which are not the kinds this trip took."));
@@ -848,6 +857,8 @@ public static partial class WorldSave
                 }
             }
 
+            CheckNames(state, mission, at, errors);
+            CheckLost(state, catalog, mission, at, errors);
             for (var j = 0; j < mission.Crew.Count; j++)
             {
                 var flown = mission.Crew[j];
@@ -863,6 +874,65 @@ public static partial class WorldSave
             }
         }
     }
+
+    /// <summary>
+    /// What a trip calls its bots: one name a bot, each one a command would have left, no two the same, and the roster's own while the
+    /// trip is under way. One name too few would leave a bot that is gone with none at all, and a view would stop at it.
+    /// </summary>
+    private static void CheckNames(WorldState state, Mission mission, string at, List<SaveError> errors)
+    {
+        if (mission.Names.Count != mission.Bots.Count)
+        {
+            errors.Add(new SaveError($"{at}.names", $"holds {mission.Names.Count} names for a crew of {mission.Bots.Count}, one each."));
+            return;
+        }
+
+        for (var j = 0; j < mission.Names.Count; j++)
+        {
+            var name = mission.Names[j];
+            if (BotDesignation.Check(name) != NameProblem.None || name != BotDesignation.Tidy(name))
+            {
+                errors.Add(new SaveError($"{at}.names[{j}]", $"is '{name}', which is no name for a bot."));
+            }
+            else if (mission.Names.Take(j).Any(n => BotDesignation.Same(n, name)))
+            {
+                errors.Add(new SaveError($"{at}.names[{j}]", $"is '{name}', which another bot of the trip is called too."));
+            }
+            else if (mission.IsUnderWay && state.Bots.Find(mission.Bots[j]) is { } bot && bot.Name != name)
+            {
+                errors.Add(new SaveError($"{at}.names[{j}]", $"is '{name}', and bot {bot.Id} is called '{bot.Name}'."));
+            }
+        }
+    }
+
+    /// <summary>
+    /// A lost trip was at a site with something to lose a crew to, and lost somebody. Who it lost is not worked out again from its run:
+    /// content retuned since would fly another one, and refuse a campaign for it.
+    /// </summary>
+    private static void CheckLost(WorldState state, ContentCatalog catalog, Mission mission, string at, List<SaveError> errors)
+    {
+        if (mission.Phase != MissionPhase.Lost)
+        {
+            return;
+        }
+
+        if (catalog.Stratum(mission.Target) is { } site && site.Field?.Swarm is null)
+        {
+            errors.Add(new SaveError($"{at}.phase", $"is Lost, and there is nothing at {site.Label} to lose a crew to."));
+        }
+        else if (mission.Bots.All(b => state.Bots.Find(b) is not null))
+        {
+            errors.Add(new SaveError($"{at}.phase", "is Lost, and every bot it names is on the roster."));
+        }
+    }
+
+    /// <summary>
+    /// Whether a bot that is on the roster no more is one a trip lost: its id was given out, and the last trip it flew is a lost one,
+    /// since none has flown after that. Any other bot that is missing was dropped from the save.
+    /// </summary>
+    private static bool WasLost(WorldState state, BotId bot) =>
+        bot.Value >= 1 && bot.Value <= state.Bots.NextBotId
+        && state.Missions.Missions.LastOrDefault(m => m.Bots.Contains(bot))?.Phase == MissionPhase.Lost;
 
     /// <summary>
     /// The roster's rule (bots are individuals spec, Decision 1): each bot is one of a kind of bot, has an id no other has and
@@ -1019,6 +1089,7 @@ public static partial class WorldSave
             else if (owed.Design is { } design)
             {
                 CheckBuild(catalog, design.Build, $"{at}.design.build", errors);
+                CheckMadeWhole(null, design.Build, $"{at}.design.build", errors);
                 if (design.Build.Frame != owed.Frame)
                 {
                     errors.Add(new SaveError($"{at}.frame", $"is '{owed.Frame}', and its design is for '{design.Build.Frame}'."));
@@ -1077,6 +1148,12 @@ public static partial class WorldSave
         var before = errors.Count;
         for (var i = 0; i < build.Sockets.Count; i++)
         {
+            if (build.Sockets[i] is { Fitting: null, Broken: true })
+            {
+                errors.Add(new SaveError($"{at}.sockets[{i}].broken", BotBuilds.Fault(
+                    catalog, empty with { Sockets = empty.Sockets.Select((s, j) => j == i ? build.Sockets[i] : s).ToList() })!));
+            }
+
             if (build.Sockets[i].Fitting is { } fitting && catalog.Fitting(fitting)?.Kind != frame.Sockets[i].Kind)
             {
                 errors.Add(new SaveError(
@@ -1090,6 +1167,15 @@ public static partial class WorldSave
         }
 
         return true;
+    }
+
+    /// <summary>Holds what a factory makes to what it can (<see cref="BotBuilds.BreaksAt"/>), as an order is.</summary>
+    private static void CheckMadeWhole(BotBuild? from, BotBuild to, string at, List<SaveError> errors)
+    {
+        if (BotBuilds.BreaksAt(from, to) is { } broken && to.Sockets[broken].Fitting is not null)
+        {
+            errors.Add(new SaveError($"{at}.sockets[{broken}].broken", OrderPlanner.NothingBrokenIsMade));
+        }
     }
 
     /// <summary>Whether these can begin a name: a frame's capital, alone or with a purpose's behind it.</summary>

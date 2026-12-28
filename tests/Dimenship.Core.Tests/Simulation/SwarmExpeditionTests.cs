@@ -166,31 +166,6 @@ public class SwarmExpeditionTests
         Assert.That(engine.State.Vessel.Storages.Single(s => s.Id == PadHold).Stock.Single(), Is.EqualTo(new StoredItem(FieldVessel.MatterMix, run.Landed)));
     }
 
-    /// <summary>
-    /// The run says the trip lost everybody. Nothing applies that yet, since a bot gone for good is a change of the save: the craft
-    /// docks, its hold is as it was, and the bots are back in the hangar whole. This test is what the next step has to change.
-    /// </summary>
-    [Test]
-    public void ALostTrip_ChangesNoRoster_UntilTheSaveCanSayIt()
-    {
-        var builder = Fought(null, new[] { SwarmVessel.Attack }, strength: 10);
-        var engine = Launched(builder, Arrival - 1);
-        var saved = Written(engine);
-        engine.Advance(1_500);
-
-        var mission = engine.Snapshot.Missions.Single();
-        Assert.That(mission.Run!.Lost, Is.True, "fixture: somebody got away");
-        Assert.That(mission.Phase, Is.EqualTo(MissionPhase.Delivered));
-        Assert.That(engine.State.Vessel.Storages.Single(s => s.Id == PadHold).Stock, Is.Empty);
-        Assert.That(engine.Available(FieldVessel.Hangar, SwarmVessel.Fighter), Is.EqualTo(2_000));
-        Assert.That(engine.State.Bots.Bots.Select(b => (b.Hangar, b.Build)), Is.All.EqualTo((FieldVessel.Hangar, SwarmVessel.FighterBuild)));
-
-        var resumed = Resumed(builder, saved);
-        resumed.Advance(1_500);
-        Assert.That(Written(resumed), Is.EqualTo(Written(engine)));
-        Assert.That(Written(Resumed(builder, Written(engine))), Is.EqualTo(Written(engine)), "and is a save like any other");
-    }
-
     /// <summary>A vessel whose two bots have guns that count, at a site of drones that can be shot down.</summary>
     private static WorldBuilder Fought(ProgramRule[]? guard, ProgramRule[] rules, long strength) => Vessel(
         SwarmVessel.Builder(guard, carries: 450_000, weapon: Fights.Gun(100), strength: strength), rules, Winnable);

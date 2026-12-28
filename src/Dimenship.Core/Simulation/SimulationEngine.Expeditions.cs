@@ -278,7 +278,7 @@ public sealed partial class SimulationEngine
             _storage.Deposit(hangar, amount.Item, amount.Quantity);
         }
 
-        Disembark(cancelled, hangar);
+        Disembark(cancelled, hangar, run: null);
         cancelled.Phase = MissionPhase.Cancelled;
         Emit(EventCategory.Logistics, EventCode.ExpeditionCancelled, cancelled.Dock.Value,
             new Dictionary<string, long> { ["mission"] = cancelled.Id.Value });
@@ -394,10 +394,18 @@ public sealed partial class SimulationEngine
     /// line, so <see cref="StorageMath.Fits"/>'s acceptance check is the one guard, and the hangar is
     /// the one place it lets a bot land.
     /// </para>
+    /// <para>
+    /// <b>What the trip did to its crew is applied here, in the step that lands it, and nowhere before</b> (drone swarm spec,
+    /// Decision 18): what broke goes onto the roster with the bot, and a crew that fell to the last bot is
+    /// <see cref="MissionPhase.Lost"/> and not <see cref="MissionPhase.Delivered"/>, with only those who never left the craft landed. The
+    /// room held for the whole crew is let go in the same step and no sooner, since a hangar place that came free while the craft was
+    /// still away would tell the player who is not coming back.
+    /// </para>
     /// </summary>
     private void Unload(Mission mission)
     {
-        var bots = _storage.ReturnedBots(mission);
+        var run = _resolve.RunOf(mission);
+        var bots = HomeComing(mission, run);
         var yield = _storage.ReturnedYield(mission);
         var hangar = _storage.HangarOf(mission);
 
@@ -414,7 +422,7 @@ public sealed partial class SimulationEngine
 
         if (hangar is { } home)
         {
-            Disembark(mission, home);
+            Disembark(mission, home, run);
         }
 
         foreach (var landed in yield)
@@ -422,8 +430,19 @@ public sealed partial class SimulationEngine
             _storage.Deposit(mission.Destination, landed.Item, landed.Quantity);
         }
 
-        mission.Phase = MissionPhase.Delivered;
-        Emit(EventCategory.Logistics, EventCode.ExpeditionReturned, mission.Dock.Value,
+        var lost = run is { Lost: true };
+        mission.Phase = lost ? MissionPhase.Lost : MissionPhase.Delivered;
+        Emit(EventCategory.Logistics, lost ? EventCode.ExpeditionLost : EventCode.ExpeditionReturned, mission.Dock.Value,
             new Dictionary<string, long> { ["mission"] = mission.Id.Value });
     }
+
+    /// <summary>
+    /// The units of the bots aboard as the craft docks, as stock: all that went out (<see cref="StorageMath.ReturnedBots"/>) but for a trip
+    /// that was lost, whose fallen are material that is gone.
+    /// </summary>
+    private IReadOnlyList<ItemAmount> HomeComing(Mission mission, FieldRun? run) =>
+        run is not { Lost: true }
+            ? _storage.ReturnedBots(mission)
+            : mission.Builds.Where((_, i) => run.ComesHome(i))
+                .GroupBy(b => b.Frame, (frame, home) => new ItemAmount(frame, home.Count() * Units.MilliPerUnit)).ToList();
 }

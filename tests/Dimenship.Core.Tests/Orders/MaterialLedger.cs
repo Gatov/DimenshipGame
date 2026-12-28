@@ -19,7 +19,7 @@ namespace Dimenship.Core.Tests.Orders;
 /// and its output is not down yet, so it is counted as the inputs until it is, a refit's bot with them), the Scrap a cancel
 /// or a refit left waiting in a room, and the bots aboard a craft that is away. A tick then changes the tally only by
 /// what the runs that finished in it made (their output in, their inputs out, and the Scrap of what a refit took out), by what a trip
-/// landed, by the construction unit a slot commissioned from (one whole unit out), and by the
+/// landed or, by its shots, lost (<see cref="FightSums"/>), by the construction unit a slot commissioned from (one whole unit out), and by the
 /// preparation material a space fitted (out, as much as it fitted); <see cref="Advance"/> asserts
 /// exactly that, every tick. A command's change (an eject, a cancel's scrap) is the test's to check,
 /// after which it calls <see cref="Rebase"/>.
@@ -177,9 +177,13 @@ internal sealed class MaterialLedger
         return scrap;
     }
 
-    /// <summary>The fittings <paramref name="build"/> has in a socket where <paramref name="other"/> has something else.</summary>
+    /// <summary>
+    /// The fittings <paramref name="build"/> has in a socket where <paramref name="other"/> has something else, or the same one and only
+    /// one of them broken: a whole part in a broken one's place is another part.
+    /// </summary>
     private static List<FittingId> Changed(BotBuild build, BotBuild other) => build.Sockets
-        .Where(s => s.Fitting is not null && other.Sockets.Single(o => o.Socket == s.Socket).Fitting != s.Fitting)
+        .Where(s => s.Fitting is not null && other.Sockets.Single(o => o.Socket == s.Socket) is var there
+            && (there.Fitting != s.Fitting || there.Broken != s.Broken))
         .Select(s => s.Fitting!.Value)
         .ToList();
 
@@ -317,10 +321,22 @@ internal sealed class MaterialLedger
 
         foreach (var mission in _engine.State.Missions.Missions)
         {
-            if (_away.Contains(mission.Id) && mission.Phase == MissionPhase.Delivered)
+            if (_away.Contains(mission.Id) && mission.Phase is MissionPhase.Delivered or MissionPhase.Lost)
             {
-                // A field's run lands what its crew mined; a timed site lands its yields whole.
+                // A crew that fell to the last bot is material that is gone, and brings nothing.
                 var reading = _engine.Snapshot.Missions.Single(m => m.Id == mission.Id);
+                var home = FightSums.Homecoming(_engine.Catalog, reading);
+                if (home.Contains(null))
+                {
+                    foreach (var frame in mission.Builds.Where((_, i) => home[i] is null).Select(b => b.Frame))
+                    {
+                        Add(frame, -1_000);
+                    }
+
+                    continue;
+                }
+
+                // A field's run lands what its crew mined; a timed site lands its yields whole.
                 var site = _engine.Catalog.Stratum(mission.Target)!;
                 foreach (var landed in reading.Run is { Item: { } mined } run ? new[] { new ItemAmount(mined, run.Landed) } : site.Yields)
                 {

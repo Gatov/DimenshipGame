@@ -1,3 +1,4 @@
+using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
 using Dimenship.Core.Production;
 using Dimenship.Core.Programs;
@@ -183,7 +184,7 @@ public sealed partial class SimulationEngine
             throw new ArgumentException(OrderPlanner.ToHangarOnly);
         }
 
-        if (_orders.FaultOf(design.Build) is { } fault)
+        if (OrderPlanner.DesignFault(_orders, design) is { } fault)
         {
             throw new ArgumentException(fault);
         }
@@ -215,7 +216,8 @@ public sealed partial class SimulationEngine
         var bot = State.Bots.Find(refit.Bot)!;
         if (plan.From != bot.Build)
         {
-            throw new ArgumentException($"{bot.Name} has been refitted since this was planned.");
+            var damaged = bot.Build.IsBroken() && bot.Build.Repaired() == plan.From?.Repaired();
+            throw new ArgumentException($"{bot.Name} has been {(damaged ? "damaged" : "refitted")} since this was planned.");
         }
 
         RequireRoom(job.Room, JobRecipe.MadeIn, "refit a bot");

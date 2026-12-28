@@ -611,6 +611,12 @@ public sealed record MissionDto
     /// <summary>What each of those bots carried as it left, in the same order (version 17). Required, and empty with them.</summary>
     public IReadOnlyList<BotBuildDto>? Builds { get; init; }
 
+    /// <summary>
+    /// What each of those bots was called, in the same order (version 19). Required, and empty with them: a bot the trip lost is on no
+    /// roster to be asked.
+    /// </summary>
+    public IReadOnlyList<string>? Names { get; init; }
+
     public string? Destination { get; init; }
 
     /// <summary>
@@ -696,6 +702,9 @@ public sealed record SocketFittingDto
 
     /// <summary>Absent for an empty socket, which is a value: the socket itself is always written.</summary>
     public string? Fitting { get; init; }
+
+    /// <summary>Whether what is in it is broken (version 19). Required, or a save that lost it would mend a bot without a word.</summary>
+    public bool? Broken { get; init; }
 }
 
 /// <summary>The last serial given out for one pair of letters, or a frame's alone (version 16; by letters from 17).</summary>

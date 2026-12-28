@@ -413,4 +413,11 @@ public enum EventCode
     /// campaign opens with, or one home from a trip, writes none.
     /// </summary>
     BotEnrolled,
+
+    /// <summary>
+    /// An expedition came back with every bot that had left it down (<see cref="State.MissionPhase.Lost"/>), so nothing landed but those
+    /// that had stayed aboard. Category <see cref="EventCategory.Logistics"/>; the subject is the pad, and it carries <c>mission</c>.
+    /// A code of its own and not an <see cref="ExpeditionReturned"/>, or the log would say the cargo is in.
+    /// </summary>
+    ExpeditionLost,
 }

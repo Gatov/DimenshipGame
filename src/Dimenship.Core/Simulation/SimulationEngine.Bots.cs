@@ -67,6 +67,13 @@ public sealed partial class SimulationEngine
         }
 
         bot.Name = BotDesignation.Tidy(name);
+
+        // The trip keeps the name too, for when the bot is not there to say it, and must keep the one it is lost under.
+        if (State.Missions.Missions.Find(m => m.Id == bot.Mission) is { } trip)
+        {
+            trip.Names[trip.Bots.IndexOf(id)] = bot.Name;
+        }
+
         Snapshot = AfterCommand();
     }
 
@@ -146,8 +153,8 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>
-    /// Puts bots aboard a trip, out of the hangar, in the bays' order, and writes down what each carries: a build is never
-    /// changed but replaced, so the mission's is the one that left whatever is fitted to the bot after.
+    /// Puts bots aboard a trip, out of the hangar, in the bays' order, and writes down what each carries and is called: a build is never
+    /// changed but replaced, so the mission's is the one that left whatever is fitted to the bot, or broken of it, after.
     /// </summary>
     private static void Board(Mission mission, IReadOnlyList<Bot> bots)
     {
@@ -157,18 +164,30 @@ public sealed partial class SimulationEngine
             bot.Mission = mission.Id;
             mission.Bots.Add(bot.Id);
             mission.Builds.Add(bot.Build);
+            mission.Names.Add(bot.Name);
         }
     }
 
     /// <summary>
     /// Brings a trip's bots home to the hangar their stock was put back in, the same bots with the names and programs they
-    /// left with. The mission keeps their ids, since a finished trip still says who flew it.
+    /// left with, and what the <paramref name="run"/> broke of each broken; null where there was none, at a timed site or for a launch
+    /// called back. One that does not come home (<see cref="FieldRun.ComesHome"/>) is gone from the roster for good (drone swarm spec,
+    /// Decision 6), and its unit with it, which <see cref="HomeComing"/> has left out. The mission keeps the ids, builds and names of them
+    /// all, since a finished trip still says who flew it.
     /// </summary>
-    private void Disembark(Mission mission, StorageId hangar)
+    private void Disembark(Mission mission, StorageId hangar, FieldRun? run)
     {
-        foreach (var id in mission.Bots)
+        for (var i = 0; i < mission.Bots.Count; i++)
         {
-            var bot = State.Bots.Find(id) ?? throw new InvalidOperationException($"Mission {mission.Id} carries no bot {id} of the roster's.");
+            var bot = State.Bots.Find(mission.Bots[i])
+                ?? throw new InvalidOperationException($"Mission {mission.Id} carries no bot {mission.Bots[i]} of the roster's.");
+            if (run is not null && !run.ComesHome(i))
+            {
+                State.Bots.Bots.Remove(bot);
+                continue;
+            }
+
+            bot.Build = run?.Outcomes[i].Broken.Aggregate(bot.Build, (build, part) => build.WithBroken(part.Socket)) ?? bot.Build;
             bot.Mission = null;
             bot.Hangar = hangar;
         }

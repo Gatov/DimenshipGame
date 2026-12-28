@@ -813,6 +813,7 @@ public static partial class WorldSave
             mission.Bays.AddRange(read.List(m.Bays, $"{at}.bays"));
             mission.Bots.AddRange(read.List(m.Bots, $"{at}.bots").Select(b => new BotId(b)));
             mission.Builds.AddRange(read.List(m.Builds, $"{at}.builds").Select((b, j) => RestoreBuild(b, $"{at}.builds[{j}]", read)));
+            mission.Names.AddRange(read.List(m.Names, $"{at}.names").Select((n, j) => read.Text(n, $"{at}.names[{j}]")));
 
             state.Missions.Missions.Add(mission);
         }
@@ -885,7 +886,8 @@ public static partial class WorldSave
                 ? Array.Empty<SocketFitting>()
                 : read.List(build.Sockets, $"{at}.sockets").Select((s, i) => new SocketFitting(
                     read.Text(s.Socket, $"{at}.sockets[{i}].socket"),
-                    s.Fitting is { } fitting ? new FittingId(fitting) : null)).ToList());
+                    s.Fitting is { } fitting ? new FittingId(fitting) : null,
+                    read.Value(s.Broken, $"{at}.sockets[{i}].broken"))).ToList());
     }
 
     private static void RestoreAlerts(AlertsDto? alertsDto, WorldState state, SaveFields read)

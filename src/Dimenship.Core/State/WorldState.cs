@@ -267,8 +267,12 @@ public sealed class WorldState
         var frame = catalog.Item(design.Build.Frame)!.Frame!;
         return Bots.Enrol(
             design.Build, frame.Letter, purpose is { } letters ? catalog.Purpose(letters)!.Letter : null, hangar,
-            ProgramToKeep(catalog, design.Build, design.Program));
+            ProgramToKeep(catalog, design.Build, design.Program), WasLost);
     }
+
+    /// <summary>Whether a bot that is gone from the roster flew under a name.</summary>
+    private bool WasLost(string name) => Missions.Missions.Any(
+        m => m.Phase == MissionPhase.Lost && m.Bots.Zip(m.Names).Any(b => BotDesignation.Same(b.Second, name) && Bots.Find(b.First) is null));
 
     /// <summary>
     /// The program a bot fitted so keeps, as it is enrolled and as it is refitted: <paramref name="wanted"/> while it still

@@ -96,10 +96,13 @@ public static class JobRecipe
         return (lot.Item, made * lot.Quantity, lots * lot.Quantity);
     }
 
-    /// <summary>The fittings a refit puts in, in socket order. One already in its socket is not among them.</summary>
+    /// <summary>
+    /// The fittings a refit puts in, in socket order. One already in its socket is not among them, unless it is broken there and is to be
+    /// whole: that is another one of the same, made and paid for (drone swarm spec, Decision 7).
+    /// </summary>
     public static IReadOnlyList<FittingId> GoingIn(Refit refit) => InOneOnly(refit.To, refit.From);
 
-    /// <summary>The fittings a refit takes out, in socket order.</summary>
+    /// <summary>The fittings a refit takes out, in socket order, a broken one that the same part replaces among them.</summary>
     public static IReadOnlyList<FittingId> ComingOut(Refit refit) => InOneOnly(refit.From, refit.To);
 
     /// <summary>

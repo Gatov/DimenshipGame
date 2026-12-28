@@ -266,6 +266,7 @@ public static partial class WorldSave
         Bays = m.Bays.ToList(),
         Bots = m.Bots.Select(b => b.Value).ToList(),
         Builds = m.Builds.Select(Capture).ToList(),
+        Names = m.Names.ToList(),
         Destination = m.Destination.Value,
         FieldSeed = m.FieldSeed,
     };
@@ -273,7 +274,7 @@ public static partial class WorldSave
     private static BotBuildDto Capture(BotBuild build) => new()
     {
         Frame = build.Frame.Value,
-        Sockets = build.Sockets.Select(s => new SocketFittingDto { Socket = s.Socket, Fitting = s.Fitting?.Value }).ToList(),
+        Sockets = build.Sockets.Select(s => new SocketFittingDto { Socket = s.Socket, Fitting = s.Fitting?.Value, Broken = s.Broken }).ToList(),
     };
 
     private static BotDesignDto Capture(BotDesign design) => new() { Build = Capture(design.Build), Program = design.Program?.Value };

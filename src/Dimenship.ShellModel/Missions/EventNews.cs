@@ -148,7 +148,7 @@ public static class EventNews
             ? snapshot.Order(new OrderId(id))
             : null;
         return order is null ? "An order is done"
-            : BotOrder.Refitted(snapshot, order.Id) is { } bot ? $"{bot.Name} was refitted"
+            : BotOrder.Refitted(snapshot, order.Id) is { } bot ? $"{BotNames.Of(snapshot, bot) ?? "A bot"} was refitted"
             : $"Order done: {Amount(order.Goal.Quantity, order.Goal.Item.Value, catalog)}";
     }
 }

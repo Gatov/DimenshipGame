@@ -77,6 +77,24 @@ public static class BotBuilds
     /// <summary>Whether anything fitted is broken.</summary>
     public static bool IsBroken(this BotBuild build) => build.Sockets.Any(s => s.Broken);
 
+    /// <summary>
+    /// The place among <paramref name="to"/>'s sockets of the first broken fitting that is not in <paramref name="from"/>, broken, already,
+    /// or null for none; <paramref name="from"/> is null for a new bot. No factory makes a broken part, so whoever asks for one
+    /// would pay for a whole one and get nothing.
+    /// </summary>
+    internal static int? BreaksAt(BotBuild? from, BotBuild to)
+    {
+        for (var i = 0; i < to.Sockets.Count; i++)
+        {
+            if (to.Sockets[i].Broken && from?.Sockets.Contains(to.Sockets[i]) != true)
+            {
+                return i;
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>The build's frame. Throws for one the catalog has lost.</summary>
     internal static FrameDefinition FrameOf(ContentCatalog catalog, BotBuild build) =>
         catalog.Item(build.Frame)?.Frame ?? throw new ArgumentException($"There is no frame '{build.Frame}'.", nameof(build));
