@@ -1,4 +1,3 @@
-using System.Text.Json.Serialization;
 using Dimenship.Core.Content.Json;
 
 namespace Dimenship.Core.State.Save;
@@ -13,10 +12,10 @@ namespace Dimenship.Core.State.Save;
 // to be readable, and it can only be readable if it was written down somewhere.
 //
 // Everything is nullable so a missing field is a reported error rather than a silent default, on
-// the same terms as the content loader. Sets are written sorted, so two saves of one world are
-// byte-identical and a diff between two saves means something.
+// the same terms as the content loader, and a field that is not here is refused (SaveJsonContext).
+// Sets are written sorted, so two saves of one world are byte-identical and a diff between two
+// saves means something.
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record SaveEnvelope
 {
     /// <summary>
@@ -35,7 +34,6 @@ public sealed record SaveEnvelope
     public WorldStateDto? State { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record WorldStateDto
 {
     /// <summary>
@@ -96,7 +94,6 @@ public sealed record WorldStateDto
 /// looked at it. The auto-pause preference is saved, because it is a preference the player set
 /// rather than a speed they happened to leave running.
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ClockDto
 {
     public long? Tick { get; init; }
@@ -104,7 +101,6 @@ public sealed record ClockDto
     public bool? AutoPauseOnCriticalAlert { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record VesselDto
 {
     public string? Hold { get; init; }
@@ -135,7 +131,6 @@ public sealed record VesselDto
 }
 
 /// <summary>The vessel's computer: its model, whether a simulation is open on it and what the last tick charged for it (version 20). What is in use is worked out and never written.</summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ComputerDto
 {
     public string? Model { get; init; }
@@ -150,7 +145,6 @@ public sealed record ComputerDto
 /// re-read: the prices are indexed by starts the world has made, and a list read back from content
 /// would re-price a campaign under way. A retuned price list is therefore not drift.
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record PreparationDto
 {
     public string? Material { get; init; }
@@ -167,7 +161,6 @@ public sealed record PreparationDto
 /// <summary>
 /// One slot's space (version 6), on every facility.
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record SpaceDto
 {
     /// <summary>By name.</summary>
@@ -181,7 +174,6 @@ public sealed record SpaceDto
     public string? SupplyLine { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record StoredItemDto
 {
     public string? Item { get; init; }
@@ -189,7 +181,6 @@ public sealed record StoredItemDto
     public long? Amount { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record StorageDto
 {
     public string? Id { get; init; }
@@ -201,7 +192,6 @@ public sealed record StorageDto
     public IReadOnlyList<StoredItemDto>? Stock { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record UtilizationDto
 {
     public long? WindowTicks { get; init; }
@@ -233,7 +223,6 @@ public sealed record UtilizationDto
     public long[]? Held { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record FacilityDto
 {
     public string? Id { get; init; }
@@ -293,7 +282,6 @@ public sealed record FacilityDto
 }
 
 /// <summary>A task a facility's program made and has not begun: the recipe and its lots (version 15).</summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ProgramTaskDto
 {
     public string? Recipe { get; init; }
@@ -305,7 +293,6 @@ public sealed record ProgramTaskDto
 /// One program the player wrote (version 9). Its rules are in the one form the shipped file has
 /// (<see cref="ProgramJson"/>); its type is an enum's name, as every enum in a save is.
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record WrittenProgramDto
 {
     public string? Id { get; init; }
@@ -318,7 +305,6 @@ public sealed record WrittenProgramDto
 }
 
 /// <summary>The program a new bot of one purpose starts on (version 10; keyed by the purpose from 17).</summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record NewBotProgramDto
 {
     public string? Purpose { get; init; }
@@ -327,7 +313,6 @@ public sealed record NewBotProgramDto
 }
 
 /// <summary>A room's batch: the job, the lots called for, and those started (version 7).</summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record BatchDto
 {
     public long? Job { get; init; }
@@ -340,7 +325,6 @@ public sealed record BatchDto
     public long? AskedAtTick { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record TransportDto
 {
     public string? Id { get; init; }
@@ -382,7 +366,6 @@ public sealed record TransportDto
 }
 
 /// <summary>One tick of cargo on a belt, and how far along the belt it has got.</summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record BeltSlotDto
 {
     public long? Position { get; init; }
@@ -394,7 +377,6 @@ public sealed record BeltSlotDto
     public long? Quantity { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ReactorDto
 {
     public string? Id { get; init; }
@@ -420,7 +402,6 @@ public sealed record ReactorDto
     public UtilizationDto? Utilization { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record BudgetDto
 {
     public long? Capacity { get; init; }
@@ -432,7 +413,6 @@ public sealed record BudgetDto
     public int? StarvedTicks { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record AttemptDto
 {
     public long? Tick { get; init; }
@@ -446,7 +426,6 @@ public sealed record AttemptDto
 /// Discriminated task action on disk. <see cref="Kind"/> is <c>produce</c>, <c>transfer</c>, <c>assemble</c> or
 /// <c>refit</c>; the other fields belong to one kind and are null for the others.
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record TaskActionDto
 {
     public string? Kind { get; init; }
@@ -476,7 +455,6 @@ public sealed record TaskActionDto
     public BotBuildDto? ToBuild { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record TaskDto
 {
     public long? Id { get; init; }
@@ -526,7 +504,6 @@ public sealed record TaskDto
     public IReadOnlyList<AttemptDto>? History { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record TasksDto
 {
     public long? NextTaskId { get; init; }
@@ -536,7 +513,6 @@ public sealed record TasksDto
     public IReadOnlyList<long>? Retired { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ProgressDto
 {
     public IReadOnlyList<string>? UnlockedSchematics { get; init; }
@@ -551,7 +527,6 @@ public sealed record ProgressDto
 /// unfinished ones, top first. The rank is its own list rather than a number on each order, because
 /// it is one list in the world and a number per order is a second answer a hand edit could break.
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record OrdersDto
 {
     public long? NextOrderId { get; init; }
@@ -561,7 +536,6 @@ public sealed record OrdersDto
     public IReadOnlyList<long>? Ranked { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record OrderDto
 {
     public long? Id { get; init; }
@@ -589,7 +563,6 @@ public sealed record OrderDto
     public long? Delivered { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ItemAmountDto
 {
     public string? Item { get; init; }
@@ -597,7 +570,6 @@ public sealed record ItemAmountDto
     public long? Quantity { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record MissionDto
 {
     public long? Id { get; init; }
@@ -646,7 +618,6 @@ public sealed record MissionDto
     public ulong? FieldSeed { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record MissionsDto
 {
     public long? NextMissionId { get; init; }
@@ -659,7 +630,6 @@ public sealed record MissionsDto
 /// <c>hangar</c> and a <c>mission</c>, or neither, is refused, and so is one with no <c>program</c> whose tool the catalog
 /// has programs for, and one whose <c>name</c> no command would have left.
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record BotDto
 {
     public long? Id { get; init; }
@@ -685,7 +655,6 @@ public sealed record BotDto
 }
 
 /// <summary>A bot's frame, and every socket the frame declares in the frame's order, the empty ones too (version 17).</summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record BotBuildDto
 {
     public string? Frame { get; init; }
@@ -694,7 +663,6 @@ public sealed record BotBuildDto
 }
 
 /// <summary>What a new bot is built to be. The program is absent when the vessel is to choose one.</summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record BotDesignDto
 {
     public BotBuildDto? Build { get; init; }
@@ -703,7 +671,6 @@ public sealed record BotDesignDto
 }
 
 /// <summary>One unit of a frame on its way to a hangar: a new bot's <c>design</c>, or the <c>bot</c> it is, and never both.</summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record HomeboundDto
 {
     public string? Hangar { get; init; }
@@ -715,7 +682,6 @@ public sealed record HomeboundDto
     public long? Bot { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record SocketFittingDto
 {
     public string? Socket { get; init; }
@@ -728,7 +694,6 @@ public sealed record SocketFittingDto
 }
 
 /// <summary>The last serial given out for one pair of letters, or a frame's alone (version 16; by letters from 17).</summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record BotSerialDto
 {
     public string? Letters { get; init; }
@@ -736,7 +701,6 @@ public sealed record BotSerialDto
     public long? Last { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record BotsDto
 {
     public long? NextBotId { get; init; }
@@ -751,7 +715,6 @@ public sealed record BotsDto
     public IReadOnlyList<HomeboundDto>? Homebound { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record AlertDto
 {
     public long? Id { get; init; }
@@ -774,7 +737,6 @@ public sealed record AlertDto
     public bool? Pinned { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record AlertsDto
 {
     public long? NextAlertId { get; init; }
@@ -782,7 +744,6 @@ public sealed record AlertsDto
     public IReadOnlyList<AlertDto>? Alerts { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record EventDto
 {
     public long? Tick { get; init; }
@@ -797,7 +758,6 @@ public sealed record EventDto
     public IReadOnlyDictionary<string, long>? Data { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record JournalDto
 {
     public long? TotalEmitted { get; init; }

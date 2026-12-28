@@ -1,6 +1,7 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Content.Json;
 using Dimenship.Core.Production;
+using Dimenship.Core.Simulation;
 
 namespace Dimenship.Core.State.Save;
 
@@ -175,9 +176,7 @@ public static partial class WorldSave
         ProgramTasks = f.Standing.Select(t => new ProgramTaskDto { Recipe = t.Recipe.Value, Lots = t.Lots }).ToList(),
         PendingScrap = f.PendingScrap,
         Wait = f.Wait.ToString(),
-        Missing = f.Missing is { } missing
-            ? new ItemAmountDto { Item = missing.Item.Value, Quantity = missing.Quantity }
-            : null,
+        Missing = f.Missing is { } missing ? Capture(missing) : null,
         SomebodyIsMakingIt = f.SomebodyIsMakingIt,
     };
 
@@ -262,9 +261,7 @@ public static partial class WorldSave
         Dock = m.Dock.Value,
         DepartedAtTick = m.DepartedAtTick,
         ArrivesAtTick = m.ArrivesAtTick,
-        Manifest = m.Manifest
-            .Select(a => new ItemAmountDto { Item = a.Item.Value, Quantity = a.Quantity })
-            .ToList(),
+        Manifest = m.Manifest.Select(Capture).ToList(),
         Crew = m.Crew.Select(ProgramDto).ToList(),
         Bays = m.Bays.ToList(),
         Bots = m.Bots.Select(b => b.Value).ToList(),
@@ -273,6 +270,8 @@ public static partial class WorldSave
         Destination = m.Destination.Value,
         FieldSeed = m.FieldSeed,
     };
+
+    private static ItemAmountDto Capture(ItemAmount amount) => new() { Item = amount.Item.Value, Quantity = amount.Quantity };
 
     private static BotBuildDto Capture(BotBuild build) => new()
     {
