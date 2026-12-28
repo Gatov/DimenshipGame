@@ -152,6 +152,7 @@ public sealed partial class JsonContentSource
             var tool = Tool(dto.Tool, kind, purposes, path, $"{at}.tool", errors);
             var thruster = Thruster(dto.Thruster, kind, path, $"{at}.thruster", errors);
             CheckAcceleration(thruster, mass, items, path, $"{at}.thruster.force", errors);
+            var strength = dto.Strength is null ? null : Strength(dto.Strength, path, $"{at}.strength", errors);
             if (errors.Count > before)
             {
                 continue;
@@ -159,7 +160,7 @@ public sealed partial class JsonContentSource
 
             result.Add(new FittingDefinition(
                 new FittingId(id!), label!, kind!.Value, volume!.Value, mass!.Value, power!.Value, cost,
-                new EnergyAmount(energy!.Value), tool, thruster));
+                new EnergyAmount(energy!.Value), tool, thruster, strength));
         }
 
         return result;

@@ -9,15 +9,24 @@ namespace Dimenship.Core.Tests.Simulation;
 /// <summary>
 /// A test site with a swarm on it (drone swarm spec, step 2 of <i>What is built, in order</i>). Nothing of a fight ships yet,
 /// so its kinds, purpose, programs and numbers are written here, and every number is made up.
+/// <para>
+/// Both sides shoot, and unless a test says otherwise a shot does next to nothing to fliers that take a great deal, so that a
+/// test of who flies where is not cut short by somebody's end.
+/// </para>
 /// </summary>
 internal static class SwarmVessel
 {
     public static readonly TargetKindId Enemy = new("enemy");
+    public static readonly TargetKindId Scrap = new("scrap");
     public static readonly ProgramId Guard = new("guard");
+
+    /// <summary>More than any trip's shots of 1 come to.</summary>
+    public const long Tough = 1_000_000;
 
     public static readonly SwarmRules Swarm = new(
         Enemy, Guard, Distance: 250_000, Ring: 120_000, Fewest: 3, Most: 5, Near: 20_000, Far: 40_000, SprintTicks: 3,
-        new DroneDefinition(Acceleration: 8_000, new WeaponPart(BestRange: 40_000)));
+        Scrap, LoadsPerTick: 100_000,
+        new DroneDefinition(Acceleration: 8_000, Weapon(bestRange: 40_000), Strength: Tough, Scrap: 200_000));
 
     /// <summary>The swarm and nothing to cut.</summary>
     public static readonly FieldRules Field = FieldRules.WithoutRocks(unloadTicks: 2, workLimit: 600, Swarm);
@@ -42,18 +51,24 @@ internal static class SwarmVessel
     /// <summary>What the drones run unless a test says otherwise: the nearest bot it sees, and home when there is none.</summary>
     public static readonly ProgramRule[] GuardRules = { Attack, Rule("Home", IfNoTarget(new ReturnToCraft())) };
 
+    /// <summary>A gun that reaches twice its best range and hardly scratches what it hits.</summary>
+    public static WeaponPart Weapon(long bestRange, long damage = 1) =>
+        new(bestRange, Math.Min(2 * bestRange, FieldRules.LongestDistance), damage, FireTicks: 4, TurnSpeed: 200_000);
+
     public static ProgramRule Rule(string name, params RuleStep[] body) => new(name, body);
 
     public static RuleStep IfNoTarget(RuleStep step) => SpecPrograms.If(new FactHolds(Fact.HasNoTarget), new[] { step });
 
     public static FacilityProgram Program(params ProgramRule[] rules) => new(new ProgramId("test"), "Test", Combat, rules);
 
-    /// <summary>A builder with a fighter, the guard program and the kind they are to each other.</summary>
+    /// <summary>A builder with a fighter, the guard program and the kinds of a fight.</summary>
     public static WorldBuilder Builder(
-        IReadOnlyList<ProgramRule>? guard = null, long acceleration = Acceleration, long bestRange = BestRange, long carries = 0, long cutsPerTick = 0) =>
+        IReadOnlyList<ProgramRule>? guard = null, long acceleration = Acceleration, long bestRange = BestRange, long carries = 0, long cutsPerTick = 0,
+        WeaponPart? weapon = null, long strength = Tough) =>
         new WorldBuilder()
-            .Fighter(Fighter, acceleration, bestRange, carries, cutsPerTick)
+            .Fighter(Fighter, acceleration, weapon ?? Weapon(bestRange), strength, carries, cutsPerTick)
             .Item(FieldVessel.MatterMix, holdCapacity: 100_000_000)
-            .TargetKind(new TargetKind(Enemy, "Enemy", Array.Empty<TargetProperty>()))
+            .TargetKind(new TargetKind(Enemy, "Enemy", new[] { new TargetProperty("strength", "strength", PropertyType.Number, "count", Array.Empty<string>()) }))
+            .TargetKind(new TargetKind(Scrap, "Scrap", new[] { new TargetProperty("load", "load", PropertyType.Number, "kg", Array.Empty<string>()) }))
             .SwarmProgram(Program((guard ?? GuardRules).ToArray()) with { Id = Guard, Label = "Guard" });
 }

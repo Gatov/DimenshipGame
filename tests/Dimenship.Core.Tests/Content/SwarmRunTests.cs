@@ -485,7 +485,8 @@ public class SwarmRunTests
     {
         var widest = new SwarmRules(
             SwarmVessel.Enemy, SwarmVessel.Guard, FieldRules.LongestDistance, FieldRules.LongestDistance - 1, SwarmRules.MostDrones,
-            SwarmRules.MostDrones, Near: 1, Far: FieldRules.LongestDistance - 1, sprint, new DroneDefinition(droneAcceleration, new WeaponPart(range)));
+            SwarmRules.MostDrones, Near: 1, Far: FieldRules.LongestDistance - 1, sprint,
+            SwarmVessel.Scrap, FieldRules.LargestLoad, new DroneDefinition(droneAcceleration, SwarmVessel.Weapon(range), SwarmVessel.Tough, Scrap: 1_000));
         var rules = FieldRules.WithoutRocks(FieldRules.LongestTicks, FieldRules.LongestWork, widest);
         var catalog = SwarmVessel.Builder(acceleration: acceleration, bestRange: range).Catalog();
 

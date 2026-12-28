@@ -56,6 +56,11 @@ public sealed record FrameDefinition(
 /// <see cref="Power"/> is signed: a core supplies and anything else draws. <see cref="Tool"/> is set exactly on a tool and
 /// <see cref="Thruster"/> exactly on a thruster, so that a reader never meets a thruster with no force or a core that cuts.
 /// </para>
+/// <para>
+/// <see cref="Strength"/> is the damage it takes before it breaks (drone swarm spec, Decision 4), and null where content gives
+/// none, which it need not while no bot that carries it can be shot at. It is no 0: a fitting that broke at a touch would be
+/// a number somebody forgot, and would look like one somebody chose.
+/// </para>
 /// </summary>
 public sealed record FittingDefinition(
     FittingId Id,
@@ -67,23 +72,14 @@ public sealed record FittingDefinition(
     IReadOnlyList<ItemAmount> Cost,
     EnergyAmount Energy,
     ToolPart? Tool,
-    ThrusterPart? Thruster);
+    ThrusterPart? Thruster,
+    long? Strength = null);
 
 /// <summary>
 /// What a tool adds: the work it is for, how much of a target it cuts in a tick, in milli-units, which is 0 for a tool that
 /// cuts nothing, and what it is as a weapon, or null for a tool that is none.
 /// </summary>
 public sealed record ToolPart(PurposeId Purpose, long CutsPerTick, WeaponPart? Weapon = null);
-
-/// <summary>
-/// What a weapon is (drone swarm spec, Decisions 8 and 9), a bot's tool or what a drone is built with.
-/// <see cref="BestRange"/> is the distance its flier circles a target at, in millimetres.
-/// <para>
-/// It has no damage, no far range and no speed of its own to turn yet, and nothing fires it: the range is here ahead of them
-/// because <see cref="Steering.Circle"/> has to be given one, and the weapon alone sets it (Decision 11).
-/// </para>
-/// </summary>
-public sealed record WeaponPart(long BestRange);
 
 /// <summary>What a thruster adds: its force in kg·mm per tick², and the ticks of a flight it spends turning, whatever the mass.</summary>
 public sealed record ThrusterPart(long Force, long TurnTicks);
@@ -122,4 +118,15 @@ public static class BotPartLimits
 
     /// <summary>A thruster's force.</summary>
     public const long MostForce = 1_000_000_000_000;
+
+    /// <summary>
+    /// A fitting's or a drone's strength, and a shot's damage. A swarm's shots of one tick are added up, and a bot's strengths.
+    /// </summary>
+    public const long MostStrength = 1_000_000_000;
+
+    /// <summary>
+    /// How fast a gun turns, in millionths of a radian a tick: more than a whole turn, past which there is nothing left to follow.
+    /// It is multiplied by the square of a range (<see cref="WeaponPart.Hit"/>).
+    /// </summary>
+    public const long MostTurnSpeed = 10_000_000;
 }

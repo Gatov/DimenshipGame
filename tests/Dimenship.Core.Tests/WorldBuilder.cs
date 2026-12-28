@@ -160,13 +160,13 @@ internal sealed class WorldBuilder
 
     private void Flier(
         ItemId id, PurposeId purpose, long carries, long cutsPerTick, long acceleration, long turnTicks,
-        long holdCapacity = 1_000_000, WeaponPart? weapon = null)
+        long holdCapacity = 1_000_000, WeaponPart? weapon = null, long? strength = null)
     {
         // Two fittings of a kilogram each in the space the load leaves, and three kilograms in all for the force to move.
         Item(id, holdCapacity, bot: true,
             frame: Frame(char.ToUpperInvariant(id.Value[0]), volume: carries + 2_000, mass: 1_000));
-        Fitting(Tool(LaserOf(id), purpose) with { Tool = new ToolPart(purpose, cutsPerTick, weapon) });
-        Fitting(Thruster(ThrusterOf(id), force: acceleration * 3, turnTicks));
+        Fitting(Tool(LaserOf(id), purpose) with { Tool = new ToolPart(purpose, cutsPerTick, weapon), Strength = strength });
+        Fitting(Thruster(ThrusterOf(id), force: acceleration * 3, turnTicks) with { Strength = strength });
     }
 
     /// <summary>What a bot of <see cref="Miner"/>'s is fitted with.</summary>
@@ -174,15 +174,17 @@ internal sealed class WorldBuilder
 
     /// <summary>
     /// A bot for a field with a swarm: a miner's numbers and a gun for a laser, of the purpose <c>combat</c>, which targets
-    /// rocks too, so that one bot can be asked to do both. One that <paramref name="carries"/> nothing has no hold at all.
+    /// rocks and scrap too, so that one bot can be asked to do all three. One that <paramref name="carries"/> nothing has no
+    /// hold at all. Its gun and its thruster each take <paramref name="strength"/>.
     /// </summary>
     public WorldBuilder Fighter(
-        ItemId id, long acceleration, long bestRange, long carries = 0, long cutsPerTick = 0)
+        ItemId id, long acceleration, WeaponPart weapon, long strength, long carries = 0, long cutsPerTick = 0)
     {
         var purpose = new PurposeId("combat");
-        Flier(id, purpose, carries, cutsPerTick, acceleration, turnTicks: 1, weapon: new WeaponPart(bestRange));
+        Flier(id, purpose, carries, cutsPerTick, acceleration, turnTicks: 1, weapon: weapon, strength: strength);
         return Purpose(new PurposeDefinition(
-            purpose, "Fighting", 'F', new[] { new TargetKindId("enemy"), new TargetKindId("rock") }, new[] { MinerBuild(id) }));
+            purpose, "Fighting", 'F', new[] { new TargetKindId("enemy"), new TargetKindId("rock"), new TargetKindId("scrap") },
+            new[] { MinerBuild(id) }));
     }
 
     /// <summary>A program beside the shipped ones, for a purpose none of those is for: a bot keeps one from the start.</summary>
@@ -233,6 +235,13 @@ internal sealed class WorldBuilder
     public static FittingDefinition Core(
         FittingId id, long power, long volume = 1000, long mass = 1000, params ItemAmount[] cost) =>
         Fitted(id, SocketKind.Power, volume, mass, power, cost);
+
+    /// <summary>
+    /// Armour that weighs nothing and takes no room, so that a bot with it flies and carries as one without and only the
+    /// damage differs.
+    /// </summary>
+    public static FittingDefinition Armour(FittingId id, long strength) =>
+        Fitted(id, SocketKind.Defense, 0, 0, 0, Array.Empty<ItemAmount>()) with { Strength = strength };
 
     private static FittingDefinition Fitted(FittingId id, SocketKind kind, long volume, long mass, long power, ItemAmount[] cost) =>
         new(id, id.Value, kind, volume, mass, power, cost, new EnergyAmount(0), null, null);

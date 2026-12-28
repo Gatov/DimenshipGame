@@ -242,14 +242,15 @@ public sealed partial class JsonContentSource : IContentSource
         var storageList = LinkStorages(storages, paths["storages.json"], errors);
         var sinkList = LinkSinks(sinks, paths["sinks.json"], errors);
         var reactorList = LinkReactors(reactors, paths["reactors.json"], known, errors);
-        var stratumList = LinkStrata(strata, paths["strata.json"], known, purposeList, facilityList, kindList, errors);
+        var stratumList = LinkStrata(strata, paths["strata.json"], known, scrap, purposeList, facilityList, kindList, errors);
         CheckPieceWeights(itemList, schematicList, paths["items.json"], errors);
         CheckLots(itemList, schematicList, paths["schematics.json"], errors);
         CheckBots(itemList, schematicList, facilityList, stratumList, paths, errors);
 
         var (programList, swarmList) = LinkPrograms(
             programs, paths["programs.json"], itemList, schematicList, facilityList, kindList, purposeList, errors);
-        CheckFields(strata, paths["strata.json"], stratumList, fittingList, programs, swarmList, errors);
+        CheckFields(
+            strata, paths["strata.json"], stratumList, fittings, paths["fittings.json"], fittingList, programs, swarmList, errors);
 
         return new ContentCatalog(
             version,
@@ -934,7 +935,7 @@ public sealed partial class JsonContentSource : IContentSource
     }
 
     private static IReadOnlyList<StratumDefinition> LinkStrata(
-        StrataFile file, string path, HashSet<ItemId> items, IReadOnlyList<PurposeDefinition> purposes,
+        StrataFile file, string path, HashSet<ItemId> items, ItemId? scrap, IReadOnlyList<PurposeDefinition> purposes,
         IReadOnlyList<FacilityArchetype> facilities, IReadOnlyList<TargetKind> kinds, List<ContentError> errors)
     {
         var result = new List<StratumDefinition>();
@@ -981,6 +982,14 @@ public sealed partial class JsonContentSource : IContentSource
             {
                 errors.Add(new ContentError(path, $"{at}.yields",
                     $"is {yields[0].Quantity}; a field site yields its least total, {field.LeastTotal}."));
+                workValid = false;
+            }
+
+            // One trip lands one item, and what a drone leaves is Scrap wherever it is.
+            if (field?.Swarm is { Drone.Scrap: > 0 } && yields.Count == 1 && yields[0].Item != scrap)
+            {
+                errors.Add(new ContentError(path, $"{at}.yields",
+                    $"'{yields[0].Item}' is not the vessel's scrap, which is what the drones there leave; a trip lands one item."));
                 workValid = false;
             }
 

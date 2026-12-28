@@ -604,6 +604,12 @@ public sealed record SwarmDto
 
     public long? SprintTicks { get; init; }
 
+    /// <summary>The kind of target the scrap of its drones is.</summary>
+    public string? ScrapKind { get; init; }
+
+    /// <summary>How much scrap a bot loads in a tick, in milli-units.</summary>
+    public long? LoadsPerTick { get; init; }
+
     public DroneDto? Drone { get; init; }
 }
 
@@ -613,6 +619,12 @@ public sealed record DroneDto
     public long? Acceleration { get; init; }
 
     public WeaponDto? Weapon { get; init; }
+
+    /// <summary>The damage it takes before it is down.</summary>
+    public long? Strength { get; init; }
+
+    /// <summary>What it leaves where it falls, in milli-units; 0 for nothing.</summary>
+    public long? Scrap { get; init; }
 }
 
 /// <summary>What makes a tool a weapon, on a fitting's tool and on a drone alike.</summary>
@@ -620,6 +632,16 @@ public sealed record DroneDto
 public sealed record WeaponDto
 {
     public long? BestRange { get; init; }
+
+    public long? FarRange { get; init; }
+
+    public long? Damage { get; init; }
+
+    /// <summary>The ticks from one shot to the next.</summary>
+    public long? FireTicks { get; init; }
+
+    /// <summary>How fast it can follow a target, in millionths of a radian a tick.</summary>
+    public long? TurnSpeed { get; init; }
 }
 
 /// <summary><c>catalog/targets.json</c>: the kinds of thing a bot can target (target picker spec, Decision 2).</summary>
@@ -718,6 +740,9 @@ public sealed record FittingDto
     public ToolDto? Tool { get; init; }
 
     public ThrusterDto? Thruster { get; init; }
+
+    /// <summary>The damage it takes before it breaks. Asked for only where a bot that carries it can be shot at.</summary>
+    public long? Strength { get; init; }
 
     public string? Notes { get; init; }
 }

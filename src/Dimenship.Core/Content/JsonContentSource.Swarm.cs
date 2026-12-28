@@ -1,5 +1,6 @@
 using Dimenship.Core.Content.Json;
 using Dimenship.Core.Programs;
+using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 
 namespace Dimenship.Core.Content;
@@ -45,6 +46,14 @@ public sealed partial class JsonContentSource
         var far = Distance(dto.Far, path, $"{at}.far", errors);
         var sprint = Positive(dto.SprintTicks, path, $"{at}.sprintTicks", errors);
         AtMost(sprint, FieldRules.LongestTicks, "ticks; a sprint lasts at most", path, $"{at}.sprintTicks", errors);
+        var scrap = Kind(dto.ScrapKind, FieldRock.Carried, "heaps of scrap", path, $"{at}.scrapKind", kinds, errors);
+        if (scrap is not null && (scrap.Id == rocks || scrap.Id == kind?.Id))
+        {
+            errors.Add(new ContentError(path, $"{at}.scrapKind", $"'{scrap.Id}' is what something else in the field is; a program could not tell scrap from it."));
+        }
+
+        var loads = Positive(dto.LoadsPerTick, path, $"{at}.loadsPerTick", errors);
+        AtMost(loads, FieldRules.LargestLoad, "a tick; a bot loads at most", path, $"{at}.loadsPerTick", errors);
         var drone = Drone(dto.Drone, path, $"{at}.drone", errors);
         if (errors.Count > before || distance is not { } outward || ring is not { } guarded || fewest is not { } few
             || most is not { } many || near is not { } from || far is not { } to || sprint is not { } ticks)
@@ -74,7 +83,8 @@ public sealed partial class JsonContentSource
 
         return errors.Count > before
             ? null
-            : new SwarmRules(kind!.Id, new ProgramId(program!), outward, guarded, few, many, from, to, ticks, drone!);
+            : new SwarmRules(
+                kind!.Id, new ProgramId(program!), outward, guarded, few, many, from, to, ticks, scrap!.Id, loads!.Value, drone!);
     }
 
     private static DroneDefinition? Drone(DroneDto? dto, string path, string at, List<ContentError> errors)
@@ -102,21 +112,68 @@ public sealed partial class JsonContentSource
             weapon = Weapon(dto.Weapon, path, $"{at}.weapon", errors);
         }
 
-        return acceleration is null || weapon is null ? null : new DroneDefinition(acceleration.Value, weapon);
+        var strength = Strength(dto.Strength, path, $"{at}.strength", errors);
+        var scrap = NonNegative(dto.Scrap, path, $"{at}.scrap", errors);
+        AtMost(scrap, FieldRules.LargestLoad, "of scrap; a drone leaves at most", path, $"{at}.scrap", errors);
+        if (scrap % Units.MilliPerUnit > 0)
+        {
+            errors.Add(new ContentError(path, $"{at}.scrap", $"is {scrap}; a load is a whole number of kilograms."));
+        }
+
+        return acceleration is null || weapon is null || strength is null || scrap is null
+            ? null
+            : new DroneDefinition(acceleration.Value, weapon, strength.Value, scrap.Value);
     }
 
-    private static WeaponPart? Weapon(WeaponDto dto, string path, string at, List<ContentError> errors) =>
-        Distance(dto.BestRange, path, $"{at}.bestRange", errors) is { } range ? new WeaponPart(range) : null;
+    private static WeaponPart? Weapon(WeaponDto dto, string path, string at, List<ContentError> errors)
+    {
+        var best = Distance(dto.BestRange, path, $"{at}.bestRange", errors);
+        var far = Distance(dto.FarRange, path, $"{at}.farRange", errors);
+        if (far < best && best <= FieldRules.LongestDistance)
+        {
+            errors.Add(new ContentError(path, $"{at}.farRange", $"is {far}, nearer than the best range, {best}."));
+        }
+
+        var damage = Positive(dto.Damage, path, $"{at}.damage", errors);
+        AtMost(damage, BotPartLimits.MostStrength, "of damage; a shot does at most", path, $"{at}.damage", errors);
+        var ticks = Positive(dto.FireTicks, path, $"{at}.fireTicks", errors);
+        AtMost(ticks, FieldRules.LongestTicks, "ticks; a weapon fires at least once in", path, $"{at}.fireTicks", errors);
+        var turn = Positive(dto.TurnSpeed, path, $"{at}.turnSpeed", errors);
+        AtMost(turn, BotPartLimits.MostTurnSpeed, "millionths of a radian a tick; a gun turns at most at", path, $"{at}.turnSpeed", errors);
+        return best is null || far is null || damage is null || ticks is null || turn is null
+            ? null
+            : new WeaponPart(best.Value, far.Value, damage.Value, ticks.Value, turn.Value);
+    }
+
+    /// <summary>What a fitting or a drone takes before it breaks.</summary>
+    private static long? Strength(long? value, string path, string at, List<ContentError> errors)
+    {
+        var strength = Positive(value, path, at, errors);
+        AtMost(strength, BotPartLimits.MostStrength, "of strength; the most is", path, at, errors);
+        return strength;
+    }
 
     /// <summary>
     /// What a field asks of the tools and the programs, checked when all are linked: whoever is sent can work
     /// there, and the swarm's program is one of its own and for the same work. Said at the site and not at the tool, since a
     /// tool that only shoots is a fault only where there are rocks to cut.
+    /// <para>
+    /// A strength is the exception, said at the fitting that lacks it. It is asked of each fitting a bot sent to a swarm may
+    /// carry, which is any but the tool of other work, and of no other: a tree with no swarm says nothing of strengths.
+    /// </para>
     /// </summary>
     private static void CheckFields(
-        StrataFile file, string path, IReadOnlyList<StratumDefinition> strata, IReadOnlyList<FittingDefinition> fittings,
-        ProgramsFile programs, IReadOnlyList<FacilityProgram> swarmPrograms, List<ContentError> errors)
+        StrataFile file, string path, IReadOnlyList<StratumDefinition> strata, FittingsFile fittingsFile, string fittingsPath,
+        IReadOnlyList<FittingDefinition> fittings, ProgramsFile programs, IReadOnlyList<FacilityProgram> swarmPrograms, List<ContentError> errors)
     {
+        var fighters = strata.Where(s => s.Field?.Swarm is not null).Select(s => s.Purpose).ToHashSet();
+        foreach (var fitting in fittings.Where(f => f.Strength is null && fighters.Count > 0 && (f.Tool is not { } tool || fighters.Contains(tool.Purpose))))
+        {
+            var place = (fittingsFile.Fittings ?? Array.Empty<FittingDto>()).TakeWhile(f => f.Id != fitting.Id.Value).Count();
+            errors.Add(new ContentError(
+                fittingsPath, $"fittings[{place}].strength", "is required: a bot that carries it can be sent to a swarm, and it would never break."));
+        }
+
         for (var i = 0; i < (file.Strata?.Count ?? 0); i++)
         {
             // By id and not by place: a site already refused is not among the linked.

@@ -22,6 +22,16 @@ public class SwarmLoaderTests
 
     private const string Places = "\"near\": 40000, \"far\": 75000, \"side\": 20000, \"gap\": 34000, \"stand\": 20000, ";
 
+    private const string WeaponText =
+        ", \"weapon\": { \"bestRange\": 40000, \"farRange\": 80000, \"damage\": 1, \"fireTicks\": 4, \"turnSpeed\": 200000 }";
+
+    private const string DroneText =
+        ",\n                          \"drone\": { \"acceleration\": 8000, \"strength\": 1000000, \"scrap\": 200000" + WeaponText + " }";
+
+    /// <summary>What makes the fighters' tool a weapon.</summary>
+    private const string GunText =
+        ", \"weapon\": { \"bestRange\": 60000, \"farRange\": 120000, \"damage\": 1, \"fireTicks\": 4, \"turnSpeed\": 200000 }";
+
     private static MemoryContentFileSystem Valid() => ContentTree.WithFighters().Write(ContentTree.Strata, ContentTree.SwarmSite);
 
     private static MemoryContentFileSystem Broken(string find, string replace) => Valid().Edit(ContentTree.Strata, find, replace);
@@ -30,8 +40,12 @@ public class SwarmLoaderTests
     private static MemoryContentFileSystem WithRocks() =>
         Broken("\"field\": { ", $"\"field\": {{ {Sizes} {Places}")
             .Edit(ContentTree.Strata, "\"quantity\": 0", "\"quantity\": 4000")
-            .Edit(ContentTree.Purposes, "[ \"enemy\" ]", "[ \"enemy\", \"rock\" ]")
+            .Edit(ContentTree.Purposes, "[ \"enemy\", \"scrap\" ]", "[ \"enemy\", \"scrap\", \"rock\" ]")
             .Edit(ContentTree.Fittings, "\"cutsPerTick\": 0", "\"cutsPerTick\": 250");
+
+    /// <summary>With a kind for its drones that declares nothing, so that naming it twice is the only fault.</summary>
+    private static MemoryContentFileSystem Plain(MemoryContentFileSystem tree) => tree.Edit(
+        ContentTree.Targets, "{ \"id\": \"strength\", \"label\": \"strength\", \"type\": \"number\", \"unit\": \"count\" }", "");
 
     private static string Messages(ContentLoadResult result) => string.Join("\n", result.Errors.Select(e => e.ToString()));
 
@@ -61,7 +75,8 @@ public class SwarmLoaderTests
         Assert.That(site.Field!.Swarm, Is.EqualTo(SwarmVessel.Swarm));
         Assert.That((site.Field.HasRocks, site.Field.UnloadTicks, site.Field.WorkLimit), Is.EqualTo((false, 2L, 600L)));
         Assert.That(site.WorkTicks, Is.Null);
-        Assert.That(result.Catalog.Fitting(new FittingId("gun"))!.Tool!.Weapon, Is.EqualTo(new WeaponPart(60_000)));
+        Assert.That(result.Catalog.Fitting(new FittingId("gun"))!.Tool!.Weapon, Is.EqualTo(SwarmVessel.Weapon(60_000)));
+        Assert.That(result.Catalog.Fitting(new FittingId("plate"))!.Strength, Is.EqualTo(1_000_000));
         Assert.That(result.Catalog.Fitting(new FittingId("drill"))!.Tool!.Weapon, Is.Null);
     }
 
@@ -102,12 +117,23 @@ public class SwarmLoaderTests
     [TestCase("\"near\": 20000, ", "near")]
     [TestCase("\"far\": 40000, ", "far")]
     [TestCase("\"sprintTicks\": 3,", "sprintTicks")]
-    [TestCase(",\n                          \"drone\": { \"acceleration\": 8000, \"weapon\": { \"bestRange\": 40000 } }", "drone")]
+    [TestCase("\"scrapKind\": \"scrap\", ", "scrapKind")]
+    [TestCase(DroneText, "drone")]
     [TestCase("\"acceleration\": 8000, ", "drone.acceleration")]
-    [TestCase(", \"weapon\": { \"bestRange\": 40000 }", "drone.weapon")]
-    [TestCase("\"bestRange\": 40000", "drone.weapon.bestRange")]
+    [TestCase("\"strength\": 1000000, ", "drone.strength")]
+    [TestCase("\"scrap\": 200000,", "drone.scrap")]
+    [TestCase(WeaponText, "drone.weapon")]
+    [TestCase("\"bestRange\": 40000, ", "drone.weapon.bestRange")]
+    [TestCase("\"farRange\": 80000, ", "drone.weapon.farRange")]
+    [TestCase("\"damage\": 1, ", "drone.weapon.damage")]
+    [TestCase("\"fireTicks\": 4, ", "drone.weapon.fireTicks")]
+    [TestCase(", \"turnSpeed\": 200000", "drone.weapon.turnSpeed")]
     public void EveryRuleOfASwarm_IsRequired(string written, string field) =>
         AssertOnlyError(Broken(written, ""), $"{Swarm}.{field}");
+
+    /// <summary>Apart from the others, since a comma goes with it.</summary>
+    [Test]
+    public void HowFastScrapIsLoaded_IsRequired() => AssertOnlyError(Broken(", \"loadsPerTick\": 100000,", ","), $"{Swarm}.loadsPerTick");
 
     [TestCase("\"ring\": 120000", "\"ring\": 250000", "ring", TestName = "ARingThatReachesTheCraft_IsRefused")]
     [TestCase("\"far\": 40000", "\"far\": 120001", "far", TestName = "ADroneThatStandsOutsideItsRing_IsRefused")]
@@ -119,29 +145,82 @@ public class SwarmLoaderTests
     [TestCase("\"acceleration\": 8000", "\"acceleration\": 99", "drone.acceleration", TestName = "ADroneTooWeakToSteer_IsRefused")]
     [TestCase("\"acceleration\": 8000", "\"acceleration\": 500001", "drone.acceleration", TestName = "ADroneTooStrongToSteer_IsRefused")]
     [TestCase("\"bestRange\": 40000", "\"bestRange\": 500001", "drone.weapon.bestRange", TestName = "ARangeTooLongToCircleAt_IsRefused")]
+    [TestCase("\"farRange\": 80000", "\"farRange\": 39999", "drone.weapon.farRange", TestName = "AFarRangeNearerThanTheBest_IsRefused")]
+    [TestCase("\"damage\": 1,", "\"damage\": 0,", "drone.weapon.damage", TestName = "AWeaponThatDoesNothing_IsRefused")]
+    [TestCase("\"damage\": 1,", "\"damage\": 1000000001,", "drone.weapon.damage", TestName = "ADamageThatWouldWrap_IsRefused")]
+    [TestCase("\"fireTicks\": 4", "\"fireTicks\": 3601", "drone.weapon.fireTicks", TestName = "AWeaponSlowerThanAnHour_IsRefused")]
+    [TestCase("\"turnSpeed\": 200000", "\"turnSpeed\": 10000001", "drone.weapon.turnSpeed", TestName = "AGunFasterThanAnyTarget_IsRefused")]
+    [TestCase("\"strength\": 1000000", "\"strength\": 1000000001", "drone.strength", TestName = "AStrengthThatWouldWrap_IsRefused")]
+    [TestCase("\"scrap\": 200000", "\"scrap\": 1500", "drone.scrap", TestName = "ScrapOfHalfAKilogram_IsRefused")]
+    [TestCase("\"scrap\": 200000", "\"scrap\": 1000001000", "drone.scrap", TestName = "ScrapThatWouldWrap_IsRefused")]
+    [TestCase("\"loadsPerTick\": 100000", "\"loadsPerTick\": 0", "loadsPerTick", TestName = "ScrapNobodyCouldLoad_IsRefused")]
+    [TestCase("\"scrapKind\": \"scrap\"", "\"scrapKind\": \"ghost\"", "scrapKind", TestName = "ScrapOfNoKnownKind_IsRefused")]
     [TestCase("\"kind\": \"enemy\"", "\"kind\": \"ghost\"", "kind", TestName = "ASwarmOfNoKnownKind_IsRefused")]
     [TestCase("\"program\": \"guard\"", "\"program\": \"ghost\"", "program", TestName = "ASwarmWithNoSuchProgram_IsRefused")]
     [TestCase("\"program\": \"guard\"", "\"program\": \"basic\"", "program", TestName = "ASwarmOnAProgramOfTheLibrary_IsRefused")]
     public void ASwarmNoTripCouldFly_IsRefused(string find, string replace, string field) =>
         AssertOnlyError(Broken(find, replace), $"{Swarm}.{field}");
 
+    /// <summary>
+    /// A bot sent there with it would never lose it. Asked for at the fitting, since that is where it is missing, and only of what
+    /// such a bot may carry: the miner's drill, which no fighter takes, has none in this tree.
+    /// </summary>
+    [Test]
+    public void AStrength_IsAskedOfWhatAFighterMayCarry_AndOfNothingElse()
+    {
+        AssertOnlyError(
+            Valid().Edit(ContentTree.Fittings, "\"energy\": 1, \"strength\": 1000000 }", "\"energy\": 1 }"),
+            "fittings[1].strength", ContentTree.Fittings);
+        AssertOnlyError(
+            Valid().Edit(ContentTree.Fittings, "\"strength\": 1000000, \"tool\"", "\"tool\""),
+            "fittings[0].strength", ContentTree.Fittings);
+        Assert.That(Valid().Load().Catalog!.Fitting(new FittingId("drill"))!.Strength, Is.Null);
+
+        var peaceful = Valid().Edit(ContentTree.Fittings, "\"energy\": 1, \"strength\": 1000000 }", "\"energy\": 1 }")
+            .Write(ContentTree.Strata, ContentTree.FieldSite).Load();
+        Assert.That(Messages(peaceful), Is.Empty, "and of none where nobody shoots");
+    }
+
+    [TestCase("0")]
+    [TestCase("1000000001")]
+    public void AFittingsStrength_IsHeldToWhatADamageCanReach(string strength) => AssertFirstError(
+        Valid().Edit(ContentTree.Fittings, "\"strength\": 1000000, \"tool\"", $"\"strength\": {strength}, \"tool\""),
+        "fittings[0].strength");
+
+    /// <summary>One trip lands one item. Were it another, the scrap of a fight would land as metal ore.</summary>
+    [Test]
+    public void ScrapThatIsNotTheSitesYield_IsRefused()
+    {
+        AssertOnlyError(Broken("\"item\": \"ore\"", "\"item\": \"alloy\""), "strata[0].yields");
+        AssertOnlyError(WithRocks().Edit(ContentTree.Strata, "\"item\": \"ore\"", "\"item\": \"alloy\""), "strata[0].yields");
+
+        var none = Broken("\"item\": \"ore\"", "\"item\": \"alloy\"").Edit(ContentTree.Strata, "\"scrap\": 200000", "\"scrap\": 0").Load();
+        Assert.That(Messages(none), Is.Empty, "drones that leave none ask for nothing");
+    }
+
+    [Test]
+    public void ScrapOfTheRocksKind_OrTheDrones_IsRefused()
+    {
+        AssertOnlyError(WithRocks().Edit(ContentTree.Strata, "\"scrapKind\": \"scrap\"", "\"scrapKind\": \"rock\""), $"{Swarm}.scrapKind");
+        AssertOnlyError(Plain(Valid()).Edit(ContentTree.Strata, "\"scrapKind\": \"scrap\"", "\"scrapKind\": \"enemy\""), $"{Swarm}.scrapKind");
+    }
+
     /// <summary>A program may ask any property its kind declares, and a flier with no value for one could never be picked by it.</summary>
     [Test]
     public void AKindThatDeclaresWhatNoFlierCarries_IsRefused() => AssertOnlyError(
         Valid().Edit(
-            ContentTree.Targets, "\"label\": \"Enemy\", \"properties\": []",
-            "\"label\": \"Enemy\", \"properties\": [ { \"id\": \"mood\", \"label\": \"mood\", \"type\": \"number\", \"unit\": \"count\" } ]"),
+            ContentTree.Targets, "\"id\": \"strength\", \"label\": \"strength\"", "\"id\": \"mood\", \"label\": \"mood\""),
         $"{Swarm}.kind");
 
     /// <summary>One word for both would leave a program that says it with no way to tell a rock from a drone.</summary>
     [Test]
     public void ASwarmOfTheRocksOwnKind_IsRefused() => AssertOnlyError(
-        WithRocks().Edit(ContentTree.Strata, "\"kind\": \"rock\"", "\"kind\": \"enemy\""),
+        Plain(WithRocks()).Edit(ContentTree.Strata, "\"kind\": \"rock\"", "\"kind\": \"enemy\""),
         $"{Swarm}.kind");
 
     [Test]
     public void ASwarmItsBotsCannotTarget_IsRefused() => AssertOnlyError(
-        WithRocks().Edit(ContentTree.Purposes, "[ \"enemy\", \"rock\" ]", "[ \"rock\" ]")
+        WithRocks().Edit(ContentTree.Purposes, "[ \"enemy\", \"scrap\", \"rock\" ]", "[ \"rock\" ]")
             .Edit(ContentTree.Programs, "\"target\": \"enemy\"", "\"target\": \"rock\""),
         "strata[0].purpose");
 
@@ -164,23 +243,23 @@ public class SwarmLoaderTests
     /// <summary>With no range to circle at, its bot could not be flown at all.</summary>
     [Test]
     public void ASwarmSite_WhoseToolIsNoWeapon_IsRefused() => AssertOnlyError(
-        WithRocks().Edit(ContentTree.Fittings, ", \"weapon\": { \"bestRange\": 60000 }", ""), "strata[0].purpose");
+        WithRocks().Edit(ContentTree.Fittings, GunText, ""), "strata[0].purpose");
 
     /// <summary>It would stand at a rock to the work limit and take nothing, whether or not there are drones about.</summary>
     [Test]
     public void AFieldWithRocks_WhoseToolCutsNothing_IsRefused()
     {
-        AssertOnlyError(WithRocks().Edit(ContentTree.Fittings, "\"cutsPerTick\": 250, \"weapon\"", "\"cutsPerTick\": 0, \"weapon\""), "strata[0].purpose");
+        AssertOnlyError(WithRocks().Edit(ContentTree.Fittings, "\"purpose\": \"combat\", \"cutsPerTick\": 250", "\"purpose\": \"combat\", \"cutsPerTick\": 0"), "strata[0].purpose");
         AssertOnlyError(
             ContentTree.WithFighters().Write(ContentTree.Strata, ContentTree.FieldSite)
                 .Edit(ContentTree.Strata, "\"purpose\": \"mining\"", "\"purpose\": \"combat\"")
-                .Edit(ContentTree.Purposes, "[ \"enemy\" ]", "[ \"enemy\", \"rock\" ]"),
+                .Edit(ContentTree.Purposes, "[ \"enemy\", \"scrap\" ]", "[ \"enemy\", \"rock\" ]"),
             "strata[0].purpose");
     }
 
     [Test]
     public void ATool_ThatNeitherCutsNorShoots_IsRefused_WhereItsPurposeHasTargets() => AssertFirstError(
-        Valid().Edit(ContentTree.Fittings, ", \"weapon\": { \"bestRange\": 60000 }", "").Write(ContentTree.Strata, """{ "strata": [] }"""),
+        Valid().Edit(ContentTree.Fittings, GunText, "").Write(ContentTree.Strata, """{ "strata": [] }"""),
         "fittings[0].tool.cutsPerTick");
 
     [TestCase("0")]
@@ -193,7 +272,7 @@ public class SwarmLoaderTests
     [Test]
     public void AFieldWithSomeOfItsRockNumbers_IsAskedForTheRest()
     {
-        var result = Broken("\"field\": { ", "\"field\": { \"kind\": \"rock\", ").Edit(ContentTree.Purposes, "[ \"enemy\" ]", "[ \"enemy\", \"rock\" ]").Load();
+        var result = Broken("\"field\": { ", "\"field\": { \"kind\": \"rock\", ").Edit(ContentTree.Purposes, "[ \"enemy\", \"scrap\" ]", "[ \"enemy\", \"rock\" ]").Load();
 
         Assert.That(result.Errors.Select(e => e.Path), Is.SupersetOf(new[] { $"{Field}.sizes", $"{Field}.leastTotal", $"{Field}.stand" }), Messages(result));
     }
@@ -207,7 +286,7 @@ public class SwarmLoaderTests
         Assert.That(result.Errors.Select(e => e.Path), Does.Contain($"{Field}.kind").And.Contain($"{Field}.sizes"), Messages(result));
     }
 
-    /// <summary>Nothing comes home from drones alone yet, and an amount written here would be room kept for nothing.</summary>
+    /// <summary>What a fight brings home is what falls in it, and an amount written here would make a miner of a fighter.</summary>
     [Test]
     public void AFieldWithoutRocks_YieldsNothing() => AssertOnlyError(Broken("\"quantity\": 0", "\"quantity\": 1000"), "strata[0].yields");
 
@@ -221,7 +300,7 @@ public class SwarmLoaderTests
     public void TheShippedContent_HasNoSwarm_NoWeapon_AndNoSwarmProgram()
     {
         Assert.That(Shipped.Catalog.Strata.Select(s => s.Field?.Swarm), Is.All.Null);
-        Assert.That(Shipped.Catalog.Fittings.Select(f => f.Tool?.Weapon), Is.All.Null);
+        Assert.That(Shipped.Catalog.Fittings.Select(f => (f.Tool?.Weapon, f.Strength)), Is.All.EqualTo(((WeaponPart?)null, (long?)null)));
         Assert.That(Shipped.Catalog.SwarmPrograms, Is.Empty);
     }
 }

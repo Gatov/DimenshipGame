@@ -7,11 +7,12 @@ namespace Dimenship.Core.Content;
 /// and fittings. A drone nobody can build, store or refit would otherwise stand in the bot tier, where every rule about
 /// hangars and orders would have to learn to leave it out.
 /// <para>
-/// <see cref="Acceleration"/> is in millimetres per tick per tick, as a bot's is. It has no strength and leaves no scrap yet,
-/// since nothing can break it, and no turning: a flier that is steered spends no ticks on one.
+/// <see cref="Acceleration"/> is in millimetres per tick per tick, as a bot's is. It has no turning: a flier that is steered
+/// spends no ticks on one. <see cref="Strength"/> is the damage it takes before it is down, all of it one number where a bot has
+/// a fitting to break at a time, and <see cref="Scrap"/> what it then leaves where it fell, in milli-units, which may be nothing.
 /// </para>
 /// </summary>
-public sealed record DroneDefinition(long Acceleration, WeaponPart Weapon);
+public sealed record DroneDefinition(long Acceleration, WeaponPart Weapon, long Strength, long Scrap);
 
 /// <summary>
 /// What a site says about the swarm its fields hold (drone swarm spec, Decisions 1, 9 and 10): the rules the drones are grown
@@ -28,6 +29,10 @@ public sealed record DroneDefinition(long Acceleration, WeaponPart Weapon);
 /// <see cref="ContentCatalog.SwarmPrograms"/>. <see cref="SprintTicks"/> is the one number that gives every flier of the
 /// field its top speed, a bot's too (<see cref="Steering.TopSpeed"/>).
 /// </para>
+/// <para>
+/// <see cref="ScrapKind"/> is the kind of target a fallen drone's scrap is, and <see cref="LoadsPerTick"/> how much of it a bot
+/// takes aboard in a tick, in milli-units. The site says it and no tool does, since any bot loads scrap (Decision 14).
+/// </para>
 /// </summary>
 public sealed record SwarmRules(
     TargetKindId Kind,
@@ -39,8 +44,13 @@ public sealed record SwarmRules(
     long Near,
     long Far,
     long SprintTicks,
+    TargetKindId ScrapKind,
+    long LoadsPerTick,
     DroneDefinition Drone)
 {
+    /// <summary>What a program asks an enemy's strength by: the word of the kind in <c>targets.json</c>.</summary>
+    internal const string StrengthProperty = "strength";
+
     /// <summary>
     /// The most drones a swarm may have. Each weighs every bot, and each bot every drone, on every tick of a trip worked out
     /// whole at its launch, and the run keeps where each of them was at every tick.
@@ -48,11 +58,14 @@ public sealed record SwarmRules(
     public const int MostDrones = 32;
 
     /// <summary>
-    /// The properties a flier carries for a picker to ask, beside the engine's own: none, until there is damage for a
-    /// strength to be worn by. The loader holds the swarm's kind to declaring nothing else, as it holds a field's rocks to
+    /// The properties a flier carries for a picker to ask, beside the engine's own: the damage it can still take until it is
+    /// down. The loader holds the swarm's kind to declaring nothing else, as it holds a field's rocks and the swarm's scrap to
     /// <see cref="FieldRock.Carried"/>.
     /// </summary>
-    public static readonly IReadOnlyList<string> Carried = Array.Empty<string>();
+    public static readonly IReadOnlyList<string> Carried = new[] { StrengthProperty };
+
+    /// <summary>The most scrap a trip can find there, in milli-units: every drone of the largest swarm down.</summary>
+    public long MostScrap => Most * Drone.Scrap;
 
     /// <summary>
     /// What a trip's seed is turned by for its drones. Drawn from the seed itself, a drone's place would be made of the very

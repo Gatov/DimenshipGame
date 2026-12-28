@@ -131,25 +131,28 @@ internal static class ContentTree
             "transitTicks": 5,
             "field": { "unloadTicks": 2, "workLimit": 600,
                        "swarm": { "kind": "enemy", "program": "guard", "distance": 250000, "ring": 120000, "fewest": 3, "most": 5,
-                                  "near": 20000, "far": 40000, "sprintTicks": 3,
-                                  "drone": { "acceleration": 8000, "weapon": { "bestRange": 40000 } } } },
+                                  "near": 20000, "far": 40000, "sprintTicks": 3, "scrapKind": "scrap", "loadsPerTick": 100000,
+                                  "drone": { "acceleration": 8000, "strength": 1000000, "scrap": 200000, "weapon": { "bestRange": 40000, "farRange": 80000, "damage": 1, "fireTicks": 4, "turnSpeed": 200000 } } } },
             "botLimit": 2, "energyCost": 0, "hazardPermille": 0 } ] }
         """;
 
     /// <summary>
-    /// <see cref="WithMiners"/> with a purpose for fighting beside the mining one: the kind <c>enemy</c>, a gun that is a digger's
-    /// tool, and the one swarm program, Guard.
+    /// <see cref="WithMiners"/> with a purpose for fighting beside the mining one: the kinds <c>enemy</c> and <c>scrap</c>, a gun
+    /// that is a digger's tool, a plate of armour, and the one swarm program, Guard.
     /// </summary>
     public static MemoryContentFileSystem WithFighters() => WithMiners()
-        .Edit(Targets, "\"targetKinds\": [", "\"targetKinds\": [ { \"id\": \"enemy\", \"label\": \"Enemy\", \"properties\": [] },")
+        .Edit(Targets, "\"targetKinds\": [", "\"targetKinds\": [ { \"id\": \"enemy\", \"label\": \"Enemy\", \"properties\": [ { \"id\": \"strength\", \"label\": \"strength\", \"type\": \"number\", \"unit\": \"count\" } ] }, "
+            + "{ \"id\": \"scrap\", \"label\": \"Scrap\", \"properties\": [ { \"id\": \"load\", \"label\": \"load\", \"type\": \"number\", \"unit\": \"kg\" } ] },")
         .Edit(Fittings, "\"fittings\": [", """
             "fittings": [
                 { "id": "gun", "label": "Gun", "kind": "tool", "volume": 100, "mass": 100, "power": 0, "cost": [],
-                  "energy": 1, "tool": { "purpose": "combat", "cutsPerTick": 0, "weapon": { "bestRange": 60000 } } },
+                  "energy": 1, "strength": 1000000, "tool": { "purpose": "combat", "cutsPerTick": 0, "weapon": { "bestRange": 60000, "farRange": 120000, "damage": 1, "fireTicks": 4, "turnSpeed": 200000 } } },
+                { "id": "plate", "label": "Plate", "kind": "defense", "volume": 100, "mass": 100, "power": 0, "cost": [],
+                  "energy": 1, "strength": 1000000 },
             """)
         .Edit(Purposes, "\"purposes\": [", """
             "purposes": [
-                { "id": "combat", "label": "Fighting", "letter": "F", "targets": [ "enemy" ],
+                { "id": "combat", "label": "Fighting", "letter": "F", "targets": [ "enemy", "scrap" ],
                   "basicSets": [ { "frame": "digger", "fittings": [ { "socket": "tool", "fitting": "gun" } ] } ] },
             """)
         .Edit(Programs, "\"programs\": [", """
