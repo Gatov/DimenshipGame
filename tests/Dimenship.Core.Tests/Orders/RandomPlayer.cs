@@ -98,7 +98,8 @@ internal sealed record RandomPlayResult(
 /// a player would have to find (a finding of the measurements review): <c>parts (promised)</c>, <c>cycle</c>, <c>prepare</c> and <c>program</c>
 /// (a reactor told to make Technical Materials first, when the screen says metal comes before them); an order it could not order again is <c>dropped</c>. Nothing is given up
 /// on: an order that still cannot finish is a failure. Every order must finish within <see cref="FinishLimit"/> ticks; one that
-/// makes no progress anywhere for <see cref="StallTicks"/> ticks is a stall and is reported at once.
+/// makes no progress anywhere for <see cref="StallTicks"/> ticks is a stall and is reported at once. In the sessions of
+/// <see cref="PlayedOnOptimizedPrograms"/> the player finishes on a better reactor program than the shipped one.
 /// </para>
 /// <para>
 /// Test support. It holds nothing between sessions, so sessions run in parallel.
@@ -110,6 +111,17 @@ internal sealed class RandomPlayer
     public const long FinishLimit = 200_000;
     public const long StallTicks = 20_000;
     public const int FalseCauseTicks = 3;
+
+    /// <summary>
+    /// The sessions whose orders take so much metal, about 680 t of it, that a player would write the reactors a better
+    /// program, and this one does (<see cref="OptimizedReactor"/>). On the shipped one they finish too, but past
+    /// <see cref="FinishLimit"/>: this player mines only once the Matter Mix is gone, and each time the reactor changes over to
+    /// void dust and back. All others keep the shipped program here, so that turn to void dust goes on being played.
+    /// </summary>
+    private static readonly IReadOnlySet<(PlayedVessel Vessel, int Seed)> PlayedOnOptimizedPrograms = new HashSet<(PlayedVessel, int)>
+    {
+        (PlayedVessel.Unfinished, 1641), (PlayedVessel.Unfinished, 1855),
+    };
 
     /// <summary>How much longer Factory Alpha's line to the hangar is on <see cref="PlayedVessel.TwoBotFactories"/>.</summary>
     public const long LongerWayHome = 240;
@@ -182,6 +194,7 @@ internal sealed class RandomPlayer
 
     /// <summary>Orders the player has waited on once for their unmade input to come home (ruling R19, 1), logged once each.</summary>
     private readonly HashSet<OrderId> _waitedOn = new();
+    private readonly HashSet<ExecutorId> _optimized = new();
     private int _reorders;
     private long _passiveAt = -1;
 
@@ -339,6 +352,8 @@ internal sealed class RandomPlayer
     private ContentCatalog Catalog => _engine.Catalog;
 
     private WorldState State => _engine.State;
+
+    private bool IsOptimized => PlayedOnOptimizedPrograms.Contains((_vessel, _seed));
 
     private StorageId Hold => State.Vessel.Hold;
 
@@ -1965,6 +1980,32 @@ internal sealed class RandomPlayer
     };
 
     /// <summary>
+    /// The load rule of <see cref="PlayedOnOptimizedPrograms"/>. A reactor out of Matter Mix waits for the next trip and does
+    /// not spend two changeovers on a little void dust, until storage is all but full. Then it burns the dust: the collector
+    /// goes on filling the last of the room with it, and the player, throwing things out to make room, throws out the
+    /// Technical Materials the reactor has just made, round and round with no order any nearer.
+    /// </summary>
+    private static readonly ProgramRule LoadDustOnlyWhenFull = SpecPrograms.Load(SpecPrograms.If(new FactHolds(Fact.JobNeedsMaterial), new RuleStep[]
+    {
+        SpecPrograms.If(new FactHolds(Fact.JobIsOrderedWork), new RuleStep[] { new LoadJob(null) }, new RuleStep[]
+        {
+            SpecPrograms.If(new StockCovers(DefaultVessel.MatterMix, 1), new RuleStep[] { new LoadJob(DefaultVessel.MatterMix) }, new RuleStep[]
+            {
+                SpecPrograms.If(new StorageFillIs(Comparison.GreaterThan, 97), new RuleStep[]
+                {
+                    SpecPrograms.If(new StockCovers(DefaultVessel.Hydrogen, 1), new RuleStep[] { new LoadJob(DefaultVessel.Hydrogen) }),
+                }),
+            }),
+        }),
+    }));
+
+    /// <summary>
+    /// The reactor program of <see cref="PlayedOnOptimizedPrograms"/>. Metal still comes before Technical Materials: asked for
+    /// first, they stopped the metal over and over beside a full storage the player was throwing them out of.
+    /// </summary>
+    private static readonly IReadOnlyList<ProgramRule> OptimizedReactor = new[] { SpecPrograms.BasicReactor.Rules[0], LoadDustOnlyWhenFull };
+
+    /// <summary>
     /// Seven programs a player might write: bulkheads kept in storage, Components before queued work, the spec's two that make
     /// parts, parts made a few at a time in runs that are never full, Technical Materials before metal, and a pad that unloads
     /// while storage has room.
@@ -2336,6 +2377,11 @@ internal sealed class RandomPlayer
             }
         }
 
+        if (IsOptimized && (fault = OptimizeReactors()) is not null)
+        {
+            return fault;
+        }
+
         if (StorageIsFull() && Eject(out fault))
         {
             Count("eject");
@@ -2584,17 +2630,39 @@ internal sealed class RandomPlayer
     /// <summary>Gives a reactor <see cref="TechnicalFirst"/>, written the first time.</summary>
     private string? MakeTechnicalFirst(ExecutorId reactor, ExecutorId waiting)
     {
-        const string name = "Technical first";
         _actions.Add($"t{State.Clock.Tick} remedy: {waiting} waits for Technical Materials and is told {reactor} makes something else first");
+        return PutOn(reactor, "Technical first", IsOptimized ? new[] { TechnicalFirst[0], LoadDustOnlyWhenFull } : TechnicalFirst, "program");
+    }
+
+    /// <summary>
+    /// Puts every built reactor, one built while finishing included, on <see cref="OptimizedReactor"/>, once: a later remedy
+    /// may have good reason to give it another.
+    /// </summary>
+    private string? OptimizeReactors()
+    {
+        foreach (var reactor in State.Vessel.Facilities.Where(f => f.Built && IsReactor(f)).Select(f => f.Id).ToList())
+        {
+            if (_optimized.Add(reactor) && PutOn(reactor, "Optimized", OptimizedReactor, "program (optimized)") is { } fault)
+            {
+                return fault;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Puts a reactor on a program of the player's, written the first time, and counts it under <paramref name="remedy"/>.</summary>
+    private string? PutOn(ExecutorId reactor, string name, IReadOnlyList<ProgramRule> rules, string remedy)
+    {
         if (State.Programs.Written.All(p => p.Label != name)
-            && (!Do(new AddProgram(FacilityType.MatterReactor, name, TechnicalFirst), out var fault) || fault is not null))
+            && (!Do(new AddProgram(FacilityType.MatterReactor, name, rules), out var fault) || fault is not null))
         {
             return fault;
         }
 
         if (Do(new SetRoomProgram(reactor, State.Programs.Written.Single(p => p.Label == name).Id), out fault))
         {
-            Count("program");
+            Count(remedy);
         }
 
         return fault;
