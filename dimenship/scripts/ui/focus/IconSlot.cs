@@ -1,3 +1,4 @@
+using Dimenship.ShellModel;
 using Godot;
 
 namespace Dimenship.Ui;
@@ -75,6 +76,22 @@ public sealed partial class IconSlot : TextureRect
 
     /// <summary>Swaps the icon shown, for a slot whose subject changes between snapshots.</summary>
     public void SetIcon(string domain, string name) => SetPath($"{Root}/{domain}/{name}.svg");
+
+    /// <summary>
+    /// Shows a stage's or an item's icon, and empties the slot for none. Whether an empty slot then shows is the
+    /// caller's to say: one line hides it, and a row beside others keeps its space.
+    /// </summary>
+    public void SetIcon(StageIcon? icon)
+    {
+        if (icon is { } shown)
+        {
+            SetIcon(shown.Domain, shown.Name);
+        }
+        else
+        {
+            Clear();
+        }
+    }
 
     /// <summary>Swaps the art shown by full path, with the same remembered-path guard.</summary>
     public void SetPath(string path)

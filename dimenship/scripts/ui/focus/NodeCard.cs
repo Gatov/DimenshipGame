@@ -160,7 +160,6 @@ public abstract partial class NodeCard : Control
         _bareMark.GrowVertical = GrowDirection.Both;
         AddChild(_bareMark);
 
-        ApplyDimming();
         ApplyBare();
 
         // Focus is drawn the same way selection is, because a card has no chrome to spare for a
@@ -170,7 +169,7 @@ public abstract partial class NodeCard : Control
 
         // Here and not in the constructor: Godot turns processing on at READY for any node that
         // overrides _Process, and every card would then redraw every frame for nothing.
-        SetProcess(_selected && _sinceSelectedMs < SelectionHalo.PulseMs);
+        SetProcess(false);
     }
 
     /// <summary>
@@ -262,11 +261,6 @@ public abstract partial class NodeCard : Control
 
     private void ApplyBare()
     {
-        if (_body is null || _badgeChip is null)
-        {
-            return;
-        }
-
         _body.Visible = !_bare;
         _badgeChip.Visible = !_bare;
         _bareMark.Visible = _bare;
@@ -295,17 +289,12 @@ public abstract partial class NodeCard : Control
     /// by its dashed outline, its faded readings and its phase word.
     /// </para>
     /// <para>
-    /// Called from <see cref="_Ready"/> as well, because a card can be told it is unbuilt before
-    /// its body exists. Every row is made in <see cref="BuildBody"/>, so none is added after.
+    /// A card starts as a built one, which is dimmed nowhere, so nothing calls this before the first
+    /// <see cref="SetBuilt"/>. Every row is made in <see cref="BuildBody"/>, so none is added after.
     /// </para>
     /// </summary>
     private void ApplyDimming()
     {
-        if (_body is null || _badgeChip is null)
-        {
-            return;
-        }
-
         var modulate = _built ? Colors.White : ShellPalette.UnbuiltModulate;
         _badgeChip.Modulate = modulate;
         foreach (var child in _body.GetChildren())
@@ -506,39 +495,24 @@ public abstract partial class NodeCard : Control
     /// Sets the card's headline reading: a caption saying what is being reported, and the value
     /// itself. Colour never travels alone — the value is always a word or a quantity that says the
     /// same thing the colour does.
-    /// </summary>
-    protected void Status(string caption, string value, Color color) => Status(caption, value, color, null);
-
-    /// <summary>
-    /// The headline with a stage icon before the value, and an item icon between them when the
+    /// <para>
+    /// A stage icon may stand before the value, and an item icon between them when the
     /// value is an amount of that item (the base graph icons spec, Decisions 1 and 2). The icons
     /// carry what the words used to, so the value can be a reading alone (<c>800 kg</c>) where a
     /// sentence was cut to an ellipsis. The stage icon takes the value's colour, so the colour still
     /// never travels alone: the icon is a shape that says the same thing.
+    /// </para>
     /// </summary>
-    protected void Status(string caption, string value, Color color, StageIcon? stage, ItemId? item = null)
+    protected void Status(string caption, string value, Color color, StageIcon? stage = null, ItemId? item = null)
     {
-        if (stage is { } icon)
+        _stage.SetIcon(stage);
+        _stage.Visible = stage is not null;
+        if (stage is not null)
         {
-            _stage.SetIcon(icon.Domain, icon.Name);
             _stage.SetTint(color);
         }
-        else
-        {
-            _stage.Clear();
-        }
 
-        _stage.Visible = stage is not null;
-
-        if (item is { } shown)
-        {
-            _item.SetIcon("item", shown.Value);
-        }
-        else
-        {
-            _item.Clear();
-        }
-
+        _item.SetIcon(ItemIcon(item));
         _item.Visible = item is not null;
 
         // An empty caption hides its label, so the value starts where the caption would have: a
@@ -555,6 +529,9 @@ public abstract partial class NodeCard : Control
         }
     }
 
+    /// <summary>An item's icon, or none for no item.</summary>
+    protected static StageIcon? ItemIcon(ItemId? item) => item is { } shown ? new StageIcon("item", shown.Value) : null;
+
     /// <summary>
     /// A plain text row. <paramref name="reading"/> marks a row of readings, such as counts,
     /// quantities and percentages, which draws in <see cref="ShellTheme.Value"/>'s fixed-width
@@ -562,8 +539,17 @@ public abstract partial class NodeCard : Control
     /// </summary>
     protected static Label Row(VBoxContainer column, Color color, bool reading = false)
     {
-        // Ellipsised rather than allowed to run: a card is a fixed cell on a grid, and a row that
-        // overflowed would print across the card beside it.
+        var label = RowText(color, reading);
+        column.AddChild(label);
+        return label;
+    }
+
+    /// <summary>
+    /// The text of a row, with an icon beside it or without. Ellipsised rather than allowed to run: a card is a
+    /// fixed cell on a grid, and a row that overflowed would print across the card beside it.
+    /// </summary>
+    private static Label RowText(Color color, bool reading)
+    {
         var label = new Label { TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
         if (reading)
         {
@@ -572,7 +558,6 @@ public abstract partial class NodeCard : Control
 
         label.AddThemeColorOverride("font_color", color);
         label.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
-        column.AddChild(label);
         return label;
     }
 
@@ -722,24 +707,16 @@ public abstract partial class NodeCard : Control
             _icon = new IconSlot(IconSlot.RowSize, _color);
             AddChild(_icon);
 
-            // Ellipsised for the reason every card row is: a card is a fixed cell on a grid.
-            _text = new Label
-            {
-                TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
-                SizeFlagsHorizontal = SizeFlags.ExpandFill,
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-            if (_reading)
-            {
-                _text.ThemeTypeVariation = ShellTheme.Value;
-            }
-
-            _text.AddThemeColorOverride("font_color", _color);
-            _text.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
+            _text = RowText(_color, _reading);
+            _text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            _text.VerticalAlignment = VerticalAlignment.Center;
             AddChild(_text);
         }
 
-        /// <summary>The row in another colour, icon and text alike, for a row whose standing can change.</summary>
+        /// <summary>
+        /// The row in another colour, icon and text alike, for a row whose standing can change (a service that is
+        /// held, an unbuilt slot's verdict). The colour given at construction is the row's until this is called.
+        /// </summary>
         public void Tint(Color color)
         {
             if (color == _color)
@@ -780,28 +757,9 @@ public abstract partial class NodeCard : Control
         /// </summary>
         public void Set(StageIcon? icon, string text)
         {
-            if (icon is { } shown)
-            {
-                _icon.SetIcon(shown.Domain, shown.Name);
-            }
-            else
-            {
-                _icon.Clear();
-            }
-
+            _icon.SetIcon(icon);
             _icon.Visible = icon is not null;
-
             _text.Text = text;
-        }
-
-        /// <summary>
-        /// Colours both halves, for a line whose colour says something that changes (an unbuilt slot's verdict).
-        /// The colour given at construction is the row's until this is called.
-        /// </summary>
-        public void SetTint(Color color)
-        {
-            _icon.SetTint(color);
-            _text.AddThemeColorOverride("font_color", color);
         }
     }
 

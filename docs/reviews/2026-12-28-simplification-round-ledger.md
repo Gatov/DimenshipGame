@@ -172,8 +172,7 @@ Each was seen on the starting commit (`6e38026`), and no file the game ships has
   `FrameArtSerializer.Check`. Fix: one loader for the three. It would want one result record too, an `ArtLoadResult<T>` for `FrameArtLoadResult`,
   `SceneArtLoadResult` and `RigLoadResult`, which are the same record of three types. Not done: the callers are components 21, 22 and 23, and here
   alone the shared result was eight lines fewer for a loader with two type parameters and a delegate.
-- **`BaseGraphFocus.Magnification` is `GraphCamera.View.Scale` written again** (`BaseGraphFocus.cs:102`), beside the `Camera` that has it. Fix:
-  `Camera.Scale`. Not done: component 5.
+- *Done with component 5:* `BaseGraphFocus.Magnification` was `GraphCamera.View.Scale` written again.
 
 ### Inside them, and left
 
@@ -182,3 +181,48 @@ Each was seen on the starting commit (`6e38026`), and no file the game ships has
   records that `CovertStage`, `RigView` and the tests make use of, to save work nobody has seen the cost of.
 - **`StrokeTrace.At` measures the whole drawing each time it is asked.** The lengths never change, and `LaserArt` asks whenever the trace moves. Fix: `SvgDrawing`
   or `LaserArt` keeps them. Not done: more to read, and only worth it if a trace is ever seen to stutter.
+
+## 5. The base graph
+
+### Faults, which a pass may not mend
+
+Both were read in the code of the starting commit (`8b67ed4`) and not seen in the running game.
+
+- **A Launch Pad at rest calls itself a mission dock.** Its card's line is `MISSION DOCK · UNCONFIGURED`, because `ExecutorCard.Spaced`
+  (`ExecutorCard.cs:356`) spells the enum's name, where the inspector says LAUNCH PAD (`CatalogWords.FacilityKind`, whose comment gives this very
+  case as its reason). The other three kinds read the same either way. Fix: `Labels.FacilityKind`, and `Spaced` goes, about 20 lines. Not done: a
+  word on the card changes.
+- **A storage that has left the snapshot reads ABSENT over its last contents.** `StorageCard.Refresh` (`StorageCard.cs:114`) returns with the meter, the
+  cells and the tooltip as they were, and `ExecutorCard.Refresh` (`ExecutorCard.cs:101`) empties its gauge there and says why, but leaves its other rows. Nothing
+  in play takes a storage or a facility away. Fix: empty the rest. Not done: what is drawn would change.
+
+### Outside the graph's files
+
+- **"Show this icon, or empty the slot for none" is written out four times in the inspector**: `FacilityInspectorPanel.cs:122`, `inspector/RowList.cs:128`,
+  `RoomControls.cs:297` and `MakeControls.cs:251`. Fix: `IconSlot.SetIcon(StageIcon?)`, which is there since this pass. About six lines fewer in each. Not
+  done: component 26.
+- **Six loops still empty a container by hand** where `ShellTheme.Clear` does it: `demo/BriefingPanel.cs:399`, `demo/ObjectiveChecklist.cs:69` and
+  `launch/LaunchHoloscreen.cs:875`, `1040`, `1133` and `1210`. Not done: components 22 and 25.
+- **A dashed outline round a box is worked out in five places**: `NodeCard.Outline` (`NodeCard.cs:416`), `launch/FittingBox.cs:249`, `launch/LaunchHoloscreen.cs:1001`,
+  `missions/MissionFeedView.cs:284` and `ShellTheme.DashedChip` (`ShellTheme.cs:827`). Fix: `ShellTheme.DrawDashedBox`, which takes the size, the inset, the colour and the width.
+  The card's inset would be below nothing, since its outline stands outside it. Not done: `ShellTheme.cs` belongs to component 20, and the callers to 22 and 24. The comment on
+  `DrawDashedPolyline` (`ShellTheme.cs:545`) also still says it has two callers.
+- **A reading at micro size in a colour of its own is put together by hand in five places**: `NodeCard.RowText`, `StatusBar.cs:328`, `launch/FlightPlanStage.cs:571`,
+  `launch/TripBar.cs:179` and `panels/PadControls.cs:220`. Fix: a factory beside `ShellTheme.Text`. Not done: component 20.
+- **`ShellTheme.Tint` is not used where it would be asked most.** Each call makes a `StringName` of `font_color` for every question it puts to the label, two or three of them, so
+  a card's headline keeps its last colour in a field instead (`NodeCard.cs:82`, `525`) and `IconRow.Tint` does the same. Fix: `ShellTheme` keeps the name
+  once, and both use `Tint`. About eight lines fewer. Not done: component 20, and with `Tint` as it is each refresh of each card would allocate more.
+- **Two members of the graph's shell types are used by tests alone**: `GraphGeometry.CellRect` (`GraphGeometry.cs:30`) and `GraphGrid.ContentSize`
+  (`GraphGrid.cs:52`). `BaseGraphFocus.Build` measures its own cards, because the grid's size leaves out one drawn in the unplaced strip. Fix: drop them with their tests, or leave
+  them. Not done: component 4's files, and tests would go.
+
+### Inside them, and left
+
+- **A click on a card or an edge applies the selection twice.** `BaseGraphFocus.Select` (`BaseGraphFocus.cs:775`) sets it and draws it, and the
+  `SelectionChanged` it then raises comes back through `ShellRoot` to `OnSelectionChanged`, which does both again. Fix: drop the two lines. Not done: the halo would be set after the
+  inspector and the console are redrawn and not before, which only a look at the game can pass.
+- **Three comments say what is no longer so.** `GraphCanvas.Rounded` (`GraphCanvas.cs:331`): a corner short of room does not keep its hard turn, its radius shrinks to half the shorter
+  segment, and only a segment of no length turns hard. `GraphCode` (`GraphLegend.cs:53`): there are no labels along the edges, and the legend alone asks it.
+  `ComputingCard.Refresh` (`ComputingCard.cs:61`): it does read the snapshot, as its first line says. Not done: a comment is edited where its code is, and none of this code changed.
+- **The halo's soft pass is a bare `3f`** (`NodeCard.cs:371`), "as under a laser trace", and `LaserArt.HaloWidths` is that number, which the mission scene uses already. Fix: that
+  constant. Not done: no line fewer, and the graph would name a file of the demo's until X1 gives the glass a folder of its own.

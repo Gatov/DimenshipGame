@@ -262,7 +262,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   priority, amend, move or reassign control: the player cancels and orders again.
 - **The base graph's camera**
   is parked as a `GraphView` for a trip to another view and back, since
-  `Zone.Show` frees the panel on every view change — and `BaseGraphFocus.OnMount` restores the pair
+  `Zone.Show` frees the panel on every view change — and `BaseGraphFocus.OnMount` takes the parked one
   **and then calls `ApplyTransform()` again**, which is easy to leave out and is the only thing that
   writes the canvas's `Position` and `Scale`; `_Ready` has already run by then, with the resting
   camera. Session-lifetime state, deliberately not in `user://layout.json`. Alongside it,

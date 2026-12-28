@@ -52,12 +52,7 @@ public sealed partial class RecipeRow : HBoxContainer
         _current = current;
         _next = next;
 
-        foreach (var child in GetChildren())
-        {
-            RemoveChild(child);
-            child.QueueFree();
-        }
-
+        ShellTheme.Clear(this);
         if (current is { } from)
         {
             Recipe(from);
