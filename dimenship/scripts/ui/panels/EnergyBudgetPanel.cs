@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Dimenship.Core.Simulation;
 using Dimenship.Shell;
+using Dimenship.ShellModel.Computing;
 using Godot;
 
 namespace Dimenship.Ui;
@@ -91,14 +92,14 @@ public sealed partial class EnergyBudgetPanel : PanelBase
     }
 
     /// <summary>
-    /// Everything that draws power, in the order the engine grants it: sinks, then facilities,
+    /// Everything that draws power, in the order the engine grants it: sinks, the computer, then facilities,
     /// then transport lines. A budget that listed only some of its consumers would not add up to
     /// the draw shown above it, which is the one thing this panel exists to make true.
     /// </summary>
     private static List<Consumer> Consumers(WorldSnapshot snapshot)
     {
         var consumers = new List<Consumer>(
-            snapshot.Sinks.Count + snapshot.Executors.Count + snapshot.Transports.Count);
+            snapshot.Sinks.Count + 1 + snapshot.Executors.Count + snapshot.Transports.Count);
 
         // Each kind brings its own glyph, so the list reads as three kinds of consumer rather than
         // as one undifferentiated column. A sink is the only one with no thing behind it to draw:
@@ -106,6 +107,12 @@ public sealed partial class EnergyBudgetPanel : PanelBase
         foreach (var sink in snapshot.Sinks)
         {
             consumers.Add(new Consumer(sink.Label, sink.PowerDraw, "status", "energy"));
+        }
+
+        // What the tick charged, not what the computer draws now, which a command may have changed since.
+        if (snapshot.Computer is { } computer)
+        {
+            consumers.Add(new Consumer(ComputingReport.Title, computer.PowerDrawLastTick, "facility", "computing"));
         }
 
         foreach (var executor in snapshot.Executors)

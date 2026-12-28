@@ -156,7 +156,11 @@ public sealed partial class SimulationEngine
             State.Vessel.Energy.DrawLastTick += sink.PowerDraw;
         }
 
-        State.Vessel.Energy.DrawLastTick += computer?.PowerDraw ?? 0;
+        if (computer is not null)
+        {
+            State.Vessel.Energy.DrawLastTick += computer.PowerDraw;
+            State.Vessel.Computer!.PowerDrawLastTick = computer.PowerDraw;
+        }
 
         foreach (var executor in State.Vessel.Facilities)
         {

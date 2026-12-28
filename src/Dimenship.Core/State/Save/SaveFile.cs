@@ -134,13 +134,15 @@ public sealed record VesselDto
     public ComputerDto? Computer { get; init; }
 }
 
-/// <summary>The vessel's computer: its model, and whether a simulation is open on it (version 20). What is in use is worked out and never written.</summary>
+/// <summary>The vessel's computer: its model, whether a simulation is open on it and what the last tick charged for it (version 20). What is in use is worked out and never written.</summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ComputerDto
 {
     public string? Model { get; init; }
 
     public bool? SimulationOpen { get; init; }
+
+    public long? PowerDrawLastTick { get; init; }
 }
 
 /// <summary>

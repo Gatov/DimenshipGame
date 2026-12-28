@@ -1730,6 +1730,7 @@ public class WorldSaveTests
 
     [TestCase("model")]
     [TestCase("simulationOpen")]
+    [TestCase("powerDrawLastTick")]
     public void AComputerWithoutAField_IsRefused(string field)
     {
         var tree = System.Text.Json.Nodes.JsonNode.Parse(WorldSave.Write(Shipped.Catalog, Shipped.ReadyState()))!;

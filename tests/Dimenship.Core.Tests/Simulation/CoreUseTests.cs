@@ -2,6 +2,7 @@ using Dimenship.Core.Content;
 using Dimenship.Core.Production;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
+using Dimenship.Core.State.Save;
 using Dimenship.Core.Tests.Content;
 using Dimenship.Core.Tests.Orders;
 using NUnit.Framework;
@@ -175,6 +176,37 @@ public class CoreUseTests
 
         Assert.That(Room(engine, A).Wait, Is.EqualTo(RoomWait.NoPower));
         Assert.That(engine.Snapshot.Energy.Draw, Is.LessThanOrEqualTo(420).And.GreaterThanOrEqualTo(325));
+    }
+
+    /// <summary>
+    /// Whoever lists what draws power has the computer's part too, or the list does not add up to the draw above it: while a room starts, after a
+    /// command that changes what is in use, and on a loaded vessel that has not moved.
+    /// </summary>
+    [Test]
+    public void EverythingThatDraws_AddsUpToTheVesselsDraw()
+    {
+        static void AddsUp(SimulationEngine engine, string when)
+        {
+            var now = engine.Snapshot;
+            Assert.That(
+                now.Sinks.Sum(s => s.PowerDraw) + now.Computer!.PowerDrawLastTick + now.Executors.Sum(e => e.PowerDraw) + now.Transports.Sum(t => t.PowerDraw),
+                Is.EqualTo(now.Energy.Draw), when);
+        }
+
+        var engine = Shipped.StockedEngine();
+        for (var i = 0; i < 50; i++)
+        {
+            engine.Advance(1);
+            AddsUp(engine, $"tick {engine.State.Clock.Tick}");
+        }
+
+        Assert.That(engine.Execute(new OpenSimulation()), Is.TypeOf<CommandAccepted>());
+        Assert.That(engine.Snapshot.Computer!.PowerDraw, Is.EqualTo(engine.Snapshot.Computer.PowerDrawLastTick + 160), "fixture: the next tick pays more");
+        AddsUp(engine, "after a command, while paused");
+
+        var read = WorldSave.Read(WorldSave.Write(engine.Catalog, engine.State), engine.Catalog, Shipped.ReadyScenarios);
+        Assert.That(read.Errors, Is.Empty);
+        AddsUp(new SimulationEngine(engine.Catalog, read.State!), "loaded");
     }
 
     [Test]

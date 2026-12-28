@@ -93,6 +93,7 @@ public class SimulationCommandTests
 
         Assert.That(engine.Snapshot.Energy.Draw, Is.EqualTo(twin.Snapshot.Energy.Draw + 160));
         engine.State.Vessel.Energy.DrawLastTick -= 160;
+        engine.State.Vessel.Computer!.PowerDrawLastTick -= 160;
         Accepted(engine, new CloseSimulation());
         Assert.That(WorldSave.Write(engine.Catalog, engine.State), Is.EqualTo(WorldSave.Write(twin.Catalog, twin.State)));
     }

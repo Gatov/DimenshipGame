@@ -38,6 +38,7 @@ public static partial class WorldSave
                 {
                     Model = new ComputerId(read.Text(computer.Model, "vessel.computer.model")),
                     SimulationOpen = read.Value(computer.SimulationOpen, "vessel.computer.simulationOpen"),
+                    PowerDrawLastTick = read.Value(computer.PowerDrawLastTick, "vessel.computer.powerDrawLastTick"),
                 }
                 : null,
         };

@@ -655,4 +655,7 @@ public sealed class ComputerInstance
     /// the shell's to know: the kernel needs only that the computer is busy with it.
     /// </summary>
     public bool SimulationOpen { get; set; }
+
+    /// <summary>What the last tick charged for it, kept as every other consumer's is, so that a loaded vessel's draw adds up before it has moved.</summary>
+    public long PowerDrawLastTick { get; set; }
 }

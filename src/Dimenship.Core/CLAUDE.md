@@ -131,6 +131,7 @@ and `2026-12-25-bot-equipment-and-robotics-design.md` ("the equipment spec").
 - **A simulation is one fact, `ComputerInstance.SimulationOpen`** (Decision 6), set by `OpenSimulation` and `CloseSimulation`. Which trip and which crew is the shell's.
   Opening one is refused while its micro-cores are not free; it stands in no line and takes no game time.
 - **The computer's draw is standing draw**, read as the tick begins and paid beside the sinks', so it is never refused and does not depend on which room starts first.
+  A list of who draws takes `ComputerReading.PowerDrawLastTick`, what the tick charged; `PowerDraw` is what the next one will.
 - **What a room waits for is `RoomState.ForCores`**, which says whether another is before it: enough may be free and the room still have to wait.
 - `Orders/CoreWitness` holds random play to all of this by its own sum. It must never ask `CoreUse`.
 
@@ -251,7 +252,7 @@ rather than reusing it, and `WorldSave` maps between them, one method per part o
   loader, and `TryParse` alone accepts `"42"`.
 - **Sets are written sorted** and ordered collections as arrays, so two saves of one world are
   byte-identical and a diff between saves means something.
-- Saves are **version 20**, in which the vessel has its `computer` (optional: the `model` it is and whether a `simulationOpen`) and a batch the tick it asked for
+- Saves are **version 20**, in which the vessel has its `computer` (optional: the `model` it is, whether a `simulationOpen`, and its `powerDrawLastTick`) and a batch the tick it asked for
   micro-cores (`askedAtTick`, optional). Refused by path are a computer the catalog lacks, one the scenario has and the save does not or the other way
   about, and an `askedAtTick` on a batch with a run started, on a vessel with no computer, below 0 or past the save (`CheckComputer`, `CheckLine`).
   In version 19 each socket of a build says whether its fitting is `broken`, and each mission keeps its bots' `names`, one a bot (the

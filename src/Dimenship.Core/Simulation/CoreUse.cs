@@ -36,6 +36,12 @@ public sealed record ComputerReading(
     long ResearchNeeds,
     long PowerDraw)
 {
+    /// <summary>
+    /// What the last tick charged for it, as a facility's and a line's draw is. A list of who draws takes this and not
+    /// <see cref="PowerDraw"/>, or it would not add up to the vessel's draw after a command or a start.
+    /// </summary>
+    public long PowerDrawLastTick { get; init; }
+
     /// <summary>May be more than <see cref="Capacity"/>: one room may always work, whatever else is in use.</summary>
     public long InUse => Facilities + Programs + Simulation;
 
@@ -133,6 +139,9 @@ internal sealed class CoreUse(ContentCatalog catalog, WorldState state, Resolver
         var simulation = open ? computer.Simulation : 0;
         return new ComputerReading(
             computer.Id, computer.Capacity, facilities, programs, simulation, open, computer.Simulation, computer.Research,
-            computer.DrawAt(facilities + programs + simulation));
+            computer.DrawAt(facilities + programs + simulation))
+        {
+            PowerDrawLastTick = state.Vessel.Computer.PowerDrawLastTick,
+        };
     }
 }

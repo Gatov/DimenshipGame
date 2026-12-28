@@ -140,7 +140,7 @@ public static partial class WorldSave
             }
             : null,
         Computer = vessel.Computer is { } computer
-            ? new ComputerDto { Model = computer.Model.Value, SimulationOpen = computer.SimulationOpen }
+            ? new ComputerDto { Model = computer.Model.Value, SimulationOpen = computer.SimulationOpen, PowerDrawLastTick = computer.PowerDrawLastTick }
             : null,
     };
 

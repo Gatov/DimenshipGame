@@ -66,6 +66,8 @@ Where Part 1 differs from the text of its tasks.
 - **Who is first in line is `CoreUse.FirstInLine`**, and not the engine's, because the snapshot says it too and is never handed the engine.
 - **A target's stages count nothing in a program's length.** The target is one action, whatever picks it. No facility's program has one today.
 - **A save that names another computer than its scenario is not drift**, only one that has a computer where the scenario has none, or the other way about. An upgrade will change the id.
+- **The Energy Budget panel lists the computer**, which no task named. It adds up who draws, and without the computer it fell short of the draw above it. What the tick charged is kept
+  (`ComputerInstance.PowerDrawLastTick`, saved in version 20, and read as `ComputerReading.PowerDrawLastTick`), since `PowerDraw` is what the next tick will charge.
 - **Until Part 2, Central Computing's card shows the draw to be on (0.3 MW) and the capacity**, neither of them live, so it reads less than the computer draws.
 - **`ComputerId` is with the other content ids**, in `ContentIds.cs`. In the tests a dock is made by `ContentTree.WithDock`, since one may use nothing at work.
 - **Random play closes an open simulation before its finishing part**, which is played with the remedies the room programs' design names and nothing else in the way.

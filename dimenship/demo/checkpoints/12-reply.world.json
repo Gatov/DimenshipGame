@@ -4782,7 +4782,8 @@
       },
       "computer": {
         "model": "central_computing_mk1",
-        "simulationOpen": false
+        "simulationOpen": false,
+        "powerDrawLastTick": 391
       }
     },
     "tasks": {
