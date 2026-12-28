@@ -322,13 +322,13 @@ internal sealed partial class FieldTrip
     /// left is a candidate numbered as the field numbers it, with its distance in the plane from where the bot is, its
     /// locks (the <b>other</b> bots targeting it, so a bot alone on a rock reads 0) and what is left of it as its load;
     /// <see cref="TargetPicker"/> does the rest. A target of a kind the field has none of matches nothing, and weighs
-    /// nothing. <paramref name="weighed"/> is the pick's working while a trace is asked for, and null otherwise.
+    /// nothing; nor does a rock for a bot with no hold, which would stand at it taking nothing. <paramref name="weighed"/> is the pick's working while a trace is asked for, and null otherwise.
     /// </summary>
     private Target? Choose(Unit unit, SetTarget target, out Weighing? weighed)
     {
         weighed = null;
         List<TargetCandidate> candidates;
-        if (unit is Bot && _rules.HasRocks && target.Kind == _rules.Kind)
+        if (unit is Bot { Reading.Hold: > 0 } && _rules.HasRocks && target.Kind == _rules.Kind)
         {
             candidates = RocksLeft(unit);
         }

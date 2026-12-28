@@ -322,8 +322,7 @@ public class SwarmRunTests
     }
 
     /// <summary>
-    /// One field with both, one bot for each. The rock and the drone are both number 1, which a target known by its number
-    /// alone would take for one thing. The rocks fill the hold, and that recalls the crew.
+    /// One field with both, one bot for each. The rocks fill the hold, and that recalls the crew.
     /// </summary>
     [Test]
     public void ABot_CutsRocksInAFieldWithASwarm()
@@ -345,6 +344,82 @@ public class SwarmRunTests
         var small = FieldRun.Of(rules, rocks, FieldVessel.MatterMix, 1_600_000, Crew(mines, Attack), catalog, OneDrone);
         Assert.That(small.Report[^1].Kind, Is.EqualTo(RunNoteKind.HoldFull));
         Assert.That(small.WorkTicks, Is.LessThan(rules.WorkLimit));
+    }
+
+    private static readonly FieldRules Mixed = FieldVessel.Field with { Swarm = SwarmVessel.Swarm };
+
+    private static readonly FieldRock[] OneRock = { new(new FieldPoint(100_000, 0), 3_200_000) };
+
+    private static ContentCatalog Miners(long carries = 1_600_000) => SwarmVessel.Builder(Idle, carries: carries, cutsPerTick: 200_000).Catalog();
+
+    /// <summary>
+    /// To a rock, off to a drone, and back to the same rock. In between it is at no rock, and one that still believed itself at
+    /// the first would begin to cut it from wherever it was.
+    /// </summary>
+    [Test]
+    public void ABotThatLeavesARockToFight_FliesBackToIt()
+    {
+        var program = SwarmVessel.Program(SwarmVessel.Rule("Both", new Branch(
+            new FactHolds(Fact.AtCraft),
+            new RuleStep[] { new SetTarget(Mixed.Kind, new[] { SwarmVessel.Nearest }) },
+            new RuleStep[]
+            {
+                new ReturnToCraft(),
+                new SetTarget(SwarmVessel.Enemy, new TargetStage[] { new WhereNumber("distance", Comparison.GreaterOrEqual, 140_000), SwarmVessel.Nearest }),
+                new SetTarget(Mixed.Kind, new[] { SwarmVessel.Nearest }),
+            })));
+
+        var run = Fly(Mixed, OneRock, Miners(), OneDrone, program);
+
+        Assert.That(Kinds(run.Bots[0]).Take(4), Is.EqualTo(new[] { LegKind.Fly, LegKind.Engage, LegKind.Fly, LegKind.Cut }));
+        Assert.That(run.Bots[0][3].From.DistanceTo(OneRock[0].At), Is.InRange(Mixed.Stand - 1, Mixed.Stand));
+    }
+
+    /// <summary>The rock and the drone are both number 1, and it is the rock nobody went for.</summary>
+    [Test]
+    public void ADroneFought_IsNoRockTargeted()
+    {
+        var run = Fly(Mixed, OneRock, Miners(), OneDrone, Attack);
+
+        Assert.That(run.Report.Single(n => n.Kind == RunNoteKind.Short).Untargeted, Is.EqualTo(new[] { 1 }));
+    }
+
+    /// <summary>
+    /// It took the farther drone, number 1, and beside it the other is the farther: let go of, it would turn round. Rock 1 is
+    /// cut out by the other bot in the middle of the fight, and is no reason to.
+    /// </summary>
+    [Test]
+    public void ADroneIsHeld_WhenTheRockOfItsNumberIsGone()
+    {
+        var far = SwarmVessel.Program(SwarmVessel.Rule(
+            "Far", SwarmVessel.IfNoTarget(new SetTarget(SwarmVessel.Enemy, new[] { new SortBy("distance", SortOrder.High) }))));
+        var mines = SwarmVessel.Program(FieldVessel.SpreadOut.ToArray());
+
+        var run = Fly(Mixed, OneRock, Miners(), new[] { new FieldPoint(300_000, 0), new FieldPoint(220_000, 0) }, mines, far);
+
+        Assert.That(run.GoneAt(1), Is.LessThan(Mixed.WorkLimit), "fixture: the rock was never cut out");
+        Assert.That(run.Bots[1].Where(l => l.Kind == LegKind.Engage).Select(l => (l.Rock, l.End)), Is.EqualTo(new[] { (1, Mixed.WorkLimit) }));
+    }
+
+    /// <summary>Flown to, it would be a rock the bot stands at to the work limit, taking nothing and keeping others off by its lock.</summary>
+    [Test]
+    public void ABotWithNoHold_IsOfferedNoRock()
+    {
+        var run = Fly(Mixed, OneRock, Miners(carries: 0), OneDrone, SwarmVessel.Program(FieldVessel.SpreadOut.ToArray()));
+
+        Assert.That(run.WorkTicks, Is.Zero);
+        Assert.That(run.Report[0].Kind, Is.EqualTo(RunNoteKind.NeverMatched));
+    }
+
+    /// <summary>A bot is known to a drone by its place in the crew. Known by its bay, one alone in bay 2 would be a second bot that is not there.</summary>
+    [Test]
+    public void ABotAloneInBayTwo_IsFoughtAndDocksThere()
+    {
+        var crew = new[] { new CrewMember(SwarmVessel.FighterBuild, Attack, Bay: 2) };
+        var run = FieldRun.Of(SwarmVessel.Field, Array.Empty<FieldRock>(), FieldVessel.MatterMix, 8_000_000, crew, Catalog(), OneDrone);
+
+        Assert.That((run.Drones[0][1].Kind, run.Drones[0][1].Rock), Is.EqualTo((LegKind.Engage, 1)));
+        Assert.That(run.BotPath(0)[^1].IsAtRestAt(FieldRun.Dock(2)), Is.True);
     }
 
     [Test]
