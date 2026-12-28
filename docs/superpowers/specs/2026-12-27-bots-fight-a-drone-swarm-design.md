@@ -1,7 +1,8 @@
 # Bots Fight a Drone Swarm: Design
 
 Date: 2026-12-27
-Status: Approved by the owner, 2026-12-27, after a brainstorm of issue #127 on the same day. Not built.
+Status: Approved by the owner, 2026-12-27, after a brainstorm of issue #127 on the same day. Steps 1 and 2 of
+*What is built, in order* are built, and nobody shoots yet.
 Decisions marked **my call** were proposed by the session that wrote this; the owner approved the spec with them in it.
 
 ## Goal
@@ -198,7 +199,8 @@ armour or a disguise.
 #### 9. A drone is authored on its site as plain numbers
 
 A site's `swarm` says how many drones a field grows, where they stand around the ship, and what a drone is: its
-strength, its acceleration and turning, its weapon, and how much scrap it leaves. A drone is not a build of the
+strength, its acceleration, its weapon, and how much scrap it leaves. It has no turning of its own, as a bot there has
+none: a flier that is steered spends no ticks on it. A drone is not a build of the
 catalog's frames and fittings. ***My call.***
 
 A drone has one strength and is down when it is used up. It then leaves its scrap where it fell.
@@ -209,7 +211,8 @@ and orders would have to learn to ignore it. A drone's frame becomes a real one 
 #### 10. The swarm runs one program, in the language our bots run
 
 Every drone of a swarm runs the same shipped program, written for the purpose `combat`, through `RuleRunner`. To a
-drone, `enemy` is one of our bots and `return to craft` means its ship. The site names the program.
+drone, `enemy` is one of our bots and `return to craft` means the place beside the ship where the field grew it, so that no
+two drones make for one spot. The site names the program.
 
 The first swarm's program picks on the weakest:
 
@@ -366,13 +369,13 @@ changed program against a swarm before risking a bot is what it buys.
 
 ### What a trip leaves behind
 
-#### 18. The save records a broken socket, and moves to version 18
+#### 18. The save records a broken socket, and moves to version 19
 
 A socket of a build gains whether its fitting is broken. A mission's builds are the ones its bots left with, and the
 breaks are written to the roster when the craft docks. A lost bot leaves the roster and frees its hangar place. A
 mission keeps the names its bots flew under, as it keeps their builds, so the report and the replay of a lost trip
 still say who did what. Every
-save before version 18 is refused, as each version before it was, and the demo's checkpoints are recorded again.
+save before version 19 is refused, as each version before it was (18 went to the batch size work), and the demo's checkpoints are recorded again.
 
 #### 19. Only fighters fly to a fight, so #99 keeps its own ticket
 
@@ -420,7 +423,7 @@ Each step is a ticket, with a plan of its own in `docs/superpowers/plans/`.
    before the next step begins.
 3. **The fight.** Weapons, armour, damage, down, the `combat` purpose, the fighter's and the swarm's programs, the new
    words, scrap, how a trip ends, and the report's lines (Decisions 3 to 6 and 8 to 15), on a test site.
-4. **What a trip leaves.** Broken sockets on the roster, the lost crew, save version 18 and repair by refit
+4. **What a trip leaves.** Broken sockets on the roster, the lost crew, save version 19 and repair by refit
    (Decisions 6, 7, 18).
 5. **The player's side.** The shipped site and the story lock on everything of a fight, the launch screen, Robotics
    with its broken parts and REPAIR, the new words in the Programs view, the Mission Monitor's drawing and the replay

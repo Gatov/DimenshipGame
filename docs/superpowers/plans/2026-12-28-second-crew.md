@@ -1,6 +1,6 @@
 # A Field With a Second Crew: Implementation Plan
 
-Status: Draft, 2026-12-28.
+Status: Built, 2026-12-28. *As built*, at the end, says where it differs.
 Spec: `docs/superpowers/specs/2026-12-27-bots-fight-a-drone-swarm-design.md`, step 2 of *What is built, in order*, and
 Decisions 1, 2, 9, 10, 11, 12, 13 and 15. It stands on step 1, `docs/superpowers/plans/2026-12-27-steering.md`. The plan
 argues from the spec, and an executor reads both. Issue #127 is the design's ticket.
@@ -105,12 +105,12 @@ each other. First the count, then for each drone in turn a place: a distance fro
 along that side. A place is tried up to 64 times for a bot's width from those placed, then the widest is taken, by the
 rule `FieldRules.DrawPlace` has, which both now share. They are numbered nearest the dock first, as rocks are.
 
-- [ ] Failing tests: `ASwarm_IsTheSameForASeed_AndAnotherForTheNext`,
+- [x] Failing tests: `ASwarm_IsTheSameForASeed_AndAnotherForTheNext`,
   `EverySwarm_HasTheDronesTheSiteSays_AroundItsShip` (2,000 seeds: count in range, distance to the ship within
   `near` to `far` to 2 mm, a bot's width apart), `EveryCount_AndEverySideOfTheShip_ComesUp`,
   `ASwarm_IsNumberedFromTheCraft`, `ASwarmTooCrowdedForItsWidth_StillGrows`,
   `ARockField_GrowsTheSameRocks_WithASwarmAndWithout`, `AFieldWithoutRocks_GrowsNone`, one pinned seed.
-- [ ] Implement; `FieldRulesTests` still pass, pins untouched. Commit.
+- [x] Implement; `FieldRulesTests` still pass, pins untouched. Commit.
 
 ### Task 2: The loader takes a swarm, a weapon and a swarm's program
 
@@ -134,7 +134,7 @@ acceleration outside `Steering`'s; `sprintTicks` past `FieldRules.LongestTicks`;
 or, where there are rocks, cuts nothing; a rockless field with no swarm (the ten numbers are then required, as today) or
 whose yield is not 0; an id in both program lists.
 
-- [ ] Failing tests, among them `ASwarmSite_LoadsItsRules`, `ASwarmsProgram_IsInNoListThePlayerReads` and
+- [x] Failing tests, among them `ASwarmSite_LoadsItsRules`, `ASwarmsProgram_IsInNoListThePlayerReads` and
   `AFieldMayHoldRocksAndASwarm`; then implement; the shipped tree still loads and is unchanged. Commit.
 
 ### Task 3: A bot of a trip becomes a unit, and its target a kind and a number
@@ -147,7 +147,7 @@ A refactor with no new behaviour, held to `FieldRunTests`, `FieldCrewTests`, `Fi
 `Bot : Unit`; `private readonly record struct Target(TargetKindId Kind, int Number)`; `Cycle(FieldTrip, Unit)` where
 `BotCycle` was; `Choose(Unit, SetTarget, out Weighing?)` answering a `Target?`.
 
-- [ ] Move and rename, run the kernel's quick tests, commit as `refactor:`.
+- [x] Move and rename, run the kernel's quick tests, commit as `refactor:`.
 
 ### Task 4: Two crews fly one field
 
@@ -178,36 +178,83 @@ limit.
 
 Tests, on a fighter and a guard program sorting by distance:
 
-- [ ] `AFighter_FliesOutAndCirclesItsDrone_AtItsWeaponsRange`: settled, the gap to a drone that stands within 1 % of the range.
-- [ ] `ADrone_StandsAtHome_UntilABotIsInsideTheRing` and `ADrone_LosesATargetThatLeavesTheRing_AndGoesHomeToRest`.
-- [ ] `EveryDrone_RunsTheOneProgram_AndLocksAreItsOwnCrews`: with `sort by locks low first`, two drones take a bot each.
-- [ ] `BothCrews_AreSteppedFromTheStartOfTheTick`: every step of a run is worked out again with `Steering` from the paths and
+- [x] `AFighter_FliesOutAndCirclesItsDrone_AtItsWeaponsRange`: settled, the gap to a drone that stands within 1 % of the range.
+- [x] `ADrone_StandsAtHome_UntilABotIsInsideTheRing` and `ADrone_LosesATargetThatLeavesTheRing_AndGoesHomeToRest`.
+- [x] `EveryDrone_RunsTheOneProgram_AndLocksAreItsOwnCrews`: with `sort by locks low first`, two drones take a bot each.
+- [x] `BothCrews_AreSteppedFromTheStartOfTheTick`: every step of a run is worked out again with `Steering` from the paths and
   legs alone, both sides, and agrees exactly.
-- [ ] `AnEngagedBot_RunsItsProgramEveryTick`: a program that returns once the enemy is nearer than a distance turns home on
+- [x] `AnEngagedBot_RunsItsProgramEveryTick`: a program that returns once the enemy is nearer than a distance turns home on
   the first tick it is, and `ABotGoingHome_IsNotAskedAgain_UntilItDocks`.
-- [ ] `ABotThatTurnsForHome_KeepsItsVelocity`: the first step of the leg changes it by no more than the acceleration.
-- [ ] `ATrip_EndsWhenItsBotsAreHome`, `ACrewThatNeverReturns_IsRecalledAtTheLimit_AndDocks`,
+- [x] `ABotThatTurnsForHome_KeepsItsVelocity`: the first step of the leg changes it by no more than the acceleration.
+- [x] `ATrip_EndsWhenItsBotsAreHome`, `ACrewThatNeverReturns_IsRecalledAtTheLimit_AndDocks`,
   `ADroneWhoseProgramNeverReturns_ComesToAStand`.
-- [ ] `ABotTooWeakToBeSteered_StaysAboard`, `AFighterWithNoHold_FliesAllTheSame`.
-- [ ] `ABotsPlace_IsItsPathsAtEveryTick_AndBetweenThemAtEveryMilliTick`, before the start and past the end included.
-- [ ] `ABot_CutsRocksInAFieldWithASwarm`: a bot that does both, flown there steered, and what the rocks lose lands.
-- [ ] `ASwarmTrip_IsTheSameTrip_FlownAgain_AndTraced`; two runs are unequal when only a drone's path differs.
-- [ ] `AMiningRun_KeepsNoPaths_AndNoDrones`. Commit.
+- [x] `ABotTooWeakToBeSteered_StaysAboard`, `AFighterWithNoHold_FliesAllTheSame`.
+- [x] `ABotsPlace_IsItsPathsAtEveryTick_AndBetweenThemAtEveryMilliTick`, before the start and past the end included.
+- [x] `ABot_CutsRocksInAFieldWithASwarm`: a bot that does both, flown there steered, and what the rocks lose lands.
+- [x] `ASwarmTrip_IsTheSameTrip_FlownAgain_AndTraced`; two runs are unequal when only a drone's path differs.
+- [x] `AMiningRun_KeepsNoPaths_AndNoDrones`. Commit.
 
 ### Task 5: A launch flies to a swarm
 
 **Files:** test `Simulation/SwarmExpeditionTests.cs`; whatever the kernel turns out to need.
 
-- [ ] `ALaunchToASwarm_GrowsItFromTheMissionsSeed_AndBringsEveryBotHome`; `ASwarmTrip_IsWithheldUntilTheCraftArrives`;
+- [x] `ALaunchToASwarm_GrowsItFromTheMissionsSeed_AndBringsEveryBotHome`; `ASwarmTrip_IsWithheldUntilTheCraftArrives`;
   `ASaveMidFight_ComesBackTheSame` (500 ticks, save, load, against the same without); `NothingLands_AndTheHoldIsAsItWas`.
-- [ ] `TheLargestSwarm_TheFastestFliers_AndTheLongestWork_ThrowNothing`, at the least and the most acceleration. Commit.
+- [x] `TheLargestSwarm_TheFastestFliers_AndTheLongestWork_ThrowNothing`, at the least and the most acceleration. Commit.
 
 ### Task 6: Notes
 
-- [ ] `src/Dimenship.Core/CLAUDE.md`, `dimenship/content/CLAUDE.md`, the `notes` of no shipped file; the spec's *constraints* on
+- [x] `src/Dimenship.Core/CLAUDE.md`, `dimenship/content/CLAUDE.md`, the `notes` of no shipped file; the spec's *constraints* on
   the save number and whatever was built otherwise; this plan's *As built*. Review of the whole branch, its fixes, all checks.
 
 ## Not in this plan
 
 Damage, armour, down, scrap, the shipped fighter's program, `armour is`, `this cannot fire`, a report line for a fight, a
 reason for what a drone did, the roster, the save, any screen, any shipped site, purpose, kind or weapon.
+
+## As built
+
+Everything above, on `claude/second-crew-f7c2be`. What differs, or was found on the way:
+
+- **Three readers took a site's naming an item for its yielding it.** With a quantity of 0 the return wrote an entry of 0 into
+  the pad's hold, `EngineOrderWorld.CanMine` counted a fighter as a miner, and `WaitText` said that mining brings the item. Each
+  asks the amount now. A mining trip that lands nothing still writes its 0, since changing that would change its saves.
+- **A bot with no hold is offered no rock** in a field with both. The review found it standing at one to the work limit.
+- **The trip ends by its crew alone.** Such a field is cleared only with neither rocks nor drones left, and nothing takes a
+  drone yet. Where there are no rocks the hold is never full either, or it would be at tick 0, with a hold of nothing.
+- **A drone has no trace.** A `FieldTrace` holds the crew's causes only, and an entry's `Rock` is the number of whatever kind its
+  action named.
+- **A leg cut short by the end of the trip ends where its flier had got to**, so a drone's last flight home need not end at home.
+- **`TheLargestSwarm_AndTheLongestWork_ThrowNothing` stands with the run's tests** (Task 4) and not the launch's, at the
+  least and the most thrust of each side, range and sprint.
+- **The test bot is `WorldBuilder.Fighter`**, of a purpose `combat` that targets rocks too, so one bot can be asked to do both.
+  No combat `MissionKind` was added: the test sites are `scavenging`, and the word is step 3's or 5's to choose.
+
+**Of step 3 this holds the least it could:** a weapon's `bestRange` and nothing else of one, the kind `enemy` with no property,
+and a purpose `combat` in test content.
+
+**None of the open questions of `Steering` came up as a fault here.** `Reach` still has no drag, so a bot turning for home flies by
+other rules than it fought by; the tests pin only that it keeps its velocity through the turn. The model was not changed.
+
+**For step 3:**
+
+- A drone that goes down has to be dropped as a target before its attacker's program runs, as a rock that is gone is
+  (`FieldTrip.Decide`), and left out of `Enemies`, `RecallAt` and the drones that decide and are steered.
+- A bot can then stand in open space with no target, which nothing here lets happen, and `RunNote.Text` would say
+  `AT ROCK -1` of it (`BotLeg.OpenSpace`). `NO ROCK MATCHED` is the wrong word for an enemy too.
+- A drone going home is committed, as a bot is, and does not turn on a bot that comes back into the ring until it is home.
+- `strength` goes into `SwarmRules.Carried`, the candidates of `Enemies` and the kind in content together: the loader
+  refuses a kind that declares what no flier carries.
+- Scrap needs `FieldRun.MostLanded` and the 0 yield of a rockless site settled, since a launch keeps no room for it today.
+- Hits have to be worked out from the start of the tick, as the steps are, or the crew that shoots first wins a draw.
+
+**For step 5:** `LaunchComposer`, `SimulationComposer` and `BotReading.LackAtItsWork` still ask `Lack(atField: true)`, and would call a
+fighter with no hold unfit where the kernel flies it, and one too weak to steer fit; `DemoTimelines.Rift` and `ReplayLanes` give an
+`Engage` leg nothing; `ReplayReasons` words a drone's number as a rock's; and `PastFields.Offers` would offer to simulate a
+fight. No shipped site reaches any of them.
+
+**Checked by** the quick tests of the four suites, the Medium tests in Release, the Slow tests of Replay and
+ShellModel, `tools/replay-diff.sh master` and a build of the whole solution, the Godot assembly included; the results are in
+the hand-over. The kernel's Slow random play was not run, and nor was Godot. One independent reader read the whole branch, flew
+6,000 random mining trips on it and on master with one hash for both, and 5,000 random swarm trips, a third of them without
+rocks, of which none threw or failed to end. That was before the two last changes, the hold and its tests.
