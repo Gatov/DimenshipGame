@@ -315,11 +315,7 @@ public sealed class ProgramEditor
     public void Revert() => Edit(_given);
 
     /// <summary>What stops the draft from running, each at its block; empty when it can be applied.</summary>
-    public IReadOnlyList<ProgramFault> Faults(ContentCatalog catalog)
-    {
-        ArgumentNullException.ThrowIfNull(catalog);
-        return ProgramCheck.Faults(Type, Rules, catalog.Items, catalog.Schematics.All, catalog.TargetKinds, catalog.Purposes);
-    }
+    public IReadOnlyList<ProgramFault> Faults(ContentCatalog catalog) => ProgramCheck.Faults(Type, Rules, catalog);
 
     /// <summary>The command that gives the draft to the vessel, or null when there is nothing to give.</summary>
     public Command? Apply() =>

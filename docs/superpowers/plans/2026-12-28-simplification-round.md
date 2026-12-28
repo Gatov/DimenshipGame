@@ -97,7 +97,7 @@ Sizes are of `master` at `d1e95ab`, and those of components 3 and 4 at `98b0449`
 | | # | Component | Lines | Net | Look here first |
 | :-- | --: | :--- | --: | :-- | :--- |
 | [x] | 1 | **The save** (the pilot) | 3,816 | K | `CheckMissions` and `CheckRoster` are over 110 lines each, with 35 branches or more; the checks repeat one shape of path and error |
-| [ ] | 2 | **The program language** | 2,329 | K | `RuleText.Property` is repeated in `ProgramBlocks` (ledger) |
+| [x] | 2 | **The program language** | 2,329 | K | `RuleText.Property` is repeated in `ProgramBlocks` (ledger) |
 | [ ] | 3 | **The tools** | 2,937 | K | `ReplayReport.Format` is 229 lines, `ReplayScript.Parse` 146; the number format is written twice |
 | [ ] | 4 | **Graph and drawing** (Shell) | 3,913 | M | `SvgStrokes.ReadPath` is 200 lines; `GraphRouting.Ports` 123; three serializers for sidecars, each with its own reading and refusals |
 | [ ] | 5 | **The base graph** (Godot) | 3,571 | G | `ExecutorCard.Refresh` is 150 lines, `BaseGraphFocus.BuildEdges` 131; loops that empty a container by hand, which `ShellTheme.Clear` does |

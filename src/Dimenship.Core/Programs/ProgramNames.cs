@@ -29,19 +29,8 @@ public static class ProgramNames
     /// <c>{stem} 1</c>, or the first number after it not in <paramref name="taken"/>, ignoring letter case: the name a
     /// new program (<c>Program 2</c>) or a new rule (<c>RULE 3</c>) is given before the player names it.
     /// </summary>
-    public static string NextFree(string stem, IEnumerable<string> taken)
-    {
-        ArgumentNullException.ThrowIfNull(taken);
-        var used = new HashSet<string>(taken, StringComparer.OrdinalIgnoreCase);
-        for (var number = 1; ; number++)
-        {
-            var name = string.Create(CultureInfo.InvariantCulture, $"{stem} {number}");
-            if (!used.Contains(name))
-            {
-                return name;
-            }
-        }
-    }
+    public static string NextFree(string stem, IEnumerable<string> taken) =>
+        FirstFree(1, number => string.Create(CultureInfo.InvariantCulture, $"{stem} {number}"), taken);
 
     private static readonly Regex Version = new(@"^(?<base>.+) v(?<number>[0-9]{1,9})$", RegexOptions.CultureInvariant);
 
@@ -53,18 +42,27 @@ public static class ProgramNames
     public static string NextClone(string name, IEnumerable<string> taken)
     {
         ArgumentNullException.ThrowIfNull(name);
-        ArgumentNullException.ThrowIfNull(taken);
-        var used = new HashSet<string>(taken, StringComparer.OrdinalIgnoreCase);
         var match = Version.Match(name);
         var stem = match.Success ? match.Groups["base"].Value : name;
-        for (var number = match.Success ? int.Parse(match.Groups["number"].Value, CultureInfo.InvariantCulture) + 1 : 2; ; number++)
+        var next = match.Success ? int.Parse(match.Groups["number"].Value, CultureInfo.InvariantCulture) + 1 : 2;
+        return FirstFree(next, number =>
         {
             var suffix = string.Create(CultureInfo.InvariantCulture, $" v{number}");
-            var clone = stem[..Math.Min(stem.Length, ProgramCheck.LongestName - suffix.Length)].TrimEnd() + suffix;
-            if (!used.Contains(clone))
-            {
-                return clone;
-            }
+            return stem[..Math.Min(stem.Length, ProgramCheck.LongestName - suffix.Length)].TrimEnd() + suffix;
+        }, taken);
+    }
+
+    /// <summary>The first name, counting on from a number, that is not in <paramref name="taken"/>, ignoring letter case.</summary>
+    private static string FirstFree(int from, Func<int, string> named, IEnumerable<string> taken)
+    {
+        ArgumentNullException.ThrowIfNull(taken);
+        var used = new HashSet<string>(taken, StringComparer.OrdinalIgnoreCase);
+        var number = from;
+        while (used.Contains(named(number)))
+        {
+            number++;
         }
+
+        return named(number);
     }
 }

@@ -70,12 +70,19 @@ public static class ProgramCheck
             : null;
     }
 
+    /// <summary>Everything wrong with the rules, in the order the program is written; empty for one that can run.</summary>
+    public static IReadOnlyList<ProgramFault> Faults(ProgramFor type, IReadOnlyList<ProgramRule> rules, ContentCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        return Faults(type, rules, catalog.Items, catalog.Schematics.All, catalog.TargetKinds, catalog.Purposes);
+    }
+
     /// <summary>
-    /// Everything wrong with the rules, in the order the program is written; empty for one that can run.
-    /// <paramref name="kinds"/> are the catalog's kinds of target, which a target and its stages are checked against, and
-    /// <paramref name="purposes"/> its purposes, which say which of the kinds a program for one may name.
+    /// The same over the lists the loader has before there is a catalog. <paramref name="kinds"/> are the kinds of target,
+    /// which a target and its stages are checked against, and <paramref name="purposes"/> say which of the kinds a program for
+    /// one may name.
     /// </summary>
-    public static IReadOnlyList<ProgramFault> Faults(
+    internal static IReadOnlyList<ProgramFault> Faults(
         ProgramFor type, IReadOnlyList<ProgramRule> rules, IReadOnlyList<ItemDefinition> items, IReadOnlyList<SchematicDefinition> recipes,
         IReadOnlyList<TargetKind> kinds, IReadOnlyList<PurposeDefinition> purposes)
     {
@@ -128,16 +135,11 @@ public static class ProgramCheck
     /// What a program for this sets (named rules spec, Decision 3): a factory's or a reactor's job and load, a launch
     /// pad's unloading, a bot's course. An action that sets anything else is no line of this program.
     /// </summary>
-    public static IReadOnlyList<Sets> SetsFor(ProgramFor type) =>
-        type.IsBot ? new[] { Programs.Sets.Course }
-        : type.Facility is { } facility ? SetsFor(facility)
-        : Array.Empty<Sets>();
-
-    /// <summary>What a program for a type of facility sets.</summary>
-    public static IReadOnlyList<Sets> SetsFor(FacilityType type) => type switch
+    private static IReadOnlyList<Sets> SetsFor(ProgramFor type) => type switch
     {
-        FacilityType.Factory or FacilityType.MatterReactor => new[] { Programs.Sets.Job, Programs.Sets.Load },
-        FacilityType.MissionDock => new[] { Programs.Sets.Unload },
+        { IsBot: true } => new[] { Sets.Course },
+        { Facility: FacilityType.Factory or FacilityType.MatterReactor } => new[] { Sets.Job, Sets.Load },
+        { Facility: FacilityType.MissionDock } => new[] { Sets.Unload },
         _ => Array.Empty<Sets>(),
     };
 
@@ -145,12 +147,12 @@ public static class ProgramCheck
     public static bool HasPrograms(FacilityType type) => SetsFor(type).Count > 0;
 
     /// <summary>What an action sets, or null for an <c>if</c> or an <c>exit</c>, which any program has.</summary>
-    public static Sets? SetsOf(RuleStep step) => step switch
+    private static Sets? SetsOf(RuleStep step) => step switch
     {
-        SetJob or TakeOrderedWork => Programs.Sets.Job,
-        LoadJob => Programs.Sets.Load,
-        UnloadThis => Programs.Sets.Unload,
-        SetTarget or TargetStage or ReturnToCraft => Programs.Sets.Course,
+        SetJob or TakeOrderedWork => Sets.Job,
+        LoadJob => Sets.Load,
+        UnloadThis => Sets.Unload,
+        SetTarget or TargetStage or ReturnToCraft => Sets.Course,
         Branch or ExitProgram => null,
         _ => throw new ArgumentOutOfRangeException(nameof(step), step, "A step no program takes."),
     };

@@ -36,7 +36,7 @@ public class ProgramBlocksTests
                 _ => block.Step,
             };
             var rules = new[] { new ProgramRule("Any rule", new[] { step }) };
-            Assert.That(ProgramCheck.Faults(type, rules, Vessel.Catalog.Items, Vessel.Catalog.Schematics.All, Vessel.Catalog.TargetKinds, Vessel.Catalog.Purposes), Is.Empty, $"{type}: {block.Keyword} {block.Words}");
+            Assert.That(ProgramCheck.Faults(type, rules, Vessel.Catalog), Is.Empty, $"{type}: {block.Keyword} {block.Words}");
         }
 
         Assert.That(Types.Select(t => ProgramBlocks.For(t, snapshot, Vessel.Catalog).Count), Is.EqualTo(new[] { 14, 14, 5, 9 }));
