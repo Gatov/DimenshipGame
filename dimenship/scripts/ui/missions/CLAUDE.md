@@ -103,7 +103,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `DemoTimelines.Rift(run)` lays one lane per bot from the run's legs and `FieldRun.Left` says what each rock has at the
   same instant (`MissionTimeline.WorkAt`), so every miner is where the kernel has it, and a
   paused, resumed or sped-up feed keeps no clock of its own. `PacedSortie`, which drew a sortie in real seconds
-  whatever the trip's length, went with the sorties; a fast trip is fast on screen. Once the trip is `Delivered` the
+  whatever the trip's length, went with the sorties; a fast trip is fast on screen. Once the trip is `Delivered` or `Lost` the
   featured feed shows the run's report in a scrim strip standing on its footer
   (`MissionMonitorModel.ReportOf`: `HM-K8 AND HM-B3 SPLIT ROCK 3: 350 KG EACH`, `THE HOLD IS FULL`), its lines side by side in as few columns as fit (a
   two-bot trip on Nearest Rock leaves two to eight), while the

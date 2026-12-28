@@ -56,7 +56,7 @@ Five specs hold the rules and their reasons: `docs/superpowers/specs/2026-12-16-
 - **Deliveries** (Decision 7) are decided right after their order's rooms have called, at most one an order a tick. An order to a storage no line will ever reach is refused at placing (`RequireDeliverable`). `Delivered` counts arrivals, and cargo already aboard at a hold or cancel still arrives and counts.
 - **The save refuses, by path, whatever play could not have left** (`WorldSave.Restore.cs`, `WorldSave.Checks.cs`). A new field on a job, batch, haul or wait needs its check there.
 - **The tests' witnesses work by their own sums**: `Orders/MaterialLedger` weighs all material every tick, and `Orders/RandomPlayer` plays seeded sessions over it without ever asking `Bookings`, `Needs` or `RoomCall`; `Orders/BotWitness` says who every bot is and where by watching the
-  lines, the factories and the hangar. None of them asks `JobRecipe` either. Keep it so, or a fault agrees with itself. Stalls the owner chose to keep are in `docs/known-issues.md` and `KnownStallTests`.
+  lines, the factories and the hangar, and `Orders/FightSums` adds up from a fight's shots what broke and who is lost, without asking the run. None of them asks `JobRecipe` either. Keep it so, or a fault agrees with itself. Stalls the owner chose to keep are in `docs/known-issues.md` and `KnownStallTests`.
 
 ## Bots
 
@@ -98,7 +98,20 @@ and `2026-12-25-bot-equipment-and-robotics-design.md` ("the equipment spec").
   frame are alike, so an older order may still wait for its own after another has brought the bot home, and stopping that one strands nobody.
 - **A mission keeps what its bots carried** (equipment spec, Decision 7): `Board` copies each `Bot.Build` into `Mission.Builds`, one a
   bot. `Resolver.RunOf` flies a trip from those and never asks the roster, so a trip under way, a report and a replay read the
-  same after a bot is changed. A build is replaced and never edited in place. The roster still answers who flew, for a name.
+  same after a bot is changed. A build is replaced and never edited in place.
+- **A socket says whether its fitting is broken** (`SocketFitting.Broken`; `2026-12-27-bots-fight-a-drone-swarm-design.md`, "the drone swarm
+  spec", Decisions 4 and 7, and `docs/superpowers/plans/2026-12-28-what-a-trip-leaves.md`). A broken part does nothing and still weighs, and a
+  broken tool is still that tool, so purpose, name and program stand. `BotReading.Lack` names it only where a whole one in its place would do. Nobody
+  orders a broken part: a new bot's design is whole, and a refit may leave a socket broken only where the bot has that same broken part.
+- **What a trip broke goes onto the roster in the step its craft docks, and not before** (`Disembark`; Decision 18). Till then the roster, the
+  stock and every count the snapshot shows are the crew's as it left, on a lost trip too, or a hangar place come free would tell the player how the
+  fight ends. `Mission.Builds` stay as the bots left, so what this trip broke (`FieldRun.Outcomes`) is told from what was broken before.
+- **A bot is lost only with everybody that left** (Decision 6): the mission docks as `Lost`, lands nothing, and those bots leave the roster and the
+  stock for good; one that stayed aboard comes home. **An id and a serial are never given again**, since a mission and a finished refit name a bot by
+  id, and a made name is never a lost bot's (`WorldState.WasLost`), though the player may give it. So a bot a mission or an order names
+  may be gone: ask `BotNames.Of` what it is called, never the roster.
+- **Repair is a refit and nothing more** (Decision 7): `BotOrder.Repair` is the one for every broken socket, null when none is. The same fitting put
+  in a broken one's place is a change, paid for and scrapped (`BotBuilds.BreaksAt`).
 - **Which bots a site takes is `SiteWork.Takes`** (equipment spec, Decision 6): those whose tool is for the site's purpose, and at a timed site only one that
   can do its work. A field takes one that cannot, which stays aboard and is told of in the report. The launch and the launch screen both ask it.
 
@@ -118,7 +131,7 @@ and `2026-12-25-bot-equipment-and-robotics-design.md` ("the equipment spec").
 - `RoomReport` and `OrderList` are a room's and the orders' readings. `RoomReport.Queue` is a facility's tasks in the order they get material, its program's among its orders, off `WorldSnapshot.Lacked`; `OrderList` holds the player's orders only. An order reads `DELIVERING` only while the kernel says so (`OrderReading.Delivering`), and `CancelCost` words what a cancel would lose.
 - `ItemTiers` sorts items by what makes and uses them, and is never authored.
 - `HangarBots` is who is in a hangar, who with a tool for a purpose is free to fly, in roster order, and how many places are taken (`Count`); `CrewNames` is a trip's bots by bay, for
-  every view that says who did what (`RunNote.Text` takes it).
+  every view that says who did what (`RunNote.Text` takes it), and `BotNames` what one bot is called, on the roster or lost.
 - `PadMissions` and `PadCargo` are a pad's current mission and its UNLOAD, written once so that no two views filter them differently.
 - `StockLocations` and `HeldStock` say where an item is and who has set it aside, a task that booked it included (`WorldSnapshot.Booked`). Free is `Amount − Held` everywhere.
 - `SpacePreparation` is one slot's space. Its `Owed` is already net of what orders still send, so a covered space offers nothing.
@@ -218,7 +231,10 @@ rather than reusing it, and `WorldSave` maps between them, one method per part o
   loader, and `TryParse` alone accepts `"42"`.
 - **Sets are written sorted** and ordered collections as arrays, so two saves of one world are
   byte-identical and a diff between saves means something.
-- Saves are **version 18**, which counts lots (`lots`, `lotsDone`, `runLots`, `startedLots`; batch size spec) and has `ticksDoneThisRun` where version 17 had work done, and no `runActive`
+- Saves are **version 19**, in which each socket of a build says whether its fitting is `broken`, and each mission keeps its bots' `names`, one a bot (the
+  drone swarm spec, Decision 18). By path are refused: a broken empty socket, a broken part ordered of a factory, names that are not one a bot, are no name or are not the roster's
+  while the trip is under way, a mission whose bot is off the roster unless the newest that names it is `Lost`, and a `Lost` one with nobody
+  gone or no swarm at its site (`CheckNames`, `CheckLost`, `CheckMadeWhole`). Who fell is not worked out again, or a retuned weapon would refuse a campaign. Version 18 counts lots (`lots`, `lotsDone`, `runLots`, `startedLots`; batch size spec) and has `ticksDoneThisRun` where version 17 had work done, and no `runActive`
   or `energyChargedThisRun`: a run is in hand while `runLots` is above 0, and its draw follows from its ticks. A `runLots` below 0, 0 with a run
   waiting to be put down, or on a job no facility is on is refused by path; one above a full run is not, since a machine changed in content finishes its run. In version 17 each bot has its `build` (`frame`, and `sockets` in the frame's order, an empty one without its `fitting`) where
   version 16 had `kind`, its `letters`, and a `factory` where it may be instead of a hangar or a mission; serials are counted by `letters`; `newBotPrograms` name a `purpose`, and a
@@ -258,11 +274,11 @@ rather than reusing it, and `WorldSave` maps between them, one method per part o
   while a changed supply line or bare slot is, at `vessel.facilities[i].space`. A space no play could
   leave (fitted past its price, ready short of it, built while not ready, starts fewer than spaces
   started) is reported by path.
-- **Every save before version 18 is refused, and nothing upgrades one** (the owner, 2026-12-16; version 10 by the mining
+- **Every save before version 19 is refused, and nothing upgrades one** (the owner, 2026-12-16; version 10 by the mining
   bot programs spec, 2026-12-20; version 11 by the target picker spec and version 12 by the named rules spec, 2026-12-21; version 13 by the seeded rock
   field spec, 2026-12-23; version 14 by #108, 2026-12-24; version 15 by the booking spec, version 16 by the bots spec,
-  version 17 by the bot equipment spec, 2026-12-25, and version 18 by the batch size spec, 2026-12-27):
-  `This save is version {n}. This build plays by new production rules and reads version 18 only.` A version 6 world is
+  version 17 by the bot equipment spec, 2026-12-25, version 18 by the batch size spec, 2026-12-27, and version 19 by the drone swarm spec, 2026-12-28):
+  `This save is version {n}. This build plays by new production rules and reads version 19 only.` A version 6 world is
   plans, claims and queues, and no order, rank or batch can be made from them without guessing, so there
   is no upgrader and no upgrader seam. No released build wrote a player save, and the demo's checkpoints
   are re-recorded by `tools/Dimenship.DemoCheckpoints`. A holding the world cannot back is reported, never clamped.
@@ -393,7 +409,8 @@ rather than reusing it, and `WorldSave` maps between them, one method per part o
   `localStorage`, saved: placement never reaches a save and the engine is built from `(catalog, state)`
   alone), a launch from a dock with none is refused (only test content can reach it), and the launch
   is refused if the yield would not fit the pad's hold or the hangar holds no free bot.
-  - **The lifecycle is `Preparing`, `Outbound`, `Working`, `Inbound`, `Unloading`, `Delivered`**,
+  - **The lifecycle is `Preparing`, `Outbound`, `Working`, `Inbound`, `Unloading`, `Delivered`**, or `Lost` in place of the last for a trip
+    that lost its crew (`MissionPhases.IsHome` is either, and what a view of a finished trip asks),
     with `Unloading` and then `Cancelled` appended after `Lost` (enums are appended, never
     inserted). A launch prepares for `SimulationEngine.LaunchPreparationTicks` (10, a constant of
     the pad and not per site); a site then authors `transitTicks` (one leg, and the trip home takes
@@ -519,9 +536,8 @@ rather than reusing it, and `WorldSave` maps between them, one method per part o
     first, two may fell each other, and whoever falls is down from the next tick. A fitting that is broken still weighs. A felled
     drone leaves a heap numbered as it was, so a leg at one says `IsScrap`; any bot with a hold loads it, with no tool.
   - **What a report calls lost is asked of the parts** (`BotDamage.IsBare`), never of `ArmourPercent`, which is rounded down for a program.
-  - **The run says what became of a crew and nothing applies it yet**: `FieldRun.Outcomes` (left, down since, what broke by socket), `Lost`
-    (everybody that left is down, so nothing lands) and `ComesHome`. No roster, save or phase changes: a lost trip docks as
-    `Delivered` with its bots whole, until step 4 of the spec (`ALostTrip_ChangesNoRoster_UntilTheSaveCanSayIt`).
+  - **The run says what became of a crew** (`FieldRun.Outcomes`: left, down since, what this trip broke by socket; `Lost`, `ComesHome`), **and the docking applies
+    it** (*Bots*). A bot flies as its build left: `BotDamage` starts from the parts still whole, and a part broken before is never reported again.
   - **A target is a kind and a number**, since a rock and a drone may both be 2. **What a site brings home is `StratumDefinition.Brings`
     and never `Yields`**: a site of a swarm and no rocks names an item and yields 0 of it. The scrap a fight may land is in the room
     a launch keeps (`FieldRun.MostLanded`), reckoned on the most drones the site may have, and not in `Brings`. What a bot lacks is asked of the field
@@ -531,7 +547,7 @@ rather than reusing it, and `WorldSave` maps between them, one method per part o
     the energy model has no stored energy to spend.
   - **A bot is stock and an individual at once** (*Bots*). The two frames, `hauler` and `surveyor`, are ordinary
     stored goods of the bot tier (below), living in the hangar, which every new bot's order delivers to, and the roster says who they are and what each carries.
-    `Mission.Bots` keeps who flew after the trip is over, for its report. No bot is lost or worn yet, whatever its run says. What happens at the site
+    `Mission.Bots` keeps who flew after the trip is over, for its report. What happens at the site
     (the demo's animations, the recording) is authored outside the kernel.
   - A mission naming a site, item, pad or storage that is gone is save drift, reported by path.
   - **Every mission is kept**; views show the ones under way plus the last finished per pad. The
@@ -562,7 +578,7 @@ central decisions are ones an implementer would otherwise make differently and w
 - **Multi-amount deposit is for the reverse direction only.** A reverse run deposits several
   `ItemAmount`s and must hold all of them until all fit; depositing what fits and dropping the rest
   destroys material. `SchematicDefinition` is unchanged and a forward run still has one output.
-- **A bot is never scrapped, lost or worn**, and its `sensor` and `defense` sockets have nothing to go in them.
+- **A bot is never scrapped or worn**: a fitting is whole or broken, and only a fight breaks one or loses a bot. Its `sensor` and `defense` sockets have nothing to go in them.
 
 ## The bot tier
 
