@@ -857,13 +857,49 @@ public class LaunchComposerTests
         var two = AtTheLostShip(hauler.With("tool", new FittingId("rail_gun_mk1")), Runs.Set(Fighting, Surveyor));
         two.Fill(2, Second);
         var limit = one.Site.Field!.WorkLimit;
-        var most = 50 + limit;
+        var length = 50 + limit;
 
         Assert.That(two.Crew, Is.EqualTo(2), "fixture");
-        Assert.That(one.Estimate, Is.EqualTo(new TripEstimate(10, 20, limit, 20, most, new TripRange(most, most, most), Sampled: false, AtMost: true)));
+        Assert.That(one.Estimate, Is.EqualTo(new TripEstimate(10, 20, limit, 20, length, new TripRange(length, length, length), Sampled: false, ByLimit: true)));
         Assert.That(two.Estimate, Is.EqualTo(one.Estimate));
         Assert.That(two.Estimate.Saving, Is.Zero);
-        Assert.That(two.Bays.Select(b => b.Note), Is.All.Null, "and no second fighter is said to save no time");
+    }
+
+    /// <summary>Of two alike the second makes the middle sample no shorter, which at a rock field is worth a note and here would say how the fight goes.</summary>
+    [Test]
+    public void NoFighter_IsSaidToSaveNoTime()
+    {
+        var alike = AtTheLostShip(Runs.Set(Fighting, Hauler), Runs.Set(Fighting, Hauler));
+        alike.Fill(2, Second);
+
+        Assert.That(alike.Crew, Is.EqualTo(2), "fixture");
+        Assert.That(alike.Bays.Select(b => b.Note), Is.All.Null);
+    }
+
+    /// <summary>
+    /// The limit is when the craft calls its bots back, and one that is far out flies home after it. A number called the most would be broken by
+    /// a trip, which the program here makes: it fights and gathers and never goes home of itself.
+    /// </summary>
+    [Test]
+    public void ATripToAFight_MayRunPastItsLimit_SoTheLimitIsNotCalledTheMost()
+    {
+        var stays = Fights.Fighter with
+        {
+            Id = new ProgramId("user:9"),
+            Label = "Stays",
+            Rules = new[]
+            {
+                Fights.Fighter.Rules.Single(r => r.Name == "Fight"),
+                new ProgramRule("Gather", new RuleStep[]
+                {
+                    new Branch(new FactHolds(Fact.HasNoTarget), new RuleStep[] { new SetTarget(new TargetKindId("scrap"), Array.Empty<TargetStage>()) }, null),
+                }),
+            },
+        };
+        var crew = new[] { new CrewMember(Runs.Set(Fighting, Surveyor).With("tool", new FittingId("rail_gun_mk1")), stays, 1) };
+        var works = Enumerable.Range(1, 60).Select(seed => Fights.Fly((ulong)seed, crew).WorkTicks).ToList();
+
+        Assert.That(works.Max(), Is.GreaterThan(Fights.Site.Field!.WorkLimit));
     }
 
     [Test]
@@ -871,10 +907,11 @@ public class LaunchComposerTests
     {
         var trip = AtTheLostShip(Runs.Set(Fighting, Hauler)).Estimate;
 
-        Assert.That(TripWords.Caption(trip), Is.EqualTo("TRIP AT MOST"));
-        Assert.That(TripWords.Length(trip), Is.EqualTo("10:50"));
-        Assert.That(TripWords.Work(trip), Is.EqualTo("WORK AT MOST 10:00"));
-        Assert.That(TripWords.FightLine("1 BOT", trip, "SCRAP"), Is.EqualTo("1 BOT · DANGEROUS · AT MOST 10:00 THERE · HAUL WHAT SCRAP IT CAN"));
+        Assert.That(TripWords.Caption(trip), Is.EqualTo("RECALLED AFTER"));
+        Assert.That(TripWords.Length(trip), Is.EqualTo("10:00"));
+        Assert.That(TripWords.Work(trip), Is.EqualTo("RECALLED AT 10:00"));
+        Assert.That(TripWords.Fast(trip, 5), Is.EqualTo("2:00 AT ×5"));
+        Assert.That(TripWords.FightLine("1 BOT", trip, "SCRAP"), Is.EqualTo("1 BOT · DANGEROUS · RECALLED AFTER 10:00 · HAUL WHAT SCRAP IT CAN"));
         Assert.That(TripWords.FightDetail("SCRAP"), Is.EqualTo("DANGEROUS\nHAULS SCRAP"));
     }
 
@@ -884,6 +921,7 @@ public class LaunchComposerTests
         var composer = Composer(DockA);
         Assert.That((TripWords.Caption(composer.Estimate), TripWords.Length(composer.Estimate), TripWords.Work(composer.Estimate)),
             Is.EqualTo(("TYPICAL TRIP", "3:56 TO 5:17", "WORK TYPICALLY 3:31")));
+        Assert.That(TripWords.Fast(composer.Estimate, 5), Is.EqualTo("TYPICALLY 0:52 AT ×5"));
 
         composer.ChooseKind(MissionKind.Investigation);
         Assert.That((TripWords.Caption(composer.Estimate), TripWords.Length(composer.Estimate), TripWords.Work(composer.Estimate)),

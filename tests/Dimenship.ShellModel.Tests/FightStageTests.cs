@@ -111,6 +111,7 @@ public sealed class FightStageTests
         var last = (note.At!.Value + FightStage.FlashTicks) * 1000;
 
         Assert.That(Stage(run).At(last - 1).Flashes, Is.Not.Empty);
+        Assert.That(Stage(run).At(last - 1500).Flashes.Single(f => f.Kind == FlashKind.BotDown).AgePermille, Is.EqualTo(500), "half way through its ticks");
         Assert.That(Stage(run).At(last).Flashes, Is.Empty);
     }
 

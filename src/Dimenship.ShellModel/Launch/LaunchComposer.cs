@@ -47,10 +47,10 @@ public sealed record HangarBot(
 /// would stay aboard, since a trip nobody works is the shortest there is. It is the ghost a bigger crew is measured against, so <see cref="Saving"/> is what the crew in the bays buys and is 0 for one bot.
 /// <see cref="Sampled"/> is true at a rock field, where a view has to word every number of the work as usual and not as
 /// promised; the range cannot say so itself, because a crew with nothing to cut makes one length of every field.
-/// <see cref="AtMost"/> is true at a fight, whose work is the site's limit and no reading of any crew (<see cref="TripWords"/> says why).
+/// <see cref="ByLimit"/> is true at a fight, whose work is the site's limit, no reading of any crew and not the longest it may take (<see cref="TripWords"/>).
 /// </summary>
 public readonly record struct TripEstimate(
-    long Prep, long Out, long Work, long Back, long OneBotTotal, TripRange Typical, bool Sampled, bool AtMost = false)
+    long Prep, long Out, long Work, long Back, long OneBotTotal, TripRange Typical, bool Sampled, bool ByLimit = false)
 {
     /// <summary>Launch to landing, which is <see cref="TripClock.TripLength"/> of the middle sample.</summary>
     public long Total => Prep + Out + Work + Back;
@@ -232,7 +232,7 @@ public sealed class LaunchComposer : ILaunchSetup
     /// <summary>
     /// The mission kinds some site in the catalog has, in enum order, a locked one included: the
     /// screen draws it with its <see cref="KindLock"/> rather than leaving a gap the player cannot read. A kind whose every site
-    /// is for a purpose the story keeps back is left out.
+    /// is for a purpose the story keeps back is left out. Read once, since the composer is built afresh on each opening.
     /// </summary>
     public IReadOnlyList<MissionKind> Kinds { get; }
 
@@ -341,7 +341,7 @@ public sealed class LaunchComposer : ILaunchSetup
     /// <summary>
     /// The trip the crew in the bays would fly, over the sample fields at a rock field, beside the one-bot trip. An
     /// empty craft is estimated as one bot, which is what a site taking no bot flies and what filling one bay would.
-    /// At a fight nothing is flown: it is the longest the site's rules allow, the same for any crew.
+    /// At a fight nothing is flown: its work is the tick the craft calls its bots back, the same for any crew.
     /// </summary>
     public TripEstimate Estimate
     {
@@ -349,10 +349,10 @@ public sealed class LaunchComposer : ILaunchSetup
         {
             if (Limit is { } limit)
             {
-                var most = TripClock.TripLength(Site, SiteWork.None) + limit;
+                var length = TripClock.TripLength(Site, SiteWork.None) + limit;
                 return new TripEstimate(
-                    SimulationEngine.LaunchPreparationTicks, Site.TransitTicks, limit, Site.TransitTicks, most, new TripRange(most, most, most),
-                    Sampled: false, AtMost: true);
+                    SimulationEngine.LaunchPreparationTicks, Site.TransitTicks, limit, Site.TransitTicks, length, new TripRange(length, length, length),
+                    Sampled: false, ByLimit: true);
             }
 
             var crew = Flown();
@@ -364,7 +364,7 @@ public sealed class LaunchComposer : ILaunchSetup
         }
     }
 
-    /// <summary>How long the craft waits at a site where there is a fight, or null at any other.</summary>
+    /// <summary>How long after its arrival the craft calls its bots back where there is a fight, or null at any other site.</summary>
     private long? Limit => Site.Field is { Swarm: not null } rules ? rules.WorkLimit : null;
 
     /// <summary>

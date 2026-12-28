@@ -88,6 +88,12 @@ public sealed class FightStage
     private readonly IReadOnlyList<(long At, FlashKind Kind, FieldPoint Where)> _flashes;
     private readonly ILookup<long, Shot> _shots;
 
+    /// <summary>
+    /// The moment last asked for. A feed asks where to look, which lane it is on and what to draw several times a frame, and each is the one pose.
+    /// It is only kept, never read for another moment, so the stage is still a function of the moment it is asked.
+    /// </summary>
+    private (long MilliTick, FightPose Pose)? _last;
+
     /// <summary>By flier, the bots before the drones, and by tick: the last way it moved.</summary>
     private readonly IReadOnlyList<StagePoint[]> _ways;
 
@@ -122,6 +128,16 @@ public sealed class FightStage
     /// <summary>The fight at <paramref name="milliTick"/> since the craft arrived, which may be past the end of the work (<see cref="MissionTimeline.SinceArrival"/>).</summary>
     public FightPose At(long milliTick)
     {
+        if (_last is not { } last || last.MilliTick != milliTick)
+        {
+            _last = last = (milliTick, PoseAt(milliTick));
+        }
+
+        return last.Pose;
+    }
+
+    private FightPose PoseAt(long milliTick)
+    {
         var tick = milliTick / MilliTick;
         var shots = IsOver(milliTick)
             ? Array.Empty<ShotPose>()
@@ -149,7 +165,7 @@ public sealed class FightStage
             return lane;
         }
 
-        var bots = Enumerable.Range(0, _run.Bots.Count).Select(bot => (Bot: bot, Bot(bot, milliTick).Doing)).Where(b => b.Doing != FlierDoing.Aboard).ToList();
+        var bots = At(milliTick).Bots.Select((pose, bot) => (Bot: bot, pose.Doing)).Where(b => b.Doing != FlierDoing.Aboard).ToList();
         return bots.Where(b => b.Doing != FlierDoing.Down).Concat(bots).Select(b => b.Bot).FirstOrDefault();
     }
 
@@ -161,7 +177,8 @@ public sealed class FightStage
             return null;
         }
 
-        var pose = lane < _run.Bots.Count ? Bot(lane, milliTick) : Drone(lane - _run.Bots.Count, milliTick);
+        var all = At(milliTick);
+        var pose = lane < all.Bots.Count ? all.Bots[lane] : all.Drones[lane - all.Bots.Count];
         return pose.Doing == FlierDoing.Aboard ? null : pose.At;
     }
 

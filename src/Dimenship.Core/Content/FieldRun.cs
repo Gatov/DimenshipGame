@@ -120,7 +120,6 @@ public sealed class FieldRun : IEquatable<FieldRun>
     private readonly IReadOnlyList<IReadOnlyList<Flier>> _dronePaths;
     private readonly IReadOnlyList<long?> _droneDowns;
 
-
     internal FieldRun(
         long workTicks, ItemId item, long landed, long hold, IReadOnlyList<FieldRock> rocks, IReadOnlyList<BotReading> readings,
         IReadOnlyList<IReadOnlyList<BotLeg>> bots, IReadOnlyList<int> bays, IReadOnlyList<RunNote> report,

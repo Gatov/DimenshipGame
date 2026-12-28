@@ -747,7 +747,7 @@ public sealed partial class LaunchHoloscreen : Control
         // stands in for is only a reminder.
         _note.Text = _setup.MissionNote ?? words.Consequence(_setup.Crew);
         _note.ThemeTypeVariation = _setup.MissionNote is null ? ShellTheme.Note : ShellTheme.Tag;
-        _tripFast.Text = $"{TripWords.Hedge(estimate)}{TripClock.Text(estimate.Total / MissionPace.DemoSpeed)} AT ×{MissionPace.DemoSpeed}";
+        _tripFast.Text = TripWords.Fast(estimate, MissionPace.DemoSpeed);
         _tripLine.Text = TripLine(site, estimate);
         if (_simulation is { } flown)
         {
@@ -803,7 +803,7 @@ public sealed partial class LaunchHoloscreen : Control
             return $"{crew} · {TripClock.Text(estimate.Work)} ON SITE · NOTHING TO HAUL";
         }
 
-        if (estimate.AtMost)
+        if (estimate.ByLimit)
         {
             return TripWords.FightLine(crew, estimate, Labels.Item(site.Yields[0].Item));
         }

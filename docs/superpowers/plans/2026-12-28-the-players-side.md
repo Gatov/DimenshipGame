@@ -1,6 +1,6 @@
 # The Player's Side of a Fight: Implementation Plan
 
-Status: Draft, 2026-12-28.
+Status: Built, 2026-12-28, on `claude/fight-player-side-f1b396`. What came out other than planned is under *As built*.
 Spec: `docs/superpowers/specs/2026-12-27-bots-fight-a-drone-swarm-design.md`, step 5 of *What is built, in order*, the last:
 Decisions 16, 17 and 20, and the content of Decisions 1, 8, 9, 10 and 13. It stands on step 4,
 `docs/superpowers/plans/2026-12-28-what-a-trip-leaves.md`. The plan argues from the spec, and an executor reads both.
@@ -64,7 +64,7 @@ first anti-goal, and a fight that shows in the publisher's demo its first constr
 **The launch screen**
 
 - **It promises no length of a fight.** Twenty sample fights flown behind the glass are twenty simulations: a longer or shorter typical trip would tell which
-  weapon wins, which Decision 17 keeps for a find. The work is said by its limit, `WORK AT MOST 10:00`, no crew is measured against one bot, and no bay is said to save no time.
+  weapon wins, which Decision 17 keeps for a find. The work is said by its limit, `RECALLED AT 10:00`, no crew is measured against one bot, and no bay is said to save no time.
 - **It names no amount of scrap.** The most a trip can land is the most drones times what each leaves. It says `HAUL: WHAT SCRAP IT CAN`.
 - **It says the site is dangerous**, under the site's name and in the trip's line.
 - What keeps a bot aboard is the kernel's question for the field, `Lack(FieldRules)`, in both composers and in `LackAtItsWork`, which looks its site up.
@@ -88,7 +88,7 @@ first anti-goal, and a fight that shows in the publisher's demo its first constr
 - **The ship and the ring** stand where the site's rules put them. The scene's artwork draws the ship; a test holds it to the site.
 - **A break is drawn when the report says it was**, off the run's notes, so the picture and the line are one moment.
 - **A lane more a drone**: under the bots' lanes, `DRONE 3`, with what it did and no sentence. `LaneKind` gains `Fighting`, `Loading` and `Down`; `LaneTone` gains `Fallen`. A drone's own fall is a mark on its lane.
-- A pick of a drone's lane says what it is doing and nothing of why, and the picture goes on following a bot.
+- A pick of a drone's lane says what it is doing and nothing of why, and the picture follows that drone.
 
 **A trip that is lost** reads `LOST` where one that is home reads `LANDED`, in the feed, the card and the header.
 
@@ -100,16 +100,16 @@ Each is one commit or more, test first, the quick suites green before it.
   (`AToolIsClosedWithItsPurpose`, `AProgramIsClosedWithItsPurpose`, `NothingIsClosed_WithoutStoryLocks`), `UnlockLoaderTests` (one break each),
   `LockedFightTests` (`AnOrderThatNamesALockedFitting_IsRefusedInThePlayersWords`, the same for a refit and the five program commands, `TheFlag_OpensThemAllTogether`,
   `ALockedProgram_IsNotOnTheSnapshot`).
-- [x] **2. The content.** Tests: `ShippedFightTests` in the kernel suite (`TheLostShip_TakesOnlyBotsWithAWeapon`, `TheSwarmsProgram_IsNotInTheLibrary`,
-  `NoCrewALaunchAccepts_MakesTheRunThrow`, `NoFightStrandsAVessel`, `ALostFight_SaysWhatBrokeWhenAndToWhom`, `TheCampaign_HasNothingOfAFight`), Medium random play over shipped content.
+- [x] **2. The content.** Tests: `LostShipTests` in the kernel suite (`AMiner_IsNotTakenToTheLostShip`, `TheSwarmsProgram_IsNotInTheLibrary`,
+  `NoCrewALaunchAccepts_MakesTheRunThrow`, `NoFightStrandsAVessel`, `ALostFight_SaysWhatBroke_WhenAndToWhom`, `TheCampaign_StartsWithNothingOfAFight`), Medium random play over shipped content.
 - [x] **3. The launch screen.** Tests in `LaunchComposerTests` and `SimulationComposerTests`.
 - [x] **4. Robotics.** Tests in `RoboticsScreenTests` and `SocketBoxesTests`.
 - [x] **5. The programs view.** Tests in `ProgramBlocksTests` and `ProgramTargetsTests`.
 - [x] **6. The replay's words**: lanes, marks, sentences, no SIMULATE, a lost trip. Tests in `ReplayLanesTests`, `ReplayReasonsTests`, `PastFieldsTests`, `TripHeaderTests`.
 - [x] **7. The stage**: `FightStage` and its tests (`EveryPlace_IsTheRunsOwn`, `AShot_IsSeenInItsTick`, `ABreak_IsDrawnAtTheTickOfItsLine`), the art with its guards, the Godot layer.
 - [x] **8. The documents**, the nested notes and the spec's status.
-- [ ] **9. One independent review** of the whole branch, its findings fixed, *As built* written.
-- [ ] **10. The checks** of the task's brief on the final commit, the game looked at on the default vessel and on the campaign.
+- [x] **9. One independent review** of the whole branch, its findings fixed, *As built* written.
+- [x] **10. The checks** of the task's brief on the final commit, the game looked at on the default vessel and on the campaign.
 
 ## Review focus
 
@@ -117,3 +117,24 @@ Each is one commit or more, test first, the quick suites green before it.
 - A number on the launch screen from which the drones can be counted or a fight foretold.
 - A place, a shot or a break the drawing works out for itself.
 - A mining trip, a demo beat or a mining program's palette that changed.
+
+## As built
+
+Everything above. What differs from the plan, or was found on the way:
+
+- **The limit is when the craft calls its bots back, and not the most a trip takes.** The launch screen first said `WORK AT MOST 10:00`; a crew far
+  out then flies home, and the review found trips 24 ticks longer. It reads `RECALLED AFTER 10:00` and promises no length.
+- **A crew that cleared the largest swarm was told `THE HOLD IS FULL`**, beside a craft nearly empty, because the room a launch keeps is the trip's
+  hold. The kernel now calls such a trip cleared (`FieldTrip.IsRoomForAll`). It showed only in the running game.
+- **The loader follows a tool to its purpose's flag**, in a basic set too: a tool names no flag of its own, so a closed weapon could stand in an open purpose's set.
+- **The replay's picture follows a drone whose lane is picked**, where the plan first kept it on a bot: a lane that is picked and not looked at read as a fault.
+- **A fighter that lacks a rule's reason is worded by what it is after.** `TargetNoun` says rock, drone or scrap, since a target is a kind and a number.
+- **The save did not change**, and the demo's thirteen checkpoints differ only in their content version, 0.5.0 to 0.6.0.
+
+**Known limits, left as they are**
+
+- A socket whose broken part was given another part in the plan goes back to the broken one only by CLEAR, since choosing the same part again means a new one.
+- A swarm of many more drones than ship gives more lanes than a low console has room for, and the lanes are then left out whole, as for any crew.
+- In a locked campaign the kernel accepts a mining program that asks `this cannot fire`, though no screen offers it. The question is always false there.
+- A launch screen that is open while the flag is recorded lists the fight when it is next opened.
+- The lost ship's numbers are placeholders. No fight was timed or balanced.

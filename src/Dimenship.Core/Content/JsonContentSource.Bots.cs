@@ -345,7 +345,10 @@ public sealed partial class JsonContentSource
             {
                 foreach (var id in purpose.BasicSets[i].Sockets.Select(s => s.Fitting))
                 {
-                    if (fittings.FirstOrDefault(f => f.Id == id) is { Tool: null, Unlock: { } waits } part && waits != purpose.Unlock)
+                    // A tool waits with its purpose and says so nowhere itself.
+                    var part = fittings.FirstOrDefault(f => f.Id == id);
+                    var flagOf = part?.Tool is { } tool ? purposes.FirstOrDefault(p => p.Id == tool.Purpose)?.Unlock : part?.Unlock;
+                    if (part is not null && flagOf is { } waits && waits != purpose.Unlock)
                     {
                         errors.Add(new ContentError(
                             paths["purposes.json"], $"{at}.basicSets[{i}]", $"holds {part.Label}, which waits for '{waits}', and the purpose does not."));

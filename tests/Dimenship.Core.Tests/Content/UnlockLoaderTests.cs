@@ -83,4 +83,11 @@ public class UnlockLoaderTests
     public void ABasicSetOfOpenWork_MayHoldNoPartThatWaits() =>
         AssertOnlyError(
             Locked().Edit(ContentTree.Purposes, $"\"letter\": \"F\", {Flag},", "\"letter\": \"F\","), ContentTree.Purposes, "purposes[0].basicSets[0]");
+
+    /// <summary>A tool names no flag of its own, so one looked for on the part alone lets a closed weapon into a set the player may order.</summary>
+    [Test]
+    public void ABasicSetOfOpenWork_MayHoldNoToolOfWorkThatWaits() =>
+        AssertOnlyError(
+            Locked().Edit(ContentTree.Purposes, "\"fitting\": \"drill\"", "\"fitting\": \"gun\""),
+            ContentTree.Purposes, "purposes[1].basicSets[0]");
 }
