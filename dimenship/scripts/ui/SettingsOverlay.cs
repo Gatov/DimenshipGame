@@ -78,7 +78,9 @@ public sealed partial class SettingsOverlay : Control
 
     public override void _Ready()
     {
-        SetAnchorsPreset(LayoutPreset.FullRect);
+        // Anchors and offsets both, as the demo overlay does: SetAnchorsPreset alone keeps the new control's
+        // empty rect, which puts the pane in the window's corner over a scrim of no size that stops no click.
+        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         // Stop, not Pass: the menu is modal, and a click that fell through it would select a node
         // on a graph the player cannot see.
         MouseFilter = MouseFilterEnum.Stop;
@@ -244,11 +246,10 @@ public sealed partial class SettingsOverlay : Control
     /// </summary>
     private void BuildGameplay()
     {
-        var centre = new CenterContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
-        _body.AddChild(centre);
-
-        var column = new VBoxContainer();
-        centre.AddChild(column);
+        // The column takes the pane's width and centres its lines. A CenterContainer gives a child only the width it cannot do
+        // without, which for a sentence that wraps is one word, and the pane then grows by a line a word.
+        var column = new VBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill, Alignment = BoxContainer.AlignmentMode.Center };
+        _body.AddChild(column);
 
         var heading = new Label { Text = "GAMEPLAY", HorizontalAlignment = HorizontalAlignment.Center };
         heading.AddThemeColorOverride("font_color", ShellPalette.TextDim);

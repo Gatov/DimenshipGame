@@ -55,6 +55,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
 - `SettingsOverlay` is a `Control` over the running scene, never a `Window`: the frost shader
   samples `SCREEN_UV`, and a second viewport would sample nothing. It carries its own theme, so it
   never depends on the scene it opens over having one. Its Gameplay tab is a deliberate, labelled stub.
+  **An overlay that fills the window from its own `_Ready` sets anchors and offsets both** (`SetAnchorsAndOffsetsPreset`): it is in the tree
+  by then, and `SetAnchorsPreset` alone keeps its empty rect, so its scrim covers nothing and stops no click.
 - **The audio buses are `Master`, `Music` and `SFX`; only Music has a source.**
   `default_bus_layout.tres` and `AudioBuses` give the Sound settings somewhere real to land.
   `MusicPlayer` is a Godot **autoload** — the only one in the project — looping
