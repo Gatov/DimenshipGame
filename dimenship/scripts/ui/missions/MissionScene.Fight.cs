@@ -80,7 +80,7 @@ public sealed partial class MissionScene
         /// <summary>Whether each drone's number and each bot's cargo are written: in a feed, whose report names them, and not on a card.</summary>
         public bool Reads { get; set; }
 
-        private float Scale => Fit.ScalePermille / 1000f;
+        private float PerUnit => Fit.ScalePermille / 1000f;
 
         public override void _Draw()
         {
@@ -89,7 +89,7 @@ public sealed partial class MissionScene
                 return;
             }
 
-            DrawRing(On(stage.Ship), stage.Ring * Scale / 1000f);
+            DrawRing(On(stage.Ship), stage.Ring * PerUnit / 1000f);
 
             for (var i = 0; i < pose.Drones.Count; i++)
             {
@@ -149,13 +149,13 @@ public sealed partial class MissionScene
             var down = bot.Doing == FlierDoing.Down;
             DrawFlier("fighter", bot, BotSide, down ? ShellPalette.Wreck : ShellPalette.Projection);
 
-            if (down || !Reads || bot.FullPermille <= 0 || BotSide * Scale < LocatorPx)
+            if (down || !Reads || bot.FullPermille <= 0 || BotSide * PerUnit < LocatorPx)
             {
                 return;
             }
 
-            var (width, height) = (BotSide * 0.83f * Scale, Math.Max(2f, 1.7f * Scale));
-            var corner = On(bot.At) + new Vector2(-width / 2f, BotSide * 0.65f * Scale);
+            var (width, height) = (BotSide * 0.83f * PerUnit, Math.Max(2f, 1.7f * PerUnit));
+            var corner = On(bot.At) + new Vector2(-width / 2f, BotSide * 0.65f * PerUnit);
             DrawRect(new Rect2(corner, width, height), ShellPalette.BorderCard);
             DrawRect(new Rect2(corner, width * bot.FullPermille / 1000f, height), bot.FullPermille >= 1000 ? ShellPalette.StateOk : ShellPalette.Projection);
         }
@@ -164,7 +164,7 @@ public sealed partial class MissionScene
         private void DrawFlier(string glyph, FlierPose flier, float side, Color colour)
         {
             var at = On(flier.At);
-            var pixels = side * Scale;
+            var pixels = side * PerUnit;
             if (pixels < LocatorPx || Texture(glyph, pixels) is not { } texture)
             {
                 const float reach = 3f;
@@ -194,11 +194,11 @@ public sealed partial class MissionScene
             var (from, to) = (On(shot.From), On(shot.To));
             var colour = shot.ByDrone ? ShellPalette.Drone : ShellPalette.CutBeam;
             var strength = left * (shot.Told ? 1f : 0.4f);
-            DrawLine(from, to, new Color(colour, colour.A * strength), Mathf.Max(1f, (shot.Told ? ShotWidth : WastedWidth) * Scale), antialiased: true);
+            DrawLine(from, to, new Color(colour, colour.A * strength), Mathf.Max(1f, (shot.Told ? ShotWidth : WastedWidth) * PerUnit), antialiased: true);
 
             if (shot.Told)
             {
-                var reach = new Vector2(1f, 1f) * 5f * Scale;
+                var reach = new Vector2(1f, 1f) * 5f * PerUnit;
                 DrawTextureRect(SoftDots.Glow, new Rect2(to - reach, reach * 2f), false, new Color(colour, colour.A * left));
             }
         }
@@ -212,21 +212,21 @@ public sealed partial class MissionScene
                 FlashKind.BotDown => ShellPalette.StateFault,
                 _ => ShellPalette.CutSpark,
             };
-            var reach = Mathf.Lerp(FlashFrom, flash.Kind == FlashKind.Broken ? BreakTo : FallTo, age) * Scale;
-            DrawArc(On(flash.At), reach, 0f, Mathf.Tau, 32, new Color(colour, colour.A * (1f - age)), Mathf.Max(1f, 1.5f * Scale), antialiased: true);
+            var reach = Mathf.Lerp(FlashFrom, flash.Kind == FlashKind.Broken ? BreakTo : FallTo, age) * PerUnit;
+            DrawArc(On(flash.At), reach, 0f, Mathf.Tau, 32, new Color(colour, colour.A * (1f - age)), Mathf.Max(1f, 1.5f * PerUnit), antialiased: true);
         }
 
         /// <summary>A drone's number beside it, which the report and the lanes call it by; left off where it would be a smear.</summary>
         private void Write(string text, Vector2 at, float side, Color colour)
         {
-            var letters = Math.Min(MostWeightPx, Mathf.RoundToInt(WeightSize * 1.4f * Scale));
+            var letters = Math.Min(MostWeightPx, Mathf.RoundToInt(WeightSize * 1.4f * PerUnit));
             if (!Reads || letters < SmallestLetters)
             {
                 return;
             }
 
             _font ??= GetThemeFont("font", ShellTheme.Value);
-            var foot = at + new Vector2(side * 0.55f * Scale, (-side * 0.35f * Scale) + (letters * 0.4f));
+            var foot = at + new Vector2(side * 0.55f * PerUnit, (-side * 0.35f * PerUnit) + (letters * 0.4f));
             DrawStringOutline(_font, foot, text, HorizontalAlignment.Left, -1, letters, 5, ShellPalette.RockBody);
             DrawString(_font, foot, text, HorizontalAlignment.Left, -1, letters, colour);
         }
