@@ -213,6 +213,27 @@ public class ProgramBlocksTests
     }
 
     /// <summary>
+    /// A fight's questions are for the kernel's test content alone until a weapon ships. A program that has them must still be
+    /// shown, or the editor would fall over the first one handed to it.
+    /// </summary>
+    [Test]
+    public void AFightsQuestions_AreOfferedToNobodyYet_AndCanBeEdited()
+    {
+        var snapshot = new Vessel().Engine.Snapshot;
+        var bot = ProgramFor.OfPurpose(Runs.Mining);
+        var armour = new Branch(new ArmourIs(Comparison.LessThan, 30), Array.Empty<RuleStep>(), null);
+
+        var asked = ProgramBlocks.For(bot, snapshot, Vessel.Catalog).Select(b => (b.Step as Branch)?.If).ToList();
+        Assert.That(asked, Has.None.InstanceOf<ArmourIs>().And.None.EqualTo(new FactHolds(Fact.CannotFire)));
+
+        var slots = ProgramBlocks.Slots(armour, bot, snapshot, Vessel.Catalog);
+        Assert.That((slots[0].Lead, slots[1].Trail, slots[1].Number), Is.EqualTo(("armour is", "%", 30L)));
+        Assert.That(((Branch)ProgramBlocks.With(armour, 1, null, 50)).If, Is.EqualTo(new ArmourIs(Comparison.LessThan, 50)));
+        Assert.That(((Branch)ProgramBlocks.With(armour, 0, nameof(Comparison.Equal), 0)).If, Is.EqualTo(new ArmourIs(Comparison.Equal, 30)));
+        Assert.That(ProgramBlocks.Slots(new Branch(new FactHolds(Fact.CannotFire), Array.Empty<RuleStep>(), null), bot, snapshot, Vessel.Catalog), Is.Empty);
+    }
+
+    /// <summary>
     /// The question a player turns Nearest Rock into Fill with (seeded rock field spec, Decision 7): a bot's alone, asking
     /// for a full bot as it comes, and edited by a comparison and a percent as the pad's <c>storage is … % full</c> is.
     /// </summary>

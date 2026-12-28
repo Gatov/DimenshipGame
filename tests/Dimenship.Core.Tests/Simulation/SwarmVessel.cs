@@ -48,8 +48,21 @@ internal static class SwarmVessel
     /// <summary>With no target, take one, and hold it: a crew on this alone fights to the work limit.</summary>
     public static readonly ProgramRule Attack = Rule("Attack", IfNoTarget(new SetTarget(Enemy, new[] { Nearest })));
 
-    /// <summary>What the drones run unless a test says otherwise: the nearest bot it sees, and home when there is none.</summary>
-    public static readonly ProgramRule[] GuardRules = { Attack, Rule("Home", IfNoTarget(new ReturnToCraft())) };
+    /// <summary>The spec's program for a swarm (Decision 10), which the drones run unless a test says otherwise: the weakest it sees, and home when it sees none.</summary>
+    public static readonly ProgramRule[] GuardRules =
+    {
+        Rule("Guard", IfNoTarget(new SetTarget(Enemy, new[] { new SortBy("strength", SortOrder.Low), Nearest }))),
+        Rule("Home", IfNoTarget(new ReturnToCraft())),
+    };
+
+    /// <summary>The spec's program for a fighter (Decision 13).</summary>
+    public static readonly ProgramRule[] FighterRules =
+    {
+        Rule("Go home", HomeIf(new ArmourIs(Comparison.LessThan, 30)), HomeIf(new FactHolds(Fact.CannotFire))),
+        Rule("Fight", IfNoTarget(new SetTarget(Enemy, new[] { Nearest }))),
+        Rule("Gather", IfNoTarget(new SetTarget(Scrap, new[] { Nearest })),
+            SpecPrograms.If(new CargoFillIs(Comparison.GreaterOrEqual, 100), new RuleStep[] { new ReturnToCraft() })),
+    };
 
     /// <summary>A gun that reaches twice its best range and hardly scratches what it hits.</summary>
     public static WeaponPart Weapon(long bestRange, long damage = 1) =>
@@ -58,6 +71,8 @@ internal static class SwarmVessel
     public static ProgramRule Rule(string name, params RuleStep[] body) => new(name, body);
 
     public static RuleStep IfNoTarget(RuleStep step) => SpecPrograms.If(new FactHolds(Fact.HasNoTarget), new[] { step });
+
+    private static RuleStep HomeIf(RuleCondition condition) => SpecPrograms.If(condition, new RuleStep[] { new ReturnToCraft(), new ExitProgram() });
 
     public static FacilityProgram Program(params ProgramRule[] rules) => new(new ProgramId("test"), "Test", Combat, rules);
 

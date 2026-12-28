@@ -44,6 +44,8 @@ public class NamedRuleTests
 
         public int CargoPercentFull => 0;
 
+        public int ArmourPercent => 0;
+
         public bool? StockCovers(ItemId item, int runs) => Covers;
     }
 
@@ -221,6 +223,8 @@ public class NamedRuleTests
         public int StoragePercentFull => _random.Next(101);
 
         public int CargoPercentFull => _random.Next(101);
+
+        public int ArmourPercent => _random.Next(101);
 
         public bool? StockCovers(ItemId item, int runs) => _random.Next(2) == 0;
     }

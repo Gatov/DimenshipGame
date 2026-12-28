@@ -23,8 +23,10 @@ public class SwarmExpeditionTests
 
     private const long MidFight = Arrival + 100;
 
-    private static WorldBuilder Builder(long carries = 0) => SwarmVessel.Builder(carries: carries)
-        .Program(SwarmVessel.Program(SwarmVessel.Attack) with { Id = new ProgramId("attack") })
+    private static WorldBuilder Builder(params ProgramRule[] rules) => Builder(0, rules);
+
+    private static WorldBuilder Builder(long carries, params ProgramRule[] rules) => SwarmVessel.Builder(carries: carries)
+        .Program(SwarmVessel.Program(rules.Length > 0 ? rules : new[] { SwarmVessel.Attack }) with { Id = new ProgramId("attack") })
         .Storage(WorldBuilder.Hold)
         .Storage(PadHold)
         .Storage(FieldVessel.Hangar, StorageArchetype.FullHold, new ItemAmount(SwarmVessel.Fighter, 2_000))
@@ -69,6 +71,20 @@ public class SwarmExpeditionTests
 
         engine.Advance(1);
         Assert.That(engine.Snapshot.Missions.Single().Run, Is.Not.Null);
+    }
+
+    /// <summary>A trip keeps its crew's programs as it flew them, so a word the save could not write would lose the trip.</summary>
+    [Test]
+    public void AProgramOfAFightsWords_IsSavedAndLoaded()
+    {
+        var builder = Builder(SwarmVessel.FighterRules);
+        var engine = Launched(builder, 5);
+        var saved = Written(engine);
+        var loaded = WorldSave.Read(saved, builder.Catalog(), new[] { builder.Scenario() });
+
+        Assert.That(loaded.Errors, Is.Empty);
+        Assert.That(saved, Does.Contain("cannot_fire").And.Contain("armour"));
+        Assert.That(WorldSave.Write(builder.Catalog(), loaded.State!), Is.EqualTo(saved));
     }
 
     [TestCase(5)]
@@ -118,7 +134,7 @@ public class SwarmExpeditionTests
     [Test]
     public void ASiteThatYieldsNothing_MakesNoMinerOfAFighter()
     {
-        var fights = Builder(carries: 1_600_000);
+        var fights = Builder(1_600_000);
         Assert.That(Collaborators.Over(fights).Orders().CanMine, Is.False);
 
         var mines = fights.Stratum(new StratumId("seam"), MissionKind.Mining, SwarmVessel.Combat.Purpose, FieldVessel.MatterMix, FieldVessel.Transit,

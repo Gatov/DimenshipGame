@@ -105,7 +105,9 @@ public static class ProgramBlocks
 
     /// <summary>
     /// The blocks for a type of facility or bot, questions first, each filled in with values that can run. A bot is
-    /// offered its own four questions and two actions and nothing of a facility's, which the kernel would refuse.
+    /// offered its own four questions and two actions and nothing of a facility's, which the kernel would refuse. What a fight
+    /// asks (<see cref="ArmourIs"/>, <see cref="Fact.CannotFire"/>) is offered to nobody while no weapon ships: a miner would be
+    /// offered questions about armour it cannot have. A program that has them is shown and edited as any other.
     /// </summary>
     public static IReadOnlyList<ProgramBlock> For(ProgramFor program, WorldSnapshot snapshot, ContentCatalog catalog)
     {
@@ -287,6 +289,9 @@ public static class ProgramBlocks
             (Branch { If: CargoFillIs fill }, SlotUse.Comparison) => Compare("cargo is", fill.Compare),
             (Branch { If: CargoFillIs fill }, _) =>
                 new BlockSlot(use, "", "% full", "", fill.Percent, 0, ProgramCheck.MostPercent, null, NoOptions),
+            (Branch { If: ArmourIs armour }, SlotUse.Comparison) => Compare("armour is", armour.Compare),
+            (Branch { If: ArmourIs armour }, _) =>
+                new BlockSlot(use, "", "%", "", armour.Percent, 0, ProgramCheck.MostPercent, null, NoOptions),
             (SetJob job, SlotUse.Item) => Item("=", ",", job.Product, Products(type, snapshot, catalog)),
             (SetJob job, SlotUse.Size) => Size("", job.Size, SizeKind.UpToNeed),
             (SetJob job, SlotUse.Unit) => UnitOf(job),
@@ -424,6 +429,8 @@ public static class ProgramBlocks
             (StorageFillIs fill, _) => fill with { Percent = Percent() },
             (CargoFillIs fill, SlotUse.Comparison) => fill with { Compare = Compared() },
             (CargoFillIs fill, _) => fill with { Percent = Percent() },
+            (ArmourIs armour, SlotUse.Comparison) => armour with { Compare = Compared() },
+            (ArmourIs armour, _) => armour with { Percent = Percent() },
             _ => throw new InvalidOperationException($"{condition} has no controls."),
         };
 
@@ -489,7 +496,7 @@ public static class ProgramBlocks
     {
         Branch { If: NeedIs or StockIs } => new[] { SlotUse.Item, SlotUse.Comparison, SlotUse.Amount },
         Branch { If: StockCovers } => new[] { SlotUse.Item, SlotUse.Number },
-        Branch { If: StorageFillIs or CargoFillIs } => new[] { SlotUse.Comparison, SlotUse.Percent },
+        Branch { If: StorageFillIs or CargoFillIs or ArmourIs } => new[] { SlotUse.Comparison, SlotUse.Percent },
         SetJob => new[] { SlotUse.Item, SlotUse.Size, SlotUse.Number, SlotUse.Unit },
         TakeOrderedWork { Size.Kind: SizeKind.All } => new[] { SlotUse.Size },
         TakeOrderedWork => new[] { SlotUse.Size, SlotUse.Number },

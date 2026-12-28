@@ -65,14 +65,14 @@ internal sealed partial class FieldTrip
 
     public FieldTrip(
         FieldRules rules, IReadOnlyList<FieldRock> rocks, long hold, IReadOnlyList<CrewMember> crew, IReadOnlyList<int> bays,
-        IReadOnlyList<BotReading> readings, IReadOnlyList<FieldPoint> drones, FacilityProgram? swarmProgram, TraceRecorder? trace)
+        IReadOnlyList<BotReading> readings, IReadOnlyList<BotDamage> damage, IReadOnlyList<FieldPoint> drones, FacilityProgram? swarmProgram, TraceRecorder? trace)
     {
         _trace = trace;
         _trace?.Begin(crew.Count);
         _rules = rules;
         _rocks = rocks;
         _hold = hold;
-        _bots = crew.Select((member, i) => new Bot(bays[i], member.Program, readings[i], rules)).ToArray();
+        _bots = crew.Select((member, i) => new Bot(bays[i], member.Program, readings[i], damage[i], rules)).ToArray();
         _drones = drones.Select(home => new Drone(swarmProgram!, home, rules.Swarm!.Drone)).ToArray();
         _units = _bots.Concat<Unit>(_drones).ToArray();
         _left = rocks.Select(r => r.Load).Prepend(0).ToArray();

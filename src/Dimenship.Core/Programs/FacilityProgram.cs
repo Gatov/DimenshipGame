@@ -217,6 +217,12 @@ public enum Fact
     /// the one it has the parts for before the parts of the rest.
     /// </summary>
     JobLacksMaterial,
+
+    /// <summary>
+    /// A bot's weapon is broken, or it is short of the power for it (drone swarm spec, Decision 13). A bot with no weapon cannot
+    /// fire either.
+    /// </summary>
+    CannotFire,
 }
 
 /// <summary>
@@ -252,6 +258,13 @@ public sealed record StorageFillIs(Comparison Compare, int Percent) : RuleCondit
 public sealed record CargoFillIs(Comparison Compare, int Percent) : RuleCondition;
 
 /// <summary>
+/// <c>armour is &lt; n %</c>: what is left of a bot's armour, of what it left with (drone swarm spec, Decision 13). A percent, as
+/// <see cref="CargoFillIs"/> is, so that a retreat written for one plate still holds for a heavier. A bot with none fitted reads
+/// 0, so a program that retreats on it keeps a bare bot at the craft.
+/// </summary>
+public sealed record ArmourIs(Comparison Compare, int Percent) : RuleCondition;
+
+/// <summary>
 /// What a facility answers when its program asks. An interface and not the engine's state, so the language
 /// is tested on readings alone, and the kernel decides in one place how a facility answers them.
 /// </summary>
@@ -270,6 +283,9 @@ public interface IRuleReadings
 
     /// <summary>What <see cref="CargoFillIs"/> compares, rounded down, so only a full bot reads 100. 0 for any facility.</summary>
     int CargoPercentFull { get; }
+
+    /// <summary>What <see cref="ArmourIs"/> compares, rounded down, so only armour with no mark on it reads 100. 0 for any facility.</summary>
+    int ArmourPercent { get; }
 
     /// <summary>
     /// Whether enough is free for this many full runs of the job made from the item, or for all of it when it is smaller: false for a job it cannot be made from,

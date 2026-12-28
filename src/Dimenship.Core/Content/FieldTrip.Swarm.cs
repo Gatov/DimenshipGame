@@ -63,7 +63,7 @@ internal sealed partial class FieldTrip
 
     /// <summary>
     /// The other crew's fliers a unit may target, by their number: a drone's place in the swarm and a bot's in the crew, from
-    /// 1. They carry nothing but what the engine works out for any target.
+    /// 1. A bot reads how much a drone can still take and a drone how much a bot can: neither is told what of it is broken.
     /// </summary>
     private List<TargetCandidate> Enemies(Unit unit, TargetKindId kind)
     {
@@ -79,6 +79,7 @@ internal sealed partial class FieldTrip
                 {
                     [TargetProperties.Distance.Id] = unit.Motion.At.DistanceTo(other.Motion.At),
                     [TargetProperties.Locks.Id] = locks[number],
+                    [SwarmRules.StrengthProperty] = other.Strength,
                 }, NoTags));
             }
         }
@@ -139,5 +140,7 @@ internal sealed partial class FieldTrip
         public override long Acceleration => definition.Acceleration;
 
         public override long Range => definition.Weapon.BestRange;
+
+        public override long Strength => definition.Strength;
     }
 }

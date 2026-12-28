@@ -506,6 +506,8 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Resolve
 
         public int CargoPercentFull => 0;
 
+        public int ArmourPercent => 0;
+
         public bool? StockCovers(ItemId item, int runs) =>
             Job is not { } job ? null
             : call.Covering(job, item, runs) is { } takes && Stock(item) >= takes.Quantity;

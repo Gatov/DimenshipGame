@@ -98,6 +98,8 @@ public static class RuleRunner
                 return Compares(readings.StoragePercentFull, fill.Compare, fill.Percent);
             case CargoFillIs cargo:
                 return Compares(readings.CargoPercentFull, cargo.Compare, cargo.Percent);
+            case ArmourIs armour:
+                return Compares(readings.ArmourPercent, armour.Compare, armour.Percent);
             case StockCovers covers:
                 switch (readings.StockCovers(covers.Item, covers.Runs))
                 {

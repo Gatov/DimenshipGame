@@ -71,6 +71,15 @@ internal sealed partial class FieldTrip
         /// <summary>How full of cargo it is, in percent, which is what a program asks. One with no hold is never full.</summary>
         public virtual int CargoPercentFull => 0;
 
+        /// <summary>What is left of its armour, in percent. A drone has none: its strength is one number.</summary>
+        public virtual int ArmourPercent => 0;
+
+        /// <summary>Whether its gun is no use to it. A drone's works for as long as the drone does.</summary>
+        public virtual bool CannotFire => false;
+
+        /// <summary>The damage it can still take until it is down, which is what the other crew's program calls its strength.</summary>
+        public abstract long Strength { get; }
+
         /// <summary>
         /// Takes something in hand. A cut, a fight and a steered flight are given no ticks, since what ends them is not known
         /// as they begin.
@@ -141,7 +150,7 @@ internal sealed partial class FieldTrip
     }
 
     /// <summary>One bot of the crew, and what the report will say of it.</summary>
-    private sealed class Bot(int bay, FacilityProgram program, BotReading reading, FieldRules rules)
+    private sealed class Bot(int bay, FacilityProgram program, BotReading reading, BotDamage damage, FieldRules rules)
         : Unit(program, FieldRun.Dock(bay), steered: rules.Swarm is not null)
     {
         public int Bay { get; } = bay;
@@ -157,6 +166,15 @@ internal sealed partial class FieldTrip
         public override long Range => Reading.Weapon?.BestRange ?? 0;
 
         public override int CargoPercentFull => Reading.Hold > 0 ? (int)(Cargo * 100 / Reading.Hold) : 0;
+
+        /// <summary>What the fight has broken of it.</summary>
+        public BotDamage Damage { get; } = damage;
+
+        public override int ArmourPercent => Damage.ArmourPercent;
+
+        public override bool CannotFire => Damage.CannotFire;
+
+        public override long Strength => Damage.Strength;
 
         /// <summary>Whether it is cutting and has taken anything in this cut.</summary>
         public bool HasCut => Doing == LegKind.Cut && Cargo > CargoBefore;
@@ -225,6 +243,8 @@ internal sealed partial class FieldTrip
 
         public int CargoPercentFull => unit.CargoPercentFull;
 
+        public int ArmourPercent => unit.ArmourPercent;
+
         public void Do(RuleStep action)
         {
             switch (action)
@@ -268,6 +288,7 @@ internal sealed partial class FieldTrip
             Fact.HasNoTarget => unit.Target is null,
             Fact.CarriesCargo => unit.Cargo > 0,
             Fact.AtCraft => unit.At == 0,
+            Fact.CannotFire => unit.CannotFire,
             _ => false,
         };
 

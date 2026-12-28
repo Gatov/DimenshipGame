@@ -1209,6 +1209,8 @@ internal sealed class RandomPlayer
 
         public int CargoPercentFull => 0;
 
+        public int ArmourPercent => 0;
+
         public bool? StockCovers(ItemId item, int runs) =>
             Job is not { } job ? null
             : player.TakenBy(room, job, item, runs) is > 0 and var takes && Stock(item) >= takes;

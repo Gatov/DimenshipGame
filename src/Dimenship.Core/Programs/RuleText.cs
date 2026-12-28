@@ -126,11 +126,13 @@ public static class RuleText
         FactHolds { Fact: Fact.HasNoTarget } => "this has no target",
         FactHolds { Fact: Fact.CarriesCargo } => "this carries cargo",
         FactHolds { Fact: Fact.AtCraft } => "this is at the craft",
+        FactHolds { Fact: Fact.CannotFire } => "this cannot fire",
         NeedIs need => $"need {Name(need.Item, catalog)} {Symbol(need.Compare)} {Amount(need.Item, need.Amount, catalog)}",
         StockIs stock => $"storage has {Name(stock.Item, catalog)} {Symbol(stock.Compare)} {Amount(stock.Item, stock.Amount, catalog)}",
         StockCovers covers => $"storage has {Name(covers.Item, catalog)} for {Number(covers.Runs)} {(covers.Runs == 1 ? "run" : "runs")}",
         StorageFillIs fill => $"storage is {Symbol(fill.Compare)} {Number(fill.Percent)} % full",
         CargoFillIs cargo => $"cargo is {Symbol(cargo.Compare)} {Number(cargo.Percent)} % full",
+        ArmourIs armour => $"armour is {Symbol(armour.Compare)} {Number(armour.Percent)} %",
         _ => throw new ArgumentOutOfRangeException(nameof(condition), condition, "A condition with no words."),
     };
 

@@ -156,14 +156,15 @@ public static class ProgramCheck
     };
 
     /// <summary>
-    /// Whether a program for this can ask a condition: a bot's facts and cargo in a bot's program only, a launch pad's
+    /// Whether a program for this can ask a condition: a bot's facts, cargo and armour in a bot's program only, a launch pad's
     /// storage and whether it carries cargo itself, and a room anything but a bot's. A pad asks its own cargo because
     /// <c>storage</c> is Resource Storage for every facility, so nothing else can ask whether there is anything to unload. What asks about the job is allowed anywhere in a room's: above every
     /// <c>job =</c> it reads false, which the text makes plain (named rules spec, Decision 5).
     /// </summary>
     public static bool Fits(RuleCondition condition, ProgramFor type)
     {
-        var bots = condition is FactHolds { Fact: Fact.HasNoTarget or Fact.CarriesCargo or Fact.AtCraft } or CargoFillIs;
+        var bots = condition is FactHolds { Fact: Fact.HasNoTarget or Fact.CarriesCargo or Fact.AtCraft or Fact.CannotFire }
+            or CargoFillIs or ArmourIs;
         return type.IsBot ? bots
             : type.Facility == FacilityType.MissionDock ? condition is StockIs or StorageFillIs or FactHolds { Fact: Fact.CarriesCargo }
             : !bots;
@@ -469,6 +470,9 @@ public static class ProgramCheck
                     break;
                 case CargoFillIs cargo:
                     Percent(cargo.Percent, at);
+                    break;
+                case ArmourIs armour:
+                    Percent(armour.Percent, at);
                     break;
             }
         }

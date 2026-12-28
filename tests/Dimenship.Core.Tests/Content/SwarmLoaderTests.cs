@@ -44,8 +44,9 @@ public class SwarmLoaderTests
             .Edit(ContentTree.Fittings, "\"cutsPerTick\": 0", "\"cutsPerTick\": 250");
 
     /// <summary>With a kind for its drones that declares nothing, so that naming it twice is the only fault.</summary>
-    private static MemoryContentFileSystem Plain(MemoryContentFileSystem tree) => tree.Edit(
-        ContentTree.Targets, "{ \"id\": \"strength\", \"label\": \"strength\", \"type\": \"number\", \"unit\": \"count\" }", "");
+    private static MemoryContentFileSystem Plain(MemoryContentFileSystem tree) => tree
+        .Edit(ContentTree.Targets, "{ \"id\": \"strength\", \"label\": \"strength\", \"type\": \"number\", \"unit\": \"count\" }", "")
+        .Edit(ContentTree.Programs, "{ \"sort\": \"strength\", \"order\": \"low\" }, ", "");
 
     private static string Messages(ContentLoadResult result) => string.Join("\n", result.Errors.Select(e => e.ToString()));
 
@@ -94,7 +95,30 @@ public class SwarmLoaderTests
         Assert.That(guard.Rules, Has.Count.EqualTo(2));
         Assert.That(catalog.Program(SwarmVessel.Guard), Is.Null);
         Assert.That(catalog.Programs.Select(p => p.Id), Has.None.EqualTo(SwarmVessel.Guard));
-        Assert.That(catalog.FirstProgramFor(guard.For), Is.Null, "no new bot starts on it");
+        Assert.That(catalog.FirstProgramFor(guard.For)!.Id, Is.EqualTo(new ProgramId("fighter")), "no new bot starts on it");
+    }
+
+    /// <summary>The spec's two programs, as a player would read them (Decisions 10 and 13).</summary>
+    [Test]
+    public void TheWordsOfAFight_ReadAsTheSpecWritesThem()
+    {
+        var catalog = Valid().Load().Catalog!;
+
+        Assert.That(RuleText.Lines(catalog.SwarmProgram(SwarmVessel.Guard)!, catalog).Select(l => l.Text), Is.EqualTo(new[]
+        {
+            "GUARD", "if this has no target", "  target = enemy", "    sort by strength low first", "    sort by distance low first",
+            "HOME", "if this has no target", "  return to craft",
+        }));
+        Assert.That(RuleText.Lines(catalog.Program(new ProgramId("fighter"))!, catalog).Select(l => l.Text), Is.EqualTo(new[]
+        {
+            "GO HOME", "if armour is < 30 %", "  return to craft", "  exit", "if this cannot fire", "  return to craft", "  exit",
+            "FIGHT", "if this has no target", "  target = enemy", "    sort by distance low first",
+            "GATHER", "if this has no target", "  target = scrap", "    sort by distance low first", "if cargo is >= 100 % full", "  return to craft",
+        }));
+        Assert.That(catalog.SwarmProgram(SwarmVessel.Guard)!.Rules.Select(r => r.Name), Is.EqualTo(SwarmVessel.GuardRules.Select(r => r.Name)));
+        Assert.That(
+            RuleText.Lines(catalog.Program(new ProgramId("fighter"))! with { Rules = SwarmVessel.FighterRules }, catalog).Select(l => l.Text),
+            Is.EqualTo(RuleText.Lines(catalog.Program(new ProgramId("fighter"))!, catalog).Select(l => l.Text)), "the tests' own copy is this one");
     }
 
     [Test]
@@ -209,7 +233,8 @@ public class SwarmLoaderTests
     [Test]
     public void AKindThatDeclaresWhatNoFlierCarries_IsRefused() => AssertOnlyError(
         Valid().Edit(
-            ContentTree.Targets, "\"id\": \"strength\", \"label\": \"strength\"", "\"id\": \"mood\", \"label\": \"mood\""),
+            ContentTree.Targets, "[ { \"id\": \"strength\"",
+            "[ { \"id\": \"mood\", \"label\": \"mood\", \"type\": \"number\", \"unit\": \"count\" }, { \"id\": \"strength\""),
         $"{Swarm}.kind");
 
     /// <summary>One word for both would leave a program that says it with no way to tell a rock from a drone.</summary>
@@ -221,17 +246,20 @@ public class SwarmLoaderTests
     [Test]
     public void ASwarmItsBotsCannotTarget_IsRefused() => AssertOnlyError(
         WithRocks().Edit(ContentTree.Purposes, "[ \"enemy\", \"scrap\", \"rock\" ]", "[ \"rock\" ]")
-            .Edit(ContentTree.Programs, "\"target\": \"enemy\"", "\"target\": \"rock\""),
+            .Edit(ContentTree.Programs, "\"target\": \"enemy\"", "\"target\": \"rock\"").Edit(ContentTree.Programs, "\"target\": \"scrap\"", "\"target\": \"rock\"")
+            .Edit(ContentTree.Programs, "\"sort\": \"strength\"", "\"sort\": \"load\""),
         "strata[0].purpose");
 
     [Test]
     public void ASwarmsProgram_ForOtherWorkThanTheSites_IsRefused() => AssertOnlyError(
-        Valid().Edit(ContentTree.Programs, "\"for\": \"combat\"", "\"for\": \"mining\"").Edit(ContentTree.Programs, "\"target\": \"enemy\"", "\"target\": \"rock\""),
+        Valid().Edit(ContentTree.Programs, "\"label\": \"Guard\", \"for\": \"combat\"", "\"label\": \"Guard\", \"for\": \"mining\"")
+            .Edit(ContentTree.Programs, "\"target\": \"enemy\", \"stages\": [\n", "\"target\": \"rock\", \"stages\": [\n")
+            .Edit(ContentTree.Programs, "\"sort\": \"strength\"", "\"sort\": \"load\""),
         $"{Swarm}.program");
 
     [Test]
     public void ASwarmsProgram_IsCheckedAsAnyOther() => AssertOnlyError(
-        Valid().Edit(ContentTree.Programs, "\"sort\": \"distance\"", "\"sort\": \"mood\""),
+        Valid().Edit(ContentTree.Programs, "\"sort\": \"strength\"", "\"sort\": \"mood\""),
         "swarmPrograms[0].rules[0].body[0].then[0].stages[0].sort", ContentTree.Programs);
 
     /// <summary>A find will move the program into the library one day, where a second of its name could not be told from it.</summary>
@@ -253,7 +281,7 @@ public class SwarmLoaderTests
         AssertOnlyError(
             ContentTree.WithFighters().Write(ContentTree.Strata, ContentTree.FieldSite)
                 .Edit(ContentTree.Strata, "\"purpose\": \"mining\"", "\"purpose\": \"combat\"")
-                .Edit(ContentTree.Purposes, "[ \"enemy\", \"scrap\" ]", "[ \"enemy\", \"rock\" ]"),
+                .Edit(ContentTree.Purposes, "[ \"enemy\", \"scrap\" ]", "[ \"enemy\", \"scrap\", \"rock\" ]"),
             "strata[0].purpose");
     }
 

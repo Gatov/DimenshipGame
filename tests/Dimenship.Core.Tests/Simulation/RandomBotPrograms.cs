@@ -23,7 +23,7 @@ internal static class RandomBotPrograms
     private static readonly ContentCatalog Catalog = FieldVessel.Builder().Catalog();
     private static readonly ProgramFor Miners = ProgramFor.OfPurpose(FieldVessel.Mining);
     private static readonly Comparison[] Comparisons = Enum.GetValues<Comparison>();
-    private static readonly Fact[] Facts = { Fact.HasNoTarget, Fact.CarriesCargo, Fact.AtCraft };
+    private static readonly Fact[] Facts = { Fact.HasNoTarget, Fact.CarriesCargo, Fact.AtCraft, Fact.CannotFire };
 
     /// <summary>The program of <paramref name="seed"/>, the same each time it is asked.</summary>
     public static FacilityProgram Of(ulong seed)
@@ -58,9 +58,12 @@ internal static class RandomBotPrograms
     }
 
     private static RuleCondition Condition(Random random) =>
-        random.Next(4) == 0
-            ? new CargoFillIs(Comparisons[random.Next(Comparisons.Length)], random.Next(0, 11) * 10)
-            : new FactHolds(Facts[random.Next(Facts.Length)]);
+        random.Next(8) switch
+        {
+            0 or 1 => new CargoFillIs(Comparisons[random.Next(Comparisons.Length)], random.Next(0, 11) * 10),
+            2 => new ArmourIs(Comparisons[random.Next(Comparisons.Length)], random.Next(0, 11) * 10),
+            _ => new FactHolds(Facts[random.Next(Facts.Length)]),
+        };
 
     /// <summary>Wheres, then sorts: a where after a sort is a fault, and drawn in any order few targets would be kept.</summary>
     private static IReadOnlyList<TargetStage> Stages(Random random)

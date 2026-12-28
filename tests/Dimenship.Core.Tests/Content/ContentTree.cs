@@ -138,7 +138,7 @@ internal static class ContentTree
 
     /// <summary>
     /// <see cref="WithMiners"/> with a purpose for fighting beside the mining one: the kinds <c>enemy</c> and <c>scrap</c>, a gun
-    /// that is a digger's tool, a plate of armour, and the one swarm program, Guard.
+    /// that is a digger's tool, a plate of armour, and the two programs the spec writes out: the swarm's, Guard, and a fighter's.
     /// </summary>
     public static MemoryContentFileSystem WithFighters() => WithMiners()
         .Edit(Targets, "\"targetKinds\": [", "\"targetKinds\": [ { \"id\": \"enemy\", \"label\": \"Enemy\", \"properties\": [ { \"id\": \"strength\", \"label\": \"strength\", \"type\": \"number\", \"unit\": \"count\" } ] }, "
@@ -159,10 +159,20 @@ internal static class ContentTree
             "swarmPrograms": [
                 { "id": "guard", "label": "Guard", "for": "combat", "rules": [
                   { "name": "Guard", "body": [
-                    { "if": "no_target", "then": [ { "target": "enemy", "stages": [ { "sort": "distance", "order": "low" } ] } ] } ] },
+                    { "if": "no_target", "then": [ { "target": "enemy", "stages": [
+                        { "sort": "strength", "order": "low" }, { "sort": "distance", "order": "low" } ] } ] } ] },
                   { "name": "Home", "body": [
                     { "if": "no_target", "then": [ { "return": "craft" } ] } ] } ] } ],
               "programs": [
+                { "id": "fighter", "label": "Fighter", "for": "combat", "rules": [
+                  { "name": "Go home", "body": [
+                    { "if": "armour", "compare": "<", "percent": 30, "then": [ { "return": "craft" }, { "exit": "here" } ] },
+                    { "if": "cannot_fire", "then": [ { "return": "craft" }, { "exit": "here" } ] } ] },
+                  { "name": "Fight", "body": [
+                    { "if": "no_target", "then": [ { "target": "enemy", "stages": [ { "sort": "distance", "order": "low" } ] } ] } ] },
+                  { "name": "Gather", "body": [
+                    { "if": "no_target", "then": [ { "target": "scrap", "stages": [ { "sort": "distance", "order": "low" } ] } ] },
+                    { "if": "cargo_fill", "compare": ">=", "percent": 100, "then": [ { "return": "craft" } ] } ] } ] },
             """);
 
     public static MemoryContentFileSystem Valid() =>

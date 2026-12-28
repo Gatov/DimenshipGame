@@ -245,6 +245,11 @@ public sealed class FieldRun : IEquatable<FieldRun>
             {
                 throw new ArgumentException($"The tool of the '{crew[i].Build.Frame}' in bay {bays[i]} is no weapon.", nameof(crew));
             }
+
+            if (rules.Swarm is not null && crew[i].Build.Sockets.FirstOrDefault(s => s.Fitting is { } id && catalog.Fitting(id)!.Strength is null) is { Fitting: { } unbreakable })
+            {
+                throw new ArgumentException($"The '{unbreakable}' in bay {bays[i]} has no strength, and a swarm shoots at it.", nameof(crew));
+            }
         }
 
         if (crew.Count == 0)
@@ -255,7 +260,8 @@ public sealed class FieldRun : IEquatable<FieldRun>
                 drones.Select(home => new[] { Flier.AtRest(home) }).ToList());
         }
 
-        return new FieldTrip(rules, rocks, hold, crew, bays, readings, drones, swarmProgram, trace).Fly(item);
+        var damage = crew.Select(member => BotDamage.Of(catalog, member.Build)).ToList();
+        return new FieldTrip(rules, rocks, hold, crew, bays, readings, damage, drones, swarmProgram, trace).Fly(item);
     }
 
     /// <summary>The leg a bot is on. <paramref name="bot"/> is its place in <see cref="Bots"/>, from 0, and not its bay.</summary>
