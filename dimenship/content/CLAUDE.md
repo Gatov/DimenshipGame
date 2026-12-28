@@ -34,7 +34,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   holoscreen through the Rift's trip and opens for the evidence bot's beat. The checkpoints are
   recorded on `campaign`, and from `06-evidence_bot` on they hold the flag. A malformed `unlock` is a collected loader error naming
   `strata[i].unlock`, and a site's `unlock: null` reads as absent. A flag is only a gate: nothing in
-  content says when it is recorded, which is the shell's (Gotchas, and `LawyerRequest`). **A purpose and a fitting that is no tool may
+  content says when it is recorded, which is the shell's (*Expeditions* in the kernel's notes, and `LawyerRequest`). **A purpose and a fitting that is no tool may
   name a flag too** (drone swarm spec, Decision 20; `CheckUnlocks`), and the loader holds what waits together: some site waits for the
   flag, or nothing could record it; a site of a purpose that waits names the same flag; and a basic set of a purpose that is open holds no
   part that waits. A tool may name none, since it waits with its purpose, and a program has none to name. **Everything of a fight waits for

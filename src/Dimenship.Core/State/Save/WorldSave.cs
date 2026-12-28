@@ -9,6 +9,9 @@ namespace Dimenship.Core.State.Save;
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     WriteIndented = true,
+    // A field a DTO does not have is refused rather than read past, or what it said would be lost without a word. Said here for
+    // every DTO at once, so a new one cannot forget it.
+    UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
     // The reader's own 64 is fewer than the longest chain of else ifs a program may hold, two levels to a choice: one
     // program the player was allowed to write would have made the whole campaign impossible to save.
     MaxDepth = 256)]
@@ -19,6 +22,15 @@ internal sealed partial class SaveJsonContext : JsonSerializerContext;
 public sealed record SaveError(string Path, string Message)
 {
     public override string ToString() => Path.Length == 0 ? Message : $"{Path}: {Message}";
+}
+
+/// <summary>
+/// Reports what is wrong and the path it is at in one call, which is what every check of a save ends in. The list is still the one
+/// place a load's errors go to, in the order they are found.
+/// </summary>
+internal static class SaveErrors
+{
+    public static void Add(this List<SaveError> errors, string path, string message) => errors.Add(new SaveError(path, message));
 }
 
 /// <summary>What a load produced. A partially rebuilt world is worse than none.</summary>
@@ -87,10 +99,6 @@ public static partial class WorldSave
             },
             SaveJsonContext.Default.SaveEnvelope);
 
-    /// <summary>
-    /// Reads a world back. The scenario is looked up by the id the save pins rather than restored
-    /// from it, which is what lets an edited layout reach an existing campaign.
-    /// </summary>
     private static SaveError OlderVersion(long version) => new(
         "saveVersion",
         $"This save is version {version}. This build plays by new production rules and reads version {CurrentVersion} only.");
@@ -113,17 +121,22 @@ public static partial class WorldSave
         }
     }
 
+    /// <summary>Each entry of a list with the path it is at.</summary>
+    internal static IEnumerable<(T Entry, string At)> Entries<T>(IReadOnlyList<T> all, string path)
+    {
+        for (var i = 0; i < all.Count; i++)
+        {
+            yield return (all[i], $"{path}[{i}]");
+        }
+    }
+
+    /// <summary>
+    /// Reads a world back. The scenario is looked up by the id the save pins rather than restored
+    /// from it, which is what lets an edited layout reach an existing campaign.
+    /// </summary>
     public static SaveLoadResult Read(
         string json, ContentCatalog catalog, IReadOnlyList<Scenario> scenarios)
     {
-        // The version is read first and alone: an older save carries fields this build has dropped (a version 10 program's
-        // locks filter), and read whole it would be refused with the serializer's words about one of them instead of the
-        // version that is the reason. A file whose version cannot be peeked at goes on to the whole read, which says why.
-        if (PeekVersion(json) is { } peeked && peeked < CurrentVersion)
-        {
-            return SaveLoadResult.Failed(OlderVersion(peeked));
-        }
-
         SaveEnvelope? envelope;
         try
         {
@@ -131,7 +144,18 @@ public static partial class WorldSave
         }
         catch (JsonException failure)
         {
-            return SaveLoadResult.Failed(new SaveError(failure.Path ?? string.Empty, failure.Message));
+            // An older save carries fields this build has dropped (a version 10 program's locks filter), and is told its
+            // version, which is the reason, and not the serializer's words about one of them.
+            return SaveLoadResult.Failed(PeekVersion(json) is { } peeked && peeked < CurrentVersion
+                ? OlderVersion(peeked)
+                : new SaveError(failure.Path ?? string.Empty, failure.Message));
+        }
+
+        if (envelope?.SaveVersion is { } older && older < CurrentVersion)
+        {
+            // Refused, never upgraded (the owner, 2026-12-16): an older world runs by rules this
+            // build no longer has, and a vessel loaded half in each would be one nobody can read.
+            return SaveLoadResult.Failed(OlderVersion(older));
         }
 
         if (envelope?.State is not { } dto)
@@ -154,51 +178,35 @@ public static partial class WorldSave
                 "It was written by a newer version of the game."));
         }
 
-        if (version < CurrentVersion)
-        {
-            // Refused, never upgraded (the owner, 2026-12-16): an older world runs by rules this
-            // build no longer has, and a vessel loaded half in each would be one nobody can read.
-            return SaveLoadResult.Failed(OlderVersion(version));
-        }
-
         var errors = new List<SaveError>();
+        var read = new SaveFields(errors);
 
         // Nothing reads the tick a save was written at, which is exactly why its absence would
         // otherwise go unnoticed: the file says when it is from, or it is not a whole save.
-        if (envelope.SavedAtTick is null)
-        {
-            errors.Add(new SaveError("savedAtTick", "is required."));
-        }
-
-        if (envelope.ContentVersion is null)
-        {
-            errors.Add(new SaveError("contentVersion", "is required."));
-        }
-        else if (envelope.ContentVersion != catalog.ContentVersion)
+        read.Value(envelope.SavedAtTick, "savedAtTick");
+        if (read.Branch(envelope.ContentVersion, "contentVersion") is { } content && content != catalog.ContentVersion)
         {
             // Reported, not absorbed. Drift may be harmless and may not, and the loader is not the
             // place that gets to decide — what it can do is say exactly what changed underneath.
-            errors.Add(new SaveError(
+            errors.Add(
                 "contentVersion",
-                $"this save was made against content '{envelope.ContentVersion}' and the catalog " +
-                $"loaded is '{catalog.ContentVersion}'."));
+                $"this save was made against content '{content}' and the catalog loaded is '{catalog.ContentVersion}'.");
         }
 
         var scenario = scenarios.FirstOrDefault(s => s.Id == dto.ScenarioId);
         if (scenario is null)
         {
-            errors.Add(new SaveError(
-                "scenarioId", $"no scenario '{dto.ScenarioId}' in the content loaded."));
+            errors.Add("scenarioId", $"no scenario '{dto.ScenarioId}' in the content loaded.");
         }
 
-        var state = Restore(dto, errors);
-        if (state is null || errors.Count > 0)
+        var state = Restore(dto, read);
+        if (state is null || scenario is null || errors.Count > 0)
         {
             return SaveLoadResult.Failed(errors);
         }
 
         CheckDrift(state, catalog, errors);
-        CheckLayout(state, scenario!, errors);
+        CheckLayout(state, scenario, errors);
         CheckSpaces(state, errors);
         if (errors.Count == 0)
         {

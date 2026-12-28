@@ -291,7 +291,7 @@ public static class ReplayReport
 
     private static string N(long value) => value.ToString(CultureInfo.InvariantCulture);
 
-    private static void Line(StringBuilder text, string line = "") => text.Append(line).Append('\n');
+    internal static void Line(StringBuilder text, string line = "") => text.Append(line).Append('\n');
 
     static ReplayReport()
     {

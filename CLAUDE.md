@@ -83,7 +83,7 @@ such as "the Gotchas" or "the content pipeline" means the section named here.
 
 | Notes | What they cover |
 | :--- | :--- |
-| `src/Dimenship.Core/CLAUDE.md` | The kernel's namespaces; **orders and rooms** (planning, the order book, a room's program and waits, hold / cancel / eject, deliveries); **bots** (the roster, builds, new bots and refits); the **projections**; the **determinism contract** in full (tick phases, conveyor belts, `Built` / `Commandable` gates); the **save format**; the **Gotchas** (recipe choice, a slot's surplus, standing orders, commands, expeditions, story locks); the **designed-but-not-built** salvage and facility upgrades (`module` and `slot` already mean something else); and the bot tier. |
+| `src/Dimenship.Core/CLAUDE.md` | The kernel's namespaces; **orders and rooms** (planning, the order book, a room's program and waits, hold / cancel / eject, deliveries); **bots** (the roster, builds, new bots and refits); the **projections**; the **determinism contract** in full (tick phases, conveyor belts, `Built` / `Commandable` gates); the **save format**; the **Gotchas** (recipe choice, a slot's surplus, standing orders, commands); **expeditions** (the launch and the landing, the story's locks, a trip to a rock field, the swarm); the **designed-but-not-built** salvage and facility upgrades (`module` and `slot` already mean something else); and the bot tier. |
 | `dimenship/content/CLAUDE.md` | The **content pipeline**: manifest, `basedOn`, story locks, sites and rock fields, frames, fittings and purposes, the hangar and bot tier, loader phases; route lengths; demo trip timing. |
 | `src/Dimenship.Shell/CLAUDE.md` | Engine-free shell rules: `BayLayout`, `SvgStrokes` / `StrokeTrace`, `GlassMotion`, `SvgSource.IsWellFormed` (Godot crashes on malformed SVG), `FrameClock.StepMs`. |
 | `src/Dimenship.ShellModel/CLAUDE.md` | `MakeHereModel`, the demo director and beats, presenter kit and rehearsal rules, mission animation timelines, `LaunchComposer`, `RoboticsScreen`, the chats with Mara and `LawyerRequest`. |
@@ -222,8 +222,8 @@ dotnet run --project tools/Dimenship.Replay -- dimenship/content tools/Dimenship
 # (attentive and relaxed are the unfinished vessel's, below).
 dotnet run --project tools/Dimenship.Replay -- dimenship/content tools/Dimenship.Replay/scripts/e1-b-urgent.json replenishment
 
-# A refactor's behaviour check: every script under every policy, built at a base ref and in the
-# working tree, reports diffed. Exit 0 only if all are identical. About five minutes.
+# A refactor's behaviour check: every script under every policy, and every shipped field's trips and fights, built at a
+# base ref and in the working tree, reports diffed. Exit 0 only if all are identical. A few minutes.
 tools/replay-diff.sh master
 # Across a commit that adds a required content or script field, the base build refuses the working
 # tree's content, so every run fails. --base-content gives the base its own content and scripts; a
