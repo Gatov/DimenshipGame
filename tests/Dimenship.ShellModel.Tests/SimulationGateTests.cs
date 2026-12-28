@@ -46,9 +46,12 @@ public class SimulationGateTests
         Assert.That(SimulationGate.Hold(new Vessel().Engine.Snapshot with { Computer = null }), Is.Null);
     }
 
-    /// <summary>The gate and the kernel ask one thing: what the gate lets through is accepted, and what it holds is refused.</summary>
+    /// <summary>
+    /// A button that can be pressed does something: the kernel takes what the gate lets through. That the kernel refuses at the same
+    /// amount the gate holds at (<see cref="ItNeedsExactlyItsCores_AndNoMore"/>) is the kernel's own test.
+    /// </summary>
     [Test]
-    public void TheGate_AndTheKernel_Agree()
+    public void WhatTheGateLetsThrough_TheKernelAccepts()
     {
         var vessel = new Vessel();
         Assert.That(SimulationGate.Hold(vessel.Engine.Snapshot), Is.Null, "a new vessel's computer is nearly idle");

@@ -5,6 +5,7 @@ using System.Linq;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Shell;
+using Dimenship.ShellModel.Computing;
 using Dimenship.ShellModel.Missions;
 using Godot;
 
@@ -66,6 +67,7 @@ public sealed partial class EventLogPanel : PanelBase
     private long _lastTotal = -1;
     private Filter? _lastAppliedFilter;
     private bool _lastAppliedVerbose;
+    private bool _lastAppliedHeld;
 
     /// <summary>The level in force: the context's, and info for a log mounted with none.</summary>
     private bool Verbose => _context?.Verbose == true;
@@ -183,7 +185,10 @@ public sealed partial class EventLogPanel : PanelBase
         // The level is the shell's and another log may have changed it (the console's and the
         // inspector zone's can both show one), so it is compared like the filter and the button
         // follows it.
-        if (snapshot.TotalEventsEmitted == _lastTotal && _filter == _lastAppliedFilter && Verbose == _lastAppliedVerbose)
+        // Whether SIMULATE is held is no event's to tell: a run ends, an order is held and a simulation closes without one.
+        // Left out, the link would read COMPUTER BUSY beside a panel that says READY for as long as nothing else happened.
+        if (snapshot.TotalEventsEmitted == _lastTotal && _filter == _lastAppliedFilter && Verbose == _lastAppliedVerbose
+            && SimulationHeld(snapshot) == _lastAppliedHeld)
         {
             return;
         }
@@ -193,8 +198,11 @@ public sealed partial class EventLogPanel : PanelBase
         Rebuild(snapshot);
     }
 
+    private static bool SimulationHeld(WorldSnapshot snapshot) => SimulationGate.Hold(snapshot) is not null;
+
     private void Rebuild(WorldSnapshot snapshot)
     {
+        _lastAppliedHeld = SimulationHeld(snapshot);
         _lastTotal = snapshot.TotalEventsEmitted;
         _lastAppliedFilter = _filter;
         var verbose = _lastAppliedVerbose = Verbose;

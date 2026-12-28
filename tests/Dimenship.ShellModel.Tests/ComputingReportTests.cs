@@ -95,6 +95,25 @@ public class ComputingReportTests
         Assert.That(Busy(23_000).IsOver, Is.False, "full is not over");
     }
 
+    /// <summary>The colour never says it alone: <c>100%</c> in amber would leave a player who cannot see the amber with a full computer.</summary>
+    [Test]
+    public void ABarelyOverfullComputer_DoesNotReadAsJustFull()
+    {
+        Assert.That((Busy(23_050).Percent, Busy(23_050).IsOver), Is.EqualTo(("101%", true)));
+        Assert.That((Busy(23_000).Percent, Busy(22_999).Percent), Is.EqualTo(("100%", "99%")));
+    }
+
+    /// <summary>
+    /// Power is rounded to the nearest, unlike micro-cores: nobody waits on what is left of it here, and rounded down a full computer's 0.76 MW
+    /// would read 0.7 beside the Energy Budget's 0.760.
+    /// </summary>
+    [Test]
+    public void ThePowerItDraws_IsRoundedToTheNearestTenth()
+    {
+        Assert.That(Busy(23_000).Power, Is.EqualTo("0.8"));
+        Assert.That(Busy(12_449).Power, Is.EqualTo("0.5"));
+    }
+
     [Test]
     public void ItSaysWhereTheMicroCoresGo()
     {

@@ -42,6 +42,15 @@ public sealed partial class ComputingSection : InspectorSection
     private readonly BusyChartView _chart;
     private readonly ServiceBox[] _services;
 
+    /// <summary>
+    /// How long the button is deaf after CLOSE SIMULATION, in milliseconds: longer than a double-click. It reads SIMULATE a frame after the
+    /// press, so the second click would open the setup again and take back the micro-cores the first gave up.
+    /// </summary>
+    private const ulong DeafAfterClosingMs = 600;
+
+    /// <summary>When the player last closed a simulation here, on the engine's clock, since the game's own may be paused.</summary>
+    private ulong? _closedAtMs;
+
     /// <summary>The trip whose field SIMULATE opens on, as the last report had it (<c>ComputingReport.Field</c>).</summary>
     private MissionId? _field;
 
@@ -64,11 +73,16 @@ public sealed partial class ComputingSection : InspectorSection
                 if (_simulating)
                 {
                     context.Actions.SimulationClosed();
+                    _closedAtMs = Time.GetTicksMsec();
                 }
-                else
+                else if (_closedAtMs is not { } closed || Time.GetTicksMsec() - closed > DeafAfterClosingMs)
                 {
                     context.Actions.SimulationRequested(_field);
+                    return;
                 }
+
+                // A pressed button keeps the focus, and Space, which the player means for the pause, would press it again as SIMULATE.
+                context.Actions.FocusReleased();
             };
         }
     }

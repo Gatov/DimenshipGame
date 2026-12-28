@@ -18,9 +18,9 @@ namespace Dimenship.ShellModel.Computing;
 /// </summary>
 /// <param name="InUse">What is in use, always with a decimal: <c>12.4</c>.</param>
 /// <param name="Capacity">What there is, without one where it is whole: <c>23</c>.</param>
-/// <param name="Percent">The one of the other, rounded down, and over 100 while more is in use than there is: <c>53%</c>.</param>
+/// <param name="Percent">The one of the other, rounded down, and never under 101 while more is in use than there is: <c>53%</c>.</param>
 /// <param name="IsOver">Whether more is in use than there is. One room may always work, so it can be.</param>
-/// <param name="Power">What the computer draws at this use, in <see cref="PowerUnit"/>, with one decimal: <c>0.5</c>.</param>
+/// <param name="Power">What the computer draws at this use, in <see cref="PowerUnit"/>, to the nearest tenth: <c>0.5</c>.</param>
 /// <param name="Facilities">What the facilities use, their programs not counted.</param>
 /// <param name="Programs">What their programs use.</param>
 /// <param name="Simulation">What the open simulation uses, <c>0.0</c> while none is.</param>
@@ -106,9 +106,9 @@ public sealed record ComputingReport(
         return new ComputingReport(
             CoreText.Reading(computer.InUse),
             CoreText.Figure(computer.Capacity),
-            Units.FormatPermille(computer.InUse * 1_000 / computer.Capacity),
-            computer.InUse > computer.Capacity,
-            CoreText.Reading(computer.PowerDraw),
+            PercentOf(computer),
+            IsOverfull(computer),
+            CoreText.Reading(computer.PowerDraw + HalfATenth),
             CoreText.Reading(computer.Facilities),
             CoreText.Reading(computer.Programs),
             CoreText.Reading(computer.Simulation),
@@ -119,4 +119,19 @@ public sealed record ComputingReport(
             Field = field,
         };
     }
+
+    private static bool IsOverfull(ComputerReading computer) => computer.InUse > computer.Capacity;
+
+    /// <summary>A step over the capacity is less than a hundredth of it, and <c>100%</c> would then say full where only the colour says over.</summary>
+    private static string PercentOf(ComputerReading computer)
+    {
+        var permille = computer.InUse * 1_000 / computer.Capacity;
+        return Units.FormatPermille(IsOverfull(computer) ? Math.Max(permille, 1_010) : permille);
+    }
+
+    /// <summary>
+    /// Added to a draw before <see cref="CoreText.Reading"/> cuts it, which rounds it to the nearest tenth of a megawatt. That formatter rounds down for
+    /// what is free to wait on, and a draw is not.
+    /// </summary>
+    private const long HalfATenth = 50;
 }
