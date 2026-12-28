@@ -74,10 +74,11 @@ internal sealed class Resolver(ContentCatalog catalog, WorldState state)
 
     /// <summary>
     /// What lands from <paramref name="mission"/>'s site: a field's run's cargo, a timed site's yields whole. Nothing
-    /// for a site the catalog has lost.
+    /// for a site the catalog has lost, and nothing at all for a field without rocks: an amount of 0 would still be written
+    /// into the hold as an item it has held.
     /// </summary>
     public IReadOnlyList<ItemAmount> YieldsOf(Mission mission) =>
-        catalog.Stratum(mission.Target) is not { } site ? Array.Empty<ItemAmount>()
+        catalog.Stratum(mission.Target) is not { } site || site.Field is { HasRocks: false } ? Array.Empty<ItemAmount>()
         : RunOf(mission) is { } run ? new[] { new ItemAmount(run.Item, run.Landed) }
         : site.Yields;
 

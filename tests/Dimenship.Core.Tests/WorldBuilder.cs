@@ -43,6 +43,7 @@ internal sealed class WorldBuilder
     private readonly List<FittingDefinition> _fittings = new();
     private readonly List<PurposeDefinition> _purposes = new();
     private readonly List<FacilityProgram> _swarmPrograms = new();
+    private readonly List<FacilityProgram> _ownPrograms = new();
 
     /// <summary>The kinds of target, <c>rock</c> with its <c>load</c> as shipped, so a field test needs no kinds of its own.</summary>
     private readonly List<TargetKind> _targetKinds = new()
@@ -177,6 +178,13 @@ internal sealed class WorldBuilder
         Fitting(Thruster(ThrusterOf(id), force: acceleration * 3, turnTicks: 1));
         return Purpose(new PurposeDefinition(
             purpose, "Fighting", 'F', new[] { new TargetKindId("enemy"), new TargetKindId("rock") }, new[] { MinerBuild(id) }));
+    }
+
+    /// <summary>A program beside the shipped ones, for a purpose none of those is for: a bot keeps one from the start.</summary>
+    public WorldBuilder Program(FacilityProgram program)
+    {
+        _ownPrograms.Add(program);
+        return this;
     }
 
     /// <summary>A program for a swarm to run, in the list the player reads nothing of.</summary>
@@ -404,7 +412,7 @@ internal sealed class WorldBuilder
             _sinks,
             Array.Empty<ReactorArchetype>(),
             _strata,
-            Programs())
+            Programs().Concat(_ownPrograms).ToList())
         {
             TargetKinds = _targetKinds,
             Fittings = _fittings,
