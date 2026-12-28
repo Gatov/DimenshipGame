@@ -8,7 +8,8 @@ namespace Dimenship.Core.Tests.Content;
 
 /// <summary>
 /// Two crews over one field (drone swarm spec, Decisions 1, 11 and 12): who sees whom, who decides when, and how every flier
-/// is moved. Nobody can be hurt yet, so a fight here ends by its bots going home or by the work limit.
+/// is moved. The guns here hardly scratch, so a fight ends by its bots going home or by the work limit (<see cref="FightTests"/>
+/// has those in which somebody falls).
 /// </summary>
 public class SwarmRunTests
 {
@@ -239,8 +240,8 @@ public class SwarmRunTests
         var run = Fly(Catalog(), OneDrone, Attack, Attack);
 
         Assert.That(run.WorkTicks, Is.GreaterThan(SwarmVessel.Field.WorkLimit));
-        Assert.That(run.Report, Is.EqualTo(new[] { new RunNote(RunNoteKind.WorkLimit) }), "nothing was there to land, so nothing is short");
-        Assert.That((run.Landed, run.Hold), Is.EqualTo((0L, 0L)));
+        Assert.That(run.Report, Is.EqualTo(new[] { new RunNote(RunNoteKind.WorkLimit) }), "a drone nobody shot down left nothing to be short of");
+        Assert.That((run.Landed, run.Hold), Is.EqualTo((0L, 200_000L)));
         for (var bot = 0; bot < 2; bot++)
         {
             Assert.That(run.Bots[bot].First(l => l.Kind == LegKind.Fly).Start, Is.EqualTo(SwarmVessel.Field.WorkLimit));

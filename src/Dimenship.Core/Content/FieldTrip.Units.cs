@@ -56,6 +56,12 @@ internal sealed partial class FieldTrip
         /// </summary>
         public int At { get; private set; }
 
+        /// <summary>
+        /// The heap of scrap it is at, gone or not, by its drone's number, or 0. In flight, the one it left. Apart from <see cref="At"/>,
+        /// which is then <see cref="BotLeg.OpenSpace"/>: the scrap of drone 1 and rock 1 have one number.
+        /// </summary>
+        public int AtHeap { get; private set; }
+
         /// <summary>Where it is and how it goes. In a flight planned from rest to rest, where it set off from.</summary>
         public Flier Motion { get; private set; } = Flier.AtRest(home);
 
@@ -95,13 +101,14 @@ internal sealed partial class FieldTrip
         /// Takes something in hand. A cut, a fight and a steered flight are given no ticks, since what ends them is not known
         /// as they begin.
         /// </summary>
-        public void Begin(LegKind kind, long tick, int rock, FieldPoint to, long ticks = 0)
+        public void Begin(LegKind kind, long tick, int rock, FieldPoint to, long ticks = 0, bool isScrap = false)
         {
             End(tick);
-            _open = new BotLeg(kind, tick, tick + ticks, rock, Motion.At, to, Cargo, Cargo);
+            _open = new BotLeg(kind, tick, tick + ticks, rock, Motion.At, to, Cargo, Cargo, isScrap);
             if (kind is LegKind.Engage or LegKind.Down)
             {
                 At = BotLeg.OpenSpace;
+                AtHeap = 0;
             }
         }
 
@@ -115,7 +122,7 @@ internal sealed partial class FieldTrip
 
             if (_open is null)
             {
-                Begin(At == 0 ? LegKind.Docked : LegKind.Hover, tick, At, Motion.At);
+                Begin(At == 0 ? LegKind.Docked : LegKind.Hover, tick, AtHeap > 0 ? AtHeap : At, Motion.At, isScrap: AtHeap > 0);
             }
         }
 
@@ -170,7 +177,8 @@ internal sealed partial class FieldTrip
                 _legs.Add(leg with { End = tick, To = Motion.At, CargoAfter = Cargo });
             }
 
-            At = leg.Kind is LegKind.Engage or LegKind.Down ? BotLeg.OpenSpace : leg.Rock;
+            At = leg.Kind is LegKind.Engage or LegKind.Down || leg.IsScrap ? BotLeg.OpenSpace : leg.Rock;
+            AtHeap = leg.IsScrap ? leg.Rock : 0;
             _open = null;
         }
     }

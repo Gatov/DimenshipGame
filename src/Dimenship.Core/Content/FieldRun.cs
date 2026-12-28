@@ -34,6 +34,9 @@ public enum LegKind
 
     /// <summary>Lying where it fell, to the end of the work (drone swarm spec, Decision 5).</summary>
     Down,
+
+    /// <summary>Taking a fallen drone's scrap aboard (drone swarm spec, Decision 14).</summary>
+    Load,
 }
 
 /// <summary>
@@ -50,9 +53,13 @@ public enum LegKind
 /// is its path's to say (<see cref="FieldRun.BotPath"/>). A flier's last leg may be <see cref="LegKind.Down"/>, in open space too.
 /// One that goes down as the work ends has none, having been down for no tick of it: <see cref="FieldRun.Outcomes"/> says so.
 /// </para>
+/// <para>
+/// <see cref="IsScrap"/> says that <see cref="Rock"/> is a heap of scrap, by the number of the drone that left it, on a flight to
+/// it, at it and loading it. Rocks and heaps are both counted from 1, and a reader that did not ask would take one for the other.
+/// </para>
 /// </summary>
 public sealed record BotLeg(
-    LegKind Kind, long Start, long End, int Rock, FieldPoint From, FieldPoint To, long CargoBefore, long CargoAfter)
+    LegKind Kind, long Start, long End, int Rock, FieldPoint From, FieldPoint To, long CargoBefore, long CargoAfter, bool IsScrap = false)
 {
     /// <summary>The <see cref="Rock"/> of a flier that stands at none. Below any rock's number, and not 0, which is home.</summary>
     public const int OpenSpace = -1;
@@ -79,9 +86,9 @@ public sealed record BotLeg(
 /// <para>
 /// <see cref="Hold"/> is the most the trip could land, the field's total or the craft's hold, whichever is less: a
 /// reading of its progress measures against that, so a short trip reads short of the hold and not full of what it
-/// happened to land. <see cref="Bays"/> is the bay each of <see cref="Bots"/> flew from, going up: a craft whose bay 1
+/// happened to land. Where a swarm flies the total is with the scrap of all of it. <see cref="Bays"/> is the bay each of <see cref="Bots"/> flew from, going up: a craft whose bay 1
 /// was left empty sends its one bot from bay 2, and the report and the scene say bay 2. <see cref="Item"/> is what the
-/// rocks give.
+/// rocks give, and Scrap wherever drones leave any.
 /// </para>
 /// <para>
 /// In a field with a swarm it holds the drones' legs beside the bots', and for each flier where it was and how it went at
@@ -113,11 +120,14 @@ public sealed class FieldRun : IEquatable<FieldRun>
     private readonly IReadOnlyList<IReadOnlyList<Flier>> _dronePaths;
     private readonly IReadOnlyList<long?> _droneDowns;
 
+    /// <summary>The swarm the scrap is of, whose numbers its legs are read with.</summary>
+    private readonly SwarmRules? _swarm;
+
     internal FieldRun(
         long workTicks, ItemId item, long landed, long hold, IReadOnlyList<FieldRock> rocks, IReadOnlyList<BotReading> readings,
         IReadOnlyList<IReadOnlyList<BotLeg>> bots, IReadOnlyList<int> bays, IReadOnlyList<RunNote> report,
         IReadOnlyList<IReadOnlyList<Flier>> botPaths, IReadOnlyList<IReadOnlyList<BotLeg>> drones, IReadOnlyList<IReadOnlyList<Flier>> dronePaths,
-        bool lost, IReadOnlyList<BotOutcome> outcomes, IReadOnlyList<long?> droneDowns, IReadOnlyList<Shot> shots)
+        bool lost, IReadOnlyList<BotOutcome> outcomes, IReadOnlyList<long?> droneDowns, IReadOnlyList<Shot> shots, SwarmRules? swarm)
     {
         WorkTicks = workTicks;
         Item = item;
@@ -135,6 +145,7 @@ public sealed class FieldRun : IEquatable<FieldRun>
         Outcomes = outcomes;
         _droneDowns = droneDowns;
         Shots = shots;
+        _swarm = swarm;
     }
 
     public long WorkTicks { get; }
@@ -179,16 +190,19 @@ public sealed class FieldRun : IEquatable<FieldRun>
     public long? DroneDownAt(int drone) => _droneDowns[drone];
 
     /// <summary>
-    /// The most a trip to a field site can land: what every field of the site holds at the least, or the craft's hold if
-    /// that is less. What a launch keeps room for in the pad's hold, whatever the crew's programs will do. The least total
+    /// The most a trip to a field site can land: what every field of the site holds at the least, and the scrap of the largest
+    /// swarm it grows, or the craft's hold if that is less. What a launch keeps room for in the pad's hold, whatever the crew's programs will do. The least total
     /// and not the field's own, because the launch screen says it before there is a field, and room kept by the field
-    /// flown would tell the player how rich it is.
+    /// flown would tell the player how rich it is. The largest swarm, where the rocks go by the least field, because rocks are always
+    /// there and scrap is there only for who shoots it down: the hold could never take more than was kept, and a crew that beat a
+    /// large swarm would leave its scrap behind for no reason it was told.
     /// </summary>
     public static long MostLanded(StratumDefinition site, FacilityArchetype? dock)
     {
         ArgumentNullException.ThrowIfNull(site);
         var field = site.Field ?? throw new ArgumentException($"'{site.Id}' is not a rock field.", nameof(site));
-        return dock?.CraftHold is { } hold ? Math.Min(field.LeastTotal, hold) : field.LeastTotal;
+        var most = field.LeastTotal + (field.Swarm?.MostScrap ?? 0);
+        return dock?.CraftHold is { } hold ? Math.Min(most, hold) : most;
     }
 
     /// <summary>
@@ -286,10 +300,10 @@ public sealed class FieldRun : IEquatable<FieldRun>
         if (crew.Count == 0)
         {
             return new FieldRun(
-                0, item, 0, Math.Min(rocks.Sum(r => r.Load), hold), rocks, readings, Array.Empty<IReadOnlyList<BotLeg>>(), bays,
+                0, item, 0, Math.Min(rocks.Sum(r => r.Load) + drones.Count * (rules.Swarm?.Drone.Scrap ?? 0), hold), rocks, readings, Array.Empty<IReadOnlyList<BotLeg>>(), bays,
                 Array.Empty<RunNote>(), Array.Empty<IReadOnlyList<Flier>>(), drones.Select(_ => Array.Empty<BotLeg>()).ToList(),
                 drones.Select(home => new[] { Flier.AtRest(home) }).ToList(), lost: false, Array.Empty<BotOutcome>(),
-                drones.Select(_ => (long?)null).ToList(), Array.Empty<Shot>());
+                drones.Select(_ => (long?)null).ToList(), Array.Empty<Shot>(), rules.Swarm);
         }
 
         var damage = crew.Select(member => BotDamage.Of(catalog, member.Build)).ToList();
@@ -377,7 +391,31 @@ public sealed class FieldRun : IEquatable<FieldRun>
             var legs = Bots[bot];
             for (var i = 0; i < legs.Count; i++)
             {
-                left -= legs[i].Rock == rock ? Taken(bot, legs[i], milliTick) : 0;
+                left -= legs[i].Kind == LegKind.Cut && legs[i].Rock == rock ? Taken(bot, legs[i], milliTick) : 0;
+            }
+        }
+
+        return left;
+    }
+
+    /// <summary>
+    /// What lies of a drone's scrap, in milli-units: nothing while it flies, all of it from the tick it is down, less what has been
+    /// loaded. <paramref name="drone"/> is its place in <see cref="Drones"/>, from 0, and its scrap lies where it does.
+    /// </summary>
+    public long ScrapLeft(int drone, long milliTick)
+    {
+        if (DroneDownAt(drone) is not { } fell || milliTick < fell * MilliTick)
+        {
+            return 0;
+        }
+
+        var left = _swarm!.Drone.Scrap;
+        for (var bot = 0; bot < Bots.Count; bot++)
+        {
+            var legs = Bots[bot];
+            for (var i = 0; i < legs.Count; i++)
+            {
+                left -= legs[i].Kind == LegKind.Load && legs[i].Rock == drone + 1 ? Taken(bot, legs[i], milliTick) : 0;
             }
         }
 
@@ -458,7 +496,8 @@ public sealed class FieldRun : IEquatable<FieldRun>
         && Lost == other.Lost
         && Outcomes.SequenceEqual(other.Outcomes)
         && _droneDowns.SequenceEqual(other._droneDowns)
-        && Shots.SequenceEqual(other.Shots);
+        && Shots.SequenceEqual(other.Shots)
+        && _swarm == other._swarm;
 
     private static bool Same<T>(IReadOnlyList<IReadOnlyList<T>> a, IReadOnlyList<IReadOnlyList<T>> b) =>
         a.Count == b.Count && a.Zip(b).All(pair => pair.First.SequenceEqual(pair.Second));
@@ -489,18 +528,18 @@ public sealed class FieldRun : IEquatable<FieldRun>
     internal static FieldPoint Dock(int bay) => new(0, BotWidth * (bay - 1));
 
     /// <summary>
-    /// What a cut has taken by a moment: the full rate for each tick gone by, and of the tick under way its share so far.
+    /// What a cut or a load has taken by a moment: the full rate for each tick gone by, and of the tick under way its share so far.
     /// The last tick's take is whatever the others leave of the whole. 0 for a leg of another kind.
     /// </summary>
     private long Taken(int bot, BotLeg leg, long milliTick)
     {
-        if (leg.Kind != LegKind.Cut)
+        if (leg.Kind is not (LegKind.Cut or LegKind.Load))
         {
             return 0;
         }
 
         var into = Math.Clamp(milliTick - leg.Start * MilliTick, 0, (leg.End - leg.Start) * MilliTick);
-        var rate = _readings[bot].CutsPerTick;
+        var rate = leg.Kind == LegKind.Cut ? _readings[bot].CutsPerTick : _swarm!.LoadsPerTick;
         var all = leg.CargoAfter - leg.CargoBefore;
         var whole = Math.Min(all, rate * (into / MilliTick));
         return whole + Math.Min(rate, all - whole) * (into % MilliTick) / MilliTick;

@@ -37,7 +37,7 @@ public sealed record SiteWork(long WorkTicks, ItemId? Item, long Amount)
 
     /// <summary>
     /// The most a trip to <paramref name="site"/> from a pad whose craft is <paramref name="dock"/> can land: the least a
-    /// field holds capped by the craft's hold (<see cref="FieldRun.MostLanded"/>), a timed site's yields whole. It is what a
+    /// field holds and the scrap of its largest swarm, capped by the craft's hold (<see cref="FieldRun.MostLanded"/>), a timed site's yields whole. It is what a
     /// launch checks the pad's hold has room for and what the hold keeps back until the craft lands, whatever the
     /// crew's programs will do, because the programs are the player's and the room has to be there either way.
     /// </summary>

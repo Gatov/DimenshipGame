@@ -69,6 +69,7 @@ internal sealed partial class FieldTrip
             else if (target is Drone drone)
             {
                 drone.Take(shot.Damage);
+                _heaps[shot.Target] = drone.Strength == 0 ? _rules.Swarm!.Drone.Scrap : 0;
             }
 
             if (target.Strength == 0)

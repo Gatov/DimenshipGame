@@ -25,8 +25,44 @@ internal static class RandomBotPrograms
     private static readonly Comparison[] Comparisons = Enum.GetValues<Comparison>();
     private static readonly Fact[] Facts = { Fact.HasNoTarget, Fact.CarriesCargo, Fact.AtCraft, Fact.CannotFire };
 
+    private static readonly ContentCatalog Fights = SwarmVessel.Builder().Catalog();
+
     /// <summary>The program of <paramref name="seed"/>, the same each time it is asked.</summary>
-    public static FacilityProgram Of(ulong seed)
+    public static FacilityProgram Of(ulong seed) => Of(seed, Miners, Catalog, rules => rules);
+
+    /// <summary>
+    /// One for a field with a swarm. The same draw as a miner's, its target lines each turned to an enemy, scrap or a rock by the
+    /// line's own place, so that the miners' programs and the trips written about them are as they were.
+    /// </summary>
+    public static FacilityProgram OfFighter(ulong seed)
+    {
+        var place = (int)(seed % 3);
+        return Of(seed, SwarmVessel.Combat, Fights, rules => rules.Select(r => r with { Body = Turned(r.Body) }).ToList());
+
+        IReadOnlyList<RuleStep> Turned(IReadOnlyList<RuleStep> steps) => steps.Select(Turn).ToList();
+
+        RuleStep Turn(RuleStep step) => step switch
+        {
+            Branch branch => branch with { Then = Turned(branch.Then), Else = branch.Else is null ? null : Turned(branch.Else) },
+            SetTarget target => (place++ % 3) switch
+            {
+                0 => new SetTarget(SwarmVessel.Enemy, target.Stages.Select(Worn).ToList()),
+                1 => target with { Kind = SwarmVessel.Scrap },
+                _ => target,
+            },
+            _ => step,
+        };
+
+        // An enemy has a strength where a rock has a load.
+        static TargetStage Worn(TargetStage stage) => stage switch
+        {
+            WhereNumber { Property: "load" } where => new WhereNumber("strength", where.Compare, where.Amount / 1_000),
+            SortBy { Property: "load" } sort => sort with { Property = "strength" },
+            _ => stage,
+        };
+    }
+
+    private static FacilityProgram Of(ulong seed, ProgramFor bots, ContentCatalog catalog, Func<IReadOnlyList<ProgramRule>, IReadOnlyList<ProgramRule>> turned)
     {
         for (var attempt = 0; ; attempt++)
         {
@@ -34,9 +70,10 @@ internal static class RandomBotPrograms
             var rules = Enumerable.Range(1, random.Next(1, 5))
                 .Select(n => new ProgramRule($"Rule {n}", Steps(random, depth: 0)))
                 .ToList();
-            if (ProgramCheck.Faults(Miners, rules, Catalog.Items, Catalog.Schematics.All, Catalog.TargetKinds, Catalog.Purposes).Count == 0)
+            var drawn = turned(rules);
+            if (ProgramCheck.Faults(bots, drawn, catalog.Items, catalog.Schematics.All, catalog.TargetKinds, catalog.Purposes).Count == 0)
             {
-                return new FacilityProgram(new ProgramId($"drawn_{seed}"), $"Drawn {seed}", Miners, rules);
+                return new FacilityProgram(new ProgramId($"drawn_{seed}"), $"Drawn {seed}", bots, drawn);
             }
         }
     }

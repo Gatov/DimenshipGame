@@ -75,12 +75,13 @@ internal sealed class Resolver(ContentCatalog catalog, WorldState state)
     /// <summary>
     /// What lands from <paramref name="mission"/>'s site: a field's run's cargo, a timed site's yields whole. Nothing
     /// for a site the catalog has lost, and no entry at all for one that brings nothing: an amount of 0 would still be written
-    /// into the hold as an item it has held.
+    /// into the hold as an item it has held. So it is for a lost trip, and for a fight nobody brought scrap home from.
     /// </summary>
     public IReadOnlyList<ItemAmount> YieldsOf(Mission mission) =>
-        catalog.Stratum(mission.Target) is not { } site || !site.Brings.Any() ? Array.Empty<ItemAmount>()
-        : RunOf(mission) is { } run ? new[] { new ItemAmount(run.Item, run.Landed) }
-        : site.Yields;
+        catalog.Stratum(mission.Target) is not { } site ? Array.Empty<ItemAmount>()
+        : RunOf(mission) is not { } run ? site.Brings.Any() ? site.Yields : Array.Empty<ItemAmount>()
+        : run.Lost || run.Landed == 0 && !site.Brings.Any() ? Array.Empty<ItemAmount>()
+        : new[] { new ItemAmount(run.Item, run.Landed) };
 
     /// <summary>
     /// What the pad's hold keeps room for while <paramref name="mission"/> is away: the most its site can land
