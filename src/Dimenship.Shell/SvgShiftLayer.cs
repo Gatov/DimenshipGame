@@ -1,4 +1,3 @@
-using System.Xml;
 using System.Xml.Linq;
 
 namespace Dimenship.Shell;
@@ -35,23 +34,7 @@ public sealed record SvgShiftLayer(string Rest, string Layer, (float X, float Y)
     /// </summary>
     public static SvgShiftLayer? Split(string? svg)
     {
-        if (string.IsNullOrWhiteSpace(svg))
-        {
-            return null;
-        }
-
-        XDocument document;
-        try
-        {
-            using var reader = SvgSource.Open(svg);
-            document = XDocument.Load(reader);
-        }
-        catch (XmlException)
-        {
-            return null;
-        }
-
-        if (document.Root is not { } root)
+        if (string.IsNullOrWhiteSpace(svg) || SvgSource.Root(svg, out _) is not { } root)
         {
             return null;
         }
@@ -62,12 +45,10 @@ public sealed record SvgShiftLayer(string Rest, string Layer, (float X, float Y)
             return null;
         }
 
-        var rest = new XElement(root);
-        rest.Elements().First(e => e.Name.LocalName == "g" && (string?)e.Attribute("id") == Id).Remove();
-
-        var alone = new XElement(root.Name, root.Attributes(), new XElement(layer));
-        var restSvg = rest.ToString(SaveOptions.DisableFormatting);
-        var layerSvg = alone.ToString(SaveOptions.DisableFormatting);
+        // The document is this call's own, so what is left once the layer is out of it is the rest.
+        layer.Remove();
+        var restSvg = root.ToString(SaveOptions.DisableFormatting);
+        var layerSvg = new XElement(root.Name, root.Attributes(), layer).ToString(SaveOptions.DisableFormatting);
 
         if (SvgStrokes.Parse(layerSvg).Drawing is not { Strokes.Count: > 0 } drawing)
         {

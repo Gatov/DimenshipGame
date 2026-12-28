@@ -31,26 +31,6 @@ public static class GraphGeometry
         (column * StrideX, row * StrideY, CellWidth, CellHeight);
 
     /// <summary>
-    /// The canvas size that holds every supplied cell whole. Measured from the origin rather than
-    /// from the topmost-leftmost cell, because cards are positioned at their absolute
-    /// <see cref="CellRect"/> and a canvas smaller than that would clip them.
-    /// </summary>
-    public static (int W, int H) ContentSize(IEnumerable<(int Column, int Row)> cells)
-    {
-        var width = 0;
-        var height = 0;
-
-        foreach (var (column, row) in cells)
-        {
-            var rect = CellRect(column, row);
-            width = Math.Max(width, rect.X + rect.W);
-            height = Math.Max(height, rect.Y + rect.H);
-        }
-
-        return (width, height);
-    }
-
-    /// <summary>
     /// Whether an orthogonal polyline passes through the inside of a card. Running along its
     /// border is not crossing it.
     /// </summary>
@@ -79,17 +59,7 @@ public static class GraphGeometry
     /// </summary>
     public static int HitDistanceSquared(IReadOnlyList<(int X, int Y)> polyline, int x, int y)
     {
-        if (polyline.Count == 0)
-        {
-            return int.MaxValue;
-        }
-
-        if (polyline.Count == 1)
-        {
-            return (int)Math.Min(int.MaxValue, SquaredDistance(polyline[0], (x, y)));
-        }
-
-        var nearest = long.MaxValue;
+        var nearest = polyline.Count == 1 ? SquaredDistance(polyline[0], (x, y)) : long.MaxValue;
 
         for (var i = 1; i < polyline.Count; i++)
         {
@@ -104,14 +74,9 @@ public static class GraphGeometry
         long dx = b.X - a.X;
         long dy = b.Y - a.Y;
         var lengthSquared = (dx * dx) + (dy * dy);
-
-        if (lengthSquared == 0)
-        {
-            return SquaredDistance(a, (x, y));
-        }
-
         var along = ((x - (long)a.X) * dx) + ((y - (long)a.Y) * dy);
 
+        // A segment of no length ends here too, before anything is divided by it.
         if (along <= 0)
         {
             return SquaredDistance(a, (x, y));
@@ -122,8 +87,8 @@ public static class GraphGeometry
             return SquaredDistance(b, (x, y));
         }
 
-        // Perpendicular distance by the cross product. Every segment this class produces is
-        // axis-aligned, so one of dx or dy is zero and the division below is exact.
+        // Perpendicular distance by the cross product. Every segment of a route is axis-aligned,
+        // so one of dx or dy is zero and the division below is exact.
         var cross = ((x - (long)a.X) * dy) - ((y - (long)a.Y) * dx);
 
         return cross * cross / lengthSquared;

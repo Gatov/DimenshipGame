@@ -147,3 +147,38 @@ changed. No game writes such a save: it takes an edit by hand or a damaged file.
 - **A controller is handed a scenario it does not need.** `UnfinishedPlay` alone reads it, for the first dock, its hold and its hangar
   (`UnfinishedPlay.cs:380`), and the snapshot has all three in the same order. Fix: read them there and drop `ControllerContext.Scenario`. About nine
   lines fewer. Not done: the exception for a vessel with no dock names the scenario, and would have to say it in other words.
+
+## 4. Graph and drawing
+
+### Faults, which a pass may not mend
+
+Each was seen on the starting commit (`6e38026`), and no file the game ships has one.
+
+- **A dashed line that is too long is never read to its end.** `d="M0 0 L1e300 0"` with a `stroke-dasharray` of 4 was still being read when the
+  check gave up on it after five seconds, and so was one to `1e17`. `Dash` (`SvgStrokes.cs:728`) steps along the line a dash at a time, and at that size a step
+  no longer moves it. A drawing with a slip in one number would hang the game where the reader promises a warning. Fix: a coordinate past
+  some most is refused by name, in `Num`, the point lists and the path. Not done: it refuses what loads today, a solid line of that length among it.
+- **A path that closes a single point and draws on is refused with the wrong words.** `M0 0 Z L10 10` is told that "the path starts with 'L', not a
+  move" (`SvgStrokes.cs:489`). The test asks for "no subpath yet", and one of a single point is dropped as it closes. Fix: ask whether a move has been read.
+  Not done: a drawing that is refused would be drawn.
+- **A place given twice in a scene's file is not reported.** The last one counts, where a socket placed twice is refused
+  (`SceneArtSerializer.cs:166`): the parser makes a dictionary of the places before anybody can look. Fix: read them as a list of pairs, or have the parser
+  refuse a name given twice. Not done: it refuses what loads today.
+
+### Outside the drawing's files
+
+- **"Is the file there, does it read, is it for this one, is its artwork there" is written three times**: `CraftBayArt.cs:33`, `FrameArtLibrary.cs:53` and
+  `MissionArtLibrary.cs:166`, each with the same end, which names the warnings, pushes them and withholds the art. `CraftBayArt.cs:53` also spells a sentence of
+  `FrameArtSerializer.Check`. Fix: one loader for the three. It would want one result record too, an `ArtLoadResult<T>` for `FrameArtLoadResult`,
+  `SceneArtLoadResult` and `RigLoadResult`, which are the same record of three types. Not done: the callers are components 21, 22 and 23, and here
+  alone the shared result was eight lines fewer for a loader with two type parameters and a delegate.
+- **`BaseGraphFocus.Magnification` is `GraphCamera.View.Scale` written again** (`BaseGraphFocus.cs:102`), beside the `Camera` that has it. Fix:
+  `Camera.Scale`. Not done: component 5.
+
+### Inside them, and left
+
+- **A posed rig looks its parts up by name on every draw.** `RigPose.Place` (`RigSerializer.cs:196`) searches the parts for each part's parent, and the pieces
+  for the parent's piece, and the covert stage poses up to four rigs. Fix: the reader resolves both once, and `RigPart` holds them. Not done: it changes
+  records that `CovertStage`, `RigView` and the tests make use of, to save work nobody has seen the cost of.
+- **`StrokeTrace.At` measures the whole drawing each time it is asked.** The lengths never change, and `LaserArt` asks whenever the trace moves. Fix: `SvgDrawing`
+  or `LaserArt` keeps them. Not done: more to read, and only worth it if a trace is ever seen to stutter.

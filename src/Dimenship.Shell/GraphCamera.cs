@@ -89,7 +89,7 @@ public static class GraphCamera
     public static View ZoomOut(
         View view, float cursorX, float cursorY, float contentW, float contentH, float viewW, float viewH)
     {
-        var floor = Math.Min(FitStep(contentW, contentH, viewW, viewH), view.Step);
+        var floor = FitStep(contentW, contentH, viewW, viewH);
         if (view.Step <= floor)
         {
             var (cx, cy) = Centred(view.Step, contentW, contentH, viewW, viewH);
