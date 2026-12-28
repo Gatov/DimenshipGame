@@ -38,8 +38,7 @@ public class UnfinishedPlayTests
     }
 
     private static ReplayResult Run(ReplayScript script, string policy) =>
-        Replay.Run(
-            Catalog, Content.Scenarios.Single(s => s.Id == script.Scenario), script, Policies.Create(policy));
+        Replay.Run(Catalog, script, Policies.Create(policy));
 
     /// <summary>
     /// The four first choices under both ways of playing, at batch 1 (every room's own) and at batch
@@ -152,8 +151,7 @@ public class UnfinishedPlayTests
         var script = Unfinished("first-reactor_b.json") with { EndTick = 600, Batch = batch };
         var watch = new Watch(Policies.Create(policy)!);
 
-        var result = Replay.Run(
-            Catalog, Content.Scenarios.Single(s => s.Id == script.Scenario), script, watch);
+        var result = Replay.Run(Catalog, script, watch);
 
         Assert.That(
             result.ControllerOrders.Take(2).Select(o => (o.Demand.Goal.Item.Value, o.PlacedAtTick)),
@@ -177,8 +175,7 @@ public class UnfinishedPlayTests
         var script = Unfinished("first-reactor_b.json") with { EndTick = 507 };
         var watch = new Watch(Policies.Create("attentive")!);
 
-        var result = Replay.Run(
-            Catalog, Content.Scenarios.Single(s => s.Id == script.Scenario), script, watch);
+        var result = Replay.Run(Catalog, script, watch);
 
         Assert.That(
             result.ControllerOrders.Take(2).Select(o => (o.Demand.Goal.Item.Value, o.PlacedAtTick, o.ReadyAtTick)),
@@ -212,7 +209,7 @@ public class UnfinishedPlayTests
         var script = Unfinished("first-reactor_b.json") with { EndTick = 4_000 };
         var watch = new Launches(Policies.Create("attentive")!);
 
-        Replay.Run(Catalog, Content.Scenarios.Single(s => s.Id == script.Scenario), script, watch);
+        Replay.Run(Catalog, script, watch);
 
         Assert.That(watch.Seen.Select(l => l.Flew), Is.EqualTo(watch.Seen.Select(l => l.Free.Take(2).ToList())));
         Assert.That(watch.Seen.Select(l => l.Flew.Count).Distinct(), Is.EquivalentTo(new[] { 1, 2 }), "one miner at first, and then both");
@@ -285,7 +282,7 @@ public class UnfinishedPlayTests
     {
         var script = Unfinished("first-reactor_b.json") with { EndTick = 2_000 };
 
-        var result = Replay.Run(Catalog, Content.Scenarios.Single(s => s.Id == script.Scenario), script,
+        var result = Replay.Run(Catalog, script,
             new DropsTheParts(Policies.Create("attentive")!));
 
         Assert.That(ForItsSpaces(result).Take(4).Select(g => g.Item.Value),
@@ -330,8 +327,7 @@ public class UnfinishedPlayTests
         var script = Unfinished("first-reactor_b.json") with { EndTick = 27 * Units.TicksPerHour };
         var watch = new Watch(new Misspend(Policies.Create("attentive")!));
 
-        var result = Replay.Run(
-            Catalog, Content.Scenarios.Single(s => s.Id == script.Scenario), script, watch);
+        var result = Replay.Run(Catalog, script, watch);
 
         Assert.That(result.ControllerOrders[0].Demand.Goal.Item.Value, Is.EqualTo("component"));
         var miner = result.ControllerOrders.FirstOrDefault(o => o.Demand.Goal.Item.Value == "hauler" && o.ReadyAtTick is not null);

@@ -103,3 +103,47 @@ changed. No game writes such a save: it takes an edit by hand or a damaged file.
 - **Four of the kernel's tests still pass the catalog's lists to `ProgramCheck.Faults`**: `BotProgramTests.cs:28`,
   `FacilityProgramTests.cs:270`, `NamedRuleTests.cs:60` and `RandomBotPrograms.cs:74`. Fix: pass the catalog. (`TargetStepTests.cs:36` has kinds
   of its own and needs the long form.) Not done: they compile as they are, and the tests' helpers are step L2.
+
+## 3. The tools
+
+### Faults, which a pass may not mend
+
+- **An empty entry in a script's list throws out of the parse.** `"demands": [null]` ends in a `NullReferenceException`, and the same goes for
+  `commands`, `stock` and `assign` (`ReplayScript.cs:228`, `588`, `462`, `708`), where the parse promises every error by its path. `buildOrder` is
+  guarded. Seen on the starting commit (`acb3546`): 352 of 75,537 broken scripts ended so, and none in any other throw. Fix: a null entry is
+  reported at its path and left out, in the four loops. Not done: a script that threw would be refused in words.
+- **A report depends on the machine it is written on, in two places**, and its own comment says it does not (`ReplayReport.cs:12`). The hash of the final
+  state is taken of `WorldSave.Write`'s text (`Replay.cs:205`), which .NET 8 indents with the platform's line end, so Windows and Linux should give two hashes.
+  That is read from the code and was not run on Linux; `DemoCheckpoints` replaces the line ends for the same reason. And `Program.cs` sets no output
+  encoding, so each `—` goes through the console's own: here a report sent to a file had `-` for it. `replay-diff.sh` sees neither, since both its builds
+  run on one machine. Fix: hash the text with `\n`, and write the report as UTF-8. Not done: both change bytes of a report.
+- **A scripted demand may take the name of a controller's order.** Those are `{item}#{n}` (`Replay.cs:362`), and both are kept by name in one
+  table (`Replay.cs:415`), so with a demand called `component#1` under `replenishment` the policy's first order takes the demand's entry: both rows of the
+  report tell of the order, and a command on the demand acts on it. Seen on the starting commit. Fix: the parse refuses an id with a `#`. Not done:
+  it refuses what runs today.
+- **A program no room runs is accepted and reported.** `"program": "nearest_rock"` is a miner's. It sets nothing, and the report says "program
+  nearest_rock where it runs". Seen on the starting commit. `programs` asks whom a program is for, and `program` does not (`ReplayScript.cs:298`). It also takes one for a dock,
+  which `SetRooms` passes over because a dock is no room (`Replay.cs:247`); that shows only once a second pad program ships. Fix: `program` must be
+  for a kind of room, and `SetRooms` sets a dock's as well. Not done: a script that runs would be refused.
+- **A script file that is not there ends in a stack trace**, where a content folder that is not there is refused in a line with exit code 1
+  (`Program.cs:41`). Fix: say so and return 1. Not done: it changes an exit code.
+
+### Outside the tools' files
+
+- **What is free of a stock is worked out in four places**: `Presentation/HangarBots.cs:66`, `PadCargo.cs:49`, `SpacePreparation.cs:69` and
+  `tools/Dimenship.Replay/Controllers.cs:91`, the last of them held to at least 0. Fix: `ItemStock.Free`. Not done: `ItemStock` belongs to component 14.
+- **How much of an item a storage holds is written four times** (`HoldCapacity * CapacityPermille / FullHold`): `Simulation/StorageMath.cs:1139`,
+  `Content/JsonContentSource.Vessel.cs:127` and `773`, and `ReplayScript.cs:490`. Fix: a method of `StorageArchetype` that takes the item. Not
+  done: `Archetypes.cs` belongs to component 8.
+- **"The events since I last looked" is worked out three times**: `Replay.cs:493`, `ShellModel/Missions/MissionMonitorModel.cs:522` and
+  `dimenship/scripts/ui/SimulationDriver.cs:285`. Fix: one question on `WorldSnapshot`. A weak one, since each does something else when it
+  has missed some. Not done: component 14, and the callers 6 and 16.
+- **Four of the Replay test classes load the content for themselves**, with the same `Content` and `Catalog` and most of the same `Script` and `Run`
+  (`ControllerTests.cs:17`, `ExperimentTests.cs:20`, `ReplayTests.cs:17`, `UnfinishedPlayTests.cs:17`). Fix: one helper. Not done: no signature asks
+  for it, and the tests' helpers are step L2.
+
+### Inside them, and left
+
+- **A controller is handed a scenario it does not need.** `UnfinishedPlay` alone reads it, for the first dock, its hold and its hangar
+  (`UnfinishedPlay.cs:380`), and the snapshot has all three in the same order. Fix: read them there and drop `ControllerContext.Scenario`. About nine
+  lines fewer. Not done: the exception for a vessel with no dock names the scenario, and would have to say it in other words.

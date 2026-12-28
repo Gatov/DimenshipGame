@@ -103,6 +103,13 @@ public sealed record ScriptedCommand(
 /// anything has run. Commands at a tick follow the demands at that tick, so a command can act on a
 /// demand placed the same tick.
 /// <para>
+/// <see cref="Scenario"/> is the one the script was linked to, and not its id, so a run opens the vessel its ids were
+/// checked against: with every slot's space ready where the script says <c>readyHull</c>
+/// (<see cref="Scenario.WithReadyHull"/>). The shipped vessel opens with four slots bare, and a scheduling
+/// script builds its second factory at tick 0: without that it would measure the hours of bulkheads
+/// before the question it asks.
+/// </para>
+/// <para>
 /// <see cref="BuildOrder"/> is the order in which a vessel's bare slots are to be prepared and built,
 /// and empty when the script names none. It is read by a policy, never by the run itself
 /// (<see cref="UnfinishedPlay"/>), because "as soon as the last one is built" is not a tick an
@@ -128,15 +135,9 @@ public sealed record ScriptedCommand(
 /// <see cref="Programs"/> sets one facility each, over <see cref="Program"/>, on a catalog program or one of
 /// <see cref="ScriptPrograms"/>, in the scenario's order. The vessel measured too, and no intervention.
 /// </para>
-/// <para>
-/// <see cref="ReadyHull"/> runs the script on the scenario with every slot's space ready
-/// (<see cref="Scenario.WithReadyHull"/>). The shipped vessel opens with four slots bare, and a scheduling
-/// script builds its second factory at tick 0: without this it would measure the hours of bulkheads
-/// before the question it asks.
-/// </para>
 /// </summary>
 public sealed record ReplayScript(
-    string Scenario,
+    Scenario Scenario,
     long EndTick,
     IReadOnlyList<ScriptedDemand> Demands,
     IReadOnlyList<ScriptedCommand> Commands,
@@ -144,12 +145,13 @@ public sealed record ReplayScript(
     IReadOnlyList<ItemAmount>? Stock = null,
     ProgramId? Program = null,
     int? Batch = null,
-    bool ReadyHull = false,
     IReadOnlyList<(ExecutorId Facility, string Program)>? Programs = null)
 {
     private static readonly JsonSerializerOptions Options = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        // Said here for every DTO at once, so a new one cannot forget to refuse a field it does not have.
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         ReadCommentHandling = JsonCommentHandling.Disallow,
         AllowTrailingCommas = false,
     };
@@ -275,12 +277,7 @@ public sealed record ReplayScript(
                 errors.Add($"{at}.destination: no storage '{destination}' in scenario '{scenario.Id}'.");
             }
 
-            if (d.Assemble is { } assemble && scenario is not null
-                && scenario.Facilities.All(f => f.Id.Value != assemble))
-            {
-                errors.Add($"{at}.assemble: no facility '{assemble}' in scenario '{scenario.Id}'.");
-            }
-
+            Facility(d.Assemble, $"{at}.assemble", scenario, errors);
             var assign = ParseAssignments(d.Assign, $"{at}.assign", scenario, catalog, errors);
 
             if (errors.Count == before)
@@ -310,7 +307,22 @@ public sealed record ReplayScript(
         return errors.Count > 0 || scenario is null
             ? new ScriptLoadResult(null, errors)
             : new ScriptLoadResult(
-                new ReplayScript(scenario.Id, endTick, demands, commands, buildOrder, stock, program, dto.Batch, dto.ReadyHull, programs), errors);
+                new ReplayScript(scenario, endTick, demands, commands, buildOrder, stock, program, dto.Batch, programs), errors);
+    }
+
+    /// <summary>
+    /// The scenario's facility of an id, or null. An id the scenario does not have is reported here; no id at all, and no
+    /// scenario to look in, are the caller's to report or to allow.
+    /// </summary>
+    private static ScenarioFacility? Facility(string? id, string at, Scenario? scenario, List<string> errors)
+    {
+        var facility = scenario?.Facilities.FirstOrDefault(f => f.Id.Value == id);
+        if (id is not null && scenario is not null && facility is null)
+        {
+            errors.Add($"{at}: no facility '{id}' in scenario '{scenario.Id}'.");
+        }
+
+        return facility;
     }
 
     /// <summary>
@@ -362,13 +374,13 @@ public sealed record ReplayScript(
             return null;
         }
 
-        if (catalog.Program(new ProgramId(id)) is null)
+        var program = catalog.Program(new ProgramId(id));
+        if (program is null)
         {
             errors.Add($"{at}: no program '{id}' in the catalog.");
-            return null;
         }
 
-        return new ProgramId(id);
+        return program?.Id;
     }
 
     /// <summary>
@@ -388,11 +400,12 @@ public sealed record ReplayScript(
         foreach (var (facility, name) in programs)
         {
             var at = $"programs.{facility}";
-            if (scenario.Facilities.FirstOrDefault(f => f.Id.Value == facility) is not { } authored)
+            if (Facility(facility, at, scenario, errors) is not { } authored)
             {
-                errors.Add($"{at}: no facility '{facility}' in scenario '{scenario.Id}'.");
+                continue;
             }
-            else if (name is null)
+
+            if (name is null)
             {
                 errors.Add($"{at}: missing.");
             }
@@ -524,16 +537,12 @@ public sealed record ReplayScript(
                 continue;
             }
 
-            if (scenario is null)
+            if (scenario is null || Facility(id, at, scenario, errors) is null)
             {
                 continue;
             }
 
-            if (scenario.Facilities.All(f => f.Id.Value != id))
-            {
-                errors.Add($"{at}: no facility '{id}' in scenario '{scenario.Id}'.");
-            }
-            else if (scenario.Unfinished?.Slots.Any(s => s.Facility.Value == id) != true)
+            if (scenario.Unfinished?.Slots.Any(s => s.Facility.Value == id) != true)
             {
                 errors.Add($"{at}: '{id}' is not a bare slot of scenario '{scenario.Id}'.");
             }
@@ -586,23 +595,16 @@ public sealed record ReplayScript(
                 errors.Add($"{at}.tick: {tick} is outside the run, which covers ticks 0 to {endTick - 1}.");
             }
 
-            ScriptedCommandKind kind = default;
-            var known = false;
+            var kind = (ScriptedCommandKind)(c.Command is null ? -1 : kinds.IndexOf(c.Command));
             if (c.Command is null)
             {
                 errors.Add($"{at}.command: missing.");
             }
-            else if (kinds.IndexOf(c.Command) is var index and >= 0)
-            {
-                kind = (ScriptedCommandKind)index;
-                known = true;
-            }
-            else
+            else if (kind < 0)
             {
                 errors.Add($"{at}.command: '{c.Command}' is not one of {string.Join(", ", kinds)}.");
             }
-
-            if (known)
+            else
             {
                 var takes = kind switch
                 {
@@ -624,22 +626,25 @@ public sealed record ReplayScript(
                     ("program", c.Program is not null),
                 };
 
-                foreach (var (name, present) in given)
+                foreach (var (name, present) in given.Where(g => g.Present != takes.Contains(g.Name)))
                 {
-                    if (present && !takes.Contains(name))
-                    {
-                        errors.Add($"{at}.{name}: the '{c.Command}' command takes no {name}.");
-                    }
-                    else if (!present && takes.Contains(name))
-                    {
-                        errors.Add($"{at}.{name}: missing; the '{c.Command}' command needs one.");
-                    }
+                    errors.Add(present
+                        ? $"{at}.{name}: the '{c.Command}' command takes no {name}."
+                        : $"{at}.{name}: missing; the '{c.Command}' command needs one.");
                 }
             }
 
-            if (c.Demand is not null)
+            // A command acts on a demand the script names and has placed by then.
+            if (c.Demand is { } demand)
             {
-                RequireDemand(c.Demand, $"{at}.demand", tick, demandTicks, errors);
+                if (!demandTicks.TryGetValue(demand, out var placed))
+                {
+                    errors.Add($"{at}.demand: no demand '{demand}' in this script.");
+                }
+                else if (placed > tick)
+                {
+                    errors.Add($"{at}.demand: demand '{demand}' is not placed until tick {placed}.");
+                }
             }
 
             if (c.Quantity is <= 0)
@@ -652,12 +657,7 @@ public sealed record ReplayScript(
                 errors.Add($"{at}.item: no item '{item}' in the catalog.");
             }
 
-            if (c.Facility is { } facility && scenario is not null
-                && scenario.Facilities.All(f => f.Id.Value != facility))
-            {
-                errors.Add($"{at}.facility: no facility '{facility}' in scenario '{scenario.Id}'.");
-            }
-
+            Facility(c.Facility, $"{at}.facility", scenario, errors);
             var program = ParseProgram(c.Program, $"{at}.program", catalog, errors);
 
             if (errors.Count == before)
@@ -675,20 +675,6 @@ public sealed record ReplayScript(
         }
 
         return commands;
-    }
-
-    /// <summary>A command acts on a demand the script names and has placed by then.</summary>
-    private static void RequireDemand(
-        string demand, string at, long tick, Dictionary<string, long> demandTicks, List<string> errors)
-    {
-        if (!demandTicks.TryGetValue(demand, out var placed))
-        {
-            errors.Add($"{at}: no demand '{demand}' in this script.");
-        }
-        else if (placed > tick)
-        {
-            errors.Add($"{at}: demand '{demand}' is not placed until tick {placed}.");
-        }
     }
 
     /// <summary>
@@ -718,13 +704,31 @@ public sealed record ReplayScript(
         {
             var a = list[i];
             var here = $"{at}[{i}]";
-            if (a.Schematic is not null && catalog.Schematics.TryGet(new SchematicId(a.Schematic), out _)
-                && !seen.Add(a.Schematic))
+            SchematicDefinition? schematic = null;
+            if (a.Schematic is null)
+            {
+                errors.Add($"{here}.schematic: missing.");
+            }
+            else if (!catalog.Schematics.TryGet(new SchematicId(a.Schematic), out schematic))
+            {
+                errors.Add($"{here}.schematic: no schematic '{a.Schematic}' in the catalog.");
+            }
+            else if (!seen.Add(a.Schematic))
             {
                 errors.Add($"{here}.schematic: '{a.Schematic}' is assigned twice in one demand.");
             }
 
-            RequireRunnable(a.Schematic, a.Facility, here, scenario, catalog, errors);
+            if (a.Facility is null)
+            {
+                errors.Add($"{here}.facility: missing.");
+            }
+            else if (Facility(a.Facility, $"{here}.facility", scenario, errors) is { } facility && schematic is not null
+                && catalog.Facility(facility.Archetype)?.Type is { } type && type != schematic.RequiredFacilityType)
+            {
+                errors.Add(
+                    $"{here}.facility: '{a.Facility}' is a {type}, and '{a.Schematic}' runs at a "
+                    + $"{schematic.RequiredFacilityType}.");
+            }
 
             if (a.Schematic is not null && a.Facility is not null)
             {
@@ -735,49 +739,6 @@ public sealed record ReplayScript(
         return assignments;
     }
 
-    /// <summary>
-    /// A recipe and a room to run it in, linked: both named in the content, and the room of the type
-    /// the recipe runs at.
-    /// </summary>
-    private static void RequireRunnable(
-        string? schematicId, string? facilityId, string here, Scenario? scenario, ContentCatalog catalog,
-        List<string> errors)
-    {
-        SchematicDefinition? schematic = null;
-        if (schematicId is null)
-        {
-            errors.Add($"{here}.schematic: missing.");
-        }
-        else if (!catalog.Schematics.TryGet(new SchematicId(schematicId), out schematic))
-        {
-            errors.Add($"{here}.schematic: no schematic '{schematicId}' in the catalog.");
-            schematic = null;
-        }
-
-        ScenarioFacility? facility = null;
-        if (facilityId is null)
-        {
-            errors.Add($"{here}.facility: missing.");
-        }
-        else if (scenario is not null)
-        {
-            facility = scenario.Facilities.FirstOrDefault(f => f.Id.Value == facilityId);
-            if (facility is null)
-            {
-                errors.Add($"{here}.facility: no facility '{facilityId}' in scenario '{scenario.Id}'.");
-            }
-        }
-
-        if (schematic is not null && facility is not null
-            && catalog.Facility(facility.Archetype)?.Type is { } type && type != schematic.RequiredFacilityType)
-        {
-            errors.Add(
-                $"{here}.facility: '{facilityId}' is a {type}, and '{schematicId}' runs at a "
-                + $"{schematic.RequiredFacilityType}.");
-        }
-    }
-
-    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     private sealed record ScriptDto
     {
         /// <summary>For the author. Read by nobody, as in every content file.</summary>
@@ -810,7 +771,6 @@ public sealed record ReplayScript(
         public bool ReadyHull { get; init; }
     }
 
-    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     private sealed record StockDto
     {
         public string? Item { get; init; }
@@ -818,7 +778,6 @@ public sealed record ReplayScript(
         public long? Quantity { get; init; }
     }
 
-    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     private sealed record CommandDto
     {
         public long? Tick { get; init; }
@@ -839,7 +798,6 @@ public sealed record ReplayScript(
         public string? Program { get; init; }
     }
 
-    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     private sealed record DemandDto
     {
         public string? Id { get; init; }
@@ -860,7 +818,6 @@ public sealed record ReplayScript(
         public BotDto? Bot { get; init; }
     }
 
-    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     private sealed record BotDto
     {
         public string? Frame { get; init; }
@@ -868,7 +825,6 @@ public sealed record ReplayScript(
         public string? Purpose { get; init; }
     }
 
-    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     private sealed record AssignmentDto
     {
         public string? Schematic { get; init; }

@@ -33,7 +33,7 @@ public class ReplayTests
     }
 
     private static ReplayResult Run(ReplayScript script) =>
-        Replay.Run(Catalog, Content.Scenarios.Single(s => s.Id == script.Scenario), script);
+        Replay.Run(Catalog, script);
 
     private static ReplayScript Smoke() =>
         Script(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "scripts", "smoke.json")));
@@ -304,7 +304,7 @@ public class ReplayTests
     public void EveryChangeover_LastsTheRoomsWholeSwitchOverTime()
     {
         var result = Run(Smoke());
-        var scenario = Content.Scenarios.Single(s => s.Id == Smoke().Scenario);
+        var scenario = Smoke().Scenario;
 
         Assert.That(result.Changeovers.Any(c => c.Count > 0), Is.True, "fixture: nothing changed over");
         foreach (var changeover in result.Changeovers)
@@ -652,7 +652,7 @@ public class ReplayTests
     {
         var script = Script(OneBot("""{ "frame": "hauler", "purpose": "mining" }"""));
 
-        var result = Replay.Run(Catalog, Content.Scenarios.Single(s => s.Id == script.Scenario), script, Policies.Create("replenishment"));
+        var result = Replay.Run(Catalog, script, Policies.Create("replenishment"));
 
         Assert.That(result.ControllerOrders, Is.Empty);
     }
