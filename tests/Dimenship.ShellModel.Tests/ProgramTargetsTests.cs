@@ -41,8 +41,26 @@ public class ProgramTargetsTests
         Assert.That(bots, Is.EqualTo(new[]
         {
             new ProgramTarget(null, "Mining rocks", new ProgramId("nearest_rock"), true, Runs.Mining),
+            new ProgramTarget(null, "Fighting drones", new ProgramId("basic_fighter"), true, new PurposeId("combat")),
             new ProgramTarget(null, "Story missions", null, true, Runs.Evidence),
         }), "two frames that mine are one row");
+    }
+
+    /// <summary>Drone swarm spec, Decision 20: neither the row nor the program behind it is there before the story's flag.</summary>
+    [Test]
+    public void WithStoryLocks_TheFightersAreNoRow_UntilTheStoryReachesThem()
+    {
+        var vessel = new Vessel(Vessel.Campaign);
+        IEnumerable<string> Bots() => ProgramTargets.Of(vessel.Engine.Snapshot, Vessel.Catalog).Single(g => g.Title == "BOTS").Targets.Select(t => t.Name);
+        var fighters = ProgramFor.OfPurpose(new PurposeId("combat"));
+
+        Assert.That(Bots(), Is.EqualTo(new[] { "Mining rocks", "Story missions" }));
+        Assert.That(ProgramTargets.Programs(vessel.Engine.Snapshot, fighters), Is.Empty);
+
+        vessel.Engine.Execute(new RecordStoryFlag("lost_ship"));
+
+        Assert.That(Bots(), Is.EqualTo(new[] { "Mining rocks", "Fighting drones", "Story missions" }));
+        Assert.That(ProgramTargets.Programs(vessel.Engine.Snapshot, fighters).Select(p => p.Name), Is.EqualTo(new[] { "Basic Fighter" }));
     }
 
     /// <summary>

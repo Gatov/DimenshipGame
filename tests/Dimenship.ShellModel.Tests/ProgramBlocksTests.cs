@@ -212,12 +212,42 @@ public class ProgramBlocksTests
         }));
     }
 
-    /// <summary>
-    /// A fight's questions are for the kernel's test content alone until a weapon ships. A program that has them must still be
-    /// shown, or the editor would fall over the first one handed to it.
-    /// </summary>
     [Test]
-    public void AFightsQuestions_AreOfferedToNobodyYet_AndCanBeEdited()
+    public void AFightersProgram_IsOfferedAFightsQuestions_AndItsOwnTwoKinds()
+    {
+        var snapshot = new Vessel().Engine.Snapshot;
+        var fighters = ProgramFor.OfPurpose(new PurposeId("combat"));
+        var blocks = ProgramBlocks.For(fighters, snapshot, Vessel.Catalog);
+
+        Assert.That(blocks.Select(b => $"{b.Keyword} {b.Words}"), Is.EqualTo(new[]
+        {
+            "IF this has no target", "IF this carries cargo", "IF this is at the craft", "IF cargo is [n] % full", "IF armour is [n] %", "IF this cannot fire",
+            "TARGET = [kind]", "WHERE [property] [cmp] [n]", "SORT BY [property] [low|high] first", "RETURN to craft", "EXIT ",
+        }));
+        var target = ProgramBlocks.Slots(blocks.Single(b => b.Step is SetTarget).Step, fighters, snapshot, Vessel.Catalog).Single();
+        Assert.That(target.Options.Select(o => o.Label), Is.EqualTo(new[] { "enemy", "scrap" }));
+    }
+
+    /// <summary>The program a player clones first: every line of it has its block, its controls and no fault.</summary>
+    [Test]
+    public void TheShippedFighter_CanBeReadAndEditedWhole()
+    {
+        var snapshot = new Vessel().Engine.Snapshot;
+        var program = Vessel.Catalog.Program(new ProgramId("basic_fighter"))!;
+        var editor = ProgramEditor.For(program);
+
+        Assert.That(editor.Faults(Vessel.Catalog), Is.Empty);
+        ProgramPath.Any(program.Rules, step =>
+        {
+            Assert.That(ProgramBlocks.Keyword(step), Is.Not.Empty);
+            Assert.DoesNotThrow(() => ProgramBlocks.Slots(step, program.For, snapshot, Vessel.Catalog, Vessel.Catalog.TargetKind(new TargetKindId("enemy"))));
+            return false;
+        });
+    }
+
+    /// <summary>A miner has no armour to ask about, though the kernel would take the question; one handed such a program can still read it.</summary>
+    [Test]
+    public void AFightsQuestions_AreNotOfferedToAMiner_AndCanBeEditedWhereTheyStand()
     {
         var snapshot = new Vessel().Engine.Snapshot;
         var bot = ProgramFor.OfPurpose(Runs.Mining);

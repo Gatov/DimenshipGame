@@ -106,8 +106,8 @@ public static class ProgramBlocks
     /// <summary>
     /// The blocks for a type of facility or bot, questions first, each filled in with values that can run. A bot is
     /// offered its own four questions and two actions and nothing of a facility's, which the kernel would refuse. What a fight
-    /// asks (<see cref="ArmourIs"/>, <see cref="Fact.CannotFire"/>) is offered to nobody while no weapon ships: a miner would be
-    /// offered questions about armour it cannot have. A program that has them is shown and edited as any other.
+    /// asks (<see cref="ArmourIs"/>, <see cref="Fact.CannotFire"/>) is offered to bots whose tool is a weapon and to no other: the kernel takes both in any
+    /// bot's program, and a miner's would read a question that is always answered one way. A program that has them is shown and edited as any other.
     /// </summary>
     public static IReadOnlyList<ProgramBlock> For(ProgramFor program, WorldSnapshot snapshot, ContentCatalog catalog)
     {
@@ -125,6 +125,13 @@ public static class ProgramBlocks
                 // whole of the improvement a field of small rocks asks for (seeded rock field spec, Decision 7).
                 new("cargo is [n] % full", new Branch(new CargoFillIs(Comparison.GreaterOrEqual, 100), Array.Empty<RuleStep>(), null)),
             };
+            if (catalog.Fittings.Any(f => f.Tool is { Weapon: not null } tool && tool.Purpose == program.Purpose))
+            {
+                // As the shipped fighter asks them: armour nearly gone, and the weapon out of use.
+                bot.Add(new ProgramBlock("armour is [n] %", new Branch(new ArmourIs(Comparison.LessThan, 30), Array.Empty<RuleStep>(), null)));
+                bot.Add(new ProgramBlock("this cannot fire", Asking(Fact.CannotFire)));
+            }
+
             if (KindsFor(program, catalog) is [var first, ..])
             {
                 bot.Add(new ProgramBlock("= [kind]", new SetTarget(first.Id, FreshStages)));
