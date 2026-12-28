@@ -203,13 +203,13 @@ otherwise                                      -> no
 
 **Interfaces, produced:** `public sealed record OpenSimulation : Command;` `public sealed record CloseSimulation : Command;`
 
-- [ ] **Step 1: the failing tests:**
+- [x] **Step 1: the failing tests:**
   - `OpeningASimulation_TakesItsCoresAtOnce`, while paused too: the accepted command's snapshot shows them, and the next tick draws for them.
   - Refusals, each changing nothing: `This vessel has no computer.`; `A simulation is already open.`; `A simulation needs 8 micro-cores and 3.1 are free.`; and to close, `No simulation is open.`
   - `AnOpenSimulation_TakesNoGameTime`: nothing about it moves over 1,000 ticks but the draw.
   - `ClosingASimulation_LetsTheNextInLineStart`.
-- [ ] **Step 2:** they fail. **Step 3: implement**, each command checking first and ending in `AfterCommand()`. **Step 4:** every quick test passes.
-- [ ] **Step 5: commit** `feat: an open simulation keeps part of the computer busy until it is closed`.
+- [x] **Step 2:** they fail. **Step 3: implement**, each command checking first and ending in `AfterCommand()`. **Step 4:** every quick test passes.
+- [x] **Step 5: commit** `feat: an open simulation keeps part of the computer busy until it is closed`.
 
 ### Task 5: play proves it, and the kernel's notes say it
 

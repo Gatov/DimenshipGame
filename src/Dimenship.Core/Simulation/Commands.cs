@@ -248,6 +248,19 @@ public sealed record EjectStock(ItemId Item, long Quantity) : Command;
 /// </summary>
 public sealed record UnloadPad(ExecutorId Pad) : Command;
 
+/// <summary>
+/// Opens a simulation on the vessel's computer
+/// (<c>docs/superpowers/specs/2026-12-28-central-computing-micro-cores-design.md</c>, Decision 6): its micro-cores are in use from here
+/// until <see cref="CloseSimulation"/>, and it takes no game time. Which trip and which crew is not said, because the kernel
+/// needs only that the computer is busy; another trip shown in the same simulation is therefore no command. Refused, changing
+/// nothing, on a vessel with no computer, while one is open, and while its micro-cores are not free: it waits in no line and
+/// stops no production, so the player makes the room.
+/// </summary>
+public sealed record OpenSimulation : Command;
+
+/// <summary>Closes the open simulation, whose micro-cores are free at once. Refused, changing nothing, while none is open.</summary>
+public sealed record CloseSimulation : Command;
+
 /// <summary>What became of a command.</summary>
 public abstract record CommandResult(Command Command)
 {

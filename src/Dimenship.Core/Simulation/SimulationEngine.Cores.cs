@@ -1,10 +1,12 @@
+using Dimenship.Core.Presentation;
 using Dimenship.Core.State;
 
 namespace Dimenship.Core.Simulation;
 
 /// <summary>
-/// The computer's part in play (<c>docs/superpowers/specs/2026-12-28-central-computing-micro-cores-design.md</c>, Decision 4): which room
-/// may start its batch. What is in use, and who is first, is <see cref="CoreUse"/>'s to say.
+/// The computer's part in play (<c>docs/superpowers/specs/2026-12-28-central-computing-micro-cores-design.md</c>, Decisions 4 and 6): which
+/// room may start its batch, and the simulation the player opens and closes. What is in use, and who is first, is
+/// <see cref="CoreUse"/>'s to say.
 /// </summary>
 public sealed partial class SimulationEngine
 {
@@ -29,5 +31,40 @@ public sealed partial class SimulationEngine
         return _cores.FirstInLine() == room
             && (Archetype(room).CoresWorking <= computer.Capacity - computer.InUse
                 || !State.Vessel.Facilities.Any(f => IsRoom(f) && _cores.IsWorking(f)));
+    }
+
+    /// <summary>Opens a simulation (<see cref="Simulation.OpenSimulation"/>): one fact in the state, which <see cref="CoreUse"/> counts.</summary>
+    internal void OpenSimulation()
+    {
+        if (_cores.Read() is not { } computer)
+        {
+            throw new ArgumentException("This vessel has no computer.");
+        }
+
+        if (computer.SimulationOpen)
+        {
+            throw new ArgumentException("A simulation is already open.");
+        }
+
+        if (computer.SimulationNeeds > computer.Free)
+        {
+            throw new ArgumentException(
+                $"A simulation needs {CoreText.Figure(computer.SimulationNeeds)} micro-cores and {CoreText.Reading(computer.Free)} are free.");
+        }
+
+        State.Vessel.Computer!.SimulationOpen = true;
+        Snapshot = AfterCommand();
+    }
+
+    /// <summary>Closes it (<see cref="Simulation.CloseSimulation"/>).</summary>
+    internal void CloseSimulation()
+    {
+        if (State.Vessel.Computer is not { SimulationOpen: true } computer)
+        {
+            throw new ArgumentException("No simulation is open.");
+        }
+
+        computer.SimulationOpen = false;
+        Snapshot = AfterCommand();
     }
 }
