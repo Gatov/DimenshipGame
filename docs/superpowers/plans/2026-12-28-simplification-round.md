@@ -96,7 +96,7 @@ Sizes are of `master` at `d1e95ab`. *Net* is what proves a pass changed nothing:
 
 | | # | Component | Lines | Net | Look here first |
 | :-- | --: | :--- | --: | :-- | :--- |
-| [ ] | 1 | **The save** (the pilot) | 3,816 | K | `CheckMissions` and `CheckRoster` are over 110 lines each, with 35 branches or more; the checks repeat one shape of path and error |
+| [x] | 1 | **The save** (the pilot) | 3,816 | K | `CheckMissions` and `CheckRoster` are over 110 lines each, with 35 branches or more; the checks repeat one shape of path and error |
 | [ ] | 2 | **The program language** | 2,329 | K | `RuleText.Property` is repeated in `ProgramBlocks` (ledger) |
 | [ ] | 3 | **The tools** | 2,779 | K | `ReplayReport.Format` is 229 lines, `ReplayScript.Parse` 146; the number format is written twice |
 | [ ] | 4 | **Graph and drawing** (Shell) | 3,830 | M | `SvgStrokes.ReadPath` is 200 lines; `GraphRouting.Ports` 123; three serializers for sidecars, each with its own reading and refusals |

@@ -202,7 +202,7 @@ rather than reusing it, and `WorldSave` maps between them, one method per part o
   drift, not clamped or dropped: both would be a vessel silently changing how much material it owns
   across a load.
 - Every DTO field is **nullable**, so a missing field is a reported error rather than a silent default.
-  `[JsonUnmappedMemberHandling(Disallow)]` rejects unknown fields. Restore reads every field through `SaveFields`, never
+  `SaveJsonContext` refuses a field no DTO has, for all of them at once. Restore reads every field through `SaveFields`, never
   through `??`, except a utilization window's `held`, appended after its version without a bump (absent loads as zeros).
   `EveryFieldTheSaveWrites_IsReportedWhenMissing_UnlessTheStateHoldsItAsOptional` walks a written save and removes each
   field in turn, so a new field read through a default fails it by name. Enums are read by exact declared name;
@@ -226,8 +226,8 @@ rather than reusing it, and `WorldSave` maps between them, one method per part o
     content finishes its run.
   - **Bots**: the roster, the hangars' stock, the trips and the refits agree (`CheckRoster`, `CheckHomebound`, `CheckRefits`), a
     build is one its frame takes (`CheckBuild`), and no broken part is on order (`CheckMadeWhole`).
-  - **Missions**: programs, bays, builds and names are one a bot (`CheckMissions`, `CheckNames`), a `fieldSeed` is there at a
-    field and nowhere else, and a `Lost` trip lost somebody at a site with a swarm (`CheckLost`).
+  - **Missions**: programs, bays, builds and names are one a bot (`CheckMissions`, `CheckBuildsFlown`, `CheckNames`), a `fieldSeed`
+    is there at a field and nowhere else, and a `Lost` trip lost somebody at a site with a swarm (`CheckLost`).
   - **Spaces**: no space is fitted past its price, ready short of it or built while not ready (`CheckSpaces`).
 - **What content may change under a campaign, and what it may not.** Kept as saved and never compared with today's content, so
   that a retune refuses no campaign: the prices of a vessel's `preparation`, the letters of a bot's name (held to their form
