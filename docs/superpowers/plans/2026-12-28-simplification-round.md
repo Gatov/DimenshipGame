@@ -107,6 +107,13 @@ Sizes are of `master` at `d1e95ab`. *Net* is what proves a pass changed nothing:
 subagent started inside a subagent used about 66,000 tokens before doing any work, and a pass starts five agents. If
 the pilot finds little, the rest can run with one agent taking the four angles in turn.
 
+**What the pilot came to (2026-12-28).** 178 lines fewer of 3,816, the two longest checks a third and more shorter, and nothing said
+differently. It cost about 1.4 million tokens and half an hour, a million of them the four reviewers'. Most of what was applied was
+found by two reviewers or more. The best of it, an entry and its path from one call, was found by one alone (altitude). What
+proved it best was asking both builds about the same broken saves, which the tests do for few and the replays for none:
+70,000 of them by the controller, and more by the pass. Component 7, the content loader, makes the same promise of exact
+errors and wants the same check. How many reviewers the rest get is the owner's to say.
+
 ### The moves between components
 
 These three wait for nothing. X2 and X3 change `using` lines in `MissionMonitorModel.cs` and three test files that

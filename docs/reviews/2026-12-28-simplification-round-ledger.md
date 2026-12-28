@@ -10,12 +10,15 @@ pass left them.
 
 ### Faults, which a pass may not mend
 
-Each was seen on the starting commit (`f004dd6`), on the demo's last checkpoint with one thing changed.
+Each was seen on the starting commit (`f004dd6`), on the demo's last checkpoint or on a save out of random play, with one thing
+changed. No game writes such a save: it takes an edit by hand or a damaged file.
 
 - **An empty entry in a saved list throws out of the load.** `"tasks": [null]`, and the same in the storages, facilities, lines,
   orders, missions and alerts, ends in a `NullReferenceException` out of `WorldSave.Read`, whose promise is a list of errors. Only
   `storyFlags` is guarded. Fix: `SaveFields.Each` reports an entry that is null and leaves it out. All those lists are read
-  through it since this pass, so it is one place. Not done: a save that threw would be refused in words.
+  through it since this pass, so it is one place for all but a
+  program's rules: a null step, or a null rule, throws out of `ProgramJson.Read` (`Content/Json/ProgramJson.cs:225`, `282`), which the
+  content loader reads through as well, and which wants the same said in its own `Steps`. Not done: a save that threw would be refused in words.
 - **Two facilities of one id load, and the engine then throws.** `Resolver` (`Simulation/Resolver.cs:24`) makes a dictionary of them,
   so the `ArgumentException` comes when the engine is built, long after the load said yes. Two storages, lines, tasks, missions
   or alerts of one id load and play, and nobody has said which of the two is meant. Orders and bots are checked. Fix: one check of
@@ -26,6 +29,13 @@ Each was seen on the starting commit (`f004dd6`), on the demo's last checkpoint 
 - **An older save nested past 64 levels is not told its version.** `PeekVersion` (`WorldSave.cs:107`) reads at the parser's own depth of
   64, and the save's reader at 256. An older save with a program that deep and a field since dropped is refused in the serializer's
   words. Fix: `MaxDepth = 256` there too. Not done: it changes the words of a refusal.
+
+- **A room's job saved as a haul throws out of the load.** With the `kind` of the task a batch is for changed to `transfer`,
+  `TaskInstance.Job` (`Production/TaskInstance.cs:191`) throws an `InvalidOperationException` before any check has said so. Fix: the check of
+  a batch asks `IsJob` first. Not done: a save that threw would be refused in words.
+- **A line may be of any length.** `lengthTicks` is held to at least 1 and to no most, and `VesselState.SizeBelt` adds a slot a tick, so a
+  line said to be 4,000,000,000 ticks long was still loading when the check gave up on it after three seconds. Fix: a most, which the content loader
+  should then hold a route to as well. Not done: it refuses what loads, if slowly, today.
 
 ### Outside the save's files
 
