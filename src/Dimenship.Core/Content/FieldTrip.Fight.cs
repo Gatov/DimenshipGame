@@ -81,6 +81,11 @@ internal sealed partial class FieldTrip
             {
                 Fall(target, tick + 1);
             }
+            else if (target is Bot { Doing: LegKind.Cut, CutsPerTick: 0 } toolless)
+            {
+                // Its laser is gone from under it, and a cut that takes nothing would never end.
+                EndCut(toolless, tick + 1);
+            }
         }
     }
 
@@ -122,6 +127,7 @@ internal sealed partial class FieldTrip
             return;
         }
 
+        // What this trip broke, and not what it left with broken: that was told by the trip that broke it.
         foreach (var bot in _bots.Where(b => b.Damage.Broken.Count > 0))
         {
             report.Add(new RunNote(RunNoteKind.CameHomeBroken, bot.Bay, Parts: bot.Damage.Broken.Select(p => p.Kind).Distinct().ToArray()));

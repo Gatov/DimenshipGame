@@ -144,6 +144,63 @@ public class BotDamageTests
         Assert.That(BotDamage.Of(Catalog, BotBuilds.Empty(Catalog, Frame)).CannotFire, Is.True, "no weapon at all");
     }
 
+    private static BotBuild Built(string thruster = "thruster") => BotBuilds.Empty(Catalog, Frame).With("tool", new FittingId("gun"))
+        .With("power", new FittingId("core")).With("thruster", new FittingId(thruster)).With("defense", new FittingId("plate")).With("sensor", new FittingId("eye"));
+
+    /// <summary>What an earlier trip broke need not be first in the order: a weapon may be broken under a plate a refit put in since.</summary>
+    [Test]
+    public void APartBrokenBefore_IsPassedOver_WhereverItStandsInTheOrder()
+    {
+        var bot = BotDamage.Of(Catalog, Built("light_thruster").WithBroken("tool").WithBroken("power"));
+
+        Assert.That(bot.Broken, Is.Empty, "nothing of this trip's");
+        Assert.That((bot.CannotFire, bot.ToolIsBroken, bot.IsBare, bot.Strength), Is.EqualTo((true, true, false, 200 + 100 + 10_000L)));
+        Assert.That(Sockets(bot.Take(200)), Is.EqualTo(new[] { "defense" }));
+        Assert.That(Sockets(bot.Take(100)), Is.EqualTo(new[] { "sensor" }));
+        Assert.That(bot.IsDown, Is.False);
+        Assert.That(Sockets(bot.Take(10_000)), Is.EqualTo(new[] { "thruster" }));
+        Assert.That((bot.IsDown, bot.Strength), Is.EqualTo((true, 0L)));
+        Assert.That(Sockets(bot.Broken), Is.EqualTo(new[] { "defense", "sensor", "thruster" }));
+    }
+
+    /// <summary>The core is what fells one with a heavy thruster, and with its gun broken before the core is reached ten sooner.</summary>
+    [Test]
+    public void WhatFellsABot_IsWorkedOutFromWhatIsStillWhole()
+    {
+        var bot = BotDamage.Of(Catalog, Built().WithBroken("tool"));
+
+        Assert.That(bot.Strength, Is.EqualTo(1_300));
+        Assert.That(Sockets(bot.Take(1_300)), Is.EqualTo(new[] { "defense", "sensor", "power" }));
+        Assert.That(bot.IsDown, Is.True);
+    }
+
+    [Test]
+    public void ArmourBrokenBefore_ReadsAsArmourGone()
+    {
+        var bot = BotDamage.Of(Catalog, Built().WithBroken("defense"));
+
+        Assert.That((bot.ArmourPercent, bot.IsBare), Is.EqualTo((0, true)));
+        Assert.That(Sockets(bot.Take(10)), Is.EqualTo(new[] { "tool" }), "and shields it from nothing");
+    }
+
+    /// <summary>One plate of two is half its armour, or a bot sent out half bare would read whole and never turn home.</summary>
+    [Test]
+    public void OnePlateOfTwoBrokenBefore_IsHalfTheArmour()
+    {
+        var sockets = WorldBuilder.Frame('F', power: 100).Sockets.Append(new SocketDefinition("defense_2", SocketKind.Defense)).ToList();
+        var twice = new ItemId("twice");
+        var catalog = Catalog with { Items = Catalog.Items.Append(Catalog.Item(Frame)! with { Id = twice, Frame = Catalog.Item(Frame)!.Frame! with { Sockets = sockets } }).ToList() };
+        var build = BotBuilds.Empty(catalog, twice).With("defense", new FittingId("plate")).With("defense_2", new FittingId("plate"))
+            .With("thruster", new FittingId("light_thruster")).WithBroken("defense");
+        var bot = BotDamage.Of(catalog, build);
+
+        Assert.That(bot.ArmourPercent, Is.EqualTo(50));
+        bot.Take(100);
+        Assert.That(bot.ArmourPercent, Is.EqualTo(25));
+        Assert.That(Sockets(bot.Take(100)), Is.EqualTo(new[] { "defense_2" }));
+        Assert.That(bot.IsBare, Is.True);
+    }
+
     [Test]
     public void ArmourWithNoStrength_ReadsWhole_AndNobodyIsDownForNothing()
     {

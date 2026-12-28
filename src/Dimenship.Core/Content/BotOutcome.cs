@@ -1,12 +1,15 @@
+using Dimenship.Core.Simulation;
+
 namespace Dimenship.Core.Content;
 
 /// <summary>
 /// What became of one bot of a crew (drone swarm spec, Decisions 4 to 6). <see cref="Left"/> is whether it ever left the craft,
-/// <see cref="DownAt"/> the tick of the work it went down at, null for one that did not, and <see cref="Broken"/> what broke of
-/// it, by socket, in the order it did.
+/// <see cref="DownAt"/> the tick of the work it went down at, null for one that did not, and <see cref="Broken"/> what this trip
+/// broke of it, by socket, in the order it did. What was broken as it left is in the build it left with, and not here, or a
+/// report would tell an old break as news.
 /// <para>
-/// The run says it and nobody applies it. Until the save has a word for a broken socket, a craft that docks puts every bot of
-/// its trip back in the hangar whole.
+/// The roster is told of it when the craft docks and not before (drone swarm spec, Decision 18), by the step that lands the crew
+/// (<see cref="SimulationEngine"/>, <c>Disembark</c>) and by nothing else.
 /// </para>
 /// </summary>
 public sealed record BotOutcome(bool Left, long? DownAt, IReadOnlyList<BrokenPart> Broken)

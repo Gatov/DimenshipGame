@@ -204,6 +204,9 @@ internal sealed partial class FieldTrip
         /// <summary>What the fight has broken of it.</summary>
         public BotDamage Damage { get; } = damage;
 
+        /// <summary>What it cuts in a tick: nothing once its tool is broken.</summary>
+        public long CutsPerTick => Damage.ToolIsBroken ? 0 : Reading.CutsPerTick;
+
         public override int ArmourPercent => Damage.ArmourPercent;
 
         public override bool CannotFire => Damage.CannotFire;

@@ -152,7 +152,8 @@ internal sealed partial class FieldTrip
     /// mining crew that can carry nothing stays aboard, and its trip is over on its first tick.
     /// </summary>
     private bool IsCleared => Array.TrueForAll(_drones, d => d.IsDown)
-        && (Array.TrueForAll(_left, l => l == 0) && Array.TrueForAll(_heaps, h => h == 0) || _drones.Length > 0 && !CanAnybodyCarry);
+        && ((Array.TrueForAll(_left, l => l == 0) || _drones.Length > 0 && !CanAnybodyCut) && Array.TrueForAll(_heaps, h => h == 0)
+            || _drones.Length > 0 && !CanAnybodyCarry);
 
     private void Decide(Bot bot, long tick)
     {
@@ -170,7 +171,7 @@ internal sealed partial class FieldTrip
             return;
         }
 
-        if (bot.Target is { } held && IsGone(held))
+        if (bot.Target is { } held && (IsGone(held) || IsRock(held.Kind) && bot.CutsPerTick == 0))
         {
             bot.Target = null;
         }
@@ -355,14 +356,15 @@ internal sealed partial class FieldTrip
     /// What a TARGET action picks, or null when nothing is left to pick (target picker spec, Decision 3): a rock for a bot, or
     /// where the field has a swarm a flier of the other crew or the scrap of one. <see cref="LoadsLeft"/> and <see cref="Enemies"/>
     /// say what there is and <see cref="TargetPicker"/> does the rest. A target of a kind the field has none
-    /// of matches nothing, and weighs nothing; nor does a rock or scrap for a bot with no hold, which would stand at it taking nothing.
+    /// of matches nothing, and weighs nothing; nor does a rock or scrap for a bot with no hold, or a rock for one whose tool is broken,
+    /// which would stand at it taking nothing.
     /// <paramref name="weighed"/> is the pick's working while a trace is asked for, and null otherwise.
     /// </summary>
     private Target? Choose(Unit unit, SetTarget target, out Weighing? weighed)
     {
         weighed = null;
         List<TargetCandidate> candidates;
-        if (unit is Bot { Reading.Hold: > 0 } && IsRock(target.Kind))
+        if (unit is Bot { Reading.Hold: > 0, CutsPerTick: > 0 } && IsRock(target.Kind))
         {
             candidates = LoadsLeft(unit, target.Kind, _left, rock => _rocks[rock - 1].At);
         }
@@ -449,7 +451,7 @@ internal sealed partial class FieldTrip
         {
             if (bot.Doing == LegKind.Cut)
             {
-                _left[bot.At] -= TakeAboard(bot, bot.Reading.CutsPerTick, _left[bot.At]);
+                _left[bot.At] -= TakeAboard(bot, bot.CutsPerTick, _left[bot.At]);
             }
         }
 

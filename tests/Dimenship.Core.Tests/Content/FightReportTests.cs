@@ -55,6 +55,33 @@ public class FightReportTests
         Assert.That(Lines(run)[^1], Is.EqualTo("HF-K2 CAME HOME WITH BROKEN WEAPON AND THRUSTER"));
     }
 
+    /// <summary>
+    /// A bot that left with its gun broken loses its armour. The report tells of the armour, and never of the gun: that was
+    /// told by the trip that broke it, and told again it would read as a second loss.
+    /// </summary>
+    [Test]
+    public void AnOldBreak_IsNotReportedAgain()
+    {
+        var run = new Fights { Armour = 100, WorkLimit = 60, DroneStrength = SwarmVessel.Tough, DroneGun = Fights.Gun(60, 40_000, 80_000), BotStrength = 100_000 }
+            .Fly((Fights.Plated.WithBroken("tool"), Fights.Attack));
+
+        Assert.That(run.Outcomes.Single().Left, Is.True, "it flies, so it leaves");
+        Assert.That(run.Shots.Any(s => !s.ByDrone), Is.False, "and fires nothing");
+        Assert.That(run.Outcomes.Single().Broken, Is.EqualTo(new[] { new BrokenPart("defense", SocketKind.Defense) }));
+        Assert.That(Lines(run), Is.EqualTo(new[] { "HF-B7 LOST ITS ARMOUR", "RECALLED AT THE WORK LIMIT", "HF-B7 CAME HOME WITH BROKEN ARMOUR" }));
+    }
+
+    /// <summary>It can do nothing out there, and one that set off would be down where it stood.</summary>
+    [Test]
+    public void ABotThatCannotFlyForABreak_StaysAboard_AndTheReportNamesThePart()
+    {
+        var run = new Fights().Fly((Fights.Bare.WithBroken("thruster"), Fights.Attack), (Fights.Bare.WithBroken("thruster").WithBroken("tool"), Fights.Attack));
+
+        Assert.That(Lines(run), Is.EqualTo(new[] { "HF-B7 STAYED ABOARD: BROKEN THRUSTER", "HF-K2 STAYED ABOARD: BROKEN THRUSTER" }));
+        Assert.That(run.Outcomes.Select(o => (o.Left, o.DownAt, o.Broken.Count)), Is.All.EqualTo((false, (long?)null, 0)));
+        Assert.That(run.Lost, Is.False);
+    }
+
     /// <summary>One shot through everything: the armour, the gun and what felled it, and not a line more.</summary>
     [Test]
     public void OneShot_MayBreakItAll()

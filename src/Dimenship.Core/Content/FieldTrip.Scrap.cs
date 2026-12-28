@@ -23,6 +23,9 @@ internal sealed partial class FieldTrip
     /// </summary>
     private bool CanAnybodyCarry => _bots.Any(b => !b.IsDown && b.Lack == BotLack.None && b.Reading.Hold > 0);
 
+    /// <summary>The same of cutting, which takes a whole tool besides: rocks nobody can cut any more are not waited for either.</summary>
+    private bool CanAnybodyCut => _bots.Any(b => !b.IsDown && b.Lack == BotLack.None && b.Reading.Hold > 0 && b.CutsPerTick > 0);
+
     /// <summary>A tick of every load, in bay order, and the end of those that are done by it.</summary>
     private void Load(SwarmRules swarm, long tick)
     {

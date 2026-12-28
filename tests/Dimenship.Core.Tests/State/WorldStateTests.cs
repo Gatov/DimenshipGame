@@ -74,6 +74,7 @@ public class WorldStateTests
             ("BotBuild.Sockets", typeof(IReadOnlyList<SocketFitting>)),
             ("SocketFitting.Socket", typeof(string)),
             ("SocketFitting.Fitting", typeof(FittingId?)),
+            ("SocketFitting.Broken", typeof(bool)),
         }));
     }
 

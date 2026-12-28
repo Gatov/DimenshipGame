@@ -86,6 +86,9 @@ public sealed partial class SimulationEngine
         BotLack.ShortOfPower => $"{bot.Name} is short of power.",
         BotLack.CannotFly => can.HasThruster ? $"{bot.Name} is too heavy for its thruster." : $"{bot.Name} has no thruster.",
         BotLack.NoHold => $"{bot.Name} has no room for cargo.",
+        BotLack.BrokenTool => $"{bot.Name} has a broken {(can.Weapon is null ? "tool" : "weapon")}.",
+        BotLack.BrokenPowerCore => $"{bot.Name} has a broken power core.",
+        BotLack.BrokenThruster => $"{bot.Name} has a broken thruster.",
         _ => throw new InvalidOperationException($"A site refused bot {bot.Id}, which lacks nothing ({lack})."),
     };
 

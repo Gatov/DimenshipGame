@@ -107,6 +107,62 @@ public class FightTests
     }
 
     /// <summary>The fighter's program, tick by tick from the shots: it turns for home on the first tick its armour reads under 30 %.</summary>
+    private static readonly FieldRock[] ARock = { FieldVessel.RockAt(100, 3_200) };
+
+    /// <summary>Nothing but the rock, which a drone standing at 180 m sees it at.</summary>
+    private static FacilityProgram Mine(Fights fight) =>
+        SwarmVessel.Program(SwarmVessel.Rule("Mine", SwarmVessel.IfNoTarget(new SetTarget(fight.Rules.Kind, new[] { SwarmVessel.Nearest }))));
+
+    /// <summary>At a rock it cannot cut it would stand to the work limit, taking nothing and shot at.</summary>
+    [Test]
+    public void ABotWhoseToolIsBroken_IsOfferedNoRock()
+    {
+        var fight = new Fights { Guard = Fights.Idle, Carries = 1_600_000, Cuts = 200_000, Rocks = ARock, WorkLimit = 80 };
+
+        Assert.That(fight.Fly((Fights.Bare, Mine(fight))).Bots[0].Select(l => l.Kind), Does.Contain(LegKind.Cut), "fixture");
+        var broken = fight.Fly((Fights.Bare.WithBroken("tool"), Mine(fight)));
+        Assert.That((broken.WorkTicks, broken.Outcomes.Single().Left), Is.EqualTo((0L, false)));
+        Assert.That(broken.Report.Select(n => n.Kind), Does.Contain(RunNoteKind.NeverMatchedAnything));
+    }
+
+    /// <summary>
+    /// The laser breaks in the middle of a cut. The cut ends with the tick, what it took is kept, the rock is let go, and once the
+    /// drones are down the rest of it is not waited for: nobody is left who could cut it.
+    /// </summary>
+    [Test]
+    public void AToolBrokenInTheMiddleOfACut_EndsIt()
+    {
+        var fight = new Fights
+        {
+            Carries = 1_600_000, Cuts = 10_000, Rocks = new[] { FieldVessel.RockAt(150, 3_200) }, Armour = 90, BotStrength = SwarmVessel.Tough,
+            DroneGun = Fights.Gun(10, 200_000, 250_000, ticks: 10), DroneStrength = SwarmVessel.Tough, WorkLimit = 200,
+        };
+        var run = fight.Fly((Fights.Plated.With("tool", Fights.FragileGun), Mine(fight)));
+
+        var cut = run.Bots[0].Single(l => l.Kind == LegKind.Cut);
+        Assert.That(cut.End, Is.EqualTo(run.Report.Single(n => n.Kind == RunNoteKind.PartBroken).At));
+        Assert.That(cut.CargoAfter, Is.EqualTo((cut.End - cut.Start) * 10_000), "a full tick's worth of every tick");
+        Assert.That(run.Left(1, run.WorkTicks * 1000), Is.EqualTo(3_200_000 - cut.CargoAfter));
+        Assert.That(run.Landed, Is.EqualTo(cut.CargoAfter));
+        Assert.That(run.Outcomes.Single().DownAt, Is.Null);
+    }
+
+    /// <summary>The one drone and the one laser are gone on one tick. Whoever still has a laser is waited for, and nobody has.</summary>
+    [Test]
+    public void RocksNobodyCanCutAnyMore_AreNotWaitedFor()
+    {
+        var fight = new Fights { BotGun = Fights.Gun(100, 90_000, 90_000), DroneGun = Fights.Gun(2, 90_000, 90_000), DroneStrength = 50, Scrap = 0, Carries = 1_600_000, Cuts = 200_000, Rocks = ARock };
+
+        var broken = fight.Fly((Fights.Bare.With("tool", Fights.FragileGun), Fights.Attack));
+        Assert.That(broken.DroneDownAt(0), Is.EqualTo(broken.Report.Single(n => n.Kind == RunNoteKind.PartBroken).At), "fixture: both on one tick");
+        Assert.That(broken.WorkTicks, Is.LessThan(SwarmVessel.Field.WorkLimit));
+        Assert.That(broken.Report.Single(n => n.Kind == RunNoteKind.Short).Amount, Is.EqualTo(3_200_000));
+
+        var whole = fight.Fly((Fights.Bare, Fights.Attack));
+        Assert.That(whole.DroneDownAt(0), Is.EqualTo(broken.DroneDownAt(0)));
+        Assert.That(whole.WorkTicks, Is.GreaterThan(SwarmVessel.Field.WorkLimit), "it could cut one, though its program has no line for it");
+    }
+
     [Test]
     public void ABotRetreats_WhenItsArmourIsLow()
     {

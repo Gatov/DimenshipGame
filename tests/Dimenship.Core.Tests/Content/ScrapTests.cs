@@ -273,7 +273,7 @@ public class ScrapTests
                 Drones = SwarmVessel.Swarm.Grow(seed).ToArray(), WorkLimit = 300, Hold = 900_000,
                 Rocks = seed % 3 == 0 ? new[] { FieldVessel.RockAt(100, 530), FieldVessel.RockAt(200, 700) } : Array.Empty<FieldRock>(),
             };
-            var crew = new[] { (Fights.Plated, RandomBotPrograms.OfFighter(seed)), (Fights.Bare, seed % 2 == 0 ? Fights.Fighter : RandomBotPrograms.OfFighter(seed + 500)) };
+            var crew = new[] { (Fights.Plated, RandomBotPrograms.OfFighter(seed)), (seed % 6 == 1 ? Fights.Bare.WithBroken("tool") : Fights.Bare, seed % 2 == 0 ? Fights.Fighter : RandomBotPrograms.OfFighter(seed + 500)) };
             var run = fight.Fly(crew);
             var end = run.WorkTicks * Milli;
             var words = $"seed {seed}";

@@ -275,13 +275,14 @@ public sealed class FieldRun : IEquatable<FieldRun>
         for (var i = 0; i < readings.Count; i++)
         {
             // It would stand at a rock taking nothing to the work limit, or have no range to circle a drone at. The loader lets
-            // no such tool be for the site's work, so this is no lack of the player's making and has no line in a report.
+            // no such tool be for the site's work, so this is no lack of the player's making and has no line in a report. A
+            // broken one is, and its bot is offered no rock.
             if (readings[i].Lack(rules) != BotLack.None)
             {
                 continue;
             }
 
-            if (rules.HasRocks && readings[i].CutsPerTick < 1)
+            if (rules.HasRocks && readings[i] is { CutsPerTick: < 1, ToolIsBroken: false })
             {
                 throw new ArgumentException($"The tool of the '{crew[i].Build.Frame}' in bay {bays[i]} cuts nothing.", nameof(crew));
             }

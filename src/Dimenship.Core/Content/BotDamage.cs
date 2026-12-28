@@ -7,6 +7,11 @@ public readonly record struct BrokenPart(string Socket, SocketKind Kind);
 /// What a fight has done to one bot so far (drone swarm spec, Decisions 4 and 5): how far through its fittings the damage has
 /// gone, and so what it can still do. Made for one trip as its <see cref="BotBuild"/> left, and thrown away with it.
 /// <para>
+/// A part an earlier trip broke is none of these: it takes no damage, supplies nothing and is not broken twice, wherever it would
+/// have stood in the order, so <see cref="Broken"/> is what this trip did and a report never tells an old break as news. It is
+/// remembered in one thing, that armour is read in percent of all that is fitted.
+/// </para>
+/// <para>
 /// A fitting is whole or broken. Damage goes through them one at a time, armour first and the thruster last
 /// (<see cref="Rank"/>), so that a beaten bot loses its use before its legs, and what is left of a shot that breaks one goes on to
 /// the next. Nobody works out a break anywhere else: a report, a trace and a program that each did would one day differ about
@@ -23,7 +28,7 @@ public readonly record struct BrokenPart(string Socket, SocketKind Kind);
 /// </summary>
 internal sealed class BotDamage
 {
-    /// <summary>What is fitted, in the order it breaks.</summary>
+    /// <summary>What was whole as it left, in the order it breaks.</summary>
     private readonly IReadOnlyList<(string Socket, FittingDefinition Fitting)> _parts;
 
     private readonly long _framePower;
@@ -31,7 +36,7 @@ internal sealed class BotDamage
     /// <summary>How many of the parts are armour, which are always the first.</summary>
     private readonly int _plates;
 
-    /// <summary>What the armour takes, whole.</summary>
+    /// <summary>What the armour takes with every plate whole, those broken before it left too.</summary>
     private readonly long _armour;
 
     /// <summary>
@@ -46,23 +51,27 @@ internal sealed class BotDamage
     /// <summary>What the first whole part still takes.</summary>
     private long _left;
 
-    private BotDamage(IReadOnlyList<(string, FittingDefinition)> parts, long framePower)
+    private BotDamage(IReadOnlyList<(string, FittingDefinition)> parts, long brokenArmour, long framePower)
     {
         _parts = parts;
         _framePower = framePower;
         _plates = _parts.Count(p => p.Fitting.Kind == SocketKind.Defense);
         _left = _parts.Count > 0 ? StrengthOf(_parts[0].Fitting) : 0;
-        _armour = LeftOf(_plates);
+        _armour = LeftOf(_plates) + brokenArmour;
         _fatal = Enumerable.Range(1, _parts.Count).FirstOrDefault(IsDownWith);
         CannotFire = IsWithoutAGun();
+        ToolIsBroken = IsWithoutATool();
     }
 
-    /// <summary>The bot as it leaves: everything fitted is whole. Throws for an id the catalog has lost, as <see cref="BotReading.Of"/> does.</summary>
+    /// <summary>The bot as it leaves, with whatever an earlier trip broke of it. Throws for an id the catalog has lost, as <see cref="BotReading.Of"/> does.</summary>
     public static BotDamage Of(ContentCatalog catalog, BotBuild build)
     {
         // OrderBy is stable, so two of one kind break in the order the frame has them.
-        var parts = BotBuilds.Fitted(catalog, build).OrderBy(p => Rank(p.Fitting.Kind)).ToList();
-        return new BotDamage(parts, BotBuilds.FrameOf(catalog, build).Power);
+        var fitted = BotBuilds.Fitted(catalog, build).OrderBy(p => Rank(p.Fitting.Kind)).ToList();
+        return new BotDamage(
+            fitted.Where(p => !p.Broken).Select(p => (p.Socket, p.Fitting)).ToList(),
+            fitted.Where(p => p.Broken && p.Fitting.Kind == SocketKind.Defense).Sum(p => StrengthOf(p.Fitting)),
+            BotBuilds.FrameOf(catalog, build).Power);
     }
 
     /// <summary>The damage it still takes until it is down: every fitting's up to the one that fells it. 0 for one that is down.</summary>
@@ -87,7 +96,12 @@ internal sealed class BotDamage
     /// </summary>
     public bool CannotFire { get; private set; }
 
-    /// <summary>What has broken, in the order it did.</summary>
+    /// <summary>
+    /// Whether there is no whole tool to cut with, broken before the trip or on it. Kept as <see cref="CannotFire"/> is.
+    /// </summary>
+    public bool ToolIsBroken { get; private set; }
+
+    /// <summary>What this trip has broken, in the order it did.</summary>
     public IReadOnlyList<BrokenPart> Broken => _parts.Take(_broken).Select(p => new BrokenPart(p.Socket, p.Fitting.Kind)).ToArray();
 
     /// <summary>
@@ -115,6 +129,7 @@ internal sealed class BotDamage
         }
 
         CannotFire = IsWithoutAGun();
+        ToolIsBroken = IsWithoutATool();
         return Broken.Skip(before).ToArray();
     }
 
@@ -143,6 +158,8 @@ internal sealed class BotDamage
         return left;
     }
 
+    private bool IsWithoutATool() => !_parts.Skip(_broken).Any(p => p.Fitting.Tool is not null);
+
     private bool IsWithoutAGun() =>
         !_parts.Skip(_broken).Any(p => p.Fitting.Tool?.Weapon is not null)
         || _framePower + _parts.Skip(_broken).Sum(p => p.Fitting.Power) < 0;
@@ -153,15 +170,7 @@ internal sealed class BotDamage
     /// </summary>
     private bool IsDownWith(int broken)
     {
-        long supplied = _framePower;
-        FittingDefinition? thruster = null;
-        for (var i = broken; i < _parts.Count; i++)
-        {
-            var fitting = _parts[i].Fitting;
-            supplied += Math.Max(0, fitting.Power);
-            thruster = fitting.Thruster is null ? thruster : fitting;
-        }
-
-        return thruster is null || supplied < Math.Max(0, -thruster.Power);
+        var whole = _parts.Skip(broken).Select(p => p.Fitting).ToList();
+        return whole.TrueForAll(f => f.Thruster is null) || !BotReading.Feeds(_framePower, whole);
     }
 }
