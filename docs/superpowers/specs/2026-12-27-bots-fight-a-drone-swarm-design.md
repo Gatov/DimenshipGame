@@ -1,8 +1,9 @@
 # Bots Fight a Drone Swarm: Design
 
 Date: 2026-12-27
-Status: Approved by the owner, 2026-12-27, after a brainstorm of issue #127 on the same day. Steps 1 and 2 of
-*What is built, in order* are built, and nobody shoots yet.
+Status: Approved by the owner, 2026-12-27, after a brainstorm of issue #127 on the same day. Steps 1 to 3 of
+*What is built, in order* are built, on a test site; nothing of a fight ships yet. Where the spec was silent, the plans say
+what was chosen: `docs/superpowers/plans/2026-12-28-second-crew.md` and `2026-12-28-the-fight.md`, under *Decided here*.
 Decisions marked **my call** were proposed by the session that wrote this; the owner approved the spec with them in it.
 
 ## Goal

@@ -24,7 +24,7 @@ namespace Dimenship.Core.Content;
 /// back after, so that its bay, its place and its one leg are any docked bot's and nothing that reads a run asks which it is.
 /// </para>
 /// <para>
-/// In a field with a swarm every flight is steered, and the tick has two steps more: the drones with nothing in hand decide
+/// In a field with a swarm every flight is steered, and the tick has more steps: the drones with nothing in hand decide
 /// after the bots, and after the cuts every flier of both crews is moved (<c>FieldTrip.Swarm.cs</c>). Before the cuts
 /// everybody fires, and after the flights the shots land (<c>FieldTrip.Fight.cs</c>). The bots at a fallen drone's scrap load after
 /// the cuts (<c>FieldTrip.Scrap.cs</c>). Such a field is cleared only when it has no drone, rock or scrap left that anybody could
@@ -62,7 +62,7 @@ internal sealed partial class FieldTrip
     private readonly TraceRecorder? _trace;
     private long _landed;
 
-    /// <summary>Everything landed and carried, which only grows.</summary>
+    /// <summary>Everything landed and carried. It grows, and falls only by the load of a bot that is shot down.</summary>
     private long _spokenFor;
     private RecallCause? _recall;
 

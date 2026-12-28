@@ -93,8 +93,8 @@ public sealed record BotReading(
 
     /// <summary>
     /// The same for a trip on <paramref name="field"/>, which knows more than that it is one. With a swarm there it steers
-    /// (<see cref="Steering"/>), so a thruster that moves it at all is not enough, and it needs no hold, since a fighter has
-    /// nothing to carry.
+    /// (<see cref="Steering"/>), so a thruster that moves it at all is not enough, and it needs no hold: one with none
+    /// still fights, and hauls nothing.
     /// </summary>
     public BotLack Lack(FieldRules field)
     {

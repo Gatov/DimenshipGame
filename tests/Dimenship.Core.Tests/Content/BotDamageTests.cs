@@ -52,6 +52,19 @@ public class BotDamageTests
         }));
     }
 
+    /// <summary>The percent a program reads is rounded down, so it is 0 before the armour is gone.</summary>
+    [Test]
+    public void ABot_IsBareOnceItsLastArmourBreaks_AndNotAtNoPercent()
+    {
+        var bot = Bot();
+
+        bot.Take(199);
+        Assert.That((bot.ArmourPercent, bot.IsBare), Is.EqualTo((0, false)));
+        bot.Take(1);
+        Assert.That((bot.ArmourPercent, bot.IsBare), Is.EqualTo((0, true)));
+        Assert.That(Bot(armour: null).IsBare, Is.True);
+    }
+
     [Test]
     public void WhatIsLeftOfAShot_GoesOnToTheNextFitting()
     {

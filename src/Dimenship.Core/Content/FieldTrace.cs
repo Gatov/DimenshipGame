@@ -39,7 +39,10 @@ public enum RecallCause
     /// <summary>What is landed and carried fills the craft's hold.</summary>
     HoldFull,
 
-    /// <summary>No rock has anything left, and where there was a swarm none of it flies.</summary>
+    /// <summary>
+    /// No rock has anything left. Where there was a swarm, none of it flies either, and no scrap is left or nobody who still flies could
+    /// carry what is.
+    /// </summary>
     Cleared,
 
     /// <summary>The site's work limit is reached.</summary>
@@ -53,8 +56,8 @@ public enum RecallCause
 /// One change in what a bot is told to do, or in why (trip simulation spec, Decision 16). <paramref name="At"/> is the
 /// tick of the work, from 0, on which the decision was first made; it stands until the bot's next entry.
 /// <para>
-/// <paramref name="Rock"/> is the target's number, for a pick and a target kept: a rock's, or a drone's where the action
-/// named their kind. <paramref name="Action"/> is the
+/// <paramref name="Rock"/> is the target's number, for a pick and a target kept: a rock's, a drone's, or that
+/// of the drone whose scrap it is, as the action named the kind. <paramref name="Action"/> is the
 /// <see cref="ProgramPath"/> of the action that set the course, for a pick, a pick that found nothing and a return: a
 /// path and not the step, because two steps of one program may be equal and the reader has to find the very line.
 /// <paramref name="Weighed"/> is the pick's working, for a pick and one that found nothing, and null where the target

@@ -76,6 +76,20 @@ public class FightEndingTests
         Assert.That((trace.Bots[1][^1].Cause, trace.Bots[1][^1].Recall), Is.EqualTo((TraceCause.Recalled, RecallCause.AllDown)));
     }
 
+    /// <summary>The last of them falls on the very tick the time is up, which would otherwise be said to have recalled the one aboard.</summary>
+    [Test]
+    public void ACrewThatFallsAsTheLimitIsReached_IsRecalledForItsFall()
+    {
+        Fights Fight(long limit) => new() { BotStrength = 100, DroneStrength = SwarmVessel.Tough, WorkLimit = limit };
+        var crew = new[] { (Fights.Bare, Fights.Attack), (Fights.Bare, Fights.Stay) };
+        var fell = Fight(Limit).Fly(crew).Outcomes[0].DownAt!.Value;
+
+        var trace = Fight(fell).Trace(crew);
+        Assert.That(trace.Run.Outcomes[0].DownAt, Is.EqualTo(fell), "fixture");
+        Assert.That(trace.Bots[1][^1].Recall, Is.EqualTo(RecallCause.AllDown));
+        Assert.That(trace.Run.Report.Select(n => n.Kind), Has.None.EqualTo(RunNoteKind.WorkLimit));
+    }
+
     /// <summary>
     /// The recall is no truce. The slow drone's shots follow a bot until it is out of the ring, and one with little left goes
     /// down on its way home, after the recall that was for another reason.

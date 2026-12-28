@@ -71,6 +71,57 @@ public class FightReportTests
         Assert.That(run.Report[^1].At, Is.Null);
     }
 
+    /// <summary>
+    /// No frame that ships has room for two, and content may have one that does. The first plate is gone and the second all but, which
+    /// reads as no percent, and the armour is not lost until it breaks. The bot comes home with one word for the two.
+    /// </summary>
+    [Test]
+    public void TwoPlates_AreOneArmour()
+    {
+        var fight = new Fights { Armour = 1_000, BotStrength = SwarmVessel.Tough, DroneGun = Fights.Gun(1_995, 80_000, 80_000), DroneStrength = 5_000, Scrap = 0 };
+        var light = WorldBuilder.Frame('H', volume: 2_000, mass: 1_000);
+        var frame = light with { Sockets = light.Sockets.Append(new SocketDefinition("second", SocketKind.Defense)).ToArray() };
+        var catalog = fight.Builder().Item(new("heavy"), bot: true, frame: frame).Catalog();
+        var build = BotBuilds.Empty(catalog, new("heavy")).With("defense", Fights.Plate).With("second", Fights.Plate);
+        build = Fights.Bare.Sockets.Where(s => s.Fitting is not null).Aggregate(build, (b, s) => b.With(s.Socket, s.Fitting));
+
+        var run = FieldRun.Of(fight.Rules, fight.Rocks, FieldVessel.MatterMix, fight.Hold, new[] { new CrewMember(build, Fights.Attack) }, catalog, fight.Drones);
+
+        var hits = run.Shots.Where(s => s.ByDrone).ToList();
+        Assert.That(hits[0].Damage, Is.EqualTo(1_995), "fixture");
+        Assert.That(run.Report.Single(n => n.Kind == RunNoteKind.ArmourLost).At, Is.EqualTo(hits[1].At + 1));
+        Assert.That(Lines(run)[^1], Is.EqualTo("HF-B7 CAME HOME WITH BROKEN ARMOUR"));
+        Assert.That(run.Outcomes[0].Broken.Select(p => p.Socket), Is.EqualTo(new[] { "defense", "second" }), "and which they were is in the outcome");
+    }
+
+    /// <summary>A full bot stands over a heap and is shot there: what it held and what it waited for are told as far as its fall.</summary>
+    [Test]
+    public void ABotShotWhereItStood_IsToldOfUpToItsFall()
+    {
+        // It leaves the craft for the nearest drone and after that asks for scrap alone.
+        var once = SwarmVessel.Program(
+            SwarmVessel.Rule("Out", Tests.Programs.SpecPrograms.If(new FactHolds(Fact.AtCraft), new RuleStep[] { new SetTarget(SwarmVessel.Enemy, new[] { SwarmVessel.Nearest }) })),
+            Gather);
+        var near = new[] { new FieldPoint(180_000, 0), new FieldPoint(180_000, 60_000) };
+        FieldRun Fly(long scrap, params (BotBuild, FacilityProgram)[] crew) => new Fights { Carries = 200_000, Scrap = scrap, BotStrength = 500, Armour = 1_000, Drones = near, DroneGun = Fights.Gun(20, 40_000, 100_000) }
+            .Fly(crew);
+
+        var held = Fly(300_000, (Fights.Plated, once), (Fights.Bare, Fights.Stay));
+        var full = held.Bots[0].Single(l => l.Kind == LegKind.Load).End;
+        Assert.That((held.Lost, held.DroneDownAt(1)), Is.EqualTo((true, (long?)null)), "fixture");
+        var note = held.Report.Single(n => n.Kind == RunNoteKind.HeldCargo);
+        Assert.That((note.At, note.Ticks), Is.EqualTo(((long?)full, held.Outcomes[0].DownAt!.Value - full)));
+
+        // Another comes for whatever the first has scratched, when the drones are all after the first already, so the trip does not end with
+        // its fall and the wait with the trip.
+        var second = SwarmVessel.Program(SwarmVessel.Rule("Hurt", SwarmVessel.IfNoTarget(
+            new SetTarget(SwarmVessel.Enemy, new TargetStage[] { new WhereNumber("strength", Comparison.LessThan, 1_000), SwarmVessel.Nearest }))));
+        var waited = Fly(0, (Fights.Plated, once), (Fights.Plated, second));
+        Assert.That(waited.Outcomes[0].DownAt, Is.LessThan(waited.WorkTicks), "fixture");
+        var wait = waited.Report.Single(n => n.Kind == RunNoteKind.NothingMatched && n.Bay == 1);
+        Assert.That((wait.At, wait.Ticks), Is.EqualTo((waited.DroneDownAt(0), waited.Outcomes[0].DownAt!.Value - waited.DroneDownAt(0)!.Value)));
+    }
+
     /// <summary>With rocks in the field too, which a trip that landed them would be told it is short of.</summary>
     [Test]
     public void ALostTrip_SaysSo_AndNothingOfItsHold()

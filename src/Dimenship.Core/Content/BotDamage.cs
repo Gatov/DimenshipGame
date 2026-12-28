@@ -88,6 +88,11 @@ internal sealed class BotDamage
         }
     }
 
+    /// <summary>
+    /// Whether no armour is whole. Not a percent of 0, which is rounded down and is reached while the last plate still takes a little.
+    /// </summary>
+    public bool IsBare => !_parts.Skip(_broken).Any(p => p.Fitting.Kind == SocketKind.Defense);
+
     /// <summary>No whole weapon, or what is whole draws more than what is whole supplies.</summary>
     public bool CannotFire =>
         !_parts.Skip(_broken).Any(p => p.Fitting.Tool?.Weapon is not null)

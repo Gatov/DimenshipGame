@@ -272,8 +272,9 @@ public sealed record StratumDefinition(
     FieldRules? Field = null)
 {
     /// <summary>
-    /// The yields a trip can bring any of. A site of a swarm and no rocks names an item and yields 0 of it, since a run has to
-    /// name one, so whoever asks what comes home asks this: by <see cref="Yields"/> alone a fighter is a miner.
+    /// The yields a trip goes there for. A site of a swarm and no rocks names an item and yields 0 of it, since a run has to
+    /// name one, so whoever asks where an item is to be had asks this: by <see cref="Yields"/> alone a fighter is a miner. The scrap a
+    /// won fight lands is not in it. What a trip did land is its run's to say, and the most one could, <see cref="FieldRun.MostLanded"/>'s.
     /// </summary>
     public IEnumerable<ItemAmount> Brings => Yields.Where(y => y.Quantity > 0);
 }

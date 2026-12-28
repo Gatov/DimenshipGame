@@ -106,8 +106,9 @@ public sealed record ReportLine(string Text, long? At)
 /// </para>
 /// <para>
 /// <b>A standing tick is read by one rule</b>, in this order: inside the span of a <see cref="RunNoteKind.NoRockMatched"/>
-/// note it is <see cref="LaneKind.Waiting"/>, loaded or not; else with cargo aboard it is <see cref="LaneKind.Holding"/>;
-/// else <see cref="LaneKind.Idle"/>. A bot with a <see cref="RunNoteKind.NeverMatched"/> note waits for the whole work.
+/// note (<see cref="RunNoteKind.NothingMatched"/> where a swarm flies) it is <see cref="LaneKind.Waiting"/>, loaded or not; else with cargo aboard it is <see cref="LaneKind.Holding"/>;
+/// else <see cref="LaneKind.Idle"/>. A bot with a <see cref="RunNoteKind.NeverMatched"/> or
+/// <see cref="RunNoteKind.NeverMatchedAnything"/> note waits for the whole work.
 /// Each note is one waiting span of exactly its <see cref="RunNote.Ticks"/>, never merged with the next, so every
 /// <c>WAITED n S</c> of the report can be found and measured on a lane. The report's <c>HELD CARGO n S</c> is a sum
 /// over several stands and may count ticks that are waits here: the two lines answer different questions, and the

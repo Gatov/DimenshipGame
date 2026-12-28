@@ -293,7 +293,7 @@ spans of the work end to end, the report's lines about a moment as marks, and th
 their tick. `ReplayWords` holds every word of it.
 
 - **It reads the run's legs and the report's notes and keeps no trace**, so a lane cannot show a wait the report does
-  not count. A standing tick is waiting inside a `NoRockMatched` note's span, else holding with cargo aboard, else idle;
+  not count. A standing tick is waiting inside a `NoRockMatched` note's span (`NothingMatched`, where a swarm flies), else holding with cargo aboard, else idle;
   a bot with a `NeverMatched` note waits for the whole work. One waiting span a note, of exactly its ticks.
 - **`Of` answers null for a trip still away**, whose run holds what its bots have yet to do. A replay's `Mission` is the
   trip at the moment on screen, so the lanes are made once from the trip the replay was opened on: they are

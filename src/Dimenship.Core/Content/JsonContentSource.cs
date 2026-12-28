@@ -995,7 +995,8 @@ public sealed partial class JsonContentSource : IContentSource
 
             // A trip lands what the least total and the craft's hold both allow. With no hold the smaller of the two, no
             // trip is ever stopped by a full craft, and a field richer than its least would leave rocks for no reason the
-            // report could give.
+            // report could give. Of the rocks alone, where a swarm leaves scrap too: a field is as rich as its seed makes it,
+            // and scrap is there only once it is fought for.
             var holds = facilities.Where(f => f.CraftHold is not null).Select(f => f.CraftHold!.Value).ToList();
             if (field is { HasRocks: true } && holds.Count > 0 && holds.All(hold => hold >= field.LeastTotal))
             {
@@ -1029,6 +1030,14 @@ public sealed partial class JsonContentSource : IContentSource
             {
                 errors.Add(new ContentError(path, $"{at}.purpose",
                     $"'{fights.Id}' does not target {swarm.Kind}; the purpose of a site with a swarm lists its kind in its targets."));
+                workValid = false;
+            }
+            else if (field?.Swarm is { Drone.Scrap: > 0 } leaves && purpose is { } hauls && !hauls.Targets.Contains(leaves.ScrapKind))
+            {
+                // Nobody could write a program that fetches it, the pad's hold would keep room for it all the same, and a crew
+                // that won would wait over it to the work limit.
+                errors.Add(new ContentError(path, $"{at}.purpose",
+                    $"'{hauls.Id}' does not target {leaves.ScrapKind}; the purpose of a site whose drones leave scrap lists its kind in its targets."));
                 workValid = false;
             }
 

@@ -100,7 +100,7 @@ internal sealed partial class FieldTrip
             {
                 Note(RunNoteKind.PartBroken, part);
             }
-            else if (bot.Damage.ArmourPercent == 0 && (i == broke.Count - 1 || broke[i + 1].Kind != SocketKind.Defense))
+            else if (bot.Damage.IsBare && (i == broke.Count - 1 || broke[i + 1].Kind != SocketKind.Defense))
             {
                 Note(RunNoteKind.ArmourLost, part);
             }
@@ -110,8 +110,8 @@ internal sealed partial class FieldTrip
     }
 
     /// <summary>
-    /// How the fight left the crew: that nobody came back from it, or what is broken of each bot that did. Not both, since what is
-    /// broken of a bot that is gone is nobody's to repair.
+    /// How the fight left the crew: that nobody came back from it, or what is broken of each bot that did, a kind of part named once
+    /// however many of it broke. Not both, since what is broken of a bot that is gone is nobody's to repair.
     /// </summary>
     private void NoteTheReturn(bool lost, List<RunNote> report)
     {
@@ -123,7 +123,7 @@ internal sealed partial class FieldTrip
 
         foreach (var bot in _bots.Where(b => b.Damage.Broken.Count > 0))
         {
-            report.Add(new RunNote(RunNoteKind.CameHomeBroken, bot.Bay, Parts: bot.Damage.Broken.Select(p => p.Kind).ToArray()));
+            report.Add(new RunNote(RunNoteKind.CameHomeBroken, bot.Bay, Parts: bot.Damage.Broken.Select(p => p.Kind).Distinct().ToArray()));
         }
     }
 
@@ -135,11 +135,6 @@ internal sealed partial class FieldTrip
     {
         if (unit is Bot bot)
         {
-            if (bot.Doing == LegKind.Cut)
-            {
-                EndCut(bot, tick);
-            }
-
             EndNoMatch(bot, tick);
             EndHeld(bot);
             _spokenFor -= bot.Cargo;

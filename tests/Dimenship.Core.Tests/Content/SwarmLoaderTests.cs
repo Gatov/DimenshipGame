@@ -250,6 +250,17 @@ public class SwarmLoaderTests
             .Edit(ContentTree.Programs, "\"sort\": \"strength\"", "\"sort\": \"load\""),
         "strata[0].purpose");
 
+    /// <summary>No program could name it, so it would lie there, with a pad's room kept for it and a crew that won standing over it.</summary>
+    [Test]
+    public void ScrapItsBotsCannotTarget_IsRefused()
+    {
+        MemoryContentFileSystem Untargeted() => Valid().Edit(ContentTree.Purposes, "[ \"enemy\", \"scrap\" ]", "[ \"enemy\" ]")
+            .Edit(ContentTree.Programs, "\"target\": \"scrap\"", "\"target\": \"enemy\"");
+
+        AssertOnlyError(Untargeted(), "strata[0].purpose");
+        Assert.That(Messages(Untargeted().Edit(ContentTree.Strata, "\"scrap\": 200000", "\"scrap\": 0").Load()), Is.Empty, "drones that leave none ask for nothing");
+    }
+
     [Test]
     public void ASwarmsProgram_ForOtherWorkThanTheSites_IsRefused() => AssertOnlyError(
         Valid().Edit(ContentTree.Programs, "\"label\": \"Guard\", \"for\": \"combat\"", "\"label\": \"Guard\", \"for\": \"mining\"")

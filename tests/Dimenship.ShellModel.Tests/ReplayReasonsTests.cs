@@ -254,6 +254,8 @@ public sealed class ReplayReasonsTests
         }
 
         Assert.That(ReasonWords.Recalled(RecallCause.Cleared), Is.EqualTo("THE CRAFT RECALLED IT: THE FIELD IS CLEARED"));
+        Assert.That(ReasonWords.Recalled(RecallCause.AllDown), Is.EqualTo("THE CRAFT RECALLED IT: EVERY BOT THAT LEFT IS DOWN"));
+        Assert.That(Enum.GetValues<RecallCause>().Select(ReasonWords.Recalled), Is.Unique, "each has its words");
     }
 
     [Test]

@@ -120,7 +120,8 @@ public static class BotPartLimits
     public const long MostForce = 1_000_000_000_000;
 
     /// <summary>
-    /// A fitting's or a drone's strength, and a shot's damage. A swarm's shots of one tick are added up, and a bot's strengths.
+    /// A fitting's or a drone's strength, and a shot's damage. A bot's strengths are added up, and a shot's damage is multiplied by
+    /// two shares in permille.
     /// </summary>
     public const long MostStrength = 1_000_000_000;
 

@@ -75,10 +75,12 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   (`FieldRules`' constants). `purpose` is the work the site takes bots for: a purpose's id, or `""` for a site that takes no bot, never omitted, and refused empty
   at a field, which bots work. A field has exactly one yield, which names its item, and what its bots carry, cut and fly at
   is worked out from their fittings (`BotReading`). **A field may hold a `swarm`** (drone swarm spec, Decisions 1, 9 and 10;
-  `JsonContentSource.Swarm.cs`): `kind`, `program`, `distance`, `ring`, `fewest`, `most`, `near`, `far`, `sprintTicks` and `drone`
-  (`acceleration`, `weapon`), each required. Such a field may leave out all ten numbers of its rocks, from `kind` to `stand`, and then
+  `JsonContentSource.Swarm.cs`): `kind`, `program`, `distance`, `ring`, `fewest`, `most`, `near`, `far`, `sprintTicks`, `scrapKind`,
+  `loadsPerTick` and `drone` (`acceleration`, `weapon`, `strength`, `scrap`), each required. Such a field may leave out all ten numbers of its rocks, from `kind` to `stand`, and then
   yields a quantity of 0; one of them given asks for the rest. Its drones stand inside the ring and the ring stops short of the
-  craft, there are at most 32, and every tool for the site's purpose is a weapon. No shipped site has one. The Rift's fields hold
+  craft, there are at most 32, and every tool for the site's purpose is a weapon.
+  **Every fitting a bot sent there may carry has a `strength`**, which is asked of nothing else, so the shipped tree authors none. Where a drone
+  leaves scrap the site's one yield is the Scrap item, whether or not it has rocks, and its purpose targets the `scrapKind`. No shipped site has a swarm. The Rift's fields hold
   at least 16,000 kg, twice the craft hold, so a trip ends when the hold is full
   and never by running out of rocks. A `mission_dock` archetype requires a positive `craftHold` (the most its
   craft brings back, and where a field trip stops) and no other archetype may carry one. **A `mission_dock` likewise requires a positive `craftBays`** (launch holoscreen spec step B: how
@@ -98,7 +100,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   no fitting is an item. `catalog/purposes.json` holds the work a tool is for: its letter, its `targets` (required, may be empty)
   and at least one basic set, at most one a frame, held to `BotBuilds.Fault` as a player's build is. A cost is in items that weigh
   something and are no bot, and a catalog with fittings needs a Scrap item. Caps are `BotPartLimits`' and
-  `FieldRules.LongestTicks`, so no sum of a reading wraps. **A tool whose purpose has targets cuts at least 1 or is a `weapon`** (`bestRange`, the distance its bot circles at; none ships), or its bot would stand at a rock to the work
+  `FieldRules.LongestTicks`, so no sum of a reading wraps. **A tool whose purpose has targets cuts at least 1 or is a `weapon`** (`bestRange`, the distance its bot circles at, `farRange`, `damage`, `fireTicks` and `turnSpeed`, in millionths of a radian a tick; none ships), or its bot would stand at a rock to the work
   limit, and **no thruster may fly a frame, bare but for itself, past `FieldRules.LongestDistance`** a tick squared, which is as far as `Flight`'s sums hold. A catalog with no bots leaves both files' lists empty. **What a
   bot can do is read from these and nowhere else**: an item's `mining`, `letters` and `targets` are refused as unknown fields, and so is a schematic that makes or takes a bot. Shipped: two frames
   (`hauler`, `surveyor`), three thrusters, three power fittings, a laser and a camera; nothing fits a `sensor` or a `defense` socket yet.
@@ -136,7 +138,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   one kind of facility (`factory`, `matter_reactor` or `mission_dock`) or the purpose of a bot's tool, by its id
   (`mining`), and **the first for a kind is what that kind starts on** (for a purpose, what a new bot of it starts on until
   the player sets another). A bot's actions are `target` and `return` (`craft`), and its conditions `no_target`,
-  `carries_cargo`, `at_craft` and `cargo_fill` (`compare` and `percent`, of what the bot can carry), and no other. A pad's
+  `carries_cargo`, `at_craft`, `cannot_fire`, `cargo_fill` (`compare` and `percent`, of what the bot can carry) and `armour` (the same two, of
+  what it left with), and no other. A pad's
   are `stock`, `storage_fill` (both Resource Storage, as for every facility) and `carries_cargo`, which asks its own hold. A program is `rules`, which may be empty for any kind; a rule is a
   `name` (1 to 24 plain characters, unique in any case) and a `body` of steps, with no kind: what a rule may hold is
   the program's type's (`unload` for a pad alone), and the rules run top to bottom, a later action overwriting an

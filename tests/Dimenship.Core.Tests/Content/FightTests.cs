@@ -10,14 +10,15 @@ public class FightTests
 {
     private static IReadOnlyList<Flier> Path(FieldRun run, bool drone, int number) => drone ? run.DronePath(number - 1) : run.BotPath(number - 1);
 
-    [Test]
-    public void AWeapon_FiresEverySoManyTicks_WhileItsTargetIsInRange()
+    [TestCase(4)]
+    [TestCase(7)]
+    public void AWeapon_FiresEverySoManyTicks_WhileItsTargetIsInRange(int ticks)
     {
-        var fight = new Fights { Guard = Fights.Idle, DroneStrength = SwarmVessel.Tough };
+        var fight = new Fights { Guard = Fights.Idle, DroneStrength = SwarmVessel.Tough, BotGun = Fights.Gun(100, ticks: ticks) };
         var run = fight.Fly((Fights.Bare, Fights.Attack));
 
         var first = Enumerable.Range(0, (int)run.WorkTicks).First(t => run.BotPath(0)[t].At.DistanceTo(SwarmVessel.Swarm.Ship) <= fight.BotGun.FarRange);
-        var expected = Enumerable.Range(0, (int)run.WorkTicks).Where(t => t >= first && t < fight.WorkLimit && (t - first) % 4 == 0).Select(t => (long)t);
+        var expected = Enumerable.Range(0, (int)run.WorkTicks).Where(t => t >= first && t < fight.WorkLimit && (t - first) % ticks == 0).Select(t => (long)t);
         Assert.That(run.Shots.Select(s => s.At), Is.EqualTo(expected), "from the first tick it reaches, to the recall");
         Assert.That(run.Shots.Select(s => (s.ByDrone, s.Shooter, s.Target)), Is.All.EqualTo((false, 1, 1)));
     }
