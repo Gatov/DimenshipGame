@@ -136,7 +136,7 @@ public sealed record MissionTimeline(
     public long SinceArrival(TripMoment moment, long transitTicks, int subPermille = 0) => WorkAt(moment, subPermille) + moment.Phase switch
     {
         MissionPhase.Inbound => MissionProgress.MilliTick(transitTicks, moment.PhasePermille, subPermille),
-        MissionPhase.Unloading or MissionPhase.Delivered or MissionPhase.Lost => transitTicks * 1000,
+        var phase when MissionPhases.HasDocked(phase) => transitTicks * 1000,
         _ => 0,
     };
 

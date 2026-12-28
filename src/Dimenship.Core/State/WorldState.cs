@@ -263,14 +263,25 @@ public sealed class WorldState
     /// </summary>
     public Bot Enrol(ContentCatalog catalog, BotDesign design, StorageId hangar)
     {
-        var purpose = BotReading.Of(catalog, design.Build).Purpose;
+        var purpose = BotReading.PurposeOf(catalog, design.Build);
         var frame = catalog.Item(design.Build.Frame)!.Frame!;
         return Bots.Enrol(
             design.Build, frame.Letter, purpose is { } letters ? catalog.Purpose(letters)!.Letter : null, hangar,
             ProgramToKeep(catalog, design.Build, design.Program), WasLost);
     }
 
-    /// <summary>Whether a bot that is gone from the roster flew under a name.</summary>
+    /// <summary>
+    /// Whether a bot that is on the roster no more is one a trip lost: its id was given out, and the last trip it flew is a lost one,
+    /// since none has flown after that. Any other bot that is missing was dropped from a save.
+    /// </summary>
+    internal bool WasLost(BotId bot) =>
+        bot.Value >= 1 && bot.Value <= Bots.NextBotId
+        && Missions.Missions.LastOrDefault(m => m.Bots.Contains(bot))?.Phase == MissionPhase.Lost;
+
+    /// <summary>
+    /// Whether a bot that is gone from the roster was called so on any lost trip it flew, one it stayed aboard for and came home from
+    /// included: that trip's report goes on saying the name.
+    /// </summary>
     private bool WasLost(string name) => Missions.Missions.Any(
         m => m.Phase == MissionPhase.Lost && m.Bots.Zip(m.Names).Any(b => BotDesignation.Same(b.Second, name) && Bots.Find(b.First) is null));
 
@@ -280,7 +291,7 @@ public sealed class WorldState
     /// </summary>
     internal ProgramId? ProgramToKeep(ContentCatalog catalog, BotBuild build, ProgramId? wanted)
     {
-        var purpose = BotReading.Of(catalog, build).Purpose;
+        var purpose = BotReading.PurposeOf(catalog, build);
         return ProgramToKeep(purpose, wanted is { } named ? ProgramOf(catalog, named) : null, NewBotProgramOf(catalog, purpose));
     }
 

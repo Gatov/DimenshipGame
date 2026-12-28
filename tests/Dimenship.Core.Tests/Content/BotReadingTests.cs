@@ -89,7 +89,7 @@ public class BotReadingTests
         Assert.That((full.Used, full.Hold), Is.EqualTo((2_400_000L, 0L)));
         Assert.That(full.Lack(atField: true), Is.EqualTo(BotLack.NoHold));
         Assert.That(full.Lack(atField: false), Is.EqualTo(BotLack.None));
-        Assert.That((full with { Acceleration = 0 }).Lack(atField: true), Is.EqualTo(BotLack.CannotFly), "flight is said before the hold");
+        Assert.That((full with { Acceleration = 0, RepairedAcceleration = 0 }).Lack(atField: true), Is.EqualTo(BotLack.CannotFly), "flight is said before the hold");
     }
 
     [Test]
@@ -218,13 +218,13 @@ public class BotReadingTests
         {
             var broken = Without(socket);
             Assert.That((broken.Used, broken.Hold, broken.Mass, broken.Purpose), Is.EqualTo((whole.Used, whole.Hold, whole.Mass, whole.Purpose)), socket);
-            Assert.That(broken.Mended, Is.EqualTo(whole), socket);
+            Assert.That((broken.RepairedPower, broken.RepairedAcceleration), Is.EqualTo((whole.Power, whole.Acceleration)), socket);
         }
 
         Assert.That((Without("tool").CutsPerTick, Without("tool").Power, Without("tool").ToolIsBroken), Is.EqualTo((0L, whole.Power + 220_000, true)));
         Assert.That((Without("thruster").Acceleration, Without("thruster").Power, Without("thruster").HasThruster), Is.EqualTo((0L, whole.Power + 210_000, true)));
         Assert.That((Without("power").Power, Without("power").IsFed, whole.IsFed), Is.EqualTo((whole.Power - 600_000, false, true)));
-        Assert.That(whole.Mended, Is.Null);
+        Assert.That((whole.RepairedPower, whole.RepairedAcceleration), Is.EqualTo((whole.Power, whole.Acceleration)));
     }
 
     /// <summary>A repair is offered for what is told as broken, so a part is told so only where a whole one would do.</summary>

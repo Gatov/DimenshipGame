@@ -28,4 +28,25 @@ public static class BotLackText
             _ => throw new ArgumentOutOfRangeException(nameof(lack), lack, "A lack with no words."),
         };
     }
+
+    /// <summary>
+    /// <c>SE-K8 is short of power.</c> The same as a sentence about the bot called <paramref name="name"/>, which a launch is refused with. It
+    /// has words for what no site turns a bot away for today, so that one that asks for more does not refuse with the wrong reason. A lack without words
+    /// throws what is no refusal: a launch would otherwise tell the player of our fault as if it were the bot's.
+    /// </summary>
+    public static string Refusal(string name, BotLack lack, BotReading reading)
+    {
+        ArgumentNullException.ThrowIfNull(reading);
+        return lack switch
+        {
+            BotLack.NoTool => $"{name} has no tool.",
+            BotLack.ShortOfPower => $"{name} is short of power.",
+            BotLack.CannotFly => reading.HasThruster ? $"{name} is too heavy for its thruster." : $"{name} has no thruster.",
+            BotLack.NoHold => $"{name} has no room for cargo.",
+            BotLack.BrokenTool => $"{name} has a broken {(reading.Weapon is null ? "tool" : "weapon")}.",
+            BotLack.BrokenPowerCore => $"{name} has a broken power core.",
+            BotLack.BrokenThruster => $"{name} has a broken thruster.",
+            _ => throw new InvalidOperationException($"{name} was refused, and lacks nothing with words ({lack})."),
+        };
+    }
 }

@@ -32,13 +32,12 @@ public static class SocketBoxes
     public static IReadOnlyList<SocketBox> Of(ContentCatalog catalog, BotBuild shown, BotBuild own, string mark, string? picked) =>
         Sockets(catalog, shown).Select(socket =>
         {
-            var fitting = At(catalog, shown, socket);
+            var held = In(catalog, shown, socket);
             var fits = catalog.Fittings.Any(f => f.Kind == socket.Kind);
-            var broken = IsBroken(catalog, shown, socket);
             return new SocketBox(
-                socket.Name, socket.Kind.ToString().ToUpperInvariant(), fitting,
-                fitting is { } id ? (catalog.Fitting(id)?.Label ?? id.Value) + (broken ? Broken : "") : fits ? Empty : NothingToFit,
-                fitting != At(catalog, own, socket) || broken != IsBroken(catalog, own, socket) ? mark : null, fits, socket.Name == picked);
+                socket.Name, socket.Kind.ToString().ToUpperInvariant(), held.Fitting,
+                held.Fitting is { } id ? (catalog.Fitting(id)?.Label ?? id.Value) + (held.Broken ? Broken : "") : fits ? Empty : NothingToFit,
+                held != In(catalog, own, socket) ? mark : null, fits, socket.Name == picked);
         }).ToList();
 
     /// <summary>
@@ -60,11 +59,11 @@ public static class SocketBoxes
     /// What <paramref name="build"/> has in the socket of this name <b>and</b> kind, or null for nothing and for a frame with no
     /// such socket. By the name alone, a frame that gave it another kind would be handed a fitting it cannot take.
     /// </summary>
-    public static FittingId? At(ContentCatalog catalog, BotBuild build, SocketDefinition socket) =>
-        Sockets(catalog, build).Contains(socket) ? build.Sockets.First(s => s.Socket == socket.Name).Fitting : null;
+    public static FittingId? At(ContentCatalog catalog, BotBuild build, SocketDefinition socket) => In(catalog, build, socket).Fitting;
 
-    private static bool IsBroken(ContentCatalog catalog, BotBuild build, SocketDefinition socket) =>
-        At(catalog, build, socket) is not null && build.Sockets.First(s => s.Socket == socket.Name).Broken;
+    /// <summary>The socket whole, broken or not, and an empty one for a frame with none such: two are compared as a refit is priced, by the record.</summary>
+    private static SocketFitting In(ContentCatalog catalog, BotBuild build, SocketDefinition socket) =>
+        Sockets(catalog, build).Contains(socket) ? build.Sockets.First(s => s.Socket == socket.Name) : new SocketFitting(socket.Name, null);
 
     /// <summary>
     /// <paramref name="build"/> moved to another frame: each fitting whose socket the new frame has too stays in it, and the labels

@@ -45,7 +45,8 @@ public static class BotBuilds
             ? Empty(frame, definition)
             : throw new ArgumentException($"'{frame}' is no frame.", nameof(frame));
 
-    internal static BotBuild Empty(ItemId frame, FrameDefinition definition) =>
+    /// <summary>The same of a frame the catalog does not have yet, as one is while a catalog is being made.</summary>
+    public static BotBuild Empty(ItemId frame, FrameDefinition definition) =>
         new(frame, definition.Sockets.Select(s => new SocketFitting(s.Name, null)).ToList());
 
     /// <summary>
@@ -86,7 +87,7 @@ public static class BotBuilds
     {
         for (var i = 0; i < to.Sockets.Count; i++)
         {
-            if (to.Sockets[i].Broken && from?.Sockets.Contains(to.Sockets[i]) != true)
+            if (to.Sockets[i] is { Broken: true, Fitting: not null } && from?.Sockets.Contains(to.Sockets[i]) != true)
             {
                 return i;
             }
@@ -121,6 +122,9 @@ public static class BotBuilds
     /// </summary>
     public static string? Fault(ContentCatalog catalog, BotBuild build) => Fault(catalog.Items, catalog.Fittings, build);
 
+    /// <summary>What an empty socket said to be broken is refused with.</summary>
+    internal static string NothingToBreak(SocketKind kind) => $"There is nothing in the {Word(kind)} socket to be broken.";
+
     /// <summary>The same over the lists the loader has before there is a catalog, so a basic set is held to the one rule.</summary>
     internal static string? Fault(IReadOnlyList<ItemDefinition> items, IReadOnlyList<FittingDefinition> fittings, BotBuild build)
     {
@@ -141,7 +145,7 @@ public static class BotBuilds
             {
                 if (build.Sockets[i].Broken)
                 {
-                    return $"There is nothing in the {Word(frame.Sockets[i].Kind)} socket to be broken.";
+                    return NothingToBreak(frame.Sockets[i].Kind);
                 }
 
                 continue;

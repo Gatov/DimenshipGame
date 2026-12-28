@@ -81,7 +81,7 @@ internal sealed partial class FieldTrip
             {
                 Fall(target, tick + 1);
             }
-            else if (target is Bot { Doing: LegKind.Cut, CutsPerTick: 0 } toolless)
+            else if (target is Bot { Doing: LegKind.Cut, CanCut: false } toolless)
             {
                 // Its laser is gone from under it, and a cut that takes nothing would never end.
                 EndCut(toolless, tick + 1);

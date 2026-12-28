@@ -30,7 +30,7 @@ internal static class ShippedFight
     public static ContentCatalog Catalog { get; } = Made();
 
     /// <summary>What each kind of fitting takes before it breaks.</summary>
-    public const long Strength = 200;
+    private const long Strength = 200;
 
     public static BotBuild Fighter => Catalog.Purpose(Fighting)!.BasicSets.Single(s => s.Frame == DefaultVessel.Hauler);
 
@@ -75,7 +75,7 @@ internal static class ShippedFight
         var shipped = Shipped.Catalog;
         var gun = shipped.Fitting(new FittingId("mining_laser_mk1"))! with
         {
-            Id = Gun, Label = "Gun", Tool = new ToolPart(Fighting, 0, Weapon(damage: 60)),
+            Id = Gun, Label = "Gun", Tool = new ToolPart(Fighting, 0, SwarmVessel.Weapon(bestRange: 40_000, damage: 60)),
         };
         var plate = shipped.Fitting(new FittingId("power_core_mk1"))! with
         {
@@ -86,12 +86,12 @@ internal static class ShippedFight
         return shipped with
         {
             Fittings = shipped.Fittings.Append(gun).Append(plate).Select(f => f with { Strength = Strength }).ToList(),
-            TargetKinds = shipped.TargetKinds.Append(Kind(SwarmVessel.Enemy, "strength", "count")).Append(Kind(SwarmVessel.Scrap, "load", "kg")).ToList(),
+            TargetKinds = shipped.TargetKinds.Concat(SwarmVessel.Kinds).ToList(),
             Purposes = shipped.Purposes
                 .Append(new PurposeDefinition(Fighting, "Fighting", 'F', new[] { SwarmVessel.Enemy, SwarmVessel.Scrap }, new[] { fighter, small })).ToList(),
             Programs = shipped.Programs
-                .Append(new FacilityProgram(Fight, "Fight", SwarmVessel.Combat, SwarmVessel.FighterRules.Skip(1).ToArray())).ToList(),
-            SwarmPrograms = new[] { SwarmVessel.Program(SwarmVessel.GuardRules) with { Id = SwarmVessel.Guard, Label = "Guard" } },
+                .Append(new FacilityProgram(Fight, "Fight", SwarmVessel.Combat, SwarmVessel.Gatherers)).ToList(),
+            SwarmPrograms = new[] { SwarmVessel.GuardProgram(SwarmVessel.GuardRules) },
             Strata = shipped.Strata
                 .Append(Site(Skirmish, Swarm(1, 2, damage: 80, strength: 300)))
                 .Append(Site(Nest, Swarm(6, 8, damage: 600, strength: 3_000)))
@@ -106,11 +106,6 @@ internal static class ShippedFight
 
     private static SwarmRules Swarm(int fewest, int most, long damage, long strength) => SwarmVessel.Swarm with
     {
-        Distance = 200_000, Fewest = fewest, Most = most, Drone = SwarmVessel.Swarm.Drone with { Weapon = Weapon(damage), Strength = strength },
+        Distance = 200_000, Fewest = fewest, Most = most, Drone = SwarmVessel.Swarm.Drone with { Weapon = SwarmVessel.Weapon(bestRange: 40_000, damage), Strength = strength },
     };
-
-    private static WeaponPart Weapon(long damage) => new(40_000, 80_000, damage, FireTicks: 4, TurnSpeed: 200_000);
-
-    private static TargetKind Kind(TargetKindId id, string property, string unit) =>
-        new(id, id.Value, new[] { new TargetProperty(property, property, PropertyType.Number, unit, Array.Empty<string>()) });
 }

@@ -34,7 +34,7 @@ public static class BotOrder
     /// </summary>
     public static ProgramId? StartsOn(WorldSnapshot snapshot, ContentCatalog catalog, BotDesign design)
     {
-        var purpose = BotReading.Of(catalog, design.Build).Purpose;
+        var purpose = BotReading.PurposeOf(catalog, design.Build);
         return WorldState.ProgramToKeep(
             purpose,
             design.Program is { } wanted ? snapshot.Program(wanted) : null,
@@ -77,7 +77,7 @@ public static class BotOrder
     /// </summary>
     public static bool UnderWay(WorldSnapshot snapshot, ContentCatalog catalog, PurposeId purpose) =>
         snapshot.Orders.Any(order => order.State == OrderState.Active
-            && order.Jobs.Any(job => job.Work is Assemble { Design.Build: var build } && BotReading.Of(catalog, build).Purpose == purpose));
+            && order.Jobs.Any(job => job.Work is Assemble { Design.Build: var build } && BotReading.PurposeOf(catalog, build) == purpose));
 
     /// <summary>
     /// How one bot's order stands, in the words the recipe's order has (<see cref="AssemblyProgress.Words"/>), or null once it

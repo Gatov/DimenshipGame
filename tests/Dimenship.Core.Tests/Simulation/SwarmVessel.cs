@@ -70,6 +70,16 @@ internal static class SwarmVessel
         Rule("Gather", Gather.Body.Concat(Full.Body).ToArray()),
     };
 
+    /// <summary><see cref="FighterRules"/> less the first, for a bot with no whole armour: its armour reads 0, and that rule would keep it at the craft.</summary>
+    public static readonly ProgramRule[] Gatherers = FighterRules.Skip(1).ToArray();
+
+    /// <summary>The two kinds of thing a fight has to target.</summary>
+    public static readonly TargetKind[] Kinds =
+    {
+        new(Enemy, "Enemy", new[] { new TargetProperty("strength", "strength", PropertyType.Number, "count", Array.Empty<string>()) }),
+        new(Scrap, "Scrap", new[] { new TargetProperty("load", "load", PropertyType.Number, "kg", Array.Empty<string>()) }),
+    };
+
     /// <summary>A gun that reaches twice its best range and hardly scratches what it hits.</summary>
     public static WeaponPart Weapon(long bestRange, long damage = 1) =>
         new(bestRange, Math.Min(2 * bestRange, FieldRules.LongestDistance), damage, FireTicks: 4, TurnSpeed: 200_000);
@@ -82,6 +92,9 @@ internal static class SwarmVessel
 
     public static FacilityProgram Program(params ProgramRule[] rules) => new(new ProgramId("test"), "Test", Combat, rules);
 
+    /// <summary>What the drones run.</summary>
+    public static FacilityProgram GuardProgram(IReadOnlyList<ProgramRule> rules) => Program(rules.ToArray()) with { Id = Guard, Label = "Guard" };
+
     /// <summary>A builder with a fighter, the guard program and the kinds of a fight.</summary>
     public static WorldBuilder Builder(
         IReadOnlyList<ProgramRule>? guard = null, long acceleration = Acceleration, long bestRange = BestRange, long carries = 0, long cutsPerTick = 0,
@@ -89,7 +102,7 @@ internal static class SwarmVessel
         new WorldBuilder()
             .Fighter(Fighter, acceleration, weapon ?? Weapon(bestRange), strength, carries, cutsPerTick)
             .Item(FieldVessel.MatterMix, holdCapacity: 100_000_000)
-            .TargetKind(new TargetKind(Enemy, "Enemy", new[] { new TargetProperty("strength", "strength", PropertyType.Number, "count", Array.Empty<string>()) }))
-            .TargetKind(new TargetKind(Scrap, "Scrap", new[] { new TargetProperty("load", "load", PropertyType.Number, "kg", Array.Empty<string>()) }))
-            .SwarmProgram(Program((guard ?? GuardRules).ToArray()) with { Id = Guard, Label = "Guard" });
+            .TargetKind(Kinds[0])
+            .TargetKind(Kinds[1])
+            .SwarmProgram(GuardProgram(guard ?? GuardRules));
 }

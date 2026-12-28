@@ -106,7 +106,6 @@ public class FightTests
         Assert.That(run.Bots[0][0].End, Is.EqualTo(SwarmVessel.Field.WorkLimit), "a program that does not ask fights on with nothing");
     }
 
-    /// <summary>The fighter's program, tick by tick from the shots: it turns for home on the first tick its armour reads under 30 %.</summary>
     private static readonly FieldRock[] ARock = { FieldVessel.RockAt(100, 3_200) };
 
     /// <summary>Nothing but the rock, which a drone standing at 180 m sees it at.</summary>
@@ -163,6 +162,7 @@ public class FightTests
         Assert.That(whole.WorkTicks, Is.GreaterThan(SwarmVessel.Field.WorkLimit), "it could cut one, though its program has no line for it");
     }
 
+    /// <summary>The fighter's program, tick by tick from the shots: it turns for home on the first tick its armour reads under 30 %.</summary>
     [Test]
     public void ABotRetreats_WhenItsArmourIsLow()
     {

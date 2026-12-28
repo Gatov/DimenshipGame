@@ -152,14 +152,11 @@ public class SwarmExpeditionTests
 
     private static readonly FieldRules Winnable = new Fights { Guard = Fights.Idle, Carries = 450_000, Scrap = 300_000 }.Rules;
 
-    /// <summary>The fighter's program less its first rule, since a bare bot's armour reads 0 and would keep it at the craft.</summary>
-    private static readonly ProgramRule[] Gatherers = SwarmVessel.FighterRules.Skip(1).ToArray();
-
     /// <summary>What a won fight brings is in the pad's hold with the craft, and is the site's item like any mined.</summary>
     [Test]
     public void ScrapLands_AsWhatTheSiteYields()
     {
-        var engine = Launched(Fought(Fights.Idle, Gatherers, SwarmVessel.Tough), 2_000);
+        var engine = Launched(Fought(Fights.Idle, SwarmVessel.Gatherers, SwarmVessel.Tough), 2_000);
 
         var run = engine.Snapshot.Missions.Single().Run!;
         Assert.That(run.Landed, Is.EqualTo(run.Drones.Count * 300_000L), "fixture: the crew did not clear it");

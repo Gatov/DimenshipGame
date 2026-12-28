@@ -2243,8 +2243,8 @@ internal sealed class RandomPlayer
     /// <summary>Whether a refit's order, or a trip to a swarm, stands at a stage the session has not been saved at, which it now will be.</summary>
     private bool AtAStageNotSaved()
     {
-        var fresh = State.Orders.Ranked.Select(o => _witness.StageOf(_engine, o)).OfType<RefitStage>().Select(SavedAt)
-            .Concat(State.Missions.Missions.Where(m => Catalog.Stratum(m.Target)!.Field?.Swarm is not null).Select(m => SavedAt(m.Phase))).Distinct()
+        var fresh = State.Orders.Ranked.Select(o => _witness.StageOf(_engine, o)).OfType<RefitStage>().Distinct().Select(SavedAt)
+            .Concat(State.Missions.Missions.Where(m => Catalog.Stratum(m.Target)!.Field?.Swarm is not null).Select(m => m.Phase).Distinct().Select(SavedAt))
             .Where(stage => !_botMoves.ContainsKey(stage)).ToList();
         fresh.ForEach(CountBotMove);
         return fresh.Count > 0;

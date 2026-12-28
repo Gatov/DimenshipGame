@@ -177,9 +177,7 @@ public sealed partial class SimulationEngine
 
         var aboard = RequireBots(bots, hangar, stratum);
 
-        // GroupBy keeps first-seen order, so the frames stand in the order their first bots are named.
-        var needs = aboard.GroupBy(
-            b => b.Kind, (frame, crew) => new ItemAmount(frame, crew.Count() * Units.MilliPerUnit)).ToList();
+        var needs = UnitsOf(aboard.Select(b => b.Kind));
 
         foreach (var need in needs)
         {
@@ -437,12 +435,16 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>
-    /// The units of the bots aboard as the craft docks, as stock: all that went out (<see cref="StorageMath.ReturnedBots"/>) but for a trip
-    /// that was lost, whose fallen are material that is gone.
+    /// The units of the bots aboard as the craft docks, as stock: those that come home (<see cref="FieldRun.ComesHome"/>), whose fallen on a
+    /// lost trip are material that is gone, and at a timed site all that went out.
     /// </summary>
     private IReadOnlyList<ItemAmount> HomeComing(Mission mission, FieldRun? run) =>
-        run is not { Lost: true }
-            ? _storage.ReturnedBots(mission)
-            : mission.Builds.Where((_, i) => run.ComesHome(i))
-                .GroupBy(b => b.Frame, (frame, home) => new ItemAmount(frame, home.Count() * Units.MilliPerUnit)).ToList();
+        run is null ? _storage.ReturnedBots(mission) : UnitsOf(mission.Builds.Where((_, i) => run.ComesHome(i)).Select(b => b.Frame));
+
+    /// <summary>
+    /// Bots by their frames as stock, a whole unit each. A launch takes these out of the hangar and a docking puts them back, by one sum.
+    /// GroupBy keeps first-seen order, so the frames stand in the order their first bots do.
+    /// </summary>
+    private static List<ItemAmount> UnitsOf(IEnumerable<ItemId> frames) =>
+        frames.GroupBy(f => f, (frame, bots) => new ItemAmount(frame, bots.Count() * Units.MilliPerUnit)).ToList();
 }

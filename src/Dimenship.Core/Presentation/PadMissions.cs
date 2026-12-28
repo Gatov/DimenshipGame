@@ -38,7 +38,7 @@ public sealed record PadMissions(MissionState? UnderWay, MissionState? LastFinis
             {
                 underWay = mission;
             }
-            else if (mission.Phase is MissionPhase.Delivered or MissionPhase.Cancelled or MissionPhase.Lost)
+            else
             {
                 lastFinished = mission;
             }

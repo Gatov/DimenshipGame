@@ -38,8 +38,8 @@ public enum BotLack
 /// A broken fitting is read for its space and its mass and does nothing else: a broken core supplies nothing, a broken thruster moves
 /// nothing, a broken tool cuts nothing, and none of them draws power. A broken tool is still that tool, so the purpose stays, and so
 /// does the weapon, whose range is the one its bot circles at whether or not it fires. <see cref="IsFed"/> is whether what is whole
-/// supplies what the thruster draws, which it has the first call on. <see cref="Mended"/> is the same bot with every broken part whole,
-/// null where none is, and is what tells a bot that wants a repair from one that never could.
+/// supplies what the thruster draws, which it has the first call on. <see cref="RepairedPower"/> and <see cref="RepairedAcceleration"/> are
+/// what the two would be with every broken part whole, and tell a bot that wants a repair from one that never could.
 /// </para>
 /// </summary>
 public sealed record BotReading(
@@ -56,7 +56,8 @@ public sealed record BotReading(
     WeaponPart? Weapon = null,
     bool ToolIsBroken = false,
     bool IsFed = true,
-    BotReading? Mended = null)
+    long RepairedPower = 0,
+    long RepairedAcceleration = 0)
 {
     /// <summary>
     /// Reads a build whose ids the catalog has, and throws for one it lacks. A build over its volume is still read, with a hold below nothing, since a screen shows one before it is
@@ -68,6 +69,7 @@ public sealed record BotReading(
         var whole = new List<FittingDefinition>();
         long used = 0;
         var mass = frame.Mass;
+        var repairedPower = frame.Power;
         ToolPart? tool = null;
         ThrusterPart? thruster = null;
         var toolIsBroken = false;
@@ -77,6 +79,7 @@ public sealed record BotReading(
         {
             used += fitting.Volume;
             mass += fitting.Mass;
+            repairedPower += fitting.Power;
             if (!broken)
             {
                 whole.Add(fitting);
@@ -89,11 +92,26 @@ public sealed record BotReading(
             thrusterIsBroken |= broken && fitting.Thruster is not null;
         }
 
+        var repairedAcceleration = thruster is null ? 0 : Accelerates(thruster.Force, mass);
         return new BotReading(
-            frame.Volume, used, frame.Volume - used, mass,
-            thruster is null || thrusterIsBroken ? 0 : Accelerates(thruster.Force, mass),
+            frame.Volume, used, frame.Volume - used, mass, thrusterIsBroken ? 0 : repairedAcceleration,
             thruster?.TurnTicks ?? 0, toolIsBroken ? 0 : tool?.CutsPerTick ?? 0, frame.Power + whole.Sum(f => f.Power), tool?.Purpose,
-            thruster is not null, tool?.Weapon, toolIsBroken, Feeds(frame.Power, whole), build.IsBroken() ? Of(catalog, build.Repaired()) : null);
+            thruster is not null, tool?.Weapon, toolIsBroken, Feeds(frame.Power, whole), repairedPower, repairedAcceleration);
+    }
+
+    /// <summary>
+    /// What a build is for: its tool's purpose, or null with no tool. By itself, for a caller that asks nothing else, since a snapshot asks it
+    /// of every bot on every tick.
+    /// </summary>
+    public static PurposeId? PurposeOf(ContentCatalog catalog, BotBuild build)
+    {
+        PurposeId? purpose = null;
+        foreach (var (_, fitting, _) in BotBuilds.Fitted(catalog, build))
+        {
+            purpose ??= fitting.Tool?.Purpose;
+        }
+
+        return purpose;
     }
 
     /// <summary>
@@ -121,24 +139,7 @@ public sealed record BotReading(
     /// only <paramref name="atField"/>: a timed site has no rocks for a bot to fly to and no loads for it to carry.
     /// </summary>
     public BotLack Lack(bool atField) =>
-        Aboard is var aboard && aboard != BotLack.None ? aboard
-        : ToolIsBroken ? BotLack.BrokenTool
-        : Power < 0 ? BotLack.BrokenPowerCore
-        : atField && CannotFly(1) is var flight && flight != BotLack.None ? flight
-        : atField && Hold <= 0 ? BotLack.NoHold
-        : BotLack.None;
-
-    /// <summary>
-    /// What it lacks anywhere that a repair would not give it. It is short of power only if it is so as it stands: a broken part draws
-    /// nothing, and what a whole one would draw keeps no bot from work it can do.
-    /// </summary>
-    private BotLack Aboard => Purpose is null ? BotLack.NoTool
-        : Power < 0 && (Mended ?? this).Power < 0 ? BotLack.ShortOfPower
-        : BotLack.None;
-
-    /// <summary>Why it does not move by at least so much, or nothing: too weak a thruster or none, and then a broken one.</summary>
-    private BotLack CannotFly(long least) =>
-        (Mended ?? this).Acceleration < least ? BotLack.CannotFly : Acceleration < least ? BotLack.BrokenThruster : BotLack.None;
+        Lack(needsTool: true, isShort: Power < 0, leastAcceleration: atField ? 1 : 0, needsHold: atField);
 
     /// <summary>
     /// The same for a trip on <paramref name="field"/>, which knows more than that it is one. With a swarm there it steers
@@ -154,12 +155,23 @@ public sealed record BotReading(
             return Lack(atField: true);
         }
 
-        var aboard = !ToolIsBroken || Weapon is null ? Lack(atField: false)
-            : IsFed ? BotLack.None
-            : Aboard == BotLack.None ? BotLack.BrokenPowerCore
-            : Aboard;
-        return aboard == BotLack.None ? CannotFly(Steering.LeastAcceleration) : aboard;
+        var weaponIsBroken = ToolIsBroken && Weapon is not null;
+        return Lack(needsTool: !weaponIsBroken, isShort: weaponIsBroken ? !IsFed : Power < 0, Steering.LeastAcceleration, needsHold: false);
     }
+
+    /// <summary>
+    /// The one order the lacks are told in, whatever the trip asks for. A part is called broken only where a whole one would do. Nor is a bot short
+    /// of power for what a broken part would draw were it whole: <paramref name="isShort"/> is of the bot as it stands.
+    /// </summary>
+    private BotLack Lack(bool needsTool, bool isShort, long leastAcceleration, bool needsHold) =>
+        Purpose is null ? BotLack.NoTool
+        : isShort && RepairedPower < 0 ? BotLack.ShortOfPower
+        : needsTool && ToolIsBroken ? BotLack.BrokenTool
+        : isShort ? BotLack.BrokenPowerCore
+        : RepairedAcceleration < leastAcceleration ? BotLack.CannotFly
+        : Acceleration < leastAcceleration ? BotLack.BrokenThruster
+        : needsHold && Hold <= 0 ? BotLack.NoHold
+        : BotLack.None;
 
     /// <summary>
     /// <see cref="Lack(bool)"/> with no site chosen, for a screen that shows the bot by itself: it is asked for a thruster and a hold

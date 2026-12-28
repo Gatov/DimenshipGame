@@ -261,12 +261,12 @@ internal sealed class SnapshotBuilder
             Bots = mission.Bots.ToList(),
             Builds = mission.Builds.ToList(),
             Names = mission.Names.ToList(),
-            DockedAtTick = mission.Phase is MissionPhase.Unloading or MissionPhase.Delivered or MissionPhase.Lost ? mission.ArrivesAtTick : null,
+            DockedAtTick = MissionPhases.HasDocked(mission.Phase) ? mission.ArrivesAtTick : null,
         };
     }
 
     private BotState Reading(Bot bot) => new(
-        bot.Id, bot.Build, bot.Serial, bot.Name, bot.Program, bot.Hangar, bot.Mission, BotReading.Of(_catalog, bot.Build).Purpose)
+        bot.Id, bot.Build, bot.Serial, bot.Name, bot.Program, bot.Hangar, bot.Mission, BotReading.PurposeOf(_catalog, bot.Build))
     {
         Factory = bot.Factory,
         RefitOrder = _state.RefitOf(bot)?.Id,

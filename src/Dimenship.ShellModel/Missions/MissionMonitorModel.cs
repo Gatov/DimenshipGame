@@ -80,7 +80,7 @@ public sealed class MissionMonitorModel : IParked
     public static ParkedLifetime Lifetime => ParkedLifetime.World;
 
     private readonly IReadOnlyList<ExecutorId> _pads;
-    private readonly Dictionary<ExecutorId, PadReading> _readings = new();
+    private readonly Dictionary<ExecutorId, PadMissions> _readings = new();
     private readonly HashSet<MissionId> _knownUnderWay = new();
     private readonly HashSet<MissionId> _seen = new();
     private readonly Dictionary<MissionId, long> _unloadingAt = new();
@@ -422,7 +422,7 @@ public sealed class MissionMonitorModel : IParked
                 if (_readings.TryGetValue(pad, out var reading) && Exists(pad, reading))
                 {
                     var key = new FeedKey(pad);
-                    feeds.Add(new MonitorFeed(key, reading.UnderWay ?? reading.Finished, AttentionOf(key, reading)));
+                    feeds.Add(new MonitorFeed(key, reading.UnderWay ?? reading.LastFinished, AttentionOf(key, reading)));
                 }
             }
 
@@ -452,11 +452,11 @@ public sealed class MissionMonitorModel : IParked
         var launched = new List<(FeedKey Key, MissionId Id)>();
         foreach (var pad in ready)
         {
-            var reading = Read(snapshot, pad);
+            var reading = PadMissions.For(snapshot, pad);
             _readings[pad] = reading;
 
             // A mission already finished when the monitor first looks is old news, not news.
-            if (first && reading.Finished is { } finished)
+            if (first && reading.LastFinished is { } finished)
             {
                 _seen.Add(finished.Id);
             }
@@ -592,7 +592,7 @@ public sealed class MissionMonitorModel : IParked
             _unwatched.Remove(underWay.Id);
         }
 
-        if (reading.Finished is { } finished)
+        if (reading.LastFinished is { } finished)
         {
             _seen.Add(finished.Id);
         }
@@ -605,14 +605,14 @@ public sealed class MissionMonitorModel : IParked
     /// is featured with a finished mission to show: the landing stays on the main space until the
     /// player moves away from it.
     /// </summary>
-    private bool Exists(ExecutorId pad, PadReading reading)
+    private bool Exists(ExecutorId pad, PadMissions reading)
     {
         if (reading.UnderWay is not null)
         {
             return true;
         }
 
-        if (reading.Finished is not { } finished)
+        if (reading.LastFinished is not { } finished)
         {
             return false;
         }
@@ -620,7 +620,7 @@ public sealed class MissionMonitorModel : IParked
         return !_seen.Contains(finished.Id) || Featured == new FeedKey(pad);
     }
 
-    private FeedAttention AttentionOf(FeedKey key, PadReading reading)
+    private FeedAttention AttentionOf(FeedKey key, PadMissions reading)
     {
         if (key == OnScreen)
         {
@@ -634,7 +634,7 @@ public sealed class MissionMonitorModel : IParked
                 : FeedAttention.None;
         }
 
-        if (reading.Finished is { } finished && !_seen.Contains(finished.Id))
+        if (reading.LastFinished is { } finished && !_seen.Contains(finished.Id))
         {
             return finished.Phase == MissionPhase.Lost ? FeedAttention.Trouble : FeedAttention.News;
         }
@@ -672,15 +672,6 @@ public sealed class MissionMonitorModel : IParked
             _waiting.Remove(id);
         }
     }
-
-    /// <summary>A pad's mission under way and the one it finished last, by <see cref="PadMissions"/>, the one filter for both.</summary>
-    private static PadReading Read(WorldSnapshot snapshot, ExecutorId pad)
-    {
-        var missions = PadMissions.For(snapshot, pad);
-        return new PadReading(missions.UnderWay, missions.LastFinished);
-    }
-
-    private sealed record PadReading(MissionState? UnderWay, MissionState? Finished);
 }
 
 /// <summary>

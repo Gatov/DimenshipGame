@@ -623,15 +623,12 @@ public sealed class LaunchComposer : ILaunchSetup
     }
 
     /// <summary>
-    /// <see cref="TripSamples.Fly"/> for <paramref name="crew"/> at the chosen site, flown once for each site, crew, what
-    /// each bot is fitted with and program text. The key holds the text and not the program's object, because a snapshot hands out new objects on
-    /// ticks that change nothing and the player can edit a program's rules under the same id while the screen is up. It
-    /// holds the bay too, since a bot's dock is part of how far it flies.
+    /// <see cref="TripSamples.Fly"/> for <paramref name="crew"/> at the chosen site, flown once for each site and crew (<see cref="TripSamples.KeyOf"/>).
     /// </summary>
     private TripRange Typical(IReadOnlyList<CrewMember> crew)
     {
         var key = string.Join('\n', crew
-            .Select(m => $"{TripSamples.KeyOf(m.Build)} {m.Bay}\n{string.Join('\n', RuleText.Lines(m.Program, _catalog).Select(l => l.Text))}")
+            .Select(m => TripSamples.KeyOf(m, _catalog))
             .Prepend(Site.Id.ToString()));
         if (!_flown.TryGetValue(key, out var range))
         {

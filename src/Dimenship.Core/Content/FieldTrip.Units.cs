@@ -207,6 +207,12 @@ internal sealed partial class FieldTrip
         /// <summary>What it cuts in a tick: nothing once its tool is broken.</summary>
         public long CutsPerTick => Damage.ToolIsBroken ? 0 : Reading.CutsPerTick;
 
+        /// <summary>Whether it still flies, can do its work and has room to bring anything home in.</summary>
+        public bool CanCarry => !IsDown && Lack == BotLack.None && Reading.Hold > 0;
+
+        /// <summary>The same with a whole tool to take it with. A rock is no target for one that cannot, which would stand at it taking nothing.</summary>
+        public bool CanCut => CanCarry && CutsPerTick > 0;
+
         public override int ArmourPercent => Damage.ArmourPercent;
 
         public override bool CannotFire => Damage.CannotFire;

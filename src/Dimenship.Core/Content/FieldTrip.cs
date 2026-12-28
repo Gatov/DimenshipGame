@@ -151,9 +151,24 @@ internal sealed partial class FieldTrip
     /// Nobody left to fight and nothing left to fetch, or nobody to fetch it. The second is asked only where there was a swarm: a
     /// mining crew that can carry nothing stays aboard, and its trip is over on its first tick.
     /// </summary>
-    private bool IsCleared => Array.TrueForAll(_drones, d => d.IsDown)
-        && ((Array.TrueForAll(_left, l => l == 0) || _drones.Length > 0 && !CanAnybodyCut) && Array.TrueForAll(_heaps, h => h == 0)
-            || _drones.Length > 0 && !CanAnybodyCarry);
+    private bool IsCleared
+    {
+        get
+        {
+            if (_drones.Length == 0)
+            {
+                return Array.TrueForAll(_left, l => l == 0);
+            }
+
+            if (!Array.TrueForAll(_drones, d => d.IsDown))
+            {
+                return false;
+            }
+
+            var rocksAreDone = Array.TrueForAll(_left, l => l == 0) || !Array.Exists(_bots, b => b.CanCut);
+            return (rocksAreDone && Array.TrueForAll(_heaps, h => h == 0)) || !Array.Exists(_bots, b => b.CanCarry);
+        }
+    }
 
     private void Decide(Bot bot, long tick)
     {
@@ -171,7 +186,7 @@ internal sealed partial class FieldTrip
             return;
         }
 
-        if (bot.Target is { } held && (IsGone(held) || IsRock(held.Kind) && bot.CutsPerTick == 0))
+        if (bot.Target is { } held && (IsGone(held) || IsRock(held.Kind) && !bot.CanCut))
         {
             bot.Target = null;
         }
@@ -364,11 +379,11 @@ internal sealed partial class FieldTrip
     {
         weighed = null;
         List<TargetCandidate> candidates;
-        if (unit is Bot { Reading.Hold: > 0, CutsPerTick: > 0 } && IsRock(target.Kind))
+        if (unit is Bot { CanCut: true } && IsRock(target.Kind))
         {
             candidates = LoadsLeft(unit, target.Kind, _left, rock => _rocks[rock - 1].At);
         }
-        else if (unit is Bot { Reading.Hold: > 0 } && IsScrap(target.Kind))
+        else if (unit is Bot { CanCarry: true } && IsScrap(target.Kind))
         {
             candidates = LoadsLeft(unit, target.Kind, _heaps, heap => _drones[heap - 1].Motion.At);
         }

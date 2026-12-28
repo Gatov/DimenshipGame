@@ -494,13 +494,11 @@ public sealed class SimulationComposer : ILaunchSetup
     }
 
     /// <summary>
-    /// What decides a flight, as text: the field, and each copy's bay, bot, build and program, by its id and line by
-    /// line. A program is keyed by what it says and never by its object, which a snapshot makes anew; and by its id
-    /// too, because a trip names the programs it flew, and two that read alike are still two to give.
+    /// What decides a flight, as text: the field, and each copy by its bot, its program's id and
+    /// <see cref="TripSamples.KeyOf"/>. The id is in it beside what the program says, because a trip names the programs it flew, and two
+    /// that read alike are still two to give.
     /// </summary>
     private string KeyOf(IReadOnlyList<CopyCrew> crew) => string.Join('\n', crew
-        .Select(c =>
-            $"{c.Bay} {c.Bot} {c.Program.Id} {TripSamples.KeyOf(c.Build)}\n"
-            + string.Join('\n', RuleText.Lines(c.Program, _catalog).Select(l => l.Text)))
+        .Select(c => $"{c.Bot} {c.Program.Id} {TripSamples.KeyOf(new CrewMember(c.Build, c.Program, c.Bay), _catalog)}")
         .Prepend($"{Field.Trip.Id} {Field.Seed} {Site.Id} {Field.Trip.Dock}"));
 }

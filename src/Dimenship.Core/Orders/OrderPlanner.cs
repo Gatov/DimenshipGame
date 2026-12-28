@@ -113,9 +113,8 @@ public static class OrderPlanner
             : bot.Hangar is null ? $"{bot.Name} is not in the hangar."
             : bot.RefitOrdered ? $"{bot.Name} already has a refit ordered."
             : bot.Build.Frame != refit.To.Frame ? FrameIsFixed
-            : world.FaultOf(refit.To)
-                ?? (BotBuilds.BreaksAt(bot.Build, refit.To) is not null ? NothingBrokenIsMade
-                    : bot.Build == refit.To ? $"{bot.Name} is already built so." : null);
+            : world.FaultOf(refit.To) ?? BrokenFault(bot.Build, refit.To)
+                ?? (bot.Build == refit.To ? $"{bot.Name} is already built so." : null);
     }
 
     /// <summary>
@@ -123,7 +122,10 @@ public static class OrderPlanner
     /// reason <see cref="RefitFault"/> is.
     /// </summary>
     internal static string? DesignFault(IOrderWorld world, BotDesign design) =>
-        world.FaultOf(design.Build) ?? (BotBuilds.BreaksAt(null, design.Build) is not null ? NothingBrokenIsMade : null);
+        world.FaultOf(design.Build) ?? BrokenFault(null, design.Build);
+
+    /// <summary>Why a factory may not make <paramref name="to"/> of <paramref name="from"/> for a broken part in it (<see cref="BotBuilds.BreaksAt"/>), or null.</summary>
+    private static string? BrokenFault(BotBuild? from, BotBuild to) => BotBuilds.BreaksAt(from, to) is null ? null : NothingBrokenIsMade;
 
     /// <summary>
     /// Whether a bot can go from <paramref name="hangar"/> to a factory working out of <paramref name="buffer"/> and come back:

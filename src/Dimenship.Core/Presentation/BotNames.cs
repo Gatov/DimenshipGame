@@ -23,6 +23,6 @@ public static class BotNames
         }
 
         var last = snapshot.Missions.LastOrDefault(m => m.Bots.Contains(bot));
-        return last?.Names[last.Bots.Select((id, i) => (id, i)).First(b => b.id == bot).i];
+        return last?.Bots.Zip(last.Names).First(b => b.First == bot).Second;
     }
 }

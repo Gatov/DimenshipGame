@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Dimenship.Core.Content;
 using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
@@ -46,24 +47,6 @@ public class TripAftermathTests
             engine.Advance(1);
             Roster.AssertHolds(engine);
         }
-    }
-
-    /// <summary>A fighter that comes home from the skirmish with something broken, and what.</summary>
-    private static (SimulationEngine Engine, Mission Trip) Damaged()
-    {
-        // The seed is the mission's, so which trip breaks something is the campaign's: the first that does.
-        var engine = Engine(Fighter);
-        for (var i = 0; i < 20; i++)
-        {
-            var trip = Send(engine, Skirmish, Bot(engine, 0).Id);
-            UntilOver(engine, trip);
-            if (Bot(engine, 0).Build.IsBroken())
-            {
-                return (engine, trip);
-            }
-        }
-
-        throw new InvalidOperationException("fixture: nothing ever broke");
     }
 
     private static (SimulationEngine Engine, Mission Trip) Lost(params BotBuild[] others)
@@ -290,12 +273,7 @@ public class TripAftermathTests
         Assert.That(engine.State.Bots.Bots, Is.Empty);
 
         var order = OrderEngine.Order(engine, new BotDesign(Miner, null));
-        for (var tick = 0; !order.IsFinished; tick++)
-        {
-            Assert.That(tick, Is.LessThan(5_000), "the miner was never made");
-            engine.Advance(1);
-            Roster.AssertHolds(engine);
-        }
+        Finish(engine, order);
 
         var trip = Send(engine, ShallowRift, Bot(engine, 0).Id);
         UntilOver(engine, trip);
@@ -333,7 +311,7 @@ public class TripAftermathTests
 
         var end = engine.State.Clock.Tick;
         Assert.That(engine.Snapshot.Missions.Single().Run!.Outcomes.Any(o => o.Broken.Count > 0), Is.True, "fixture: nothing broke");
-        foreach (var saved in saves)
+        foreach (var saved in saves.Distinct())
         {
             var resumed = Resumed(saved);
             Assert.That(Written(resumed), Is.EqualTo(saved));
@@ -342,15 +320,15 @@ public class TripAftermathTests
         }
     }
 
-    private static void AssertRefused(SimulationEngine engine, Action<System.Text.Json.Nodes.JsonNode> edit, string path, string says)
+    private static void AssertRefused(SimulationEngine engine, Action<JsonNode> edit, string path, string says)
     {
-        var tree = System.Text.Json.Nodes.JsonNode.Parse(Written(engine))!;
+        var tree = JsonNode.Parse(Written(engine))!;
         edit(tree["state"]!);
         var errors = Load(tree.ToJsonString()).Errors;
         Assert.That(errors.Select(e => (e.Path, e.Message)), Is.EqualTo(new[] { (path, says) }));
     }
 
-    private static System.Text.Json.Nodes.JsonNode Socket(System.Text.Json.Nodes.JsonNode build, string name) =>
+    private static JsonNode Socket(JsonNode build, string name) =>
         build["sockets"]!.AsArray().Single(s => s!["socket"]!.GetValue<string>() == name)!;
 
     [Test]
@@ -397,19 +375,19 @@ public class TripAftermathTests
         AssertRefused(lost, state => state["bots"]!["nextBotId"] = 0, "missions.missions[0].bots", gone);
 
         // A trip after the one it was lost on.
-        var tree = System.Text.Json.Nodes.JsonNode.Parse(Written(lost))!;
+        var tree = JsonNode.Parse(Written(lost))!;
         Edited(tree["state"]!);
         Assert.That(Load(tree.ToJsonString()).Errors.Select(e => (e.Path, e.Message)),
             Is.EqualTo(new[] { ("missions.missions[0].bots", gone), ("missions.missions[1].bots", gone) }));
 
         // A trip still out before the one it was lost on: its docking would look for a bot nobody has.
-        tree = System.Text.Json.Nodes.JsonNode.Parse(Written(lost))!;
+        tree = JsonNode.Parse(Written(lost))!;
         Edited(tree["state"]!);
         tree["state"]!["missions"]!["missions"]![0]!["phase"] = "Inbound";
         tree["state"]!["missions"]!["missions"]![1]!["phase"] = "Lost";
         Assert.That(Load(tree.ToJsonString()).Errors.Select(e => (e.Path, e.Message)), Does.Contain(("missions.missions[0].bots", gone)));
 
-        static void Edited(System.Text.Json.Nodes.JsonNode state)
+        static void Edited(JsonNode state)
         {
             var missions = state["missions"]!["missions"]!.AsArray();
             var again = missions[0]!.DeepClone();
@@ -436,25 +414,9 @@ public class TripAftermathTests
 
     // Repair is a refit (Decision 7).
 
-    private static Order Ordered(SimulationEngine engine, OrderRequest request)
-    {
-        var plan = engine.PlanOrder(request);
-        Assert.That(plan.Refusal, Is.Null, "fixture: the plan is refused");
-        var result = engine.Execute(new PlaceOrder(plan));
-        Assert.That(result, Is.TypeOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
-        return engine.State.Orders.Find(((CommandAccepted)result).Order!.Value)!;
-    }
+    private static Order Ordered(SimulationEngine engine, OrderRequest request) => OrderEngine.Place(engine, engine.PlanOrder(request));
 
-    private static void Finish(SimulationEngine engine, Order order)
-    {
-        var ledger = new MaterialLedger(engine);
-        for (var tick = 0; !order.IsFinished; tick++)
-        {
-            Assert.That(tick, Is.LessThan(5_000), "fixture: the refit never ended");
-            ledger.Advance(1);
-            Roster.AssertHolds(engine);
-        }
-    }
+    private static void Finish(SimulationEngine engine, Order order) => OrderEngine.Until(engine, () => order.IsFinished);
 
     [Test]
     public void ABrokenPart_IsReplacedByTheSameOne_ForItsMaterial_AndLeavesItsScrap()
@@ -466,10 +428,7 @@ public class TripAftermathTests
         Assert.That(engine.Snapshot.Order(order.Id)!.Jobs, Has.Count.EqualTo(1));
 
         Finish(engine, order);
-        for (var tick = 0; tick < 200; tick++)
-        {
-            engine.Advance(1);
-        }
+        engine.Advance(200);
 
         Assert.That(Bot(engine, 0).Build, Is.EqualTo(Miner));
         Assert.That(before - OrderEngine.InHold(engine, BasicMetals), Is.EqualTo(cost.Quantity));
@@ -547,18 +506,19 @@ public class TripAftermathTests
     [Test]
     public void ARepairSaved_AtEveryStage_GoesOnTheSame()
     {
-        var (engine, _) = Damaged();
+        var engine = Engine(Fighter.WithBroken("tool"));
         var order = Ordered(engine, BotOrder.Repair(engine.Snapshot, Bot(engine, 0).Id)!);
         var saves = new List<string> { Written(engine) };
-        for (var tick = 0; !order.IsFinished; tick++)
+        OrderEngine.Until(engine, () => order.IsFinished, () =>
         {
-            Assert.That(tick, Is.LessThan(5_000), "fixture: the repair never ended");
-            engine.Advance(1);
-            saves.Add(Written(engine));
-        }
+            if (engine.State.Clock.Tick % 5 == 0 || order.IsFinished)
+            {
+                saves.Add(Written(engine));
+            }
+        });
 
         Assert.That(Bot(engine, 0).Build, Is.EqualTo(Fighter));
-        foreach (var saved in saves.Where((_, i) => i % 5 == 0 || i > saves.Count - 3))
+        foreach (var saved in saves)
         {
             var resumed = Resumed(saved);
             resumed.Advance(engine.State.Clock.Tick - resumed.State.Clock.Tick);

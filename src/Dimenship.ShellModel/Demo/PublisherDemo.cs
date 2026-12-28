@@ -284,7 +284,7 @@ public static class PublisherDemo
     {
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(snapshot);
-        return (draft is not null && BotReading.Of(catalog, draft.Build).Purpose == Evidence)
+        return (draft is not null && BotReading.PurposeOf(catalog, draft.Build) == Evidence)
             || BotOrder.UnderWay(snapshot, catalog, Evidence)
             || snapshot.Bots.Any(b => b.Purpose == Evidence);
     }

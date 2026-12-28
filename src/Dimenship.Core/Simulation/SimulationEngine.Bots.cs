@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Presentation;
 using Dimenship.Core.Production;
 using Dimenship.Core.Programs;
 using Dimenship.Core.State;
@@ -35,7 +36,7 @@ public sealed partial class SimulationEngine
         var given = RequireProgram(program);
         if (PurposeOf(bot) is not { } purpose)
         {
-            throw new ArgumentException(NoTool(bot));
+            throw new ArgumentException(BotLackText.Refusal(bot.Name, BotLack.NoTool, BotReading.Of(Catalog, bot.Build)));
         }
 
         if (given.For != ProgramFor.OfPurpose(purpose))
@@ -80,27 +81,8 @@ public sealed partial class SimulationEngine
     /// <summary><c>HM-K8 is not in the hangar.</c></summary>
     private static string NotHome(Bot bot) => $"{bot.Name} is not in the hangar.";
 
-    /// <summary><c>H-K8 has no tool.</c></summary>
-    private static string NoTool(Bot bot) => $"{bot.Name} has no tool.";
-
-    /// <summary>
-    /// <c>SE-K8 is short of power.</c> Why a site turned a bot of the right tool away, by what it lacks and not by what a timed
-    /// site can lack today, so a site that asks for more does not refuse a bot with the wrong reason.
-    /// </summary>
-    private static string CannotWork(Bot bot, BotReading can, BotLack lack) => lack switch
-    {
-        BotLack.NoTool => NoTool(bot),
-        BotLack.ShortOfPower => $"{bot.Name} is short of power.",
-        BotLack.CannotFly => can.HasThruster ? $"{bot.Name} is too heavy for its thruster." : $"{bot.Name} has no thruster.",
-        BotLack.NoHold => $"{bot.Name} has no room for cargo.",
-        BotLack.BrokenTool => $"{bot.Name} has a broken {(can.Weapon is null ? "tool" : "weapon")}.",
-        BotLack.BrokenPowerCore => $"{bot.Name} has a broken power core.",
-        BotLack.BrokenThruster => $"{bot.Name} has a broken thruster.",
-        _ => throw new InvalidOperationException($"A site refused bot {bot.Id}, which lacks nothing ({lack})."),
-    };
-
     /// <summary>What a bot is for: its tool's purpose, or null with none in it. Its frame says nothing of it.</summary>
-    private PurposeId? PurposeOf(Bot bot) => BotReading.Of(Catalog, bot.Build).Purpose;
+    private PurposeId? PurposeOf(Bot bot) => BotReading.PurposeOf(Catalog, bot.Build);
 
     /// <summary>
     /// The bots a launch names, in its order, each one the pad can send to <paramref name="site"/> from
@@ -133,7 +115,7 @@ public sealed partial class SimulationEngine
             var can = BotReading.Of(Catalog, bot.Build);
             if (can.Purpose is null && site.Purpose is not null)
             {
-                throw new ArgumentException(NoTool(bot));
+                throw new ArgumentException(BotLackText.Refusal(bot.Name, BotLack.NoTool, can));
             }
 
             if (site.Purpose is null || can.Purpose != site.Purpose)
@@ -143,7 +125,7 @@ public sealed partial class SimulationEngine
 
             if (!SiteWork.Takes(site, can))
             {
-                throw new ArgumentException(CannotWork(bot, can, can.Lack(atField: site.Field is not null)));
+                throw new ArgumentException(BotLackText.Refusal(bot.Name, can.Lack(atField: site.Field is not null), can));
             }
 
             bots.Add(bot);
@@ -181,13 +163,17 @@ public sealed partial class SimulationEngine
         {
             var bot = State.Bots.Find(mission.Bots[i])
                 ?? throw new InvalidOperationException($"Mission {mission.Id} carries no bot {mission.Bots[i]} of the roster's.");
-            if (run is not null && !run.ComesHome(i))
+            if (run?.ComesHome(i) == false)
             {
                 State.Bots.Bots.Remove(bot);
                 continue;
             }
 
-            bot.Build = run?.Outcomes[i].Broken.Aggregate(bot.Build, (build, part) => build.WithBroken(part.Socket)) ?? bot.Build;
+            foreach (var part in run?.Outcomes[i].Broken ?? Array.Empty<BrokenPart>())
+            {
+                bot.Build = bot.Build.WithBroken(part.Socket);
+            }
+
             bot.Mission = null;
             bot.Hangar = hangar;
         }

@@ -51,14 +51,8 @@ public class RefitTests
             : request);
     }
 
-    private static Order Refitted(SimulationEngine engine, Bot bot, BotBuild to, ExecutorId? factory = null)
-    {
-        var plan = PlanRefit(engine, bot.Id, to, factory);
-        Assert.That(plan.Refusal, Is.Null, "fixture: the plan is refused");
-        var result = engine.Execute(new PlaceOrder(plan));
-        Assert.That(result, Is.TypeOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
-        return engine.State.Orders.Find(((CommandAccepted)result).Order!.Value)!;
-    }
+    private static Order Refitted(SimulationEngine engine, Bot bot, BotBuild to, ExecutorId? factory = null) =>
+        Place(engine, PlanRefit(engine, bot.Id, to, factory));
 
     private static CommandResult Launch(SimulationEngine engine, Bot bot) =>
         engine.Execute(new LaunchExpedition(DockA, ShallowRift, new[] { bot.Id }));
@@ -77,19 +71,6 @@ public class RefitTests
         var result = engine.Execute(new AddProgram(ProgramFor.OfPurpose(Mining), name, FieldVessel.SpreadOut));
         Assert.That(result, Is.TypeOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
         return ((CommandAccepted)result).Program!.Value;
-    }
-
-    /// <summary>Plays until <paramref name="reached"/>, holding the roster and the vessel's material to their rules after every tick.</summary>
-    private static void Until(SimulationEngine engine, Func<bool> reached, Action? eachTick = null)
-    {
-        var ledger = new MaterialLedger(engine);
-        for (var tick = 0; !reached(); tick++)
-        {
-            Assert.That(tick, Is.LessThan(5_000), $"fixture: never reached; Factory Alpha says {WaitLine(engine, FactoryA)}");
-            ledger.Advance(1);
-            Roster.AssertHolds(engine);
-            eachTick?.Invoke();
-        }
     }
 
     [Test]

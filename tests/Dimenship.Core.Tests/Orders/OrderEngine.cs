@@ -39,11 +39,29 @@ internal static class OrderEngine
         IReadOnlyDictionary<SchematicId, ExecutorId>? rooms = recipe is { } chosen && room is { } picked
             ? new Dictionary<SchematicId, ExecutorId> { [chosen] = picked }
             : null;
-        var plan = engine.PlanOrder(new OrderRequest(new ItemAmount(item, quantity), Recipe: recipe, Rooms: rooms));
+        return Place(engine, engine.PlanOrder(new OrderRequest(new ItemAmount(item, quantity), Recipe: recipe, Rooms: rooms)));
+    }
+
+    /// <summary>Places a plan and answers its order, asserting neither is refused.</summary>
+    public static Order Place(SimulationEngine engine, OrderPlan plan)
+    {
         Assert.That(plan.Refusal, Is.Null, "fixture: the plan is refused");
         var result = engine.Execute(new PlaceOrder(plan));
         Assert.That(result, Is.TypeOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
         return engine.State.Orders.Find(((CommandAccepted)result).Order!.Value)!;
+    }
+
+    /// <summary>Plays until <paramref name="reached"/>, holding the roster and the vessel's material to their rules after every tick.</summary>
+    public static void Until(SimulationEngine engine, Func<bool> reached, Action? eachTick = null)
+    {
+        var ledger = new MaterialLedger(engine);
+        for (var tick = 0; !reached(); tick++)
+        {
+            Assert.That(tick, Is.LessThan(5_000), $"fixture: never reached; Factory Alpha says {WaitLine(engine, DefaultVessel.FactoryA)}");
+            ledger.Advance(1);
+            Roster.AssertHolds(engine);
+            eachTick?.Invoke();
+        }
     }
 
     /// <summary>A shipped purpose's basic set on a frame, and the program it is to start on, or null to leave that to the vessel.</summary>
@@ -63,14 +81,8 @@ internal static class OrderEngine
     }
 
     /// <summary>Plans and places an order for one bot of a design, asserting neither is refused.</summary>
-    public static Order Order(SimulationEngine engine, BotDesign design, ExecutorId? factory = null)
-    {
-        var plan = PlanFor(engine, design, factory);
-        Assert.That(plan.Refusal, Is.Null, "fixture: the plan is refused");
-        var result = engine.Execute(new PlaceOrder(plan));
-        Assert.That(result, Is.TypeOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
-        return engine.State.Orders.Find(((CommandAccepted)result).Order!.Value)!;
-    }
+    public static Order Order(SimulationEngine engine, BotDesign design, ExecutorId? factory = null) =>
+        Place(engine, PlanFor(engine, design, factory));
 
     /// <summary>
     /// Queues by hand, above it, every part a goal lacks that a factory makes, and then the goal, which it answers: an order

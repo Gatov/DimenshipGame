@@ -20,10 +20,14 @@ public class BotLackTextTests
     public void EachLack_HasItsWords(BotLack lack, bool thruster, string words) =>
         Assert.That(BotLackText.Of(lack, Reading(thruster)), Is.EqualTo(words));
 
-    /// <summary>A lack appended with no words would throw out of the first report that had to tell it.</summary>
+    /// <summary>A lack appended with no words would throw out of the first report that had to tell it, or the first launch refused for it.</summary>
     [Test]
-    public void EveryLack_HasWords() =>
-        Assert.That(Enum.GetValues<BotLack>().Where(l => l != BotLack.None).Select(l => BotLackText.Of(l, Reading(true))), Is.Unique);
+    public void EveryLack_HasWords_AndASentence()
+    {
+        var lacks = Enum.GetValues<BotLack>().Where(l => l != BotLack.None).ToList();
+        Assert.That(lacks.Select(l => BotLackText.Of(l, Reading(true))), Is.Unique);
+        Assert.That(lacks.Select(l => BotLackText.Refusal("HM-K8", l, Reading(true))), Is.Unique.And.All.StartsWith("HM-K8 "));
+    }
 
     [Test]
     public void ABrokenGun_IsCalledAWeapon_AsTheReportCallsIt() =>

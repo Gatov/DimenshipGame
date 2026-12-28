@@ -199,8 +199,10 @@ public static class MissionPhases
     /// withholds the field until then, and by the scene, which draws no rock before it even in a replay whose run is
     /// known. A cancelled trip never left the pad, so it is never true of one.
     /// </summary>
-    public static bool HasArrived(MissionPhase phase) => phase is MissionPhase.Working or MissionPhase.Inbound
-        or MissionPhase.Unloading or MissionPhase.Delivered or MissionPhase.Lost;
+    public static bool HasArrived(MissionPhase phase) => phase is MissionPhase.Working or MissionPhase.Inbound || HasDocked(phase);
+
+    /// <summary>The craft is back at its pad, unloading or done with the trip. It is when <see cref="Mission.ArrivesAtTick"/> is the tick it came home.</summary>
+    public static bool HasDocked(MissionPhase phase) => phase == MissionPhase.Unloading || IsHome(phase);
 
     /// <summary>
     /// The trip was flown to its end and its craft is home, with its crew or without: <see cref="MissionPhase.Delivered"/> or

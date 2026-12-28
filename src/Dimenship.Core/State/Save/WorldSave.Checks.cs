@@ -684,7 +684,7 @@ public static partial class WorldSave
             var at = $"tasks.tasks[{i}].action";
             if (state.Bots.Find(refit.Bot) is not { } bot)
             {
-                if (!task.IsFinished || !WasLost(state, refit.Bot))
+                if (!task.IsFinished || !state.WasLost(refit.Bot))
                 {
                     errors.Add(new SaveError($"{at}.bot", $"names bot {refit.Bot}, which is not on the roster."));
                 }
@@ -818,7 +818,9 @@ public static partial class WorldSave
             {
                 errors.Add(new SaveError($"{at}.bots", $"names bots {string.Join(", ", mission.Bots)} for a crew of {bots}, one each."));
             }
-            else if (named.Where((b, j) => b is null ? mission.IsUnderWay || !WasLost(state, mission.Bots[j]) : mission.IsUnderWay && b.Mission != mission.Id).Any())
+            else if (mission.IsUnderWay
+                         ? named.Any(b => b?.Mission != mission.Id)
+                         : mission.Bots.Any(id => state.Bots.Find(id) is null && !state.WasLost(id)))
             {
                 errors.Add(new SaveError($"{at}.bots", $"names bots {string.Join(", ", mission.Bots)}, and the roster does not have each of them on it."));
             }
@@ -925,14 +927,6 @@ public static partial class WorldSave
             errors.Add(new SaveError($"{at}.phase", "is Lost, and every bot it names is on the roster."));
         }
     }
-
-    /// <summary>
-    /// Whether a bot that is on the roster no more is one a trip lost: its id was given out, and the last trip it flew is a lost one,
-    /// since none has flown after that. Any other bot that is missing was dropped from the save.
-    /// </summary>
-    private static bool WasLost(WorldState state, BotId bot) =>
-        bot.Value >= 1 && bot.Value <= state.Bots.NextBotId
-        && state.Missions.Missions.LastOrDefault(m => m.Bots.Contains(bot))?.Phase == MissionPhase.Lost;
 
     /// <summary>
     /// The roster's rule (bots are individuals spec, Decision 1): each bot is one of a kind of bot, has an id no other has and
@@ -1150,8 +1144,7 @@ public static partial class WorldSave
         {
             if (build.Sockets[i] is { Fitting: null, Broken: true })
             {
-                errors.Add(new SaveError($"{at}.sockets[{i}].broken", BotBuilds.Fault(
-                    catalog, empty with { Sockets = empty.Sockets.Select((s, j) => j == i ? build.Sockets[i] : s).ToList() })!));
+                errors.Add(new SaveError($"{at}.sockets[{i}].broken", BotBuilds.NothingToBreak(frame.Sockets[i].Kind)));
             }
 
             if (build.Sockets[i].Fitting is { } fitting && catalog.Fitting(fitting)?.Kind != frame.Sockets[i].Kind)
@@ -1172,7 +1165,7 @@ public static partial class WorldSave
     /// <summary>Holds what a factory makes to what it can (<see cref="BotBuilds.BreaksAt"/>), as an order is.</summary>
     private static void CheckMadeWhole(BotBuild? from, BotBuild to, string at, List<SaveError> errors)
     {
-        if (BotBuilds.BreaksAt(from, to) is { } broken && to.Sockets[broken].Fitting is not null)
+        if (BotBuilds.BreaksAt(from, to) is { } broken)
         {
             errors.Add(new SaveError($"{at}.sockets[{broken}].broken", OrderPlanner.NothingBrokenIsMade));
         }

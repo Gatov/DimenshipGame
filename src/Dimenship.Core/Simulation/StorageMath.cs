@@ -840,8 +840,8 @@ internal sealed class StorageMath
 
     /// <summary>
     /// The bots an expedition may bring home to its pad's hangar: what went out
-    /// (<see cref="Mission.Manifest"/>), whole. It is the room held back for the return, for a trip that will be lost too, since a hangar
-    /// that held less would tell the player so while the craft is away; what lands of a lost trip is the engine's to say as it docks.
+    /// (<see cref="Mission.Manifest"/>), whole. It is the room held back for the return, for a trip that will be lost too; what lands
+    /// is the engine's to say as it docks (<c>SimulationEngine.Unload</c> has why).
     /// </summary>
     public IReadOnlyList<ItemAmount> ReturnedBots(Mission mission) => mission.Manifest;
 

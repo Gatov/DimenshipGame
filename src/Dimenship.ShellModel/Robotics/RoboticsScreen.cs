@@ -125,16 +125,12 @@ public sealed class RoboticsScreen : IParked
             _socket = _onDraft ? _socket : null;
         }
 
-        foreach (var gone in _planned.Keys.Where(id => snapshot.Bots.All(b => b.Id != id)).ToList())
+        // A plan for a bot that is gone, or built so already, has nothing left to change.
+        foreach (var (id, to) in _planned.ToList())
         {
-            _planned.Remove(gone);
-        }
-
-        foreach (var bot in snapshot.Bots)
-        {
-            if (_planned.TryGetValue(bot.Id, out var to) && to == bot.Build)
+            if (snapshot.Bots.FirstOrDefault(b => b.Id == id) is not { } bot || to == bot.Build)
             {
-                _planned.Remove(bot.Id);
+                _planned.Remove(id);
             }
         }
 
@@ -446,7 +442,7 @@ public sealed class RoboticsScreen : IParked
         : Bot is { } bot && CanBePlanned(bot) && _planned.TryGetValue(bot.Id, out var to) ? BotOrder.Refit(snapshot, bot.Id, to)
         : null;
 
-    private PurposeId? PurposeOf(BotBuild build) => BotReading.Of(_catalog, build).Purpose;
+    private PurposeId? PurposeOf(BotBuild build) => BotReading.PurposeOf(_catalog, build);
 
     private IReadOnlyList<FacilityProgram> ProgramsFor(PurposeId? purpose) =>
         purpose is { } work && _snapshot is { } snapshot

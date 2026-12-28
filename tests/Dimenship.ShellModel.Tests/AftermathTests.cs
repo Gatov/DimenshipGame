@@ -142,10 +142,7 @@ public class AftermathTests
     {
         var engine = Engine(Miner);
         var trip = Send(engine, ShallowRift, First);
-        while (trip.IsUnderWay)
-        {
-            engine.Advance(1);
-        }
+        Missions.AdvanceUntilAllHome(engine);
 
         engine.State.Bots.Bots[0].Build = Miner.WithBroken("tool");
         engine.Advance(1);
@@ -230,10 +227,7 @@ public class AftermathTests
     {
         var engine = Engine(Fighter, Fighter.With("thruster", null));
         var trip = Send(engine, Nest, First, new BotId(2));
-        while (trip.IsUnderWay)
-        {
-            engine.Advance(1);
-        }
+        Missions.AdvanceUntilAllHome(engine);
 
         Assert.That((trip.Phase, engine.Snapshot.Bots.Single().Id), Is.EqualTo((MissionPhase.Lost, new BotId(2))));
         Assert.That(BotRecord.Of(engine.Snapshot, Catalog, new BotId(2)), Is.EqualTo(new BotRecord(1, 0)));
