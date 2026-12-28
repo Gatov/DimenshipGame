@@ -200,10 +200,11 @@ public class AftermathTests
     {
         var engine = Damaged();
         var broken = engine.Snapshot.Bots.Single().Build;
-        var boxes = SocketBoxes.Of(Catalog, broken, broken, SocketBoxes.Planned, null);
+        var boxes = SocketBoxes.Of(Catalog, Catalog.Fittings, broken, broken, SocketBoxes.Planned, null);
 
         Assert.That(boxes.Where(b => b.Content.EndsWith(SocketBoxes.Broken)).Select(b => b.Socket), Is.EquivalentTo(new[] { "defense", "tool" }));
         Assert.That(boxes.Select(b => b.Mark), Is.All.Null);
+        Assert.That(boxes.Where(b => b.Broken).Select(b => (b.Socket, b.Tag)), Is.EquivalentTo(new[] { ("defense", (string?)"BROKEN"), ("tool", "BROKEN") }));
         Assert.That(SocketBoxes.Changes(Catalog, broken, broken.Repaired()),
             Does.Contain("TOOL: GUN, BROKEN → GUN").And.Contain("DEFENSE: PLATE, BROKEN → PLATE"));
     }

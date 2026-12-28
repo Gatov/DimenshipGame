@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Pulse Gun Mk1: a short twin barrel on a turning ring, with two short pulses leaving it; the
+       ring is what lets it follow. Line art only: colour and glow are the shader's. -->
+  <circle cx="34" cy="48" r="18"/>
+  <circle cx="34" cy="48" r="9" stroke-width="1"/>
+  <path d="M50 40 H68 V45 H52 M52 51 H68 V56 H50"/>
+  <path d="M74 42.5 H80 M74 53.5 H80" stroke-width="1.5"/>
+  <path d="M34 26 V30 M34 66 V70 M12 48 H16" stroke-width="1"/>
+  <path d="M24 64 L20 74 M44 64 L48 74 M16 74 H52" stroke-width="1.5"/>
+</svg>

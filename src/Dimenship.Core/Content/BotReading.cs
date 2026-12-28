@@ -40,6 +40,7 @@ public enum BotLack
 /// does the weapon, whose range is the one its bot circles at whether or not it fires. <see cref="IsFed"/> is whether what is whole
 /// supplies what the thruster draws, which it has the first call on. <see cref="RepairedPower"/> and <see cref="RepairedAcceleration"/> are
 /// what the two would be with every broken part whole, and tell a bot that wants a repair from one that never could.
+/// <see cref="Armour"/> is what its whole plates take between them before anything under them is hurt.
 /// </para>
 /// </summary>
 public sealed record BotReading(
@@ -57,7 +58,8 @@ public sealed record BotReading(
     bool ToolIsBroken,
     bool IsFed,
     long RepairedPower,
-    long RepairedAcceleration)
+    long RepairedAcceleration,
+    long Armour)
 {
     /// <summary>
     /// Reads a build whose ids the catalog has, and throws for one it lacks. A build over its volume is still read, with a hold below nothing, since a screen shows one before it is
@@ -96,7 +98,8 @@ public sealed record BotReading(
         return new BotReading(
             frame.Volume, used, frame.Volume - used, mass, thrusterIsBroken ? 0 : repairedAcceleration,
             thruster?.TurnTicks ?? 0, toolIsBroken ? 0 : tool?.CutsPerTick ?? 0, frame.Power + whole.Sum(f => f.Power), tool?.Purpose,
-            thruster is not null, tool?.Weapon, toolIsBroken, Feeds(frame.Power, whole), repairedPower, repairedAcceleration);
+            thruster is not null, tool?.Weapon, toolIsBroken, Feeds(frame.Power, whole), repairedPower, repairedAcceleration,
+            whole.Where(f => f.Kind == SocketKind.Defense).Sum(f => f.Strength ?? 0));
     }
 
     /// <summary>

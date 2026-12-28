@@ -8,7 +8,7 @@ namespace Dimenship.Core.Tests.Presentation;
 public class BotLackTextTests
 {
     private static BotReading Reading(bool thruster) =>
-        new(1, 0, 1, 1, 0, 0, 0, 0, null, thruster, Weapon: null, ToolIsBroken: false, IsFed: true, RepairedPower: 0, RepairedAcceleration: 0);
+        new(1, 0, 1, 1, 0, 0, 0, 0, null, thruster, Weapon: null, ToolIsBroken: false, IsFed: true, RepairedPower: 0, RepairedAcceleration: 0, Armour: 0);
 
     [TestCase(BotLack.NoTool, false, "NO TOOL")]
     [TestCase(BotLack.ShortOfPower, true, "SHORT OF POWER")]

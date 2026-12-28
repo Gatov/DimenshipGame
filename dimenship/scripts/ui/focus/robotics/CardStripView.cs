@@ -29,6 +29,7 @@ public sealed partial class CardStripView : VBoxContainer
     private Label _headline = null!;
     private Button _clear = null!;
     private VBoxContainer _clearRoom = null!;
+    private Button _repair = null!;
     private VBoxContainer _takes = null!;
     private Label _notes = null!;
     private Label _warnings = null!;
@@ -45,6 +46,9 @@ public sealed partial class CardStripView : VBoxContainer
     public required Action BackPressed { get; init; }
 
     public required Action Cleared { get; init; }
+
+    /// <summary>REPAIR was pressed, which plans and orders nothing.</summary>
+    public required Action Repaired { get; init; }
 
     public override void _Ready()
     {
@@ -74,11 +78,16 @@ public sealed partial class CardStripView : VBoxContainer
         // away: hung from the top, the button would then drop as the strip above its foot grew shorter.
         // CLEAR stands in a room as tall as the order button's, or its own foot would be level with the lines under that one.
         _clearRoom = new VBoxContainer { CustomMinimumSize = new Vector2(0, ButtonHeight), SizeFlagsVertical = SizeFlags.ShrinkEnd };
+        _clearRoom.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
         row.AddChild(_clearRoom);
         _clear = new Button { Text = "CLEAR" };
         ShellTheme.ApplySecondary(_clear);
         Ladder.OnPress(_clear, () => Cleared());
         _clearRoom.AddChild(_clear);
+        _repair = new Button { Text = CardWords.Repair };
+        ShellTheme.ApplySecondary(_repair);
+        Ladder.OnPress(_repair, () => Repaired());
+        _clearRoom.AddChild(_repair);
 
         _button = new ConfirmRow { CustomMinimumSize = new Vector2(ButtonWidth, ButtonHeight), SizeFlagsVertical = SizeFlags.ShrinkEnd };
         _button.Pressed += () => Pressed();
@@ -98,7 +107,9 @@ public sealed partial class CardStripView : VBoxContainer
     public void Refresh(CardStrip strip, WorldSnapshot snapshot, OrderId? outlined)
     {
         _headline.Text = strip.Headline;
-        _clearRoom.Visible = strip.CanClear;
+        _clear.Visible = strip.CanClear;
+        _repair.Visible = strip.CanRepair;
+        _clearRoom.Visible = strip.CanClear || strip.CanRepair;
 
         ShellTheme.Rows(_takes, strip.Takes.Count, static () =>
         {

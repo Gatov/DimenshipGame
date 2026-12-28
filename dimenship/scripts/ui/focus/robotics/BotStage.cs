@@ -105,7 +105,8 @@ public sealed partial class BotStage : Control
                 box.Fitting is { } fitting ? LineArtThumb.AssetsRoot + BotArt.Fitting(fitting) : null,
                 enabled: box.Fits,
                 selected: box.Picked,
-                mark: box.Mark,
+                mark: box.Tag,
+                faulty: box.Broken,
                 nothing: box.Content);
             _boxes[i].TooltipText = box.Content;
         }

@@ -78,6 +78,7 @@ public sealed partial class RosterList : VBoxContainer
         private Label _name = null!;
         private Label _progress = null!;
         private Label _where = null!;
+        private Label _damage = null!;
 
         public required Action<RosterRow> Pressed { get; init; }
 
@@ -104,6 +105,9 @@ public sealed partial class RosterList : VBoxContainer
             column.AddChild(_where);
             _progress = Line(ShellTheme.Micro);
             column.AddChild(_progress);
+            _damage = Line(ShellTheme.Micro);
+            _damage.AddThemeColorOverride("font_color", ShellPalette.StateWarn);
+            column.AddChild(_damage);
 
             MouseEntered += () => Heat(true);
             MouseExited += () => Heat(false);
@@ -119,6 +123,8 @@ public sealed partial class RosterList : VBoxContainer
             _where.Text = row.Where;
             _progress.Text = row.Progress ?? string.Empty;
             _progress.Visible = row.Progress is not null;
+            _damage.Text = row.Damage ?? string.Empty;
+            _damage.Visible = row.Damage is not null;
             FocusMode = CanPick ? FocusModeEnum.All : FocusModeEnum.None;
             MouseDefaultCursorShape = CanPick ? CursorShape.PointingHand : CursorShape.Arrow;
 
