@@ -12,11 +12,13 @@ namespace Dimenship.Ui;
 
 /// <summary>
 /// The vessel's computer in the inspector
-/// (<c>docs/superpowers/specs/2026-12-26-central-computing-card-design.md</c>, Decisions 5 to 7): its two figures as
-/// tiles, a sentence on what it is for, and a box a service with the button that service will have.
+/// (<c>docs/superpowers/specs/2026-12-28-central-computing-micro-cores-design.md</c>, Decision 9, over
+/// <c>docs/superpowers/specs/2026-12-26-central-computing-card-design.md</c>, Decisions 5 to 7): how busy it is and what it draws as tiles, the last
+/// ten minutes as a chart, where the micro-cores go as rows, a sentence on what it is for, and a box a service with the button that service
+/// has or will have.
 /// <para>
-/// It has no rows. A row is recycled by position and cannot hold a button, and a figure worth a tile is not one line
-/// among many. Everything it says is <see cref="ComputingReport"/>'s; this draws it.
+/// A row is recycled by position and cannot hold a button, and a figure worth a tile is not one line among many, so only the three
+/// shares are rows (<see cref="InspectorView.Tail"/>). Everything it says is <see cref="ComputingReport"/>'s; this draws it.
 /// </para>
 /// <para>
 /// <b>A service that cannot be pressed has a disabled button, and one nothing answers has no handler.</b> The button is
@@ -30,9 +32,13 @@ namespace Dimenship.Ui;
 /// </summary>
 public sealed partial class ComputingSection : InspectorSection
 {
-    private readonly Tile _compute;
+    /// <summary>The chart's height on the panel, three times a row's: tall enough to read a bar's share off.</summary>
+    private const int ChartHeight = 48;
+
+    private readonly ShellContext _context;
+    private readonly Tile _use;
     private readonly Tile _power;
-    private readonly Label _purpose;
+    private readonly BusyChartView _chart;
     private readonly ServiceBox[] _services;
 
     /// <summary>The trip whose field SIMULATE opens on, as the last report had it (<c>ComputingReport.Field</c>).</summary>
@@ -40,9 +46,10 @@ public sealed partial class ComputingSection : InspectorSection
 
     public ComputingSection(ShellContext context)
         : this(
+            context,
             new Tile(ComputingReport.UseCaption, new StageIcon("status", "rate")),
             new Tile(ComputingReport.PowerCaption, new StageIcon("status", "energy")),
-            Wrapped(ShellTheme.Prose),
+            new BusyChartView(ChartHeight),
             ComputingServices.All.Select(service => new ServiceBox(service)).ToArray())
     {
         // The one service with a press. Research has none, and no handler, until the change that gives it one.
@@ -52,12 +59,20 @@ public sealed partial class ComputingSection : InspectorSection
         }
     }
 
-    private ComputingSection(Tile compute, Tile power, Label purpose, ServiceBox[] services)
-        : base(under: [Tiles(compute, power), purpose, ShellTheme.Text(ComputingReport.ServicesHeading, ShellTheme.Note), Services(services)])
+    private ComputingSection(ShellContext context, Tile use, Tile power, BusyChartView chart, ServiceBox[] services)
+        : base(
+            between: [Tiles(use, power), chart],
+            under:
+            [
+                Wrapped(ShellTheme.Prose, ComputingReport.Purpose),
+                ShellTheme.Text(ComputingReport.ServicesHeading, ShellTheme.Note),
+                Services(services),
+            ])
     {
-        _compute = compute;
+        _context = context;
+        _use = use;
         _power = power;
-        _purpose = purpose;
+        _chart = chart;
         _services = services;
     }
 
@@ -69,24 +84,25 @@ public sealed partial class ComputingSection : InspectorSection
             return;
         }
 
-        _compute.Set(report.CardUse, "MICRO-CORES");
-        _power.Set(report.Power, ComputingReport.PowerUnit);
-        _purpose.Text = ComputingReport.Purpose;
+        _use.Set(report.CardUse, report.PanelUse, report.IsOver ? ShellPalette.StateWarn : ShellPalette.TextTitle);
+        _power.Set(report.Power, ComputingReport.PowerUnit, ShellPalette.TextTitle);
+        _chart.Show(_context.Parked.Get<BusyChart>());
         _field = report.Field;
 
         // A vessel's services are the table's, in its order, so a box takes the report's entry at its own place.
-        for (var i = 0; i < _services.Length && i < report.Services.Count; i++)
+        var services = report.Services;
+        for (var i = 0; i < _services.Length && i < services.Count; i++)
         {
-            _services[i].Show(report.Services[i]);
+            _services[i].Show(services[i]);
         }
     }
 
     /// <summary>The two tiles side by side, sharing the panel's width, which is fixed: neither may ask for any.</summary>
-    private static HBoxContainer Tiles(Tile compute, Tile power)
+    private static HBoxContainer Tiles(Tile use, Tile power)
     {
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
-        row.AddChild(compute);
+        row.AddChild(use);
         row.AddChild(power);
         return row;
     }
@@ -108,14 +124,14 @@ public sealed partial class ComputingSection : InspectorSection
     }
 
     /// <summary>
-    /// One service: its name and its state beside it, what it does, and its command. What never changes (the name, the
-    /// icon, the sentence, the command's word) is set as it is built; whether it can be pressed, its state and the
-    /// reason it cannot are shown again from the report on every refresh.
+    /// One service: its name and its state beside it, what it does, what it needs of the computer, and its command. What never
+    /// changes (the name, the icon, the sentence) is set as it is built; the rest is shown again from the report on every refresh.
     /// </summary>
     private sealed partial class ServiceBox : PanelContainer
     {
         private readonly PanelContainer _chip;
         private readonly Label _state;
+        private readonly Label _needs;
         private readonly Button _command;
         private ComputingService? _shown;
         private Action? _pressed;
@@ -145,9 +161,9 @@ public sealed partial class ComputingSection : InspectorSection
             _chip.AddChild(_state);
             head.AddChild(_chip);
 
-            var does = Wrapped(ShellTheme.Prose);
-            does.Text = service.Does;
-            column.AddChild(does);
+            column.AddChild(Wrapped(ShellTheme.Prose, service.Does));
+            _needs = ShellTheme.Text(string.Empty, ShellTheme.Caption);
+            column.AddChild(_needs);
 
             // The main command's look whether or not it can be pressed: a disabled command has no fill in any look, so
             // one that cannot reads as a place a command will be, and the same button fills the day it can.
@@ -185,6 +201,8 @@ public sealed partial class ComputingSection : InspectorSection
 
             _shown = service;
             var can = service.CanPress && _pressed is not null;
+            _needs.Text = service.Needs;
+            _command.Text = service.Command;
             _command.Disabled = !can;
             _command.TooltipText = can ? string.Empty : service.Tip ?? string.Empty;
 
@@ -207,8 +225,9 @@ public sealed partial class ComputingSection : InspectorSection
     }
 
     /// <summary>A label that wraps and never asks for width, since the side zone is as wide as its content's minimum.</summary>
-    private static Label Wrapped(string variation) => new()
+    private static Label Wrapped(string variation, string text) => new()
     {
+        Text = text,
         AutowrapMode = TextServer.AutowrapMode.WordSmart,
         ThemeTypeVariation = variation,
     };
@@ -241,17 +260,17 @@ public sealed partial class ComputingSection : InspectorSection
                 TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
             };
             _number.AddThemeFontSizeOverride("font_size", ShellPalette.FontNumeric);
-            _number.AddThemeColorOverride("font_color", ShellPalette.TextTitle);
             column.AddChild(_number);
 
             _unit = ShellTheme.Text(string.Empty, ShellTheme.Caption);
             column.AddChild(_unit);
         }
 
-        public void Set(string number, string unit)
+        public void Set(string number, string unit, Color colour)
         {
             _number.Text = number;
             _unit.Text = unit;
+            ShellTheme.Tint(_number, colour);
         }
     }
 }

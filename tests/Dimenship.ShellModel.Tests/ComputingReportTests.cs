@@ -69,6 +69,7 @@ public class ComputingReportTests
         Assert.That(ComputingReport.UseCaption, Is.EqualTo("IN USE"));
         Assert.That((report.InUse, report.Capacity, report.CardUse), Is.EqualTo(("12.4", "23", "12.4 / 23")));
         Assert.That((report.Percent, report.IsOver), Is.EqualTo(("54%", false)));
+        Assert.That(report.PanelUse, Is.EqualTo("MICRO-CORES · 54%"));
         Assert.That((report.Power, report.CardPower), Is.EqualTo(("0.5", "POWER 0.5 MW")));
     }
 

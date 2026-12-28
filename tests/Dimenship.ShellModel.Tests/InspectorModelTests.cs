@@ -37,7 +37,7 @@ public class InspectorModelTests
     }
 
     [Test]
-    public void TheComputer_ShowsItsReport_AndNoRows()
+    public void TheComputer_ShowsItsReport_AndUnderItWhereTheMicroCoresGo()
     {
         var view = Show(new Vessel(), GraphNodeKind.Computing, ComputingServices.NodeId);
 
@@ -45,9 +45,23 @@ public class InspectorModelTests
         Assert.That((view.Title, view.Subtitle), Is.EqualTo(("Central Computing", "VESSEL COMPUTER")));
         Assert.That(view.Icon, Is.EqualTo(new StageIcon("facility", "computing")));
         Assert.That(view.Rows, Is.Empty);
-        Assert.That(view.Tail, Is.Empty);
+        Assert.That(Names(view.Tail), Is.EqualTo(new[] { "FACILITIES", "PROGRAMS", "SIMULATION" }));
+        Assert.That(view.Tail.Select(r => r.Value), Is.EqualTo(new[] { view.Computing!.Facilities, view.Computing.Programs, "0.0" }));
+        Assert.That(view.Tail.Select(r => r.Icon), Is.All.Not.Null);
+        Assert.That(view.Tail[2].Colour, Is.EqualTo(RowColour.Faint), "none is open");
         Assert.That(view.Computing, Is.EqualTo(ComputingReport.For(Vessel.Scenario, new Vessel().Engine.Snapshot, Vessel.Catalog)));
         Assert.That(view.Computing, Is.Not.Null);
+    }
+
+    [Test]
+    public void AnOpenSimulation_ShowsWhatItTakes()
+    {
+        var vessel = new Vessel();
+        Assert.That(vessel.Engine.Execute(new OpenSimulation()), Is.InstanceOf<CommandAccepted>());
+
+        var row = Row(Show(vessel, GraphNodeKind.Computing, ComputingServices.NodeId), "SIMULATION");
+
+        Assert.That((row.Value, row.Colour), Is.EqualTo(("8.0", RowColour.Primary)));
     }
 
     /// <summary>A selection outlives the world it was made in, so one may name a computer this vessel does not have.</summary>

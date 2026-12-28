@@ -7,6 +7,7 @@ using Dimenship.Core.State;
 using Dimenship.Rehearsal;
 using Dimenship.Shell;
 using Dimenship.ShellModel;
+using Dimenship.ShellModel.Computing;
 using Dimenship.ShellModel.Launch;
 using Dimenship.ShellModel.Missions;
 using Dimenship.ShellModel.Story;
@@ -166,11 +167,22 @@ public sealed partial class ShellRoot : Control
         DeliverToZones(_driver.Snapshot);
         _actions.FocusRequested(OverviewId);
         ClearParkedSession();
+
+        // Once more, now that the old world's chart is gone: the graph's card was handed the new world while that chart was still
+        // parked, and a jump lands paused, so no tick would come to correct it.
+        DeliverToZones(_driver.Snapshot);
     }
 
     private void DeliverToZones(WorldSnapshot snapshot)
     {
         _lastSnapshot = snapshot;
+
+        // First, so the chart fills whatever is on screen, and a view that draws it draws it with this snapshot in it.
+        if (snapshot.Computer is { } computer)
+        {
+            _context.Parked.Get<BusyChart>().Observe(snapshot.Tick, computer.InUse, computer.Capacity);
+        }
+
         _centre.Deliver(snapshot);
         _inspector.Deliver(snapshot);
         _console.Deliver(snapshot);

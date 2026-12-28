@@ -82,6 +82,9 @@ public sealed record ComputingReport(
     /// <summary>The card's headline value: <c>12.4 / 23</c>.</summary>
     public string CardUse => $"{InUse} / {Capacity}";
 
+    /// <summary>What stands under the panel's figure, where the card has its chart's percentage: <c>MICRO-CORES · 53%</c>.</summary>
+    public string PanelUse => $"MICRO-CORES · {Percent}";
+
     /// <summary>The card's one reading row: <c>POWER 0.5 MW</c>.</summary>
     public string CardPower => $"{PowerCaption} {Power} {PowerUnit}";
 

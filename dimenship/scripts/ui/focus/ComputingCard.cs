@@ -7,31 +7,36 @@ using Godot;
 namespace Dimenship.Ui;
 
 /// <summary>
-/// The vessel's computer, as a nameplate: what the machine is and what it offers
-/// (<c>docs/superpowers/specs/2026-12-26-central-computing-card-design.md</c>, Decision 4). Placed like every other card
-/// and edgeless as the power core is, since no line carries anything to or from it.
+/// The vessel's computer: how busy it is, now and over the last ten minutes, what that draws, and what it offers
+/// (<c>docs/superpowers/specs/2026-12-28-central-computing-micro-cores-design.md</c>, Decision 9, on the card of
+/// <c>docs/superpowers/specs/2026-12-26-central-computing-card-design.md</c>). Placed like every other card and edgeless as the power core is, since
+/// no line carries anything to or from it. It is never unbuilt, and never fades.
 /// <para>
-/// Every word on it is <see cref="ComputingReport"/>'s, which the inspector's panel reads too, so the two cannot name a
-/// figure or a service differently. No tick knows the computer is there, so it carries no meter, no gauge and nothing
-/// that would promise a reading that moves. It is never unbuilt, and never fades.
+/// Every word on it is <see cref="ComputingReport"/>'s, which the inspector's panel reads too, so the two cannot name a figure or a
+/// service differently, and both are read again on every snapshot. <b>The figure moves while the game is paused and the chart does not</b>:
+/// a simulation opened then is in use at once, and has been for no time yet.
 /// </para>
 /// <para>
-/// A service's line is the one thing on it that follows the vessel (trip simulation spec, Decision 11): Simulation reads
-/// <c>NO FIELD YET</c>, faint, until a trip is home from a rock field, so the report is read again on each snapshot.
-/// </para>
-/// <para>
-/// A header and three rows, one fewer than the power card: a cell has room for a header and four, and a card that outgrew
-/// its cell would stand on the ends of the lines under it. A third service takes the last row; a fourth needs another answer.
+/// A header and four rows, which is all a cell has room for: a card that outgrew its cell would stand on the ends of the lines
+/// under it. A third service needs another answer.
 /// </para>
 /// </summary>
 public sealed partial class ComputingCard : NodeCard
 {
+    /// <summary>Wide enough for "104%" at <see cref="ShellPalette.FontMicro"/>, so the chart keeps its length when the figure gains a digit.</summary>
+    private const int PercentWidth = 30;
+
     private readonly Func<WorldSnapshot, ComputingReport?> _read;
+    private readonly Func<BusyChart> _busy;
     private ComputingReport _report;
+    private BusyChartView _chart = null!;
+    private Label _percent = null!;
     private Label _power = null!;
     private IconRow[] _services = [];
 
-    public ComputingCard(ComputingReport report, string badge, Func<WorldSnapshot, ComputingReport?> read)
+    /// <param name="read">The report as a snapshot has it.</param>
+    /// <param name="busy">The chart of the world in play, asked each time because another world has another.</param>
+    public ComputingCard(ComputingReport report, string badge, Func<WorldSnapshot, ComputingReport?> read, Func<BusyChart> busy)
         : base(
             new GraphSelection(GraphNodeKind.Computing, ComputingServices.NodeId),
             ComputingReport.Title,
@@ -40,43 +45,66 @@ public sealed partial class ComputingCard : NodeCard
     {
         _report = report;
         _read = read;
+        _busy = busy;
     }
 
     protected override void BuildBody(VBoxContainer column)
     {
+        // As a facility's card stands its rows: at the resting gap four of them make the frame outgrow its cell.
+        column.AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
+
+        // The chart is as tall as the figure beside it, and asks for nothing: a row's height is all the cell can spare.
+        var busy = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        busy.AddThemeConstantOverride("separation", ShellPalette.SpaceSm);
+        column.AddChild(busy);
+        _chart = new BusyChartView();
+        busy.AddChild(_chart);
+        _percent = new Label
+        {
+            CustomMinimumSize = new Vector2(PercentWidth, 0),
+            HorizontalAlignment = HorizontalAlignment.Right,
+            ThemeTypeVariation = ShellTheme.Value,
+        };
+        _percent.AddThemeFontSizeOverride("font_size", ShellPalette.FontMicro);
+        busy.AddChild(_percent);
+
         _power = Row(column, ShellPalette.TextDim, reading: true);
 
-        // A service that is not installed is there to be seen and not to be read as working: faint, as an absent
-        // value is everywhere else, and in ordinary text the day it is ready.
+        // A service that cannot be pressed is there to be seen and not to be read as working: faint, as an absent
+        // value is everywhere else, and in ordinary text while it can.
         _services = new IconRow[_report.Services.Count];
         for (var i = 0; i < _services.Length; i++)
         {
             var service = _report.Services[i];
-            _services[i] = Row(
-                column, service.Icon.Domain, service.CanPress ? ShellPalette.TextPrimary : ShellPalette.TextFaint);
+            _services[i] = Row(column, service.Icon.Domain, Colour(service));
         }
     }
 
     /// <summary>
-    /// Writes the report onto the rows. The snapshot is not read: the card is told to refresh with every other, and what
-    /// it shows is the scenario's. Written here and not in <see cref="BuildBody"/>, because a row's label exists only
+    /// Writes the report onto the rows. Written here and not in <see cref="BuildBody"/>, because a row's label exists only
     /// once the row is ready; a text or an icon set again to what it is costs nothing.
     /// </summary>
     public override void Refresh(WorldSnapshot snapshot)
     {
-        // Read again on every snapshot: a service's line changes with the vessel (Simulation's, when the first trip
-        // comes home from a field). A vessel's services are a fixed list, so the rows stay as they were built.
+        // A vessel's services are a fixed list, so the rows stay as they were built.
         _report = _read(snapshot) ?? _report;
 
-        // A figure in the title colour, as the power card's draw: a reading, and nothing here is a state.
-        Status(ComputingReport.UseCaption, _report.CardUse, ShellPalette.TextTitle);
+        // A figure in the title colour, as the power card's draw is, and in the warning colour with more in use than there is: rooms
+        // are then waiting for it.
+        var level = _report.IsOver ? ShellPalette.StateWarn : ShellPalette.TextTitle;
+        Status(ComputingReport.UseCaption, _report.CardUse, level);
+        _chart.Show(_busy());
+        _percent.Text = _report.Percent;
+        ShellTheme.Tint(_percent, _report.IsOver ? ShellPalette.StateWarn : ShellPalette.TextPrimary);
         _power.Text = _report.CardPower;
 
+        var services = _report.Services;
         for (var i = 0; i < _services.Length; i++)
         {
-            var service = _report.Services[i];
-            _services[i].Set(service.Icon.Name, service.CardLine);
-            _services[i].Tint(service.CanPress ? ShellPalette.TextPrimary : ShellPalette.TextFaint);
+            _services[i].Set(services[i].Icon.Name, services[i].CardLine);
+            _services[i].Tint(Colour(services[i]));
         }
     }
+
+    private static Color Colour(ComputingService service) => service.CanPress ? ShellPalette.TextPrimary : ShellPalette.TextFaint;
 }

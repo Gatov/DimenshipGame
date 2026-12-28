@@ -355,7 +355,8 @@ public sealed partial class BaseGraphFocus : PanelBase
         if (_placements.Computing is { } computerCell && ComputingReport.For(context.Scenario, snapshot, context.Catalog) is { } report)
         {
             Place(
-                new ComputingCard(report, computerCell.Badge, s => ComputingReport.For(context.Scenario, s, context.Catalog)),
+                new ComputingCard(
+                    report, computerCell.Badge, s => ComputingReport.For(context.Scenario, s, context.Catalog), () => context.Parked.Get<BusyChart>()),
                 (computerCell.Column, computerCell.Row, computerCell.Span),
                 used);
         }
