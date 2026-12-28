@@ -29,7 +29,7 @@ public static partial class WorldSave
         CheckTransports(state, catalog, errors);
         CheckSinks(state, catalog, errors);
         CheckComputer(state, catalog, errors);
-        CheckLine(state, catalog, errors);
+        CheckLine(state, errors);
         CheckTasks(state, catalog, errors);
         CheckRefits(state, errors);
         CheckMissions(state, catalog, errors);
@@ -613,9 +613,9 @@ public static partial class WorldSave
     /// <summary>
     /// A room's place in the line for the computer is the tick its batch asked, so one no play could leave is reported: a tick
     /// from before the world or after the save would put a room ahead of, or behind, every other, and one on a batch that waits for
-    /// nothing would hold the line for ever.
+    /// nothing would hold the line for ever. A facility that is no room has no batch to ask with, which <c>CheckBatches</c> holds.
     /// </summary>
-    private static void CheckLine(WorldState state, ContentCatalog catalog, List<SaveError> errors)
+    private static void CheckLine(WorldState state, List<SaveError> errors)
     {
         for (var i = 0; i < state.Vessel.Facilities.Count; i++)
         {
@@ -627,7 +627,6 @@ public static partial class WorldSave
 
             var problem =
                 state.Vessel.Computer is null ? "on a vessel with no computer to wait for."
-                : catalog.Facility(facility.Archetype) is { } kind && !EngineOrderWorld.IsRoom(kind) ? $"on '{facility.Id}', which waits for no computer."
                 : batch.StartedLots > 0 ? "on a batch with a run started, which waits for nothing."
                 : null;
             var fault = problem is not null ? $"is {asked} {problem}"

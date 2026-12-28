@@ -176,7 +176,7 @@ The full contract is in `src/Dimenship.Core/CLAUDE.md`; these are the rules any 
 - **A tick advances expeditions, then the rooms' calls, then transport, then the enrolling of bots, then commissioning, then production, then sending home**, and
   `SimulationEngine.Tick` is the one place that order is written.
 - **`(catalog, state)` is sufficient**: advancing 500 ticks, saving, loading and advancing 500 more
-  equals advancing 1,000, byte for byte. Saves are version 19; versions 1 to 18 are refused and nothing upgrades them.
+  equals advancing 1,000, byte for byte. Saves are version 20; versions 1 to 19 are refused and nothing upgrades them.
 - **Anything outside the kernel changes the world through `SimulationEngine.Execute(Command)`**
   (the shell through `ShellActions.Execute`). Every command validates before it mutates, so a
   refusal changes nothing.
@@ -194,6 +194,8 @@ The full contract is in `src/Dimenship.Core/CLAUDE.md`; these are the rules any 
   and never saved, so nothing has to be settled by a cancel, a hold, an eject or a load.
 - **A bot is an individual**: the roster (`WorldState.Bots`) says who each whole bot of a hangar's free stock is, what is fitted
   in its sockets and which program it keeps, and the two always agree. What a bot can do is read off its build and never stored. A launch names the bots that fly.
+- **The computer's micro-cores are a limit, counted live** (`CoreUse`): a room whose batch is ready waits in line for them, what has started is never stopped, and
+  one room may always work.
 - **The planner's supply is the main hold's free stock and nothing else** (present less what calls,
   deliveries and booked tasks have set aside). Do not reintroduce netting of buffers, belts or queued output.
 

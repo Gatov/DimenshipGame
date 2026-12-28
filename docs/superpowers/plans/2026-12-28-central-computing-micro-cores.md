@@ -1,6 +1,6 @@
 # Central Computing's Micro-Cores: Implementation Plan
 
-Status: Draft, 2026-12-28. Not built.
+Status: Part 1 (Tasks 1 to 5, the kernel) is built, 2026-12-28. Part 2 (Tasks 6 to 9, the screens) is not.
 Spec: `docs/superpowers/specs/2026-12-28-central-computing-micro-cores-design.md`, approved by the owner on 2026-12-28. The plan
 argues from the spec, and an executor reads both. Issue #141 is the design's ticket.
 
@@ -55,6 +55,20 @@ have nothing to compete for. The limit has to exist before anything can be spent
   under the pointer. While it is off it is the faint words `SIMULATE · COMPUTER BUSY`. The computer's panel and a replay's button give the numbers.
 - **The shell closes a simulation by one rule, asked every frame:** the kernel has one open, no setup is up and none is playing. A closed setup, a closed trip, another
   feed featured, a demo jump and a loaded save all come to that, so none of them needs to remember to send the command.
+
+## As built
+
+Where Part 1 differs from the text of its tasks.
+
+- **The first in line with enough free says `WAITING FOR MICRO-CORES` and no more.** The plan had `ANOTHER FACILITY IS FIRST` for every room with enough free, which is false for this one: it
+  starts on the next tick, and is seen so on the tick another lets its batch go, or while paused after a hold. The kernel tells the two apart, in
+  `RoomState.ForCores` (`CoreWait`: what it needs, what is free, whether another is first).
+- **Who is first in line is `CoreUse.FirstInLine`**, and not the engine's, because the snapshot says it too and is never handed the engine.
+- **A target's stages count nothing in a program's length.** The target is one action, whatever picks it. No facility's program has one today.
+- **A save that names another computer than its scenario is not drift**, only one that has a computer where the scenario has none, or the other way about. An upgrade will change the id.
+- **Until Part 2, Central Computing's card shows the draw to be on (0.3 MW) and the capacity**, neither of them live, so it reads less than the computer draws.
+- **`ComputerId` is with the other content ids**, in `ContentIds.cs`. In the tests a dock is made by `ContentTree.WithDock`, since one may use nothing at work.
+- **Random play closes an open simulation before its finishing part**, which is played with the remedies the room programs' design names and nothing else in the way.
 
 ## Review Focus
 
@@ -216,18 +230,18 @@ otherwise                                      -> no
 **Files:** create `tests/Dimenship.Core.Tests/Orders/CoreWitness.cs`, `tests/Dimenship.ShellModel.Tests/ComputerSizeTests.cs`. Modify `RandomPlayer.cs`, `RandomPlayTests.cs`,
 `src/Dimenship.Core/CLAUDE.md`, `dimenship/content/CLAUDE.md`, `docs/design/balance.md`.
 
-- [ ] **Step 1: the witness.** After every tick of random play it sums the use from content and the save's own fields, never asking `CoreUse`, and answers a fault when a batch started over the capacity while another room was
+- [x] **Step 1: the witness.** After every tick of random play it sums the use from content and the save's own fields, never asking `CoreUse`, and answers a fault when a batch started over the capacity while another room was
   working, when a room that asked later started before one that still waits, or when a room has waited and no room works. Break each rule once by hand to see it caught.
-- [ ] **Step 2: the player opens and closes a simulation**, on a `Random` of its own, so that no recorded seed's other actions move. A refusal changes nothing, as for every command. The gate asserts that the sessions
+- [x] **Step 2: the player opens and closes a simulation**, on a `Random` of its own, so that no recorded seed's other actions move. A refusal changes nothing, as for every command. The gate asserts that the sessions
   between them opened one, were refused one and had a room wait for cores.
-- [ ] **Step 3: the sizing rule**, `TheFirstComputer_IsSizedByItsRule`: from the demo's last checkpoint, `F` is every built facility's `Cores` with its working share. It is 12,550 today. Then
+- [x] **Step 3: the sizing rule**, `TheFirstComputer_IsSizedByItsRule`: from the demo's last checkpoint, `F` is every built facility's `Cores` with its working share. It is 12,550 today. Then
   `capacity * 10 >= (F + max) * 11`, `capacity * 10 < (F + max) * 11 + 10_000` and `capacity < F + simulation + research`, with a message that gives the capacities allowed (22,605 to 23,604).
-- [ ] **Step 4: `NoBeatOfTheDemo_WaitsForCores`**: played through as the checkpoint tool plays it, no room ever reads `NoCores`, and the last checkpoint's tick is the one recorded before Task 1.
-- [ ] **Step 5: the unfinished vessel.** Every script in `tools/Dimenship.Replay/scripts/unfinished/` finishes its slot, under `attentive` and `relaxed`, run side by side.
-- [ ] **Step 6: the Medium tests**, in Release: `dotnet test DimenshipGame.sln -c Release --filter "TestCategory!=Slow"`.
-- [ ] **Step 7: the notes.** In the kernel's: a section *The computer* (`CoreUse` is the one sum, the line is the batches', one room may always work, a simulation is one fact), version 20 in *Save format*, the draw's place in the tick.
+- [x] **Step 4: `NoBeatOfTheDemo_WaitsForCores`**: played through as the checkpoint tool plays it, no room ever reads `NoCores`, and the last checkpoint's tick is the one recorded before Task 1.
+- [x] **Step 5: the unfinished vessel.** Every script in `tools/Dimenship.Replay/scripts/unfinished/` finishes its slot, under `attentive` and `relaxed`, run side by side.
+- [x] **Step 6: the Medium tests**, in Release: `dotnet test DimenshipGame.sln -c Release --filter "TestCategory!=Slow"`.
+- [x] **Step 7: the notes.** In the kernel's: a section *The computer* (`CoreUse` is the one sum, the line is the batches', one room may always work, a simulation is one fact), version 20 in *Save format*, the draw's place in the tick.
   In the content's: `computers.json`, `computing.model`, the two fields of a facility. In `balance.md`: the figures, their rule, and 11 MW.
-- [ ] **Step 8: commit** `test: random play holds the computer to its limit, and a rule sizes the first one`.
+- [x] **Step 8: commit** `test: random play holds the computer to its limit, and a rule sizes the first one`.
 
 ---
 

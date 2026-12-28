@@ -287,6 +287,24 @@ public class CoreLineTests
         Assert.That(read.Errors.Select(e => (e.Path, e.Message)), Is.EqualTo(new[] { ($"vessel.facilities[{index}].batch.askedAtTick", says) }));
     }
 
+    /// <summary>It would be first in line for ever, since nothing ever steps it as a room.</summary>
+    [Test]
+    public void ABatchThatAsks_OnAFacilityThatIsNoRoom_IsRefused()
+    {
+        var world = Three(RoomForTwo)
+            .Schematic(new SchematicId("gather"), new ItemAmount(Ore, 10), FacilityType.Extractor)
+            .Producer(new ExecutorId("collector"), FacilityType.Extractor, new SchematicId("gather"), commandable: false, coresWorking: 500);
+        var engine = world.Engine();
+        Ordered(engine, A, 1);
+        Until(engine, () => Room(engine, A).Batch is not null);
+        var taken = Room(engine, A).Batch!;
+        engine.State.Vessel.Facilities[^1].Batch = new Batch { Job = taken.Job, Lots = 1, AskedAtTick = 1 };
+
+        var read = WorldSave.Read(WorldSave.Write(engine.Catalog, engine.State), engine.Catalog, new[] { world.Scenario() });
+
+        Assert.That(read.Errors.Select(e => e.Path), Is.EqualTo(new[] { "vessel.facilities[3].batch.job" }), "the batch itself, which no such facility has");
+    }
+
     [Test]
     public void AnAskingTick_OnAVesselWithNoComputer_IsRefused()
     {

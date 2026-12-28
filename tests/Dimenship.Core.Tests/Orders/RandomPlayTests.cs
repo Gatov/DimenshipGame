@@ -183,6 +183,24 @@ public class RandomPlayTests
     }
 
     /// <summary>
+    /// The computer's limit in play (micro-cores spec, Decisions 4 and 6): after every tick <see cref="CoreWitness"/> found no batch started over it
+    /// beside another at work, nobody passed in the line and no wait while nobody works, and every simulation was opened or refused as
+    /// its own sum said. The sessions must have come to all of that between them, or a pass says nothing.
+    /// </summary>
+    [Test, Category("Medium")]
+    public void RandomPlay_HoldsTheComputerToItsLimit()
+    {
+        Assert.That(Sessions.Value.Select(p => p.Fault).OfType<string>(), Is.Empty);
+
+        var came = Sessions.Value.SelectMany(p => p.Computer).GroupBy(c => c.Key).ToDictionary(g => g.Key, g => g.Sum(c => c.Value));
+        TestContext.Out.WriteLine(string.Join(", ", came.OrderBy(c => c.Key).Select(c => $"{c.Key} {c.Value}")));
+        foreach (var what in new[] { "opened", "closed", "refused", "waited", "several" })
+        {
+            Assert.That(came.GetValueOrDefault(what), Is.Positive, what);
+        }
+    }
+
+    /// <summary>
     /// A hold and a cancel of a refit, tried wherever its order can stand (Decision 9). Each answer was judged as it came by
     /// what the player had watched happen (<c>RandomPlayer.MustBeRefused</c>), so a wrong one is a fault of its session; what
     /// is asked here is that there was one of each. On the vessel made for it: only there is a bot sure to come home on

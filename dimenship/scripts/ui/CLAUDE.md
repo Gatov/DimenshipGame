@@ -200,7 +200,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   whoever it is for; the product alone while a reactor has found no source), under it what each run of the room's
   `Recipe` loses (`RecipeLoss.EachRun`: `EACH RUN 250 kg MATTER MIX → 50 kg · 200 kg LOST`, issue #98; hidden with no
   recipe, and for every factory recipe, which turns kilograms into pieces), WAIT in the colour of the STATUS row above it (`RoomControls.Refresh` is handed it and chooses none) with, under it, a button to what the wait names (`RoomReport.WaitSubject`, captioned by `Labels.WaitSubject`: `INSPECT {storage or facility}` selects it, `SHOW ORDERS` clears the selection to ORDERS, `GO TO LAUNCH PAD` is that command; hidden when the wait names nothing; issue #80), and between the two, in `StateWarn`, how to get a factory going that waits for a part nobody makes (`InspectorView.WayOut`), TIME shares (named by
-  `WaitText.Time`, so the share the wait line calls NO POWER is NO POWER too), NEEDED from `RoomReport.Needs` (always
+  `WaitText.Time`, so a share holds the words of the wait line, and the one that counts two waits names both: NO POWER OR MICRO-CORES), NEEDED from `RoomReport.Needs` (always
   for a reactor, for a factory only when something is needed of it), and
   LOCAL STORAGE under them. **A pad's MISSION line** ends in the feed's own countdown, `SITE IN 0:16` or `HOME IN 1:58`
   (`TripClock.Countdown`), and its graph card's line is `Labels.CardLine`, which drops the site and what is aboard while
