@@ -21,8 +21,10 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   vessel**, because the spec asks only that it hold the keys; Space does nothing while it is up, because a focused button
   would take it as a press, and Esc closes the bay picker, then the screen. A key or click during the rise
   finishes it and is spent there, the presenter's keys excepted, and `Revealing` says it is still rising.
-  **Its content is hidden, not merely transparent, while the glass rises**: the craft, the thumbnails and
-  the site are drawn through the projection shader, which writes its own colour and ignores a modulate.
+  **Its content is hidden while the glass rises, and a row is then lit or fully transparent, never between**: the craft, the thumbnails and
+  the site are drawn through the projection shader, which writes its own colour and ignores a modulate, so a fade would show them whole at once;
+  at no alpha at all the engine skips the row and its children. **Never wrap the stage in a `ClipChildren`**: the site's `HexWindow` is one, and
+  one inside another draws its white mask over the scene.
   **A mission type the story still holds back is drawn, dashed, and cannot be pressed** (step C): in
   Campaign before the lawyer's plate is acknowledged, Investigation is a `DashedPanel` (the glass with a dashed
   `ProjectionLine` outline, a lock, the type's name, `AWAITING A REQUEST` and the composer's reason in a
