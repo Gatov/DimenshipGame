@@ -101,7 +101,7 @@ Sizes are of `master` at `d1e95ab`, and those of components 3 and 4 at `98b0449`
 | [x] | 3 | **The tools** | 2,937 | K | `ReplayReport.Format` is 229 lines, `ReplayScript.Parse` 146; the number format is written twice |
 | [x] | 4 | **Graph and drawing** (Shell) | 3,913 | M | `SvgStrokes.ReadPath` is 200 lines; `GraphRouting.Ports` 123; three serializers for sidecars, each with its own reading and refusals |
 | [x] | 5 | **The base graph** (Godot) | 3,571 | G | `ExecutorCard.Refresh` is 150 lines, `BaseGraphFocus.BuildEdges` 131; loops that empty a container by hand, which `ShellTheme.Clear` does |
-| [ ] | 6 | **The shell's frame** (Godot) | 4,024 | G | `ShellRoot` is the file changed most often since 12 December; `WireActions` 113 lines, `BuildMenuBar` 98 |
+| [x] | 6 | **The shell's frame** (Godot) | 4,024 | G | `ShellRoot` is the file changed most often since 12 December; `WireActions` 113 lines, `BuildMenuBar` 98 |
 
 **After component 1, stop and look:** what it found, what it cost, and whether four reviewers earned their tokens. A
 subagent started inside a subagent used about 66,000 tokens before doing any work, and a pass starts five agents. If
@@ -194,7 +194,7 @@ file is followed to its new place.
 3 tools/*/*.cs
 4 src/Dimenship.Shell/{Graph*,Svg*,StrokeTrace,BayLayout,FlowBands,SelectionHalo,ArtSidecar,FrameArtSerializer,SceneArtSerializer,RigSerializer,MountedArt}.cs
 5 dimenship/scripts/ui/focus/*.cs
-6 dimenship/scripts/*.cs dimenship/scripts/ui/{AudioBuses,LayoutController,LayoutStore,MusicPlayer,PanelBase,PanelRegistry,Rail,Settings,SettingsApplier,SettingsOverlay,SettingsStore,ShellActions,ShellContext,ShellRoot,SimulationDriver,StatusBar,Zone}.cs
+6 dimenship/scripts/*.cs dimenship/scripts/ui/{AudioBuses,LayoutController,LayoutStore,MusicPlayer,PanelBase,PanelRegistry,Rail,Settings,SettingsApplier,SettingsOverlay,SettingsStore,ShellActions,ShellContext,ShellRoot,SimulationDriver,StatusBar,UserFile,Zone}.cs
 7 src/Dimenship.Core/Content/JsonContentSource*.cs src/Dimenship.Core/Content/Json/{ContentFiles,ContentJsonContext}.cs src/Dimenship.Core/Content/{ContentLoad,DirectoryContentFileSystem}.cs
 8 src/Dimenship.Core/Content/{Archetypes,BotAcceptance,BotBuild,BotDesignation,BotOutcome,BotParts,BotReading,ContentCatalog,ContentIds,ItemAcceptance,Scenario,StoryLock,TargetKinds,WeaponPart}.cs
 9 src/Dimenship.Core/Content/{FieldTrip*,FieldRun,FieldRules,FieldTrace,Flight,Steering,SwarmRules,BotDamage,RunNote,SeededSequence,SiteWork}.cs

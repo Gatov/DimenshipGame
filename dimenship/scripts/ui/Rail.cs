@@ -23,10 +23,10 @@ public sealed partial class Rail : HBoxContainer
         CustomMinimumSize = new Vector2(0, 26);
         AddThemeConstantOverride("separation", ShellPalette.SpaceXs);
 
-        foreach (var descriptor in _registry.OfKind(ZoneKind.Focus).OrderBy(d => d.Title))
+        foreach (var descriptor in _registry.OfKind(ZoneKind.Focus))
         {
             var id = descriptor.Id;
-            // The descriptor's own title, because FocusOrder sorts by it and the accelerators follow.
+            // The descriptor's own title, because the registry sorts by it and the accelerators follow.
             var button = new Button { Text = descriptor.Title };
             button.Pressed += () => _actions.FocusRequested.Invoke(id);
             _focusButtons[id] = button;

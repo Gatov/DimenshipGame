@@ -226,3 +226,52 @@ Both were read in the code of the starting commit (`8b67ed4`) and not seen in th
   `ComputingCard.Refresh` (`ComputingCard.cs:61`): it does read the snapshot, as its first line says. Not done: a comment is edited where its code is, and none of this code changed.
 - **The halo's soft pass is a bare `3f`** (`NodeCard.cs:371`), "as under a laser trace", and `LaserArt.HaloWidths` is that number, which the mission scene uses already. Fix: that
   constant. Not done: no line fewer, and the graph would name a file of the demo's until X1 gives the glass a folder of its own.
+
+## 6. The shell's frame
+
+### Faults, which a pass may not mend
+
+Each was read in the code of the starting commit (`859ab2a`) and not seen in the running game.
+
+- **A volume or the interface scale jumps back when another setting on its tab is pressed.** The toggles and the dropdowns commit
+  `graphics with { ... }` and `sound with { ... }` of the settings as they were when the tab was built (`SettingsOverlay.cs:271`, `325`), and a slider
+  changes a setting without building the tab again. So with MUSIC VOLUME set to 30% and SOUND EFFECTS pressed after it, the music is back at its
+  old level, on disk as well, and the interface scale goes the same way with NEBULA BACKDROP. Fix: each handler revises `Settings.Current`, as the sliders
+  do. Not done: what a press does would change. The one here most worth an issue.
+- **A vessel that has faulted can still be stepped.** `Step` (`SimulationDriver.cs:118`) does not ask for `FaultMessage`, and a fault leaves the driver paused, so `.` and the
+  step button advance the engine that threw. Every other entry refuses, and the comment on `Execute` says that all do. Space makes the bar read RUNNING
+  ×1 over a clock that stands. Fix: both ask first. Not done: what the keys do would change.
+- **The layout is written to disk on every selection.** `LayoutController.OpenInspector` (`LayoutController.cs:138`) saves whether or not it changed anything, and it runs
+  on each click on a card. `Focus` and `OpenConsoleOn` do the same. Fix: keep the state last saved and leave out an equal one, as `Settings.Persist` does. Not
+  done: when a file is written would change.
+- **The attention button builds the base graph again for a reason that is gone.** `OpenNextItem` (`StatusBar.cs:260`) always asks for the graph, which mounts it afresh, since the old card would
+  stay lit otherwise. The graph has since come to be told of a selection made elsewhere (`ShellRoot`, `SelectionChanged`). Fix: show the graph first and only where another view is up,
+  then select, as GO TO LAUNCH PAD does. Not done: the halo would pulse where it is now drawn settled.
+
+### Outside the frame's files
+
+- **What needs the player is decided in Godot code.** Which facilities, lines and alerts count, how they are summed up and which of the four words the health reads
+  (`StatusBar.cs:153` to `184`, `210`, `281`) is a rule no test reaches, which the notes ask to be a projection's. Fix: a reading beside `ExecutorCondition` or in `Dimenship.ShellModel`, and the bar draws it. Not
+  done: a new type with its tests, in component 14 or 18.
+- **The driver's clock needs nothing of Godot but a `Node` and `PushError`.** The speeds, what PLAY returns to, the fraction of a tick and the reset when an order finishes (`SimulationDriver.cs`) have no
+  test. Fix: a clock in `Dimenship.ShellModel` that the driver feeds with a frame's time. Not done: more to read, and a larger change than a pass makes.
+- **A panel says its id and its title, and `ShellRoot.RegisterPanels` says both again.** The seven agree today and nothing checks it: the rail and the pickers show one and the zone's heading the other. Fix: the panel's title from its descriptor. Not
+  done: the panels belong to components 5, 21, 24 and 26.
+- **`dimenship/scripts/ui/panels/OverviewFocus.cs.uid` has no script beside it**, and nothing refers to it. Fix: drop it. Not done: component 26.
+- **Two notes say what is not so.** The root `CLAUDE.md` has `ImplicitUsings` on in every project, and `Dimenship.csproj` does not set it; `ui/CLAUDE.md:31` names `Labels.Issue`, which is gone. Not done:
+  neither speaks of what this pass changed.
+
+### Inside them, and left
+
+- **Nothing the game ships reaches the scenario's intro.** No scenario has one, so `ShellLaunch.TakeIntro`, `ShellRoot.OpenIntro`, `IntroRequested` and the Vessel menu's *Introduction* wait for content that adds one, as the notes
+  say. `ShellRoot._introPending` is also `ShellLaunch`'s own flag kept a second time: the first frame with a size could take it there, about ten lines fewer. Not done: whether to keep the path is the
+  owner's, and no look at the game can check a change to it.
+- **`ClearParkedSession` keeps what is the session's and drops what is the world's** (`ShellRoot.cs:189`), so its name says the opposite. Fix: `ClearParkedWorld`. Not done: `MissionMonitorPanel` and the
+  notes name it, and no line is saved.
+- **PAUSE and STEP on the bar are bound to the driver and not to `ShellActions`** (`StatusBar.cs:77`), against the rule in the notes, and a speed button has no action to be bound to. The delegates are the
+  same ones, so nothing differs. Not done: a line more.
+- **The settings are applied three times before the first shell opens**, by the `MusicPlayer` autoload, the start screen and the shell, and the last two say the engine is still on `project.godot`'s values. Harmless, and a net should the
+  autoload go. Not done: no gain.
+- **Comments that say what is no longer so.** `SettingsOverlay.cs:16` (the start screen has a theme), `370` (there is no ACTIVATE button) and `447` (the reason stands in `LayoutController` now). `SimulationDriver.cs:33` (`DemoHost`
+  sets the speed) and `278` (a `cref` to an `Advance` the driver does not have). `Zone.cs:10` (there is no collapse control). `StatusBar.cs:335` (two buttons and not three, and a zone's picker is a glyph alone as well).
+  `Settings.cs:12` (eleven values and not nine). Not done: a comment is edited where its code is, and none of this code changed.

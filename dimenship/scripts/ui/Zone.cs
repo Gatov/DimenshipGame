@@ -81,13 +81,20 @@ public sealed partial class Zone : VBoxContainer
             TooltipText = "CHANGE PANEL",
             Visible = _showPicker,
         };
-        _picker.GetPopup().IdPressed += OnPickerIdPressed;
         header.AddChild(_picker);
 
         _host = new MarginContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         AddChild(_host);
 
-        RebuildPicker();
+        // Filled once: every panel is registered before a zone is built.
+        var offered = _registry.OfKind(_kind).ToList();
+        var popup = _picker.GetPopup();
+        for (var i = 0; i < offered.Count; i++)
+        {
+            popup.AddItem(offered[i].Title, i);
+        }
+
+        popup.IdPressed += id => PanelChosen?.Invoke(offered[(int)id].Id);
     }
 
     /// <summary>
@@ -194,34 +201,5 @@ public sealed partial class Zone : VBoxContainer
     {
         _lastSnapshot = snapshot;
         _current?.OnSnapshot(snapshot);
-    }
-
-    private void RebuildPicker()
-    {
-        var popup = _picker.GetPopup();
-        popup.Clear();
-
-        var options = _registry.OfKind(_kind).OrderBy(d => d.Title).ToList();
-        for (var i = 0; i < options.Count; i++)
-        {
-            popup.AddItem(options[i].Title, i);
-            popup.SetItemMetadata(i, options[i].Id.Value);
-        }
-    }
-
-    private void OnPickerIdPressed(long id)
-    {
-        var popup = _picker.GetPopup();
-        var index = popup.GetItemIndex((int)id);
-        if (index < 0)
-        {
-            return;
-        }
-
-        var value = popup.GetItemMetadata(index).AsString();
-        if (!string.IsNullOrEmpty(value))
-        {
-            PanelChosen?.Invoke(new PanelId(value));
-        }
     }
 }

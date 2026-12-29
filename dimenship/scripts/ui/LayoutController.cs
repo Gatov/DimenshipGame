@@ -81,15 +81,9 @@ public sealed class LayoutController
         // Dragged fires per mouse-motion frame for the whole duration of a drag; persisting on
         // every one of those would mean a disk write per frame. Update the in-memory layout live
         // so the split tracks the pointer, and defer the write to DragEnded, which fires once.
-        _inspectorSplit.Dragged += offset =>
-        {
-            _state = _state with { InspectorSplitOffset = (int)offset };
-        };
+        _inspectorSplit.Dragged += offset => _state = _state with { InspectorSplitOffset = (int)offset };
         _inspectorSplit.DragEnded += Persist;
-        _consoleSplit.Dragged += offset =>
-        {
-            _state = _state with { ConsoleSplitOffset = (int)offset };
-        };
+        _consoleSplit.Dragged += offset => _state = _state with { ConsoleSplitOffset = (int)offset };
         _consoleSplit.DragEnded += Persist;
     }
 
@@ -198,11 +192,9 @@ public sealed class LayoutController
     /// </summary>
     private void Persist()
     {
-        if (!_own)
+        if (_own)
         {
-            return;
+            LayoutStore.Save(_state);
         }
-
-        LayoutStore.Save(_state);
     }
 }

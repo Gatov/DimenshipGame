@@ -118,7 +118,7 @@ public sealed class ShellActions
     /// </summary>
     public required Action<MissionId?> SimulationRequested { get; init; }
 
-    /// <summary>Focus views selectable by Ctrl+1..Ctrl+N, in registration order.</summary>
+    /// <summary>Focus views selectable by Ctrl+1..Ctrl+N, in the rail's order.</summary>
     public IReadOnlyList<PanelId> FocusOrder { get; set; } = Array.Empty<PanelId>();
 
     /// <summary>
@@ -148,9 +148,12 @@ public sealed class ShellActions
 
     public void Handle(InputEvent @event)
     {
-        if (@event is InputEventKey { Pressed: true, Echo: false } presenter
-            && !presenter.CtrlPressed && !presenter.ShiftPressed && !presenter.AltPressed
-            && PresenterCommandFor(presenter.Keycode) is { } command)
+        if (@event is not InputEventKey { Pressed: true, Echo: false } key)
+        {
+            return;
+        }
+
+        if (!key.CtrlPressed && !key.ShiftPressed && !key.AltPressed && PresenterCommandFor(key.Keycode) is { } command)
         {
             // Before the Suspended check, and deliberately: a briefing holds Suspended, and a
             // presenter resets most often while one is up. Behind the gate, the keys would work
@@ -160,11 +163,6 @@ public sealed class ShellActions
         }
 
         if (Suspended)
-        {
-            return;
-        }
-
-        if (@event is not InputEventKey { Pressed: true, Echo: false } key)
         {
             return;
         }
