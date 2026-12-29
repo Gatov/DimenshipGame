@@ -1,6 +1,7 @@
 # Central Computing Scans for Sites: Implementation Plan
 
-Status: Approved by the owner, 2026-12-29. Being built.
+Status: Built, 2026-12-29. The kernel's and ShellModel's `Slow` and `Medium` tests, the random player at the Ship Wreck first, are still to run: the owner
+parked them until mid-January. *As built*, at the end, says where it differs.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
@@ -343,3 +344,30 @@ FromMarasReply_TheCampaignPlaysToTheShipWreck_AndEnds()
   on #147 the owner's answer to its first question.
 - [ ] **Step 9: Commit**, `feat: the campaign goes on to a scan and the first fight`, and add to the project memory
   `long-tests-parked-until-mid-january`: this change's `Slow` and `Medium` tests of the kernel and of ShellModel, the random player at the Ship Wreck first.
+
+## As built
+
+Everything above. What differs from it:
+
+- **The Lost Ship is the Ship Wreck** (the owner, before Task 1), its id and its story flag `ship_wreck` included.
+- **The content is 0.9.0 and the save version 21**, each moved once, and the checkpoints were recorded again then. The last task records them the same.
+- **The kernel's four sentences about a location name the site with its article**, `The coordinates of the Ship Wreck are obsolete. Scan again.`, since the new name reads
+  wrongly without it.
+- **A save with a scan under way on content with no site to find is refused** at `vessel.computer.scanDone`. Its last tick would throw.
+- **A launch called back after its location's time has run out leaves the location obsolete with no line in the log.** The panel and the launch screen say it.
+- **The progress and the find stand under SCAN FOR SITES**, and not between it and what the scan needs: above it, a press would move the button from under the pointer.
+- **A service at work is lit** (`ComputingService.IsLit`), on the card and on the panel, or a scan would be drawn faint like something that cannot be used.
+- **What the line beside CANCEL says is chosen in the model** (`LaunchNote`): the chosen site's lock first, then the mission's note, then what the launch would do.
+- **The launch screen's two pictures frame the scene's own `ship` place** where it has one. They framed the middle of the drawing, where the wreck is not, and were empty.
+- **A bay keeps its bot when the other pad launches.** The latest crew sent only fills bays now: one bot sent from Pad 2 took the second out of a crew set up on Pad 1.
+- **The playthrough asks the plan ASSEMBLE shows whether the hold is short**: something a fighter lacks and nobody aboard would make. A rule of its own over the hold's
+  metal and rock would have been a second planner.
+- **The playthrough needed no larger limit.** From Mara's reply to the crew's return is 1,140 ticks, with one scan and no bot lost. A second test starts it on a vessel whose
+  first crew is lost and whose hold is empty (`ACrewLostAtTheShipWreck_IsBuiltAgain_AndSentToTheNextOne`), since the shipped fighters do not lose.
+- **No row in `docs/README.md`**, which lists no dated document.
+
+**Known limits, left as they are**
+
+- A launch screen shows a site's name tight on the first of its two lines, as it did before.
+- **Not run**: every `Slow` and `Medium` test, `TheCampaign_TeachesSpreadOut_AfterMarasReply` among them, which was corrected for the two new beats, and
+  `tools/replay-diff.sh`.

@@ -77,7 +77,7 @@
       "botLimit": 2,
       "unlock": "ship_wreck",
       "scan": { "goodForTicks": 14400 },
-      "notes": "The first fight: a small ship that never had a crew drifts in the void, silent, and the drones of the AI that took it over guard it. The ship does not move, shoot or answer. Every trip meets a new swarm of the same make. It waits for the story flag 'ship_wreck', which no beat records yet, so in a campaign nothing of a fight shows; in every other scenario the story keeps nothing of it back. It has to be found by a scan, and its coordinates are good for 14,400 ticks, four hours aboard. Every number is a placeholder for the owner to tune: no fight has been balanced or timed."
+      "notes": "The first fight: a small ship that never had a crew drifts in the void, silent, and the drones of the AI that took it over guard it. The ship does not move, shoot or answer. Every trip meets a new swarm of the same make. It waits for the story flag 'ship_wreck', which the campaign's lesson of the first fight records, so nothing of a fight shows before it, the publisher demo included; in every other scenario the story keeps nothing of it back. It has to be found by a scan, and its coordinates are good for 14,400 ticks, four hours aboard. Every number is a placeholder for the owner to tune: no fight has been balanced or timed."
     }
   ]
 }

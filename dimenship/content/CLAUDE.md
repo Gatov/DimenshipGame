@@ -38,10 +38,10 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   name a flag too** (drone swarm spec, Decision 20; `CheckUnlocks`), and the loader holds what waits together: some site waits for the
   flag, or nothing could record it; a site of a purpose that waits names the same flag; and a basic set of a purpose that is open holds no
   part that waits. A tool may name none, since it waits with its purpose, and a program has none to name. **Everything of a fight waits for
-  `ship_wreck`, which nothing records yet**, so nothing of it shows in a campaign or the demo (`LockedFightTests`).
+  `ship_wreck`**, which the campaign's DIRECTIVE 11 records, two lessons after the demo's end, so nothing of it shows in the demo (`LockedFightTests`).
 - **One site may have to be found** (`2026-12-29-computer-scans-for-sites-design.md`, Decision 5): `"scan": { "goodForTicks" }` on it, and a second
   such site is refused. A computer's `scan` is `workTicks` and an optional `unlock`, a story flag that need be no site's (`StoryLock.IsWaitedFor`;
-  shipped, `recon`). `goodForTicks` counts from the find, and only stops new launches (`SiteLocation`).
+  shipped, `recon`, which the campaign's DIRECTIVE 10 records). `goodForTicks` counts from the find, and only stops new launches (`SiteLocation`).
 - **A scenario may open with bare slots** (unfinished vessel spec, Decision 6),
   in any scenario and beside `basedOn`. `unfinished`
   (`{ material, prices, linesLeftUnbuilt, slots: [{ facility, supplyLine, history }] }`) names the

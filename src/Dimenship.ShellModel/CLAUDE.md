@@ -41,11 +41,15 @@ steps are suggested and never hold it back**, a crew's replay asked why and a si
 `2026-12-27-demo-shows-why-and-tries-it-design.md`, Decision 2, and `DemoPlaythrough` plays both through their models unless told `tools: false`),
 and after them the campaign's `share_field`, DIRECTIVE 9 (mining bot programs spec, Decision 10: every miner aboard keeps
 a program of the player's whose target skips a taken rock, and two bots fly it; both lessons ask it of the roster, `OwnMinerPrograms`,
-and not of what a new bot starts on), in a straight line: each
+and not of what a new bot starts on), and then the two that lead to the first fight (`2026-12-29-computer-scans-for-sites-design.md`, Decision 11): `scan`,
+DIRECTIVE 10, and `ship_wreck`, DIRECTIVE 11, **each recording as its briefing closes the story flag of what it asks for** (`recon`, `ship_wreck`), as the
+lawyer's chat does and no other beat. Their steps ask for a location and never for a good one, and for a crew delivered, so a scan that has ended, a location used or run
+out and a crew lost leave no beat standing still. All in a straight line: each
 is entered once, so a beat's index is all a checkpoint needs to name it. **The publisher's demo ends at the reply**
 (`PublisherDemo.DemoEnds`, `DemoBeatCount` thirteen, `DemoIsOver`): the overlay's glance reads finished there, so the
 rehearsal's autopilot stops, the checkpoints are the thirteen, and `DemoPlaythrough.Run` stops there unless asked for the
-campaign (`campaign: true`), which edits the bot's target on `ProgramScreen` and launches two through the composer. `DemoState` is
+campaign (`campaign: true`), which edits the bot's target on `ProgramScreen` and launches two through the composer, then scans, assembles two fighters and sends them; a lost crew is
+the same position as none, read off the snapshot, so it scans, mines and builds again (`ACrewLostAtTheShipWreck_IsBuiltAgain_AndSentToTheNextOne`). `DemoState` is
 the snapshot and what the kernel cannot say: the tick the lead went to Mara (`LeadSubmittedAt`) and the shell's facts, one
 `ShellFacts` (`PublisherDemo.Facts`, handed to `Observe` and `WouldTick` by the caller): whether a camera is fitted, and camouflage, since a bot
 still on the Robotics screen is in no snapshot, and whether a crew's replay was asked why and a simulation tried the lesson

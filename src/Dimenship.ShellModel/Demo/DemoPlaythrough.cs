@@ -54,6 +54,8 @@ public static class DemoPlaythrough
     private static readonly ItemId Surveyor = new("surveyor");
     private static readonly PurposeId Mining = new("mining");
     private static readonly PurposeId Evidence = new("evidence");
+    private static readonly PurposeId Combat = new("combat");
+    private static readonly StratumId ShipWreck = new("ship_wreck");
 
     /// <summary>
     /// The most ticks one run plays: two hours, well past the presenter's path of under one, so a
@@ -97,8 +99,11 @@ public static class DemoPlaythrough
     /// The publisher's demo ends at Mara's reply (<see cref="PublisherDemo.DemoEnds"/>), so the run stops as the director
     /// leaves it, the next beat on its briefing and never entered, and the last line is <c>reply -&gt; share_field</c>:
     /// the checkpoints are the demo's thirteen and no more. <paramref name="campaign"/> true plays on to the campaign's
-    /// end, through <c>share_field</c>: the same program's target given <c>sort by locks low first</c> above its sort by
-    /// distance and applied, then two bots launched on it through the launch screen.
+    /// end. In <c>share_field</c> the same program's target is given <c>sort by locks low first</c> above its sort by
+    /// distance and applied, then two bots are launched on it through the launch screen. In <c>scan</c> SCAN FOR SITES is pressed. In
+    /// <c>ship_wreck</c> two Haulers are assembled with AUTO FIT, Fighting drones, and launched together. <b>A crew that is lost
+    /// is the same position as before the first was built</b>, with a used location, so the run scans, mines, builds and launches again by
+    /// the moves it already has.
     /// </para>
     /// <para>
     /// <paramref name="pressed"/> is called with the beat's id and each press the Robotics and the Programs screens took, in
@@ -118,6 +123,7 @@ public static class DemoPlaythrough
     {
         var rift = catalog.Stratum(Rift) ?? throw new ArgumentException($"The catalog has no site '{Rift}'.", nameof(catalog));
         var corridor = catalog.Stratum(DayBehind) ?? throw new ArgumentException($"The catalog has no site '{DayBehind}'.", nameof(catalog));
+        var wreck = catalog.Stratum(ShipWreck) ?? throw new ArgumentException($"The catalog has no site '{ShipWreck}'.", nameof(catalog));
 
         var transitions = new List<string>();
         var endTick = engine.Snapshot.Tick + TickLimit;
@@ -287,6 +293,16 @@ public static class DemoPlaythrough
             OnFrame("take HAULER", Hauler),
             ("take AUTO FIT, Mining rocks", s => s.AutoFit(Mining)));
 
+        void AssembleFighter() => Assemble(
+            OnFrame("take HAULER", Hauler),
+            ("take AUTO FIT, Fighting drones", s => s.AutoFit(Combat)));
+
+        // Whether the hold is short of what one more fighter takes: something it lacks that nobody aboard would make, by the
+        // plan ASSEMBLE shows. More of it then comes only from the Rift.
+        bool ShortOfAFighter(WorldSnapshot snapshot) =>
+            engine.PlanOrder(BotOrder.New(snapshot, new BotDesign(catalog.Purpose(Combat)!.BasicSet(Hauler)!, null)))
+                .Takes.Any(taken => taken.Lacked > 0 && !taken.BeingMade);
+
         // The camera and the camouflage, by hand: a Surveyor runs both off its own power.
         void AssembleEvidenceBot() => Assemble(
             OnFrame("take SURVEYOR", Surveyor),
@@ -445,6 +461,31 @@ public static class DemoPlaythrough
 
                     case "share_field" when !PublisherDemo.SharedFieldTrips(snapshot).Any() && PadIdle(snapshot):
                         Launch(rift, bots: 2);
+                        break;
+
+                    case "scan" when snapshot.Computer?.Scan is null && snapshot.Location is null:
+                        Press(new StartScan());
+                        break;
+
+                    // The wreck has to be found again: its trip is over and nobody came home, or its time ran out. The scan
+                    // runs beside the building.
+                    case "ship_wreck" when snapshot.Computer?.Scan is null
+                                           && snapshot.Location?.Standing is not (LocationStanding.Good or LocationStanding.Taken):
+                        Press(new StartScan());
+                        break;
+
+                    case "ship_wreck" when PublisherDemo.Fighters(snapshot) < PublisherDemo.CrewOfTwo && ShortOfAFighter(snapshot):
+                        if (PadIdle(snapshot))
+                            Launch(rift, bots: 2);
+                        break;
+
+                    case "ship_wreck" when PublisherDemo.Fighters(snapshot) < PublisherDemo.CrewOfTwo:
+                        if (!BotOrder.UnderWay(snapshot, catalog, Combat))
+                            AssembleFighter();
+                        break;
+
+                    case "ship_wreck" when snapshot.Location?.Standing == LocationStanding.Good && PadIdle(snapshot):
+                        Launch(wreck, bots: PublisherDemo.CrewOfTwo);
                         break;
                 }
             }

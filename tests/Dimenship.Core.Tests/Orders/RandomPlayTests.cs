@@ -87,7 +87,9 @@ public class RandomPlayTests
         var played = PlayWithBots(new[] { PlayedVessel.ShipWreck });
 
         Assert.That(played.Select(p => p.Fault).OfType<string>(), Is.Empty);
-        TestContext.Out.WriteLine(string.Join("\n", played.Select(p => $"{p.Bots}, parts {p.Parts}, sent out {p.BotMoves.GetValueOrDefault("sent out")}, to fight {p.BotMoves.GetValueOrDefault("sent to fight")}")));
+        TestContext.Out.WriteLine(string.Join("\n", played.Select(p =>
+            $"{p.Bots}, parts {p.Parts}, sent out {p.BotMoves.GetValueOrDefault("sent out")}, "
+            + $"to fight {p.BotMoves.GetValueOrDefault("sent to fight")}")));
         Assert.That(played.Take(Seeds).Select(p => p.Bots.Home + p.Bots.Lost), Is.EqualTo(played.Take(Seeds).Select(p => p.Bots.Ever)));
         Assert.That(played.Select(p => p.BotMoves.GetValueOrDefault("sent out")), Has.All.Positive);
         Assert.That(played.Sum(p => p.BotMoves.GetValueOrDefault("sent to fight")), Is.Positive);

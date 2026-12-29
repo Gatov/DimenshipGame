@@ -1,8 +1,8 @@
 # Central Computing Scans for Sites: Design
 
 Date: 2026-12-29
-Status: Approved by the owner, 2026-12-29. Not built yet; the plan is
-`docs/superpowers/plans/2026-12-29-computer-scans-for-sites.md`. Decisions marked **my call** were proposed by the session that
+Status: Built, 2026-12-29, and approved by the owner the same day. The kernel's and the shell models' `Slow` and `Medium` tests are still to run; they
+are parked until mid-January. The plan is `docs/superpowers/plans/2026-12-29-computer-scans-for-sites.md`, and its *As built* says what differs. Decisions marked **my call** were proposed by the session that
 wrote this. The rest are the owner's, from the conversation of 2026-12-29.
 
 ## Goal
@@ -77,7 +77,7 @@ bot goes. *The owner's.* It replaces the Recon mission of story §3.6.
 The Research service becomes usable: `SCAN FOR SITES`. The command is `StartScan`. One scan runs at a time, and a press while one runs
 is refused. ***My call:***
 
-- **It may be started while a location is held.** The old location stays good until the new one arrives and takes its place.
+- **It may be started while a location is held.** Starting one does not take the old location away, whose own time runs on. The new one takes its place.
 - **It can be started with too few micro-cores free**, and then waits by itself. `SIMULATE` refuses at the press because a
   simulation is something the player sits and watches. A scan is left to run.
 - **It cannot be stopped.** It takes nothing from anybody (Decision 3), it always ends, and what it finds is never worse than what

@@ -49,8 +49,8 @@ namespace Dimenship.Ui;
 /// </param>
 /// <param name="RecordStoryFlag">
 /// Records a story flag through the shell's one command path, on the acknowledge of a beat that names
-/// one (<see cref="Beat.RecordsFlag"/>: the lawyer's plate, whose request opens the day-behind site in
-/// Campaign). A refusal is the shell's to report; the overlay moves on either way, as a press does.
+/// one (<see cref="Beat.RecordsFlag"/>: the lawyer's chat, whose request opens the day-behind site in
+/// Campaign, and the campaign's lessons of the scan and the first fight). A refusal is the shell's to report; the overlay moves on either way, as a press does.
 /// </param>
 /// <param name="ProgramsShown">
 /// Whether the centre view is the Programs screen, whose top-right corner holds the blocks. The tracker stands in that

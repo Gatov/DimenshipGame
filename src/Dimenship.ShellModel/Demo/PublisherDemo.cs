@@ -67,6 +67,12 @@ namespace Dimenship.ShellModel.Demo;
 /// rehearsal's autopilot all stop there (<see cref="DemoIsOver"/>). It follows the reply straight away, as every beat
 /// follows the one before.
 /// </para>
+/// <para>
+/// Two more lead to the first fight (computer scans spec, Decision 11). <c>scan</c>, DIRECTIVE 10, opens the computer's search for a site and
+/// asks for one find, and <c>ship_wreck</c>, DIRECTIVE 11, opens the place it found with everything of a fight, and asks for a crew home
+/// from it. Neither can fail for good: a crew that is lost is built again, from metal the safe Rift always has, and another scan finds
+/// another wreck.
+/// </para>
 /// </summary>
 public static class PublisherDemo
 {
@@ -74,8 +80,10 @@ public static class PublisherDemo
     private const string DockHold = "dock_a_hold";
     private static readonly PurposeId Mining = new("mining");
     private static readonly PurposeId Evidence = new("evidence");
+    private static readonly PurposeId Combat = new("combat");
     private const string ShallowRift = "shallow_rift";
     private const string NativeDayBehind = "native_day_behind";
+    private const string ShipWreck = "ship_wreck";
     private const string MatterMix = "matter_mix";
 
     // The lesson's two hints, each shown under its step and both together behind the briefing's HINT. Declared above the
@@ -98,8 +106,18 @@ public static class PublisherDemo
     private const string AskWhyHint = "On EVENTS, press REPLAY on the trip's line. Then press a mark on a bot's lane, or the lane.";
     private const string TryItHint = "Press SIMULATE, under the replay or on Central Computing, then RUN SIMULATION. Nothing is sent.";
 
+    // The flags the campaign's last two lessons record: the scan's, which the computer names, and the fight's, which its site does.
+    private const string ScanFlag = "recon";
+    private const string FightFlag = "ship_wreck";
+
+    // Those lessons' hints (computer scans spec, Decision 11), shown as the others' are.
+    private const string ScanHint = "Click Central Computing and press SCAN FOR SITES.";
+    private const string ScanWaitsHint = "The scan uses micro-cores nothing else needs. If it waits, hold an order.";
+    private const string ArmHint = "On Robotics, press NEW BOT and fit a weapon.";
+    private const string FightHint = "LAUNCH to COMBAT with both. If nobody comes home, build again and scan for another wreck.";
+
     /// <summary>
-    /// The last beat the publisher's demo shows: Mara's reply. The campaign goes on to <c>share_field</c>, the lesson
+    /// The last beat the publisher's demo shows: Mara's reply. The campaign goes on to <c>share_field</c> and the lessons
     /// after it, but a presenter, the rehearsal's autopilot and the demo's checkpoints all stop here.
     /// </summary>
     public const string DemoEnds = "reply";
@@ -244,6 +262,27 @@ public static class PublisherDemo
             },
             $"{OwnMinerHint} {LocksHint} {TwoMinersHint}",
             "missions/scenes/shallow_rift.svg"),
+
+        // Its first step is a scan under way or one that has ended, so that a player whose scan is over before the next look has done it.
+        Directive(10, "scan", "Find a ship wreck",
+            new[] { "In a faster stratum more time has passed, and its news remembers ships that were lost. Central Computing can search it for one and work out where it drifts." },
+            new[]
+            {
+                new Objective("Central Computing is scanning", d => d.Snapshot.Computer?.Scan is not null || Found(d.Snapshot), Hint: ScanHint),
+                new Objective("A ship wreck is found", d => Found(d.Snapshot), Hint: ScanWaitsHint),
+            },
+            $"{ScanHint} {ScanWaitsHint}",
+            "missions/scenes/ship_wreck.svg") with { RecordsFlag = ScanFlag },
+
+        Directive(11, "ship_wreck", "Take the ship wreck",
+            new[] { "A small ship that never had a crew, and its own drones guard it. The coordinates get worse with time, but there is time enough to build two bots and arm them." },
+            new[]
+            {
+                new Objective("Two bots carry a weapon", d => Fighters(d.Snapshot) >= CrewOfTwo, Hint: ArmHint),
+                new Objective("A crew comes home from the ship wreck", d => d.Snapshot.Missions.Any(m => m.Site.Value == ShipWreck && m.Phase == MissionPhase.Delivered), Hint: FightHint),
+            },
+            $"{ArmHint} {FightHint}",
+            "missions/scenes/ship_wreck.svg") with { RecordsFlag = FightFlag },
     };
 
     /// <summary>
@@ -488,6 +527,21 @@ public static class PublisherDemo
 
     /// <summary>How many miners the vessel has, those away with them. The playthrough counts with it too, so it and the objective cannot disagree.</summary>
     internal static int Miners(WorldSnapshot snapshot) => snapshot.Bots.Count(b => b.Purpose == Mining);
+
+    /// <summary>
+    /// Whether a scan has ever found a site (computer scans spec, Decision 6). The location stays readable once it is used or obsolete, so the
+    /// step lasts: one that asked for a good location would open again under a player who took their time.
+    /// </summary>
+    private static bool Found(WorldSnapshot snapshot) => snapshot.Location is not null;
+
+    /// <summary>The bots the fight's lesson has the player arm and send.</summary>
+    internal const int CrewOfTwo = 2;
+
+    /// <summary>
+    /// How many bots with a weapon the vessel has, those away on a trip with them and none at a factory (<see cref="Assembled"/> says why).
+    /// The playthrough counts with it too. A crew the drones brought down is gone from it, and the checklist keeps the step it ticked.
+    /// </summary>
+    internal static int Fighters(WorldSnapshot snapshot) => snapshot.Bots.Count(b => b.Purpose == Combat && b.Factory is null);
 
     /// <summary>
     /// The Rift trips a crew of two or more flew after the lead went to Mara. The launch time is what

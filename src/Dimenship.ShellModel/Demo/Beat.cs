@@ -84,8 +84,8 @@ public enum BeatKind { Plate, Directive, Chat }
 /// <see cref="RecordsFlag"/> is a story flag recorded through the kernel's <c>RecordStoryFlag</c> on
 /// the acknowledge that closes the beat's briefing or
 /// plate, by the overlay and by <c>DemoPlaythrough</c> alike, and the director does nothing with
-/// it. Only the lawyer's chat carries one: Campaign has the story's locks on, and her request is
-/// what opens the Native Strata a day behind.
+/// it. Campaign has the story's locks on, and a beat carries the flag of what it asks for next: the lawyer's chat
+/// opens the Native Strata a day behind, and the campaign's last two lessons open the scan for a site and the first fight.
 /// </para>
 /// <para>
 /// <see cref="CloseText"/> is the words on a plate's close button, null for <c>CONTINUE</c>; the lead
