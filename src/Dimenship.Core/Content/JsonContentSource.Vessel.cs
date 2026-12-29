@@ -9,15 +9,10 @@ public sealed partial class JsonContentSource
     /// Links one scenario that authors a vessel of its own, a section of the file at a time. A class and not a method,
     /// because the sections share what they collect: a value added to a vessel then has one section to go in.
     /// </summary>
-    private sealed class VesselLink(ContentCatalog catalog, ScenarioFile file, string path, List<ContentError> errors)
+    private sealed class VesselLink(ContentCatalog catalog, ScenarioFile file, ContentFields read)
     {
         private readonly List<ScenarioStorage> _storages = new();
-        private readonly HashSet<StorageId> _storageIds = new();
         private readonly List<ScenarioFacility> _facilities = new();
-        private readonly Dictionary<ExecutorId, FacilityArchetype> _facilityArchetypes = new();
-
-        /// <summary>The storages some facility works, which are drawn inside its card.</summary>
-        private readonly HashSet<StorageId> _buffers = new();
 
         /// <summary>Ids of facilities and lines alike, which share one id space.</summary>
         private readonly HashSet<string> _seenExecutors = new();
@@ -34,12 +29,12 @@ public sealed partial class JsonContentSource
         /// </summary>
         public Scenario? Link()
         {
-            var before = errors.Count;
-            var intro = LinkIntro(file.Intro, path, errors);
+            var before = read.Faults;
+            var intro = LinkIntro(file.Intro, read);
 
-            var id = Id(file.Id, path, "id", new HashSet<string>(), errors);
-            var label = Required(file.Label, path, "label", errors);
-            var capacity = Positive(file.EnergyCapacity, path, "energyCapacity", errors);
+            var id = read.Id(file.Id, "id", new HashSet<string>());
+            var label = read.Required(file.Label, "label");
+            var capacity = read.Positive(file.EnergyCapacity, "energyCapacity");
 
             Storages();
             Facilities();
@@ -62,14 +57,13 @@ public sealed partial class JsonContentSource
             CheckAcceptance();
             Bots();
 
-            if (errors.Count > before || id is null || label is null || capacity is null || hold is null
-                || power is null)
+            if (read.Faults > before)
             {
                 return null;
             }
 
             return new Scenario(
-                id, label, capacity.Value, hold.Value, _storages, _facilities, _routes, power,
+                id!, label!, capacity!.Value, hold!.Value, _storages, _facilities, _routes, power!,
                 sinks.Select(s => s.Id).ToList(), unlocked, _transfers)
             {
                 Intro = intro,
@@ -82,27 +76,15 @@ public sealed partial class JsonContentSource
         private void Storages()
         {
             var seenStorages = new HashSet<string>();
-            for (var i = 0; i < (file.Storages?.Count ?? 0); i++)
+            foreach (var (dto, at) in read.Each(file.Storages, "storages"))
             {
-                var dto = file.Storages![i];
-                var at = $"storages[{i}]";
-                var storageId = Id(dto.Id, path, at, seenStorages, errors);
-                var archetypeId = Required(dto.Archetype, path, $"{at}.archetype", errors);
-                var archetype = archetypeId is null
-                    ? null
-                    : catalog.Storage(new StorageArchetypeId(archetypeId));
-
-                if (archetypeId is not null && archetype is null)
-                {
-                    errors.Add(new ContentError(
-                        path, $"{at}.archetype", $"no storage archetype '{archetypeId}'."));
-                }
-
+                var storageId = read.Id(dto.Id, at, seenStorages);
+                var archetype = read.Known(
+                    dto.Archetype, "storage archetype", $"{at}.archetype", name => catalog.Storage(new StorageArchetypeId(name)));
                 var initial = new List<ItemAmount>();
-                for (var j = 0; j < (dto.Initial?.Count ?? 0); j++)
+                foreach (var (written, where) in read.Each(dto.Initial, $"{at}.initial"))
                 {
-                    var stock = Amount(dto.Initial![j], path, $"{at}.initial[{j}]", null, errors);
-                    if (stock is not { } value)
+                    if (read.Amount(written, where, null) is not { } value)
                     {
                         continue;
                     }
@@ -110,27 +92,21 @@ public sealed partial class JsonContentSource
                     var item = catalog.Item(value.Item);
                     if (item is null)
                     {
-                        errors.Add(new ContentError(
-                            path, $"{at}.initial[{j}].item", $"no item '{value.Item}'."));
+                        read.Refuse($"{where}.item", $"no item '{value.Item}'.");
                     }
                     else if (item.Bot)
                     {
                         // Stock says how many and never which, so a bot opened with by its stock would have no fittings.
-                        errors.Add(new ContentError(
-                            path, $"{at}.initial[{j}].item", $"'{value.Item}' is a bot; a bot aboard from the start is an entry in 'bots'."));
+                        read.Refuse($"{where}.item", $"'{value.Item}' is a bot; a bot aboard from the start is an entry in 'bots'.");
                         continue;
                     }
                     else if (archetype is not null)
                     {
                         // The same arithmetic the engine uses, met where a content author can act on it.
-                        var room = item.HoldCapacity * archetype.CapacityPermille
-                            / StorageArchetype.FullHold;
+                        var room = item.HoldCapacity * archetype.CapacityPermille / StorageArchetype.FullHold;
                         if (value.Quantity > room)
                         {
-                            errors.Add(new ContentError(
-                                path,
-                                $"{at}.initial[{j}]",
-                                $"starts with {value.Quantity} {value.Item} but holds at most {room}."));
+                            read.Refuse(where, $"starts with {value.Quantity} {value.Item} but holds at most {room}.");
                         }
                     }
 
@@ -142,49 +118,27 @@ public sealed partial class JsonContentSource
                     continue;
                 }
 
-                var placed = Placement(dto.Placement, path, $"{at}.placement", errors);
-                var storage = new ScenarioStorage(
-                    new StorageId(storageId), archetype.Id, dto.NameOverride, initial, placed);
-
-                _storages.Add(storage);
-                _storageIds.Add(storage.Id);
+                var placed = Placement(dto.Placement, $"{at}.placement");
+                _storages.Add(new ScenarioStorage(
+                    new StorageId(storageId), archetype.Id, dto.NameOverride, initial, placed));
             }
         }
 
         private void Facilities()
         {
-            for (var i = 0; i < (file.Facilities?.Count ?? 0); i++)
+            foreach (var (dto, at) in read.Each(file.Facilities, "facilities"))
             {
-                var dto = file.Facilities![i];
-                var at = $"facilities[{i}]";
-                var facilityId = Id(dto.Id, path, at, _seenExecutors, errors);
-                var archetypeId = Required(dto.Archetype, path, $"{at}.archetype", errors);
-                var archetype = archetypeId is null
-                    ? null
-                    : catalog.Facility(new FacilityArchetypeId(archetypeId));
-
-                if (archetypeId is not null && archetype is null)
-                {
-                    errors.Add(new ContentError(
-                        path, $"{at}.archetype", $"no facility archetype '{archetypeId}'."));
-                }
-
-                var local = Required(dto.LocalStorage, path, $"{at}.localStorage", errors);
-                if (local is not null && !_storageIds.Contains(new StorageId(local)))
-                {
-                    errors.Add(new ContentError(
-                        path, $"{at}.localStorage", $"no storage '{local}' in this scenario."));
-                    local = null;
-                }
-
+                var facilityId = read.Id(dto.Id, at, _seenExecutors);
+                var archetype = read.Known(
+                    dto.Archetype, "facility archetype", $"{at}.archetype", name => catalog.Facility(new FacilityArchetypeId(name)));
+                var local = Endpoint(dto.LocalStorage, $"{at}.localStorage");
                 var hangar = Hangar(dto, archetype, at);
                 var initialSchematic = InitialSchematic(dto, archetype, at);
-                var built = Flag(dto.BuiltAtStart, path, $"{at}.builtAtStart", errors);
-                var placed = Placement(dto.Placement, path, $"{at}.placement", errors);
+                var built = read.Required(dto.BuiltAtStart, $"{at}.builtAtStart");
+                var placed = Placement(dto.Placement, $"{at}.placement");
                 if (dto.Placement is null)
                 {
-                    errors.Add(new ContentError(
-                        path, $"{at}.placement", "a facility has a card, so it needs a cell."));
+                    read.Refuse($"{at}.placement", "a facility has a card, so it needs a cell.");
                 }
 
                 if (facilityId is null || archetype is null || local is null || built is null
@@ -193,73 +147,65 @@ public sealed partial class JsonContentSource
                     continue;
                 }
 
-                var facility = new ScenarioFacility(
-                    new ExecutorId(facilityId), archetype.Id, dto.NameOverride, new StorageId(local),
+                _facilities.Add(new ScenarioFacility(
+                    new ExecutorId(facilityId), archetype.Id, dto.NameOverride, local.Value,
                     initialSchematic, built.Value, placed)
                 {
                     Hangar = hangar,
-                };
-
-                _facilities.Add(facility);
-                _facilityArchetypes[facility.Id] = archetype;
-                _buffers.Add(facility.LocalStorage);
+                });
             }
         }
+
+        private FacilityArchetype ArchetypeOf(ScenarioFacility facility) => catalog.Facility(facility.Archetype)!;
+
+        /// <summary>Whether some facility works the storage, which is then drawn inside its card.</summary>
+        private bool IsBuffer(StorageId storage) => _facilities.Any(f => f.LocalStorage == storage);
 
         private StorageId? Hangar(ScenarioFacilityDto dto, FacilityArchetype? archetype, string at)
         {
             // A mission dock draws its bots from a hangar and no other facility has one. Required
             // of a dock, so a pad with nobody to send is met here and not at its first launch.
-            StorageId? hangar = null;
             if (archetype is { Type: FacilityType.MissionDock })
             {
-                var named = Required(dto.Hangar, path, $"{at}.hangar", errors);
-                if (named is not null && !_storageIds.Contains(new StorageId(named)))
+                var hangar = Endpoint(dto.Hangar, $"{at}.hangar");
+                if (hangar is { } named)
                 {
-                    errors.Add(new ContentError(
-                        path, $"{at}.hangar", $"no storage '{named}' in this scenario."));
+                    _hangars.Add((at, named));
                 }
-                else if (named is not null)
-                {
-                    hangar = new StorageId(named);
-                    _hangars.Add((at, hangar.Value));
-                }
-            }
-            else if (dto.Hangar is not null && archetype is not null)
-            {
-                errors.Add(new ContentError(
-                    path, $"{at}.hangar", "only a mission_dock has a hangar."));
+
+                return hangar;
             }
 
-            return hangar;
+            if (dto.Hangar is not null && archetype is not null)
+            {
+                read.Refuse($"{at}.hangar", "only a mission_dock has a hangar.");
+            }
+
+            return null;
         }
 
         private SchematicId? InitialSchematic(ScenarioFacilityDto dto, FacilityArchetype? archetype, string at)
         {
-            SchematicId? initialSchematic = null;
-            if (dto.InitialSchematic is { } schematicId)
+            if (dto.InitialSchematic is not { } schematicId)
             {
-                if (!catalog.Schematics.TryGet(new SchematicId(schematicId), out var schematic))
-                {
-                    errors.Add(new ContentError(
-                        path, $"{at}.initialSchematic", $"no schematic '{schematicId}'."));
-                }
-                else
-                {
-                    if (archetype is not null && schematic.RequiredFacilityType != archetype.Type)
-                    {
-                        errors.Add(new ContentError(
-                            path,
-                            $"{at}.initialSchematic",
-                            $"'{schematicId}' needs a {schematic.RequiredFacilityType} and " +
-                            $"'{archetype.Id}' is a {archetype.Type}."));
-                    }
-
-                    initialSchematic = schematic.Id;
-                }
+                return null;
             }
 
-            return initialSchematic;
+            if (!catalog.Schematics.TryGet(new SchematicId(schematicId), out var schematic))
+            {
+                read.Refuse($"{at}.initialSchematic", $"no schematic '{schematicId}'.");
+                return null;
+            }
+
+            if (archetype is not null && schematic.RequiredFacilityType != archetype.Type)
+            {
+                read.Refuse(
+                    $"{at}.initialSchematic",
+                    $"'{schematicId}' needs a {schematic.RequiredFacilityType} and " +
+                    $"'{archetype.Id}' is a {archetype.Type}.");
+            }
+
+            return schematic.Id;
         }
 
         /// <summary>No hangar is also a facility's own storage, and no storage is left without a card to be drawn on.</summary>
@@ -269,37 +215,33 @@ public sealed partial class JsonContentSource
             // facility's local storage would be a buffer with a crew in it.
             foreach (var (at, storage) in _hangars)
             {
-                if (_buffers.Contains(storage))
+                if (IsBuffer(storage))
                 {
-                    errors.Add(new ContentError(
-                        path, $"{at}.hangar",
-                        $"'{storage}' is a facility's local storage, and a hangar is a storage of its own."));
+                    read.Refuse($"{at}.hangar", $"'{storage}' is a facility's local storage, and a hangar is a storage of its own.");
                 }
             }
 
             // A storage with no cell of its own must be drawn inside some facility's card. One that is
             // neither placed nor claimed would be dropped from the graph silently, which is the failure
             // BaseGraphNodes returns nothing for rather than guessing at.
-            foreach (var storage in _storages)
+            foreach (var (storage, at) in read.Each(_storages, "storages"))
             {
-                if (storage.Placement is null && !_buffers.Contains(storage.Id))
+                if (storage.Placement is null && !IsBuffer(storage.Id))
                 {
-                    errors.Add(new ContentError(
-                        path,
-                        $"storages[{_storages.IndexOf(storage)}].placement",
+                    read.Refuse(
+                        $"{at}.placement",
                         $"'{storage.Id}' has no cell and is no facility's local storage, so nothing " +
-                        "would draw it."));
+                        "would draw it.");
                 }
             }
         }
 
         private NodePlacement? Power()
         {
-            var power = Placement(file.Power, path, "power", errors);
+            var power = Placement(file.Power, "power");
             if (file.Power is null)
             {
-                errors.Add(new ContentError(
-                    path, "power", "the power core has a card, so it needs a cell."));
+                read.Refuse("power", "the power core has a card, so it needs a cell.");
             }
 
             return power;
@@ -315,73 +257,91 @@ public sealed partial class JsonContentSource
                 return null;
             }
 
-            var placement = Placement(
-                new PlacementDto { Column = dto.Column, Row = dto.Row, Badge = dto.Badge }, path, "computing", errors);
-            var named = Required(dto.Model, path, "computing.model", errors);
-            var model = named is null ? null : catalog.Computer(new ComputerId(named));
-            if (named is not null && model is null)
+            var placement = Placement(new PlacementDto { Column = dto.Column, Row = dto.Row, Badge = dto.Badge }, "computing");
+            var model = read.Known(dto.Model, "computer", "computing.model", name => catalog.Computer(new ComputerId(name)));
+            return placement is null || model is null ? null : new ScenarioComputing(placement, model.Id);
+        }
+
+        /// <summary>A card's cell, or null when there is none or it was refused.</summary>
+        private NodePlacement? Placement(PlacementDto? dto, string at)
+        {
+            if (dto is null)
             {
-                errors.Add(new ContentError(path, "computing.model", $"no computer '{named}'."));
+                return null;
             }
 
-            return placement is null || model is null ? null : new ScenarioComputing(placement, model.Id);
+            var badge = read.Required(dto.Badge, $"{at}.badge");
+            var column = read.Required(dto.Column, $"{at}.column");
+            var row = read.Required(dto.Row, $"{at}.row");
+
+            // Absent is one column, which is every card but a hub. Below one is no card at all.
+            var span = dto.Span ?? 1;
+            if (span < 1)
+            {
+                read.Refuse($"{at}.span", "a span is at least one column.");
+            }
+
+            return badge is null || column is null || row is null || span < 1
+                ? null
+                : new NodePlacement(column.Value, row.Value, badge, span);
         }
 
         /// <summary>No two cards share a cell.</summary>
         private void CheckCells(NodePlacement? power, NodePlacement? computing)
         {
             var cells = new Dictionary<(int Column, int Row), string>();
-            if (power is not null)
-            {
-                Occupy(cells, power, "power", path, errors);
-            }
-
-            if (computing is not null)
-            {
-                Occupy(cells, computing, "computing", path, errors);
-            }
-
+            Occupy(power, "power");
+            Occupy(computing, "computing");
             foreach (var facility in _facilities)
             {
-                Occupy(cells, facility.Placement, facility.Id.Value, path, errors);
+                Occupy(facility.Placement, facility.Id.Value);
             }
 
             foreach (var storage in _storages)
             {
-                if (storage.Placement is { } placement)
+                Occupy(storage.Placement, storage.Id.Value);
+            }
+
+            void Occupy(NodePlacement? placement, string owner)
+            {
+                if (placement is null)
                 {
-                    Occupy(cells, placement, storage.Id.Value, path, errors);
+                    return;
+                }
+
+                // Every column the card covers, so a spanning card and one standing in its third column
+                // are reported as the overlap they are, by the column they share.
+                for (var column = placement.Column; column < placement.Column + placement.Span; column++)
+                {
+                    if (cells.TryGetValue((column, placement.Row), out var taken))
+                    {
+                        read.Refuse("placement", $"'{owner}' and '{taken}' both sit at column {column}, row {placement.Row}.");
+                        return;
+                    }
+                }
+
+                for (var column = placement.Column; column < placement.Column + placement.Span; column++)
+                {
+                    cells[(column, placement.Row)] = owner;
                 }
             }
         }
 
         private void Routes()
         {
-            for (var i = 0; i < (file.Routes?.Count ?? 0); i++)
+            foreach (var (dto, at) in read.Each(file.Routes, "routes"))
             {
-                var dto = file.Routes![i];
-                var at = $"routes[{i}]";
-                var routeId = Id(dto.Id, path, at, _seenExecutors, errors);
-                var archetypeId = Required(dto.Archetype, path, $"{at}.archetype", errors);
-                var archetype = archetypeId is null
-                    ? null
-                    : catalog.Transport(new TransportArchetypeId(archetypeId));
-
-                if (archetypeId is not null && archetype is null)
-                {
-                    errors.Add(new ContentError(
-                        path, $"{at}.archetype", $"no transport archetype '{archetypeId}'."));
-                }
-
-                var from = Endpoint(dto.From, path, $"{at}.from", _storageIds, errors);
-                var to = Endpoint(dto.To, path, $"{at}.to", _storageIds, errors);
+                var routeId = read.Id(dto.Id, at, _seenExecutors);
+                var archetype = read.Known(
+                    dto.Archetype, "transport archetype", $"{at}.archetype", name => catalog.Transport(new TransportArchetypeId(name)));
+                var from = Endpoint(dto.From, $"{at}.from");
+                var to = Endpoint(dto.To, $"{at}.to");
                 if (from is not null && from == to)
                 {
-                    errors.Add(new ContentError(
-                        path, at, $"runs from '{from}' to itself, which would move nothing."));
+                    read.Refuse(at, $"runs from '{from}' to itself, which would move nothing.");
                 }
 
-                var built = Flag(dto.BuiltAtStart, path, $"{at}.builtAtStart", errors);
+                var built = read.Required(dto.BuiltAtStart, $"{at}.builtAtStart");
 
                 // Absent is one tick, the shortest a belt can be. Zero is not a shorter belt, it is a
                 // line with nowhere to put anything, so it is rejected the way a line that moves
@@ -389,8 +349,7 @@ public sealed partial class JsonContentSource
                 var length = dto.LengthTicks ?? 1;
                 if (length < 1)
                 {
-                    errors.Add(new ContentError(
-                        path, $"{at}.lengthTicks", $"is {length}; a line has to be at least one tick long."));
+                    read.Refuse($"{at}.lengthTicks", $"is {length}; a line has to be at least one tick long.");
                     continue;
                 }
 
@@ -403,18 +362,62 @@ public sealed partial class JsonContentSource
                     new ExecutorId(routeId), archetype.Id, dto.NameOverride, from.Value, to.Value,
                     length, built.Value));
 
-                if (Card(from.Value, _storages, _facilities) is { } one &&
-                    Card(to.Value, _storages, _facilities) is { } other &&
+                if (Card(from.Value) is { } one &&
+                    Card(to.Value) is { } other &&
                     Misses(one, other) is var (narrow, wide))
                 {
-                    errors.Add(new ContentError(
-                        path,
+                    read.Refuse(
                         at,
                         $"'{routeId}' joins '{narrow.Owner}' at column {narrow.Cell.Column} to " +
                         $"'{wide.Owner}', which spans columns {wide.Cell.Column} to " +
-                        $"{wide.Cell.Column + wide.Cell.Span - 1}."));
+                        $"{wide.Cell.Column + wide.Cell.Span - 1}.");
                 }
             }
+        }
+
+        /// <summary>A storage of this scenario that a field names.</summary>
+        private StorageId? Endpoint(string? value, string at) =>
+            read.Known(value, "storage", at, name => _storages.FirstOrDefault(s => s.Id.Value == name), " in this scenario")?.Id;
+
+        /// <summary>
+        /// The card a storage is drawn on, and whose it is: its own if it is placed, else the card of
+        /// the facility that works it, which is the rule <see cref="Presentation.BaseGraphNodes"/> draws by. Null
+        /// for a storage nothing draws, which is reported where it is found and not again here.
+        /// </summary>
+        private (string Owner, NodePlacement Cell)? Card(StorageId storage)
+        {
+            if (_storages.FirstOrDefault(s => s.Id == storage)?.Placement is { } placement)
+            {
+                return (storage.Value, placement);
+            }
+
+            return _facilities.FirstOrDefault(f => f.LocalStorage == storage) is { } facility
+                ? (facility.Id.Value, facility.Placement)
+                : null;
+        }
+
+        /// <summary>
+        /// Whether one of two joined cards stands against the other, a spanning one, outside its span,
+        /// and which is which. Two cards in neighbouring rows, exactly one of them spanning, are joined
+        /// by a straight stub from the narrow card's own column, so that column has to be one the wide
+        /// card covers; outside it there is no stub to draw and the line would run sideways along the
+        /// card it is meant to drop onto. Cards in one row, or two rows and more apart, are the
+        /// router's to take round whatever stands between and are not this rule's business, and nor are two spanning
+        /// cards, which no shipped layout joins.
+        /// </summary>
+        private static ((string Owner, NodePlacement Cell) Narrow, (string Owner, NodePlacement Cell) Wide)? Misses(
+            (string Owner, NodePlacement Cell) one, (string Owner, NodePlacement Cell) other)
+        {
+            if (Math.Abs(one.Cell.Row - other.Cell.Row) != 1 || (one.Cell.Span > 1) == (other.Cell.Span > 1))
+            {
+                return null;
+            }
+
+            var (narrow, wide) = one.Cell.Span > 1 ? (other, one) : (one, other);
+            var inside = narrow.Cell.Column >= wide.Cell.Column &&
+                         narrow.Cell.Column < wide.Cell.Column + wide.Cell.Span;
+
+            return inside ? null : (narrow, wide);
         }
 
         private void CheckClamps()
@@ -425,14 +428,13 @@ public sealed partial class JsonContentSource
             foreach (var facility in _facilities)
             {
                 if (facility.Hangar is { } dock &&
-                    Card(dock, _storages, _facilities) is { } hangarCard &&
+                    Card(dock) is { } hangarCard &&
                     Misses((facility.Id.Value, facility.Placement), hangarCard) is var (narrow, wide))
                 {
-                    errors.Add(new ContentError(
-                        path,
+                    read.Refuse(
                         $"{_hangars.First(h => h.Storage == dock).At}.hangar",
                         $"'{narrow.Owner}' at column {narrow.Cell.Column} docks to '{wide.Owner}', " +
-                        $"which spans columns {wide.Cell.Column} to {wide.Cell.Column + wide.Cell.Span - 1}."));
+                        $"which spans columns {wide.Cell.Column} to {wide.Cell.Column + wide.Cell.Span - 1}.");
                 }
             }
         }
@@ -440,26 +442,16 @@ public sealed partial class JsonContentSource
         private List<PowerSinkDefinition> Sinks()
         {
             var sinks = new List<PowerSinkDefinition>();
-            for (var i = 0; i < (file.Sinks?.Count ?? 0); i++)
+            foreach (var (name, at) in read.Each(file.Sinks, "sinks"))
             {
-                var sinkId = new PowerSinkId(file.Sinks![i]);
-                PowerSinkDefinition? sink = null;
-                foreach (var candidate in catalog.Sinks)
+                if (catalog.Sinks.FirstOrDefault(s => s.Id.Value == name) is { } sink)
                 {
-                    if (candidate.Id == sinkId)
-                    {
-                        sink = candidate;
-                        break;
-                    }
+                    sinks.Add(sink);
                 }
-
-                if (sink is null)
+                else
                 {
-                    errors.Add(new ContentError(path, $"sinks[{i}]", $"no power sink '{sinkId}'."));
-                    continue;
+                    read.Refuse(at, $"no power sink '{name}'.");
                 }
-
-                sinks.Add(sink);
             }
 
             return sinks;
@@ -485,7 +477,7 @@ public sealed partial class JsonContentSource
 
             foreach (var facility in _facilities)
             {
-                var draw = _facilityArchetypes[facility.Id].StandingPowerDraw;
+                var draw = ArchetypeOf(facility).StandingPowerDraw;
                 authored += draw;
                 if (facility.BuiltAtStart)
                 {
@@ -507,22 +499,20 @@ public sealed partial class JsonContentSource
             {
                 if (standing > limit)
                 {
-                    errors.Add(new ContentError(
-                        path,
+                    read.Refuse(
                         "energyCapacity",
                         $"standing draw is {standing} against a capacity of {limit}. Sinks and idle " +
-                        "executors must fit within capacity."));
+                        "executors must fit within capacity.");
                 }
                 else if (authored > limit)
                 {
                     // Reported only when the opening draw fits, so an author reads one error about the
                     // vessel they wrote rather than two about the same overdraw.
-                    errors.Add(new ContentError(
-                        path,
+                    read.Refuse(
                         "energyCapacity",
                         $"standing draw is {standing} at the opening but {authored} with every " +
                         $"authored facility and route built, against a capacity of {limit}. A campaign " +
-                        "may not author more than it can power."));
+                        "may not author more than it can power.");
                 }
             }
         }
@@ -530,17 +520,17 @@ public sealed partial class JsonContentSource
         private List<SchematicId> Unlocked()
         {
             var unlocked = new List<SchematicId>();
-            for (var i = 0; i < (file.UnlockedSchematics?.Count ?? 0); i++)
+            foreach (var (name, at) in read.Each(file.UnlockedSchematics, "unlockedSchematics"))
             {
-                var schematicId = new SchematicId(file.UnlockedSchematics![i]);
-                if (!catalog.Schematics.TryGet(schematicId, out _))
+                var schematicId = new SchematicId(name);
+                if (catalog.Schematics.TryGet(schematicId, out _))
                 {
-                    errors.Add(new ContentError(
-                        path, $"unlockedSchematics[{i}]", $"no schematic '{schematicId}'."));
-                    continue;
+                    unlocked.Add(schematicId);
                 }
-
-                unlocked.Add(schematicId);
+                else
+                {
+                    read.Refuse(at, $"no schematic '{name}'.");
+                }
             }
 
             return unlocked;
@@ -548,53 +538,37 @@ public sealed partial class JsonContentSource
 
         private void Transfers()
         {
-            for (var i = 0; i < (file.InitialTransfers?.Count ?? 0); i++)
+            foreach (var (dto, at) in read.Each(file.InitialTransfers, "initialTransfers"))
             {
-                var dto = file.InitialTransfers![i];
-                var at = $"initialTransfers[{i}]";
-                var itemId = Required(dto.Item, path, $"{at}.item", errors);
-                var executorId = Required(dto.Executor, path, $"{at}.executor", errors);
-                var from = Endpoint(dto.From, path, $"{at}.from", _storageIds, errors);
-                var to = Endpoint(dto.To, path, $"{at}.to", _storageIds, errors);
+                var itemId = read.Required(dto.Item, $"{at}.item");
+                var executorId = read.Required(dto.Executor, $"{at}.executor");
+                var from = Endpoint(dto.From, $"{at}.from");
+                var to = Endpoint(dto.To, $"{at}.to");
 
                 if (dto.Quantity is { } quantity && quantity <= 0)
                 {
-                    errors.Add(new ContentError(
-                        path,
-                        $"{at}.quantity",
-                        "a transfer must move at least one unit. Omit it for a standing order."));
+                    read.Refuse($"{at}.quantity", "a transfer must move at least one unit. Omit it for a standing order.");
                 }
 
                 if (itemId is not null && catalog.Item(new ItemId(itemId)) is null)
                 {
-                    errors.Add(new ContentError(path, $"{at}.item", $"no item '{itemId}'."));
+                    read.Refuse($"{at}.item", $"no item '{itemId}'.");
                     itemId = null;
                 }
 
-                ScenarioRoute? route = null;
+                var route = _routes.FirstOrDefault(r => r.Id.Value == executorId);
                 if (executorId is not null)
                 {
-                    foreach (var candidate in _routes)
-                    {
-                        if (candidate.Id.Value == executorId)
-                        {
-                            route = candidate;
-                            break;
-                        }
-                    }
-
                     if (route is null)
                     {
-                        errors.Add(new ContentError(
-                            path, $"{at}.executor", $"no transport line '{executorId}' in this scenario."));
+                        read.Refuse($"{at}.executor", $"no transport line '{executorId}' in this scenario.");
                     }
                     else if (!route.BuiltAtStart)
                     {
-                        errors.Add(new ContentError(
-                            path,
+                        read.Refuse(
                             $"{at}.executor",
                             $"'{executorId}' is unbuilt. A scenario may not queue a transfer on a " +
-                            "line that has not been built."));
+                            "line that has not been built.");
                     }
                     else if (from is not null && to is not null
                         && (route.From != from || route.To != to))
@@ -602,10 +576,7 @@ public sealed partial class JsonContentSource
                         // A line runs a fixed route, so a transfer it could never make would sit in a
                         // queue no line aboard can serve — which reads as a stalled vessel rather than
                         // as the authoring mistake it is.
-                        errors.Add(new ContentError(
-                            path,
-                            at,
-                            $"'{executorId}' runs '{route.From}' to '{route.To}', not '{from}' to '{to}'."));
+                        read.Refuse(at, $"'{executorId}' runs '{route.From}' to '{route.To}', not '{from}' to '{to}'.");
                     }
                 }
 
@@ -621,14 +592,13 @@ public sealed partial class JsonContentSource
 
         private StorageId? Hold()
         {
-            var hold = Required(file.Hold, path, "hold", errors);
-            if (hold is not null && !_storageIds.Contains(new StorageId(hold)))
+            var hold = read.Required(file.Hold, "hold");
+            if (hold is not null && !_storages.Any(s => s.Id.Value == hold))
             {
-                errors.Add(new ContentError(
-                    path,
+                read.Refuse(
                     "hold",
                     $"'{hold}' is not one of this scenario's storages. The hold is the storage every " +
-                    "plan routes material through, so it has to be one this vessel has."));
+                    "plan routes material through, so it has to be one this vessel has.");
                 return null;
             }
 
@@ -642,42 +612,22 @@ public sealed partial class JsonContentSource
             {
                 if (storage == hold)
                 {
-                    errors.Add(new ContentError(
-                        path, $"{at}.hangar",
-                        $"'{storage}' is the hold, and a hangar is a storage of its own: the hold takes no bot."));
+                    read.Refuse($"{at}.hangar", $"'{storage}' is the hold, and a hangar is a storage of its own: the hold takes no bot.");
                 }
             }
 
-            for (var i = 0; i < _facilities.Count; i++)
+            bool Runs(StorageId from, StorageId to) => _routes.Any(r => r.BuiltAtStart && r.From == from && r.To == to);
+
+            foreach (var (facility, at) in read.Each(_facilities, "facilities"))
             {
-                var facility = _facilities[i];
-                var archetype = _facilityArchetypes[facility.Id];
-                if (!archetype.Commandable)
+                if (!ArchetypeOf(facility).Commandable)
                 {
                     continue;
                 }
 
                 var local = facility.LocalStorage;
-                var hasFeed = false;
-                var hasReturn = false;
-                foreach (var route in _routes)
-                {
-                    if (!route.BuiltAtStart)
-                    {
-                        continue;
-                    }
-
-                    if (route.From == hold && route.To == local)
-                    {
-                        hasFeed = true;
-                    }
-
-                    if (route.From == local && route.To == hold)
-                    {
-                        hasReturn = true;
-                    }
-                }
-
+                var hasFeed = Runs(hold, local);
+                var hasReturn = Runs(local, hold);
                 if (!hasFeed || !hasReturn)
                 {
                     // Without both legs the planner reports "no line" at runtime for work that was
@@ -687,10 +637,7 @@ public sealed partial class JsonContentSource
                         : !hasFeed
                             ? $"a built route from '{hold}' to '{local}'"
                             : $"a built route from '{local}' to '{hold}'";
-                    errors.Add(new ContentError(
-                        path,
-                        $"facilities[{i}]",
-                        $"'{facility.Id}' is commandable and needs {missing}."));
+                    read.Refuse(at, $"'{facility.Id}' is commandable and needs {missing}.");
                 }
             }
         }
@@ -702,27 +649,25 @@ public sealed partial class JsonContentSource
         /// </summary>
         private void Bots()
         {
-            for (var i = 0; i < (file.Bots?.Count ?? 0); i++)
+            foreach (var (dto, at) in read.Each(file.Bots, "bots"))
             {
-                var dto = file.Bots![i];
-                var at = $"bots[{i}]";
-                var named = Required(dto.Hangar, path, $"{at}.hangar", errors);
+                var named = read.Required(dto.Hangar, $"{at}.hangar");
                 if (named is not null && _hangars.All(h => h.Storage.Value != named))
                 {
-                    errors.Add(new ContentError(path, $"{at}.hangar", $"'{named}' is no dock's hangar in this scenario."));
+                    read.Refuse($"{at}.hangar", $"'{named}' is no dock's hangar in this scenario.");
                     named = null;
                 }
 
-                var frame = Required(dto.Frame, path, $"{at}.frame", errors);
+                var frame = read.Required(dto.Frame, $"{at}.frame");
                 if (frame is not null && catalog.Item(new ItemId(frame)) is not { Bot: true })
                 {
-                    errors.Add(new ContentError(path, $"{at}.frame", $"'{frame}' is no frame; a frame is a bot in items.json."));
+                    read.Refuse($"{at}.frame", $"'{frame}' is no frame; a frame is a bot in items.json.");
                     frame = null;
                 }
 
                 if (dto.Purpose is null == dto.Fittings is null)
                 {
-                    errors.Add(new ContentError(path, at, "needs a 'purpose', whose basic set it takes, or its 'fittings', and not both."));
+                    read.Refuse(at, "needs a 'purpose', whose basic set it takes, or its 'fittings', and not both.");
                     continue;
                 }
 
@@ -746,26 +691,26 @@ public sealed partial class JsonContentSource
                     return set;
                 }
 
-                errors.Add(new ContentError(path, $"{at}.purpose", purpose is null
-                    ? $"no purpose '{wanted}'."
-                    : $"'{wanted}' has no basic set for '{frame}'."));
+                read.Refuse(
+                    $"{at}.purpose",
+                    purpose is null ? $"no purpose '{wanted}'." : $"'{wanted}' has no basic set for '{frame}'.");
                 return null;
             }
 
-            var before = errors.Count;
+            var before = read.Faults;
             var build = BotBuilds.Empty(catalog, frame);
             var filled = new HashSet<string>();
             foreach (var (socket, fitting) in dto.Fittings!)
             {
                 var one = $"{at}.fittings.{socket}";
-                if (Required(fitting, path, one, errors) is { } id)
+                if (read.Required(fitting, one) is { } id)
                 {
-                    build = Fit(build, socket, id, filled, catalog.Fittings, path, one, one, errors);
+                    build = Fit(build, socket, id, filled, catalog.Fittings, one, one, read);
                 }
             }
 
-            CheckBuild(build, before, catalog.Items, catalog.Fittings, path, $"{at}.fittings", errors);
-            return errors.Count == before ? build : null;
+            CheckBuild(build, before, catalog.Items, catalog.Fittings, $"{at}.fittings", read);
+            return read.Faults == before ? build : null;
         }
 
         /// <summary>Reported once, at the first bot too many: the ones after it are the same mistake.</summary>
@@ -781,7 +726,7 @@ public sealed partial class JsonContentSource
             var places = catalog.Item(bot.Build.Frame)!.HoldCapacity * archetype.CapacityPermille / StorageArchetype.FullHold / Units.MilliPerUnit;
             if (_bots.Count(b => b.Hangar == bot.Hangar) == places + 1)
             {
-                errors.Add(new ContentError(path, at, $"'{bot.Hangar}' holds at most {places} bots."));
+                read.Refuse(at, $"'{bot.Hangar}' holds at most {places} bots.");
             }
         }
 
@@ -791,25 +736,20 @@ public sealed partial class JsonContentSource
             // in a hangar, or queue one there (launch holoscreen Decision 2). Checked by the same
             // derived rule the engine enforces, so a hangar stocked with ore is met here.
             var acceptance = ItemAcceptance.For(
-                catalog, _facilities.Select(f => (f.LocalStorage, _facilityArchetypes[f.Id].Type, f.Hangar)));
-            for (var i = 0; i < _storages.Count; i++)
+                catalog, _facilities.Select(f => (f.LocalStorage, ArchetypeOf(f).Type, f.Hangar)));
+            foreach (var (storage, at) in read.Each(_storages, "storages"))
             {
-                foreach (var stock in _storages[i].Initial)
+                foreach (var stock in storage.Initial.Where(s => !acceptance.Accepts(storage.Id, s.Item)))
                 {
-                    if (!acceptance.Accepts(_storages[i].Id, stock.Item))
-                    {
-                        errors.Add(new ContentError(
-                            path, $"storages[{i}].initial", acceptance.Refusal(stock.Item, _storages[i].Id)));
-                    }
+                    read.Refuse($"{at}.initial", acceptance.Refusal(stock.Item, storage.Id));
                 }
             }
 
-            for (var i = 0; i < _transfers.Count; i++)
+            foreach (var (transfer, at) in read.Each(_transfers, "initialTransfers"))
             {
-                if (!acceptance.Accepts(_transfers[i].To, _transfers[i].Item))
+                if (!acceptance.Accepts(transfer.To, transfer.Item))
                 {
-                    errors.Add(new ContentError(
-                        path, $"initialTransfers[{i}]", acceptance.Refusal(_transfers[i].Item, _transfers[i].To)));
+                    read.Refuse(at, acceptance.Refusal(transfer.Item, transfer.To));
                 }
             }
         }

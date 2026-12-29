@@ -161,7 +161,7 @@ These two edit `DemoOverlay`, so they wait until `claude/demo-beat-9-c1289e` is 
 
 | | # | Component | Lines | Net | Look here first |
 | :-- | --: | :--- | --: | :-- | :--- |
-| [ ] | 7 | **The content loader** | 4,742 | K | Every section repeats one loop (`dto`, `at`, `before`, `Id`, `Label`); a frame and a fitting read six fields the same way |
+| [x] | 7 | **The content loader** | 4,742 | K | Every section repeats one loop (`dto`, `at`, `before`, `Id`, `Label`); a frame and a fitting read six fields the same way |
 | [ ] | 8 | **The catalog** | 1,936 | K | Small types, mostly sound; `StoryLock.IsOpen` is used only by tests |
 | [ ] | 9 | **Trips** | 3,633 | K | Needs P1. `FieldTrip` is five files over 18 shared fields; `FieldRun.Of` is four overloads, two of them only to pass a trace |
 | [ ] | 10 | **Orders and rooms** | 3,162 | K | `RoomHelp` has three methods of 19 branches; `IsEmpty` is written here and in the engine; `IsRoom` is asked upward by `Resolver` |

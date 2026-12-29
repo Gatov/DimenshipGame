@@ -22,19 +22,18 @@ public sealed partial class JsonContentSource
     /// refused on anything else.
     /// </summary>
     private static IReadOnlyList<ItemDefinition> LinkFrames(
-        ItemsFile file, string path, IReadOnlyList<ItemDefinition> items, List<ContentError> errors)
+        ItemsFile file, IReadOnlyList<ItemDefinition> items, ContentFields read)
     {
         var frames = new Dictionary<ItemId, FrameDefinition>();
         var letters = new Dictionary<char, string?>();
-        for (var i = 0; i < (file.Items?.Count ?? 0); i++)
+        foreach (var (dto, row) in read.Each(file.Items, "items"))
         {
-            var dto = file.Items![i];
-            var at = $"items[{i}].frame";
+            var at = $"{row}.frame";
             if (dto.Frame is not { } authored)
             {
                 if (dto.Bot == true)
                 {
-                    errors.Add(new ContentError(path, at, "is required on a bot: its space, its sockets and what it takes to build."));
+                    read.Refuse(at, "is required on a bot: its space, its sockets and what it takes to build.");
                 }
 
                 continue;
@@ -42,11 +41,11 @@ public sealed partial class JsonContentSource
 
             if (dto.Bot == false)
             {
-                errors.Add(new ContentError(path, at, "is for a bot; nothing else has sockets."));
+                read.Refuse(at, "is for a bot; nothing else has sockets.");
                 continue;
             }
 
-            if (Frame(authored, dto.Id, letters, items, path, at, errors) is { } frame && dto.Id is { } id)
+            if (Frame(authored, dto.Id, letters, items, at, read) is { } frame && dto.Id is { } id)
             {
                 frames[new ItemId(id)] = frame;
             }
@@ -56,19 +55,18 @@ public sealed partial class JsonContentSource
     }
 
     private static FrameDefinition? Frame(
-        FrameDto dto, string? item, Dictionary<char, string?> letters, IReadOnlyList<ItemDefinition> items,
-        string path, string at, List<ContentError> errors)
+        FrameDto dto, string? item, Dictionary<char, string?> letters, IReadOnlyList<ItemDefinition> items, string at, ContentFields read)
     {
-        var before = errors.Count;
-        var letter = Letter(dto.Letter, item, letters, "frames", path, $"{at}.letter", errors);
-        var volume = Kilograms(dto.Volume, "volume", path, $"{at}.volume", errors);
-        var mass = Kilograms(dto.Mass, "mass", path, $"{at}.mass", errors);
-        var power = Power(dto.Power, path, $"{at}.power", errors);
-        var cost = Cost(dto.Cost, items, path, $"{at}.cost", errors);
-        var energy = Positive(dto.Energy, path, $"{at}.energy", errors);
-        var sockets = Sockets(dto.Sockets, path, $"{at}.sockets", errors);
+        var before = read.Faults;
+        var letter = Letter(dto.Letter, item, letters, "frames", $"{at}.letter", read);
+        var volume = Kilograms(dto.Volume, "volume", $"{at}.volume", read);
+        var mass = Kilograms(dto.Mass, "mass", $"{at}.mass", read);
+        var power = Power(dto.Power, $"{at}.power", read);
+        var cost = Cost(dto.Cost, items, $"{at}.cost", read);
+        var energy = read.Positive(dto.Energy, $"{at}.energy");
+        var sockets = Sockets(dto.Sockets, $"{at}.sockets", read);
 
-        return errors.Count > before
+        return read.Faults > before
             ? null
             : new FrameDefinition(
                 letter!.Value, volume!.Value, mass!.Value, power!.Value, cost,
@@ -81,34 +79,33 @@ public sealed partial class JsonContentSource
     /// (<see cref="BotReading"/>), so a second would be paid for, carried, and do nothing.
     /// </summary>
     private static IReadOnlyList<SocketDefinition> Sockets(
-        IReadOnlyList<SocketDto>? authored, string path, string at, List<ContentError> errors)
+        IReadOnlyList<SocketDto>? authored, string list, ContentFields read)
     {
         var result = new List<SocketDefinition>();
         if (authored is null)
         {
-            errors.Add(new ContentError(path, at, "is required."));
+            read.Refuse(list, "is required.");
             return result;
         }
 
         var names = new HashSet<string>();
         var single = new HashSet<SocketKind>();
-        for (var j = 0; j < authored.Count; j++)
+        foreach (var (dto, at) in read.Each(authored, list))
         {
-            var name = Required(authored[j].Name, path, $"{at}[{j}].name", errors);
-            if (name is not null && !IdPattern.IsMatch(name))
+            var name = read.Required(dto.Name, $"{at}.name");
+            if (name is not null && !ContentFields.IsId(name))
             {
-                errors.Add(new ContentError(path, $"{at}[{j}].name", $"'{name}' does not match {ContentCatalog.IdPattern}."));
+                read.Refuse($"{at}.name", $"'{name}' does not match {ContentCatalog.IdPattern}.");
             }
             else if (name is not null && !names.Add(name))
             {
-                errors.Add(new ContentError(path, $"{at}[{j}].name", $"'{name}' is on this frame twice; a socket is known by its name."));
+                read.Refuse($"{at}.name", $"'{name}' is on this frame twice; a socket is known by its name.");
             }
 
-            var kind = Named(SocketKinds, "socket kind", authored[j].Kind, path, $"{at}[{j}].kind", errors);
+            var kind = read.Named(SocketKinds, "socket kind", dto.Kind, $"{at}.kind");
             if (kind is SocketKind.Tool or SocketKind.Thruster && !single.Add(kind.Value))
             {
-                errors.Add(new ContentError(
-                    path, $"{at}[{j}].kind", $"is a second {authored[j].Kind} socket; a bot works with one tool and flies on one thruster."));
+                read.Refuse($"{at}.kind", $"is a second {dto.Kind} socket; a bot works with one tool and flies on one thruster.");
             }
 
             if (name is not null && kind is { } known)
@@ -125,41 +122,38 @@ public sealed partial class JsonContentSource
     /// linked, so a purpose refused there is not also said to be missing here.
     /// </summary>
     private static IReadOnlyList<FittingDefinition> LinkFittings(
-        FittingsFile file, string path, IReadOnlyList<ItemDefinition> items, IReadOnlyList<PurposeDto> purposes, ItemId? scrap,
-        List<ContentError> errors)
+        FittingsFile file, IReadOnlyList<ItemDefinition> items, IReadOnlyList<PurposeDto> purposes, ItemId? scrap,
+        ContentFields read)
     {
         var result = new List<FittingDefinition>();
         var seen = new HashSet<string>();
         if (file.Fittings is { Count: > 0 } && scrap is null)
         {
-            errors.Add(new ContentError(
-                path, "fittings", "need an item marked scrap in items.json: a fitting taken out of a bot leaves as Scrap."));
+            read.Refuse("fittings", "need an item marked scrap in items.json: a fitting taken out of a bot leaves as Scrap.");
         }
 
-        for (var i = 0; i < (file.Fittings?.Count ?? 0); i++)
+        foreach (var (dto, at) in read.Each(file.Fittings, "fittings"))
         {
-            var dto = file.Fittings![i];
-            var at = $"fittings[{i}]";
-            var before = errors.Count;
-            var id = Id(dto.Id, path, at, seen, errors);
-            var label = Required(dto.Label, path, $"{at}.label", errors);
-            var kind = Named(SocketKinds, "socket kind", dto.Kind, path, $"{at}.kind", errors);
-            var volume = Kilograms(dto.Volume, "volume", path, $"{at}.volume", errors);
-            var mass = Kilograms(dto.Mass, "mass", path, $"{at}.mass", errors);
-            var power = Power(dto.Power, path, $"{at}.power", errors);
-            var cost = Cost(dto.Cost, items, path, $"{at}.cost", errors);
-            var energy = Positive(dto.Energy, path, $"{at}.energy", errors);
-            var tool = Tool(dto.Tool, kind, purposes, path, $"{at}.tool", errors);
-            var thruster = Thruster(dto.Thruster, kind, path, $"{at}.thruster", errors);
-            CheckAcceleration(thruster, mass, items, path, $"{at}.thruster.force", errors);
-            var strength = dto.Strength is null ? null : Strength(dto.Strength, path, $"{at}.strength", errors);
-            Flag(dto.Unlock, path, $"{at}.unlock", errors);
+            var before = read.Faults;
+            var id = read.Id(dto.Id, at, seen);
+            var label = read.Required(dto.Label, $"{at}.label");
+            var kind = read.Named(SocketKinds, "socket kind", dto.Kind, $"{at}.kind");
+            var volume = Kilograms(dto.Volume, "volume", $"{at}.volume", read);
+            var mass = Kilograms(dto.Mass, "mass", $"{at}.mass", read);
+            var power = Power(dto.Power, $"{at}.power", read);
+            var cost = Cost(dto.Cost, items, $"{at}.cost", read);
+            var energy = read.Positive(dto.Energy, $"{at}.energy");
+            var tool = Tool(dto.Tool, kind, purposes, $"{at}.tool", read);
+            var thruster = Thruster(dto.Thruster, kind, $"{at}.thruster", read);
+            CheckAcceleration(thruster, mass, items, $"{at}.thruster.force", read);
+            var strength = dto.Strength is null ? null : Strength(dto.Strength, $"{at}.strength", read);
+            read.StoryFlag(dto.Unlock, $"{at}.unlock");
             if (dto.Unlock is not null && kind == SocketKind.Tool)
             {
-                errors.Add(new ContentError(path, $"{at}.unlock", "is on a tool, which waits with the purpose it is for."));
+                read.Refuse($"{at}.unlock", "is on a tool, which waits with the purpose it is for.");
             }
 
-            if (errors.Count > before)
+            if (read.Faults > before)
             {
                 continue;
             }
@@ -173,43 +167,40 @@ public sealed partial class JsonContentSource
     }
 
     private static ToolPart? Tool(
-        ToolDto? dto, SocketKind? kind, IReadOnlyList<PurposeDto> purposes, string path, string at, List<ContentError> errors)
+        ToolDto? dto, SocketKind? kind, IReadOnlyList<PurposeDto> purposes, string at, ContentFields read)
     {
-        if (!Belongs(dto is not null, kind, SocketKind.Tool, "tool", path, at, errors))
+        if (!Belongs(dto is not null, kind, SocketKind.Tool, "tool", at, read))
         {
             return null;
         }
 
-        var purpose = Required(dto!.Purpose, path, $"{at}.purpose", errors);
+        var purpose = read.Required(dto!.Purpose, $"{at}.purpose");
         var named = purposes.FirstOrDefault(p => p.Id is not null && p.Id == purpose);
         if (purpose is not null && named is null)
         {
-            errors.Add(new ContentError(path, $"{at}.purpose", $"no purpose '{purpose}' in purposes.json."));
+            read.Refuse($"{at}.purpose", $"no purpose '{purpose}' in purposes.json.");
         }
 
         // Zero for a tool that cuts nothing, a camera, and still written, so that a laser is never one by an omission.
-        var cuts = NonNegative(dto.CutsPerTick, path, $"{at}.cutsPerTick", errors);
-        var weapon = dto.Weapon is { } written ? Weapon(written, path, $"{at}.weapon", errors) : null;
+        var cuts = read.NonNegative(dto.CutsPerTick, $"{at}.cutsPerTick");
+        var weapon = dto.Weapon is { } written ? Weapon(written, $"{at}.weapon", read) : null;
         if (cuts == 0 && dto.Weapon is null && named?.Targets is { Count: > 0 })
         {
-            errors.Add(new ContentError(
-                path, $"{at}.cutsPerTick", $"is 0, and '{purpose}' has targets; its bot would stand at one to the work limit and take nothing."));
+            read.Refuse($"{at}.cutsPerTick", $"is 0, and '{purpose}' has targets; its bot would stand at one to the work limit and take nothing.");
         }
 
         return purpose is null || cuts is null ? null : new ToolPart(new PurposeId(purpose), cuts.Value, weapon);
     }
 
-    private static ThrusterPart? Thruster(ThrusterDto? dto, SocketKind? kind, string path, string at, List<ContentError> errors)
+    private static ThrusterPart? Thruster(ThrusterDto? dto, SocketKind? kind, string at, ContentFields read)
     {
-        if (!Belongs(dto is not null, kind, SocketKind.Thruster, "thruster", path, at, errors))
+        if (!Belongs(dto is not null, kind, SocketKind.Thruster, "thruster", at, read))
         {
             return null;
         }
 
-        var force = Positive(dto!.Force, path, $"{at}.force", errors);
-        AtMost(force, BotPartLimits.MostForce, "kg·mm per tick²; a force is at most", path, $"{at}.force", errors);
-        var turn = Positive(dto.TurnTicks, path, $"{at}.turnTicks", errors);
-        AtMost(turn, FieldRules.LongestTicks, "ticks; a flight turns for at most", path, $"{at}.turnTicks", errors);
+        var force = read.Positive(dto!.Force, BotPartLimits.MostForce, "kg·mm per tick²; a force is at most", $"{at}.force");
+        var turn = read.Positive(dto.TurnTicks, FieldRules.LongestTicks, "ticks; a flight turns for at most", $"{at}.turnTicks");
         return force is null || turn is null ? null : new ThrusterPart(force.Value, turn.Value);
     }
 
@@ -219,7 +210,7 @@ public sealed partial class JsonContentSource
     /// wide, and <see cref="Trips.Flight"/>'s sums, which multiply the acceleration by a time squared, hold only up to there.
     /// </summary>
     private static void CheckAcceleration(
-        ThrusterPart? thruster, long? mass, IReadOnlyList<ItemDefinition> items, string path, string at, List<ContentError> errors)
+        ThrusterPart? thruster, long? mass, IReadOnlyList<ItemDefinition> items, string at, ContentFields read)
     {
         if (thruster is not { Force: > 0 and <= BotPartLimits.MostForce } || mass is not (> 0 and <= BotPartLimits.MostKilograms))
         {
@@ -231,8 +222,9 @@ public sealed partial class JsonContentSource
             if (item.Frame is { } frame && frame.Sockets.Any(s => s.Kind == SocketKind.Thruster)
                 && BotReading.Accelerates(thruster.Force, frame.Mass + mass.Value) is var acceleration and > FieldRules.LongestDistance)
             {
-                errors.Add(new ContentError(
-                    path, at, $"is {thruster.Force}, which flies {item.WithArticle()} at {acceleration} mm per tick²; a bot flies at most at {FieldRules.LongestDistance}."));
+                read.Refuse(
+                    at,
+                    $"is {thruster.Force}, which flies {item.WithArticle()} at {acceleration} mm per tick²; a bot flies at most at {FieldRules.LongestDistance}.");
                 return;
             }
         }
@@ -243,7 +235,7 @@ public sealed partial class JsonContentSource
     /// one whose kind could not be read has had its error.
     /// </summary>
     private static bool Belongs(
-        bool given, SocketKind? kind, SocketKind owner, string word, string path, string at, List<ContentError> errors)
+        bool given, SocketKind? kind, SocketKind owner, string word, string at, ContentFields read)
     {
         if (kind is null)
         {
@@ -252,7 +244,7 @@ public sealed partial class JsonContentSource
 
         if (given != (kind == owner))
         {
-            errors.Add(new ContentError(path, at, given ? $"is for a {word}; this fitting is none." : $"is required on a {word}."));
+            read.Refuse(at, given ? $"is for a {word}; this fitting is none." : $"is required on a {word}.");
             return false;
         }
 
@@ -261,43 +253,41 @@ public sealed partial class JsonContentSource
 
     /// <summary>The purposes in file order, each with the basic set of every frame it can be built on.</summary>
     private static IReadOnlyList<PurposeDefinition> LinkPurposes(
-        PurposesFile file, string path, IReadOnlyList<ItemDefinition> items, IReadOnlyList<FittingDefinition> fittings,
-        IReadOnlyList<TargetKind> kinds, List<ContentError> errors)
+        PurposesFile file, IReadOnlyList<ItemDefinition> items, IReadOnlyList<FittingDefinition> fittings,
+        IReadOnlyList<TargetKind> kinds, ContentFields read)
     {
         var result = new List<PurposeDefinition>();
         var seen = new HashSet<string>();
         var letters = new Dictionary<char, string?>();
-        for (var i = 0; i < (file.Purposes?.Count ?? 0); i++)
+        foreach (var (dto, at) in read.Each(file.Purposes, "purposes"))
         {
-            var dto = file.Purposes![i];
-            var at = $"purposes[{i}]";
-            var before = errors.Count;
-            var id = Id(dto.Id, path, at, seen, errors);
-            var label = Required(dto.Label, path, $"{at}.label", errors);
-            var letter = Letter(dto.Letter, dto.Id, letters, "purposes", path, $"{at}.letter", errors);
+            var before = read.Faults;
+            var id = read.Id(dto.Id, at, seen);
+            var label = read.Required(dto.Label, $"{at}.label");
+            var letter = Letter(dto.Letter, dto.Id, letters, "purposes", $"{at}.letter", read);
 
             // Required, though it may be empty: a purpose whose author forgot its targets would be one no program could serve.
             var targets = new List<TargetKindId>();
             if (dto.Targets is null)
             {
-                errors.Add(new ContentError(path, $"{at}.targets", "is required: the kinds of target its programs may name, or none."));
+                read.Refuse($"{at}.targets", "is required: the kinds of target its programs may name, or none.");
             }
 
-            for (var j = 0; j < (dto.Targets?.Count ?? 0); j++)
+            foreach (var (target, where) in read.Each(dto.Targets, $"{at}.targets"))
             {
-                if (kinds.FirstOrDefault(k => k.Id.Value == dto.Targets![j]) is { } kind)
+                if (kinds.FirstOrDefault(k => k.Id.Value == target) is { } kind)
                 {
                     targets.Add(kind.Id);
                 }
                 else
                 {
-                    errors.Add(new ContentError(path, $"{at}.targets[{j}]", $"'{dto.Targets![j]}' is no kind of target in targets.json."));
+                    read.Refuse(where, $"'{target}' is no kind of target in targets.json.");
                 }
             }
 
-            var sets = BasicSets(dto.BasicSets, items, fittings, path, $"{at}.basicSets", errors);
-            Flag(dto.Unlock, path, $"{at}.unlock", errors);
-            if (errors.Count == before)
+            var sets = BasicSets(dto.BasicSets, items, fittings, $"{at}.basicSets", read);
+            read.StoryFlag(dto.Unlock, $"{at}.unlock");
+            if (read.Faults == before)
             {
                 result.Add(new PurposeDefinition(new PurposeId(id!), label!, letter!.Value, targets, sets, dto.Unlock));
             }
@@ -306,17 +296,12 @@ public sealed partial class JsonContentSource
         return result;
     }
 
-    /// <summary>Whether a story flag content names could be one: null, or written as an id is.</summary>
-    private static bool Flag(string? unlock, string path, string at, List<ContentError> errors)
-    {
-        if (unlock is null || IdPattern.IsMatch(unlock))
-        {
-            return true;
-        }
-
-        errors.Add(new ContentError(path, at, $"'{unlock}' does not match {ContentCatalog.IdPattern}; it names a story flag."));
-        return false;
-    }
+    /// <summary>
+    /// Where a list of a file has the row something linked was read from. Looked up by what names it, since the linked lists
+    /// leave out the rows that were refused.
+    /// </summary>
+    private static string Place<T>(string list, IReadOnlyList<T>? file, Func<T, bool> named) =>
+        $"{list}[{(file ?? Array.Empty<T>()).TakeWhile(dto => !named(dto)).Count()}]";
 
     /// <summary>
     /// What the story keeps back has to come open together (drone swarm spec, Decision 20). A flag no site waits for is one no world
@@ -326,19 +311,16 @@ public sealed partial class JsonContentSource
     /// </summary>
     private static void CheckUnlocks(
         IReadOnlyList<StratumDefinition> strata, StrataFile strataFile, IReadOnlyList<PurposeDefinition> purposes, PurposesFile purposesFile,
-        IReadOnlyList<FittingDefinition> fittings, FittingsFile fittingsFile, IReadOnlyDictionary<string, string> paths, List<ContentError> errors)
+        IReadOnlyList<FittingDefinition> fittings, FittingsFile fittingsFile, IReadOnlyDictionary<string, ContentFields> read)
     {
         // Read off what the files say, so a site refused for a fault of its own is not also said to be missing here.
         var recorded = (strataFile.Strata ?? Array.Empty<StratumDto>()).Select(s => s.Unlock).OfType<string>().ToHashSet();
-        string Place<T>(string list, IReadOnlyList<T>? file, Func<T, bool> named) =>
-            $"{list}[{(file ?? Array.Empty<T>()).TakeWhile(dto => !named(dto)).Count()}]";
-
         foreach (var purpose in purposes)
         {
             var at = Place("purposes", purposesFile.Purposes, dto => dto.Id == purpose.Id.Value);
             if (purpose.Unlock is { } flag && !recorded.Contains(flag))
             {
-                errors.Add(new ContentError(paths["purposes.json"], $"{at}.unlock", $"no site waits for '{flag}', so nothing could record it."));
+                read["purposes.json"].Refuse($"{at}.unlock", $"no site waits for '{flag}', so nothing could record it.");
             }
 
             for (var i = 0; i < purpose.BasicSets.Count; i++)
@@ -350,8 +332,8 @@ public sealed partial class JsonContentSource
                     var flagOf = part?.Tool is { } tool ? purposes.FirstOrDefault(p => p.Id == tool.Purpose)?.Unlock : part?.Unlock;
                     if (part is not null && flagOf is { } waits && waits != purpose.Unlock)
                     {
-                        errors.Add(new ContentError(
-                            paths["purposes.json"], $"{at}.basicSets[{i}]", $"holds {part.Label}, which waits for '{waits}', and the purpose does not."));
+                        read["purposes.json"].Refuse(
+                            $"{at}.basicSets[{i}]", $"holds {part.Label}, which waits for '{waits}', and the purpose does not.");
                     }
                 }
             }
@@ -360,7 +342,7 @@ public sealed partial class JsonContentSource
         foreach (var fitting in fittings.Where(f => f.Unlock is { } flag && !recorded.Contains(flag)))
         {
             var at = Place("fittings", fittingsFile.Fittings, dto => dto.Id == fitting.Id.Value);
-            errors.Add(new ContentError(paths["fittings.json"], $"{at}.unlock", $"no site waits for '{fitting.Unlock}', so nothing could record it."));
+            read["fittings.json"].Refuse($"{at}.unlock", $"no site waits for '{fitting.Unlock}', so nothing could record it.");
         }
 
         foreach (var site in strata)
@@ -368,7 +350,8 @@ public sealed partial class JsonContentSource
             if (site.Purpose is { } work && purposes.First(p => p.Id == work).Unlock is { } flag && site.Unlock != flag)
             {
                 var at = Place("strata", strataFile.Strata, dto => dto.Id == site.Id.Value);
-                errors.Add(new ContentError(paths["strata.json"], $"{at}.unlock", $"has to be '{flag}', which '{work}' waits for: nobody could be sent there before."));
+                read["strata.json"].Refuse(
+                    $"{at}.unlock", $"has to be '{flag}', which '{work}' waits for: nobody could be sent there before.");
             }
         }
     }
@@ -380,20 +363,19 @@ public sealed partial class JsonContentSource
     /// </summary>
     private static IReadOnlyList<BotBuild> BasicSets(
         IReadOnlyList<BasicSetDto>? authored, IReadOnlyList<ItemDefinition> items, IReadOnlyList<FittingDefinition> fittings,
-        string path, string at, List<ContentError> errors)
+        string at, ContentFields read)
     {
         var result = new List<BotBuild>();
         if (authored is not { Count: > 0 })
         {
-            errors.Add(new ContentError(path, at, "is required: the basic set of at least one frame."));
+            read.Refuse(at, "is required: the basic set of at least one frame.");
             return result;
         }
 
         var frames = new HashSet<string>();
-        for (var j = 0; j < authored.Count; j++)
+        foreach (var (dto, set) in read.Each(authored, at))
         {
-            var set = $"{at}[{j}]";
-            var name = Required(authored[j].Frame, path, $"{set}.frame", errors);
+            var name = read.Required(dto.Frame, $"{set}.frame");
             if (name is null)
             {
                 continue;
@@ -401,21 +383,21 @@ public sealed partial class JsonContentSource
 
             if (!frames.Add(name))
             {
-                errors.Add(new ContentError(path, $"{set}.frame", $"'{name}' already has a basic set for this purpose."));
+                read.Refuse($"{set}.frame", $"'{name}' already has a basic set for this purpose.");
                 continue;
             }
 
             var item = items.FirstOrDefault(k => k.Id.Value == name);
             if (item is not { Bot: true })
             {
-                errors.Add(new ContentError(path, $"{set}.frame", $"'{name}' is no frame; a frame is a bot in items.json."));
+                read.Refuse($"{set}.frame", $"'{name}' is no frame; a frame is a bot in items.json.");
                 continue;
             }
 
             // A bot whose frame did not link has had its error, and its sockets are not known.
             if (item.Frame is { } frame)
             {
-                result.Add(BasicSet(authored[j], BotBuilds.Empty(item.Id, frame), items, fittings, path, set, errors));
+                result.Add(BasicSet(dto, BotBuilds.Empty(item.Id, frame), items, fittings, set, read));
             }
         }
 
@@ -424,46 +406,45 @@ public sealed partial class JsonContentSource
 
     private static BotBuild BasicSet(
         BasicSetDto dto, BotBuild build, IReadOnlyList<ItemDefinition> items, IReadOnlyList<FittingDefinition> fittings,
-        string path, string at, List<ContentError> errors)
+        string at, ContentFields read)
     {
-        var before = errors.Count;
+        var before = read.Faults;
         if (dto.Fittings is null)
         {
-            errors.Add(new ContentError(path, $"{at}.fittings", "is required."));
+            read.Refuse($"{at}.fittings", "is required.");
         }
 
         var filled = new HashSet<string>();
-        for (var k = 0; k < (dto.Fittings?.Count ?? 0); k++)
+        foreach (var (written, one) in read.Each(dto.Fittings, $"{at}.fittings"))
         {
-            var one = $"{at}.fittings[{k}]";
-            var socket = Required(dto.Fittings![k].Socket, path, $"{one}.socket", errors);
-            var fitting = Required(dto.Fittings[k].Fitting, path, $"{one}.fitting", errors);
+            var socket = read.Required(written.Socket, $"{one}.socket");
+            var fitting = read.Required(written.Fitting, $"{one}.fitting");
             if (socket is not null && fitting is not null)
             {
-                build = Fit(build, socket, fitting, filled, fittings, path, $"{one}.socket", $"{one}.fitting", errors);
+                build = Fit(build, socket, fitting, filled, fittings, $"{one}.socket", $"{one}.fitting", read);
             }
         }
 
-        CheckBuild(build, before, items, fittings, path, at, errors);
+        CheckBuild(build, before, items, fittings, at, read);
         return build;
     }
 
     /// <summary>The build with one authored fitting in its socket, or as it was where the fitting may not go there by name.</summary>
     private static BotBuild Fit(
         BotBuild build, string socket, string fitting, HashSet<string> filled, IReadOnlyList<FittingDefinition> fittings,
-        string path, string socketAt, string fittingAt, List<ContentError> errors)
+        string socketAt, string fittingAt, ContentFields read)
     {
         if (build.Sockets.All(s => s.Socket != socket))
         {
-            errors.Add(new ContentError(path, socketAt, $"no socket '{socket}' on '{build.Frame}'."));
+            read.Refuse(socketAt, $"no socket '{socket}' on '{build.Frame}'.");
         }
         else if (!filled.Add(socket))
         {
-            errors.Add(new ContentError(path, socketAt, $"'{socket}' is filled twice."));
+            read.Refuse(socketAt, $"'{socket}' is filled twice.");
         }
         else if (fittings.All(f => f.Id.Value != fitting))
         {
-            errors.Add(new ContentError(path, fittingAt, $"no fitting '{fitting}'."));
+            read.Refuse(fittingAt, $"no fitting '{fitting}'.");
         }
         else
         {
@@ -476,11 +457,11 @@ public sealed partial class JsonContentSource
     /// <summary>Holds an authored build to the rule the player's builds are held to, once nothing in it was refused by name.</summary>
     private static void CheckBuild(
         BotBuild build, int before, IReadOnlyList<ItemDefinition> items, IReadOnlyList<FittingDefinition> fittings,
-        string path, string at, List<ContentError> errors)
+        string at, ContentFields read)
     {
-        if (errors.Count == before && BotBuilds.Fault(items, fittings, build) is { } fault)
+        if (read.Faults == before && BotBuilds.Fault(items, fittings, build) is { } fault)
         {
-            errors.Add(new ContentError(path, at, fault));
+            read.Refuse(at, fault);
         }
     }
 
@@ -489,19 +470,19 @@ public sealed partial class JsonContentSource
     /// item with no piece weight, because a part taken out leaves as Scrap as heavy as what it was built from.
     /// </summary>
     private static IReadOnlyList<ItemAmount> Cost(
-        IReadOnlyList<ItemAmountDto>? authored, IReadOnlyList<ItemDefinition> items, string path, string at, List<ContentError> errors)
+        IReadOnlyList<ItemAmountDto>? authored, IReadOnlyList<ItemDefinition> items, string list, ContentFields read)
     {
         var result = new List<ItemAmount>();
         if (authored is null)
         {
-            errors.Add(new ContentError(path, at, "is required."));
+            read.Refuse(list, "is required.");
             return result;
         }
 
         var known = items.Select(i => i.Id).ToHashSet();
-        for (var j = 0; j < authored.Count; j++)
+        foreach (var (dto, at) in read.Each(authored, list))
         {
-            if (Amount(authored[j], path, $"{at}[{j}]", known, errors) is not { } amount)
+            if (read.Amount(dto, at, known) is not { } amount)
             {
                 continue;
             }
@@ -509,12 +490,11 @@ public sealed partial class JsonContentSource
             var item = items.First(i => i.Id == amount.Item);
             if (item.Bot)
             {
-                errors.Add(new ContentError(path, $"{at}[{j}].item", $"'{item.Id}' is a bot, and no part is built from one."));
+                read.Refuse($"{at}.item", $"'{item.Id}' is a bot, and no part is built from one.");
             }
             else if (item.Unit == ItemUnit.Count && item.PieceWeight is null)
             {
-                errors.Add(new ContentError(
-                    path, $"{at}[{j}].item", $"'{item.Id}' has no weight; a part taken out becomes Scrap by the weight of what it cost."));
+                read.Refuse($"{at}.item", $"'{item.Id}' has no weight; a part taken out becomes Scrap by the weight of what it cost.");
             }
 
             result.Add(amount);
@@ -528,47 +508,40 @@ public sealed partial class JsonContentSource
     /// of bot would read as one.
     /// </summary>
     private static char? Letter(
-        string? word, string? owner, Dictionary<char, string?> taken, string kind, string path, string at, List<ContentError> errors)
+        string? word, string? owner, Dictionary<char, string?> taken, string kind, string at, ContentFields read)
     {
-        if (Required(word, path, at, errors) is not { } letter)
+        if (read.Required(word, at) is not { } letter)
         {
             return null;
         }
 
         if (letter.Length != 1 || letter[0] is < 'A' or > 'Z')
         {
-            errors.Add(new ContentError(path, at, $"is '{letter}'; it has to be one capital letter, A to Z."));
+            read.Refuse(at, $"is '{letter}'; it has to be one capital letter, A to Z.");
             return null;
         }
 
         if (!taken.TryAdd(letter[0], owner))
         {
-            errors.Add(new ContentError(path, at, $"'{taken[letter[0]]}' already has {letter}; no two {kind} share a letter."));
+            read.Refuse(at, $"'{taken[letter[0]]}' already has {letter}; no two {kind} share a letter.");
             return null;
         }
 
         return letter[0];
     }
 
-    private static long? Kilograms(long? value, string word, string path, string at, List<ContentError> errors)
-    {
-        var positive = Positive(value, path, at, errors);
-        AtMost(positive, BotPartLimits.MostKilograms, $"milli-kg; a {word} is at most", path, at, errors);
-        return positive;
-    }
+    private static long? Kilograms(long? value, string word, string at, ContentFields read) =>
+        read.Positive(value, BotPartLimits.MostKilograms, $"milli-kg; a {word} is at most", at);
 
     /// <summary>A power figure, either way: a core's is what it supplies and any other part's what it draws.</summary>
-    private static long? Power(long? value, string path, string at, List<ContentError> errors)
+    private static long? Power(long? value, string at, ContentFields read)
     {
-        if (value is null)
+        var power = read.Required(value, at);
+        if (power is < -BotPartLimits.MostPower or > BotPartLimits.MostPower)
         {
-            errors.Add(new ContentError(path, at, "is required."));
-        }
-        else if (value is < -BotPartLimits.MostPower or > BotPartLimits.MostPower)
-        {
-            errors.Add(new ContentError(path, at, $"is {value}; a power is at most {BotPartLimits.MostPower}, drawn or supplied."));
+            read.Refuse(at, $"is {power}; a power is at most {BotPartLimits.MostPower}, drawn or supplied.");
         }
 
-        return value;
+        return power;
     }
 }

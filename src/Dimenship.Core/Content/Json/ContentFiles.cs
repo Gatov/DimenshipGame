@@ -8,14 +8,14 @@ namespace Dimenship.Core.Content.Json;
 // collectable error rather than a silent default. A facility that forgot its run must be
 // reported, not quietly built at zero. The link phase is where absence becomes a message.
 //
-// Every record disallows unmapped members, which is what makes a misspelled field a load error
-// instead of a value that never arrives. "notes" is declared wherever it is useful and read
-// nowhere: it is where the reasoning the C# comments hold goes, and the loader ignores it.
+// ContentJsonContext disallows unmapped members for all of them, which is what makes a misspelled
+// field a load error instead of a value that never arrives. "notes" is declared wherever it is
+// useful and read nowhere: it is where the reasoning the C# comments hold goes, and the loader
+// ignores it.
 //
 // Enums are strings here and parsed by hand in the link phase, so an unknown name is reported
 // with the names that would have worked.
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ManifestFile
 {
     public string? ContentVersion { get; init; }
@@ -27,7 +27,6 @@ public sealed record ManifestFile
     public string? Notes { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ItemAmountDto
 {
     public string? Item { get; init; }
@@ -35,7 +34,6 @@ public sealed record ItemAmountDto
     public long? Quantity { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record PlacementDto
 {
     public int? Column { get; init; }
@@ -52,7 +50,6 @@ public sealed record PlacementDto
 /// written out rather than a <see cref="PlacementDto"/>, so a <c>span</c> is an unknown field here: the card's rows
 /// are laid out for one cell.
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ComputingDto
 {
     public int? Column { get; init; }
@@ -64,7 +61,6 @@ public sealed record ComputingDto
     public string? Model { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ItemDto
 {
     public string? Id { get; init; }
@@ -89,7 +85,6 @@ public sealed record ItemDto
     public string? Notes { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ItemsFile
 {
     public IReadOnlyList<ItemDto>? Items { get; init; }
@@ -97,7 +92,6 @@ public sealed record ItemsFile
     public string? Notes { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record SchematicDto
 {
     public string? Id { get; init; }
@@ -116,7 +110,6 @@ public sealed record SchematicDto
     public string? Notes { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record SchematicsFile
 {
     public IReadOnlyList<SchematicDto>? Schematics { get; init; }
@@ -124,7 +117,6 @@ public sealed record SchematicsFile
     public string? Notes { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record FacilityDto
 {
     public string? Id { get; init; }
@@ -180,7 +172,6 @@ public sealed record FacilityDto
     public string? Notes { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record FacilitiesFile
 {
     public IReadOnlyList<FacilityDto>? Facilities { get; init; }
@@ -188,7 +179,6 @@ public sealed record FacilitiesFile
     public string? Notes { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record TransportDto
 {
     public string? Id { get; init; }
@@ -202,7 +192,6 @@ public sealed record TransportDto
     public string? Notes { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record TransportsFile
 {
     public IReadOnlyList<TransportDto>? Transports { get; init; }
@@ -210,7 +199,6 @@ public sealed record TransportsFile
     public string? Notes { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record StorageDto
 {
     public string? Id { get; init; }
@@ -222,7 +210,6 @@ public sealed record StorageDto
     public string? Notes { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record StoragesFile
 {
     public IReadOnlyList<StorageDto>? Storages { get; init; }
@@ -230,7 +217,6 @@ public sealed record StoragesFile
     public string? Notes { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record SinkDto
 {
     public string? Id { get; init; }
@@ -242,7 +228,6 @@ public sealed record SinkDto
     public string? Notes { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record SinksFile
 {
     public IReadOnlyList<SinkDto>? Sinks { get; init; }
@@ -250,7 +235,6 @@ public sealed record SinksFile
     public string? Notes { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ReactorDto
 {
     public string? Id { get; init; }
@@ -268,7 +252,6 @@ public sealed record ReactorDto
     public string? Notes { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ReactorsFile
 {
     public IReadOnlyList<ReactorDto>? Reactors { get; init; }
@@ -277,7 +260,6 @@ public sealed record ReactorsFile
 }
 
 /// <summary>The programs a facility may run (room programs spec, Decision 10). The first for a kind is the one that kind starts on.</summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ProgramsFile
 {
     public IReadOnlyList<ProgramDto>? Programs { get; init; }
@@ -288,7 +270,6 @@ public sealed record ProgramsFile
     public string? Notes { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ProgramDto
 {
     public string? Id { get; init; }
@@ -301,7 +282,6 @@ public sealed record ProgramDto
     public IReadOnlyList<RuleDto>? Rules { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record StratumDto
 {
     public string? Id { get; init; }
@@ -335,7 +315,6 @@ public sealed record StratumDto
     public string? Notes { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record StrataFile
 {
     public IReadOnlyList<StratumDto>? Strata { get; init; }
@@ -343,7 +322,6 @@ public sealed record StrataFile
     public string? Notes { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ScenarioStorageDto
 {
     public string? Id { get; init; }
@@ -360,7 +338,6 @@ public sealed record ScenarioStorageDto
     public string? Notes { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ScenarioFacilityDto
 {
     public string? Id { get; init; }
@@ -382,7 +359,6 @@ public sealed record ScenarioFacilityDto
     public string? Notes { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ScenarioRouteDto
 {
     public string? Id { get; init; }
@@ -407,7 +383,6 @@ public sealed record ScenarioRouteDto
 }
 
 /// <summary>A transfer the campaign starts with. An absent <c>quantity</c> is a standing order.</summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ScenarioTransferDto
 {
     public string? Item { get; init; }
@@ -424,7 +399,6 @@ public sealed record ScenarioTransferDto
 }
 
 /// <summary>A scenario's opening text. Parsed here and length-checked at link.</summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ScenarioIntroDto
 {
     public string? Kicker { get; init; }
@@ -435,7 +409,6 @@ public sealed record ScenarioIntroDto
 }
 
 /// <summary>One paragraph of a scenario's intro, and the picture shown with it, if any.</summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record IntroParagraphDto
 {
     public string? Text { get; init; }
@@ -447,7 +420,6 @@ public sealed record IntroParagraphDto
 /// A scenario's unfinished vessel. <c>prices</c> are milli-units of <c>material</c>, as every
 /// quantity in content is, one per bare slot, indexed by how many spaces have been started.
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record UnfinishedDto
 {
     public string? Material { get; init; }
@@ -460,7 +432,6 @@ public sealed record UnfinishedDto
 }
 
 /// <summary>One slot that opens as bare hull, the line its material arrives on, and its history.</summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record BareSlotDto
 {
     public string? Facility { get; init; }
@@ -470,7 +441,6 @@ public sealed record BareSlotDto
     public string? History { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ScenarioFile
 {
     public string? Id { get; init; }
@@ -528,7 +498,6 @@ public sealed record ScenarioFile
 /// One bot a vessel opens with: its frame, and either the <c>purpose</c> whose basic set it takes or its own <c>fittings</c>
 /// by the socket each is in, an empty object for a bare frame.
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ScenarioBotDto
 {
     public string? Hangar { get; init; }
@@ -546,7 +515,6 @@ public sealed record ScenarioBotDto
 /// A rock field: the rules a trip's rocks are grown by. Loads are milli-units and distances millimetres, and every one is
 /// required, except that a field with a <see cref="Swarm"/> may leave out every number of its rocks and have none.
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record RockFieldDto
 {
     /// <summary>The kind of target its rocks are; required.</summary>
@@ -583,7 +551,6 @@ public sealed record RockFieldDto
 /// The swarm of a field (drone swarm spec, Decision 1): the rules its drones are grown by. Distances are millimetres, and
 /// every field is required.
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record SwarmDto
 {
     /// <summary>The kind of target its drones are.</summary>
@@ -617,7 +584,6 @@ public sealed record SwarmDto
     public DroneDto? Drone { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record DroneDto
 {
     public long? Acceleration { get; init; }
@@ -632,7 +598,6 @@ public sealed record DroneDto
 }
 
 /// <summary>What makes a tool a weapon, on a fitting's tool and on a drone alike.</summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record WeaponDto
 {
     public long? BestRange { get; init; }
@@ -649,7 +614,6 @@ public sealed record WeaponDto
 }
 
 /// <summary><c>catalog/targets.json</c>: the kinds of thing a bot can target (target picker spec, Decision 2).</summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record TargetKindsFile
 {
     public IReadOnlyList<TargetKindDto>? TargetKinds { get; init; }
@@ -658,7 +622,6 @@ public sealed record TargetKindsFile
 }
 
 /// <summary>One kind of target: an id, a label, and the properties a picker may ask of it.</summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record TargetKindDto
 {
     public string? Id { get; init; }
@@ -671,7 +634,6 @@ public sealed record TargetKindDto
 }
 
 /// <summary>One property: <c>number</c> with a <c>unit</c>, or <c>tag</c> with its <c>values</c>.</summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record TargetPropertyDto
 {
     public string? Id { get; init; }
@@ -686,7 +648,6 @@ public sealed record TargetPropertyDto
 }
 
 /// <summary>A bot's frame. Volume and mass are milli-kilograms, and every field is required.</summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record FrameDto
 {
     public string? Letter { get; init; }
@@ -704,7 +665,6 @@ public sealed record FrameDto
     public IReadOnlyList<SocketDto>? Sockets { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record SocketDto
 {
     public string? Name { get; init; }
@@ -713,7 +673,6 @@ public sealed record SocketDto
 }
 
 /// <summary><c>catalog/fittings.json</c>: what goes in a bot's sockets (bot equipment spec, Decision 1).</summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record FittingsFile
 {
     public IReadOnlyList<FittingDto>? Fittings { get; init; }
@@ -722,7 +681,6 @@ public sealed record FittingsFile
 }
 
 /// <summary>One fitting: a <c>tool</c> has a <c>tool</c> field, a <c>thruster</c> a <c>thruster</c>, and no other kind has either.</summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record FittingDto
 {
     public string? Id { get; init; }
@@ -754,7 +712,6 @@ public sealed record FittingDto
     public string? Notes { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ToolDto
 {
     public string? Purpose { get; init; }
@@ -765,7 +722,6 @@ public sealed record ToolDto
     public WeaponDto? Weapon { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ThrusterDto
 {
     public long? Force { get; init; }
@@ -774,7 +730,6 @@ public sealed record ThrusterDto
 }
 
 /// <summary><c>catalog/computers.json</c>: the computers a vessel may have (micro-cores spec, Decision 2).</summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ComputersFile
 {
     public IReadOnlyList<ComputerDto>? Computers { get; init; }
@@ -782,7 +737,6 @@ public sealed record ComputersFile
     public string? Notes { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ComputerDto
 {
     public string? Id { get; init; }
@@ -805,7 +759,6 @@ public sealed record ComputerDto
 }
 
 /// <summary><c>catalog/purposes.json</c>: the work a tool does (bot equipment spec, Decision 1).</summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record PurposesFile
 {
     public IReadOnlyList<PurposeDto>? Purposes { get; init; }
@@ -813,7 +766,6 @@ public sealed record PurposesFile
     public string? Notes { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record PurposeDto
 {
     public string? Id { get; init; }
@@ -833,7 +785,6 @@ public sealed record PurposeDto
 }
 
 /// <summary>The basic set of one frame: the sockets it fills, and no others.</summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record BasicSetDto
 {
     public string? Frame { get; init; }
@@ -841,7 +792,6 @@ public sealed record BasicSetDto
     public IReadOnlyList<SocketFittingDto>? Fittings { get; init; }
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record SocketFittingDto
 {
     public string? Socket { get; init; }

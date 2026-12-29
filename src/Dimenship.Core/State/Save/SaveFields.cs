@@ -17,10 +17,10 @@ namespace Dimenship.Core.State.Save;
 /// task) is not read through here. It is absent because it is null, and absent is its value.
 /// </para>
 /// <para>
-/// The content loader has its own helpers (<c>JsonContentSource.Required</c> and its neighbours).
-/// They were not merged with these: content errors carry a file as well as a path, and content
-/// enums are refused by the serializer at parse time, while the save writes its enums as strings
-/// and resolves them here. A shared reader would be thin wrappers over two different error shapes.
+/// The content loader has a reader of its own (<c>ContentFields</c>). The two were not merged: a content
+/// error carries a file as well as a path, a refused content field is answered with null and not with a
+/// placeholder, and content has words of its own for an enum's members, where the save writes their names.
+/// A shared reader would be thin wrappers over two different error shapes.
 /// </para>
 /// </summary>
 internal sealed class SaveFields(List<SaveError> errors)

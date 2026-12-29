@@ -279,6 +279,56 @@ RUNNING ×30 over a fault. The other two were not looked for.
   sets the speed) and `278` (a `cref` to an `Advance` the driver does not have). `Zone.cs:10` (there is no collapse control). `StatusBar.cs:335` (two buttons and not three, and a zone's picker is a glyph alone as well).
   `Settings.cs:12` (eleven values and not nine). Not done: a comment is edited where its code is, and none of this code changed.
 
+## 7. The content loader
+
+### Faults, which a pass may not mend
+
+The first two were seen: some 80,000 trees made by breaking the shipped one in one to five places were loaded, and nothing else threw. The
+others were read in the code. Shipped content has none of them.
+
+- **An empty entry in a list throws out of the load.** `"items": [null]`, and the same in most lists of rows and in the manifest's `catalog`, ends in a
+  `NullReferenceException` out of `Load`, whose promise is a list of errors. An amount and a target are guarded. Fix: `ContentFields.Each`, which every list of
+  rows is read through since this pass, reports an entry that is null and leaves it out; the manifest's loop has none of it, and nor have the lists read off the file a second
+  time (`CheckUnlocks`, `CheckFields`, `Tool`). Not done: a tree that threw would be refused in words. The save's section has the same entry.
+- **A bot aboard whose frame was refused throws out of the load.** A frame that did not link leaves its item a bot with no `Frame`; a scenario's `bots` with
+  `fittings` asks only whether the item is a bot, and `BotBuilds.Empty` (`JsonContentSource.Vessel.cs:701`) then throws an `ArgumentException`. No shipped
+  scenario has `bots`, so a mistake in a frame is told in words until one has. Fix: leave such a bot out in silence, as `BasicSets` does, since its frame has had its error. Not
+  done: as above.
+- **Large numbers are summed in two ways, and neither is told.** The sinks' draws through a LINQ `Sum` (`JsonContentSource.Vessel.cs:470`), which throws an `OverflowException`, and
+  the facilities', the lines' and the computer's beside them by `+=`, which wraps. `HoldCapacity * CapacityPermille` (`106`, `726`) wraps too, and could then say that a storage full to its brim
+  holds nothing. Fix: a most for each number, as a field's have. Not done: it refuses what loads today.
+- **A card's `span` has no most.** `Occupy` writes down every column a card covers, so one of 2,000,000,000 fills the memory, and a `column` near the largest int wraps. Fix: a
+  most for both. Not done: as above.
+- **A misspelled `type` of a facility brings errors that are not so.** It is read as no dock, so a dock's own craft hold is refused as `only a mission_dock has a craft hold` and its
+  run as missing. In the same way a storage whose `placement` was refused is told as well that it has no cell. Fix: ask only where the type is known. Not done: fewer messages.
+- **An index is that of the linked list, and is given as the file's**, in `CheckPieceWeights`, `CheckLots`, `CheckBots` and `CheckBareTransfers` (`JsonContentSource.cs`) and in
+  `CheckStoragesHaveOnePlace`, `CheckReach` and `CheckAcceptance` (`.Vessel.cs`). Once a row before it was refused, the error names its neighbour. `CheckUnlocks` and `CheckFields` look the
+  row up by its id (`Place`). Fix: the same there. Not done: what is reported would change.
+- **Three more errors name the wrong place.** A scenario's own `id` is reported at `id.id` (`JsonContentSource.cs:1534`, `.Vessel.cs:35`), a clamp that misses its hangar at the first dock of that hangar
+  (`.Vessel.cs:435`), and a site whose id is given twice has the faults of the first told again at the second. Not done: as above.
+- **What is said twice is not told.** A field given twice in one object counts as the last, and so does a catalog file listed twice in the manifest. For the bots aboard this can hide a
+  mistake: their `fittings` are an object by socket, so a socket filled twice loses the first without a word. Fix: refuse the second. Not done: it refuses what loads today.
+- **A list left out is read as an empty one**, though the head of `ContentFiles.cs` says that absent is an error: a schematic's `inputs`, a storage's `initial`, a timed site's `yields`, a target kind's
+  `properties`, and whole files' lists but for the programs'. Fix: `is required.`, as `cost` and `sockets` say. Not done: as above.
+- **More bots than a hangar holds may pass.** `CheckHangarHolds` asks after each bot whether they are now one too many for a hangar of its frame, so frames of two hold capacities could step over the
+  count. The two shipped have one. Fix: count by the space they take. Not done: as above.
+- **An id may end in a line break.** `$` in `ContentCatalog.IdPattern` stands before a last `\n` as well. Fix: `\z`. Not done: the pattern is in the words of a refusal.
+
+### Outside the loader's files
+
+- **What a storage accepts is asked in three places by one projection** of a scenario's facilities (`JsonContentSource.cs:1289`, `.Vessel.cs:738`, `ReplayScript.cs:448`). Fix: `ItemAcceptance.For`
+  takes the facilities themselves. About six lines fewer. Not done: `ItemAcceptance.cs` belongs to component 8.
+- **A comment on `ItemDefinition` says what is not so** (`Archetypes.cs:14`): "some schematic must make it", of a bot. No schematic may (`CheckBots`). Not done: component 8.
+
+### Inside them, and left
+
+- **`Link` is handed the thirteen files one by one** and gives most of them on once. Fix: put it into `Load`. Not done: about thirty lines fewer, for one method that parses and links, which are two
+  phases on purpose.
+- **A frame and a fitting read six fields the same way** (`JsonContentSource.Bots.cs`). Not done: a reader of the six hands back six values, or a record for them, and is not less to read than
+  the six lines twice.
+- **Three lookups say `no item 'x'` for themselves** and not through `ContentFields.Known`: a facility's `constructionUnit`, a transfer's `item` and a storage's `initial`. Not done: the
+  first may be left out, which `Known` calls missing, and the other two report in an order of their own.
+
 ## The moves X1 to X3
 
 - **`dimenship/scripts/ui/panels/OverviewFocus.cs.uid` belongs to no script.** Godot ignores it. Fix: delete it, with component 26, whose folder it is in.
