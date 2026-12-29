@@ -70,8 +70,8 @@ public static class LayoutSerializer
                 Resolve(dto.ActiveFocus, ZoneKind.Focus, defaults.ActiveFocus, known, warnings),
                 Resolve(dto.InspectorPanel, ZoneKind.Panel, defaults.InspectorPanel, known, warnings),
                 Resolve(dto.ConsolePanel, ZoneKind.Panel, defaults.ConsolePanel, known, warnings),
-                Clamp(dto.InspectorSplitOffset, "InspectorSplitOffset", warnings),
-                Clamp(dto.ConsoleSplitOffset, "ConsoleSplitOffset", warnings),
+                Bounded(dto.InspectorSplitOffset, "InspectorSplitOffset", MinSplitOffset, MaxSplitOffset, warnings),
+                Bounded(dto.ConsoleSplitOffset, "ConsoleSplitOffset", MinSplitOffset, MaxSplitOffset, warnings),
                 dto.InspectorCollapsed,
                 dto.ConsoleCollapsed),
             warnings,
@@ -108,15 +108,15 @@ public static class LayoutSerializer
         return id;
     }
 
-    private static int Clamp(int value, string name, List<string> warnings)
+    /// <summary><paramref name="value"/> held to its bounds, with a warning if it was past one.</summary>
+    internal static int Bounded(int value, string name, int min, int max, List<string> warnings)
     {
-        if (value >= MinSplitOffset && value <= MaxSplitOffset)
+        var clamped = Math.Clamp(value, min, max);
+        if (clamped != value)
         {
-            return value;
+            warnings.Add($"{name} {value} is out of range; clamped to {clamped}");
         }
 
-        var clamped = Math.Clamp(value, MinSplitOffset, MaxSplitOffset);
-        warnings.Add($"{name} {value} is out of range; clamped to {clamped}");
         return clamped;
     }
 }

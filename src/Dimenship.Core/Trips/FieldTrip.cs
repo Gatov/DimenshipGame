@@ -61,9 +61,11 @@ internal sealed partial class FieldTrip
 
     private readonly List<(long Tick, RunNote Note)> _notes = new();
     private readonly TraceRecorder? _trace;
-    private long _landed;
 
-    /// <summary>Everything landed and carried. It grows, and falls only by the load of a bot that is shot down.</summary>
+    /// <summary>
+    /// Everything landed and carried. It grows, and falls only by the load of a bot that is shot down. A trip ends with nobody carrying
+    /// anything, so it is then what landed.
+    /// </summary>
     private long _spokenFor;
     private RecallCause? _recall;
 
@@ -113,7 +115,7 @@ internal sealed partial class FieldTrip
                 }
             }
 
-            if (_bots.All(b => b.IsDown || b.IsFree && b.At == 0 && b.Cargo == 0))
+            if (Array.TrueForAll(_bots, b => b.IsDown || b.IsFree && b.At == 0 && b.Cargo == 0))
             {
                 return Finish(tick, item);
             }
@@ -149,9 +151,12 @@ internal sealed partial class FieldTrip
 
     /// <summary>
     /// Whether the hold is no less than all the field has, at a site with a swarm. The hold a trip is given is the room its launch kept, which
-    /// there is the scrap of the largest swarm, so taking the last of it is clearing the field and says nothing of the craft.
+    /// there counts the scrap of the largest swarm, so taking the last of it is clearing the field and says nothing of the craft.
     /// </summary>
-    private bool IsRoomForAll => _drones.Length > 0 && FieldRun.MostOf(_rules, _rocks, _drones.Length, long.MaxValue) <= _hold;
+    private bool IsRoomForAll => _drones.Length > 0 && AllThere <= _hold;
+
+    /// <summary>All the field has: its rocks, and the scrap of every one of its drones.</summary>
+    private long AllThere => _rocks.Sum(r => r.Load) + (_rules.Swarm?.ScrapOf(_drones.Length) ?? 0);
 
     /// <summary>
     /// Nobody left to fight and nothing left to fetch, or nobody to fetch it. The second is asked only where there was a swarm: a
@@ -199,31 +204,30 @@ internal sealed partial class FieldTrip
 
         // A recall comes first and overrides the program (named rules spec, Decision 6): no rule runs, so none picks a
         // rock the bot will never fly to and marks it targeted, which the short trip's list would then leave out.
-        var cycle = new Cycle(this, bot);
-        if (_recall is null)
-        {
-            RuleRunner.Run(bot.Program, cycle, _trace is null ? null : cycle);
-            if (bot.Target is { } picked && IsRock(picked.Kind))
-            {
-                _targeted[picked.Number] = true;
-            }
-        }
-
         if (_recall is { } recalled)
         {
             _trace?.Record(Index(bot), new TraceEntry(tick, TraceCause.Recalled, Recall: recalled));
             GoHome(bot, tick);
+            return;
         }
-        else if (cycle.GoHome)
+
+        var cycle = new Cycle(this, bot);
+        RuleRunner.Run(bot.Program, cycle, _trace is null ? null : cycle);
+        if (bot.Target is { } picked && IsRock(picked.Kind))
         {
-            _trace?.Record(Index(bot), new TraceEntry(tick, TraceCause.Returned, Action: cycle.ReturnedBy));
+            _targeted[picked.Number] = true;
+        }
+
+        if (cycle.GoHome)
+        {
+            _trace?.Record(Index(bot), new TraceEntry(tick, TraceCause.Returned, Action: cycle.SetBy));
             GoHome(bot, tick);
         }
         else if (bot.Target is { } target)
         {
             var rock = target.Number;
             var isScrap = IsScrap(target.Kind);
-            if (cycle.PickedBy is { } action)
+            if (cycle.SetBy is { } action)
             {
                 _trace?.Record(Index(bot), new TraceEntry(tick, TraceCause.Picked, rock, action, cycle.Picked));
             }
@@ -470,18 +474,19 @@ internal sealed partial class FieldTrip
     {
         foreach (var bot in _bots)
         {
-            if (bot.Doing == LegKind.Cut)
+            if (bot.Doing != LegKind.Cut)
             {
-                _left[bot.At] -= TakeAboard(bot, bot.CutsPerTick, _left[bot.At]);
+                continue;
             }
-        }
 
-        // Before any cut ends, so that every bot at the rock is still there to be counted.
-        for (var rock = 1; rock < _left.Length; rock++)
-        {
-            if (_left[rock] == 0)
+            var taken = TakeAboard(bot, bot.CutsPerTick, _left[bot.At]);
+            _left[bot.At] -= taken;
+
+            // Asked of the bot that took the last of the rock, so once a rock, and before any cut ends, so that every bot at it is still
+            // there to be counted.
+            if (taken > 0 && _left[bot.At] == 0)
             {
-                NoteSplit(rock, tick);
+                NoteSplit(bot.At, tick);
             }
         }
 
@@ -534,24 +539,12 @@ internal sealed partial class FieldTrip
     /// </summary>
     private void NoteSplit(int rock, long tick)
     {
-        var cutting = 0;
-        var roomLeft = false;
-        foreach (var bot in _bots)
+        var sharing = Array.FindAll(_bots, b => b.HasCut && b.At == rock);
+        if (sharing.Length > 1 && Array.Exists(sharing, b => b.Cargo < b.Reading.Hold))
         {
-            if (Shares(bot))
-            {
-                cutting++;
-                roomLeft |= bot.Cargo < bot.Reading.Hold;
-            }
-        }
-
-        if (cutting > 1 && roomLeft)
-        {
-            var shares = _bots.Where(Shares).Select(b => new BotShare(b.Bay, b.Cargo - b.CargoBefore)).ToList();
+            var shares = Array.ConvertAll(sharing, b => new BotShare(b.Bay, b.Cargo - b.CargoBefore));
             _notes.Add((tick + 1, new RunNote(RunNoteKind.Split, shares[0].Bay, rock, Shares: shares, At: tick + 1)));
         }
-
-        bool Shares(Bot bot) => bot.HasCut && bot.At == rock;
     }
 
     private void NoteFoundGone(Bot bot, long tick) =>
@@ -572,7 +565,6 @@ internal sealed partial class FieldTrip
 
             if (bot.Doing == LegKind.Unload)
             {
-                _landed += bot.Cargo;
                 bot.Cargo = 0;
             }
 
@@ -662,9 +654,8 @@ internal sealed partial class FieldTrip
         }
 
         // Not by the recall alone: a bot that falls loaded after it takes its cargo out of the count again.
-        var most = FieldRun.MostOf(_rules, _rocks, _drones.Length, _hold);
-        var missed = Math.Min(_left.Sum(), _hold - _landed);
-        if (_recall == RecallCause.HoldFull && _landed >= _hold)
+        var missed = Math.Min(_left.Sum(), _hold - _spokenFor);
+        if (_recall == RecallCause.HoldFull && _spokenFor >= _hold)
         {
             report.Add(new RunNote(RunNoteKind.HoldFull));
         }
@@ -681,11 +672,12 @@ internal sealed partial class FieldTrip
         }
 
         // The paths are copied to their length: a run is kept as long as its mission is, and a list that grew by doubling
-        // would keep up to as much again for nothing.
+        // would keep up to as much again for nothing. A crew of nobody tells nothing: its report would blame programs nobody flew.
         return new FieldRun(
-            workTicks, item, lost ? 0 : _landed, most, _rocks, _bots.Select(b => b.Reading).ToList(), _bots.Select(b => b.Legs).ToList(),
-            _bots.Select(b => b.Bay).ToList(), report, _bots.Select(b => b.Path.ToArray()).ToList(), _drones.Select(d => d.Legs).ToList(),
-            _drones.Select(d => d.Path.ToArray()).ToList(), lost, _bots.Select(b => new BotOutcome(b.EverLeft, b.DownAt, b.Damage.Broken)).ToList(),
+            workTicks, item, lost ? 0 : _spokenFor, Math.Min(AllThere, _hold), _rocks, _bots.Select(b => b.Reading).ToList(),
+            _bots.Select(b => b.Legs).ToList(), _bots.Select(b => b.Bay).ToList(), _bots.Length > 0 ? report : Array.Empty<RunNote>(),
+            _bots.Select(b => b.Path.ToArray()).ToList(), _drones.Select(d => d.Legs).ToList(), _drones.Select(d => d.Path.ToArray()).ToList(),
+            lost, _bots.Select(b => new BotOutcome(b.EverLeft, b.DownAt, b.Damage.Broken)).ToList(),
             _drones.Select(d => d.DownAt).ToList(), _shots.ToArray(), _rules.Swarm);
     }
 }

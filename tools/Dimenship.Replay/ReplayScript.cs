@@ -443,11 +443,7 @@ public sealed record ReplayScript(
             return null;
         }
 
-        var acceptance = scenario is null
-            ? null
-            : ItemAcceptance.For(
-                catalog,
-                scenario.Facilities.Select(f => (f.LocalStorage, catalog.Facility(f.Archetype)!.Type, f.Hangar)));
+        var acceptance = scenario is null ? null : ItemAcceptance.For(catalog, scenario.Facilities);
         var hold = scenario?.Storages.FirstOrDefault(s => s.Id == scenario.Hold);
 
         var stock = new List<ItemAmount>();
@@ -487,8 +483,7 @@ public sealed record ReplayScript(
             }
             else if (item is not null && hold is not null)
             {
-                var room = item.HoldCapacity * catalog.Storage(hold.Archetype)!.CapacityPermille
-                    / StorageArchetype.FullHold;
+                var room = catalog.Storage(hold.Archetype)!.CapacityOf(item);
                 if (quantity > room)
                 {
                     errors.Add($"{at}: {quantity} {item.Id} but the hold holds at most {room}.");

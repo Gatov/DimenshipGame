@@ -60,11 +60,7 @@ public static class ScenarioSeeder
             // Opening stock is a campaign's starting position, so it is copied into the instance
             // once and never read from the scenario again. Editing it in content changes what a
             // new game starts with and leaves an existing one alone, which is the point.
-            foreach (var amount in authored.Initial)
-            {
-                storage.Stock.Add(new StoredItem(amount.Item, amount.Quantity));
-            }
-
+            storage.Stock.AddRange(authored.Initial.Select(amount => new StoredItem(amount.Item, amount.Quantity)));
             vessel.Storages.Add(storage);
         }
 
@@ -118,10 +114,7 @@ public static class ScenarioSeeder
             vessel.Transports.Add(line);
         }
 
-        foreach (var sink in scenario.Sinks)
-        {
-            vessel.Sinks.Add(sink);
-        }
+        vessel.Sinks.AddRange(scenario.Sinks);
 
         var state = new WorldState
         {
@@ -142,10 +135,7 @@ public static class ScenarioSeeder
             StoryFlags = new SortedSet<string>(StringComparer.Ordinal),
         };
 
-        foreach (var unlocked in scenario.UnlockedSchematics)
-        {
-            state.Progress.UnlockedSchematics.Add(unlocked);
-        }
+        state.Progress.UnlockedSchematics.UnionWith(scenario.UnlockedSchematics);
 
         // A passive facility is scheduled by nobody, so it carries no authored task — and it still
         // has to work. What it is configured with is its standing order, which is the read-only
@@ -156,93 +146,48 @@ public static class ScenarioSeeder
         // instruction, so it exists before any instruction does. A scenario authors no other task:
         // rooms make what orders ask for, and initial tasks went with the old plans (room programs
         // plan, Task 12).
-        foreach (var facility in state.Vessel.Facilities)
+        foreach (var facility in vessel.Facilities)
         {
-            var archetype = catalog.Facility(facility.Archetype);
-            if (archetype is null || archetype.Commandable || !facility.Built)
+            if (facility is { Built: true, Configured: { } configured }
+                && catalog.Facility(facility.Archetype) is { Commandable: false })
             {
-                continue;
-            }
-
-            if (facility.Configured is { } configured)
-            {
-                Queue(state, configured, facility.Id);
+                Queue(new Produce(configured, null), facility.Id, facility.Queue);
             }
         }
 
         foreach (var authored in scenario.InitialTransfers)
         {
-            var task = new TaskInstance
-            {
-                Id = state.Tasks.Mint(),
-                Script = new TaskScript(new Transfer(authored.Item, authored.Quantity, authored.From, authored.To)),
-                ExecutorId = authored.Executor,
-                EnqueuedAtTick = state.Clock.Tick,
-            };
-
-            state.Tasks.Add(task);
-            Line(state, authored.Executor)?.Queue.Add(task.Id);
+            Queue(
+                new Transfer(authored.Item, authored.Quantity, authored.From, authored.To),
+                authored.Executor,
+                vessel.Transports.Find(line => line.Id == authored.Executor)?.Queue);
         }
 
         // The bots a campaign opens with are named before its first tick and with no event: they were always aboard, and a
         // roster empty until the clock ran would show a paused new game a hangar of nobody.
         foreach (var bot in scenario.Bots)
         {
-            var hangar = state.Vessel.Storages.First(s => s.Id == bot.Hangar);
-            var at = hangar.Stock.FindIndex(s => s.Item == bot.Build.Frame);
-            if (at < 0)
-            {
-                hangar.Stock.Add(new StoredItem(bot.Build.Frame, Units.MilliPerUnit));
-            }
-            else
-            {
-                hangar.Stock[at] = hangar.Stock[at] with { Amount = hangar.Stock[at].Amount + Units.MilliPerUnit };
-            }
-
+            var hangar = vessel.Storages.First(s => s.Id == bot.Hangar);
+            hangar.Put(bot.Build.Frame, hangar.AmountOf(bot.Build.Frame) + Units.MilliPerUnit);
             state.Enrol(catalog, new BotDesign(bot.Build, null), bot.Hangar);
         }
 
         return state;
-    }
 
-    private static void Queue(WorldState state, SchematicId schematic, ExecutorId executor)
-    {
-        var task = new TaskInstance
+        // A haul on a line the vessel lacks is in the registry and in no queue.
+        void Queue(TaskAction work, ExecutorId executor, List<TaskId>? queue)
         {
-            Id = state.Tasks.Mint(),
-            Script = new TaskScript(new Produce(schematic, null)),
-            ExecutorId = executor,
-            EnqueuedAtTick = state.Clock.Tick,
-        };
-
-        state.Tasks.Add(task);
-        Facility(state, executor)?.Queue.Add(task.Id);
-    }
-
-    private static FacilityInstance? Facility(WorldState state, ExecutorId id)
-    {
-        foreach (var facility in state.Vessel.Facilities)
-        {
-            if (facility.Id == id)
+            var task = new TaskInstance
             {
-                return facility;
-            }
+                Id = state.Tasks.Mint(),
+                Script = new TaskScript(work),
+                ExecutorId = executor,
+                EnqueuedAtTick = state.Clock.Tick,
+            };
+
+            state.Tasks.Add(task);
+            queue?.Add(task.Id);
         }
-
-        return null;
-    }
-
-    private static TransportInstance? Line(WorldState state, ExecutorId id)
-    {
-        foreach (var line in state.Vessel.Transports)
-        {
-            if (line.Id == id)
-            {
-                return line;
-            }
-        }
-
-        return null;
     }
 
     /// <summary>

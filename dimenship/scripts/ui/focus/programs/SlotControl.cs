@@ -73,17 +73,7 @@ public static class SlotControl
     /// the sentence the block reads as, and shouting it would make the block harder to scan, not
     /// easier.
     /// </summary>
-    private static Label Word(string text)
-    {
-        var label = new Label
-        {
-            Text = text,
-            VerticalAlignment = VerticalAlignment.Center,
-            MouseFilter = Control.MouseFilterEnum.Ignore,
-            ThemeTypeVariation = ShellTheme.Caption,
-        };
-        return label;
-    }
+    private static Label Word(string text) => BlockView.Word(text, ShellTheme.Caption);
 
     /// <summary>
     /// A list with what is stored selected. It is always one of the options: <see cref="ProgramBlocks.Slots"/> puts in

@@ -186,20 +186,13 @@ public static class SettingsSerializer
 
     private static int Bounded(int? value, string name, int min, int max, int fallback, List<string> warnings)
     {
-        if (value is not { } number)
+        if (value is { } number)
         {
-            warnings.Add($"settings named no {name}; using {fallback}");
-            return fallback;
+            return LayoutSerializer.Bounded(number, name, min, max, warnings);
         }
 
-        if (number >= min && number <= max)
-        {
-            return number;
-        }
-
-        var clamped = Math.Clamp(number, min, max);
-        warnings.Add($"{name} {number} is out of range; clamped to {clamped}");
-        return clamped;
+        warnings.Add($"settings named no {name}; using {fallback}");
+        return fallback;
     }
 
     private static bool Flag(bool? value, string name, bool fallback, List<string> warnings)

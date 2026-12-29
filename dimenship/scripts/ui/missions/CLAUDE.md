@@ -114,9 +114,9 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   with the bot (`docs/design/world-rules.md` §4.3), which is why the scene is a drawing and no video. There is no beat queue: the departure and landing are the kernel's own
   moments, and a pass the clock has left is never drawn, so none can play stale. A card is a still of
   the kernel's moment and is never paced.
-  **`MissionScene` draws a miner per lane** (spec Decision 6): `SetCrew` builds a `CrewLane` (a glyph with a projection material of its own, a marks
-  layer for plume, laser and dust, a cargo marks layer and a locator) for each lane past the first when a
-  trip binds, sized to `timeline.FurtherLanes`, and frees them when a later bind has fewer, never per frame.
+  **`MissionScene` draws a miner per lane** (spec Decision 6): a `CrewLane` is a glyph with a projection material of its own, a marks
+  layer for plume, laser and dust, a cargo marks layer and a locator. The scene is made with the first, and `SetCrew` adds the
+  others when a trip binds, up to `timeline.Lanes`, and frees them when a later bind has fewer, never per frame.
   Further actors are inserted **under** the first bot, their marks under every actor and their cargo marks
   straight over their own glyph, so a plume never covers a hull and the nearer bot covers all of the farther. A bot from
   any bay past the first is drawn at 82% size and 72% strength, by its bay and not its lane, because each bay flies at its own depth, and each miner's laser, plume, load and locator
@@ -165,7 +165,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   out, on her and her cart while she is there, and then on the stairwell door she wedged, and says the
   recording's time. The wall clock's hands (`ClockHands`, at the sidecar's `clock`) stand at the same time; the artwork's clock has none. **The artwork draws every door shut**, so an
   open one is drawn over it (`Doorways`, and `OpenLeaf` in front of her); she goes out of sight by a clip at the door's open leaf, and the viewfinder stops at that door
-  and does not follow her behind the wall (`CleanerErrand.Middle`). `CovertActors.Viewfinder` is that frame, which the stage draws and the camera holds.
+  and does not follow her behind the wall (`CovertActors.Middle`). `CovertActors.Viewfinder` is that frame, which the stage draws and the camera holds.
   Once the bot is home the corridor stays as the work left it (`StagePose.CovertDone`), or the wedged door would shut by itself. `GhostCraft` is drawn before the scene, so the wall is over it. The
   sidecar's `focusY` fixes the window's height on the wall and the camera follows along x only. **While the bot records, the
   camera holds the bot and what it films together** (`CovertActors.InView`, `PointOfInterest.Hold`), so it pans to the lab's

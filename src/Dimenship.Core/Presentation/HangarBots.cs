@@ -64,7 +64,7 @@ public static class HangarBots
         {
             if (!left.TryGetValue(bot.Kind, out var units))
             {
-                units = stock?.FirstOrDefault(i => i.Id == bot.Kind) is { } held ? (held.Amount - held.Held) / Units.MilliPerUnit : 0;
+                units = (stock?.FirstOrDefault(i => i.Id == bot.Kind)?.Free ?? 0) / Units.MilliPerUnit;
             }
 
             left[bot.Kind] = units - 1;

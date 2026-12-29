@@ -55,7 +55,7 @@ public static class BotOrder
     /// its own would be a second way to change a bot.
     /// </summary>
     public static OrderRequest? Repair(WorldSnapshot snapshot, BotId bot) =>
-        snapshot.Bots.FirstOrDefault(b => b.Id == bot) is { } broken && broken.Build.IsBroken()
+        snapshot.Bot(bot) is { } broken && broken.Build.IsBroken()
             ? Refit(snapshot, bot, broken.Build.Repaired())
             : null;
 

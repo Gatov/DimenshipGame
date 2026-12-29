@@ -42,6 +42,9 @@ public static class ReplayLaneLayout
     /// <summary>The least height a replay's scene is left with while its lanes show.</summary>
     public const int SceneLeast = 96;
 
+    /// <summary>A line of the shell's smallest text: the height of one of the verbose rows, and of a row of the legend.</summary>
+    public const int TextLine = 14;
+
     /// <summary>How far from a mark's place a pointer still means the mark.</summary>
     public const float MarkReach = 5f;
 
@@ -55,7 +58,7 @@ public static class ReplayLaneLayout
 
     /// <summary>The band's height for <paramref name="lanes"/> lanes, margins included; 0 for none.</summary>
     public static int Height(int lanes) =>
-        lanes <= 0 ? 0 : (2 * Margin) + (lanes * Pitch(lanes)) - (Pitch(lanes) - LaneHeight(lanes));
+        lanes <= 0 ? 0 : LaneTop(lanes - 1, lanes) + LaneHeight(lanes) + Margin;
 
     /// <summary>The top of lane <paramref name="lane"/>, from 0, in the band.</summary>
     public static int LaneTop(int lane, int lanes) => Margin + (lane * Pitch(lanes));
@@ -150,9 +153,6 @@ public static class ReplayLaneLayout
         return nearest;
     }
 
-    /// <summary>The height of one of the verbose rows: a line of the shell's smallest text.</summary>
-    public const int VerboseLine = 14;
-
     /// <summary>The gap between two columns of the verbose rows.</summary>
     public const float VerboseGap = 16f;
 
@@ -161,7 +161,7 @@ public static class ReplayLaneLayout
     public const float VerboseInsetY = 4f;
 
     /// <summary>The height of a strip of <paramref name="rows"/> verbose rows, its insets included; 0 for none.</summary>
-    public static float VerboseHeight(int rows) => rows <= 0 ? 0f : (rows * VerboseLine) + (2 * VerboseInsetY);
+    public static float VerboseHeight(int rows) => rows <= 0 ? 0f : (rows * TextLine) + (2 * VerboseInsetY);
 
     /// <summary>
     /// How <paramref name="cells"/> verbose rows (the heading, then a rock each) stand over the picture's foot, each
@@ -176,7 +176,7 @@ public static class ReplayLaneLayout
     /// </summary>
     public static VerboseRows Verbose(int cells, float column, float width, float room)
     {
-        var fit = (int)Math.Floor((room - (2 * VerboseInsetY)) / VerboseLine);
+        var fit = (int)Math.Floor((room - (2 * VerboseInsetY)) / TextLine);
         if (cells <= 0 || fit < 1)
         {
             return default;
@@ -193,14 +193,11 @@ public static class ReplayLaneLayout
         return kept < 1 ? default : new VerboseRows(columns, fit, kept, cells - kept);
     }
 
-    /// <summary>The height of one row of the legend: a line of the shell's smallest text.</summary>
-    public const int LegendLine = 14;
-
     /// <summary>The gap between two columns of the legend.</summary>
     public const float LegendGap = 12f;
 
     /// <summary>How many rows of the legend the band of <paramref name="lanes"/> lanes is tall enough for, at least one.</summary>
-    public static int LegendRows(int lanes) => Math.Max(1, Height(lanes) / LegendLine);
+    public static int LegendRows(int lanes) => Math.Max(1, Height(lanes) / TextLine);
 
     /// <summary>
     /// Where each entry of the legend stands, right of the lanes: its left edge from the legend's own and its row. The

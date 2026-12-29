@@ -220,33 +220,9 @@ public static class StageGeometry
 
     private static bool Enters(IReadOnlyList<(int X, int Y)> leader, (int X, int Y, int W, int H) box)
     {
-        var corners = new[]
-        {
-            (box.X, box.Y), (box.X + box.W, box.Y), (box.X + box.W, box.Y + box.H), (box.X, box.Y + box.H),
-        };
-
-        for (var i = 0; i < leader.Count; i++)
-        {
-            if (Inside(leader[i], box))
-            {
-                return true;
-            }
-
-            if (i == 0)
-            {
-                continue;
-            }
-
-            for (var edge = 0; edge < 4; edge++)
-            {
-                if (SegmentsIntersect(leader[i - 1], leader[i], corners[edge], corners[(edge + 1) % 4]))
-                {
-                    return true;
-                }
-            }
-        }
-
-        return false;
+        var (right, bottom) = (box.X + box.W, box.Y + box.H);
+        var outline = new[] { (box.X, box.Y), (right, box.Y), (right, bottom), (box.X, bottom), (box.X, box.Y) };
+        return leader.Any(point => Inside(point, box)) || Cross(leader, outline);
     }
 
     private static bool Inside((int X, int Y) p, (int X, int Y, int W, int H) box) =>

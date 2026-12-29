@@ -29,30 +29,12 @@ public static class LaunchPadChoice
 {
     public static ExecutorId? For(WorldSnapshot snapshot, IReadOnlyList<ExecutorId> pads)
     {
-        ExecutorId? firstBuilt = null;
-        pads = MissionMonitorModel.ReadyPads(pads, snapshot);
-
-        foreach (var pad in pads)
-        {
-            var executor = snapshot.Executor(pad);
-            if (executor is not { Built: true })
-            {
-                continue;
-            }
-
-            if (PadMissions.For(snapshot, pad).UnderWay is null)
-            {
-                return pad;
-            }
-
-            firstBuilt ??= pad;
-        }
-
-        if (firstBuilt is not null)
-        {
-            return firstBuilt;
-        }
-
-        return pads.Count > 0 ? pads[0] : null;
+        var ready = MissionMonitorModel.ReadyPads(pads, snapshot);
+        var built = ready.Where(pad => snapshot.Executor(pad) is { Built: true }).ToList();
+        return built.Where(pad => PadMissions.For(snapshot, pad).UnderWay is null)
+            .Concat(built)
+            .Concat(ready)
+            .Select(pad => (ExecutorId?)pad)
+            .FirstOrDefault();
     }
 }

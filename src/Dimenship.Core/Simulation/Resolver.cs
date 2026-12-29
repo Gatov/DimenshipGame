@@ -26,12 +26,11 @@ internal sealed class Resolver(ContentCatalog catalog, WorldState state)
 
     private readonly Dictionary<MissionId, FieldRun> _runs = new();
 
-    /// <summary>Whether a facility runs a program over orders and needs (<see cref="EngineOrderWorld.IsRoom"/>), built or not.</summary>
-    public bool IsRoom(FacilityInstance facility) => EngineOrderWorld.IsRoom(Archetype(facility));
+    /// <summary>Whether a facility runs a program over orders and needs (<see cref="FacilityArchetype.IsRoom"/>), built or not.</summary>
+    public bool IsRoom(FacilityInstance facility) => Archetype(facility).IsRoom();
 
     /// <summary>A matter reactor the player commands.</summary>
-    public bool IsReactor(FacilityInstance facility) =>
-        IsRoom(facility) && Archetype(facility).Type == FacilityType.MatterReactor;
+    public bool IsReactor(FacilityInstance facility) => Archetype(facility).IsRoomFor(FacilityType.MatterReactor);
 
     /// <summary>
     /// What <paramref name="mission"/> does at its site, from the craft's hold on the pad it
@@ -76,7 +75,8 @@ internal sealed class Resolver(ContentCatalog catalog, WorldState state)
     /// <summary>
     /// What lands from <paramref name="mission"/>'s site: a field's run's cargo, a timed site's yields whole. Nothing
     /// for a site the catalog has lost, and no entry at all for one that brings nothing: an amount of 0 would still be written
-    /// into the hold as an item it has held. So it is for a lost trip, and for a fight nobody brought scrap home from.
+    /// into the hold as an item it has held. So it is for a lost trip, and for a fight nobody brought scrap home from. It never
+    /// passes <see cref="MostYieldsOf"/>, which the hold keeps room for until the landing.
     /// </summary>
     public IReadOnlyList<ItemAmount> YieldsOf(Mission mission) =>
         catalog.Stratum(mission.Target) is not { } site ? Array.Empty<ItemAmount>()
@@ -93,7 +93,10 @@ internal sealed class Resolver(ContentCatalog catalog, WorldState state)
         catalog.Stratum(mission.Target) is { } site ? SiteWork.MostYields(site, PadArchetypeOf(mission)) : Array.Empty<ItemAmount>();
 
     private FacilityArchetype? PadArchetypeOf(Mission mission) =>
-        _facilitiesById.TryGetValue(mission.Dock, out var pad) ? catalog.Facility(pad.Archetype) : null;
+        Facility(mission.Dock) is { } pad ? catalog.Facility(pad.Archetype) : null;
+
+    /// <summary>The facility with this id, or null when the vessel has none.</summary>
+    public FacilityInstance? Facility(ExecutorId id) => _facilitiesById.GetValueOrDefault(id);
 
     public FacilityArchetype Archetype(FacilityInstance facility) =>
         catalog.Facility(facility.Archetype)
@@ -158,13 +161,9 @@ internal sealed class Resolver(ContentCatalog catalog, WorldState state)
     {
         foreach (var id in state.Vessel.Sinks)
         {
-            foreach (var sink in catalog.Sinks)
+            if (catalog.Sink(id) is { } sink)
             {
-                if (sink.Id == id)
-                {
-                    yield return sink;
-                    break;
-                }
+                yield return sink;
             }
         }
     }

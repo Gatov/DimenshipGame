@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using Dimenship.Core.Content;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
@@ -47,15 +46,13 @@ public sealed partial class TargetList : ScrollContainer
             Heading(group.Title);
             foreach (var target in group.Targets)
             {
+                var runs = target.Runs is { } program ? snapshot.Program(program)?.Label ?? string.Empty : string.Empty;
                 _rows.AddChild(target switch
                 {
                     { Purpose: { } purpose, Runs: null } => new ListRow(target.Name, "UPLOADED", null, screen.OnBot, () => PurposePicked(purpose)),
-                    { Purpose: { } purpose, Runs: { } starts } => new ListRow(
-                        target.Name, snapshot.Program(starts)?.Label ?? string.Empty, null, purpose == screen.Purpose, () => PurposePicked(purpose)),
+                    { Purpose: { } purpose } => new ListRow(target.Name, runs, null, purpose == screen.Purpose, () => PurposePicked(purpose)),
                     { Built: false } => new ListRow(target.Name, "NOT BUILT", null, false, null),
-                    { Facility: { } facility } => new ListRow(
-                        target.Name, target.Runs is { } runs ? snapshot.Program(runs)?.Label ?? string.Empty : string.Empty, null,
-                        facility == screen.Target, () => Picked(facility)),
+                    { Facility: { } facility } => new ListRow(target.Name, runs, null, facility == screen.Target, () => Picked(facility)),
                     _ => throw new InvalidOperationException($"'{target.Name}' is neither a facility nor a purpose."),
                 });
             }
@@ -85,10 +82,7 @@ public sealed partial class TargetList : ScrollContainer
             return;
         }
 
-        var add = new Button { Text = "+ NEW PROGRAM" };
-        ShellTheme.ApplyGlass(add);
-        Ladder.OnPress(add, NewShown);
-        _rows.AddChild(add);
+        _rows.AddChild(Ladder.Button("+ NEW PROGRAM", NewShown));
     }
 
     private void Heading(string text) => _rows.AddChild(ShellTheme.Text(text, ShellTheme.Caption));

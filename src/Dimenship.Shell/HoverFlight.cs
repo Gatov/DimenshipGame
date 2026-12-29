@@ -52,6 +52,9 @@ public static class HoverFlight
     /// <summary>The half width of the window the acceleration is measured over: shorter, and the settle shows as a twitch.</summary>
     public const double LeanMs = 80;
 
+    /// <summary><see cref="LeanMs"/> in permille of the work, which is also how far ahead of the body the thrusters lean.</summary>
+    private const double LeanStep = LeanMs * 1000 / NominalWorkMs;
+
     /// <summary>The acceleration, in scene units a second squared, at which the lean reaches three quarters of its most.</summary>
     private const double LeanAt = 180;
 
@@ -73,12 +76,11 @@ public static class HoverFlight
         var p = Math.Clamp(permille, legs[0].Start, legs[^1].End);
         var (x, y) = Point(legs, p);
         var (clamp, thrust) = Hold(legs, p);
-        var lead = LeanMs * 1000 / NominalWorkMs;
         var held = clamp > 0;
         return new HoverPose(
             x, y,
             held ? 0 : Lean(legs, p),
-            held ? 0 : ThrusterSwing * Lean(legs, p + lead),
+            held ? 0 : ThrusterSwing * Lean(legs, p + LeanStep),
             HeadingAt(legs, p),
             clamp,
             thrust);
@@ -159,10 +161,9 @@ public static class HoverFlight
 
     private static double Lean(IReadOnlyList<HoverLeg> legs, double permille)
     {
-        var step = LeanMs * 1000 / NominalWorkMs;
         var seconds = LeanMs / 1000;
         double X(double p) => Point(legs, Math.Clamp(p, legs[0].Start, legs[^1].End)).X;
-        var acceleration = (X(permille + step) - (2 * X(permille)) + X(permille - step)) / (seconds * seconds);
+        var acceleration = (X(permille + LeanStep) - (2 * X(permille)) + X(permille - LeanStep)) / (seconds * seconds);
         return double.DegreesToRadians(MaxTiltDegrees) * Math.Tanh(acceleration / LeanAt);
     }
 

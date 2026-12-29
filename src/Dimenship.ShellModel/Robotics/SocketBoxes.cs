@@ -66,12 +66,10 @@ public static class SocketBoxes
     public static IReadOnlyList<SocketDefinition> Sockets(ContentCatalog catalog, BotBuild build) => catalog.Item(build.Frame)!.Frame!.Sockets;
 
     /// <summary>
-    /// What <paramref name="build"/> has in the socket of this name <b>and</b> kind, or null for nothing and for a frame with no
-    /// such socket. By the name alone, a frame that gave it another kind would be handed a fitting it cannot take.
+    /// The socket of <paramref name="build"/> of this name <b>and</b> kind, and an empty one for a frame with none such. By the name alone, a
+    /// frame that gave it another kind would be handed a fitting it cannot take. It is the socket whole, broken or not: two are compared as a
+    /// refit is priced, by the record.
     /// </summary>
-    public static FittingId? At(ContentCatalog catalog, BotBuild build, SocketDefinition socket) => In(catalog, build, socket).Fitting;
-
-    /// <summary>The socket whole, broken or not, and an empty one for a frame with none such: two are compared as a refit is priced, by the record.</summary>
     internal static SocketFitting In(ContentCatalog catalog, BotBuild build, SocketDefinition socket) =>
         Sockets(catalog, build).Contains(socket) ? build.Sockets.First(s => s.Socket == socket.Name) : new SocketFitting(socket.Name, null);
 
@@ -85,7 +83,7 @@ public static class SocketBoxes
         var dropped = new List<string>();
         foreach (var socket in Sockets(catalog, build))
         {
-            if (At(catalog, build, socket) is not { } fitting)
+            if (In(catalog, build, socket).Fitting is not { } fitting)
             {
                 continue;
             }

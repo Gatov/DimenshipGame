@@ -61,7 +61,7 @@ internal sealed class RoomWaits(WorldState state, Resolver resolve, StorageMath 
     {
         CallRefusal.NothingToDo => new(GoodsCannotGoHome(room) ? RoomWait.StorageFull
             : first.OnlyHeld ? RoomWait.OrdersHeld
-            : first.Job is not null && !help.TakesOrderedWork(room) ? RoomWait.NoOrderedWorkRule
+            : first.Job is not null && !orders.TakesOrderedWork(room) ? RoomWait.NoOrderedWorkRule
             : resolve.IsReactor(room) ? RoomWait.NothingNeeded : RoomWait.NoOrders),
         CallRefusal.Locked => new(RoomWait.RecipeLocked),
         CallRefusal.NoLoadRule => new(RoomWait.NoLoadRule),

@@ -392,12 +392,12 @@ public sealed partial class ReplayLanesView : Control
         var left = _right + LegendLead;
         var rows = ReplayLaneLayout.LegendRows(count);
         var places = ReplayLaneLayout.Legend(legend.Widths, rows, Size.X - left - LegendTrail);
-        var top = (ReplayLaneLayout.Height(count) - (Math.Min(rows, legend.Entries.Length) * ReplayLaneLayout.LegendLine)) / 2f;
+        var top = (ReplayLaneLayout.Height(count) - (Math.Min(rows, legend.Entries.Length) * ReplayLaneLayout.TextLine)) / 2f;
 
         for (var i = 0; i < places.Count; i++)
         {
-            var at = new Vector2(left + places[i].X, top + (places[i].Row * ReplayLaneLayout.LegendLine));
-            var swatch = new Rect2(at + new Vector2(0, (ReplayLaneLayout.LegendLine - Swatch.Y) / 2f), Swatch);
+            var at = new Vector2(left + places[i].X, top + (places[i].Row * ReplayLaneLayout.TextLine));
+            var swatch = new Rect2(at + new Vector2(0, (ReplayLaneLayout.TextLine - Swatch.Y) / 2f), Swatch);
             if (legend.Entries[i].Tone is { } tone)
             {
                 DrawSwatch(swatch, tone);
@@ -408,7 +408,7 @@ public sealed partial class ReplayLanesView : Control
             }
 
             DrawString(
-                font, new Vector2(at.X + Swatch.X + ShellPalette.SpaceSm, Baseline(font, size, at.Y, ReplayLaneLayout.LegendLine)),
+                font, new Vector2(at.X + Swatch.X + ShellPalette.SpaceSm, Baseline(font, size, at.Y, ReplayLaneLayout.TextLine)),
                 legend.Entries[i].Word, HorizontalAlignment.Left, -1, size, ShellPalette.TextDim);
         }
     }

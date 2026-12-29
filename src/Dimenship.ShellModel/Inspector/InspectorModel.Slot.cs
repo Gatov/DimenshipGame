@@ -19,7 +19,7 @@ public sealed partial class InspectorModel
     private (InspectorSubject, SlotAction?, OrderId?) Slot(Rows rows, WorldSnapshot snapshot, ExecutorState slot, bool verbose)
     {
         // A vessel with no preparation has no space to read, and is built in as a ready one is.
-        var space = snapshot.Hold is { } hold ? SpacePreparation.For(snapshot, slot.Id, hold) : null;
+        var space = SpacePreparation.For(snapshot, slot.Id);
         var (action, order) = space switch
         {
             { State: SpaceState.Bare } => (Bare(rows, slot, space), null),

@@ -21,8 +21,7 @@ public sealed partial class ReadingsStrip : VBoxContainer
         _figures.AddThemeConstantOverride("v_separation", ShellPalette.SpaceXs);
         AddChild(_figures);
 
-        _lack = ShellTheme.Text(string.Empty, ShellTheme.Micro);
-        _lack.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _lack = ShellTheme.Wrapped(string.Empty, ShellTheme.Micro);
         _lack.AddThemeColorOverride("font_color", ShellPalette.StateWarn);
         AddChild(_lack);
     }
@@ -44,7 +43,6 @@ public sealed partial class ReadingsStrip : VBoxContainer
             pair.GetChild<Label>(1).Text = figures[i].Value;
         }
 
-        _lack.Text = lack ?? string.Empty;
-        _lack.Visible = lack is not null;
+        ShellTheme.Say(_lack, lack);
     }
 }

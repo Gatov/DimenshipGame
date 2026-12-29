@@ -16,7 +16,6 @@ public sealed partial class PaletteEntry : PanelContainer
     private readonly Func<BlockDragData> _drag;
 
     private bool _hovered;
-    private bool _focused;
 
     public PaletteEntry(BlockKind kind, string keyword, string corner, string summary, Func<BlockDragData> drag)
     {
@@ -49,19 +48,17 @@ public sealed partial class PaletteEntry : PanelContainer
             ThemeTypeVariation = ShellTheme.Note,
         });
 
-        var summary = new Label
+        column.AddChild(new Label
         {
             Text = _summary,
             MouseFilter = MouseFilterEnum.Ignore,
             TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
-        };
-        summary.AddThemeColorOverride("font_color", ShellPalette.TextPrimary);
-        column.AddChild(summary);
+        });
 
-        MouseEntered += () => Set(ref _hovered, true);
-        MouseExited += () => Set(ref _hovered, false);
-        FocusEntered += () => Set(ref _focused, true);
-        FocusExited += () => Set(ref _focused, false);
+        MouseEntered += () => Hover(true);
+        MouseExited += () => Hover(false);
+        FocusEntered += Apply;
+        FocusExited += Apply;
 
         Apply();
     }
@@ -72,18 +69,13 @@ public sealed partial class PaletteEntry : PanelContainer
         return _drag();
     }
 
-    private void Set(ref bool state, bool value)
+    private void Hover(bool hovered)
     {
-        if (state == value)
-        {
-            return;
-        }
-
-        state = value;
+        _hovered = hovered;
         Apply();
     }
 
     private void Apply() => AddThemeStyleboxOverride("panel", ShellTheme.Block(
         _hovered ? ShellPalette.BgGlassHover : ShellPalette.BgPanel,
-        highlighted: _focused));
+        highlighted: HasFocus()));
 }

@@ -12,12 +12,6 @@ public interface IContentFileSystem
     bool Exists(string relativePath);
 }
 
-/// <summary>Somewhere a catalog and its scenarios can be loaded from.</summary>
-public interface IContentSource
-{
-    ContentLoadResult Load();
-}
-
 /// <summary>
 /// One thing wrong with the content, located well enough to fix without guessing.
 /// <see cref="Path"/> is the position within the file — an array index and a field — and is empty

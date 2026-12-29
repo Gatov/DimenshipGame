@@ -166,20 +166,21 @@ public static class OrderList
                     IsNow(snapshot, job));
             })
             .ToList();
-        var (status, tone) = Status(snapshot, catalog, order, jobs);
+        var slot = SlotOf(snapshot, order);
+        var (status, tone) = Status(snapshot, catalog, order, jobs, slot);
 
         return new OrderRow(
             order.Id,
             order.Place,
             order.Goal,
-            Done(snapshot, catalog, order),
+            Done(snapshot, catalog, order, jobs),
             status,
             order.Held,
             jobs)
         {
-            Slot = SlotOf(snapshot, order)?.Label,
+            Slot = slot?.Label,
             Tone = tone,
-            Locked = order.BotAway is { } away && snapshot.Bots.FirstOrDefault(b => b.Id == away) is { } bot
+            Locked = order.BotAway is { } away && snapshot.Bot(away) is { } bot
                 ? $"{bot.Name} HAS LEFT FOR ITS REFIT"
                 : null,
         };
@@ -189,22 +190,10 @@ public static class OrderList
     private static bool IsNow(WorldSnapshot snapshot, JobState job) =>
         job.Made < job.Lots && snapshot.Executor(job.Room)?.Room?.Job == job.Id;
 
-    private static long Done(WorldSnapshot snapshot, ContentCatalog catalog, OrderReading order)
-    {
-        if (LeavesStorage(snapshot, catalog, order))
-        {
-            return order.Delivered;
-        }
-
-        if (order.Jobs.Count == 0)
-        {
-            return 0;
-        }
-
-        var last = order.Jobs[^1];
-        var (product, made, _) = JobRecipe.Progress(catalog, last.Work, last.Made, last.Lots);
-        return product == order.Goal.Item ? Math.Min(made, order.Goal.Quantity) : 0;
-    }
+    private static long Done(WorldSnapshot snapshot, ContentCatalog catalog, OrderReading order, IReadOnlyList<OrderJobRow> jobs) =>
+        LeavesStorage(snapshot, catalog, order) ? order.Delivered
+        : jobs is [.., var last] && last.Product == order.Goal.Item ? Math.Min(last.Made, order.Goal.Quantity)
+        : 0;
 
     /// <summary>Goods bound for a slot, or a bot, whose order counts arrivals where they were sent.</summary>
     private static bool LeavesStorage(WorldSnapshot snapshot, ContentCatalog catalog, OrderReading order) =>
@@ -233,14 +222,15 @@ public static class OrderList
     /// that room gives it (<see cref="WaitTone"/>); every other one lasts until the player or another order does something.
     /// </para>
     /// </summary>
-    private static (string Words, Tone Tone) Status(WorldSnapshot snapshot, ContentCatalog catalog, OrderReading order, IReadOnlyList<OrderJobRow> jobs)
+    private static (string Words, Tone Tone) Status(
+        WorldSnapshot snapshot, ContentCatalog catalog, OrderReading order, IReadOnlyList<OrderJobRow> jobs, ExecutorState? slot)
     {
         if (order.Held)
         {
             return ("HELD", Tone.Routine);
         }
 
-        if (SlotOf(snapshot, order) is { Space.State: SpaceState.Bare })
+        if (slot is { Space.State: SpaceState.Bare })
         {
             return ("WAITING: PREPARE THIS SPACE FIRST", Tone.Attention);
         }

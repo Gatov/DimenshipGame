@@ -67,8 +67,6 @@ public sealed partial class MissionScene
         /// <summary>How far a flash's ring spreads, in scene units: from the flier's own edge to twice that for a break, and wider for a fall.</summary>
         private const float FlashFrom = 9f, BreakTo = 20f, FallTo = 34f;
 
-        private const int SmallestLetters = 9;
-
         private Font? _font;
 
         public FightStage? Stage { get; set; }
@@ -127,21 +125,16 @@ public sealed partial class MissionScene
 
         private void DrawDrone(FlierPose drone, int number)
         {
-            var at = On(drone.At);
-            if (drone.Doing == FlierDoing.Down)
+            // A heap goes as it is taken, and one taken whole is gone.
+            var down = drone.Doing == FlierDoing.Down;
+            if (down && drone.FullPermille <= 0)
             {
-                // A heap goes as it is taken, and one taken whole is gone.
-                if (drone.FullPermille > 0)
-                {
-                    DrawFlier("drone", drone, DroneSide * (0.5f + (drone.FullPermille / 2000f)), ShellPalette.Wreck);
-                    Write($"{number}", at, DroneSide, ShellPalette.Wreck);
-                }
-
                 return;
             }
 
-            DrawFlier("drone", drone, DroneSide, ShellPalette.Drone);
-            Write($"{number}", at, DroneSide, ShellPalette.Drone);
+            var colour = down ? ShellPalette.Wreck : ShellPalette.Drone;
+            DrawFlier("drone", drone, down ? DroneSide * (0.5f + (drone.FullPermille / 2000f)) : DroneSide, colour);
+            Write($"{number}", On(drone.At), DroneSide, colour);
         }
 
         private void DrawBot(FlierPose bot)
@@ -151,10 +144,7 @@ public sealed partial class MissionScene
             DrawFlier("hauler", bot, BotSide, colour);
 
             // The gun is over the hull and turns by itself, since the hull points where it is pushed.
-            if (BotSide * PerUnit >= LocatorPx)
-            {
-                DrawGlyph("turret", On(bot.At), bot.Aim is { } aim ? (float)Math.Atan2(aim.Y, aim.X) : Heading(bot.Nose), BotSide * PerUnit, colour);
-            }
+            DrawGlyph("turret", On(bot.At), bot.Aim is { } aim ? (float)Math.Atan2(aim.Y, aim.X) : Heading(bot.Nose), BotSide * PerUnit, colour);
 
             if (down || !Reads || bot.FullPermille <= 0 || BotSide * PerUnit < LocatorPx)
             {
@@ -171,37 +161,30 @@ public sealed partial class MissionScene
         private void DrawFlier(string glyph, FlierPose flier, float side, Color colour)
         {
             var at = On(flier.At);
-            var pixels = side * PerUnit;
-            if (pixels < LocatorPx || Texture(glyph, pixels) is null)
+            if (!DrawGlyph(glyph, at, Heading(flier.Nose), side * PerUnit, colour))
             {
                 const float reach = 3f;
                 DrawTextureRect(SoftDots.Speck, new Rect2(at - new Vector2(reach, reach), new Vector2(reach, reach) * 2f), false, colour);
-                return;
             }
-
-            DrawGlyph(glyph, at, Heading(flier.Nose), pixels, colour);
         }
 
-        private void DrawGlyph(string glyph, Vector2 at, float heading, float pixels, Color colour)
+        /// <summary>Draws a glyph <paramref name="pixels"/> across, and answers whether it did: one too small to be read, or with no drawing, is left out.</summary>
+        private bool DrawGlyph(string glyph, Vector2 at, float heading, float pixels, Color colour)
         {
-            if (Texture(glyph, pixels) is not { } texture)
+            if (pixels < LocatorPx || MissionArtLibrary.GlyphTexture(glyph, (int)(pixels * 1000f / MissionGlyphs.MinerSide)) is not { } texture)
             {
-                return;
+                return false;
             }
 
             DrawSetTransform(at, heading);
             DrawTextureRect(texture, new Rect2(-pixels / 2f, -pixels / 2f, pixels, pixels), false, colour);
             DrawSetTransform(Vector2.Zero);
+            return true;
         }
 
         /// <summary>The way a flier is turned, part way from one tick's thrust to the next by the shorter way round.</summary>
         private static float Heading(FlierNose nose) => (float)StageMarks.Turn(
             Math.Atan2(nose.From.Y, nose.From.X), Math.Atan2(nose.To.Y, nose.To.X), nose.Permille);
-
-        private static ImageTexture? Texture(string glyph, float pixels) =>
-            MissionArtLibrary.Glyph(glyph) is { } svg
-                ? SvgRaster.Rasterise($"glyph:{glyph}", svg, (int)(pixels * 1000f / MissionGlyphs.MinerSide))
-                : null;
 
         /// <summary>A shot as a line that is there at once and thins out in its tick; one that did nothing is a thin one that ends in no flare.</summary>
         private void DrawShot(ShotPose shot)
@@ -241,7 +224,7 @@ public sealed partial class MissionScene
         private void Write(string text, Vector2 at, float side, Color colour)
         {
             var letters = Math.Min(MostWeightPx, Mathf.RoundToInt(WeightSize * 1.4f * PerUnit));
-            if (!Reads || letters < SmallestLetters)
+            if (!Reads || letters < LeastWeightPx)
             {
                 return;
             }

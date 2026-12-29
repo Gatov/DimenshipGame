@@ -48,15 +48,16 @@ internal sealed class EngineOrderWorld(
                     continue;
                 }
 
+                var (listedTicks, lastRecipe) = Listed(facility);
                 rooms.Add(new RoomView(
                     facility.Id,
                     resolve.Archetype(facility).Type,
                     resolve.Run(facility),
-                    ListedTicks(facility),
-                    LastRecipe(facility),
+                    listedTicks,
+                    lastRecipe,
                     resolve.SwitchOverTicks(facility))
                 {
-                    TakesOrderedWork = state.ProgramOf(catalog, facility) is { TakesOrderedWork: true },
+                    TakesOrderedWork = TakesOrderedWork(facility),
                 });
             }
 
@@ -64,12 +65,9 @@ internal sealed class EngineOrderWorld(
         }
     }
 
-    /// <summary>
-    /// Whether a facility is a room: a factory or a reactor that takes commands. One question, which
-    /// placing an order and setting a room's program ask too.
-    /// </summary>
-    public static bool IsRoom(FacilityArchetype archetype) =>
-        archetype.Commandable && archetype.Type is FacilityType.Factory or FacilityType.MatterReactor;
+    /// <summary>Whether a room's program has a line for the work orders list for it. A batch already called for one needs no line.</summary>
+    public bool TakesOrderedWork(FacilityInstance room) =>
+        state.ProgramOf(catalog, room) is { TakesOrderedWork: true };
 
     /// <inheritdoc />
     public long Unbooked(ItemId item) => bookings.Walk().Unbooked(item);
@@ -248,20 +246,20 @@ internal sealed class EngineOrderWorld(
     /// </remarks>
     public long StorageVolumeAfter(IReadOnlyList<ItemAmount> takenOut, IReadOnlyList<ItemAmount> putIn)
     {
-        var after = new List<(ItemId Item, long Amount)>();
+        var after = new List<ItemAmount>();
         foreach (var stored in state.Vessel.Storages.First(s => s.Id == Storage).Stock)
         {
-            Add(stored.Item, stored.Amount);
+            StorageMath.AddTo(after, stored.Item, stored.Amount);
         }
 
         foreach (var taken in takenOut)
         {
-            Add(taken.Item, -taken.Quantity);
+            StorageMath.AddTo(after, taken.Item, -taken.Quantity);
         }
 
         foreach (var put in putIn)
         {
-            Add(put.Item, put.Quantity);
+            StorageMath.AddTo(after, put.Item, put.Quantity);
         }
 
         Int128 volume = 0;
@@ -276,64 +274,30 @@ internal sealed class EngineOrderWorld(
 
         var permille = volume * StorageArchetype.FullHold / StorageArchetype.FullVolume;
         return permille > long.MaxValue ? long.MaxValue : (long)permille;
-
-        void Add(ItemId item, long change)
-        {
-            var at = after.FindIndex(entry => entry.Item == item);
-            if (at < 0)
-            {
-                after.Add((item, change));
-            }
-            else
-            {
-                after[at] = (item, after[at].Amount + change);
-            }
-        }
     }
 
     /// <summary>
-    /// The ticks of work a room's unfinished jobs still have, by the runs their remaining lots take: the work listed for
-    /// it, whatever their orders' rank, held orders included, because a room reaches every job in its
-    /// list sooner or later.
+    /// The work listed for a room, by its orders' rank and then the jobs' place in the order. The ticks are those its
+    /// unfinished jobs still have, by the runs their remaining lots take, held orders included, because a room reaches every
+    /// job in its list sooner or later. The recipe is what it will be set up for when it reaches a new job: the last
+    /// unfinished job's, or what it is set up for now when it has none.
     /// </summary>
-    private long ListedTicks(FacilityInstance room)
+    private (long Ticks, SchematicId? LastRecipe) Listed(FacilityInstance room)
     {
-        var listed = 0L;
-        foreach (var job in RoomJobs(room))
-        {
-            listed += resolve.Shape(room, job.Job).TicksFor(RoomList.LotsLeft(job));
-        }
-
-        return listed;
-    }
-
-    /// <summary>
-    /// What a room will be set up for when it reaches a new job: the recipe of the last unfinished job
-    /// in its list, or what it is set up for now when it has none.
-    /// </summary>
-    private SchematicId? LastRecipe(FacilityInstance room)
-    {
+        var ticks = 0L;
         var last = room.Configured;
-        foreach (var job in RoomJobs(room))
-        {
-            last = JobRecipe.SetupOf(job.Job);
-        }
-
-        return last;
-    }
-
-    /// <summary>A room's unfinished jobs, by its orders' rank and then their place in the order.</summary>
-    private IEnumerable<TaskInstance> RoomJobs(FacilityInstance room)
-    {
         foreach (var order in state.Orders.Ranked)
         {
             foreach (var job in RoomList.UnfinishedJobs(state, order))
             {
                 if (job.ExecutorId == room.Id)
                 {
-                    yield return job;
+                    ticks += resolve.Shape(room, job.Job).TicksFor(RoomList.LotsLeft(job));
+                    last = JobRecipe.SetupOf(job.Job);
                 }
             }
         }
+
+        return (ticks, last);
     }
 }

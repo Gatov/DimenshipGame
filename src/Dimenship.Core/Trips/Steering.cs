@@ -13,7 +13,7 @@ public readonly record struct FieldVelocity(long X, long Y)
     /// The speed, rounded down. Checked, because a velocity past any a flier can have would otherwise wrap to a small
     /// speed and pass for a slow flier.
     /// </summary>
-    public long Speed => checked(FieldPoint.Root(X * X + Y * Y));
+    public long Speed => FieldPoint.Length(X, Y);
 }
 
 /// <summary>
@@ -367,12 +367,12 @@ public static class Steering
     }
 
     /// <summary>
-    /// A line from the flier and its length, rounded down. The two go together, and every sum over them is checked here:
-    /// <c>checked</c> covers only the text it stands round, so a copy of one of these sums outside it would wrap.
+    /// A line from the flier and its length, rounded down. The two go together, and every sum over them is checked, here or in
+    /// <see cref="FieldPoint.Length"/>: <c>checked</c> covers only the text it stands round, so a copy of one of these sums outside it would wrap.
     /// </summary>
     private readonly record struct Line(long X, long Y, long Length)
     {
-        public static Line Of(long x, long y) => checked(new Line(x, y, FieldPoint.Root(x * x + y * y)));
+        public static Line Of(long x, long y) => new(x, y, FieldPoint.Length(x, y));
 
         /// <summary>
         /// So much along the line and so much across it, a quarter turn on, as a velocity. A line of no length has no

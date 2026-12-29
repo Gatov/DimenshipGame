@@ -207,12 +207,12 @@ public sealed record RoomReport(
     private static IReadOnlyList<RoomNeedRow> NeedsOf(WorldSnapshot snapshot, ContentCatalog catalog, FacilityType type)
     {
         var making = type == FacilityType.MatterReactor
-            ? snapshot.Executors.Select(e => WaitText.Making(e, catalog)).OfType<ItemId>().ToList()
-            : new List<ItemId>();
+            ? snapshot.Executors.FirstOrDefault(e => e is { Type: FacilityType.MatterReactor, Room: { Lots: > 0, Product: not null } })?.Room!.Product
+            : null;
         return snapshot.Needs
             .Where(n => catalog.Schematics.ForOutput(n.Item).Any(s => !s.ByRequestOnly && s.RequiredFacilityType == type))
             .Select(n => new RoomNeedRow(n.Item, n.Needed, n.Coming, n.Orders, n.Facilities,
-                n.Coming == 0 && making.Count > 0 ? making[0] : null))
+                n.Coming == 0 ? making : null))
             .ToList();
     }
 
@@ -258,8 +258,7 @@ public sealed record RoomReport(
         var left = 100 - shares.Sum(s => s.Percent);
         foreach (var share in shares.OrderByDescending(s => s.Remainder).ThenBy(s => s.Index).Take((int)Math.Max(0, left)).ToList())
         {
-            var at = shares.IndexOf(share);
-            shares[at] = share with { Percent = share.Percent + 1 };
+            shares[share.Index] = share with { Percent = share.Percent + 1 };
         }
 
         return shares.Select(s => (s.Category, (int)s.Percent)).ToList();

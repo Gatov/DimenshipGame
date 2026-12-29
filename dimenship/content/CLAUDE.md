@@ -56,8 +56,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   `Scenario.WithReadyHull()` (a replay script's `readyHull`, the tests' `Shipped.ReadyHull`). `synthesize_basic` (100 kg of Void Dust, the item `hydrogen`, for 20 kg of Basic Metals) is
   shared by every scenario and is the second source in `basic_reactor`, used whenever metal is needed and
   the hold has no Matter Mix for a run (`2026-12-18-reactor-program-design.md`, Decision 3).
-- The loader runs in two phases: **parse** (malformed JSON, unknown field, fractional number,
-  unknown enum name) then **link** (resolve every id, check every invariant).
+- The loader runs in two phases: **parse** (malformed JSON, unknown field, fractional number)
+  then **link** (resolve every id and enum name, check every invariant).
 - **Errors are collected, not thrown on the first one.** An author fixing eleven dangling ids should
   see eleven messages, not eleven runs. The engine constructor still throws, because a constructor
   is meeting a programmer.

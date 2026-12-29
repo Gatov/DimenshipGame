@@ -58,14 +58,10 @@ public static class TripSamples
             return new TripRange(length, length, length);
         }
 
-        var lengths = new long[Count];
-        for (var i = 0; i < Count; i++)
-        {
-            var run = FieldRun.Of(site, dock, crew, catalog, (ulong)(i + 1));
-            lengths[i] = TripClock.TripLength(site, SiteWork.Of(site, run));
-        }
-
-        Array.Sort(lengths);
+        var lengths = Enumerable.Range(1, Count)
+            .Select(seed => TripClock.TripLength(site, SiteWork.Of(site, FieldRun.Of(site, dock, crew, catalog, (ulong)seed))))
+            .Order()
+            .ToList();
         return new TripRange(lengths[Low], lengths[Mid], lengths[High]);
     }
 }

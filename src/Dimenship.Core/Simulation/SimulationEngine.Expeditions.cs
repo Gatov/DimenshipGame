@@ -1,5 +1,4 @@
 using Dimenship.Core.Content;
-using Dimenship.Core.Production;
 using Dimenship.Core.Programs;
 using Dimenship.Core.State;
 using Dimenship.Core.Trips;
@@ -184,11 +183,10 @@ public sealed partial class SimulationEngine
             var free = Free(hangar, need.Item);
             if (free < need.Quantity)
             {
-                var label = Catalog.Item(need.Item)?.Label ?? need.Item.Value;
-                var definition = Catalog.Item(need.Item)!;
+                var frame = Catalog.Item(need.Item)!;
                 var hangarName = _storage.Find(hangar) is { } storage ? WorldState.NameOf(Catalog, storage) : hangar.Value;
                 throw new ArgumentException(
-                    $"'{hangarName}' has {ItemQuantity.Format(definition, free)} {label} free to send; the launch takes {ItemQuantity.Format(definition, need.Quantity)}.");
+                    $"'{hangarName}' has {ItemQuantity.Format(frame, free)} {frame.Label} free to send; the launch takes {ItemQuantity.Format(frame, need.Quantity)}.");
             }
         }
 
@@ -369,7 +367,7 @@ public sealed partial class SimulationEngine
     /// <summary>
     /// Lands a docked craft's cargo, each part at its own destination: the bots that come home
     /// (<see cref="StorageMath.ReturnedBots"/>) in the pad's hangar, and what the site yields
-    /// (<see cref="StorageMath.ReturnedYield"/>) in the pad's hold, <b>both or neither</b>. Each
+    /// (<see cref="Resolver.YieldsOf"/>) in the pad's hold, <b>both or neither</b>. Each
     /// part is checked whole (<see cref="StorageMath.Fits"/>) against the storage's stock alone,
     /// with no reservation counted at all, not only this mission's own. That is safe because every
     /// other way in respects every reservation: a line, a bot's into the hangar included, loads only
@@ -404,7 +402,7 @@ public sealed partial class SimulationEngine
     {
         var run = _resolve.RunOf(mission);
         var bots = _storage.ReturnedBots(mission);
-        var yield = _storage.ReturnedYield(mission);
+        var yield = _resolve.YieldsOf(mission);
         var hangar = _storage.HangarOf(mission);
 
         var botsFit = bots.Count == 0 || (hangar is { } h && _storage.Fits(h, bots));
@@ -413,13 +411,13 @@ public sealed partial class SimulationEngine
             return;
         }
 
-        foreach (var landed in bots)
-        {
-            _storage.Deposit(hangar!.Value, landed.Item, landed.Quantity);
-        }
-
         if (hangar is { } home)
         {
+            foreach (var landed in bots)
+            {
+                _storage.Deposit(home, landed.Item, landed.Quantity);
+            }
+
             Disembark(mission, home, run);
         }
 

@@ -13,33 +13,22 @@ public static class ProjectionGlow
 {
     private const string ShaderPath = "res://assets/projection.gdshader";
 
-    private static bool _resolved;
-    private static Shader? _shader;
+    private static readonly Shader? Light =
+        ShellBackdrop.Load<Shader>(ShaderPath, "frame art is drawn without its glow");
+
+    // Made once: a string handed to Godot is a new name on every call, and a mission scene tints its actors on every frame.
+    private static readonly StringName TintName = "tint";
 
     /// <summary>A fresh material per use: uniforms are per-material, and there is nothing to share.</summary>
     public static ShaderMaterial? Create()
     {
-        if (!_resolved)
-        {
-            _resolved = true;
-
-            if (ResourceLoader.Exists(ShaderPath))
-            {
-                _shader = GD.Load<Shader>(ShaderPath);
-            }
-            else
-            {
-                GD.PushWarning($"{ShaderPath} not found; frame art is drawn without its glow.");
-            }
-        }
-
-        if (_shader is null)
+        if (Light is null)
         {
             return null;
         }
 
-        var material = new ShaderMaterial { Shader = _shader };
-        material.SetShaderParameter("tint", ShellPalette.Projection);
+        var material = new ShaderMaterial { Shader = Light };
+        material.SetShaderParameter(TintName, ShellPalette.Projection);
         return material;
     }
 
@@ -68,7 +57,7 @@ public static class ProjectionGlow
     {
         if (glow is not null)
         {
-            glow.SetShaderParameter("tint", tint);
+            glow.SetShaderParameter(TintName, tint);
         }
         else
         {

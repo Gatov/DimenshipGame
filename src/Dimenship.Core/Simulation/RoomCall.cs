@@ -141,6 +141,9 @@ internal sealed class CallTally
 /// </summary>
 internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Resolver resolve, StorageMath storages, EngineOrderWorld orders, Needs needs, Bookings bookings)
 {
+    /// <summary>Decision 4's <c>room is empty</c>: no batch, and no scrap waiting to be put down. Only an empty room calls.</summary>
+    public static bool IsEmpty(FacilityInstance room) => room.Batch is null && room.PendingScrap == 0;
+
     /// <summary>
     /// What <paramref name="room"/> would call now. <paramref name="firstOrdered"/> is the first unfinished job
     /// orders have for it by rank, or null, and <paramref name="tally"/> what the rooms and deliveries decided
@@ -195,7 +198,7 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Resolve
             covered = Math.Min(covered, Math.Max(0, readings.Stock(input.Item)) / input.Quantity);
         }
 
-        var reached = orders.FastestLine(state.Vessel.Hold, room.LocalStorage) is not null;
+        var reached = orders.LineBetween(state.Vessel.Hold, room.LocalStorage) is not null;
         var called = reached
             ? RoomFit.MostThatFit(storages, room, recipe, shape, shape.Load(asked, covered), tally.BoundFor(room.LocalStorage),
                 job.Ordered is { } ordered ? JobRecipe.Bot(ordered.Job) : null)
@@ -236,7 +239,7 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Resolve
     public bool Unloads(FacilityInstance pad)
     {
         // The kind first: every facility is asked on every tick, and the refusal for a room is words nobody reads.
-        if (catalog.Facility(pad.Archetype)!.Type != FacilityType.MissionDock || WhyNotUnload(pad) is not null)
+        if (resolve.Archetype(pad).Type != FacilityType.MissionDock || WhyNotUnload(pad) is not null)
         {
             return false;
         }
@@ -246,8 +249,6 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Resolve
         return readings.Unloading;
     }
 
-    private bool CarriesCargo(FacilityInstance pad) => CargoOf(pad).Count > 0;
-
     /// <summary>
     /// Why a pad cannot be unloaded now, or null when it can. The player's press is refused in these words and a
     /// pad's program acts only on null, so a rule can never do what the press could not.
@@ -255,7 +256,7 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Resolve
     public string? WhyNotUnload(FacilityInstance pad)
     {
         var name = WorldState.NameOf(catalog, pad);
-        if (catalog.Facility(pad.Archetype)!.Type != FacilityType.MissionDock)
+        if (resolve.Archetype(pad).Type != FacilityType.MissionDock)
         {
             return $"'{name}' is not a launch pad.";
         }
@@ -343,7 +344,7 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Resolve
 
     private IEnumerable<SchematicDefinition> RecipesFor(FacilityInstance room, ItemId product)
     {
-        var type = catalog.Facility(room.Archetype)!.Type;
+        var type = resolve.Archetype(room).Type;
         return catalog.Schematics.ForOutput(product).Where(r => r.RequiredFacilityType == type);
     }
 
@@ -457,12 +458,12 @@ internal sealed class RoomCall(ContentCatalog catalog, WorldState state, Resolve
 
         public bool Holds(Fact fact) => fact switch
         {
-            Fact.HasNoJob => room.Batch is null && room.PendingScrap == 0 && Job is null,
+            Fact.HasNoJob => IsEmpty(room) && Job is null,
             Fact.HasOrderedWork => ordered is not null,
             Fact.JobNeedsMaterial => Job is not null,
             Fact.JobLacksMaterial => OfJob is { } job && job.LotsCovered < call.ShapeOf(room, job.Recipe).NextRun(job.Lots),
             Fact.JobIsOrderedWork => Job?.Ordered is not null,
-            Fact.CarriesCargo => call.CarriesCargo(room),
+            Fact.CarriesCargo => call.CargoOf(room).Count > 0,
             _ => throw new ArgumentOutOfRangeException(nameof(fact), fact, "A fact no room answers."),
         };
 

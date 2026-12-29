@@ -31,7 +31,7 @@ changed. No game writes such a save: it takes an edit by hand or a damaged file.
   words. Fix: `MaxDepth = 256` there too. Not done: it changes the words of a refusal.
 
 - **A room's job saved as a haul throws out of the load.** With the `kind` of the task a batch is for changed to `transfer`,
-  `TaskInstance.Job` (`Production/TaskInstance.cs:191`) throws an `InvalidOperationException` before any check has said so. Fix: the check of
+  `TaskInstance.Job` (`Production/TaskInstance.cs:215`) throws an `InvalidOperationException` before any check has said so. Fix: the check of
   a batch asks `IsJob` first. Not done: a save that threw would be refused in words.
 - **A line may be of any length.** `lengthTicks` is held to at least 1 and to no most, and `VesselState.SizeBelt` adds a slot a tick, so a
   line said to be 4,000,000,000 ticks long was still loading when the check gave up on it after three seconds. Fix: a most, which the content loader
@@ -41,19 +41,19 @@ changed. No game writes such a save: it takes an edit by hand or a damaged file.
 
 - **The vessel cannot be asked for one of its own by id.** 11 checks of the save scan `Vessel.Facilities`, `Storages` or `Transports`, mostly
   as `All(f => f.Id != x)` (`WorldSave.Checks.cs:370`, `425`, `437`, `442`, `496`, `501`, `547`, `711`, `717`, `991`;
-  `WorldSave.Restore.cs:242`), and so do `EngineOrderWorld.cs:174` and `205` and `SimulationEngine.Orders.cs:58`. Fix: `Storage(id)`,
+  `WorldSave.Restore.cs:242`), and so do `EngineOrderWorld.cs:172` and `203`. (`SimulationEngine.Orders.cs:58` asks `StorageMath.Find` since component 11.) Fix: `Storage(id)`,
   `Facility(id)` and `Transport(id)` on `VesselState`, null for none, as the catalog and the snapshot have. No fewer lines, and each
-  condition reads as what it asks. Not done: `VesselState` belongs to component 13. `StorageMath` and `Resolver` are no substitute: they need
-  the engine's parts, and `Resolver` throws on a repeated id.
-- **`CheckBuild` walks a build a second time to learn where it broke.** `WorldSave.Checks.cs:1107` to `1120` repeat the comparison of the
-  sockets and the loop over them in `BotBuilds.Fault` (`Content/BotBuild.cs:126`), which answers in words and not where. Fix: a
-  `BotBuilds.Faults` that gives each fault with its place in the build, `Fault` the first of them, and `SocketFault` private.
-  About 18 lines fewer. Not done: `BotBuild.cs` belongs to component 8.
+  condition reads as what it asks. Not done, by component 13 either: the checks want null for none, and the readers of a tick take the first or throw an
+  `InvalidOperationException`, for a storage a save may lack today. One member that answers null would have those throw another exception, and one that
+  throws is no use to a check. It is free once the load refuses a storage that is not aboard, which is the fault above. `StorageMath` and `Resolver` are no
+  substitute: they need the engine's parts, and `Resolver` throws on a repeated id.
+- *Done with component 8:* `CheckBuild` walked a build a second time to learn where it broke. `BotBuilds.Faults` gives each fault with its place.
 - *Done with component 2:* every caller of `ProgramCheck.Faults` took the catalog apart for it.
-- **"A room that does this type of work" is asked in two places.** `CanRun` (`WorldSave.Checks.cs:43`) and
-  `SimulationEngine.Orders.cs:269`. Fix: one question beside `EngineOrderWorld.IsRoom`. Not done: that is component 10.
-- **"A dock that never authored bays has one" is written three times**: `WorldSave.Checks.cs:748`, `Content/SiteWork.cs:60` and
-  `ShellModel/Launch/LaunchComposer.cs:166`. Fix: the archetype answers it. Not done: `Archetypes.cs` belongs to component 8.
+- *Done with component 10:* "a room that does this type of work" was asked in two places, and `Resolver.IsReactor` was a third. It is
+  `FacilityArchetype.IsRoomFor`, beside `IsRoom`.
+- *Done with component 8:* "a dock that never authored bays has one" was written three times, and a fourth in `SimulationComposer`. It is
+  `FacilityArchetype.BaysOf`. The fourth wrote no least of one and needed none: it takes the more of the bays and the open ones, and of those there is
+  always one at a site the loader lets through.
 - **Checking old trips grows with the square of the campaign.** `WorldState.FlewLastOnALostTrip` (`State/WorldState.cs:278`) looks back
   through every mission, and `CheckMissions` asks it of each bot of a finished trip that is gone from the roster. Missions are
   never trimmed. The reviewer's estimate, not measured: tens of milliseconds at 2,400 trips, most of a second at 10,000, and only at a
@@ -77,25 +77,14 @@ changed. No game writes such a save: it takes an edit by hand or a damaged file.
 
 ### Outside the language's files
 
-- **A property looked up without its kind is written three times.** `RuleText.Property` (`Programs/RuleText.cs:179`) and
-  `ProgramBlocks.PropertyOf` (`ShellModel/Programs/ProgramBlocks.cs:251`) are one expression, and its second half is
-  `TargetKind.Property`'s (`Content/TargetKinds.cs:59`). "The engine's properties, then the kind's" is written twice as well
-  (`ProgramBlocks.cs:247`, `ShellModel/Missions/ReplayReasons.cs:267`). Fix: `TargetProperties.Find(kind, id)` and `TargetProperties.Of(kind)`, each taking a
-  kind that may be null. About six lines fewer. Not done: `TargetKinds.cs` belongs to component 8, and the callers to 16 and 18.
-- **Two files of the editor take a path's text apart**, which the notes say only `ProgramPath` does: `ProgramBlocks.cs:236` and
-  `ProgramEditor.cs:393` both ask `EndsWith("." + ProgramPath.Stages)`. Fix: `ProgramPath.IsStages(list)` beside `IsElse`. No fewer lines. Not done: its
-  only callers are component 18's.
-- **The editor keeps two of the check's rules a second time.** "Every where above every sort, and at most six" is
-  `ProgramCheck.Target` (`Programs/ProgramCheck.cs:356`) and `ProgramEditor.Ordered` (`ProgramEditor.cs:396`), and the most a where may compare with is
-  `ProgramCheck.Stage` (`ProgramCheck.cs:415` to `431`) and `ProgramBlocks.cs:333` and `453`. Fix: questions the check answers for both, as `AfterExit` is, a
-  stage's place and `MostOf(property)`. With them a constant for `MostAmount / Units.MilliPerUnit`, which the check writes four times and
-  `ProgramBlocks` six. Not done: nothing is gained before the editor asks them, which is component 18.
-- **Conditions of one shape have no shape in common.** `NeedIs` and `StockIs` hold the same three things, and `StorageFillIs`, `CargoFillIs`
-  and `ArmourIs` the same two, so `ProgramBlocks.Slots` and `With` have an arm for each part of each. Fix: abstract records for the two shapes. Not
-  done: here they take as many lines as they save, and the gain is component 18's.
-- **The words of the nine facts are written again as the blocks' labels.** `ProgramBlocks.For` spells ten labels that
-  `RuleText.Words` gives for the same `FactHolds`, and `ProgramBlocks.Plain` asks it for them already. Fix: the label from there. Not
-  done: component 18.
+- *Done with component 8:* a property looked up without its kind was written three times, and "the engine's properties, then the kind's" twice. They are
+  `TargetProperties.Find` and `TargetProperties.Of`.
+- *Done with component 18:* two files of the editor took a path's text apart, which only `ProgramPath` does. They ask `ProgramPath.IsStages`.
+- *Done with component 18:* "every where above every sort" was a rule of the check and of the editor, and is `ProgramCheck.BelowSort`, beside `AfterExit`. The most an amount can be in whole units,
+  written ten times, is `ProgramCheck.MostUnits`. `MostOf(property)` was not made: since `ProgramBlocks` says a where's bound once (`StageAmount`), the check and the editor each have it in one place, and the
+  check's three cases differ in their words too.
+- *Settled with component 18:* conditions of one shape have no shape in common. Each is one line of `ProgramBlocks.Walk` now, and records for the two shapes would save none of them.
+- *Done with component 18:* the words of the nine facts were written again as the blocks' labels. A block with no controls takes its words from `ProgramBlocks.Plain`, which asks `RuleText`.
 - **21 `[JsonIgnore]` on `RuleStepDto` say what the save's context says for every DTO** (`ProgramJson.cs:34` to `95`;
   `DefaultIgnoreCondition` in `State/Save/WorldSave.cs`), and the content's context only reads. Fix: drop them, at least 21 lines fewer. Not
   done: three test files write programs with options of their own (`ProgramJsonTests.cs:17`, `NamedRuleTests.cs:17`,
@@ -130,14 +119,12 @@ changed. No game writes such a save: it takes an edit by hand or a damaged file.
 
 ### Outside the tools' files
 
-- **What is free of a stock is worked out in four places**: `Presentation/HangarBots.cs:66`, `PadCargo.cs:49`, `SpacePreparation.cs:69` and
-  `tools/Dimenship.Replay/Controllers.cs:91`, the last of them held to at least 0. Fix: `ItemStock.Free`. Not done: `ItemStock` belongs to component 14.
-- **How much of an item a storage holds is written four times** (`HoldCapacity * CapacityPermille / FullHold`): `Simulation/StorageMath.cs:1139`,
-  `Content/JsonContentSource.Vessel.cs:127` and `773`, and `ReplayScript.cs:490`. Fix: a method of `StorageArchetype` that takes the item. Not
-  done: `Archetypes.cs` belongs to component 8.
+- *Done with component 14:* what is free of a stock was worked out in four places. It is `ItemStock.Free`, and the controllers' reading of it is still held to at least 0.
+- *Done with component 8:* how much of an item a storage holds was written four times. It is `StorageArchetype.CapacityOf`. All four were the same sum, multiplied and then
+  divided, and none is `checked`, so it wraps where it did.
 - **"The events since I last looked" is worked out three times**: `Replay.cs:493`, `ShellModel/Missions/MissionMonitorModel.cs:522` and
   `dimenship/scripts/ui/SimulationDriver.cs:285`. Fix: one question on `WorldSnapshot`. A weak one, since each does something else when it
-  has missed some. Not done: component 14, and the callers 6 and 16.
+  has missed some. Looked at with component 14 and left: the callers are of components 6 and 16, and no line would be fewer.
 - **Four of the Replay test classes load the content for themselves**, with the same `Content` and `Catalog` and most of the same `Script` and `Run`
   (`ControllerTests.cs:17`, `ExperimentTests.cs:20`, `ReplayTests.cs:17`, `UnfinishedPlayTests.cs:17`). Fix: one helper. Not done: no signature asks
   for it, and the tests' helpers are step L2.
@@ -170,10 +157,15 @@ Each was seen on the starting commit (`6e38026`), and no file the game ships has
 ### Outside the drawing's files
 
 - **"Is the file there, does it read, is it for this one, is its artwork there" is written three times**: `CraftBayArt.cs:33`, `FrameArtLibrary.cs:53` and
-  `MissionArtLibrary.cs:166`, each with the same end, which names the warnings, pushes them and withholds the art. `CraftBayArt.cs:53` also spells a sentence of
+  `MissionArtLibrary.cs:152`, each with the same end, which names the warnings, pushes them and withholds the art. `CraftBayArt.cs:53` also spells a sentence of
   `FrameArtSerializer.Check`. Fix: one loader for the three. It would want one result record too, an `ArtLoadResult<T>` for `FrameArtLoadResult`,
   `SceneArtLoadResult` and `RigLoadResult`, which are the same record of three types. Not done: the callers are components 21, 22 and 23, and here
   alone the shared result was eight lines fewer for a loader with two type parameters and a delegate.
+  Component 21 looked again at `FrameArtLibrary.cs:46` and left it. What the three share is the start (the file is there, it reads, it is checked) and the end (name, push, withhold). The middle differs: a frame's drawing is
+  named by `BotArt.Drawing` and not by its sidecar, is looked for even where the sidecar is missing, and is worded by its whole path. No caller names the three result records, only `SceneArtSerializerTests.cs:173` does. With
+  one of the three callers in hand a helper only added lines, so it is for whichever of components 22 and 23 comes last.
+  Component 23 found the same in `MissionArtLibrary`: a scene is checked against its site's name and its artwork is only looked for, not read. Its four caches are one there now, and its start is one line. What is left in common is the end, some eight lines
+  three times. For component 22, which is the last.
 - *Done with component 5:* `BaseGraphFocus.Magnification` was `GraphCamera.View.Scale` written again.
 
 ### Inside them, and left
@@ -192,7 +184,7 @@ Both were read in the code of the starting commit (`8b67ed4`) and not seen in th
 
 - **A Launch Pad at rest calls itself a mission dock.** Its card's line is `MISSION DOCK · UNCONFIGURED`, because `ExecutorCard.Spaced`
   (`ExecutorCard.cs:356`) spells the enum's name, where the inspector says LAUNCH PAD (`CatalogWords.FacilityKind`, whose comment gives this very
-  case as its reason). The other three kinds read the same either way. Fix: `Labels.FacilityKind`, and `Spaced` goes, about 20 lines. Not done: a
+  case as its reason). The other three kinds read the same either way. Fix: `CatalogWords.FacilityKind`, and `Spaced` goes, about 20 lines. Not done: a
   word on the card changes.
 - **A storage that has left the snapshot reads ABSENT over its last contents.** `StorageCard.Refresh` (`StorageCard.cs:114`) returns with the meter, the
   cells and the tooltip as they were, and `ExecutorCard.Refresh` (`ExecutorCard.cs:101`) empties its gauge there and says why, but leaves its other rows. Nothing
@@ -205,15 +197,14 @@ Both were read in the code of the starting commit (`8b67ed4`) and not seen in th
   done: component 26.
 - **Six loops still empty a container by hand** where `ShellTheme.Clear` does it: `demo/BriefingPanel.cs:399`, `demo/ObjectiveChecklist.cs:69` and
   `launch/LaunchHoloscreen.cs:875`, `1040`, `1133` and `1210`. Not done: components 22 and 25.
-- **A dashed outline round a box is worked out in five places**: `NodeCard.Outline` (`NodeCard.cs:416`), `launch/FittingBox.cs:249`, `launch/LaunchHoloscreen.cs:1001`,
-  `missions/MissionFeedView.cs:284` and `ShellTheme.DashedChip` (`ShellTheme.cs:827`). Fix: `ShellTheme.DrawDashedBox`, which takes the size, the inset, the colour and the width.
-  The card's inset would be below nothing, since its outline stands outside it. Not done: `ShellTheme.cs` belongs to component 20, and the callers to 22 and 24. The comment on
-  `DrawDashedPolyline` (`ShellTheme.cs:545`) also still says it has two callers.
-- **A reading at micro size in a colour of its own is put together by hand in five places**: `NodeCard.RowText`, `StatusBar.cs:328`, `launch/FlightPlanStage.cs:571`,
-  `launch/TripBar.cs:179` and `panels/PadControls.cs:220`. Fix: a factory beside `ShellTheme.Text`. Not done: component 20.
-- **`ShellTheme.Tint` is not used where it would be asked most.** Each call makes a `StringName` of `font_color` for every question it puts to the label, two or three of them, so
-  a card's headline keeps its last colour in a field instead (`NodeCard.cs:82`, `525`) and `IconRow.Tint` does the same. Fix: `ShellTheme` keeps the name
-  once, and both use `Tint`. About eight lines fewer. Not done: component 20, and with `Tint` as it is each refresh of each card would allocate more.
+- **A dashed outline round a box is still worked out by hand in four places**: `widgets/FittingBox.cs:249` and `339`, `launch/LaunchHoloscreen.cs:1001` and
+  `missions/MissionFeedView.cs:284`. `ShellTheme.DrawDashedBox` is there since component 20, which gave it the card's outline (an inset below zero) and the dashed chip's. The same numbers come
+  out of it for the other four, compared mark by mark. Not done: components 22 and 24.
+- **A reading in a colour and a size of its own is put together by hand in ten places**: `ShellTheme.Value`, then the two overrides. At micro size `NodeCard.RowText`, `StatusBar.cs:328`,
+  `launch/FlightPlanStage.cs:571`, `launch/TripBar.cs:179`, `launch/LaunchHoloscreen.cs:608` and `panels/PadControls.cs:220`; at others `LaunchHoloscreen.cs:576` and `581`, `demo/BriefingPanel.cs:137` and
+  `panels/inspector/ComputingSection.cs:286`. Fix: `ShellTheme.Reading(Color colour, int size)`, two lines fewer at each. Not done with component 20: nothing in its files would call it. With component 22, which has five of them, and which then
+  adds it to `ShellTheme`.
+- *Done with component 20:* `ShellTheme.Tint` made a `StringName` for each question it put to the label. It keeps the name, and a card's headline and `IconRow` no longer keep their last colour beside it.
 - **Two members of the graph's shell types are used by tests alone**: `GraphGeometry.CellRect` (`GraphGeometry.cs:30`) and `GraphGrid.ContentSize`
   (`GraphGrid.cs:52`). `BaseGraphFocus.Build` measures its own cards, because the grid's size leaves out one drawn in the unplaced strip. Fix: drop them with their tests, or leave
   them. Not done: component 4's files, and tests would go.
@@ -255,14 +246,14 @@ RUNNING ×30 over a fault. The other two were not looked for.
 
 - **What needs the player is decided in Godot code.** Which facilities, lines and alerts count, how they are summed up and which of the four words the health reads
   (`StatusBar.cs:153` to `184`, `210`, `281`) is a rule no test reaches, which the notes ask to be a projection's. Fix: a reading beside `ExecutorCondition` or in `Dimenship.ShellModel`, and the bar draws it. Not
-  done: a new type with its tests, in component 14 or 18.
+  done: a new type with its tests, which is more to read and not less, so component 14 left it. It is a change of its own.
 - **The driver's clock needs nothing of Godot but a `Node` and `PushError`.** The speeds, what PLAY returns to, the fraction of a tick and the reset when an order finishes (`SimulationDriver.cs`) have no
   test. Fix: a clock in `Dimenship.ShellModel` that the driver feeds with a frame's time. Not done: more to read, and a larger change than a pass makes.
 - **A panel says its id and its title, and `ShellRoot.RegisterPanels` says both again.** The seven agree today and nothing checks it: the rail and the pickers show one and the zone's heading the other. Fix: the panel's title from its descriptor. Not
   done: the panels belong to components 5, 21, 24 and 26.
 - **`dimenship/scripts/ui/panels/OverviewFocus.cs.uid` has no script beside it**, and nothing refers to it. Fix: drop it. Not done: component 26.
-- **Two notes say what is not so.** The root `CLAUDE.md` has `ImplicitUsings` on in every project, and `Dimenship.csproj` does not set it; `ui/CLAUDE.md:31` names `Labels.Issue`, which is gone. Not done:
-  neither speaks of what this pass changed.
+- **A note says what is not so.** The root `CLAUDE.md` has `ImplicitUsings` on in every project, and `Dimenship.csproj` does not set it. Not done: it does not speak of what this pass changed. (`ui/CLAUDE.md` named
+  `Labels.Issue`, which is gone; so is the name, with component 20.)
 
 ### Inside them, and left
 
@@ -279,8 +270,469 @@ RUNNING ×30 over a fault. The other two were not looked for.
   sets the speed) and `278` (a `cref` to an `Advance` the driver does not have). `Zone.cs:10` (there is no collapse control). `StatusBar.cs:335` (two buttons and not three, and a zone's picker is a glyph alone as well).
   `Settings.cs:12` (eleven values and not nine). Not done: a comment is edited where its code is, and none of this code changed.
 
+## 7. The content loader
+
+### Faults, which a pass may not mend
+
+The first two were seen: some 80,000 trees made by breaking the shipped one in one to five places were loaded, and nothing else threw. The
+others were read in the code. Shipped content has none of them.
+
+- **An empty entry in a list throws out of the load.** `"items": [null]`, and the same in most lists of rows and in the manifest's `catalog`, ends in a
+  `NullReferenceException` out of `Load`, whose promise is a list of errors. An amount and a target are guarded. Fix: `ContentFields.Each`, which every list of
+  rows is read through since this pass, reports an entry that is null and leaves it out; the manifest's loop has none of it, and nor have the lists read off the file a second
+  time (`CheckUnlocks`, `CheckFields`, `Tool`). Not done: a tree that threw would be refused in words. The save's section has the same entry.
+- **A bot aboard whose frame was refused throws out of the load.** A frame that did not link leaves its item a bot with no `Frame`; a scenario's `bots` with
+  `fittings` asks only whether the item is a bot, and `BotBuilds.Empty` (`JsonContentSource.Vessel.cs:701`) then throws an `ArgumentException`. No shipped
+  scenario has `bots`, so a mistake in a frame is told in words until one has. Fix: leave such a bot out in silence, as `BasicSets` does, since its frame has had its error. Not
+  done: as above.
+- **Large numbers are summed in two ways, and neither is told.** The sinks' draws through a LINQ `Sum` (`JsonContentSource.Vessel.cs:470`), which throws an `OverflowException`, and
+  the facilities', the lines' and the computer's beside them by `+=`, which wraps. `HoldCapacity * CapacityPermille` (`106`, `726`) wraps too, and could then say that a storage full to its brim
+  holds nothing. Fix: a most for each number, as a field's have. Not done: it refuses what loads today.
+- **A card's `span` has no most.** `Occupy` writes down every column a card covers, so one of 2,000,000,000 fills the memory, and a `column` near the largest int wraps. Fix: a
+  most for both. Not done: as above.
+- **A misspelled `type` of a facility brings errors that are not so.** It is read as no dock, so a dock's own craft hold is refused as `only a mission_dock has a craft hold` and its
+  run as missing. In the same way a storage whose `placement` was refused is told as well that it has no cell. Fix: ask only where the type is known. Not done: fewer messages.
+- **An index is that of the linked list, and is given as the file's**, in `CheckPieceWeights`, `CheckLots`, `CheckBots` and `CheckBareTransfers` (`JsonContentSource.cs`) and in
+  `CheckStoragesHaveOnePlace`, `CheckReach` and `CheckAcceptance` (`.Vessel.cs`). Once a row before it was refused, the error names its neighbour. `CheckUnlocks` and `CheckFields` look the
+  row up by its id (`Place`). Fix: the same there. Not done: what is reported would change.
+- **Three more errors name the wrong place.** A scenario's own `id` is reported at `id.id` (`JsonContentSource.cs:1534`, `.Vessel.cs:35`), a clamp that misses its hangar at the first dock of that hangar
+  (`.Vessel.cs:435`), and a site whose id is given twice has the faults of the first told again at the second. Not done: as above.
+- **What is said twice is not told.** A field given twice in one object counts as the last, and so does a catalog file listed twice in the manifest. For the bots aboard this can hide a
+  mistake: their `fittings` are an object by socket, so a socket filled twice loses the first without a word. Fix: refuse the second. Not done: it refuses what loads today.
+- **A list left out is read as an empty one**, though the head of `ContentFiles.cs` says that absent is an error: a schematic's `inputs`, a storage's `initial`, a timed site's `yields`, a target kind's
+  `properties`, and whole files' lists but for the programs'. Fix: `is required.`, as `cost` and `sockets` say. Not done: as above.
+- **More bots than a hangar holds may pass.** `CheckHangarHolds` asks after each bot whether they are now one too many for a hangar of its frame, so frames of two hold capacities could step over the
+  count. The two shipped have one. Fix: count by the space they take. Not done: as above.
+- **An id may end in a line break.** `$` in `ContentCatalog.IdPattern` stands before a last `\n` as well. Fix: `\z`. Not done: the pattern is in the words of a refusal.
+
+### Outside the loader's files
+
+- *Done with component 8:* what a storage accepts was asked in three places by one projection of a scenario's facilities. `ItemAcceptance.For` takes them as they are. The engine and the
+  save, which ask of a vessel's facilities, go on naming the type themselves: the engine must go on throwing its own `KeyNotFoundException` for an archetype the catalog has lost.
+- *Done with component 8:* the comment on `ItemDefinition` said that some schematic must make a bot. None may.
+
+### Inside them, and left
+
+- **`Link` is handed the thirteen files one by one** and gives most of them on once. Fix: put it into `Load`. Not done: about thirty lines fewer, for one method that parses and links, which are two
+  phases on purpose.
+- **A frame and a fitting read six fields the same way** (`JsonContentSource.Bots.cs`). Not done: a reader of the six hands back six values, or a record for them, and is not less to read than
+  the six lines twice.
+- **Three lookups say `no item 'x'` for themselves** and not through `ContentFields.Known`: a facility's `constructionUnit`, a transfer's `item` and a storage's `initial`. Not done: the
+  first may be left out, which `Known` calls missing, and the other two report in an order of their own.
+
+## 8. The catalog
+
+The pass found nothing in these files that plays wrongly. What stands under *Comments* says what is not so.
+
+### Comments
+
+Not done, each of them: a comment is edited where its code is, and none of this code changed.
+
+- **A defense socket has something to go in it.** `SocketKind.Defense` (`BotParts.cs:19`) says that no fitting of the kind ships, and `armour_plate_mk1` does. Of `Sensor`, above it, the same words are true.
+- **The engine does not read the first storage as the hold.** `Scenario.Hold` (`Scenario.cs:21`) gives that as its reason. Every reader asks `VesselState.Hold`, which the seeder takes from it.
+- **`BotLack` is not in the order it is told** (`BotReading.cs:4`). It was until the three broken parts were appended. The order is that of the private `Lack` (`BotReading.cs:169`), where a broken tool comes before a bot
+  that cannot fly.
+- **The hold-star legs share two archetypes and not one**: `ScenarioRoute` (`Scenario.cs:231`) and `VesselState.LengthTicks` (`State/VesselState.cs:481`), where the content notes have it right.
+- **An enemy and salvage are kinds of target already**, and `TargetKindId` (`ContentIds.cs:89`) has them come later.
+
+### Outside the catalog's files
+
+- **"An item's label, or its id when the catalog has lost it" is written five times**, and was nine until component 11 had `SimulationEngine.Orders.cs` ask `EngineOrderWorld.LabelOf` and component 12 found that a launch need not ask. Component 14 had `RecipeLoss` ask `WaitText.Name`, which is one of the five, and component 17 had `RoboticsScreen`
+  ask `CatalogWords.Item`, which is another: `WaitText.cs:376`, `JobRecipe.cs:86`, `EngineOrderWorld.cs:200`, and `CatalogWords.cs:18` and `31`. Fix: `ContentCatalog.LabelOf(ItemId)`, as `WorldSnapshot.LabelOf` is for a facility. Few lines
+  fewer, and five expressions with one name. Not done: the callers are of components 10, 13, 14 and 18, and no signature sends them there.
+- *Done with component 12:* a power sink was looked up by hand in three places. It is `ContentCatalog.Sink`, and the loop inside a loop in `Resolver.Sinks` is gone.
+- *Done with component 12:* `StorageMath` kept a set of the hangars beside the one it is handed, and an index of the pads. It asks `ItemAcceptance.IsHangar` and `Resolver.Facility`.
+- **`RuleText.Amount` strips a sign that `ItemQuantity.Plain` never writes** (`RuleText.cs:259`). Fix: `Plain`. No line fewer. Not done: component 2's file, and nothing here changed its signature. The two differ for a negative amount with
+  a fraction, which `ProgramCheck` refuses.
+
+## 9. Trips
+
+The pass found nothing in these files that flies wrongly. What stands under *Comments* says what is not so.
+
+### Comments
+
+Not done, each of them: a comment is edited where its code is, and none of this code changed.
+
+- **`RunNoteKind.CameHomeBroken` is not all that is broken of a bot** (`Trips/RunNote.cs:40`). It is what this trip broke, each kind of part once, as `FieldTrip.NoteTheReturn` has it.
+- **The drawing does not ask `Steering.Between`** (`Trips/Steering.cs:307`), nor `Flight.Place`, which it names beside it. Both are asked by `FieldRun`, and the drawing asks that.
+- **A bot's width is more than the two gaps `FieldRules.BotWidth` names** (`Content/FieldRules.cs:156`). Drones are grown so far apart, and a bot stands so far from a heap of scrap.
+- **A trace speaks of rocks where it may be a drone or scrap**: `TraceCause.Picked` and `FoundNothing` (`Trips/FieldTrace.cs:12`), and the comment on `TraceRecorder` (`157`).
+
+### Outside the trips' files
+
+- **A thousand milli-ticks to the tick is a private constant in five files**: `FieldRun.cs:109`, `Flight.cs:35`, `Steering.cs:58`, and in the shell's models `FightStage.cs:92` and `ReplayReasons.cs:34`. Fix: one, beside
+  `Units.MilliPerUnit`. Four lines fewer. Not done: `Units` is of component 13 and the two models of 16.
+
+### Inside them, and left
+
+- **`FieldRun.Of` is four overloads, two of them only to hand on a recorder** (`Trips/FieldRun.cs:211` to `243`). Fix: make `TraceRecorder` public with nothing public in it, so that each public one takes it as an optional argument. About
+  fifteen lines fewer. Not done: a public method cannot name an internal type, and this would open to everybody the door that is `FieldTrace`'s.
+- **Which rocks were ever targeted can be read off the legs** (`_targeted`, `Trips/FieldTrip.cs:60`), since a rock once picked is flown to. About five lines fewer. Not done: a thing written down as it happens becomes one that is concluded, and
+  a program that may change its mind on the way would make it untrue.
+- **`Steering.Circle` takes the speed of its target three times** (`Trips/Steering.cs:176`, `203`, `204`), a square root each. Fix: a local, after the range is checked, so that the refusals keep their order. Not done: no line fewer.
+
+## 10. Orders and rooms
+
+The pass found nothing in these files that plays wrongly.
+
+### Outside these files
+
+- *Done with component 11:* whether an order goes to storage was worked out once more where it is placed. It is `OrderPlanner.SentElsewhere` there too.
+- **A storage of the vessel is looked for by hand in three more places**, each behind a closure and on the paths of a tick or a plan: `EngineOrderWorld.cs:250`, `RoomWaits.cs:144` and
+  `SimulationEngine.Rooms.cs:632`. Fix: `VesselState.Storage(id)`. Not done, for the reason section 1 gives. `StorageMath.Find` is no substitute, since of two storages of one id, which a save may
+  hold today, it gives the last and these take the first.
+- **`RandomPlayer` asks `RoomList.Of` which job a room is on** (`RandomPlayer.cs:876`, `1303`, `1744`, `2042`, `2515`), so a fault there would agree with itself. What a room
+  needs, calls and may expect it works out for itself.
+  Fix: a walk of its own over the ranking. Not done: no signature asks for it, and the tests' helpers are step L2.
+
+### Inside them, and left
+
+- **A plan hands the stock out again for each thing it asks of it.** `EngineOrderWorld.Unbooked` is a whole `Bookings.Walk`, and a plan asks it for its goal, for each input of each recipe it may choose and for each input
+  of the one it has chosen (`OrderPlanner.cs:197`, `328`, `264`). Nothing changes in between. Fix: `IOrderWorld` gives one hand-out for a plan to ask. Not done: a wider interface and more to read, for work nobody has
+  measured.
+- **`RoomHelp.Decide` finds the first job of every room to learn that of one** (`RoomHelp.cs:415`), once for each room asked whether it would help. Fix: `RoomList` answers for one room. Not done: about ten lines more.
+- **"What it looked for, or the one thing it lacks" is written four times**: `RoomWaits.cs:71` and `RoomHelp.cs:126`, `242` and `407`. Fix: a question on `RoomDecision`. Not done: it would make a list of one for each room that
+  waits, on every tick.
+- **A plan's estimate is its job's again** (`OrderPlan.EstimatedTicks`, `Orders/OrderPlan.cs:124`): it is the job's, or 0 with none, wherever a plan is made. Fix: a property worked out from `Job`. Not done: no line
+  fewer, and `dimenship/scripts/ui/SimulationDriver.cs:196` and four tests write a plan out in full.
+
+## 11. The engine's commands
+
+The pass found nothing in these files that plays wrongly. What stands under *Comments* says what is not so.
+
+### Comments
+
+Not done, each of them: a comment is edited where its code is, and none of this code changed.
+
+- **A program a bot keeps cannot be deleted either**: `Commands.DeleteProgram` (`Commands.cs:206`) names only a facility that runs it, and `DeleteProgram` (`SimulationEngine.Programs.cs:104`) refuses for both.
+- **An order has one job at most, and is complete at once by the stock at placing and not by its plan**: `Commands.PlaceOrder` (`Commands.cs:154`) speaks of jobs and rooms, and of what the plan covers. The engine's own comment has both right.
+- *Done with component 12:* the comment on `CommissionFacilities` said that nothing there builds a line, and its first step lays a ready slot's.
+- **No command method is public**: `SimulationEngine.Space.cs:23` and `SimulationEngine.Expeditions.cs:49` and `260` say that theirs is. They are internal, for the kernel's own suite.
+- **A bot is more than an item by now**: the comment on expeditions (`SimulationEngine.Expeditions.cs:25`) says no robot is created until robots are designed.
+- *Done with component 13:* three comments in the state named what is gone: a priority that reorders a queue, a pad's program without instructions, and a plan's task or one queued by hand.
+
+### Outside these files
+
+- **A new bot's order is asked the same three questions in two places**: one unit of the design's frame, sent nowhere but home, and nothing wrong with the design, in `OrderPlanner.ForDesign` (`OrderPlanner.cs:223`) and again in
+  `RequireBuildable` (`SimulationEngine.Orders.cs:182`). A refit's are `OrderPlanner.RefitFault`, which both ask. Fix: `DesignFault` takes the request and answers all three. About twelve lines fewer. Not done: `OrderPlanner` is of
+  component 10, and no signature here sends a change there.
+- **A run is begun alike by two methods of one name**, a room's (`SimulationEngine.Rooms.cs:487`) and a passive source's (`SimulationEngine.Production.cs:139`): the inputs withdrawn, the run in hand, its lots, the attempt recorded. Fix:
+  one beginning for both. Not done: component 12 counted it, and it is no line fewer. Between the withdrawal and the run in hand a room also takes the bot a refit is for, and the events and the first start differ, so a third
+  method would stand beside two that keep most of what they have.
+- *Done with component 12:* `SimulationEngine.Production.cs` asked a few things twice: which run is in hand, whether the storage is there, and why a facility is passed over.
+- *Done with component 12:* the refusal of a launch short of bots looked one item up twice. No `LabelOf` was wanted, since the refusal cannot be worded for an item the catalog has lost.
+
+### Inside them, and left
+
+- **"Refuse it if there is a fault" is an `if` and a `throw` in four places** (`SimulationEngine.Orders.cs:42`, `194` and `213`, `SimulationEngine.Programs.cs:180`) and a fifth in `.Hauls`. Fix: a method that throws what it is given
+  unless that is null. About four lines fewer. Not done: a command's checks are read for where it can end, and there the `throw` would be out of sight.
+
+## 12. The engine's phases and storage
+
+### Faults, which a pass may not mend
+
+- **A storage may be saved with one item in its stock twice, and is then read in two ways.** The load takes it (`State/Save/WorldSave.Restore.cs:503`). `StorageMath.Available` reads the first of the two entries and a deposit writes that
+  one, while the room of the storage counts both, and what is aboard for the item with each (`StorageMath.OccupancyAfter`). No game writes such a save. Read in the code and not played. Fix: the load refuses it, with the ids of section 1.
+  Not done: it refuses what loads today.
+
+### Comments
+
+Not done, both of them: a comment is edited where its code is, and none of this code changed.
+
+- **A belt does not freeze before a hangar that keeps room for a bot away** (`SimulationEngine.Expeditions.cs:21`). The new bot waits in the factory, as `StorageMath.ReturningVolume` has it, since a line loads only what will land.
+- **Bulkheads come by an order and not by a plan, and there is a rank and no priority** (`SimulationEngine.Space.cs:11`).
+
+### Outside these files
+
+- *Done with component 13:* what a transfer has still to load, and still to land, was worked out in five places of the engine. It is `TaskInstance.StillToLoad` and `StillToLand`. `HeldStock.cs:63` reads the snapshot's record of a
+  task, which is another type, and keeps its own.
+- *Done with component 13:* a task was finished in five places, by its state and its tick together. It is `TaskInstance.Finish`.
+- **The engine keeps an index of the facilities that the resolver has too** (`SimulationEngine.cs:27`, `72`). Fix: `Resolver.Facility`, which is there since this pass. About four lines fewer. Not done: half of its readers are in `.Orders`
+  and `.Programs`, of component 11.
+- **Every tick makes a dictionary of what the vessel holds of each item** (`SimulationEngine.cs:147`), to say at its end what has changed (`252`). Fix: write the total taken off into `_lastDelta` at the start, and add the new one at the end.
+  Three lines fewer. Not done: component 11's file, and a tick that throws would leave a delta that is none.
+
+### Inside them, and left
+
+- **What the runs in progress will put down is asked by tests alone** (`StorageMath.Pending`, `StorageMath.cs:163`), and with it go `RunsPendingAt`, `WorkingOutOf` and the index behind them. Its comment has the co-input rules keep room by
+  it. A room's fit is `RoomFit`'s since the room programs, and a passive source asks `RunFits` when it starts. About sixty lines. Not done: two tests assert it (`StorageMathTests.cs:200`, `JobRecipeTests.cs:264`), and nothing that remains
+  says what they say.
+
+## 13. State and jobs
+
+The pass found nothing in these files that plays wrongly, beyond what sections 1 and 12 say of the save. What stands under *Comments* says what is not so.
+
+### Comments
+
+Not done, each of them: a comment is edited where its code is, and none of this code changed.
+
+- **Two sentences disagree on where a new `PostponeReason` goes**, and which is right is the owner's to say. The enum has it placed by its priority (`Simulation/Ids.cs:134`), and the notes have a ranked enum appended to, never inserted into.
+- **There is no `TransportInstance.MovedLastTick`**, which the comment on a facility's draw names (`State/VesselState.cs:371`). There are `LoadedLastTick` and `DeliveredLastTick`.
+- **`UtilizationWindow` throws as `CodeFor` does** (`State/VesselState.cs:199`), which is `PostponeReasons.EventCodeOf` now.
+- **The seeder is not the only reader of a scenario** (`State/ScenarioSeeder.cs:8`). The snapshot, the save's checks and the shell read it too, as the next paragraph there says.
+- **No plan is a list of scripts, and nothing commits one** (`Production/TaskScript.cs:8`). A plan is one job, and only a program's or an order's makes a task.
+- **A job stands in no queue** (`Production/TaskInstance.cs:36` and `66`): "a queued request sitting on one executor" and "the executor whose queue this task was injected into" are true of a haul and of a standing order.
+- **A mission dock has missions** (`Simulation/Ids.cs:69`), which has it idle because acquisition does not exist yet.
+
+### Outside these files
+
+- **How many lots a job has left is asked of `RoomList`, and read off the task alone** (`RoomFit.cs:145`, six callers). Fix: a property of `TaskInstance`, beside `StillToLoad`. No line fewer. Not done: component 10's file, and a
+  name moved for nothing it saves.
+- **`EngineOrderWorld.NameOf` looks a facility up by hand** (`EngineOrderWorld.cs:203`) where it has a `Resolver`. Fix: `resolve.Facility(room)`. No line fewer. Not done: component 10's file.
+
+### Inside them, and left
+
+- **A clock's speed is written by nobody and read by tests** (`OperationalClock.Flow`, `State/Ledgers.cs:24`). The shell's driver has its own. It is not saved either. Fix: it goes, and `TimeFlow` with it. Not done: two tests assert it
+  (`ScenarioSeederTests.cs:208`, `WorldSaveTests.cs:1906`).
+- **Two more are asked by tests alone**: `PostponeReasons.Priority` (`Simulation/Ids.cs:193`), whose test pins the order of the enum, and `AlertLedger.Mint`, since nothing raises an alert yet. Not done: the first waits for the
+  owner's answer above, and the ledger is saved and waits for its alerts.
+- **Six places compare a transfer's quantity with what it has loaded or moved, and do not ask what is left**: `RoomWaits.cs:170`, `RoomHelp.cs:462`, `StorageMath.cs:593`, `SimulationEngine.Hauls.cs:87` and `SimulationEngine.Transport.cs:106` and `268`.
+  Fix: `StillToLoad` or `StillToLand` is 0. Not done: a save may hold any number there today, and at the ends of a `long` a comparison and a subtraction part.
+- **Enrolling asks two questions behind closures for each storage and each kind of bot, on every tick** (`WorldState.EnrolArrivals`, `State/WorldState.cs:205` and `218`). Fix: loops. Not done: more to read, for work nobody has measured.
+
+## 14. The snapshot and its readings
+
+### Faults, which a pass may not mend
+
+- **A facility's queue is not always in the order its tasks get material**, which is what it says it is (`RoomReport.Queue`, `Presentation/RoomReport.cs:163`). It puts a program's task above the first task *here* that *takes* what it makes, and
+  last when none here does. `Bookings.Walk` puts it before the first task in *any* facility that *lacks* it (`Bookings.cs:209`). So one made for another factory's top order is listed last and served first, and one whose product the first order
+  here has enough of is listed above it and served after it. Read in the code and not played. Fix: the kernel's own order, put on the snapshot beside `Lacked`. Not done: it changes what the inspector lists.
+- **An order for a bot that names no destination reads `WAITING` while the bot is on its way home.** `OrderList.Status` (`Presentation/OrderList.cs:246`) asks whether the goods leave storage without the clause for a bot that `LeavesStorage`
+  (`198`) has. No screen and no shipped script places such an order, since `BotOrder` names the hangar. Read in the code and not played. Fix: ask `LeavesStorage`. Not done: it changes a word a player reads.
+
+### Comments
+
+Not done, each of them: a comment is edited where its code is, and none of this code changed.
+
+- **There is no `WaitCause`**, which the comment on `ExecutorCondition` names as its like (`Presentation/ExecutorCondition.cs:46`), and nothing is held for another plan (`22`): what a facility lacks may be booked by another task.
+- **An order has one job**, so its jobs are not "makers first" (`Presentation/OrderList.cs:23`), and `WaitText.Warnings` names no order: `HeldStock` does, by `OrderList.NameOf` (`64`).
+- **A facility's queue is `RoomReport.Queue`**, and not `OrderList.At` (`OrderList.cs:63`, `RoomReport.cs:224`), which holds the player's orders alone and is asked by the MAKE form.
+
+### Outside these files
+
+- *Done with component 17:* a bot was looked up by its id by hand in eight places of the shell's models, two of them only to ask whether it is there. They ask `WorldSnapshot.Bot`.
+- **A mission is looked up by its id by hand in six places**: `Presentation/HangarBots.cs:45`, `FastForward.cs:95`, `PastFields.cs:100`, `RoboticsRows.cs:48`, `MissionMonitorPanel.cs:88` and
+  `MissionReplayView.cs:380`. It was seven until component 17 had a gift ask `BotPlace.Pad`. Fix: `WorldSnapshot.Mission(MissionId)`, beside the others. Not done: one of the six is in these files, and for it alone the finder is more to read.
+- *Done with component 17:* what a bot's order takes was looked up twice for each input. `RecipeSupply.Of` reads one line of the plan, the screen lists the plan's own lines, and the test that a recipe's inputs are all listed in its order holds
+  a real plan to it.
+- **An unbuilt slot's card words a whole quote to read its refusal and what it takes** (`ExecutorCard.cs:289`), on every refresh. Fix: `BuildVerdict.Of(OrderPlan)`. No line fewer. Not done: component 5's file, and nobody has measured it.
+- **One order's status is found by making every order's row** (`ExecutorCard.cs:341`, `RoboticsScreen.cs:576`). Fix: `OrderList.Of(snapshot, catalog, id)`. A weak one: one more member for two callers. Not done: they are of components 5
+  and 17, and the second runs only while the bot on the card has a refit ordered.
+- **An order's place in the ranking is searched for by hand** (`SnapshotBuilder.cs:408`), because an `IReadOnlyList` has no `IndexOf`. Fix: the order book answers it. About twelve lines fewer. Not done: component 13's file.
+- **"A, B and C" is put together in four places**: `WaitText.Join` (`Presentation/WaitText.cs:382`), `RunNoteText.List` (`Presentation/RunNoteText.cs:101`), `RecipeWords.cs:28` and `SimulationEngine.Programs.cs:101`. Not done: they differ in
+  case, and for no word at all `Join` answers with nothing where `List` throws.
+
+### Inside them, and left
+
+- **`ItemTiers` is read by its tests alone, but for `Commissions`** (`Presentation/ItemTiers.cs`), since the materials strip went. The one caller left asks whether an item builds a facility (`MakeTargets.cs:62`). About 125 lines, and 90 of
+  tests. Not done: the tests assert the sorting of the shipped items, and nothing that remains says it. The owner's to say whether a sorted list of the materials is coming back.
+- **So is `RecipeOrder`, but for `Begun`** (`Presentation/RecipeOrder.cs`): `For`, `UnderWay`, `Progress` and `ActiveOrders`, from when a bot was a recipe of its own. `BotOrder.Progress` asks `Begun`, and could hold it. About 60 lines, and most
+  of `RecipeOrderTests`. `AssemblyProgress.Orders` is then always 1. Not done: the tests assert that an item with two recipes has no order, which orders of an item count, and how many.
+- **`BotOrder.Repair` has no caller but its tests** (`Presentation/BotOrder.cs:57`). The Robotics screen puts the whole parts into the plan itself (`RoboticsScreen.cs:240`). Not done: the tests place their repairs with it.
+- **Members of the snapshot that only tests read**: `ResourceStock.Capacity` and `NetRatePerTick`, with `_holdCapacity`, the first argument of `Build` and the engine's `_lastDelta` behind them (`SnapshotBuilder.cs:84`,
+  `SimulationEngine.cs:26`), and the four ticks of a `TaskInstanceState` (`WorldSnapshot.cs:455`); `BuildQuote.Slot` and `Unit`; and `BotState.Serial`, which nobody reads. Without the rate a tick would no longer sum every item before and
+  after. Not done: tests assert all but the last, and a member fewer changes which two records are equal.
+- **The newest order for a slot is found by a loop in two places** (`ConstructionProgress.FindOrder`, `Presentation/ConstructionProgress.cs:189`, and `SpacePreparation.For`, `Presentation/SpacePreparation.cs:72`). Fix: `Where` and `MaxBy`.
+  About 16 lines fewer. Not done: it allocates on every refresh for each unbuilt slot, and the last order in the list is not known to be the newest, since a save's ids need not ascend.
+- **An order has one job at most, and its readings hold a list** (`OrderReading.Jobs`, `OrderRow.Jobs`). Fix: one job, or null. Not done: every reader and most of the order tests change with it, for a shape that costs a few words each.
+- **`ConstructionOrder` is an `OrderRequest` under other names** (`Presentation/ConstructionOrder.cs`). Fix: `For` gives the request. About eight lines fewer. Not done: a dozen tests read its members.
+- **`STILL TO BE GATHERED` looks out of reach** (`Presentation/WaitText.cs:231`): a source that makes something has a rate. Not done: a hand-built snapshot may have none, and the line is what keeps the sentence whole there.
+
+## 15. Stage and motion
+
+The pass found nothing in these files that draws or reads wrongly.
+
+### Comments
+
+Not done, each of them: a comment is edited where its code is, and none of this code changed.
+
+- **`Time.GetTicksMsec` is asked in `scripts/ui`**, where the notes of this project say it appears nowhere (`src/Dimenship.Shell/CLAUDE.md:72`): `panels/inspector/ComputingSection.cs:76` and `78`, for how
+  long ago a popup closed. It runs no reveal, so what the sentence is for still holds.
+- **The console's body text is 13 pixels and not 11** (`SettingsSerializer.cs:32`, `SettingsState.cs:33`). 11 is the smallest (`ShellPalette.FontMicro`).
+- **Reduce motion reaches more than the campaign intro** (`SettingsState.cs:44`): the start screen, the launch holoscreen, a field's backdrop, the mission scene and the halo of a selected card too.
+- **The viewfinder's reach is about the stairwell's door as well as the lab's** (`CovertActors.DoorReach`, `CovertActors.cs:23`).
+- **The paragraph on `viewHeight` stands outside any tag** (`PointOfInterest.cs:25`), so no tool shows it.
+
+### Outside these files
+
+- **Four screens aim the glass and light its rows by the same lines**: `StartScreen.cs:289`, `demo/DemoOverlay.cs:432` with `demo/BriefingPanel.cs:295`, `intro/CampaignIntro.cs:333` and `launch/LaunchHoloscreen.cs:387`. Fix: X4's `GlassScreen` does
+  both. Not done: X4.
+- **The glass is never dropped below its place.** `GlassSlab.Place` and `GlassMotion.Slab` (`GlassMotion.cs:100`) take a `drop`, and all four callers give 0. Fix: it goes from both, about six lines. Not done: `GlassMotionTests.cs:104` asserts that the bottom edge
+  starts below its place, which only a drop makes so, and the callers are components 22 and 25.
+- **"How far through its span is this, eased" is written in the covert stage too** (`CovertStage.cs:311`), as `CleanerErrand.Ease` has it. Fix: an overload of `HoverFlight.Ease` for the two. The stage also spells the foot of the wall, 224, which is `DoorLeaf`'s
+  (`CovertStage.cs:459`). Component 23 looked at both and left them: `CleanerErrand.Ease` and `DoorLeaf.Foot` are private, so each would make a member of `Dimenship.Shell` public to save no line.
+- **While the camera moves, the covert stage poses everybody twice a frame.** `MissionScene` stands the actors again when only the window's corner has moved, and `CovertStage.Show` works the bot, the cleaner and her errand out afresh for the same moment. Read in the code, and nobody
+  has measured it. Fix: `Show` keeps its reading while the moment is the same. Component 23 found it true, and of the miners as well, and a live feed poses the bot a third time for its drift (`CovertStage.Idle`). Left: the fix is one more thing to remember and to forget
+  in time, for a cost nobody has measured.
+
+### Inside them, and left
+
+- **The settings' reader says "on the same contract as `LayoutSerializer`" and writes it out again** (`LayoutSerializer.cs:46`, `SettingsSerializer.cs:89`): no text, text that is not JSON, and a null, some 20 lines each. The number out of range is said once since this pass. Fix: one loader for the two, and one
+  result record. Not done: about a dozen lines fewer, for a file of its own with two type parameters and a delegate, which section 4 declined for the art's sidecars.
+- **What comes every so often and lasts a while is worked out twice**: the start screen's ripple (`BackdropMotion.Ripple`) and a field's streaks and flashes (`FieldBackdrop.Passing`, `FieldBackdrop.cs:145`). Not done: one answers in permille and the other a share in float, and what they have in common is two
+  lines.
+- **Whether the craft has arrived is held beside a clock that says so** (`FieldReveal._arrived`, `FieldReveal.cs:31`): the milliseconds are 0 whenever it has not. Fix: drop it, three lines. Not done: `RingAlpha` would answer 0 and not 1 on the very frame of the arrival. Nobody reads it there, since the scene draws no
+  ring at 0.
+- **Posing the covert trip leaves garbage on every frame**: an enumerator for each question put to the flight (`HoverFlight.LegAt`, up to eight a pose), the filter and the array of holds in `CleanerErrand` (`DoorErrand.cs:228`, `210`), and her hips are worked out three times a pose (`CleanerGait.HipsAt`). Fix: plain
+  loops, and the hips handed on. Not done: more to read, for work nobody has measured.
+- **Three members are read by tests alone**: `VerboseRows.Shown` (`ReplayReasons.Shown` counts its cells itself), `RippleMoment.Index` and `MissionGlyphs.Side`. Not done: tests assert each, and the last holds the drawings to their squares.
+- **Eighteen public names are used in their own file and nowhere else, tests included**: `ReplayLaneLayout.MostRoomyLanes` and `LegendGap`, `FieldReveal.DurationMs`, both numbers of `ChatPace`, `GlassMotion.TiltInsetPermille` and `ForeshortenPermille`, `HoverFlight.GripGap`, `DropDip`, `MaxOvershoot` and `LeanMs`,
+  `HoverEye.TurnMs`, `NebulaPicture.HueCount`, `NebulaShelf.Kept`, `PlateShiftRipple.Rings`, `ScreenSizes.Ladder`, and `StageGeometry.LeaderStub` and `PopoverGap`. Fix: private. Not done: no line fewer.
+
+## 17. Launch and Robotics models
+
+### Faults, which a pass may not mend
+
+- **A gift for a bot at a factory reads `HM-B3 IS AWAY · AT FACTORY`** (`ProgramGift.PlaceAway`, `Launch/SimulationComposer.cs:76`, worded by `SimulationWords.IsAway`, `Missions/SimulationWords.cs:154`), where Robotics and Programs say
+  `HM-B3 IS AT FACTORY`. Read in the code and not played. Fix: the bot's name, `IS`, and `BotPlace.Of`, as those two have it, and `PlaceAway` goes with `BotPlace.Pad`'s second caller. Not done: it changes a word a player reads.
+
+### Outside these files
+
+- **`SimulationComposer.Readout` is read by tests alone** (`Launch/SimulationComposer.cs:325`): the screen puts the caption, the length and `AS FLOWN` in three labels of its own (`LaunchHoloscreen.cs:761`). Without it `SimulationWords.Readout` is a word only
+  tests read. Not done: four assertions read it, one of them what the presenter sees in the demo's playthrough, and the word is component 16's file.
+
+### Inside them, and left
+
+- **A bot's build is read several times for one drawing of the launch screen** (`BotReading.Of`, `Launch/LaunchComposer.cs:326`, `329` and `593`): for its lack, for whether the site takes it, and for each bay's picker again. Fix: the reading kept by bot until the next snapshot.
+  Not done: a cache is more to read, and nobody has measured the work.
+- **The key of a simulated trip is worked out on every reading of `SimulationComposer.Trip`** (`Launch/SimulationComposer.cs:301`), several times a drawing, each with the text of every program aboard. Fix: a flag that says the setup has not changed since. Not done: one more
+  state to keep right in each press.
+- **A bot's record adds up all its trips on every snapshot** (`Robotics/BotRecord.cs`), and the trips are never forgotten. Fix: keep the sum by bot and by the number of trips home. Not done: as the first.
+- **A length that is known is written as a range of three equal ones in three places** (`Launch/LaunchComposer.cs:344`, `Launch/SimulationComposer.cs:356`, `Launch/TripSamples.cs:58`). Not done: a maker of its own saves nothing but the repetition.
+- **`LaunchComposer` and `SimulationComposer` look more alike than they are.** They share one contract (`ILaunchSetup`), the words of a shut bay, and since this pass the words of a lack. Their bays, `Fill`, `BotsFor` and `ProgramsFor` were read side by side and left apart: a launch's
+  bay fills by itself and remembers a choice, takes a bot from the pad's hangar only, and gives a program by a command, and a copy's does none of it.
+
+## 18. Programs, inspector and words
+
+### Faults, which a pass may not mend
+
+- **A step dragged down into an `if` that stands below it in the same list is judged by another list.** `ProgramEditor.CanMove` (`Programs/ProgramEditor.cs:114`) looks at the rules with the step moved, and asks them for the list by the
+  path it had before. Taking the step out moves every step below it up by one, so that path is then one too far. Where nothing stands below that `if`, or a step that is no `if`, there is no such list and `Lands` throws a
+  `NullReferenceException`: the game logs the error and the drop is refused. Where another `if` stands below it, that one's `then` is judged instead: a place under an `exit` is taken, which the check then refuses, and a good place is refused if that
+  other list is itself at fault. Found by random play on the Programs screen; it came with `2b65e62` (2026-12-22). Fix: judge the list the step stands in once it is moved, found by the step being itself, as `Moved` finds its stand-in. The test
+  it needs, in `ProgramEditorTests`: a body of a LOAD and an `if` below it with nothing after, where `CanMove` of the LOAD into the `if`'s `then` is true and `Move` puts it there; and the same body with an `exit` in that `then` and an empty `if`
+  after, where a place under the `exit` is refused. Not done: it changes what a drop answers.
+- **A full run is read off the content and not off the machine** (`ProgramBlocks.Walk.FullRunOf`, `Programs/ProgramBlocks.cs:395`): the first facility of the type in the catalog. `ExecutorState.Run` (`Simulation/WorldSnapshot.cs:148`) says a screen never does that, so that an
+  upgrade reaches every one of them. Nothing upgrades a machine yet, so both say the same today. Fix: the run of the snapshot's facilities of the type, and an answer to which one when they differ, since a program is for all of them. Not done: that answer is the owner's.
+
+### Comments
+
+Each says what is no longer so, and none was touched, since the code beside it is as it was.
+
+- `SubjectGate.cs:7` says EJECT and an order's CANCEL are "the two today", and `ConfirmGate.cs:7` names the same two. A program's DELETE is a third (`FacilityEditor.cs:19`).
+- `CatalogWords.cs:82` gives a recipe as `BASIC METALS FROM MATTER MIX`. The word between is not a label and stays small: `BASIC METALS from MATTER MIX`.
+- `ProgramEditor.cs:186` speaks of "the rule's kind". A rule has none since named rules; it is the program's type.
+
+### Outside these files
+
+- *Done with component 20:* what colour a tone has was two tables held "one for one" by a comment. `InspectorModel.ColourOf` is public, and `Conditions.Colour(Tone)` is its colour of that row colour.
+- **`CategoryOf(ExecutorStatus.AllQueuedTasksBlocked, reason)` is written three times** (`StandingWords.cs:52`, `Presentation/ExecutorCondition.cs:189`, `Presentation/Tone.cs:45`), each to ask what a reason alone means. Fix: an overload of `UtilizationWindow.CategoryOf` that takes the
+  reason. As many lines, and one question with one name. Not done: two of the three are component 14's.
+- **The three stages all have a property and no stage has one** (`Core/Programs/TargetStages.cs`), so `ProgramCheck.Stage` and `ProgramEditor.Answers` take it out arm by arm. Fix: `TargetStage(string Property)`. Not done: it saves about four lines here for a change of three
+  records that the save, the loader and the runner read.
+- **The whole reading of a room is made for one path on every snapshot** (`ProgramScreen.JobStep`, asked by `FacilityEditor.MarkJob`): `RoomReport.For` words the room, its wait and its queue. Fix: the line alone from `RoomReport`. Not done: a second way into component 14's projection, for work nobody has measured.
+
+### Inside them, and left
+
+- **`TargetGroup.Type` is read by one test** (`Programs/ProgramTargets.cs:17`, `ProgramTargetsTests.cs:20`). Without it that test would have to look the type of each facility up to say as much.
+- **`ComputingReport.SimulationOpen` is always `Simulating.Running`.** Not done: a property in its place is as long.
+- **The inspector names five icons that `StageIcons` names too** (`Inspector/InspectorModel.cs:31` to `34`, `InspectorModel.Slot.cs:17`). They are a row's icons and not a stage's, and one list for both would tie the two.
+- **`ProgramScreen.Edit` and `Clone` both copy a program, hand it to the bots and open the copy.** One helper for the two is longer than what they share.
+
+## 20. Theme and small controls
+
+### Faults, which a pass may not mend
+
+Both were read in the code of the starting commit (`a0ff4ca`) and not seen in the running game.
+
+- **A focused button, and a toggle that is pressed in, draw their words in Godot's own near-white and not in the palette's colours.** `ShellTheme.Build` (`ShellTheme.cs:220`) gives `Button` a colour at rest, hovered and
+  disabled, and none for `font_focus_color`, `font_pressed_color` and `font_hover_pressed_color`, nor an icon's when focused or hovered while pressed; `ApplyGlass`, `ApplyGlassEntry` and `ApplyProjected` add none. Only `CommandText` does, and
+  its comment says why. So the command that has the focus on the start screen is a little whiter than the ones under it, and a chosen mission type on the launch screen is whiter than `TextTitle`. Fix: the five in `Build`.
+  Not done: what is drawn would change. What Godot falls back on is from memory and was not looked up.
+- **The start screen's sky would stop listening to the settings once it left the tree and came back.** `SpaceBackdrop` joins `Settings.Changed` in `_Ready`, which runs once, and lets go of it in `_ExitTree`; `FrostPane._EnterTree` says why it does not do
+  so. Nothing takes the sky out of the tree today. Fix: join in `_EnterTree`. Not done: nothing shows it, and the material is made in `_Ready`, after it.
+
+### Outside these files
+
+- **The frost is hung behind a surface by hand in five places.** `demo/DemoOverlay.cs:205`, `intro/CampaignIntro.cs:178` and `launch/LaunchHoloscreen.cs:229` hold the same eleven lines for a whole window, `PanelBase.cs:38` and `demo/ObjectiveTracker.cs:30`
+  the same four for a panel. Fix: two factories on `FrostPane`, one that hangs it behind a panel and one behind a window's scrim, which also takes the comment that three of them repeat. About 30 lines fewer. Not done: components 22 and 25, or X4,
+  whose screens three of the five are.
+- **`LaserArt` writes `ProjectionGlow.Tint` out twice** (`glass/LaserArt.cs:383` and `478`): through the material's tint, or with no shader as the modulate. Fix: both ask `ProjectionGlow.Tint`, and `RasterAlpha` and `LaserArt.Tint` become one. About 20 lines fewer. Not done:
+  component 25.
+- **Fourteen labels are given a colour of their own in the line after `ShellTheme.Text`**, the readings above not counted. Fix: an overload that takes the colour. Not done: a line saved at each, and four of them here would not pay for it.
+
+### Inside them, and left
+
+- **`ShellTheme` is 917 lines in one file**, two in five of them comments: the theme itself, the looks a button wears, and the box vocabulary with its marks and small labels. Fix: a file each. Not done: no line fewer, two scripts for which Godot has to write a `.uid`, and
+  a file whose every part is found by its name.
+- **A pad's card works a trip's cargo out twice** (`Labels.CardLine`, `Labels.cs:131`): once to learn whether the crew works a field, and again in `ShortPhase`. Fix: the line put together from the one reading. Not done: the words `phase · landed` would then
+  be written in two places, and nobody has measured the work.
+- **The start screen's sky makes the names of its shader's parameters anew on every frame** (`SpaceBackdrop.Drive`, three or four of them). Fix: keep the names, as `ProjectionGlow` does for its one. Not done: four lines more, on a screen that does nothing
+  else.
+- **Style boxes are made anew at each call, and stay so.** `ProgramButton`, `BlockView`, `ApplyGlassEntry`, `CardMarked` and `LaunchHoloscreen.cs:918` each change the box they are given, so one box for all would change every control that wears it. The
+  callers make theirs once or when a state changes, and `NodeCard` and `MissionFeedView` keep them.
+
+## 21. Programs and Robotics screens
+
+### Faults, which a pass may not mend
+
+All were read in the code of the starting commit (`944e61a`) and none was seen in the running game. The one of section 18, a step dragged down into an `if` below it, shows on this screen: the error is thrown while the drag is still over the
+block, from `BlockView._CanDropData` or `BlockDropStrip._CanDropData`.
+
+- **Tab leaves the stage from the box that was last when the frame was first shown.** `BotStage.Rebuild` (`robotics/BotStage.cs:138`) gives `TabbedOut` to the last box that fits, and `Show` rebuilds only for another frame or other
+  sockets. Whether a box fits also follows what the story has put on offer (`SocketBoxes.Of`), so a socket that opens while the frame stays on the card changes which box is last and not which box Tab leaves from. Fix: give it on every `Show`, beside
+  what the box holds. Not done: it changes where a key goes.
+- **A number being typed while the canvas is made again is given in the middle of it.** `FacilityCanvas.Refresh` empties `_slots` and then frees the blocks, the number's box loses the focus and gives what was typed, and `Pick`
+  (`programs/FacilityCanvas.cs:377`) has already changed the draft when it finds its block gone from `_slots` and throws a `KeyNotFoundException`. A press anywhere takes the focus first and is safe, so what is left is a recipe that unlocks while the player
+  types (`ProgramsFocus.OnSnapshot`). The rest of the redraw then goes on from rules it did not start with. Fix: let go of the focus before anything is emptied. Not done: it changes when a number is given. That `SpinBox` gives its
+  text as it leaves the tree is from memory and was not looked up.
+
+### Outside these files
+
+- **A label that wraps is set up by hand in some thirty places** in 17 files of components 5, 20, 22 and 24 to 26, half of them under `panels/`. Fix: `ShellTheme.Wrapped`, which this pass made of the three copies in
+  its own files. A line saved at each. Not done: those components.
+- **A refusal is put on its line by hand in three more places**: `panels/EjectControls.cs:153`, `panels/OrderCards.cs:480` and `panels/inspector/Sections.cs:146`. Fix: `ShellTheme.Say`, the same two lines. Not done: component 26.
+- **A frame's entry carries its drawing's source, and nobody reads it for a frame.** `FrameArtLibrary.Read` puts the text in `FrameArtEntry.Svg` (`widgets/FrameArtEntry.cs:10`), and the card draws `BotArt.Picture` through `DemoArtLibrary`, the frame with its tool on
+  it. Only the craft's entry is asked for it (`launch/FlightPlanStage.cs:426`). Fix: the field goes to the craft's library. Not done: the record is component 22's.
+- **The space between a row's or a column's controls is set by its theme name in 159 places.** Fix: two factories on `ShellTheme` that take the space, `FacilityEditor.Line` and `BotCardView.Line` being two already. Not done: it touches every screen, and is a step of its own if it is one.
+- **An item's row, an icon beside words that wrap, is made in `robotics/CardStripView.cs:110` and in `panels/MakeControls.cs:239`.** The two differ in where the icon stands. Not done: component 26, and which of the two is meant changes what is drawn.
+
+### Inside them, and left
+
+- **What the program editor says is put together in Godot code no test reaches** (`programs/FacilityEditor.cs:101` to `141`): whom a program is run by, RUN ON or GIVE TO ALL, why DELETE is held, the four sentences of the note, and the reason line with its
+  colour. The notes of the Robotics screen ask for the opposite, and `RoboticsScreen` does it. Fix: readings on `ProgramScreen`, with their tests. Not done: more to read, and a change of its own.
+- **A palette entry has a corner nobody writes in** (`programs/PaletteEntry.cs:44`): its one caller gives the empty string. Fix: the parameter and its label go. Not done: the label is a control in the tree.
+- **`+ ADD RULE` is made again whenever the blocks on offer change** (`FacilityEditor.AddRules`), though nothing about it changes. Fix: make it once with the rest, about eight lines fewer with the row it stands in. Not done: a button that lives on keeps the focus the old one lost.
+- **Four controls keep what they were made with in fields only to build themselves in `_Ready`** (`BlockView`, `BlockDropStrip`, `ListRow`, `PaletteEntry`). Fix: build in the constructor, as `ConfirmRow` does, about fifteen lines fewer. Not done: signals would be joined and children
+  stand in the tree at another moment.
+- **The stage is laid out whole on every snapshot, and a roster row makes its style box anew** (`BotStage.Show`, `robotics/RosterList.cs:171`). Fix: only when the size, the frame or what is picked has changed, and when the row's look has. Not done: nobody has measured either.
+- **A rule's name is typed in a box of its own and not in `Ladder.WireRename`'s** (`FacilityCanvas.BeginRename`). It looks like a third copy and is not: the box is made for the one time and freed, leaving it gives the name where the other two drop it, and the name it had sends nothing.
+
+## 23. The mission scene
+
+### Faults, which a pass may not mend
+
+Both were read in the code of the starting commit (`ef98374`) and then seen where the scene ran against stand-ins for Godot's classes. Neither was seen in the running game.
+
+- **On a live feed too low to read the evidence bot in, the bot is drawn over its own locator.** Under about 60 pixels of height `MissionScene.PlaceCovert` hides the bot and stands the locator in its place. On the same frame `Alive` asks `CovertStage.Idle` for the bot's
+  drift (`CovertStage.cs:155`), and `DrawBot` shows it again. A card, which has no drift, and reduce motion are right. Fix: only `Show` makes the bot visible, and `Idle` does not. Not done: it changes what is drawn.
+- **A corridor whose artwork will not rasterise throws instead of saying so.** `_scene.Bind` finds it out at once where the control has a size already, `FallBack` drops `_art`, and the next line of `MissionScene.Bind` hands the covert stage a scene that is gone (`MissionScene.cs:553`):
+  a `NullReferenceException` where the feed should read SCENE UNAVAILABLE. No shipped file does it. Fix: leave `Bind` when the art is gone, as `Layout` does. Not done: it changes what a broken file does.
+
+### Outside these files
+
+- **What a further lane's bot does is asked for in two ways.** `StagePose.Crew` puts the first bot and the others in one list and makes the list anew on every read, and `StagePose.Lane`, which answers one lane and makes nothing, is private. So `MissionScene.Place` takes the first bot from three members and the others from
+  `FurtherCrew`. Fix: `Lane` is public, answers nothing for a lane the pose has not, and `Place` asks it: four lines fewer. Not done: component 16.
+
+### Inside them, and left
+
+- **A point of the scene is turned into pixels by three sums**: `MissionScene.Stage` (`x * permille / 1000f`), `Marks.OnStage` (`x * (permille / 1000f)`) and `CovertStage.StageIn` (in double). They differ in the last digit of a float, so one for the three would move a mark. Not done: every pixel is behaviour here.
+- **The fight has a cargo bar and a dot of its own beside the field's `Readings` and `Locator`** (`MissionScene.Fight.cs`). They look like copies and are not: another size, another place, and no ring round the dot. Not done: it changes what is drawn.
+- **Posing the evidence bot and the cleaner makes two or three dictionaries and as many arrays on every frame** (`CovertStage.DrawBot`, `DrawCleaner`). Fix: keep them and fill them again. Not done: more to read, for work nobody has measured.
+- **Several fields of `MissionScene` hold what was last shown** (`_rockShown`, `_wornMilliTick`, `_presented` and `_presentedSub`, `_sinceArrival`). Each keeps a paused feed or a moving camera from doing the frame's work over, and each was looked at: none can be worked out from another. The hull's and the drive's went to `Actor.Strength`.
+
 ## The moves X1 to X3
 
 - **`dimenship/scripts/ui/panels/OverviewFocus.cs.uid` belongs to no script.** Godot ignores it. Fix: delete it, with component 26, whose folder it is in.
-- **`SimulationEngine.Expeditions.cs` and `.Space.cs` import `Dimenship.Core.Production`, and a few tests a namespace, that they do not use.** They did before the moves, which took out only
-  what the moves left over. Fix: with the components whose files they are.
+- **A few tests import a namespace that they do not use.** They did before the moves, which took out only what the moves left over. Fix: with step L2, whose files they are. The two of the kernel, `SimulationEngine.Expeditions.cs`
+  and `.Space.cs`, went with component 12.

@@ -8,8 +8,9 @@ control here is handed what it draws and knows no view. How a view uses one is i
 - `SvgRaster` is the only caller of Godot's SVG loader, which crashes on malformed text (`src/Dimenship.Shell/CLAUDE.md`, `SvgSource`).
 - `FittingBox`, `PickerRow`, `LeaderLayer`, `LineArtThumb` and `FrameArtEntry` draw a frame's sockets or a craft's bays: the box, a row
   of its picker, the lines that lead to it, the thumbnail and a drawing with its sidecar.
-- `Ladder` and `LadderIndent` draw a program's nesting. A button that must not keep the focus is wired through `Ladder.OnPress`, since
-  Space pauses the game and would press a focused button too.
+- `Ladder` and `LadderIndent` draw a program's nesting. A button that must not keep the focus is made by `Ladder.Button`, or wired through
+  `Ladder.OnPress`, since Space pauses the game and would press a focused button too. A name typed again in its own place, a program's
+  and a bot's, is `Ladder.WireRename`, `BeginRename` and `EndRename`.
 - `EmptyPrompt` is the middle of a view with nothing in it yet: a note over the one command that fills it, large (Robotics' NEW BOT, a program's
   + ADD RULE). The view hides its small one meanwhile, and both have the same words, which the hints and the autopilot name.
 - `BusyChartView` draws the computer's `BusyChart`, on its card and in the inspector, and only when its `Revision` moved.

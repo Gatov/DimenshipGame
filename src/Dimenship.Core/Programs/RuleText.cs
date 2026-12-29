@@ -168,15 +168,12 @@ public static class RuleText
         ArgumentNullException.ThrowIfNull(stage);
         return stage switch
         {
-            WhereNumber where => $"where {where.Property} {Symbol(where.Compare)} {Amount(where.Amount, Property(where.Property, kind))}",
+            WhereNumber where => $"where {where.Property} {Symbol(where.Compare)} {Amount(where.Amount, TargetProperties.Find(kind, where.Property))}",
             WhereTag tag => $"where {tag.Property} {Symbol(tag.Compare)} {tag.Value}",
             SortBy sort => $"sort by {sort.Property} {(sort.Order == SortOrder.Low ? "low" : "high")} first",
             _ => throw new ArgumentOutOfRangeException(nameof(stage), stage, "A stage with no words."),
         };
     }
-
-    private static TargetProperty? Property(string id, TargetKind? kind) =>
-        kind?.Property(id) ?? TargetProperties.Derived.FirstOrDefault(p => p.Id == id);
 
     private static string Amount(long amount, TargetProperty? property) =>
         property is { Milli: true, Unit: { } unit }

@@ -129,14 +129,10 @@ public sealed partial class CovertStage : Control
 
     /// <summary>The bot and what it films, along x, for a viewer to hold in view (<see cref="CovertActors.InView"/>); null when the bot alone is followed.</summary>
     public (int From, int To)? InView =>
-        _trip is null || _pose?.Covert is null ? null : CovertActors.InView(_flight, _walk, _trip.Errand, _trip.Recording.Start, _permille);
+        _reading is { } reading ? CovertActors.InView(reading.Bot.X, _walk, _trip!.Errand, _trip.Recording.Start, _permille) : null;
 
-    /// <summary>Whether the bot is drawn: false where it is too small to read and the scene's locator stands in for it.</summary>
-    public bool BotShown
-    {
-        get => _past.Visible;
-        set => _past.Visible = value && Bot is not null;
-    }
+    /// <summary>Leaves out the bot of the moment just shown, which is too small to read: the scene's locator stands in for it.</summary>
+    public void HideBot() => _past.Visible = false;
 
     /// <summary>Takes a trip and the scene it is played on. A timeline that is not covert (a preview of the site) lights the corridor and no more.</summary>
     public void Bind(SceneArt art, MissionTimeline timeline)
@@ -149,12 +145,6 @@ public sealed partial class CovertStage : Control
         _reading = null;
         _idleMs = 0;
         Bot = null;
-    }
-
-    public void Show(StagePose pose, double permille, StageFit fit)
-    {
-        (_pose, _permille, _fit) = (pose, permille, fit);
-        Redraw();
     }
 
     /// <summary>
@@ -173,25 +163,26 @@ public sealed partial class CovertStage : Control
         }
     }
 
-    private void Redraw()
+    /// <summary>Everything here as <paramref name="pose"/> has it, <paramref name="permille"/> of the way through the work.</summary>
+    public void Show(StagePose pose, double permille, StageFit fit)
     {
-        if (_art is null || _pose is null)
+        (_pose, _permille, _fit) = (pose, permille, fit);
+        if (_art is null)
         {
             return;
         }
 
-        var covert = _trip is null ? null : _pose.Covert;
         _lamps.Show(_art.Lights, _fit);
         DrawClock();
 
-        if (_trip is null || covert is null || _flight.Count == 0)
+        if (_trip is null || pose.Covert is not { } covert || _flight.Count == 0)
         {
             Bot = null;
             _reading = null;
             _past.Visible = false;
             _ripple.Visible = false;
             _mark.Visible = false;
-            if (_trip is not null && _pose.CovertDone && _walk.Count > 0)
+            if (_trip is not null && pose.CovertDone && _walk.Count > 0)
             {
                 // The bot has gone home and the corridor has not changed: the door she wedged stands as she left it.
                 DrawCorridor(WorkEnds, null);
@@ -201,11 +192,7 @@ public sealed partial class CovertStage : Control
             _corridor.Visible = false;
             _doorways.Visible = false;
             _leaf.Visible = false;
-            if (_mop is not null)
-            {
-                _mop.Visible = false;
-            }
-
+            _mop?.Hide();
             return;
         }
 

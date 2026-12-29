@@ -390,20 +390,16 @@ public sealed class ProgramEditor
 
     /// <summary>A stage stands in a target's stages and nowhere else, and nothing else stands there.</summary>
     private static bool StandsIn(string listPath, RuleStep step) =>
-        listPath.EndsWith("." + ProgramPath.Stages, StringComparison.Ordinal) == step is TargetStage;
-
-    /// <summary>A target's stages as the check holds them: every where above every sort, and at most six.</summary>
-    private static bool Ordered(IReadOnlyList<RuleStep> stages) =>
-        stages.Count <= ProgramCheck.MostStages
-        && !stages.SkipWhile(s => s is not SortBy).Any(s => s is WhereNumber or WhereTag);
+        ProgramPath.IsStages(listPath) == step is TargetStage;
 
     /// <summary>
     /// Whether a list as a drop would leave it is one the check takes: nothing in it after an exit (named rules spec,
-    /// Decision 4), and a target's stages in order.
+    /// Decision 4), and of a target's stages no where below a sort and at most six.
     /// </summary>
     private static bool Lands(RuleStep step, IReadOnlyList<RuleStep> after) =>
-        !Enumerable.Range(0, after.Count).Any(i => ProgramCheck.AfterExit(after, i))
-        && (step is not TargetStage || Ordered(after));
+        !Enumerable.Range(0, after.Count).Any(i =>
+            ProgramCheck.AfterExit(after, i) || (step is TargetStage && ProgramCheck.BelowSort(after, i)))
+        && (step is not TargetStage || after.Count <= ProgramCheck.MostStages);
 
     private bool HasPlace(string bodyPath, int index) =>
         ProgramPath.Steps(Rules, bodyPath) is { } steps && index >= 0 && index <= steps.Count;

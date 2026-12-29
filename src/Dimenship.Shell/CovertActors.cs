@@ -41,8 +41,9 @@ public static class CovertActors
     /// into the middle of the trip finds it wide.
     /// </para>
     /// </summary>
+    /// <param name="bot">Where the bot is at that moment, along x. Read off the pose that is drawn, or a feed would fly the bot twice a frame.</param>
     public static (int From, int To)? InView(
-        IReadOnlyList<HoverLeg> flight, IReadOnlyList<WalkLeg> walk, DoorErrand errand, double recordingStarts, double permille)
+        double bot, IReadOnlyList<WalkLeg> walk, DoorErrand errand, double recordingStarts, double permille)
     {
         ArgumentNullException.ThrowIfNull(walk);
         if (walk.Count == 0 || permille < recordingStarts || permille >= walk[^1].End)
@@ -50,7 +51,6 @@ public static class CovertActors
             return null;
         }
 
-        var bot = HoverFlight.At(flight, permille).X;
         var filmed = Viewfinder(walk, errand, permille);
         var wide = ShellMath.Smooth((permille - recordingStarts) / Widens);
 
@@ -69,12 +69,25 @@ public static class CovertActors
         ArgumentNullException.ThrowIfNull(walk);
         ArgumentNullException.ThrowIfNull(errand);
         var (door, floor) = walk[0].From;
-        var her = CleanerErrand.Middle(walk, errand, permille);
+        var her = Middle(walk, errand, permille);
         var held = new SceneFrame(her - AheadOfHer, floor - 98, her + BehindHer, floor + 12);
         var framed = SceneFrame.Lerp(OnDoor(door), held, ShellMath.Smooth((permille - walk[0].Start) / FrameSwing));
         return SceneFrame.Lerp(framed, OnDoor(errand.Middle), ShellMath.Smooth((permille - walk[^1].End) / FrameSwing));
 
         SceneFrame OnDoor(double middle) => new(middle - DoorReach, floor - 138, middle + DoorReach, floor - 8);
+    }
+
+    /// <summary>Where along x the viewfinder holds her: between her and her cart, so both are in it while she is away from it.</summary>
+    /// <remarks>
+    /// It goes no further west than the frame that stands on the stairwell door. She goes on past the jamb behind the wall,
+    /// and a frame that went with her filmed blank wall and swung back to the door once she had gone.
+    /// </remarks>
+    public static double Middle(IReadOnlyList<WalkLeg> walk, DoorErrand errand, double permille)
+    {
+        ArgumentNullException.ThrowIfNull(errand);
+        var her = CleanerErrand.Her(walk, permille);
+        var cart = errand.Pushes(permille) ? her : CleanerErrand.Her(walk, errand.LetsGo);
+        return Math.Max((her.X + cart.X) / 2, errand.Middle - DoorReach + AheadOfHer);
     }
 
     /// <summary>

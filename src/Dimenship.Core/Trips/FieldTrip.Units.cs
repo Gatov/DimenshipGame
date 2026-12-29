@@ -254,9 +254,9 @@ internal sealed partial class FieldTrip
     /// and not going home, it means a pick found nothing, which the report names.
     /// A bot program cannot name a need, a stock or a storage's fill.
     /// <para>
-    /// Watched, it keeps beside each thing set the path of the action that set it (trip simulation spec, Decision 16),
-    /// and drops it when a later action overwrites what was set: a return forgets the pick above it, and a pick the
-    /// return above it. So what is left at the end of the cycle is the action that decided, not the last one reached.
+    /// Watched, it keeps the path of the action that set the bot's course (trip simulation spec, Decision 16), which a later
+    /// one that sets another takes the place of: a return that of the pick above it, and a pick that of the return above it. So
+    /// what is left at the end of the cycle is the action that decided, not the last one reached.
     /// </para>
     /// </summary>
     private sealed class Cycle(FieldTrip trip, Unit unit) : IProgramCycle, IRunWatch
@@ -268,11 +268,11 @@ internal sealed partial class FieldTrip
 
         public bool ReachedTarget { get; private set; }
 
-        /// <summary>The <c>return to craft</c> that set the bot going home, unless a pick below it overwrote that.</summary>
-        public string? ReturnedBy { get; private set; }
-
-        /// <summary>The <c>target</c> action that chose the target the cycle ends with, and its working; null for a target held from before.</summary>
-        public string? PickedBy { get; private set; }
+        /// <summary>
+        /// The action that set the course the cycle ends on: the <c>return to craft</c> of a bot going home, or the <c>target</c> that
+        /// chose the target it has, with its working. Null for a target held from before.
+        /// </summary>
+        public string? SetBy { get; private set; }
 
         public Weighing? Picked { get; private set; }
 
@@ -296,8 +296,7 @@ internal sealed partial class FieldTrip
                 case ReturnToCraft:
                     GoHome = true;
                     unit.Target = null;
-                    ReturnedBy = _reaching;
-                    PickedBy = null;
+                    SetBy = _reaching;
                     Picked = null;
                     break;
                 case SetTarget target:
@@ -311,9 +310,8 @@ internal sealed partial class FieldTrip
                     {
                         unit.Target = picked;
                         GoHome = false;
-                        PickedBy = _reaching;
+                        SetBy = _reaching;
                         Picked = weighed;
-                        ReturnedBy = null;
                     }
                     else
                     {

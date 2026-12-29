@@ -48,11 +48,11 @@ public sealed partial class SimulationEngine
             {
                 available -= charge;
                 _reservedPower += charge;
-                _powerGrants[task.Id] = (true, 0);
+                _powerGrants[task.Id] = null;
             }
             else
             {
-                _powerGrants[task.Id] = (false, available);
+                _powerGrants[task.Id] = available;
             }
         }
     }
