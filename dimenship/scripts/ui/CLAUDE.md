@@ -137,7 +137,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   because a card pulses only on a change, and opens the inspector. The graph centres the card one frame
   later with `GraphCamera.Centre`, once the inspector's narrowing has taken effect, so the card is centred
   in the view the player then sees. It never opens the holoscreen: it points at the pad, and LAUNCH is
-  the player's to press.
+  the player's to press. `GoToCentralComputingRequested` does the same for the computer's card, and starts no service; both go through
+  `ShellRoot.PointAt`, the one place that keeps that order.
 - **A production facility is blocked only by output it cannot put down** (U3), the same rule as a
   transport line. The card, the inspector and the status bar's alert count read
   `Presentation/ExecutorCondition`, never `ExecutorStatus.AllQueuedTasksBlocked` directly: that

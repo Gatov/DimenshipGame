@@ -36,6 +36,7 @@ public static class Labels
         StepScreenKind.LaunchPad => GoToLaunchPad,
         StepScreenKind.Robotics => "OPEN ROBOTICS",
         StepScreenKind.Programs => "OPEN PROGRAMS",
+        StepScreenKind.CentralComputing => "OPEN CENTRAL COMPUTING",
         _ => throw new System.ArgumentOutOfRangeException(nameof(screen), screen.Kind, "No screen of the shell."),
     };
 

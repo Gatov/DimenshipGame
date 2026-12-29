@@ -69,12 +69,12 @@ public sealed record Objective(
     string Text, Func<DemoState, bool> Done, bool Suggested = false, string? Hint = null, bool Awaited = false, StepScreen? Screen = null);
 
 /// <summary>The screens a directive's step can be done on.</summary>
-public enum StepScreenKind { LaunchPad, Robotics, Programs }
+public enum StepScreenKind { LaunchPad, Robotics, Programs, CentralComputing }
 
 /// <summary>
 /// Where a step is done, for the button that takes the player there. Programs opens on <paramref name="Facility"/> or on
 /// the bots of <paramref name="Purpose"/>: opened on whatever was last looked at, it would show the player another
-/// machine's program under a directive about this one. The other two need neither, and which Launch Pad is
+/// machine's program under a directive about this one. The others need neither: a vessel has one computer, and which Launch Pad is
 /// <see cref="Dimenship.ShellModel.Launch.LaunchPadChoice"/>'s to say.
 /// </summary>
 public sealed record StepScreen(StepScreenKind Kind, ExecutorId? Facility = null, PurposeId? Purpose = null);

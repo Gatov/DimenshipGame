@@ -212,6 +212,9 @@ public sealed class DemoHost
             case { Kind: StepScreenKind.Robotics }:
                 _context.Actions.FocusRequested(ShellRoot.RoboticsId);
                 break;
+            case { Kind: StepScreenKind.CentralComputing }:
+                _context.Actions.GoToCentralComputingRequested();
+                break;
             case { Kind: StepScreenKind.Programs, Facility: { } facility }:
                 _context.Actions.ProgramRequested(facility);
                 break;

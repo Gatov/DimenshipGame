@@ -849,9 +849,10 @@ public sealed class GraphView : IParked
 }
 
 /// <summary>
-/// A node the base graph should centre when it can, parked by <see cref="ShellActions.GoToLaunchPadRequested"/> and read
-/// once, as soon as the graph's layout and viewport are both measured. The command may switch to the base graph in the
-/// same breath, and a freshly mounted graph has neither yet. The camera keeps its step.
+/// A node the base graph should centre when it can, parked by <see cref="ShellActions.GoToLaunchPadRequested"/> and
+/// <see cref="ShellActions.GoToCentralComputingRequested"/> and read once, as soon as the graph's layout and
+/// viewport are both measured. The command may switch to the base graph in the same breath, and a freshly mounted graph has
+/// neither yet. The camera keeps its step.
 /// </summary>
 public sealed record PendingGraphFrame(GraphSelection Target) : IParked
 {

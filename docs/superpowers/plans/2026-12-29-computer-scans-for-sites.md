@@ -364,6 +364,8 @@ Everything above. What differs from it:
   metal and rock would have been a second planner.
 - **The playthrough needed no larger limit.** From Mara's reply to the crew's return is 1,140 ticks, with one scan and no bot lost. A second test starts it on a vessel whose
   first crew is lost and whose hold is empty (`ACrewLostAtTheShipWreck_IsBuiltAgain_AndSentToTheNextOne`), since the shipped fighters do not lose.
+- **The two lessons carry a button to each step's screen**, which every directive gained on master meanwhile. Central Computing became a screen a step can
+  name: the button selects and frames its card and opens its panel, by the same path as `GO TO LAUNCH PAD` (`ShellRoot.PointAt`).
 - **No row in `docs/README.md`**, which lists no dated document.
 
 **Known limits, left as they are**

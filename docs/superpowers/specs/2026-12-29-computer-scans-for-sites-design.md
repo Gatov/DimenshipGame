@@ -219,6 +219,9 @@ changes**.
 | Two bots carry a weapon | On Robotics, press NEW BOT and fit a weapon. |
 | A crew comes home from the ship wreck | LAUNCH to COMBAT with both. If nobody comes home, build again and scan for another wreck. |
 
+As on every directive, a button beside ACKNOWLEDGE and on the tracker takes the player to the screen the open step is done on: Central Computing for
+the scan, Robotics for the two bots and the Launch Pad for the trip. The step that waits for the find has none.
+
 The words are drafts for the owner. *Weapons opening with the find follows from the owner's answer that the first location lasts long enough;
 the two lessons are* ***my call.***
 

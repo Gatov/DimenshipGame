@@ -610,6 +610,7 @@ public class PublisherDemoTests
         Assert.That(none, Is.EqualTo(new[]
         {
             ("rift", "The craft is home"), ("watch", "The craft is home"), ("prepare", "The craft is home"), ("tune_miners", "Mara's reply arrives"),
+            ("scan", "A ship wreck is found"),
         }));
         Assert.That(
             PublisherDemo.Beats.SelectMany(b => b.Objectives).Select(o => o.Screen).OfType<StepScreen>().Where(s => s.Kind == StepScreenKind.Programs),

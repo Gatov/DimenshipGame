@@ -121,6 +121,7 @@ public static class PublisherDemo
     private static readonly StepScreen InRobotics = new(StepScreenKind.Robotics);
     private static readonly StepScreen InThePadsProgram = new(StepScreenKind.Programs, Facility: new ExecutorId(Dock));
     private static readonly StepScreen InTheMinersProgram = new(StepScreenKind.Programs, Purpose: Mining);
+    private static readonly StepScreen OnTheComputer = new(StepScreenKind.CentralComputing);
 
     /// <summary>
     /// The last beat the publisher's demo shows: Mara's reply. The campaign goes on to <c>share_field</c> and the lessons
@@ -274,7 +275,7 @@ public static class PublisherDemo
             new[] { "In a faster stratum more time has passed, and its news remembers ships that were lost. Central Computing can search it for one and work out where it drifts." },
             new[]
             {
-                new Objective("Central Computing is scanning", d => d.Snapshot.Computer?.Scan is not null || Found(d.Snapshot), Hint: ScanHint),
+                new Objective("Central Computing is scanning", d => d.Snapshot.Computer?.Scan is not null || Found(d.Snapshot), Hint: ScanHint, Screen: OnTheComputer),
                 new Objective("A ship wreck is found", d => Found(d.Snapshot), Hint: ScanWaitsHint),
             },
             $"{ScanHint} {ScanWaitsHint}",
@@ -284,8 +285,8 @@ public static class PublisherDemo
             new[] { "A small ship that never had a crew, and its own drones guard it. The coordinates get worse with time, but there is time enough to build two bots and arm them." },
             new[]
             {
-                new Objective("Two bots carry a weapon", d => Fighters(d.Snapshot) >= CrewOfTwo, Hint: ArmHint),
-                new Objective("A crew comes home from the ship wreck", d => d.Snapshot.Missions.Any(m => m.Site.Value == ShipWreck && m.Phase == MissionPhase.Delivered), Hint: FightHint),
+                new Objective("Two bots carry a weapon", d => Fighters(d.Snapshot) >= CrewOfTwo, Hint: ArmHint, Screen: InRobotics),
+                new Objective("A crew comes home from the ship wreck", d => d.Snapshot.Missions.Any(m => m.Site.Value == ShipWreck && m.Phase == MissionPhase.Delivered), Hint: FightHint, Screen: OnThePad),
             },
             $"{ArmHint} {FightHint}",
             "missions/scenes/ship_wreck.svg") with { RecordsFlag = FightFlag },
