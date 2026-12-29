@@ -1286,9 +1286,7 @@ public sealed partial class JsonContentSource
             return scenario;
         }
 
-        var acceptance = ItemAcceptance.For(
-            catalog,
-            scenario.Facilities.Select(f => (f.LocalStorage, catalog.Facility(f.Archetype)!.Type, f.Hangar)));
+        var acceptance = ItemAcceptance.For(catalog, scenario.Facilities);
         return LinkUnfinished(catalog, scenario, file.Unfinished, acceptance, file.BasedOn, read) is { } unfinished
             ? scenario with { Unfinished = unfinished }
             : null;

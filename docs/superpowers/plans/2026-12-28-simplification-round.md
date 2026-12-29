@@ -162,7 +162,7 @@ These two edit `DemoOverlay`, so they wait until `claude/demo-beat-9-c1289e` is 
 | | # | Component | Lines | Net | Look here first |
 | :-- | --: | :--- | --: | :-- | :--- |
 | [x] | 7 | **The content loader** | 4,742 | K | Every section repeats one loop (`dto`, `at`, `before`, `Id`, `Label`); a frame and a fitting read six fields the same way |
-| [ ] | 8 | **The catalog** | 1,936 | K | Small types, mostly sound; `StoryLock.IsOpen` is used only by tests |
+| [x] | 8 | **The catalog** | 1,936 | K | Small types, mostly sound; `StoryLock.IsOpen` is used only by tests |
 | [ ] | 9 | **Trips** | 3,633 | K | Needs P1. `FieldTrip` is five files over 18 shared fields; `FieldRun.Of` is four overloads, two of them only to pass a trace |
 | [ ] | 10 | **Orders and rooms** | 3,162 | K | `RoomHelp` has three methods of 19 branches; `IsEmpty` is written here and in the engine; `IsRoom` is asked upward by `Resolver` |
 | [ ] | 11 | **The engine's commands** | 2,446 | K | `Dispatch` 89 lines, `PlaceOrder` 96 |
@@ -216,7 +216,7 @@ file is followed to its new place.
 5 dimenship/scripts/ui/focus/*.cs dimenship/scripts/ui/widgets/{IconSlot,BusyChartView}.cs
 6 dimenship/scripts/*.cs dimenship/scripts/ui/{AudioBuses,LayoutController,LayoutStore,MusicPlayer,PanelBase,PanelRegistry,Rail,Settings,SettingsApplier,SettingsOverlay,SettingsStore,ShellActions,ShellContext,ShellRoot,SimulationDriver,StatusBar,UserFile,Zone}.cs
 7 src/Dimenship.Core/Content/JsonContentSource*.cs src/Dimenship.Core/Content/Json/{ContentFiles,ContentJsonContext}.cs src/Dimenship.Core/Content/{ContentLoad,DirectoryContentFileSystem}.cs
-8 src/Dimenship.Core/Content/{Archetypes,BotAcceptance,BotBuild,BotDesignation,BotParts,BotReading,ComputerDefinition,ContentCatalog,ContentIds,ItemAcceptance,ItemQuantity,NodePlacement,Scenario,StoryLock,TargetKinds,WeaponPart}.cs
+8 src/Dimenship.Core/Content/{Archetypes,BotBuild,BotDesignation,BotParts,BotReading,ComputerDefinition,ContentCatalog,ContentIds,ItemAcceptance,ItemQuantity,NodePlacement,Scenario,StoryLock,TargetKinds,WeaponPart}.cs
 9 src/Dimenship.Core/Trips/*.cs src/Dimenship.Core/Content/{FieldRules,SwarmRules,SeededSequence}.cs
 10 src/Dimenship.Core/Orders/*.cs src/Dimenship.Core/Simulation/{Bookings,Needs,RoomCall,RoomFit,RoomHelp,HelpReading,RoomWaits,RoomWaitTable,WaitingLoop,EngineOrderWorld}.cs
 11 src/Dimenship.Core/Simulation/{SimulationEngine,SimulationEngine.Commands,SimulationEngine.Orders,SimulationEngine.Rooms,SimulationEngine.Programs,SimulationEngine.Bots,Commands}.cs

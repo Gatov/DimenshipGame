@@ -58,7 +58,7 @@ public sealed record SiteWork(long WorkTicks, ItemId? Item, long Amount)
     /// the screen can never offer a crew the kernel then refuses, or refuse one it would take.
     /// </summary>
     public static int MostBots(StratumDefinition site, FacilityArchetype? dock) =>
-        site.Purpose is null ? 1 : Math.Min(site.BotLimit, Math.Max(1, dock?.CraftBays ?? 1));
+        site.Purpose is null ? 1 : Math.Min(site.BotLimit, FacilityArchetype.BaysOf(dock));
 
     /// <summary>
     /// Whether a launch to <paramref name="site"/> takes a bot that can do <paramref name="reading"/> (bot equipment spec,

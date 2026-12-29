@@ -11,8 +11,8 @@ namespace Dimenship.Core.Content;
 /// <paramref name="Bot"/> marks the bot tier: what a Launch Pad's hangar holds and a mission crews
 /// from, and what the main hold does not take. It is required in <c>items.json</c>, because a default
 /// of false would let an author who forgot it leave a new bot sitting in the hold where no launch
-/// could find it. A bot is never a construction unit and never a site's yield, and some schematic
-/// must make it. It is the one tier storage may not hold: the workpiece tier, intermediates kept out
+/// could find it. A bot is never a construction unit, never a site's yield and in no schematic: it is
+/// built from its frame and fittings. It is the one tier storage may not hold: the workpiece tier, intermediates kept out
 /// of storage between the stages of the bulkhead chain, was removed with that chain's hardening step
 /// (room programs spec, Decision 8), so "always from storage" has no other exception.
 /// </para>
@@ -128,7 +128,7 @@ public sealed record PowerSinkDefinition(PowerSinkId Id, string Label, long Powe
 /// beside the site's <see cref="StratumDefinition.BotLimit"/> it bounds how many bots one trip may
 /// carry: the least of the two. The loader requires it, positive, on a dock and refuses it elsewhere,
 /// so a trip's crew is never bounded by a number nobody authored. A test-built dock may leave it
-/// null, which nothing yet reads as more than one bay.
+/// null, which <see cref="BaysOf"/> reads as one bay.
 /// </para>
 /// </summary>
 public sealed record FacilityArchetype(
@@ -157,6 +157,12 @@ public sealed record FacilityArchetype(
     /// type, so that no share is authored that nothing would read, and none that works uses nothing by an oversight.
     /// </summary>
     public long CoresWorking { get; init; }
+
+    /// <summary>
+    /// How many bays the craft of <paramref name="dock"/> has, and one where it never authored any or the catalog has lost it.
+    /// Asked by the launch, the load and the launch screen alike, so none of them takes a bay that another says is past the craft.
+    /// </summary>
+    public static int BaysOf(FacilityArchetype? dock) => Math.Max(1, dock?.CraftBays ?? 1);
 }
 
 /// <summary>
@@ -195,6 +201,12 @@ public sealed record StorageArchetype(
     /// </para>
     /// </summary>
     public const long FullVolume = 1_000_000_000;
+
+    /// <summary>
+    /// How much of <paramref name="item"/> a storage of this class would hold if it held nothing else. The engine and whoever
+    /// checks opening stock ask it alike, or a world could open with more in a storage than the engine says fits.
+    /// </summary>
+    public long CapacityOf(ItemDefinition item) => item.HoldCapacity * CapacityPermille / FullHold;
 }
 
 /// <summary>

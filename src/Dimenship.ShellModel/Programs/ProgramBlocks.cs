@@ -244,12 +244,7 @@ public static class ProgramBlocks
     /// numbers only for a sort. Without a kind, only the engine's, which every kind has.
     /// </summary>
     private static IReadOnlyList<TargetProperty> PropertiesOf(TargetKind? kind, bool numbersOnly) =>
-        TargetProperties.Derived.Concat(kind?.Properties ?? Array.Empty<TargetProperty>())
-            .Where(p => !numbersOnly || p.Type == PropertyType.Number)
-            .ToList();
-
-    private static TargetProperty? PropertyOf(string id, TargetKind? kind) =>
-        kind?.Property(id) ?? TargetProperties.Derived.FirstOrDefault(p => p.Id == id);
+        TargetProperties.Of(kind).Where(p => !numbersOnly || p.Type == PropertyType.Number).ToList();
 
     /// <summary>The words after the cap of a block with no controls, and empty for one whose controls carry them.</summary>
     public static string Plain(RuleStep step, ContentCatalog catalog) => step switch
@@ -279,7 +274,7 @@ public static class ProgramBlocks
             (WhereTag tag, SlotUse.Property) => Property(tag.Property, numbersOnly: false),
             (WhereTag tag, SlotUse.Comparison) => new BlockSlot(use, "", "", tag.Compare.ToString(), 0, 0, 0, null, TagComparisons),
             (WhereTag tag, _) => new BlockSlot(use, "", "", tag.Value, 0, 0, 0, null,
-                (PropertyOf(tag.Property, within)?.Values ?? Array.Empty<string>()).Select(v => new SlotOption(v, v)).ToList()),
+                (TargetProperties.Find(within, tag.Property)?.Values ?? Array.Empty<string>()).Select(v => new SlotOption(v, v)).ToList()),
             (SortBy sort, SlotUse.Property) => Property(sort.Property, numbersOnly: true),
             (SortBy sort, _) => new BlockSlot(use, "", "", sort.Order.ToString(), 0, 0, 0, null, Orders),
             (Branch { If: NeedIs need }, SlotUse.Item) => Item("need", "", need.Item, Products(type, snapshot, catalog)),
@@ -328,7 +323,7 @@ public static class ProgramBlocks
         // Locks are a plain count of a crew's bots; a property in kg or m is boxed in whole units, as an amount is.
         BlockSlot StageAmount(WhereNumber where)
         {
-            var property = PropertyOf(where.Property, within);
+            var property = TargetProperties.Find(within, where.Property);
             var milli = property?.Milli ?? false;
             var max = where.Property == TargetProperties.Locks.Id ? ProgramCheck.MostLocks : ProgramCheck.MostAmount / Units.MilliPerUnit;
             return new BlockSlot(SlotUse.Amount, "", "", "", milli ? where.Amount / Units.MilliPerUnit : where.Amount, 0, max,
@@ -444,7 +439,7 @@ public static class ProgramBlocks
         // A where asking another property starts over, since the old amount was in another unit: a tag at its first value,
         // a number at >= 0, which lets every thing through until the player sets it. "< 0" would let nothing through, and
         // a bot applied on it would never leave.
-        TargetStage Asking(string property) => PropertyOf(property, within) is { Type: PropertyType.Tag, Values: [var first, ..] }
+        TargetStage Asking(string property) => TargetProperties.Find(within, property) is { Type: PropertyType.Tag, Values: [var first, ..] }
             ? new WhereTag(property, Comparison.Equal, first)
             : new WhereNumber(property, Comparison.GreaterOrEqual, 0);
 
@@ -456,7 +451,7 @@ public static class ProgramBlocks
             }
 
             var whole = Math.Clamp(number, 0, ProgramCheck.MostAmount / Units.MilliPerUnit);
-            return PropertyOf(property, within)?.Milli ?? false ? whole * Units.MilliPerUnit : whole;
+            return TargetProperties.Find(within, property)?.Milli ?? false ? whole * Units.MilliPerUnit : whole;
         }
 
         ItemId Picked() => new(Named());

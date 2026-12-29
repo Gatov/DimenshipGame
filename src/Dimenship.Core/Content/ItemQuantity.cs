@@ -1,6 +1,5 @@
 using System.Globalization;
 using Dimenship.Core.Simulation;
-using Dimenship.Core.Trips;
 
 namespace Dimenship.Core.Content;
 

@@ -167,9 +167,7 @@ public sealed class LaunchComposer : ILaunchSetup
                  ?? throw new ArgumentException($"{pad} names no hangar.", nameof(pad));
         PadName = MissionMonitorModel.PadName(snapshot, pad);
         Dock = catalog.Facility(facility.Archetype);
-
-        // A dock that never authored bays has one, as the kernel reads it (Ruling TB1-2).
-        _craftBays = Math.Max(1, Dock?.CraftBays ?? 1);
+        _craftBays = FacilityArchetype.BaysOf(Dock);
         _aboard = new BotId?[_craftBays];
         _choices = new BayChoice[_craftBays];
 

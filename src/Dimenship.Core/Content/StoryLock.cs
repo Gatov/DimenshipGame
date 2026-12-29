@@ -62,8 +62,4 @@ public static class StoryLock
 
     private static string? Waits(string? unlock, bool storyLocks, IReadOnlyCollection<string> flags) =>
         storyLocks && unlock is { } flag && !flags.Contains(flag) ? flag : null;
-
-    /// <summary>The same test as <see cref="ClosedBy(StratumDefinition, bool, IReadOnlyCollection{string})"/>, as a bool: true when the site is open.</summary>
-    public static bool IsOpen(StratumDefinition site, bool storyLocks, IReadOnlyCollection<string> flags) =>
-        ClosedBy(site, storyLocks, flags) is null;
 }

@@ -1135,8 +1135,7 @@ internal sealed class StorageMath
     }
 
     /// <summary>How much of one item a storage would hold if it held nothing else.</summary>
-    public long CapacityOf(StorageInstance storage, ItemDefinition item) =>
-        item.HoldCapacity * _resolve.Archetype(storage).CapacityPermille / StorageArchetype.FullHold;
+    public long CapacityOf(StorageInstance storage, ItemDefinition item) => _resolve.Archetype(storage).CapacityOf(item);
 
     /// <summary>
     /// The occupancy a storage would read after a signed change to its holdings, in

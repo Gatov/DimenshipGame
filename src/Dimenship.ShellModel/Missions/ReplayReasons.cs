@@ -133,7 +133,7 @@ public sealed class ReplayReasons
             rows.AddRange(weighed.Candidates.Select(rock => new ReasonRow(
                 ReasonWords.Row(
                     rock.Number,
-                    Properties(kind).Where(p => rock.Numbers.ContainsKey(p.Id)).Select(p => Reading(kind, p, rock.Numbers[p.Id])),
+                    TargetProperties.Of(kind).Where(p => rock.Numbers.ContainsKey(p.Id)).Select(p => Reading(kind, p, rock.Numbers[p.Id])),
                     rock.RefusedBy is { } stage
                         ? ReasonWords.RefusedBy(RuleText.Words(target.Stages[stage], kind))
                         : ReasonWords.Place(rock.Place!.Value),
@@ -262,10 +262,6 @@ public sealed class ReplayReasons
     /// <summary>What a target of this kind is in this field: the swarm's fliers, what they leave, or a rock.</summary>
     private TargetNoun What(TargetKindId kind) =>
         kind == _swarm?.Kind ? TargetNoun.Drone : kind == _swarm?.ScrapKind ? TargetNoun.Scrap : TargetNoun.Rock;
-
-    /// <summary>A target's readings in the order the editor offers them: the engine's, then the kind's own.</summary>
-    private static IEnumerable<TargetProperty> Properties(TargetKind? kind) =>
-        TargetProperties.Derived.Concat(kind?.Properties ?? Array.Empty<TargetProperty>());
 
     /// <summary>
     /// A number of a rock as the program's text writes one of that property, so <c>120 m</c> here is the <c>120 m</c> of

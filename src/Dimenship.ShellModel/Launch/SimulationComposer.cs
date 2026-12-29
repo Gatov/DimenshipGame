@@ -210,7 +210,7 @@ public sealed class SimulationComposer : ILaunchSetup
         get
         {
             var open = OpenBays;
-            var craftBays = Math.Max(open, Dock?.CraftBays ?? 1);
+            var craftBays = Math.Max(open, FacilityArchetype.BaysOf(Dock));
             var bays = new List<LaunchBay>(craftBays);
             for (var number = 1; number <= craftBays; number++)
             {

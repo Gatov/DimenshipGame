@@ -45,15 +45,13 @@ changed. No game writes such a save: it takes an edit by hand or a damaged file.
   `Facility(id)` and `Transport(id)` on `VesselState`, null for none, as the catalog and the snapshot have. No fewer lines, and each
   condition reads as what it asks. Not done: `VesselState` belongs to component 13. `StorageMath` and `Resolver` are no substitute: they need
   the engine's parts, and `Resolver` throws on a repeated id.
-- **`CheckBuild` walks a build a second time to learn where it broke.** `WorldSave.Checks.cs:1107` to `1120` repeat the comparison of the
-  sockets and the loop over them in `BotBuilds.Fault` (`Content/BotBuild.cs:126`), which answers in words and not where. Fix: a
-  `BotBuilds.Faults` that gives each fault with its place in the build, `Fault` the first of them, and `SocketFault` private.
-  About 18 lines fewer. Not done: `BotBuild.cs` belongs to component 8.
+- *Done with component 8:* `CheckBuild` walked a build a second time to learn where it broke. `BotBuilds.Faults` gives each fault with its place.
 - *Done with component 2:* every caller of `ProgramCheck.Faults` took the catalog apart for it.
 - **"A room that does this type of work" is asked in two places.** `CanRun` (`WorldSave.Checks.cs:43`) and
   `SimulationEngine.Orders.cs:269`. Fix: one question beside `EngineOrderWorld.IsRoom`. Not done: that is component 10.
-- **"A dock that never authored bays has one" is written three times**: `WorldSave.Checks.cs:748`, `Content/SiteWork.cs:60` and
-  `ShellModel/Launch/LaunchComposer.cs:166`. Fix: the archetype answers it. Not done: `Archetypes.cs` belongs to component 8.
+- *Done with component 8:* "a dock that never authored bays has one" was written three times, and a fourth in `SimulationComposer`. It is
+  `FacilityArchetype.BaysOf`. The fourth wrote no least of one and needed none: it takes the more of the bays and the open ones, and of those there is
+  always one at a site the loader lets through.
 - **Checking old trips grows with the square of the campaign.** `WorldState.FlewLastOnALostTrip` (`State/WorldState.cs:278`) looks back
   through every mission, and `CheckMissions` asks it of each bot of a finished trip that is gone from the roster. Missions are
   never trimmed. The reviewer's estimate, not measured: tens of milliseconds at 2,400 trips, most of a second at 10,000, and only at a
@@ -77,11 +75,8 @@ changed. No game writes such a save: it takes an edit by hand or a damaged file.
 
 ### Outside the language's files
 
-- **A property looked up without its kind is written three times.** `RuleText.Property` (`Programs/RuleText.cs:179`) and
-  `ProgramBlocks.PropertyOf` (`ShellModel/Programs/ProgramBlocks.cs:251`) are one expression, and its second half is
-  `TargetKind.Property`'s (`Content/TargetKinds.cs:59`). "The engine's properties, then the kind's" is written twice as well
-  (`ProgramBlocks.cs:247`, `ShellModel/Missions/ReplayReasons.cs:267`). Fix: `TargetProperties.Find(kind, id)` and `TargetProperties.Of(kind)`, each taking a
-  kind that may be null. About six lines fewer. Not done: `TargetKinds.cs` belongs to component 8, and the callers to 16 and 18.
+- *Done with component 8:* a property looked up without its kind was written three times, and "the engine's properties, then the kind's" twice. They are
+  `TargetProperties.Find` and `TargetProperties.Of`.
 - **Two files of the editor take a path's text apart**, which the notes say only `ProgramPath` does: `ProgramBlocks.cs:236` and
   `ProgramEditor.cs:393` both ask `EndsWith("." + ProgramPath.Stages)`. Fix: `ProgramPath.IsStages(list)` beside `IsElse`. No fewer lines. Not done: its
   only callers are component 18's.
@@ -132,9 +127,8 @@ changed. No game writes such a save: it takes an edit by hand or a damaged file.
 
 - **What is free of a stock is worked out in four places**: `Presentation/HangarBots.cs:66`, `PadCargo.cs:49`, `SpacePreparation.cs:69` and
   `tools/Dimenship.Replay/Controllers.cs:91`, the last of them held to at least 0. Fix: `ItemStock.Free`. Not done: `ItemStock` belongs to component 14.
-- **How much of an item a storage holds is written four times** (`HoldCapacity * CapacityPermille / FullHold`): `Simulation/StorageMath.cs:1139`,
-  `Content/JsonContentSource.Vessel.cs:127` and `773`, and `ReplayScript.cs:490`. Fix: a method of `StorageArchetype` that takes the item. Not
-  done: `Archetypes.cs` belongs to component 8.
+- *Done with component 8:* how much of an item a storage holds was written four times. It is `StorageArchetype.CapacityOf`. All four were the same sum, multiplied and then
+  divided, and none is `checked`, so it wraps where it did.
 - **"The events since I last looked" is worked out three times**: `Replay.cs:493`, `ShellModel/Missions/MissionMonitorModel.cs:522` and
   `dimenship/scripts/ui/SimulationDriver.cs:285`. Fix: one question on `WorldSnapshot`. A weak one, since each does something else when it
   has missed some. Not done: component 14, and the callers 6 and 16.
@@ -316,9 +310,9 @@ others were read in the code. Shipped content has none of them.
 
 ### Outside the loader's files
 
-- **What a storage accepts is asked in three places by one projection** of a scenario's facilities (`JsonContentSource.cs:1289`, `.Vessel.cs:738`, `ReplayScript.cs:448`). Fix: `ItemAcceptance.For`
-  takes the facilities themselves. About six lines fewer. Not done: `ItemAcceptance.cs` belongs to component 8.
-- **A comment on `ItemDefinition` says what is not so** (`Archetypes.cs:14`): "some schematic must make it", of a bot. No schematic may (`CheckBots`). Not done: component 8.
+- *Done with component 8:* what a storage accepts was asked in three places by one projection of a scenario's facilities. `ItemAcceptance.For` takes them as they are. The engine and the
+  save, which ask of a vessel's facilities, go on naming the type themselves: the engine must go on throwing its own `KeyNotFoundException` for an archetype the catalog has lost.
+- *Done with component 8:* the comment on `ItemDefinition` said that some schematic must make a bot. None may.
 
 ### Inside them, and left
 
@@ -328,6 +322,33 @@ others were read in the code. Shipped content has none of them.
   the six lines twice.
 - **Three lookups say `no item 'x'` for themselves** and not through `ContentFields.Known`: a facility's `constructionUnit`, a transfer's `item` and a storage's `initial`. Not done: the
   first may be left out, which `Known` calls missing, and the other two report in an order of their own.
+
+## 8. The catalog
+
+The pass found nothing in these files that plays wrongly. What stands under *Comments* says what is not so.
+
+### Comments
+
+Not done, each of them: a comment is edited where its code is, and none of this code changed.
+
+- **A defense socket has something to go in it.** `SocketKind.Defense` (`BotParts.cs:19`) says that no fitting of the kind ships, and `armour_plate_mk1` does. Of `Sensor`, above it, the same words are true.
+- **The engine does not read the first storage as the hold.** `Scenario.Hold` (`Scenario.cs:21`) gives that as its reason. Every reader asks `VesselState.Hold`, which the seeder takes from it.
+- **`BotLack` is not in the order it is told** (`BotReading.cs:4`). It was until the three broken parts were appended. The order is that of the private `Lack` (`BotReading.cs:169`), where a broken tool comes before a bot
+  that cannot fly.
+- **The hold-star legs share two archetypes and not one**: `ScenarioRoute` (`Scenario.cs:231`) and `VesselState.LengthTicks` (`State/VesselState.cs:474`), where the content notes have it right.
+- **An enemy and salvage are kinds of target already**, and `TargetKindId` (`ContentIds.cs:89`) has them come later.
+
+### Outside the catalog's files
+
+- **"An item's label, or its id when the catalog has lost it" is written nine times**: `RecipeLoss.cs:78`, `JobRecipe.cs:86`, `EngineOrderWorld.cs:202`, `SimulationEngine.Expeditions.cs:187`,
+  `SimulationEngine.Orders.cs:154` and `242`, `CatalogWords.cs:18` and `31`, and `RoboticsScreen.cs:658`. Fix: `ContentCatalog.LabelOf(ItemId)`, as `WorldSnapshot.LabelOf` is for a facility. Few lines fewer, and nine
+  expressions with one name. Not done: the callers are of components 10, 11, 13, 14, 17 and 18, and no signature sends them there.
+- **A power sink is looked up by hand in three places**, `Resolver.Sinks` (`Resolver.cs:157`, on every tick and in every snapshot), `WorldSave.Checks.cs:633` and `JsonContentSource.Vessel.cs:447`: `Sinks` is the one list of the
+  catalog with no question of its own. Fix: `ContentCatalog.Sink(id)`, a line since this pass, and the loop inside a loop in `Resolver` goes. About five lines fewer. Not done: with component 12, whose loop is the gain.
+- **`StorageMath` keeps a set of the hangars beside the one it is handed** (`StorageMath.cs:50`, filled at `99`, read at `813`). Fix: ask `ItemAcceptance.IsHangar`, which only a test asks today. About nine lines fewer. The set
+  it is handed takes a hangar that any facility names and its own only a dock's, and the loader refuses the others. Not done: component 12.
+- **`RuleText.Amount` strips a sign that `ItemQuantity.Plain` never writes** (`RuleText.cs:259`). Fix: `Plain`. No line fewer. Not done: component 2's file, and nothing here changed its signature. The two differ for a negative amount with
+  a fraction, which `ProgramCheck` refuses.
 
 ## The moves X1 to X3
 

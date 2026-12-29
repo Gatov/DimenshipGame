@@ -798,7 +798,7 @@ public static partial class WorldSave
             // One bay per bot, going up, each one the pad's craft has: the run numbers its bots by them, and a bay out of
             // order or past the craft would fly a crew the launch screen never showed.
             var crewCount = Math.Max(1, bots);
-            var craftBays = dock is null ? int.MaxValue : Math.Max(1, catalog.Facility(dock.Archetype)?.CraftBays ?? 1);
+            var craftBays = dock is null ? int.MaxValue : FacilityArchetype.BaysOf(catalog.Facility(dock.Archetype));
             if (mission.Bays.Count != crewCount
                 || mission.Bays.Zip(mission.Bays.Skip(1)).Any(pair => pair.Second <= pair.First)
                 || mission.Bays.Any(bay => bay < 1 || bay > craftBays))
@@ -1145,37 +1145,20 @@ public static partial class WorldSave
     }
 
     /// <summary>
-    /// Holds a build to <see cref="BotBuilds.Fault"/>, the rule a player's is held to, at the part that breaks it: a fitting
-    /// that is lost, or in a socket of another kind, is said at its own socket, and what the fittings come to together at the
-    /// build. Answers whether the frame is one, without which nothing else about the bot can be asked.
+    /// Holds a build to <see cref="BotBuilds.Faults"/>, the rule a player's is held to, each fault at the part that has it.
+    /// Answers whether the frame is one, without which nothing else about the bot can be asked.
     /// </summary>
     private static bool CheckBuild(ContentCatalog catalog, BotBuild build, string at, List<SaveError> errors)
     {
-        if (catalog.Item(build.Frame)?.Frame is not { } frame)
+        if (catalog.Item(build.Frame) is not { Frame: { } frame } item)
         {
             errors.Add($"{at}.frame", $"no bot '{build.Frame}' in the catalog loaded.");
             return false;
         }
 
-        if (!build.Sockets.Select(s => s.Socket).SequenceEqual(frame.Sockets.Select(s => s.Name)))
+        foreach (var (part, fault) in BotBuilds.Faults(item, frame, catalog.Fittings, build))
         {
-            errors.Add($"{at}.sockets", BotBuilds.Fault(catalog, build)!);
-            return true;
-        }
-
-        var before = errors.Count;
-        for (var i = 0; i < build.Sockets.Count; i++)
-        {
-            var held = build.Sockets[i];
-            if (BotBuilds.SocketFault(held.Fitting is { } id ? catalog.Fitting(id) : null, frame.Sockets[i].Kind, held) is { } fault)
-            {
-                errors.Add($"{at}.sockets[{i}].{(held.Fitting is null ? "broken" : "fitting")}", fault);
-            }
-        }
-
-        if (errors.Count == before && BotBuilds.Fault(catalog, build) is { } whole)
-        {
-            errors.Add(at, whole);
+            errors.Add(at + part, fault);
         }
 
         return true;

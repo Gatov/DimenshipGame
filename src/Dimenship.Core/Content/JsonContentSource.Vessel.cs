@@ -103,7 +103,7 @@ public sealed partial class JsonContentSource
                     else if (archetype is not null)
                     {
                         // The same arithmetic the engine uses, met where a content author can act on it.
-                        var room = item.HoldCapacity * archetype.CapacityPermille / StorageArchetype.FullHold;
+                        var room = archetype.CapacityOf(item);
                         if (value.Quantity > room)
                         {
                             read.Refuse(where, $"starts with {value.Quantity} {value.Item} but holds at most {room}.");
@@ -723,7 +723,7 @@ public sealed partial class JsonContentSource
             }
 
             var archetype = catalog.Storage(hangar.Archetype)!;
-            var places = catalog.Item(bot.Build.Frame)!.HoldCapacity * archetype.CapacityPermille / StorageArchetype.FullHold / Units.MilliPerUnit;
+            var places = archetype.CapacityOf(catalog.Item(bot.Build.Frame)!) / Units.MilliPerUnit;
             if (_bots.Count(b => b.Hangar == bot.Hangar) == places + 1)
             {
                 read.Refuse(at, $"'{bot.Hangar}' holds at most {places} bots.");
@@ -735,8 +735,7 @@ public sealed partial class JsonContentSource
             // A scenario may not open with a bot somewhere that will never accept it, or anything else
             // in a hangar, or queue one there (launch holoscreen Decision 2). Checked by the same
             // derived rule the engine enforces, so a hangar stocked with ore is met here.
-            var acceptance = ItemAcceptance.For(
-                catalog, _facilities.Select(f => (f.LocalStorage, ArchetypeOf(f).Type, f.Hangar)));
+            var acceptance = ItemAcceptance.For(catalog, _facilities);
             foreach (var (storage, at) in read.Each(_storages, "storages"))
             {
                 foreach (var stock in storage.Initial.Where(s => !acceptance.Accepts(storage.Id, s.Item)))
