@@ -10,4 +10,6 @@ control here is handed what it draws and knows no view. How a view uses one is i
   of its picker, the lines that lead to it, the thumbnail and a drawing with its sidecar.
 - `Ladder` and `LadderIndent` draw a program's nesting. A button that must not keep the focus is wired through `Ladder.OnPress`, since
   Space pauses the game and would press a focused button too.
+- `EmptyPrompt` is the middle of a view with nothing in it yet: a note over the one command that fills it, large (Robotics' NEW BOT, a program's
+  + ADD RULE). The view hides its small one meanwhile, and both have the same words, which the hints and the autopilot name.
 - `BusyChartView` draws the computer's `BusyChart`, on its card and in the inspector, and only when its `Revision` moved.

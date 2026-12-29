@@ -62,7 +62,7 @@ rule for any new beat**: F8 stops on the tick one first holds, and a running clo
 more before the shell hands the director a snapshot, so a condition true for a single tick is one the
 director misses and the beat then stands still. **A bot beat's objective is a bot of that purpose on the
 roster and at no factory**: a new bot joins the roster only whole and in its hangar, and one a refit has just made fit for the work is left out until it is home, so the
-next beat cannot open on one the hangar cannot launch. One on a trip keeps its place, so the line lasts. It is asked by what the tool is for and never by the frame. **A step may carry a hint of its own** (`Objective.Hint`), shown while
+next beat cannot open on one the hangar cannot launch. One on a trip keeps its place, so the line lasts. It is asked by what the tool is for and never by the frame. **A step names the screen it is done on** (`Objective.Screen`; null for one only waited for). **The first directive that asks for a kind of bot says which it is in Robotics' own words** (`an extraction bot (a Hauler for Mining rocks)`), and later ones use the name alone. **A step may carry a hint of its own** (`Objective.Hint`), shown while
 the beat is tracked, under the first open step that is not suggested and under each open suggested step straight before it
 (`Beat.HintedObjectives`): a suggested step never hides the hint of the step that must be done, and one left open behind a
 ticked step has no hint. `Beat.Hint` goes with the briefing. The director observes only; it changes the world

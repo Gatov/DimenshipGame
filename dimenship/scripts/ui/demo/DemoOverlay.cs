@@ -221,6 +221,7 @@ public sealed partial class DemoOverlay : Control
         _panel = new BriefingPanel { Visible = false };
         _panel.HintRequested += OnHint;
         _panel.Acknowledged += OnAcknowledge;
+        _panel.ScreenRequested += OnScreenRequested;
         AddChild(_panel);
 
         _plate = new StoryPlate { Visible = false };
@@ -228,6 +229,7 @@ public sealed partial class DemoOverlay : Control
         AddChild(_plate);
 
         _tracker = new ObjectiveTracker { Visible = false };
+        _tracker.ScreenRequested += OnScreenRequested;
         AddChild(_tracker);
 
         // The frame moves whenever a split is dragged or the window resized (and when the console
@@ -578,6 +580,26 @@ public sealed partial class DemoOverlay : Control
         }
 
         Present();
+    }
+
+    /// <summary>
+    /// The button to the step's screen. On a briefing it acknowledges first, since going to do the work is taking the order,
+    /// and the shell under a briefing answers nothing. The screen is asked for afterwards and not carried by the press: the
+    /// vessel may already meet the first step, or the whole beat, and then the next briefing is up and nothing is opened.
+    /// </summary>
+    private void OnScreenRequested()
+    {
+        var beat = _director.Index;
+        if (_director.Stage == DirectorStage.Briefing)
+        {
+            OnAcknowledge();
+        }
+
+        if (_director.Stage == DirectorStage.Tracking && _director.Index == beat
+            && _director.Current.ScreenFor(_director.Ticks) is { } screen)
+        {
+            _ports.OpenScreen(screen);
+        }
     }
 
     private void Present()

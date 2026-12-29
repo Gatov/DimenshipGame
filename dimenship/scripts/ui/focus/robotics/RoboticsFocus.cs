@@ -52,6 +52,7 @@ public sealed partial class RoboticsFocus : PanelBase
             NameTyped = name => Send(() => _screen.Rename(name)),
             ProgramGiven = program => Send(() => _screen.GiveProgram(program)),
             AutoFitted = purpose => Press(() => _screen.AutoFit(purpose)),
+            NewBot = () => Press(_screen.NewBot),
             Discarded = () => Press(_screen.Discard),
             FramePicked = frame => Press(() => _screen.UseFrame(frame)),
             Copied = bot => Press(() => _screen.CopyOf(bot)),
@@ -186,8 +187,8 @@ public sealed partial class RoboticsFocus : PanelBase
     private void Redraw()
     {
         var card = _screen.Card;
-        _roster.Refresh(_screen.Roster, _screen.HangarCount, _screen.Queuing.Order);
-        _card.Refresh(card, FittingWords.NoCard(_screen.Roster), _screen.AutoFits, _screen.Refused, _seen, _screen.Queuing.Order);
+        _roster.Refresh(_screen.Roster, _screen.HangarCount, _screen.Queuing.Order, offersNew: !_screen.NothingYet);
+        _card.Refresh(card, FittingWords.NoCard(_screen.Roster), _screen.NothingYet, _screen.AutoFits, _screen.Refused, _seen, _screen.Queuing.Order);
 
         if (_side is null)
         {

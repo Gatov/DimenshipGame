@@ -27,7 +27,7 @@ public sealed partial class BotCardView : VBoxContainer
 
     private VBoxContainer _column = null!;
     private VBoxContainer _foot = null!;
-    private Label _none = null!;
+    private EmptyPrompt _none = null!;
     private Label _name = null!;
     private LineEdit _rename = null!;
     private Button _renameButton = null!;
@@ -57,6 +57,8 @@ public sealed partial class BotCardView : VBoxContainer
     public required Action<ProgramId> ProgramGiven { get; init; }
 
     public required Action<PurposeId> AutoFitted { get; init; }
+
+    public required Action NewBot { get; init; }
 
     public required Action Discarded { get; init; }
 
@@ -101,8 +103,7 @@ public sealed partial class BotCardView : VBoxContainer
         gutter.AddThemeConstantOverride("margin_top", ShellPalette.SpaceSm);
         scroll.AddChild(gutter);
 
-        _none = ShellTheme.Text(string.Empty, ShellTheme.Note);
-        _none.SizeFlagsVertical = SizeFlags.ShrinkBegin;
+        _none = new EmptyPrompt(string.Empty, RoboticsScreen.NewBotName, () => NewBot());
         gutter.AddChild(_none);
 
         _column = new VBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
@@ -128,10 +129,11 @@ public sealed partial class BotCardView : VBoxContainer
     }
 
     /// <param name="none">What stands in the card's place without one.</param>
+    /// <param name="offersNew">Whether NEW BOT stands under those words, large: there is no bot at all.</param>
     /// <param name="refused">The last press the kernel refused, shown beside the control it was of.</param>
     /// <param name="outlined">The order just placed.</param>
     public void Refresh(
-        BotCard? card, string none, IReadOnlyList<PurposeDefinition> autoFits, CommandRefused? refused, WorldSnapshot snapshot,
+        BotCard? card, string none, bool offersNew, IReadOnlyList<PurposeDefinition> autoFits, CommandRefused? refused, WorldSnapshot snapshot,
         OrderId? outlined)
     {
         if (card?.Bot != _card?.Bot || card is null)
@@ -145,7 +147,7 @@ public sealed partial class BotCardView : VBoxContainer
         _column.Visible = card is not null;
         _foot.Visible = card is not null;
         _none.Visible = card is null;
-        _none.Text = none;
+        _none.Refresh(none, offersNew);
         if (card is null)
         {
             return;
