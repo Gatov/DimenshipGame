@@ -1,0 +1,13 @@
+# Controls more than one view draws with
+
+Loaded when working under `dimenship/scripts/ui/widgets/`. **Look here before writing a small control**, and move one here as a second
+view comes to need it: a control left in the feature that made it first is one the next view does not find and writes again. A
+control here is handed what it draws and knows no view. How a view uses one is in that view's notes.
+
+- `IconSlot` is every flat icon, tinted from the palette, with its space kept whether or not the file is there.
+- `SvgRaster` is the only caller of Godot's SVG loader, which crashes on malformed text (`src/Dimenship.Shell/CLAUDE.md`, `SvgSource`).
+- `FittingBox`, `PickerRow`, `LeaderLayer`, `LineArtThumb` and `FrameArtEntry` draw a frame's sockets or a craft's bays: the box, a row
+  of its picker, the lines that lead to it, the thumbnail and a drawing with its sidecar.
+- `Ladder` and `LadderIndent` draw a program's nesting. A button that must not keep the focus is wired through `Ladder.OnPress`, since
+  Space pauses the game and would press a focused button too.
+- `BusyChartView` draws the computer's `BusyChart`, on its card and in the inspector, and only when its `Revision` moved.

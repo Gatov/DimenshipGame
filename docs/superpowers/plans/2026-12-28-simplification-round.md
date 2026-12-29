@@ -132,7 +132,7 @@ simulation. Nothing looked wrong, and each picture is `master`'s own. Nobody pla
 These three wait for nothing. X2 and X3 change `using` lines in `MissionMonitorModel.cs` and three test files that
 `claude/demo-beat-9-c1289e` also edits, so whichever is merged second may have a small conflict there.
 
-- [ ] **X1: shared controls get a place (B5).** `ui/widgets/`: `IconSlot`, `SvgRaster`, `FittingBox`, `PickerRow`, `LeaderLayer`,
+- [x] **X1: shared controls get a place (B5).** `ui/widgets/`: `IconSlot`, `BusyChartView` (new from `master` since the review), `SvgRaster`, `FittingBox`, `PickerRow`, `LeaderLayer`,
       `LineArtThumb`, `FrameArtEntry`, `Ladder`, `LadderIndent`. `ui/glass/`: `GlassSlab`, `ProjectorGlass`, `PlateFrame`,
       `LaserArt`, `DemoArtLibrary`. Moves only, with their `.uid` files. The notes and the layout in the root `CLAUDE.md` follow.
 - [ ] **X2: trips leave `Content/` (B2).** Component 9's files and `BotOutcome` move to `src/Dimenship.Core/Trips/`, namespace
@@ -208,7 +208,7 @@ file is followed to its new place.
 2 src/Dimenship.Core/Programs/*.cs src/Dimenship.Core/Content/Json/ProgramJson.cs
 3 tools/*/*.cs
 4 src/Dimenship.Shell/{Graph*,Svg*,StrokeTrace,BayLayout,FlowBands,SelectionHalo,ArtSidecar,FrameArtSerializer,SceneArtSerializer,RigSerializer,MountedArt}.cs
-5 dimenship/scripts/ui/focus/*.cs
+5 dimenship/scripts/ui/focus/*.cs dimenship/scripts/ui/widgets/{IconSlot,BusyChartView}.cs
 6 dimenship/scripts/*.cs dimenship/scripts/ui/{AudioBuses,LayoutController,LayoutStore,MusicPlayer,PanelBase,PanelRegistry,Rail,Settings,SettingsApplier,SettingsOverlay,SettingsStore,ShellActions,ShellContext,ShellRoot,SimulationDriver,StatusBar,UserFile,Zone}.cs
 7 src/Dimenship.Core/Content/JsonContentSource*.cs src/Dimenship.Core/Content/Json/{ContentFiles,ContentJsonContext}.cs src/Dimenship.Core/Content/{ContentLoad,DirectoryContentFileSystem}.cs
 8 src/Dimenship.Core/Content/{Archetypes,BotAcceptance,BotBuild,BotDesignation,BotOutcome,BotParts,BotReading,ComputerDefinition,ContentCatalog,ContentIds,ItemAcceptance,Scenario,StoryLock,TargetKinds,WeaponPart}.cs
@@ -224,11 +224,11 @@ file is followed to its new place.
 18 src/Dimenship.ShellModel/*.cs src/Dimenship.ShellModel/{Programs,Inspector,Computing,Story}/*.cs
 19 src/Dimenship.ShellModel/Demo/*.cs src/Dimenship.ShellModel/Demo/Rehearsal/*.cs dimenship/scripts/rehearsal/*.cs
 20 dimenship/scripts/ui/{ShellTheme,ShellPalette,Labels,Conditions,ConfirmRow,BoxSection,FrostPane,ProgramButton,ProjectionGlow,ShellBackdrop,SpaceBackdrop}.cs
-21 dimenship/scripts/ui/focus/{programs,robotics}/*.cs
-22 dimenship/scripts/ui/launch/*.cs
-23 dimenship/scripts/ui/missions/{MissionScene*,CovertStage,FieldBackdropLayer,GhostCraft,MissionArtLibrary,RigView,SvgRaster}.cs
+21 dimenship/scripts/ui/focus/{programs,robotics}/*.cs dimenship/scripts/ui/widgets/{Ladder,LadderIndent}.cs
+22 dimenship/scripts/ui/launch/*.cs dimenship/scripts/ui/widgets/{FittingBox,PickerRow,LeaderLayer,LineArtThumb,FrameArtEntry}.cs
+23 dimenship/scripts/ui/missions/{MissionScene*,CovertStage,FieldBackdropLayer,GhostCraft,MissionArtLibrary,RigView}.cs dimenship/scripts/ui/widgets/SvgRaster.cs
 24 dimenship/scripts/ui/missions/{MissionCard,MissionFeedView,MissionMonitorPanel,MissionReplayView,RecordMark,ReplayLanesView}.cs
-25 dimenship/scripts/ui/{demo,intro}/*.cs
+25 dimenship/scripts/ui/{demo,intro,glass}/*.cs
 26 dimenship/scripts/ui/panels/*.cs dimenship/scripts/ui/panels/inspector/*.cs
 ```
 

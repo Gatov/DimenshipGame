@@ -1,6 +1,6 @@
 # The campaign intro and the lawyer's chat
 
-Loaded when working under `dimenship/scripts/ui/intro/`. It draws with the demo's glass (`dimenship/scripts/ui/demo/CLAUDE.md`).
+Loaded when working under `dimenship/scripts/ui/intro/`. It draws on the projector glass (`dimenship/scripts/ui/glass/CLAUDE.md`), as the demo's briefings do (`dimenship/scripts/ui/demo/CLAUDE.md`).
 
 These notes were moved out of the root `CLAUDE.md` to keep it small; a reference to another section ("the Gotchas", "the content pipeline", "the Godot shell", "above", "below") points to the nested file the root's *Where the detailed notes live* table names for it.
 

@@ -90,11 +90,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   MINING or INVESTIGATION and the site, then CONFIRM LAUNCH.
 - **A briefing is revealed as rising glass, then a trace, then a flicker, and a plate in sequence**
   (publisher demo spec D3 and D12, Plan 6). **The briefing is projector glass, as the owner's sketch
-  draws a mission directive** (`docs/art/projection-panel-sketch.jpg`): `ProjectorGlass` draws a
-  transparent pane lit from an emitter at its foot (a fill brighter toward the bottom, a cone of light,
-  scanlines, a sheen, a glowing edge, a bright top rim) and the emitter housing below the panel's rect,
-  never frosted (the projection design's Decision 7: the frost samples the backdrop, and behind this
-  glass is the dimmed shell). The panel draws it in `_Draw`, beneath its children, over an empty
+  draws a mission directive** (`docs/art/projection-panel-sketch.jpg`): `ProjectorGlass`, whose drawing is in
+  `dimenship/scripts/ui/glass/CLAUDE.md`, never frosted. The panel draws it in `_Draw`, beneath its children, over an empty
   `ShellTheme.Projector()` box; the campaign intro draws it the same way and so shares the look. The
   overlay sizes and centres the briefing over the centre view at 16:9 (`BriefingPanel.Fit`, at most
   1100 wide, growing taller only if its orders need it): title across the top, the beat's drawing in a
@@ -107,12 +104,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   too, its drawings beside its sentences (`PlateFrame`'s `beside`), where the demo's opaque plate keeps
   them stacked. ACKNOWLEDGE and BEGIN are `ShellTheme.ApplyProjected`,
   lit glass in corner brackets. It replaced a frosted strip at two fifths of the window's width along
-  its foot, which a playtest found too small and not like glass. The `GlassSlab` draws the same pane
-  on the trapezoid `GlassMotion.Slab` answers, swinging up from the emitter (a drop of 0) onto the
-  panel's rect, with the emitter under the rect throughout; the panel is transparent meanwhile, so the
-  glass that rises is the glass that settles. The slab is a drawn stand-in and not the panel rendered
-  into a viewport and tilted, because only glass moves until it settles and a Control cannot take a
-  perspective transform. Once it settles the panel's art frame (a `LaserArt`) traces itself, and then
+  its foot, which a playtest found too small and not like glass. It rises as a `GlassSlab` (the same notes).
+  Once it settles the panel's art frame (a `LaserArt`) traces itself, and then
   the five rows flicker on top to bottom. **The first briefing gets the full rise
   (`GlassPace.First`, about a second) and every later one about half (`GlassPace.Later`)**: the
   presenter sees six or more in ten minutes and it must never feel slow. The overlay sums
@@ -142,52 +135,8 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   steps: drawing `i` traced, then sentence `i` flickered on,
   later sentences kept transparent so nothing moves as they arrive. CONTINUE is transparent and lets
   clicks through until the plate is done but keeps the focus, and a press before the end finishes
-  the plate and does not skip it. **`LaserArt` draws a trace as vectors from `StrokeTrace.At`** (each
-  stroke in the projection colour over a pass three times as wide in `ProjectionHalo`, a dot at the
-  head), and at 1000 shows the same rasterised, projected texture as every other line art in the
-  shell, crossfading the vectors off it over 150 ms. Keeping the vectors as the finished picture
-  was rejected: a second rendering of the art, near but never the projection, would make the
-  lawyer look different on the plate and in a briefing. It switches processing off in `_Ready`
-  and not in its constructor, because Godot switches it back on at READY for any node overriding
-  `_Process`, and that one stray call cleared the trace's vectors halfway through a reveal.
-  **A drawing can let a layer go** (`SvgShiftLayer`, `PlateShift`, `PlateShiftRipple`): a `g` with
-  `id="shift"` that is a direct child of the root is split off when the art library reads the file, and
-  once the step's sentence is whole and `PlateShift.DelayMs` (250) more has passed, the plate hands its
-  `LaserArt` a shift over `ShiftMs` (1200) of that step's hold. The settled raster then gives way to two,
-  the rest and the layer, each its own projection material and at the whole drawing's fit, and the layer
-  folds edge-on and fades about its largest ring's centre under three contracting rings and one ringing
-  out, drawn as vectors as a trace is. It is the craft's station shift told for a still, so the vessel
-  leaves the intro the way the player then watches it arrive at every site. `intro_3.svg`'s vessel is
-  the only shift layer shipped; the blueprint's frame, construction and callouts stay. A plate finished
-  at a press ends with the layer gone (a finished plate's moment is `Done`). Two files named by the beat
-  were rejected: five drawings for four sentences would mispair them. **The
-  traceable subset is what every shipped line art must stay inside**: elements `svg`, `g`, `path`,
-  `line`, `polyline`, `polygon`, `rect` (with `rx`/`ry`), `circle` and `ellipse`; path commands
-  `M L H V C S Q T A Z`, absolute and relative; attributes `viewBox` (on the root, `0 0 W H` with
-  positive integers), `transform` (`translate`, `rotate`, `scale`, `matrix`), `stroke`,
-  `stroke-width` and `stroke-dasharray`, the last three inherited, and `display="none"`. SVG's
-  default stroke is none, so a shape with no `stroke` on it or any ancestor is not traced (every
-  shipped file sets `fill="none" stroke="#ffffff"` on its root), and `stroke="none"` skips one.
-  **Refused by name**: a `fill` other than `none`; `style`, `stroke-dashoffset` and `pathLength`,
-  which put dashes where the finished picture does not; and `opacity`, `stroke-opacity`,
-  `visibility`, `clip-path`, `mask`, `marker-start`, `marker-mid`, `marker-end` and `filter`, each
-  of which changes the finished raster and not the trace, so the trace would draw one picture and
-  the crossfade pop in another. **Ignored**, because they change nothing a stroke shows: `fill="none"`,
-  `stroke-linecap`, `stroke-linejoin`, `width`, `height`, `id`, and any attribute not named here. A
-  scene's sidecar `canvas` must equal its SVG's `viewBox` (the stage fits the viewBox, the actors
-  fit the sidecar), which `EveryShippedScene_HasASidecarCanvasEqualToItsSvgViewBox` holds. It is enforced in two places and not by
-  discipline: `EveryShippedLineArt_TracesWithNoWarnings` traces every SVG under `dimenship/assets`
-  except the icons and the mission glyphs (34 files), and `EveryBeatsArt_IsShippedLineArtThatTraces` holds every path a
-  beat names to a shipped file that traces with no warnings, so a typo or a drawing the tracer
-  refuses fails the build and does not draw an empty frame in front of an audience. **The mission
-  glyphs are held to their own rule**: a glyph stands on a scene as a rasterised actor and is never
-  traced, so the miner's silhouette may fill in white, and
-  `EveryGlyph_IsWellFormed_OnTheSquareItsActorStandsIn_AndFilledOnlyInWhite` holds each to well-formed
-  XML, a viewBox of its `MissionGlyphs.Side` square and fills of none or white. Art outside the
-  subset that reaches `LaserArt` anyway keeps its source and fades in rather than being traced.
-  `DemoArtLibrary` reads each file once per process through `FileAccess` (an export packs `res://`),
-  warns once, and a missing file is a problem the frame names (`ART UNAVAILABLE`) when every drawing
-  has one, while one failing alone is left out of the stack. Briefings reuse drawings that
+  the plate and does not skip it. What `LaserArt` draws,
+  how a drawing lets a layer go, and the subset of SVG every shipped line art must stay inside are in the glass's notes too. Briefings reuse drawings that
   already existed (`hauler_frame`, `surveyor_frame` and the two mission scenes) and no callouts
   were drawn; `ShellTheme.ArtPlaceholder` is gone.
 - **The presenter kit** (publisher demo spec D4 and D9, Plan 4) is four keys in a presenter's

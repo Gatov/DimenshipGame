@@ -42,23 +42,24 @@ scenes/Shell.tscn            The game shell; script is scripts/ui/ShellRoot.cs
 scripts/ShellContent.cs      Loads the catalog once per process out of res://content
 scripts/GodotContentFileSystem.cs   The one place in the repo that must name a Godot type to read content
 scripts/ui/                  Shell chrome: ShellRoot, Zone, Rail, StatusBar, ShellActions, panels
-scripts/ui/focus/            Centre views — BaseGraphFocus, cards, GraphCanvas, IconSlot
+scripts/ui/focus/            Centre views — BaseGraphFocus, cards, GraphCanvas
 scripts/ui/focus/programs/   The programming view: the facilities' programs, the miners', and the story missions' uploaded one
 scripts/ui/focus/robotics/   The Robotics screen: the roster, a bot's card with its sockets on its drawing, new bots and refits
-scripts/ui/demo/              The publisher demo's glass: DemoOverlay, BriefingPanel, StoryPlate, GlassSlab
-                             (the rising pane), ProjectorGlass (the glass and its emitter, drawn), PlateFrame (a plate's drawings and sentences, which the
-                             campaign intro draws with too), LaserArt (a drawing traced as a laser), DemoArtLibrary
-                             (the art a beat names), ObjectiveTracker, ObjectiveChecklist, DemoSession,
-                             DemoPorts, and PresenterKit (the presenter's four keys)
-scripts/ui/intro/            CampaignIntro: a scenario's intro, and the lawyer's plate, each a story plate on the demo's rising glass
+scripts/ui/widgets/          Controls more than one view draws with: IconSlot, SvgRaster, Ladder, BusyChartView, and the box, picker row,
+                             leader lines and thumbnail of a frame's drawing. Look here before writing one
+scripts/ui/glass/            The projector glass every plate stands on: GlassSlab (the rising pane), ProjectorGlass (the glass and its emitter,
+                             drawn), PlateFrame (a plate's drawings and sentences), LaserArt (a drawing traced as a laser), DemoArtLibrary
+                             (the art a beat names)
+scripts/ui/demo/             The publisher demo's screens: DemoOverlay, BriefingPanel, StoryPlate, ObjectiveTracker, ObjectiveChecklist,
+                             DemoSession, DemoPorts, and PresenterKit (the presenter's four keys)
+scripts/ui/intro/            CampaignIntro: a scenario's intro, and the lawyer's plate, each a story plate on the rising glass
 scripts/ui/launch/           The launch holoscreen: LaunchHoloscreen (a pad's LAUNCH, on the projector glass),
                              FlightPlanStage (the craft, its bays and the route to the site), CraftBayArt (the craft's
                              drawing and where its bays sit), BotPicture (a bot's frame and drawing), TripBar (the trip's phases, to
-                             scale), and the box, picker, leader lines and thumbnail it draws with
+                             scale), and FittingPicker (a bay's picker)
 scripts/ui/missions/         The mission animation and the Mission Monitor: MissionScene (a site's scene with its actors,
                              drawn whole or as a window), MissionMonitorPanel (the console's Missions panel), MissionFeedView (its featured feed), MissionReplayView (a past trip, played again),
-                             MissionCard (a feed as a square card), FieldBackdropLayer (a field's nebula, stars and dust), MissionArtLibrary (a site's scene and the glyphs)
-                             and SvgRaster
+                             MissionCard (a feed as a square card), FieldBackdropLayer (a field's nebula, stars and dust), and MissionArtLibrary (a site's scene and the glyphs)
 scripts/rehearsal/           The demo's autopilot (Plan 7): Autopilot, PresenterHands, RehearsalSession.
                              Present in every build, started only by `--rehearse`.
 demo/checkpoints/            The recorded checkpoints: a world save and a director record per beat visit
@@ -91,7 +92,8 @@ such as "the Gotchas" or "the content pipeline" means the section named here.
 | `dimenship/scripts/ui/CLAUDE.md` | The Godot shell's chrome: snapshot delivery, panel ids, `ShellActions`, settings, audio, palette and type roles, icons, start screen, `GO TO LAUNCH PAD`, conditions, status bar, inspector, and the facilities' queues and orders. |
 | `dimenship/scripts/ui/focus/CLAUDE.md` | The base graph: edge bands, belt cargo, camera, routing, unbuilt slots, hangar clamps and the selection halo. |
 | `dimenship/scripts/ui/focus/{programs,robotics}/CLAUDE.md` | Programs (the facilities' own, the miners', and the story missions' uploaded one) and the Robotics screen. |
-| `dimenship/scripts/ui/{intro,demo,launch,missions}/CLAUDE.md` | The campaign intro and lawyer's plate; the demo overlay, briefings, traceable SVG subset and presenter kit; the launch holoscreen; the Mission Monitor and its animation. |
+| `dimenship/scripts/ui/{intro,demo,launch,missions}/CLAUDE.md` | The campaign intro and lawyer's plate; the demo overlay, briefings and presenter kit; the launch holoscreen; the Mission Monitor and its animation. |
+| `dimenship/scripts/ui/{glass,widgets}/CLAUDE.md` | The projector glass, the laser trace and the traceable SVG subset; the controls more than one view draws with. |
 | `dimenship/scripts/rehearsal/CLAUDE.md` | The `--rehearse` autopilot. |
 
 Each `tests/*/CLAUDE.md` imports the notes of the project it tests.
