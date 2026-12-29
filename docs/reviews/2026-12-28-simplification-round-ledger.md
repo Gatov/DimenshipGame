@@ -350,6 +350,32 @@ Not done, each of them: a comment is edited where its code is, and none of this 
 - **`RuleText.Amount` strips a sign that `ItemQuantity.Plain` never writes** (`RuleText.cs:259`). Fix: `Plain`. No line fewer. Not done: component 2's file, and nothing here changed its signature. The two differ for a negative amount with
   a fraction, which `ProgramCheck` refuses.
 
+## 9. Trips
+
+The pass found nothing in these files that flies wrongly. What stands under *Comments* says what is not so.
+
+### Comments
+
+Not done, each of them: a comment is edited where its code is, and none of this code changed.
+
+- **`RunNoteKind.CameHomeBroken` is not all that is broken of a bot** (`Trips/RunNote.cs:40`). It is what this trip broke, each kind of part once, as `FieldTrip.NoteTheReturn` has it.
+- **The drawing does not ask `Steering.Between`** (`Trips/Steering.cs:307`), nor `Flight.Place`, which it names beside it. Both are asked by `FieldRun`, and the drawing asks that.
+- **A bot's width is more than the two gaps `FieldRules.BotWidth` names** (`Content/FieldRules.cs:156`). Drones are grown so far apart, and a bot stands so far from a heap of scrap.
+- **A trace speaks of rocks where it may be a drone or scrap**: `TraceCause.Picked` and `FoundNothing` (`Trips/FieldTrace.cs:12`), and the comment on `TraceRecorder` (`157`).
+
+### Outside the trips' files
+
+- **A thousand milli-ticks to the tick is a private constant in five files**: `FieldRun.cs:109`, `Flight.cs:35`, `Steering.cs:58`, and in the shell's models `FightStage.cs:92` and `ReplayReasons.cs:34`. Fix: one, beside
+  `Units.MilliPerUnit`. Four lines fewer. Not done: `Units` is of component 13 and the two models of 16.
+
+### Inside them, and left
+
+- **`FieldRun.Of` is four overloads, two of them only to hand on a recorder** (`Trips/FieldRun.cs:211` to `243`). Fix: make `TraceRecorder` public with nothing public in it, so that each public one takes it as an optional argument. About
+  fifteen lines fewer. Not done: a public method cannot name an internal type, and this would open to everybody the door that is `FieldTrace`'s.
+- **Which rocks were ever targeted can be read off the legs** (`_targeted`, `Trips/FieldTrip.cs:60`), since a rock once picked is flown to. About five lines fewer. Not done: a thing written down as it happens becomes one that is concluded, and
+  a program that may change its mind on the way would make it untrue.
+- **`Steering.Circle` takes the speed of its target three times** (`Trips/Steering.cs:176`, `203`, `204`), a square root each. Fix: a local, after the range is checked, so that the refusals keep their order. Not done: no line fewer.
+
 ## The moves X1 to X3
 
 - **`dimenship/scripts/ui/panels/OverviewFocus.cs.uid` belongs to no script.** Godot ignores it. Fix: delete it, with component 26, whose folder it is in.

@@ -296,22 +296,9 @@ public sealed class FieldRun : IEquatable<FieldRun>
             }
         }
 
-        if (crew.Count == 0)
-        {
-            return new FieldRun(
-                0, item, 0, MostOf(rules, rocks, drones.Count, hold), rocks, readings, Array.Empty<IReadOnlyList<BotLeg>>(), bays,
-                Array.Empty<RunNote>(), Array.Empty<IReadOnlyList<Flier>>(), drones.Select(_ => Array.Empty<BotLeg>()).ToList(),
-                drones.Select(home => new[] { Flier.AtRest(home) }).ToList(), lost: false, Array.Empty<BotOutcome>(),
-                drones.Select(_ => (long?)null).ToList(), Array.Empty<Shot>(), rules.Swarm);
-        }
-
         var damage = crew.Select(member => BotDamage.Of(catalog, member.Build)).ToList();
         return new FieldTrip(rules, rocks, hold, crew, bays, readings, damage, drones, swarmProgram, trace).Fly(item);
     }
-
-    /// <summary>The most a trip to a field already grown could land: its rocks and the scrap of its drones, as far as the hold takes them.</summary>
-    internal static long MostOf(FieldRules rules, IReadOnlyList<FieldRock> rocks, int drones, long hold) =>
-        Math.Min(rocks.Sum(r => r.Load) + (rules.Swarm?.ScrapOf(drones) ?? 0), hold);
 
     /// <summary>The leg a bot is on. <paramref name="bot"/> is its place in <see cref="Bots"/>, from 0, and not its bay.</summary>
     public BotLeg LegAt(int bot, long milliTick) => LegOf(Bots[bot], milliTick) ?? Standing(Dock(Bays[bot]));
@@ -479,21 +466,7 @@ public sealed class FieldRun : IEquatable<FieldRun>
     /// shares of all <see cref="Bots"/> add up to, and so nothing of a lost trip. <paramref name="bot"/> is its place in
     /// <see cref="Bots"/>, from 0.
     /// </summary>
-    public long LandedBy(int bot)
-    {
-        if (Lost)
-        {
-            return 0;
-        }
-
-        long landed = 0;
-        foreach (var leg in Bots[bot])
-        {
-            landed += Unloaded(leg, leg.End * MilliTick);
-        }
-
-        return landed;
-    }
+    public long LandedBy(int bot) => Lost ? 0 : Bots[bot].Sum(leg => Unloaded(leg, leg.End * MilliTick));
 
     public bool Equals(FieldRun? other) =>
         other is not null
