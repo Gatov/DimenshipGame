@@ -307,7 +307,7 @@ public class LaunchComposerTests
             }),
         }));
         composer.Refresh(engine.Snapshot);
-        engine.Execute(composer.ProgramChange(3, ((CommandAccepted)idle).Program!.Value)!);
+        engine.Execute(composer.ChooseProgram(3, ((CommandAccepted)idle).Program!.Value)!);
         composer.Refresh(engine.Snapshot);
         Assert.That(composer.Estimate.Work, Is.EqualTo(132));
         Assert.That(composer.Bays.Select(b => b.Note), Is.EqualTo(new string?[] { null, null, "SAVES NO TIME" }));
@@ -1020,7 +1020,7 @@ public class LaunchComposerTests
     /// <summary>Another program for a bay's bot, sent as the view sends it.</summary>
     private static void Give(Vessel vessel, LaunchComposer composer, int bay, ProgramId program)
     {
-        var result = vessel.Engine.Execute(composer.ProgramChange(bay, program)!);
+        var result = vessel.Engine.Execute(composer.ChooseProgram(bay, program)!);
         Assert.That(result, Is.InstanceOf<CommandAccepted>(), (result as CommandRefused)?.Reason);
         composer.Refresh(vessel.Engine.Snapshot);
     }
@@ -1076,7 +1076,7 @@ public class LaunchComposerTests
         var composer = Composer(DockA, vessel);
         composer.Fill(1, Second);
 
-        Assert.That(composer.ProgramChange(1, spread), Is.EqualTo(new SetBotProgram(Second, spread)));
+        Assert.That(composer.ChooseProgram(1, spread), Is.EqualTo(new SetBotProgram(Second, spread)));
         Give(vessel, composer, 1, spread);
         composer.Fill(1, null);
         composer.Fill(2, Second);
@@ -1090,9 +1090,9 @@ public class LaunchComposerTests
     {
         var composer = Composer(DockA, VesselWith(Hauler));
 
-        Assert.That(composer.ProgramChange(1, new ProgramId("basic")), Is.Null, "a factory's program");
-        Assert.That(composer.ProgramChange(2, NearestRock), Is.Null, "bay 2 is empty");
-        Assert.That(composer.ProgramChange(1, new ProgramId("user:99")), Is.Null, "no such program");
+        Assert.That(composer.ChooseProgram(1, new ProgramId("basic")), Is.Null, "a factory's program");
+        Assert.That(composer.ChooseProgram(2, NearestRock), Is.Null, "bay 2 is empty");
+        Assert.That(composer.ChooseProgram(1, new ProgramId("user:99")), Is.Null, "no such program");
     }
 
     [Test]
@@ -1150,12 +1150,12 @@ public class LaunchComposerTests
 
         Assert.That(composer.Fill(2, Second), Is.True);
         flown = FlownAgain("another bay");
-        engine.Execute(composer.ProgramChange(2, spread)!);
+        engine.Execute(composer.ChooseProgram(2, spread)!);
         flown = FlownAgain("another program");
         Assert.That(composer.ChooseSite(elsewhere), Is.True);
         flown = FlownAgain("another site");
 
-        engine.Execute(composer.ProgramChange(1, spread)!);
+        engine.Execute(composer.ChooseProgram(1, spread)!);
         flown = Draw();
         var edited = engine.Execute(new ChangeProgram(spread, new[] { Runs.SpreadOut.Rules[1] }));
         Assert.That(edited, Is.InstanceOf<CommandAccepted>(), (edited as CommandRefused)?.Reason);
@@ -1178,7 +1178,7 @@ public class LaunchComposerTests
         Assert.That(composer.Bays[0].Bot, Is.EqualTo(First));
         Assert.That(composer.Bays[0].Program, Is.Null);
         Assert.That(composer.ProgramsFor(1), Is.Empty);
-        Assert.That(composer.ProgramChange(1, NearestRock), Is.Null);
+        Assert.That(composer.ChooseProgram(1, NearestRock), Is.Null);
     }
 
     /// <summary>
@@ -1259,7 +1259,7 @@ public class LaunchComposerTests
         ILaunchSetup setup = composer;
 
         Assert.That(setup.ChooseProgram(1, spread), Is.EqualTo(new SetBotProgram(First, spread)));
-        Assert.That(setup.ChooseProgram(2, spread), Is.EqualTo(composer.ProgramChange(2, spread)));
+        Assert.That(setup.ChooseProgram(2, spread), Is.EqualTo(new SetBotProgram(Second, spread)));
         Assert.That(setup.ChooseProgram(1, new ProgramId("user:99")), Is.Null, "no such program");
         Assert.That(composer.Bays.Select(b => b.Program), Is.EqualTo(new ProgramId?[] { NearestRock, NearestRock }),
             "the command is the view's to send: asking for it changes nothing");

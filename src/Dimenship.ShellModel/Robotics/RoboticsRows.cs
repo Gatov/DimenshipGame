@@ -3,7 +3,7 @@ using Dimenship.Core.Orders;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
-using Dimenship.ShellModel.Launch;
+using Dimenship.Core.Trips;
 using Dimenship.ShellModel.Missions;
 
 namespace Dimenship.ShellModel.Robotics;
@@ -28,16 +28,23 @@ public static class BotPlace
     public const string Draft = "DRAFT";
 
     /// <summary>
+    /// A bot in the hangar whose refit is ordered. The launch screen's rail says it too, as why the bot stays behind: with no reason on it
+    /// it would read as free while no bay takes it.
+    /// </summary>
+    public const string WaitingForRefit = "WAITING FOR REFIT";
+
+    /// <summary>
     /// Where <paramref name="bot"/> is. Its factory is asked before its refit's order, which can be gone for a few ticks while
     /// the bot is still on its way home and would then have it read as in the hangar.
     /// </summary>
     public static string Of(BotState bot, WorldSnapshot snapshot) =>
         bot.Factory is not null ? AtFactory
         : bot.Mission is { } trip ? $"AWAY · {Pad(trip, snapshot)}"
-        : bot.RefitOrder is not null ? LaunchComposer.WaitingForRefit
+        : bot.RefitOrder is not null ? WaitingForRefit
         : InHangar;
 
-    private static string Pad(MissionId trip, WorldSnapshot snapshot) =>
+    /// <summary>The pad a trip flew from, <c>PAD 1</c>.</summary>
+    internal static string Pad(MissionId trip, WorldSnapshot snapshot) =>
         MissionMonitorModel.PadName(snapshot, snapshot.Missions.First(m => m.Id == trip).Dock);
 }
 
@@ -117,8 +124,12 @@ public static class BotFigures
     }
 
     /// <summary>Why a bot read so cannot do its work, in words, or null when it can.</summary>
-    public static string? Lack(BotReading reading, ContentCatalog catalog) =>
-        reading.LackAtItsWork(catalog) is var lack && lack == BotLack.None ? null : BotLackText.Of(lack, reading);
+    public static string? Lack(BotReading reading, ContentCatalog catalog) => Words(reading.LackAtItsWork(catalog), reading);
+
+    /// <summary>The same of the work at one site, which may ask less of a bot than another: <see cref="SiteWork.LackAt"/>.</summary>
+    public static string? LackAt(StratumDefinition site, BotReading reading) => Words(SiteWork.LackAt(site, reading), reading);
+
+    private static string? Words(BotLack lack, BotReading reading) => lack == BotLack.None ? null : BotLackText.Of(lack, reading);
 }
 
 /// <summary>

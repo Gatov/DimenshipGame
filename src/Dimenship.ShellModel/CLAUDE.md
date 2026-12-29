@@ -175,7 +175,7 @@ says `NO BOT NEEDED` and the rest are closed at the kernel's limit of 1, so no c
 the kernel does not hold), the hangar's bots as the pad sees them (`Stock`, a `HangarBot` each: a bot whose refit is ordered is listed and says `WAITING FOR REFIT`, one that lacks something says
 what, and one the site refuses is `Refused`, which the view greys), the `TripEstimate` and the phases the kernel will step, and the one `LaunchExpedition` a LAUNCH press
 issues, naming the bots aboard and their bays. **Each bay holds one named bot and flies the program that bot keeps** (bots are
-individuals spec, Decisions 4 and 5): `BotsFor(bay)` are the free ones with a tool for the site's purpose, those a timed site refuses among them so the player reads why (`Fill` will not take one), and `ProgramChange(bay, id)` is the `SetBotProgram`
+individuals spec, Decisions 4 and 5): `BotsFor(bay)` are the free ones with a tool for the site's purpose, those a timed site refuses among them so the player reads why (`Fill` will not take one), and `ChooseProgram(bay, id)` is the `SetBotProgram`
 that gives its bot another of `ProgramsFor(bay)`, sent at once and remembered by the bot and not by the bay. A bay starts on the bot
 that last flew from it to a site of this kind off this pad, when that bot is home, and else on the first free one in roster order;
 the crew's size is the last trip's. **At a fight nothing is flown behind the glass and nothing is promised** (drone swarm spec, Decisions 1 and 17):

@@ -37,6 +37,7 @@ public sealed class RoboticsScreen : IParked
     public const string NewBotName = "NEW BOT";
 
     private readonly ContentCatalog _catalog;
+    private readonly CatalogWords _words;
     private readonly Func<Command, CommandResult> _execute;
     private readonly Func<OrderRequest, OrderPlan> _plan;
     private readonly ConfirmGate _gate = new();
@@ -64,6 +65,7 @@ public sealed class RoboticsScreen : IParked
         ArgumentNullException.ThrowIfNull(execute);
         ArgumentNullException.ThrowIfNull(plan);
         _catalog = catalog;
+        _words = new CatalogWords(catalog);
         _execute = execute;
         _plan = plan;
     }
@@ -113,7 +115,7 @@ public sealed class RoboticsScreen : IParked
     /// <summary>The two seconds after an order is placed, in which no other is. The view outlines the order it names.</summary>
     public QueuingHold Queuing { get; } = new();
 
-    private BotState? Bot => !_onDraft && _picked is { } id ? _snapshot?.Bots.FirstOrDefault(b => b.Id == id) : null;
+    private BotState? Bot => !_onDraft && _picked is { } id ? _snapshot?.Bot(id) : null;
 
     /// <summary>The build a press would change: the draft's, or the bot's as planned while it can be sent to a factory. Null otherwise.</summary>
     private BotBuild? Editable =>
@@ -130,7 +132,7 @@ public sealed class RoboticsScreen : IParked
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         _snapshot = snapshot;
-        if (_picked is not { } picked || snapshot.Bots.All(b => b.Id != picked))
+        if (_picked is not { } picked || snapshot.Bot(picked) is null)
         {
             _picked = snapshot.Bots.Count > 0 ? snapshot.Bots[0].Id : null;
             _socket = _onDraft ? _socket : null;
@@ -139,7 +141,7 @@ public sealed class RoboticsScreen : IParked
         // A plan for a bot that is gone, or built so already, has nothing left to change.
         foreach (var (id, to) in _planned.ToList())
         {
-            if (snapshot.Bots.FirstOrDefault(b => b.Id == id) is not { } bot || to == bot.Build)
+            if (snapshot.Bot(id) is not { } bot || to == bot.Build)
             {
                 _planned.Remove(id);
             }
@@ -169,7 +171,7 @@ public sealed class RoboticsScreen : IParked
     public void Pick(BotId bot)
     {
         Begin();
-        if (_snapshot?.Bots.Any(b => b.Id == bot) == true)
+        if (_snapshot?.Bot(bot) is not null)
         {
             _picked = bot;
             _onDraft = false;
@@ -285,7 +287,7 @@ public sealed class RoboticsScreen : IParked
     public void CopyOf(BotId bot)
     {
         Begin();
-        if (_snapshot?.Bots.FirstOrDefault(b => b.Id == bot) is { } source)
+        if (_snapshot?.Bot(bot) is { } source)
         {
             Start(new BotDesign(source.Build.Repaired(), source.Program));
             _onDraft = true;
@@ -383,7 +385,7 @@ public sealed class RoboticsScreen : IParked
             return Send(new SetBotProgram(bot.Id, program), out _);
         }
 
-        if (!_onDraft || Draft is not { } draft || ProgramsFor(PurposeOf(draft.Build)).All(p => p.Id != program))
+        if (!_onDraft || Draft is not { } draft || ProgramsFor(BotReading.PurposeOf(_catalog, draft.Build)).All(p => p.Id != program))
         {
             return false;
         }
@@ -430,7 +432,6 @@ public sealed class RoboticsScreen : IParked
         Dropped = Array.Empty<string>();
         _onDraft = false;
         _socket = null;
-        Redraw();
     }
 
     private void Change(BotBuild to)
@@ -469,8 +470,6 @@ public sealed class RoboticsScreen : IParked
         : Bot is { } bot && CanBePlanned(bot) && _planned.TryGetValue(bot.Id, out var to) ? BotOrder.Refit(snapshot, bot.Id, to)
         : null;
 
-    private PurposeId? PurposeOf(BotBuild build) => BotReading.PurposeOf(_catalog, build);
-
     private IReadOnlyList<FacilityProgram> ProgramsFor(PurposeId? purpose) =>
         purpose is { } work && _snapshot is { } snapshot
             ? snapshot.Programs.Where(p => p.For == ProgramFor.OfPurpose(work)).ToList()
@@ -485,8 +484,8 @@ public sealed class RoboticsScreen : IParked
         {
             if (BotOrder.Progress(snapshot, order.Id) is { } progress)
             {
-                var design = order.Jobs.Select(j => (j.Work as Assemble)?.Design.Build).FirstOrDefault(b => b is not null);
-                rows.Add(new RosterRow(null, order.Id, order.Goal.Item, design is null ? BotArt.Glyph(_catalog, order.Goal.Item, null) : GlyphOf(design), New, BotPlace.BeingBuilt, progress.Words, false));
+                var design = ((Assemble)order.Jobs.First(job => job.Work is Assemble).Work).Design.Build;
+                rows.Add(new RosterRow(null, order.Id, order.Goal.Item, GlyphOf(design), New, BotPlace.BeingBuilt, progress.Words, false));
             }
         }
 
@@ -546,11 +545,11 @@ public sealed class RoboticsScreen : IParked
             ? Array.Empty<string>()
             : new[] { $"NO SOCKET FOR: {string.Join(", ", Dropped).ToUpperInvariant()}" };
         return new BotCard(
-            null, NewBotName, draft.Build.Frame, FrameLabel(draft.Build.Frame), PurposeLabel(reading), BotPlace.Draft,
+            null, NewBotName, draft.Build.Frame, _words.Item(draft.Build.Frame), PurposeLabel(reading), BotPlace.Draft,
             Program(snapshot, reading.Purpose, BotOrder.StartsOn(snapshot, _catalog, draft), null), null,
             SocketBoxes.Of(_catalog, OnOffer, draft.Build, _start!, SocketBoxes.Changed, _socket), BotFigures.Of(reading), lack,
             _catalog.Items.Where(i => i.Frame is not null)
-                .Select(i => new FrameChoice(i.Id, FrameLabel(i.Id), i.Id == draft.Build.Frame)).ToList(),
+                .Select(i => new FrameChoice(i.Id, _words.Item(i.Id), i.Id == draft.Build.Frame)).ToList(),
             snapshot.Bots.Select(b => new CopyChoice(b.Id, b.Name)).ToList(),
             OrderStrip(snapshot, NewBotName, notes, "ASSEMBLE", "CONFIRM ASSEMBLE", lack, canClear: false), true);
     }
@@ -562,7 +561,7 @@ public sealed class RoboticsScreen : IParked
         var lack = BotFigures.Lack(reading, _catalog);
         var where = BotPlace.Of(bot, snapshot);
         return new BotCard(
-            bot.Id, bot.Name, bot.Kind, FrameLabel(bot.Kind), PurposeLabel(BotReading.Of(_catalog, bot.Build)), where,
+            bot.Id, bot.Name, bot.Kind, _words.Item(bot.Kind), PurposeLabel(BotReading.Of(_catalog, bot.Build)), where,
             Program(snapshot, bot.Purpose, bot.Program, bot.Hangar is null ? $"{bot.Name} IS {where}" : null),
             BotRecord.Of(snapshot, _catalog, bot.Id).Words,
             SocketBoxes.Of(_catalog, OnOffer, shown, bot.Build, SocketBoxes.Planned, _socket), BotFigures.Of(reading), lack,
@@ -625,22 +624,13 @@ public sealed class RoboticsScreen : IParked
         return new CardStrip(headline, Supplies(plan), notes, WaitText.Warnings(plan, snapshot, _catalog), refusal, button, null, canClear);
     }
 
-    /// <summary>What the plan takes, a line each. A plan refused before its material was counted has none, and reads no cost as held.</summary>
-    private IReadOnlyList<SupplyLine> Supplies(OrderPlan plan)
-    {
-        if (plan.Work is not { } work || plan.Takes.Count == 0)
-        {
-            return Array.Empty<SupplyLine>();
-        }
-
-        return RecipeSupply.Of(plan, JobRecipe.Of(_catalog, work))
-            .Select(supply => new SupplyLine(
-                supply.Input.Item,
-                _catalog.Item(supply.Input.Item) is { } item ? ItemQuantity.Format(item, supply.Input.Quantity) : Units.Format(supply.Input.Quantity),
-                plan.Takes.FirstOrDefault(t => t.Item == supply.Input.Item) is { } taken ? WaitText.Takes(taken, _catalog) : string.Empty,
-                supply.Source))
+    /// <summary>What the plan takes, a line each. One that no factory can do has none, though the plan counts what it would take.</summary>
+    private IReadOnlyList<SupplyLine> Supplies(OrderPlan plan) => plan.Work is null
+        ? Array.Empty<SupplyLine>()
+        : plan.Takes
+            .Select(taken => new SupplyLine(
+                taken.Item, _words.Quantity(taken.Item, taken.Asked), WaitText.Takes(taken, _catalog), RecipeSupply.Of(taken)))
             .ToList();
-    }
 
     /// <summary>
     /// The card's program. A purpose with no program to choose is the story's, whose mission is uploaded, and a bot with no tool
@@ -654,8 +644,6 @@ public sealed class RoboticsScreen : IParked
             : EvidenceMission.Uploaded;
         return new CardProgram(kept, label, away is null && choices.Count > 0, choices.Count > 0 ? away : null, choices);
     }
-
-    private string FrameLabel(ItemId frame) => (_catalog.Item(frame)?.Label ?? frame.Value).ToUpperInvariant();
 
     /// <summary>What the bot's tool is for, or that it has none, in the words its lack of one has everywhere.</summary>
     private string PurposeLabel(BotReading reading) =>

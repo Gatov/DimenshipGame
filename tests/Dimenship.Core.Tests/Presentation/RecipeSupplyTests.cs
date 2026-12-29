@@ -13,50 +13,40 @@ namespace Dimenship.Core.Tests.Presentation;
 /// Where each input of an ASSEMBLE order comes from, read off the plan the order would place
 /// (<see cref="RecipeSupply"/>). A cost box once compared the recipe's inputs with the
 /// raw hold and read SHORT on three demo screens whose order then succeeded, because the missing metal
-/// was made from rock or void dust. Plans are written by hand but for the shipped vessel's, because the reading asks
-/// nothing but the plan.
+/// was made from rock or void dust. The plan's lines are written by hand but for the shipped vessel's, because the reading asks
+/// nothing but the line.
 /// </summary>
 public class RecipeSupplyTests
 {
-    private static readonly ItemId Metal = new("metal");
-    private static readonly ItemId Wire = new("wire");
-    private static readonly SchematicDefinition MakeProbe = new()
-    {
-        Id = new SchematicId("make_probe"),
-        Inputs = new[] { new ItemAmount(Metal, 100), new ItemAmount(Wire, 10) },
-        Output = new ItemAmount(new ItemId("probe"), 1),
-        Energy = new EnergyAmount(1),
-        RequiredFacilityType = FacilityType.Factory,
-    };
+    [TestCase(100, 100, false, InputSource.Held)]
+    [TestCase(10, 5, false, InputSource.Short)]
+    [TestCase(100, 60, true, InputSource.Made)]
+    [TestCase(10, 10, false, InputSource.Held)]
+    public void AnInput_IsHeldWhole_OrMade_OrShort(long asked, long inStorage, bool beingMade, InputSource source) =>
+        Assert.That(RecipeSupply.Of(new Ingredient(new ItemId("metal"), asked, inStorage, beingMade)), Is.EqualTo(source));
 
-    private static IReadOnlyList<InputSupply> Supply(params Ingredient[] takes) =>
-        RecipeSupply.Of(new OrderPlan(new OrderRequest(MakeProbe.Output), null, takes, false, 0, null), MakeProbe);
+    /// <summary>The order plan ASSEMBLE would place for <paramref name="bot"/> on the shipped vessel.</summary>
+    private static OrderPlan ShippedPlan(SimulationEngine engine, BotBuild bot) =>
+        engine.PlanOrder(BotOrder.New(engine.Snapshot, new BotDesign(bot, null)));
 
+    /// <summary>Where the miner's metal comes from on the shipped vessel.</summary>
+    private static InputSource MinersMetal(SimulationEngine engine) =>
+        RecipeSupply.Of(ShippedPlan(engine, Shipped.BasicSet(DefaultVessel.Hauler)).Takes.Single(t => t.Item == DefaultVessel.BasicMetals));
+
+    /// <summary>A screen lists the plan's lines and asks no recipe, so the plan has to have them all.</summary>
     [Test]
-    public void EveryInput_IsListed_InTheRecipesOrder_WithWhereItComesFrom()
+    public void EveryInput_IsListed_InTheRecipesOrder()
     {
-        var supply = Supply(new Ingredient(Metal, 100, 100, false), new Ingredient(Wire, 10, 5, false));
+        var engine = Shipped.Engine();
+        var builds = engine.Catalog.Purposes.SelectMany(p => p.BasicSets).ToList();
+        Assert.That(builds.Select(b => JobRecipe.Of(engine.Catalog, new Assemble(new BotDesign(b, null))).Inputs.Count), Has.Some.GreaterThan(1),
+            "fixture: a bot of several materials");
 
-        Assert.That(supply, Is.EqualTo(new[]
+        foreach (var build in builds)
         {
-            new InputSupply(new ItemAmount(Metal, 100), InputSource.Held),
-            new InputSupply(new ItemAmount(Wire, 10), InputSource.Short),
-        }));
-    }
-
-    [Test]
-    public void AnInputPartlyHeld_AndTheRestMade_IsMade() =>
-        Assert.That(Supply(new Ingredient(Metal, 100, 60, true), new Ingredient(Wire, 10, 10, false)).Select(l => l.Source),
-            Is.EqualTo(new[] { InputSource.Made, InputSource.Held }));
-
-    private static InputSupply Line(IReadOnlyList<InputSupply> supply, ItemId item) =>
-        supply.Single(line => line.Input.Item == item);
-
-    /// <summary>The order plan ASSEMBLE would place for <paramref name="bot"/> on the shipped vessel, read for its supply.</summary>
-    private static IReadOnlyList<InputSupply> ShippedSupply(SimulationEngine engine, ItemId bot)
-    {
-        var design = new BotDesign(Shipped.BasicSet(bot), null);
-        return RecipeSupply.Of(engine.PlanOrder(BotOrder.New(engine.Snapshot, design)), JobRecipe.Of(engine.Catalog, new Assemble(design)));
+            var plan = ShippedPlan(engine, build);
+            Assert.That(plan.Takes.Select(t => new ItemAmount(t.Item, t.Asked)), Is.EqualTo(JobRecipe.Of(engine.Catalog, plan.Work!).Inputs));
+        }
     }
 
     [Test]
@@ -66,9 +56,7 @@ public class RecipeSupplyTests
         var engine = Shipped.Engine();
         ShippedPads.Build(engine, DefaultVessel.DockA);
 
-        var metal = Line(ShippedSupply(engine, DefaultVessel.Hauler), DefaultVessel.BasicMetals);
-
-        Assert.That(metal.Source, Is.EqualTo(InputSource.Made), "200 kg held, and the opening rock makes the rest");
+        Assert.That(MinersMetal(engine), Is.EqualTo(InputSource.Made), "200 kg held, and the opening rock makes the rest");
     }
 
     [Test]
@@ -82,15 +70,13 @@ public class RecipeSupplyTests
         }
 
         engine.Advance(1);
-        Assert.That(Metal(), Is.EqualTo(InputSource.Short), "a reactor has nothing to make it from yet");
+        Assert.That(MinersMetal(engine), Is.EqualTo(InputSource.Short), "a reactor has nothing to make it from yet");
 
-        for (var ticks = 0; ticks < 1_000 && Metal() == InputSource.Short; ticks++)
+        for (var ticks = 0; ticks < 1_000 && MinersMetal(engine) == InputSource.Short; ticks++)
         {
             engine.Advance(1);
         }
 
-        Assert.That(Metal(), Is.EqualTo(InputSource.Made), "the extractor brings void dust, and the order finishes by itself");
-
-        InputSource Metal() => Line(ShippedSupply(engine, DefaultVessel.Hauler), DefaultVessel.BasicMetals).Source;
+        Assert.That(MinersMetal(engine), Is.EqualTo(InputSource.Made), "the extractor brings void dust, and the order finishes by itself");
     }
 }

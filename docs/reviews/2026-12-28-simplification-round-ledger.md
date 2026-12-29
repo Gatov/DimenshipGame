@@ -341,9 +341,9 @@ Not done, each of them: a comment is edited where its code is, and none of this 
 
 ### Outside the catalog's files
 
-- **"An item's label, or its id when the catalog has lost it" is written six times**, and was nine until component 11 had `SimulationEngine.Orders.cs` ask `EngineOrderWorld.LabelOf` and component 12 found that a launch need not ask. Component 14 had `RecipeLoss` ask `WaitText.Name`, which is one of the six: `WaitText.cs:376`,
-  `JobRecipe.cs:86`, `EngineOrderWorld.cs:200`, `CatalogWords.cs:18` and `31`, and `RoboticsScreen.cs:658`. Fix: `ContentCatalog.LabelOf(ItemId)`, as `WorldSnapshot.LabelOf` is for a facility. Few lines fewer, and six
-  expressions with one name. Not done: the callers are of components 10, 13, 14, 17 and 18, and no signature sends them there.
+- **"An item's label, or its id when the catalog has lost it" is written five times**, and was nine until component 11 had `SimulationEngine.Orders.cs` ask `EngineOrderWorld.LabelOf` and component 12 found that a launch need not ask. Component 14 had `RecipeLoss` ask `WaitText.Name`, which is one of the five, and component 17 had `RoboticsScreen`
+  ask `CatalogWords.Item`, which is another: `WaitText.cs:376`, `JobRecipe.cs:86`, `EngineOrderWorld.cs:200`, and `CatalogWords.cs:18` and `31`. Fix: `ContentCatalog.LabelOf(ItemId)`, as `WorldSnapshot.LabelOf` is for a facility. Few lines
+  fewer, and five expressions with one name. Not done: the callers are of components 10, 13, 14 and 18, and no signature sends them there.
 - *Done with component 12:* a power sink was looked up by hand in three places. It is `ContentCatalog.Sink`, and the loop inside a loop in `Resolver.Sinks` is gone.
 - *Done with component 12:* `StorageMath` kept a set of the hangars beside the one it is handed, and an index of the pads. It asks `ItemAcceptance.IsHangar` and `Resolver.Facility`.
 - **`RuleText.Amount` strips a sign that `ItemQuantity.Plain` never writes** (`RuleText.cs:259`). Fix: `Plain`. No line fewer. Not done: component 2's file, and nothing here changed its signature. The two differ for a negative amount with
@@ -514,15 +514,14 @@ Not done, each of them: a comment is edited where its code is, and none of this 
 
 ### Outside these files
 
-- **A bot is looked up by its id by hand in six places of the shell's models**: `LaunchComposer.cs:676`, `SimulationComposer.cs:60` and `454`, and `RoboticsScreen.cs:116`, `142` and `288`. Fix: `WorldSnapshot.Bot`, which is there since this
-  pass. No line fewer but `SimulationComposer.cs:454`. Not done: component 17's files, and no signature sends the pass there.
-- **A mission is looked up by its id by hand in seven places**: `Presentation/HangarBots.cs:45`, `FastForward.cs:95`, `SimulationComposer.cs:77`, `PastFields.cs:100`, `RoboticsRows.cs:41`, `MissionMonitorPanel.cs:88` and
-  `MissionReplayView.cs:380`. Fix: `WorldSnapshot.Mission(MissionId)`, beside the others. Not done: one of the seven is in these files, and for it alone the finder is more to read.
-- **What a bot's order takes is looked up twice for each input**: by `RecipeSupply.Of` (`Presentation/RecipeSupply.cs:36`), and by its one caller for the words (`RoboticsScreen.cs:636`). Fix: `RecipeSupply.Of(Ingredient)`, over the plan's own
-  list. About 25 lines fewer. Not done: half of it is component 17's file, and a test asserts the recipe's order through it.
+- *Done with component 17:* a bot was looked up by its id by hand in eight places of the shell's models, two of them only to ask whether it is there. They ask `WorldSnapshot.Bot`.
+- **A mission is looked up by its id by hand in six places**: `Presentation/HangarBots.cs:45`, `FastForward.cs:95`, `PastFields.cs:100`, `RoboticsRows.cs:48`, `MissionMonitorPanel.cs:88` and
+  `MissionReplayView.cs:380`. It was seven until component 17 had a gift ask `BotPlace.Pad`. Fix: `WorldSnapshot.Mission(MissionId)`, beside the others. Not done: one of the six is in these files, and for it alone the finder is more to read.
+- *Done with component 17:* what a bot's order takes was looked up twice for each input. `RecipeSupply.Of` reads one line of the plan, the screen lists the plan's own lines, and the test that a recipe's inputs are all listed in its order holds
+  a real plan to it.
 - **An unbuilt slot's card words a whole quote to read its refusal and what it takes** (`ExecutorCard.cs:289`), on every refresh. Fix: `BuildVerdict.Of(OrderPlan)`. No line fewer. Not done: component 5's file, and nobody has measured it.
-- **One order's status is found by making every order's row** (`ExecutorCard.cs:341`, `RoboticsScreen.cs:577`). Fix: `OrderList.Of(snapshot, catalog, id)`. A weak one: one more member for two callers. Not done: they are of components 5
-  and 17.
+- **One order's status is found by making every order's row** (`ExecutorCard.cs:341`, `RoboticsScreen.cs:576`). Fix: `OrderList.Of(snapshot, catalog, id)`. A weak one: one more member for two callers. Not done: they are of components 5
+  and 17, and the second runs only while the bot on the card has a refit ordered.
 - **An order's place in the ranking is searched for by hand** (`SnapshotBuilder.cs:408`), because an `IReadOnlyList` has no `IndexOf`. Fix: the order book answers it. About twelve lines fewer. Not done: component 13's file.
 - **"A, B and C" is put together in four places**: `WaitText.Join` (`Presentation/WaitText.cs:382`), `RunNoteText.List` (`Presentation/RunNoteText.cs:101`), `RecipeWords.cs:28` and `SimulationEngine.Programs.cs:101`. Not done: they differ in
   case, and for no word at all `Join` answers with nothing where `List` throws.
@@ -582,6 +581,29 @@ Not done, each of them: a comment is edited where its code is, and none of this 
 - **Three members are read by tests alone**: `VerboseRows.Shown` (`ReplayReasons.Shown` counts its cells itself), `RippleMoment.Index` and `MissionGlyphs.Side`. Not done: tests assert each, and the last holds the drawings to their squares.
 - **Eighteen public names are used in their own file and nowhere else, tests included**: `ReplayLaneLayout.MostRoomyLanes` and `LegendGap`, `FieldReveal.DurationMs`, both numbers of `ChatPace`, `GlassMotion.TiltInsetPermille` and `ForeshortenPermille`, `HoverFlight.GripGap`, `DropDip`, `MaxOvershoot` and `LeanMs`,
   `HoverEye.TurnMs`, `NebulaPicture.HueCount`, `NebulaShelf.Kept`, `PlateShiftRipple.Rings`, `ScreenSizes.Ladder`, and `StageGeometry.LeaderStub` and `PopoverGap`. Fix: private. Not done: no line fewer.
+
+## 17. Launch and Robotics models
+
+### Faults, which a pass may not mend
+
+- **A gift for a bot at a factory reads `HM-B3 IS AWAY · AT FACTORY`** (`ProgramGift.PlaceAway`, `Launch/SimulationComposer.cs:76`, worded by `SimulationWords.IsAway`, `Missions/SimulationWords.cs:154`), where Robotics and Programs say
+  `HM-B3 IS AT FACTORY`. Read in the code and not played. Fix: the bot's name, `IS`, and `BotPlace.Of`, as those two have it, and `PlaceAway` goes with `BotPlace.Pad`'s second caller. Not done: it changes a word a player reads.
+
+### Outside these files
+
+- **`SimulationComposer.Readout` is read by tests alone** (`Launch/SimulationComposer.cs:325`): the screen puts the caption, the length and `AS FLOWN` in three labels of its own (`LaunchHoloscreen.cs:761`). Without it `SimulationWords.Readout` is a word only
+  tests read. Not done: four assertions read it, one of them what the presenter sees in the demo's playthrough, and the word is component 16's file.
+
+### Inside them, and left
+
+- **A bot's build is read several times for one drawing of the launch screen** (`BotReading.Of`, `Launch/LaunchComposer.cs:326`, `329` and `593`): for its lack, for whether the site takes it, and for each bay's picker again. Fix: the reading kept by bot until the next snapshot.
+  Not done: a cache is more to read, and nobody has measured the work.
+- **The key of a simulated trip is worked out on every reading of `SimulationComposer.Trip`** (`Launch/SimulationComposer.cs:301`), several times a drawing, each with the text of every program aboard. Fix: a flag that says the setup has not changed since. Not done: one more
+  state to keep right in each press.
+- **A bot's record adds up all its trips on every snapshot** (`Robotics/BotRecord.cs`), and the trips are never forgotten. Fix: keep the sum by bot and by the number of trips home. Not done: as the first.
+- **A length that is known is written as a range of three equal ones in three places** (`Launch/LaunchComposer.cs:344`, `Launch/SimulationComposer.cs:356`, `Launch/TripSamples.cs:58`). Not done: a maker of its own saves nothing but the repetition.
+- **`LaunchComposer` and `SimulationComposer` look more alike than they are.** They share one contract (`ILaunchSetup`), the words of a shut bay, and since this pass the words of a lack. Their bays, `Fill`, `BotsFor` and `ProgramsFor` were read side by side and left apart: a launch's
+  bay fills by itself and remembers a choice, takes a bot from the pad's hangar only, and gives a program by a command, and a copy's does none of it.
 
 ## The moves X1 to X3
 
