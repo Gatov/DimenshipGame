@@ -1,7 +1,7 @@
 # A Round of Simplification: Implementation Plan
 
-Status: In progress, 2026-12-29. The preparation, wave 1, the moves X1 to X3 and wave 2 are done. Wave 3 is next: X5, X4 and
-components 24 and 25, and then 16, 19, 22 and 26, which wait for `claude/computer-scans-for-sites` (*Wave 3*).
+Status: In progress, 2026-12-29. The preparation, wave 1, the moves X1 to X3 and wave 2 are done. Of wave 3, X5, X4 and
+components 24 and 25 are done, and 16, 19, 22 and 26 are next (*Wave 3*).
 The long tests are parked until mid-January 2027 (*The net's commands*).
 Review: `docs/reviews/2026-12-28-architecture-review.md` (findings B1 to B8).
 
@@ -197,9 +197,8 @@ The quick tests pass and the demo's 26 checkpoint files are `master`'s byte for 
 
 ### Wave 3: after X4 and X5
 
-`claude/demo-beat-9-c1289e`, which this wave waited for, is on `master`. **`claude/computer-scans-for-sites` is being built since 2026-12-29** and edits, by its plan, `EventNews.cs` (16), `PublisherDemo.cs` and
-`DemoPlaythrough.cs` (19), `LaunchHoloscreen.cs` (22) and `ComputingSection.cs` (26), so those four wait for it, and 24 and 25 go first. X4 edits `LaunchHoloscreen.cs` as well, in the
-part that puts the screen up, which that plan leaves alone.
+`claude/demo-beat-9-c1289e` and `claude/computer-scans-for-sites`, which this wave waited for, are both on `master` since 2026-12-29. The second edits `EventNews.cs` (16), `PublisherDemo.cs` and `DemoPlaythrough.cs` (19),
+`LaunchHoloscreen.cs` (22) and `ComputingSection.cs` (26), so 24 and 25 went first, and those four are read with its code in them.
 
 | | # | Component | Lines | Net | Look here first |
 | :-- | --: | :--- | --: | :-- | :--- |

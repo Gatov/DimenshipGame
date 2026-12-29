@@ -709,13 +709,12 @@ block, from `BlockView._CanDropData` or `BlockDropStrip._CanDropData`.
 
 ## 22. The launch screen
 
-The component waits for `claude/computer-scans-for-sites`. One fault was met before it, when the move X4 was compared in the running game.
+The component waited for `claude/computer-scans-for-sites`, which is on `master` since 2026-12-29. One fault was met before it, when the move X4 was compared in the running game, and it is mended.
 
 ### Faults, which a pass may not mend
 
 - **The site's window flashes solid white as the launch screen opens.** For about three frames of every opening with motion on, a tenth of a second at 30 frames a second, a white hexagon stands where the site's scene should be; a simulation's setup does the same. It was seen in
-  the game before X4 (`cd8366c`) and after it. The likely cause, from the code: `VeiledRow` (`LaunchHoloscreen.cs`) clips its children while the screen flickers on, and `HexWindow` (`FlightPlanStage.cs`) is itself a clip with a white mask, and a clip inside
-  a clip draws its mask. It ends when the glass settles, because the row's own clip is then switched off. Fix: hide the window while the row is veiled, or give the row's veil no clip. Not done: it changes what is drawn.
+  the game before X4 (`cd8366c`) and after it. **Mended on `master` (#155).** The row's veil was a clip and so is the window, and the engine runs one at a time: inside another it draws the inner one's white mask. The veil is gone, since it hid nothing: a row is lit or fully transparent, and what is fully transparent is not drawn.
 
 ## 23. The mission scene
 
@@ -775,7 +774,7 @@ It was read in the code of the starting commit (`eb69aca`) and not seen in the r
 
 - **A second wide drawing in a row stands under its orders.** `BriefingPanel.PlaceArtFrame` (`demo/BriefingPanel.cs:358`) puts the frame of a wide drawing where the orders' row stands, `MoveChild(_artFrame, _columns.GetIndex())`. That is above the orders when the frame has just come into the column
   behind them. When the frame stands there already, taking it out moves the orders up by one, and the same index is the place after them: the drawing goes to the foot of the glass, below the orders and ACKNOWLEDGE. It needs two briefings running with a wide drawing. DIRECTIVES 8 and 9 of the Campaign (`tune_miners`
-  and `share_field`) are the only ones, both with `shallow_rift.svg` and only a chat between them, which is a plate and leaves the panel alone. The publisher's demo ends at that chat, so neither the meeting nor a rehearsal reaches it, and a presenter's jump builds a new panel and is right. Fix: place the frame only when it has changed its parent. Not done: what is drawn would change.
+  and `share_field`) are the only ones, both with `shallow_rift.svg` and only a chat between them, which is a plate and leaves the panel alone. The publisher's demo ends at that chat, so neither the meeting nor a rehearsal reaches it, and a presenter's jump builds a new panel and is right. **Mended on `master` (`ee1d3e2`)**: the frame is moved only when it has changed its parent.
 
 ### Comments
 
