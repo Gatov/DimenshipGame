@@ -127,13 +127,12 @@ changed. No game writes such a save: it takes an edit by hand or a damaged file.
 
 ### Outside the tools' files
 
-- **What is free of a stock is worked out in four places**: `Presentation/HangarBots.cs:66`, `PadCargo.cs:49`, `SpacePreparation.cs:69` and
-  `tools/Dimenship.Replay/Controllers.cs:91`, the last of them held to at least 0. Fix: `ItemStock.Free`. Not done: `ItemStock` belongs to component 14.
+- *Done with component 14:* what is free of a stock was worked out in four places. It is `ItemStock.Free`, and the controllers' reading of it is still held to at least 0.
 - *Done with component 8:* how much of an item a storage holds was written four times. It is `StorageArchetype.CapacityOf`. All four were the same sum, multiplied and then
   divided, and none is `checked`, so it wraps where it did.
 - **"The events since I last looked" is worked out three times**: `Replay.cs:493`, `ShellModel/Missions/MissionMonitorModel.cs:522` and
   `dimenship/scripts/ui/SimulationDriver.cs:285`. Fix: one question on `WorldSnapshot`. A weak one, since each does something else when it
-  has missed some. Not done: component 14, and the callers 6 and 16.
+  has missed some. Looked at with component 14 and left: the callers are of components 6 and 16, and no line would be fewer.
 - **Four of the Replay test classes load the content for themselves**, with the same `Content` and `Catalog` and most of the same `Script` and `Run`
   (`ControllerTests.cs:17`, `ExperimentTests.cs:20`, `ReplayTests.cs:17`, `UnfinishedPlayTests.cs:17`). Fix: one helper. Not done: no signature asks
   for it, and the tests' helpers are step L2.
@@ -251,7 +250,7 @@ RUNNING ×30 over a fault. The other two were not looked for.
 
 - **What needs the player is decided in Godot code.** Which facilities, lines and alerts count, how they are summed up and which of the four words the health reads
   (`StatusBar.cs:153` to `184`, `210`, `281`) is a rule no test reaches, which the notes ask to be a projection's. Fix: a reading beside `ExecutorCondition` or in `Dimenship.ShellModel`, and the bar draws it. Not
-  done: a new type with its tests, in component 14 or 18.
+  done: a new type with its tests, which is more to read and not less, so component 14 left it. It is a change of its own.
 - **The driver's clock needs nothing of Godot but a `Node` and `PushError`.** The speeds, what PLAY returns to, the fraction of a tick and the reset when an order finishes (`SimulationDriver.cs`) have no
   test. Fix: a clock in `Dimenship.ShellModel` that the driver feeds with a frame's time. Not done: more to read, and a larger change than a pass makes.
 - **A panel says its id and its title, and `ShellRoot.RegisterPanels` says both again.** The seven agree today and nothing checks it: the rail and the pickers show one and the zone's heading the other. Fix: the panel's title from its descriptor. Not
@@ -342,7 +341,7 @@ Not done, each of them: a comment is edited where its code is, and none of this 
 
 ### Outside the catalog's files
 
-- **"An item's label, or its id when the catalog has lost it" is written six times**, and was nine until component 11 had `SimulationEngine.Orders.cs` ask `EngineOrderWorld.LabelOf` and component 12 found that a launch need not ask: `RecipeLoss.cs:78`,
+- **"An item's label, or its id when the catalog has lost it" is written six times**, and was nine until component 11 had `SimulationEngine.Orders.cs` ask `EngineOrderWorld.LabelOf` and component 12 found that a launch need not ask. Component 14 had `RecipeLoss` ask `WaitText.Name`, which is one of the six: `WaitText.cs:376`,
   `JobRecipe.cs:86`, `EngineOrderWorld.cs:200`, `CatalogWords.cs:18` and `31`, and `RoboticsScreen.cs:658`. Fix: `ContentCatalog.LabelOf(ItemId)`, as `WorldSnapshot.LabelOf` is for a facility. Few lines fewer, and six
   expressions with one name. Not done: the callers are of components 10, 13, 14, 17 and 18, and no signature sends them there.
 - *Done with component 12:* a power sink was looked up by hand in three places. It is `ContentCatalog.Sink`, and the loop inside a loop in `Resolver.Sinks` is gone.
@@ -494,6 +493,55 @@ Not done, each of them: a comment is edited where its code is, and none of this 
 - **Six places compare a transfer's quantity with what it has loaded or moved, and do not ask what is left**: `RoomWaits.cs:170`, `RoomHelp.cs:462`, `StorageMath.cs:593`, `SimulationEngine.Hauls.cs:87` and `SimulationEngine.Transport.cs:106` and `268`.
   Fix: `StillToLoad` or `StillToLand` is 0. Not done: a save may hold any number there today, and at the ends of a `long` a comparison and a subtraction part.
 - **Enrolling asks two questions behind closures for each storage and each kind of bot, on every tick** (`WorldState.EnrolArrivals`, `State/WorldState.cs:205` and `218`). Fix: loops. Not done: more to read, for work nobody has measured.
+
+## 14. The snapshot and its readings
+
+### Faults, which a pass may not mend
+
+- **A facility's queue is not always in the order its tasks get material**, which is what it says it is (`RoomReport.Queue`, `Presentation/RoomReport.cs:163`). It puts a program's task above the first task *here* that *takes* what it makes, and
+  last when none here does. `Bookings.Walk` puts it before the first task in *any* facility that *lacks* it (`Bookings.cs:209`). So one made for another factory's top order is listed last and served first, and one whose product the first order
+  here has enough of is listed above it and served after it. Read in the code and not played. Fix: the kernel's own order, put on the snapshot beside `Lacked`. Not done: it changes what the inspector lists.
+- **An order for a bot that names no destination reads `WAITING` while the bot is on its way home.** `OrderList.Status` (`Presentation/OrderList.cs:246`) asks whether the goods leave storage without the clause for a bot that `LeavesStorage`
+  (`198`) has. No screen and no shipped script places such an order, since `BotOrder` names the hangar. Read in the code and not played. Fix: ask `LeavesStorage`. Not done: it changes a word a player reads.
+
+### Comments
+
+Not done, each of them: a comment is edited where its code is, and none of this code changed.
+
+- **There is no `WaitCause`**, which the comment on `ExecutorCondition` names as its like (`Presentation/ExecutorCondition.cs:46`), and nothing is held for another plan (`22`): what a facility lacks may be booked by another task.
+- **An order has one job**, so its jobs are not "makers first" (`Presentation/OrderList.cs:23`), and `WaitText.Warnings` names no order: `HeldStock` does, by `OrderList.NameOf` (`64`).
+- **A facility's queue is `RoomReport.Queue`**, and not `OrderList.At` (`OrderList.cs:63`, `RoomReport.cs:224`), which holds the player's orders alone and is asked by the MAKE form.
+
+### Outside these files
+
+- **A bot is looked up by its id by hand in six places of the shell's models**: `LaunchComposer.cs:676`, `SimulationComposer.cs:60` and `454`, and `RoboticsScreen.cs:116`, `142` and `288`. Fix: `WorldSnapshot.Bot`, which is there since this
+  pass. No line fewer but `SimulationComposer.cs:454`. Not done: component 17's files, and no signature sends the pass there.
+- **A mission is looked up by its id by hand in seven places**: `Presentation/HangarBots.cs:45`, `FastForward.cs:95`, `SimulationComposer.cs:77`, `PastFields.cs:100`, `RoboticsRows.cs:41`, `MissionMonitorPanel.cs:88` and
+  `MissionReplayView.cs:380`. Fix: `WorldSnapshot.Mission(MissionId)`, beside the others. Not done: one of the seven is in these files, and for it alone the finder is more to read.
+- **What a bot's order takes is looked up twice for each input**: by `RecipeSupply.Of` (`Presentation/RecipeSupply.cs:36`), and by its one caller for the words (`RoboticsScreen.cs:636`). Fix: `RecipeSupply.Of(Ingredient)`, over the plan's own
+  list. About 25 lines fewer. Not done: half of it is component 17's file, and a test asserts the recipe's order through it.
+- **An unbuilt slot's card words a whole quote to read its refusal and what it takes** (`ExecutorCard.cs:289`), on every refresh. Fix: `BuildVerdict.Of(OrderPlan)`. No line fewer. Not done: component 5's file, and nobody has measured it.
+- **One order's status is found by making every order's row** (`ExecutorCard.cs:341`, `RoboticsScreen.cs:577`). Fix: `OrderList.Of(snapshot, catalog, id)`. A weak one: one more member for two callers. Not done: they are of components 5
+  and 17.
+- **An order's place in the ranking is searched for by hand** (`SnapshotBuilder.cs:408`), because an `IReadOnlyList` has no `IndexOf`. Fix: the order book answers it. About twelve lines fewer. Not done: component 13's file.
+- **"A, B and C" is put together in four places**: `WaitText.Join` (`Presentation/WaitText.cs:382`), `RunNoteText.List` (`Presentation/RunNoteText.cs:101`), `RecipeWords.cs:28` and `SimulationEngine.Programs.cs:101`. Not done: they differ in
+  case, and for no word at all `Join` answers with nothing where `List` throws.
+
+### Inside them, and left
+
+- **`ItemTiers` is read by its tests alone, but for `Commissions`** (`Presentation/ItemTiers.cs`), since the materials strip went. The one caller left asks whether an item builds a facility (`MakeTargets.cs:62`). About 125 lines, and 90 of
+  tests. Not done: the tests assert the sorting of the shipped items, and nothing that remains says it. The owner's to say whether a sorted list of the materials is coming back.
+- **So is `RecipeOrder`, but for `Begun`** (`Presentation/RecipeOrder.cs`): `For`, `UnderWay`, `Progress` and `ActiveOrders`, from when a bot was a recipe of its own. `BotOrder.Progress` asks `Begun`, and could hold it. About 60 lines, and most
+  of `RecipeOrderTests`. `AssemblyProgress.Orders` is then always 1. Not done: the tests assert that an item with two recipes has no order, which orders of an item count, and how many.
+- **`BotOrder.Repair` has no caller but its tests** (`Presentation/BotOrder.cs:57`). The Robotics screen puts the whole parts into the plan itself (`RoboticsScreen.cs:240`). Not done: the tests place their repairs with it.
+- **Members of the snapshot that only tests read**: `ResourceStock.Capacity` and `NetRatePerTick`, with `_holdCapacity`, the first argument of `Build` and the engine's `_lastDelta` behind them (`SnapshotBuilder.cs:84`,
+  `SimulationEngine.cs:26`), and the four ticks of a `TaskInstanceState` (`WorldSnapshot.cs:455`); `BuildQuote.Slot` and `Unit`; and `BotState.Serial`, which nobody reads. Without the rate a tick would no longer sum every item before and
+  after. Not done: tests assert all but the last, and a member fewer changes which two records are equal.
+- **The newest order for a slot is found by a loop in two places** (`ConstructionProgress.FindOrder`, `Presentation/ConstructionProgress.cs:189`, and `SpacePreparation.For`, `Presentation/SpacePreparation.cs:72`). Fix: `Where` and `MaxBy`.
+  About 16 lines fewer. Not done: it allocates on every refresh for each unbuilt slot, and the last order in the list is not known to be the newest, since a save's ids need not ascend.
+- **An order has one job at most, and its readings hold a list** (`OrderReading.Jobs`, `OrderRow.Jobs`). Fix: one job, or null. Not done: every reader and most of the order tests change with it, for a shape that costs a few words each.
+- **`ConstructionOrder` is an `OrderRequest` under other names** (`Presentation/ConstructionOrder.cs`). Fix: `For` gives the request. About eight lines fewer. Not done: a dozen tests read its members.
+- **`STILL TO BE GATHERED` looks out of reach** (`Presentation/WaitText.cs:231`): a source that makes something has a rate. Not done: a hand-built snapshot may have none, and the line is what keeps the sentence whole there.
 
 ## The moves X1 to X3
 

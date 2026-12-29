@@ -11,8 +11,8 @@ namespace Dimenship.Core.Presentation;
 /// <see cref="ConstructionProgress"/> and for the same reason: the inspector and the graph's
 /// card need one answer, and the kernel owning interface vocabulary would be worse than either.
 /// <para>
-/// The projection names no content id. The material comes from the snapshot
-/// (<see cref="WorldSnapshot.PreparationMaterial"/>) and the hold is the caller's argument, so the
+/// The projection names no content id. The material and the hold come from the snapshot
+/// (<see cref="WorldSnapshot.PreparationMaterial"/>, <see cref="WorldSnapshot.Hold"/>), so the
 /// kernel stays free of any shipped vessel and a scenario that calls its material something else
 /// needs no change here.
 /// </para>
@@ -50,12 +50,12 @@ public sealed record SpacePreparation(
 {
     /// <summary>
     /// Projects <paramref name="slot"/>'s space from a snapshot, or null when the vessel has no
-    /// preparation. Throws, as <see cref="ConstructionProgress.For"/> does, when the snapshot has no
-    /// such executor: a caller naming a slot that is not there has a bug to find, not a state to draw.
+    /// preparation or the snapshot, built by hand, names no hold. Throws, as <see cref="ConstructionProgress.For"/> does,
+    /// when the snapshot has no such executor: a caller naming a slot that is not there has a bug to find, not a state to draw.
     /// </summary>
-    public static SpacePreparation? For(WorldSnapshot snapshot, ExecutorId slot, StorageId hold)
+    public static SpacePreparation? For(WorldSnapshot snapshot, ExecutorId slot)
     {
-        if (snapshot.PreparationMaterial is not { } material)
+        if (snapshot.PreparationMaterial is not { } material || snapshot.Hold is not { } hold)
         {
             return null;
         }
@@ -63,11 +63,7 @@ public sealed record SpacePreparation(
         var executor = snapshot.Executor(slot)
             ?? throw new KeyNotFoundException($"No executor '{slot}' in this snapshot.");
         var space = executor.Space;
-
-        var stock = snapshot.Storage(hold)?.Items
-            .FirstOrDefault(i => i.Id == material);
-        var inHold = stock is null ? 0 : stock.Amount - stock.Held;
-
+        var inHold = snapshot.Storage(hold)?.Items.FirstOrDefault(i => i.Id == material)?.Free ?? 0;
         var remainder = space.State == SpaceState.Preparing && space.Owed > 0
             ? new OrderRequest(new ItemAmount(material, space.Owed), executor.LocalStorage)
             : null;

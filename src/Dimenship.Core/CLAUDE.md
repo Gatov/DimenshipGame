@@ -156,7 +156,7 @@ and `2026-12-25-bot-equipment-and-robotics-design.md` ("the equipment spec").
 - `HangarBots` is who is in a hangar, who with a tool for a purpose is free to fly, in roster order, and how many places are taken (`Count`); `CrewNames` is a trip's bots by bay, for
   every view that says who did what (`RunNoteText.Of` takes it), and `BotNames` what one bot is called, on the roster or lost.
 - `PadMissions` and `PadCargo` are a pad's current mission and its UNLOAD, written once so that no two views filter them differently.
-- `StockLocations` and `HeldStock` say where an item is and who has set it aside, a task that booked it included (`WorldSnapshot.Booked`). Free is `Amount − Held` everywhere.
+- `StockLocations` and `HeldStock` say where an item is and who has set it aside, a task that booked it included (`WorldSnapshot.Booked`). What is free is `ItemStock.Free` everywhere.
 - `SpacePreparation` is one slot's space. Its `Owed` is already net of what orders still send, so a covered space offers nothing.
 
 ## Determinism contract

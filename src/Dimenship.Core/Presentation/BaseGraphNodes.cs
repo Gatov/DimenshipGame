@@ -37,21 +37,13 @@ public static class BaseGraphNodes
     public static IReadOnlyDictionary<StorageId, NodePlacement> DrawnStorages(
         BaseGraphLayout layout, IEnumerable<(ExecutorId Facility, StorageId Buffer)> buffers)
     {
-        var drawn = new Dictionary<StorageId, NodePlacement>();
-
-        foreach (var (storage, placement) in layout.Storages)
-        {
-            drawn[storage] = placement;
-        }
-
+        var drawn = new Dictionary<StorageId, NodePlacement>(layout.Storages);
         foreach (var (facility, buffer) in buffers)
         {
-            if (drawn.ContainsKey(buffer) || !layout.Producers.TryGetValue(facility, out var owner))
+            if (layout.Producers.TryGetValue(facility, out var owner))
             {
-                continue;
+                drawn.TryAdd(buffer, owner);
             }
-
-            drawn[buffer] = owner;
         }
 
         return drawn;

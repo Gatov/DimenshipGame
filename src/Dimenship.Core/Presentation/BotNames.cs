@@ -17,7 +17,7 @@ public static class BotNames
     public static string? Of(WorldSnapshot snapshot, BotId bot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
-        if (snapshot.Bots.FirstOrDefault(b => b.Id == bot) is { } aboard)
+        if (snapshot.Bot(bot) is { } aboard)
         {
             return aboard.Name;
         }

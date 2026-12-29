@@ -88,7 +88,7 @@ public sealed class ControllerContext
     public long FreeInHold(ItemId item)
     {
         var stock = Snapshot.Storage(Hold)!.Items.FirstOrDefault(i => i.Id == item);
-        return stock is null ? 0 : Math.Max(0, stock.Amount - stock.Held);
+        return stock is null ? 0 : Math.Max(0, stock.Free);
     }
 
     /// <summary>One command through <see cref="SimulationEngine.Execute"/>.</summary>

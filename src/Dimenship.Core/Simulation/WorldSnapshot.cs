@@ -17,14 +17,20 @@ public sealed record ResourceStock(ItemId Id, long Amount, long Capacity, long N
 
 /// <summary>
 /// One item's position in one storage. <paramref name="Amount"/> is what is physically present;
-/// <paramref name="Held"/> is the part of it that is not free, and the difference is free: what a
+/// <paramref name="Held"/> is the part of it that is not free: what a
 /// room's call or an order's delivery has set aside and its line has not loaded yet (room programs
 /// spec, Decision 4; <see cref="StorageMath.SetAside"/>), and in the main storage what the tasks have booked besides
-/// (<see cref="WorldSnapshot.Booked"/>). Every reader asks the same question of it,
-/// how much a new task could be given now: an order plans from free stock, and a reading that left the set-aside part
-/// in would offer the player material another task gets. An eject alone may take booked stock, which is then lacked. It counted what the old committed plans held there too, until the plans went (Task 12).
+/// (<see cref="WorldSnapshot.Booked"/>).
 /// </summary>
-public sealed record ItemStock(ItemId Id, long Amount, long Capacity, long Held);
+public sealed record ItemStock(ItemId Id, long Amount, long Capacity, long Held)
+{
+    /// <summary>
+    /// How much a new task could be given now. Every reader asks this: an order plans from free stock, and a reading that left
+    /// the set-aside part in would offer the player material another task gets. An eject alone may take booked stock, which is
+    /// then lacked.
+    /// </summary>
+    public long Free => Amount - Held;
+}
 
 /// <summary>
 /// One storage location's contents. Items are listed in world item order, including items the
@@ -552,7 +558,7 @@ public sealed record WorldSnapshot(
     public OrderReading? Owning(TaskId job) => Orders.FirstOrDefault(o => o.Jobs.Any(j => j.Id == job));
 
     /// <summary>
-    /// The facility with this id, or null. Null and never a throw, here and in the three below, because an id
+    /// The facility with this id, or null. Null and never a throw, here and in those below, because an id
     /// outlives what it names: a selection, an event or a saved view can name something this snapshot does not
     /// carry, and each reader once wrote its own search and its own answer to that. A reader for which a missing
     /// one is a bug says so beside the call.
@@ -571,6 +577,9 @@ public sealed record WorldSnapshot(
 
     /// <summary>The order with this id, or null for one the book has let go of.</summary>
     public OrderReading? Order(OrderId id) => Orders.FirstOrDefault(o => o.Id == id);
+
+    /// <summary>The bot with this id, or null for one a trip lost, whose name <see cref="Presentation.BotNames"/> still has.</summary>
+    public BotState? Bot(BotId id) => Bots.FirstOrDefault(b => b.Id == id);
 
     /// <summary>A facility's label, or its id for one the snapshot does not carry, which only a hand-built one lacks.</summary>
     public string LabelOf(ExecutorId facility) => Executor(facility)?.Label ?? facility.Value;

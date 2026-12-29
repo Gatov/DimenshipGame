@@ -111,6 +111,10 @@ internal sealed class SnapshotBuilder
         var executors = new List<ExecutorState>(_state.Vessel.Facilities.Count);
         foreach (var executor in _state.Vessel.Facilities)
         {
+            // The ticks are worked out and never stored: a saved countdown would drift from the ticks worked at the first
+            // postponement. Neither the recipe's energy nor the facility's run can change under a run, so its length stands.
+            var run = _resolve.CurrentOf(executor) is { RunActive: true } inHand ? inHand : null;
+            var runTicks = run is null ? 0 : _resolve.Shape(executor, run.Job).TicksOf(run.RunLots);
             executors.Add(new ExecutorState(
                 executor.Id,
                 executor.Archetype,
@@ -122,14 +126,12 @@ internal sealed class SnapshotBuilder
                 executor.Configured,
                 executor.Current,
                 executor.PowerDrawLastTick,
-                RunTicksRemaining(executor),
-                RunTicksTotal(executor),
+                run is null ? 0 : Math.Max(0, runTicks - run.TicksDoneThisRun),
+                runTicks,
                 executor.SwitchOverRemaining,
                 executor.BlockReason,
                 Reading(executor.Utilization),
-                _resolve.CurrentOf(executor) is { RunActive: true } running
-                    ? JobRecipe.Made(_catalog, running)
-                    : null,
+                run is null ? null : JobRecipe.Made(_catalog, run),
                 executor.SwitchTarget is { } target && executor.SwitchOverRemaining > 0 && _state.Tasks.Task(target) is { } loading
                     ? JobRecipe.SetupOf(loading.Job)
                     : null,
@@ -256,10 +258,7 @@ internal sealed class SnapshotBuilder
         var seen = _catalog.Stratum(mission.Target)?.Field is null || MissionPhases.HasArrived(mission.Phase);
         return new MissionState(
             mission.Id, mission.Target, mission.Dock, mission.Kind, mission.Phase, mission.DepartedAtTick,
-            mission.Phase is MissionPhase.Preparing or MissionPhase.Outbound or MissionPhase.Working
-                or MissionPhase.Inbound
-                ? mission.ArrivesAtTick
-                : null,
+            MissionPhases.IsUnderWay(mission.Phase) && !MissionPhases.HasDocked(mission.Phase) ? mission.ArrivesAtTick : null,
             mission.Manifest.ToList(), mission.Bays.ToList(), mission.Destination,
             seen ? _resolve.WorkOf(mission) : null, seen ? _resolve.RunOf(mission) : null,
             mission.Crew.ToList(), mission.FieldSeed)
@@ -510,32 +509,6 @@ internal sealed class SnapshotBuilder
     }
 
     /// <summary>
-    /// Ticks left on the run in progress, derived from the ticks already worked rather than stored
-    /// separately. One source of truth: a stored countdown and a count of ticks worked would
-    /// drift apart the first time a run was postponed.
-    /// </summary>
-    private long RunTicksRemaining(FacilityInstance executor)
-    {
-        return _resolve.CurrentOf(executor) is { RunActive: true } task ? Math.Max(0, RunTicksTotal(executor) - task.TicksDoneThisRun) : 0;
-    }
-
-    /// <summary>
-    /// Ticks a whole run costs, derived the same way and for the same reason. Neither the
-    /// schematic's energy nor the facility's run can change while a run is in progress, so
-    /// this is fixed from the moment the run starts without needing a field to hold it — and a
-    /// postponement, which does no work, cannot move it.
-    /// </summary>
-    private long RunTicksTotal(FacilityInstance executor)
-    {
-        if (_resolve.CurrentOf(executor) is not { RunActive: true } task)
-        {
-            return 0;
-        }
-
-        return _resolve.Shape(executor, task.Job).TicksOf(task.RunLots);
-    }
-
-    /// <summary>
     /// How full the belt is, in permille of <see cref="Resolver.Capacity"/>. Quantities are summed
     /// across items rather than converted to volume, because throughput — the number capacity is
     /// built from — is itself a quantity a tick and not a volume a tick.
@@ -553,31 +526,16 @@ internal sealed class SnapshotBuilder
     /// </summary>
     private static IReadOnlyList<BeltCargo> Cargo(TransportInstance line)
     {
-        var order = new List<ItemId>();
-        var totals = new Dictionary<ItemId, long>();
+        var totals = new List<ItemAmount>();
         foreach (var slot in line.Belt)
         {
-            if (slot is null)
+            if (slot is not null)
             {
-                continue;
+                StorageMath.AddTo(totals, slot.Item, slot.Quantity);
             }
-
-            if (!totals.ContainsKey(slot.Item))
-            {
-                order.Add(slot.Item);
-                totals[slot.Item] = 0;
-            }
-
-            totals[slot.Item] += slot.Quantity;
         }
 
-        var cargo = new List<BeltCargo>(order.Count);
-        foreach (var item in order)
-        {
-            cargo.Add(new BeltCargo(item, totals[item]));
-        }
-
-        return cargo;
+        return totals.ConvertAll(total => new BeltCargo(total.Item, total.Quantity));
     }
 
     /// <summary>
