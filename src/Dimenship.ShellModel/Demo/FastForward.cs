@@ -92,7 +92,7 @@ public static class FastForward
             if (!MissionPhases.IsUnderWay(mission.Phase))
                 continue;
 
-            var after = now.Missions.FirstOrDefault(m => m.Id == mission.Id);
+            var after = now.Mission(mission.Id);
             if (after is not null && !MissionPhases.IsUnderWay(after.Phase))
                 return true;
         }

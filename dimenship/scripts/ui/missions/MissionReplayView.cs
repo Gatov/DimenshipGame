@@ -73,13 +73,7 @@ public sealed partial class MissionReplayView : VBoxContainer
     private readonly Control _body;
     private readonly ReplayLanesView _lanesView;
 
-    /// <summary>
-    /// The lanes of the trip being played, as the model made them when the replay opened, or null for one with none: a
-    /// site with no field, the corridor's.
-    /// </summary>
-    private ReplayLanes? _lanes;
-
-    /// <summary>The model the replay is of: its reasons and the lane picked are read from it, and a press on a lane told to it.</summary>
+    /// <summary>The model the replay is of: its lanes, its reasons and the lane picked are read from it, and a press on a lane told to it.</summary>
     private MissionMonitorModel? _model;
 
     /// <summary>The line under the lanes, laid out by <see cref="Place"/> with them, and its words.</summary>
@@ -119,9 +113,6 @@ public sealed partial class MissionReplayView : VBoxContainer
 
     /// <summary>The gifts the row shows, so its buttons are built again only when they change.</summary>
     private IReadOnlyList<ProgramGift> _offered = Array.Empty<ProgramGift>();
-
-    /// <summary>The trip SIMULATE opens the setup on: the one being replayed, while its field is on offer.</summary>
-    private MissionId? _again;
 
     private string _padWord = "";
 
@@ -168,9 +159,7 @@ public sealed partial class MissionReplayView : VBoxContainer
 
         _sentence = new PanelContainer { Visible = false };
         _sentence.AddThemeStyleboxOverride("panel", ShellTheme.LineBox());
-        _said = ShellTheme.Text("", ShellTheme.Tag);
-        _said.ClipText = true;
-        _said.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        _said = ShellTheme.Clipped("", ShellTheme.Tag);
         _said.VerticalAlignment = VerticalAlignment.Center;
         _said.MouseFilter = MouseFilterEnum.Ignore;
         _sentence.AddChild(_said);
@@ -222,14 +211,9 @@ public sealed partial class MissionReplayView : VBoxContainer
         _newer.Visible = false;
         row.AddChild(_newer);
 
+        // Seen only beside a replay of a trip that offers its field, which is the one it opens the setup on.
         _simulate = new Button { Text = SimulationWords.Simulate, Visible = false };
-        _simulate.Pressed += () =>
-        {
-            if (_again is { } trip)
-            {
-                _context.Actions.SimulationRequested(trip);
-            }
-        };
+        _simulate.Pressed += () => _context.Actions.SimulationRequested(_replay!.Mission.Id);
         row.AddChild(_simulate);
 
         _changeCrew = new Button { Text = SimulationWords.ChangeCrew, Visible = false };
@@ -238,7 +222,6 @@ public sealed partial class MissionReplayView : VBoxContainer
 
         // The scrub keeps the larger share of the spare width: it is the control, and a gift is a sentence.
         _gifts = new HBoxContainer { Visible = false, SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsStretchRatio = 0.6f };
-        _gifts.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
         row.AddChild(_gifts);
 
         var close = new Button { Text = "CLOSE", Icon = IconSlot.Load("control", "close") };
@@ -270,8 +253,7 @@ public sealed partial class MissionReplayView : VBoxContainer
             _dragging = false;
             _feed.Forget();
 
-            _lanes = model.Lanes;
-            _lanesView.Show(_lanes);
+            _lanesView.Show(model.Lanes);
             _newer.Visible = replay.UnderNewerRules;
             Place();
             Present(replay, 0);
@@ -288,7 +270,7 @@ public sealed partial class MissionReplayView : VBoxContainer
     private void Place()
     {
         var gap = GetThemeConstant("separation");
-        var high = ReplayLaneLayout.HeightIn((int)_body.Size.Y - gap, _lanes?.All.Count ?? 0);
+        var high = ReplayLaneLayout.HeightIn((int)_body.Size.Y - gap, _model?.Lanes?.All.Count ?? 0);
         var line = high > 0 ? ReplayLaneLayout.SentenceLine : 0;
 
         _lanesView.Visible = high > 0;
@@ -297,7 +279,6 @@ public sealed partial class MissionReplayView : VBoxContainer
         _sentence.Visible = high > 0;
         _sentence.Position = new Vector2(0, _body.Size.Y - line + SentenceLead);
         _sentence.Size = new Vector2(_body.Size.X, Math.Max(0, line - SentenceLead));
-        _feed.Position = Vector2.Zero;
         _feed.Beside = high > 0 ? high + line + gap : 0;
         _feed.Size = new Vector2(_body.Size.X, _body.Size.Y - _feed.Beside);
     }
@@ -342,7 +323,7 @@ public sealed partial class MissionReplayView : VBoxContainer
         var spare = _lanesView.Visible
             ? ReplayLaneLayout.LegendSpare(_lanesView.LegendNeed, _lanesView.Size.X - end - given, _scrub.Size.X + given)
             : 0f;
-        if (spare > 0f != _legendRoom.Visible || _legendRoom.CustomMinimumSize.X != spare)
+        if (_legendRoom.CustomMinimumSize.X != spare)
         {
             _legendRoom.CustomMinimumSize = new Vector2(spare, 0);
             _legendRoom.Visible = spare > 0f;
@@ -376,12 +357,9 @@ public sealed partial class MissionReplayView : VBoxContainer
 
         // Asked of the trip as the vessel has it: the replay's own record is the trip at the moment on screen, which is
         // not home until its end. A simulation's record is no trip of the vessel's, so it finds none.
-        _again = simulation is null
-            && snapshot.Missions.FirstOrDefault(m => m.Id == replay.Mission.Id) is { } trip
-            && TripLog.CanSimulate(trip, snapshot, _context.Catalog)
-                ? trip.Id
-                : null;
-        _simulate.Visible = _again is not null;
+        _simulate.Visible = simulation is null
+            && snapshot.Mission(replay.Mission.Id) is { } trip
+            && TripLog.CanSimulate(trip, snapshot, _context.Catalog);
 
         // Off while the computer has no room for one, with the reason. CHANGE CREW never is: its simulation is open already.
         var hold = SimulationGate.Hold(snapshot);
@@ -416,8 +394,7 @@ public sealed partial class MissionReplayView : VBoxContainer
             };
 
             // Disabled while the kernel would refuse it, so a press is taken; the next snapshot drops the button.
-            var command = gift.Command;
-            button.Pressed += () => _context.Actions.Execute(command);
+            button.Pressed += () => _context.Actions.Execute(gift.Command);
             _gifts.AddChild(button);
         }
     }
@@ -450,7 +427,7 @@ public sealed partial class MissionReplayView : VBoxContainer
 
             // The report stands once the craft is home, as a trip's does, and is the lanes': the report's lines, each with
             // the moment it is about. A trip with no lanes has no run and so no report.
-            var report = MissionPhases.IsHome(replay.Mission.Phase) && _lanes is { } lanes ? lanes.Report : Array.Empty<ReportLine>();
+            var report = MissionPhases.IsHome(replay.Mission.Phase) && _model?.Lanes is { } lanes ? lanes.Report : Array.Empty<ReportLine>();
             if (_simulation is not null)
             {
                 _feed.Show(

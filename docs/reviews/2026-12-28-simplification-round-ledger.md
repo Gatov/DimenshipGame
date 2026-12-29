@@ -197,9 +197,9 @@ Both were read in the code of the starting commit (`8b67ed4`) and not seen in th
   done: component 26.
 - **Six loops still empty a container by hand** where `ShellTheme.Clear` does it: `demo/BriefingPanel.cs:399`, `demo/ObjectiveChecklist.cs:69` and
   `launch/LaunchHoloscreen.cs:875`, `1040`, `1133` and `1210`. Not done: components 22 and 25.
-- **A dashed outline round a box is still worked out by hand in four places**: `widgets/FittingBox.cs:249` and `339`, `launch/LaunchHoloscreen.cs:1001` and
-  `missions/MissionFeedView.cs:284`. `ShellTheme.DrawDashedBox` is there since component 20, which gave it the card's outline (an inset below zero) and the dashed chip's. The same numbers come
-  out of it for the other four, compared mark by mark. Not done: components 22 and 24.
+- **A dashed outline round a box is still worked out by hand in three places**: `widgets/FittingBox.cs:249` and `339` and `launch/LaunchHoloscreen.cs:1001`.
+  `ShellTheme.DrawDashedBox` is there since component 20, which gave it the card's outline (an inset below zero) and the dashed chip's. The same numbers come
+  out of it for the other three, compared mark by mark. The marked feed's was a fourth, and asks for it since component 24. Not done: component 22.
 - **A reading in a colour and a size of its own is put together by hand in ten places**: `ShellTheme.Value`, then the two overrides. At micro size `NodeCard.RowText`, `StatusBar.cs:328`,
   `launch/FlightPlanStage.cs:571`, `launch/TripBar.cs:179`, `launch/LaunchHoloscreen.cs:608` and `panels/PadControls.cs:220`; at others `LaunchHoloscreen.cs:576` and `581`, `demo/BriefingPanel.cs:137` and
   `panels/inspector/ComputingSection.cs:286`. Fix: `ShellTheme.Reading(Color colour, int size)`, two lines fewer at each. Not done with component 20: nothing in its files would call it. With component 22, which has five of them, and which then
@@ -511,8 +511,8 @@ Not done, each of them: a comment is edited where its code is, and none of this 
 ### Outside these files
 
 - *Done with component 17:* a bot was looked up by its id by hand in eight places of the shell's models, two of them only to ask whether it is there. They ask `WorldSnapshot.Bot`.
-- **A mission is looked up by its id by hand in six places**: `Presentation/HangarBots.cs:45`, `FastForward.cs:95`, `PastFields.cs:100`, `RoboticsRows.cs:48`, `MissionMonitorPanel.cs:88` and
-  `MissionReplayView.cs:380`. It was seven until component 17 had a gift ask `BotPlace.Pad`. Fix: `WorldSnapshot.Mission(MissionId)`, beside the others. Not done: one of the six is in these files, and for it alone the finder is more to read.
+- *Done with component 24:* a mission was looked up by its id by hand in six places. Five ask `WorldSnapshot.Mission` now, beside the other finders. The sixth, `RoboticsRows.cs:48`, asks for the trip its bot is on with `First`, which throws where there is
+  none, and stays so.
 - *Done with component 17:* what a bot's order takes was looked up twice for each input. `RecipeSupply.Of` reads one line of the plan, the screen lists the plan's own lines, and the test that a recipe's inputs are all listed in its order holds
   a real plan to it.
 - **An unbuilt slot's card words a whole quote to read its refusal and what it takes** (`ExecutorCard.cs:289`), on every refresh. Fix: `BuildVerdict.Of(OrderPlan)`. No line fewer. Not done: component 5's file, and nobody has measured it.
@@ -688,12 +688,13 @@ block, from `BlockView._CanDropData` or `BlockDropStrip._CanDropData`.
 
 ### Outside these files
 
-- **A label that wraps is set up by hand in some thirty places** in 17 files of components 5, 20, 22 and 24 to 26, half of them under `panels/`. Fix: `ShellTheme.Wrapped`, which this pass made of the three copies in
-  its own files. A line saved at each. Not done: those components.
+- **A label that wraps is set up by hand in some thirty places** in 15 files of components 5, 20, 22, 25 and 26, half of them under `panels/`. Fix: `ShellTheme.Wrapped`, which this pass made of the three copies in
+  its own files. A line saved at each. The feed's went with component 24. Not done: those components.
 - **A refusal is put on its line by hand in three more places**: `panels/EjectControls.cs:153`, `panels/OrderCards.cs:480` and `panels/inspector/Sections.cs:146`. Fix: `ShellTheme.Say`, the same two lines. Not done: component 26.
 - **A frame's entry carries its drawing's source, and nobody reads it for a frame.** `FrameArtLibrary.Read` puts the text in `FrameArtEntry.Svg` (`widgets/FrameArtEntry.cs:10`), and the card draws `BotArt.Picture` through `DemoArtLibrary`, the frame with its tool on
   it. Only the craft's entry is asked for it (`launch/FlightPlanStage.cs:426`). Fix: the field goes to the craft's library. Not done: the record is component 22's.
-- **The space between a row's or a column's controls is set by its theme name in 159 places.** Fix: two factories on `ShellTheme` that take the space, `FacilityEditor.Line` and `BotCardView.Line` being two already. Not done: it touches every screen, and is a step of its own if it is one.
+- **The space between a row's or a column's controls is set by its theme name in some 155 places.** Fix: two factories on `ShellTheme` that take the space, `FacilityEditor.Line` and `BotCardView.Line` being two already. Not done: it touches every screen, and is a step of its own if it is one.
+  **Some forty of them say what the theme says already** (`SpaceMd` in an `HBoxContainer`, `SpaceSm` in a `VBoxContainer`, `ShellTheme.cs:280`), and there the line only goes, as it did at four rows of component 24's.
 - **An item's row, an icon beside words that wrap, is made in `robotics/CardStripView.cs:110` and in `panels/MakeControls.cs:239`.** The two differ in where the icon stands. Not done: component 26, and which of the two is meant changes what is drawn.
 
 ### Inside them, and left
@@ -729,6 +730,33 @@ Both were read in the code of the starting commit (`ef98374`) and then seen wher
 - **The fight has a cargo bar and a dot of its own beside the field's `Readings` and `Locator`** (`MissionScene.Fight.cs`). They look like copies and are not: another size, another place, and no ring round the dot. Not done: it changes what is drawn.
 - **Posing the evidence bot and the cleaner makes two or three dictionaries and as many arrays on every frame** (`CovertStage.DrawBot`, `DrawCleaner`). Fix: keep them and fill them again. Not done: more to read, for work nobody has measured.
 - **Several fields of `MissionScene` hold what was last shown** (`_rockShown`, `_wornMilliTick`, `_presented` and `_presentedSub`, `_sinceArrival`). Each keeps a paused feed or a moving camera from doing the frame's work over, and each was looked at: none can be worked out from another. The hull's and the drive's went to `Actor.Strength`.
+
+## 24. The Mission Monitor
+
+No fault was found in these files. Everything here was read in the code of the starting commit (`4d7db32`).
+
+### Outside these files
+
+- **Two rules of the Missions panel stand in Godot code no test reaches**: which event a pad's ticker shows, the latest that is about the pad (`MissionMonitorPanel.LatestNaming`), and that the comparison with the trip before leads the report of a
+  live feed and of no replay (`MissionMonitorPanel.cs:240`). Fix: both on `MissionMonitorModel`, beside `ReportOf` and `Compared`, with a test each. Not done: component 16.
+- **A pad is named `PAD 1` by two rules**, `MissionMonitorPanel.PadWord` and `MissionMonitorModel.PadName`. They are not the same: a pad that is not there reads its id in capitals in the one and `PAD 0` in the other, and the second lists the vessel's
+  facilities on each call. Fix: one, over the list of pads, with one answer for a pad that is not there. Not done: component 16, and one of the two answers changes.
+- **A landed trip's report and its comparison are worded again on every snapshot** while its feed stays in the main space (`MissionMonitorPanel.cs:238`), and the feed then finds them the same as before. Fix: keep them for the trip and its phase. Not done: more to read, for work
+  nobody has measured.
+- **A label cut with an ellipsis is set up by hand in two more places**: `panels/OrderCards.cs:264` and `panels/RoomControls.cs:279`. Fix: `ShellTheme.Clipped`, which this pass made of the four copies in its own files. Not done: component 26.
+- **A command that is off with its reason as its tooltip, and out of the Tab order with it, is written out in five places**: `missions/MissionReplayView.cs` at `366` and `391`, `panels/inspector/ComputingSection.cs:235`, `launch/LaunchHoloscreen.cs:638` and
+  `widgets/FittingBox.cs:205`. Fix: `ShellTheme.Hold(Button, string? reason)`. Not done: components 22 and 26, two of the five say something else as well, and `ComputingSection.cs` is being changed on another branch.
+- **The feed's `Reading` and the replay's clock are the `Value` label at micro size** that component 22 is to make as `ShellTheme.Reading` (section 20). Theirs set the size and no colour, so the factory's colour is best left out where none is given.
+
+### Inside them, and left
+
+- **The feed and the card bind a trip to its scene in much the same words** (`MissionFeedView.Bind`, `MissionCard.Bind`), which is what this component was listed for. What the two share is the question to `SiteTimelines.For`, the call of `MissionScene.Bind` and a flag for whether there is a scene. The feed then clears its readings and
+  its camera and words a problem, and the card hides its still. One piece for both would take the site, the trip, the scene and what to do without one, which is more to read than the two.
+- **A card is two kinds of card in one class**, a pad's and the events', with several fields that only one of the two has. Fix: a class each over a common one. Not done: a script more, and the heading, the press and the square are the same.
+- **The feed keeps the last moment it showed, the last readings it wrote and the last event it worded** (`_shown`, `_readings`, `_lastEvent`). None can be worked out from another: the first saves the work of a paused frame, the second the writing of a reading that has not changed, and the third the wording of an event.
+- **The panel asks whether a pad is ready, and so does the model** (`MissionMonitorPanel.OnSelectionChanged`, `MissionMonitorModel.Choose`). Without the panel's question a click on any other facility would draw the panel once more. Not done.
+- **The replay keeps the simulation it plays beside the model that has it** (`MissionReplayView._simulation`). It looks like the lanes, which are now read off the model. But CLOSE SIMULATION clears the model and leaves the view up until the
+  shell's next step, and a simulation shown in between without its chip would pass for a trip that was flown. Nothing draws in between today. The field says so whatever the order of a frame's steps, so it stays.
 
 ## The moves X1 to X3
 

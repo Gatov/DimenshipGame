@@ -149,13 +149,7 @@ public sealed partial class ReplayLanesView : Control
     /// The room the legend needs right of the scrub's end, its own spacing included, and nothing with no lanes. The
     /// replay view asks it so the scrub can give the room up (<see cref="ReplayLaneLayout.LegendSpare"/>).
     /// </summary>
-    public float LegendNeed
-    {
-        get
-        {
-            return _lanes is { All.Count: > 0 } lanes ? Legend(lanes).Need : 0f;
-        }
-    }
+    public float LegendNeed => _lanes is { All.Count: > 0 } lanes ? Legend(lanes).Need : 0f;
 
     private LegendOf Legend(ReplayLanes lanes)
     {
@@ -422,7 +416,7 @@ public sealed partial class ReplayLanesView : Control
 
     /// <summary>The lane whose name is under <paramref name="at"/>, left of the lanes themselves, or -1.</summary>
     private int NameAt(Vector2 at) =>
-        _lanes is { } lanes && at.X >= 0f && !OverLanes(at.X) && at.X < _left ? ReplayLaneLayout.LaneAt(at.Y, lanes.All.Count) : -1;
+        _lanes is { } lanes && at.X >= 0f && at.X < _left - ReplayLaneLayout.MarkReach ? ReplayLaneLayout.LaneAt(at.Y, lanes.All.Count) : -1;
 
     /// <summary>The mark the pointer means at <paramref name="at"/>, with its lane's number, or null.</summary>
     private (int Lane, LaneMark Mark)? MarkAt(Vector2 at)
@@ -450,7 +444,7 @@ public sealed partial class ReplayLanesView : Control
     /// </summary>
     public override string _GetTooltip(Vector2 atPosition)
     {
-        if (_lanes is not { } lanes || _right <= _left)
+        if (Shown is not { } lanes)
         {
             return "";
         }
@@ -468,7 +462,7 @@ public sealed partial class ReplayLanesView : Control
 
     public override void _GuiInput(InputEvent @event)
     {
-        if (_lanes is not { } lanes || _right <= _left)
+        if (Shown is not { } lanes)
         {
             return;
         }

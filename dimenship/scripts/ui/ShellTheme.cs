@@ -124,6 +124,18 @@ public static class ShellTheme
         return label;
     }
 
+    /// <summary>
+    /// A label cut with an ellipsis where it has less room than its words need. It asks for no width, so it never widens what
+    /// it stands in, and in a row one that does not expand is drawn at none.
+    /// </summary>
+    public static Label Clipped(string text, string variation)
+    {
+        var label = Text(text, variation);
+        label.ClipText = true;
+        label.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        return label;
+    }
+
     /// <summary>Puts words on a line, and hides the line while there are none: an empty label still holds its height open in a column.</summary>
     public static void Say(Label line, string? words)
     {

@@ -81,7 +81,6 @@ public sealed partial class MissionFeedView : Control
     /// short for it, so whoever shows a mark keeps the word somewhere that does not: the replay's row of controls.
     /// </summary>
     private readonly PanelContainer _mark;
-    private readonly Label _markWord;
     private readonly Control _edge;
     private string? _marked;
 
@@ -94,7 +93,7 @@ public sealed partial class MissionFeedView : Control
 
     /// <summary>
     /// The narrowest view, in pixels, whose header has room for <see cref="Source"/> without cutting the title short. A
-    /// marked view is that much wider before it shows the line (<see cref="SourceRoom"/>), since the mark stands first.
+    /// marked view is wider by its mark before it shows the line (<see cref="FitSource"/>), since the mark stands first.
     /// </summary>
     private const int SourceWidth = 640;
 
@@ -166,17 +165,12 @@ public sealed partial class MissionFeedView : Control
     private bool _hasScene;
 
     /// <summary>
-    /// The window's corner in canvas units, unrounded so a slow ease still moves; null until the first
-    /// frame of a trip, which takes its target whole.
+    /// The window's corner in canvas units, unrounded so a slow ease still moves; null until a presented
+    /// moment of the trip is framed, and until then every frame takes its target whole. Kept any sooner, it
+    /// would be the dock's (where a trip not yet presented rests), and the camera would then ease from there
+    /// to the drone, a pan across a scene just opened.
     /// </summary>
     private (double X, double Y)? _camera;
-
-    /// <summary>
-    /// Set by a new trip and cleared by the first frame that frames a presented moment: the camera
-    /// takes that frame whole. Cleared any sooner, it would frame the dock (where a trip not yet
-    /// presented rests) and then ease from there to the drone, a pan across a scene just opened.
-    /// </summary>
-    private bool _snap;
 
     /// <summary>The moment, and the whole tick of its phase, that <see cref="Readings"/> were last worked out for.</summary>
     private (TripMoment Moment, long? PhaseTick)? _shown;
@@ -184,8 +178,8 @@ public sealed partial class MissionFeedView : Control
     /// <summary>What the header and the bar last showed; null after a bind or an ending, so the next reading writes them.</summary>
     private Shown? _readings;
 
-    /// <summary>The mission and phase the readings of an ending were written for, so a cancelled trip's are written once.</summary>
-    private (MissionId Mission, MissionPhase Phase)? _ended;
+    /// <summary>Whether the bound trip's ending is written (<see cref="Ended"/>), so it is written once.</summary>
+    private bool _ended;
 
     /// <summary>The latest event the ticker last worded, so an unchanged one is not worded again.</summary>
     private SimEvent? _lastEvent;
@@ -201,19 +195,17 @@ public sealed partial class MissionFeedView : Control
         _scene.ProblemFound += FallBack;
         AddChild(_scene);
 
-        _problem = ShellTheme.Text("", ShellTheme.Note);
-        _problem.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _problem = ShellTheme.Wrapped("", ShellTheme.Note);
         _problem.HorizontalAlignment = HorizontalAlignment.Center;
         _problem.VerticalAlignment = VerticalAlignment.Center;
         _problem.Visible = false;
         AddChild(_problem);
 
         _header = ShellTheme.ScrimStrip();
-        var top = Row();
+        var top = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         _header.AddChild(top);
 
         _mark = ShellTheme.LitChip("");
-        _markWord = _mark.GetChild<Label>(0);
         _mark.Visible = false;
         top.AddChild(_mark);
 
@@ -233,7 +225,7 @@ public sealed partial class MissionFeedView : Control
         top.AddChild(_home);
 
         _footer = ShellTheme.ScrimStrip();
-        var bottom = Row();
+        var bottom = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         _footer.AddChild(bottom);
 
         _barCaption = ShellTheme.Text("", ShellTheme.Caption);
@@ -274,20 +266,16 @@ public sealed partial class MissionFeedView : Control
     /// <summary>The dashed edge of a marked view, half a line in from the view's own so none of it is clipped.</summary>
     private void DrawEdge()
     {
-        if (_marked is null)
+        if (_marked is not null)
         {
-            return;
+            const float line = 1.5f;
+            ShellTheme.DrawDashedBox(_edge, _edge.Size, inset: line / 2f, ShellPalette.Projection, line);
         }
-
-        const float line = 1.5f;
-        var a = new Vector2(line / 2f, line / 2f);
-        var b = _edge.Size - a;
-        ShellTheme.DrawDashedPolyline(
-            _edge, [a, new Vector2(b.X, a.Y), b, new Vector2(a.X, b.Y), a], ShellPalette.Projection, line);
     }
 
-    /// <summary>The width from which the scene line is shown.</summary>
-    private float SourceRoom => SourceWidth + (_mark.Visible ? _mark.GetCombinedMinimumSize().X + ShellPalette.SpaceMd : 0f);
+    /// <summary>Shows the scene line where there is a scene for it to be about and the header has room for it.</summary>
+    private void FitSource() => _source.Visible = _hasScene
+        && Size.X >= SourceWidth + (_mark.Visible ? _mark.GetCombinedMinimumSize().X + ShellPalette.SpaceMd : 0f);
 
     /// <summary>Shows <paramref name="lines"/> in the report strip, rebuilding it only when they change.</summary>
     private void ShowReport(IReadOnlyList<ReportLine> lines)
@@ -393,8 +381,8 @@ public sealed partial class MissionFeedView : Control
         {
             _marked = mark;
             _mark.Visible = mark is not null;
-            _markWord.Text = mark ?? "";
-            _source.Visible = _hasScene && Size.X >= SourceRoom;
+            _mark.GetChild<Label>(0).Text = mark ?? "";
+            FitSource();
             _edge.QueueRedraw();
         }
 
@@ -474,9 +462,8 @@ public sealed partial class MissionFeedView : Control
     {
         _site = _catalog.Stratum(mission.Site);
         _shown = null;
-        _ended = null;
+        _ended = false;
         _camera = null;
-        _snap = true;
 
         // Every reading is the new trip's from here, or nothing: a header, bar or ticker left over
         // from the last trip (perhaps another pad's) would describe a craft that is not on screen.
@@ -490,11 +477,7 @@ public sealed partial class MissionFeedView : Control
 
         // Shown before the scene is bound, because a scene that cannot load says so while it binds
         // and the fallback it asks for must be the last word, not one this would then undo.
-        _hasScene = timeline is not null;
-        _scene.Visible = _hasScene;
-        _source.Visible = _hasScene && Size.X >= SourceRoom;
-        _problem.Visible = !_hasScene;
-        _problem.Text = _hasScene ? "" : $"NO SCENE FOR {Labels.Site(mission.Site)}";
+        ShowScene(timeline is null ? $"NO SCENE FOR {Labels.Site(mission.Site)}" : null);
 
         if (_site is not null && timeline is not null)
         {
@@ -510,20 +493,21 @@ public sealed partial class MissionFeedView : Control
     /// view names the problem in its place, with the readings still over it, so a broken file costs
     /// the picture and not the trip (D11).
     /// </summary>
-    private void FallBack()
+    private void FallBack() => ShowScene($"SCENE UNAVAILABLE — {_scene.Problem}");
+
+    /// <summary>Shows the scene, or in its place <paramref name="problem"/>, the words for why there is none.</summary>
+    private void ShowScene(string? problem)
     {
-        _hasScene = false;
-        _scene.Visible = false;
-        _source.Visible = false;
-        _problem.Visible = true;
-        _problem.Text = $"SCENE UNAVAILABLE — {_scene.Problem}";
+        _hasScene = problem is null;
+        _scene.Visible = _hasScene;
+        FitSource();
+        ShellTheme.Say(_problem, problem);
     }
 
     /// <summary>
     /// The header, the bar and the ticker's caption for one moment. The phase word is the pad's own
     /// (<see cref="Labels.Phase(MissionPhase)"/>), but RECORDING while
     /// the bot records, with whether it is disguised and what its recorder's clock reads: the half hour it films in half a
-    /// minute is told by those numerals, and that it is hiding is told in words and never by its colour alone. The rocks and cargo are
     /// minute is told by those numerals, and that it is hiding is told in words and never by its colour alone. What has landed and
     /// what is aboard are <see cref="MissionProgress"/>' reading of the same moment of the work the miners fly by, so the
     /// header never counts a load the scene has not put down.
@@ -537,8 +521,8 @@ public sealed partial class MissionFeedView : Control
         // The cargo landed in the craft of the hold, where the site is a rock field;
         // a timed site (the corridor) carries no amount, so its one bar is the trip's progress. A field not yet seen has no
         // cargo to measure either, and its bar is the way there.
-        var cargo = progress is not null && progress.Hold > 0;
-        var key = new Shown(moment.Phase, progress?.Carried, covert, left, cargo ? progress!.Landed : moment.BarPermille);
+        var cargo = progress is { Hold: > 0 } ? progress : null;
+        var key = new Shown(moment.Phase, progress?.Carried, covert, left, cargo?.Landed ?? moment.BarPermille);
         if (key == _readings)
         {
             return;
@@ -557,15 +541,14 @@ public sealed partial class MissionFeedView : Control
         Set(_homeCaption, left is { } counting ? TripHeader.Caption(counting) : TripHeader.Over(moment.Phase));
         Set(_home, left is { } until ? TripClock.Text(until.Ticks) : "");
 
-        if (cargo)
+        if (cargo is not null)
         {
             Set(_barCaption, "CARGO");
             // A site with an amount names its item; one that did not would read as a bare number,
             // Labels' guard for an id it does not know, rather than as a unit the item lacks.
             var item = mission.Work?.Item ?? default;
-            var shown = $"{Labels.ShortQuantity(item, progress!.Landed)}/{Labels.ShortQuantity(item, progress.Hold)}";
-            Set(_barValue, shown);
-            _bar.Value = ShellMath.Permille(progress.Landed, progress.Hold);
+            Set(_barValue, $"{Labels.ShortQuantity(item, cargo.Landed)}/{Labels.ShortQuantity(item, cargo.Hold)}");
+            _bar.Value = ShellMath.Permille(cargo.Landed, cargo.Hold);
         }
         else
         {
@@ -584,18 +567,18 @@ public sealed partial class MissionFeedView : Control
     };
 
     /// <summary>
-    /// The readings of a trip that ended without landing: its phase word in the header (CANCELLED,
-    /// LOST), no time until home and an empty bar, because nothing came back. Written once per
-    /// mission and phase: the frame calls it every frame such a trip stays featured.
+    /// The readings of a trip that ended before it left: its phase word in the header (CANCELLED), no time
+    /// until home and an empty bar, because nothing went out. Written once a trip: the frame calls it every
+    /// frame such a trip stays featured.
     /// </summary>
     private void Ended(MissionState mission, StratumDefinition site)
     {
-        if (_ended == (mission.Id, mission.Phase))
+        if (_ended)
         {
             return;
         }
 
-        _ended = (mission.Id, mission.Phase);
+        _ended = true;
         Set(_title, Title(site.Id, Labels.Phase(mission.Phase)));
         ClearReadings();
         _shown = null;
@@ -621,13 +604,7 @@ public sealed partial class MissionFeedView : Control
     /// window of the wrong shape and a drag of the console does not swim. A step of zero takes the
     /// target's size at once and keeps the corner (a resize); a new trip takes the target whole.
     /// </summary>
-    private void Camera(long stepMs)
-    {
-        if (Window(stepMs) is { } window)
-        {
-            _scene.Crop = window;
-        }
-    }
+    private void Camera(long stepMs) => _scene.Crop = Window(stepMs) ?? _scene.Crop;
 
     /// <summary>
     /// The window <see cref="Camera"/> shows after one frame of <paramref name="stepMs"/>, with the
@@ -641,11 +618,7 @@ public sealed partial class MissionFeedView : Control
         }
 
         double x = target.X, y = target.Y;
-        if (_snap)
-        {
-            _snap = _shown is null;
-        }
-        else if (_camera is { } at && stepMs > 0)
+        if (_camera is { } at && stepMs > 0)
         {
             // Where the camera follows to from where it stands, which is where it stands while the
             // focus is far enough from every edge: the target centred on the focus is only a snap's.
@@ -679,7 +652,11 @@ public sealed partial class MissionFeedView : Control
             y = Math.Clamp(held.Y, 0, canvas.Height - target.Height);
         }
 
-        _camera = (x, y);
+        if (_camera is not null || _shown is not null)
+        {
+            _camera = (x, y);
+        }
+
         return ((int)Math.Round(x), (int)Math.Round(y), target.Width, target.Height);
     }
 
@@ -690,9 +667,7 @@ public sealed partial class MissionFeedView : Control
     /// </summary>
     private void Relayout()
     {
-        _scene.Position = Vector2.Zero;
         _scene.SetShape(Size, Window(0) ?? _scene.Crop);
-        _problem.Position = Vector2.Zero;
         _problem.Size = Size;
 
         var reckoned = Size.Y + _beside;
@@ -700,21 +675,19 @@ public sealed partial class MissionFeedView : Control
         var header = _header.GetCombinedMinimumSize().Y;
         var footer = _footer.GetCombinedMinimumSize().Y;
 
-        _source.Visible = _hasScene && Size.X >= SourceRoom;
+        FitSource();
         _header.Visible = header <= allowed;
-        _edge.Position = Vector2.Zero;
         _edge.Size = Size;
         _edge.QueueRedraw();
         _footer.Visible = header + footer <= allowed;
 
-        _header.Position = Vector2.Zero;
         _header.Size = new Vector2(Size.X, header);
         _footer.Position = new Vector2(0, Size.Y - footer);
         _footer.Size = new Vector2(Size.X, footer);
 
         // The report stands on the footer, and only where the strips still leave most of the scene in sight.
         var room = (reckoned * ReportPermille / 1000f) - header - footer;
-        var report = ReportHeight(room);
+        var report = _reportShown.Count > 0 ? ReportHeight(room) : 0f;
         _report.Visible = _reportShown.Count > 0 && _footer.Visible && report <= room;
         _report.Position = new Vector2(0, Size.Y - footer - report);
         _report.Size = new Vector2(Size.X, report);
@@ -843,9 +816,7 @@ public sealed partial class MissionFeedView : Control
     private float ReportHeight(float room)
     {
         var widest = _reportLines.GetChildren().OfType<Label>()
-            .Select(line => line.GetThemeFont("font").GetStringSize(line.Text, HorizontalAlignment.Left, -1, line.GetThemeFontSize("font_size")).X)
-            .DefaultIfEmpty(0f)
-            .Max();
+            .Max(line => line.GetThemeFont("font").GetStringSize(line.Text, HorizontalAlignment.Left, -1, line.GetThemeFontSize("font_size")).X);
         var most = Math.Max(1, (int)(Size.X / (widest + (2 * ShellPalette.SpaceMd))));
 
         _reportLines.Columns = 1;
@@ -865,22 +836,13 @@ public sealed partial class MissionFeedView : Control
         }
     }
 
-    private static HBoxContainer Row()
-    {
-        var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        row.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
-        return row;
-    }
-
     /// <summary>
     /// A single micro line that clips rather than widening the strip it sits in. Only for a label
     /// that expands: a clipped label asks for no width, so one that does not expand is drawn at none.
     /// </summary>
     private static Label Line(string style)
     {
-        var label = ShellTheme.Text("", style);
-        label.ClipText = true;
-        label.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        var label = ShellTheme.Clipped("", style);
         label.VerticalAlignment = VerticalAlignment.Center;
         return label;
     }

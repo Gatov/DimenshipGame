@@ -97,7 +97,7 @@ public static class PastFields
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(catalog);
-        return snapshot.Missions.FirstOrDefault(m => m.Id == trip) is { } mission ? FieldOf(mission, snapshot, catalog) : null;
+        return snapshot.Mission(trip) is { } mission ? FieldOf(mission, snapshot, catalog) : null;
     }
 
     /// <summary>

@@ -581,6 +581,9 @@ public sealed record WorldSnapshot(
     /// <summary>The bot with this id, or null for one a trip lost, whose name <see cref="Presentation.BotNames"/> still has.</summary>
     public BotState? Bot(BotId id) => Bots.FirstOrDefault(b => b.Id == id);
 
+    /// <summary>The trip with this id, away or over, or null.</summary>
+    public MissionState? Mission(MissionId id) => Missions.FirstOrDefault(m => m.Id == id);
+
     /// <summary>A facility's label, or its id for one the snapshot does not carry, which only a hand-built one lacks.</summary>
     public string LabelOf(ExecutorId facility) => Executor(facility)?.Label ?? facility.Value;
 
