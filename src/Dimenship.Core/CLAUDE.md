@@ -124,6 +124,7 @@ and `2026-12-25-bot-equipment-and-robotics-design.md` ("the equipment spec").
 - **A room works from its batch's first run until the last is put down** (`Batch.StartedLots > 0`), and its micro-cores come free on the tick after.
   A program costs by `ProgramPath.Steps`: each condition and each action, and never a name or an `else`.
 - **The line is the batches'** (Decision 4): `Batch.AskedAtTick`, the tick it had all its first run takes, so a hold or a cancel leaves the line with no rule of its own.
+  Material that goes home as the tick ends gives no place in it (`IsInRoom`, `staying`), or a batch with nothing to run would hold up the rest.
   The first is the one that asked earliest, then the one declared first, and nobody passes it. Only `MayStart` lets a batch begin, and only its first run is asked about.
 - **One room may always work.** With none at work the first in line starts whatever is in use, and the computer reads over 100%. Do not make this a
   refusal: a long program or an open simulation could then stop all production.

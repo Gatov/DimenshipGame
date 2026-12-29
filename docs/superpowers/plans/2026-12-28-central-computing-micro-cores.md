@@ -72,6 +72,9 @@ Where Part 1 differs from the text of its tasks.
 - **`ComputerId` is with the other content ids**, in `ContentIds.cs`. In the tests a dock is made by `ContentTree.WithDock`, since one may use nothing at work.
 - **Random play closes an open simulation before its finishing part**, which is played with the remedies the room programs' design names and nothing else in the way.
 
+- **A batch takes its place in the line only with material that stays in the room.** The first run of the Slow tests found it (seed 879, stocked): a batch asked with what a cancelled one had left,
+  which went home as the tick ended, and held up the line with nothing to run.
+
 Where Part 2 does.
 
 - **`BusyChart` has a `Revision`**, which moves when the bars do. The plan asked for a view that draws only when told the bars changed, and nothing told it.

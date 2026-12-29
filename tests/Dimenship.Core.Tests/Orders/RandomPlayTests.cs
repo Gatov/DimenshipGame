@@ -237,10 +237,11 @@ public class RandomPlayTests
     /// only mining brings what its pad's program began to unload that same tick (issue #117), and 1966 (Stocked), a
     /// batch the check called one too many when a room asked later had stopped waiting for it (issue #119). And 1105
     /// (Unfinished), a reactor whose cancelled job's changeover covered that it lacked rock (issue #118). And
-    /// the twenty-six that never finished their orders because the player did not use the answers there are (issue #116).
+    /// the twenty-six that never finished their orders because the player did not use the answers there are (issue #116). And 879
+    /// (Stocked), a batch first in the line for micro-cores on material a cancel had left, which then went home (issue #141).
     /// </summary>
     public const string FailedAbove500 =
-        "502,526,543,565,584,605,606,678,693,722,730,741,816,822,835,836,872,911,924,966,984,1054,1060,1090,1105,1158,1174,1197,1273,1283,1306,1312,1330,1346,1352,1382,1466,1488,1517,1582,1589,1598,1661,1667,1680,1731,1741,1749,1773,1786,1793,1804,1849,1860,1884,1914,1944,1956,1966,1972";
+        "502,526,543,565,584,605,606,678,693,722,730,741,816,822,835,836,872,879,911,924,966,984,1054,1060,1090,1105,1158,1174,1197,1273,1283,1306,1312,1330,1346,1352,1382,1466,1488,1517,1582,1589,1598,1661,1667,1680,1731,1741,1749,1773,1786,1793,1804,1849,1860,1884,1914,1944,1956,1966,1972";
 
     /// <summary>
     /// The seeds of 500 and below that failed after Task 8's gate was set, so a run of the first thirty

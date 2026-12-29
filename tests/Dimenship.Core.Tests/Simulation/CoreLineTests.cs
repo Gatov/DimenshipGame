@@ -187,6 +187,48 @@ public class CoreLineTests
         Assert.That((Runs(engine, B), Waits(engine, A)), Is.EqualTo((true, false)));
     }
 
+    /// <summary>
+    /// The next batch of a room finds the cancelled one's material still there, and it goes home as the tick ends. A batch that asked with
+    /// it would stand in the line with nothing to run, and hold up every room behind it until its own load has come.
+    /// </summary>
+    [Test]
+    public void ABatch_AsksWithItsOwnMaterial_AndNotWithWhatACancelLeftToGoHome()
+    {
+        var engine = Three(RoomForOne).Engine();
+        Ordered(engine, C, 1);
+        Until(engine, () => Runs(engine, C));
+        var first = Ordered(engine, A, 1);
+        Ordered(engine, A, 1);
+        Until(engine, () => Waits(engine, A));
+        engine.Execute(new CancelOrder(first.Id));
+        engine.Advance(1);
+
+        var room = Room(engine, A);
+        Assert.That(engine.State.Tasks.All.Any(t => t.Purpose == HaulPurpose.Return && t.Transfer.From == room.LocalStorage), Is.True, "fixture: it goes home");
+        Assert.That((room.Batch!.AskedAtTick, room.Wait), Is.EqualTo(((long?)null, RoomWait.WaitingForDelivery)));
+
+        Until(engine, () => Waits(engine, A));
+        Assert.That(room.Batch!.AskedAtTick, Is.EqualTo(engine.State.Clock.Tick), "it asks once its own has come");
+        Until(engine, () => Runs(engine, A));
+    }
+
+    /// <summary>With micro-cores free the same material is worked at once, as it is on a vessel with no computer.</summary>
+    [Test]
+    public void ABatch_StillStartsOnWhatACancelLeft_WhenItNeedNotWait()
+    {
+        var engine = Three(RoomForOne).Engine();
+        Ordered(engine, C, 1);
+        Until(engine, () => Runs(engine, C));
+        var first = Ordered(engine, A, 1);
+        Ordered(engine, A, 1);
+        Until(engine, () => Waits(engine, A));
+        Until(engine, () => Room(engine, C).Batch is null);
+        engine.Execute(new CancelOrder(first.Id));
+        engine.Advance(1);
+
+        Assert.That(Runs(engine, A), Is.True);
+    }
+
     [Test]
     public void ThePassiveSource_NeverWaits()
     {

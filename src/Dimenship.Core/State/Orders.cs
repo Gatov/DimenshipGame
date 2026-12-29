@@ -244,7 +244,7 @@ public sealed class Batch
     public int StartedLots { get; set; }
 
     /// <summary>
-    /// The tick this batch had all its first run takes and asked the computer for its micro-cores, and null before that and
+    /// The tick this batch had all its first run takes, to stay, and asked the computer for its micro-cores, and null before that and
     /// from the moment it starts. The batch's and not the room's, so that a hold or a cancel takes the wait away with it, and
     /// nobody stands in line behind work that is gone
     /// (<c>docs/superpowers/specs/2026-12-28-central-computing-micro-cores-design.md</c>, Decision 4). Saved, since who has waited longest goes first.
