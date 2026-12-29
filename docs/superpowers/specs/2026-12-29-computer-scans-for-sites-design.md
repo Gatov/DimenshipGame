@@ -1,7 +1,8 @@
 # Central Computing Scans for Sites: Design
 
 Date: 2026-12-29
-Status: **Draft. Not approved, and nothing of it is built.** Decisions marked **my call** were proposed by the session that
+Status: Approved by the owner, 2026-12-29. Not built yet; the plan is
+`docs/superpowers/plans/2026-12-29-computer-scans-for-sites.md`. Decisions marked **my call** were proposed by the session that
 wrote this. The rest are the owner's, from the conversation of 2026-12-29.
 
 ## Goal
@@ -173,7 +174,7 @@ LOST SHIP · COORDINATES OBSOLETE
 The card's line reads `RESEARCH · READY`, `· SCANNING 43 %` or `· WAITING`. A row `RESEARCH 6.0` joins the panel's list of where the
 micro-cores go.
 
-The event log gains two lines: `Central Computing found Lost Ship`, and `The coordinates of Lost Ship are obsolete` for a location nobody
+The event log gains two lines: `Central Computing found the Lost Ship`, and `The coordinates of the Lost Ship are obsolete` for a location nobody
 used. No voice speaks, since the ship's AI is not introduced yet (story §3.6, item 2). ***My call.***
 
 #### 10. The launch screen names the drones as a range
@@ -292,8 +293,7 @@ refuse a campaign. Such a scan ends on the next tick it works. The demo's checkp
   work on that same reading.
 - The names of the content fields, the state and the new events, and how the snapshot carries a location.
 - How the launch screen lays out the time left, and how the panel fits the states of Decision 9.
-- How the tests, the random player and the replay harness get a location before they fly to the Lost Ship. The harness gains a way to scan, as
-  a script's own command.
+- How the tests and the random player get a location before they fly to the Lost Ship. The replay harness needs none, since nothing in it flies there.
 - How the campaign's playthrough plays the two lessons, a lost crew included.
 
 ## Documents that change with the build
