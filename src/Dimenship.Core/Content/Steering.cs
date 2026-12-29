@@ -50,12 +50,6 @@ public readonly record struct Flier(FieldPoint At, FieldVelocity Velocity)
 /// </summary>
 public static class Steering
 {
-    /// <summary>
-    /// The least acceleration a flier may have. At an acceleration of 1 a tick's turn can round to nothing on both axes,
-    /// and the flier never moves; this keeps well clear of that.
-    /// </summary>
-    public const long LeastAcceleration = 100;
-
     /// <summary>The fastest any flier goes, a kilometre a tick, which keeps the sums inside a <see cref="long"/>.</summary>
     public const long FastestSpeed = 1_000_000;
 
@@ -349,12 +343,12 @@ public static class Steering
     /// </summary>
     private static void Check(Flier flier, long acceleration, long topSpeed)
     {
-        if (acceleration is < LeastAcceleration or > FieldRules.LongestDistance)
+        if (acceleration is < FieldRules.LeastAcceleration or > FieldRules.LongestDistance)
         {
             throw new ArgumentOutOfRangeException(
                 nameof(acceleration),
                 acceleration,
-                $"A flier's acceleration is {LeastAcceleration} to {FieldRules.LongestDistance}.");
+                $"A flier's acceleration is {FieldRules.LeastAcceleration} to {FieldRules.LongestDistance}.");
         }
 
         if (topSpeed < acceleration || topSpeed > FastestSpeed)

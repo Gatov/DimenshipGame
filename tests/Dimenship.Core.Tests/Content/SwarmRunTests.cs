@@ -320,13 +320,13 @@ public class SwarmRunTests
     [Test]
     public void ABotTooWeakToBeSteered_StaysAboard()
     {
-        var weak = SwarmVessel.Builder(acceleration: Steering.LeastAcceleration - 1).Catalog();
+        var weak = SwarmVessel.Builder(acceleration: FieldRules.LeastAcceleration - 1).Catalog();
         var run = Fly(weak, Fights.OneDrone, Fights.Attack);
 
         Assert.That(run.WorkTicks, Is.Zero);
         Assert.That(run.Report.Select(n => (n.Kind, n.Lack)), Is.EqualTo(new[] { (RunNoteKind.StayedAboard, BotLack.CannotFly) }));
 
-        var least = SwarmVessel.Builder(acceleration: Steering.LeastAcceleration).Catalog();
+        var least = SwarmVessel.Builder(acceleration: FieldRules.LeastAcceleration).Catalog();
         Assert.That(Fly(least, Fights.OneDrone, Fights.Attack).Bots[0][0].Kind, Is.EqualTo(LegKind.Engage));
     }
 
@@ -521,8 +521,8 @@ public class SwarmRunTests
     /// </summary>
     [Test]
     public void TheLargestSwarm_AndTheLongestWork_ThrowNothing(
-        [Values(Steering.LeastAcceleration, FieldRules.LongestDistance)] long acceleration,
-        [Values(Steering.LeastAcceleration, FieldRules.LongestDistance)] long droneAcceleration,
+        [Values(FieldRules.LeastAcceleration, FieldRules.LongestDistance)] long acceleration,
+        [Values(FieldRules.LeastAcceleration, FieldRules.LongestDistance)] long droneAcceleration,
         [Values(1, FieldRules.LongestDistance)] long range,
         [Values(1, FieldRules.LongestTicks)] long sprint)
     {

@@ -239,7 +239,7 @@ internal sealed partial class FieldTrip
             }
             else if (rock != (isScrap ? bot.AtHeap : bot.At))
             {
-                var place = isScrap ? PlaceBeside(_drones[rock - 1].Motion.At, FieldRun.BotWidth, 0, bot) : PlaceBeside(_rocks[rock - 1].At, _rules.Stand, rock, bot);
+                var place = isScrap ? PlaceBeside(_drones[rock - 1].Motion.At, FieldRules.BotWidth, 0, bot) : PlaceBeside(_rocks[rock - 1].At, _rules.Stand, rock, bot);
                 Fly(bot, tick, rock, place, isScrap);
             }
             else if (bot.Cargo < bot.Reading.Hold)
@@ -344,7 +344,7 @@ internal sealed partial class FieldTrip
                 free = place;
             }
 
-            if (IsNearer(place, clear) && others.All(o => o.DistanceTo(place) >= FieldRun.BotWidth) && IsClearOfOtherRocks(place, rock))
+            if (IsNearer(place, clear) && others.All(o => o.DistanceTo(place) >= FieldRules.BotWidth) && IsClearOfOtherRocks(place, rock))
             {
                 clear = place;
             }

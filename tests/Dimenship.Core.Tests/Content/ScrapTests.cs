@@ -47,7 +47,7 @@ public class ScrapTests
 
         var loads = run.Bots[0].Where(l => l.Kind == LegKind.Load).ToList();
         Assert.That(loads.Select(l => (l.IsScrap, l.End - l.Start, l.CargoAfter - l.CargoBefore)), Is.EqualTo(new[] { (true, 3L, 300_000L), (true, 2L, 150_000L), (true, 2L, 150_000L) }));
-        Assert.That(loads.Select(l => l.From.DistanceTo(run.DronePlace(l.Rock - 1, l.Start * Milli))), Is.All.InRange(FieldRun.BotWidth - 1, FieldRun.BotWidth));
+        Assert.That(loads.Select(l => l.From.DistanceTo(run.DronePlace(l.Rock - 1, l.Start * Milli))), Is.All.InRange(FieldRules.BotWidth - 1, FieldRules.BotWidth));
         Assert.That((run.Landed, run.LandedBy(0), run.LandedAt(run.WorkTicks * Milli)), Is.EqualTo((600_000L, 600_000L, 600_000L)));
         Assert.That(Fights.Kinds(run.Bots[0]).Count(k => k == LegKind.Unload), Is.EqualTo(2));
         Assert.That(run.WorkTicks, Is.LessThan(SwarmVessel.Field.WorkLimit));
@@ -63,7 +63,7 @@ public class ScrapTests
         var loads = run.Bots.Select(legs => legs.First(l => l.Kind == LegKind.Load)).ToList();
         Assert.That(loads.Select(l => l.Rock), Is.All.EqualTo(1));
         Assert.That(Math.Max(loads[0].Start, loads[1].Start), Is.LessThan(Math.Min(loads[0].End, loads[1].End)), "both at once");
-        Assert.That(loads[0].From.DistanceTo(loads[1].From), Is.GreaterThanOrEqualTo(FieldRun.BotWidth));
+        Assert.That(loads[0].From.DistanceTo(loads[1].From), Is.GreaterThanOrEqualTo(FieldRules.BotWidth));
         Assert.That(run.Landed, Is.EqualTo(500_000));
     }
 

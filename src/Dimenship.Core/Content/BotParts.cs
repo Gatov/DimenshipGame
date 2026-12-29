@@ -138,7 +138,7 @@ public static class BotPartLimits
 
     /// <summary>
     /// How fast a gun turns, in millionths of a radian a tick: more than a whole turn, past which there is nothing left to follow.
-    /// It is multiplied by the square of a range (<see cref="WeaponPart.Hit"/>).
+    /// It is multiplied by the square of a range (<see cref="Gunnery.Hit"/>).
     /// </summary>
     public const long MostTurnSpeed = 10_000_000;
 }

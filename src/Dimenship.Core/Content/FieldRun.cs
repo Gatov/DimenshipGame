@@ -105,15 +105,6 @@ public sealed record BotLeg(
 /// </summary>
 public sealed class FieldRun : IEquatable<FieldRun>
 {
-    /// <summary>
-    /// The places round a rock a bot may cut from (Decision 5), and so the most bots of a crew: with more, there is a
-    /// rock at which one of them has nowhere to stand.
-    /// </summary>
-    public const int PlacesAtARock = 8;
-
-    /// <summary>How far apart two bots are kept, which is a bot's width: at a rock, and from dock to dock.</summary>
-    internal const long BotWidth = 16_000;
-
     private const long MilliTick = 1000;
 
     /// <summary>What each bot can do, which its legs are read with.</summary>
@@ -256,9 +247,9 @@ public sealed class FieldRun : IEquatable<FieldRun>
         ArgumentNullException.ThrowIfNull(rocks);
         ArgumentNullException.ThrowIfNull(crew);
         ArgumentNullException.ThrowIfNull(catalog);
-        if (crew.Count > PlacesAtARock)
+        if (crew.Count > FieldRules.PlacesAtARock)
         {
-            throw new ArgumentException($"{crew.Count} bots cannot all stand at a rock; it has {PlacesAtARock} places.", nameof(crew));
+            throw new ArgumentException($"{crew.Count} bots cannot all stand at a rock; it has {FieldRules.PlacesAtARock} places.", nameof(crew));
         }
 
         var bays = crew.Select((member, i) => member.Bay > 0 ? member.Bay : i + 1).ToList();
@@ -549,7 +540,7 @@ public sealed class FieldRun : IEquatable<FieldRun>
     }
 
     /// <summary>Where the bot of a bay docks: its own place, so that two bots home at once do not stand in one another.</summary>
-    internal static FieldPoint Dock(int bay) => new(0, BotWidth * (bay - 1));
+    internal static FieldPoint Dock(int bay) => new(0, FieldRules.BotWidth * (bay - 1));
 
     /// <summary>
     /// What a cut or a load has taken by a moment: the full rate for each tick gone by, and of the tick under way its share so far.

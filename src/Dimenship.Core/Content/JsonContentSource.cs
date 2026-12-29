@@ -1082,10 +1082,10 @@ public sealed partial class JsonContentSource : IContentSource
                 workValid = false;
             }
 
-            if (field is not null && botLimit > FieldRun.PlacesAtARock)
+            if (field is not null && botLimit > FieldRules.PlacesAtARock)
             {
                 errors.Add(new ContentError(path, $"{at}.botLimit",
-                    $"is {botLimit}; bots work a rock from {FieldRun.PlacesAtARock} places round it, so no more go to a field."));
+                    $"is {botLimit}; bots work a rock from {FieldRules.PlacesAtARock} places round it, so no more go to a field."));
                 workValid = false;
             }
 

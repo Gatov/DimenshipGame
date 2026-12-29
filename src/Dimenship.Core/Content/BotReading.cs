@@ -159,7 +159,7 @@ public sealed record BotReading(
         }
 
         var weaponIsBroken = ToolIsBroken && Weapon is not null;
-        return Lack(needsTool: !weaponIsBroken, isShort: weaponIsBroken ? !IsFed : Power < 0, Steering.LeastAcceleration, needsHold: false);
+        return Lack(needsTool: !weaponIsBroken, isShort: weaponIsBroken ? !IsFed : Power < 0, FieldRules.LeastAcceleration, needsHold: false);
     }
 
     /// <summary>

@@ -172,7 +172,7 @@ public class FieldSiteLoaderTests
         var rocks = rules.Grow(1);
 
         var run = FieldRun.Of(
-            rules, rocks, new ItemId("matter_mix"), rules.LeastTotal, Enumerable.Repeat(new CrewMember(WorldBuilder.MinerBuild(bot), flown), FieldRun.PlacesAtARock).ToList(), catalog);
+            rules, rocks, new ItemId("matter_mix"), rules.LeastTotal, Enumerable.Repeat(new CrewMember(WorldBuilder.MinerBuild(bot), flown), FieldRules.PlacesAtARock).ToList(), catalog);
 
         var left = Enumerable.Range(1, rocks.Count).Sum(rock => run.Left(rock, run.WorkTicks * 1000));
         Assert.That(rocks.Sum(r => r.Load), Is.EqualTo(rules.LeastTotal));

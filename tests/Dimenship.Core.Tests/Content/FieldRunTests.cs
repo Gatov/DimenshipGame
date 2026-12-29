@@ -308,9 +308,9 @@ public class FieldRunTests
     [Test]
     public void EightBotsAtOneRock_HaveAPlaceEach()
     {
-        var run = Run(new[] { FieldVessel.RockAt(100, 4_800) }, Enumerable.Repeat(Nearest, FieldRun.PlacesAtARock).ToArray());
+        var run = Run(new[] { FieldVessel.RockAt(100, 4_800) }, Enumerable.Repeat(Nearest, FieldRules.PlacesAtARock).ToArray());
 
-        Assert.That(run.Bots.Select(legs => legs[0].To).Distinct().Count(), Is.EqualTo(FieldRun.PlacesAtARock));
+        Assert.That(run.Bots.Select(legs => legs[0].To).Distinct().Count(), Is.EqualTo(FieldRules.PlacesAtARock));
         Assert.That(run.Landed, Is.EqualTo(4_800_000));
     }
 

@@ -431,7 +431,7 @@ the `Content/FieldTrip` files fly the trip.
   ship as far out as it was grown (`LegKind.Patrol`). Any other flight is flown to its end.
 - **Every shot of a tick is worked out before any lands, and lands at the tick's end** (`FieldTrip.Fight.cs`, `.Scrap.cs`; Decisions 3
   to 6 and 13 to 15, and `docs/superpowers/plans/2026-12-28-the-fight.md`), so no crew gains by being declared first and two may
-  fell each other. `WeaponPart.Hit` is what a shot does and `BotDamage` what a bot has left. A felled drone leaves a heap numbered
+  fell each other. `Gunnery.Hit` is what a shot does and `BotDamage` what a bot has left. A felled drone leaves a heap numbered
   as it was, and any bot with a hold loads it, with no tool.
 - **A target is a kind and a number**, since a rock and a drone may both be 2; a leg at a heap says `IsScrap`.
 - **`HoldFull` is of the craft, never of the room a launch kept**: at a swarm that room is the scrap of the most drones

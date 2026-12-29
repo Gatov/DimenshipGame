@@ -465,7 +465,7 @@ public class SteeringTests
     public void TheSlowestFlier_StillArrives()
     {
         var place = new FieldPoint(3_000, -4_000);
-        Assert.That(TicksToRest(place, Steering.LeastAcceleration, Steering.LeastAcceleration), Is.EqualTo(50));
+        Assert.That(TicksToRest(place, FieldRules.LeastAcceleration, FieldRules.LeastAcceleration), Is.EqualTo(50));
     }
 
     private static int TicksToRest(FieldPoint place, long acceleration, long topSpeed)

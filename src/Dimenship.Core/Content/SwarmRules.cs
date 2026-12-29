@@ -110,7 +110,7 @@ public sealed record SwarmRules(
         var drones = new List<FieldPoint>();
         while (drones.Count < count)
         {
-            drones.Add(FieldRules.Apart(() => DrawPlace(sequence), drones, FieldRun.BotWidth));
+            drones.Add(FieldRules.Apart(() => DrawPlace(sequence), drones, FieldRules.BotWidth));
         }
 
         // OrderBy is stable, so drones at one distance stay in the order drawn.

@@ -96,10 +96,10 @@ public sealed partial class JsonContentSource
         }
 
         var acceleration = Positive(dto.Acceleration, path, $"{at}.acceleration", errors);
-        if (acceleration is < Steering.LeastAcceleration or > FieldRules.LongestDistance)
+        if (acceleration is < FieldRules.LeastAcceleration or > FieldRules.LongestDistance)
         {
             errors.Add(new ContentError(path, $"{at}.acceleration",
-                $"is {acceleration}; a flier is steered at {Steering.LeastAcceleration} to {FieldRules.LongestDistance} mm per tick²."));
+                $"is {acceleration}; a flier is steered at {FieldRules.LeastAcceleration} to {FieldRules.LongestDistance} mm per tick²."));
         }
 
         WeaponPart? weapon = null;

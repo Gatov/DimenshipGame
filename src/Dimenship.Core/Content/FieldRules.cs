@@ -148,9 +148,24 @@ public sealed record FieldRules(
 
     /// <summary>
     /// The least a bot may stand from a rock's centre, in millimetres. Nearer, the eight places round a rock run together
-    /// (<see cref="FieldRun.PlacesAtARock"/>), and a full crew at one rock has a bot with no place of its own.
+    /// (<see cref="PlacesAtARock"/>), and a full crew at one rock has a bot with no place of its own.
     /// </summary>
     public const long LeastStand = 1_000;
+
+    /// <summary>
+    /// The places round a rock a bot may cut from (Decision 5), and so the most bots of a crew: with more, there is a
+    /// rock at which one of them has nowhere to stand.
+    /// </summary>
+    public const int PlacesAtARock = 8;
+
+    /// <summary>How far apart two bots are kept, which is a bot's width: at a rock, and from dock to dock.</summary>
+    internal const long BotWidth = 16_000;
+
+    /// <summary>
+    /// The least acceleration a flier may have (<see cref="Steering"/>). At an acceleration of 1 a tick's turn can round to nothing on both axes,
+    /// and the flier never moves; this keeps well clear of that.
+    /// </summary>
+    public const long LeastAcceleration = 100;
 
     /// <summary>
     /// How many places are tried for a rock or a drone before the best of them is taken. A bound, because an area too crowded for
