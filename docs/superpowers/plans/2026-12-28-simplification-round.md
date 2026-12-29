@@ -1,6 +1,7 @@
 # A Round of Simplification: Implementation Plan
 
-Status: In progress, 2026-12-29. P1, P2 and component 1 are on `master`; components 2 to 6 are on `claude/simplify-wave-1-rest`.
+Status: In progress, 2026-12-29. P1, P2 and component 1 are on `master`; components 2 to 6 are on `claude/simplify-wave-1-rest`, and
+wave 1 is closed. The moves X1 to X3 are next.
 Review: `docs/reviews/2026-12-28-architecture-review.md` (findings B1 to B8).
 
 > **For agentic workers:** this plan is run one component at a time. The controller starts one fresh subagent for a component
@@ -120,6 +121,11 @@ about 350,000 tokens, and nothing any of them changed had to be put back. The te
 copy of the game from a script, once as it was and once as it became, and comparing each picture, each listing of the controls and each file it wrote: 201 of them for
 component 5 and 307 for component 6, all the same. A script finds only what it reaches. The first ones never showed the status bar an alarm, which component 6 had
 rewritten, and it took a vessel with a full hold to do it. A Godot component of wave 2 or 3 wants the same: list what the pass touched, then make a script reach it.
+
+**The end of wave 1 (2026-12-29).** Checked with `master` at `8796eda` merged in. All 17 Slow tests of Replay and ShellModel pass, as do the quick and the
+Medium tests of all four suites, and every replay is identical to `master`'s. The game was looked at in pictures taken as a script played it: the start screen and settings,
+the graph, orders and construction, the three centre views, a launch, a trip under way and its unloading, a simulation, the demo's beats, a small window and a stopped
+simulation. Nothing looked wrong, and each picture is `master`'s own. Nobody played it by hand, and the kernel's Slow tests, the Windows export and the rehearsal were not run.
 
 ### The moves between components
 
