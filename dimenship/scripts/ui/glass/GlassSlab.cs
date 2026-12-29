@@ -38,6 +38,18 @@ public sealed partial class GlassSlab : Control
     public override void _Ready() => SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
 
     /// <summary>
+    /// Places the glass rising onto <paramref name="panel"/>. Its rect is read at each call and not once at the start: a
+    /// panel is laid out the frame after it is filled and a window can be resized mid-rise, so the glass lands where the
+    /// panel is and not where it was.
+    /// </summary>
+    public void RiseOnto(Control panel, int risePermille)
+    {
+        var target = panel.GetGlobalRect();
+        target.Position -= GlobalPosition;
+        Place(target, 0, risePermille);
+    }
+
+    /// <summary>
     /// Places the glass rising onto <paramref name="target"/> (in this control's space), its bottom
     /// edge starting <paramref name="drop"/> below its place, <paramref name="risePermille"/> of the
     /// way up. Hidden at 1000, which is every stage after the rise, and while the target has no
@@ -47,7 +59,7 @@ public sealed partial class GlassSlab : Control
     public void Place(Rect2 target, float drop, int risePermille)
     {
         var shown = risePermille < 1000 && target.Size.X > 1f && target.Size.Y > 1f;
-        DemoOverlay.SetShown(this, shown);
+        Visible = shown;
 
         if (!shown)
         {

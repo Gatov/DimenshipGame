@@ -51,9 +51,7 @@ namespace Dimenship.Ui;
 /// read, so each is read once per refresh and never per frame.
 /// </para>
 /// <para>
-/// Modal, as the campaign intro is: a <see cref="Control"/> over the shell, never a
-/// <see cref="Window"/> (the frost samples <c>SCREEN_UV</c>), with the accelerators held while it is
-/// up, by the caller, which this releases by raising <see cref="Closed"/>. It does not pause the
+/// Modal, as the campaign intro is (<see cref="GlassScreen"/>). It does not pause the
 /// vessel; the spec asks only that it hold the keys. It rises on a <see cref="GlassSlab"/> at
 /// <see cref="GlassPace.Later"/>, and any key or mouse press during the rise finishes it and is spent
 /// there, the presenter's keys excepted; with reduce motion on it opens whole. Space does nothing
@@ -75,7 +73,7 @@ namespace Dimenship.Ui;
 /// takes no press: a type is not a button while locked, and a site is a disabled one.
 /// </para>
 /// </summary>
-public sealed partial class LaunchHoloscreen : Control
+public sealed partial class LaunchHoloscreen : GlassScreen
 {
     /// <summary>The glass's widest, in pixels: past it the flight plan's parts drift apart.</summary>
     private const float MaxWidth = 1280f;
@@ -103,8 +101,6 @@ public sealed partial class LaunchHoloscreen : Control
     private const int SiteDetailRoom = 30;
 
     private readonly ShellContext _context;
-    private readonly Control _frame;
-    private readonly bool _whole;
     private readonly ILaunchSetup _setup;
 
     /// <summary>The setup when it is a simulation's, and null for a launch: what every mark of a simulation asks.</summary>
@@ -121,11 +117,7 @@ public sealed partial class LaunchHoloscreen : Control
     private IReadOnlyList<(string Label, string? Refused)> _shownGifts = Array.Empty<(string, string?)>();
     private IReadOnlyList<ProgramGift> _offeredGifts = Array.Empty<ProgramGift>();
 
-    private ColorRect _scrim = null!;
-    private GlassSlab _slab = null!;
-    private PanelContainer _panel = null!;
     private VBoxContainer _column = null!;
-    private Control[][] _rows = null!;
 
     private Label _kicker = null!;
     private Label _clock = null!;
@@ -165,10 +157,6 @@ public sealed partial class LaunchHoloscreen : Control
     /// <summary>Whether the open picker chooses the bay's program (BAY 2 · CHOOSE A PROGRAM) rather than its bot.</summary>
     private bool _pickingProgram;
 
-    private long _elapsedMs;
-    private bool _revealing = true;
-    private bool _closed;
-
     /// <param name="context">The shell's surface: the command door the launch goes through.</param>
     /// <param name="setup">
     /// What the screen draws, built over the vessel as the screen opens; each later snapshot arrives through
@@ -177,10 +165,9 @@ public sealed partial class LaunchHoloscreen : Control
     /// <param name="frame">The control to centre on and fit inside.</param>
     /// <param name="whole">Opens with the reveal already over: the player turned decorative motion down.</param>
     public LaunchHoloscreen(ShellContext context, ILaunchSetup setup, Control frame, bool whole)
+        : base(frame, whole, dashed: setup is SimulationComposer)
     {
         _context = context;
-        _frame = frame;
-        _whole = whole;
         _setup = setup;
         _simulation = setup as SimulationComposer;
 
@@ -197,16 +184,6 @@ public sealed partial class LaunchHoloscreen : Control
     /// <summary>Whether this is a simulation's setup and not a launch: the shell holds either in one place, and only one keeps the computer busy.</summary>
     public bool IsSimulation => _simulation is not null;
 
-    /// <summary>The screen has gone: CANCEL, Esc, a launch or the caller. The caller gives the keyboard back.</summary>
-    public event Action? Closed;
-
-    /// <summary>
-    /// The glass is still rising or its rows still flickering on, and a press now only finishes the
-    /// reveal. Read by the rehearsal's autopilot, which waits it out as a presenter waits for the
-    /// glass: a press it made sooner would be spent on the reveal and the mission type left unchosen.
-    /// </summary>
-    public bool Revealing => _revealing;
-
     /// <summary>
     /// The kernel's refusal of the last CONFIRM LAUNCH as the screen words it, or null while none
     /// stands. Read by the rehearsal's autopilot, so a launch it could not make is reported with the
@@ -214,63 +191,19 @@ public sealed partial class LaunchHoloscreen : Control
     /// </summary>
     public string? Refusal => _refusal is { Visible: true } shown ? shown.Text : null;
 
-    public override void _Ready()
+    protected override long Total => GlassMotion.Total(GlassPace.Later, hasArt: false);
+
+    protected override Control[][] Fill(VBoxContainer column)
     {
-        // Anchors and offsets both, as the intro does: SetAnchorsPreset alone keeps the new control's
-        // empty rect, and a scrim of no size dims nothing.
-        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        MouseFilter = MouseFilterEnum.Ignore;
-
-        // Stop: the vessel behind is not for clicking while the screen is up.
-        _scrim = new ColorRect { Color = ShellPalette.BgScrim, MouseFilter = MouseFilterEnum.Stop };
-        _scrim.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        AddChild(_scrim);
-
-        if (ShellBackdrop.CreateFrostMaterial() is { } scrimFrost)
-        {
-            _scrim.AddChild(new FrostPane(_scrim)
-            {
-                Name = "FrostPane",
-                Material = scrimFrost,
-                Radius = 0,
-                ShowBehindParent = true,
-                Modulate = ShellPalette.ScrimFrostModulate,
-            });
-        }
-
-        _slab = new GlassSlab();
-        AddChild(_slab);
-
-        _panel = new PanelContainer { MouseFilter = MouseFilterEnum.Stop };
-        _panel.AddThemeStyleboxOverride("panel", ShellTheme.Projector());
-        _panel.Draw += () => ProjectorGlass.Draw(_panel, new Rect2(Vector2.Zero, _panel.Size), dashed: _simulation is not null);
-        AddChild(_panel);
-
-        _column = new VBoxContainer();
-        _column.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
-        _panel.AddChild(_column);
+        _column = column;
 
         var header = BuildHeader();
         var middle = BuildMiddle();
         var trip = BuildTrip();
         var commands = BuildCommands();
 
-        _rows = new[] { header, new Control[] { middle }, new Control[] { trip }, new Control[] { commands } };
-
-        _frame.ItemRectChanged += Place;
-        Place();
-
-        if (_whole)
-        {
-            _elapsedMs = Total;
-        }
-
-        Drive();
+        return new[] { header, new Control[] { middle }, new Control[] { trip }, new Control[] { commands } };
     }
-
-    public override void _ExitTree() => _frame.ItemRectChanged -= Place;
-
-    private static long Total => GlassMotion.Total(GlassPace.Later, hasArt: false);
 
     /// <summary>
     /// Refreshes the composer against <paramref name="snapshot"/> and draws what it says: the
@@ -283,19 +216,6 @@ public sealed partial class LaunchHoloscreen : Control
         Render();
     }
 
-    /// <summary>Closes the screen: CANCEL, Esc, an accepted launch, or a presenter jump leaving this world.</summary>
-    public void Close()
-    {
-        if (_closed)
-        {
-            return;
-        }
-
-        _closed = true;
-        Closed?.Invoke();
-        QueueFree();
-    }
-
     /// <summary>
     /// Finishes a reveal on any press, ahead of the GUI, except the presenter's keys, which pass to
     /// the shell untouched. Once whole, Space is swallowed (a focused button would take it as a press,
@@ -305,16 +225,14 @@ public sealed partial class LaunchHoloscreen : Control
     /// </summary>
     public override void _Input(InputEvent @event)
     {
-        if (_closed)
+        if (IsClosed)
         {
             return;
         }
 
-        if (_revealing && Skips(@event))
+        if (Revealing && Skips(@event))
         {
-            GetViewport().SetInputAsHandled();
-            _elapsedMs = Total;
-            Drive();
+            Finish();
             return;
         }
 
@@ -343,93 +261,35 @@ public sealed partial class LaunchHoloscreen : Control
         }
     }
 
-    private static bool Skips(InputEvent @event) => @event switch
-    {
-        InputEventKey { Pressed: true, Echo: false } key when ShellActions.IsPresenterKey(key.Keycode) => false,
-        InputEventKey { Pressed: true, Echo: false } => true,
-        InputEventMouseButton { Pressed: true } => true,
-        _ => false,
-    };
-
     /// <summary>
-    /// Per frame while it reveals, and placed every frame: the panel is laid out the frame after it is
-    /// built, and a window resized under the screen moves the centre column it stands on.
+    /// The rows flicker on once the glass has risen, and the focus comes as the reveal ends. The column is hidden while
+    /// the glass rises, and not merely transparent, for what the class says of the projection shader.
     /// </summary>
-    public override void _Process(double delta)
+    protected override bool Reveal(long elapsedMs)
     {
-        if (_closed)
-        {
-            return;
-        }
+        var glass = GlassMotion.At(GlassPace.Later, hasArt: false, elapsedMs);
+        var settled = glass.Stage == GlassStage.Settled;
 
-        if (_revealing)
-        {
-            _elapsedMs += FrameClock.StepMs(delta);
-            Drive();
-        }
+        _column.Visible = glass.Stage != GlassStage.Rising;
+        Raise(glass);
 
-        Place();
-    }
+        // The projection-shaded art ignores the modulate that flickers the row's text, so the
+        // middle row is veiled as well, and shows its craft, site and pictures with its words.
+        _middle.Veil(lit: _middle.Modulate == Colors.White, settled);
 
-    /// <summary>
-    /// Draws the reveal at <see cref="_elapsedMs"/>: the scrim dims as the glass rises, the slab stands
-    /// in for the panel until it settles, and then the rows flicker on top to bottom.
-    /// </summary>
-    private void Drive()
-    {
-        var moment = GlassMotion.At(GlassPace.Later, hasArt: false, _elapsedMs);
-        var rising = moment.Stage == GlassStage.Rising;
-
-        _scrim.Modulate = new Color(Colors.White, moment.RisePermille / 1000f);
-        _panel.Modulate = rising ? Colors.Transparent : Colors.White;
-        DemoOverlay.SetShown(_column, !rising);
-
-        var target = _panel.GetGlobalRect();
-        target.Position -= GlobalPosition;
-        _slab.Place(target, 0, moment.RisePermille);
-
-        for (var row = 0; row < _rows.Length; row++)
-        {
-            var on = GlassMotion.FlickerOn(moment.FlickerPermille, row, _rows.Length);
-            foreach (var control in _rows[row])
-            {
-                control.Modulate = on ? Colors.White : Colors.Transparent;
-            }
-
-            // The projection-shaded art ignores the modulate that flickers the row's text, so the
-            // middle row is veiled as well, and shows its craft, site and pictures with its words.
-            if (_rows[row].Contains(_middle))
-            {
-                _middle.Veil(lit: on, settled: moment.Stage == GlassStage.Settled);
-            }
-        }
-
-        var was = _revealing;
-        _revealing = moment.Stage != GlassStage.Settled;
-        if (was && !_revealing)
+        if (settled)
         {
             FocusDefault();
         }
+
+        return settled;
     }
 
-    /// <summary>
-    /// Sizes the glass to the centre column, less its inset and the emitter's reach, at no wider than
-    /// <see cref="Aspect"/> and <see cref="MaxWidth"/>, and centres it with its emitter. Content that
-    /// needs more height than that grows the glass rather than clip.
-    /// </summary>
-    private void Place()
+    /// <summary>The glass as large as the room allows, at no wider than <see cref="Aspect"/> and <see cref="MaxWidth"/>.</summary>
+    protected override Vector2 Fit(Vector2 room)
     {
-        var frame = _frame.GetGlobalRect();
-        var room = frame.Size.Y - (2 * ShellPalette.Space2Xl) - ProjectorGlass.EmitterReach;
-        var width = Mathf.Min(frame.Size.X - (2 * ShellPalette.Space2Xl), MaxWidth);
-        var height = Mathf.Min(room, width / Aspect);
-
-        _panel.CustomMinimumSize = new Vector2(width, height);
-        _panel.ResetSize();
-
-        var free = frame.Size - _panel.Size - new Vector2(0, ProjectorGlass.EmitterReach);
-        var corner = frame.Position + new Vector2(free.X / 2, Mathf.Max(ShellPalette.Space2Xl, free.Y / 2));
-        _panel.Position = corner - GlobalPosition;
+        var width = Mathf.Min(room.X, MaxWidth);
+        return new Vector2(width, Mathf.Min(room.Y, width / Aspect));
     }
 
     private Control[] BuildHeader()
@@ -660,7 +520,7 @@ public sealed partial class LaunchHoloscreen : Control
     /// </summary>
     private void Render()
     {
-        if (_closed || !IsNodeReady())
+        if (IsClosed || !IsNodeReady())
         {
             return;
         }

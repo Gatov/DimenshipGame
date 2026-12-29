@@ -113,7 +113,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   hitch cannot spend the intro's first drawing unseen, and re-reads the panel's rect every frame
   so a resize mid-rise lands the glass where the panel is. A swap starts the new view's reveal from
   zero and draws it in the same frame, so a panel is never on screen at full strength before it
-  rises. The shell behind dims and frosts: the scrim carries a `FrostPane` under its dim colour,
+  rises. The shell behind dims and frosts: the scrim (`GlassScreen.Scrim`) carries a `FrostPane` under its dim colour,
   both faded by its modulate, with the frost at `ShellPalette.ScrimFrostModulate` (half strength,
   because the frost is the blurred backdrop and at full strength it would replace the base graph a
   directive is read beside). `frosted_glass.gdshader` writes `COLOR.a` and not 1.0, which is the

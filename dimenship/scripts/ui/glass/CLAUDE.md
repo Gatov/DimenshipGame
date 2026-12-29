@@ -14,6 +14,14 @@ itself is in that screen's own notes (`demo/`, `intro/`, `launch/`), and the tim
   panel is transparent meanwhile, so the glass that rises is the glass that settles. The slab is a drawn stand-in and
   not the panel rendered into a viewport and tilted, because only glass moves until it settles and a Control cannot
   take a perspective transform.
+- **`GlassScreen` is a modal screen on that glass, and `CampaignIntro` and `LaunchHoloscreen` are the two.** It owns the
+  scrim with its frost, the slab, the panel and its placing, the reveal's clock (`FrameClock.StepMs`), and closing once,
+  with `Closed` raised before the screen is freed. A screen gives `Fill`, `Fit`, `Reveal` and `Total`, and keeps its own
+  `_Input`: the intro finishes its reveal on any key, and the launch screen lets F5 to F8 pass (`Skips`), swallows Space
+  and has a picker for Esc to close first. **The launch screen is drawn and then placed, each frame, and the intro the
+  other way about**, so the slab is aimed at the rect the intro has just been given and at the one the launch screen had.
+  The demo's overlay is no `GlassScreen`: it outlives its briefings, and asks it for `Scrim`, `Centre` and `Skips`, and
+  its `BriefingPanel` for `Light`. The start screen shares only the slab and the drawing.
 - **`LaserArt` draws a trace as vectors from `StrokeTrace.At`** (each stroke in the projection colour over a pass
   three times as wide in `ProjectionHalo`, a dot at the head), and at 1000 shows the same rasterised, projected
   texture as every other line art in the shell, crossfading the vectors off it over 150 ms. Keeping the vectors as the

@@ -153,9 +153,10 @@ well as signatures (`NamesInCode`); a constant leaves no trace there. `claude/de
 
 These two edit `DemoOverlay`, so they waited for `claude/demo-beat-9-c1289e`, which is on `master` since 2026-12-29. They open wave 3:
 
-- [ ] **X4: one projector screen (B4).** A `GlassScreen` control in `ui/glass/` owns the scrim, frost, slab, panel, placing, the press
+- [x] **X4: one projector screen (B4).** A `GlassScreen` control in `ui/glass/` owns the scrim, frost, slab, panel, placing, the press
       that finishes a reveal, and closing once. `CampaignIntro`, `LaunchHoloscreen` and `DemoOverlay` fill it. The demo's
-      non-blocking views stay the overlay's own.
+      non-blocking views stay the overlay's own. Done 2026-12-29: the intro and the launch screen are the two that fill it, and the
+      overlay, which outlives its briefings, shares the scrim, the centring and the press.
 - [x] **X5: mission scenes are the game's (B6).** `DemoTimelines` becomes `Missions/SiteTimelines`. Done 2026-12-29: neither `Missions` nor a view of a trip names anything of `ShellModel.Demo` any more.
 
 ### Wave 2: after X1, X2 and X3

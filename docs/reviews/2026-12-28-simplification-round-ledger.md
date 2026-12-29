@@ -555,8 +555,8 @@ Not done, each of them: a comment is edited where its code is, and none of this 
 
 ### Outside these files
 
-- **Four screens aim the glass and light its rows by the same lines**: `StartScreen.cs:289`, `demo/DemoOverlay.cs:432` with `demo/BriefingPanel.cs:295`, `intro/CampaignIntro.cs:333` and `launch/LaunchHoloscreen.cs:387`. Fix: X4's `GlassScreen` does
-  both. Not done: X4.
+- *Done with X4:* four screens aimed the glass and lit its rows by the same lines. Three ask `GlassSlab.RiseOnto` and `GlassScreen.Light`. The start screen keeps its own, since its rows are single controls and its
+  buttons take the mouse only once they are lit.
 - **The glass is never dropped below its place.** `GlassSlab.Place` and `GlassMotion.Slab` (`GlassMotion.cs:100`) take a `drop`, and all four callers give 0. Fix: it goes from both, about six lines. Not done: `GlassMotionTests.cs:104` asserts that the bottom edge
   starts below its place, which only a drop makes so, and the callers are components 22 and 25.
 - **"How far through its span is this, eased" is written in the covert stage too** (`CovertStage.cs:311`), as `CleanerErrand.Ease` has it. Fix: an overload of `HoverFlight.Ease` for the two. The stage also spells the foot of the wall, 224, which is `DoorLeaf`'s
@@ -654,9 +654,8 @@ Both were read in the code of the starting commit (`a0ff4ca`) and not seen in th
 
 ### Outside these files
 
-- **The frost is hung behind a surface by hand in five places.** `demo/DemoOverlay.cs:205`, `intro/CampaignIntro.cs:178` and `launch/LaunchHoloscreen.cs:229` hold the same eleven lines for a whole window, `PanelBase.cs:38` and `demo/ObjectiveTracker.cs:30`
-  the same four for a panel. Fix: two factories on `FrostPane`, one that hangs it behind a panel and one behind a window's scrim, which also takes the comment that three of them repeat. About 30 lines fewer. Not done: components 22 and 25, or X4,
-  whose screens three of the five are.
+- *Done with X4:* the frost was hung behind a whole window by hand in three places, eleven lines each. It is `GlassScreen.Scrim`. Two more hang it behind a panel (`PanelBase.cs:38`, `demo/ObjectiveTracker.cs:30`) and stay: four lines each, at another
+  radius and strength, and a helper for them with its comment would be as long.
 - **`LaserArt` writes `ProjectionGlow.Tint` out twice** (`glass/LaserArt.cs:383` and `478`): through the material's tint, or with no shader as the modulate. Fix: both ask `ProjectionGlow.Tint`, and `RasterAlpha` and `LaserArt.Tint` become one. About 20 lines fewer. Not done:
   component 25.
 - **Fourteen labels are given a colour of their own in the line after `ShellTheme.Text`**, the readings above not counted. Fix: an overload that takes the colour. Not done: a line saved at each, and four of them here would not pay for it.

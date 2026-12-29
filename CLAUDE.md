@@ -47,9 +47,9 @@ scripts/ui/focus/programs/   The programming view: the facilities' programs, the
 scripts/ui/focus/robotics/   The Robotics screen: the roster, a bot's card with its sockets on its drawing, new bots and refits
 scripts/ui/widgets/          Controls more than one view draws with: IconSlot, SvgRaster, Ladder, BusyChartView, and the box, picker row,
                              leader lines and thumbnail of a frame's drawing. Look here before writing one
-scripts/ui/glass/            The projector glass every plate stands on: GlassSlab (the rising pane), ProjectorGlass (the glass and its emitter,
-                             drawn), PlateFrame (a plate's drawings and sentences), LaserArt (a drawing traced as a laser), DemoArtLibrary
-                             (the art a beat names)
+scripts/ui/glass/            The projector glass every plate stands on: GlassScreen (a modal screen on it: the intro and the launch are the
+                             two), GlassSlab (the rising pane), ProjectorGlass (the glass and its emitter, drawn), PlateFrame (a plate's
+                             drawings and sentences), LaserArt (a drawing traced as a laser), DemoArtLibrary (the art a beat names)
 scripts/ui/demo/             The publisher demo's screens: DemoOverlay, BriefingPanel, StoryPlate, ObjectiveTracker, ObjectiveChecklist,
                              DemoSession, DemoPorts, and PresenterKit (the presenter's four keys)
 scripts/ui/intro/            CampaignIntro: a scenario's intro, and the lawyer's plate, each a story plate on the rising glass

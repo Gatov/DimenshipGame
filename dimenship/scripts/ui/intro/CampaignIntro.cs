@@ -31,15 +31,12 @@ namespace Dimenship.Ui;
 /// to track, so it is its own small overlay and not a beat.
 /// </para>
 /// <para>
-/// Modal, as the settings menu and a demo briefing are: a <see cref="Control"/> over the shell,
-/// never a <see cref="Window"/> (the frost samples <c>SCREEN_UV</c>), with the shell's accelerators
-/// suspended while it is up. The caller pauses the vessel and holds the keys; this lets them go by
-/// raising <see cref="Closed"/>. While it reveals, any key or mouse press finishes the reveal and is
-/// spent there, as in the demo, so Enter or a click on the rising glass never also presses BEGIN
-/// unread. Once it is whole, Esc closes it as BEGIN does. With reduce motion on it opens whole.
+/// Modal (<see cref="GlassScreen"/>), and the caller pauses the vessel as well as holding the keys. While it
+/// reveals, any key or mouse press finishes the reveal and is spent there. Once it is whole, Esc closes it as
+/// BEGIN does. With reduce motion on it opens whole.
 /// </para>
 /// </summary>
-public sealed partial class CampaignIntro : Control
+public sealed partial class CampaignIntro : GlassScreen
 {
     /// <summary>
     /// The glass's widest, in pixels. The glass is 16:9 at whatever width the centre view allows up
@@ -64,24 +61,14 @@ public sealed partial class CampaignIntro : Control
     /// <summary>Lays the story out on the plate, once it is built: an intro's paragraphs or a chat's messages.</summary>
     private readonly Action<PlateFrame> _tell;
 
-    private readonly Control _frame;
     private readonly GlassPace _pace;
-    private readonly bool _whole;
     private readonly string _closeText;
     private readonly string? _commandText;
     private readonly string _note;
 
-    private ColorRect _scrim = null!;
-    private GlassSlab _slab = null!;
-    private PanelContainer _panel = null!;
     private PlateFrame _plate = null!;
-    private Control[][] _rows = null!;
     private Button _begin = null!;
     private Button? _command;
-
-    private long _elapsedMs;
-    private bool _revealing = true;
-    private bool _closed;
 
     /// <summary>A scenario's intro: its paragraphs, BEGIN, and no command beside it.</summary>
     /// <param name="intro">What to tell.</param>
@@ -141,66 +128,29 @@ public sealed partial class CampaignIntro : Control
         string closeText,
         string? commandText,
         string note)
+        : base(frame, whole)
     {
         _kicker = kicker;
         _title = title;
         _tell = tell;
-        _frame = frame;
         _pace = pace;
-        _whole = whole;
         _closeText = closeText;
         _commandText = commandText;
         _note = note;
         Name = "CampaignIntro";
     }
 
-    /// <summary>The glass has gone: the close button, the command or Esc. The caller gives the keyboard back.</summary>
-    public event Action? Closed;
-
     /// <summary>
-    /// The command button was pressed. Raised before <see cref="Closed"/>, so the caller knows which
+    /// The command button was pressed. Raised before <see cref="GlassScreen.Closed"/>, so the caller knows which
     /// way the player left by the time the glass has gone, and can act on it after giving the keys back.
     /// </summary>
     public event Action? Commanded;
 
-    public override void _Ready()
+    protected override long Total =>
+        GlassPlateMotion.Total(_pace, PlatePace.Default, _plate.Arts, _plate.Lines, _plate.HoldsMs);
+
+    protected override Control[][] Fill(VBoxContainer column)
     {
-        // Anchors and offsets both, as the demo overlay does: SetAnchorsPreset alone keeps the new
-        // control's empty rect, and a scrim of no size dims nothing.
-        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        MouseFilter = MouseFilterEnum.Ignore;
-
-        // Stop: the vessel behind is not for clicking while the intro is up.
-        _scrim = new ColorRect { Color = ShellPalette.BgScrim, MouseFilter = MouseFilterEnum.Stop };
-        _scrim.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        AddChild(_scrim);
-
-        if (ShellBackdrop.CreateFrostMaterial() is { } scrimFrost)
-        {
-            _scrim.AddChild(new FrostPane(_scrim)
-            {
-                Name = "FrostPane",
-                Material = scrimFrost,
-                Radius = 0,
-                ShowBehindParent = true,
-                Modulate = ShellPalette.ScrimFrostModulate,
-            });
-        }
-
-        _slab = new GlassSlab();
-        AddChild(_slab);
-
-        // The demo briefing's projector glass, drawn beneath the panel's children on its draw signal,
-        // which Godot emits after the (empty) stylebox and before any child.
-        _panel = new PanelContainer { MouseFilter = MouseFilterEnum.Stop };
-        _panel.AddThemeStyleboxOverride("panel", ShellTheme.Projector());
-        _panel.Draw += () => ProjectorGlass.Draw(_panel, new Rect2(Vector2.Zero, _panel.Size));
-        AddChild(_panel);
-
-        var column = new VBoxContainer();
-        column.AddThemeConstantOverride("separation", ShellPalette.SpaceMd);
-        _panel.AddChild(column);
-
         // The kicker and title as a briefing's are, so the two projections read as one console.
         var kicker = ShellTheme.Text(_kicker, ShellTheme.Caption);
         kicker.AddThemeColorOverride("font_color", ShellPalette.Projection);
@@ -246,51 +196,32 @@ public sealed partial class CampaignIntro : Control
         ShellTheme.ApplyProjected(_begin);
         _begin.Pressed += Close;
         footer.AddChild(_begin);
+        _begin.CallDeferred(Control.MethodName.GrabFocus);
 
-        // The rows the glass lights around the plate, top to bottom. The plate lights itself.
-        _rows = new[]
+        // The rows the glass lights around the plate. The plate lights itself.
+        return new[]
         {
             new Control[] { kicker, title, divider },
             new Control[] { note },
         };
-
-        _frame.ItemRectChanged += Place;
-        Place();
-
-        if (_whole)
-        {
-            _elapsedMs = Total;
-        }
-
-        Drive();
-        _begin.CallDeferred(Control.MethodName.GrabFocus);
     }
 
-    public override void _ExitTree() => _frame.ItemRectChanged -= Place;
-
-    private long Total => GlassPlateMotion.Total(_pace, PlatePace.Default, _plate.Arts, _plate.Lines, _plate.HoldsMs);
-
     /// <summary>
-    /// Finishes a reveal on any press, ahead of the GUI, and closes a whole intro on Esc. An echo is
-    /// not a press, so a held key finishes the reveal once and does not then reach BEGIN through its
-    /// repeats.
+    /// Finishes a reveal on any press, the presenter's keys included, and closes a whole intro on Esc. An echo is not
+    /// a press, so a held key finishes the reveal once and does not then reach BEGIN through its repeats.
     /// </summary>
     public override void _Input(InputEvent @event)
     {
-        if (_closed)
+        if (IsClosed)
         {
             return;
         }
 
-        if (_revealing && @event is InputEventKey { Pressed: true, Echo: false } or InputEventMouseButton { Pressed: true })
+        if (Revealing && @event is InputEventKey { Pressed: true, Echo: false } or InputEventMouseButton { Pressed: true })
         {
-            GetViewport().SetInputAsHandled();
-            _elapsedMs = Total;
-            Drive();
-            return;
+            Finish();
         }
-
-        if (!_revealing && @event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape })
+        else if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape })
         {
             GetViewport().SetInputAsHandled();
             Close();
@@ -298,50 +229,25 @@ public sealed partial class CampaignIntro : Control
     }
 
     /// <summary>
-    /// Per frame, and placed every frame too: the panel is laid out the frame after it is built, and
-    /// its height settles only once its wrapped sentences know their width, so the glass is aimed at
-    /// where the panel is now rather than where it was first measured.
+    /// Placed before it is drawn and not after: the panel's height settles only once its wrapped sentences know their
+    /// width, so the glass is aimed at where the panel is now rather than where it was first measured.
     /// </summary>
     public override void _Process(double delta)
     {
-        if (_closed)
+        if (IsClosed)
         {
             return;
         }
 
-        if (_revealing)
-        {
-            _elapsedMs += FrameClock.StepMs(delta);
-        }
-
         Place();
-        Drive();
+        Advance(delta);
     }
 
-    /// <summary>
-    /// Draws the reveal at <see cref="_elapsedMs"/>: the scrim dims as the glass rises, the slab
-    /// stands in for the panel until it settles, then the heading flickers on and the plate plays.
-    /// </summary>
-    private void Drive()
+    /// <summary>The heading flickers on as the glass settles, the plate plays, and then the buttons are there to press.</summary>
+    protected override bool Reveal(long elapsedMs)
     {
-        var moment = GlassPlateMotion.At(_pace, PlatePace.Default, _plate.Arts, _plate.Lines, _elapsedMs, _plate.HoldsMs);
-        var glass = moment.Glass;
-
-        _scrim.Modulate = new Color(Colors.White, glass.RisePermille / 1000f);
-        _panel.Modulate = glass.Stage == GlassStage.Rising ? Colors.Transparent : Colors.White;
-
-        var target = _panel.GetGlobalRect();
-        target.Position -= GlobalPosition;
-        _slab.Place(target, 0, glass.RisePermille);
-
-        for (var row = 0; row < _rows.Length; row++)
-        {
-            var on = GlassMotion.FlickerOn(glass.FlickerPermille, row, _rows.Length);
-            foreach (var control in _rows[row])
-            {
-                control.Modulate = on ? Colors.White : Colors.Transparent;
-            }
-        }
+        var moment = GlassPlateMotion.At(_pace, PlatePace.Default, _plate.Arts, _plate.Lines, elapsedMs, _plate.HoldsMs);
+        Raise(moment.Glass);
 
         // Held at nothing while the glass rises: the drawings' finished raster is drawn by the
         // projection shader, which ignores the panel's transparency.
@@ -355,34 +261,23 @@ public sealed partial class CampaignIntro : Control
             button.MouseFilter = moment.Done ? MouseFilterEnum.Stop : MouseFilterEnum.Ignore;
         }
 
-        _revealing = !moment.Done;
+        return moment.Done;
     }
 
     /// <summary>
-    /// Sizes the glass to 16:9 within the centre view, less its inset and the emitter's reach, up to
-    /// <see cref="MaxWidth"/>; gives the sentences their column and the drawings the rest of the
-    /// width, at 16:9; and centres the glass and its emitter on the view. On a small window the
-    /// sentences can need more height than 16:9 gives, and the glass then grows taller rather than
-    /// clip them.
+    /// The glass at 16:9 within the room, up to <see cref="MaxWidth"/>: the sentences get their column and the
+    /// drawings the rest of the width, at 16:9. On a small window the sentences can need more height than 16:9 gives,
+    /// and the glass then grows taller rather than clip them.
     /// </summary>
-    private void Place()
+    protected override Vector2 Fit(Vector2 room)
     {
-        var frame = _frame.GetGlobalRect();
-        var room = frame.Size.Y - (2 * ShellPalette.Space2Xl) - ProjectorGlass.EmitterReach;
-        var width = Mathf.Min(Mathf.Min(frame.Size.X - (2 * ShellPalette.Space2Xl), MaxWidth), room * 16f / 9f);
+        var width = Mathf.Min(Mathf.Min(room.X, MaxWidth), room.Y * 16f / 9f);
         var column = Mathf.Clamp(width * ColumnShare, ColumnMin, ColumnMax);
         var art = Mathf.Max(width - (3 * ShellPalette.Space2Xl) - column, ArtMinHeight * 16f / 9f);
 
         _plate.ColumnWidth = column;
         _plate.ArtSize = new Vector2(art, art * 9f / 16f);
-        _panel.CustomMinimumSize = new Vector2(width, width * 9f / 16f);
-        _panel.ResetSize();
-
-        // Centred with the emitter's reach beneath it counted in, so the glass and its emitter
-        // together stand at the centre; never above the view's own inset.
-        var free = frame.Size - _panel.Size - new Vector2(0, ProjectorGlass.EmitterReach);
-        var corner = frame.Position + new Vector2(free.X / 2, Mathf.Max(ShellPalette.Space2Xl, free.Y / 2));
-        _panel.Position = corner - GlobalPosition;
+        return new Vector2(width, width * 9f / 16f);
     }
 
     /// <summary>The footer's buttons, the command first when there is one.</summary>
@@ -390,24 +285,12 @@ public sealed partial class CampaignIntro : Control
 
     private void Command()
     {
-        if (_closed)
+        if (IsClosed)
         {
             return;
         }
 
         Commanded?.Invoke();
         Close();
-    }
-
-    private void Close()
-    {
-        if (_closed)
-        {
-            return;
-        }
-
-        _closed = true;
-        Closed?.Invoke();
-        QueueFree();
     }
 }

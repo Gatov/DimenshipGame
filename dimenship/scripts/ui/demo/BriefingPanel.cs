@@ -273,13 +273,9 @@ public sealed partial class BriefingPanel : PanelContainer
     /// <summary>
     /// Draws one moment of the reveal. Rising, the panel is transparent and the overlay's slab is
     /// what is seen. Tracing, the panel and its glass are there, the art draws itself and every row
-    /// is still dark. Flickering, the rows light top to bottom by <see cref="GlassMotion.FlickerOn"/>.
+    /// is still dark. Flickering, the rows light top to bottom (<see cref="GlassScreen.Light"/>).
     /// Settled, everything is on. Every part is drawn from its own permille, so a moment that jumps
     /// straight to settled, as a skip does, lands every part where it belongs.
-    /// <para>
-    /// A row that is not yet on is transparent rather than hidden, so it keeps its place and the
-    /// panel does not change height under the glass that has just settled onto it.
-    /// </para>
     /// </summary>
     public void Reveal(GlassMoment moment)
     {
@@ -292,14 +288,7 @@ public sealed partial class BriefingPanel : PanelContainer
             _art.Trace(moment.TracePermille);
         }
 
-        for (var row = 0; row < _rows.Length; row++)
-        {
-            var on = GlassMotion.FlickerOn(moment.FlickerPermille, row, _rows.Length);
-            foreach (var control in _rows[row])
-            {
-                control.Modulate = on ? Colors.White : Colors.Transparent;
-            }
-        }
+        GlassScreen.Light(_rows, moment.FlickerPermille);
     }
 
     /// <summary>HINT was pressed.</summary>
