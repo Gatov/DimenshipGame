@@ -1,7 +1,6 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Dimenship.Core.Content.Json;
-using Dimenship.Core.Presentation;
 using Dimenship.Core.Production;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Simulation;
@@ -1890,7 +1889,7 @@ public sealed partial class JsonContentSource : IContentSource
 
     /// <summary>
     /// The card a storage is drawn on, and whose it is: its own if it is placed, else the card of
-    /// the facility that works it, which is the rule <see cref="BaseGraphNodes"/> draws by. Null
+    /// the facility that works it, which is the rule <see cref="Presentation.BaseGraphNodes"/> draws by. Null
     /// for a storage nothing draws, which is reported where it is found and not again here.
     /// </summary>
     private static (string Owner, NodePlacement Cell)? Card(

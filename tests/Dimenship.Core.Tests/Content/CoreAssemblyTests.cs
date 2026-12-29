@@ -103,6 +103,16 @@ public class CoreAssemblyTests
     }
 
     [Test]
+    public void ContentAndPrograms_NameNothingInPresentation()
+    {
+        // Presentation words what the kernel says, so it reads both. A type that both sides need, such as a quantity in its item's
+        // unit, belongs down here, and a sentence about a result belongs up there.
+        Assert.That(
+            new[] { "Dimenship.Core.Content", "Dimenship.Core.Programs" }.SelectMany(s => NamesInCode.From(Core, s, "Dimenship.Core.Presentation")),
+            Is.Empty);
+    }
+
+    [Test]
     public void ASearchForNames_FindsThoseInABodyToo()
     {
         // The rules above pass when nothing is found, so a search gone blind would pass them for ever.

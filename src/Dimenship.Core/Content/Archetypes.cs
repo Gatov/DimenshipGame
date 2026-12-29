@@ -18,7 +18,7 @@ namespace Dimenship.Core.Content;
 /// </para>
 /// <para>
 /// <paramref name="Unit"/> is what the item is measured in, and how a quantity of it is written
-/// (<see cref="Presentation.ItemQuantity"/>). Every quantity stays in milli-units whatever the unit,
+/// (<see cref="ItemQuantity"/>). Every quantity stays in milli-units whatever the unit,
 /// so a count of bots and a mass of ore are the same arithmetic. It is required in <c>items.json</c>
 /// for the same reason as <paramref name="Bot"/>: a default would write a new item in a unit nobody
 /// chose, and a bot would read as <c>1 kg</c> until someone noticed.

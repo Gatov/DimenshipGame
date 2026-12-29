@@ -1,4 +1,3 @@
-using Dimenship.Core.Content;
 using Dimenship.Core.Trips;
 using Dimenship.Shell;
 using Dimenship.ShellModel.Demo;

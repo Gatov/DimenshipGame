@@ -141,7 +141,7 @@ These three wait for nothing. X2 and X3 change `using` lines in `MissionMonitorM
       `Steering.LeastAcceleration`, `FieldRun.BotWidth` and `FieldRun.PlacesAtARock` move to `FieldRules`, and a weapon's
       `Reaches` and `Hit` to the fight. New test in `CoreAssemblyTests`: `TheRulebook_NamesNothingOfATrip`. In two commits, the links
       and then the move.
-- [ ] **X3: `Content` and `Programs` stop reaching up (B3).** `NodePlacement` and `ItemQuantity` move to `Content/`; `RunNote.Text` becomes
+- [x] **X3: `Content` and `Programs` stop reaching up (B3).** `NodePlacement` and `ItemQuantity` move to `Content/`; `RunNote.Text` becomes
       `Presentation/RunNoteText.Of`. New test in `CoreAssemblyTests`:
       `ContentAndPrograms_NameNothingInPresentation`.
 
@@ -211,7 +211,7 @@ file is followed to its new place.
 5 dimenship/scripts/ui/focus/*.cs dimenship/scripts/ui/widgets/{IconSlot,BusyChartView}.cs
 6 dimenship/scripts/*.cs dimenship/scripts/ui/{AudioBuses,LayoutController,LayoutStore,MusicPlayer,PanelBase,PanelRegistry,Rail,Settings,SettingsApplier,SettingsOverlay,SettingsStore,ShellActions,ShellContext,ShellRoot,SimulationDriver,StatusBar,UserFile,Zone}.cs
 7 src/Dimenship.Core/Content/JsonContentSource*.cs src/Dimenship.Core/Content/Json/{ContentFiles,ContentJsonContext}.cs src/Dimenship.Core/Content/{ContentLoad,DirectoryContentFileSystem}.cs
-8 src/Dimenship.Core/Content/{Archetypes,BotAcceptance,BotBuild,BotDesignation,BotParts,BotReading,ComputerDefinition,ContentCatalog,ContentIds,ItemAcceptance,Scenario,StoryLock,TargetKinds,WeaponPart}.cs
+8 src/Dimenship.Core/Content/{Archetypes,BotAcceptance,BotBuild,BotDesignation,BotParts,BotReading,ComputerDefinition,ContentCatalog,ContentIds,ItemAcceptance,ItemQuantity,NodePlacement,Scenario,StoryLock,TargetKinds,WeaponPart}.cs
 9 src/Dimenship.Core/Trips/*.cs src/Dimenship.Core/Content/{FieldRules,SwarmRules,SeededSequence}.cs
 10 src/Dimenship.Core/Orders/*.cs src/Dimenship.Core/Simulation/{Bookings,Needs,RoomCall,RoomFit,RoomHelp,HelpReading,RoomWaits,RoomWaitTable,WaitingLoop,EngineOrderWorld}.cs
 11 src/Dimenship.Core/Simulation/{SimulationEngine,SimulationEngine.Commands,SimulationEngine.Orders,SimulationEngine.Rooms,SimulationEngine.Programs,SimulationEngine.Bots,Commands}.cs

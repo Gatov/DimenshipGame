@@ -107,8 +107,8 @@ more than a few sentences is a section of a spec. *Orders and rooms* in `src/Dim
 
 ## The rules that are enforced, not just agreed
 
-`tests/Dimenship.Core.Tests/Content/CoreAssemblyTests.cs` asserts two invariants by reflection.
-Breaking either fails the build's tests, and both fail quietly if left to discipline:
+`tests/Dimenship.Core.Tests/Content/CoreAssemblyTests.cs` asserts three invariants by reflection.
+Breaking any fails the build's tests, and all fail quietly if left to discipline:
 
 1. **`Dimenship.Core` references neither Godot nor `Dimenship.Shell`.** The kernel is replaceable-UI
    by construction. Anything that must touch Godot goes behind a seam — `IContentFileSystem` is the
@@ -117,6 +117,8 @@ Breaking either fails the build's tests, and both fail quietly if left to discip
 2. **No `float` or `double` anywhere in `Dimenship.Core`** — not in a field, property, parameter or
    return type. Two machines replaying the same tick must reach the same number, and floating point
    does not promise that.
+3. **Which part of the kernel may name which.** `Content` names nothing of `Trips`, and neither `Content` nor `Programs`
+   anything of `Presentation`. A constant leaves no trace in what is compiled, so one read across is the reviewer's to catch.
 
 Additional guards in the test suite: `NoStateType_HoldsAContentRecord` (state names content by id
 only), `EveryValueTheSnapshotShows_ComesFromTheCatalogAndTheState`, and

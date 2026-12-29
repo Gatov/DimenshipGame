@@ -1,10 +1,9 @@
 using System.Globalization;
 using Dimenship.Core.Content;
-using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using NUnit.Framework;
 
-namespace Dimenship.Core.Tests.Presentation;
+namespace Dimenship.Core.Tests.Content;
 
 /// <summary>
 /// <see cref="ItemQuantity"/>: a quantity written in its item's own unit. The table is the

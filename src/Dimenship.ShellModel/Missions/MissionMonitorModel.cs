@@ -2,7 +2,6 @@ using Dimenship.Core.Content;
 using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
-using Dimenship.Core.Trips;
 using Dimenship.Shell;
 
 namespace Dimenship.ShellModel.Missions;
@@ -108,7 +107,7 @@ public sealed class MissionMonitorModel : IParked
 
     /// <summary>
     /// What a landed field trip says about itself (mining bot programs spec, Decision 6): the run's report, one line a
-    /// note in the report's order (<see cref="RunNote.Text"/>), such as <c>HM-K8 AND HM-B3 SPLIT ROCK 3: 350 KG
+    /// note in the report's order (<see cref="RunNoteText.Of"/>), such as <c>HM-K8 AND HM-B3 SPLIT ROCK 3: 350 KG
     /// EACH</c>. Empty until the craft is home and unloaded, because the lines explain a trip the player has watched end,
     /// and a line read while the bots still fly would answer a question nobody has asked yet; empty for a trip with no
     /// run. A trip that lost its crew has one all the same, which is where the player reads who fell to what. The notes need no catalog: a field's rocks are weighed, and the bots' names are
@@ -123,7 +122,7 @@ public sealed class MissionMonitorModel : IParked
         }
 
         var crew = CrewNames.Of(mission, snapshot);
-        return run.Report.Select(note => RunNote.Text(note, crew)).ToList();
+        return run.Report.Select(note => RunNoteText.Of(note, crew)).ToList();
     }
 
     /// <summary>

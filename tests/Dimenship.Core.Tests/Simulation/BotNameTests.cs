@@ -4,7 +4,6 @@ using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.State.Save;
 using Dimenship.Core.Tests.Content;
-using Dimenship.Core.Trips;
 using NUnit.Framework;
 
 namespace Dimenship.Core.Tests.Simulation;
@@ -155,6 +154,6 @@ public class BotNameTests
         engine.Advance(FieldVessel.Trip(FieldVessel.FirstWorkOfTwo));
         var mission = engine.Snapshot.Missions.Single();
         var crew = CrewNames.Of(mission, engine.Snapshot);
-        Assert.That(mission.Run!.Report.Select(note => RunNote.Text(note, crew)), Has.Some.Contains("Kitty AND HM-B3 SPLIT ROCK"));
+        Assert.That(mission.Run!.Report.Select(note => RunNoteText.Of(note, crew)), Has.Some.Contains("Kitty AND HM-B3 SPLIT ROCK"));
     }
 }

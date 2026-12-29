@@ -1,9 +1,8 @@
 using System.Globalization;
-using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.Trips;
 
-namespace Dimenship.Core.Presentation;
+namespace Dimenship.Core.Content;
 
 /// <summary>
 /// A quantity of one item written in that item's own unit: <c>300 kg</c> of a weighed material,
@@ -40,7 +39,7 @@ public static class ItemQuantity
     /// <summary>
     /// A weight that is no one item's, with every digit, as <see cref="Format"/> writes it: <c>200 kg</c>, <c>248.75 kg</c>.
     /// Every digit because it is the difference of amounts written beside it, and a shortened one would not add up. What a recipe loses
-    /// (<see cref="RecipeLoss"/>) is weighed matter that is no longer any item, and naming an input to borrow its unit
+    /// (<see cref="Presentation.RecipeLoss"/>) is weighed matter that is no longer any item, and naming an input to borrow its unit
     /// would make the sentence's arithmetic depend on which input happened to come first.
     /// </summary>
     public static string Kilograms(long milliKilograms) =>
@@ -76,7 +75,7 @@ public static class ItemQuantity
 
     /// <summary>
     /// The digits of a quantity that is not negative, for a line that says its unit once for several of them (a trip's
-    /// report, <see cref="RunNote"/>).
+    /// report, <see cref="Presentation.RunNoteText"/>).
     /// </summary>
     public static string Digits(long milliUnits) => Digits(milliUnits / Units.MilliPerUnit, milliUnits % Units.MilliPerUnit);
 

@@ -951,7 +951,7 @@ public class ExpeditionTests
 
         var trip = engine.Snapshot.Missions.Single();
         Assert.That(trip.Phase, Is.EqualTo(MissionPhase.Working));
-        Assert.That(RunNote.Text(trip.Run!.Report[0], CrewNames.Of(trip, engine.Snapshot)), Is.EqualTo("HM-K8 STAYED ABOARD: NO THRUSTER"));
+        Assert.That(RunNoteText.Of(trip.Run!.Report[0], CrewNames.Of(trip, engine.Snapshot)), Is.EqualTo("HM-K8 STAYED ABOARD: NO THRUSTER"));
         Assert.That(Room(), Is.EqualTo(before - 8_000_000), "the most the site lands, whoever flies");
         var progress = MissionProgress.Of(trip, 500)!;
         Assert.That(progress.Landed + progress.Carried, Is.InRange(1, progress.Hold), "the one that flies");

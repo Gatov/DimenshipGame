@@ -1,4 +1,5 @@
 using Dimenship.Core.Content;
+using Dimenship.Core.Presentation;
 using Dimenship.Core.Programs;
 using Dimenship.Core.Tests.Simulation;
 using Dimenship.Core.Trips;
@@ -11,7 +12,7 @@ public class FightReportTests
 {
     private static readonly IReadOnlyDictionary<int, string> Crew = new Dictionary<int, string> { [1] = "HF-B7", [2] = "HF-K2" };
 
-    private static string[] Lines(FieldRun run) => run.Report.Select(n => RunNote.Text(n, Crew)).ToArray();
+    private static string[] Lines(FieldRun run) => run.Report.Select(n => RunNoteText.Of(n, Crew)).ToArray();
 
     [Test]
     public void EveryLineOfAFight_HasItsWords()
@@ -36,7 +37,7 @@ public class FightReportTests
             (new RunNote(RunNoteKind.NeverMatchedAnything, 1), "HF-B7 NEVER LEFT: NOTHING MATCHED ITS TARGET"),
         };
 
-        Assert.That(lines.Select(l => RunNote.Text(l.Item1, Crew)), Is.EqualTo(lines.Select(l => l.Item2)));
+        Assert.That(lines.Select(l => RunNoteText.Of(l.Item1, Crew)), Is.EqualTo(lines.Select(l => l.Item2)));
     }
 
     /// <summary>Each line's tick worked out again from the shots: the tick after the one that brought the damage to that strength.</summary>

@@ -147,7 +147,7 @@ public sealed class SimulatedTrip
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         var names = Names(snapshot);
-        return Run.Report.Select(note => RunNote.Text(note, names)).Prepend(Compared).ToList();
+        return Run.Report.Select(note => RunNoteText.Of(note, names)).Prepend(Compared).ToList();
     }
 
     /// <summary>
