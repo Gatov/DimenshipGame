@@ -1,6 +1,5 @@
 using Dimenship.Core.Content;
 using Dimenship.Core.Trips;
-using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Missions;
 using NUnit.Framework;
 
@@ -17,7 +16,7 @@ public sealed class FightStageTests
 
     private static StagePoint On(FieldPoint at) => new((Dock.X * 1000L) + at.X, (Dock.Y * 1000L) + at.Y);
 
-    private static FightStage Stage(FieldRun run) => DemoTimelines.For(Fights.LostShip, run, hidden: false)!.Fight!;
+    private static FightStage Stage(FieldRun run) => SiteTimelines.For(Fights.LostShip, run, hidden: false)!.Fight!;
 
     /// <summary>Every run with something of <paramref name="kind"/> in its report, which there must be, or the test asks nothing.</summary>
     private static IEnumerable<(FieldRun Run, RunNote Note)> Lines(params RunNoteKind[] kinds)
@@ -249,14 +248,14 @@ public sealed class FightStageTests
     public void ARunWithNoSwarm_HasNoFightToStage()
     {
         Assert.That(() => new FightStage(Runs.Of(1), Dock), Throws.ArgumentException);
-        Assert.That(DemoTimelines.Rift(Runs.Of(1)).Fight, Is.Null);
+        Assert.That(SiteTimelines.Rift(Runs.Of(1)).Fight, Is.Null);
     }
 
     /// <summary>Until the craft arrives nothing is said of a swarm, as nothing is of a field's rocks.</summary>
     [Test]
     public void ATripWhoseRunIsWithheld_IsTheCraftsFlight()
     {
-        var unseen = DemoTimelines.For(Fights.LostShip, null, hidden: false)!;
+        var unseen = SiteTimelines.For(Fights.LostShip, null, hidden: false)!;
 
         Assert.That(unseen.Fight, Is.Null);
         Assert.That(unseen.Lanes.SelectMany(lane => lane), Is.Empty);

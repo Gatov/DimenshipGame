@@ -156,7 +156,7 @@ These two edit `DemoOverlay`, so they waited for `claude/demo-beat-9-c1289e`, wh
 - [ ] **X4: one projector screen (B4).** A `GlassScreen` control in `ui/glass/` owns the scrim, frost, slab, panel, placing, the press
       that finishes a reveal, and closing once. `CampaignIntro`, `LaunchHoloscreen` and `DemoOverlay` fill it. The demo's
       non-blocking views stay the overlay's own.
-- [ ] **X5: mission scenes are the game's (B6).** `DemoTimelines` becomes `Missions/SiteTimelines`.
+- [x] **X5: mission scenes are the game's (B6).** `DemoTimelines` becomes `Missions/SiteTimelines`. Done 2026-12-29: neither `Missions` nor a view of a trip names anything of `ShellModel.Demo` any more.
 
 ### Wave 2: after X1, X2 and X3
 

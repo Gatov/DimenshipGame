@@ -54,8 +54,8 @@ bots keep now), since no snapshot says either. **A fact is remembered once true 
 lasts as every step must; a jump opens another world and forgets it, and no save or checkpoint holds one. A new thing only the shell
 knows is a member of `ShellFacts`, never another parameter. The camera is true of
 the draft, of a bot ordered and of a bot on the roster: the draft ticks the line as the camera goes in, and the other two are for a director that starts or is restored with ASSEMBLE already pressed. The camouflage is read the same three ways, but of a roster bot only once it is back from the factory, since a refit may be what ends the beat. **Every
-evidence trip is the one authored trip**, `DemoTimelines.DayBehind`: the bot hides as a ceiling light, records the cleaner and
-comes home, every time, in a demo, a campaign and Sandbox alike. It is drawn hidden only when a build the mission saved has whole camouflage (`DemoTimelines.For(mission, catalog)`; else `DayBehindInTheOpen`, which no launch reaches). No screen asks for a program for that bot, and there is no
+evidence trip is the one authored trip**, `SiteTimelines.DayBehind`: the bot hides as a ceiling light, records the cleaner and
+comes home, every time, in a demo, a campaign and Sandbox alike. It is drawn hidden only when a build the mission saved has whole camouflage (`SiteTimelines.For(mission, catalog)`; else `DayBehindInTheOpen`, which no launch reaches). No screen asks for a program for that bot, and there is no
 outcome to resolve; the mission programs, the corridor's walk and the patrol that once laid the trip out are gone. An objective latches, so a
 checklist never un-ticks work the player did, and **an objective must also last once it holds, as a
 rule for any new beat**: F8 stops on the tick one first holds, and a running clock may advance once
@@ -92,7 +92,7 @@ specs' eleven beat-time rows summing to 10:00, set from a rehearsal, under `Rehe
 screen over 3 s, and a briefing from its third appearance revealed in `GlassMotion.Total(GlassPace.Later,
 hasArt: true)` plus 200 ms), `PresenterPace.Calm` (the autopilot's pauses; `Video`, slower, for a recording, by `--rehearse-pace video`) and `RehearsalArguments` (the
 switch's parse). A report is Markdown in the invariant culture, and carries the exit code.
-Plan 5's mission animation rules live here as well, in `Missions/` and `Demo/`. `TripClock.Of` turns
+Plan 5's mission animation rules live here as well, in `Missions/`, which names nothing of `Demo/`. `TripClock.Of` turns
 a mission, its site and a tick (plus the driver's sub-tick share, in permille) into a `TripMoment`:
 how far through its phase, through the whole trip and through the way out, all permille, from the kernel's stored phase
 end and the site's authored lengths, and never from a clock of its own. **A field is unseen until the craft arrives**
@@ -103,7 +103,7 @@ shows `BarPermille` (the way to the site, `OutPermille`), and `TripClock.Countdo
 newest trip under way at a site with a scene, and `MissionPace.DemoSpeed` (×5) the speed the demo's
 trips are timed for. A `MissionTimeline` is the bots' `TimelineEvent`s over the work
 span in permille, and `StagePose.At` where the craft and the bots stand at a moment.
-`DemoTimelines.For` is every site with a scene: the Rift's mining trip, the lost ship's fight (`FightStage`, below), and `DayBehind`, the corridor's
+`SiteTimelines.For` is every site with a scene: the Rift's mining trip, the lost ship's fight (`FightStage`, below), and `DayBehind`, the corridor's
 (`2026-12-17-evidence-drone-design.md`). **A trip that must not be seen carries a `CovertTrip`** (`MissionTimeline.Covert`,
 null for every other): when the bot is disguised, when it records, what the recording's clock reads, when the ripple stands
 open, where the eye looks and who walks through. `CovertTrip.At` answers the moment as a `CovertPose` on `StagePose.Covert`,
@@ -114,7 +114,7 @@ the sidecar's**: move `perch` and `under` to one x and nothing else changes; `Co
 trip's promises (a light's size and height, clear of every light, disguised before she appears and until she has gone, one
 second a second while she is there, never through a shut ripple) against the shipped sidecar.
 The Rift's trip is the kernel's run (`MissionState.Run`, a `FieldRun`) and nothing authored per trip:
-`DemoTimelines.Rift(run)` lays **one lane per bot of the run** from its legs (`MissionTimeline.Lanes`: `Bot` first,
+`SiteTimelines.Rift(run)` lays **one lane per bot of the run** from its legs (`MissionTimeline.Lanes`: `Bot` first,
 then `FurtherLanes`, null for one bot so a one-bot timeline is the record it was). **Its events are in the work's own
 ticks** (`MissionTimeline.WorkTicks`; null means permille, as the corridor's are, and 0 is a work of no length), and `Into` reads the clock's
 permille and thousandths back into the very milli-tick they were made from, so a miner is drawn where the kernel has it:
@@ -124,7 +124,7 @@ same reading for what a rock has left, and `MissionProgress.MilliTick` the one r
 **The trip places its own rocks and stands** (`MissionTimeline.Placed`, over the sidecar's through `PlacesOver`; seeded rock
 field spec, Decision 10): rock `k` of the field is `rock_k` (`RockPlace`), a place a bot stands at is `stand_k_i`, and all are at 3
 units to 2 metres from `RiftDock`, which `TheRiftsDocks_AreWhereItsFieldIsCountedFrom` holds to the sidecar.
-A lane docks at its bot's bay (`FieldRun.Bays`): bay 1 at `dock`, bay `n` at `dock_n`. `DemoTimelines.For(site, run)` for
+A lane docks at its bot's bay (`FieldRun.Bays`): bay 1 at `dock`, bay `n` at `dock_n`. `SiteTimelines.For(site, run)` for
 the Rift with no run is the craft's flight alone, with no miner, lane or rock (`Unseen`), and never null, which reads
 `NO SCENE FOR`. A rock's size is no timeline's: the scene asks the run what is left of it (`FieldRun.Left`).
 `CraftShift` is the craft's presence at its station (absent, awaited,

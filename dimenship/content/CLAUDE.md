@@ -169,7 +169,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   and an `amount` in milli-units for kg and m or a plain count, or a `tag`) and `sort` (a property and `order`, `low` or
   `high`); the old `"target": "nearest"` and `locks` are refused. The program that prefers a free rock is not shipped:
   the campaign's DIRECTIVE 9 has the player write it. The evidence bot's mission is pre-coded
-  (`DemoTimelines.DayBehind` in the shell model) and none of these. A scenario authors no tasks: `initialTasks` is refused
+  (`SiteTimelines.DayBehind` in the shell model) and none of these. A scenario authors no tasks: `initialTasks` is refused
   as an unknown field, and only `initialTransfers` (standing hauls) remain.
 - **A recipe is one lot's, the least of the product made at once** (`docs/superpowers/specs/2026-12-27-batch-size-from-energy-design.md`, Decision 2): its `output`, what that
   takes and its `energy`. How much a run makes is worked out from the machine's `runEnergy` and is stated nowhere, so a recipe rewritten for a bigger lot changes the

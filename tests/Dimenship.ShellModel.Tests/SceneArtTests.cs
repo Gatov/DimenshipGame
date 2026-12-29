@@ -1,7 +1,6 @@
 using System.Xml.Linq;
 using Dimenship.Core.Content;
 using Dimenship.Shell;
-using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Missions;
 using NUnit.Framework;
 
@@ -112,9 +111,9 @@ public class SceneArtTests
     {
         var cases = new (string Scene, string Trip, MissionTimeline Timeline)[]
         {
-            ("shallow_rift", "rift", DemoTimelines.Rift(Runs.Of(1))),
-            ("shallow_rift", "rift, two bots", DemoTimelines.Rift(Runs.Of(2))),
-            ("native_day_behind", "evidence", DemoTimelines.DayBehind),
+            ("shallow_rift", "rift", SiteTimelines.Rift(Runs.Of(1))),
+            ("shallow_rift", "rift, two bots", SiteTimelines.Rift(Runs.Of(2))),
+            ("native_day_behind", "evidence", SiteTimelines.DayBehind),
         };
 
         foreach (var (scene, trip, timeline) in cases)
@@ -150,7 +149,7 @@ public class SceneArtTests
     public void TheRiftsDocks_AreWhereItsFieldIsCountedFrom()
     {
         var sidecar = Scene("shallow_rift").Places;
-        var trip = DemoTimelines.Rift(Runs.Of(2)).Placed!;
+        var trip = SiteTimelines.Rift(Runs.Of(2)).Placed!;
 
         Assert.That(sidecar["dock"], Is.EqualTo(trip["dock"]));
         Assert.That(sidecar["dock_2"], Is.EqualTo(trip["dock_2"]));
@@ -167,7 +166,7 @@ public class SceneArtTests
 
         for (ulong seed = 1; seed <= 50; seed++)
         {
-            foreach (var (place, (x, y)) in DemoTimelines.Rift(Runs.Of(1, seed: seed)).Placed!.Where(p => p.Key.StartsWith("rock_")))
+            foreach (var (place, (x, y)) in SiteTimelines.Rift(Runs.Of(1, seed: seed)).Placed!.Where(p => p.Key.StartsWith("rock_")))
             {
                 Assert.That(x, Is.InRange(230 + 60, width - most), $"seed {seed} {place}");
                 Assert.That(y, Is.InRange(most, height - most), $"seed {seed} {place}");

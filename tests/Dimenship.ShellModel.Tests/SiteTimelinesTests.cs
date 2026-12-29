@@ -4,13 +4,12 @@ using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Trips;
 using Dimenship.Shell;
-using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Missions;
 using NUnit.Framework;
 
 namespace Dimenship.ShellModel.Tests;
 
-public class DemoTimelinesTests
+public class SiteTimelinesTests
 {
     private const string Landing = SceneArtSerializer.Landing;
 
@@ -24,7 +23,7 @@ public class DemoTimelinesTests
     public void Rift_LaysOneLanePerBot_FromTheRun()
     {
         var run = Runs.Of(2);
-        var rift = DemoTimelines.Rift(run);
+        var rift = SiteTimelines.Rift(run);
 
         Assert.That(rift.WorkTicks, Is.EqualTo(run.WorkTicks));
         Assert.That(rift.Lanes, Has.Count.EqualTo(2));
@@ -56,7 +55,7 @@ public class DemoTimelinesTests
         for (ulong seed = 1; seed <= 20; seed++)
         {
             var run = Runs.Of(2, seed: seed);
-            var rift = DemoTimelines.Rift(run);
+            var rift = SiteTimelines.Rift(run);
             for (var milliTick = 0L; milliTick < run.WorkTicks * 1000; milliTick += 500)
             {
                 var (permille, sub) = Runs.MomentAt(run, milliTick);
@@ -101,7 +100,7 @@ public class DemoTimelinesTests
     public void OutsideTheWork_TheRocksAreWholeBefore_AndStayCutAfter(MissionPhase phase, bool worked)
     {
         var run = Runs.Of(2);
-        var at = DemoTimelines.Rift(run).WorkAt(new TripMoment(phase, 500, 500, 1000));
+        var at = SiteTimelines.Rift(run).WorkAt(new TripMoment(phase, 500, 500, 1000));
 
         var left = Enumerable.Range(1, run.Rocks.Count).Select(k => run.Left(k, at)).ToList();
 
@@ -119,7 +118,7 @@ public class DemoTimelinesTests
     public void TheTimeSinceTheArrival_RunsOnPastTheWork()
     {
         var run = Runs.Of(2);
-        var rift = DemoTimelines.Rift(run);
+        var rift = SiteTimelines.Rift(run);
         const long transit = 20;
         long At(MissionPhase phase, int permille, int sub = 0) => rift.SinceArrival(new TripMoment(phase, permille, 500, 1000), transit, sub);
 
@@ -142,7 +141,7 @@ public class DemoTimelinesTests
         var random = new Vessel().Engine.State.Random;
         random.Next(RngDomain.Mission);
         var run = Runs.Of(2, seed: random.Next(RngDomain.Mission));
-        var rift = DemoTimelines.Rift(run);
+        var rift = SiteTimelines.Rift(run);
         var mission = new MissionState(
             new MissionId(1), Runs.RiftId, new ExecutorId("dock_a"), MissionKind.Mining, MissionPhase.Working, 0, null,
             new[] { new ItemAmount(Runs.Miner, 2_000) }, new[] { 1, 2 }, new StorageId("dock_a_hold"), SiteWork.Of(Runs.Rift, run), run);
@@ -164,12 +163,12 @@ public class DemoTimelinesTests
     public void Rift_PlacesEveryRockOfTheField()
     {
         var run = RiftWork;
-        var placed = DemoTimelines.Rift(run).Placed!;
+        var placed = SiteTimelines.Rift(run).Placed!;
 
         Assert.That(placed.Keys.Count(k => k.StartsWith("rock_")), Is.EqualTo(run.Rocks.Count));
         for (var k = 1; k <= run.Rocks.Count; k++)
         {
-            var (x, y) = placed[DemoTimelines.RockPlace(k)];
+            var (x, y) = placed[SiteTimelines.RockPlace(k)];
             Assert.That(x, Is.EqualTo(230 + (run.Rocks[k - 1].At.X * 0.0015)).Within(0.5), $"rock {k}");
             Assert.That(y, Is.EqualTo(150 + (run.Rocks[k - 1].At.Y * 0.0015)).Within(0.5), $"rock {k}");
         }
@@ -181,7 +180,7 @@ public class DemoTimelinesTests
     {
         var run = FieldRun.Of(Runs.Rift, Runs.Dock, new[] { new CrewMember(Runs.MinerBuild, Runs.NearestRock, Bay: 2) }, Vessel.Catalog, Runs.AnySeed);
 
-        Assert.That(DemoTimelines.Rift(run).Lanes[0][0].From, Is.EqualTo("dock_2"));
+        Assert.That(SiteTimelines.Rift(run).Lanes[0][0].From, Is.EqualTo("dock_2"));
     }
 
     [TestCase(1, false)]
@@ -191,7 +190,7 @@ public class DemoTimelinesTests
     public void Rift_LanesTileTheWork_AndEndAtTheirDocks(int bots, bool spread)
     {
         var run = Runs.Of(bots, spread);
-        var rift = DemoTimelines.Rift(run);
+        var rift = SiteTimelines.Rift(run);
 
         Assert.That(rift.Lanes, Has.Count.EqualTo(bots));
         for (var b = 0; b < bots; b++)
@@ -223,7 +222,7 @@ public class DemoTimelinesTests
     public void Rift_CutsTheRocksTheRunCut_InItsOrder(int bots, bool spread)
     {
         var run = Runs.Of(bots, spread);
-        var rift = DemoTimelines.Rift(run);
+        var rift = SiteTimelines.Rift(run);
 
         for (var b = 0; b < bots; b++)
         {
@@ -235,7 +234,7 @@ public class DemoTimelinesTests
     [Test]
     public void TwoBotsThatSpreadOut_AreDrawnMakingForTwoRocks()
     {
-        var rift = DemoTimelines.Rift(Runs.Of(2, spread: true));
+        var rift = SiteTimelines.Rift(Runs.Of(2, spread: true));
 
         Assert.That(rift.Lanes[0][0].To, Is.Not.EqualTo(rift.Lanes[1][0].To));
     }
@@ -243,7 +242,7 @@ public class DemoTimelinesTests
     [Test]
     public void TheBot_EndsTheWorkAtTheDock()
     {
-        var rift = DemoTimelines.Rift(RiftWork);
+        var rift = SiteTimelines.Rift(RiftWork);
 
         Assert.That(rift.Bot[^1].To, Is.EqualTo("dock"));
         Assert.That(rift.LaneAt(0, 1000)!.Value.Where, Is.EqualTo(new Leg("dock", "dock", 0)));
@@ -252,14 +251,14 @@ public class DemoTimelinesTests
     [Test]
     public void TheRiftsTrip_IsNotCovert()
     {
-        Assert.That(DemoTimelines.Rift(RiftWork).Covert, Is.Null);
-        Assert.That(Working(DemoTimelines.Rift(RiftWork), 500).Covert, Is.Null);
+        Assert.That(SiteTimelines.Rift(RiftWork).Covert, Is.Null);
+        Assert.That(Working(SiteTimelines.Rift(RiftWork), 500).Covert, Is.Null);
     }
 
     [Test]
     public void AFlight_IsEasedByTheProfile_AndFacesItsWay()
     {
-        var rift = DemoTimelines.Rift(RiftWork);
+        var rift = SiteTimelines.Rift(RiftWork);
 
         var (first, cut) = (rift.Bot[0], rift.Bot[1]);
         (Leg Where, TimelineEventKind Doing, Facing? Facing) At(long milliTick)
@@ -276,7 +275,7 @@ public class DemoTimelinesTests
     [Test]
     public void TheSameMoment_IsAlwaysTheSamePose()
     {
-        var rift = DemoTimelines.Rift(RiftWork);
+        var rift = SiteTimelines.Rift(RiftWork);
         for (var p = 0; p <= 1000; p += 7)
         {
             var moment = new TripMoment(MissionPhase.Working, p, 500, 1000);
@@ -313,9 +312,9 @@ public class DemoTimelinesTests
     [Test]
     public void ASiteWithNoScene_HasNoTimeline()
     {
-        Assert.That(DemoTimelines.For(new StratumId("nowhere"), RiftWork, hidden: false), Is.Null);
-        Assert.That(DemoTimelines.Sites, Is.EquivalentTo(new[] { new StratumId("shallow_rift"), new StratumId("native_day_behind"), Fights.LostShip }));
-        Assert.That(DemoTimelines.For(new StratumId("shallow_rift"), RiftWork, hidden: false)!.Bot, Is.EqualTo(DemoTimelines.Rift(RiftWork).Bot));
+        Assert.That(SiteTimelines.For(new StratumId("nowhere"), RiftWork, hidden: false), Is.Null);
+        Assert.That(SiteTimelines.Sites, Is.EquivalentTo(new[] { new StratumId("shallow_rift"), new StratumId("native_day_behind"), Fights.LostShip }));
+        Assert.That(SiteTimelines.For(new StratumId("shallow_rift"), RiftWork, hidden: false)!.Bot, Is.EqualTo(SiteTimelines.Rift(RiftWork).Bot));
     }
 
     /// <summary>
@@ -325,12 +324,12 @@ public class DemoTimelinesTests
     [Test]
     public void ARiftTrip_WhoseRunIsWithheld_IsTheCraftsFlight()
     {
-        var unseen = DemoTimelines.For(new StratumId("shallow_rift"), null, hidden: false)!;
+        var unseen = SiteTimelines.For(new StratumId("shallow_rift"), null, hidden: false)!;
 
         Assert.That(unseen.Placed, Is.Null, "a placed rock would be drawn");
         Assert.That(unseen.Lanes.SelectMany(l => l), Is.Empty);
 
-        var seen = DemoTimelines.Rift(Runs.Of(2));
+        var seen = SiteTimelines.Rift(Runs.Of(2));
         foreach (var phase in new[] { MissionPhase.Preparing, MissionPhase.Outbound })
             for (var p = 0; p <= 1000; p += 50)
             {
@@ -345,7 +344,7 @@ public class DemoTimelinesTests
     [Test]
     public void TheCrew_HasOnePosePerLane_AndTheFirstIsTheBots()
     {
-        var rift = DemoTimelines.Rift(Runs.Of(2));
+        var rift = SiteTimelines.Rift(Runs.Of(2));
 
         for (var p = 0; p <= 1000; p += 7)
         {
@@ -366,7 +365,7 @@ public class DemoTimelinesTests
     [Test]
     public void OneBotsPose_HasOneCrewPose_AndNoFurther()
     {
-        var rift = DemoTimelines.Rift(RiftWork);
+        var rift = SiteTimelines.Rift(RiftWork);
         var pose = StagePose.At(new TripMoment(MissionPhase.Working, 100, 300, 1000), rift);
 
         Assert.That(pose.Crew, Is.EqualTo(new CrewPose?[] { new CrewPose(pose.Bot!, pose.Doing!.Value, pose.BotFacing) }));
@@ -377,8 +376,8 @@ public class DemoTimelinesTests
     [Test]
     public void ATimelinesPlaces_IncludeEveryLanesDock()
     {
-        Assert.That(DemoTimelines.Rift(Runs.Of(2)).Places, Does.Contain("dock").And.Contain("dock_2"));
-        Assert.That(DemoTimelines.Rift(RiftWork).Places, Does.Not.Contain("dock_2"));
+        Assert.That(SiteTimelines.Rift(Runs.Of(2)).Places, Does.Contain("dock").And.Contain("dock_2"));
+        Assert.That(SiteTimelines.Rift(RiftWork).Places, Does.Not.Contain("dock_2"));
     }
 
     [Test]

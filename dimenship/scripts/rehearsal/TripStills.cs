@@ -7,7 +7,6 @@ using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Core.Trips;
 using Dimenship.Shell;
-using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Missions;
 using Dimenship.Ui;
 using Godot;
@@ -62,7 +61,7 @@ public sealed partial class TripStills : Control
 
         // The story's own set, as AUTO FIT fits it, or the stills would be of a bot with nothing to hide it.
         var build = ShellContent.Catalog.Purpose(site.Purpose!.Value)!.BasicSets.Single(set => set.Frame == Frame);
-        card.Bind(site, DemoTimelines.For(Site, null, BotReading.Of(ShellContent.Catalog, build).HasCamouflage)!, null);
+        card.Bind(site, SiteTimelines.For(Site, null, BotReading.Of(ShellContent.Catalog, build).HasCamouflage)!, null);
 
         var work = SiteWork.Of(site, null);
         var moments = new[] { (MissionPhase.Outbound, 500), (MissionPhase.Outbound, 900) }

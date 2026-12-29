@@ -7,7 +7,7 @@ namespace Dimenship.ShellModel.Missions;
 /// screen (demo wins Mara over spec, Decision 1). The mission is pre-coded and the player writes none of it, so this
 /// sentence is all there is to show; one constant, so the two places cannot come to say different things. The launch screen, which has a
 /// site, adds the disguise. What the
-/// uploaded mission does is <c>DemoTimelines.DayBehind</c>.
+/// uploaded mission does is <c>SiteTimelines.DayBehind</c>.
 /// </summary>
 public static class EvidenceMission
 {

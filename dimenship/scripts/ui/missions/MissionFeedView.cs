@@ -6,7 +6,6 @@ using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Shell;
-using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Missions;
 using Godot;
 
@@ -487,7 +486,7 @@ public sealed partial class MissionFeedView : Control
         Set(_ticker, "");
         _lastEvent = null;
 
-        var timeline = _site is null ? null : DemoTimelines.For(mission, _catalog);
+        var timeline = _site is null ? null : SiteTimelines.For(mission, _catalog);
 
         // Shown before the scene is bound, because a scene that cannot load says so while it binds
         // and the fallback it asks for must be the last word, not one this would then undo.

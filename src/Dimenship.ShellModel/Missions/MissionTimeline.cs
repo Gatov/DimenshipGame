@@ -147,7 +147,7 @@ public sealed record MissionTimeline(
 
     /// <summary>
     /// Every flying bot's events, one list per bot: <see cref="Bot"/> first, then
-    /// <see cref="FurtherLanes"/>. At a rock field it is one lane per bot of the run (<c>DemoTimelines.Rift</c>), laid
+    /// <see cref="FurtherLanes"/>. At a rock field it is one lane per bot of the run (<c>SiteTimelines.Rift</c>), laid
     /// from each bot's legs; it is one for every timeline with no further lanes.
     /// </summary>
     /// <remarks>

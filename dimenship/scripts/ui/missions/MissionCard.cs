@@ -4,7 +4,6 @@ using Dimenship.Core.Presentation;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.State;
 using Dimenship.Shell;
-using Dimenship.ShellModel.Demo;
 using Dimenship.ShellModel.Missions;
 using Godot;
 
@@ -251,7 +250,7 @@ public sealed partial class MissionCard : PanelContainer
 
     private void Bind(MissionState mission, StratumDefinition? site)
     {
-        var timeline = site is null ? null : DemoTimelines.For(mission, _catalog);
+        var timeline = site is null ? null : SiteTimelines.For(mission, _catalog);
         _hasScene = _scene is not null && site is not null && timeline is not null;
 
         if (_hasScene)

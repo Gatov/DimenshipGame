@@ -2,9 +2,8 @@ using Dimenship.Core.Content;
 using Dimenship.Core.Simulation;
 using Dimenship.Core.Trips;
 using Dimenship.Shell;
-using Dimenship.ShellModel.Missions;
 
-namespace Dimenship.ShellModel.Demo;
+namespace Dimenship.ShellModel.Missions;
 
 /// <summary>
 /// The mission scenes as timelines: the Rift's space miners flying the run the kernel worked out from their
@@ -16,7 +15,7 @@ namespace Dimenship.ShellModel.Demo;
 /// a mission program under an authored patrol, which was a second small simulation nobody played. What happens here is
 /// confined to the far side of the launch (D6); none of it is read by the kernel.
 /// </remarks>
-public static class DemoTimelines
+public static class SiteTimelines
 {
     private const string Landing = SceneArtSerializer.Landing;
 

@@ -626,7 +626,7 @@ public sealed partial class DemoOverlay : Control
         }
 
         var mission = _director.Stage == DirectorStage.Tracking && _snapshot is { } snapshot
-            ? TripOnScreen.Pick(snapshot, DemoTimelines.Sites)
+            ? TripOnScreen.Pick(snapshot, SiteTimelines.Sites)
             : null;
 
         if (mission is null || mission.Id == _bound)

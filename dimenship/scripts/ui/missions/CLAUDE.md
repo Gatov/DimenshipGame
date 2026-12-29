@@ -100,7 +100,7 @@ These notes were moved out of the root `CLAUDE.md` to keep it small; a reference
   few), and `MissionScene` stands actors and their marks on `AtExact`, the leg's point unrounded, where the whole scene
   units of `At` hopped two or three pixels at a time; the camera, a card and a rock's cut face keep whole units.
   **A field trip is drawn on the kernel's clock, as its run flies it** (mining bot programs spec, Decision 9):
-  `DemoTimelines.Rift(run)` lays one lane per bot from the run's legs and `FieldRun.Left` says what each rock has at the
+  `SiteTimelines.Rift(run)` lays one lane per bot from the run's legs and `FieldRun.Left` says what each rock has at the
   same instant (`MissionTimeline.WorkAt`), so every miner is where the kernel has it, and a
   paused, resumed or sped-up feed keeps no clock of its own. `PacedSortie`, which drew a sortie in real seconds
   whatever the trip's length, went with the sorties; a fast trip is fast on screen. Once the trip is `Delivered` or `Lost` the
