@@ -266,7 +266,7 @@ public sealed partial class SimulationEngine
             throw new ArgumentException($"{name} is not built.");
         }
 
-        if (!EngineOrderWorld.IsRoom(Archetype(room)) || Archetype(room).Type != type)
+        if (!Archetype(room).IsRoomFor(type))
         {
             throw new ArgumentException($"{name} cannot {what}.");
         }

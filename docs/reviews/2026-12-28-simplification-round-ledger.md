@@ -41,14 +41,14 @@ changed. No game writes such a save: it takes an edit by hand or a damaged file.
 
 - **The vessel cannot be asked for one of its own by id.** 11 checks of the save scan `Vessel.Facilities`, `Storages` or `Transports`, mostly
   as `All(f => f.Id != x)` (`WorldSave.Checks.cs:370`, `425`, `437`, `442`, `496`, `501`, `547`, `711`, `717`, `991`;
-  `WorldSave.Restore.cs:242`), and so do `EngineOrderWorld.cs:174` and `205` and `SimulationEngine.Orders.cs:58`. Fix: `Storage(id)`,
+  `WorldSave.Restore.cs:242`), and so do `EngineOrderWorld.cs:172` and `203` and `SimulationEngine.Orders.cs:58`. Fix: `Storage(id)`,
   `Facility(id)` and `Transport(id)` on `VesselState`, null for none, as the catalog and the snapshot have. No fewer lines, and each
   condition reads as what it asks. Not done: `VesselState` belongs to component 13. `StorageMath` and `Resolver` are no substitute: they need
   the engine's parts, and `Resolver` throws on a repeated id.
 - *Done with component 8:* `CheckBuild` walked a build a second time to learn where it broke. `BotBuilds.Faults` gives each fault with its place.
 - *Done with component 2:* every caller of `ProgramCheck.Faults` took the catalog apart for it.
-- **"A room that does this type of work" is asked in two places.** `CanRun` (`WorldSave.Checks.cs:43`) and
-  `SimulationEngine.Orders.cs:269`. Fix: one question beside `EngineOrderWorld.IsRoom`. Not done: that is component 10.
+- *Done with component 10:* "a room that does this type of work" was asked in two places, and `Resolver.IsReactor` was a third. It is
+  `FacilityArchetype.IsRoomFor`, beside `IsRoom`.
 - *Done with component 8:* "a dock that never authored bays has one" was written three times, and a fourth in `SimulationComposer`. It is
   `FacilityArchetype.BaysOf`. The fourth wrote no least of one and needed none: it takes the more of the bays and the open ones, and of those there is
   always one at a site the loader lets through.
@@ -340,7 +340,7 @@ Not done, each of them: a comment is edited where its code is, and none of this 
 
 ### Outside the catalog's files
 
-- **"An item's label, or its id when the catalog has lost it" is written nine times**: `RecipeLoss.cs:78`, `JobRecipe.cs:86`, `EngineOrderWorld.cs:202`, `SimulationEngine.Expeditions.cs:187`,
+- **"An item's label, or its id when the catalog has lost it" is written nine times**: `RecipeLoss.cs:78`, `JobRecipe.cs:86`, `EngineOrderWorld.cs:200`, `SimulationEngine.Expeditions.cs:187`,
   `SimulationEngine.Orders.cs:154` and `242`, `CatalogWords.cs:18` and `31`, and `RoboticsScreen.cs:658`. Fix: `ContentCatalog.LabelOf(ItemId)`, as `WorldSnapshot.LabelOf` is for a facility. Few lines fewer, and nine
   expressions with one name. Not done: the callers are of components 10, 11, 13, 14, 17 and 18, and no signature sends them there.
 - **A power sink is looked up by hand in three places**, `Resolver.Sinks` (`Resolver.cs:157`, on every tick and in every snapshot), `WorldSave.Checks.cs:633` and `JsonContentSource.Vessel.cs:447`: `Sinks` is the one list of the
@@ -375,6 +375,32 @@ Not done, each of them: a comment is edited where its code is, and none of this 
 - **Which rocks were ever targeted can be read off the legs** (`_targeted`, `Trips/FieldTrip.cs:60`), since a rock once picked is flown to. About five lines fewer. Not done: a thing written down as it happens becomes one that is concluded, and
   a program that may change its mind on the way would make it untrue.
 - **`Steering.Circle` takes the speed of its target three times** (`Trips/Steering.cs:176`, `203`, `204`), a square root each. Fix: a local, after the range is checked, so that the refusals keep their order. Not done: no line fewer.
+
+## 10. Orders and rooms
+
+The pass found nothing in these files that plays wrongly.
+
+### Outside these files
+
+- **Whether an order goes to storage is worked out once more where it is placed** (`SimulationEngine.Orders.cs:98`). Fix: `!OrderPlanner.SentElsewhere(_orders, request)`, which planning asks for any goal since this
+  pass. The two differ only for a bot sent to its hangar by name, and the answer is read only where the plan has no job, which a bot's always has by then. Two lines fewer. Not done: component 11.
+- **A storage of the vessel is looked for by hand in three more places**, each behind a closure and on the paths of a tick or a plan: `EngineOrderWorld.cs:250`, `RoomWaits.cs:144` and
+  `SimulationEngine.Rooms.cs:649`. Fix: `VesselState.Storage(id)`, as section 1 has it. Not done: component 13. `StorageMath.Find` is no substitute, since of two storages of one id, which a save may
+  hold today, it gives the last and these take the first.
+- **`RandomPlayer` asks `RoomList.Of` which job a room is on** (`RandomPlayer.cs:876`, `1303`, `1744`, `2042`, `2515`), so a fault there would agree with itself. What a room
+  needs, calls and may expect it works out for itself.
+  Fix: a walk of its own over the ranking. Not done: no signature asks for it, and the tests' helpers are step L2.
+
+### Inside them, and left
+
+- **A plan hands the stock out again for each thing it asks of it.** `EngineOrderWorld.Unbooked` is a whole `Bookings.Walk`, and a plan asks it for its goal, for each input of each recipe it may choose and for each input
+  of the one it has chosen (`OrderPlanner.cs:197`, `328`, `264`). Nothing changes in between. Fix: `IOrderWorld` gives one hand-out for a plan to ask. Not done: a wider interface and more to read, for work nobody has
+  measured.
+- **`RoomHelp.Decide` finds the first job of every room to learn that of one** (`RoomHelp.cs:415`), once for each room asked whether it would help. Fix: `RoomList` answers for one room. Not done: about ten lines more.
+- **"What it looked for, or the one thing it lacks" is written four times**: `RoomWaits.cs:71` and `RoomHelp.cs:126`, `242` and `407`. Fix: a question on `RoomDecision`. Not done: it would make a list of one for each room that
+  waits, on every tick.
+- **A plan's estimate is its job's again** (`OrderPlan.EstimatedTicks`, `Orders/OrderPlan.cs:124`): it is the job's, or 0 with none, wherever a plan is made. Fix: a property worked out from `Job`. Not done: no line
+  fewer, and `dimenship/scripts/ui/SimulationDriver.cs:196` and four tests write a plan out in full.
 
 ## The moves X1 to X3
 

@@ -102,7 +102,7 @@ internal sealed class RoomHelp(
                 continue;
             }
 
-            if (maker.Id == room || !IsEmpty(maker))
+            if (maker.Id == room || !RoomCall.IsEmpty(maker))
             {
                 if (!IsStuck(maker))
                 {
@@ -182,7 +182,7 @@ internal sealed class RoomHelp(
         Lazy<IReadOnlyDictionary<ExecutorId, IReadOnlyList<ExecutorId>>> waitsOn)
     {
         // Any of several sources would do, so none of the questions about one item below fits.
-        var lookedFor = LookedFor(room, item, readings);
+        var lookedFor = LookedFor(room, readings);
         if (lookedFor.Count > 1)
         {
             return new(!room.SomebodyIsMakingIt ? HelpKind.Nobody
@@ -191,14 +191,14 @@ internal sealed class RoomHelp(
                 : HelpKind.BeingMade);
         }
 
-        if (WhoWillMakeIt(room) is { } busy)
-        {
-            return new(HelpKind.WillMake, busy);
-        }
-
         if (!room.SomebodyIsMakingIt)
         {
             return WhyNoReactorDoes(item, readings);
+        }
+
+        if (WhoWillMakeIt(room, item) is { } busy)
+        {
+            return new(HelpKind.WillMake, busy);
         }
 
         var makers = Makers(room, item);
@@ -237,12 +237,11 @@ internal sealed class RoomHelp(
     private static ItemId? Lacks(FacilityInstance room, IReadOnlyDictionary<ExecutorId, RoomReading> readings) =>
         WaitOf(room, readings) == RoomWait.MissingMaterial ? room.Missing?.Item : null;
 
-    /// <summary>The sources a room looked for and did not find, in the order it looked, or the one item it lacks.</summary>
-    private static IReadOnlyList<ItemId> LookedFor(
-        FacilityInstance room, ItemId lacks, IReadOnlyDictionary<ExecutorId, RoomReading> readings) =>
+    /// <summary>The sources a room that lacks material looked for and did not find, in the order it looked, or the one item it lacks.</summary>
+    private static IReadOnlyList<ItemId> LookedFor(FacilityInstance room, IReadOnlyDictionary<ExecutorId, RoomReading> readings) =>
         readings.GetValueOrDefault(room.Id)?.Decision.Unmet is { Count: > 0 } unmet
             ? unmet.Select(u => u.Item).ToList()
-            : new[] { lacks };
+            : new[] { room.Missing!.Value.Item };
 
     /// <summary>
     /// The rooms with an item in work, in declaration order: one with an order's job of it left that it will take up
@@ -333,12 +332,8 @@ internal sealed class RoomHelp(
         return lacking.Count == 0
             ? null
             : new(HelpKind.Lacking, lacking[0].Id,
-                lacking.SelectMany(r => LookedFor(r, r.Missing!.Value.Item, readings)).Distinct().ToList());
+                lacking.SelectMany(r => LookedFor(r, readings)).Distinct().ToList());
     }
-
-    /// <summary>Whether a room's program has a line for the work orders list for it. A batch already called for one needs no line.</summary>
-    public bool TakesOrderedWork(FacilityInstance room) =>
-        state.ProgramOf(catalog, room) is { TakesOrderedWork: true };
 
     /// <summary>
     /// Whether an order not held has a job of the item left in a room, and the room's program will take it up. A program
@@ -346,7 +341,7 @@ internal sealed class RoomHelp(
     /// </summary>
     private bool HasOrderedWorkFor(FacilityInstance room, ItemId item)
     {
-        if (!TakesOrderedWork(room))
+        if (!orders.TakesOrderedWork(room))
         {
             return false;
         }
@@ -400,7 +395,7 @@ internal sealed class RoomHelp(
             return false;
         }
 
-        if (!IsEmpty(room))
+        if (!RoomCall.IsEmpty(room))
         {
             return true;
         }
@@ -414,8 +409,6 @@ internal sealed class RoomHelp(
             _ => true,
         };
     }
-
-    private static bool IsEmpty(FacilityInstance room) => room.Batch is null && room.PendingScrap == 0;
 
     /// <summary>What an empty room's program comes to as the world stands: a room asked after the waiting one has not answered this call yet.</summary>
     private RoomDecision Decide(FacilityInstance room, ItemAmount? supposing = null) =>
@@ -462,22 +455,12 @@ internal sealed class RoomHelp(
             }
         }
 
-        var hold = state.Vessel.Hold;
         foreach (var task in state.Tasks.All)
         {
-            if (task.IsFinished)
-            {
-                continue;
-            }
-
-            if (task.Purpose is HaulPurpose.Return or HaulPurpose.Unload
-                && task.Script.Action is Transfer { Quantity: { } quantity } transfer
-                && transfer.Item == item && transfer.To == hold && task.MovedQuantity < quantity)
-            {
-                return true;
-            }
-
-            if (task.IsTransfer && task.Transfer.Item == item && storages.CallGoingHome(task))
+            if (!task.IsFinished && task.Script.Action is Transfer transfer && transfer.Item == item
+                && ((task.Purpose is HaulPurpose.Return or HaulPurpose.Unload
+                        && transfer.To == state.Vessel.Hold && task.MovedQuantity < transfer.Quantity)
+                    || storages.CallGoingHome(task)))
             {
                 return true;
             }
@@ -504,20 +487,19 @@ internal sealed class RoomHelp(
         && state.Bots.Find(refit.Bot) is { Factory: not null } && JobRecipe.ScrapOf(catalog, refit) > 0);
 
     /// <summary>
-    /// The factory that will make what a room waits for and has not begun: the first other built one whose
+    /// The factory that will make the <paramref name="item"/> a room waits for and has not begun: the first other built one whose
     /// program has a line for it, while it is on something else. Null when some of it is already being made or on
     /// its way, or when that factory is free and so takes it up at the next call.
     /// </summary>
-    private ExecutorId? WhoWillMakeIt(FacilityInstance room)
+    private ExecutorId? WhoWillMakeIt(FacilityInstance room, ItemId item)
     {
-        if (room is not { Wait: RoomWait.MissingMaterial, SomebodyIsMakingIt: true, Missing: { } missing }
-            || IsBeingMadeForANeed(missing.Item) || OnItsWayToStorage(missing.Item))
+        if (IsBeingMadeForANeed(item) || OnItsWayToStorage(item))
         {
             return null;
         }
 
         var standing = new HashSet<ExecutorId> { room.Id };
-        var answering = state.Vessel.Facilities.FirstOrDefault(f => f != room && !resolve.IsReactor(f) && WouldMake(f, missing.Item, standing));
+        var answering = state.Vessel.Facilities.FirstOrDefault(f => f != room && !resolve.IsReactor(f) && WouldMake(f, item, standing));
         return answering is { Batch: not null } ? answering.Id : null;
     }
 }

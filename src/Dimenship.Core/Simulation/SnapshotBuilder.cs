@@ -344,7 +344,7 @@ internal sealed class SnapshotBuilder
         FacilityInstance facility, Dictionary<ExecutorId, RoomList.First> firsts, RoomReading? reading,
         HelpReading? help)
     {
-        if (!EngineOrderWorld.IsRoom(_resolve.Archetype(facility)))
+        if (!_resolve.IsRoom(facility))
         {
             return null;
         }

@@ -163,6 +163,16 @@ public sealed record FacilityArchetype(
     /// Asked by the launch, the load and the launch screen alike, so none of them takes a bay that another says is past the craft.
     /// </summary>
     public static int BaysOf(FacilityArchetype? dock) => Math.Max(1, dock?.CraftBays ?? 1);
+
+    /// <summary>
+    /// Whether a facility of this kind is a room: a factory or a reactor that takes commands, and so runs a program over orders and
+    /// needs. A pad runs no recipe and the extractor takes no order, so neither is one. Placing an order, running the rooms, the
+    /// snapshot and the save all ask this one question.
+    /// </summary>
+    internal bool IsRoom() => Commandable && Type is FacilityType.Factory or FacilityType.MatterReactor;
+
+    /// <summary>Whether it is a room that does this type of work, which is what a job asks of the facility it is given to.</summary>
+    internal bool IsRoomFor(FacilityType work) => IsRoom() && Type == work;
 }
 
 /// <summary>

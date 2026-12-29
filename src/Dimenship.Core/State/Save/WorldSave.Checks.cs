@@ -42,8 +42,7 @@ public static partial class WorldSave
     /// Whether a facility of this kind is a room that does this type of work. A kind the catalog lost is none, so a check
     /// that has nothing to say of one asks for the kind first.
     /// </summary>
-    private static bool CanRun(FacilityArchetype? kind, FacilityType type) =>
-        kind is not null && EngineOrderWorld.IsRoom(kind) && kind.Type == type;
+    private static bool CanRun(FacilityArchetype? kind, FacilityType type) => kind?.IsRoomFor(type) == true;
 
     /// <summary>Reports an item the catalog no longer has, at the path that names it.</summary>
     private static void CheckItem(ContentCatalog catalog, ItemId item, string at, List<SaveError> errors)
@@ -373,7 +372,7 @@ public static partial class WorldSave
         foreach (var (facility, at) in Entries(state.Vessel.Facilities, "vessel.facilities"))
         {
             var kind = catalog.Facility(facility.Archetype);
-            var room = kind is not null && EngineOrderWorld.IsRoom(kind);
+            var room = kind?.IsRoom() == true;
             if (kind is null)
             {
                 errors.Add($"{at}.archetype", $"no facility archetype '{facility.Archetype}' in the catalog loaded.");

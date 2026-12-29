@@ -19,27 +19,14 @@ namespace Dimenship.Core.Simulation;
 /// collaborators are, so the call, the reading after a command and the snapshot all ask one sum.
 /// </para>
 /// </summary>
-internal sealed class Needs
+internal sealed class Needs(ContentCatalog catalog, WorldState state, StorageMath storages, Bookings bookings)
 {
-    private readonly ContentCatalog _catalog;
-    private readonly WorldState _state;
-    private readonly StorageMath _storage;
-    private readonly Bookings _bookings;
-
-    public Needs(ContentCatalog catalog, WorldState state, StorageMath storage, Bookings bookings)
-    {
-        _catalog = catalog;
-        _state = state;
-        _storage = storage;
-        _bookings = bookings;
-        ReactorGoods = catalog.Items.Select(i => i.Id).Where(i => IsReactorGood(catalog, i)).ToList();
-    }
-
     /// <summary>
     /// The items a reactor makes without being asked by name, in the catalog's item order. A recipe only
     /// the player may ask for (recycling Scrap) does not make its output one by itself.
     /// </summary>
-    public IReadOnlyList<ItemId> ReactorGoods { get; }
+    public IReadOnlyList<ItemId> ReactorGoods { get; } =
+        catalog.Items.Select(i => i.Id).Where(i => IsReactorGood(catalog, i)).ToList();
 
     private static bool IsReactorGood(ContentCatalog catalog, ItemId item) =>
         catalog.Schematics.ForOutput(item).Any(s => !s.ByRequestOnly && s.RequiredFacilityType == FacilityType.MatterReactor);
@@ -68,9 +55,9 @@ internal sealed class Needs
     public long Coming(ItemId item, ExecutorId? asking = null, CallTally? tally = null)
     {
         var coming = 0L;
-        foreach (var room in _state.Vessel.Facilities)
+        foreach (var room in state.Vessel.Facilities)
         {
-            if (!room.Built || !EngineOrderWorld.IsRoom(_catalog.Facility(room.Archetype)!))
+            if (!room.Built || !catalog.Facility(room.Archetype)!.IsRoom())
             {
                 continue;
             }
@@ -79,20 +66,20 @@ internal sealed class Needs
             {
                 foreach (var task in Bookings.StandingOf(room, tally, null))
                 {
-                    var output = _catalog.Schematics.Get(task.Recipe).Output;
+                    var output = catalog.Schematics.Get(task.Recipe).Output;
                     coming += output.Item == item ? (long)task.Lots * output.Quantity : 0;
                 }
             }
 
             var decided = tally?.Of(room.Id);
-            if ((decided is { Lots: > 0, Ordered: { } ordered } && SpokenFor(_state.Orders.Owning(ordered.Id), item))
-                || (room.Batch is { } called && SpokenFor(_state.Orders.Owning(called.Job), item)))
+            if ((decided is { Lots: > 0, Ordered: { } ordered } && SpokenFor(state.Orders.Owning(ordered.Id), item))
+                || (room.Batch is { } called && SpokenFor(state.Orders.Owning(called.Job), item)))
             {
                 continue;
             }
 
-            if (room.Batch is { } batch && _state.Tasks.Task(batch.Job) is { } job
-                && JobRecipe.Of(_catalog, job.Job) is { } making
+            if (room.Batch is { } batch && state.Tasks.Task(batch.Job) is { } job
+                && JobRecipe.Of(catalog, job.Job) is { } making
                 && making.Output.Item == item)
             {
                 var inHand = room.Current == job.Id ? job.RunLots : 0;
@@ -104,16 +91,16 @@ internal sealed class Needs
                 coming += (long)decided.Lots * made.Quantity;
             }
 
-            coming += _storage.SendingHome(room, item) + _storage.GoingHomeOnLanding(room, item);
+            coming += storages.SendingHome(room, item) + storages.GoingHomeOnLanding(room, item);
         }
 
-        foreach (var task in _state.Tasks.All)
+        foreach (var task in state.Tasks.All)
         {
             if (!task.IsFinished
                 && task.Purpose is HaulPurpose.Return or HaulPurpose.Unload
-                && !(task.ForOrder is { } order && SpokenFor(_state.Orders.Find(order), item))
+                && !(task.ForOrder is { } order && SpokenFor(state.Orders.Find(order), item))
                 && task.Script.Action is Transfer { Quantity: { } quantity } transfer
-                && transfer.Item == item && transfer.To == _state.Vessel.Hold)
+                && transfer.Item == item && transfer.To == state.Vessel.Hold)
             {
                 coming += Math.Max(0, quantity - task.MovedQuantity);
             }
@@ -127,7 +114,7 @@ internal sealed class Needs
     /// hold cut, is anybody's.
     /// </summary>
     private bool SpokenFor(Order? order, ItemId item) =>
-        order is { IsFinished: false } && order.Goal.Item == item && _storage.LeavesStorage(order);
+        order is { IsFinished: false } && order.Goal.Item == item && storages.LeavesStorage(order);
 
     /// <summary>
     /// How much of an item has still to be made: what <paramref name="asking"/>'s program reads as <c>need</c>, or, with nobody asking, what the
@@ -137,7 +124,7 @@ internal sealed class Needs
     /// </summary>
     public long StillToMake(ItemId item, ExecutorId? asking, CallTally? tally = null, Handout? handout = null)
     {
-        var lacked = (handout ?? _bookings.Walk(tally)).Lacked(item);
+        var lacked = (handout ?? bookings.Walk(tally)).Lacked(item);
         return lacked == 0 ? 0 : Math.Max(0, lacked - Coming(item, asking, tally));
     }
 
@@ -148,9 +135,9 @@ internal sealed class Needs
     /// </summary>
     public IReadOnlyList<NeedReading> All(Handout? asked = null)
     {
-        var handout = asked ?? _bookings.Walk();
+        var handout = asked ?? bookings.Walk();
         var all = new List<NeedReading>();
-        foreach (var item in ReactorGoods.Concat(_catalog.Items.Select(i => i.Id).Except(ReactorGoods)))
+        foreach (var item in ReactorGoods.Concat(catalog.Items.Select(i => i.Id).Except(ReactorGoods)))
         {
             var lacking = handout.Tasks.Where(t => t.Lacks(item) > 0).ToList();
             var coming = Coming(item);

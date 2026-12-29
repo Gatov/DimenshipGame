@@ -14,7 +14,7 @@ namespace Dimenship.Core.Simulation;
 /// in production's place, and sending home once every room has worked.
 /// <para>
 /// <b>Every room runs its program, always.</b> A room is a commandable factory or reactor
-/// (<see cref="EngineOrderWorld.IsRoom(Content.FacilityArchetype)"/>), with orders or without: one
+/// (<see cref="FacilityArchetype.IsRoom"/>), with orders or without: one
 /// with no order reads <see cref="RoomWait.NoOrders"/> and sends home whatever it holds. The old rules
 /// ran a room from a queue of tasks and ran it only in a world with no order; they went, with that
 /// switch, in Task 12 of the room programs plan.
@@ -34,9 +34,6 @@ public sealed partial class SimulationEngine
     /// or not; the phases ask only of built rooms.
     /// </summary>
     private bool IsRoom(FacilityInstance facility) => _resolve.IsRoom(facility);
-
-    /// <summary>Decision 4's <c>room is empty</c>: no batch, and no scrap waiting to be put down.</summary>
-    private static bool IsEmpty(FacilityInstance room) => room.Batch is null && room.PendingScrap == 0;
 
     /// <summary>One turn in a call as decided: a room asked, or an order's delivery (<see cref="OrderSends"/>).</summary>
     private abstract record CallStep;
@@ -270,7 +267,7 @@ public sealed partial class SimulationEngine
         {
             foreach (var facility in State.Vessel.Facilities)
             {
-                if (facility.Built && IsRoom(facility) && _resolve.IsReactor(facility) == reactors && IsEmpty(facility)
+                if (facility.Built && IsRoom(facility) && _resolve.IsReactor(facility) == reactors && RoomCall.IsEmpty(facility)
                     && firsts.GetValueOrDefault(facility.Id) is var first && first.Order == order)
                 {
                     var decision = _calls.Decide(facility, first.Job, tally);

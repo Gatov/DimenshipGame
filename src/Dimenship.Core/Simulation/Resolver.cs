@@ -26,12 +26,11 @@ internal sealed class Resolver(ContentCatalog catalog, WorldState state)
 
     private readonly Dictionary<MissionId, FieldRun> _runs = new();
 
-    /// <summary>Whether a facility runs a program over orders and needs (<see cref="EngineOrderWorld.IsRoom"/>), built or not.</summary>
-    public bool IsRoom(FacilityInstance facility) => EngineOrderWorld.IsRoom(Archetype(facility));
+    /// <summary>Whether a facility runs a program over orders and needs (<see cref="FacilityArchetype.IsRoom"/>), built or not.</summary>
+    public bool IsRoom(FacilityInstance facility) => Archetype(facility).IsRoom();
 
     /// <summary>A matter reactor the player commands.</summary>
-    public bool IsReactor(FacilityInstance facility) =>
-        IsRoom(facility) && Archetype(facility).Type == FacilityType.MatterReactor;
+    public bool IsReactor(FacilityInstance facility) => Archetype(facility).IsRoomFor(FacilityType.MatterReactor);
 
     /// <summary>
     /// What <paramref name="mission"/> does at its site, from the craft's hold on the pad it
