@@ -237,6 +237,7 @@ Programs for bots in this language, words found on missions and rules that load 
 - **What waits.** A Factory or a Matter Reactor that has its material and not the micro-cores to start waits, and says so: `WAITING FOR MICRO-CORES`. They start in the order they began to wait. What has started is never stopped, and one of them may always work, so nothing can stop all production. The Emergency Dust Collector never waits.
 - **A simulation holds its micro-cores from SIMULATE until the player closes it**, and takes no game time. SIMULATE is off while they are not free, and says how many it needs and how many are free. It does not queue.
 - **Its power follows its use**: a little to be on, and more for each micro-core in use.
+- **The card has a chart of the last ten minutes**, beside what is in use now, what the machine has and what it draws. The panel says how much goes to facilities, to programs, to a simulation and to research, and a facility's inspector says what it and its program take.
 
 **Research is a scan for a site** (`docs/superpowers/specs/2026-12-29-computer-scans-for-sites-design.md`). The player starts it on the computer's panel, SCAN FOR SITES, and it finds a place to go: the Ship Wreck, the first place to fight. One runs at a time, it always finds something, and it cannot be stopped.
 
@@ -244,7 +245,6 @@ Programs for bots in this language, words found on missions and rules that load 
 - **What it finds is a Location, good for one trip and for a limited time**, which each site sets for itself. The launch takes it, and one called back while preparing gives it back. Out of date, it stops new launches and nothing else: a craft already launched flies its trip. The vessel holds one, and the next scan's takes its place.
 - **The screens show how long it is still good for, and then that its coordinates are obsolete.** They show no danger and no precision, since no jump is ever made riskier. Why coordinates go stale is World Rules §4.4.
 - **In a campaign the story opens it**, after the miners' lessons. Without story locks it is there from the start.
-- **The card has a chart of the last ten minutes**, beside what is in use now, what the machine has and what it draws. The panel says how much goes to facilities, to programs and to a simulation, and a facility's inspector says what it and its program take.
 
 > **Direction, not designed (the owner, 2026-12-27)**  
 > **Resource Storage is to have a program of its own**, which makes tasks out of need: it starts with one rule, for Components, one run at a time, and the player adds the rest. Whether the vessel then has one queue in place of a queue at each facility is still open, and so is any rule that assigns jobs. A bigger computer is to be a way to more micro-cores, and will take more power. Each needs a spec of its own.

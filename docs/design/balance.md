@@ -170,7 +170,7 @@ Every figure is a placeholder (content 0.7.0, `docs/superpowers/specs/2026-12-28
   runs three, and micro-cores are what stops the fourth.
 - **A scan is 600 ticks of work, ten minutes, and the Ship Wreck's location is good for 14,400, four hours aboard** (content 0.9.0,
   `docs/superpowers/specs/2026-12-29-computer-scans-for-sites-design.md`, Decision 5). Both are placeholders. What is settled is the reason for the second: a first
-  location stays good long enough to build two armed bots without haste, a lost crew and a mining trip included. Each site sets its own.
+  location stays good long enough to build two armed bots without haste. Each site sets its own.
 
 ## Upgrades (planned, not built)
 

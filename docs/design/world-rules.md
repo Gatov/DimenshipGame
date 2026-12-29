@@ -278,7 +278,7 @@ owner, 2026-12-29).*
   sent by them. *Settled (the owner, 2026-12-29).*
 - **How long that takes depends on the place.** The first wreck's coordinates last long enough to build a crew without haste. *Settled (the owner,
   2026-12-29).*
-- **A craft already sent is not touched by it.** It jumped while they were good, and its pull brings it home as always (§4.2). *Draft.*
+- **A craft already sent is not touched by it.** It was sent while they were good, and its pull brings it home as always (§4.2). *Draft.*
 - **A place the vessel jumps to as a matter of course does not go stale**: the Shallow Rift, and the strata near home. *Draft.*
 
 For a scene: nobody weighs a risky jump. The system refuses it, and the way on is to search again.
@@ -367,7 +367,7 @@ Check a scene against this list. Each line is a rule above, said as a prohibitio
 10. A reactor never makes an element. It separates what is already there. (5)
 11. Time aboard is never slower than at home. The ship's clock is the fast one. (2.3)
 12. A bot never fights by chance. No shot is rolled for, and a fight launched and settled cannot end another way. (2.7, and GDD §3)
-13. No craft jumps by coordinates whose danger has passed 99.7 percent. They are obsolete, and the system does not send it. (4.4)
+13. No craft is sent by coordinates whose danger has passed 99.7 percent. They are obsolete, and the system refuses. (4.4)
 
 ---
 
